@@ -21,7 +21,7 @@ bool TraceScene3D::canTrace(const gpu::Device::Capabilities& capabilities) noexc
     return capabilities.compute && capabilities.maxComputeStorageBuffers >= static_cast<int>(gpu::Device::kMaxStorageBuffers);
 }
 
-void TraceScene3D::update(const RenderWorld3D& world, bool changed, std::uint64_t frame) {
+void TraceScene3D::update(const RenderWorld3D& world, std::span<const lighting3d::Light3D> worldLights, bool changed, std::uint64_t frame) {
     if (!canTrace(device.getGpu().getCapabilities())) {
         if (state != State::Unsupported) {
             refuse(std::format("Path tracing needs a device that runs compute programs with {} storage buffers, and this one does not.", gpu::Device::kMaxStorageBuffers));
@@ -85,7 +85,7 @@ void TraceScene3D::update(const RenderWorld3D& world, bool changed, std::uint64_
     }
 
     upload();
-    if (state == State::Unsupported || !writeRecords(world)) {
+    if (state == State::Unsupported || !writeRecords(worldLights)) {
         return;
     }
 
@@ -518,8 +518,8 @@ void TraceScene3D::copyVectors(const SceneMesh& mesh, Part part, std::span<const
     }
 }
 
-bool TraceScene3D::writeRecords(const RenderWorld3D& world) {
-    const bool lightsChanged = lightsVersion != world.getLightsVersion();
+bool TraceScene3D::writeRecords(std::span<const lighting3d::Light3D> worldLights) {
+    const bool lightsChanged = makeLights(worldLights);
     if (!lightsChanged && !materialsChanged) {
         return true;
     }
@@ -540,10 +540,6 @@ bool TraceScene3D::writeRecords(const RenderWorld3D& world) {
         for (std::size_t entry = 0; entry < entries.size(); ++entry) {
             entryRecords[entry / kWords][entry % kWords] = entries[entry];
         }
-    }
-
-    if (lightsChanged) {
-        makeLights(world);
     }
 
     const std::vector<Words>& records = materialRecords.getRecords();
@@ -568,23 +564,29 @@ bool TraceScene3D::writeRecords(const RenderWorld3D& world) {
 }
 
 // The lights that reach every point from every side come first, since the paths add them where they leave the world.
-void TraceScene3D::makeLights(const RenderWorld3D& world) {
+bool TraceScene3D::makeLights(std::span<const lighting3d::Light3D> worldLights) {
     using Type = lighting3d::Light3D::Type;
-    lightRecords.clear();
-    lights.surrounding = 0;
+    nextLightRecords.clear();
+    std::uint32_t surroundingCount = 0;
     for (const bool surrounding : {true, false}) {
-        for (const lighting3d::Light3D& light : world.getLights()) {
+        for (const lighting3d::Light3D& light : worldLights) {
             const bool everySide = light.type == Type::Ambient || light.type == Type::Hemisphere;
             if (everySide == surrounding && light.visible && light.intensity > 0.0F) {
                 const std::array<Words, kLightVectors> record = makeLight(light);
-                lightRecords.insert(lightRecords.end(), record.begin(), record.end());
-                lights.surrounding += surrounding ? 1U : 0U;
+                nextLightRecords.insert(nextLightRecords.end(), record.begin(), record.end());
+                surroundingCount += surrounding ? 1U : 0U;
             }
         }
     }
 
+    if (nextLightRecords == lightRecords) {
+        return false;
+    }
+
+    lightRecords.swap(nextLightRecords);
+    lights.surrounding = surroundingCount;
     lights.count = static_cast<std::uint32_t>(lightRecords.size() / kLightVectors);
-    lightsVersion = world.getLightsVersion();
+    return true;
 }
 
 std::array<TraceScene3D::Words, TraceScene3D::kLightVectors> TraceScene3D::makeLight(const lighting3d::Light3D& light) noexcept {

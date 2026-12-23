@@ -50,6 +50,14 @@ struct Light3D {
         Planar,
     };
 
+    // The body that a directional light shows as in the sky of an environment of a gradient or an atmosphere: the sun, the moon or none. With `Auto` the brightest directional light is the sun of the world unless a light names itself the sun, by the light that the app gave it. A disk as wide as the source angle of the light shows there, and the light of the body is the light of the sky.
+    enum class SkyBody : std::uint8_t {
+        Auto,
+        Sun,
+        Moon,
+        None,
+    };
+
     // The most cascades of the shadows of a directional light.
     static constexpr int kMaxShadowCascades = 4;
 
@@ -95,6 +103,7 @@ struct Light3D {
     ShadowFilter shadowFilter = ShadowFilter::Pcf;
     float sourceRadius = 0.05F;
     float sourceAngle = 0.0093F;
+    SkyBody skyBody = SkyBody::Auto;
     float shadowBlur = 2.0F;
 
     // How strongly the variance filters cut the thin light that leaks into a shadow where casters lie behind one another, from 0, which leaves it, to `kMaxShadowLeakReduction`, which also darkens the soft edges.
@@ -156,6 +165,10 @@ template <> struct EnumNames<haylen::lighting3d::Light3D::ShadowFilter> : EnumTa
 
 template <> struct EnumNames<haylen::lighting3d::Light3D::Type> : EnumTable<haylen::lighting3d::Light3D::Type> {
     static constexpr std::array<Entry, 7> kNames{{{"directional", Value::Directional}, {"point", Value::Point}, {"spot", Value::Spot}, {"ambient", Value::Ambient}, {"hemisphere", Value::Hemisphere}, {"rectangle", Value::Rectangle}, {"disk", Value::Disk}}};
+};
+
+template <> struct EnumNames<haylen::lighting3d::Light3D::SkyBody> : EnumTable<haylen::lighting3d::Light3D::SkyBody> {
+    static constexpr std::array<Entry, 4> kNames{{{"auto", Value::Auto}, {"sun", Value::Sun}, {"moon", Value::Moon}, {"none", Value::None}}};
 };
 
 template <> struct EnumNames<haylen::lighting3d::Light3D::IntensityUnit> : EnumTable<haylen::lighting3d::Light3D::IntensityUnit> {

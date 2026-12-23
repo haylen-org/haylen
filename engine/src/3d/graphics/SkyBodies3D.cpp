@@ -1,0 +1,64 @@
+#include "3d/graphics/SkyBodies3D.hpp"
+
+#include <span>
+
+#include "haylen/3d/lighting/Light3D.hpp"
+#include "haylen/math/Color.hpp"
+
+namespace haylen::graphics3d {
+
+SkyBodies3D SkyBodies3D::find(const RenderWorld3D& world) {
+    using Light3D = lighting3d::Light3D;
+    const std::span<const Light3D> lights = world.getLights();
+    SkyBodies3D bodies;
+    float sunStrength = 0.0F;
+    float moonStrength = 0.0F;
+    bool named = false;
+    for (std::uint32_t place = 0; place < lights.size(); ++place) {
+        const Light3D& light = lights[place];
+        if (light.type != Light3D::Type::Directional || !light.visible || light.skyBody == Light3D::SkyBody::None) {
+            continue;
+        }
+
+        const math::Color color = light.getLinearColor();
+        const math::Vec3 shine = math::Vec3{color.r, color.g, color.b} * light.getStandardIntensity();
+        const float strength = math::Vec3::dot(shine, {0.2126F, 0.7152F, 0.0722F});
+        if (strength <= 0.0F) {
+            continue;
+        }
+
+        const bool isMoon = light.skyBody == Light3D::SkyBody::Moon;
+        const bool names = light.skyBody == Light3D::SkyBody::Sun;
+        if (!isMoon && named && !names) {
+            continue;
+        }
+
+        Body& body = isMoon ? bodies.moon : bodies.sun;
+        float& strongest = isMoon ? moonStrength : sunStrength;
+        const bool first = !body.shines() || (names && !named);
+        const bool wins = first || strength > strongest || (strength == strongest && world.getLightAt(place).slot < world.getLightAt(body.place).slot);
+        if (!wins) {
+            continue;
+        }
+
+        named = named || names;
+        strongest = strength;
+        body = {.toward = -light.direction, .edge = light.sourceAngle * 0.5F, .light = shine, .place = place};
+    }
+
+    return bodies;
+}
+
+bool SkyBodies3D::isNear(const SkyBodies3D& other) const noexcept {
+    return isNear(sun, other.sun) && isNear(moon, other.moon);
+}
+
+bool SkyBodies3D::isNear(const Body& first, const Body& second) noexcept {
+    if (first.shines() != second.shines()) {
+        return false;
+    }
+
+    return !first.shines() || (first.light == second.light && first.edge == second.edge && math::Vec3::distanceSquared(first.toward, second.toward) <= kNearDirections * kNearDirections);
+}
+
+} // namespace haylen::graphics3d

@@ -28,8 +28,9 @@ class Environment3DBinding final {
   private:
     static int open(lua_State* L);
 
-    static constexpr std::array<std::string_view, 15> kFields{"sky", "color", "texture", "faces", "procedural", "intensity", "rotation", "ambient", "ambientColor", "groundColor", "ambientHarmonics", "ambientIntensity", "reflectionIntensity", "background", "resolution"};
-    static constexpr std::array<std::string_view, 6> kProceduralFields{"sunDirection", "sunRadius", "sunIntensity", "zenithColor", "horizonColor", "groundColor"};
+    static constexpr std::array<std::string_view, 16> kFields{"sky", "color", "texture", "faces", "gradient", "atmosphere", "intensity", "rotation", "ambient", "ambientColor", "groundColor", "ambientHarmonics", "ambientIntensity", "reflectionIntensity", "background", "resolution"};
+    static constexpr std::array<std::string_view, 3> kGradientFields{"zenithColor", "horizonColor", "groundColor"};
+    static constexpr std::array<std::string_view, 15> kAtmosphereFields{"airDensity", "hazeDensity", "ozoneDensity", "airScattering", "airHeight", "hazeScattering", "hazeAbsorption", "hazeHeight", "hazeAnisotropy", "ozoneAbsorption", "groundColor", "planetRadius", "thickness", "seaLevel", "dimsLights"};
     static constexpr std::array<std::string_view, 3> kBackgroundFields{"blur", "intensity", "rotation"};
 
     // Creates an environment with `newEnvironment([options])`, whose options are the properties of an environment.
@@ -51,16 +52,20 @@ class Environment3DBinding final {
     static int setAmbientHarmonics(lua_State* L);
     [[nodiscard]] static std::array<haylen::math::Vec3, 9> readHarmonics(lua_State* L, int index);
 
-    // The procedural sky and the background read as tables, and a table sets them with the defaults for what it leaves out.
-    static int getProcedural(lua_State* L);
-    static int setProcedural(lua_State* L);
+    // The gradient, the atmosphere and the background read as tables, and a table sets them with the defaults for what it leaves out.
+    static int getGradient(lua_State* L);
+    static int setGradient(lua_State* L);
+    static int getAtmosphere(lua_State* L);
+    static int setAtmosphere(lua_State* L);
     static int getBackground(lua_State* L);
     static int setBackground(lua_State* L);
 
-    static void pushProcedural(lua_State* L, const haylen::lighting3d::Environment3D::ProceduralSky& procedural);
+    static void pushGradient(lua_State* L, const haylen::lighting3d::Environment3D::Gradient& gradient);
+    static void pushAtmosphere(lua_State* L, const haylen::lighting3d::Environment3D::Atmosphere& atmosphere);
     static void pushBackground(lua_State* L, const haylen::lighting3d::Environment3D::Background& background);
     [[nodiscard]] static std::array<haylen::graphics::Texture, 6> readFaces(lua_State* L, int index);
-    [[nodiscard]] static haylen::lighting3d::Environment3D::ProceduralSky readProcedural(lua_State* L, int index);
+    [[nodiscard]] static haylen::lighting3d::Environment3D::Gradient readGradient(lua_State* L, int index);
+    [[nodiscard]] static haylen::lighting3d::Environment3D::Atmosphere readAtmosphere(lua_State* L, int index);
     [[nodiscard]] static haylen::lighting3d::Environment3D::Background readBackground(lua_State* L, int index);
 };
 

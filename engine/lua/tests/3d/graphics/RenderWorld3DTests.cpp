@@ -124,6 +124,9 @@ TEST_F(RenderWorld3DTest, LightsReadAndWriteTheirWorld) {
     EXPECT_EQ(lua("return tostring(lamp.castsShadows) .. ' ' .. sun.shadowCascades .. ' ' .. f(sun.shadowDistance, lamp.shadowBias, sun.shadowNormalBias)"), "true 2 80.00 2.00 0.50");
     fixture.runLua("lamp.shadowFilter = 'vsm' lamp.shadowBlur = 4 sun.shadowFilter = 'pcss' sun.sourceAngle = 0.02 shade = world:addLight({type = 'point', castsShadows = true, shadowFilter = 'evsm', sourceRadius = 0.2})");
     EXPECT_EQ(lua("return lamp.shadowFilter .. ' ' .. sun.shadowFilter .. ' ' .. shade.shadowFilter .. ' ' .. f(lamp.shadowBlur, sun.sourceAngle, shade.sourceRadius, sun.sourceRadius)"), "vsm pcss evsm 4.00 0.02 0.20 0.05");
+    fixture.runLua("moon = world:addLight({skyBody = 'moon'}) before = sun.skyBody sun.skyBody = 'none'");
+    EXPECT_EQ(lua("return before .. ' ' .. sun.skyBody .. ' ' .. moon.skyBody"), "auto none moon");
+    fixture.runLua("world:removeLight(moon)");
     fixture.runLua("crate = world:add({mesh = mesh, materials = {material}, castsShadows = false})");
     EXPECT_EQ(lua("local before = crate.castsShadows crate.castsShadows = true return tostring(before) .. ' ' .. tostring(crate.castsShadows)"), "false true");
     fixture.runLua("sun.shadowCascadeSplit = 0.5 sun.shadowCascadeBlend = 0.3 sun.shadowDistanceFade = 0.2 lamp.shadowLeakReduction = 2");

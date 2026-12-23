@@ -107,7 +107,7 @@ Paths go through the world as it is, not through what the view drew, so a mirror
 - The base color, metal, roughness, normal and emissive textures of the materials, with the clear coat, the sheen, the thin film, the anisotropy, the specular layer, the diffuse transmission and glass with its thickness, its color and its dispersion.
 - Every type of [light](lighting.md). The light of the sky and of a rectangle or a disk always stops at what stands in its way. A directional, point or spot light does so when it `castsShadows`, and its `sourceRadius` or `sourceAngle` softens the shadow in place of its shadow filter. Mirrors show rectangles and disks, while the camera sees no light itself.
 - Which instances cast and receive shadows, and which show only their shadow.
-- The [environment](environment.md) of the view. Its `ambientIntensity` and `reflectionIntensity` scale what it lights. The paths always take the sky itself, also where `ambient` names a color, a gradient or harmonics.
+- The [environment](environment.md) of the view. Its `ambientIntensity` and `reflectionIntensity` scale what it lights. The paths always take the sky itself, also where `ambient` names a color, a gradient or harmonics. Under the [sky of an atmosphere](environment.md#the-sky-of-an-atmosphere), the views of one world that trace paths share the sun and the moon as the air dims them for the first of those views.
 - The layers of the camera and of the lights.
 
 Everything that the view does with its light stays the same: the exposure, the tone mapping, the grading and the effects of the lens.

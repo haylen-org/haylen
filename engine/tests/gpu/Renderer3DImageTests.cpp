@@ -8098,6 +8098,72 @@ TEST_P(GpuRenderer3DTest, LaysTheSkyOverAnUnlitSurfaceByItsEnvironmentMapping) {
     }
 }
 
+// The sky of an atmosphere holds the light that its air scatters out of the light of the sun, against an integral of the same air in fine steps for a sun of 1 lux, straight up, to the side of the sun at 45 and 10 degrees and down at the ground, for a sun that stands high and one that sets.
+TEST_P(GpuRenderer3DTest, LightsTheSkyOfAnAtmosphereByTheSunOfItsWorld) {
+    if (!bakesEnvironments()) {
+        GTEST_SKIP() << kNoEnvironments;
+    }
+
+    struct Sun {
+        float degrees;
+        float light;
+        std::array<math::Vec3, 4> sky;
+    };
+    const std::array<Sun, 2> suns{{
+        {30.0F, 12.0F, {{{0.00467F, 0.009833F, 0.022766F}, {0.006015F, 0.012605F, 0.028608F}, {0.019509F, 0.036514F, 0.064037F}, {0.050818F, 0.045519F, 0.039256F}}}},
+        {2.0F, 80.0F, {{{0.001822F, 0.002284F, 0.00398F}, {0.002538F, 0.003124F, 0.005189F}, {0.008716F, 0.008964F, 0.009483F}, {0.002306F, 0.001366F, 0.001092F}}}},
+    }};
+    const std::array<float, 4> climbs{89.9F, 45.0F, 10.0F, -20.0F};
+    camera.position = {0.0F, 2.0F, 0.0F};
+    camera.fieldOfView = math::Math::radians(10.0F);
+    camera.clear = graphics3d::Camera3D::Clear::Environment;
+    for (const Sun& sun : suns) {
+        world = std::make_shared<graphics3d::RenderWorld3D>();
+        world->setEnvironment(lighting3d::Environment3D::create({.sky = lighting3d::Environment3D::Sky::Atmosphere, .resolution = 16}));
+        const float height = math::Math::radians(sun.degrees);
+        static_cast<void>(world->addLight({.intensity = sun.light, .direction = {0.0F, -std::sin(height), std::cos(height)}}));
+        for (std::size_t index = 0; index < climbs.size(); ++index) {
+            const float climb = math::Math::radians(climbs[index]);
+            camera.lookAt(camera.position + math::Vec3{std::cos(climb), std::sin(climb), 0.0F});
+            const math::Color seen = readScene().getPixel(kSize / 2, kSize / 2).getLinear();
+            const math::Vec3 expected = sun.sky[index] * sun.light;
+            EXPECT_NEAR(seen.r, expected.x, kLightTolerance + expected.x * 0.02F) << sun.degrees << " " << climbs[index];
+            EXPECT_NEAR(seen.g, expected.y, kLightTolerance + expected.y * 0.02F) << sun.degrees << " " << climbs[index];
+            EXPECT_NEAR(seen.b, expected.z, kLightTolerance + expected.z * 0.02F) << sun.degrees << " " << climbs[index];
+        }
+    }
+}
+
+// A white ground under an atmosphere takes the light of the sun once, from its light, and the light of the sky around it, whose bake holds no disk of the sun, so the disk that the background shows never lights it a second time.
+TEST_P(GpuRenderer3DTest, LightsTheGroundOfAnAtmosphereByItsSunOnce) {
+    if (!bakesEnvironments()) {
+        GTEST_SKIP() << kNoEnvironments;
+    }
+
+    constexpr float kSun = 4.0F;
+    const float height = math::Math::radians(30.0F);
+    world->setEnvironment(lighting3d::Environment3D::create({.sky = lighting3d::Environment3D::Sky::Atmosphere, .resolution = 64}));
+    static_cast<void>(world->addLight({.intensity = kSun, .direction = {0.0F, -std::sin(height), std::cos(height)}}));
+    const math::Quat flat = math::Quat::fromAxisAngle(math::Vec3::right(), -math::Math::kPi * 0.5F);
+    static_cast<void>(world->add({.mesh = makeWall(true), .materials = {graphics3d::Material3D::create({.baseColor = math::Color::white(), .roughness = 1.0F})}, .transform = math::Mat4::compose({}, flat, {1.0F, 1.0F, 1.0F})}));
+    camera.position = {0.0F, 2.0F, 0.0F};
+    camera.lookAt({0.0F, 0.0F, 0.0F}, {0.0F, 0.0F, -1.0F});
+    camera.clear = graphics3d::Camera3D::Clear::Environment;
+
+    // The light of the sun and of the sky over pi for a sun of 1 lux at 30 degrees, from an integral of the same air in fine steps.
+    const math::Color seen = readScene().getPixel(kSize / 2, kSize / 2).getLinear();
+    EXPECT_NEAR(seen.r, 0.1508F * kSun, 0.03F);
+    EXPECT_NEAR(seen.g, 0.1386F * kSun, 0.03F);
+    EXPECT_NEAR(seen.b, 0.1300F * kSun, 0.03F);
+
+    // The background shows the disk of the sun where its light comes from, far brighter than the sky around it.
+    camera.fieldOfView = math::Math::radians(2.0F);
+    camera.lookAt(camera.position + math::Vec3{0.0F, std::sin(height), -std::cos(height)});
+    const graphics::Image sky = readScene();
+    EXPECT_GT(readLight(sky, kSize / 2, kSize / 2), 0.99F);
+    EXPECT_LT(readLight(sky, 2, 2), 0.99F);
+}
+
 // Two splats of half opacity blend from the farthest to the nearest whichever comes first in the data and from both sides, in the color space of their cloud, before the cloud covers what lies behind it in linear light.
 TEST_P(GpuRenderer3DTest, BlendsTheSplatsOfACloudInItsColorSpaceFromTheFarthestToTheNearest) {
     if (!holdsSplats()) {

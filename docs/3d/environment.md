@@ -6,7 +6,7 @@ This guide covers the environment of a 3D world: the sky that lies around everyt
 
 An environment is the world around a scene, seen from far away. Think of a car in a showroom: the walls, the windows and the lamps of the room light the car from every side, and its paint mirrors them. An environment gives a 3D scene the same thing without a light for every window. It has four parts:
 
-- The sky, where the light comes from: one color, a panorama, a cube, a procedural sky of a sun or one of the skies that the engine makes.
+- The sky, where the light comes from: one color, a panorama, a cube, a gradient, the sky of an atmosphere that the sun of the world lights or one of the skies that the engine makes.
 - The ambient light, the soft light that reaches a surface from every side of the sky.
 - The reflection, the sky that a surface mirrors, sharp on a mirror and blurred on rough plastic.
 - The background, what a view shows behind its surfaces when its camera clears to the environment.
@@ -16,10 +16,12 @@ An environment is a value of the type `Environment3D` of `haylen.lighting3d`, wh
 ```lua
 local graphics3d = require('haylen.graphics3d')
 local lighting3d = require('haylen.lighting3d')
+local m = require('haylen.math')
 local nodes = require('haylen.nodes')
 
 local world = graphics3d.renderWorld(nodes.newWorld())
-world.environment = lighting3d.newEnvironment({sky = 'procedural', intensity = 1.5})
+world.environment = lighting3d.newEnvironment({sky = 'atmosphere'})
+world:addLight({type = 'directional', intensity = 10, direction = m.vec3(0.3, -0.6, 0.7)})
 
 local camera = graphics3d.newCamera({clear = 'environment'})
 ```
@@ -36,7 +38,8 @@ The option `sky` picks where the light comes from:
 | `panorama` | A flat `texture` that covers the whole sphere, twice as wide as it is tall, whose rows run from straight up to straight down and whose middle column looks along negative `z`. |
 | `cube` | A cube `texture` of six faces in the order +X, -X, +Y, -Y, +Z and -Z. |
 | `faces` | Six square flat `faces` in the same order, each what a camera at the middle sees along its axis with a field of view of 90 degrees and its up along +Y, or along -Z for +Y and +Z for -Y, such as the faces of a sky captured from the scene. |
-| `procedural` | A sky of a sun over a ground: the `zenithColor` overhead, the `horizonColor` at the horizon, the `groundColor` below it, and a sun disk of `sunRadius` radians whose light travels along `sunDirection` with `sunIntensity`. |
+| `gradient` | Three colors that blend by the height of each direction, the `zenithColor` overhead, the `horizonColor` at the horizon and the `groundColor` below it, which the table `gradient` holds. The background shows the disks of the sun and the moon of the world in front of it. |
+| `atmosphere` | The sky of a planet with air, which the sun and the moon of the world light, from a blue noon through a red sunset to the night. The [next section](#the-sky-of-an-atmosphere) explains it. |
 | `studio` | A soft gray dome with a large softbox above and in front, a strip light on each side and a dim fill behind, so a product shows broad, clean highlights from every side. |
 | `debug` | One color for each face of the cube, so a reflection shows which way each direction of the sky points. |
 
@@ -77,6 +80,106 @@ A cube sky comes from a KTX2 file of six faces, such as one that a tool of textu
 local courtyard = assets.texture('skies/courtyard.ktx2', {filter = 'linear'})
 world.environment = lighting3d.newEnvironment({sky = 'cube', texture = courtyard})
 ```
+
+## The sky of an atmosphere
+
+The sky `atmosphere` works out the sky from the air of a planet and the sun over it. The air scatters blue light the most, so the sky is blue at noon. A low sun shines through much more air, which takes the blue away, so the sun turns red, the horizon glows and the zenith stays blue. After sunset the sky darkens through the twilight into the night. An app sets none of these colors: it turns the light of its sun, and the sky follows.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+local lighting3d = require('haylen.lighting3d')
+local m = require('haylen.math')
+local nodes = require('haylen.nodes')
+
+local world = graphics3d.renderWorld(nodes.newWorld())
+world.environment = lighting3d.newEnvironment({sky = 'atmosphere'})
+local sun = world:addLight({type = 'directional', intensity = 10, direction = m.vec3(0.3, -0.6, 0.7), castsShadows = true})
+local camera = graphics3d.newCamera({clear = 'environment', position = m.vec3(0, 2, 6)})
+
+-- Turning the light moves the sun through its sky, down to the horizon and under it.
+local height = math.rad(4)
+sun.direction = m.vec3(0, -math.sin(height), math.cos(height))
+```
+
+### The sun and the moon
+
+The sky has no sun of its own. The directional lights of the world are its sun and its moon, so the shadows, the highlights and the sky always agree. The `skyBody` of a [light](lighting.md#the-lights-of-a-world) says what it is in the sky:
+
+| Sky body | What the light is in the sky |
+| --- | --- |
+| `auto` | The sun, when no light names itself the sun and no other light of `auto` is brighter. The default. |
+| `sun` | The sun. |
+| `moon` | The moon. |
+| `none` | Nothing. The light shines on the surfaces alone, as a fill light does. |
+
+The choice reads the light that the app set and never the light that the air dimmed, so a sun that sets stays the sun. Among lights of the same strength, the one whose handle took the earlier place in the world wins, and it keeps that place when other lights leave. A moon that is the only light of its world shows as a sun, since `auto` cannot know, so give it `skyBody = 'moon'`. A world without a directional light has a dark sky, as a planet without a star has.
+
+The `sourceAngle` of the light is the size of its disk, 0.0093 radians for the sun and the moon of the Earth. A light with a `sourceAngle` of 0 draws no disk and still lights the sky. The disk shows in the background alone. The bake of the ambient light and of the reflections, the faces of [reflection probes](reflection-probes.md) and the skies that a world captures leave it out, because the surfaces already take that light from the light itself, and the highlight of a smooth surface shows it.
+
+A `gradient` sky shows the disks of the sun and the moon too, with a soft glow around the sun, over colors that stay as they are.
+
+### How the air dims the lights
+
+The `intensity` of the sun is its light above the air. The air takes a part of it on the way down, more of the blue than of the red, so the surfaces of the world turn warm and dim as the sun sinks. The renderer works that out for each view at the height of the eye of its camera, once for the whole view and not for each surface. A camera in a plane at 10 kilometers therefore sees its wing in the white light up there, and it sees the ground far below in that same light. A camera on the ground sees the ground in the redder light down there.
+
+A sun under the horizon of the camera gives no light and draws no shadow map. The properties of the light keep what the app wrote: `sun.intensity` never changes by itself. Two views of one world at different heights share the shadow maps. A camera with an environment of its own takes the air of that environment.
+
+Turn `dimsLights` off to keep the light of the sun as the app set it, such as in a game that paints its own sunset light:
+
+```lua
+world.environment = lighting3d.newEnvironment({sky = 'atmosphere', atmosphere = {dimsLights = false}})
+```
+
+### The air
+
+The table `atmosphere` describes the air. Its defaults are clear air on the Earth, and most scenes change only the three amounts and the sea level:
+
+| Key | What it does |
+| --- | --- |
+| `airDensity` | The amount of the gas of the air. More gives a paler sky and a redder sunset. |
+| `hazeDensity` | The amount of dust and drops low in the air. More gives a white horizon and a wide glow around the sun. |
+| `ozoneDensity` | The amount of ozone high in the air, which keeps the zenith blue at dusk. |
+| `groundColor` | The color of the ground of the planet, which shows under the horizon and brightens the air from below. |
+| `seaLevel` | The height of the sea in the world, in meters. The eye sees the sky from its height above it. |
+| `dimsLights` | Whether the air dims the sun and the moon for the surfaces. |
+
+The other keys describe another planet: how much light a meter of the air scatters and takes, how fast the air thins out, the `planetRadius` and the `thickness` of the air. The [reference](../lua-api/lighting3d.md#environment3d-properties) lists each one with its default.
+
+```lua
+-- A dusty planet: the air scatters red light the most, and much of it is dust.
+world.environment = lighting3d.newEnvironment({
+    sky = 'atmosphere',
+    atmosphere = {
+        airScattering = m.vec3(19.9e-6, 13.6e-6, 5.8e-6),
+        hazeDensity = 6,
+        ozoneDensity = 0,
+        groundColor = '#8C5A3C',
+        planetRadius = 3390000,
+    },
+})
+```
+
+The up axis of the world points away from the middle of the planet, and the horizon sinks as the camera climbs. The sea level lies in the world as it was before its [origin moved](world-cells.md#worlds-of-many-kilometers), so a world that moves its origin keeps its sky. A camera under the sea level sees the sky of the sea level. The sky belongs to the sun, so the `rotation` of the environment, of its background and of its node do not turn it: turn the light instead.
+
+### The brightness of the sky
+
+The sky is in the units of the lights, so `intensity = 1` gives the sky that belongs to the sun. The real sky is much darker than the ground that the sun lights: at noon it gives the ground less than a tenth of the light of the sun. A game that wants a brighter sky raises the `intensity` of the environment, and one with real units gives the sun 120000 lux under a [physical camera](cameras.md#physical-cameras).
+
+The values between a midday sun and a night lit by the moon span more than a half float holds, so the renderer keeps the sky as shares of the light of its brighter body, and the light, the `intensity` and the exposure of the view join them in full floats inside the shaders. So neither a sun of 120000 lux nor a moon of a quarter of a lux loses anything in the bake. The disk of the sun is the one part that can pass the brightest light of the image of a view, 65504 after the exposure. There it stays at that brightest light, as the sensor of a camera saturates, while bloom and glare still see a very bright disk.
+
+### What it costs
+
+The renderer draws the sky into small tables of half floats, the same on every device:
+
+| Table | Size | Memory | Drawn again |
+| --- | --- | --- | --- |
+| The light that the air lets through | 256 by 64 | 128 KB | When the air changes. |
+| The light that the air scatters more than once | 32 by 32 | 8 KB | When the air changes. |
+| The sky as an eye sees it | 256 by 128 | 256 KB | When the sun or the moon moves by about a hundredth of a degree, its light changes, or the eye climbs or sinks by more than a meter and a thousandth of its height. |
+
+Environments with the same air share the first two tables, and the views of one world at about the same height share the third. The background reads the third table. The ambient light and the reflections bake from it into the cubes that every [environment bakes](#how-the-renderer-bakes-an-environment), once for the views of a world within about 50 meters or a twentieth of their height, so a camera that climbs a stair bakes nothing.
+
+A sun that moves bakes the cubes again each time it moved by about a hundredth of a degree, while the surfaces keep the ambient light of the bake before until the new one arrives. On a modest phone, move the sun in small steps every few seconds, or give the environment a `resolution` of 64, which bakes a sixteenth of the pixels.
 
 ## Ambient light
 
@@ -131,6 +234,7 @@ local environment = lighting3d.newEnvironment({
 A scene built of [nodes](nodes.md) gives its world an environment through the `environment3d` component, so the sky lives in the scene with everything else. The node that holds the component turns the sky: the whole rotation of the node turns the sky after the `rotation` of the environment, and the views turn the sky as they read it, so turning the node never bakes. The first component of a tree whose node is on and that holds an environment wins, so a scene switches from day to night by turning one node off and another on. Once no component is on, the world has no environment again.
 
 ```lua
+local assets = require('haylen.assets')
 local graphics3d = require('haylen.graphics3d')
 local lighting3d = require('haylen.lighting3d')
 local m = require('haylen.math')
@@ -139,7 +243,8 @@ local scene = require('haylen.scene')
 
 local tree = nodes3d.tree(scene.world(self))
 local day = tree:add({name = 'day', rotation = m.fromAxisAngle(m.up(), 1.2)})
-graphics3d.setEnvironment(day:addComponent('environment3d'), lighting3d.newEnvironment({sky = 'procedural'}))
+local harbor = assets.texture('skies/harbor.hdr', {filter = 'linear'})
+graphics3d.setEnvironment(day:addComponent('environment3d'), lighting3d.newEnvironment({sky = 'panorama', texture = harbor}))
 ```
 
 The render world keeps that rotation in its `environmentRotation`, a quaternion, which an app also sets itself, so two worlds that share one environment show its sky turned apart. A camera with an environment of its own takes the `rotation` of that environment alone.
@@ -165,7 +270,7 @@ A sky holds one place for the whole world, while a [reflection probe](reflection
 
 ## How the renderer bakes an environment
 
-The renderer turns each environment into three things the first time a view draws it and after each change of its sky:
+The renderer turns each environment into three things the first time a view draws it and after each change of its sky, which for the sky of an atmosphere includes a change of the sun, the moon or the height of the eye:
 
 - A cube of the sky in half floats, with faces of `resolution` pixels, 256 by default, a power of 2 from 16 to 2048.
 - A cube of the reflection, whose mip levels hold the sky filtered by the reflection of GGX at a roughness that grows with each level, so a surface reads its reflection in one lookup.
@@ -186,11 +291,14 @@ The C++ type is `lighting3d::Environment3D` of `haylen/3d/lighting/Environment3D
 using haylen::lighting3d::Environment3D;
 
 Environment3D::Options options;
-options.sky = Environment3D::Sky::Procedural;
+options.sky = Environment3D::Sky::Atmosphere;
+options.atmosphere.hazeDensity = 2.0F;
 options.ambient = Environment3D::Ambient::Hemisphere;
 options.ambientColor = haylen::math::Color::fromHex(0x9DB8D9FF);
 options.groundColor = haylen::math::Color::fromHex(0x4A4036FF);
 world.setEnvironment(Environment3D::create(options));
+
+const haylen::graphics3d::LightInstance3D sun = world.addLight({.intensity = 10.0F, .direction = {0.3F, -0.6F, 0.7F}, .skyBody = haylen::lighting3d::Light3D::SkyBody::Sun});
 ```
 
 A camera takes an environment of its own in its field `environment`, and `Camera3D::Clear::Environment` shows its background.

@@ -5,6 +5,8 @@
 #include <optional>
 #include <vector>
 
+#include "3d/graphics/AirTables3D.hpp"
+#include "3d/graphics/SkySight3D.hpp"
 #include "haylen/3d/graphics/Shaders3D.hpp"
 #include "haylen/3d/lighting/Environment3D.hpp"
 #include "haylen/core/LifetimeSource.hpp"
@@ -19,10 +21,11 @@ namespace haylen::graphics3d {
 // The bakes of the environments that the views of the renderer draw, on the GPU: the sky of each environment drawn into a cube of half floats with its mip levels, the reflection cube that filters it by the reflection of GGX at a roughness for each of its levels, and the irradiance of its ambient light as nine spherical harmonics. An ambient light of one color or of two halves of a sky has harmonics that the baker works out itself, and the harmonics of any other sky come back from the GPU through a read a few frames later, while the frame stays incomplete. The cubes and the harmonics hold the sky without its rotation, which the views apply as they read them, so turning a sky bakes nothing. An environment bakes again when its sky or its ambient light changes, and one that no view drew for `kKeptFrames` frames lets its cubes go.
 class EnvironmentBaker3D final {
   public:
-    // What the lit surfaces of a view read of a baked environment: its reflection cube with the count of its mip levels, its reflection intensity, whether it gives ambient light, and the nine spherical harmonics of the illuminance of its ambient light in linear light times its ambient intensity, whose fourth numbers are 0. The revision counts the times that the cube took a sky, which tells a view that holds still that its light changed, and a bake is complete once its cube shows all that the textures of its sky hold.
+    // What the lit surfaces of a view read of a baked environment: its reflection cube with the count of its mip levels, the light that takes what the cube holds to the light of the sky, its reflection intensity times that light, whether it gives ambient light, and the nine spherical harmonics of the illuminance of its ambient light in linear light times its ambient intensity, whose fourth numbers are 0. The revision counts the times that the cube took a sky, which tells a view that holds still that the environment changed, and a bake is complete once its cube shows the whole of its sky.
     struct Bake {
         gpu::Device::Image cube{};
         int levels = 0;
+        float light = 1.0F;
         float reflectionIntensity = 0.0F;
         bool ambient = false;
         std::array<std::array<float, 4>, 9> irradiance{};
@@ -40,10 +43,15 @@ class EnvironmentBaker3D final {
     // Whether the device bakes environments, which needs `kFormat`.
     [[nodiscard]] static bool canBake(const gpu::Device::Capabilities& capabilities) noexcept;
 
-    // Returns the bake of an environment for a view of the frame, and asks for a bake of its version when its cube holds another, which `bake` records before the views draw, so the cube of a first bake shows in the frame that asks for it. A device that cannot bake returns nothing.
-    [[nodiscard]] std::optional<Bake> request(const lighting3d::Environment3D& environment, std::uint64_t frame);
+    // Returns the bake of an environment for a view of the frame, which sees the sky of an atmosphere from its sight, while every other sky looks the same from everywhere, and asks for a bake of its version when its cube holds another, which `bake` records before the views draw, so the cube of a first bake shows in the frame that asks for it. A device that cannot bake returns nothing.
+    [[nodiscard]] std::optional<Bake> request(const lighting3d::Environment3D& environment, const SkySight3D& sight, std::uint64_t frame);
 
-    // Bakes the sky of an environment again that the frame asked for, whose textures took other pixels while its options stayed the same, such as render targets that drew again.
+    // Returns the sharp sky of an atmosphere for the background of a view of the frame, which `bake` draws before the views draw.
+    [[nodiscard]] AirTables3D::Sky requestSky(const lighting3d::Environment3D::Atmosphere& atmosphere, const SkySight3D& sight, std::uint64_t frame) {
+        return airTables.request(atmosphere, sight, frame);
+    }
+
+    // Bakes the sky of an environment without an atmosphere again that the frame asked for, whose textures took other pixels while its options stayed the same, such as render targets that drew again.
     void refresh(const lighting3d::Environment3D& environment);
 
     // Records the passes of the bakes that the frame asked for, once for each frame.
@@ -65,9 +73,11 @@ class EnvironmentBaker3D final {
     [[nodiscard]] static std::array<std::array<float, 4>, 9> turnIrradiance(const std::array<std::array<float, 4>, 9>& irradiance, const math::Quat& rotation) noexcept;
 
   private:
-    // An environment with what its cubes and harmonics hold: the options of its last bake, the frame that last asked for it, the sides and levels of its cubes, what the next `bake` draws again, the count of the reads of its harmonics, which tells a read that a later one replaced, its harmonics of illuminance without its ambient intensity, the count of the bakes of its sky, and the mip levels that the streamed textures of that sky lacked in the last one, added up. An entry awaits its textures after a lost GPU device took their pixels.
+    // An environment with what its cubes and harmonics hold: its number, which tells the entry of a read, what its atmosphere is seen from, the options of its last bake, the frame that last asked for it, the sides and levels of its cubes, what the next `bake` draws again, the count of the changes of its ambient light, which tells a read that a later one replaced, its harmonics of illuminance without its ambient intensity, the count of the bakes of its sky, the mip levels that the textures of its sky still lack, whether those textures wait for their pixels, and the light that takes what its cubes hold to the light of its sky.
     struct Entry {
         lighting3d::Environment3D environment;
+        std::uint32_t number = 0;
+        SkySight3D sight{};
         lighting3d::Environment3D::Options baked{};
         std::uint32_t bakedVersion = 0;
         std::uint64_t usedFrame = 0;
@@ -85,6 +95,7 @@ class EnvironmentBaker3D final {
         std::uint32_t revision = 0;
         int missingLevels = 0;
         bool awaitsTextures = false;
+        float light = 1.0F;
     };
 
     // The blocks of the bake, whose numbers `environment3d.glsl` describes.
@@ -99,12 +110,14 @@ class EnvironmentBaker3D final {
     struct AnalyticBlock {
         std::array<float, 4> settings{};
         std::array<float, 4> color{};
-        std::array<float, 4> sunDirection{};
-        std::array<float, 4> sunLight{};
         std::array<float, 4> zenith{};
         std::array<float, 4> horizon{};
         std::array<float, 4> ground{};
         std::array<std::array<float, 4>, 6> debug{};
+    };
+
+    struct AtmosphereBlock {
+        std::array<float, 4> settings{};
     };
 
     struct SourceBlock {
@@ -137,7 +150,14 @@ class EnvironmentBaker3D final {
     // The side of the faces that the integral of the harmonics reads at most, which a larger sky reads at the mip level of that side.
     static constexpr int kHarmonicsSide = 32;
 
-    [[nodiscard]] Entry& find(const lighting3d::Environment3D& environment);
+    // How far the eye of an atmosphere rises or sinks, in meters or as a share of its height, before the light of the sky that it stands in bakes again.
+    static constexpr double kNearMeters = 50.0;
+    static constexpr double kNearShare = 0.05;
+
+    [[nodiscard]] Entry& find(const lighting3d::Environment3D& environment, const SkySight3D& sight, std::uint64_t frame);
+
+    // Takes what an atmosphere is seen from, with the light that its cubes are divided by.
+    static void takeSight(Entry& entry, const SkySight3D& sight);
     void prepareImages(Entry& entry, int resolution);
 
     // The textures that the sky of an entry reads, or none for a sky that the baker draws by itself.
@@ -148,8 +168,9 @@ class EnvironmentBaker3D final {
 
     // The mip levels larger than the loaded ones that the faces of the cube of an entry would show of the streamed textures of its sky, added up, which it asks for.
     [[nodiscard]] int askLevels(const Entry& entry) const;
-    void bakeEntry(Entry& entry);
-    void drawSource(const Entry& entry, int face);
+    void bakeEntry(Entry& entry, std::uint64_t frame);
+    void drawSource(const Entry& entry, int face, const AirTables3D::Sky& sky);
+    void applyAtmosphereBindings(const AirTables3D::Sky& sky) const;
     void filterLevel(const Entry& entry, int level, int face);
     void drawHarmonics(Entry& entry);
     void readHarmonics(Entry& entry);
@@ -172,6 +193,8 @@ class EnvironmentBaker3D final {
     const graphics::Shader* shader = nullptr;
     std::vector<Entry> entries;
     std::uint64_t bakedFrame = 0;
+    std::uint32_t lastNumber = 0;
+    AirTables3D airTables;
     core::LifetimeSource lifetime;
 };
 

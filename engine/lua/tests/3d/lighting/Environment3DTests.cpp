@@ -30,15 +30,17 @@ class Environment3DTest : public ::testing::Test {
 TEST_F(Environment3DTest, TakesItsOptionsAsProperties) {
     // clang-format off
     fixture.runLua(R"(
-        environment = lighting3d.newEnvironment({sky = 'procedural', intensity = 2, rotation = m.fromAxisAngle(m.right(), 0.5), ambient = 'hemisphere', ambientColor = '#88aaff', groundColor = '#443322',
-            procedural = {sunDirection = m.vec3(0, -1, 0), sunIntensity = 32}, background = {blur = 0.25, intensity = 0.5}, resolution = 64})
+        environment = lighting3d.newEnvironment({sky = 'atmosphere', intensity = 2, rotation = m.fromAxisAngle(m.right(), 0.5), ambient = 'hemisphere', ambientColor = '#88aaff', groundColor = '#443322',
+            gradient = {zenithColor = '#102030'}, atmosphere = {hazeDensity = 3, seaLevel = -20, dimsLights = false, airScattering = m.vec3(1e-5, 2e-5, 3e-5)}, background = {blur = 0.25, intensity = 0.5}, resolution = 64})
     )");
     // clang-format on
-    EXPECT_EQ(lua("return environment.sky"), "procedural");
+    EXPECT_EQ(lua("return environment.sky"), "atmosphere");
     EXPECT_EQ(lua("return environment.ambient"), "hemisphere");
     EXPECT_EQ(lua("return environment.resolution"), "64");
-    EXPECT_EQ(lua("return environment.procedural.sunIntensity"), "32.0");
-    EXPECT_EQ(lua("return environment.procedural.sunDirection.y"), "-1.0");
+    EXPECT_EQ(lua("return environment.atmosphere.hazeDensity .. ' ' .. environment.atmosphere.airDensity .. ' ' .. environment.atmosphere.seaLevel .. ' ' .. tostring(environment.atmosphere.dimsLights)"), "3.0 1.0 -20.0 false");
+    EXPECT_EQ(lua("return math.abs(environment.atmosphere.airScattering.y - 2e-5) < 1e-9"), "true");
+    EXPECT_EQ(lua("return math.abs(environment.gradient.zenithColor.r - 16 / 255) < 1e-5"), "true");
+    EXPECT_NE(lua("environment.atmosphere = {hazeAnisotropy = 1}").find("atmosphere"), std::string::npos);
     EXPECT_EQ(lua("return environment.background.blur"), "0.25");
     EXPECT_EQ(lua("return math.abs(environment.rotation.x - math.sin(0.25)) < 1e-5"), "true");
     EXPECT_EQ(lua("return environment.background.rotation.w"), "1.0");

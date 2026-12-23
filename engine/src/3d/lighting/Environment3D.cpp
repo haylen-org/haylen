@@ -69,6 +69,45 @@ void Environment3D::checkFaces(const std::array<graphics::Texture, 6>& faces) {
     }
 }
 
+void Environment3D::checkAtmosphere(const Atmosphere& atmosphere) {
+    const std::array<std::pair<float, std::string_view>, 3> densities{{{atmosphere.airDensity, "air"}, {atmosphere.hazeDensity, "haze"}, {atmosphere.ozoneDensity, "ozone"}}};
+    for (const auto& [value, name] : densities) {
+        if (!std::isfinite(value) || value < 0.0F) {
+            throw std::invalid_argument(std::format("The density of the {} of an atmosphere must be a finite number of at least 0.", name));
+        }
+    }
+
+    const std::array<std::pair<math::Vec3, std::string_view>, 4> shares{{{atmosphere.airScattering, "air scattering"}, {atmosphere.hazeScattering, "haze scattering"}, {atmosphere.hazeAbsorption, "haze absorption"}, {atmosphere.ozoneAbsorption, "ozone absorption"}}};
+    for (const auto& [value, name] : shares) {
+        if (!value.isFinite() || std::min({value.x, value.y, value.z}) < 0.0F || std::max({value.x, value.y, value.z}) > 1.0F) {
+            throw std::invalid_argument(std::format("The {} of an atmosphere must be the shares of red, green and blue light from 0 to 1 that a meter takes.", name));
+        }
+    }
+
+    const std::array<std::pair<float, std::string_view>, 2> heights{{{atmosphere.airHeight, "air"}, {atmosphere.hazeHeight, "haze"}}};
+    for (const auto& [value, name] : heights) {
+        if (!std::isfinite(value) || value < 1.0F) {
+            throw std::invalid_argument(std::format("The height of the {} of an atmosphere must be a finite number of at least 1 meter.", name));
+        }
+    }
+
+    if (!std::isfinite(atmosphere.hazeAnisotropy) || std::abs(atmosphere.hazeAnisotropy) > kMaxAnisotropy) {
+        throw std::invalid_argument(std::format("The haze anisotropy of an atmosphere must be a number from {} to {}.", -kMaxAnisotropy, kMaxAnisotropy));
+    }
+
+    if (!std::isfinite(atmosphere.planetRadius) || atmosphere.planetRadius < kMinPlanetRadius) {
+        throw std::invalid_argument(std::format("The planet radius of an atmosphere must be a finite number of at least {} meters.", kMinPlanetRadius));
+    }
+
+    if (!std::isfinite(atmosphere.thickness) || atmosphere.thickness < kMinThickness || atmosphere.thickness > atmosphere.planetRadius) {
+        throw std::invalid_argument(std::format("The thickness of an atmosphere must be a number of meters from {} to its planet radius.", kMinThickness));
+    }
+
+    if (!std::isfinite(atmosphere.seaLevel)) {
+        throw std::invalid_argument("The sea level of an atmosphere must be a finite height in meters.");
+    }
+}
+
 void Environment3D::check(const Options& options) {
     const graphics::Texture& texture = options.texture;
     if (options.sky == Sky::Panorama && (!texture.isValid() || texture.getType() != gpu::Device::TextureType::Flat)) {
@@ -92,7 +131,7 @@ void Environment3D::check(const Options& options) {
         throw std::invalid_argument("The texture of the sky of an environment must hold linear light or colors of sRGB, not colors of Display P3.");
     }
 
-    const std::array<std::pair<float, std::string_view>, 5> intensities{{{options.intensity, "intensity"}, {options.ambientIntensity, "ambient intensity"}, {options.reflectionIntensity, "reflection intensity"}, {options.background.intensity, "background intensity"}, {options.procedural.sunIntensity, "sun intensity"}}};
+    const std::array<std::pair<float, std::string_view>, 4> intensities{{{options.intensity, "intensity"}, {options.ambientIntensity, "ambient intensity"}, {options.reflectionIntensity, "reflection intensity"}, {options.background.intensity, "background intensity"}}};
     for (const auto& [value, name] : intensities) {
         if (!std::isfinite(value) || value < 0.0F) {
             throw std::invalid_argument(std::format("The {} of an environment must be a finite number of at least 0.", name));
@@ -112,15 +151,7 @@ void Environment3D::check(const Options& options) {
         throw std::invalid_argument("The ambient harmonics of an environment must be nine vectors of finite numbers.");
     }
 
-    const math::Vec3& sun = options.procedural.sunDirection;
-    if (!std::isfinite(sun.x) || !std::isfinite(sun.y) || !std::isfinite(sun.z) || math::Vec3::dot(sun, sun) <= 0.0F) {
-        throw std::invalid_argument("The sun direction of an environment must be a finite direction with a length, the way its light travels.");
-    }
-
-    if (!std::isfinite(options.procedural.sunRadius) || options.procedural.sunRadius <= 0.0F || options.procedural.sunRadius > 0.5F) {
-        throw std::invalid_argument("The sun radius of an environment must be an angle above 0 and up to 0.5 radians.");
-    }
-
+    checkAtmosphere(options.atmosphere);
     if (options.resolution < kMinResolution || options.resolution > kMaxResolution || !std::has_single_bit(static_cast<unsigned>(options.resolution))) {
         throw std::invalid_argument(std::format("The resolution of an environment must be a power of 2 from {} to {}, the side of the faces of the cube that its sky bakes into.", kMinResolution, kMaxResolution));
     }

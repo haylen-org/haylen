@@ -45,6 +45,12 @@ local panel = world:addLight({type = 'rectangle', color = {r = 1, g = 0.95, b = 
 local lamp = world:addLight({type = 'disk', intensity = 1500, intensityUnit = 'lumens', temperature = 3000, position = m.vec3(3, 2.8, 0), size = m.vec2(0.4, 0.4), range = 12})
 ```
 
+A directional light is also a body of the sky. The background of a gradient or an atmosphere shows it as the sun or the moon, and it lights the sky of an atmosphere. Its `skyBody` picks which: `'sun'`, `'moon'`, `'none'`, or `'auto'`, the default, which makes the brightest light the sun when no light names itself so. The [environment guide](environment.md#the-sun-and-the-moon) explains it.
+
+```lua
+local moon = world:addLight({type = 'directional', color = '#B8C8FF', intensity = 0.2, direction = m.vec3(-0.4, -0.7, 0.2), skyBody = 'moon'})
+```
+
 The ambient and hemisphere lights reach every surface, so they fill the sides that the other lights miss, as the light that bounces around a real place does. [The lights that a view takes](#the-lights-that-a-view-takes) explains which lights each view takes.
 
 ### Lumens and temperature

@@ -83,7 +83,7 @@ An atlas starts with a sun from the upper left and a soft light from the sky and
 atlas.sun.direction = m.vec3(-1, -2, -0.5)
 atlas.sun.intensity = 2.5
 atlas.ambient.intensity = 0.6
-atlas.renderWorld.environment = lighting3d.newEnvironment({sky = 'procedural'})
+atlas.renderWorld.environment = lighting3d.newEnvironment({sky = 'studio'})
 ```
 
 The lights shine on every model of the atlas. The lights that a file brings, such as the lamp of a miner, are left out with a line in the log, since they would shine on the models beside it too. Draw a soft ellipse under the sprite to ground it on the board, since no model of an atlas casts a shadow on the canvas:

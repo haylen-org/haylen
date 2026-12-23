@@ -171,7 +171,7 @@ void ReflectionProbes3D::prepare() {
         studio.environment = lighting3d::Environment3D::create(options);
     }
 
-    const std::optional<EnvironmentBaker3D::Bake> bake = environments.request(*studio.environment, frame);
+    const std::optional<EnvironmentBaker3D::Bake> bake = environments.request(*studio.environment, {}, frame);
     if (entry != nullptr && bake) {
         environments.refresh(*studio.environment);
         entry->captured = job->subject;
@@ -197,7 +197,7 @@ std::optional<ReflectionProbes3D::Light> ReflectionProbes3D::request(const std::
     entry->seenFrame = frame;
     entry->subject = getSubject(*world, reflection);
     if (entry->probe.environment) {
-        followEnvironment(*entry);
+        followEnvironment(*entry, *world);
     } else if (entry->source) {
         entry->source.reset();
         entry->captured.reset();
@@ -210,15 +210,16 @@ std::optional<ReflectionProbes3D::Light> ReflectionProbes3D::request(const std::
     return Light{.layer = layers.getPageLayer(entry->tile->page), .x = entry->tile->x, .y = entry->tile->y, .side = entry->tile->side, .levels = countLevels(entry->tile->side), .revision = entry->revision};
 }
 
-// The baker keeps the cubes of an environment only while something asks for it, so a probe stops asking once its light holds the whole of it.
-void ReflectionProbes3D::followEnvironment(Entry& entry) {
+// The baker keeps the cubes of an environment only while something asks for it, so a probe stops asking once its light holds the whole of it. The sky of an atmosphere changes with the sun, so a probe goes on asking for it.
+void ReflectionProbes3D::followEnvironment(Entry& entry, const RenderWorld3D& world) {
     const lighting3d::Environment3D& environment = *entry.probe.environment;
     const bool same = entry.source && entry.source->id == environment.getId() && entry.source->version == environment.getVersion();
-    if (entry.failed || (same && entry.source->complete)) {
+    const lighting3d::Environment3D::Options& options = environment.getOptions();
+    if (entry.failed || (same && entry.source->complete && options.sky != lighting3d::Environment3D::Sky::Atmosphere)) {
         return;
     }
 
-    const std::optional<EnvironmentBaker3D::Bake> bake = environments.request(environment, frame);
+    const std::optional<EnvironmentBaker3D::Bake> bake = environments.request(environment, SkySight3D::find(world, options.atmosphere, entry.probe.position), frame);
     if (!bake) {
         return;
     }
@@ -231,8 +232,8 @@ void ReflectionProbes3D::followEnvironment(Entry& entry) {
     const bool landed = same && entry.source->revision == source.revision;
     entry.source = source;
     if (!landed) {
-        const lighting3d::Environment3D::Options& options = environment.getOptions();
-        land(entry, *bake, options.resolution, options.rotation.getNormalized(), options.reflectionIntensity);
+        const math::Quat rotation = options.sky == lighting3d::Environment3D::Sky::Atmosphere ? math::Quat::identity() : options.rotation.getNormalized();
+        land(entry, *bake, options.resolution, rotation, bake->reflectionIntensity);
     }
 }
 

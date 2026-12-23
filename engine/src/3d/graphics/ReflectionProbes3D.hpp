@@ -195,7 +195,7 @@ class ReflectionProbes3D final {
     [[nodiscard]] Studio& getStudio(int resolution);
 
     // Bakes the environment of a probe when its light holds another one.
-    void followEnvironment(Entry& entry);
+    void followEnvironment(Entry& entry, const RenderWorld3D& world);
 
     // Folds the bake of the frame into the place of the probe.
     void land(Entry& entry, const EnvironmentBaker3D::Bake& bake, int cubeSide, const math::Quat& rotation, float intensity);

@@ -66,8 +66,8 @@ class TraceScene3D final {
     // Whether the device runs the programs that read a scene.
     [[nodiscard]] static bool canTrace(const gpu::Device::Capabilities& capabilities) noexcept;
 
-    // Brings the buffers up to date before the passes of the frame, with whether an instance of the world changed since the frame before.
-    void update(const RenderWorld3D& world, bool changed, std::uint64_t frame);
+    // Brings the buffers up to date before the passes of the frame, with the lights of the world as the air dims them and whether an instance of the world changed since the frame before.
+    void update(const RenderWorld3D& world, std::span<const lighting3d::Light3D> worldLights, bool changed, std::uint64_t frame);
 
     // Records the copies of the textures that changed, before the paths of the frame run.
     void renderTextures();
@@ -202,8 +202,10 @@ class TraceScene3D final {
     void copyVectors(const SceneMesh& mesh, Part part, std::span<const Words> vectors);
 
     // Writes the materials, the materials of the submeshes and the lights that changed. Returns whether the device holds them.
-    [[nodiscard]] bool writeRecords(const RenderWorld3D& world);
-    void makeLights(const RenderWorld3D& world);
+    [[nodiscard]] bool writeRecords(std::span<const lighting3d::Light3D> worldLights);
+
+    // Makes the records of the lights. Returns whether they hold other light than before.
+    [[nodiscard]] bool makeLights(std::span<const lighting3d::Light3D> worldLights);
     [[nodiscard]] static std::array<Words, kLightVectors> makeLight(const lighting3d::Light3D& light) noexcept;
 
     [[nodiscard]] static const std::vector<Words>& getVectors(const TraceMesh3D& mesh, Part part) noexcept;
@@ -250,7 +252,7 @@ class TraceScene3D final {
 
     std::vector<Words> entryRecords;
     std::vector<Words> lightRecords;
-    std::optional<std::uint64_t> lightsVersion;
+    std::vector<Words> nextLightRecords;
     Lights lights;
     core::LifetimeSource owner;
 };

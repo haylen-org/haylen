@@ -940,10 +940,10 @@ A box that is not finite or that has a size below 0 raises `The box of a "visibi
 
 ### The environment component
 
-The `environment3d` component of a [3D node](nodes.md#component) gives the render world of the [world](nodes.md#world) of its tree the [`Environment3D`](lighting3d.md#environment3d) that `setEnvironment` gave it, while its node is on, as the [environment guide](../3d/environment.md#environments-on-nodes) explains. The first component of a tree whose node is on and that holds an environment wins, and the rotation of its node becomes the `environmentRotation` of the world, so the sky turns with its node without a bake. Once no component is on, the world has no environment again. The component has no properties of its own, and a clone of its node holds the same environment.
+The `environment3d` component of a [3D node](nodes.md#component) gives the render world of the [world](nodes.md#world) of its tree the [`Environment3D`](lighting3d.md#environment3d) that `setEnvironment` gave it, while its node is on, as the [environment guide](../3d/environment.md#environments-on-nodes) explains. The first component of a tree whose node is on and that holds an environment wins, and the rotation of its node becomes the `environmentRotation` of the world, so the sky turns with its node without a bake, besides the sky of an atmosphere, which follows the sun of the world. Once no component is on, the world has no environment again. The component has no properties of its own, and a clone of its node holds the same environment.
 
 ```lua
-local sky = lighting3d.newEnvironment({sky = 'procedural'})
+local sky = lighting3d.newEnvironment({sky = 'atmosphere'})
 local tree = nodes3d.tree(scene.world(self))
 local holder = tree:add({name = 'sky'})
 graphics3d.setEnvironment(holder:addComponent('environment3d'), sky)
@@ -1000,6 +1000,7 @@ The properties of the `light3d` component, which `node:addComponent('light3d', o
 | `shadowFilter` | string | `'pcf'` | The filter that softens the edges of the shadows. |
 | `sourceRadius` | number | `0.05` | The meters of the sphere of a point or spot light that soften its shadows. |
 | `sourceAngle` | number | `0.0093` | The radians of the sky that a directional light covers. |
+| `skyBody` | string | `'auto'` | What a directional light is in the sky: `'auto'`, `'sun'`, `'moon'` or `'none'`. |
 | `shadowBlur` | number | `2` | The texels that the variance filters blur. |
 | `shadowLeakReduction` | number | `1` | How strongly the variance filters cut the light that leaks through shadows, from 0 to 3. |
 | `shadowIntensity` | number | `1` | How much light the shadows hold back, from 0 to 1. |
@@ -5256,6 +5257,7 @@ A light of a render world, which keeps its world alive and lights every lit surf
 | `shadowFilter` | string | `'pcf'` | The filter of the shadows: `'pcf'`, `'pcss'`, `'vsm'` or `'evsm'`, as the [lighting guide](../3d/lighting.md#shadow-filters) explains. The soft filters need the feature `softShadows`. |
 | `sourceRadius` | number | `0.05` | The radius in meters of the source of a spot or point light, which sets how the penumbra of `'pcf'` and `'pcss'` widens away from where a caster meets a surface and how wide its highlight on a smooth surface is, 0 or more, and 0 for hard shadows and the sharpest highlight. Another value raises `The source radius of a light must be a finite number of meters of 0 or more.` |
 | `sourceAngle` | number | `0.0093` | The angle in radians that the source of a directional light covers in the sky, which sets how the penumbra of `'pcf'` and `'pcss'` widens away from where a caster meets a surface and how wide its highlight on a smooth surface is, and 0 for hard shadows and the sharpest highlight. A value outside 0 to 0.5 raises `The source angle of a light must run from 0 to 0.5 radians.` |
+| `skyBody` | string | `'auto'` | What a directional light is in the sky of a `'gradient'` or `'atmosphere'` environment: `'sun'`, `'moon'`, `'none'`, or `'auto'` for the sun when no light names itself the sun and no other light of `'auto'` is brighter, as the [environment guide](../3d/environment.md#the-sun-and-the-moon) explains. |
 | `shadowBlur` | number | `2` | The radius in texels of the blur of the moments of `'vsm'` and `'evsm'`. A value outside 0 to 8 raises `The shadow blur of a light must run from 0 to 8 texels.` |
 | `shadowLeakReduction` | number | `1` | How strongly `'vsm'` and `'evsm'` cut the light that leaks into a shadow where casters stand over each other, as the [lighting guide](../3d/lighting.md#shadow-filters) explains. A value outside 0 to 3 raises `The shadow leak reduction of a light must run from 0 to 3.` |
 | `shadowIntensity` | number | `1` | How much light the shadows of the light hold back, from 0 for none to 1 for all the light that a caster blocks, as the [lighting guide](../3d/lighting.md#shadow-intensity) shows. A value outside 0 to 1 raises `The shadow intensity of a light must run from 0 to 1.` |

@@ -108,6 +108,7 @@ set(HAYLEN_TEST_SOURCES
   3d/gltf/ReaderRulesTests.cpp
   3d/gltf/ReaderTests.cpp
   3d/gltf/WriterTests.cpp
+  3d/graphics/AirOptics3DTests.cpp
   3d/graphics/Anchor3DTests.cpp
   3d/graphics/AntialiasingMaterial3DTests.cpp
   3d/graphics/Behavior3DTests.cpp
@@ -175,6 +176,7 @@ set(HAYLEN_TEST_SOURCES
   3d/graphics/ShadowAtlas3DTests.cpp
   3d/graphics/ShadowCache3DTests.cpp
   3d/graphics/ShadowPlanner3DTests.cpp
+  3d/graphics/SkyBodies3DTests.cpp
   3d/graphics/SplatOrder3DTests.cpp
   3d/graphics/Splats3DTests.cpp
   3d/graphics/SpzReader3DTests.cpp

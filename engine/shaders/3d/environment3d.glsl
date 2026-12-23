@@ -1,5 +1,6 @@
-// The programs that bake the environment of 3D views, each drawing one face of a cube at one mip level through a triangle that covers it: `environment3d_analytic` draws the sky of one color, of a procedural sun over a ground, of a studio or of the debug faces, `environment3d_panorama` resamples a panorama around the whole sphere, `environment3d_cube` resamples a cube, `environment3d_faces` resamples the image of a face that a camera at the middle of the cube sees, `environment3d_filter` filters the sky by the reflection of GGX at the roughness of a mip level, and `environment3d_harmonics` writes the nine spherical harmonics of the light of the sky, one to a pixel. Every sky scales its light by its intensity, and the views turn the cubes by the rotation of the sky as they read them, so a turn bakes nothing.
+// The programs that bake the environment of 3D views, each drawing one face of a cube at one mip level through a triangle that covers it: `environment3d_analytic` draws the sky of one color, of a gradient, of a studio or of the debug faces, `environment3d_atmosphere` reads the sky of an atmosphere from the table that `atmosphere3d.glsl` drew, `environment3d_panorama` resamples a panorama around the whole sphere, `environment3d_cube` resamples a cube, `environment3d_faces` resamples the image of a face that a camera at the middle of the cube sees, `environment3d_filter` filters the sky by the reflection of GGX at the roughness of a mip level, and `environment3d_harmonics` writes the nine spherical harmonics of the light of the sky, one to a pixel. Every sky scales its light by its intensity, besides the sky of an atmosphere, whose cube holds its light divided by the scale of its table, and the views turn the cubes by the rotation of the sky as they read them, so a turn bakes nothing.
 @include haylen/screen.glsl
+@include haylen/3d/air3d.glsl
 
 @block environment3d_face
 // The face that the pass draws, in the order +X, -X, +Y, -Y, +Z and -Z, and the side of the face in pixels.
@@ -40,12 +41,10 @@ float face_level(float texels) {
 
 @fs environment3d_analytic_fs
 @include_block environment3d_face
-// The sky: its kind, 0 for one color, 1 for a procedural sky, 2 for a studio and 3 for the debug faces, and its intensity, the color in linear light, the procedural sky: the direction the light of the sun travels with the cosine of its angular radius, the light of the sun in linear light, and the zenith, horizon and ground colors in linear light, and the six colors of the debug faces in linear light.
+// The sky: its kind, 0 for one color, 1 for a gradient, 2 for a studio and 3 for the debug faces, and its intensity, the color in linear light, the colors of the zenith, the horizon and the ground of the gradient in linear light, and the six colors of the debug faces in linear light.
 layout(binding=2) uniform environment3d_analytic_params {
     vec4 sky_settings;
     vec4 sky_color;
-    vec4 sun_direction;
-    vec4 sun_light;
     vec4 zenith_color;
     vec4 horizon_color;
     vec4 ground_color;
@@ -54,17 +53,10 @@ layout(binding=2) uniform environment3d_analytic_params {
 
 out vec4 frag_light;
 
-// The procedural sky blends the zenith into the horizon as the direction rises, the horizon into the ground under it over a narrow band, and adds the disk of the sun with a soft edge and its glow around it.
-vec3 procedural_sky(vec3 direction) {
-    float height = direction.y;
-    vec3 above = mix(horizon_color.rgb, zenith_color.rgb, pow(clamp(height, 0.0, 1.0), 0.45));
-    vec3 light = mix(ground_color.rgb, above, smoothstep(-0.04, 0.01, height));
-    vec3 toward_sun = -sun_direction.xyz;
-    float facing = dot(direction, toward_sun);
-    float disk = smoothstep(sun_direction.w - 0.00005, sun_direction.w + 0.00005, facing);
-    float glow = pow(max(facing, 0.0), 512.0) * 0.08 + pow(max(facing, 0.0), 16.0) * 0.02;
-    float above_ground = smoothstep(-0.02, 0.0, height);
-    return light + sun_light.rgb * (disk + glow) * above_ground;
+// The gradient blends the horizon into the zenith as the direction rises, and the horizon into the ground under it over a narrow band.
+vec3 gradient_sky(vec3 direction) {
+    vec3 above = mix(horizon_color.rgb, zenith_color.rgb, pow(clamp(direction.y, 0.0, 1.0), 0.45));
+    return mix(ground_color.rgb, above, smoothstep(-0.04, 0.01, direction.y));
 }
 
 // The studio: a soft gray dome, darker toward the floor, with a large softbox above and in front, a strip light on each side and a dim fill behind, so a product shows broad, clean highlights from every side.
@@ -107,13 +99,33 @@ void main() {
     int kind = int(sky_settings.x + 0.5);
     vec3 light = sky_color.rgb;
     if (kind == 1) {
-        light = procedural_sky(direction);
+        light = gradient_sky(direction);
     } else if (kind == 2) {
         light = studio_sky(direction);
     } else if (kind == 3) {
         light = debug_sky(direction);
     }
     frag_light = vec4(light * sky_settings.y, 1.0);
+}
+@end
+
+@fs environment3d_atmosphere_fs
+@include_block environment3d_face
+@include_block haylen_media3d
+@include_block haylen_air3d
+// How far a direction that looks at the horizon climbs in each meter at the eye of the table, and the rows of the table.
+layout(binding=2) uniform environment3d_atmosphere_params {
+    vec4 table_settings;
+};
+layout(binding=0) uniform texture2D sky_table;
+layout(binding=0) uniform sampler sky_table_sampler;
+
+out vec4 frag_light;
+
+void main() {
+    vec3 direction = face_direction(int(face_settings.x), gl_FragCoord.xy, face_settings.y);
+    vec2 place = haylen_air_sky_place(direction, table_settings.x, table_settings.y);
+    frag_light = vec4(textureLod(sampler2D(sky_table, sky_table_sampler), place, 0.0).rgb, 1.0);
 }
 @end
 
@@ -328,6 +340,7 @@ void main() {
 @end
 
 @program environment3d_analytic screen_vs environment3d_analytic_fs
+@program environment3d_atmosphere screen_vs environment3d_atmosphere_fs
 @program environment3d_panorama screen_vs environment3d_panorama_fs
 @program environment3d_cube screen_vs environment3d_cube_fs
 @program environment3d_faces screen_vs environment3d_faces_fs

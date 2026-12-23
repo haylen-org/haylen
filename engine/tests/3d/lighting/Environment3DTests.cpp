@@ -36,8 +36,8 @@ TEST_F(Environment3DTest, RefusesOptionsOutOfTheirRanges) {
     EXPECT_THROW(static_cast<void>(Environment3D::create({.background = {.rotation = {.w = 0.5F}}})), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(Environment3D::create({.ambientIntensity = nan})), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(Environment3D::create({.background = {.blur = 1.5F}})), std::invalid_argument);
-    EXPECT_THROW(static_cast<void>(Environment3D::create({.procedural = {.sunDirection = {0.0F, 0.0F, 0.0F}}})), std::invalid_argument);
-    EXPECT_THROW(static_cast<void>(Environment3D::create({.procedural = {.sunRadius = 0.0F}})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Environment3D::create({.atmosphere = {.hazeAnisotropy = 1.0F}})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Environment3D::create({.atmosphere = {.airHeight = 0.0F}})), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(Environment3D::create({.resolution = 100})), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(Environment3D::create({.resolution = Environment3D::kMaxResolution * 2})), std::invalid_argument);
 

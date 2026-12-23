@@ -25,7 +25,7 @@ Sky.bakes = 20
 
 function Sky:init(world)
     self.world = world
-    self.environment = lighting3d.newEnvironment({sky = 'procedural', ambient = 'hemisphere', resolution = 64})
+    self.environment = lighting3d.newEnvironment({sky = 'gradient', ambient = 'hemisphere', resolution = 64})
     world.environment = self.environment
     self.light = world:addLight({type = 'directional', castsShadows = true, shadowBias = 1.2})
     self.dome = graphics3d.newMaterial({shader = assets.shader('shaders/island-sky.shader'), model = 'unlit', doubleSided = true})
@@ -153,7 +153,7 @@ function Sky:bake(cycle, look)
     end
     if self.baked ~= step then
         self.baked = step
-        self.environment.procedural = {sunIntensity = 0, zenithColor = m.fromLinear(look.zenith), horizonColor = m.fromLinear(look.horizon), groundColor = m.fromLinear(look.ground)}
+        self.environment.gradient = {zenithColor = m.fromLinear(look.zenith), horizonColor = m.fromLinear(look.horizon), groundColor = m.fromLinear(look.ground)}
     end
 end
 

@@ -12,16 +12,17 @@
 
 namespace haylen::lighting3d {
 
-// The surroundings of a 3D world, which a world or a camera takes: the sky that lies around everything, the ambient light that the sky gives every surface, the reflection of the sky in the surfaces, and the background that a view shows behind its surfaces. The sky is one color, a panorama, a cube, a procedural sky of a sun, a studio of soft area lights for products, or a cube of one color for each face to tell the directions apart. The renderer bakes the sky of an environment into a cube, its reflection filtered by roughness and its ambient light as spherical harmonics, once for each change of its sky or its ambient light, so an unchanged environment costs nothing and a change of its rotation, its intensities or its background costs no bake. Environments are values that share their state, so a change through one copy reaches every world and camera that holds it.
+// The surroundings of a 3D world, which a world or a camera takes: the sky that lies around everything, the ambient light that the sky gives every surface, the reflection of the sky in the surfaces, and the background that a view shows behind its surfaces. The sky is one color, a panorama, a cube, a gradient of three colors, the sky of an atmosphere that the sun and the moon of the world light, a studio of soft area lights for products, or a cube of one color for each face to tell the directions apart. The renderer bakes the sky of an environment into a cube, its reflection filtered by roughness and its ambient light as spherical harmonics, once for each change of its sky or its ambient light, so an unchanged environment costs nothing and a change of its rotation, its intensities or its background costs no bake. Environments are values that share their state, so a change through one copy reaches every world and camera that holds it.
 class Environment3D final {
   public:
-    // Where the sky comes from: one color, a panorama around the whole sphere in a flat texture, a cube texture, six flat textures of the faces of a cube as a camera at its middle sees them, such as the faces that a capture of the scene draws, a procedural sky of a sun over a ground, a studio of soft area lights around a turntable, or a cube of one color for each face in the order of the faces of a cube.
+    // Where the sky comes from: one color, a panorama around the whole sphere in a flat texture, a cube texture, six flat textures of the faces of a cube as a camera at its middle sees them, such as the faces that a capture of the scene draws, a gradient of three colors, an atmosphere whose air scatters the light of the sun and the moon, a studio of soft area lights around a turntable, or a cube of one color for each face in the order of the faces of a cube.
     enum class Sky : std::uint8_t {
         Color,
         Panorama,
         Cube,
         Faces,
-        Procedural,
+        Gradient,
+        Atmosphere,
         Studio,
         Debug,
     };
@@ -34,16 +35,44 @@ class Environment3D final {
         Harmonics,
     };
 
-    // A procedural sky: the direction the light of the sun travels, its angular radius in radians and its light, and the colors of the zenith, the horizon and the ground in sRGB, which blend by the height of each direction.
-    struct ProceduralSky {
-        math::Vec3 sunDirection{-0.3F, -0.6F, -0.74F};
-        float sunRadius = 0.0047F;
-        float sunIntensity = 64.0F;
+    // A sky of three colors in sRGB, those of the zenith, the horizon and the ground, which blend by the height of each direction. The sun and the moon of the world show in front of it with a glow around them, and its colors stay as they are wherever those stand.
+    struct Gradient {
         math::Color zenithColor = math::Color::fromHex(0x3A6FB4FF);
         math::Color horizonColor = math::Color::fromHex(0xC9DCEBFF);
         math::Color groundColor = math::Color::fromHex(0x5A5148FF);
 
-        friend bool operator==(const ProceduralSky&, const ProceduralSky&) = default;
+        friend bool operator==(const Gradient&, const Gradient&) = default;
+    };
+
+    // The air around a planet, which takes its light from the directional lights that the world shows as its sun and its moon, so the sky has no light of its own. The gas of the air scatters blue light the most, the haze of dust and drops glows around the sun, and the ozone high above keeps the zenith blue once the sun is low. Each has a factor of its amount, 1 for clear air on the Earth and 0 for none. The scattering and the absorption are the shares of linear red, green and blue that a meter takes at the sea level, or for the ozone where it is densest, and the heights are the meters over which gas and haze thin out to a share of 1 / e. Every length is in meters.
+    struct Atmosphere {
+        float airDensity = 1.0F;
+        float hazeDensity = 1.0F;
+        float ozoneDensity = 1.0F;
+        math::Vec3 airScattering{5.802e-6F, 13.558e-6F, 33.1e-6F};
+        float airHeight = 8000.0F;
+        math::Vec3 hazeScattering{3.996e-6F, 3.996e-6F, 3.996e-6F};
+        math::Vec3 hazeAbsorption{0.444e-6F, 0.444e-6F, 0.444e-6F};
+        float hazeHeight = 1200.0F;
+
+        // How much the haze throws the light on along its way, from 0 for every side alike toward 1 for a tight glow around the sun.
+        float hazeAnisotropy = 0.8F;
+        math::Vec3 ozoneAbsorption{0.650e-6F, 1.881e-6F, 0.085e-6F};
+
+        // The color of the ground of the planet in sRGB, which shows under the horizon and gives light back to the air.
+        math::Color groundColor = math::Color::fromHex(0x959595FF);
+        float planetRadius = 6360000.0F;
+
+        // The height above the sea level at which the air ends.
+        float thickness = 100000.0F;
+
+        // The height of the sea level along the up axis of the world, before its origin moved.
+        double seaLevel = 0.0;
+
+        // Whether the air takes light from the sun and the moon on their way to the surfaces of the world, so a low sun shines red and a sun under the horizon not at all.
+        bool dimsLights = true;
+
+        friend bool operator==(const Atmosphere&, const Atmosphere&) = default;
     };
 
     // What a view whose camera clears to the environment shows behind its surfaces: the sky itself, blurred from 0, sharp, to 1, as blurred as the roughest reflection, with an intensity and a rotation of its own after the rotation of the sky, so a blurred background keeps a product apart from a sharp sky.
@@ -55,13 +84,14 @@ class Environment3D final {
         friend bool operator==(const Background&, const Background&) = default;
     };
 
-    // The options of an environment. The color, the texture, the faces and the procedural sky are the sources of the skies that read them, and the intensity scales the light of every source, in the units the exposure of a view takes, nits under a physical camera. The faces of a sky of faces, in the order +X, -X, +Y, -Y, +Z and -Z, are square flat textures of one size, each the view of a camera at the middle of the cube that looks along the axis of its face with a field of view of 90 degrees and its up along +Y for the faces of x and z, along -Z for +Y and along +Z for -Y. The rotation, a quaternion of length one, turns the sky as the views read it, so a direction of the sky without its rotation lies along the rotated direction in the world, and turns its ambient light and its reflections with it. The ambient color and the ground color are sRGB, the ambient harmonics are the nine spherical harmonics of the radiance of the ambient light in linear light, in the order of their bands and the units of the sky, and the ambient intensity and the reflection intensity scale the light that the sky gives the surfaces, apart from the background. The resolution is the side in pixels of the faces of the cube that the sky bakes into, a power of 2 from 16 to 2048.
+    // The options of an environment. The color, the texture, the faces, the gradient and the atmosphere are the sources of the skies that read them, and the intensity scales the light of every source, in the units the exposure of a view takes, nits under a physical camera. The sky of an atmosphere stands still in its world, so the rotations leave it as it is. The faces of a sky of faces, in the order +X, -X, +Y, -Y, +Z and -Z, are square flat textures of one size, each the view of a camera at the middle of the cube that looks along the axis of its face with a field of view of 90 degrees and its up along +Y for the faces of x and z, along -Z for +Y and along +Z for -Y. The rotation, a quaternion of length one, turns the sky as the views read it, so a direction of the sky without its rotation lies along the rotated direction in the world, and turns its ambient light and its reflections with it. The ambient color and the ground color are sRGB, the ambient harmonics are the nine spherical harmonics of the radiance of the ambient light in linear light, in the order of their bands and the units of the sky, and the ambient intensity and the reflection intensity scale the light that the sky gives the surfaces, apart from the background. The resolution is the side in pixels of the faces of the cube that the sky bakes into, a power of 2 from 16 to 2048.
     struct Options {
         Sky sky = Sky::Color;
         math::Color color = math::Color::fromHex(0x8C9AA8FF);
         graphics::Texture texture{};
         std::array<graphics::Texture, 6> faces{};
-        ProceduralSky procedural{};
+        Gradient gradient{};
+        Atmosphere atmosphere{};
         float intensity = 1.0F;
         math::Quat rotation = math::Quat::identity();
         Ambient ambient = Ambient::Sky;
@@ -79,7 +109,7 @@ class Environment3D final {
     // Throws `std::invalid_argument` with a sentence for options that `setOptions` refuses.
     [[nodiscard]] static Environment3D create(const Options& options);
 
-    // Takes new options, which the next frame bakes. Throws `std::invalid_argument` for a panorama without a flat texture, a cube without a cube texture, a sky of faces without six square flat textures of one size, a texture in another color space than linear or sRGB, an intensity or a blur that is not a finite number in its range, a rotation that is no quaternion of length one, a sun direction without a length, ambient harmonics that are not finite, or a resolution that is no power of 2 from 16 to 2048, with a sentence that names the option.
+    // Takes new options, which the next frame bakes. Throws `std::invalid_argument` for a panorama without a flat texture, a cube without a cube texture, a sky of faces without six square flat textures of one size, a texture in another color space than linear or sRGB, an intensity or a blur that is not a finite number in its range, a rotation that is no quaternion of length one, an atmosphere with numbers outside their ranges, ambient harmonics that are not finite, or a resolution that is no power of 2 from 16 to 2048, with a sentence that names the option.
     void setOptions(const Options& value);
     [[nodiscard]] const Options& getOptions() const noexcept;
 
@@ -90,6 +120,13 @@ class Environment3D final {
     // The sides in pixels of the faces of the cube of the sky that an environment takes.
     static constexpr int kMinResolution = 16;
     static constexpr int kMaxResolution = 2048;
+
+    // The smallest planet and the thinnest air that an atmosphere takes, in meters.
+    static constexpr float kMinPlanetRadius = 1000.0F;
+    static constexpr float kMinThickness = 100.0F;
+
+    // The strongest pull of the haze of an atmosphere along the way of the light, or against it below 0.
+    static constexpr float kMaxAnisotropy = 0.95F;
 
     // How far the length of a rotation may stray from one.
     static constexpr float kRotationTolerance = 1e-3F;
@@ -107,6 +144,7 @@ class Environment3D final {
     explicit Environment3D(std::shared_ptr<State> value) noexcept : state(std::move(value)) {}
 
     static void check(const Options& options);
+    static void checkAtmosphere(const Atmosphere& atmosphere);
     static void checkFaces(const std::array<graphics::Texture, 6>& faces);
 
     std::shared_ptr<State> state;
@@ -117,7 +155,7 @@ class Environment3D final {
 namespace haylen::core {
 
 template <> struct EnumNames<haylen::lighting3d::Environment3D::Sky> : EnumTable<haylen::lighting3d::Environment3D::Sky> {
-    static constexpr std::array<Entry, 7> kNames{{{"color", Value::Color}, {"panorama", Value::Panorama}, {"cube", Value::Cube}, {"faces", Value::Faces}, {"procedural", Value::Procedural}, {"studio", Value::Studio}, {"debug", Value::Debug}}};
+    static constexpr std::array<Entry, 8> kNames{{{"color", Value::Color}, {"panorama", Value::Panorama}, {"cube", Value::Cube}, {"faces", Value::Faces}, {"gradient", Value::Gradient}, {"atmosphere", Value::Atmosphere}, {"studio", Value::Studio}, {"debug", Value::Debug}}};
 };
 
 template <> struct EnumNames<haylen::lighting3d::Environment3D::Ambient> : EnumTable<haylen::lighting3d::Environment3D::Ambient> {

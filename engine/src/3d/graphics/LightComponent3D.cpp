@@ -47,6 +47,7 @@ void LightComponent3D::Settings::describe(core::TypeBuilder<Settings>& type) {
     type.nested<&Settings::light, &Light::shadowFilter>("shadowFilter", {.flags = saved});
     type.nested<&Settings::light, &Light::sourceRadius>("sourceRadius", {.flags = saved, .unit = "meters"});
     type.nested<&Settings::light, &Light::sourceAngle>("sourceAngle", {.flags = saved, .unit = "radians"});
+    type.nested<&Settings::light, &Light::skyBody>("skyBody", {.flags = saved});
     type.nested<&Settings::light, &Light::shadowBlur>("shadowBlur", {.flags = saved});
     type.nested<&Settings::light, &Light::shadowLeakReduction>("shadowLeakReduction", {.flags = saved});
     type.nested<&Settings::light, &Light::shadowIntensity>("shadowIntensity", {.flags = animated});

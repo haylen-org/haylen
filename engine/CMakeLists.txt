@@ -1696,6 +1696,8 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/Afterimage3D.cpp
     src/3d/graphics/AmbientOcclusion3D.cpp
     src/3d/graphics/Anchor3D.cpp
+    src/3d/graphics/AirOptics3D.cpp
+    src/3d/graphics/AirTables3D.cpp
     src/3d/graphics/AnchorProbes3D.cpp
     src/3d/graphics/AntialiasingMaterial3D.cpp
     src/3d/graphics/Antialiasings3DService.cpp
@@ -1895,6 +1897,8 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/ShadowVolume3D.cpp
     src/3d/graphics/ShieldHits3D.cpp
     src/3d/graphics/Smaa3D.cpp
+    src/3d/graphics/SkyBodies3D.cpp
+    src/3d/graphics/SkySight3D.cpp
     src/3d/graphics/SplatData3D.cpp
     src/3d/graphics/SplatDrawer3D.cpp
     src/3d/graphics/SplatKeys3D.cpp
@@ -2283,6 +2287,7 @@ if(HAYLEN_PLUGIN_GRAPHICS3D)
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/screenshadows3d.glsl")
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/sky3d.glsl")
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/environment3d.glsl")
+  haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/atmosphere3d.glsl")
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/anchor3d.glsl")
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/scenedepth3d.glsl")
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/debug3d.glsl")

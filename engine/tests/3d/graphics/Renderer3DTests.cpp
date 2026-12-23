@@ -1105,7 +1105,7 @@ TEST_F(Renderer3DTest, BakesTheEnvironmentOnceAndDrawsItsBackground) {
 
     // A sky of 16 pixels draws its six faces, filters the two levels of its reflection cube and integrates its harmonics before the pass of the view.
     refusal.clear();
-    const lighting3d::Environment3D environment = lighting3d::Environment3D::create({.sky = lighting3d::Environment3D::Sky::Procedural, .resolution = 16});
+    const lighting3d::Environment3D environment = lighting3d::Environment3D::create({.sky = lighting3d::Environment3D::Sky::Gradient, .resolution = 16});
     world->setEnvironment(environment);
     ASSERT_TRUE(fixture.frameUntil([this] { return getRenderer().getStats().views == 1; }));
     EXPECT_TRUE(refusal.empty());
@@ -3224,11 +3224,41 @@ TEST_F(Renderer3DTest, RunsTheEffectsOfACameraOnTheSurfacesOfItsGBuffer) {
     EXPECT_EQ(second->runs, 1);
 }
 
+// The sky of an atmosphere follows the light of its sun. A sun that moves bakes the sky again behind frames that stay complete, since the light of the sky before it goes on until the new one is read, and a sun under the horizon neither lights nor casts shadows, while the light that the app set stays as it is.
+TEST_F(Renderer3DTest, FollowsTheSunOfAnAtmosphereWithoutHoldingItsFramesBack) {
+    static_cast<void>(addAt({}, Material3D::create()));
+    lighting3d::Light3D sun{.intensity = 3.0F, .direction = {0.0F, -1.0F, 0.0F}, .castsShadows = true};
+    const LightInstance3D light = world->addLight(sun);
+    world->setEnvironment(lighting3d::Environment3D::create({.sky = lighting3d::Environment3D::Sky::Atmosphere, .resolution = 16}));
+    camera.clear = Camera3D::Clear::Environment;
+    renderWorldEachFrame();
+    fixture.frames(1);
+    EXPECT_FALSE(fixture.engine().isFrameComplete());
+    ASSERT_TRUE(fixture.frameUntil([this] { return !getRenderer().isBakingEnvironments(); }));
+    fixture.frames(1);
+    const std::size_t stillPasses = getGpu().getLastFrame().passes.size();
+    EXPECT_EQ(getRenderer().getStats().lights, 1U);
+
+    sun.direction = math::Vec3{1.0F, -1.0F, 0.0F}.getNormalized();
+    world->setLight(light, sun);
+    fixture.frames(1);
+    EXPECT_TRUE(fixture.engine().isFrameComplete());
+    EXPECT_GT(getGpu().getLastFrame().passes.size(), stillPasses + 6U);
+
+    sun.direction = math::Vec3{1.0F, 0.2F, 0.0F}.getNormalized();
+    world->setLight(light, sun);
+    fixture.frames(1);
+    EXPECT_EQ(getRenderer().getStats().lights, 0U);
+    EXPECT_EQ(getRenderer().getStats().shadowTiles, 0U);
+    EXPECT_EQ(world->getLight(light).intensity, 3.0F);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
 // A still view keeps its shadows and its sky on the GPU, so the first frame on the device that replaces a lost one draws both again, and a capture whose frame the lost device committed last goes on to its end, next to what the app made before the next frame.
 TEST_F(Renderer3DTest, DrawsTheShadowsTheSkyAndTheCaptureAgainAfterTheGpuIsLost) {
     static_cast<void>(addAt({}, Material3D::create()));
     static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Point, .intensity = 30.0F, .position = {0.0F, 2.0F, 0.0F}, .castsShadows = true}));
-    world->setEnvironment(lighting3d::Environment3D::create({.sky = lighting3d::Environment3D::Sky::Procedural, .resolution = 16}));
+    world->setEnvironment(lighting3d::Environment3D::create({.sky = lighting3d::Environment3D::Sky::Gradient, .resolution = 16}));
     renderWorldEachFrame();
     fixture.frames(1);
     const std::size_t firstPasses = getGpu().getLastFrame().passes.size();

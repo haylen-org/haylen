@@ -1,5 +1,6 @@
-// The sky queue of a 3D view, which draws behind its surfaces at the farthest depth, so only the pixels that no surface covers take it. The program `sky3d_image` shows the flat background image of the camera as light, fitted to the view, over the clear color, the program `sky3d_panorama` shows a panorama of the camera around the view, looking along the direction of each pixel into an equirectangular image of the whole turn or of the half turn in front, and the program `sky3d_environment` shows the background of the environment of the view, its sky blurred by the roughness levels of its reflection cube. The program `sky3d_depth` draws first in a view whose background has a depth, which it writes into the depth of the view with the background image, so the surfaces behind what the image shows hide behind it. Every program also compiles with `stereo` for a view of two eyes that a pass of two views draws at once, where each eye looks at the environment and the panorama through its own matrix and shows its own background image with its own depth, reading the half of its eye of a stereo image.
+// The sky queue of a 3D view, which draws behind its surfaces at the farthest depth, so only the pixels that no surface covers take it. The program `sky3d_image` shows the flat background image of the camera as light, fitted to the view, over the clear color, the program `sky3d_panorama` shows a panorama of the camera around the view, looking along the direction of each pixel into an equirectangular image of the whole turn or of the half turn in front, the program `sky3d_environment` shows the background of the environment of the view, its sky blurred by the roughness levels of its reflection cube, and the program `sky3d_bodies` shows the background of an environment whose sky holds the sun and the moon of the world, a gradient or an atmosphere. The program `sky3d_depth` draws first in a view whose background has a depth, which it writes into the depth of the view with the background image, so the surfaces behind what the image shows hide behind it. Every program also compiles with `stereo` for a view of two eyes that a pass of two views draws at once, where each eye looks at the environment and the panorama through its own matrix and shows its own background image with its own depth, reading the half of its eye of a stereo image.
 @include haylen/3d/tone3d.glsl
+@include haylen/3d/air3d.glsl
 
 @feature stereo HAYLEN_STEREO
 
@@ -289,6 +290,94 @@ void main() {
 }
 @end
 
+@fs sky3d_bodies_fs
+// The matrix, the place, the settings and the turn of `sky3d_environment_fs`, then the sky: 1 for the table of an atmosphere, whose sharp sky the view shows, and 0 for the cube, how far a direction that looks at the horizon climbs in each meter, the rows of the table, and how strongly the sky of a gradient glows around each body. For the sun and the moon: the direction toward the body with the angle from the middle of its disk to its edge, the light of its disk with the angle that the blur of the background spreads it over, and how the logarithm of the share of the light that the air lets through changes from the middle of the disk to its top, its slope and its bend, since a disk that stands low is redder at its bottom.
+layout(binding=0) uniform sky3d_bodies_params {
+    mat4 to_world;
+    vec4 place;
+    vec4 settings;
+    vec4 turn;
+    vec4 sky;
+    vec4 toward[2];
+    vec4 disk[2];
+    vec4 slope[2];
+    vec4 bend[2];
+};
+layout(binding=0) uniform textureCube environment_cube;
+layout(binding=0) uniform sampler environment_sampler;
+layout(binding=1) uniform texture2D sky_table;
+layout(binding=1) uniform sampler sky_table_sampler;
+
+#ifdef HAYLEN_STEREO
+in vec4 sky_near;
+#endif
+
+out vec4 frag_color;
+
+@include_block haylen_gamut3d
+@include_block haylen_media3d
+@include_block haylen_air3d
+
+// The light of a body in a direction. A sharp disk is a little darker toward its edge and holds all its light, and a blurred one spreads the same light over a wider lobe.
+vec3 body_light(int body, vec3 direction, float pixel) {
+    float edge = toward[body].w;
+    float angle = distance(direction, toward[body].xyz);
+    float spread = disk[body].w;
+    if (spread > 0.0) {
+        return disk[body].rgb * (0.5 * edge * edge / (spread * spread)) * exp(-0.5 * angle * angle / (spread * spread));
+    }
+    if (edge <= 0.0 || angle > edge + pixel) {
+        return vec3(0.0);
+    }
+
+    float across = min(angle / edge, 1.0);
+    float rounded = (0.4 + 0.6 * sqrt(1.0 - across * across)) / 0.8;
+    float up = clamp((direction.y - toward[body].y) / edge, -1.0, 1.0);
+    vec3 through = exp(up * (slope[body].rgb + up * bend[body].rgb));
+    return disk[body].rgb * through * rounded * (1.0 - smoothstep(edge - 0.5 * pixel, edge + 0.5 * pixel, angle));
+}
+
+void main() {
+#ifdef HAYLEN_STEREO
+    vec4 near = sky_near;
+#else
+    vec2 point = gl_FragCoord.xy * place.xy + place.zw;
+    vec4 near = to_world * vec4(point, 1.0, 1.0);
+#endif
+    vec3 direction = normalize(near.xyz / near.w);
+    float pixel = max(length(dFdx(direction)), length(dFdy(direction)));
+    vec3 light;
+    if (sky.x > 0.5) {
+        light = textureLod(sampler2D(sky_table, sky_table_sampler), haylen_air_sky_place(direction, sky.y, sky.z), 0.0).rgb;
+    } else {
+        vec3 turned = direction + 2.0 * cross(turn.xyz, cross(turn.xyz, direction) + turn.w * direction);
+        light = textureLod(samplerCube(environment_cube, environment_sampler), turned, settings.z).rgb;
+    }
+
+    light *= settings.x;
+    float above = smoothstep(sky.y - pixel, sky.y + pixel, direction.y);
+    vec3 glow = vec3(1.0);
+    vec3 disks = vec3(0.0);
+    for (int body = 0; body < 2; ++body) {
+        float facing = max(dot(direction, toward[body].xyz), 0.0);
+        float strongest = max(disk[body].r, max(disk[body].g, disk[body].b));
+        glow += strongest > 0.0 ? disk[body].rgb / strongest * (6.0 * pow(facing, 512.0) + 1.5 * pow(facing, 16.0)) * sky.w * above : vec3(0.0);
+        float width = max(pixel, disk[body].w);
+        disks += body_light(body, direction, pixel) * smoothstep(sky.y - width, sky.y + width, direction.y);
+    }
+
+    // The image of the view holds light up to 65504, which the disk of a sun in lux passes at the exposure of a dark scene, so it stays at the brightest light that the image holds.
+    light = min(light * glow + disks, vec3(65504.0));
+    if (settings.w > 0.5) {
+        light = haylen_fit_gamut(light, vec3(0.2126, 0.7152, 0.0722));
+    }
+    if (settings.y > 0.5) {
+        light = light / (1.0 + light);
+    }
+    frag_color = vec4(light, 1.0);
+}
+@end
+
 @fs sky3d_panorama_fs
 // The matrix and the place of `sky3d_environment_fs`, then the image as `sky3d_image_fs` takes it, whose rows hold the transform of the background alone, and the turn of the panorama: the cosine and the sine of its turn around the up axis, and 1 for a panorama of the half turn in front. A view of two eyes takes the image, the settings and the turn of each eye, and the image of the second eye.
 #ifdef HAYLEN_STEREO
@@ -382,8 +471,10 @@ void main() {
 @program sky3d_image sky3d_vs sky3d_image_fs
 @program sky3d_panorama sky3d_panorama_vs sky3d_panorama_fs
 @program sky3d_environment sky3d_environment_vs sky3d_environment_fs
+@program sky3d_bodies sky3d_environment_vs sky3d_bodies_fs
 @program sky3d_depth sky3d_vs sky3d_depth_fs
 @variants sky3d_image [stereo]
 @variants sky3d_panorama [stereo]
 @variants sky3d_environment [stereo]
+@variants sky3d_bodies [stereo]
 @variants sky3d_depth [stereo]

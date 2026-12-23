@@ -172,7 +172,7 @@ class GpuTraceScene3DTest : public test::Renderer3DFixture {
         bool followed = false;
         // clang-format off
         auto drawing = std::make_shared<test::DrawingScene>([&](core::Engine& running) {
-            scene.update(*world, false, ++frame);
+            scene.update(*world, world->getLights(), false, ++frame);
             if (followed || scene.getState() != TraceScene3D::State::Ready || !program.isReady(device)) {
                 return;
             }

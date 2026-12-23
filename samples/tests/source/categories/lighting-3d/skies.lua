@@ -1,4 +1,4 @@
--- Skies and ambient light: four balls from a mirror to matte plaster under one environment, whose sky the person picks, a procedural day, a sunset painted in high dynamic range, a studio, one color or the debug faces, and turns around the scene. The mirror shows the sky as it is, the rough metal shows it blurred, and the plaster shows the ambient light alone, which comes from the sky itself, from one color or from two colors, one above and one below. The day, the sunset and the studio come with a light of the world that shines from their brightest side and casts the shadows. The code card shows the environment with the values on screen.
+-- Skies and ambient light: four balls from a mirror to matte plaster under one environment, whose sky the person picks, the day of an atmosphere, a gradient of three colors, a sunset painted in high dynamic range, a studio, one color or the debug faces, and turns around the scene. The mirror shows the sky as it is, the rough metal shows it blurred, and the plaster shows the ambient light alone, which comes from the sky itself, from one color or from two colors, one above and one below. The day, the gradient, the sunset and the studio come with a light of the world that shines from their brightest side and casts the shadows, and that light is the sun that the day and the gradient show. The code card shows the environment with the values on screen.
 local assets = require('haylen.assets')
 local graphics3d = require('haylen.graphics3d')
 local haylen = require('haylen')
@@ -32,7 +32,8 @@ Skies.sunsetDirection = m.vec3(-math.sin(Skies.sunsetTurn) * math.cos(Skies.suns
 -- The skies of the stepper: the `sky` of the environment, its intensity, and the light of the world that shines from the brightest side of the sky, by the direction it travels along before the sky turns.
 Skies.dayDirection = m.vec3(0.5, -0.65, -0.57)
 Skies.skies = {
-    {id = 'procedural', text = 'Day', intensity = 2, sun = {direction = Skies.dayDirection, color = {r = 1, g = 0.96, b = 0.9, a = 1}, intensity = 4}},
+    {id = 'atmosphere', text = 'Day', intensity = 6, sun = {direction = Skies.dayDirection, color = {r = 1, g = 0.96, b = 0.9, a = 1}, intensity = 4}},
+    {id = 'gradient', text = 'Gradient', intensity = 2, sun = {direction = Skies.dayDirection, color = {r = 1, g = 0.96, b = 0.9, a = 1}, intensity = 4}},
     {id = 'panorama', text = 'Sunset', intensity = 2.2, sun = {direction = Skies.sunsetDirection, color = {r = 1, g = 0.62, b = 0.36, a = 1}, intensity = 3}},
     {id = 'studio', text = 'Studio', intensity = 2.5, sun = {direction = m.vec3(0, -0.85, -0.55), color = {r = 1, g = 1, b = 1, a = 1}, intensity = 1.5}},
     {id = 'color', text = 'One color', intensity = 2.2},
@@ -50,8 +51,8 @@ Skies.ambientColor = '#FF7FB8FF'
 Skies.belowColor = '#FFB0562E'
 
 Skies.code = [[
-local sky = lighting3d.newEnvironment({sky = 'procedural', intensity = 2})
-sky.procedural = {sunDirection = m.vec3(0.5, -0.65, -0.57)}
+local sky = lighting3d.newEnvironment({sky = 'atmosphere', intensity = 6})
+sun.direction = m.vec3(0.5, -0.65, -0.57)
 sky.ambient = 'sky'
 world.environment = sky
 camera.clear = 'environment']]
@@ -70,7 +71,6 @@ function Skies:enter()
     self.environment = lighting3d.newEnvironment({
         texture = assets.texture('lighting-3d/sunset.hdr', {filter = 'linear'}),
         color = Skies.color,
-        procedural = {sunDirection = Skies.dayDirection},
         ambientColor = Skies.ambientColor,
         groundColor = Skies.belowColor,
     })
@@ -87,11 +87,11 @@ function Skies:enter()
 
     self.turn = 0
     self.blur = 0
-    self:pickSky('procedural')
+    self:pickSky('atmosphere')
     self:frame({
         hint = 'Every ball takes the light of the same sky: the mirror shows it sharp, the rough metal blurs it and the plaster adds it all up. Take the ambient light from one color and the plaster turns to that color, while the mirror keeps showing the sky. Under one color no side of the sky is brighter, so nothing casts a shadow and only the foot of each ball darkens.',
         controls = {
-            ui.formField{label = 'Sky', ui.stepper{id = 'sky', items = Skies.skies, selected = 'procedural', wrap = true, onChange = function(event) self:pickSky(event.value) end}},
+            ui.formField{label = 'Sky', ui.stepper{id = 'sky', items = Skies.skies, selected = 'atmosphere', wrap = true, onChange = function(event) self:pickSky(event.value) end}},
             ui.formField{label = 'Turn of the sky in degrees', ui.slider{id = 'turn', min = 0, max = 360, step = 5, value = 0, showValue = true, decimals = 0, onChange = function(event)
                 self.turn = event.value
                 self:turnSky()
@@ -150,8 +150,9 @@ end
 function Skies:showCode()
     local sky = self.environment
     local lines = {string.format("local sky = lighting3d.newEnvironment({sky = '%s', intensity = %.1f})", sky.sky, sky.intensity)}
-    if sky.sky == 'procedural' then
-        lines[#lines + 1] = string.format('sky.procedural = {sunDirection = m.vec3(%.2f, %.2f, %.2f)}', Skies.dayDirection.x, Skies.dayDirection.y, Skies.dayDirection.z)
+    if sky.sky == 'atmosphere' or sky.sky == 'gradient' then
+        local direction = self.sun.direction
+        lines[#lines + 1] = string.format('sun.direction = m.vec3(%.2f, %.2f, %.2f)', direction.x, direction.y, direction.z)
     elseif sky.sky == 'panorama' then
         lines[1] = string.format("local sunset = assets.texture('lighting-3d/sunset.hdr', {filter = 'linear'})\nlocal sky = lighting3d.newEnvironment({sky = 'panorama', texture = sunset, intensity = %.1f})", sky.intensity)
     elseif sky.sky == 'color' then
