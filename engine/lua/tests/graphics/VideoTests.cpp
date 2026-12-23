@@ -1,5 +1,7 @@
 #include <gtest/gtest.h>
 
+#include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <set>
 #include <stdexcept>
@@ -16,6 +18,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/graphics/Video.hpp"
 #include "haylen/graphics/VideoPlugin.hpp"
+#include "haylen/io/PackageReader.hpp"
 #include "runtime/headless/Device.hpp"
 #include "support/FakeVideoDecoder.hpp"
 #include "support/LuaFixture.hpp"
@@ -49,7 +52,7 @@ class VideoTest : public ::testing::Test {
 
     // Loads the intro with the options and waits until it is ready.
     void loadIntro(const std::string& options = "{}") {
-        fixture.runLua("intro = video.load('videos/intro.mp4', " + options + ") intro:on('ready', function() events[#events + 1] = 'ready' end) intro:on('complete', function() events[#events + 1] = 'ended' end)");
+        fixture.runLua("intro = video.load('videos/intro.mp4', " + options + ") intro:on('ready', function() events[#events + 1] = 'ready' end) intro:on('complete', function() events[#events + 1] = 'complete' end)");
         ASSERT_TRUE(fixture.frameUntil([this] { return fixture.lua("return intro.state") != "loading"; }));
     }
 
@@ -323,6 +326,31 @@ TEST_F(VideoTest, PlaysTheFileOfAnAssetAndFailsAFileThatDoesNotLoad) {
     ASSERT_TRUE(fixture.frameUntil([this] { return fixture.lua("return clip.state .. ' ' .. #events") == "ready 1"; }));
     EXPECT_NE(fixture.lua("return events[1]").find("nil The package file"), std::string::npos);
     EXPECT_NE(fixture.lua("return events[1]").find("content/videos/missing.mp4\" was not found."), std::string::npos);
+}
+
+// A video made from bytes plays the bytes that the app held, under the name of a file of the package that holds others.
+TEST_F(VideoTest, PlaysTheBytesThatTheAppHoldsInPlaceOfTheFileOfTheirName) {
+    std::string read;
+    // clang-format off
+    fixture.device().setVideoOpener([log = log, &read](std::shared_ptr<haylen::io::PackageReader> file, std::string_view) -> std::unique_ptr<haylen::platform::NativeVideoDecoder> {
+        std::vector<std::uint8_t> bytes(static_cast<std::size_t>(file->getSize()));
+        file->readExactly(0, bytes);
+        {
+            const std::scoped_lock lock(log->mutex);
+            read.assign(bytes.begin(), bytes.end());
+        }
+        return std::make_unique<test::FakeVideoDecoder>(test::FakeVideoDecoder::Settings{}, log);
+    });
+    fixture.runLua(R"(
+        assets = require('haylen.assets')
+        clip = video.load(assets.decode('videos/intro.mp4', 'a downloaded video'), {autoplay = true})
+        clip:on('complete', function() events[#events + 1] = 'complete' end)
+    )");
+    // clang-format on
+    ASSERT_TRUE(fixture.frameUntil([this] { return fixture.lua("return #events") == "1"; }));
+    EXPECT_EQ(fixture.lua("return clip.width .. ' ' .. clip.file.path .. ' ' .. assets.cachedCount()"), "4 videos/intro.mp4 0");
+    const std::scoped_lock lock(log->mutex);
+    EXPECT_EQ(read, "a downloaded video");
 }
 
 TEST_F(VideoTest, ResolvesAnAsynchronousLoadOnceReadyAndEndsWithItsOwner) {
