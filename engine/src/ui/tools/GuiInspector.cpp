@@ -230,7 +230,10 @@ bool GuiInspector::isBefore(const Drawn* first, const Drawn* second) noexcept {
 
 // A node of the record is the node that drew there only while it last drew in that frame, so a node made since then at the place of one that left finds nothing.
 const GuiInspector::Drawn* GuiInspector::findDrawn(std::span<const Drawn* const> records, const Component& node) noexcept {
-    const Drawn wanted{.node = &node, .frame = node.getDrawnFrame()};
+    Drawn wanted;
+    wanted.node = &node;
+    wanted.frame = node.getDrawnFrame();
+
     const auto found = std::ranges::lower_bound(records, &wanted, isBefore);
     if (found == records.end() || (*found)->node != &node || (*found)->frame != wanted.frame) {
         return nullptr;
