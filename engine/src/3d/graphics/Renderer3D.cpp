@@ -355,7 +355,7 @@ struct Renderer3D::State {
         std::optional<std::uint8_t> stencilReference{};
     };
 
-    // The vertex buffer of the copies of a batched instance, one record for each copy, with the identity of the instance it holds, the revision of its batch, the room it has for copies, the world matrix that each record holds, which becomes the matrix of the frame before when the copy moves, a copy of the records it holds, which leave out the hidden copies, the tints of the copies, and the first texel of the attributes that those records count from.
+    // The vertex buffer of the copies of a batched instance, one record for each copy, with the identity of the instance it holds, the revision of its batch, the room it has for copies, the world matrix that each record holds, which becomes the matrix of the frame before when the copy moves, a copy of the records it holds, which leave out the hidden copies, the tints of the copies, the first texel of the attributes that those records count from, and whether a compute program writes the buffer, which the app then keeps.
     struct BatchBuffer {
         graphics::Buffer buffer;
         std::uint64_t identity = 0;
@@ -364,6 +364,7 @@ struct Renderer3D::State {
         std::vector<InstanceRecord3D> records{};
         LinearTints3D tints{};
         float firstAttribute = 0.0F;
+        bool written = false;
     };
 
     // The record of an instance with the shell that it draws, from 0 for the skin to 1 for the outermost, as the portable tier reads the shells of a draw.
@@ -1410,7 +1411,7 @@ struct Renderer3D::State {
     // The sides of the images of the luminance of a view, each 4 times smaller than the one before.
     static constexpr std::array<int, 4> kLuminanceSides{64, 16, 4, 1};
 
-    static_assert(sizeof(InstanceRecord3D) == kInstanceRecordSize);
+    static_assert(sizeof(InstanceRecord3D) == kInstanceRecordSize && WrittenCopies3D::kRecordSize == kInstanceRecordSize);
     static_assert(sizeof(ShellRecord) == kInstanceRecordSize + sizeof(float));
     static_assert(sizeof(LightsBlock) == kLightsBlockSize);
     static_assert(sizeof(LightRecord) == kLightRecordSize);
@@ -7029,6 +7030,16 @@ bool Renderer3D::State::writeBatch(WorldBuffer& buffer, const RenderWorld3D::Ins
         }
 
         return false;
+    }
+
+    if (batch.written) {
+        kept = {.buffer = batch.written->records, .written = true};
+        reserveIndices(batch.written->count);
+        return false;
+    }
+
+    if (kept.written) {
+        kept = {};
     }
 
     const std::uint64_t identity = getIdentity(instances, place);

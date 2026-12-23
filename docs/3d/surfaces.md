@@ -629,6 +629,58 @@ void placeLamps(haylen::graphics3d::RenderWorld3D& world, haylen::graphics3d::Me
 }
 ```
 
+### Batches written by compute programs
+
+A batch that moves on the GPU takes its copies from a buffer that a [compute program](../graphics/shaders.md#compute-programs) writes, so no number of them ever passes through the CPU. The library `haylen/3d/copies3d.glsl` holds the block `haylen_copies3d`, which writes the records: `haylen_write_copy(number, model, previous, tint, custom_data, identity)` writes one copy with its matrix in the world, its matrix in the frame before, which the motion vectors of the view read, its tint in linear light, its custom data and a number above 0 and at most 1 that tells it from the copies around it, and `haylen_clear_copy(number)` writes a record that draws nothing. The program names the binding of the buffer in `HAYLEN_COPIES_BINDING`.
+
+```glsl
+@include haylen/3d/copies3d.glsl
+
+@cs ring_cs
+#define HAYLEN_COPIES_BINDING 0
+@include_block haylen_copies3d
+layout(local_size_x=64) in;
+
+layout(binding=0) uniform ring_params {
+    vec4 ring_time;
+};
+
+mat4 place(float number, float time) {
+    float angle = number * 0.0063 + time;
+    mat4 model = mat4(0.05);
+    model[3] = vec4(cos(angle) * 5.0, sin(angle * 9.0), sin(angle) * 5.0, 1.0);
+    return model;
+}
+
+void main() {
+    uint copy = gl_GlobalInvocationID.x;
+    haylen_write_copy(copy, place(float(copy), ring_time.x), place(float(copy), ring_time.y), vec4(1.0), vec4(0.0), 0.5);
+}
+@end
+
+@program ring ring_cs
+```
+
+The app dispatches the program in each frame and hands the buffer to the batch, with the count of its records and a box in the world that holds every copy. A record holds a place in the world, so the transform of the instance moves nothing. The copies take the materials, the shadows and the culling of any batch, while rays, picks and frustum queries pass through them. A batch of records draws up to 16777216 copies.
+
+```lua
+local graphics = require('haylen.graphics')
+local m = require('haylen.math')
+
+local kCopies = 64 * 1024
+self.program = graphics.newComputeProgram(assets.shader('shaders/ring.shader'), 'ring')
+self.params = graphics.newBuffer(16, {usage = {'uniform'}, update = 'dynamic'})
+self.records = graphics.newBuffer(144 * kCopies, {usage = {'storage', 'vertex'}, update = 'dynamic'})
+
+function Ring.update(self, dt)
+    local before = self.time
+    self.time = before + dt
+    self.params:write(0, string.pack('<ffff', self.time, before, 0, 0))
+    graphics.dispatch(self.program, {groups = {kCopies // 64}, bindings = {ring_params = self.params, haylen_copies = self.records}})
+    self.world:setBatch(self.beads, self.records, {count = kCopies, bounds = m.box3d(m.vec3(-6, -2, -6), m.vec3(6, 2, 6))})
+end
+```
+
 ## Surfaces of the engine
 
 The function `graphics3d.surfaceShader(name)` returns a surface shader of the engine, which a material takes like any other. Each one comes with its helpers, which write its uniforms from the types of the engine.

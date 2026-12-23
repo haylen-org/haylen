@@ -22,6 +22,7 @@
 #include "haylen/3d/graphics/OccluderInstance3D.hpp"
 #include "haylen/3d/graphics/OccluderMesh3D.hpp"
 #include "haylen/3d/graphics/Splats3D.hpp"
+#include "haylen/3d/graphics/WrittenCopies3D.hpp"
 #include "haylen/3d/lighting/Environment3D.hpp"
 #include "haylen/3d/lighting/Light3D.hpp"
 #include "haylen/3d/lighting/LightProfile3D.hpp"
@@ -218,9 +219,10 @@ class RenderWorld3D final {
         float distance = 0.0F;
     };
 
-    // The batch of an instance: its copies, the sphere around the copies that draw in the space of the instance, the longest axis that a matrix of one of them scales, by which the sphere grows as the palette and the morph weights of the instance move its mesh, how many copies draw and how many of those a matrix mirrors, the revision of the copies, which grows with every change, and whether the instance is batched, which draws nothing while no copy draws.
+    // The batch of an instance: its copies, the sphere around the copies that draw in the space of the instance, the longest axis that a matrix of one of them scales, by which the sphere grows as the palette and the morph weights of the instance move its mesh, how many copies draw and how many of those a matrix mirrors, the revision of the copies, which grows with every change, whether the instance is batched, which draws nothing while no copy draws, and the copies that a compute program writes, whose box in the world the sphere then holds.
     struct Batch {
         Copies3D copies{};
+        std::optional<WrittenCopies3D> written{};
         math::Sphere3D bounds{};
         float scale = 0.0F;
         std::uint32_t shown = 0;
@@ -295,7 +297,7 @@ class RenderWorld3D final {
         [[nodiscard]] std::uint32_t getCopyCount(std::size_t place, bool mirrored) const noexcept {
             const Batch& batch = batches[place];
             const std::uint32_t count = batch.batched ? batch.shown : 1U;
-            const std::uint32_t turned = isMirrored(place) ? count - batch.mirrored : batch.mirrored;
+            const std::uint32_t turned = isMirrored(place) && !batch.written ? count - batch.mirrored : batch.mirrored;
             return mirrored ? turned : count - turned;
         }
     };
@@ -509,6 +511,9 @@ class RenderWorld3D final {
 
     // Draws the copies that floats hold, as `Copies3D::read` reads them.
     void setBatch(MeshInstance3D instance, std::span<const float> matrices, const Copies3D::Floats& floats = {});
+
+    // Draws the copies that a compute program writes, with the materials, the tier of effects and the shadows of any batch, while rays, frustums and picks pass through them, since the CPU never sees them. The world draws the records as they are when a view draws, and a call for each frame that writes them tells the shadows and the effects that they moved. Throws `std::invalid_argument` as `WrittenCopies3D::check` does and as the other forms do.
+    void setBatch(MeshInstance3D instance, const WrittenCopies3D& copies);
 
     // Draws the instance once again at its own transform.
     void clearBatch(MeshInstance3D instance);

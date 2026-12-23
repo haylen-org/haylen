@@ -523,6 +523,20 @@ int RenderWorld3DBinding::writeTransforms(lua_State* L) {
 int RenderWorld3DBinding::setBatch(lua_State* L) {
     RenderWorld3D& world = checkWorld(L, 1);
     const MeshInstance3D instance = checkOwn<MeshInstance3D>(L, 1, 2);
+    if (const haylen::graphics::Buffer* records = lua::Userdata::test<haylen::graphics::Buffer>(L, 3)) {
+        const lua::Options fields(L, 4, {kWrittenFields});
+        std::optional<std::size_t> count;
+        std::optional<haylen::math::Box3D> bounds;
+        fields.read("count", count);
+        fields.read("bounds", bounds);
+        if (!count || !bounds) {
+            throw std::invalid_argument("The written copies of a batch need a \"count\" and the \"bounds\" that hold them.");
+        }
+
+        world.setBatch(instance, {.records = *records, .count = *count, .bounds = *bounds});
+        return 0;
+    }
+
     const std::span<const float> copies = lua::Userdata::check<haylen::core::FloatBuffer>(L, 3).getValues();
     world.setBatch(instance, copies, readCopyFloats(L, 4));
     return 0;

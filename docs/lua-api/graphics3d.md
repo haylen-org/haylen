@@ -4150,6 +4150,25 @@ world:setBatch(rocks, copies, {tints = tints, visible = visible})
 print(rocks.batchSize) -- 3
 ```
 
+### world:setBatch(instance, records, options)
+
+Draws the copies that a [compute program](graphics.md#computeprogram) writes, so a batch of a million copies moves without a number of them in Lua, as the [surface shaders guide](../3d/surfaces.md#batches-written-by-compute-programs) explains. The [`Buffer`](graphics.md#buffer) `records` has the usages `storage` and `vertex` and 144 bytes for each copy, which the block `haylen_copies3d` of the shader library writes. Each record holds the place of its copy in the world, so the `transform` of the instance moves nothing. Call it in each frame that writes the records, since the call tells the shadows and the effects of the view that the copies moved. Rays, picks and frustum queries pass through the copies, which only the GPU knows.
+
+| Option | Type | Meaning |
+| --- | --- | --- |
+| `count` | integer | How many records draw from the first one on, at most 16777216. A record of zeros draws nothing, so the count may be an upper bound. |
+| `bounds` | `Box3D` | The box in the world that holds every copy, by which a view leaves the batch out. |
+
+Options without one of the two raise `The written copies of a batch need a "count" and the "bounds" that hold them.`, a buffer of other usages raises `The records of the copies of a batch need a buffer of the usages "storage" and "vertex", which a compute program writes and the batch draws.`, a count beyond the buffer raises `The records of <count> copies take <size> bytes, and their buffer holds <size>.`, more copies than a batch draws raise `A batch of written copies draws at most 16777216 copies, not <count>.`, and a box whose corners are not finite or out of order raises `The box of the written copies of a batch needs finite corners, the lowest first.`
+
+```lua
+local graphics = require('haylen.graphics')
+local m = require('haylen.math')
+
+local records = graphics.newBuffer(144 * 100000, {usage = {'storage', 'vertex'}, update = 'dynamic'})
+world:setBatch(sparks, records, {count = 100000, bounds = m.box3d(m.vec3(-20, 0, -20), m.vec3(20, 10, 20))})
+```
+
 ### world:clearBatch(instance)
 
 Draws the instance once again at its own transform.
@@ -6650,6 +6669,11 @@ Returns the value of a uniform of the shader, zero until it is set, or the textu
 | `The scale of placed mesh instances must be a finite number above 0.` | Raised by `world:writeTransforms`, as its section explains. |
 | `A batch takes 16 floats for each copy, and <count> floats are no whole number of copies.` | Raised by `world:setBatch` and `graphics3d.setBatch`, as their sections explain. |
 | `A batch holds at most 65536 copies, not <count>.` | Raised by `world:setBatch` and `graphics3d.setBatch`, as their sections explain. |
+| `The written copies of a batch need a "count" and the "bounds" that hold them.` | Raised by `world:setBatch` with the records of a compute program, as its section explains. |
+| `The records of the copies of a batch need a buffer of the usages "storage" and "vertex", which a compute program writes and the batch draws.` | Raised by `world:setBatch` with the records of a compute program, as its section explains. |
+| `The records of <count> copies take <size> bytes, and their buffer holds <size>.` | Raised by `world:setBatch` with the records of a compute program, as its section explains. |
+| `A batch of written copies draws at most 16777216 copies, not <count>.` | Raised by `world:setBatch` with the records of a compute program, as its section explains. |
+| `The box of the written copies of a batch needs finite corners, the lowest first.` | Raised by `world:setBatch` with the records of a compute program, as its section explains. |
 | `A batch takes 4 floats of <list> for each copy or none, <count> floats against <count> copies.` | Raised by `world:setBatch` and `graphics3d.setBatch` for the lists `tints` and `customData`, as their sections explain. |
 | `A batch takes the visibility of every copy or of none, <count> against <count> copies.` | Raised by `world:setBatch` and `graphics3d.setBatch`, as their sections explain. |
 | `An attribute of a copy takes 4 floats, and <count> floats are no whole number of attributes.` | Raised by `world:setBatch` and `graphics3d.setBatch`, as their sections explain. |

@@ -1027,6 +1027,7 @@ void RenderWorld3D::setBatch(MeshInstance3D instance, const Copies3D& copies) {
     checkBatchable(place);
     copies.check();
     batches[place].copies = copies;
+    batches[place].written.reset();
     placeBatch(place);
 }
 
@@ -1039,6 +1040,17 @@ void RenderWorld3D::setBatch(MeshInstance3D instance, std::span<const float> mat
     const std::uint32_t place = placeOf(instance);
     checkBatchable(place);
     batches[place].copies.read(matrices, floats);
+    batches[place].written.reset();
+    placeBatch(place);
+}
+
+void RenderWorld3D::setBatch(MeshInstance3D instance, const WrittenCopies3D& copies) {
+    checkThread();
+    const std::uint32_t place = placeOf(instance);
+    checkBatchable(place);
+    copies.check();
+    batches[place].copies.clear();
+    batches[place].written = copies;
     placeBatch(place);
 }
 
@@ -1054,6 +1066,7 @@ void RenderWorld3D::clearBatch(MeshInstance3D instance) {
     const std::uint32_t place = placeOf(instance);
     Batch& batch = batches[place];
     batch.copies.clear();
+    batch.written.reset();
     batch.batched = false;
     ++batch.revision;
     if (attributed.entryOfPlace[place] != Places::kAbsent) {
@@ -1421,7 +1434,7 @@ void RenderWorld3D::placeTransform(std::uint32_t place, const math::Mat4& value)
 
 // The sphere of an instance follows its mesh, its copies and its transform, and the one of its group follows it.
 void RenderWorld3D::placeInstance(std::uint32_t place) noexcept {
-    bounds[place] = placeBounds(getLocalBounds(place), transforms[place]);
+    bounds[place] = batches[place].written ? batches[place].bounds : placeBounds(getLocalBounds(place), transforms[place]);
     lodGroups.move(instanceSlots.slotOfPlace[place]);
 }
 
@@ -1658,6 +1671,12 @@ void RenderWorld3D::placeBatch(std::uint32_t place) {
         }
 
         batch.bounds = {.center = center, .radius = radius};
+    }
+
+    if (batch.written) {
+        batch.scale = 1.0F;
+        batch.shown = static_cast<std::uint32_t>(batch.written->count);
+        batch.bounds = {.center = batch.written->bounds.getCenter(), .radius = batch.written->bounds.getHalfExtents().getLength()};
     }
 
     if (!batch.copies.attributes.empty() || attributed.entryOfPlace[place] != Places::kAbsent) {

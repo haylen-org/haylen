@@ -1165,6 +1165,26 @@ TEST_F(Renderer3DTest, KeepsTheMatrixOfTheFrameBeforeOfABatchThatMovesInEveryFra
     EXPECT_EQ(getRecordFloats(3, 23), std::vector<float>(3, 3.0F));
 }
 
+// A compute program writes the copies, so the batch draws the count it names from the buffer of the app in one draw, inside the box it names, and the CPU writes no record.
+TEST_F(Renderer3DTest, DrawsTheCopiesThatAComputeProgramWrites) {
+    const MeshInstance3D swarm = addAt({40.0F, 0.0F, 0.0F}, Material3D::create());
+    const graphics::Buffer records = fixture.engine().getGraphics().createBuffer(5000 * WrittenCopies3D::kRecordSize, {.usage = {.vertex = true, .storage = true}, .update = graphics::Buffer::Update::Dynamic});
+    world->setBatch(swarm, {.records = records, .count = 5000, .bounds = {{-1.0F, -1.0F, -1.0F}, {1.0F, 1.0F, 1.0F}}});
+    renderWorldEachFrame();
+    fixture.frames(1);
+    EXPECT_EQ(getRenderer().getStats().instances, 5000U);
+
+    world->setBatch(swarm, {.records = records, .count = 5000, .bounds = {{399.0F, -1.0F, -1.0F}, {401.0F, 1.0F, 1.0F}}});
+    fixture.frames(1);
+    EXPECT_EQ(getRenderer().getStats().instances, 0U);
+
+    EXPECT_THROW(world->setBatch(swarm, {.records = records, .count = 5001, .bounds = {{-1.0F, -1.0F, -1.0F}, {1.0F, 1.0F, 1.0F}}}), std::invalid_argument);
+    world->clearBatch(swarm);
+    world->setTransform(swarm, math::Mat4::identity());
+    fixture.frames(1);
+    EXPECT_EQ(getRenderer().getStats().instances, 1U);
+}
+
 // A view takes the lights that reach what it sees, at most its limit, and counts those it cuts, while a light out of sight or hidden is no light of the view.
 TEST_F(Renderer3DTest, TakesTheLightsThatReachTheViewUpToItsLimit) {
     static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
