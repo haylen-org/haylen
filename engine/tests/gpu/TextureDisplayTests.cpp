@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -12,6 +13,7 @@
 #include "gpu/support/Renderer3DFixture.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
+#include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/3d/lighting/Light3D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/graphics/Device.hpp"
@@ -55,7 +57,7 @@ TEST_P(GpuTextureDisplayTest, ShowsTheTexelsWithTheirChannelsAndRange) {
     }
 }
 
-// The depths of the shadow map of a spot light show the surface that casts the shadow in front of the empty map around it, on every device that draws shadows.
+// The depths of the shadow map of a spot light show the surface that casts the shadow in front of the empty map around it, on every device that draws shadows. The near plane of the light stands at a thousandth of its range, so the surface at 4 of its 10 meters lies 0.0015 from the depth of the empty map, and a range of 0.003 from that depth shows it as the middle gray. Only the tile of the light is cleared, so the rest of the map holds anything.
 TEST_P(GpuTextureDisplayTest, ShowsTheDepthsOfAShadowMap) {
     if (!castsShadows()) {
         GTEST_SKIP() << kNoShadows;
@@ -70,18 +72,22 @@ TEST_P(GpuTextureDisplayTest, ShowsTheDepthsOfAShadowMap) {
     const auto atlas = std::ranges::find(living, std::string_view("3D shadow maps"), &graphics::Texture::getLabel);
     ASSERT_NE(atlas, living.end());
 
-    const graphics::Image picture = readPicture(*atlas, 256, {});
-    float darkest = 1.0F;
-    float brightest = 0.0F;
+    const bool reversed = fixture->engine().getService<graphics3d::Renderer3D>().getDepthConvention().reversedDepth;
+    const graphics::TextureDisplay display = reversed ? graphics::TextureDisplay{.low = 0.0F, .high = 0.003F} : graphics::TextureDisplay{.low = 0.997F, .high = 1.0F};
+    const graphics::Image picture = readPicture(*atlas, 1024, display);
+    const float empty = reversed ? 0.0F : 1.0F;
+    int emptyPixels = 0;
+    int surfacePixels = 0;
     for (int y = 0; y < picture.getHeight(); ++y) {
         for (int x = 0; x < picture.getWidth(); ++x) {
             const math::Color color = picture.getPixel(x, y);
             EXPECT_EQ(color.r, color.g);
-            darkest = std::min(darkest, color.r);
-            brightest = std::max(brightest, color.r);
+            emptyPixels += std::abs(color.r - empty) < 0.02F ? 1 : 0;
+            surfacePixels += std::abs(color.r - 0.5F) < 0.02F ? 1 : 0;
         }
     }
-    EXPECT_GT(brightest - darkest, 2.0F / 255.0F);
+    EXPECT_GT(emptyPixels, 0);
+    EXPECT_GT(surfacePixels, 0);
 }
 
 INSTANTIATE_TEST_SUITE_P(Devices, GpuTextureDisplayTest, ::testing::ValuesIn(test::GpuFixture::getTestedApis()), test::GpuFixture::nameApi);
