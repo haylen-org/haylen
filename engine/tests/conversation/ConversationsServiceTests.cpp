@@ -88,8 +88,10 @@ TEST_F(ConversationsServiceTest, WalksThroughAConversationWithItsLinesChoicesVar
     ASSERT_EQ(line.tags.size(), 1U);
     EXPECT_EQ(core::ContractValues::fromC(line.tags[0]), "happy");
 
+    // The last line stays while its choices show.
+    EXPECT_EQ(choicesOf(walk), "");
     conversations.advance(walk);
-    EXPECT_EQ(conversations.getLine(walk).text, "");
+    EXPECT_EQ(conversations.getLine(walk).text, "smith.hello");
     EXPECT_EQ(choicesOf(walk), "choice.buy,choice.leave");
     EXPECT_EQ(commandsOf(walk), "wave left");
     EXPECT_EQ(commandsOf(walk), "");

@@ -304,6 +304,8 @@ TEST_F(StateGraphPlayerTest, FollowsAReplacedGraphFromTheStateItPlays) {
     player.setBoolean("moving", true);
     player.update(0.1F);
     target->advance(0.5F);
+    EXPECT_EQ(changes, (std::vector<std::string>{"idle>walk"}));
+    changes.clear();
     const std::size_t plays = target->plays.size();
 
     // The state of the same path keeps its clip and its time, and a parameter of the same name and kind keeps its value.

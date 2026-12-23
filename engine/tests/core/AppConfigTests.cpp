@@ -391,7 +391,7 @@ TEST_F(AppConfigTest, ReadsThePluginsOfTheApp) {
         static_cast<void>(AppConfig::fromPackage(package));
         FAIL() << "A folder package lacks a referenced plugin.";
     } catch (const std::invalid_argument& error) {
-        EXPECT_STREQ(error.what(), "The plugin \"camera\" in \"haylen.json\" comes from a \"path\" or a \"git\" repository, so the package has no \"plugins/camera/plugin.json\". Run the app with \"haylen app run\", which places every plugin in the package wherever it comes from.");
+        EXPECT_STREQ(error.what(), "The plugin \"camera\" in \"haylen.json\" comes from a \"path\", a \"git\" repository or an \"archive\", so the package has no \"plugins/camera/plugin.json\". Run the app with \"haylen app run\", which places every plugin in the package wherever it comes from.");
     }
 
     package.setFile("plugins/camera/plugin.json", test::TestFiles::bytes(R"({"contract": 1, "id": "camera", "version": "1.0.0", "platforms": ["ios"]})"));

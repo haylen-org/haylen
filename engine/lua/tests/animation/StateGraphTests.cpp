@@ -124,7 +124,7 @@ TEST_F(StateGraphTest, PlaysOnEveryKindOfAnimationObject) {
         local animation = require('haylen.animation')
         local animation2d = require('haylen.animation2d')
         local assets = require('haylen.assets')
-        local graph = animation.newStateGraph({parameters = {lifting = false}, states = {wave = {clip = 'wave'}, lift = {clip = 'lift'}}, transitions = {{from = 'wave', to = 'lift', when = 'lifting', fade = 0.25}}})
+        local graph = animation.newStateGraph({initial = 'wave', parameters = {lifting = false}, states = {wave = {clip = 'wave'}, lift = {clip = 'lift'}}, transitions = {{from = 'wave', to = 'lift', when = 'lifting', fade = 0.25}}})
         local world = require('haylen.nodes').newWorld()
         local hero = require('haylen.nodes2d').tree(world):add({name = 'Hero'})
         local animator = animation2d.animator(hero:addComponent('animator2d'))
@@ -175,6 +175,8 @@ TEST_F(StateGraphTest, ReloadsAChangedFileIntoThePlayersOfItsGraph) {
         player:update(0.1)
     )");
     // clang-format on
+    EXPECT_EQ(fixture.lua("return table.concat(changes, ', ')"), "idle>run");
+    fixture.runLua("changes = {}");
     haylen::assets::Manager& assets = fixture.engine().getAssets();
 
     // The state that plays stays with the clip that the file names now, and the speed keeps its value.

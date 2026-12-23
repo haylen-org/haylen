@@ -203,7 +203,7 @@ TEST_F(ExpressionTest, CallsFunctionsWithTheValuesOfTheirArguments) {
     // clang-format on
     EXPECT_EQ(Expression::parse("inventory.count('lamp') + 1").evaluate(lookup, call), 3);
     EXPECT_EQ(Expression::parse("count() + count(1, (2), gold - 1, count(gold))").evaluate(lookup, call), 4);
-    EXPECT_TRUE(Expression::parse("not inventory.count('rope') and gold > 10").test(lookup, call));
+    EXPECT_TRUE(Expression::parse("not (inventory.count('rope') > 0) and gold > 10").test(lookup, call));
     EXPECT_THROW(static_cast<void>(Expression::parse("missing(1)").evaluate(lookup, noCall)), std::logic_error);
     EXPECT_THROW(static_cast<void>(Expression::parse("(1, 2)")), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(Expression::parse("count(1,)")), std::invalid_argument);
@@ -214,7 +214,7 @@ TEST_F(ConversationTest, NamesTheFileAndTheKeyOfAMistake) {
     EXPECT_EQ(refusal(R"({"nodes": {"a": {"next": "b"}}})"), "The key \"nodes.a.next\" of \"dialogue/smith.conversation\" leads to the node \"b\", which the conversation does not have.");
     EXPECT_EQ(refusal(R"({"nodes": {"a": {"steps": [{"text": "x"}, {"jump": "c"}]}}})"), "The key \"nodes.a.steps[1].jump\" of \"dialogue/smith.conversation\" leads to the node \"c\", which the conversation does not have.");
     EXPECT_EQ(refusal(R"({"nodes": {"a": {"steps": [{"text": "x", "colour": 1}]}}})"), "The key \"nodes.a.steps[0]\" of \"dialogue/smith.conversation\" has the unknown key \"colour\". It takes \"if\", \"speaker\", \"text\" or \"tags\".");
-    EXPECT_EQ(refusal(R"({"nodes": {"a": {"steps": [{"wait": 1}]}}})"), "The key \"nodes.a.steps[0]\" of \"dialogue/smith.conversation\" has none of \"text\", \"command\", \"set\" and \"jump\".");
+    EXPECT_EQ(refusal(R"({"nodes": {"a": {"steps": [{"wait": 1}]}}})"), "The key \"nodes.a.steps[0]\" of \"dialogue/smith.conversation\" has none of \"text\", \"command\", \"set\" and \"jump\", nor the key of a kind of step that a plugin adds, such as \"camera.shot\".");
     EXPECT_EQ(refusal(R"({"nodes": {"a": {"steps": [{"text": ["x", 2]}]}}})"), "The key \"nodes.a.steps[0].text[1]\" of \"dialogue/smith.conversation\" needs a text, not 2.");
     EXPECT_EQ(refusal(R"({"nodes": {"a": {"steps": [{"set": {"gold": [1]}}]}}})"), "The key \"nodes.a.steps[0].set.gold\" of \"dialogue/smith.conversation\" needs an expression, a number or a boolean, not [1].");
     EXPECT_EQ(refusal(R"({"nodes": {"a": {"choices": [{"text": "x", "if": "gold >"}]}}})"), "The key \"nodes.a.choices[0].if\" of \"dialogue/smith.conversation\" is an expression that cannot be read. The expression \"gold >\" ends where a value belongs at character 7.");
@@ -355,7 +355,7 @@ TEST_F(ConversationTest, SavesAndRestoresWhereItStood) {
     };
     // clang-format on
     EXPECT_EQ(refusal("node", "forge"), "The key \"node\" of the saved conversation names the node \"forge\", which the conversation lacks.");
-    EXPECT_EQ(refusal("choices", {99}), "The key \"choices[0]\" of the saved conversation names the choice 100, which the node \"" + std::string(state.getNodeName()) + "\" of the conversation lacks.");
+    EXPECT_EQ(refusal("choices", {99}), "The key \"choices[0]\" of the saved conversation names the choice 100, which the node \"rumor\" of the conversation lacks.");
     EXPECT_EQ(refusal("random", {"1", "2", "3", "four"}), "The key \"random[3]\" of the saved conversation needs a whole number from 0 written as a text, not \"four\".");
     EXPECT_EQ(refusal("variables", 3), "The key \"variables\" of the saved conversation needs an object, not 3.");
 }
