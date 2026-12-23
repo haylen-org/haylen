@@ -1167,6 +1167,7 @@ HTTP requests with Varn "http" and WebSockets with "haylen.net" against public e
 | `NET-013` | UDP match | A player joins a match over UDP, hears its numbered messages back in order and keeps its place when the network changes or the app comes back from the background. | web |
 | `NET-014` | Replicated state | A server shares its buoys with a player over a network inside the app with latency and loss, as differences to what the player confirmed, near the player alone and within its bytes, and the player joins in the middle. |  |
 | `NET-015` | WebRTC match | Two players of the app find each other over WebRTC, send each other messages in order, a message that may be lost and a large one, and one hears the other leave. |  |
+| `NET-016` | Tools of a match | Two players inside the app over a simulated network with latency, jitter and loss, how late each message arrives, the figures of the connection and a recording of the player that plays again. |  |
 
 #### Platform (PLT)
 

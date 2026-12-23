@@ -210,7 +210,7 @@ Running
   Hot reload     Every file saved in the app reloads in it
   Debugger       Attach an editor to port 4711 of this machine
 
-Keys  10
+Keys  11
   r  Reload what changed
   R  Restart the app
   d  Open the developer console, which runs commands in the app
@@ -218,6 +218,7 @@ Keys  10
   i  Show or hide the inspector of the app
   p  Turn the debug drawings of the app on or off
   g  Capture a frame of the GPU
+  n  Simulate the next network, Wi-Fi, mobile, poor or none
   c  Clear the screen
   q  Quit
   h  List the keys
@@ -232,11 +233,12 @@ Keys  10
 | `i` | Shows or hides the [inspector](../lua-api/debug.md#inspector) of every connected app, a window that lists and edits the values of its scenes, its autoloads, its watched values, its globals and its selection, and that picks a sprite or a node on the screen and moves, turns and scales it with handles, as [picking on the screen](../lua-api/debug.md#picking-on-the-screen) describes. It runs the console command `inspector`. |
 | `p` | Turns the [debug drawings](../lua-api/debug.md#drawings) of every connected app on or off, such as the shapes of physics and the bounds of sprites. It runs the console command `draw`. |
 | `g` | Asks every connected app for a capture of its next frame with the capture tool of its graphics API, through the console command `gpuCapture`, and the terminal prints the path of each capture file once the app wrote it, as [GPU captures](../lua-api/debug.md#gpu-captures) describes. The command `app capture` does the same from another terminal. |
+| `n` | Moves every connected app to the next [simulated network](developer-tools.md#simulating-a-bad-network), Wi-Fi, mobile, poor and then none, for a match that must hold on a bad connection. It runs the console command `network next`. |
 | `c` | Clears the screen and its scrollback. |
 | `q` | Quits the app and ends the command: it terminates the app on a simulator or on Android, stops the server of a web page and ends the process of the app elsewhere. |
 | `h` | Lists the keys again. |
 
-A key acts at once, without Enter, in an interactive terminal. The keys `r`, `R`, `d`, `s`, `i`, `p` and `g` need the development server, so the Release configuration offers only `c`, `q` and `h`. They reach the app wherever it runs, so a phone, a TV or a browser shows its statistics, its inspector and its drawings and captures its GPU frames without a keyboard. The terminal prints the answer of each app, such as `The statistics are "compact".`. Without an interactive terminal, such as in continuous integration, the summary still prints and no key is read, so a run whose output goes to a file streams the log of the app there too. A signal that ends the command, `SIGTERM`, `SIGHUP` or `SIGALRM`, such as the one of a bound on its time, stops the app as the key `q` does before the command ends, so no app runs on without its log.
+A key acts at once, without Enter, in an interactive terminal. The keys `r`, `R`, `d`, `s`, `i`, `p`, `g` and `n` need the development server, so the Release configuration offers only `c`, `q` and `h`. They reach the app wherever it runs, so a phone, a TV or a browser shows its statistics, its inspector and its drawings and captures its GPU frames without a keyboard. The terminal prints the answer of each app, such as `The statistics are "compact".`. Without an interactive terminal, such as in continuous integration, the summary still prints and no key is read, so a run whose output goes to a file streams the log of the app there too. A signal that ends the command, `SIGTERM`, `SIGHUP` or `SIGALRM`, such as the one of a bound on its time, stops the app as the key `q` does before the command ends, so no app runs on without its log.
 
 ##### The developer console
 

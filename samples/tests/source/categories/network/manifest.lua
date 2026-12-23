@@ -31,5 +31,6 @@ return {
             unsupported = {web = 'Browsers open no UDP socket, so the browser build has no UDP sessions.'}},
         {code = 'NET-014', dimension = '2d', title = 'Replicated state', description = 'A server shares its buoys with a player over a network inside the app with latency and loss, as differences to what the player confirmed, near the player alone and within its bytes, and the player joins in the middle.', module = 'replicated-state'},
         {code = 'NET-015', dimension = '2d', title = 'WebRTC match', description = 'Two players of the app find each other over WebRTC, send each other messages in order, a message that may be lost and a large one, and one hears the other leave.', module = 'web-rtc-match'},
+        {code = 'NET-016', dimension = '2d', title = 'Tools of a match', description = 'Two players inside the app over a simulated network with latency, jitter and loss, how late each message arrives, the figures of the connection and a recording of the player that plays again.', module = 'match-tools'},
     },
 }

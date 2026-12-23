@@ -1,6 +1,6 @@
 # 🧰 Developer tools
 
-This guide explains the tools that help you see inside a running app: the statistics with their window, the profiler and traces, the debug drawings, the inspector that reads and edits values and picks what the app draws, the developer console of the terminal, and GPU captures. It also explains how the keys of `haylen app run` reach those tools on any device and which tools stay in a shipped app. The Lua debugger has a guide of its own, the [debugger guide](debugger.md), and the [`haylen.debug` reference](../lua-api/debug.md) lists every function, option and message of these tools.
+This guide explains the tools that help you see inside a running app: the statistics with their window, the profiler and traces, the debug drawings, the inspector that reads and edits values and picks what the app draws, the developer console of the terminal, GPU captures, and the network of a match with its recordings. It also explains how the keys of `haylen app run` reach those tools on any device and which tools stay in a shipped app. The Lua debugger has a guide of its own, the [debugger guide](debugger.md), and the [`haylen.debug` reference](../lua-api/debug.md) lists every function, option and message of these tools.
 
 ## The tools at a glance
 
@@ -14,6 +14,7 @@ Each tool answers one kind of question. The table says how to reach it: a key on
 | [GUI inspector](../lua-api/ui.md#inspecting-guis) | Why does this node sit, look or take the focus the way it does? | None | None | None | `ui.setInspecting` and `ui.setLayoutBoundsVisible` |
 | [Console](../lua-api/debug.md#console) | Can I run this command in the app without a button for it? | None | `d` | All of them | `debug.runCommand` |
 | [GPU captures](../lua-api/debug.md#gpu-captures) | Which draw went wrong on this device, and with which state? | None | `g` | `gpuCapture` | `debug.captureGpuAsync` |
+| [Network](#the-network-of-a-match) | How is the connection to each player, and does the match hold on a bad one? | None | `n` | `network` | `net.connections`, `net.setConditions` and `peer:startRecording` |
 | [Profiler](../lua-api/debug.md#profiler) and [traces](../lua-api/debug.md#traces) | Where does the time of a frame go? | None | None | None | `debug.profile` and `debug.startTrace` |
 
 The keys of the app are defaults, and each one changes or turns off with its own function, such as `debug.setToggleKey`. The keys of the terminal act on every app that the run connected, whatever the device: a phone, a TV or a browser shows its statistics and its inspector without a keyboard of its own.
@@ -516,9 +517,105 @@ scene.push({
 
 A capture that cannot start answers with a code and a sentence that says what is missing, such as RenderDoc that did not launch the app, so the first try tells what to change.
 
+## The network of a match
+
+A match that plays well on the desk of its developer may break on the phone of a player on a train. These tools show the connection to each player, make the network of the app worse on purpose and record a match. They work with the peers of every transport, since the engine follows each [`Peer`](../lua-api/net.md#peer) that a script opens, one of a lobby or of a plugin too. While nothing is simulated or recorded, a followed peer hands on its messages without a copy.
+
+### The connections
+
+The console command `network window` shows the window `Network`, whose table has one row for each player that a peer of the app reaches: the round trip, the jitter, which tells how much the round trip varies, the loss, the bytes sent and received in each second, and whether the path is direct or relayed by a server. The command `network` alone prints the same as text, which suits a device without a pointer. The app reads the figures with [`net.connections`](../lua-api/net.md#netconnections), such as for a small sign that warns the player.
+
+```lua
+local net = require('haylen.net')
+
+local worst = 0
+for _, connection in ipairs(net.connections()) do
+    worst = math.max(worst, connection.roundTrip)
+end
+if worst > 0.25 then
+    print('The connection is slow.')
+end
+```
+
+### Simulating a bad network
+
+The app simulates a network with latency, jitter, loss and a limit of its bandwidth on top of the real one. Each press of the key `n` in the terminal of `haylen app run` moves every connected app to the next profile, Wi-Fi, mobile, poor and none, and the console, the window and the inspector pick one too. The inspector also edits each value alone, under `network.conditions`, such as `set network.conditions.latency 0.2` in the console.
+
+| Profile | What it is like |
+| --- | --- |
+| `none` | The network of the device, with nothing added. |
+| `wifi` | A home network, with a little jitter and few losses. |
+| `mobile` | A phone network with a good signal. |
+| `poor` | A phone network with a bad signal, which a match should survive. |
+
+Each app simulates its own side, for what it sends and what it receives. So two devices that both simulate a network add up, and one of them alone is enough for a test. A lost message of the channel `unreliable` never arrives. A lost message of a reliable channel arrives one round trip later for each loss, as the transport would send it again. A message never overtakes the join of its player, and the messages of `reliableOrdered` keep their order when the network changes in the middle of a match.
+
+A test of a match picks its network with [`net.setConditions`](../lua-api/net.md#netsetconditionsconditions), and a test that needs the same run each time plays on a [local network](../network/architecture.md#the-local-network), whose clock and seed the test holds.
+
+```lua
+local net = require('haylen.net')
+
+net.setConditions({latency = 0.1, jitter = 0.05, loss = 0.03, bandwidth = 32000})
+```
+
+### The objects of a match
+
+The root `network` of the inspector lists what the app shares with the other players. Under `replicators` stand the [state replicators](../lua-api/net.md#statereplicator) of the app with their objects, each with its type, the player that owns it and the values of its fields as this app shows them. Open the same object on two devices to see where they differ. The fields only show, since the player that writes an object decides its values.
+
+```text
+inspect network.replicators.1.objects.7.fields
+```
+
+### Recording a match
+
+A recording keeps what one peer heard and sent, with the time of each event, so a match that went wrong plays again as often as you need. The console command `network record` records every peer of the app and, run once more, writes each one as a file of the folder `match-recordings` of the storage of the app, whose name the log prints. A peer that leaves the match while it records writes its file too. A script records one peer with [`peer:startRecording`](../lua-api/net.md#peerstartrecordingoptions), such as a dedicated server that keeps its last matches.
+
+A replay is a peer without a network. The code of the match runs on it as on any peer, and the clock moves only when the app says so. A match with rollback also reads the input of the player who recorded it from `replay:receiveSent`.
+
+```lua
+local net = require('haylen.net')
+local scene = require('haylen.scene')
+local storage = require('haylen.storage')
+
+local Replay = {}
+
+function Replay:enter()
+    self.replay = net.newReplay(storage.readText('final.match'))
+    self.peer = self.replay:addPeer()
+end
+
+function Replay:update(dt)
+    self.replay:advance(dt * 0.5)
+    for _, event in ipairs(self.peer:receive()) do
+        if event.kind == 'received' then
+            print(string.format('%.2f s, player %d sent %d bytes.', self.replay.time, event.player, #event.data))
+        end
+    end
+end
+
+scene.push(Replay)
+```
+
+A recording holds the messages of the match as they are, with what the players wrote to each other, so treat its file like any other data of the players.
+
+### The tools in C++
+
+The class `net::PeerWatch` of the network plugin holds all of it: `watch` returns a followed peer, `setConditions` changes the simulated network, `readConnections` fills a list with the connections, and `startRecording` and `stopRecording` record. The plugin follows the peers that the transports and the lobbies of its registries open. C++ code that adds a peer to a session of its own hands it to the watch, and names a replicator with `watchReplicator` to see its objects in the inspector.
+
+```cpp
+#include "haylen/net/NetPlugin.hpp"
+#include "haylen/net/PeerWatch.hpp"
+
+auto& network = engine.getService<net::NetPlugin>();
+net::PeerWatch& watch = network.getPeerWatch();
+const net::Peer peer = watch.watch(session->addPeer());
+watch.setConditions(net::NetworkConditions::get(net::NetworkConditions::Profile::Mobile));
+network.watchReplicator(replicator);
+```
+
 ## The keys of a run
 
-A run of `haylen app run` prints a summary of the app and the keys that act on it, and then the log of the app. The keys of the developer tools are `d` for the console, `s` for the statistics, `i` for the inspector, `p` for the drawings and `g` for a GPU capture, next to the keys that reload, restart, clear the screen and quit. A key acts at once without Enter, and the terminal prints the answer of each app, such as the new mode of its statistics. The list of [while the app runs](distribution.md#while-the-app-runs) describes every key.
+A run of `haylen app run` prints a summary of the app and the keys that act on it, and then the log of the app. The keys of the developer tools are `d` for the console, `s` for the statistics, `i` for the inspector, `p` for the drawings, `g` for a GPU capture and `n` for the next simulated network, next to the keys that reload, restart, clear the screen and quit. A key acts at once without Enter, and the terminal prints the answer of each app, such as the new mode of its statistics. The list of [while the app runs](distribution.md#while-the-app-runs) describes every key.
 
 Those keys need the development server of the run, so a Release run offers only the keys that clear, list and quit. A run without an interactive terminal, such as one in continuous integration, reads no key and still streams the log.
 

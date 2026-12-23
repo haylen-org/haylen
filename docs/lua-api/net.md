@@ -198,6 +198,7 @@ Makes a network inside the app that carries the messages of its peers with the l
 | `latency` | number | `0` | The seconds that a message takes from one peer to another. |
 | `jitter` | number | `0` | The most seconds that each message takes on top of the latency, drawn at random. |
 | `loss` | number | `0` | The share of the packets that the network loses, from `0` up to below `1`. A lost message of the channel `'unreliable'` never arrives, and a lost message of a reliable channel arrives one round trip later for each loss. |
+| `bandwidth` | integer | `0` | The bytes of messages that one peer sends to another in a second, or `0` for no limit. Messages wait for the ones before them, and a message of the channel `'unreliable'` that would wait too long is lost. |
 | `maxReliableSize` | integer | `262144` | The largest message in bytes of the reliable channels. |
 | `maxUnreliableSize` | integer | `1200` | The largest message in bytes of the channel `'unreliable'`. |
 | `seed` | integer | `1` | The seed of the jitter and the loss. |
@@ -227,6 +228,74 @@ local net = require('haylen.net')
 
 local session = net.newDirectSession({stunServers = {'stun:play.example.com:7401'}})
 local peer = session:addPeer('member', 1)
+```
+
+### net.setConditions(conditions)
+
+Simulates a worse network for every peer of the app, for what it sends and for what it receives, on top of what the real network does. Give it the name of a profile, or a table with values of your own, where a value left out is `0`. What is on its way keeps its time. The guide [the network of a match](../tools/developer-tools.md#the-network-of-a-match) explains the simulation, which the console command `network` and the key `n` of a run change too.
+
+| Profile | Latency | Jitter | Loss | Bandwidth |
+| --- | --- | --- | --- | --- |
+| `'none'` | `0` | `0` | `0` | No limit |
+| `'wifi'` | `0.01` | `0.015` | `0.005` | `2500000` |
+| `'mobile'` | `0.04` | `0.03` | `0.01` | `500000` |
+| `'poor'` | `0.12` | `0.08` | `0.05` | `64000` |
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `latency` | number | The seconds that each message takes on top of what the real network takes. |
+| `jitter` | number | The most seconds that each message takes on top of the latency, drawn at random. |
+| `loss` | number | The share of the packets that the network loses, from `0` up to below `1`, as in [`net.newLocalNetwork`](#netnewlocalnetworkoptions). |
+| `bandwidth` | integer | The bytes of messages in a second in each direction to each player, or `0` for no limit. |
+
+```lua
+local net = require('haylen.net')
+
+net.setConditions('mobile')
+net.setConditions({latency = 0.08, loss = 0.02})
+net.setConditions('none')
+```
+
+### net.conditions()
+
+Returns the simulated network as a table with `latency`, `jitter`, `loss` and `bandwidth`, and with the name of its `profile` while it is one of them.
+
+```lua
+local conditions = net.conditions()
+print(conditions.profile or 'Custom', conditions.latency)
+```
+
+### net.connections()
+
+Returns the list of the connections of every peer of the app to every player it reaches, for a screen that shows how the match runs. The engine measures them four times in a second.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `localPlayer` | integer | The player of the peer of this app. |
+| `role` | string | The role of that peer, `'server'`, `'client'` or `'member'`. |
+| `player` | integer | The player at the other end. |
+| `roundTrip` | number | The seconds that a message and its answer take, with the simulated ones. |
+| `jitter` | number | The seconds that the round trip varies by, smoothed. |
+| `loss` | number | The share of the packets lost, from `0` to `1`. |
+| `sentRate` | number | The bytes of messages sent in each second, smoothed. |
+| `receivedRate` | number | The bytes of messages received in each second, smoothed. |
+| `relayed` | boolean | Whether a server between the two players carries the messages. |
+
+```lua
+for _, connection in ipairs(net.connections()) do
+    print(string.format('Player %d, %.0f ms.', connection.player, connection.roundTrip * 1000))
+end
+```
+
+### net.newReplay(recording)
+
+Makes a [`MatchReplay`](#matchreplay) from the bytes that [`peer:stopRecording`](#peerstoprecording) returned or that the console command `network record` wrote to the storage of the app. It raises a failure with the code `badData` for bytes that are no recording, and with the code `versionMismatch` for a recording that another version of Haylen made.
+
+```lua
+local net = require('haylen.net')
+local storage = require('haylen.storage')
+
+local replay = net.newReplay(storage.readText('final.match'))
 ```
 
 ### net.newWebRtcSession(options)
@@ -1098,6 +1167,24 @@ Ends the connection to a player that the peer reaches. Both sides then hear that
 server:disconnect(2)
 ```
 
+### peer:startRecording(options)
+
+Starts recording what the peer hears and sends, with the time of each event. The players that it reaches already join at the start of the recording. The option `maxBytes`, 64 MiB by default, bounds the bytes of the recording, past which it takes nothing more and the log warns. A peer that closes drops the recording that it still makes, so stop the recording first.
+
+```lua
+server:startRecording({maxBytes = 8 * 1024 * 1024})
+```
+
+### peer:stopRecording()
+
+Ends the recording of the peer and returns it as a string of bytes, which [`net.newReplay`](#netnewreplayrecording) plays.
+
+```lua
+local storage = require('haylen.storage')
+
+storage.writeText('final.match', server:stopRecording())
+```
+
 ### peer:close()
 
 Leaves the session, and every peer that this one reached hears it leave. Closing a closed peer does nothing, and a peer that the app no longer holds closes when Lua collects it.
@@ -1122,6 +1209,65 @@ Read-only string with the place of the peer in its session: `'server'`, `'client
 
 ```lua
 print(server.role) -- server
+```
+
+## MatchReplay
+
+A `MatchReplay`, named `haylen.MatchReplay` in messages, is the recording of a match that [`net.newReplay`](#netnewreplayrecording) reads. It plays without a network: its peer hears what the recorded peer heard, at the same times, so the code of the match runs again from the same input. The guide [recording a match](../tools/developer-tools.md#recording-a-match) shows a whole replay.
+
+### replay:addPeer()
+
+Returns the [`Peer`](#peer) that takes the place of the recorded one, with its ID and its role, and starts the replay from its beginning. What the app sends through it goes nowhere. A replay has one peer at a time, so close it to play the recording again.
+
+```lua
+local actor = replay:addPeer()
+print(actor.role, actor.localPlayer)
+```
+
+### replay:advance(seconds)
+
+Moves the clock of the replay by a step of `0` seconds or more, up to the end of the recording, so the peer hears what the recorded one heard meanwhile. Give it the time of the frame to play at the speed of the match, half of it for slow motion or one step for each press of a key.
+
+```lua
+replay:advance(dt * 0.5)
+```
+
+### replay:receiveSent()
+
+Returns the list of the messages that the recorded peer sent since the last call, up to the time of the clock. Each one is a table with `player`, `channel` and `data`. A match with rollback needs them, since they hold the input of the player who recorded it.
+
+```lua
+for _, message in ipairs(replay:receiveSent()) do
+    print('The recorded player sent ' .. #message.data .. ' bytes.')
+end
+```
+
+### Properties
+
+#### replay.time
+
+Read-only number with the seconds that the clock of the replay reached.
+
+```lua
+print(replay.time)
+```
+
+#### replay.length
+
+Read-only number with the seconds that the recording took.
+
+```lua
+replay:advance(replay.length)
+```
+
+#### replay.finished
+
+Read-only boolean that tells whether the clock reached the end of the recording.
+
+```lua
+if replay.finished then
+    print('The match ended.')
+end
 ```
 
 ## WebSocketServer
@@ -2431,6 +2577,16 @@ These messages are raised by the functions and methods. Each one has the code `i
 | `A message of <size> bytes is larger than the <largest> bytes that one datagram of this WebTransport session carries. Send it on a reliable channel.` | The method `peer:send` of a WebTransport peer got an unreliable message larger than a datagram. |
 | `A local network needs a latency and a jitter of 0 seconds or more.` | The option `latency` or `jitter` of `net.newLocalNetwork` is negative or not finite. |
 | `A local network needs a loss from 0 up to below 1.` | The option `loss` of `net.newLocalNetwork` is out of its range. |
+| `The conditions of a network need a latency and a jitter of 0 seconds or more.` | The value `latency` or `jitter` of `net.setConditions` is negative or not finite. |
+| `The conditions of a network need a loss from 0 up to below 1.` | The value `loss` of `net.setConditions` is out of its range. |
+| `This peer records already. Stop its recording before another one starts.` | The method `peer:startRecording` ran twice, or the console command `network record` records the match. |
+| `This peer records nothing. Start a recording before it stops.` | The method `peer:stopRecording` ran without a recording. |
+| `The tools of the network do not follow this peer.` | The peer of a replay cannot record. |
+| `These bytes are no recording of a match, or they are damaged. Play the bytes that "stopRecording" of a peer returned.` | The function `net.newReplay` got other bytes, or a file that lost a part. The code is `badData`. |
+| `Another version of Haylen made this recording of a match. Play it with the version that made it.` | The format of the recording is another one. The code is `versionMismatch`. |
+| `A replay holds one peer. Close it before another one plays.` | The method `replay:addPeer` ran while a peer of the replay is open. |
+| `A replay plays through its peer. Add the peer before the replay advances.` | The method `replay:advance` ran before `replay:addPeer`. |
+| `A replay advances by a finite step of 0 seconds or more.` | The step of `replay:advance` is negative or not finite. |
 | `A local network needs messages of 1 byte or more on every channel.` | The option `maxReliableSize` or `maxUnreliableSize` of `net.newLocalNetwork` is `0`. |
 | `A local network advances by a finite step of 0 seconds or more.` | The step of `network:advance` is negative or not finite. |
 | `A local network holds one server at most.` | The method `network:addPeer` adds a second server. |

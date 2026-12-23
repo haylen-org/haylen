@@ -1,6 +1,6 @@
 # 🧱 Network architecture
 
-This guide shows how the network of Haylen is built in layers, so a game never depends on one server or one service. It explains the transports of bytes, the peer that every transport offers to the code above it, the local network that runs a whole session inside one app, the sessions over a WebSocket server, the sessions over UDP of native apps and dedicated servers, the direct sessions of native apps, the WebRTC sessions that connect browsers and native apps, the WebTransport sessions and servers, the thread of each part, what each platform carries, how a plugin brings a peer of its own, the clock that numbers the steps of a match, how plugins add transports, matchmakers and authenticators by name and the goals that the benchmark of the network measures. Read the [networking guide](networking.md) first for HTTP, WebSockets and sockets.
+This guide shows how the network of Haylen is built in layers, so a game never depends on one server or one service. It explains the transports of bytes, the peer that every transport offers to the code above it, the local network that runs a whole session inside one app, the sessions over a WebSocket server, the sessions over UDP of native apps and dedicated servers, the direct sessions of native apps, the WebRTC sessions that connect browsers and native apps, the WebTransport sessions and servers, the thread of each part, what each platform carries, how a plugin brings a peer of its own, the clock that numbers the steps of a match, how plugins add transports, matchmakers and authenticators by name, how the tools follow and record a match and the goals that the benchmark of the network measures. Read the [networking guide](networking.md) first for HTTP, WebSockets and sockets.
 
 ## The layers
 
@@ -60,7 +60,7 @@ The [`haylen.net` reference](../lua-api/net.md#peer) lists every method of a pee
 
 ## The local network
 
-The local network runs every player of a session inside one app, with the latency, the jitter and the loss that its options simulate. A lost message of the `unreliable` channel never arrives, and a lost message of a reliable channel arrives one round trip later for each loss, as a transport that sends it again would deliver it. A message of `reliableOrdered` waits for the ones sent before it. A leave takes the latency too, so what a player sends to one that left is lost without an error until it hears that the other one left.
+The local network runs every player of a session inside one app, with the latency, the jitter, the loss and the bandwidth that its options simulate. A lost message of the `unreliable` channel never arrives, and a lost message of a reliable channel arrives one round trip later for each loss, as a transport that sends it again would deliver it. A message of `reliableOrdered` waits for the ones sent before it. A leave takes the latency too, so what a player sends to one that left is lost without an error until it hears that the other one left.
 
 Its clock moves only with `advance`, and its jitter and loss come from the seed of its options. So the same seed and the same steps deliver the same events on every platform, which makes a test of a match repeat exactly. A network holds one server with its clients, where the server comes first, or members.
 
@@ -894,6 +894,14 @@ end
 ```
 
 A C++ plugin derives from `net::AuthenticatorProvider`, and C++ code signs in through `NetPlugin::signIn`, whose function runs only while its owner lasts. The engine part of the plugin `native-demo` of the test project adds a transport and a matchmaker with the C tables of the contract alone, and the test `PLG-031` plays a match and a lobby on them.
+
+## Tools and recordings
+
+Every peer that a script opens, and every peer that `NetPlugin` opens on a transport or a lobby of its registries, passes through `net::PeerWatch`, which is a peer around the peer of the transport. It measures the connection to each player, simulates a worse network and records the match, so these tools work the same on a WebSocket, on UDP and on the network of a store. The [developer tools guide](../tools/developer-tools.md#the-network-of-a-match) shows how to use them.
+
+A peer that only carries another session, such as the connection to a [lobby server](#the-lobby-server), is marked as a carrier, so the peers of the match over it are measured and delayed once. The file of a recording starts with its format and the role, the ID and the largest messages of its peer, and then holds each event with the time since the one before it. A replay checks the whole file before it plays the first event, so a damaged file fails at once.
+
+The suites `PeerContractTest` and `PeerMembersContractTest` run on watched peers too, with and without the profile `poor`, the tests `PeerWatchTest` and `MatchReplayTest` check the figures and the recordings, and the fuzzer `haylen-match-replay-fuzzer` plays broken ones.
 
 ## Performance goals
 
