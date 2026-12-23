@@ -255,7 +255,7 @@ void ModelData3D::readMeshes(const gltf::Document& document, bool contours) {
 
         GltfMesh3D::Result read = GltfMesh3D::read(document, mesh, jointCount, materials);
         skippedPrimitives += read.skippedPrimitives;
-        read.mesh.contourNormals = contours ? read.mesh.data.makeContourNormals() : std::vector<math::Vec3>{};
+        read.mesh.contourNormals = contours && !read.mesh.data.submeshes.empty() ? read.mesh.data.makeContourNormals() : std::vector<math::Vec3>{};
         meshes.push_back(std::move(read.mesh));
     }
 }
@@ -281,7 +281,7 @@ void ModelData3D::readLevels(const gltf::Document& document, bool contours) {
         const std::size_t jointCount = source.skin ? document.skins[*source.skin].joints.size() : 0;
         GltfMesh3D::Result read = GltfMesh3D::readLevels(document, index, levelMeshes, screenSizes, jointCount, materials);
         nodes[index].mesh = meshes.size();
-        read.mesh.contourNormals = contours ? read.mesh.data.makeContourNormals() : std::vector<math::Vec3>{};
+        read.mesh.contourNormals = contours && !read.mesh.data.submeshes.empty() ? read.mesh.data.makeContourNormals() : std::vector<math::Vec3>{};
         meshes.push_back(std::move(read.mesh));
     }
 }
