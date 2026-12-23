@@ -111,7 +111,7 @@ class ObstacleComponent3D final : public nodes::ComponentType {
     [[nodiscard]] static float getTravel(const NavObstacle3D& from, const NavObstacle3D& to) noexcept;
 
     // Takes the obstacle out of the meshes that the world does not hold any more, or out of every one without a world.
-    static void leave(Obstacle& obstacle, const WorldMeshes3D* world);
+    static void uncarve(Obstacle& obstacle, const WorldMeshes3D* world);
 
     // Carves the meshes of the world, those that hold the obstacle already only when it changed or moved. Throws `std::invalid_argument` when none of them takes obstacles.
     static void carve(Obstacle& obstacle, const WorldMeshes3D& world);

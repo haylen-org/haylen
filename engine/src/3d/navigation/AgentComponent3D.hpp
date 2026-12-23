@@ -183,7 +183,7 @@ class AgentComponent3D final : public nodes::ComponentType {
         Crowd3D::LinkEntry link{};
     };
 
-    static void leave(Agent& agent);
+    static void leaveCrowd(Agent& agent);
 
     // Puts the agent into the crowd at its node, when the mesh is near.
     void join(const std::shared_ptr<Agent>& agent, const std::shared_ptr<const WorldMeshes3D::Place>& place) const;

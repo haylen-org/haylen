@@ -96,7 +96,7 @@ void AgentComponent3D::finishPhase(nodes::Phase, float) const {
     }
 }
 
-void AgentComponent3D::leave(Agent& agent) {
+void AgentComponent3D::leaveCrowd(Agent& agent) {
     if (agent.place) {
         agent.place->crowd->removeAgent(agent.id);
         agent.place.reset();
@@ -153,7 +153,7 @@ bool AgentComponent3D::update(Agent& agent) {
     const bool moved = agent.settings.movesNode ? math::Vec3::distance(position, agent.placed) > kMovedDistance : state != Crowd3D::AgentState::OnLink;
     const bool lost = state == Crowd3D::AgentState::Invalid;
     if ((moved || lost) && !crowd.setPosition(agent.id, agent.place->toMesh(agent.node.getTree(), position))) {
-        leave(agent);
+        leaveCrowd(agent);
         return false;
     }
 
@@ -236,7 +236,7 @@ AgentComponent3D::Pool::Pool(const AgentComponent3D& agentType, nodes3d::NodeTre
 AgentComponent3D::Pool::~Pool() {
     shifted.disconnect();
     for (const std::shared_ptr<Agent>& agent : agents) {
-        leave(*agent);
+        leaveCrowd(*agent);
     }
 }
 
@@ -247,7 +247,7 @@ void AgentComponent3D::Pool::add(const nodes::Node& node) {
 }
 
 void AgentComponent3D::Pool::remove(std::size_t index) {
-    leave(*agents[index]);
+    leaveCrowd(*agents[index]);
     agents[index] = std::move(agents.back());
     agents.pop_back();
 }
@@ -287,7 +287,7 @@ void AgentComponent3D::Pool::run(nodes::Phase, const Batch& batch) {
         const bool active = batch.active[index] != 0;
         const std::shared_ptr<const WorldMeshes3D::Place> place = world && active ? world->find(agent->settings.mesh) : nullptr;
         if (agent->place != place) {
-            leave(*agent);
+            leaveCrowd(*agent);
         }
         if (!place) {
             continue;

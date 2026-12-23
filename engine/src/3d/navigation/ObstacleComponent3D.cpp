@@ -51,7 +51,7 @@ float ObstacleComponent3D::getTravel(const NavObstacle3D& from, const NavObstacl
     return math::Vec3::distance(from.position, to.position) + std::fabs(math::Math::wrapAngle(to.yaw - from.yaw)) * reach;
 }
 
-void ObstacleComponent3D::leave(Obstacle& obstacle, const WorldMeshes3D* world) {
+void ObstacleComponent3D::uncarve(Obstacle& obstacle, const WorldMeshes3D* world) {
     // clang-format off
     std::erase_if(obstacle.carvings, [world](const Carving& carving) {
         if (world != nullptr && world->find(carving.place->name) == carving.place) {
@@ -111,7 +111,7 @@ ObstacleComponent3D::Pool::Pool(const ObstacleComponent3D& obstacleType, nodes3d
 ObstacleComponent3D::Pool::~Pool() {
     shifted.disconnect();
     for (Obstacle& obstacle : obstacles) {
-        leave(obstacle, nullptr);
+        uncarve(obstacle, nullptr);
     }
 }
 
@@ -120,7 +120,7 @@ void ObstacleComponent3D::Pool::add(const nodes::Node& node) {
 }
 
 void ObstacleComponent3D::Pool::remove(std::size_t index) {
-    leave(obstacles[index], nullptr);
+    uncarve(obstacles[index], nullptr);
     if (index + 1 != obstacles.size()) {
         obstacles[index] = std::move(obstacles.back());
     }
@@ -146,7 +146,7 @@ void ObstacleComponent3D::Pool::run(nodes::Phase, const Batch& batch) {
     for (std::size_t index = 0; index < obstacles.size(); ++index) {
         Obstacle& obstacle = obstacles[index];
         const bool stands = world && batch.active[index] != 0;
-        leave(obstacle, stands ? world.get() : nullptr);
+        uncarve(obstacle, stands ? world.get() : nullptr);
         if (!stands) {
             continue;
         }
