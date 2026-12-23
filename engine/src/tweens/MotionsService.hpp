@@ -2,7 +2,6 @@
 
 #include <map>
 #include <memory>
-#include <string>
 #include <string_view>
 
 #include "haylen/contract/HaylenContract.h"
@@ -34,7 +33,7 @@ class MotionsService final : public MotionsProvider {
   private:
     // An added motion, whose removal ends the lifetime that its factory checks before it calls the plugin.
     struct Entry {
-        std::string name;
+        core::MotionRegistry::Id value = 0;
         core::Lifetime owner;
         std::unique_ptr<core::LifetimeSource> removal;
     };

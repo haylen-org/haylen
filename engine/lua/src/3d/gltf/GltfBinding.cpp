@@ -376,6 +376,9 @@ void GltfBinding::setReader(lua_State* L, const std::string& name, int options, 
         const ExtensionReader& held = lua::Userdata::check<ExtensionReader>(L, -1);
         if (held.extension.isConnected()) {
             reader.previous = std::make_shared<const ExtensionReader>(ExtensionReader{.function = held.function, .extension = held.extension, .previous = nullptr});
+        } else if (held.previous != nullptr && held.previous->extension.isConnected()) {
+            // The held reader came with a load that failed, and the one before it still runs.
+            reader.previous = held.previous;
         }
     }
 

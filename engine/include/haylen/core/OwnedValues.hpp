@@ -1,8 +1,10 @@
 #pragma once
 
+#include <cstdint>
 #include <functional>
 #include <iterator>
 #include <map>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -14,16 +16,20 @@ namespace haylen::core {
 // The values that apps and plugins add by name to a registry of the engine, such as easing curves, each until it is removed or its owner ends. A name holds one value, besides the name of an owner that retires, which the next value takes, while the one of that owner answers again if the next one leaves first.
 template <typename Value> class OwnedValues final {
   public:
-    // Adds a value, or returns `false` and changes nothing for a name that another value holds.
-    [[nodiscard]] bool add(std::string name, Value value, Lifetime owner) {
+    // Names one value for as long as the registry lasts, whatever other value takes its name.
+    using Id = std::uint64_t;
+
+    // Adds a value and returns its id, or changes nothing and returns nothing for a name that another value holds.
+    [[nodiscard]] std::optional<Id> add(std::string name, Value value, Lifetime owner) {
         std::erase_if(entries, [](const auto& entry) { return entry.second.owner.isEnded(); });
         const auto held = findLast(name);
         if (held != entries.end() && !held->second.owner.isRetiring()) {
-            return false;
+            return std::nullopt;
         }
 
-        entries.emplace(std::move(name), Entry{.value = std::move(value), .owner = std::move(owner)});
-        return true;
+        const Id id = next++;
+        entries.emplace(std::move(name), Entry{.id = id, .value = std::move(value), .owner = std::move(owner)});
+        return id;
     }
 
     // Removes the value of the name, or returns `false` for a name without one.
@@ -35,6 +41,11 @@ template <typename Value> class OwnedValues final {
 
         entries.erase(held);
         return true;
+    }
+
+    // Removes the value alone, never another one of its name, or returns `false` for one that left.
+    [[nodiscard]] bool remove(Id id) {
+        return std::erase_if(entries, [id](const auto& entry) { return entry.second.id == id && !entry.second.owner.isEnded(); }) > 0;
     }
 
     // Returns the value of the name, or null for a name without one.
@@ -49,6 +60,7 @@ template <typename Value> class OwnedValues final {
 
   private:
     struct Entry {
+        Id id = 0;
         Value value;
         Lifetime owner;
     };
@@ -69,6 +81,7 @@ template <typename Value> class OwnedValues final {
     }
 
     Entries entries;
+    Id next = 1;
 };
 
 } // namespace haylen::core

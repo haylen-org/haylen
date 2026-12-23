@@ -26,25 +26,25 @@ HaylenHandle MotionsService::add(std::string_view name, MotionFactoryClient fact
     };
     // clang-format on
 
+    core::MotionRegistry::Id value = 0;
     try {
-        motions.add(motionName, std::move(make), lifetime);
+        value = motions.add(std::move(motionName), std::move(make), lifetime);
     } catch (const std::invalid_argument& failure) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, failure.what());
     }
 
     std::erase_if(added, [](const auto& entry) { return entry.second.owner.isEnded(); });
     const HaylenHandle id = next++;
-    added.emplace(id, Entry{.name = std::move(motionName), .owner = lifetime, .removal = std::move(removal)});
+    added.emplace(id, Entry{.value = value, .owner = lifetime, .removal = std::move(removal)});
     return id;
 }
 
 void MotionsService::remove(HaylenHandle factory) {
     const auto found = added.find(factory);
-    if (found == added.end() || found->second.owner.isEnded()) {
+    if (found == added.end() || !motions.remove(found->second.value)) {
         throw core::ContractError(HAYLEN_RESULT_STALE, std::format("The motion {} was removed or its owner ended.", factory));
     }
 
-    motions.remove(found->second.name);
     added.erase(found);
 }
 

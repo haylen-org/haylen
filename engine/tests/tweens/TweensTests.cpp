@@ -424,8 +424,15 @@ TEST_F(TweensTest, EasesWithTheCurvesThatPluginsAdd) {
     EXPECT_EQ(engine->getService<core::EasingRegistry>().find("test.square"), nullptr);
     EXPECT_EQ(resultOf([&] { easings.remove(curve); }), HAYLEN_RESULT_STALE);
 
-    static_cast<void>(easings.add("test.square", square.getClient(), owner));
+    // An owner that retires gives the name on, and the handle of its curve removes that curve alone.
+    const HaylenHandle old = easings.add("test.square", square.getClient(), owner);
+    const HaylenOwner next = lifetimes.create({.parent = 0, .next = nullptr});
+    lifetimes.retire(owner);
+    static_cast<void>(easings.add("test.square", square.getClient(), next));
+    easings.remove(old);
     lifetimes.end(owner);
+    EXPECT_NE(engine->getService<core::EasingRegistry>().find("test.square"), nullptr);
+    lifetimes.end(next);
     EXPECT_EQ(engine->getService<core::EasingRegistry>().find("test.square"), nullptr);
 }
 

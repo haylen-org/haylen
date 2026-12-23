@@ -25,25 +25,25 @@ HaylenHandle InterpolatorsService::add(std::string_view name, InterpolatorClient
     };
     // clang-format on
 
+    core::InterpolatorRegistry::Id value = 0;
     try {
-        interpolators.add(interpolatorName, std::move(blend), lifetime);
+        value = interpolators.add(std::move(interpolatorName), std::move(blend), lifetime);
     } catch (const std::invalid_argument& failure) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, failure.what());
     }
 
     std::erase_if(added, [](const auto& entry) { return entry.second.owner.isEnded(); });
     const HaylenHandle id = next++;
-    added.emplace(id, Entry{.name = std::move(interpolatorName), .owner = lifetime, .removal = std::move(removal)});
+    added.emplace(id, Entry{.value = value, .owner = lifetime, .removal = std::move(removal)});
     return id;
 }
 
 void InterpolatorsService::remove(HaylenHandle interpolator) {
     const auto found = added.find(interpolator);
-    if (found == added.end() || found->second.owner.isEnded()) {
+    if (found == added.end() || !interpolators.remove(found->second.value)) {
         throw core::ContractError(HAYLEN_RESULT_STALE, std::format("The interpolator {} was removed or its owner ended.", interpolator));
     }
 
-    interpolators.remove(found->second.name);
     added.erase(found);
 }
 

@@ -415,7 +415,7 @@ TEST_F(ModuleReloadTest, EndsTheTextEffectsAndEasingsThatAModuleNoLongerRegister
     EXPECT_EQ(lua(registered), "nil false");
 }
 
-// Every name that a module adds passes to its next load, while a load that fails after it added them leaves the names with the code that runs.
+// Every name that a module adds passes to its next load, while the loads that fail after they added them, one after the other, leave the names with the code that runs.
 TEST_F(ModuleReloadTest, HandsTheNamesThatAModuleAddsToTheNextLoad) {
     const std::string names = R"(
 local animation3d = require('haylen.animation3d')
@@ -468,19 +468,21 @@ return Names
         local level = require('haylen.assets').load(path, 'level').value
         return string.format('%d %d %d %d', walk.variables.saved, version, level, math.floor(require('haylen.math').ease('game.level', 0.5) + 0.5))
     )";
-    start({{"source/names.lua", names}, {"source/main.lua", "require('names')"}, {"content/one.level", "one"}, {"content/two.level", "two"}, {"content/three.level", "three"}});
+    start({{"source/names.lua", names}, {"source/main.lua", "require('names')"}, {"content/one.level", "one"}, {"content/two.level", "two"}, {"content/three.level", "three"}, {"content/four.level", "four"}});
     EXPECT_EQ(lua("local path = 'one.level' " + answers), "1 1 1 1");
 
-    std::string broken = load("2");
-    broken.replace(broken.find("return Names"), 12, "error('The load fails.')");
-    edit({{"source/names.lua", broken}});
-    EXPECT_NE(error().find("The load fails."), std::string::npos);
-    EXPECT_EQ(lua("local path = 'two.level' " + answers), "1 1 1 1");
+    for (const auto& [version, file] : {std::pair{"2", "two"}, std::pair{"3", "three"}}) {
+        std::string broken = load(version);
+        broken.replace(broken.find("return Names"), 12, std::string("error('The load ") + version + " fails.')");
+        edit({{"source/names.lua", broken}});
+        EXPECT_NE(error().find(std::string("The load ") + version + " fails."), std::string::npos);
+        EXPECT_EQ(lua(std::string("local path = '") + file + ".level' " + answers), "1 1 1 1") << version;
+    }
 
-    edit({{"source/names.lua", load("3")}});
+    edit({{"source/names.lua", load("4")}});
     EXPECT_EQ(error(), "");
     EXPECT_FALSE(restarted());
-    EXPECT_EQ(lua("local path = 'three.level' " + answers), "3 3 3 3");
+    EXPECT_EQ(lua("local path = 'four.level' " + answers), "4 4 4 4");
 }
 
 TEST_F(ModuleReloadTest, HandsKeptValuesToTheNextLoad) {

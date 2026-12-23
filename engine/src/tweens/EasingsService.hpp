@@ -34,7 +34,7 @@ class EasingsService final : public EasingsProvider {
   private:
     // An added curve, whose removal ends the lifetime that its function checks before it calls the plugin.
     struct Entry {
-        std::string name;
+        core::EasingRegistry::Id value = 0;
         core::Lifetime owner;
         std::unique_ptr<core::LifetimeSource> removal;
     };

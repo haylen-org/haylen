@@ -14,11 +14,16 @@ class InterpolatorRegistry final {
   public:
     static constexpr std::string_view kService = "haylen.core.InterpolatorRegistry";
 
-    // Adds an interpolator under a name that no other interpolator has. Throws `std::invalid_argument` for an empty or taken name or an empty interpolator.
-    void add(std::string name, TweenProperty::Interpolator interpolator, Lifetime owner);
+    using Id = OwnedValues<TweenProperty::Interpolator>::Id;
+
+    // Adds an interpolator under a name that no other interpolator has. Returns the id of the interpolator. Throws `std::invalid_argument` for an empty or taken name or an empty interpolator.
+    Id add(std::string name, TweenProperty::Interpolator interpolator, Lifetime owner);
 
     // Removes an interpolator that was added. Throws `std::invalid_argument` for a name that no added interpolator has.
     void remove(std::string_view name);
+
+    // Removes the interpolator with the id alone, never another one that took its name, or returns `false` for an interpolator that left.
+    [[nodiscard]] bool remove(Id id);
 
     // Returns the interpolator with the name. Throws `std::invalid_argument` for a name of no interpolator.
     [[nodiscard]] TweenProperty::Interpolator resolve(std::string_view name) const;

@@ -22,25 +22,25 @@ HaylenHandle EasingsService::add(std::string_view name, EasingClient easing, Hay
     });
     // clang-format on
 
+    core::EasingRegistry::Id value = 0;
     try {
-        easings.add(curveName, std::move(curve), lifetime);
+        value = easings.add(std::move(curveName), std::move(curve), lifetime);
     } catch (const std::invalid_argument& failure) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, failure.what());
     }
 
     std::erase_if(added, [](const auto& entry) { return entry.second.owner.isEnded(); });
     const HaylenHandle id = next++;
-    added.emplace(id, Entry{.name = std::move(curveName), .owner = lifetime, .removal = std::move(removal)});
+    added.emplace(id, Entry{.value = value, .owner = lifetime, .removal = std::move(removal)});
     return id;
 }
 
 void EasingsService::remove(HaylenHandle easing) {
     const auto found = added.find(easing);
-    if (found == added.end() || found->second.owner.isEnded()) {
+    if (found == added.end() || !easings.remove(found->second.value)) {
         throw core::ContractError(HAYLEN_RESULT_STALE, std::format("The easing curve {} was removed or its owner ended.", easing));
     }
 
-    easings.remove(found->second.name);
     added.erase(found);
 }
 

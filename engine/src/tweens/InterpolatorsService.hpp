@@ -2,7 +2,6 @@
 
 #include <map>
 #include <memory>
-#include <string>
 #include <string_view>
 
 #include "haylen/contract/HaylenContract.h"
@@ -34,7 +33,7 @@ class InterpolatorsService final : public InterpolatorsProvider {
   private:
     // An added interpolator, whose removal ends the lifetime that its function checks before it calls the plugin.
     struct Entry {
-        std::string name;
+        core::InterpolatorRegistry::Id value = 0;
         core::Lifetime owner;
         std::unique_ptr<core::LifetimeSource> removal;
     };
