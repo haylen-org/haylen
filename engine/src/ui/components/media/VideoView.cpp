@@ -122,6 +122,7 @@ void VideoView::followFile(Context& context) {
 
     const graphics::Video::Options options{.bus = bus, .volume = static_cast<float>(volume), .muted = muted, .loop = loop, .autoplay = playing};
     playback = context.openVideo(video, options, getLifetime());
+    running = playing;
 }
 
 void VideoView::closeVideo(Context& context) {
@@ -202,7 +203,7 @@ void VideoView::followVideo(Context& context, bool seeking) {
         return;
     }
 
-    if (playing && playback->isEnded() && !loop) {
+    if (playing && running && playback->isEnded() && !loop) {
         playing = false;
         time = playback->getTime();
         heard = time;
@@ -249,12 +250,14 @@ void VideoView::followVideo(Context& context, bool seeking) {
     }
 
     heard = time;
+    running = playing;
 }
 
 // A view that no longer draws pauses its video where it was, so a hidden view never plays on.
 void VideoView::drawingStopped(Context& context) {
     if (playback && playing) {
         playing = false;
+        running = false;
         playback->pause();
         context.emit(*this, Toggled{.playing = false});
     }

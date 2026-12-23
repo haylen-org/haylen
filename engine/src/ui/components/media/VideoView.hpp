@@ -130,6 +130,9 @@ class VideoView final : public Component {
     math::Vec2 natural;
     double duration = 0.0;
     double heard = 0.0;
+
+    // Whether the view let the video play in its last frame, so a video that stands at its end since then just played to it, and one that stood there plays again from the start.
+    bool running = false;
     std::string failure;
     InteractionState buttonState{};
 };

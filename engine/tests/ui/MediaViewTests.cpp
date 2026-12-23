@@ -262,6 +262,11 @@ TEST_F(MediaViewTest, PlaysAVideoWithItsControlsAndShowsWhyAVideoFails) {
     ASSERT_TRUE(getFixture().frameUntil([this] { return !findLastEvent("play").value.at("playing").get<bool>(); }));
     EXPECT_NEAR(getTime(*gui), 1.0, 0.01);
 
+    // The next press plays the video again from its start.
+    click({view.getCenter().x, view.y + 40.0F});
+    EXPECT_TRUE(getFixture().frameUntil([&gui] { return getTime(*gui) > 0.1 && getTime(*gui) < 0.9; }));
+    EXPECT_TRUE(findLastEvent("play").value.at("playing").get<bool>());
+
     gui->set("view", {{"video", "videos/broken.mp4"}});
     ASSERT_TRUE(getFixture().frameUntil([this] { return wasReported("fail"); }));
 
