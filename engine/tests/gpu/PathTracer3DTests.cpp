@@ -154,18 +154,32 @@ TEST_P(GpuPathTracer3DTest, ShowsTheSurfacesWhereTheRasterDrawsThem) {
     expectSameSurfaces(trace({.samples = 4, .denoise = false}), drawSurfaces(), "The frustum");
 }
 
-// A white matte ball and a white metal one send back all the light of an even sky, so neither shows before it.
+// A white matte ball, a white metal one and a white glossy one send back all the light of an even sky, so none shows before it.
 TEST_P(GpuPathTracer3DTest, KeepsTheLightOfAnEvenSky) {
+    struct Ball {
+        std::string_view name;
+        Material3D::Options material;
+        math::Vec3 position;
+        std::array<int, 2> corner;
+    };
+
+    const std::array<Ball, 3> balls{{
+        {"The matte ball", {.roughness = 1.0F, .specular = 0.0F}, {-1.1F, 0.9F, 0.0F}, {12, 14}},
+        {"The metal ball", {.metallic = 1.0F, .roughness = 0.4F}, {1.1F, 0.9F, 0.0F}, {42, 14}},
+        {"The glossy ball", {.roughness = 0.4F}, {0.0F, -1.0F, 0.0F}, {27, 41}},
+    }};
     world->setEnvironment(lighting3d::Environment3D::create({.sky = lighting3d::Environment3D::Sky::Color, .color = math::Color::white(), .resolution = 16}));
     camera.clear = Camera3D::Clear::Environment;
-    static_cast<void>(add(Primitives3D::sphere({.radius = 0.9F, .widthSegments = 64, .heightSegments = 32}), {.roughness = 1.0F, .specular = 0.0F}, placedAt({-1.0F, 0.0F, 0.0F})));
-    static_cast<void>(add(Primitives3D::sphere({.radius = 0.9F, .widthSegments = 64, .heightSegments = 32}), {.metallic = 1.0F, .roughness = 0.4F}, placedAt({1.0F, 0.0F, 0.0F})));
+    for (const Ball& ball : balls) {
+        static_cast<void>(add(Primitives3D::sphere({.radius = 0.8F, .widthSegments = 64, .heightSegments = 32}), ball.material, placedAt(ball.position)));
+    }
 
     const graphics::Device::TargetLight light = trace({.samples = 256, .denoise = false});
-    const float sky = getLight(light, 32, 2).x;
+    const float sky = getLight(light, 2, 61).x;
     ASSERT_GT(sky, 0.0F);
-    EXPECT_NEAR(getMean(light, 12, 24, 14).x / sky, 1.0F, 0.02F) << "The matte ball";
-    EXPECT_NEAR(getMean(light, 38, 24, 14).x / sky, 1.0F, 0.02F) << "The metal ball";
+    for (const Ball& ball : balls) {
+        EXPECT_NEAR(getMean(light, ball.corner[0], ball.corner[1], 10).x / sky, 1.0F, 0.02F) << ball.name;
+    }
 }
 
 // Every point of a closed room whose walls glow evenly holds the light of the walls and of each of the reflections that the paths follow, and a capture of the room waits for all of it.
