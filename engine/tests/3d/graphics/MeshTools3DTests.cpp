@@ -112,6 +112,25 @@ TEST_F(MeshTools3DTest, MergePlacesEachMeshAndKeepsItsSubmeshes) {
     EXPECT_FLOAT_EQ(merged.positions[0].x, meshes[0].positions[0].x + 2.0F);
 }
 
+// The faces of a box with hard edges share no vertex, only positions, so a part that followed the vertices would be a face.
+TEST_F(MeshTools3DTest, SeparateTakesEachSolidOutWhole) {
+    MeshData3D box = cube();
+    const auto half = static_cast<std::uint32_t>(box.indices.size() / 2);
+    box.submeshes = {{0, half, 0}, {half, half, 1}};
+    const std::array<MeshData3D, 2> boxes{box, box};
+    const std::array<math::Mat4, 2> places{math::Mat4{}, math::Mat4::compose({3.0F, 0.0F, 0.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})};
+    const std::vector<MeshData3D> parts = MeshTools3D::separate(MeshTools3D::merge(boxes, places));
+
+    ASSERT_EQ(parts.size(), 2U);
+    for (std::size_t part = 0; part < parts.size(); ++part) {
+        EXPECT_EQ(parts[part].positions.size(), box.positions.size());
+        EXPECT_EQ(parts[part].indices.size(), box.indices.size());
+        EXPECT_FLOAT_EQ(parts[part].box.getCenter().x, 3.0F * static_cast<float>(part));
+        const auto slot = static_cast<std::uint32_t>(part * 2);
+        EXPECT_EQ(parts[part].submeshes, (std::vector<MeshData3D::Submesh>{{0, half, slot}, {half, half, slot + 1}}));
+    }
+}
+
 TEST_F(MeshTools3DTest, SimplifyKeepsTheShareOfTheTriangles) {
     const MeshData3D sphere = Primitives3D::sphere({.radius = 1.0F, .widthSegments = 64, .heightSegments = 32, .tangents = false});
     const MeshTools3D::Simplified simplified = MeshTools3D::simplify(sphere, {.ratio = 0.25F, .maxError = 0.1F});

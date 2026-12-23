@@ -202,6 +202,9 @@ class MeshTools3D final {
     // Returns a mesh of each submesh, with the vertices it names and its material slot.
     [[nodiscard]] static std::vector<MeshData3D> splitSubmeshes(const MeshData3D& mesh);
 
+    // Returns a mesh of each connected part of the surface, such as the tires, the doors and the windows of a car that came as one mesh, in the order of their first triangles. Triangles that share a position belong to one part, so a seam of texture coordinates or a hard edge splits nothing. Each part keeps its submeshes with their material slots and its morph targets, and no level of detail.
+    [[nodiscard]] static std::vector<MeshData3D> separate(const MeshData3D& mesh);
+
     // Turns the indices of a strip of triangles into a list of triangles that all face the way the first one does, without the triangles that repeat a vertex. Throws `std::invalid_argument` for fewer than 3 indices.
     [[nodiscard]] static std::vector<std::uint32_t> stripToList(std::span<const std::uint32_t> strip);
 
@@ -270,6 +273,7 @@ class MeshTools3D final {
     [[nodiscard]] static bool anyHas(std::span<const PlacedMesh> meshes, MeshData3D::Semantic semantic) noexcept;
     [[nodiscard]] static std::vector<std::uint32_t> getIndices(const MeshData3D& mesh);
     [[nodiscard]] static MeshData3D gather(const MeshData3D& mesh, std::span<const std::uint32_t> vertices);
+    [[nodiscard]] static std::uint32_t findPart(std::span<std::uint32_t> parents, std::uint32_t vertex) noexcept;
     static void copyVertex(const MeshData3D& from, std::uint32_t vertex, MeshData3D& to);
     [[nodiscard]] static std::vector<MeshData3D::Submesh> getRanges(const MeshData3D& mesh);
     [[nodiscard]] static std::vector<std::byte> packVertices(const MeshData3D& mesh, std::size_t& stride);

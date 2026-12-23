@@ -36,6 +36,24 @@ int MeshTools3DBinding::pushData(lua_State* L, MeshData3D data) {
     return 1;
 }
 
+std::vector<std::shared_ptr<MeshData3D>> MeshTools3DBinding::shareAll(std::vector<MeshData3D> meshes) {
+    std::vector<std::shared_ptr<MeshData3D>> shared;
+    shared.reserve(meshes.size());
+    for (MeshData3D& mesh : meshes) {
+        shared.push_back(std::make_shared<MeshData3D>(std::move(mesh)));
+    }
+    return shared;
+}
+
+void MeshTools3DBinding::pushList(lua_State* L, const std::vector<std::shared_ptr<MeshData3D>>& meshes) {
+    lua_createtable(L, static_cast<int>(meshes.size()), 0);
+    lua_Integer count = 0;
+    for (const std::shared_ptr<MeshData3D>& mesh : meshes) {
+        lua::Userdata::emplace<MeshData3D>(L, mesh);
+        lua_rawseti(L, -2, ++count);
+    }
+}
+
 template <typename T> void MeshTools3DBinding::setField(lua_State* L, const char* name, const T& value) {
     lua::Stack::push(L, value);
     lua_setfield(L, -2, name);
@@ -133,12 +151,12 @@ int MeshTools3DBinding::reindex(lua_State* L) {
 }
 
 int MeshTools3DBinding::splitSubmeshes(lua_State* L) {
-    std::vector<MeshData3D> parts = MeshTools3D::splitSubmeshes(lua::Userdata::check<MeshData3D>(L, 1));
-    lua_createtable(L, static_cast<int>(parts.size()), 0);
-    for (std::size_t part = 0; part < parts.size(); ++part) {
-        pushData(L, std::move(parts[part]));
-        lua_rawseti(L, -2, static_cast<lua_Integer>(part + 1));
-    }
+    pushList(L, shareAll(MeshTools3D::splitSubmeshes(lua::Userdata::check<MeshData3D>(L, 1))));
+    return 1;
+}
+
+int MeshTools3DBinding::separate(lua_State* L) {
+    pushList(L, shareAll(MeshTools3D::separate(lua::Userdata::check<MeshData3D>(L, 1))));
     return 1;
 }
 
@@ -414,6 +432,11 @@ int MeshTools3DBinding::weldAsync(lua_State* L) {
     return lua::AsyncJob::share<MeshData3D>(L, 2, "meshTools.weldAsync", [data = lua::Userdata::check<MeshData3D>(L, 1), options] { return MeshTools3D::weld(data, options); });
 }
 
+int MeshTools3DBinding::separateAsync(lua_State* L) {
+    lua::Promise::checkOptions(L, 2);
+    return lua::AsyncJob::run(L, 2, "meshTools.separateAsync", [data = lua::Userdata::check<MeshData3D>(L, 1)] { return shareAll(MeshTools3D::separate(data)); }, &pushList);
+}
+
 // Resolves with the simplified data alone, while `simplify` also returns the error it reached.
 int MeshTools3DBinding::simplifyAsync(lua_State* L) {
     const MeshTools3D::SimplifyOptions options = readSimplify(L, 2, lua::Promise::kTieOptions);
@@ -473,7 +496,7 @@ void MeshTools3DBinding::install(lua_State* L) {
 
 void MeshTools3DBinding::push(lua_State* L) {
     const auto functions = std::to_array<luaL_Reg>({
-        {"merge", &lua::Binding::native<&merge>}, {"weld", &lua::Binding::native<&weld>}, {"deindex", &lua::Binding::native<&deindex>}, {"reindex", &lua::Binding::native<&reindex>}, {"splitSubmeshes", &lua::Binding::native<&splitSubmeshes>}, {"stripToList", &lua::Binding::native<&stripToList>}, {"interleave", &lua::Binding::native<&interleave>}, {"simplify", &lua::Binding::native<&simplify>}, {"generateLods", &lua::Binding::native<&generateLods>}, {"optimize", &lua::Binding::native<&optimize>}, {"buildMeshlets", &lua::Binding::native<&buildMeshlets>}, {"subdivide", &lua::Binding::native<&subdivide>}, {"tessellate", &lua::Binding::native<&tessellate>}, {"addBarycentrics", &lua::Binding::native<&addBarycentrics>}, {"samplePoints", &lua::Binding::native<&samplePoints>}, {"convexHull", &lua::Binding::native<&convexHull>}, {"bend", &lua::Binding::native<&bend>}, {"sculpt", &lua::Binding::native<&sculpt>}, {"undo", &lua::Binding::native<&undo>}, {"pose", &lua::Binding::native<&pose>}, {"unwrap", &lua::Binding::native<&unwrap>}, {"byteSize", &lua::Binding::native<&byteSize>}, {"dilateLightmap", &lua::Binding::native<&dilateLightmap>}, {"stitchLightmap", &lua::Binding::native<&stitchLightmap>}, {"encodeLightmap", &lua::Binding::native<&encodeLightmap>}, {"mergeAsync", &lua::Binding::native<&mergeAsync>}, {"weldAsync", &lua::Binding::native<&weldAsync>}, {"simplifyAsync", &lua::Binding::native<&simplifyAsync>}, {"generateLodsAsync", &lua::Binding::native<&generateLodsAsync>}, {"optimizeAsync", &lua::Binding::native<&optimizeAsync>}, {"subdivideAsync", &lua::Binding::native<&subdivideAsync>}, {"tessellateAsync", &lua::Binding::native<&tessellateAsync>}, {"addBarycentricsAsync", &lua::Binding::native<&addBarycentricsAsync>}, {"convexHullAsync", &lua::Binding::native<&convexHullAsync>}, {"bendAsync", &lua::Binding::native<&bendAsync>}, {"unwrapAsync", &lua::Binding::native<&unwrapAsync>}, {nullptr, nullptr},
+        {"merge", &lua::Binding::native<&merge>}, {"weld", &lua::Binding::native<&weld>}, {"deindex", &lua::Binding::native<&deindex>}, {"reindex", &lua::Binding::native<&reindex>}, {"splitSubmeshes", &lua::Binding::native<&splitSubmeshes>}, {"separate", &lua::Binding::native<&separate>}, {"stripToList", &lua::Binding::native<&stripToList>}, {"interleave", &lua::Binding::native<&interleave>}, {"simplify", &lua::Binding::native<&simplify>}, {"generateLods", &lua::Binding::native<&generateLods>}, {"optimize", &lua::Binding::native<&optimize>}, {"buildMeshlets", &lua::Binding::native<&buildMeshlets>}, {"subdivide", &lua::Binding::native<&subdivide>}, {"tessellate", &lua::Binding::native<&tessellate>}, {"addBarycentrics", &lua::Binding::native<&addBarycentrics>}, {"samplePoints", &lua::Binding::native<&samplePoints>}, {"convexHull", &lua::Binding::native<&convexHull>}, {"bend", &lua::Binding::native<&bend>}, {"sculpt", &lua::Binding::native<&sculpt>}, {"undo", &lua::Binding::native<&undo>}, {"pose", &lua::Binding::native<&pose>}, {"unwrap", &lua::Binding::native<&unwrap>}, {"byteSize", &lua::Binding::native<&byteSize>}, {"dilateLightmap", &lua::Binding::native<&dilateLightmap>}, {"stitchLightmap", &lua::Binding::native<&stitchLightmap>}, {"encodeLightmap", &lua::Binding::native<&encodeLightmap>}, {"mergeAsync", &lua::Binding::native<&mergeAsync>}, {"weldAsync", &lua::Binding::native<&weldAsync>}, {"separateAsync", &lua::Binding::native<&separateAsync>}, {"simplifyAsync", &lua::Binding::native<&simplifyAsync>}, {"generateLodsAsync", &lua::Binding::native<&generateLodsAsync>}, {"optimizeAsync", &lua::Binding::native<&optimizeAsync>}, {"subdivideAsync", &lua::Binding::native<&subdivideAsync>}, {"tessellateAsync", &lua::Binding::native<&tessellateAsync>}, {"addBarycentricsAsync", &lua::Binding::native<&addBarycentricsAsync>}, {"convexHullAsync", &lua::Binding::native<&convexHullAsync>}, {"bendAsync", &lua::Binding::native<&bendAsync>}, {"unwrapAsync", &lua::Binding::native<&unwrapAsync>}, {nullptr, nullptr},
     });
     lua::Binding::newModule(L, functions.data());
 }

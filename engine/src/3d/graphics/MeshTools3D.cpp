@@ -479,6 +479,80 @@ std::vector<MeshData3D> MeshTools3D::splitSubmeshes(const MeshData3D& mesh) {
     return parts;
 }
 
+// Each vertex leads to another one of its part until the one that leads to itself, which stands for the part. The walk shortens the way for the next one.
+std::uint32_t MeshTools3D::findPart(std::span<std::uint32_t> parents, std::uint32_t vertex) noexcept {
+    while (parents[vertex] != vertex) {
+        parents[vertex] = parents[parents[vertex]];
+        vertex = parents[vertex];
+    }
+    return vertex;
+}
+
+std::vector<MeshData3D> MeshTools3D::separate(const MeshData3D& mesh) {
+    mesh.validate();
+    constexpr std::uint32_t kNone = std::numeric_limits<std::uint32_t>::max();
+    const std::vector<MeshData3D::Submesh> submeshes = mesh.getSubmeshes();
+
+    // The vertices of one position start as one part, and every triangle joins the parts of its corners.
+    std::vector<std::uint32_t> parents(mesh.getVertexCount());
+    meshopt_generatePositionRemap(parents.data(), &mesh.positions.front().x, parents.size(), sizeof(math::Vec3));
+    for (const MeshData3D::Submesh& submesh : submeshes) {
+        for (std::uint32_t corner = 0; corner < submesh.indexCount; corner += 3) {
+            const std::uint32_t first = findPart(parents, mesh.getCorner(submesh.firstIndex + corner));
+            const std::uint32_t second = findPart(parents, mesh.getCorner(submesh.firstIndex + corner + 1));
+            parents[std::max(first, second)] = std::min(first, second);
+            const std::uint32_t third = findPart(parents, mesh.getCorner(submesh.firstIndex + corner + 2));
+            const std::uint32_t joined = std::min(first, second);
+            parents[std::max(joined, third)] = std::min(joined, third);
+        }
+    }
+
+    struct Part {
+        std::vector<std::uint32_t> vertices{};
+        std::vector<std::uint32_t> indices{};
+        std::vector<MeshData3D::Submesh> submeshes{};
+        std::size_t lastSubmesh = 0;
+    };
+
+    std::vector<Part> parts{};
+    std::vector<std::uint32_t> partOf(mesh.getVertexCount(), kNone);
+    std::vector<std::uint32_t> remap(mesh.getVertexCount(), kNone);
+    for (std::size_t place = 0; place < submeshes.size(); ++place) {
+        const MeshData3D::Submesh& submesh = submeshes[place];
+        for (std::uint32_t corner = 0; corner < submesh.indexCount; ++corner) {
+            const std::uint32_t vertex = mesh.getCorner(submesh.firstIndex + corner);
+            std::uint32_t& number = partOf[findPart(parents, vertex)];
+            if (number == kNone) {
+                number = static_cast<std::uint32_t>(parts.size());
+                parts.emplace_back();
+            }
+
+            Part& part = parts[number];
+            if (part.submeshes.empty() || part.lastSubmesh != place) {
+                part.submeshes.push_back({static_cast<std::uint32_t>(part.indices.size()), 0, submesh.material});
+                part.lastSubmesh = place;
+            }
+            if (remap[vertex] == kNone) {
+                remap[vertex] = static_cast<std::uint32_t>(part.vertices.size());
+                part.vertices.push_back(vertex);
+            }
+            part.indices.push_back(remap[vertex]);
+            ++part.submeshes.back().indexCount;
+        }
+    }
+
+    std::vector<MeshData3D> meshes{};
+    meshes.reserve(parts.size());
+    for (Part& part : parts) {
+        MeshData3D& made = meshes.emplace_back(gather(mesh, part.vertices));
+        made.indices = std::move(part.indices);
+        made.submeshes = std::move(part.submeshes);
+        made.recomputeBounds();
+        part = {};
+    }
+    return meshes;
+}
+
 std::vector<std::uint32_t> MeshTools3D::stripToList(std::span<const std::uint32_t> strip) {
     if (strip.size() < 3) {
         throw std::invalid_argument(std::format("A strip of triangles needs 3 indices or more, but it has {}.", strip.size()));

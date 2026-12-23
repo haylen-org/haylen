@@ -82,14 +82,16 @@ TEST_F(MeshTools3DTest, RunsTheSlowToolsOnTheWorkers) {
         async.spawn(function()
             local welded = tools.weldAsync(graphics3d.primitives.box({tangents = false}), {attributeTolerance = 10}):await()
             local unwrapped = tools.unwrapAsync(graphics3d.primitives.box({tangents = false}), {resolution = 128}):await()
-            result = welded.vertexCount .. ' ' .. tostring(unwrapped:has('uv1'))
+            local pair = tools.merge({graphics3d.primitives.box(), graphics3d.primitives.sphere()}, {m.compose({-2, 0, 0}), m.compose({2, 0, 0})})
+            local parts = tools.separateAsync(pair):await()
+            result = welded.vertexCount .. ' ' .. tostring(unwrapped:has('uv1')) .. ' ' .. #parts .. ' ' .. parts[1].vertexCount
             done = true
         end)
     )");
     // clang-format on
 
     ASSERT_TRUE(waitFor("done"));
-    EXPECT_EQ(lua("return result"), "8 true");
+    EXPECT_EQ(lua("return result"), "8 true 2 24");
 }
 
 // Every slow tool gives its call up when the owner ends or the cancellation is cancelled first, and the app goes on.
@@ -102,6 +104,7 @@ TEST_F(MeshTools3DTest, GivesUpTheSlowToolsWhenTheOwnerOrTheCancellationEndsFirs
         local calls = {
             mergeAsync = function(options) return tools.mergeAsync({box, box}, nil, options) end,
             weldAsync = function(options) return tools.weldAsync(box, options) end,
+            separateAsync = function(options) return tools.separateAsync(box, options) end,
             simplifyAsync = function(options) return tools.simplifyAsync(box, options) end,
             generateLodsAsync = function(options) return tools.generateLodsAsync(box, options) end,
             optimizeAsync = function(options) return tools.optimizeAsync(box, options) end,

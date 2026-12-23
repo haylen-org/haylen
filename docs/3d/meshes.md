@@ -283,6 +283,7 @@ The table [`graphics3d.meshTools`](../lua-api/graphics3d.md#mesh-tools) changes 
 | --- | --- |
 | Join many pieces into one mesh, such as the walls of a room, so they draw in fewer draws. | `merge` |
 | Clean a mesh: join vertices that repeat, give each corner a vertex of its own or share them again, split it by material and turn a strip into a list. | `weld`, `deindex`, `reindex`, `splitSubmeshes`, `stripToList` |
+| Take a mesh apart into the pieces that do not touch, such as the wheels of a car or the stones of a wall, so each one moves, breaks or takes a collider of its own. | `separate` |
 | Make a mesh cheaper to draw: fewer triangles, levels of detail, an order of triangles that the GPU reads faster and the clusters of mesh shaders. | `simplify`, `generateLods`, `optimize`, `buildMeshlets` |
 | Make a mesh rounder or finer. | `subdivide`, `tessellate` |
 | Give the triangles the coordinates of a [wireframe](materials.md#wireframes), as the last step, since the tools that make other triangles take them out. | `addBarycentrics` |

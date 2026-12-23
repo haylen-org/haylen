@@ -67,6 +67,10 @@ class MeshTools3DBinding final {
     [[nodiscard]] static Subdivide readSubdivide(lua_State* L, int index, std::span<const std::string_view> extra);
     static int pushData(lua_State* L, haylen::graphics3d::MeshData3D data);
 
+    // A job hands the meshes of a list as values that every awaiting coroutine shares, so nothing copies them on the frame thread.
+    [[nodiscard]] static std::vector<std::shared_ptr<haylen::graphics3d::MeshData3D>> shareAll(std::vector<haylen::graphics3d::MeshData3D> meshes);
+    static void pushList(lua_State* L, const std::vector<std::shared_ptr<haylen::graphics3d::MeshData3D>>& meshes);
+
     // Sets the field of the table at the top of the stack.
     template <typename T> static void setField(lua_State* L, const char* name, const T& value);
 
@@ -75,6 +79,7 @@ class MeshTools3DBinding final {
     static int deindex(lua_State* L);
     static int reindex(lua_State* L);
     static int splitSubmeshes(lua_State* L);
+    static int separate(lua_State* L);
     static int stripToList(lua_State* L);
     static int interleave(lua_State* L);
     static int simplify(lua_State* L);
@@ -99,6 +104,7 @@ class MeshTools3DBinding final {
 
     static int mergeAsync(lua_State* L);
     static int weldAsync(lua_State* L);
+    static int separateAsync(lua_State* L);
     static int simplifyAsync(lua_State* L);
     static int generateLodsAsync(lua_State* L);
     static int optimizeAsync(lua_State* L);
