@@ -376,19 +376,7 @@ LightmapRegion LightmapBaker::bakeRegion(const LightmapCopies::Mesh& mesh, const
     });
     // clang-format on
 
-    LightmapFilter::smooth(region, threads);
-    LightmapFilter::fill(region);
-    std::vector<float> light;
-    light.reserve(count * 4);
-    for (const math::Vec3& texel : region.light) {
-        light.insert(light.end(), {texel.x, texel.y, texel.z, 1.0F});
-    }
-
-    graphics3d::MeshTools3D::stitchLightmap(mesh.data, {.width = region.width, .height = region.height, .texels = light}, {});
-    for (std::size_t texel = 0; texel < count; ++texel) {
-        region.light[texel] = {std::max(light[texel * 4], 0.0F), std::max(light[texel * 4 + 1], 0.0F), std::max(light[texel * 4 + 2], 0.0F)};
-    }
-
+    LightmapFilter::finish(mesh.data, region, [threads](int rows, LightmapFilter::RowFunction row) { EncoderThreads::runEach(threads, rows, row); });
     return region;
 }
 

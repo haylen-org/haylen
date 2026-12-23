@@ -1,6 +1,7 @@
 #include "model/EncoderThreads.hpp"
 
 #include <algorithm>
+#include <atomic>
 #include <exception>
 #include <mutex>
 #include <thread>
@@ -37,6 +38,17 @@ void EncoderThreads::run(unsigned count, const std::function<void(unsigned index
     if (failure) {
         std::rethrow_exception(failure);
     }
+}
+
+void EncoderThreads::runEach(unsigned count, int items, const std::function<void(int item)>& work) {
+    std::atomic<int> next = 0;
+    // clang-format off
+    run(std::min(count, static_cast<unsigned>(items)), [&](unsigned) {
+        for (int item = next++; item < items; item = next++) {
+            work(item);
+        }
+    });
+    // clang-format on
 }
 
 } // namespace haylen::tools::model
