@@ -477,7 +477,7 @@ A splitter narrower than `collapse` shows its first pane alone, over its whole a
 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `sizes` | list of numbers above 0 | every pane alike | The share of each pane. A move of a handle sets it to the shares that the person chose, which add up to 1. |
+| `sizes` | list of numbers from 0 | every pane alike | The share of each pane. A move of a handle sets it to the shares that the person chose, which add up to 1. A pane without a minimum size that the person closes takes 0. |
 | `minSizes` | list of numbers from 0 | the `minWidth` or `minHeight` of each pane | The smallest length of each pane along the axis, in UI units. |
 | `axis` | `'horizontal'` or `'vertical'` | `'horizontal'` | Places the panes side by side, or stacks them. |
 | `collapse` | number | none | The width under which the splitter shows its first pane alone, in UI units. |

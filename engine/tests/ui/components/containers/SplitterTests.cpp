@@ -201,13 +201,41 @@ TEST_F(SplitterTest, CollapsesToItsFirstPaneOnceTheAppHeardIt) {
     EXPECT_GT(getComponent(*gui, "b").getDrawnFrame(), hidden);
 }
 
-TEST_F(SplitterTest, RefusesSharesThatAreNotPositive) {
+// The shares that a drag reports place the panes again as they were, also once the person closed one, so an app keeps them for its next start.
+TEST_F(SplitterTest, TakesBackTheSharesOfAPaneThatThePersonClosed) {
+    auto gui = mountPanes("");
+    frames(2);
+    const math::Vec2 handle = getHandleAfter(*gui, "a");
+    drag(handle, handle - math::Vec2{200.0F, 0.0F});
+    frames();
+    ASSERT_EQ(getWidth(*gui, "a"), 0.0F);
+
+    const core::Json sizes = findLastEvent("resize").value.at("sizes");
+    gui->set("split", {{"sizes", {1, 1, 1}}});
+    frames();
+    ASSERT_EQ(getWidth(*gui, "a"), 133.0F);
+    gui->set("split", {{"sizes", sizes}});
+    frames();
+    EXPECT_EQ(getWidth(*gui, "a"), 0.0F);
+}
+
+// A room under the minimum sizes of the panes gives a handle nothing to move.
+TEST_F(SplitterTest, KeepsThePanesInARoomUnderTheirMinimumSizes) {
+    auto gui = mountPanes(R"("minSizes": [500, 100, 0], )");
+    frames(2);
+    const math::Vec2 handle = getHandleAfter(*gui, "a");
+    drag(handle, handle + math::Vec2{50.0F, 0.0F});
+    frames();
+    EXPECT_TRUE(getEventNames().empty());
+}
+
+TEST_F(SplitterTest, RefusesNegativeShares) {
     auto gui = mountPanes("");
     try {
-        gui->set("split", {{"sizes", {1, 0}}});
-        FAIL() << "A share of 0 is refused.";
+        gui->set("split", {{"sizes", {1, -1}}});
+        FAIL() << "A negative share is refused.";
     } catch (const std::invalid_argument& error) {
-        EXPECT_STREQ(error.what(), "The property \"sizes\" of a \"splitter\" must be a list of positive numbers, the share of each pane.");
+        EXPECT_STREQ(error.what(), "The property \"sizes\" of a \"splitter\" must be a list of numbers that are not negative, the share of each pane.");
     }
 }
 

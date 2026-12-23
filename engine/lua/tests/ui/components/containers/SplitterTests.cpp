@@ -43,7 +43,7 @@ TEST_F(SplitterTest, HandsTheSizesToLua) {
     frames();
     EXPECT_EQ(getFixture().lua("return #sizes .. ' ' .. sizes[1] .. ' ' .. sizes[2]"), "2 0.25 0.75");
     EXPECT_EQ(getFixture().lua("local kept = hud:get('split').sizes return kept[1] .. ' ' .. kept[2]"), "0.25 0.75");
-    EXPECT_NE(getFixture().lua("hud:set('split', {sizes = {1, -1}})").find("The property \"sizes\" of a \"splitter\" must be a list of positive numbers, the share of each pane."), std::string::npos);
+    EXPECT_NE(getFixture().lua("hud:set('split', {sizes = {1, -1}})").find("The property \"sizes\" of a \"splitter\" must be a list of numbers that are not negative, the share of each pane."), std::string::npos);
     EXPECT_NE(getFixture().lua("hud:set('split', {minSizes = {'wide'}})").find("must be a list of lengths that are not negative, the minimum size of each pane."), std::string::npos);
 }
 

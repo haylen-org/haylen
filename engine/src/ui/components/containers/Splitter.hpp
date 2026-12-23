@@ -78,6 +78,7 @@ class Splitter final : public Component {
         float start = 0.0F;
         float before = 0.0F;
         float after = 0.0F;
+        bool moved = false;
     };
 
     // The share of the room that a press of an arrow moves a handle by.
@@ -98,7 +99,6 @@ class Splitter final : public Component {
 
     // The weight of a pane among the shares of `sizes`, where a pane past the end of the list weighs the fallback, the average of the list.
     [[nodiscard]] float getWeight(std::size_t index, float fallback) const noexcept;
-    [[nodiscard]] static bool isShare(const core::Json& value);
     [[nodiscard]] static bool isLength(const core::Json& value);
 
     // Shares the room along the axis that the handles leave among the panes into `lengths`, in whole units, each pane at least its minimum size while the room holds every minimum.

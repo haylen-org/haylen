@@ -4,6 +4,7 @@
 #include <cmath>
 #include <numeric>
 #include <optional>
+#include <utility>
 
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Context.hpp"
@@ -32,10 +33,6 @@ void Splitter::describe(KindBuilder<Splitter>& builder) {
     builder.choice<&Splitter::handle>("handle", {.invalidation = Invalidation::kPaint, .flags = {.inspect = true}});
 }
 
-bool Splitter::isShare(const core::Json& value) {
-    return value.is_number() && value.get<double>() > 0.0 && value.get<double>() <= kMaxLength;
-}
-
 bool Splitter::isLength(const core::Json& value) {
     return value.is_number() && value.get<double>() >= 0.0 && value.get<double>() <= kMaxLength;
 }
@@ -46,8 +43,8 @@ void Splitter::readSizes(PropertyReader& reader, std::string_view name, Invalida
         return;
     }
 
-    if (!PropertyReader::isList(*listed) || listed->size() > kMaxPanes || !std::ranges::all_of(*listed, &Splitter::isShare)) {
-        reader.fail(name, "must be a list of positive numbers, the share of each pane");
+    if (!PropertyReader::isList(*listed) || listed->size() > kMaxPanes || !std::ranges::all_of(*listed, &Splitter::isLength)) {
+        reader.fail(name, "must be a list of numbers that are not negative, the share of each pane");
     }
 
     sizes.clear();
@@ -261,8 +258,13 @@ float Splitter::getAlong(Context& context, const math::Rect2D& bounds, math::Vec
 }
 
 bool Splitter::moveHandle(std::size_t index, float before, float pair) {
+    // Two panes with less room than their minimum sizes stay as the layout shares it.
     const float lowest = minimums[index];
-    const float highest = std::max(lowest, pair - minimums[index + 1]);
+    const float highest = pair - minimums[index + 1];
+    if (highest < lowest) {
+        return false;
+    }
+
     const float placed = std::round(std::clamp(before, lowest, highest));
     if (placed == lengths[index] && pair - placed == lengths[index + 1]) {
         return false;
@@ -352,12 +354,11 @@ void Splitter::followHandles(Context& context, const math::Rect2D& bounds) {
         }
 
         const float moved = getAlong(context, bounds, press->position) - drag->start;
-        static_cast<void>(moveHandle(drag->handle, drag->before + moved, drag->before + drag->after));
+        drag->moved = moveHandle(drag->handle, drag->before + moved, drag->before + drag->after) || drag->moved;
         return;
     }
 
-    if (drag) {
-        drag.reset();
+    if (drag && std::exchange(drag, std::nullopt)->moved) {
         context.emit(*this, Resized{.sizes = sizes});
     }
 }
