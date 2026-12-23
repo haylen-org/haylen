@@ -828,47 +828,18 @@ void NullDevice::commit() {
 
     rules.commit();
 
-    // The records of both frames keep their storage, so a frame that repeats the one before it allocates nothing.
+    // A copy into a record that exists keeps its storage, so a frame that repeats the one before it allocates nothing.
+    const std::span<const PassRecord> passes(currentFrame.passes.data(), recordedPasses);
     lastFrame.passes.resize(recordedPasses);
+    std::ranges::copy(passes, lastFrame.passes.begin());
+    lastFrame.barriers.resize(recordedBarriers);
+    std::ranges::copy(std::span<const BarrierRecord>(currentFrame.barriers.data(), recordedBarriers), lastFrame.barriers.begin());
+    static_cast<FrameCounts&>(lastFrame) = std::exchange(static_cast<FrameCounts&>(currentFrame), {});
 
-    bool presented = false;
-    for (std::size_t index = 0; index < recordedPasses; ++index) {
-        const PassRecord& made = currentFrame.passes[index];
-        presented = presented || made.swapchain;
-        PassRecord& kept = lastFrame.passes[index];
-        kept.swapchain = made.swapchain;
-        kept.surface = made.surface;
-        kept.load = made.load;
-        kept.clear = made.clear;
-        kept.colors = made.colors;
-        kept.masks.assign(made.masks.begin(), made.masks.end());
-        kept.draws = made.draws;
-        kept.instances = made.instances;
-        kept.indirectDraws = made.indirectDraws;
-        kept.bundles = made.bundles;
-        kept.groups.assign(made.groups);
-    }
-
+    const bool presented = std::ranges::any_of(passes, &PassRecord::swapchain);
     presentedSinceWait = presentedSinceWait || presented;
     presents += presented ? 1 : 0;
-    lastFrame.barriers.resize(recordedBarriers);
-    for (std::size_t index = 0; index < recordedBarriers; ++index) {
-        const BarrierRecord& made = currentFrame.barriers[index];
-        BarrierRecord& kept = lastFrame.barriers[index];
-        kept.before = made.before;
-        kept.after = made.after;
-        kept.resource.assign(made.resource);
-    }
-
     recordedBarriers = 0;
-    lastFrame.computePasses = std::exchange(currentFrame.computePasses, 0);
-    lastFrame.dispatches = std::exchange(currentFrame.dispatches, 0);
-    lastFrame.imageWrites = std::exchange(currentFrame.imageWrites, 0);
-    lastFrame.imageWriteBytes = std::exchange(currentFrame.imageWriteBytes, 0);
-    lastFrame.bufferWrites = std::exchange(currentFrame.bufferWrites, 0);
-    lastFrame.bufferCopies = std::exchange(currentFrame.bufferCopies, 0);
-    lastFrame.mipmapGenerations = std::exchange(currentFrame.mipmapGenerations, 0);
-    lastFrame.withWindow = std::exchange(currentFrame.withWindow, false);
     recordedPasses = 0;
     std::swap(lastBufferWrites, bufferWrites);
     bufferWrites.clear();

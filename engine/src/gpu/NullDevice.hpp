@@ -106,9 +106,8 @@ class NullDevice final : public Device {
         std::string resource;
     };
 
-    struct FrameRecord {
-        std::vector<PassRecord> passes;
-        std::vector<BarrierRecord> barriers;
+    // What a frame did besides its passes and barriers, which moves whole from the frame that records to the last one.
+    struct FrameCounts {
         int computePasses = 0;
         int nativeScopes = 0;
         int dispatches = 0;
@@ -120,6 +119,11 @@ class NullDevice final : public Device {
 
         // Whether the frame asked to present in one transaction with the changes of the window.
         bool withWindow = false;
+    };
+
+    struct FrameRecord : FrameCounts {
+        std::vector<PassRecord> passes;
+        std::vector<BarrierRecord> barriers;
     };
 
     static constexpr std::string_view kMissingCaptureTool = "The headless platform draws nothing, so no capture tool records its frames. Capture on a platform whose graphics API has one, such as Metal on macOS or Vulkan and Direct3D under RenderDoc.";
