@@ -892,6 +892,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/text/LineDiff.cpp
   src/text/LineHeights.cpp
   src/text/MarkupParser.cpp
+  src/text/Outlines.cpp
   src/text/Pattern.cpp
   src/text/PhraseBreaker.cpp
   src/text/RangeSet.cpp

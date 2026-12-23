@@ -26,6 +26,7 @@
 #include "haylen/text/BidiParagraph.hpp"
 #include "haylen/text/BitmapFont.hpp"
 #include "haylen/text/FontLibrary.hpp"
+#include "haylen/text/Outlines.hpp"
 #include "haylen/text/Segmenter.hpp"
 #include "haylen/text/SystemFonts.hpp"
 #include "runtime/Owners.hpp"
@@ -181,6 +182,20 @@ int FontBinding::measure(lua_State* L) {
     lua::Stack::push(L, size.x);
     lua::Stack::push(L, size.y);
     return 2;
+}
+
+// Returns the outlines of the letters of a text laid out by a style with `font:outlines(text, style, tolerance = 0)`, as lists of points with y pointing down.
+int FontBinding::outlines(lua_State* L) {
+    const auto layout = lua::Userdata::check<haylen::text::Font>(L, 1).layout(lua::Stack::read<std::string_view>(L, 2), lua::TypeConverter::readTextStyle(L, 3));
+    lua::Stack::push(L, haylen::text::Outlines::make(*layout, static_cast<float>(luaL_optnumber(L, 4, 0.0))));
+    return 1;
+}
+
+// Returns the outlines of the letters like a font does, with the faces and fallbacks of the family.
+int FontBinding::familyOutlines(lua_State* L) {
+    const auto layout = lua::Userdata::check<haylen::text::FontFamily>(L, 1).layout(lua::Stack::read<std::string_view>(L, 2), lua::TypeConverter::readTextStyle(L, 3));
+    lua::Stack::push(L, haylen::text::Outlines::make(*layout, static_cast<float>(luaL_optnumber(L, 4, 0.0))));
+    return 1;
 }
 
 // Pushes the glyph quads of a layout in visual order with the anchor of the style applied, each with the font that draws it, and the size and line count of the block. The font of every look is pushed once below the result, which the quads of the look share.
@@ -494,6 +509,7 @@ void FontBinding::install(lua_State* L) {
     lua::ClassBuilder<haylen::text::Font>(L)
         .function("measure", &lua::Binding::native<&measure>)
         .function("layout", &lua::Binding::native<&layout>)
+        .function("outlines", &lua::Binding::native<&outlines>)
         .function("lineHeight", &lua::Binding::function<&lineHeight>)
         .function("ascent", &lua::Binding::function<&ascent>)
         .function("capHeight", &lua::Binding::function<&capHeight>)
@@ -522,6 +538,7 @@ void FontBinding::install(lua_State* L) {
         .function("resolve", &lua::Binding::native<&familyResolve>)
         .function("measure", &lua::Binding::native<&familyMeasure>)
         .function("layout", &lua::Binding::native<&familyLayout>)
+        .function("outlines", &lua::Binding::native<&familyOutlines>)
         .meta("__eq", &lua::Binding::native<&lua::Userdata::equal<haylen::text::FontFamily>>)
         .install();
     // clang-format on

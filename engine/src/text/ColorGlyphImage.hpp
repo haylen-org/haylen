@@ -17,6 +17,7 @@ class ColorGlyphImage final : public graphics::VectorImageResource {
 
     // Paints the glyph so its box fills the raster. The parts that a font paints in the color of the text paint white, and a glyph the rasterizer cannot paint throws `std::runtime_error`.
     [[nodiscard]] graphics::Image rasterize(float scale) const override;
+    [[nodiscard]] std::vector<graphics::VectorImage::Area> getAreas(float tolerance) const override;
 
   private:
     [[nodiscard]] static std::uint8_t unpremultiply(unsigned int channel, unsigned int alpha) noexcept;

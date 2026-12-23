@@ -31,7 +31,7 @@ bool PathTessellation::isCurrent(const Build& build, float pixel) const noexcept
 }
 
 // A draw that matches no build makes the build drawn longest ago again, where a build never made counts as the oldest.
-const PathTessellation::Triangles& PathTessellation::getFill(const Path& path, Path::FillRule rule, float pixel, PolygonMesh& polygons) {
+const PathTessellation::Triangles& PathTessellation::getFill(const Path& path, math::Polygon2D::FillRule rule, float pixel, PolygonMesh& polygons) {
     update(path);
     ++draws;
     FillBuild* replaced = &fillBuilds.front();
@@ -90,7 +90,7 @@ void PathTessellation::buildFill(FillBuild& fill, float pixel, PolygonMesh& poly
 }
 
 // Replaces `simplePoints` and `simpleCounts` with the simple outlines and holes of the union of the outlines, resolved on the grid of the scale.
-void PathTessellation::resolveOutlines(const Path::Outlines& outlines, Path::FillRule rule, double scale) {
+void PathTessellation::resolveOutlines(const Path::Outlines& outlines, math::Polygon2D::FillRule rule, double scale) {
     Clipper2Lib::Paths64 subjects;
     subjects.reserve(outlines.counts.size());
     std::size_t first = 0;
@@ -109,7 +109,7 @@ void PathTessellation::resolveOutlines(const Path::Outlines& outlines, Path::Fil
     clipper.PreserveCollinear(false);
     clipper.AddSubject(subjects);
     Clipper2Lib::Paths64 solution;
-    if (!clipper.Execute(Clipper2Lib::ClipType::Union, rule == Path::FillRule::EvenOdd ? Clipper2Lib::FillRule::EvenOdd : Clipper2Lib::FillRule::NonZero, solution)) {
+    if (!clipper.Execute(Clipper2Lib::ClipType::Union, rule == math::Polygon2D::FillRule::EvenOdd ? Clipper2Lib::FillRule::EvenOdd : Clipper2Lib::FillRule::NonZero, solution)) {
         throw std::runtime_error("The outlines of the path could not be resolved into a fill.");
     }
 

@@ -7,16 +7,22 @@
 #include <limits>
 #include <memory>
 #include <stdexcept>
+#include <string_view>
 #include <utility>
 #include <vector>
 
 #include "3d/graphics/MeshData3DBinding.hpp"
 #include "core/FloatBufferBinding.hpp"
+#include "haylen/graphics/VectorImage.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
+#include "haylen/lua/Userdata.hpp"
+#include "haylen/text/FontFamily.hpp"
+#include "haylen/text/Style.hpp"
 #include "math/Curve3DBinding.hpp"
+#include "text/FontBinding.hpp"
 
 namespace haylen::lua::graphics3d {
 
@@ -288,16 +294,57 @@ int Primitives3DBinding::extrude(lua_State* L) {
     const auto outlines = lua::Stack::read<std::vector<std::vector<haylen::math::Vec2>>>(L, 1);
     Primitives3D::ExtrudeOptions options;
     if (const std::optional<lua::Options> fields = lua::Options::find(L, 2, {kExtrudeFields})) {
-        fields->read("depth", options.depth);
-        fields->read("steps", options.steps);
-        fields->read("bevelThickness", options.bevelThickness);
-        fields->read("bevelSize", options.bevelSize);
-        fields->read("bevelSegments", options.bevelSegments);
-        fields->read("capped", options.capped);
-        fields->read("smoothingAngle", options.smoothingAngle);
-        fields->read("tangents", options.tangents);
+        readExtrude(*fields, options);
     }
     return pushData(L, Primitives3D::extrude(outlines, options));
+}
+
+void Primitives3DBinding::readExtrude(const lua::Options& fields, Primitives3D::ExtrudeOptions& options) {
+    fields.read("depth", options.depth);
+    fields.read("steps", options.steps);
+    fields.read("bevelThickness", options.bevelThickness);
+    fields.read("bevelSize", options.bevelSize);
+    fields.read("bevelSegments", options.bevelSegments);
+    fields.read("capped", options.capped);
+    fields.read("smoothingAngle", options.smoothingAngle);
+    fields.read("tangents", options.tangents);
+}
+
+// Raises a text with `text(font or family, text, {size = 1, style, anchor, tolerance} and the options of extrude)`, whose size is the meters that the size of the style takes.
+int Primitives3DBinding::text(lua_State* L) {
+    const std::shared_ptr<haylen::text::FontFamily> family = text::FontBinding::readFamily(L, 1);
+    Primitives3D::TextOptions options;
+    haylen::text::Style style;
+    float size = 1.0F;
+    if (const std::optional<lua::Options> fields = lua::Options::find(L, 3, {kTextFields, kExtrudeFields})) {
+        fields->read("size", size);
+        fields->read("anchor", options.anchor);
+        fields->read("tolerance", options.tolerance);
+        readExtrude(*fields, options.extrude);
+        if (fields->push("style")) {
+            style = lua::TypeConverter::readTextStyle(L, -1);
+            lua_pop(L, 1);
+        }
+    }
+
+    options.scale = size / style.size;
+    return pushData(L, Primitives3D::text(*family->layout(lua::Stack::read<std::string_view>(L, 2), style), options));
+}
+
+// Raises an SVG document with `vectorImage(image, {scale = 0.01, anchor, tolerance} and the options of extrude)` and returns the data of its mesh and the color of each of its material slots.
+int Primitives3DBinding::vectorImage(lua_State* L) {
+    Primitives3D::VectorImageOptions options;
+    if (const std::optional<lua::Options> fields = lua::Options::find(L, 2, {kVectorImageFields, kExtrudeFields})) {
+        fields->read("scale", options.scale);
+        fields->read("anchor", options.anchor);
+        fields->read("tolerance", options.tolerance);
+        readExtrude(*fields, options.extrude);
+    }
+
+    Primitives3D::RaisedImage raised = Primitives3D::vectorImage(lua::Userdata::check<haylen::graphics::VectorImage>(L, 1), options);
+    pushData(L, std::move(raised.mesh));
+    lua::Stack::push(L, raised.colors);
+    return 2;
 }
 
 int Primitives3DBinding::lathe(lua_State* L) {
@@ -362,6 +409,19 @@ int Primitives3DBinding::nurbs(lua_State* L) {
     return pushData(L, Primitives3D::nurbs(source, options));
 }
 
+int Primitives3DBinding::lineBox(lua_State* L) {
+    Primitives3D::LineBoxOptions options;
+    if (const std::optional<lua::Options> fields = lua::Options::find(L, 1, {kLineBoxFields})) {
+        fields->read("size", options.size);
+        fields->read("widthSegments", options.widthSegments);
+        fields->read("heightSegments", options.heightSegments);
+        fields->read("depthSegments", options.depthSegments);
+    }
+
+    pushSegments(L, Primitives3D::lineBox(options));
+    return 1;
+}
+
 int Primitives3DBinding::edges(lua_State* L) {
     const MeshData3D& data = lua::Userdata::check<MeshData3D>(L, 1);
     const auto threshold = static_cast<float>(luaL_optnumber(L, 2, 0.0174533));
@@ -376,7 +436,7 @@ int Primitives3DBinding::wireframe(lua_State* L) {
 
 void Primitives3DBinding::push(lua_State* L) {
     const auto functions = std::to_array<luaL_Reg>({
-        {"box", &lua::Binding::native<&box>}, {"roundedBox", &lua::Binding::native<&roundedBox>}, {"sphere", &lua::Binding::native<&sphere>}, {"icosphere", &lua::Binding::native<&icosphere>}, {"capsule", &lua::Binding::native<&capsule>}, {"cylinder", &lua::Binding::native<&cylinder>}, {"prism", &lua::Binding::native<&prism>}, {"plane", &lua::Binding::native<&plane>}, {"quad", &lua::Binding::native<&quad>}, {"ring", &lua::Binding::native<&ring>}, {"torus", &lua::Binding::native<&torus>}, {"torusKnot", &lua::Binding::native<&torusKnot>}, {"tetrahedron", &lua::Binding::native<&solid<&Primitives3D::tetrahedron>>}, {"octahedron", &lua::Binding::native<&solid<&Primitives3D::octahedron>>}, {"dodecahedron", &lua::Binding::native<&solid<&Primitives3D::dodecahedron>>}, {"icosahedron", &lua::Binding::native<&solid<&Primitives3D::icosahedron>>}, {"teapot", &lua::Binding::native<&teapot>}, {"polyhedron", &lua::Binding::native<&polyhedron>}, {"surface", &lua::Binding::native<&surface>}, {"parametric", &lua::Binding::native<&parametric>}, {"shape", &lua::Binding::native<&shape>}, {"extrude", &lua::Binding::native<&extrude>}, {"lathe", &lua::Binding::native<&lathe>}, {"tube", &lua::Binding::native<&tube>}, {"sweep", &lua::Binding::native<&sweep>}, {"loft", &lua::Binding::native<&loft>}, {"nurbs", &lua::Binding::native<&nurbs>}, {"edges", &lua::Binding::native<&edges>}, {"wireframe", &lua::Binding::native<&wireframe>}, {nullptr, nullptr},
+        {"box", &lua::Binding::native<&box>}, {"roundedBox", &lua::Binding::native<&roundedBox>}, {"sphere", &lua::Binding::native<&sphere>}, {"icosphere", &lua::Binding::native<&icosphere>}, {"capsule", &lua::Binding::native<&capsule>}, {"cylinder", &lua::Binding::native<&cylinder>}, {"prism", &lua::Binding::native<&prism>}, {"plane", &lua::Binding::native<&plane>}, {"quad", &lua::Binding::native<&quad>}, {"ring", &lua::Binding::native<&ring>}, {"torus", &lua::Binding::native<&torus>}, {"torusKnot", &lua::Binding::native<&torusKnot>}, {"tetrahedron", &lua::Binding::native<&solid<&Primitives3D::tetrahedron>>}, {"octahedron", &lua::Binding::native<&solid<&Primitives3D::octahedron>>}, {"dodecahedron", &lua::Binding::native<&solid<&Primitives3D::dodecahedron>>}, {"icosahedron", &lua::Binding::native<&solid<&Primitives3D::icosahedron>>}, {"teapot", &lua::Binding::native<&teapot>}, {"polyhedron", &lua::Binding::native<&polyhedron>}, {"surface", &lua::Binding::native<&surface>}, {"parametric", &lua::Binding::native<&parametric>}, {"shape", &lua::Binding::native<&shape>}, {"extrude", &lua::Binding::native<&extrude>}, {"text", &lua::Binding::native<&text>}, {"vectorImage", &lua::Binding::native<&vectorImage>}, {"lathe", &lua::Binding::native<&lathe>}, {"tube", &lua::Binding::native<&tube>}, {"sweep", &lua::Binding::native<&sweep>}, {"loft", &lua::Binding::native<&loft>}, {"nurbs", &lua::Binding::native<&nurbs>}, {"lineBox", &lua::Binding::native<&lineBox>}, {"edges", &lua::Binding::native<&edges>}, {"wireframe", &lua::Binding::native<&wireframe>}, {nullptr, nullptr},
     });
     lua::Binding::newModule(L, functions.data());
 }

@@ -47,6 +47,22 @@ TEST_F(Primitives3DTest, MakesMeshesFromOutlinesCurvesAndFunctions) {
     EXPECT_EQ(lua("return sheet.box.max.x .. ' ' .. sheet.box.max.y"), "1.0 1.0");
 }
 
+TEST_F(Primitives3DTest, RaisesTextAndVectorImages) {
+    // clang-format off
+    fixture.runLua(R"(
+        local graphics = require('haylen.graphics')
+        local font = graphics.fontFamily('default')
+        sign = primitives.text(font, 'Hi', {size = 2, depth = 0.5, style = {size = 64}})
+        letters = font:outlines('Hi', {size = 64})
+        logo, colors = primitives.vectorImage(graphics.newVectorImage('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="50" fill="#FF0000"/><rect y="50" width="100" height="50" fill="#0000FF"/></svg>'), {scale = 0.02, depth = 0.1})
+    )");
+    // clang-format on
+
+    EXPECT_EQ(lua("return #letters .. ' ' .. sign.box.max.z .. ' ' .. tostring(sign.box.max.y - sign.box.min.y > 1 and sign.box.max.y - sign.box.min.y < 2)"), "3 0.5 true");
+    EXPECT_EQ(lua("return #colors .. ' ' .. colors[1].r .. ' ' .. #logo.submeshes .. ' ' .. string.format('%.2f', logo.box.max.x)"), "2 1.0 2 1.00");
+    EXPECT_EQ(lua("return #primitives.lineBox({widthSegments = 2})"), "32");
+}
+
 TEST_F(Primitives3DTest, AnswersWithClearSentencesForWrongOptions) {
     EXPECT_NE(lua("primitives.capsule({radius = 1, height = 1})").find("The height of a capsule must be at least twice its radius"), std::string::npos);
     EXPECT_NE(lua("primitives.box({width = 2})").find("Unknown option \"width\"."), std::string::npos);

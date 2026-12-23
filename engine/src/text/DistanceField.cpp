@@ -10,6 +10,7 @@
 #include <core/ShapeDistanceFinder.h>
 #include <msdfgen.h>
 
+#include "math/CurveFlattener.hpp"
 #include "math/HalfFloat.hpp"
 #include "platform/BoundaryGuard.hpp"
 #include "text/FontFile.hpp"
@@ -193,6 +194,50 @@ float DistanceField::measureHole(const FontFile& font, std::uint32_t glyph, floa
     const msdfgen::Shape::Bounds bounds = shape.getBounds();
     const double middle = msdfgen::SimpleTrueShapeDistanceFinder::oneShotDistance(shape, msdfgen::Point2((bounds.l + bounds.r) * 0.5, (bounds.b + bounds.t) * 0.5));
     return fillsBackward(shape) == (middle > 0.0) ? static_cast<float>(std::fabs(middle) * 2.0) : 0.0F;
+}
+
+math::Vec2 DistanceField::toVec2(const msdfgen::Vector2& point) noexcept {
+    return {static_cast<float>(point.x), static_cast<float>(point.y)};
+}
+
+std::vector<std::vector<math::Vec2>> DistanceField::readOutlines(const FontFile& font, std::uint32_t glyph, float scale, float tolerance) {
+    const msdfgen::Shape shape = readShape(font, glyph, scale);
+    const bool backward = fillsBackward(shape);
+    std::vector<std::vector<math::Vec2>> outlines;
+    outlines.reserve(shape.contours.size());
+    for (const msdfgen::Contour& contour : shape.contours) {
+        std::vector<math::Vec2> points{toVec2(contour.edges.front()->point(0.0))};
+        for (const msdfgen::EdgeHolder& edge : contour.edges) {
+            const msdfgen::Point2* controls = edge->controlPoints();
+            const math::Vec2 start = toVec2(controls[0]);
+            switch (edge->type()) {
+            case msdfgen::QuadraticSegment::EDGE_TYPE:
+                math::CurveFlattener::appendQuadratic(start, toVec2(controls[1]), toVec2(controls[2]), tolerance, points);
+                break;
+            case msdfgen::CubicSegment::EDGE_TYPE:
+                math::CurveFlattener::appendCubic(start, toVec2(controls[1]), toVec2(controls[2]), toVec2(controls[3]), tolerance, points);
+                break;
+            default:
+                points.push_back(toVec2(controls[1]));
+                break;
+            }
+        }
+
+        // The last point closes the outline where it started.
+        if (points.back() == points.front()) {
+            points.pop_back();
+        }
+
+        if (points.size() > 2) {
+            if (!backward) {
+                std::ranges::reverse(points);
+            }
+
+            outlines.push_back(std::move(points));
+        }
+    }
+
+    return outlines;
 }
 
 // The outer contours of a glyph enclose more than the holes inside them, so the sign of the summed area tells the way it fills, which the nearest edge of a point outside the glyph cannot when that edge ends in a corner. Each edge counts through points along its curve.

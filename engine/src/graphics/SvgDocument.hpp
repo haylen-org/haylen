@@ -1,10 +1,19 @@
 #pragma once
 
+#include <cstdint>
 #include <memory>
+#include <vector>
 
 #include "graphics/VectorImageResource.hpp"
+#include "haylen/graphics/VectorImage.hpp"
+#include "haylen/math/Color.hpp"
+#include "haylen/math/Polygon2D.hpp"
+#include "haylen/math/Vec2.hpp"
 
 struct NSVGimage;
+struct NSVGpaint;
+struct NSVGpath;
+struct NSVGshape;
 
 namespace haylen::graphics {
 
@@ -14,8 +23,21 @@ class SvgDocument final : public VectorImageResource {
     SvgDocument(std::unique_ptr<NSVGimage, void (*)(NSVGimage*)> parsed, math::Vec2 documentSize) noexcept;
 
     [[nodiscard]] Image rasterize(float scale) const override;
+    [[nodiscard]] std::vector<VectorImage::Area> getAreas(float tolerance) const override;
 
   private:
+    // The units of the longer side of the document while its areas are cut, which keeps the grid of the cuts far finer than what an eye sees.
+    static constexpr float kCuttingSize = 4096.0F;
+
+    [[nodiscard]] static math::Color readPaint(const NSVGpaint& paint, float opacity) noexcept;
+    [[nodiscard]] static math::Color readColor(std::uint32_t packed) noexcept;
+    [[nodiscard]] static std::vector<math::Vec2> readPath(const NSVGpath& path, float zoom, float tolerance);
+    [[nodiscard]] static std::vector<math::Polygon2D::Outline> fill(const NSVGshape& shape, float zoom, float tolerance);
+    [[nodiscard]] static std::vector<math::Polygon2D::Outline> stroke(const NSVGshape& shape, float zoom, float tolerance);
+
+    // Appends the dashes of a line, whose lengths and offset the shape holds in the units of the document.
+    static void appendDashes(const std::vector<math::Vec2>& line, const NSVGshape& shape, float zoom, std::vector<math::Polygon2D::Outline>& dashes);
+
     std::unique_ptr<NSVGimage, void (*)(NSVGimage*)> document;
 };
 

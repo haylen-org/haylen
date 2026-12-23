@@ -956,6 +956,22 @@ int GraphicsBinding::rasterizeVectorImage(lua_State* L) {
     return 1;
 }
 
+// Returns what each color of an SVG document shows with `image:areas(tolerance = 0)`, as a list of `{color, outlines}`.
+int GraphicsBinding::vectorAreas(lua_State* L) {
+    const std::vector<haylen::graphics::VectorImage::Area> areas = lua::Userdata::check<haylen::graphics::VectorImage>(L, 1).getAreas(static_cast<float>(luaL_optnumber(L, 2, 0.0)));
+    lua_createtable(L, static_cast<int>(areas.size()), 0);
+    for (std::size_t index = 0; index < areas.size(); ++index) {
+        lua_createtable(L, 0, 2);
+        lua::Stack::push(L, areas[index].color);
+        lua_setfield(L, -2, "color");
+        lua::Stack::push(L, areas[index].outlines);
+        lua_setfield(L, -2, "outlines");
+        lua_rawseti(L, -2, static_cast<lua_Integer>(index) + 1);
+    }
+
+    return 1;
+}
+
 // Captures the entries of every renderer that begin next with `beginCapture(target, options)`, whose `clear` color is transparent unless given.
 int GraphicsBinding::beginCapture(lua_State* L) {
     haylen::math::Color clear = haylen::math::Color::transparent();
@@ -1078,7 +1094,7 @@ void GraphicsBinding::install(lua_State* L) {
         .install();
     // clang-format on
     lua::ClassBuilder<haylen::graphics::Shader>(L).property("name", &lua::Binding::native<&shaderName>).property("uniforms", &lua::Binding::native<&shaderUniforms>).property("textures", &lua::Binding::native<&shaderTextures>).property("storageBuffers", &lua::Binding::native<&shaderStorageBuffers>).property("readUniforms", &lua::Binding::native<&shaderReadUniforms>).property("properties", &lua::Binding::native<&shaderProperties>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<haylen::graphics::Shader>>).install();
-    lua::ClassBuilder<haylen::graphics::VectorImage>(L).property("width", &lua::Binding::native<&vectorWidth>).property("height", &lua::Binding::native<&vectorHeight>).function("rasterizeAsync", &lua::Binding::native<&rasterizeVector>).function("rasterizeImageAsync", &lua::Binding::native<&rasterizeVectorImage>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<haylen::graphics::VectorImage>>).install();
+    lua::ClassBuilder<haylen::graphics::VectorImage>(L).property("width", &lua::Binding::native<&vectorWidth>).property("height", &lua::Binding::native<&vectorHeight>).function("rasterizeAsync", &lua::Binding::native<&rasterizeVector>).function("rasterizeImageAsync", &lua::Binding::native<&rasterizeVectorImage>).function("areas", &lua::Binding::native<&vectorAreas>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<haylen::graphics::VectorImage>>).install();
     ComputeProgramBinding::install(L);
     lua::text::FontBinding::install(L);
     lua::Binding::preload(L, "haylen.graphics", &lua::Binding::native<&open>);

@@ -61,6 +61,8 @@ class FontBinding final {
     [[nodiscard]] static std::vector<haylen::text::Font::ShapedGlyph> shapeText(haylen::text::Font& font, std::u32string_view text, haylen::text::Direction direction, std::string_view language);
 
     static int measure(lua_State* L);
+    static int outlines(lua_State* L);
+    static int familyOutlines(lua_State* L);
     static int layout(lua_State* L);
     [[nodiscard]] static float lineHeight(haylen::text::Font& font, float size);
     [[nodiscard]] static float ascent(haylen::text::Font& font, float size);

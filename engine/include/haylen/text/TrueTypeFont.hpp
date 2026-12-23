@@ -44,6 +44,7 @@ class TrueTypeFont final : public Font {
 
     // Uploads the glyphs added since the last call. An atlas that grew becomes a new texture, so text queued for drawing before keeps the image its coordinates were measured on.
     void sync() override;
+    [[nodiscard]] std::vector<std::vector<math::Vec2>> getOutlines(std::uint32_t index, float tolerance) override;
 
     // Reads a changed font file in place of the one the font has, with the same options, such as when hot reload sees the file saved, so text laid out with the font lays out again with the new glyphs. Throws like the constructor and keeps the font as it was.
     void replace(std::vector<std::uint8_t> ttf);
@@ -67,6 +68,7 @@ class TrueTypeFont final : public Font {
 
     [[nodiscard]] Coverage cover(char32_t codePoint);
     [[nodiscard]] bool isColor(std::uint32_t index) const noexcept;
+    void checkIndex(std::uint32_t index) const;
     [[nodiscard]] Glyph rasterize(std::uint32_t index);
     [[nodiscard]] Glyph paintColors(Glyph glyph, std::uint32_t index) const;
     void grow();

@@ -2,10 +2,12 @@
 
 #include <atomic>
 #include <cstdint>
+#include <vector>
 
 #include "haylen/debug/ObjectCounter.hpp"
 #include "haylen/debug/TrackedObject.hpp"
 #include "haylen/graphics/Image.hpp"
+#include "haylen/graphics/VectorImage.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::graphics {
@@ -27,6 +29,9 @@ class VectorImageResource {
 
     // Rasterizes the whole picture at a scale into straight RGBA pixels of the size `VectorImage::getRasterSize` gives, with the colors of the edges spread into the transparent pixels around them. Safe on any thread.
     [[nodiscard]] virtual Image rasterize(float scale) const = 0;
+
+    // Returns what each color of the picture shows, as `VectorImage::getAreas` describes, with curves that stray by at most the tolerance, which is above 0. Safe on any thread.
+    [[nodiscard]] virtual std::vector<VectorImage::Area> getAreas(float tolerance) const = 0;
 
   protected:
     explicit VectorImageResource(math::Vec2 imageSize) noexcept : size(imageSize) {}

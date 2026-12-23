@@ -235,7 +235,7 @@ class RenderBenchmark final {
 
             for (std::size_t index = 0; index < paths.size(); ++index) {
                 const math::Transform2D place = math::Transform2D::compose({static_cast<float>(index % 20) * 92.0F + 50.0F, static_cast<float>(index / 20) * 100.0F + 60.0F}, 0.0F, {1.0F, 1.0F});
-                renderer.fillPath(paths[index], {.color = math::Color{0.3F, 0.5F, 0.9F, 1.0F}, .rule = graphics2d::Path::FillRule::EvenOdd}, {}, place);
+                renderer.fillPath(paths[index], {.color = math::Color{0.3F, 0.5F, 0.9F, 1.0F}, .rule = math::Polygon2D::FillRule::EvenOdd}, {}, place);
                 renderer.strokePath(paths[index], {.width = 3.0F, .color = math::Color::white(), .join = graphics2d::Stroke::Join::Round}, {}, place);
             }
         });

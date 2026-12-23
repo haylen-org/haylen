@@ -278,6 +278,10 @@ std::vector<Polygon2D::Outline> Polygon2D::exclude(std::span<const Outline> subj
     return combine(Operation::Xor, subjects, clips);
 }
 
+std::vector<Polygon2D::Outline> Polygon2D::resolve(std::span<const Outline> outlines, FillRule rule) {
+    return Clipper::toShape(Clipper2Lib::Union(Clipper::toPaths(outlines), rule == FillRule::EvenOdd ? Clipper2Lib::FillRule::EvenOdd : Clipper2Lib::FillRule::NonZero, kPrecision));
+}
+
 std::vector<Polygon2D::Outline> Polygon2D::offset(std::span<const Outline> shape, float distance, Join join, float miterLimit) {
     const double arcTolerance = std::fabs(static_cast<double>(distance)) * static_cast<double>(kArcTolerance);
     const Clipper2Lib::PathsD normalized = Clipper2Lib::Union(Clipper::toPaths(shape), Clipper2Lib::FillRule::NonZero, kPrecision);
@@ -290,8 +294,28 @@ std::vector<Polygon2D::Outline> Polygon2D::stroke(std::span<const Outline> lines
     }
 
     const double reach = static_cast<double>(options.width) * 0.5;
+    const double arcTolerance = reach * static_cast<double>(kArcTolerance);
     const Clipper2Lib::EndType end = options.closed ? Clipper2Lib::EndType::Joined : Clipper::toEndType(options.cap);
-    return Clipper::toShape(Clipper2Lib::InflatePaths(Clipper::toPaths(lines), reach, Clipper::toJoinType(options.join), end, static_cast<double>(options.miterLimit), kPrecision, reach * static_cast<double>(kArcTolerance)));
+
+    // A line without a length has no direction, so it shows its caps alone, a circle, a square or nothing.
+    std::vector<Outline> drawn;
+    std::vector<Outline> dots;
+    for (const Outline& line : lines) {
+        const bool dot = !line.empty() && std::ranges::all_of(line, [&line](Vec2 point) { return point == line.front(); });
+        if (!dot) {
+            drawn.push_back(line);
+        } else if (options.cap != Cap::Butt) {
+            dots.push_back({line.front()});
+        }
+    }
+
+    Clipper2Lib::PathsD shape = Clipper2Lib::InflatePaths(Clipper::toPaths(drawn), reach, Clipper::toJoinType(options.join), end, static_cast<double>(options.miterLimit), kPrecision, arcTolerance);
+    if (!dots.empty()) {
+        const Clipper2Lib::JoinType corner = options.cap == Cap::Round ? Clipper2Lib::JoinType::Round : Clipper2Lib::JoinType::Square;
+        shape = Clipper2Lib::Union(shape, Clipper2Lib::InflatePaths(Clipper::toPaths(dots), reach, corner, Clipper::toEndType(options.cap), static_cast<double>(options.miterLimit), kPrecision, arcTolerance), Clipper2Lib::FillRule::NonZero, kPrecision);
+    }
+
+    return Clipper::toShape(shape);
 }
 
 float Polygon2D::distanceSquaredToSegment(Vec2 point, Vec2 start, Vec2 end) noexcept {

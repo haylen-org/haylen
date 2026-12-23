@@ -540,6 +540,7 @@ set(HAYLEN_TEST_SOURCES
   text/LineDiffTests.cpp
   text/LineHeightTests.cpp
   text/LineHeightsTests.cpp
+  text/OutlinesTests.cpp
   text/RangeSetTests.cpp
   text/RichTextLayoutTests.cpp
   text/RichTextMarkupTests.cpp

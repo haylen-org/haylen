@@ -9,6 +9,8 @@
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/VectorImage.hpp"
+#include "haylen/math/Color.hpp"
+#include "haylen/math/Polygon2D.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/LuaFixture.hpp"
 #include "support/TestFiles.hpp"
@@ -39,6 +41,37 @@ TEST_F(VectorImageTest, ReadsTheSizeOfTheDocument) {
     EXPECT_NE(image.getId(), parse(kIcon).getId());
     EXPECT_EQ(parse(R"(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 12"><path d="M0 0h24v12z"/></svg>)").getSize(), haylen::math::Vec2(24.0F, 12.0F));
     EXPECT_EQ(haylen::graphics::VectorImage::getRasterSize({40.0F, 20.0F}, 0.33F), std::make_pair(14, 7));
+}
+
+// Each color keeps what no later shape covers, inside the view box, with the holes of the even-odd rule, the mean of a gradient and the dashes of a stroke.
+TEST_F(VectorImageTest, ReadsTheAreasThatEachColorShows) {
+    using Areas = std::vector<haylen::graphics::VectorImage::Area>;
+    const Areas covered = parse(R"svg(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect x="-50" width="150" height="100" fill="#FF0000"/><rect x="10" y="10" width="20" height="20" fill="#0000FF"/><rect x="50" y="10" width="20" height="20" fill="#0000FF" fill-opacity="0.5"/></svg>)svg").getAreas();
+    ASSERT_EQ(covered.size(), 3U);
+    EXPECT_EQ(covered[0].color, (haylen::math::Color{1.0F, 0.0F, 0.0F, 1.0F}));
+    EXPECT_NEAR(haylen::math::Polygon2D::getArea(covered[0].outlines), 9200.0F, 1.0F);
+    EXPECT_NEAR(haylen::math::Polygon2D::getArea(covered[1].outlines), 400.0F, 0.5F);
+    EXPECT_NEAR(covered[2].color.a, 0.5F, 0.01F);
+
+    const Areas ring = parse(R"svg(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path fill-rule="evenodd" d="M10 10H90V90H10Z M30 30H70V70H30Z"/></svg>)svg").getAreas();
+    ASSERT_EQ(ring.size(), 1U);
+    EXPECT_NEAR(haylen::math::Polygon2D::getArea(ring[0].outlines), 4800.0F, 1.0F);
+
+    const Areas dashes = parse(R"svg(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path d="M10 50H90" fill="none" stroke="#00FF00" stroke-width="10" stroke-dasharray="10 10"/></svg>)svg").getAreas();
+    ASSERT_EQ(dashes.size(), 1U);
+    EXPECT_EQ(dashes[0].outlines.size(), 4U);
+    EXPECT_NEAR(haylen::math::Polygon2D::getArea(dashes[0].outlines), 400.0F, 1.0F);
+
+    // The bar of the icon blends from blue to green, whose mean is half of each.
+    const Areas icon = parse(kIcon).getAreas();
+    ASSERT_EQ(icon.size(), 3U);
+    EXPECT_NEAR(icon[2].color.g, 0.5F, 0.01F);
+    EXPECT_NEAR(icon[2].color.b, 0.5F, 0.01F);
+    EXPECT_THROW(static_cast<void>(parse(kIcon).getAreas(-1.0F)), std::invalid_argument);
+
+    test::LuaFixture fixture;
+    fixture.runLua(R"(areas = require('haylen.graphics').newVectorImage('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="5" fill="#00FF00"/></svg>'):areas())");
+    EXPECT_EQ(fixture.lua("return #areas .. ' ' .. areas[1].color.g .. ' ' .. require('haylen.math').polygon.area(areas[1].outlines)"), "1 1.0 50.0");
 }
 
 TEST_F(VectorImageTest, RefusesARasterWithASideTooLongBeforeAllocatingIt) {

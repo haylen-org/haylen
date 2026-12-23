@@ -53,4 +53,13 @@ Image VectorImage::rasterize(float scale) const {
     return resource->rasterize(scale);
 }
 
+std::vector<VectorImage::Area> VectorImage::getAreas(float tolerance) const {
+    if (!(std::isfinite(tolerance) && tolerance >= 0.0F)) {
+        throw std::invalid_argument("The tolerance of the areas of a vector image must be a finite number of 0 or more.");
+    }
+
+    const math::Vec2 size = resource->getSize();
+    return resource->getAreas(tolerance > 0.0F ? tolerance : std::max(size.x, size.y) * 0.001F);
+}
+
 } // namespace haylen::graphics

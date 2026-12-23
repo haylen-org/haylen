@@ -80,6 +80,11 @@ const Font::Glyph& BitmapFont::getGlyph(std::uint32_t index) {
     return found != glyphs.end() ? found->second : missing;
 }
 
+// The images of a bitmap font hold no lines.
+std::vector<std::vector<math::Vec2>> BitmapFont::getOutlines(std::uint32_t, float) {
+    return {};
+}
+
 float BitmapFont::getKerning(char32_t left, char32_t right) const {
     const auto found = kernings.find(pairKey(left, right));
     return found != kernings.end() ? found->second : 0.0F;

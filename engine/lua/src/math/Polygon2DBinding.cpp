@@ -139,6 +139,14 @@ int Polygon2DBinding::stroke(lua_State* L) {
     return 1;
 }
 
+// Resolves outlines that cross with `resolve(outlines, rule = 'nonZero')`.
+int Polygon2DBinding::resolve(lua_State* L) {
+    const std::vector<std::vector<haylen::math::Vec2>> outlines = readShape(L, 1);
+    const auto rule = lua_isnoneornil(L, 2) ? haylen::math::Polygon2D::FillRule::NonZero : lua::Stack::read<haylen::math::Polygon2D::FillRule>(L, 2);
+    lua::Stack::push(L, haylen::math::Polygon2D::resolve(outlines, rule));
+    return 1;
+}
+
 int Polygon2DBinding::simplify(lua_State* L) {
     const auto points = lua::Stack::read<std::vector<haylen::math::Vec2>>(L, 1);
     const auto tolerance = lua::Stack::read<float>(L, 2);
@@ -211,6 +219,7 @@ void Polygon2DBinding::addFunctions(lua_State* L) {
         {"exclude", &lua::Binding::native<&exclude>},
         {"offset", &lua::Binding::native<&offset>},
         {"stroke", &lua::Binding::native<&stroke>},
+        {"resolve", &lua::Binding::native<&resolve>},
         {"simplify", &lua::Binding::native<&simplify>},
         {"decompose", &lua::Binding::native<&decompose>},
         {"area", &lua::Binding::native<&area>},

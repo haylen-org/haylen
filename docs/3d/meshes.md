@@ -174,12 +174,31 @@ local mesh = graphics3d.newMesh(data, {pickable = true})
 The table [`graphics3d.primitives`](../lua-api/graphics3d.md#primitives) makes the meshes of common shapes in one call, so a scene never writes vertices by hand for the boxes, spheres, cylinders and planes it starts from. Its generators fall in three groups:
 
 - Shapes with a size: the box and the rounded box, the sphere and the icosphere, the capsule, the cylinder and the cone, the prism, the plane, the quad, the ring and the disc, the torus and the torus knot, the four regular solids besides the cube, a polyhedron of any faces and the teapot of shading tests.
-- Shapes from outlines: a flat `shape` with holes, an `extrude` with a bevel, such as a letter or a logo with depth, and a `lathe`, which turns an outline around the vertical axis, such as a vase or a bottle.
+- Shapes from outlines: a flat `shape` with holes, an `extrude` with a bevel, such as a letter with depth, the `text` of a font and the shapes of an SVG document, `vectorImage`, raised the same way, and a `lathe`, which turns an outline around the vertical axis, such as a vase or a bottle.
 - Shapes along curves and grids: a `tube` and a `sweep` that carry a circle or a profile along a [`Spline3D`](../lua-api/math.md#spline3d), such as a cable or a road with its curb, a `loft` through profiles, such as the hull of a boat, a `surface` through a grid of points, a `parametric` surface from a function and the tessellation of a [`NurbsSurface`](../lua-api/math.md#nurbssurface).
 
 Every primitive stands at the origin in meters with normals, texture coordinates and tangents, so a material with a normal map draws on it at once, and `tangents = false` saves their memory where no normal map draws. More segments make a rounder shape for more vertices. A closed primitive, such as a sphere, a capsule, a capped cylinder, a torus or an icosphere, gives the vertices of its seams, where its texture coordinates or normals split, the very same positions, so the mesh tools see one closed surface: a simplified level of detail keeps it closed, without a crack along the seam. The texture coordinates of a shape, an extrusion and a sweep are meters, so a brick texture keeps the size of its bricks however long the wall is.
 
-The function of a `parametric` surface runs once for the whole grid, with one buffer that holds the coordinates of every point and one buffer that it fills with their positions, so a grid of thousands of points crosses into Lua once. The functions `primitives.edges` and `primitives.wireframe` turn a mesh into lines: the edges where the surface folds, as in a technical drawing, or every edge of its triangles.
+The function of a `parametric` surface runs once for the whole grid, with one buffer that holds the coordinates of every point and one buffer that it fills with their positions, so a grid of thousands of points crosses into Lua once. The functions `primitives.edges` and `primitives.wireframe` turn a mesh into lines: the edges where the surface folds, as in a technical drawing, or every edge of its triangles. The function `primitives.lineBox` gives the edges of a box, split into segments.
+
+The function `primitives.text` lays a text out as the [text guide](../graphics/text.md#layout) describes, turns its letters into outlines and extrudes them, so the lines, the alignment, the synthetic bold and the underlines of the style reach the mesh. The option `size` says how many meters the letters take. A bevel cuts into the letters, so keep `bevelSize` below half of the thinnest stroke of the font. A character that only the fonts of the system hold arrives later, so make the mesh of such a text again once its font is there, or ship a font that holds it. The function `primitives.vectorImage` raises each color of a logo as a part of its own, and its second result gives the colors for the materials:
+
+```lua
+local assets = require('haylen.assets')
+local graphics2d = require('haylen.graphics2d')
+local graphics3d = require('haylen.graphics3d')
+
+local title = graphics3d.newMesh(graphics3d.primitives.text(graphics2d.defaultFont(), 'Haylen', {size = 0.5, depth = 0.08, bevelSize = 0.01, bevelThickness = 0.01}))
+local data, colors = graphics3d.primitives.vectorImage(assets.vectorImage('images/logo.svg'), {scale = 0.005, depth = 0.05})
+local materials = {}
+for slot, color in ipairs(colors) do
+    materials[slot] = graphics3d.newMaterial({baseColor = color, roughness = 0.4})
+end
+
+local world = graphics3d.newWorld()
+world:add({mesh = title})
+world:add({mesh = graphics3d.newMesh(data), materials = materials})
+```
 
 ```lua
 local m = require('haylen.math')

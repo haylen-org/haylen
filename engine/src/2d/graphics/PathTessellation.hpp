@@ -26,7 +26,7 @@ class PathTessellation final {
     };
 
     // Returns the fill by the rule, where `pixel` is the size of one pixel of the destination in the units of the path. The outlines resolve into simple outlines and holes by the rule first, so crossings and overlaps fill as the rule says.
-    [[nodiscard]] const Triangles& getFill(const Path& path, Path::FillRule rule, float pixel, PolygonMesh& polygons);
+    [[nodiscard]] const Triangles& getFill(const Path& path, math::Polygon2D::FillRule rule, float pixel, PolygonMesh& polygons);
 
     // Returns the stroke of every outline of the path, closed where the path closes it, built with the look of the stroke and the size of its texture in pixels. Throws `std::invalid_argument` for a stroke with widths or colors for each point, which a path does not have, or a stroke whose values cannot draw.
     [[nodiscard]] const Triangles& getStroke(const Path& path, const Stroke& stroke, float pixel, math::Vec2 textureSize, StrokeBuilder& strokes);
@@ -66,7 +66,7 @@ class PathTessellation final {
 
     struct FillBuild {
         Build build;
-        Path::FillRule rule = Path::FillRule::NonZero;
+        math::Polygon2D::FillRule rule = math::Polygon2D::FillRule::NonZero;
     };
 
     struct StrokeBuild {
@@ -87,7 +87,7 @@ class PathTessellation final {
     void update(const Path& path);
     [[nodiscard]] bool isCurrent(const Build& build, float pixel) const noexcept;
     void buildFill(FillBuild& fill, float pixel, PolygonMesh& polygons);
-    void resolveOutlines(const Path::Outlines& outlines, Path::FillRule rule, double scale);
+    void resolveOutlines(const Path::Outlines& outlines, math::Polygon2D::FillRule rule, double scale);
     [[nodiscard]] bool isSimple(const Path::Outlines& outlines);
     [[nodiscard]] bool crossesItself(std::span<const math::Vec2> outline);
     [[nodiscard]] bool anyMeet(std::span<const math::Vec2> outline);

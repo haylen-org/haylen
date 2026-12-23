@@ -6,9 +6,17 @@
 #include <vector>
 
 #include "haylen/3d/graphics/Primitives3D.hpp"
+#include "haylen/core/Engine.hpp"
+#include "haylen/graphics/VectorImage.hpp"
 #include "haylen/math/Math.hpp"
+#include "haylen/math/Polygon2D.hpp"
 #include "haylen/math/Spline3D.hpp"
+#include "haylen/text/FontFamily.hpp"
+#include "haylen/text/FontLibrary.hpp"
+#include "haylen/text/Outlines.hpp"
+#include "support/EngineFixture.hpp"
 #include "support/MeshChecks3D.hpp"
+#include "support/TestFiles.hpp"
 
 namespace haylen::graphics3d {
 
@@ -118,6 +126,45 @@ TEST_F(Primitives3DTest, BeveledExtrusionIsAClosedSolid) {
 
     EXPECT_GT(test::MeshChecks3D::getVolume(extruded), 0.0F);
     EXPECT_TRUE(test::MeshChecks3D::isClosed(extruded));
+}
+
+// The letters and the colored shapes are closed solids of their area times their depth, upright around the origin, whose faces look out.
+TEST_F(Primitives3DTest, RaisesTextAndVectorImagesIntoClosedSolids) {
+    test::EngineFixture fixture;
+    const auto layout = fixture.engine().getService<text::FontLibrary>().getDefaultFamily()->layout("Bo", {.size = 100.0F});
+    const MeshData3D letters = Primitives3D::text(*layout, {.extrude = {.depth = 0.2F}, .scale = 0.01F});
+    const float area = math::Polygon2D::getArea(text::Outlines::make(*layout)) * 0.0001F;
+    EXPECT_TRUE(test::MeshChecks3D::isClosed(letters));
+    EXPECT_NEAR(test::MeshChecks3D::getVolume(letters), area * 0.2F, area * 0.002F);
+    EXPECT_LT(letters.box.min.x, 0.0F);
+    EXPECT_GT(letters.box.max.x, 0.0F);
+
+    const std::string document = R"(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#FF0000"/><rect x="10" y="10" width="30" height="30" fill="#0000FF"/></svg>)";
+    const graphics::VectorImage image = graphics::VectorImage::parse(test::TestFiles::bytes(document));
+    const Primitives3D::RaisedImage sign = Primitives3D::vectorImage(image, {.extrude = {.depth = 0.1F}});
+    ASSERT_EQ(sign.colors.size(), 2U);
+    EXPECT_EQ(sign.colors[1], (math::Color{0.0F, 0.0F, 1.0F, 1.0F}));
+    ASSERT_EQ(sign.mesh.getSubmeshes().size(), 2U);
+    EXPECT_EQ(sign.mesh.getSubmeshes()[1].material, 1U);
+    EXPECT_NEAR(test::MeshChecks3D::getVolume(sign.mesh), 0.1F, 1e-4F);
+
+    // The blue square lies above the middle on the left, as the document shows it.
+    const std::uint32_t corner = sign.mesh.getCorner(sign.mesh.getSubmeshes()[1].firstIndex);
+    EXPECT_LT(sign.mesh.positions[corner].x, 0.0F);
+    EXPECT_GT(sign.mesh.positions[corner].y, 0.0F);
+    EXPECT_EQ(refusalOf([&] { return Primitives3D::text(*fixture.engine().getService<text::FontLibrary>().getDefaultFamily()->layout(" ", {}), {}); }), "The text shows no outline to raise. Write letters of a TrueType or an OpenType font.");
+}
+
+TEST_F(Primitives3DTest, SplitsTheTwelveEdgesOfALineBox) {
+    const std::vector<math::Vec3> lines = Primitives3D::lineBox({.size = {2.0F, 4.0F, 6.0F}, .widthSegments = 2, .heightSegments = 1, .depthSegments = 3});
+    ASSERT_EQ(lines.size(), 48U);
+    float length = 0.0F;
+    for (std::size_t point = 0; point < lines.size(); point += 2) {
+        length += math::Vec3::distance(lines[point], lines[point + 1]);
+    }
+
+    EXPECT_NEAR(length, 48.0F, 1e-3F);
+    EXPECT_EQ(refusalOf([] { return Primitives3D::lineBox({.depthSegments = 0}); }), "A primitive needs 1 or more segments along the depth, but it has 0.");
 }
 
 TEST_F(Primitives3DTest, LatheNormalsLookAwayFromTheAxis) {

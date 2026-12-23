@@ -78,6 +78,7 @@ class BitmapFont final : public Font {
     }
     [[nodiscard]] const graphics::Texture& getPage(std::size_t index) const override;
     void sync() override {}
+    [[nodiscard]] std::vector<std::vector<math::Vec2>> getOutlines(std::uint32_t index, float tolerance) override;
 
   private:
     static constexpr std::string_view kBinaryMagic = "BMF";

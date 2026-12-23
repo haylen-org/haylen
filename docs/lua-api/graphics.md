@@ -1505,6 +1505,17 @@ scene.push({
 })
 ```
 
+### font:outlines(text, style, tolerance)
+
+Lays `text` out like `font:layout` and returns the shape that its ink covers as a list of outlines, each a list of `Vec2` points in the units of the layout with `y` pointing down, which never cross. The holes of the letters wind the other way around, so a [`Path`](graphics2d.md#path), [`m.polygon`](math.md#polygon-operations) and [`primitives.extrude`](graphics3d.md#primitives) keep them open. The outlines hold the synthetic bold and slant, the underlines and the strikes, and letters that overlap become one outline. Glyphs that draw in their own colors, such as emoji, inline images and backgrounds leave none. The curves stray from the font by at most `tolerance`, or by a two hundredth of the size of each letter when it is 0, the default. A bitmap font raises `A bitmap font has no outlines. Use a TrueType or an OpenType font.`.
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+
+local outlines = graphics2d.defaultFont():outlines('O', {size = 64})
+print(#outlines .. ' outlines, the ring and its hole')
+```
+
 ### font:hasGlyph(character)
 
 Returns whether the font has a glyph for `character`, given as a string of one character or as a code point. A longer string raises a `bad argument` error that ends with `expected one character or a code point`, and a number outside the code points of Unicode raises one that ends with `expected a code point from 0 to 0x10FFFF`.
@@ -1848,6 +1859,18 @@ for _, quad in ipairs(layout.quads) do
 end
 ```
 
+### family:outlines(text, style, tolerance)
+
+Returns the outlines of `text` like `font:outlines`, with the faces and the fallbacks of the family.
+
+```lua
+local graphics = require('haylen.graphics')
+local graphics2d = require('haylen.graphics2d')
+
+local family = graphics.newFontFamily({regular = graphics2d.defaultFont()})
+local outlines = family:outlines('Sign', {size = 48, bold = true})
+```
+
 ## Shader
 
 A `Shader` is a custom shader that the tooling compiled from the Haylen shader language for every shader language the engine runs. Load it from a `.shader` file with `assets.shader(path)` or `assets.load(path)`. [Materials](graphics2d.md#material) draw with it, and the [shader guide](../graphics/shaders.md) explains how to write one. The engine creates the GPU program for the shader language of the GPU device the first time a draw needs it. Two shaders compare equal with `==` when they are the same loaded shader.
@@ -1975,6 +1998,18 @@ local assets = require('haylen.assets')
 
 local star = assets.vectorImage('icons/star.svg')
 print(star.width, star.height, star == assets.load('icons/star.svg'))
+```
+
+### vectorImage:areas(tolerance)
+
+Returns what each color of an SVG document shows as a list of `{color, outlines}`, in the units of the image with `y` pointing down, such as for a mesh that raises a logo or a body of physics in its shape. The areas hold the fills and the strokes with their joins, caps and dashes, inside the size of the image, and a later shape cuts the ones that it covers, so no two areas overlap. A gradient takes its mean color. The curves stray from the document by at most `tolerance`, or by a thousandth of its longer side when it is 0, the default. The colors of a glyph of a font have no areas, so the list is empty.
+
+```lua
+local assets = require('haylen.assets')
+
+for _, area in ipairs(assets.vectorImage('icons/star.svg'):areas()) do
+    print(area.color, #area.outlines)
+end
 ```
 
 ### vectorImage:rasterizeAsync(scale, options)
@@ -2122,6 +2157,9 @@ These messages come from the functions and methods of the module.
 | `The glyph is larger than the largest font atlas the device can hold.` | A glyph cannot fit any atlas. |
 | `The font atlas exceeded the maximum texture size.` | The atlas of a TrueType font is full and cannot grow. |
 | `The bytes are not an SVG document with a size. Give its root element a view box, or a width and a height.` | The text of `graphics.newVectorImage` is not an SVG document with a size. |
+| `A bitmap font has no outlines. Use a TrueType or an OpenType font.` | A text of `font:outlines` or `family:outlines` takes a bitmap font. |
+| `The tolerance of the outlines of a text must be a finite number of 0 or more.` | The `tolerance` of `font:outlines` or `family:outlines` is negative or not finite. |
+| `The tolerance of the areas of a vector image must be a finite number of 0 or more.` | The `tolerance` of `vectorImage:areas` is negative or not finite. |
 | `A vector image rasterizes at a positive scale whose raster fits the maximum texture size of the device.` | The scale of `vectorImage:rasterizeAsync` is not positive or too large. |
 | `A vector image rasterizes into an image at a positive scale whose raster has at most 16384 pixels on a side.` | The scale of `vectorImage:rasterizeImageAsync` is not positive or too large. |
 | `The tolerance of a comparison of images needs a difference of a channel from 0 to 255 and a share of the pixels from 0 to 1.` | An option of `image:compare` or `image:compareAsync` is out of range. |

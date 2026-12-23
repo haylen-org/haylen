@@ -81,14 +81,19 @@
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/RenderTarget.hpp"
 #include "haylen/graphics/Shader.hpp"
+#include "haylen/graphics/VectorImage.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/math/ColorSpace.hpp"
 #include "haylen/math/GerstnerWaves3D.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Obb3D.hpp"
 #include "haylen/math/Quat.hpp"
+#include "haylen/math/Spline3D.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
 #include "haylen/nodes/World.hpp"
+#include "haylen/text/Font.hpp"
+#include "haylen/text/FontLibrary.hpp"
+#include "haylen/text/Layout.hpp"
 #include "support/DrawingScene.hpp"
 #include "support/EngineFixture.hpp"
 
@@ -3878,6 +3883,74 @@ TEST_P(GpuRenderer3DTest, DrawsMirroredInstancesWithTheirFacesOut) {
                 }
             }
         }
+    }
+}
+
+// A mesh whose faces wind the wrong way shows its far inside instead of its near side, so every primitive looks the same with and without its back faces, lit from the camera.
+TEST_P(GpuRenderer3DTest, DrawsEveryPrimitiveWithItsFacesOut) {
+    using Primitives = graphics3d::Primitives3D;
+    const std::vector<std::vector<math::Vec2>> frame{{{-0.5F, -0.5F}, {0.5F, -0.5F}, {0.5F, 0.5F}, {-0.5F, 0.5F}}, {{-0.2F, -0.2F}, {-0.2F, 0.2F}, {0.2F, 0.2F}, {0.2F, -0.2F}}};
+    const std::vector<math::Vec2> vase{{0.0F, -0.5F}, {0.4F, -0.4F}, {0.2F, 0.2F}, {0.3F, 0.5F}, {0.0F, 0.5F}};
+    const std::vector<math::Vec2> square{{-0.2F, -0.2F}, {0.2F, -0.2F}, {0.2F, 0.2F}, {-0.2F, 0.2F}};
+    const math::Spline3D curve({{-0.6F, -0.3F, 0.0F}, {-0.2F, 0.3F, 0.2F}, {0.2F, -0.3F, -0.2F}, {0.6F, 0.3F, 0.0F}});
+    const std::string drawing = R"(<svg viewBox="0 0 100 100"><rect width="100" height="100" fill="#ffffff"/><circle cx="50" cy="50" r="30" fill="#c0c0c0"/></svg>)";
+    const graphics::VectorImage logo = graphics::VectorImage::parse({reinterpret_cast<const std::uint8_t*>(drawing.data()), drawing.size()});
+    const auto letters = fixture->engine().getService<text::FontLibrary>().getDefaultFont()->layout("Ag", {.size = 80.0F, .bold = true, .underline = true});
+    // clang-format off
+    const std::vector<std::pair<std::string_view, graphics3d::MeshData3D>> primitives{
+        {"box", Primitives::box({})},
+        {"roundedBox", Primitives::roundedBox({})},
+        {"sphere", Primitives::sphere({})},
+        {"icosphere", Primitives::icosphere({})},
+        {"capsule", Primitives::capsule({.radius = 0.3F, .height = 1.2F})},
+        {"cylinder", Primitives::cylinder({})},
+        {"cone", Primitives::cylinder({.topRadius = 0.0F})},
+        {"prism", Primitives::prism({})},
+        {"plane", Primitives::plane({})},
+        {"quad", Primitives::quad({})},
+        {"ring", Primitives::ring({})},
+        {"torus", Primitives::torus({})},
+        {"torusKnot", Primitives::torusKnot({})},
+        {"tetrahedron", Primitives::tetrahedron({})},
+        {"octahedron", Primitives::octahedron({})},
+        {"dodecahedron", Primitives::dodecahedron({})},
+        {"icosahedron", Primitives::icosahedron({.subdivisions = 2})},
+        {"shape", Primitives::shape(frame, {})},
+        {"extrude", Primitives::extrude(frame, {.depth = 0.4F, .steps = 2, .bevelThickness = 0.05F, .bevelSize = 0.05F})},
+        {"lathe", Primitives::lathe(vase, {})},
+        {"tube", Primitives::tube(curve, {.capped = true})},
+        {"sweep", Primitives::sweep(square, curve, {})},
+        {"text", Primitives::text(*letters, {.extrude = {.depth = 0.2F}})},
+        {"vectorImage", Primitives::vectorImage(logo, {.extrude = {.depth = 0.2F}}).mesh},
+    };
+    // clang-format on
+    camera.position = {1.0F, 1.2F, 1.8F};
+    camera.lookAt({0.0F, 0.0F, 0.0F});
+    // clang-format off
+    const auto draw = [&](const graphics3d::Mesh3D& mesh, bool doubleSided) {
+        const graphics3d::Material3D material = graphics3d::Material3D::create({.baseColor = kGray, .roughness = 1.0F, .doubleSided = doubleSided});
+        world = std::make_shared<graphics3d::RenderWorld3D>();
+        static_cast<void>(world->add({.mesh = mesh, .materials = {material, material}}));
+        static_cast<void>(world->addLight({.intensity = math::Math::kPi, .direction = -camera.position}));
+        return readScene();
+    };
+    // clang-format on
+    for (const auto& [name, data] : primitives) {
+        SCOPED_TRACE(name);
+        const graphics3d::Mesh3D mesh = graphics3d::Mesh3D::create(fixture->engine().getGraphics(), data);
+        const graphics::Image faces = draw(mesh, false);
+        const graphics::Image both = draw(mesh, true);
+        int lit = 0;
+        int different = 0;
+        for (int y = 0; y < kSize; ++y) {
+            for (int x = 0; x < kSize; ++x) {
+                lit += readLight(faces, x, y) > 0.02F ? 1 : 0;
+                different += std::abs(readLight(faces, x, y) - readLight(both, x, y)) > 0.02F ? 1 : 0;
+            }
+        }
+
+        EXPECT_GT(lit, kSize) << "The primitive shows no face that the light of the camera reaches.";
+        EXPECT_LE(different, lit / 100) << "Its back faces show where its front faces should.";
     }
 }
 

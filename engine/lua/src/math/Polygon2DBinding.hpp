@@ -39,6 +39,7 @@ class Polygon2DBinding final {
     static int exclude(lua_State* L);
     static int offset(lua_State* L);
     static int stroke(lua_State* L);
+    static int resolve(lua_State* L);
     static int simplify(lua_State* L);
     static int decompose(lua_State* L);
     static int area(lua_State* L);

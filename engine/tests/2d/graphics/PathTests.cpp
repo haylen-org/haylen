@@ -188,10 +188,10 @@ TEST(PathCommand2DTest, StartsOutlinesClosesThemAndRejectsMisuse) {
 TEST_F(PathCoverage2DTest, FillsByTheNonZeroAndTheEvenOddRules) {
     Path path = star();
     PathTessellation& tessellation = path.getTessellation();
-    EXPECT_FLOAT_EQ(coverage(tessellation.getFill(path, Path::FillRule::NonZero, 1.0F, polygons), {0.0F, 0.0F}), 255.0F);
-    EXPECT_FLOAT_EQ(coverage(tessellation.getFill(path, Path::FillRule::NonZero, 1.0F, polygons), {0.0F, -80.0F}), 255.0F);
-    EXPECT_FLOAT_EQ(coverage(tessellation.getFill(path, Path::FillRule::EvenOdd, 1.0F, polygons), {0.0F, 0.0F}), 0.0F);
-    EXPECT_FLOAT_EQ(coverage(tessellation.getFill(path, Path::FillRule::EvenOdd, 1.0F, polygons), {0.0F, -80.0F}), 255.0F);
+    EXPECT_FLOAT_EQ(coverage(tessellation.getFill(path, haylen::math::Polygon2D::FillRule::NonZero, 1.0F, polygons), {0.0F, 0.0F}), 255.0F);
+    EXPECT_FLOAT_EQ(coverage(tessellation.getFill(path, haylen::math::Polygon2D::FillRule::NonZero, 1.0F, polygons), {0.0F, -80.0F}), 255.0F);
+    EXPECT_FLOAT_EQ(coverage(tessellation.getFill(path, haylen::math::Polygon2D::FillRule::EvenOdd, 1.0F, polygons), {0.0F, 0.0F}), 0.0F);
+    EXPECT_FLOAT_EQ(coverage(tessellation.getFill(path, haylen::math::Polygon2D::FillRule::EvenOdd, 1.0F, polygons), {0.0F, -80.0F}), 255.0F);
 
     for (const float sweep : {haylen::math::Math::kTau, -haylen::math::Math::kTau}) {
         Path rings;
@@ -200,9 +200,9 @@ TEST_F(PathCoverage2DTest, FillsByTheNonZeroAndTheEvenOddRules) {
         rings.arc({0.0F, 0.0F}, 20.0F, 0.0F, sweep);
         rings.close();
         const bool opposite = sweep < 0.0F;
-        EXPECT_FLOAT_EQ(coverage(rings.getTessellation().getFill(rings, Path::FillRule::NonZero, 1.0F, polygons), {0.0F, 0.0F}), opposite ? 0.0F : 255.0F) << sweep;
-        EXPECT_FLOAT_EQ(coverage(rings.getTessellation().getFill(rings, Path::FillRule::EvenOdd, 1.0F, polygons), {0.0F, 0.0F}), 0.0F) << sweep;
-        EXPECT_FLOAT_EQ(coverage(rings.getTessellation().getFill(rings, Path::FillRule::EvenOdd, 1.0F, polygons), {35.0F, 0.0F}), 255.0F) << sweep;
+        EXPECT_FLOAT_EQ(coverage(rings.getTessellation().getFill(rings, haylen::math::Polygon2D::FillRule::NonZero, 1.0F, polygons), {0.0F, 0.0F}), opposite ? 0.0F : 255.0F) << sweep;
+        EXPECT_FLOAT_EQ(coverage(rings.getTessellation().getFill(rings, haylen::math::Polygon2D::FillRule::EvenOdd, 1.0F, polygons), {0.0F, 0.0F}), 0.0F) << sweep;
+        EXPECT_FLOAT_EQ(coverage(rings.getTessellation().getFill(rings, haylen::math::Polygon2D::FillRule::EvenOdd, 1.0F, polygons), {35.0F, 0.0F}), 255.0F) << sweep;
     }
 }
 
@@ -215,7 +215,7 @@ TEST_F(PathCoverage2DTest, FadesEveryEdgeOverOnePixel) {
     square.lineTo({0.0F, 10.0F});
     square.close();
     for (const float pixel : {0.5F, 1.0F, 2.0F}) {
-        const PathTessellation::Triangles& fill = square.getTessellation().getFill(square, Path::FillRule::NonZero, pixel, polygons);
+        const PathTessellation::Triangles& fill = square.getTessellation().getFill(square, haylen::math::Polygon2D::FillRule::NonZero, pixel, polygons);
         EXPECT_NEAR(coverage(fill, {5.0F, 0.0F}), 127.5F, 1.0F) << pixel;
         EXPECT_NEAR(coverage(fill, {5.0F, pixel * 0.25F}), 191.25F, 1.0F) << pixel;
         EXPECT_FLOAT_EQ(coverage(fill, {5.0F, pixel * 0.5F}), 255.0F) << pixel;
@@ -225,7 +225,7 @@ TEST_F(PathCoverage2DTest, FadesEveryEdgeOverOnePixel) {
     // The inner pentagon of the star is the edge of the hole that the even-odd rule cuts, and its top edge crosses the y axis at the radius times the cosine of 72 degrees.
     Path path = star();
     const float edge = -100.0F * std::cos(haylen::math::Math::kTau / 5.0F);
-    const PathTessellation::Triangles& fill = path.getTessellation().getFill(path, Path::FillRule::EvenOdd, 1.0F, polygons);
+    const PathTessellation::Triangles& fill = path.getTessellation().getFill(path, haylen::math::Polygon2D::FillRule::EvenOdd, 1.0F, polygons);
     EXPECT_NEAR(coverage(fill, {0.0F, edge}), 127.5F, 2.0F);
     EXPECT_NEAR(coverage(fill, {0.0F, edge - 0.5F}), 255.0F, 2.0F) << "The fill resolves on a grid of 64 steps per pixel.";
     EXPECT_NEAR(coverage(fill, {0.0F, edge + 0.5F}), 0.0F, 2.0F);
@@ -254,11 +254,11 @@ TEST_F(PathCoverage2DTest, StrokesEveryOutlineAndKeepsItsTriangles) {
     {
         const test::AllocationTracker tracker;
         static_cast<void>(tessellation.getStroke(path, solid, 1.0F, {1.0F, 1.0F}, strokes));
-        static_cast<void>(tessellation.getFill(path, Path::FillRule::NonZero, 1.0F, polygons));
+        static_cast<void>(tessellation.getFill(path, haylen::math::Polygon2D::FillRule::NonZero, 1.0F, polygons));
         const std::size_t built = tracker.getTotal();
         path.clear();
         addSquareAndCurve(path);
-        static_cast<void>(tessellation.getFill(path, Path::FillRule::NonZero, 1.0F, polygons));
+        static_cast<void>(tessellation.getFill(path, haylen::math::Polygon2D::FillRule::NonZero, 1.0F, polygons));
         static_cast<void>(tessellation.getStroke(path, solid, 1.0F, {1.0F, 1.0F}, strokes));
         EXPECT_EQ(tracker.getTotal(), built);
     }
@@ -316,9 +316,9 @@ TEST(PathDraw2DTest, DrawsPathsEveryFrameWithoutAllocating) {
     fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&kept, &rebuilt, &dashes](haylen::core::Engine& engine) {
         Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
         renderer.beginScreen();
-        renderer.fillPath(kept, {.color = haylen::math::Color{0.2F, 0.6F, 1.0F, 1.0F}, .rule = Path::FillRule::EvenOdd});
+        renderer.fillPath(kept, {.color = haylen::math::Color{0.2F, 0.6F, 1.0F, 1.0F}, .rule = haylen::math::Polygon2D::FillRule::EvenOdd});
         renderer.strokePath(kept, {.width = 3.0F, .join = Stroke::Join::Round, .dashes = dashes}, {}, haylen::math::Transform2D::compose({200.0F, 100.0F}, 0.3F, {1.5F, 1.5F}));
-        renderer.fillPath(kept, {.rule = Path::FillRule::NonZero}, {}, haylen::math::Transform2D::compose({300.0F, 100.0F}, 0.0F, {0.25F, 0.25F}));
+        renderer.fillPath(kept, {.rule = haylen::math::Polygon2D::FillRule::NonZero}, {}, haylen::math::Transform2D::compose({300.0F, 100.0F}, 0.0F, {0.25F, 0.25F}));
         renderer.strokePath(kept, {.width = 1.0F});
         rebuilt.clear();
         rebuilt.moveTo({10.0F, 10.0F});
@@ -358,7 +358,7 @@ TEST(PathDraw2DTest, DrawsAPathThatChangesEveryFrameWithoutAllocating) {
         wave.close();
         Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
         renderer.beginScreen();
-        renderer.fillPath(wave, {.color = haylen::math::Color{0.2F, 0.7F, 0.5F, 1.0F}, .rule = Path::FillRule::EvenOdd});
+        renderer.fillPath(wave, {.color = haylen::math::Color{0.2F, 0.7F, 0.5F, 1.0F}, .rule = haylen::math::Polygon2D::FillRule::EvenOdd});
         renderer.strokePath(wave, {.width = 4.0F, .join = Stroke::Join::Round, .dashes = dashes});
         ++frame;
     }));
@@ -383,7 +383,7 @@ TEST_F(PathCoverage2DTest, FillsSimpleOutlinesAsTheyAreAndResolvesTheOthers) {
     apart.lineTo({60.0F, 20.0F});
     apart.lineTo({60.0F, 0.0F});
     apart.close();
-    const PathTessellation::Triangles& both = apart.getTessellation().getFill(apart, Path::FillRule::EvenOdd, 1.0F, polygons);
+    const PathTessellation::Triangles& both = apart.getTessellation().getFill(apart, haylen::math::Polygon2D::FillRule::EvenOdd, 1.0F, polygons);
     EXPECT_FLOAT_EQ(coverage(both, {10.0F, 10.0F}), 255.0F);
     EXPECT_FLOAT_EQ(coverage(both, {50.0F, 10.0F}), 255.0F) << "An outline wound the other way fills too.";
     EXPECT_NEAR(coverage(both, {50.0F, 0.0F}), 127.5F, 1.0F);
@@ -396,7 +396,7 @@ TEST_F(PathCoverage2DTest, FillsSimpleOutlinesAsTheyAreAndResolvesTheOthers) {
     bow.lineTo({40.0F, 0.0F});
     bow.lineTo({0.0F, 40.0F});
     bow.close();
-    const PathTessellation::Triangles& crossed = bow.getTessellation().getFill(bow, Path::FillRule::NonZero, 1.0F, polygons);
+    const PathTessellation::Triangles& crossed = bow.getTessellation().getFill(bow, haylen::math::Polygon2D::FillRule::NonZero, 1.0F, polygons);
     EXPECT_FLOAT_EQ(coverage(crossed, {5.0F, 20.0F}), 255.0F);
     EXPECT_FLOAT_EQ(coverage(crossed, {35.0F, 20.0F}), 255.0F);
     EXPECT_FLOAT_EQ(coverage(crossed, {20.0F, 5.0F}), 0.0F);
@@ -409,7 +409,7 @@ TEST_F(PathCoverage2DTest, FillsSimpleOutlinesAsTheyAreAndResolvesTheOthers) {
     spike.lineTo({20.0F, 20.0F});
     spike.lineTo({0.0F, 20.0F});
     spike.close();
-    const PathTessellation::Triangles& folded = spike.getTessellation().getFill(spike, Path::FillRule::NonZero, 1.0F, polygons);
+    const PathTessellation::Triangles& folded = spike.getTessellation().getFill(spike, haylen::math::Polygon2D::FillRule::NonZero, 1.0F, polygons);
     EXPECT_FLOAT_EQ(coverage(folded, {10.0F, 10.0F}), 255.0F);
     EXPECT_FLOAT_EQ(coverage(folded, {30.0F, 1.0F}), 0.0F) << "The spike has no area to fill.";
 }

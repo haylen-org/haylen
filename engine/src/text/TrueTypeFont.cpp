@@ -198,11 +198,19 @@ const Font::Glyph& TrueTypeFont::getGlyph(std::uint32_t index) {
         return found->second;
     }
 
+    checkIndex(index);
+    return glyphs.emplace(index, rasterize(index)).first->second;
+}
+
+std::vector<std::vector<math::Vec2>> TrueTypeFont::getOutlines(std::uint32_t index, float tolerance) {
+    checkIndex(index);
+    return isColor(index) ? std::vector<std::vector<math::Vec2>>{} : DistanceField::readOutlines(face->file, index, face->scale, tolerance);
+}
+
+void TrueTypeFont::checkIndex(std::uint32_t index) const {
     if (index >= face->file.getGlyphCount()) {
         throw std::out_of_range("The font has no glyph with index " + std::to_string(index) + ".");
     }
-
-    return glyphs.emplace(index, rasterize(index)).first->second;
 }
 
 // The ink of a glyph is the box of its outline, or of what the layers of a color glyph paint, which HarfBuzz measures with y pointing up.

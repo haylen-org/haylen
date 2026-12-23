@@ -38,6 +38,11 @@ TEST_F(GeometryTest, StrokesLines) {
     EXPECT_NE(lua("return m.polygon.stroke(square, 0)").find("The width and the miter limit of a stroke must be finite numbers above 0."), std::string::npos);
 }
 
+TEST_F(GeometryTest, ResolvesOutlinesByARule) {
+    EXPECT_EQ(lua("return m.polygon.area(m.polygon.resolve({square, {{2, 2}, {8, 2}, {8, 8}, {2, 8}}}, 'evenOdd'))"), "64.0");
+    EXPECT_EQ(lua("return m.polygon.area(m.polygon.resolve({square, {{2, 2}, {8, 2}, {8, 8}, {2, 8}}}))"), "100.0");
+}
+
 TEST_F(GeometryTest, SimplifiesAndDecomposesPolygons) {
     EXPECT_EQ(lua("return #m.polygon.simplify({{0, 0}, {5, 0.1}, {10, 0}, {10, 10}}, 0.5, false)"), "3");
     EXPECT_EQ(lua("return #m.polygon.simplify({{0, 0}, {5, 0.1}, {10, 0}, {10, 10}, {0, 10}}, 0.5)"), "4");

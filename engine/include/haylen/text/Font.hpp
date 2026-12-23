@@ -79,6 +79,9 @@ class Font {
     // Uploads glyphs added since the last call. The renderer calls it before drawing.
     virtual void sync() = 0;
 
+    // Returns the lines around the ink of a glyph at the native size, from the pen on the baseline with y pointing down, whose curves stray from the font by at most the tolerance in native pixels. The outer lines of every font run clockwise as the eye sees them and the holes the other way. A font without a distance field and a glyph that draws in its own colors have none. Throws like `getGlyph`.
+    [[nodiscard]] virtual std::vector<std::vector<math::Vec2>> getOutlines(std::uint32_t index, float tolerance) = 0;
+
     // The size the glyph images were made for, the bake size of a TrueType font or the size of a bitmap font, which draws pixel for pixel at it.
     [[nodiscard]] float getNativeSize() const noexcept {
         return metrics.nativeSize;

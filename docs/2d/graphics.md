@@ -674,7 +674,7 @@ class RingScene final : public haylen::core::Scene {
         haylen::graphics2d::Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
         const haylen::math::Transform2D place = haylen::math::Transform2D::compose({400.0F, 300.0F}, 0.0F, {1.5F, 1.5F});
         renderer.beginScreen();
-        renderer.fillPath(ring, {.color = haylen::math::Color::fromHex(0x3A7BD5FFU), .rule = haylen::graphics2d::Path::FillRule::EvenOdd}, {}, place);
+        renderer.fillPath(ring, {.color = haylen::math::Color::fromHex(0x3A7BD5FFU), .rule = haylen::math::Polygon2D::FillRule::EvenOdd}, {}, place);
         renderer.strokePath(ring, {.width = 2.0F, .color = haylen::math::Color::white()}, {}, place);
     }
 
@@ -949,7 +949,7 @@ scene.push({
 
 A vector image, `graphics::VectorImage` (`haylen/graphics/VectorImage.hpp`), is an SVG document that NanoSVG reads into curves, or the colors of a color glyph of a font, which the [text guide](../graphics/text.md#color-emoji) describes. It keeps paths and basic shapes with their fills and strokes, line joins, caps and dashes, linear and radial gradients, transforms, groups, opacity and the view box. A gradient lays itself out in the bounding box of its shape, the default of SVG, where `x2="1"` is the far side of the box, or in user space with `gradientUnits="userSpaceOnUse"`. The color `currentColor` paints white, so the color of a draw tints the parts that use it, the way icons follow the color of their text. Clip paths, masks, `use`, style sheets and text are left out.
 
-The asset type `vectorImage` reads `.svg` files on the task pool, and `graphics.newVectorImage(text)` reads a document from Lua. The method `VectorImage::rasterize(scale)` turns an image into straight RGBA pixels on any thread, with the colors of its edges spread into the transparent pixels around them, which Lua reaches as a texture with `vectorImage:rasterizeAsync` and as an image with `vectorImage:rasterizeImageAsync`.
+The asset type `vectorImage` reads `.svg` files on the task pool, and `graphics.newVectorImage(text)` reads a document from Lua. The method `VectorImage::rasterize(scale)` turns an image into straight RGBA pixels on any thread, with the colors of its edges spread into the transparent pixels around them, which Lua reaches as a texture with `vectorImage:rasterizeAsync` and as an image with `vectorImage:rasterizeImageAsync`. The method `VectorImage::getAreas`, `vectorImage:areas` in Lua, turns a document into the outlines of each color instead, for meshes and bodies of physics in its shape.
 
 The function `graphics2d.drawVector`, `Renderer2D::drawVector(image, sprite)` in C++, draws an image in the place, size and look of a sprite. It works out the scale that the image covers on the screen: the size of the draw in pixels of its destination over the size of the image. Then it draws the raster of the step that covers that scale from the vector atlas of the renderer:
 

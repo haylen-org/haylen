@@ -230,6 +230,8 @@ The table `graphics3d.primitives` holds the generators of meshes, which each ret
 | `primitives.parametric(fn, options)` | The surface through the points that the function `fn` places. It runs once with two [`FloatBuffer`](collections.md#floatbuffer) values: the `u` and `v` of every point of the grid, from 0 to 1, row after row, and three numbers for each point, which it fills with the position of the point. | The options of `surface`. |
 | `primitives.shape(outlines, options)` | A flat shape on the ground facing `+y` from a list of outlines, each a list of `Vec2` points whose `x` and `y` lie along `x` and `-z`, filled by the nonzero rule, so an outline wound against the outline around it cuts a hole. | Only `tangents`. |
 | `primitives.extrude(outlines, options)` | The shape of outlines on the plane of `x` and `y` pushed along `+z` over `depth` in `steps`, with a bevel of `bevelThickness` along `z` and `bevelSize` into the shape at both ends, rounded through `bevelSegments`, and closed at its ends unless `capped` is `false`. | `depth`, `1`, `steps`, `1`, `bevelThickness` and `bevelSize`, `0`, `bevelSegments`, `3`, `capped`, `true`, and `smoothingAngle`, `math.pi / 6`. |
+| `primitives.text(font, text, options)` | The letters of a text raised along `+z` and standing upright on the plane of `x` and `y`, from a [`Font`](graphics.md#font) or a [`FontFamily`](graphics.md#fontfamily). Glyphs that draw in their own colors, such as emoji, leave no letter. | `size`, `1`, the meters that the `size` of the style takes, `style`, the table of [`font:layout`](graphics.md#fontlayouttext-style), `anchor`, a `Vec2` of `(0.5, 0.5)`, the place of the block that sits at the origin from `(0, 0)` at its top left to `(1, 1)` at its bottom right, `tolerance`, how far the curves stray from the font in meters, a two hundredth of the size of the letters by default, and the options of `extrude`, with a `depth` of `0.1`. |
+| `primitives.vectorImage(image, options)` | The fills and strokes of a [`VectorImage`](graphics.md#vectorimage) of an SVG document raised along `+z` in the same way. It returns the data, whose submeshes take one material slot for each color, and the list of the colors of the slots. | `scale`, `0.01`, the meters of one unit of the document, `anchor`, a `Vec2` of `(0.5, 0.5)`, `tolerance`, how far the curves stray from the document in meters, a thousandth of its longer side by default, and the options of `extrude`, with a `depth` of `0.1`. |
 | `primitives.lathe(points, options)` | A solid of revolution: the outline of `Vec2` points on the plane of `x` and `y`, each with an `x` of 0 or more, in the order that runs up the side seen from outside, turned around `y` over `phiLength` radians from `phiStart`, with discs that close the ends away from the axis when `capped` is `true`. | `segments`, `32`, `phiStart`, `0`, `phiLength`, `2 * math.pi`, `capped`, `false`, and `smoothingAngle`, `math.pi / 6`. |
 | `primitives.tube(curve, options)` | A tube of the radius along a [`Spline3D`](math.md#spline3d), whose frames follow the curve without twisting. | `tubularSegments`, `64`, `radius`, `0.1`, `radialSegments`, `12`, and `capped`, `false`. |
 | `primitives.sweep(profile, curve, options)` | A closed profile of `Vec2` points on the plane of the normal and the binormal of each frame, carried along a `Spline3D`, which closes its ends when `capped` is `true`. | `segments`, `64`, `capped`, `true`, and `smoothingAngle`, `math.pi / 6`. |
@@ -260,6 +262,8 @@ A value that a check refuses raises its sentence:
 - `An outline of a <shape> holds a point that is not finite.`
 - `The outlines of a shape enclose no area.`
 - `The bevel of an extrusion takes a thickness and a size that are finite numbers of 0 or more.`
+- `The text shows no outline to raise. Write letters of a TrueType or an OpenType font.`
+- `The vector image shows no shape to raise. Use an SVG document with fills or strokes.`
 - `A lathe needs 2 points or more in its outline, but it has <count>.`
 - `A point of the outline of a lathe must be finite, at a distance of 0 or more from the axis.`
 - `A loft needs 2 profiles or more, but it has <count>.`
@@ -294,6 +298,18 @@ local graphics3d = require('haylen.graphics3d')
 
 local outline = graphics3d.primitives.edges(graphics3d.primitives.box(), math.rad(30))
 print(#outline // 2 .. ' edges')
+```
+
+#### graphics3d.primitives.lineBox(options)
+
+Returns the twelve edges of a box around the origin as a list of `Vec3` with the two ends of each segment one after another, such as the frame of a room or of a volume. The options are `size`, a `Vec3` of `(1, 1, 1)`, and `widthSegments`, `heightSegments` and `depthSegments`, `1`, which split the edges along `x`, `y` and `z`, so lines that take a color or a width at each point change along an edge.
+
+```lua
+local m = require('haylen.math')
+local graphics3d = require('haylen.graphics3d')
+
+local room = graphics3d.primitives.lineBox({size = m.vec3(4, 2.5, 6), widthSegments = 4, depthSegments = 6})
+print(#room // 2 .. ' segments')
 ```
 
 #### graphics3d.primitives.wireframe(data)

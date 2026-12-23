@@ -9,7 +9,9 @@
 #include <stdexcept>
 #include <utility>
 
+#include "haylen/3d/graphics/MeshTools3D.hpp"
 #include "haylen/math/Geometry2D.hpp"
+#include "haylen/text/Outlines.hpp"
 
 namespace haylen::graphics3d {
 
@@ -1068,6 +1070,46 @@ MeshData3D Primitives3D::extrude(std::span<const std::vector<math::Vec2>> outlin
     return mesh;
 }
 
+MeshData3D Primitives3D::text(const haylen::text::Layout& layout, const TextOptions& options) {
+    checkSize(options.scale, "scale");
+    const std::vector<std::vector<math::Vec2>> outlines = haylen::text::Outlines::make(layout, options.tolerance / options.scale);
+    if (outlines.empty()) {
+        throw std::invalid_argument("The text shows no outline to raise. Write letters of a TrueType or an OpenType font.");
+    }
+
+    return extrude(stand(outlines, layout.size * options.anchor, options.scale), options.extrude);
+}
+
+Primitives3D::RaisedImage Primitives3D::vectorImage(const graphics::VectorImage& image, const VectorImageOptions& options) {
+    checkSize(options.scale, "scale");
+    const std::vector<graphics::VectorImage::Area> areas = image.getAreas(options.tolerance / options.scale);
+    if (areas.empty()) {
+        throw std::invalid_argument("The vector image shows no shape to raise. Use an SVG document with fills or strokes.");
+    }
+
+    const math::Vec2 origin = image.getSize() * options.anchor;
+    std::vector<MeshData3D> parts;
+    std::vector<math::Color> colors;
+    for (const graphics::VectorImage::Area& area : areas) {
+        parts.push_back(extrude(stand(area.outlines, origin, options.scale), options.extrude));
+        colors.push_back(area.color);
+    }
+
+    return {.mesh = MeshTools3D::merge(parts, {}), .colors = std::move(colors)};
+}
+
+// Turns outlines with y pointing down upright around the origin.
+std::vector<std::vector<math::Vec2>> Primitives3D::stand(std::span<const std::vector<math::Vec2>> outlines, math::Vec2 origin, float scale) {
+    std::vector<std::vector<math::Vec2>> standing(outlines.begin(), outlines.end());
+    for (std::vector<math::Vec2>& outline : standing) {
+        for (math::Vec2& point : outline) {
+            point = {(point.x - origin.x) * scale, (origin.y - point.y) * scale};
+        }
+    }
+
+    return standing;
+}
+
 MeshData3D Primitives3D::lathe(std::span<const math::Vec2> points, const LatheOptions& options) {
     checkSegments(options.segments, 3, "segments around");
     checkSize(options.phiLength, "arc");
@@ -1265,6 +1307,36 @@ MeshData3D Primitives3D::nurbs(const math::NurbsSurface& surface, const NurbsOpt
     mesh.generateNormals(math::Math::kPi);
     finish(mesh, options.tangents);
     return mesh;
+}
+
+// Each axis has four edges at the corners of the other two.
+std::vector<math::Vec3> Primitives3D::lineBox(const LineBoxOptions& options) {
+    checkSize(options.size.x, "width");
+    checkSize(options.size.y, "height");
+    checkSize(options.size.z, "depth");
+    checkSegments(options.widthSegments, 1, "segments along the width");
+    checkSegments(options.heightSegments, 1, "segments along the height");
+    checkSegments(options.depthSegments, 1, "segments along the depth");
+    const std::array<int, 3> segments{options.widthSegments, options.heightSegments, options.depthSegments};
+    const std::size_t total = static_cast<std::size_t>(segments[0]) + static_cast<std::size_t>(segments[1]) + static_cast<std::size_t>(segments[2]);
+    checkVertices(total * 8, "line box");
+    const std::array<math::Vec3, 3> axes{math::Vec3{options.size.x, 0.0F, 0.0F}, math::Vec3{0.0F, options.size.y, 0.0F}, math::Vec3{0.0F, 0.0F, options.size.z}};
+    std::vector<math::Vec3> lines;
+    lines.reserve(total * 8);
+    for (std::size_t axis = 0; axis < axes.size(); ++axis) {
+        const math::Vec3 second = axes[(axis + 1) % 3];
+        const math::Vec3 third = axes[(axis + 2) % 3];
+        const auto count = static_cast<float>(segments[axis]);
+        for (const auto& [up, side] : {std::pair{-0.5F, -0.5F}, std::pair{0.5F, -0.5F}, std::pair{0.5F, 0.5F}, std::pair{-0.5F, 0.5F}}) {
+            const math::Vec3 middle = second * up + third * side;
+            for (int segment = 0; segment < segments[axis]; ++segment) {
+                lines.push_back(middle + axes[axis] * (static_cast<float>(segment) / count - 0.5F));
+                lines.push_back(middle + axes[axis] * (static_cast<float>(segment + 1) / count - 0.5F));
+            }
+        }
+    }
+
+    return lines;
 }
 
 std::vector<math::Vec3> Primitives3D::edges(const MeshData3D& mesh, float thresholdAngle) {

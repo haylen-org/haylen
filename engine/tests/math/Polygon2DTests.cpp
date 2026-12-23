@@ -89,11 +89,23 @@ TEST_F(Polygon2DTest, StrokesLinesWithTheirCapsAndJoins) {
     EXPECT_NEAR(area(Polygon2D::stroke(line, {.width = 2.0F, .cap = Polygon2D::Cap::Square})), 24.0F, 1e-2F);
     EXPECT_NEAR(area(Polygon2D::stroke(line, {.width = 2.0F, .cap = Polygon2D::Cap::Round})), 20.0F + Math::kPi, 0.05F);
 
+    // A line of one point shows its caps alone.
+    const std::vector<Polygon2D::Outline> dot{{{5.0F, 5.0F}, {5.0F, 5.0F}}};
+    EXPECT_TRUE(Polygon2D::stroke(dot, {.width = 2.0F}).empty());
+    EXPECT_NEAR(area(Polygon2D::stroke(dot, {.width = 2.0F, .cap = Polygon2D::Cap::Square})), 4.0F, 1e-2F);
+    EXPECT_NEAR(area(Polygon2D::stroke(dot, {.width = 2.0F, .cap = Polygon2D::Cap::Round})), Math::kPi, 0.05F);
+
     // A closed line covers a frame around its outline, whose middle stays open.
     const std::vector<Polygon2D::Outline> frame = Polygon2D::stroke(std::vector<Polygon2D::Outline>{square(0.0F, 0.0F, 10.0F)}, {.width = 2.0F, .closed = true});
     EXPECT_EQ(frame.size(), 2U);
     EXPECT_NEAR(area(frame), 80.0F, 1e-2F);
     EXPECT_THROW(static_cast<void>(Polygon2D::stroke(line, {.width = 0.0F})), std::invalid_argument);
+}
+
+TEST_F(Polygon2DTest, ResolvesNestedOutlinesByTheirRule) {
+    const std::vector<Polygon2D::Outline> nested{square(0.0F, 0.0F, 10.0F), square(2.0F, 2.0F, 6.0F)};
+    EXPECT_NEAR(area(Polygon2D::resolve(nested, Polygon2D::FillRule::NonZero)), 100.0F, 1e-2F);
+    EXPECT_NEAR(area(Polygon2D::resolve(nested, Polygon2D::FillRule::EvenOdd)), 64.0F, 1e-2F);
 }
 
 TEST_F(Polygon2DTest, SimplifyDropsPointsWithinTheTolerance) {

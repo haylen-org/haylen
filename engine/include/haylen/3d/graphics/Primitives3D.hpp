@@ -8,11 +8,14 @@
 #include <vector>
 
 #include "haylen/3d/graphics/MeshData3D.hpp"
+#include "haylen/graphics/VectorImage.hpp"
+#include "haylen/math/Color.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/NurbsSurface.hpp"
 #include "haylen/math/Spline3D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec3.hpp"
+#include "haylen/text/Layout.hpp"
 
 namespace haylen::graphics3d {
 
@@ -183,6 +186,36 @@ class Primitives3D final {
         bool tangents = true;
     };
 
+    // Text raised into a mesh: its extrusion, the meters of one unit of its layout, the place of its block that sits at the origin, from `{0, 0}` at its top left to `{1, 1}` at its bottom right, and how far its curves stray from the font in meters, a two hundredth of the size of the letters for 0. Its texture coordinates are meters from the origin.
+    struct TextOptions {
+        ExtrudeOptions extrude{.depth = 0.1F};
+        float scale = 0.01F;
+        math::Vec2 anchor{0.5F, 0.5F};
+        float tolerance = 0.0F;
+    };
+
+    // A vector image raised into a mesh: its extrusion, the meters of one unit of the document, the place of the image that sits at the origin, as in `TextOptions`, and how far its curves stray from the document in meters, a thousandth of its longer side for 0.
+    struct VectorImageOptions {
+        ExtrudeOptions extrude{.depth = 0.1F};
+        float scale = 0.01F;
+        math::Vec2 anchor{0.5F, 0.5F};
+        float tolerance = 0.0F;
+    };
+
+    // The mesh of a vector image, whose submeshes take a material slot each, and the color in sRGB of each slot.
+    struct RaisedImage {
+        MeshData3D mesh{};
+        std::vector<math::Color> colors{};
+    };
+
+    // The lines of a box, each edge split into the segments of its axis, such as for lines that take a color or a dash at every point.
+    struct LineBoxOptions {
+        math::Vec3 size{1.0F, 1.0F, 1.0F};
+        int widthSegments = 1;
+        int heightSegments = 1;
+        int depthSegments = 1;
+    };
+
     // A solid of revolution: the outline of points on the plane `x, y`, at a distance `x` of 0 or more from the axis `y` and in the order that runs up the side seen from outside, turned around `y` over `phiLength` radians from `phiStart`, with discs that close the ends of the outline away from the axis when `capped` is true.
     struct LatheOptions {
         int segments = 32;
@@ -255,6 +288,10 @@ class Primitives3D final {
     [[nodiscard]] static MeshData3D shape(std::span<const std::vector<math::Vec2>> outlines, const ShapeOptions& options);
     [[nodiscard]] static MeshData3D extrude(std::span<const std::vector<math::Vec2>> outlines, const ExtrudeOptions& options);
 
+    // Raise laid out text, or each color of an SVG document, along `+z`, standing upright on the plane `x, y`. The bevels cut into the letters and the shapes, so a bevel wider than half of a stroke folds it over. Throw `std::invalid_argument` also for text or an image that shows no outline, such as spaces, emoji or the color glyph of a font, and what `text::Outlines::make` and `graphics::VectorImage::getAreas` throw.
+    [[nodiscard]] static MeshData3D text(const haylen::text::Layout& layout, const TextOptions& options);
+    [[nodiscard]] static RaisedImage vectorImage(const graphics::VectorImage& image, const VectorImageOptions& options);
+
     // Throws `std::invalid_argument` also for fewer than 2 points or a distance below 0.
     [[nodiscard]] static MeshData3D lathe(std::span<const math::Vec2> points, const LatheOptions& options);
     [[nodiscard]] static MeshData3D tube(const math::Spline3D& curve, const TubeOptions& options);
@@ -265,6 +302,9 @@ class Primitives3D final {
     // Throws `std::invalid_argument` also for fewer than 2 profiles, a profile of fewer than 3 points or profiles of different counts.
     [[nodiscard]] static MeshData3D loft(std::span<const std::vector<math::Vec3>> profiles, const LoftOptions& options);
     [[nodiscard]] static MeshData3D nurbs(const math::NurbsSurface& surface, const NurbsOptions& options);
+
+    // The twelve edges of a box around the origin as the two ends of each segment one after another, which lines draw.
+    [[nodiscard]] static std::vector<math::Vec3> lineBox(const LineBoxOptions& options);
 
     // The edges between faces that turn by more than the threshold angle, and the edges that only one face holds, as the two ends of each edge one after another, which lines draw. The faces meet where their corners share a position. Throws `std::invalid_argument` as `MeshData3D::validate` does and for an angle outside 0 to pi.
     [[nodiscard]] static std::vector<math::Vec3> edges(const MeshData3D& mesh, float thresholdAngle);
@@ -294,6 +334,7 @@ class Primitives3D final {
     static void appendFan(MeshData3D& mesh, std::span<const math::Vec3> points, math::Vec3 center, math::Vec3 normal, bool reversed);
     static void appendCap(MeshData3D& mesh, std::span<const std::vector<math::Vec2>> outlines, const std::function<math::Vec3(math::Vec2)>& place, math::Vec3 normal, bool reversed);
     [[nodiscard]] static std::vector<std::vector<math::Vec2>> orientOutlines(std::span<const std::vector<math::Vec2>> outlines);
+    [[nodiscard]] static std::vector<std::vector<math::Vec2>> stand(std::span<const std::vector<math::Vec2>> outlines, math::Vec2 origin, float scale);
     [[nodiscard]] static std::vector<math::Vec2> insetOutline(std::span<const math::Vec2> outline, float inset);
     [[nodiscard]] static Solid tetrahedronSolid();
     [[nodiscard]] static Solid octahedronSolid();

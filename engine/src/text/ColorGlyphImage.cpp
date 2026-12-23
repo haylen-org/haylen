@@ -74,4 +74,9 @@ graphics::Image ColorGlyphImage::rasterize(float scale) const {
     return image;
 }
 
+// The layers of a color glyph paint pixels alone.
+std::vector<graphics::VectorImage::Area> ColorGlyphImage::getAreas(float) const {
+    return {};
+}
+
 } // namespace haylen::text

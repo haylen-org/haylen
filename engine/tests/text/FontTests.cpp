@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <numeric>
 #include <optional>
 #include <span>
 #include <stdexcept>
@@ -20,7 +21,10 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/TextureResource.hpp"
+#include "haylen/math/Geometry2D.hpp"
+#include "haylen/math/Polygon2D.hpp"
 #include "haylen/math/Rect2D.hpp"
+#include "haylen/math/Vec2.hpp"
 #include "haylen/text/Font.hpp"
 #include "haylen/text/FontFamily.hpp"
 #include "haylen/text/FontLibrary.hpp"
@@ -438,6 +442,21 @@ TEST_F(FontFileTest, BuildsDistanceFieldsFromWholeOutlines) {
         }
 
         EXPECT_FALSE(DistanceField::build(file, file.findGlyph(' '), scale, 8, 4096).has_value());
+        EXPECT_TRUE(DistanceField::readOutlines(file, file.findGlyph(' '), scale, 0.05F).empty());
+
+        // The outlines fill the area that the rasterizer covers, with a positive area around them whichever way the font winds.
+        for (const char32_t character : characters) {
+            const std::uint32_t glyph = file.findGlyph(character);
+            const std::vector<std::vector<math::Vec2>> outlines = DistanceField::readOutlines(file, glyph, scale, 0.05F);
+            const Coverage coverage = cover(file, glyph, scale);
+            const float covered = static_cast<float>(std::accumulate(coverage.pixels.begin(), coverage.pixels.end(), 0)) / 255.0F;
+            float area = 0.0F;
+            for (const std::vector<math::Vec2>& outline : math::Polygon2D::unite(outlines)) {
+                area += math::Geometry2D::signedArea(outline);
+            }
+
+            EXPECT_NEAR(area, covered, covered * 0.02F) << name << " " << static_cast<int>(character);
+        }
     }
 }
 

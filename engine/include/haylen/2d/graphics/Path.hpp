@@ -9,9 +9,9 @@
 #include <utility>
 #include <vector>
 
-#include "haylen/core/EnumTable.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Color.hpp"
+#include "haylen/math/Polygon2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::graphics2d {
@@ -21,12 +21,6 @@ class PathTessellation;
 // A shape of outlines made of lines, curves and arcs, which the renderer fills and strokes with edges that fade over one pixel of the destination. Outlines may cross themselves, overlap each other and cut holes, and the fill rule decides what lies inside. A path keeps its tessellation between draws, so a path that draws again at the same scale only copies its triangles, also when its commands are cleared and given again unchanged.
 class Path final {
   public:
-    // The rule `NonZero` fills every area the outlines wind around, so an outline wound opposite to the one around it cuts a hole, and `EvenOdd` fills the areas inside an odd count of outlines, so every overlap cuts a hole whatever the windings.
-    enum class FillRule : std::uint8_t {
-        NonZero,
-        EvenOdd,
-    };
-
     // The commands of a path, which take the points that follow each other in `getPoints`: one for a move and a line, two for a quadratic curve, its control and its end, three for a cubic curve, and none for an arc, which takes the next entry of `getArcs`, and for a close.
     enum class Verb : std::uint8_t {
         Move,
@@ -50,7 +44,7 @@ class Path final {
     // How a path fills: its color, its rule and an image stretched over the bounds of the path under the color, such as a gradient, white when empty.
     struct Fill {
         math::Color color = math::Color::white();
-        FillRule rule = FillRule::NonZero;
+        math::Polygon2D::FillRule rule = math::Polygon2D::FillRule::NonZero;
         graphics::Texture texture{};
     };
 
@@ -121,11 +115,3 @@ class Path final {
 };
 
 } // namespace haylen::graphics2d
-
-namespace haylen::core {
-
-template <> struct EnumNames<haylen::graphics2d::Path::FillRule> : EnumTable<haylen::graphics2d::Path::FillRule> {
-    static constexpr std::array<Entry, 2> kNames{{{"nonZero", Value::NonZero}, {"evenOdd", Value::EvenOdd}}};
-};
-
-} // namespace haylen::core

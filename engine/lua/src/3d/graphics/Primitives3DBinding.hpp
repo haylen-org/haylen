@@ -6,6 +6,7 @@
 
 #include "haylen/3d/graphics/MeshData3D.hpp"
 #include "haylen/3d/graphics/Primitives3D.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/math/Vec3.hpp"
 
 struct lua_State;
@@ -36,6 +37,9 @@ class Primitives3DBinding final {
     static constexpr std::array<std::string_view, 4> kSurfaceFields{"columns", "rows", "smoothingAngle", "tangents"};
     static constexpr std::array<std::string_view, 1> kShapeFields{"tangents"};
     static constexpr std::array<std::string_view, 8> kExtrudeFields{"depth", "steps", "bevelThickness", "bevelSize", "bevelSegments", "capped", "smoothingAngle", "tangents"};
+    static constexpr std::array<std::string_view, 4> kTextFields{"size", "style", "anchor", "tolerance"};
+    static constexpr std::array<std::string_view, 3> kVectorImageFields{"scale", "anchor", "tolerance"};
+    static constexpr std::array<std::string_view, 4> kLineBoxFields{"size", "widthSegments", "heightSegments", "depthSegments"};
     static constexpr std::array<std::string_view, 6> kLatheFields{"segments", "phiStart", "phiLength", "capped", "smoothingAngle", "tangents"};
     static constexpr std::array<std::string_view, 5> kTubeFields{"tubularSegments", "radius", "radialSegments", "capped", "tangents"};
     static constexpr std::array<std::string_view, 4> kSweepFields{"segments", "capped", "smoothingAngle", "tangents"};
@@ -64,13 +68,17 @@ class Primitives3DBinding final {
     static int parametric(lua_State* L);
     static int shape(lua_State* L);
     static int extrude(lua_State* L);
+    static int text(lua_State* L);
+    static int vectorImage(lua_State* L);
     static int lathe(lua_State* L);
     static int tube(lua_State* L);
     static int sweep(lua_State* L);
     static int loft(lua_State* L);
     static int nurbs(lua_State* L);
+    static int lineBox(lua_State* L);
     static int edges(lua_State* L);
     static int wireframe(lua_State* L);
+    static void readExtrude(const lua::Options& fields, haylen::graphics3d::Primitives3D::ExtrudeOptions& options);
     [[nodiscard]] static haylen::graphics3d::Primitives3D::SurfaceOptions readSurface(lua_State* L, int index);
 };
 

@@ -1048,7 +1048,7 @@ print(#shallows)
 
 #### m.polygon.stroke(lines, width, options)
 
-Returns the shape that a stroke of `width` along a line, or along each line of a list, covers. The table `options` is optional, and an unknown key raises `Unknown option "<key>".` A width or a `miterLimit` that is not a finite number above 0 raises `The width and the miter limit of a stroke must be finite numbers above 0.`
+Returns the shape that a stroke of `width` along a line, or along each line of a list, covers. A line of one point shows its caps alone, a disc or a square. The table `options` is optional, and an unknown key raises `Unknown option "<key>".` A width or a `miterLimit` that is not a finite number above 0 raises `The width and the miter limit of a stroke must be finite numbers above 0.`
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -1062,6 +1062,20 @@ local m = require('haylen.math')
 
 local road = m.polygon.stroke({{0, 0}, {200, 0}, {200, 150}}, 24, {join = 'round', cap = 'round'})
 print(m.polygon.area(road))
+```
+
+#### m.polygon.resolve(outlines, rule)
+
+Returns the shape that outlines which cross themselves or each other fill, as outlines and holes that cross nothing. The rule `'nonZero'`, the default, fills every area that the outlines wind around, and `'evenOdd'` fills the areas inside an odd count of outlines, so every overlap cuts a hole.
+
+```lua
+local m = require('haylen.math')
+
+local star = {}
+for point = 0, 4 do
+    star[#star + 1] = m.vec2(math.cos(point * 4 * math.pi / 5), math.sin(point * 4 * math.pi / 5)) * 50
+end
+print(#m.polygon.resolve(star), #m.polygon.resolve(star, 'evenOdd')) -- 1 5
 ```
 
 #### m.polygon.simplify(points, tolerance, closed)

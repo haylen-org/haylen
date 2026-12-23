@@ -19,6 +19,12 @@ class Polygon2D final {
   public:
     using Outline = std::vector<Vec2>;
 
+    // The rule `NonZero` fills every area the outlines wind around, so an outline wound opposite to the one around it cuts a hole, and `EvenOdd` fills the areas inside an odd count of outlines, so every overlap cuts a hole whatever the windings.
+    enum class FillRule : std::uint8_t {
+        NonZero,
+        EvenOdd,
+    };
+
     enum class Join : std::uint8_t {
         Miter,
         Round,
@@ -46,10 +52,13 @@ class Polygon2D final {
     [[nodiscard]] static std::vector<Outline> intersect(std::span<const Outline> subjects, std::span<const Outline> clips);
     [[nodiscard]] static std::vector<Outline> exclude(std::span<const Outline> subjects, std::span<const Outline> clips);
 
+    // Returns the shape that outlines which may cross themselves and each other fill by a rule, as outlines and holes that cross nothing.
+    [[nodiscard]] static std::vector<Outline> resolve(std::span<const Outline> outlines, FillRule rule);
+
     // Grows the shape by `distance`, or shrinks it when `distance` is negative. Round joins follow the arc within one percent of the distance.
     [[nodiscard]] static std::vector<Outline> offset(std::span<const Outline> shape, float distance, Join join = Join::Round, float miterLimit = 2.0F);
 
-    // The shape that a stroke along each of the lines covers. Round joins and caps follow the arc within one percent of the width. Throws `std::invalid_argument` for a width or a miter limit that is not a finite number above 0.
+    // The shape that a stroke along each of the lines covers. Round joins and caps follow the arc within one percent of the width, and a line of one point shows its caps alone. Throws `std::invalid_argument` for a width or a miter limit that is not a finite number above 0.
     [[nodiscard]] static std::vector<Outline> stroke(std::span<const Outline> lines, const Stroke& options);
 
     // Drops the points closer than `tolerance` to the simplified line with Ramer-Douglas-Peucker. Open lines keep both ends, and closed outlines keep at least three points.
@@ -84,6 +93,10 @@ class Polygon2D final {
 } // namespace haylen::math
 
 namespace haylen::core {
+
+template <> struct EnumNames<haylen::math::Polygon2D::FillRule> : EnumTable<haylen::math::Polygon2D::FillRule> {
+    static constexpr std::array<Entry, 2> kNames{{{"nonZero", Value::NonZero}, {"evenOdd", Value::EvenOdd}}};
+};
 
 template <> struct EnumNames<haylen::math::Polygon2D::Join> : EnumTable<haylen::math::Polygon2D::Join> {
     static constexpr std::array<Entry, 4> kNames{{{"miter", Value::Miter}, {"round", Value::Round}, {"square", Value::Square}, {"bevel", Value::Bevel}}};
