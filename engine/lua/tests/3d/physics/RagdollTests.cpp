@@ -15,6 +15,7 @@ class Ragdoll3DTest : public ::testing::Test {
             physics3d = require('haylen.physics3d')
             animation3d = require('haylen.animation3d')
             m = require('haylen.math')
+            nodes = require('haylen.nodes')
             skeleton = animation3d.newSkeleton({
                 {name = 'hips', position = {0, 1, 0}},
                 {name = 'spine', parent = 1, position = {0, 0.3, 0}},

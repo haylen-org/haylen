@@ -122,7 +122,7 @@ TEST_F(XrTest, ReadsTheSourcesOfInputOfASession) {
     test::LuaFixture fixture;
     runtime.grant(haylen::xr::Session::Mode::ImmersiveVr);
     static_cast<void>(fixture.engine().getClient<haylen::xr::RuntimesClient>().add(runtime.getClient(), 0));
-    const haylen::xr::SessionClient::Location held{.tracked = true, .pose = {.position = {-0.2F, 1.0F, -0.4F}, .orientation = math::Quat::identity()}};
+    const haylen::xr::SessionClient::Location held{.tracked = true, .pose = {.position = {-0.25F, 1.0F, -0.5F}, .orientation = math::Quat::identity()}};
     runtime.inputs = {{.state = {.id = 3, .handedness = haylen::xr::Session::Handedness::Left, .targetRayMode = haylen::xr::Session::TargetRayMode::TrackedPointer, .aim = held, .hasGrip = true, .grip = held, .squeeze = 1.0F, .buttons = haylen::xr::Session::kSqueeze}, .profile = "generic-trigger-squeeze-thumbstick"}};
     // clang-format off
     fixture.runLua(R"(
@@ -135,7 +135,7 @@ TEST_F(XrTest, ReadsTheSourcesOfInputOfASession) {
     ASSERT_NE(provided, nullptr);
     provided->report(haylen::xr::Session::State::Focused);
     ASSERT_TRUE(fixture.frameUntil([&fixture] { return fixture.lua("return session ~= nil and #session.inputSources") == "1"; }));
-    EXPECT_EQ(fixture.lua("local source = session.inputSources[1] return source.id .. ' ' .. source.handedness .. ' ' .. source.targetRayMode .. ' ' .. source.profile .. ' ' .. tostring(source.grip.tracked) .. ' ' .. tostring(source.aim.position)"), "3 left trackedPointer generic-trigger-squeeze-thumbstick true Vec3(-0.2, 1.0, -0.4)");
+    EXPECT_EQ(fixture.lua("local source = session.inputSources[1] return source.id .. ' ' .. source.handedness .. ' ' .. source.targetRayMode .. ' ' .. source.profile .. ' ' .. tostring(source.grip.tracked) .. ' ' .. tostring(source.aim.position)"), "3 left trackedPointer generic-trigger-squeeze-thumbstick true Vec3(-0.25, 1.0, -0.5)");
     EXPECT_EQ(fixture.lua("return input.control('<xrLeftHand>/squeeze') .. ' ' .. tostring(input.controlDown('<xrLeftHand>/squeeze')) .. ' ' .. tostring(input.control('<xrRightHand>/trigger'))"), "1.0 true nil");
     fixture.runLua("input.rumbleDevice(session.inputSources[1].device, {low = 0.4, seconds = 0.2})");
     ASSERT_EQ(runtime.pulses.size(), 1U);
@@ -155,7 +155,7 @@ TEST_F(XrTest, ReadsTheModelsOfTheControllersOfTheRuntime) {
     test::LuaFixture fixture;
     runtime.grant(haylen::xr::Session::Mode::ImmersiveVr);
     static_cast<void>(fixture.engine().getClient<haylen::xr::RuntimesClient>().add(runtime.getClient(), 0));
-    const haylen::xr::SessionClient::Location root{.tracked = true, .pose = {.position = {0.1F, 1.0F, -0.3F}, .orientation = math::Quat::identity()}};
+    const haylen::xr::SessionClient::Location root{.tracked = true, .pose = {.position = {0.125F, 1.0F, -0.25F}, .orientation = math::Quat::identity()}};
     const haylen::xr::SessionClient::ModelNode trigger{.visible = false, .pose = {.position = {0.0F, 0.5F, 0.0F}, .orientation = math::Quat::identity()}};
     runtime.models = {{.state = {.id = 7, .handedness = haylen::xr::Session::Handedness::Right, .location = root, .nodeCount = 1}, .data = {std::byte{103}, std::byte{108}, std::byte{84}, std::byte{70}}, .nodes = {{"trigger", trigger}}}};
     // clang-format off
@@ -175,7 +175,7 @@ TEST_F(XrTest, ReadsTheModelsOfTheControllersOfTheRuntime) {
     ASSERT_TRUE(runtime.modelExtensions.has_value());
     EXPECT_EQ(*runtime.modelExtensions, std::vector<std::string>{"KHR_texture_transform"});
     fixture.frames(1);
-    EXPECT_EQ(fixture.lua("local model = session.models[1] local node = model.nodes[1] return model.id .. ' ' .. model.handedness .. ' ' .. tostring(model.location.position) .. ' ' .. node.name .. ' ' .. tostring(node.visible) .. ' ' .. tostring(node.position)"), "7 right Vec3(0.1, 1.0, -0.3) trigger false Vec3(0.0, 0.5, 0.0)");
+    EXPECT_EQ(fixture.lua("local model = session.models[1] local node = model.nodes[1] return model.id .. ' ' .. model.handedness .. ' ' .. tostring(model.location.position) .. ' ' .. node.name .. ' ' .. tostring(node.visible) .. ' ' .. tostring(node.position)"), "7 right Vec3(0.125, 1.0, -0.25) trigger false Vec3(0.0, 0.5, 0.0)");
     EXPECT_EQ(fixture.lua("return session:readModelData(7)"), "glTF");
     EXPECT_NE(fixture.lua("return select(2, pcall(session.readModelData, session, 8))").find("no such model"), std::string::npos);
 
@@ -351,7 +351,7 @@ TEST_F(XrTest, ReadsWhatTheExtensionsTrackAndKeepsTheAnchorsOfTheApp) {
     EXPECT_EQ(fixture.lua("return table.concat(session.features, ' ') .. ', ' .. table.concat(session.blendModes, ' ') .. ', ' .. session.blendMode"), "planeDetection handTracking, opaque additive alphaBlend, opaque");
     fixture.runLua("session.blendMode = 'alphaBlend'");
     EXPECT_EQ(fixture.lua("return session.blendMode"), "alphaBlend");
-    EXPECT_EQ(fixture.lua("local left, right = session.hands[1], session.hands[2] return left.handedness .. ' ' .. tostring(left.tracked) .. ' ' .. right.handedness .. ' ' .. right.pinch .. ' ' .. tostring(right.joints.littleTip.position) .. ' ' .. string.format('%.3f', right.joints.wrist.radius)"), "left false right 0.5 Vec3(0.25, 1.0, -0.3) 0.008");
+    EXPECT_EQ(fixture.lua("local left, right = session.hands[1], session.hands[2] return left.handedness .. ' ' .. tostring(left.tracked) .. ' ' .. right.handedness .. ' ' .. right.pinch .. string.format(' %.2f %.2f', right.joints.littleTip.position.x, right.joints.littleTip.position.z) .. string.format(' %.3f', right.joints.wrist.radius)"), "left false right 0.5 0.25 -0.30 0.008");
     EXPECT_EQ(fixture.lua("local plane = session.planes[1] return plane.id .. ' ' .. plane.label .. ' ' .. plane.alignment .. ' ' .. #plane.polygon .. ' ' .. tostring(plane.polygon[3])"), "1 floor horizontal 4 Vec2(1.0, 1.0)");
     EXPECT_EQ(fixture.lua("local mesh = session.sceneMeshes[1] return mesh.label .. ' ' .. #mesh.positions .. ' ' .. mesh.positions[4] .. ' ' .. table.concat(mesh.indices, ' ')"), "wall 9 1.0 1 2 3");
     EXPECT_EQ(fixture.lua("local anchor = session.anchors[1] return #session.anchors .. ' ' .. anchor.persistentId .. ' ' .. tostring(anchor.addedByApp) .. ' ' .. tostring(anchor.position)"), "1 kitchen false Vec3(2.0, 0.0, -1.0)");

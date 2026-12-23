@@ -67,7 +67,7 @@ TEST(Physics3DTest, MakesWorldsAndShapesWithTheBackendThatTheirOptionsName) {
         place = nodes.newWorld()
         world = physics3d.world(place, {backend = 'jolt'})
         box = physics3d.newBox({1, 1, 1}, {backend = 'jolt'})
-        mesh = physics3d.newMesh({0, 0, 0, 1, 0, 0, 0, 0, 1}, nil, {backend = 'jolt'})
+        mesh = physics3d.newMesh({{0, 0, 0}, {1, 0, 0}, {0, 0, 1}}, nil, {backend = 'jolt'})
         scaled = physics3d.newScaled(box, 2)
         compound = physics3d.newCompound({{shape = box}})
         cloth = physics3d.newCloth({backend = 'jolt'})
@@ -680,7 +680,7 @@ TEST(Physics3DTest, JoinsTheSnapshotsAsAPartThatRollsBackItsSteps) {
         place = nodes.newWorld()
         world = physics3d.world(place)
         world:addBody({type = 'static', shape = physics3d.newBox({20, 1, 20}), position = {0, -0.5, 0}})
-        crate = world:addBody({shape = physics3d.newBox({1, 1, 1}), position = {0, 4, 0}})
+        crate = world:addBody({shape = physics3d.newBox({1, 1, 1}), position = {0, 4, 0}, mass = 1})
         snapshots.add('physics3d', world)
         for step = 0, 19 do snapshots.save(step) world:step(1 / 60) end
         first = snapshots.hash(15)

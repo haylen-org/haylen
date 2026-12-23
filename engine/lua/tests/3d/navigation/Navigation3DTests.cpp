@@ -286,7 +286,7 @@ TEST_F(Navigation3DTest, FliesOverWallsAndSwimsInWaterThroughAVolume) {
     EXPECT_EQ(lua("local path = volume:findPath({-10, 2, -10}, {-10, 2, 10}, {filter = fish}) local top = 0 for _, point in ipairs(path.points) do top = math.max(top, point.y) end return path.status .. ' ' .. #path.points .. ' ' .. tostring(top <= 4)"), "complete 2 true");
     EXPECT_EQ(lua("return volume:findPath({-10, 2, 0}, {10, 2, 0}, {filter = fish}).status"), "partial");
     EXPECT_EQ(lua("local near = volume:findNearest({-10, 3, 0}, {filter = bird}) return near.area .. ' ' .. tostring(near.position.y >= 4)"), "open true");
-    EXPECT_EQ(lua("local hit = volume:raycast({-10, 8, 0}, {10, 8, 0}) return tostring(hit.distance < 20) .. ' ' .. tostring(hit.normal.x) .. ' ' .. tostring(volume:raycast({0, 8, 0}, {1, 8, 0}))"), "true -1.0 nil");
+    EXPECT_EQ(lua("local hit = volume:raycast({-10, 8, 0}, {10, 8, 0}) return tostring(hit.distance < 20) .. ' ' .. tostring(hit.normal.x) .. ' ' .. tostring(volume:raycast({-10, 8, 0}, {-5, 8, 0}))"), "true -1.0 nil");
     EXPECT_EQ(lua("return volume:findPath({-10, 40, 0}, {10, 8, 0}).status .. ' ' .. #volume:cells() % 7 .. ' ' .. volume:area('water')"), "outside 0 2");
     EXPECT_EQ(lua("local path = volume:findPath({-10, 8, 0}, {10, 8, 0}, {filter = bird, smooth = false}) return tostring(#path.points > 3)"), "true");
 

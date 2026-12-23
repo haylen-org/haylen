@@ -24,9 +24,10 @@ class SkeletonModifier3DTest : public ::testing::Test {
             character = tree:add({name = 'Character'})
             animator = animation3d.animator(character:addComponent('animator3d'))
             animator.skeleton = leg
+            rounded = function(value) return math.floor(value * 100 + 0.5) / 100 end
             foot = function()
                 local at = animator:modelMatrix('Foot'):translation()
-                return string.format('%.2f %.2f %.2f', at.x, at.y, at.z)
+                return string.format('%.2f %.2f %.2f', rounded(at.x), rounded(at.y), rounded(at.z))
             end
         )");
         // clang-format on
@@ -80,7 +81,7 @@ TEST_F(SkeletonModifier3DTest, StandsTheFeetOnTheBodiesOfThePhysicsWorld) {
     )");
     // clang-format on
     fixture.frames(1);
-    EXPECT_EQ(lua("local at = legs:modelMatrix('Foot'):translation() return string.format('%.2f %.2f %.2f ', at.x, at.y, at.z) .. probed"), "0.00 0.20 0.00 0.20 1.00");
+    EXPECT_EQ(lua("local at = legs:modelMatrix('Foot'):translation() return string.format('%.2f %.2f %.2f ', rounded(at.x), rounded(at.y), rounded(at.z)) .. probed"), "0.00 0.20 0.00 0.20 1.00");
 }
 
 // A script adds a kind of modifier whose function makes the table of each modifier, whose `apply` moves the pose that it lends for that call alone.

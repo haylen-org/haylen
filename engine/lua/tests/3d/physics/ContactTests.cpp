@@ -70,7 +70,8 @@ TEST(PhysicsContact3DTest, CallsNoListenerOfAnOwnerThatEnded) {
     // clang-format off
     fixture.runLua(R"(
         physics3d = require('haylen.physics3d')
-        world = physics3d.world(require('haylen.nodes').newWorld())
+        place = require('haylen.nodes').newWorld()
+        world = physics3d.world(place)
         floor = world:addBody({type = 'static', shape = physics3d.newBox({100, 1, 100}), position = {0, -0.5, 0}})
         ball = world:addBody({shape = physics3d.newSphere(0.5), position = {0, 2, 0}})
         ended, kept, owner, keeper = 0, 0, {}, {}
@@ -89,7 +90,8 @@ TEST(PhysicsContact3DTest, ContactRulesIgnorePairsAndChangeMaterials) {
     // clang-format off
     fixture.runLua(R"(
         physics3d = require('haylen.physics3d')
-        world = physics3d.world(require('haylen.nodes').newWorld())
+        place = require('haylen.nodes').newWorld()
+        world = physics3d.world(place)
         floor = world:addBody({type = 'static', shape = physics3d.newBox({100, 1, 100}), position = {0, -0.5, 0}})
         ghost = world:addBody({shape = physics3d.newSphere(0.5), position = {-2, 2, 0}, category = 2})
         ball = world:addBody({shape = physics3d.newSphere(0.5), position = {2, 2, 0}, linearDamping = 0, category = 4})
