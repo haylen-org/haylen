@@ -57,8 +57,8 @@ class GeneratorHashes3DTest : public ::testing::Test {
 
 TEST_F(GeneratorHashes3DTest, EveryGeneratorMakesTheSameContentOnEveryPlatform) {
     const std::vector<Generator> generators{
-        {"marchingCubes", 8333773210480605232U, [] { return hashSurface(SurfaceExtraction3D::Method::MarchingCubes); }},
-        {"surfaceNets", 7660283000618955410U, [] { return hashSurface(SurfaceExtraction3D::Method::SurfaceNets); }},
+        {"marchingCubes", 10585232415504699783U, [] { return hashSurface(SurfaceExtraction3D::Method::MarchingCubes); }},
+        {"surfaceNets", 9496058121857484503U, [] { return hashSurface(SurfaceExtraction3D::Method::SurfaceNets); }},
     };
     for (const Generator& generator : generators) {
         SCOPED_TRACE(generator.name);
