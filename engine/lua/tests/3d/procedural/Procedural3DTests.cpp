@@ -97,7 +97,7 @@ TEST_F(Procedural3DTest, DigsAWorldOfBlocks) {
     EXPECT_NE(lua("procedural3d.voxelMesh(world, {0, 1, 0}, looks)").find("The chunk holds the block 7, but the list of kinds describes only 2."), std::string::npos);
 }
 
-// A world grows while the player digs, and a call that is given up changes nothing.
+// A world grows while the player digs, and a call that is given up or that raises changes nothing.
 TEST_F(Procedural3DTest, GrowsAWorldInAJobAroundThePlayer) {
     // clang-format off
     fixture.runLua(R"(
@@ -118,6 +118,10 @@ TEST_F(Procedural3DTest, GrowsAWorldInAJobAroundThePlayer) {
     await("world:fillVeinsAsync({low = {0, 0, 0}, high = {19, 3, 19}, level = -2, replaces = 1})");
     EXPECT_EQ(lua("return world:blockAt({2, 3, 2}) .. ' ' .. world:blockAt({3, 3, 2}) .. ' ' .. #world:chunks()"), "9 0 1");
     EXPECT_NE(lua("world:fillVeinsAsync({frequency = 0})").find("The frequency of the veins"), std::string::npos);
+
+    EXPECT_NE(lua("ground.cancel = 1 world:fillGroundAsync(ground)").find("The option \"cancel\" takes a"), std::string::npos);
+    await("world:fillVeinsAsync({low = {0, 0, 0}, high = {1, 1, 1}, level = 2, replaces = 1})");
+    EXPECT_EQ(lua("return world:blockAt({3, 3, 2})"), "0");
 }
 
 TEST_F(Procedural3DTest, WearsTheHeightsOfATerrain) {

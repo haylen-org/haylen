@@ -23,6 +23,7 @@
 #include "haylen/core/MessagePackTimestamp.hpp"
 #include "haylen/core/MessagePackWriter.hpp"
 #include "haylen/lua/Binding.hpp"
+#include "haylen/lua/Cancellation.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Promise.hpp"
@@ -73,6 +74,7 @@ int MessagePackBinding::decode(lua_State* L, const MessagePackCodec::Codec& code
 int MessagePackBinding::decodeAsync(lua_State* L, int codec, int bytes) {
     const std::string_view text = lua::Stack::read<std::string_view>(L, bytes);
     const std::optional<lua::Options> fields = lua::Options::find(L, bytes + 1, {kDecodeOptions, lua::Promise::kTieOptions});
+    lua::Cancellation::check(L, bytes + 1);
     const MessagePackCodec::DecodeOptions options = readDecodeOptions(fields);
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     lua_State* main = lua::Runtime::getMainThread(L);

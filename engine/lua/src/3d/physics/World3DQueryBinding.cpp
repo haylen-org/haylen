@@ -13,6 +13,7 @@
 #include "core/FloatBufferBinding.hpp"
 #include "haylen/core/FloatBuffer.hpp"
 #include "haylen/lua/Binding.hpp"
+#include "haylen/lua/Cancellation.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Promise.hpp"
@@ -303,6 +304,7 @@ int World3DQueryBinding::raycastBatchAsync(lua_State* L) {
     const std::weak_ptr<World> held = lua::Userdata::checkShared<World>(L, 1);
     const std::shared_ptr<RayBatch3D>& batch = lua::Userdata::checkShared<RayBatch3D>(L, 2);
     const Filter filter = readFilter(L, 3, lua::Promise::kTieOptions);
+    lua::Cancellation::check(L, 3);
     const lua::Promise promise(lua::Runtime::getEngine(L));
     const auto owner = std::make_shared<lua::Reference>(L, 2);
     const std::function<void(lua_State*)> pushBatch = [owner](lua_State* state) { owner->push(state); };

@@ -10,6 +10,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/lua/Binding.hpp"
+#include "haylen/lua/Cancellation.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Promise.hpp"
@@ -506,6 +507,7 @@ int MathBinding::noiseSampleGridAsync(lua_State* L) {
     const haylen::math::Noise2D noise = lua::Userdata::check<haylen::math::Noise2D>(L, 1);
     std::shared_ptr<haylen::core::FloatBuffer> unused;
     const haylen::math::Noise2D::Grid grid = readGrid(L, true, unused);
+    lua::Cancellation::check(L, 2);
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     const lua::Promise promise(engine);
     // clang-format off

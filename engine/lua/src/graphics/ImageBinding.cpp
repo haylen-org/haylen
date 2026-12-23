@@ -122,6 +122,7 @@ int ImageBinding::decode(lua_State* L) {
 int ImageBinding::decodeAsync(lua_State* L) {
     std::string bytes(lua::Stack::read<std::string_view>(L, 1));
     const int maxSide = readMaxSide(L, 2, lua::Promise::kTieOptions);
+    lua::Cancellation::check(L, 2);
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     const lua::Promise promise(engine);
     const auto cancellation = std::make_shared<haylen::core::LifetimeSource>();
@@ -290,6 +291,7 @@ int ImageBinding::blitAsync(lua_State* L) {
         from = readArea(L, -1, *source);
         lua_pop(L, 1);
         fields.read("blend", blend);
+        lua::Cancellation::check(L, 5);
     }
 
     const auto x = lua::Stack::read<int>(L, 3);
@@ -848,6 +850,7 @@ int ImageBinding::compareAsync(lua_State* L) {
     const std::shared_ptr<const haylen::graphics::Image> image = lua::Userdata::checkShared<haylen::graphics::Image>(L, 1);
     const std::shared_ptr<const haylen::graphics::Image> reference = lua::Userdata::checkShared<haylen::graphics::Image>(L, 2);
     const haylen::graphics::ImageComparison::Tolerance tolerance = readTolerance(L, 3, lua::Promise::kTieOptions);
+    lua::Cancellation::check(L, 3);
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     const lua::Promise promise(engine);
     const auto cancellation = std::make_shared<haylen::core::LifetimeSource>();

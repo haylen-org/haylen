@@ -15,6 +15,7 @@
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/lua/AsyncJob.hpp"
 #include "haylen/lua/Binding.hpp"
+#include "haylen/lua/Cancellation.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Promise.hpp"
@@ -163,6 +164,7 @@ VoxelVolume3D::Veins VoxelVolume3DBinding::readVeins(lua_State* L, int index, st
 
 // Fills a copy of the chunks in a job and takes what changed on the frame thread, unless the call was given up, so the app builds and digs in the volume meanwhile.
 template <typename Fill> int VoxelVolume3DBinding::fillAsync(lua_State* L, std::string_view function, VoxelVolume3D copy, Fill fill) {
+    lua::Cancellation::check(L, 2);
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     const lua::Promise promise(engine);
     const auto cancellation = std::make_shared<haylen::core::LifetimeSource>();

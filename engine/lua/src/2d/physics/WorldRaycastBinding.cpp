@@ -24,6 +24,7 @@
 #include "haylen/core/FrameClock.hpp"
 #include "haylen/lua/2d/TypeConverter2D.hpp"
 #include "haylen/lua/Binding.hpp"
+#include "haylen/lua/Cancellation.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Promise.hpp"
@@ -465,6 +466,7 @@ int WorldRaycastBinding::raycastBatchAsync(lua_State* L) {
     const std::weak_ptr<World2D> held = lua::Userdata::checkShared<World2D>(L, 1);
     const std::shared_ptr<RayBatch2D>& batch = lua::Userdata::checkShared<RayBatch2D>(L, 2);
     const Filter filter = readFilter(L, 3, false, lua::Promise::kTieOptions);
+    lua::Cancellation::check(L, 3);
     const lua::Promise promise(lua::Runtime::getEngine(L));
     const auto owner = std::make_shared<lua::Reference>(L, 2);
     const std::function<void(lua_State*)> pushBatch = [owner](lua_State* state) { owner->push(state); };

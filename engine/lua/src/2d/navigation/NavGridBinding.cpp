@@ -15,6 +15,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/lua/Binding.hpp"
+#include "haylen/lua/Cancellation.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Promise.hpp"
@@ -250,6 +251,7 @@ int NavGridBinding::findPathAsync(lua_State* L) {
     const haylen::navigation2d::Grid::Cell start = readCell(L, 2);
     const haylen::navigation2d::Grid::Cell goal = readCell(L, 3);
     const haylen::navigation2d::GridSearch::Options options = readPathOptions(L, 4, lua::Promise::kTieOptions);
+    lua::Cancellation::check(L, 4);
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     const lua::Promise promise(engine);
 
@@ -313,6 +315,7 @@ int NavGridBinding::dijkstraMap(lua_State* L) {
 int NavGridBinding::dijkstraMapAsync(lua_State* L) {
     std::vector<haylen::navigation2d::DijkstraMap::Source> sources = readSources(L, 2);
     const bool diagonal = readDiagonal(L, 3, lua::Promise::kTieOptions);
+    lua::Cancellation::check(L, 3);
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     const lua::Promise promise(engine);
     const auto owner = std::make_shared<lua::Reference>(L, 1);
@@ -341,6 +344,7 @@ int NavGridBinding::flowField(lua_State* L) {
 int NavGridBinding::flowFieldAsync(lua_State* L) {
     std::vector<haylen::navigation2d::Grid::Cell> goals = lua::Stack::read<std::vector<haylen::navigation2d::Grid::Cell>>(L, 2);
     const bool diagonal = readDiagonal(L, 3, lua::Promise::kTieOptions);
+    lua::Cancellation::check(L, 3);
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     const lua::Promise promise(engine);
     const auto owner = std::make_shared<lua::Reference>(L, 1);
@@ -379,6 +383,7 @@ int NavGridBinding::hierarchicalPathfinder(lua_State* L) {
 // Returns a promise for the path finder of `hierarchicalPathfinder`, built from the snapshot of the grid in the background.
 int NavGridBinding::hierarchicalPathfinderAsync(lua_State* L) {
     const haylen::navigation2d::HierarchicalPathfinder::Options options = readHierarchyOptions(L, 2, lua::Promise::kTieOptions);
+    lua::Cancellation::check(L, 2);
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     const lua::Promise promise(engine);
     const auto owner = std::make_shared<lua::Reference>(L, 1);

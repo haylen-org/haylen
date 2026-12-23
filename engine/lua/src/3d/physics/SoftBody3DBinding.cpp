@@ -20,6 +20,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/FloatBuffer.hpp"
 #include "haylen/lua/Binding.hpp"
+#include "haylen/lua/Cancellation.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Promise.hpp"
@@ -306,6 +307,7 @@ int SoftBody3DBinding::newSoftBodyShape(lua_State* L) {
 int SoftBody3DBinding::newSoftBodyShapeAsync(lua_State* L) {
     SoftBodyShape3D::Settings settings = readMesh(L, lua::Promise::kTieOptions);
     const haylen::physics3d::Backend& backend = Physics3DBinding::readBackend(L, 1);
+    lua::Cancellation::check(L, 1);
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     const lua::Promise promise(engine);
     // clang-format off

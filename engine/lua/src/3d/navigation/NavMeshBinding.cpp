@@ -19,6 +19,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/FloatBuffer.hpp"
 #include "haylen/lua/Binding.hpp"
+#include "haylen/lua/Cancellation.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Promise.hpp"
 #include "haylen/lua/Runtime.hpp"
@@ -54,6 +55,7 @@ int NavMeshBinding::build(lua_State* L) {
 int NavMeshBinding::buildAsync(lua_State* L) {
     const haylen::navigation3d::SourceGeometry3D& geometry = lua::Userdata::check<haylen::navigation3d::SourceGeometry3D>(L, 1);
     const haylen::navigation3d::NavMeshSettings3D settings = NavigationOptions::readSettings(L, 2, lua::Promise::kTieOptions);
+    lua::Cancellation::check(L, 2);
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     const std::shared_ptr<haylen::navigation3d::Backend3D> backend = getBackend(L);
     const lua::Promise promise(engine);

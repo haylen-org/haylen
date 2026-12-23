@@ -22,6 +22,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/FloatBuffer.hpp"
 #include "haylen/lua/Binding.hpp"
+#include "haylen/lua/Cancellation.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Promise.hpp"
@@ -69,6 +70,7 @@ int CollisionShape3DBinding::make(lua_State* L, const CollisionShape3D::Settings
 // A shape that fails to build rejects the promise with the sentence that says why.
 int CollisionShape3DBinding::makeAsync(lua_State* L, CollisionShape3D::Settings settings, int options, std::string_view function) {
     const haylen::physics3d::Backend& backend = Physics3DBinding::readBackend(L, options);
+    lua::Cancellation::check(L, options);
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     const lua::Promise promise(engine);
     // clang-format off

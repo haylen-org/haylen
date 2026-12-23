@@ -21,6 +21,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/FloatBuffer.hpp"
 #include "haylen/lua/Binding.hpp"
+#include "haylen/lua/Cancellation.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Promise.hpp"
 #include "haylen/lua/Runtime.hpp"
@@ -48,6 +49,7 @@ int NavVolumeBinding::build(lua_State* L) {
 int NavVolumeBinding::buildAsync(lua_State* L) {
     const haylen::navigation3d::SourceGeometry3D& geometry = lua::Userdata::check<haylen::navigation3d::SourceGeometry3D>(L, 1);
     const haylen::navigation3d::NavVolume3D::Settings settings = NavigationOptions::readVolumeSettings(L, 2, lua::Promise::kTieOptions);
+    lua::Cancellation::check(L, 2);
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     const lua::Promise promise(engine);
 
@@ -105,6 +107,7 @@ int NavVolumeBinding::findPath(lua_State* L) {
 int NavVolumeBinding::findPathAsync(lua_State* L) {
     const ScriptedNavVolume3D& self = check(L);
     const haylen::navigation3d::NavVolume3D::QueryOptions options = NavigationOptions::readVolumeQuery(L, 4, {lua::Promise::kTieOptions});
+    lua::Cancellation::check(L, 4);
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     const lua::Promise promise(engine);
 

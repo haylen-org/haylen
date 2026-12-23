@@ -21,6 +21,7 @@
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/lua/Binding.hpp"
+#include "haylen/lua/Cancellation.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Promise.hpp"
@@ -136,6 +137,7 @@ int Mesh3DBinding::createAsync(lua_State* L) {
     }
 
     request->drawRange = readDrawRangeOption(L, options);
+    lua::Cancellation::check(L, options);
 
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     const lua::Promise promise(engine);

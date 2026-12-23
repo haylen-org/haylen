@@ -13,6 +13,7 @@
 #include "haylen/graphics/Device.hpp"
 #include "haylen/lua/2d/TypeConverter2D.hpp"
 #include "haylen/lua/Binding.hpp"
+#include "haylen/lua/Cancellation.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Promise.hpp"
@@ -77,6 +78,7 @@ int AtlasBuilderBinding::build(lua_State* L) {
 // Packs a copy of the builder on the task pool and makes the texture on the frame thread, so adding more to the builder meanwhile changes nothing of this atlas.
 int AtlasBuilderBinding::buildAsync(lua_State* L) {
     const haylen::animation2d::AtlasBuilder::Options options = readOptions(L, 2, lua::Promise::kTieOptions);
+    lua::Cancellation::check(L, 2);
     auto builder = std::make_shared<const haylen::animation2d::AtlasBuilder>(lua::Userdata::check<haylen::animation2d::AtlasBuilder>(L, 1));
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     const lua::Promise promise(engine);

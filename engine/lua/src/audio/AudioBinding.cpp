@@ -40,6 +40,7 @@
 #include "haylen/core/Names.hpp"
 #include "haylen/io/MemoryReader.hpp"
 #include "haylen/lua/Binding.hpp"
+#include "haylen/lua/Cancellation.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/ContractValues.hpp"
 #include "haylen/lua/Options.hpp"
@@ -973,6 +974,7 @@ int AudioBinding::soundWaveformAsync(lua_State* L) {
     }
 
     static_cast<void>(lua::Options::find(L, 3, {lua::Promise::kTieOptions}));
+    lua::Cancellation::check(L, 3);
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     const lua::Promise promise(engine);
     const auto count = static_cast<std::size_t>(columns);
