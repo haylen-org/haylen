@@ -277,7 +277,7 @@ CameraRig2D::Framing CameraRig2D::mix(const Framing& start, const Framing& end, 
 
 void CameraRig2D::frameZone(math::Vec2 target, float deltaSeconds) {
     const std::optional<std::size_t> chosen = pick(target);
-    const std::optional<std::string> name = chosen ? std::optional<std::string>(zones[*chosen].name) : std::nullopt;
+    const std::optional<std::string_view> name = chosen ? std::optional<std::string_view>(zones[*chosen].name) : std::nullopt;
     if (!started) {
         started = true;
         current = name;
