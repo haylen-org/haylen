@@ -58,7 +58,9 @@ TEST_F(ModelView3DTest, ShowsAnAnimatedModelAndTurnsAroundIt) {
 
     const Camera3D framed = view.getCamera();
     drag(bounds.getCenter(), bounds.getCenter() + math::Vec2{60.0F, 0.0F});
-    frames(kSettleFrames);
+
+    // The turn lands on its goal within two seconds and holds it from then on.
+    frames(2 * kSettleFrames);
     const Camera3D turned = view.getCamera();
     EXPECT_NE(turned.rotation, framed.rotation);
     EXPECT_NEAR(turned.farPlane, framed.farPlane, framed.farPlane * 0.001F);

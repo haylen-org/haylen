@@ -110,7 +110,7 @@ TEST_F(RenderPasses3DTest, DrawsOnlyTheSubmeshesWhoseMaterialHoldsOneOfItsTags) 
     ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
 }
 
-// In a camera that weighs its blended surfaces, a blended pass among the surfaces adds its draw to the sums and the revealage, while the same pass at the overlay draws once over every surface in the pass that lays them over the view.
+// In a camera that weighs its blended surfaces, a blended pass among the surfaces adds its draw to the sums and the revealage, while the same pass at the overlay draws once over every surface in the pass that lays the sums over the view in one draw.
 TEST_F(RenderPasses3DTest, DrawsAtItsPointOfTheFrame) {
     camera.transparency = Camera3D::Transparency::Weighted;
     const Material3D glass = Material3D::create({.alphaMode = Material3D::AlphaMode::Blend});
@@ -121,7 +121,7 @@ TEST_F(RenderPasses3DTest, DrawsAtItsPointOfTheFrame) {
     EXPECT_EQ(among.passes[0].draws, 2);
     EXPECT_EQ(among.passes[1].draws, 2);
     EXPECT_EQ(among.passes[2].draws, 2);
-    EXPECT_EQ(among.passes[3].draws, 0);
+    EXPECT_EQ(among.passes[3].draws, 1);
 
     pass.disconnect();
     pass = getRenderer().addPass("glow", {.material = glass, .point = Renderer3D::PassOptions::Point::Overlay, .layers = 2});
@@ -131,7 +131,7 @@ TEST_F(RenderPasses3DTest, DrawsAtItsPointOfTheFrame) {
     EXPECT_EQ(over.passes[0].draws, 2);
     EXPECT_EQ(over.passes[1].draws, 1);
     EXPECT_EQ(over.passes[2].draws, 1);
-    EXPECT_EQ(over.passes[3].draws, 1);
+    EXPECT_EQ(over.passes[3].draws, 2);
     ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
 }
 

@@ -279,9 +279,11 @@ TEST_F(XrControllers3DTest, ShowsTheModelsOfTheRuntimeWithTheNodesThatItMoves) {
     });
     // clang-format on
     ASSERT_TRUE(loaded);
-    EXPECT_TRUE(isShownAt({-3.0F, 1.0F, 0.0F}));
-    EXPECT_TRUE(isShownAt({2.0F, 1.0F, 0.0F}));
-    EXPECT_FALSE(isShownAt({-2.0F, 1.0F, 0.0F}));
+
+    // The root of the file stands at (1, 2, 3) in the space of the controller and turns the x axis of its children toward negative z.
+    EXPECT_TRUE(isShownAt({1.0F, 3.0F, 6.0F}));
+    EXPECT_TRUE(isShownAt({1.0F, 3.0F, 1.0F}));
+    EXPECT_FALSE(isShownAt({1.0F, 3.0F, 5.0F}));
 
     runtime.models.clear();
     fixture.frames(1);

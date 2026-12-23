@@ -173,6 +173,8 @@ TEST_F(GuiPanel3DTest, TakesTheMouseThroughTheCameraThatShowsIt) {
         EXPECT_EQ(findLastEvent("click").id, "two");
         EXPECT_EQ(getUi().getFocusedSurface(), panel->getSurface().get());
 
+        // The first press shows the ring of the focus, and the next one moves it.
+        key(input::Key::Up);
         key(input::Key::Up);
         EXPECT_TRUE(hasFocus(*gui, "one"));
 

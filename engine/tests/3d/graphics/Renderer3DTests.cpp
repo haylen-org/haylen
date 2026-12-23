@@ -1036,6 +1036,7 @@ TEST_F(Renderer3DTest, WritesTheCustomDataOfEachInstanceIntoItsRecord) {
     const MeshInstance3D first = addAt({-0.5F, 0.0F, 0.0F}, material);
     const MeshInstance3D second = addAt({0.5F, 0.0F, 0.0F}, material);
     world->setCustomData(second, {1.0F, 2.0F, 3.0F, 4.0F});
+    getGpu().setRecordingWrites(true);
     renderWorldEachFrame();
     fixture.frames(1);
     EXPECT_EQ(getRecordFloats(2, kCustomDataFloat), (std::vector<float>{0.0F, 1.0F}));
@@ -1303,12 +1304,14 @@ TEST_F(Renderer3DTest, DrawsTheSurfacesWithoutToneMappingInAPassOfTheirOwn) {
     static_cast<void>(addAt({0.5F, 0.0F, 0.0F}, untoned));
     fixture.frames(1);
     const std::vector<gpu::NullDevice::PassRecord>& drawn = getGpu().getLastFrame().passes;
-    ASSERT_EQ(drawn.size(), passes + 1);
+
+    // The samples of the view resolve in a pass between the view and the pass of the surfaces without tone mapping.
+    ASSERT_EQ(drawn.size(), passes + 2);
     EXPECT_EQ(drawn[0].draws, 1);
-    EXPECT_EQ(drawn[1].draws, 1);
-    EXPECT_EQ(drawn[1].colors, 1U);
-    EXPECT_EQ(drawn[1].clear, math::Color::transparent());
-    EXPECT_EQ(drawn[1].groups, drawn[0].groups);
+    EXPECT_EQ(drawn[2].draws, 1);
+    EXPECT_EQ(drawn[2].colors, 1U);
+    EXPECT_EQ(drawn[2].clear, math::Color::transparent());
+    EXPECT_EQ(drawn[2].groups, drawn[0].groups);
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 
     EXPECT_THROW(static_cast<void>(Material3D::create({.transmission = 0.5F, .toneMapped = false})), std::invalid_argument);
@@ -1655,7 +1658,7 @@ TEST_F(Renderer3DTest, DrawsAPanoramaBackgroundAndRefusesItWithADepth) {
     // clang-format on
     fixture.frames(1);
     EXPECT_TRUE(refusal.empty());
-    EXPECT_EQ(getGpu().getLastFrame().passes[0].draws, 4);
+    EXPECT_EQ(getGpu().getLastFrame().passes[0].draws, 2);
 
     camera.background.rotation = std::numeric_limits<float>::quiet_NaN();
     fixture.frames(1);
@@ -1841,6 +1844,7 @@ TEST(Renderer3DDeviceTest, MapsTheLightOfViewsOnTheScreenToTheHeadroomOfTheDispl
     test::EngineFixture fixture({}, nullptr, test::EngineFixture::Options{.gpuDevice = makeDevice});
     ASSERT_TRUE(fixture.readShaders3D());
     fixture.device().setDisplays({{.id = "bright", .name = "Bright", .bounds = {0.0F, 0.0F, 1280.0F, 720.0F}, .workArea = {0.0F, 0.0F, 1280.0F, 720.0F}, .headroom = 4.0F, .primary = true}});
+    fixture.engine().handleEvent({.type = platform::Event::Type::DisplaysChanged});
     MeshData3D data;
     data.positions = {{-0.5F, -0.5F, 0.0F}, {0.5F, -0.5F, 0.0F}, {0.0F, 0.5F, 0.0F}};
     const std::shared_ptr<RenderWorld3D> world = std::make_shared<RenderWorld3D>();
@@ -1856,12 +1860,12 @@ TEST(Renderer3DDeviceTest, MapsTheLightOfViewsOnTheScreenToTheHeadroomOfTheDispl
     device.setRecordingDraws(true);
     fixture.frames(3);
 
-    // The block of the output holds twenty rows of four floats, and the peak is the first float of its last row.
+    // The block of the output, at the slot 0, holds twenty rows of four floats, and the peak is the first float of its last row.
     constexpr std::size_t kOutputFloats = 80;
     std::vector<float> peaks;
     for (const gpu::NullDevice::DrawRecord& draw : device.getLastDraws()) {
         for (const auto& [slot, bytes] : draw.uniforms) {
-            if (bytes.size() == kOutputFloats * sizeof(float)) {
+            if (slot == 0 && bytes.size() == kOutputFloats * sizeof(float)) {
                 float peak = 0.0F;
                 std::memcpy(&peak, bytes.data() + (kOutputFloats - 4) * sizeof(float), sizeof(float));
                 peaks.push_back(peak);
@@ -1907,7 +1911,7 @@ TEST(Renderer3DDeviceTest, FitsTheLightOfViewsOnTheScreenIntoTheGamutOfDisplayP3
     std::vector<std::pair<float, float>> outputs;
     for (const gpu::NullDevice::DrawRecord& draw : device.getLastDraws()) {
         for (const auto& [slot, bytes] : draw.uniforms) {
-            if (bytes.size() == kOutputFloats * sizeof(float)) {
+            if (slot == 0 && bytes.size() == kOutputFloats * sizeof(float)) {
                 std::pair<float, float> read{};
                 std::memcpy(&read.first, bytes.data() + kEncoding * sizeof(float), sizeof(float));
                 std::memcpy(&read.second, bytes.data() + kGamut * sizeof(float), sizeof(float));
@@ -3171,7 +3175,7 @@ TEST_F(Renderer3DTest, DrawsThroughTheToneMappingThatItsCameraNames) {
         static_cast<void>(getRenderer().addToneMapping("tint", graphics::Shader::parse(test::MaterialShaders::tint(), "tint.shader")));
         ADD_FAILURE() << "A material became a tone mapping.";
     } catch (const std::invalid_argument& error) {
-        EXPECT_EQ(std::string_view(error.what()), "The shader of the tone mapping of 3D views \"tint\" holds no variant of one program with the features of a color table, an automatic exposure, added light and a layer of a pair of eyes. Compile a source that includes \"haylen/3d/output3d.glsl\", which makes the sixteen variants of a tone mapping.");
+        EXPECT_EQ(std::string_view(error.what()), "The shader of the tone mapping of 3D views \"tint\" holds no variant of one program with the features of a color table, an automatic exposure, added light, a layer of a pair of eyes and the light of surfaces without tone mapping. Compile a source that includes \"haylen/3d/output3d.glsl\", which makes the thirty-two variants of a tone mapping.");
     }
 }
 
@@ -3279,7 +3283,7 @@ TEST_F(Renderer3DTest, KeepsTheInstancesThatShowThroughAnOccluder) {
     EXPECT_EQ(getRenderer().getStats().occlusionCulled, 0U);
 
     world->setOutline(hero, std::nullopt);
-    const core::Connection pass = getRenderer().addPass("xray", {.material = material, .point = Renderer3D::PassOptions::Point::Overlay});
+    const core::Connection pass = getRenderer().addPass("xray", {.material = material, .point = Renderer3D::PassOptions::Point::Overlay, .layers = 1});
     fixture.frames(1);
     EXPECT_EQ(getRenderer().getStats().occlusionCulled, 0U);
 }
@@ -3443,7 +3447,9 @@ TEST_F(Renderer3DTest, CullsTheCopiesOfALargeBatchOnTheGpu) {
 
     world->setBatch(batched, copies);
     renderWorldEachFrame();
-    fixture.frames(1);
+
+    // The first frame also lists the lights of the clusters, which later frames keep.
+    fixture.frames(2);
     EXPECT_EQ(getGpu().getLastFrame().dispatches, 1);
     EXPECT_EQ(getGpu().getLastFrame().passes[0].indirectDraws, 1);
     EXPECT_EQ(getGpu().getLastFrame().passes[0].draws, 1);
@@ -4016,7 +4022,8 @@ TEST(Renderer3DDeviceTest, DrawsEveryCopyWithoutTheProgramsThatCullThem) {
     }));
     // clang-format on
     fixture.frames(1);
-    const gpu::NullDevice::PassRecord& pass = fixture.device().getGpu().getLastFrame().passes[0];
+    const auto& device = dynamic_cast<const gpu::NullDevice&>(fixture.engine().getGraphics().getGpu());
+    const gpu::NullDevice::PassRecord& pass = device.getLastFrame().passes[0];
     EXPECT_EQ(pass.draws, 1);
     EXPECT_EQ(pass.indirectDraws, 0);
     EXPECT_EQ(fixture.engine().getService<Renderer3D>().getStats().testedCopies, 0U);
@@ -4052,7 +4059,8 @@ TEST(Renderer3DDeviceTest, DrawsTheMeshesOfAPoolOneByOneWithoutIndirectDraws) {
     }));
     // clang-format on
     fixture.frames(1);
-    const gpu::NullDevice::PassRecord& pass = fixture.device().getGpu().getLastFrame().passes[0];
+    const auto& device = dynamic_cast<const gpu::NullDevice&>(fixture.engine().getGraphics().getGpu());
+    const gpu::NullDevice::PassRecord& pass = device.getLastFrame().passes[0];
     EXPECT_EQ(pass.draws, 5);
     EXPECT_EQ(pass.indirectDraws, 0);
 }

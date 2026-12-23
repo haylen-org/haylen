@@ -373,7 +373,9 @@ TEST_F(Renderer3DTest, DrawsTheShapesOfTheDebugDrawers) {
     fixture.runLua("debugging.setDrawing('shapes', true)");
     EXPECT_EQ(render("graphics3d.render(world, camera)"), "nil");
     EXPECT_EQ(lua("return tostring(calls)"), "1");
-    EXPECT_EQ(getStats().drawCalls, plain + 1);
+
+    // The lines draw at once, and those that test their depth draw the surface into a G-buffer too.
+    EXPECT_EQ(getStats().drawCalls, plain + 2);
     EXPECT_NE(lua("kept:line(m.vec3(0, 0, 0), m.vec3(1, 0, 0), m.color(1, 1, 1, 1))").find("A debug drawing of 3D draws only during the call of its drawer."), std::string::npos);
 
     fixture.runLua("owner = nil collectgarbage() collectgarbage()");
@@ -416,7 +418,7 @@ TEST_F(Renderer3DTest, TakesTheToneMappingThatTheCameraNames) {
     fixture.runLua("owner = nil collectgarbage() collectgarbage()");
     EXPECT_NE(render("graphics3d.render(world, camera)").find("No tone mapping of 3D views has the name \"soft\". Add the tone mapping with \"addToneMapping\" before a camera names it."), std::string::npos);
     EXPECT_NE(lua("graphics3d.addToneMapping('agx', assets.shader('shaders/soft.shader'))").find("Another tone mapping of 3D views already has the name \"agx\"."), std::string::npos);
-    EXPECT_NE(lua("graphics3d.addToneMapping('tint', assets.shader('shaders/tint.shader'))").find("The shader of the tone mapping of 3D views \"tint\" holds no variant of one program with the features of a color table, an automatic exposure and added light."), std::string::npos);
+    EXPECT_NE(lua("graphics3d.addToneMapping('tint', assets.shader('shaders/tint.shader'))").find("The shader of the tone mapping of 3D views \"tint\" holds no variant of one program with the features of a color table, an automatic exposure, added light, a layer of a pair of eyes and the light of surfaces without tone mapping."), std::string::npos);
     EXPECT_NE(lua("camera.outputColorSpace = 'adobeRgb'").find("adobeRgb"), std::string::npos);
 }
 

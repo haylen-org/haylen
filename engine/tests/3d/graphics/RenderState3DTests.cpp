@@ -88,7 +88,7 @@ TEST_F(RenderState3DTest, WritesOnlyTheChannelsOfItsMaterial) {
     const gpu::NullDevice::FrameRecord& frame = fixture.device().getGpu().getLastFrame();
     const bool writesNone = std::ranges::any_of(frame.passes, [](const gpu::NullDevice::PassRecord& pass) { return std::ranges::find(pass.masks, gpu::Device::ColorMask::None) != pass.masks.end(); });
     EXPECT_TRUE(writesNone);
-    EXPECT_EQ(countInstances(), 1);
+    EXPECT_EQ(frame.passes[0].instances, 1);
     ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
 }
 

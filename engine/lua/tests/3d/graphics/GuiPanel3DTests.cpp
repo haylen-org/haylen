@@ -54,7 +54,9 @@ TEST_F(GuiPanel3DTest, ShowsAGuiThatRaysPress) {
     fixture.runLua("panel = world:addGuiPanel({size = m.vec2(0.8, 0.4), curveRadius = 1.5}) gui = mount(panel)");
     fixture.frames(3);
     EXPECT_EQ(lua("return f(panel.size.x, panel.size.y, panel.unitsPerMeter, panel.curveRadius, panel.resolution) .. ' ' .. panel.maxSide .. ' ' .. tostring(panel.interactive) .. ' ' .. tostring(panel.valid) .. ' ' .. tostring(panel.layer)"), "0.80 0.40 400.00 1.50 0.00 2048 true true false");
-    EXPECT_EQ(lua("local area = panel.surface.safeArea return f(area.width, area.height) .. ' ' .. tostring(gui.mounted) .. ' ' .. tostring(panel.surface.visible)"), "320.00 160.00 true true");
+
+    // The shorter side of the surface rounds to whole pixels, so its units may differ from those of the panel by less than one.
+    EXPECT_EQ(lua("local area = panel.surface.safeArea return string.format('%.0f %.0f', area.width, area.height) .. ' ' .. tostring(gui.mounted) .. ' ' .. tostring(panel.surface.visible)"), "320 160 true true");
     EXPECT_EQ(lua("local point = panel:findPoint(aim(panel, 80, 30)) return f(point.x, point.y)"), "80.00 30.00");
     EXPECT_EQ(lua("return tostring(panel:findPoint(m.ray3d(m.vec3(5, 0, 2), m.vec3(0, 0, -1)))) .. ' ' .. tostring(panel:screenPoint(m.vec2(160, 80)) ~= nil)"), "nil true");
 

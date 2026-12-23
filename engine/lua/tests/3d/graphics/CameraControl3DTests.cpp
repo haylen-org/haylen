@@ -62,6 +62,7 @@ TEST_F(CameraControl3DTest, RailShakeAndTransitionMoveTheCamera) {
     EXPECT_EQ(lua("shake.trauma = 0.2 return string.format('%.2f', shake.trauma)"), "0.20");
 
     fixture.device().setAccessibilitySettings({.reducedMotion = true});
+    fixture.frames(1);
     fixture.runLua("still = graphics3d.newCamera() shake.trauma = 1 shake:apply(still, 0.01)");
     EXPECT_EQ(lua("return tostring(still.rotation == graphics3d.newCamera().rotation)"), "true");
     EXPECT_EQ(lua("shake:apply(still, 0.01, {reducedMotion = false}) return tostring(still.rotation == graphics3d.newCamera().rotation)"), "false");
