@@ -154,6 +154,11 @@ void FrameSubmitter::castShadows() {
         }
     }
 
+    // Lights without shadows never read the atlas, so it only has to exist for them.
+    if (casts.empty() && state.shadowRows > 0) {
+        return;
+    }
+
     const std::size_t rows = std::max<std::size_t>(casts.size(), 1);
     if (state.shadowRows < static_cast<int>(rows)) {
         state.shadowRows = static_cast<int>(std::bit_ceil(static_cast<unsigned>(std::max<std::size_t>(rows, 8))));
