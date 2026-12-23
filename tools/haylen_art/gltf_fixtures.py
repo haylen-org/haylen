@@ -13,6 +13,7 @@ from haylen.core.repository import Repository
 from haylen_art.gltf_builder import GltfBuilder
 from haylen_art.jpeg_image import JpegImage
 from haylen_art.png_image import Image
+from haylen_art.vector_math import VectorMath
 
 
 class GltfFixtures:
@@ -91,11 +92,6 @@ class GltfFixtures:
         return image.encode(0)
 
     @staticmethod
-    def normalize(vector: tuple) -> tuple:
-        length = math.sqrt(sum(component * component for component in vector))
-        return tuple(component / length for component in vector)
-
-    @staticmethod
     def cube() -> dict:
         """Returns a unit cube with four vertices on each face, with normals, tangents and texture coordinates, and its indices."""
         faces = [((1, 0, 0), (0, 0, -1)), ((-1, 0, 0), (0, 0, 1)), ((0, 1, 0), (1, 0, 0)), ((0, -1, 0), (1, 0, 0)), ((0, 0, 1), (1, 0, 0)), ((0, 0, -1), (-1, 0, 0))]
@@ -149,7 +145,7 @@ class GltfFixtures:
         """Returns the triangles of an icosphere of radius 0.5 as a list of their corners, each a unit direction."""
         golden = (1 + math.sqrt(5)) / 2
         corners = [
-            GltfFixtures.normalize(point)
+            VectorMath.normalize(point)
             for point in [
                 (-1, golden, 0),
                 (1, golden, 0),
@@ -191,7 +187,7 @@ class GltfFixtures:
         for _ in range(subdivisions):
             finer = []
             for a, b, c in triangles:
-                ab, bc, ca = (GltfFixtures.normalize(tuple((p + q) / 2 for p, q in zip(x, y, strict=True))) for x, y in ((a, b), (b, c), (c, a)))
+                ab, bc, ca = (VectorMath.normalize(tuple((p + q) / 2 for p, q in zip(x, y, strict=True))) for x, y in ((a, b), (b, c), (c, a)))
                 finer.extend(((a, ab, ca), (ab, b, bc), (ca, bc, c), (ab, bc, ca)))
             triangles = finer
         return triangles

@@ -10,6 +10,8 @@ import struct
 from pathlib import Path
 
 from haylen_art.png_image import Image
+from haylen_art.srgb import Srgb
+from haylen_art.vector_math import VectorMath
 
 
 class SplatFiles:
@@ -65,30 +67,13 @@ class SplatFiles:
                     if all(normal[1] < -0.9 for normal in normals):
                         continue
                     sides = [tuple(points[corner][axis] - points[0][axis] for axis in range(3)) for corner in (1, 2)]
-                    area = 0.5 * math.sqrt(sum(value * value for value in SplatFiles.cross(*sides)))
+                    area = 0.5 * math.sqrt(sum(value * value for value in VectorMath.cross(*sides)))
                     found.append({"points": points, "normals": normals, "uvs": [read["TEXCOORD_0"][corner] for corner in corners], "material": primitive["material"], "area": area})
         return found
 
     @staticmethod
-    def cross(a: tuple, b: tuple) -> tuple:
-        return (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
-
-    @staticmethod
-    def dot(a: tuple, b: tuple) -> float:
-        return sum(x * y for x, y in zip(a, b, strict=True))
-
-    @staticmethod
-    def normalize(vector: tuple) -> tuple:
-        length = math.sqrt(SplatFiles.dot(vector, vector))
-        return tuple(value / length for value in vector)
-
-    @staticmethod
     def blend(values: list, shares: tuple) -> tuple:
         return tuple(sum(value[axis] * share for value, share in zip(values, shares, strict=True)) for axis in range(len(values[0])))
-
-    @staticmethod
-    def encode_srgb(value: float) -> float:
-        return value * 12.92 if value <= 0.0031308 else 1.055 * value ** (1 / 2.4) - 0.055
 
     @staticmethod
     def base_color(material: dict, uv: tuple, roof: Image) -> tuple:
@@ -108,14 +93,14 @@ class SplatFiles:
         if across + along > 1:
             across, along = 1 - across, 1 - along
         shares = (1 - across - along, across, along)
-        normal = SplatFiles.normalize(SplatFiles.blend(triangle["normals"], shares))
-        light = SplatFiles.SKY + (1 - SplatFiles.SKY) * 1.6 * max(0.0, SplatFiles.dot(normal, SplatFiles.normalize(SplatFiles.SUN)))
+        normal = VectorMath.normalize(SplatFiles.blend(triangle["normals"], shares))
+        light = SplatFiles.SKY + (1 - SplatFiles.SKY) * 1.6 * max(0.0, VectorMath.dot(normal, VectorMath.normalize(SplatFiles.SUN)))
         base = SplatFiles.base_color(material, SplatFiles.blend(triangle["uvs"], shares), roof)
-        color = tuple(min(1.0, SplatFiles.encode_srgb(value * light)) for value in base)
+        color = tuple(min(1.0, Srgb.encode(value * light)) for value in base)
 
         # The harmonics of degree 1 add the share that the direction from the eye to the splat has along the one of the glint.
         shine = 0.35 if material["name"] == "Window" else 0.0
-        glint = SplatFiles.normalize(SplatFiles.GLINT)
+        glint = VectorMath.normalize(SplatFiles.GLINT)
         slope = shine / SplatFiles.SECOND_HARMONIC
         return {
             "position": SplatFiles.blend(triangle["points"], shares),
@@ -127,7 +112,7 @@ class SplatFiles:
     @staticmethod
     def pack_rotation(normal: tuple) -> bytes:
         """Returns the shortest turn that takes `z` to the normal, as the three smallest numbers of its quaternion with a sign and nine bits each."""
-        quaternion = (1.0, 0.0, 0.0, 0.0) if normal[2] < -0.9999 else SplatFiles.normalize((-normal[1], normal[0], 0.0, 1 + normal[2]))
+        quaternion = (1.0, 0.0, 0.0, 0.0) if normal[2] < -0.9999 else VectorMath.normalize((-normal[1], normal[0], 0.0, 1 + normal[2]))
         largest = max(range(4), key=lambda index: abs(quaternion[index]))
         sign = -1 if quaternion[largest] < 0 else 1
         bits = largest

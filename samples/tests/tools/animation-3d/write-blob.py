@@ -2,7 +2,7 @@
 
 The character is made for the project in the chunky toy style of the samples: a round warm yellow blob that sits on two orange feet, with pink cheeks, button eyes with a spark of light, coral lips that roll into a dark mouth with a tongue and two front teeth. Its body is one closed sheet laid out in rings around the mouth, which crowd where the lips bend and spread toward the back of the head, so the lips, the corners of the mouth and the cheeks have the vertices their shapes need. One mesh holds a primitive for each part, each named after its material, and every primitive moves with the seven targets of the face, named after the face expressions of face tracking: `jawOpen`, `mouthSmileLeft`, `mouthSmileRight`, `mouthPucker`, `cheekPuff`, `eyeBlinkLeft` and `eyeBlinkRight`. Blender writes the change of the normals of each target with its positions. Blender runs it without a window, with the folder of the file after `--`:
 
-`/Applications/Blender.app/Contents/MacOS/Blender --background --factory-startup --python samples/tests/tools/animation-3d/write-blob.py -- samples/tests/content/animation-3d`
+`PYTHONPATH=tools /Applications/Blender.app/Contents/MacOS/Blender --background --factory-startup --python-use-system-env --python samples/tests/tools/animation-3d/write-blob.py -- samples/tests/content/animation-3d`
 
 The script works in the axes of glTF, `y` up with the face toward `+z`, and hands Blender each point as `(x, -z, y)`, since Blender models with `z` up and the exporter turns it back. The left of the character is `+x`. Every run writes the same file.
 """
@@ -15,6 +15,8 @@ from pathlib import Path
 import bmesh
 import bpy
 from mathutils import Matrix, Vector
+
+from haylen_art.srgb import Srgb
 
 
 class BlobModel:
@@ -136,12 +138,6 @@ class BlobModel:
         """A Gaussian bump of a distance, 1 where it is 0, lowered so it reaches exactly 0 at three spreads, where the targets leave the vertices put and the file keeps only the vertices that move."""
         floor = math.exp(-4.5)
         return max(0.0, (math.exp(-0.5 * (distance / spread) ** 2) - floor) / (1.0 - floor))
-
-    @staticmethod
-    def linear(color: tuple) -> tuple:
-        """Returns an sRGB color in linear light with an alpha of one, as Blender keeps the colors of vertices."""
-        channels = [value / 12.92 if value <= 0.04045 else ((value + 0.055) / 1.055) ** 2.4 for value in color]
-        return (*channels, 1.0)
 
     def direction(self, q: tuple) -> Vector:
         """The direction from the middle of the body of a place on the face, given by its distances across and up from the middle of the mouth, which bend around the head."""
@@ -265,7 +261,7 @@ class BlobModel:
         targets["jawOpen"] = lifted + (self.jaw(lifted) - lifted) * (lower * opening * reach)
         blush = BlobModel.bell(math.hypot(abs(q[0]) - 0.27, q[1] - 0.05), 0.065) if depth is None else 0.0
         skin, pink = BlobModel.SKIN, BlobModel.BLUSH
-        color = BlobModel.linear(tuple(skin[channel] + (pink[channel] - skin[channel]) * blush for channel in range(3)))
+        color = Srgb.linear_color(tuple(skin[channel] + (pink[channel] - skin[channel]) * blush for channel in range(3)))
         return self.vertex(place, targets, color)
 
     @staticmethod
@@ -362,7 +358,7 @@ class BlobModel:
     def ellipsoid(self, part: str, frame: Matrix, radii: Vector, segments: int, rings: int, moves) -> None:
         """Adds an ellipsoid in a frame with the places of its vertices in the targets that `moves` names, staying put in the others."""
         material = [name for name, _, _ in BlobModel.MATERIALS].index(part)
-        white = BlobModel.linear((1.0, 1.0, 1.0))
+        white = Srgb.linear_color((1.0, 1.0, 1.0))
         rows = []
         for ring in range(rings + 1):
             polar = math.pi * ring / rings
@@ -414,7 +410,7 @@ class BlobModel:
         for name, color, roughness in BlobModel.MATERIALS:
             material = bpy.data.materials.new(name)
             shader = material.node_tree.nodes["Principled BSDF"]
-            shader.inputs["Base Color"].default_value = BlobModel.linear(color)
+            shader.inputs["Base Color"].default_value = Srgb.linear_color(color)
             shader.inputs["Roughness"].default_value = roughness
             shader.inputs["Metallic"].default_value = 0.0
             mesh.materials.append(material)

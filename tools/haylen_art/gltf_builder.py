@@ -5,7 +5,7 @@ from typing import ClassVar
 
 
 class GltfBuilder:
-    """Builds glTF 2.0 files with the Python standard library alone, for the test files of the reader of the engine: one buffer whose buffer views each start on a boundary of four bytes, besides the fallback buffers of compressed streams, accessors whose bounds are the exact bounds of their data, and the JSON of the other objects, written as a GLB file, as a `.gltf` file with its buffer beside it or as a `.gltf` file with its buffer and images in `data:` URIs."""
+    """Builds glTF 2.0 files with the Python standard library alone, for the test files of the reader of the engine and the models of the samples: one buffer whose buffer views each start on a boundary of four bytes, besides the fallback buffers of compressed streams, accessors whose bounds are the exact bounds of their data, and the JSON of the other objects, written as a GLB file, as a `.gltf` file with its buffer beside it or as a `.gltf` file with its buffer and images in `data:` URIs."""
 
     GLB_MAGIC = 0x46546C67
     JSON_CHUNK = 0x4E4F534A

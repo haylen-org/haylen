@@ -7,6 +7,8 @@ import math
 from pathlib import Path
 
 from haylen_art.gltf_builder import GltfBuilder
+from haylen_art.srgb import Srgb
+from haylen_art.vector_math import VectorMath
 
 
 class BuddyModel:
@@ -53,17 +55,6 @@ class BuddyModel:
         self.index = {name: place for place, (name, _, _) in enumerate(BuddyModel.BONES)}
 
     @staticmethod
-    def linear(color: tuple) -> tuple:
-        """Returns an sRGB color in linear light with an alpha of one, as glTF stores vertex colors."""
-        channels = [value / 12.92 if value <= 0.04045 else ((value + 0.055) / 1.055) ** 2.4 for value in color]
-        return (*channels, 1.0)
-
-    @staticmethod
-    def normalized(vector: tuple) -> tuple:
-        length = math.sqrt(sum(component * component for component in vector))
-        return tuple(component / length for component in vector)
-
-    @staticmethod
     def smooth(edge0: float, edge1: float, value: float) -> float:
         t = min(max((value - edge0) / (edge1 - edge0), 0.0), 1.0)
         return t * t * (3.0 - 2.0 * t)
@@ -94,8 +85,8 @@ class BuddyModel:
                 position, normal = point(ring / rings, segment / segments)
                 joints, weights = self.influences(bind(position))
                 self.positions.append(position)
-                self.normals.append(BuddyModel.normalized(normal))
-                self.colors.append(BuddyModel.linear(paint(position, normal)))
+                self.normals.append(VectorMath.normalize(normal))
+                self.colors.append(Srgb.linear_color(paint(position, normal)))
                 self.joints.append(joints)
                 self.weights.append(weights)
         for ring in range(rings):
@@ -147,7 +138,7 @@ class BuddyModel:
     @staticmethod
     def body_color(position: tuple, normal: tuple) -> tuple:
         """The body is mint with a cream belly in front."""
-        facing = BuddyModel.normalized(normal)
+        facing = VectorMath.normalize(normal)
         return BuddyModel.CREAM if facing[2] > 0.55 and 0.42 < position[1] < 0.98 else BuddyModel.MINT
 
     @staticmethod
@@ -159,7 +150,7 @@ class BuddyModel:
     @staticmethod
     def head_color(normal: tuple) -> tuple:
         """The head is mint with a pink cheek under each eye."""
-        facing = BuddyModel.normalized(normal)
+        facing = VectorMath.normalize(normal)
         near = max(facing[0] * side * 0.62 - facing[1] * 0.22 + facing[2] * 0.75 for side in (1.0, -1.0)) / math.sqrt(0.62**2 + 0.22**2 + 0.75**2)
         return BuddyModel.PINK if near > 0.965 else BuddyModel.MINT
 
@@ -209,7 +200,7 @@ class BuddyModel:
     @staticmethod
     def axis_angle(axis: tuple, angle: float) -> tuple:
         half = angle * 0.5
-        unit = BuddyModel.normalized(axis)
+        unit = VectorMath.normalize(axis)
         return (unit[0] * math.sin(half), unit[1] * math.sin(half), unit[2] * math.sin(half), math.cos(half))
 
     @staticmethod
