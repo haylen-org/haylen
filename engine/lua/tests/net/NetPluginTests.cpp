@@ -64,7 +64,7 @@ TEST_F(NetPluginTest, ClosesOpenSocketsWhenTheAppStops) {
     // The socket that the app still holds let go of its connection with the job system of the engine, so it reports nothing and goes without touching it.
     int calls = 0;
     socket->received.connect([&calls](std::string_view, bool) { ++calls; });
-    socket->failed.connect([&calls](std::string_view) { ++calls; });
+    socket->failed.connect([&calls](const haylen::net::Failure&) { ++calls; });
     socket->disconnected.connect([&calls](int, std::string_view) { ++calls; });
     socket->closed.connect([&calls](int, std::string_view) { ++calls; });
     EXPECT_FALSE(socket->pump());

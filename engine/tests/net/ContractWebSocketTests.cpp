@@ -17,6 +17,7 @@
 #include "haylen/net/WebSocket.hpp"
 #include "haylen/platform/WebSocketConnectionProvider.hpp"
 #include "haylen/platform/WebSocketsProvider.hpp"
+#include "support/ContractFailure.hpp"
 
 namespace haylen::net {
 
@@ -115,7 +116,7 @@ TEST_F(ContractWebSocketTest, ExchangesMessagesThroughTheServiceAndReleasesItsCo
     socket.send("hello");
     socket.sendBinary({reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size()});
     EXPECT_EQ(service.connection->sent, (std::vector<std::pair<std::string, bool>>{{"hello", false}, {bytes, true}}));
-    EXPECT_THROW(socket.ping("beat"), std::logic_error);
+    EXPECT_EQ(test::ContractFailure::codeOf([&] { socket.ping("beat"); }), "unsupported");
 
     service.connection->buffered = 2;
     service.connection->report({.kind = platform::WebSocketsClient::EventKind::Received, .data = std::as_bytes(std::span(bytes)), .message = platform::WebSocketConnectionClient::MessageKind::Binary});
@@ -140,7 +141,7 @@ TEST_F(ContractWebSocketTest, ReportsAConnectionThatTheServiceRefusesAsAFailedAt
 
     std::vector<std::string> failures;
     std::vector<int> closedWith;
-    socket.failed.connect([&](std::string_view message) { failures.emplace_back(message); });
+    socket.failed.connect([&](const Failure& reason) { failures.emplace_back(reason.message); });
     socket.closed.connect([&](int code, std::string_view) { closedWith.push_back(code); });
 
     std::ignore = socket.pump();

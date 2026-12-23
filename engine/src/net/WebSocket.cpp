@@ -11,6 +11,7 @@
 #include <utility>
 
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/net/Failure.hpp"
 #include "net/FailureHint.hpp"
 #include "net/WebSocketPeer.hpp"
 #include "net/WebSocketProtocol.hpp"
@@ -91,7 +92,7 @@ void WebSocket::connect() {
 
 void WebSocket::send(std::string_view text) {
     if (state != State::Open) {
-        throw std::logic_error("The WebSocket to \"" + url + "\" is not open.");
+        throw Failure::makeError(Failure::Code::NotOpen, "The WebSocket to \"" + url + "\" is not open.");
     }
 
     transport->send(std::string(text), false);
@@ -100,7 +101,7 @@ void WebSocket::send(std::string_view text) {
 
 void WebSocket::sendBinary(std::span<const std::uint8_t> bytes) {
     if (state != State::Open) {
-        throw std::logic_error("The WebSocket to \"" + url + "\" is not open.");
+        throw Failure::makeError(Failure::Code::NotOpen, "The WebSocket to \"" + url + "\" is not open.");
     }
 
     transport->send(std::string(bytes.begin(), bytes.end()), true);
@@ -109,11 +110,11 @@ void WebSocket::sendBinary(std::span<const std::uint8_t> bytes) {
 
 void WebSocket::ping(std::string_view payload) {
     if (payload.size() > kMaxPingPayload) {
-        throw std::invalid_argument("A WebSocket ping carries at most 125 bytes.");
+        throw Failure::makeError(Failure::Code::TooLarge, "A WebSocket ping carries at most 125 bytes.");
     }
 
     if (state != State::Open) {
-        throw std::logic_error("The WebSocket to \"" + url + "\" is not open.");
+        throw Failure::makeError(Failure::Code::NotOpen, "The WebSocket to \"" + url + "\" is not open.");
     }
 
     transport->ping(std::string(payload));
@@ -127,7 +128,7 @@ void WebSocket::close(int code, std::string_view reason) {
     }
 
     if (reason.size() > 123) {
-        throw std::invalid_argument("A WebSocket close reason fits in 123 bytes.");
+        throw Failure::makeError(Failure::Code::TooLarge, "A WebSocket close reason fits in 123 bytes.");
     }
 
     if (state == State::Closing || state == State::Closed) {
@@ -153,7 +154,7 @@ Peer WebSocket::addPeer() {
     }
 
     if (state == State::Closing || state == State::Closed) {
-        throw std::logic_error("The WebSocket to \"" + url + "\" closes, so it carries no peer.");
+        throw Failure::makeError(Failure::Code::NotOpen, "The WebSocket to \"" + url + "\" closes, so it carries no peer.");
     }
 
     if (peer) {
@@ -173,8 +174,8 @@ void WebSocket::removePeer() {
     peer.reset();
 }
 
-void WebSocket::refuse(std::string_view sentence) {
-    failed.emit(sentence);
+void WebSocket::refuse(Failure::Code code, std::string_view sentence) {
+    failed.emit(Failure{.code = code, .message = sentence});
     close();
 }
 
@@ -238,7 +239,7 @@ bool WebSocket::pump() {
             ponged.emit(event.text);
             break;
         case WebSocketTransport::Event::Kind::Failed:
-            failed.emit(FailureHint::append(event.text, failureHint));
+            failed.emit(Failure{.code = event.failure, .message = FailureHint::append(event.text, failureHint)});
             break;
         case WebSocketTransport::Event::Kind::Closed:
             finished = finishConnection(event.code, event.text);
@@ -292,7 +293,8 @@ void WebSocket::checkConnectTimeout() {
     // The abandoned transport may still deliver into the inbox it was given, which a fresh inbox leaves behind.
     inbox = std::make_shared<Inbox>();
     transport.reset();
-    failed.emit(FailureHint::append(std::format("The WebSocket connection to \"{}\" did not open within {:g} seconds.", url, connectTimeout), failureHint));
+    const std::string sentence = FailureHint::append(std::format("The WebSocket connection to \"{}\" did not open within {:g} seconds.", url, connectTimeout), failureHint);
+    failed.emit(Failure{.code = Failure::Code::Timeout, .message = sentence});
     static_cast<void>(finishConnection(kAbnormalClosure, {}));
 }
 

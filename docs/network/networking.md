@@ -309,7 +309,7 @@ end
 return lobby
 ```
 
-A message that the app sends before the socket is open raises an error, so send from the `connected` event on.
+A message that the app sends before the socket is open raises an error with the code `notOpen`, so send from the `connected` event on.
 
 ### How a socket lives
 
@@ -685,8 +685,8 @@ local net = require('haylen.net')
 
 -- The app holds "ACCESS_LOCAL_NETWORK" through a plugin, which asked the person for it.
 local socket = net.connectWebSocket('ws://192.168.1.20:7000/game')
-socket:on('error', function(info)
-    print(info.message)
+socket:on('error', function(failure)
+    print(failure.message)
 end)
 socket:on('connected', function()
     socket:send('Hello.')
@@ -795,7 +795,8 @@ end, {owner = badge})
 
 A failure always names the address and the cause.
 
-- A socket of `haylen.net` reports a failed connection in its `error` event, such as `The WebSocket connection to "ws://127.0.0.1:1/" failed. The server refused the connection.` or `The WebSocket connection to "<url>" did not open within <seconds> seconds.`. On Android, the message of an app without the permission `INTERNET` ends with what to add. The [reference](../lua-api/net.md#errors) lists every message.
+- A socket of `haylen.net` reports a failed connection in its `error` event with a table of its `code`, such as `timeout`, and its `message`, such as `The WebSocket connection to "ws://127.0.0.1:1/" failed. The server refused the connection.` or `The WebSocket connection to "<url>" did not open within <seconds> seconds.`. On Android, the message of an app without the permission `INTERNET` ends with what to add. The [reference](../lua-api/net.md#errors) lists every code and message.
+- A function of `haylen.net` that fails raises the same table, so `pcall` hands the app a `code` to compare, such as `notOpen` for a message sent before the socket opened, and `tostring` reads the table as its message.
 - The modules of Varn reject their promises with messages that name the address and the cause, such as `The connection to 127.0.0.1:1 was refused.`.
 - An error raised in a listener, a callback or a task stops the app with the error screen and the stack of the code that failed. The same holds for a handler or a route of a server of the `http` module, a callback of a WebSocket route and a callback of `http.client.stream`. The [Lua guide](../core/lua.md#errors-and-stack-traces) describes the error screen.
 - A server answers the request whose handler failed with status `500`, and the WebSocket connection whose callback failed stays open.

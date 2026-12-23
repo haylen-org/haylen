@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/net/Failure.hpp"
 #include "net/FailureHint.hpp"
 #include "net/SocketTransport.hpp"
 
@@ -40,14 +41,14 @@ Socket::~Socket() = default;
 
 void Socket::requireOpen() const {
     if (state != State::Open || closeRequested) {
-        throw std::logic_error(std::format("The socket to \"{}:{}\" is not open.", host, port));
+        throw Failure::makeError(Failure::Code::NotOpen, std::format("The socket to \"{}:{}\" is not open.", host, port));
     }
 }
 
 void Socket::send(std::span<const std::uint8_t> bytes) {
     requireOpen();
     if (sendEnded) {
-        throw std::logic_error(std::format("The socket to \"{}:{}\" ended its sending side and sends nothing more.", host, port));
+        throw Failure::makeError(Failure::Code::NotOpen, std::format("The socket to \"{}:{}\" ended its sending side and sends nothing more.", host, port));
     }
 
     bufferedAmount += bytes.size();

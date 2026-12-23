@@ -1029,6 +1029,12 @@ wallet:add(5)
 print('The wallet holds ' .. wallet.coins .. ' coins.')
 ```
 
+A binding throws a C++ exception when it fails, whose sentence Lua gets as the error. When apps need to tell the failure from others, it throws a `lua::CodedError` with a code, a sentence and optional JSON data instead, and the script gets the table `{code, message, data}`, which `tostring` reads as its message.
+
+```cpp
+throw haylen::lua::CodedError("empty", "The wallet holds no coins.", {{"coins", 0}});
+```
+
 Reading a member that the type does not have raises `The type "app.Wallet" has no member "<name>".`. Assigning one without a setter raises `The type "app.Wallet" has no writable property "<name>".`.
 
 ### A function that finishes later

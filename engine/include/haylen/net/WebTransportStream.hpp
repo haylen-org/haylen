@@ -19,7 +19,7 @@ class WebTransportStream final {
     WebTransportStream(const WebTransportStream&) = delete;
     WebTransportStream& operator=(const WebTransportStream&) = delete;
 
-    // Writes the bytes after those before them. Throws `std::logic_error` for a stream that this side only reads, that it finished or gave up, or whose transport is not open, while the bytes for a stream that the server stopped are dropped.
+    // Writes the bytes after those before them. Throws `std::logic_error` for a stream that this side only reads and a failure of the code `notOpen` for one that it finished or gave up, or whose transport is not open, while the bytes for a stream that the server stopped are dropped.
     void write(std::span<const std::byte> data);
 
     // Ends the writing of this side once the bytes before it left, so the server reads the end of the stream. A stream whose writing already ended, or whose transport closed, stays as it is.

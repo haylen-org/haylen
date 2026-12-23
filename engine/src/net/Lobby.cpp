@@ -6,6 +6,7 @@
 #include <utility>
 
 #include "haylen/core/ContractCallback.hpp"
+#include "haylen/net/Failure.hpp"
 
 namespace haylen::net {
 
@@ -28,7 +29,7 @@ Lobby::~Lobby() {
 
 void Lobby::setData(const core::Variant& value) const {
     if (state != State::Entered) {
-        throw std::logic_error("The player is not in the lobby, which has not entered yet, failed or closed.");
+        throw Failure::makeError(Failure::Code::NotOpen, "The player is not in the lobby, which has not entered yet, failed or closed.");
     }
 
     client.setData(value);

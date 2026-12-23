@@ -15,6 +15,7 @@
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Signal.hpp"
 #include "haylen/math/Random.hpp"
+#include "haylen/net/Failure.hpp"
 #include "haylen/net/Peer.hpp"
 #include "haylen/platform/WebSocketsClient.hpp"
 
@@ -82,10 +83,10 @@ class WebSocket final : public std::enable_shared_from_this<WebSocket> {
     void send(std::string_view text);
     void sendBinary(std::span<const std::uint8_t> bytes);
 
-    // Sends a ping frame with a payload of at most 125 bytes, which the server answers with a pong that `ponged` reports. Browsers cannot send ping frames, so a socket that connects through the WebSockets of the platform throws `std::logic_error`.
+    // Sends a ping frame with a payload of at most 125 bytes, which the server answers with a pong that `ponged` reports. Browsers cannot send ping frames, so a socket that connects through the WebSockets of the platform throws `core::ContractError` with `unsupported`.
     void ping(std::string_view payload = {});
 
-    // Makes the peer of a client of a session over this socket, which a shared pointer holds, so a `WebSocketServer`, or a server of another language that speaks its form, reaches the app as the other players of a match do. Every message of the socket then reaches the peer instead of `received`, and the peer joins the server once its welcome arrives, with the ID of the welcome as its local player, which is 0 before. The peer leaves when the connection ends and keeps the socket alive, and releasing it closes the socket. Add it before the first message of the server arrives, such as right after connecting or when the socket opens. Throws `std::logic_error` for a socket that reconnects, since every connection is a new player, for a socket that closes and for a second peer.
+    // Makes the peer of a client of a session over this socket, which a shared pointer holds, so a `WebSocketServer`, or a server of another language that speaks its form, reaches the app as the other players of a match do. Every message of the socket then reaches the peer instead of `received`, and the peer joins the server once its welcome arrives, with the ID of the welcome as its local player, which is 0 before. The peer leaves when the connection ends and keeps the socket alive, and releasing it closes the socket. Add it before the first message of the server arrives, such as right after connecting or when the socket opens. Throws `std::logic_error` for a socket that reconnects, since every connection is a new player, and for a second peer, and a failure of the code `notOpen` for a socket that closes.
     [[nodiscard]] Peer addPeer();
 
     // Starts the closing handshake, or ends a wait for the next attempt. The code is 1000 or between 3000 and 4999 and the reason fits in 123 bytes, as browsers require. A socket closed while it connects never opens.
@@ -125,7 +126,7 @@ class WebSocket final : public std::enable_shared_from_this<WebSocket> {
 
     core::Signal<> opened;
     core::Signal<std::string_view, bool> received;
-    core::Signal<std::string_view> failed;
+    core::Signal<const Failure&> failed;
 
     // Fires with the payload of every pong frame the server sends, which answers a ping or keeps the connection alive on its own.
     core::Signal<std::string_view> ponged;
@@ -163,7 +164,7 @@ class WebSocket final : public std::enable_shared_from_this<WebSocket> {
 
     // Ends the peer and closes the socket, or tells the app why the server broke the form of the messages of its peer and closes it.
     void removePeer();
-    void refuse(std::string_view sentence);
+    void refuse(Failure::Code code, std::string_view sentence);
 
     std::string url;
     std::vector<std::string> protocols;

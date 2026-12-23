@@ -67,7 +67,7 @@ function WebSocket:run()
     self.results:set('open', 'waiting', 'Open', string.format('Connecting to "%s".', url))
     local opened, problem = self:nextEvent('connected')
     if not opened then
-        self:check('open', 'Open', false, problem and problem.event == 'error' and 'The connection failed: ' .. problem[1] or 'The connection did not open within 3 seconds.')
+        self:check('open', 'Open', false, problem and problem.event == 'error' and 'The connection failed: ' .. problem[1].message or 'The connection did not open within 3 seconds.')
         return
     end
     local welcome = self:nextEvent('message')

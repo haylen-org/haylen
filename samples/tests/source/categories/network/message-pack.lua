@@ -12,7 +12,7 @@ MessagePack.code = [[
 local bytes = net.encodeMessagePack({tick = 812, players = {{id = 1, x = 40.5, hp = 3}}})
 local state = net.decodeMessagePack(bytes)
 local replay = net.decodeMessagePackAsync(large):await()  -- Decodes on the task pool.
-local ok, message = pcall(net.decodeMessagePack, '\193')  -- Broken bytes raise.]]
+local ok, failure = pcall(net.decodeMessagePack, '\193')  -- Broken bytes raise "invalid".]]
 
 MessagePack.kept = 24
 
@@ -76,11 +76,11 @@ end
 
 function MessagePack:decodeBroken()
     for _, bytes in ipairs({'\147\1', '\7\7', '\212\1\2', '\193'}) do
-        local ok, message = pcall(net.decodeMessagePack, bytes)
+        local ok, failure = pcall(net.decodeMessagePack, bytes)
         if ok then
             self:note('Accepted', 'danger', 'The broken bytes decoded, which is a failure.')
         else
-            self:note('Refused', 'warning', (message:gsub('^.-:%d+: ', '')))
+            self:note('Refused', 'warning', failure.message)
         end
     end
 end

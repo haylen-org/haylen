@@ -3,6 +3,7 @@
 #include <stdexcept>
 #include <utility>
 
+#include "haylen/net/Failure.hpp"
 #include "haylen/net/WebTransport.hpp"
 
 namespace haylen::net {
@@ -12,7 +13,7 @@ WebTransportStream::WebTransportStream(std::weak_ptr<WebTransport> owner, std::i
 void WebTransportStream::write(std::span<const std::byte> data) {
     const std::shared_ptr<WebTransport> open = findOpenTransport();
     if (!open) {
-        throw std::logic_error("The WebTransport session of the stream is not open.");
+        throw Failure::makeError(Failure::Code::NotOpen, "The WebTransport session of the stream is not open.");
     }
 
     switch (writing) {
@@ -22,9 +23,9 @@ void WebTransportStream::write(std::span<const std::byte> data) {
     case Writing::ReadOnly:
         throw std::logic_error("The server alone writes on this WebTransport stream. Open a stream of this side to send bytes.");
     case Writing::Finished:
-        throw std::logic_error("This WebTransport stream was finished, so nothing more is written on it.");
+        throw Failure::makeError(Failure::Code::NotOpen, "This WebTransport stream was finished, so nothing more is written on it.");
     case Writing::Reset:
-        throw std::logic_error("This WebTransport stream was reset, so nothing more is written on it.");
+        throw Failure::makeError(Failure::Code::NotOpen, "This WebTransport stream was reset, so nothing more is written on it.");
     case Writing::Stopped:
         return;
     }

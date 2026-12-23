@@ -224,7 +224,7 @@ class WebTransportSessionTest : public ::testing::Test {
             void send(std::uint32_t player, PeerClient::Channel channel, std::span<const std::byte> data) override {
                 const auto [id, link] = transports.findLink(player);
                 if (data.size() > getMaxMessageSize(channel)) {
-                    throw std::invalid_argument("The message is larger than its channel carries.");
+                    throw Failure::makeError(Failure::Code::TooLarge, "The message is larger than its channel carries.");
                 }
 
                 std::vector<std::byte> framed;
@@ -285,7 +285,7 @@ class WebTransportSessionTest : public ::testing::Test {
                 }
             }
 
-            throw std::invalid_argument("The server does not reach the player.");
+            throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, "The server does not reach the player.");
         }
 
         // The server reads what a client wrote in the form of the framing.
@@ -369,10 +369,15 @@ class WebTransportSessionTest : public ::testing::Test {
     }
 
   protected:
-    // The events that the session handed the app.
+    // The events that the session handed the app, the text of a failure behind its code.
     [[nodiscard]] static std::vector<std::pair<WebTransportSession::EventKind, std::string>> readEvents(WebTransportSession& session) {
         std::vector<std::pair<WebTransportSession::EventKind, std::string>> events;
-        session.receive([&events](const WebTransportSession::Event& event) { events.emplace_back(event.kind, std::string(event.text)); });
+        // clang-format off
+        session.receive([&events](const WebTransportSession::Event& event) {
+            const std::string code = event.kind == WebTransportSession::EventKind::Failed ? std::string(core::EnumNames<Failure::Code>::name(event.code)) + " " : "";
+            events.emplace_back(event.kind, code + std::string(event.text));
+        });
+        // clang-format on
         return events;
     }
 
@@ -533,7 +538,7 @@ TEST_F(WebTransportSessionTest, HandsTheAppTheFailureOfTheSession) {
 
     const std::vector<std::pair<WebTransportSession::EventKind, std::string>> events = readEvents(*session);
     ASSERT_EQ(events.size(), 2U);
-    EXPECT_EQ(events[0], std::make_pair(WebTransportSession::EventKind::Failed, std::string("The server refused the session.")));
+    EXPECT_EQ(events[0], std::make_pair(WebTransportSession::EventKind::Failed, std::string("failed The server refused the session.")));
     EXPECT_EQ(events[1].first, WebTransportSession::EventKind::Closed);
     EXPECT_TRUE(readPeer(peer).empty());
     EXPECT_FALSE(transports.isOpen());
@@ -559,7 +564,7 @@ TEST_F(WebTransportSessionTest, EndsTheSessionOnBytesThatTheFramingRefuses) {
     EXPECT_EQ(readPeer(peer), std::vector<Peer::EventKind>{Peer::EventKind::Left});
     const std::vector<std::pair<WebTransportSession::EventKind, std::string>> events = readEvents(*session);
     ASSERT_EQ(events.size(), 1U);
-    EXPECT_EQ(events[0], std::make_pair(WebTransportSession::EventKind::Failed, std::string("The connection carried a message that is damaged or was not made by this version of Haylen.")));
+    EXPECT_EQ(events[0], std::make_pair(WebTransportSession::EventKind::Failed, std::string("badData The connection carried a message that is damaged or was not made by this version of Haylen.")));
     EXPECT_FALSE(transports.isOpen());
 }
 
@@ -575,7 +580,7 @@ TEST_F(WebTransportSessionTest, GivesUpTheStreamsThatTheServerOpensAndEndsWithIt
     EXPECT_EQ(readPeer(peer), std::vector<Peer::EventKind>{Peer::EventKind::Left});
     const std::vector<std::pair<WebTransportSession::EventKind, std::string>> events = readEvents(*session);
     ASSERT_EQ(events.size(), 1U);
-    EXPECT_EQ(events[0], std::make_pair(WebTransportSession::EventKind::Failed, std::string("The server ended a stream of the WebTransport session.")));
+    EXPECT_EQ(events[0], std::make_pair(WebTransportSession::EventKind::Failed, std::string("badData The server ended a stream of the WebTransport session.")));
     EXPECT_FALSE(transports.isOpen());
 }
 

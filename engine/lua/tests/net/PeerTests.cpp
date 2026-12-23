@@ -30,6 +30,11 @@ class PeerTest : public ::testing::Test {
 
         return true;
     }
+
+    // Runs a call that fails and answers the code and the message of its failure.
+    static std::string failureOf(test::LuaFixture& fixture, const std::string& call) {
+        return fixture.lua("local _, failure = pcall(function() " + call + " end) return failure.code .. ': ' .. failure.message");
+    }
 };
 
 TEST_F(PeerTest, PlaysASessionOnALocalNetworkFromLua) {
@@ -59,10 +64,10 @@ TEST_F(PeerTest, PlaysASessionOnALocalNetworkFromLua) {
 
     fixture.runLua("client:close() client:close() network:advance(0.05) left = server:receive()[1]");
     EXPECT_EQ(fixture.lua("return left.kind .. ' ' .. left.player"), "left 2");
-    EXPECT_NE(fixture.lua("client:send(1, 'Hello.')").find("The peer is closed."), std::string::npos);
-    EXPECT_NE(fixture.lua("server:send(2, 'Hello.')").find("The player 1 does not reach the player 2."), std::string::npos);
-    EXPECT_NE(fixture.lua("server:send(1, 'Hello.', {reliable = true})").find("Unknown option \"reliable\""), std::string::npos);
-    EXPECT_NE(fixture.lua("require('haylen.net').newLocalNetwork({loss = 1})").find("A local network needs a loss from 0 up to below 1."), std::string::npos);
+    EXPECT_EQ(failureOf(fixture, "client:send(1, 'Hello.')"), "notOpen: The peer is closed.");
+    EXPECT_EQ(failureOf(fixture, "server:send(2, 'Hello.')"), "notFound: The player 1 does not reach the player 2.");
+    EXPECT_NE(failureOf(fixture, "server:send(1, 'Hello.', {reliable = true})").find("invalid: Unknown option \"reliable\""), std::string::npos);
+    EXPECT_EQ(failureOf(fixture, "require('haylen.net').newLocalNetwork({loss = 1})"), "invalid: A local network needs a loss from 0 up to below 1.");
     EXPECT_NE(fixture.lua("network:addPeer('server')").find("A local network holds one server at most."), std::string::npos);
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
@@ -119,7 +124,7 @@ TEST_F(PeerTest, PlaysASessionOverWebTransportFromLua) {
     // clang-format on
 
     EXPECT_EQ(fixture.lua("return before"), "0 0");
-    const std::string started = fixture.lua("local ok, failure = pcall(function() host = server:addPeer() end) return ok and 'listening' or failure");
+    const std::string started = fixture.lua("local ok, failure = pcall(function() host = server:addPeer() end) return ok and 'listening' or failure.code .. ': ' .. failure.message");
     if (started.find("This platform has no QUIC") != std::string::npos) {
         GTEST_SKIP() << "This build has no QUIC, as the page of a browser has not, so it opens no WebTransport server.";
     }
@@ -160,7 +165,7 @@ TEST_F(PeerTest, OpensTheStreamsOfARawWebTransportSessionFromLua) {
     )");
     // clang-format on
 
-    const std::string started = fixture.lua("local ok, failure = pcall(function() host = server:addPeer() end) return ok and 'listening' or failure");
+    const std::string started = fixture.lua("local ok, failure = pcall(function() host = server:addPeer() end) return ok and 'listening' or failure.code .. ': ' .. failure.message");
     if (started.find("This platform has no QUIC") != std::string::npos) {
         GTEST_SKIP() << "This build has no QUIC, as the page of a browser has not, so it opens no WebTransport server.";
     }
@@ -256,6 +261,10 @@ TEST_F(PeerTest, JoinsAUdpSessionWithKeysAndATokenFromLua) {
     ASSERT_TRUE(playUntil(fixture, "#host:receive() == 1"));
     EXPECT_EQ(fixture.lua("return server:tokenData(2)"), "Account 7.");
 
+    fixture.runLua("refused = net.newUdpSession({host = '127.0.0.1', port = server.port, serverKey = serverKeys.publicKey}) guest = refused:addPeer()");
+    ASSERT_TRUE(playUntil(fixture, "(function() host:receive() notice = refused:receive()[1] return notice ~= nil end)()"));
+    EXPECT_EQ(fixture.lua("return notice.kind .. ' ' .. notice.code"), "failed tokenRequired");
+
     EXPECT_NE(fixture.lua("net.newUdpSession({role = 'server', secretKey = 'short'})").find("The key \"secretKey\" holds 32 bytes, and the string has 5."), std::string::npos);
     EXPECT_NE(fixture.lua("net.newUdpSession({role = 'server', tokenKey = backend.publicKey})").find("A server that checks connect tokens needs the name that its tokens name in \"serverName\""), std::string::npos);
     EXPECT_NE(fixture.lua("net.connectToken({server = 'eu-1', expiresIn = 0}, backend.secretKey)").find("A connect token needs a time to expire in \"expiresIn\" of more than 0 seconds."), std::string::npos);
@@ -267,7 +276,7 @@ TEST_F(PeerTest, JoinsAUdpSessionWithKeysAndATokenFromLua) {
 TEST_F(PeerTest, RefusesAWebRtcSessionWhereThePlatformHasNoConnections) {
     test::LuaFixture fixture;
 
-    EXPECT_NE(fixture.lua("require('haylen.net').newWebRtcSession({iceServers = {{urls = {'stun:stun.example.com'}}}})").find("This platform has no WebRTC connections"), std::string::npos);
+    EXPECT_NE(failureOf(fixture, "require('haylen.net').newWebRtcSession({iceServers = {{urls = {'stun:stun.example.com'}}}})").find("unsupported: This platform has no WebRTC connections"), std::string::npos);
     EXPECT_NE(fixture.lua("require('haylen.net').newWebRtcSession({servers = {}})").find("Unknown option \"servers\""), std::string::npos);
     EXPECT_NE(fixture.lua("require('haylen.net').newWebRtcSession({iceServers = {'stun:stun.example.com'}})").find("Every item of \"iceServers\" is a table"), std::string::npos);
     EXPECT_EQ(fixture.engine().getError(), nullptr);
@@ -276,7 +285,7 @@ TEST_F(PeerTest, RefusesAWebRtcSessionWhereThePlatformHasNoConnections) {
 TEST_F(PeerTest, RefusesAWebTransportSessionWhereThePlatformHasNoClient) {
     test::LuaFixture fixture(withoutQuic());
 
-    EXPECT_NE(fixture.lua("require('haylen.net').newWebTransportSession({url = 'https://server.example.com', serverPlayer = 1})").find("This platform has no WebTransport client"), std::string::npos);
+    EXPECT_NE(failureOf(fixture, "require('haylen.net').newWebTransportSession({url = 'https://server.example.com', serverPlayer = 1})").find("unsupported: This platform has no WebTransport client"), std::string::npos);
     EXPECT_NE(fixture.lua("require('haylen.net').newWebTransportSession({address = 'https://server.example.com'})").find("Unknown option \"address\""), std::string::npos);
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
@@ -285,8 +294,8 @@ TEST_F(PeerTest, RefusesARawWebTransportSessionFromLua) {
     test::LuaFixture fixture(withoutQuic());
     fixture.runLua("net = require('haylen.net')");
 
-    EXPECT_NE(fixture.lua("net.connectWebTransport('https://server.example.com', {headers = {authorization = 'Bearer token'}})").find("This platform has no WebTransport client"), std::string::npos);
-    EXPECT_NE(fixture.lua("net.connectWebTransport('wss://server.example.com')").find("must start with \"https://\""), std::string::npos);
+    EXPECT_NE(failureOf(fixture, "net.connectWebTransport('https://server.example.com', {headers = {authorization = 'Bearer token'}})").find("unsupported: This platform has no WebTransport client"), std::string::npos);
+    EXPECT_NE(failureOf(fixture, "net.connectWebTransport('wss://server.example.com')").find("must start with \"https://\""), std::string::npos);
     EXPECT_NE(fixture.lua("net.connectWebTransport('https://server.example.com', {headers = {'authorization'}})").find("a string for the name and the value of each one"), std::string::npos);
     EXPECT_NE(fixture.lua("net.connectWebTransport('https://server.example.com', {header = {}})").find("Unknown option \"header\""), std::string::npos);
     EXPECT_EQ(fixture.engine().getError(), nullptr);

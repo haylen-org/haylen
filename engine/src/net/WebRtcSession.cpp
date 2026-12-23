@@ -10,6 +10,7 @@
 #include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/net/Failure.hpp"
 #include "net/WebRtcPeer.hpp"
 
 namespace haylen::net {
@@ -189,7 +190,7 @@ WebRtcSession::Link& WebRtcSession::open(std::uint32_t player) {
 WebRtcSession::Link& WebRtcSession::getJoinedLink(std::uint32_t player) {
     const auto found = links.find(player);
     if (found == links.end() || !found->second.joined || found->second.closed) {
-        throw std::invalid_argument(std::format("The player {} does not reach the player {}.", localPlayer, player));
+        throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, std::format("The player {} does not reach the player {}.", localPlayer, player));
     }
 
     return found->second;
@@ -245,7 +246,7 @@ void WebRtcSession::send(std::uint32_t player, Peer::Channel channel, std::span<
     Link& link = getJoinedLink(player);
     const std::uint64_t largest = getMaxMessageSize(channel);
     if (data.size() > largest) {
-        throw std::invalid_argument(std::format("A message of {} bytes is larger than the {} bytes that the channel \"{}\" carries.", data.size(), largest, core::EnumNames<Peer::Channel>::name(channel)));
+        throw Failure::makeError(Failure::Code::TooLarge, std::format("A message of {} bytes is larger than the {} bytes that the channel \"{}\" carries.", data.size(), largest, core::EnumNames<Peer::Channel>::name(channel)));
     }
 
     link.connection.send(toConnection(channel), data);

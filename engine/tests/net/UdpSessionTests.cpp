@@ -146,9 +146,16 @@ class UdpSessionTest : public ::testing::Test {
         return lines;
     }
 
+    // Tells the kind of a notice, the code of a failure and the sentence.
+    [[nodiscard]] static std::string describe(const UdpSession::Event& event) {
+        const std::string kind(core::EnumNames<UdpSession::EventKind>::name(event.kind));
+        const std::string code = event.kind == UdpSession::EventKind::Failed ? " " + std::string(core::EnumNames<Failure::Code>::name(event.code)) : "";
+        return kind + code + " " + std::string(event.text);
+    }
+
     [[nodiscard]] static std::vector<std::string> takeNotices(UdpSession& session) {
         std::vector<std::string> notices;
-        session.receive([&notices](const UdpSession::Event& event) { notices.push_back(std::string(core::EnumNames<UdpSession::EventKind>::name(event.kind)) + " " + std::string(event.text)); });
+        session.receive([&notices](const UdpSession::Event& event) { notices.push_back(describe(event)); });
         return notices;
     }
 
@@ -260,7 +267,7 @@ TEST_F(UdpSessionTest, RefusesAClientOnceTheServerIsFull) {
     static_cast<void>(harness.waitFor(first, 1));
 
     const Peer second = harness.addClient({});
-    EXPECT_EQ(waitForNotices(harness.getSession(2)), (std::vector<std::string>{"failed " + describeServer() + " holds as many players as it takes."}));
+    EXPECT_EQ(waitForNotices(harness.getSession(2)), (std::vector<std::string>{"failed serverFull " + describeServer() + " holds as many players as it takes."}));
     EXPECT_TRUE(harness.settle(second).empty());
     EXPECT_EQ(second.getLocalPlayer(), 0U);
 }
@@ -281,7 +288,7 @@ TEST_F(UdpSessionTest, GivesUpWhenNoServerAnswers) {
         notices = takeNotices(*session);
     }
 
-    EXPECT_EQ(notices, (std::vector<std::string>{"failed No server of a session answered at \"127.0.0.1:" + std::to_string(silent.getPort()) + "\" within 0.3 seconds."}));
+    EXPECT_EQ(notices, (std::vector<std::string>{"failed timeout No server of a session answered at \"127.0.0.1:" + std::to_string(silent.getPort()) + "\" within 0.3 seconds."}));
     std::vector<PeerHarness::Received> events;
     PeerHarness::take(client, events);
     EXPECT_TRUE(events.empty());
@@ -351,12 +358,12 @@ TEST_F(UdpSessionTest, RefusesAClientWhoseTokenDoesNotLetItJoin) {
     const Peer first = harness.addClient({.token = used});
     EXPECT_EQ(describe(harness.waitFor(first, 1)), (std::vector<std::string>{"joined 1"}));
 
-    const std::vector<std::pair<std::vector<std::byte>, std::string>> cases{
-        {{}, "takes only players with a connect token of its backend. Hand the session the token in \"token\"."}, {ConnectToken::sign("eu-1", getUnixTime() - 10, {}, backend.secretKey), "refused the connect token, which expired. Ask the backend for a new one."}, {ConnectToken::sign("us-1", later, {}, backend.secretKey), "refused the connect token, which the backend issued for another server."}, {ConnectToken::sign("eu-1", later, {}, ConnectToken::makeKeyPair().secretKey), "refused the connect token, which does not carry the signature of its backend."}, {used, "refused the connect token, which a player joined with before. Ask the backend for a new one."},
+    const std::vector<std::tuple<std::vector<std::byte>, std::string, std::string>> cases{
+        {{}, "tokenRequired", "takes only players with a connect token of its backend. Hand the session the token in \"token\"."}, {ConnectToken::sign("eu-1", getUnixTime() - 10, {}, backend.secretKey), "tokenExpired", "refused the connect token, which expired. Ask the backend for a new one."}, {ConnectToken::sign("us-1", later, {}, backend.secretKey), "tokenInvalid", "refused the connect token, which the backend issued for another server."}, {ConnectToken::sign("eu-1", later, {}, ConnectToken::makeKeyPair().secretKey), "tokenInvalid", "refused the connect token, which does not carry the signature of its backend."}, {used, "tokenUsed", "refused the connect token, which a player joined with before. Ask the backend for a new one."},
     };
-    for (const auto& [token, sentence] : cases) {
+    for (const auto& [token, code, sentence] : cases) {
         const Peer client = harness.addClient({.token = token});
-        EXPECT_EQ(waitForNotices(harness.getLastSession()), (std::vector<std::string>{"failed " + describeServer() + " " + sentence}));
+        EXPECT_EQ(waitForNotices(harness.getLastSession()), (std::vector<std::string>{"failed " + code + " " + describeServer() + " " + sentence}));
     }
 }
 
@@ -368,12 +375,12 @@ TEST_F(UdpSessionTest, ChecksTheServerByItsStaticKey) {
     EXPECT_EQ(describe(harness.waitFor(client, 1)), (std::vector<std::string>{"joined 1"}));
 
     const Peer impostor = harness.addClient({.timeout = 0.5, .serverKey = UdpSession::makeKeyPair().publicKey});
-    EXPECT_EQ(waitForNotices(harness.getLastSession()), (std::vector<std::string>{"failed " + describeServer() + " answered with keys that do not open under the key in \"serverKey\", so it is not the server that the key names."}));
+    EXPECT_EQ(waitForNotices(harness.getLastSession()), (std::vector<std::string>{"failed serverMismatch " + describeServer() + " answered with keys that do not open under the key in \"serverKey\", so it is not the server that the key names."}));
 
     const Peer plain = harness.addServer({});
     const Peer expecting = harness.addClient({.serverKey = keys.publicKey});
     const std::string address = "The server at \"127.0.0.1:" + std::to_string(harness.getSession(3).getPort()) + "\"";
-    EXPECT_EQ(waitForNotices(harness.getLastSession()), (std::vector<std::string>{"failed " + address + " has no static key, so the session cannot check it with the key in \"serverKey\"."}));
+    EXPECT_EQ(waitForNotices(harness.getLastSession()), (std::vector<std::string>{"failed serverMismatch " + address + " has no static key, so the session cannot check it with the key in \"serverKey\"."}));
 }
 
 // A server takes the handshakes of one address at its rate and drops the rest, so of two clients of one address at a rate of one handshake each second, one joins and the other hears no answer.

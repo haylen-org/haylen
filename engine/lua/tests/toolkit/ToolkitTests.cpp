@@ -18,6 +18,7 @@
 #include "haylen/core/Log.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/CodedError.hpp"
 #include "haylen/lua/JsonConverter.hpp"
 #include "haylen/lua/NativeProperty.hpp"
 #include "haylen/lua/Options.hpp"
@@ -640,6 +641,20 @@ TEST(EnvironmentTest, RejectsStatesWithoutAnEngine) {
     ASSERT_NE(lua_pcall(L, 0, 0, 0), LUA_OK);
     EXPECT_NE(std::string(lua_tostring(L, -1)).find("not bound to a Haylen engine"), std::string::npos);
     lua_close(L);
+}
+
+TEST(CodedErrorTest, RaisesTheOneShapeOfFailures) {
+    test::LuaFixture fixture;
+    lua_State* L = fixture.lua();
+    // clang-format off
+    lua_pushcfunction(L, &Binding::native<+[](lua_State*) -> int {
+        throw CodedError("empty", "The wallet holds no coins.", {{"coins", 0}});
+    }>);
+    // clang-format on
+    lua_setglobal(L, "spend");
+
+    EXPECT_EQ(fixture.lua("local _, failure = pcall(spend) return failure.code .. ' ' .. failure.message .. ' ' .. failure.data.coins .. ' ' .. tostring(failure)"), "empty The wallet holds no coins. 0 The wallet holds no coins.");
+    EXPECT_EQ(fixture.lua("spend()"), "error: The wallet holds no coins.");
 }
 
 TEST(ReferenceLifetimeTest, KeepsValuesAliveAndReleasesThem) {

@@ -58,7 +58,7 @@ void ContractWebSocket::send(std::string data, bool binary) {
 }
 
 void ContractWebSocket::ping(std::string) {
-    throw std::logic_error("The WebSockets of this platform cannot send ping frames.");
+    throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The WebSockets of this platform cannot send ping frames.");
 }
 
 // A connection that the service refused has already reported that it closed.

@@ -8,6 +8,7 @@
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Userdata.hpp"
+#include "net/Failures.hpp"
 
 namespace haylen::lua::net {
 
@@ -104,14 +105,14 @@ int MatchClockBinding::getStepRate(lua_State* L) {
 
 void MatchClockBinding::addFunctions(lua_State* L) {
     const auto functions = std::to_array<luaL_Reg>({
-        {"newMatchClock", &lua::Binding::native<&newMatchClock>},
+        {"newMatchClock", &lua::Binding::native<&Failures::coded<&newMatchClock>>},
         {nullptr, nullptr},
     });
     luaL_setfuncs(L, functions.data(), 0);
 }
 
 void MatchClockBinding::install(lua_State* L) {
-    lua::ClassBuilder<haylen::net::MatchClock>(L).function("advance", &lua::Binding::native<&advance>).function("addSample", &lua::Binding::native<&addSample>).property("time", &lua::Binding::native<&getTime>).property("step", &lua::Binding::native<&getStep>).property("alpha", &lua::Binding::native<&getAlpha>).property("preciseStep", &lua::Binding::native<&getPreciseStep>).property("speed", &lua::Binding::native<&getSpeed>).property("synced", &lua::Binding::native<&isSynced>).property("roundTrip", &lua::Binding::native<&getRoundTrip>).property("jitter", &lua::Binding::native<&getJitter>).property("inputDelay", &lua::Binding::native<&getInputDelay>).property("inputStep", &lua::Binding::native<&getInputStep>).property("resyncs", &lua::Binding::native<&getResyncCount>).property("stepRate", &lua::Binding::native<&getStepRate>).install();
+    lua::ClassBuilder<haylen::net::MatchClock>(L).function("advance", &lua::Binding::native<&Failures::coded<&advance>>).function("addSample", &lua::Binding::native<&Failures::coded<&addSample>>).property("time", &lua::Binding::native<&Failures::coded<&getTime>>).property("step", &lua::Binding::native<&Failures::coded<&getStep>>).property("alpha", &lua::Binding::native<&Failures::coded<&getAlpha>>).property("preciseStep", &lua::Binding::native<&Failures::coded<&getPreciseStep>>).property("speed", &lua::Binding::native<&Failures::coded<&getSpeed>>).property("synced", &lua::Binding::native<&Failures::coded<&isSynced>>).property("roundTrip", &lua::Binding::native<&Failures::coded<&getRoundTrip>>).property("jitter", &lua::Binding::native<&Failures::coded<&getJitter>>).property("inputDelay", &lua::Binding::native<&Failures::coded<&getInputDelay>>).property("inputStep", &lua::Binding::native<&Failures::coded<&getInputStep>>).property("resyncs", &lua::Binding::native<&Failures::coded<&getResyncCount>>).property("stepRate", &lua::Binding::native<&Failures::coded<&getStepRate>>).install();
 }
 
 } // namespace haylen::lua::net

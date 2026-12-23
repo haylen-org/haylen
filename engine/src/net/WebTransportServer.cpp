@@ -5,6 +5,8 @@
 #include <stdexcept>
 #include <utility>
 
+#include "haylen/core/ContractError.hpp"
+#include "haylen/net/Failure.hpp"
 #include "haylen/net/WebTransportSession.hpp"
 #include "net/PeerEvents.hpp"
 #include "net/WebTransportListener.hpp"
@@ -161,7 +163,7 @@ void WebTransportServer::drop(std::uint32_t player, std::string_view reason) {
 WebTransportServer::Client& WebTransportServer::getClient(std::uint32_t player) {
     const auto found = clients.find(player);
     if (found == clients.end()) {
-        throw std::invalid_argument(std::format("The player {} does not reach the player {}.", kServerPlayer, player));
+        throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, std::format("The player {} does not reach the player {}.", kServerPlayer, player));
     }
 
     return found->second;
@@ -186,11 +188,11 @@ void WebTransportServer::send(std::uint32_t player, Peer::Channel channel, std::
     Client& client = getClient(player);
     const std::uint64_t largest = channel == Peer::Channel::Unreliable && client.datagramSize > MessageFraming::kPacketHeaderSize ? client.datagramSize - MessageFraming::kPacketHeaderSize : getMaxMessageSize(channel);
     if (data.size() > largest && channel == Peer::Channel::Unreliable) {
-        throw std::invalid_argument(std::format("A message of {} bytes is larger than the {} bytes that one datagram of the session of the player {} carries. Send it on a reliable channel.", data.size(), largest, player));
+        throw Failure::makeError(Failure::Code::TooLarge, std::format("A message of {} bytes is larger than the {} bytes that one datagram of the session of the player {} carries. Send it on a reliable channel.", data.size(), largest, player));
     }
 
     if (data.size() > largest) {
-        throw std::invalid_argument(std::format("A message of {} bytes is larger than the {} bytes that the channel \"{}\" carries.", data.size(), largest, core::EnumNames<Peer::Channel>::name(channel)));
+        throw Failure::makeError(Failure::Code::TooLarge, std::format("A message of {} bytes is larger than the {} bytes that the channel \"{}\" carries.", data.size(), largest, core::EnumNames<Peer::Channel>::name(channel)));
     }
 
     packet.clear();

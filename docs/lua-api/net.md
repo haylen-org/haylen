@@ -61,7 +61,7 @@ transport:on('connected', function()
     end)
     stream:write(net.encodeMessagePack({join = 'lobby'}))
 end)
-transport:on('error', print)
+transport:on('error', function(failure) print(failure.code, failure.message) end)
 ```
 
 ### net.openSocketCount()
@@ -697,8 +697,8 @@ Read-only string with the address that the socket was opened with.
 local net = require('haylen.net')
 
 local socket = net.connectWebSocket('wss://game.example.com/match')
-socket:on('error', function(message)
-    print('Could not reach ' .. socket.url .. '. ' .. message)
+socket:on('error', function(failure)
+    print('Could not reach ' .. socket.url .. '. ' .. failure.message)
 end)
 ```
 
@@ -1060,12 +1060,12 @@ end)
 
 ### session:receive()
 
-Returns the list of what the session asks of the app since the last call, in order. Each item is a table with `kind`, `player` and `text`.
+Returns the list of what the session asks of the app since the last call, in order. Each item is a table with `kind`, `player` and `text`, and a failure adds `code`.
 
 | Kind | Meaning |
 | --- | --- |
 | `'signal'` | A signal for the player `player`, which the app carries to that player as it is and hands to its session with `session:signal`. |
-| `'failed'` | The connection to the player `player` failed with the sentence `text` of the browser. The app may connect again. |
+| `'failed'` | The connection to the player `player` failed with the sentence `text` of the browser and the `code` of the failure, which is `'failed'`. The app may connect again. |
 
 ```lua
 for _, item in ipairs(session:receive()) do
@@ -1222,11 +1222,11 @@ local peer = session:addPeer(lobby.localId)
 
 ### session:receive()
 
-Returns the list of what the session tells the app since the last call, in order. Each item is a table with `kind` and `text`.
+Returns the list of what the session tells the app since the last call, in order. Each item is a table with `kind` and `text`, and a failure adds `code`.
 
 | Kind | Meaning |
 | --- | --- |
-| `'failed'` | The session failed with the sentence `text`, such as an address that the browser refuses or bytes of the server that are damaged. |
+| `'failed'` | The session failed with the sentence `text`, such as for an address that the browser refuses, and with a `code` of [errors](#errors), such as `'badData'` for bytes of the server that are damaged. |
 | `'closed'` | The session ended, with the reason `text` of the server, which may be empty. |
 | `'fallback'` | The platform has no WebTransport client, so the session reaches `fallbackUrl` over a WebSocket, with the sentence `text` that says so. It comes first, before the session connects. |
 
@@ -1261,11 +1261,11 @@ end
 
 ### server:receive()
 
-Returns the list of what the server tells the app since the last call, in order. Each item is a table with `kind` and `text`.
+Returns the list of what the server tells the app since the last call, in order. Each item is a table with `kind` and `text`, and a failure adds `code`.
 
 | Kind | Meaning |
 | --- | --- |
-| `'failed'` | The socket of the server failed with the sentence `text`, such as on a port that another program holds. |
+| `'failed'` | The socket of the server failed with the sentence `text`, such as on a port that another program holds, and with the `code` `'failed'`. |
 
 ```lua
 for _, item in ipairs(server:receive()) do
@@ -1314,11 +1314,11 @@ end
 
 ### session:receive()
 
-Returns the list of what the session tells the app since the last call, in order. Each item is a table with `kind` and `text`.
+Returns the list of what the session tells the app since the last call, in order. Each item is a table with `kind` and `text`, and a failure adds `code`.
 
 | Kind | Meaning |
 | --- | --- |
-| `'failed'` | The socket or the handshake failed with the sentence `text`, such as a full server, a server that never answered or a port that another program holds. |
+| `'failed'` | The socket or the handshake failed with the sentence `text`, such as on a port that another program holds, and with a `code` of [errors](#errors), such as `'serverFull'`, `'timeout'` or `'tokenExpired'`. |
 | `'closed'` | The server ended the session of this client, with the sentence `text`. |
 
 ```lua
@@ -1570,7 +1570,7 @@ Returns the list of the events that arrived since the last call, in the order th
 | Kind | Meaning |
 | --- | --- |
 | `'entered'` | The player is in the lobby, and `member` is the ID of its member. |
-| `'failed'` | The matchmaker could not make or join the lobby, and `message` says why. |
+| `'failed'` | The matchmaker could not make or join the lobby. The field `message` says why, and `code` is `'failed'`. |
 | `'joined'` | The member `member` with the name `name` came in. |
 | `'left'` | The member `member` left. |
 | `'dataChanged'` | The owner replaced the data, which [`lobby.data`](#lobbydata) holds. |
@@ -1688,7 +1688,7 @@ The method [`socket:on`](#socketonevent-listener-options) listens to these event
 | `'connected'` | none | The connection is up, the first time or after reconnecting. The property `socket.protocol` holds the subprotocol that the server picked. |
 | `'message'` | `data` (string), `binary` (boolean) | A whole message arrived. A text message arrives as a UTF-8 string with `binary` set to `false`, and a binary message arrives as a string of raw bytes with `binary` set to `true`. |
 | `'pong'` | `payload` (string) | A pong frame arrived: the answer of the server to [`socket:ping`](#socketpingpayload), or one that it sent to keep the connection alive. Browsers never report pongs to the page, so the browser build never fires it. |
-| `'error'` | `message` (string) | The connection failed, with a message that [errors](#errors) lists. A `closed` event follows, with code `1006` on native builds, unless the socket reconnects. |
+| `'error'` | `failure` (table) | The connection failed. The table holds the `code` and the `message` of the failure, which [errors](#errors) lists. A `closed` event follows, with code `1006` on native builds, unless the socket reconnects. |
 | `'disconnected'` | `code` (integer), `reason` (string) | An open connection ended, before the socket reconnects or closes. The property `socket.state` already reads `'reconnecting'` or `'closed'`, so sending from the listener raises an error, and `close()` there ends a reconnecting socket instead of its next attempt. |
 | `'reconnecting'` | `attempt` (integer), `delay` (number) | The socket planned its next attempt, counted from `1`, after a wait of `delay` seconds. |
 | `'closed'` | `code` (integer), `reason` (string) | The socket is done: the app closed it, reconnection is off or it gave up. It is the last event of the socket. |
@@ -1700,7 +1700,7 @@ The method [`transport:on`](#transportonevent-listener-options) listens to the e
 | `'connected'` | none | The session is open, so it opens streams and sends datagrams. |
 | `'stream'` | `stream` ([`WebTransportStream`](#webtransportstream)) | The server opened a stream, whose bytes come after this event. |
 | `'datagram'` | `bytes` (string) | A datagram of the server arrived whole. |
-| `'error'` | `message` (string) | The session failed. The event `closed` follows. |
+| `'error'` | `failure` (table) | The session failed. The table holds the `code` and the `message` of the failure, as [errors](#errors) describes. The event `closed` follows. |
 | `'closed'` | `code` (integer), `reason` (string) | The session ended, with the application error code and the reason of the side that closed it. It is the last event of the session. |
 
 The method [`stream:on`](#streamonevent-listener-options) listens to the events of one stream.
@@ -1724,7 +1724,42 @@ end)
 
 ## Errors
 
-These messages are raised by the functions and methods.
+Every failure of the module takes one shape, a table with its `code` and its `message`. A function or method that fails raises the table, a promise that rejects gives it as the third result of `:await()`, the event `error` hands it to its listener, and the item `failed` of a `receive` carries the `code` next to its sentence. Compare the `code`, which stays the same, and show the `message` to people. The function `tostring` reads the table as its message.
+
+```lua
+local net = require('haylen.net')
+
+local socket = net.connectWebSocket('wss://play.example.com/room')
+local sent, failure = pcall(socket.send, socket, 'Hello.')
+if not sent and failure.code == 'notOpen' then
+    print('The message waits for the connection.')
+end
+```
+
+| Code | Cause |
+| --- | --- |
+| `badData` | The other side sent bytes that break the form of its protocol, or that no session of players sends. |
+| `busy` | The other side takes nothing more until it caught up, such as a server that allows no more streams at once or a UDP client that acknowledged nothing for a while. The same call works later. |
+| `cancelled` | The owner or the cancellation of a call ended first, or the player turned the sign-in down. |
+| `failed` | Any other failure, such as a refused connection, a host that does not resolve or a port that another program holds. |
+| `invalid` | The call got a value that it does not take, such as an unknown option, an address of another scheme or broken bytes of MessagePack, or it does not fit the state of its object, such as a second peer of a session that holds one. |
+| `notFound` | The peer does not reach the player, or no plugin added a transport, a matchmaker or an authenticator of the name. |
+| `notOpen` | The socket, the session, the stream, the peer or the lobby is not open, since it still connects or since it ended. |
+| `serverFull` | The server of a UDP session holds as many players as it takes. |
+| `serverMismatch` | The server of a UDP session is not the one that the key in `serverKey` names, or has no static key. |
+| `sessionExpired` | The server of a UDP session no longer knows the session, since the time to join it again ran out. |
+| `timeout` | The other side did not answer in time. |
+| `tokenExpired` | The connect token of a UDP session expired. |
+| `tokenInvalid` | The connect token carries another signature or names another server. |
+| `tokenRequired` | The server takes only players with a connect token. |
+| `tokenUsed` | A player joined with the connect token before. |
+| `tooLarge` | The bytes are more than one message, one datagram, one ping or one close reason carries, or a message of the server passed `maxMessageSize`. |
+| `unsupported` | The platform lacks what the call needs, such as a WebTransport client, WebRTC connections or ping frames. |
+| `versionMismatch` | The server of a UDP session speaks another version of its protocol. |
+
+A plugin that provides a transport, a matchmaker or an authenticator may add codes of its own, which start with its id, such as `store-network.banned`. An argument of another type, such as a number where a table goes, is a mistake in the code and raises the plain error of Lua, `bad argument #<n> to '<function>'`.
+
+These messages are raised by the functions and methods. Each one has the code `invalid` unless its cause is one that the table above names for another code.
 
 | Message | Cause |
 | --- | --- |
@@ -1866,7 +1901,7 @@ These messages are raised by the functions and methods.
 | `The command history keeps <count> steps, so it cannot reach the step <step> while a player has not confirmed the step <step>. Keep more steps, or wait for the commands of the slowest player.` | The methods `commands:add` or `commands:get` named a step beyond the window. |
 | `bad argument #<n> to '<function>' (players count from 1)` | A player of `commands:add` or `commands:get` is below `1`. |
 
-These messages reach the `error` event of a socket.
+These messages reach the `error` event of a socket. A connection that did not open in time has the code `timeout`, a message larger than `maxMessageSize` the code `tooLarge`, bytes that break the form of a WebSocket or of a session the code `badData`, and every other one the code `failed`.
 
 | Message | Cause |
 | --- | --- |

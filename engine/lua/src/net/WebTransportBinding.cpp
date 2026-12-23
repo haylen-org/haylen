@@ -21,6 +21,7 @@
 #include "haylen/lua/Userdata.hpp"
 #include "haylen/net/NetPlugin.hpp"
 #include "haylen/net/WebTransportLink.hpp"
+#include "net/Failures.hpp"
 
 namespace haylen::lua::net {
 
@@ -51,7 +52,7 @@ std::vector<haylen::net::WebTransport::Header> WebTransportBinding::readHeaders(
     lua_pushnil(L);
     while (lua_next(L, table) != 0) {
         if (lua_type(L, -2) != LUA_TSTRING || lua_type(L, -1) != LUA_TSTRING) {
-            throw std::runtime_error("The headers of a WebTransport session are a table with a string for the name and the value of each one.");
+            throw std::invalid_argument("The headers of a WebTransport session are a table with a string for the name and the value of each one.");
         }
 
         headers.push_back({.name = lua::Stack::read<std::string>(L, -2), .value = lua::Stack::read<std::string>(L, -1)});
@@ -128,7 +129,7 @@ int WebTransportBinding::pushConnection(lua_State* L, const Listener& listener, 
     return 1;
 }
 
-// Listens with `on(event, function)` to `connected`, `stream` (`stream`), `datagram` (`bytes`), `error` (`message`) or `closed` (`code`, `reason`), and returns a connection.
+// Listens with `on(event, function)` to `connected`, `stream` (`stream`), `datagram` (`bytes`), `error` (`{code, message}`) or `closed` (`code`, `reason`), and returns a connection.
 int WebTransportBinding::onTransport(lua_State* L) {
     haylen::net::WebTransport& transport = checkTransport(L);
     const std::string_view event = lua::Stack::read<std::string_view>(L, 2);
@@ -160,9 +161,9 @@ int WebTransportBinding::onTransport(lua_State* L) {
     }
 
     if (event == "error") {
-        return pushConnection(L, listener, transport.failed.connect([listener](std::string_view message) {
+        return pushConnection(L, listener, transport.failed.connect([listener](const haylen::net::Failure& failure) {
             listener.call([&](lua_State* state) {
-                lua::Stack::push(state, message);
+                Failures::push(state, failure);
                 return 1;
             });
         }, {.owner = listener.lifetime}));
@@ -179,7 +180,7 @@ int WebTransportBinding::onTransport(lua_State* L) {
     }
     // clang-format on
 
-    throw std::runtime_error(std::format("The WebTransport session has no event \"{}\". Its events are \"connected\", \"stream\", \"datagram\", \"error\" and \"closed\".", event));
+    throw std::invalid_argument(std::format("The WebTransport session has no event \"{}\". Its events are \"connected\", \"stream\", \"datagram\", \"error\" and \"closed\".", event));
 }
 
 int WebTransportBinding::getState(lua_State* L) {
@@ -255,7 +256,7 @@ int WebTransportBinding::onStream(lua_State* L) {
     }
     // clang-format on
 
-    throw std::runtime_error(std::format("The WebTransport stream has no event \"{}\". Its events are \"data\", \"finished\", \"reset\" and \"stopped\".", event));
+    throw std::invalid_argument(std::format("The WebTransport stream has no event \"{}\". Its events are \"data\", \"finished\", \"reset\" and \"stopped\".", event));
 }
 
 int WebTransportBinding::getId(lua_State* L) {
@@ -280,15 +281,15 @@ int WebTransportBinding::isWritable(lua_State* L) {
 
 void WebTransportBinding::addFunctions(lua_State* L) {
     const auto functions = std::to_array<luaL_Reg>({
-        {"connectWebTransport", &lua::Binding::native<&connectWebTransport>},
+        {"connectWebTransport", &lua::Binding::native<&Failures::coded<&connectWebTransport>>},
         {nullptr, nullptr},
     });
     luaL_setfuncs(L, functions.data(), 0);
 }
 
 void WebTransportBinding::install(lua_State* L) {
-    lua::ClassBuilder<haylen::net::WebTransport>(L).function("openStream", &lua::Binding::native<&openStream>).function("sendDatagram", &lua::Binding::native<&sendDatagram>).function("close", &lua::Binding::native<&close>).function("on", &lua::Binding::native<&onTransport>).property("state", &lua::Binding::native<&getState>).property("url", &lua::Binding::native<&getUrl>).property("maxDatagramSize", &lua::Binding::native<&getMaxDatagramSize>).property("roundTrip", &lua::Binding::native<&getRoundTrip>).property("bufferedAmount", &lua::Binding::native<&getBufferedAmount>).install();
-    lua::ClassBuilder<haylen::net::WebTransportStream>(L).function("write", &lua::Binding::native<&write>).function("finish", &lua::Binding::native<&finish>).function("reset", &lua::Binding::native<&reset>).function("on", &lua::Binding::native<&onStream>).property("id", &lua::Binding::native<&getId>).property("bidirectional", &lua::Binding::native<&isBidirectional>).property("readable", &lua::Binding::native<&isReadable>).property("writable", &lua::Binding::native<&isWritable>).install();
+    lua::ClassBuilder<haylen::net::WebTransport>(L).function("openStream", &lua::Binding::native<&Failures::coded<&openStream>>).function("sendDatagram", &lua::Binding::native<&Failures::coded<&sendDatagram>>).function("close", &lua::Binding::native<&Failures::coded<&close>>).function("on", &lua::Binding::native<&Failures::coded<&onTransport>>).property("state", &lua::Binding::native<&Failures::coded<&getState>>).property("url", &lua::Binding::native<&Failures::coded<&getUrl>>).property("maxDatagramSize", &lua::Binding::native<&Failures::coded<&getMaxDatagramSize>>).property("roundTrip", &lua::Binding::native<&Failures::coded<&getRoundTrip>>).property("bufferedAmount", &lua::Binding::native<&Failures::coded<&getBufferedAmount>>).install();
+    lua::ClassBuilder<haylen::net::WebTransportStream>(L).function("write", &lua::Binding::native<&Failures::coded<&write>>).function("finish", &lua::Binding::native<&Failures::coded<&finish>>).function("reset", &lua::Binding::native<&Failures::coded<&reset>>).function("on", &lua::Binding::native<&Failures::coded<&onStream>>).property("id", &lua::Binding::native<&Failures::coded<&getId>>).property("bidirectional", &lua::Binding::native<&Failures::coded<&isBidirectional>>).property("readable", &lua::Binding::native<&Failures::coded<&isReadable>>).property("writable", &lua::Binding::native<&Failures::coded<&isWritable>>).install();
 }
 
 } // namespace haylen::lua::net

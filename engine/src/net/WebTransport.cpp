@@ -12,6 +12,7 @@
 #include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractValues.hpp"
+#include "haylen/net/Failure.hpp"
 
 namespace haylen::net {
 
@@ -90,7 +91,7 @@ void WebTransport::open(const platform::WebTransportsClient& service, const Opti
 
 void WebTransport::checkOpen() const {
     if (state != State::Open) {
-        throw std::logic_error(std::format("The WebTransport session with \"{}\" is not open.", url));
+        throw Failure::makeError(Failure::Code::NotOpen, std::format("The WebTransport session with \"{}\" is not open.", url));
     }
 }
 
@@ -105,7 +106,7 @@ std::shared_ptr<WebTransportStream> WebTransport::openStream(bool bidirectional)
 void WebTransport::sendDatagram(std::span<const std::byte> data) {
     checkOpen();
     if (data.size() > maxDatagramSize) {
-        throw std::invalid_argument(std::format("A datagram of {} bytes is larger than the {} bytes that one datagram of this WebTransport session carries. Send it on a stream.", data.size(), maxDatagramSize));
+        throw Failure::makeError(Failure::Code::TooLarge, std::format("A datagram of {} bytes is larger than the {} bytes that one datagram of this WebTransport session carries. Send it on a stream.", data.size(), maxDatagramSize));
     }
 
     connection.sendDatagram(data);
@@ -113,7 +114,7 @@ void WebTransport::sendDatagram(std::span<const std::byte> data) {
 
 void WebTransport::close(std::uint32_t code, std::string_view reason) {
     if (reason.size() > kMaxReasonSize) {
-        throw std::invalid_argument(std::format("The reason of a WebTransport session that closes holds at most {} bytes, and this one holds {}.", kMaxReasonSize, reason.size()));
+        throw Failure::makeError(Failure::Code::TooLarge, std::format("The reason of a WebTransport session that closes holds at most {} bytes, and this one holds {}.", kMaxReasonSize, reason.size()));
     }
 
     if (state == State::Closing || state == State::Closed) {
@@ -181,7 +182,7 @@ void WebTransport::deliver(const Entry& event, std::span<const std::byte> data) 
         roundTrip = event.roundTrip;
         return;
     case platform::WebTransportsClient::EventKind::Failed:
-        failed.emit(text);
+        failed.emit(Failure{.message = text});
         return;
     case platform::WebTransportsClient::EventKind::Closed:
         end(event.code, text);

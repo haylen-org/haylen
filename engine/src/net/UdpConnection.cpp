@@ -5,6 +5,7 @@
 #include <format>
 #include <stdexcept>
 
+#include "haylen/net/Failure.hpp"
 #include "net/UdpProtocol.hpp"
 
 namespace haylen::net {
@@ -54,7 +55,7 @@ void UdpConnection::send(Peer::Channel channel, std::span<const std::byte> data)
     const std::size_t waiting = static_cast<std::uint16_t>(outbox.next - outbox.oldest);
     if (waiting + count > kWindow) {
         sentBytes -= data.size();
-        throw std::logic_error(std::format("The connection holds {} pieces of messages that wait for the other side to acknowledge them, so it takes the {} pieces of this message only once the other side acknowledged more.", waiting, count));
+        throw Failure::makeError(Failure::Code::Busy, std::format("The connection holds {} pieces of messages that wait for the other side to acknowledge them, so it takes the {} pieces of this message only once the other side acknowledged more.", waiting, count));
     }
 
     for (std::uint32_t index = 0; index < count; ++index) {

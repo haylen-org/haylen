@@ -12,6 +12,7 @@
 
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Signal.hpp"
+#include "haylen/net/Failure.hpp"
 #include "haylen/net/WebTransportStream.hpp"
 #include "haylen/platform/WebTransportConnectionClient.hpp"
 #include "haylen/platform/WebTransportsClient.hpp"
@@ -53,10 +54,10 @@ class WebTransport final : public std::enable_shared_from_this<WebTransport> {
     WebTransport& operator=(const WebTransport&) = delete;
     ~WebTransport();
 
-    // Opens a stream that both sides write on, or one that this side alone writes on, which takes bytes at once. Throws `std::logic_error` while the session is not open and `core::ContractError` while the server allows no more streams.
+    // Opens a stream that both sides write on, or one that this side alone writes on, which takes bytes at once. Throws a failure of the code `notOpen` while the session is not open and of the code `busy` while the server allows no more streams.
     [[nodiscard]] std::shared_ptr<WebTransportStream> openStream(bool bidirectional = true);
 
-    // Sends one datagram, which arrives whole at most once, in any order, or never. Throws `std::logic_error` while the session is not open and `std::invalid_argument` for more bytes than `getMaxDatagramSize` answers.
+    // Sends one datagram, which arrives whole at most once, in any order, or never. Throws a failure of the code `notOpen` while the session is not open and of the code `tooLarge` for more bytes than `getMaxDatagramSize` answers.
     void sendDatagram(std::span<const std::byte> data);
 
     // Closes the session with an application error code and a reason of at most 1024 bytes, which the server hears and the closed signal reports at the next pump. What waited to be sent on its streams may not leave.
@@ -97,7 +98,7 @@ class WebTransport final : public std::enable_shared_from_this<WebTransport> {
     core::Signal<std::span<const std::byte>> datagramReceived;
 
     // Fires with a sentence when the session fails, before the closed signal.
-    core::Signal<std::string_view> failed;
+    core::Signal<const Failure&> failed;
 
     // Fires once when the session ended, with the application error code and the reason of the side that closed it.
     core::Signal<std::uint32_t, std::string_view> closed;

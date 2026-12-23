@@ -14,6 +14,7 @@
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/FunctionRef.hpp"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/net/Failure.hpp"
 #include "haylen/net/MessageFraming.hpp"
 #include "haylen/net/Peer.hpp"
 #include "haylen/platform/WebTransportConnectionClient.hpp"
@@ -52,6 +53,9 @@ class WebTransportSession final : public std::enable_shared_from_this<WebTranspo
     struct Event {
         EventKind kind = EventKind::Failed;
         std::string_view text;
+
+        // Why the kind `Failed` failed.
+        Failure::Code code = Failure::Code::Failed;
     };
 
     // The largest message of the reliable channels, and the room of a datagram until the connection reports its own.
@@ -83,6 +87,7 @@ class WebTransportSession final : public std::enable_shared_from_this<WebTranspo
     struct Entry {
         Peer::EventKind kind = Peer::EventKind::Received;
         EventKind notice = EventKind::Failed;
+        Failure::Code code = Failure::Code::Failed;
         Peer::Channel channel = Peer::Channel::ReliableOrdered;
         std::size_t offset = 0;
         std::size_t size = 0;
@@ -112,7 +117,8 @@ class WebTransportSession final : public std::enable_shared_from_this<WebTranspo
     void hear(const platform::WebTransportsClient::Event& event);
     void read(MessageFraming::StreamReader& reader, std::span<const std::byte> data);
     void readDatagram(std::span<const std::byte> data);
-    void end(EventKind notice, std::string_view text);
+    void fail(Failure::Code code, std::string_view text);
+    void end(const Entry& notice, std::string_view text);
     void releaseClosed();
     void checkJoined(std::uint32_t player) const;
 

@@ -4,8 +4,10 @@
 #include <stdexcept>
 #include <utility>
 
+#include "haylen/core/ContractError.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/JsonReader.hpp"
+#include "haylen/net/Failure.hpp"
 #include "haylen/net/MessageFraming.hpp"
 #include "haylen/net/WebSocketServer.hpp"
 
@@ -27,14 +29,14 @@ std::uint64_t WebSocketPeer::getMaxMessageSize(PeerClient::Channel) noexcept {
 
 void WebSocketPeer::checkServer(std::uint32_t player) const {
     if (!joined || player != serverPlayer) {
-        throw std::invalid_argument(std::format("The player {} does not reach the player {}.", localPlayer, player));
+        throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, std::format("The player {} does not reach the player {}.", localPlayer, player));
     }
 }
 
 void WebSocketPeer::send(std::uint32_t player, PeerClient::Channel channel, std::span<const std::byte> data) {
     checkServer(player);
     if (data.size() > maxMessageSize) {
-        throw std::invalid_argument(std::format("A message of {} bytes is larger than the {} bytes that the channel \"{}\" carries.", data.size(), maxMessageSize, core::EnumNames<Peer::Channel>::name(channel)));
+        throw Failure::makeError(Failure::Code::TooLarge, std::format("A message of {} bytes is larger than the {} bytes that the channel \"{}\" carries.", data.size(), maxMessageSize, core::EnumNames<Peer::Channel>::name(channel)));
     }
 
     packet.clear();
@@ -150,7 +152,7 @@ void WebSocketPeer::readWelcome(std::string_view text) {
 void WebSocketPeer::refuse(std::string_view sentence) {
     refused = true;
     hearEnd();
-    socket->refuse(sentence);
+    socket->refuse(Failure::Code::BadData, sentence);
 }
 
 } // namespace haylen::net

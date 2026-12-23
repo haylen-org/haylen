@@ -28,7 +28,7 @@ std::string LuaFixture::lua(const std::string& source) {
     const int top = lua_gettop(L);
     std::string result;
     if (luaL_loadbufferx(L, source.data(), source.size(), "=test", "t") != LUA_OK || lua_pcall(L, 0, 1, 0) != LUA_OK) {
-        result = std::string("error: ") + lua_tostring(L, -1);
+        result = std::string("error: ") + luaL_tolstring(L, -1, nullptr);
     } else {
         result = luaL_tolstring(L, -1, nullptr);
     }

@@ -9,6 +9,7 @@
 
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/net/Failure.hpp"
 #include "net/quic/QuicConnection.hpp"
 #include "varn/socket/SocketTransport.h"
 
@@ -286,7 +287,7 @@ void QuicWebTransports::Connection::detach() noexcept {
 
 bool QuicWebTransports::Connection::canWrite() const {
     if (state != State::Open && state != State::Ended) {
-        throw std::logic_error("The WebTransport session is not open yet.");
+        throw Failure::makeError(Failure::Code::NotOpen, "The WebTransport session is not open yet.");
     }
 
     return state == State::Open;
@@ -295,7 +296,7 @@ bool QuicWebTransports::Connection::canWrite() const {
 std::int64_t QuicWebTransports::Connection::openStream(bool bidirectional) {
     const std::int64_t stream = canWrite() ? http->openStream(bidirectional) : -1;
     if (stream < 0) {
-        throw std::runtime_error(state == State::Open ? "The WebTransport server allows no more streams at once." : "The WebTransport session ended.");
+        throw state == State::Open ? Failure::makeError(Failure::Code::Busy, "The WebTransport server allows no more streams at once.") : Failure::makeError(Failure::Code::NotOpen, "The WebTransport session ended.");
     }
 
     return stream;

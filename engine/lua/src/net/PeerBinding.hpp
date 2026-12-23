@@ -11,6 +11,7 @@
 
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Type.hpp"
+#include "haylen/net/Failure.hpp"
 #include "haylen/net/LocalNetwork.hpp"
 #include "haylen/net/Peer.hpp"
 #include "haylen/net/UdpSession.hpp"
@@ -82,12 +83,14 @@ class PeerBinding final {
         haylen::net::WebRtcSession::EventKind kind = haylen::net::WebRtcSession::EventKind::Signal;
         std::uint32_t player = 0;
         std::string text;
+        haylen::net::Failure::Code code = haylen::net::Failure::Code::Failed;
     };
 
     // A copy of an event of a WebTransport or UDP session or of a WebTransport server, which the binding turns into a table once the session handed every event over.
     template <typename Kind> struct SessionNotice {
         Kind kind{};
         std::string text;
+        haylen::net::Failure::Code code = haylen::net::Failure::Code::Failed;
     };
 
     static constexpr std::array<std::string_view, 6> kNetworkOptions{"latency", "jitter", "loss", "maxReliableSize", "maxUnreliableSize", "seed"};

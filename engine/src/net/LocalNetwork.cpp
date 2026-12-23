@@ -6,6 +6,8 @@
 #include <stdexcept>
 #include <utility>
 
+#include "haylen/core/ContractError.hpp"
+#include "haylen/net/Failure.hpp"
 #include "net/LocalPeer.hpp"
 
 namespace haylen::net {
@@ -102,7 +104,7 @@ LocalNetwork::Node& LocalNetwork::getNode(std::uint32_t player) {
 LocalNetwork::Link& LocalNetwork::getReachedLink(std::uint32_t player, std::uint32_t other) {
     Node& node = getNode(player);
     if (other == 0 || other >= node.links.size() || !node.links[other].reached) {
-        throw std::invalid_argument(std::format("The player {} does not reach the player {}.", player, other));
+        throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, std::format("The player {} does not reach the player {}.", player, other));
     }
 
     return node.links[other];
@@ -169,7 +171,7 @@ void LocalNetwork::send(std::uint32_t from, std::uint32_t to, Peer::Channel chan
     Link& link = getReachedLink(from, to);
     const std::uint64_t largest = getMaxMessageSize(channel);
     if (data.size() > largest) {
-        throw std::invalid_argument(std::format("A message of {} bytes is larger than the {} bytes that the channel \"{}\" carries.", data.size(), largest, core::EnumNames<Peer::Channel>::name(channel)));
+        throw Failure::makeError(Failure::Code::TooLarge, std::format("A message of {} bytes is larger than the {} bytes that the channel \"{}\" carries.", data.size(), largest, core::EnumNames<Peer::Channel>::name(channel)));
     }
 
     link.sentBytes += data.size();

@@ -23,6 +23,7 @@
 #include "haylen/net/SocketsClient.hpp"
 #include "net/CommandHistoryBinding.hpp"
 #include "net/ConnectTokenBinding.hpp"
+#include "net/Failures.hpp"
 #include "net/LobbyBinding.hpp"
 #include "net/MatchClockBinding.hpp"
 #include "net/MessagePackBinding.hpp"
@@ -106,7 +107,7 @@ int NetBinding::close(lua_State* L) {
     return 0;
 }
 
-// Listens with `on(event, function)` to `connected`, `message` (`data`, `binary`), `pong` (`payload`), `disconnected` (`code`, `reason`), `reconnecting` (`attempt`, `delay`), `closed` (`code`, `reason`) or `error` (`message`), and returns a connection.
+// Listens with `on(event, function)` to `connected`, `message` (`data`, `binary`), `pong` (`payload`), `disconnected` (`code`, `reason`), `reconnecting` (`attempt`, `delay`), `closed` (`code`, `reason`) or `error` (`{code, message}`), and returns a connection.
 // A listener ends with its owner, like the listeners of events and signals, and without one it takes the default owner, which in development is the module that registers it at its top level.
 int NetBinding::on(lua_State* L) {
     haylen::net::WebSocket& target = check(L);
@@ -182,15 +183,15 @@ int NetBinding::on(lua_State* L) {
         // clang-format on
     } else if (event == "error") {
         // clang-format off
-        connection = target.failed.connect([call](std::string_view message) {
+        connection = target.failed.connect([call](const haylen::net::Failure& failure) {
             call([&](lua_State* state) {
-                lua_pushlstring(state, message.data(), message.size());
+                Failures::push(state, failure);
                 return 1;
             });
         }, {.owner = lifetime});
         // clang-format on
     } else {
-        throw std::runtime_error(std::format("The WebSocket has no event \"{}\". Its events are \"connected\", \"message\", \"pong\", \"disconnected\", \"reconnecting\", \"closed\" and \"error\".", event));
+        throw std::invalid_argument(std::format("The WebSocket has no event \"{}\". Its events are \"connected\", \"message\", \"pong\", \"disconnected\", \"reconnecting\", \"closed\" and \"error\".", event));
     }
 
     if (owner != 0) {
@@ -238,8 +239,8 @@ int NetBinding::openSocketCount(lua_State* L) {
 
 int NetBinding::open(lua_State* L) {
     const auto functions = std::to_array<luaL_Reg>({
-        {"connectWebSocket", &lua::Binding::native<&connectWebSocket>},
-        {"openSocketCount", &lua::Binding::native<&openSocketCount>},
+        {"connectWebSocket", &lua::Binding::native<&Failures::coded<&connectWebSocket>>},
+        {"openSocketCount", &lua::Binding::native<&Failures::coded<&openSocketCount>>},
         {nullptr, nullptr},
     });
     lua::Binding::newModule(L, functions.data());
@@ -262,7 +263,7 @@ int NetBinding::addPeer(lua_State* L) {
 }
 
 void NetBinding::install(lua_State* L) {
-    lua::ClassBuilder<haylen::net::WebSocket>(L).function("send", &lua::Binding::native<&send>).function("sendBinary", &lua::Binding::native<&sendBinary>).function("ping", &lua::Binding::native<&ping>).function("close", &lua::Binding::native<&close>).function("on", &lua::Binding::native<&on>).function("addPeer", &lua::Binding::native<&addPeer>).property("state", &lua::Binding::native<&getState>).property("url", &lua::Binding::native<&getUrl>).property("protocol", &lua::Binding::native<&getProtocol>).property("attempt", &lua::Binding::native<&getAttempt>).property("bufferedAmount", &lua::Binding::native<&getBufferedAmount>).property("roundTrip", &lua::Binding::native<&getRoundTrip>).install();
+    lua::ClassBuilder<haylen::net::WebSocket>(L).function("send", &lua::Binding::native<&Failures::coded<&send>>).function("sendBinary", &lua::Binding::native<&Failures::coded<&sendBinary>>).function("ping", &lua::Binding::native<&Failures::coded<&ping>>).function("close", &lua::Binding::native<&Failures::coded<&close>>).function("on", &lua::Binding::native<&Failures::coded<&on>>).function("addPeer", &lua::Binding::native<&Failures::coded<&addPeer>>).property("state", &lua::Binding::native<&Failures::coded<&getState>>).property("url", &lua::Binding::native<&Failures::coded<&getUrl>>).property("protocol", &lua::Binding::native<&Failures::coded<&getProtocol>>).property("attempt", &lua::Binding::native<&Failures::coded<&getAttempt>>).property("bufferedAmount", &lua::Binding::native<&Failures::coded<&getBufferedAmount>>).property("roundTrip", &lua::Binding::native<&Failures::coded<&getRoundTrip>>).install();
     MessagePackBinding::install(L);
     PeerBinding::install(L);
     LobbyBinding::install(L);

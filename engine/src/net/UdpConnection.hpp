@@ -40,7 +40,7 @@ class UdpConnection final {
         return id;
     }
 
-    // Queues a message for the next write. Throws `std::logic_error` when the pieces of a reliable channel that wait for their acknowledgement leave no room for it.
+    // Queues a message for the next write. Throws a failure of the code `busy` when the pieces of a reliable channel that wait for their acknowledgement leave no room for it.
     void send(Peer::Channel channel, std::span<const std::byte> data);
 
     // Reads a `Data` packet of this connection and hands every message it completes to `deliver`. Throws `std::invalid_argument` for a packet that breaks the form, after the messages before the break.

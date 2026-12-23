@@ -13,20 +13,20 @@ void Table::checkFields(lua_State* L, int index, std::span<const FieldNames> all
     while (lua_next(L, table) != 0) {
         lua_pop(L, 1);
         if (lua_type(L, -1) != LUA_TSTRING) {
-            throw std::runtime_error("Option tables only accept string keys.");
+            throw std::invalid_argument("Option tables only accept string keys.");
         }
 
         const std::string_view key = lua_tostring(L, -1);
         const bool known = std::any_of(allowed.begin(), allowed.end(), [key](FieldNames names) { return std::find(names.begin(), names.end(), key) != names.end(); });
         if (!known) {
-            throw std::runtime_error(std::format("Unknown option \"{}\".", key));
+            throw std::invalid_argument(std::format("Unknown option \"{}\".", key));
         }
     }
 }
 
 std::optional<std::string_view> Table::findKey(lua_State* L, FieldNames own, std::initializer_list<FieldNames> extras) {
     if (lua_type(L, -2) != LUA_TSTRING) {
-        throw std::runtime_error("Option tables only accept string keys.");
+        throw std::invalid_argument("Option tables only accept string keys.");
     }
 
     std::size_t length = 0;
@@ -37,7 +37,7 @@ std::optional<std::string_view> Table::findKey(lua_State* L, FieldNames own, std
     }
 
     if (std::none_of(extras.begin(), extras.end(), [key](FieldNames names) { return std::find(names.begin(), names.end(), key) != names.end(); })) {
-        throw std::runtime_error(std::format("Unknown option \"{}\".", text));
+        throw std::invalid_argument(std::format("Unknown option \"{}\".", text));
     }
 
     return std::nullopt;

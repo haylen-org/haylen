@@ -61,7 +61,7 @@ function WebTransportTest:run()
     local transport = net.connectWebTransport(string.format('https://127.0.0.1:%d/room', server.port), {serverCertificateHashes = {server.certificateHash}, owner = self})
     local open <close> = ModuleTest.closing(transport)
     local failure
-    transport:on('error', function(message) failure = message end, {owner = self})
+    transport:on('error', function(reason) failure = reason.message end, {owner = self})
     local opened = self:waitFor(function() return transport.state ~= 'connecting' end) and transport.state == 'open'
     self:check('session', 'A session', opened, opened and string.format('Open, with datagrams of at most %d bytes.', transport.maxDatagramSize) or 'The session failed: ' .. tostring(failure))
     if not opened then

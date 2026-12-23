@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 
+#include "haylen/net/Failure.hpp"
 #include "haylen/platform/WebSocketsClient.hpp"
 
 namespace varn::runtime {
@@ -31,6 +32,8 @@ class WebSocketTransport {
         std::string text{};
         bool binary = false;
         int code = 0;
+        // The code of a failure.
+        Failure::Code failure = Failure::Code::Failed;
     };
 
     // Receives transport events from any thread. A transport reports a failure before its closed event, and nothing after it.

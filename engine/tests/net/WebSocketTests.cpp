@@ -19,6 +19,7 @@
 #include "haylen/platform/WebSocketsClient.hpp"
 #include "net/WebSocketFixture.hpp"
 #include "net/WebSocketTransport.hpp"
+#include "support/ContractFailure.hpp"
 #include "support/LoopbackServer.hpp"
 #include "support/LoopbackWebSocket.hpp"
 
@@ -151,8 +152,8 @@ TEST_F(WebSocketTest, ExchangesMessagesAndCloses) {
     const EchoServer server;
     WebSocket socket(jobs, server.getUrl(), {.protocols = {"chat", "json"}});
     EXPECT_EQ(socket.getState(), WebSocket::State::Connecting);
-    EXPECT_THROW(socket.send("early"), std::logic_error);
-    EXPECT_THROW(socket.ping(), std::logic_error);
+    EXPECT_EQ(test::ContractFailure::codeOf([&] { socket.send("early"); }), "notOpen");
+    EXPECT_EQ(test::ContractFailure::codeOf([&] { socket.ping(); }), "notOpen");
 
     std::vector<std::string> received;
     int closedCode = 0;
@@ -185,7 +186,7 @@ TEST_F(WebSocketTest, ExchangesMessagesAndCloses) {
     socket.ping();
     ASSERT_TRUE(pumpUntil(socket, [&] { return pongs.size() == 2; }));
     EXPECT_EQ(pongs, std::vector<std::string>({"heartbeat", ""}));
-    EXPECT_THROW(socket.ping(std::string(126, 'x')), std::invalid_argument);
+    EXPECT_EQ(test::ContractFailure::codeOf([&] { socket.ping(std::string(126, 'x')); }), "tooLarge");
 
     socket.close(1000, "done");
     EXPECT_EQ(socket.getState(), WebSocket::State::Closing);
@@ -216,7 +217,7 @@ TEST_F(WebSocketTest, ReportsServerClosesAndFailures) {
     // A port without a server fails, and the socket still closes.
     WebSocket missing(jobs, refusedUrl());
     std::string failure;
-    missing.failed.connect([&failure](std::string_view message) { failure = message; });
+    missing.failed.connect([&failure](const Failure& reason) { failure = reason.message; });
     missing.closed.connect([&closedCode](int code, std::string_view) { closedCode = code; });
     ASSERT_TRUE(pumpUntil(missing, [&] { return missing.getState() == WebSocket::State::Closed; }));
     EXPECT_FALSE(failure.empty());
@@ -224,7 +225,7 @@ TEST_F(WebSocketTest, ReportsServerClosesAndFailures) {
 
     EXPECT_THROW(WebSocket(jobs, "http://127.0.0.1"), std::invalid_argument);
     EXPECT_THROW(missing.close(1234), std::invalid_argument);
-    EXPECT_THROW(missing.close(1000, std::string(124, 'x')), std::invalid_argument);
+    EXPECT_EQ(test::ContractFailure::codeOf([&] { missing.close(1000, std::string(124, 'x')); }), "tooLarge");
     EXPECT_EQ(WebSocket::stateName(WebSocket::State::Closing), "closing");
 }
 
@@ -240,25 +241,25 @@ TEST_F(WebSocketTest, ExplainsWhyAConnectionFailed) {
     const std::string url = refusedUrl();
     WebSocket refused(jobs, url);
     std::string failure;
-    refused.failed.connect([&failure](std::string_view message) { failure = message; });
+    refused.failed.connect([&failure](const Failure& reason) { failure = reason.message; });
     ASSERT_TRUE(pumpUntil(refused, [&] { return refused.getState() == WebSocket::State::Closed; }));
     EXPECT_EQ(failure, "The WebSocket connection to \"" + url + "\" failed. The connection to " + url.substr(std::string_view("ws://").size()) + " was refused.");
 
     WebSocket unknown(jobs, "ws://no-such-host.invalid/lobby");
-    unknown.failed.connect([&failure](std::string_view message) { failure = message; });
+    unknown.failed.connect([&failure](const Failure& reason) { failure = reason.message; });
     ASSERT_TRUE(pumpUntil(unknown, [&] { return unknown.getState() == WebSocket::State::Closed; }));
     EXPECT_EQ(failure, "The WebSocket connection to \"ws://no-such-host.invalid/lobby\" failed. The host \"no-such-host.invalid\" could not be resolved.");
 
     const EchoServer server;
     const std::string refusing = server.getUrl("/refuse");
     WebSocket forbidden(jobs, refusing);
-    forbidden.failed.connect([&failure](std::string_view message) { failure = message; });
+    forbidden.failed.connect([&failure](const Failure& reason) { failure = reason.message; });
     ASSERT_TRUE(pumpUntil(forbidden, [&] { return forbidden.getState() == WebSocket::State::Closed; }));
     EXPECT_EQ(failure, "The WebSocket connection to \"" + refusing + "\" failed. The server did not accept the WebSocket and answered \"403 Forbidden\".");
 
     const RawServer crashing(RawServer::Behavior::Reset);
     WebSocket abandoned(jobs, crashing.getUrl("ws"));
-    abandoned.failed.connect([&failure](std::string_view message) { failure = message; });
+    abandoned.failed.connect([&failure](const Failure& reason) { failure = reason.message; });
     ASSERT_TRUE(pumpUntil(abandoned, [&] { return abandoned.getState() == WebSocket::State::Closed; }));
     EXPECT_TRUE(failure.starts_with("The WebSocket connection to \"" + crashing.getUrl("ws") + "\" failed. The receive from 127.0.0.1:")) << failure;
 }
@@ -270,7 +271,7 @@ TEST_F(WebSocketTest, ExplainsFailedTlsHandshakes) {
     WebSocket socket(jobs, url, {.reconnect = {.enabled = true, .initialDelay = 0.0F, .maxAttempts = 1}});
     std::vector<std::string> failures;
     int closedCode = 0;
-    socket.failed.connect([&failures](std::string_view message) { failures.emplace_back(message); });
+    socket.failed.connect([&failures](const Failure& reason) { failures.emplace_back(reason.message); });
     socket.closed.connect([&closedCode](int code, std::string_view) { closedCode = code; });
     ASSERT_TRUE(pumpUntil(socket, [&] { return socket.getState() == WebSocket::State::Closed; }));
 
@@ -311,7 +312,7 @@ TEST_F(WebSocketTest, ExplainsFramesThatEndEarly) {
     std::string failure;
     int closedCode = 0;
     socket.opened.connect([&opened] { opened = true; });
-    socket.failed.connect([&failure](std::string_view message) { failure = message; });
+    socket.failed.connect([&failure](const Failure& reason) { failure = reason.message; });
     socket.closed.connect([&closedCode](int code, std::string_view) { closedCode = code; });
     ASSERT_TRUE(pumpUntil(socket, [&] { return socket.getState() == WebSocket::State::Closed; }));
     EXPECT_TRUE(opened);
@@ -348,7 +349,12 @@ TEST_F(WebSocketTest, TimesOutAttemptsThatNeverOpen) {
     WebSocket socket(jobs, server.getUrl("ws"), {.connectTimeout = 0.3F});
     std::string failure;
     int closedCode = 0;
-    socket.failed.connect([&failure](std::string_view message) { failure = message; });
+    // clang-format off
+    socket.failed.connect([&failure](const Failure& reason) {
+        failure = reason.message;
+        EXPECT_EQ(reason.code, Failure::Code::Timeout);
+    });
+    // clang-format on
     socket.closed.connect([&closedCode](int code, std::string_view) { closedCode = code; });
     const auto started = std::chrono::steady_clock::now();
     ASSERT_TRUE(pumpUntil(socket, [&] { return socket.getState() == WebSocket::State::Closed; }));
@@ -444,9 +450,9 @@ TEST_F(WebSocketTest, DisconnectListenersSeeTheStateThatFollows) {
     // clang-format off
     socket.disconnected.connect([&](int, std::string_view) {
         seen = WebSocket::stateName(socket.getState());
-        EXPECT_THROW(socket.send("late"), std::logic_error);
-        EXPECT_THROW(socket.sendBinary({}), std::logic_error);
-        EXPECT_THROW(socket.ping(), std::logic_error);
+        EXPECT_EQ(test::ContractFailure::codeOf([&] { socket.send("late"); }), "notOpen");
+        EXPECT_EQ(test::ContractFailure::codeOf([&] { socket.sendBinary({}); }), "notOpen");
+        EXPECT_EQ(test::ContractFailure::codeOf([&] { socket.ping(); }), "notOpen");
         socket.close(4000, "leaving");
     });
     // clang-format on
@@ -468,9 +474,15 @@ TEST_F(WebSocketTest, RefusesMessagesLargerThanTheLimit) {
         WebSocket socket(jobs, server.getUrl(), {.maxMessageSize = 4});
         std::vector<std::string> received;
         std::string failure;
+        Failure::Code code = Failure::Code::Failed;
         int closedCode = 0;
         socket.received.connect([&received](std::string_view data, bool) { received.emplace_back(data); });
-        socket.failed.connect([&failure](std::string_view message) { failure = message; });
+        // clang-format off
+        socket.failed.connect([&failure, &code](const Failure& reason) {
+            failure = reason.message;
+            code = reason.code;
+        });
+        // clang-format on
         socket.closed.connect([&closedCode](int code, std::string_view) { closedCode = code; });
 
         ASSERT_TRUE(pumpUntil(socket, [&] { return socket.getState() == WebSocket::State::Open; }));
@@ -479,6 +491,7 @@ TEST_F(WebSocketTest, RefusesMessagesLargerThanTheLimit) {
         ASSERT_TRUE(pumpUntil(socket, [&] { return socket.getState() == WebSocket::State::Closed; }));
         EXPECT_EQ(received, (std::vector<std::string>{"abcd"}));
         EXPECT_EQ(failure, "The WebSocket connection to \"" + server.getUrl() + "\" failed. The server sent a WebSocket message larger than the maximum of 4 bytes.");
+        EXPECT_EQ(code, Failure::Code::TooLarge);
         EXPECT_EQ(closedCode, 1009);
     }
 
@@ -535,7 +548,7 @@ TEST_F(WebSocketTest, BacksOffBetweenReconnectAttempts) {
     WebSocket socket(jobs, refusedUrl(), {.reconnect = backoff, .clock = [&now] { return now; }});
     std::vector<std::string> log;
     int failures = 0;
-    socket.failed.connect([&failures](std::string_view) { ++failures; });
+    socket.failed.connect([&failures](const Failure&) { ++failures; });
     socket.reconnecting.connect([&log](int attempt, float delay) { log.push_back("reconnecting " + std::to_string(attempt) + " after " + std::to_string(static_cast<int>(delay))); });
     socket.closed.connect([&log](int code, std::string_view) { log.push_back("closed " + std::to_string(code)); });
     socket.disconnected.connect([&log](int, std::string_view) { log.push_back("disconnected"); });
@@ -577,7 +590,7 @@ TEST_F(WebSocketTest, ReconnectsAfterTheServerDropsAndStopsWhenClosed) {
     ASSERT_TRUE(pumpUntil(socket, [&] { return socket.getState() == WebSocket::State::Reconnecting; }));
     EXPECT_GE(wait, 1.0F) << "Jitter shortens the wait by half at most.";
     EXPECT_LE(wait, 2.0F);
-    EXPECT_THROW(socket.send("early"), std::logic_error);
+    EXPECT_EQ(test::ContractFailure::codeOf([&] { socket.send("early"); }), "notOpen");
     now += static_cast<double>(wait);
     ASSERT_TRUE(pumpUntil(socket, [&] { return socket.getState() == WebSocket::State::Open; }));
     EXPECT_EQ(socket.getAttempt(), 0);

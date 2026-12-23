@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/net/Failure.hpp"
 #include "net/FailureHint.hpp"
 #include "varn/runtime/Scheduler.h"
 #include "varn/socket/SocketTransport.h"
@@ -118,7 +119,7 @@ void UdpSocket::receive(const std::shared_ptr<Binding>& target) {
 
 void UdpSocket::send(std::string_view toHost, int toPort, std::span<const std::uint8_t> bytes) {
     if (state != State::Open || closeRequested) {
-        throw std::logic_error("The UDP socket on \"" + binding->address + "\" is not open.");
+        throw Failure::makeError(Failure::Code::NotOpen, "The UDP socket on \"" + binding->address + "\" is not open.");
     }
 
     if (toHost.empty()) {
@@ -130,7 +131,7 @@ void UdpSocket::send(std::string_view toHost, int toPort, std::span<const std::u
     }
 
     if (bytes.size() > kMaxDatagramSize) {
-        throw std::invalid_argument(std::format("A datagram carries at most 65507 bytes, and {} bytes do not fit in one.", bytes.size()));
+        throw Failure::makeError(Failure::Code::TooLarge, std::format("A datagram carries at most 65507 bytes, and {} bytes do not fit in one.", bytes.size()));
     }
 
     const std::size_t size = bytes.size();

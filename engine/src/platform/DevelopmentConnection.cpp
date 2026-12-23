@@ -55,7 +55,7 @@ void DevelopmentConnection::open() {
     socket = std::make_unique<net::WebSocket>(*jobs, address, net::WebSocket::Options{.reconnect = {.enabled = true, .maxDelay = kMaxReconnectDelay}, .platformWebSockets = webSockets});
     socket->opened.connect([this] { sendHello(); });
     socket->received.connect([this](std::string_view data, bool binary) { receive(data, binary); });
-    socket->failed.connect([](std::string_view message) { core::Log::warning("The development server is out of reach: {}", message); });
+    socket->failed.connect([](const net::Failure& failure) { core::Log::warning("The development server is out of reach: {}", failure.message); });
     // clang-format off
     socket->disconnected.connect([this](int, std::string_view) {
         if (DevelopmentSession::Extension* debugger = session.getDebugger()) {

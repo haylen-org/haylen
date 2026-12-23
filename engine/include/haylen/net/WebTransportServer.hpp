@@ -12,6 +12,7 @@
 
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/FunctionRef.hpp"
+#include "haylen/net/Failure.hpp"
 #include "haylen/net/MessageFraming.hpp"
 #include "haylen/net/Peer.hpp"
 
@@ -57,6 +58,9 @@ class WebTransportServer final : public std::enable_shared_from_this<WebTranspor
     struct Event {
         EventKind kind = EventKind::Failed;
         std::string_view text;
+
+        // Why the kind `Failed` failed.
+        Failure::Code code = Failure::Code::Failed;
     };
 
     static constexpr std::uint32_t kServerPlayer = 1;

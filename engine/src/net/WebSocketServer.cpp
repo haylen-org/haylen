@@ -3,7 +3,9 @@
 #include <format>
 #include <stdexcept>
 
+#include "haylen/core/ContractError.hpp"
 #include "haylen/core/EnumTable.hpp"
+#include "haylen/net/Failure.hpp"
 #include "haylen/net/MessageFraming.hpp"
 #include "net/PeerEvents.hpp"
 #include "net/WebSocketListener.hpp"
@@ -108,7 +110,7 @@ void WebSocketServer::drop(std::uint32_t player, int code, std::string_view reas
 WebSocketServer::Client& WebSocketServer::getClient(std::uint32_t player) {
     const auto found = clients.find(player);
     if (found == clients.end()) {
-        throw std::invalid_argument(std::format("The player {} does not reach the player {}.", kServerPlayer, player));
+        throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, std::format("The player {} does not reach the player {}.", kServerPlayer, player));
     }
 
     return found->second;
@@ -117,7 +119,7 @@ WebSocketServer::Client& WebSocketServer::getClient(std::uint32_t player) {
 void WebSocketServer::send(std::uint32_t player, Peer::Channel channel, std::span<const std::byte> data) {
     Client& client = getClient(player);
     if (data.size() > options.maxMessageSize) {
-        throw std::invalid_argument(std::format("A message of {} bytes is larger than the {} bytes that the channel \"{}\" carries.", data.size(), options.maxMessageSize, core::EnumNames<Peer::Channel>::name(channel)));
+        throw Failure::makeError(Failure::Code::TooLarge, std::format("A message of {} bytes is larger than the {} bytes that the channel \"{}\" carries.", data.size(), options.maxMessageSize, core::EnumNames<Peer::Channel>::name(channel)));
     }
 
     packet.clear();

@@ -8,7 +8,9 @@
 #include <type_traits>
 #include <utility>
 
+#include "haylen/core/ContractError.hpp"
 #include "haylen/core/EnumTable.hpp"
+#include "haylen/net/Failure.hpp"
 #include "haylen/net/UdpSocket.hpp"
 #include "net/PeerEvents.hpp"
 #include "net/RateLimit.hpp"
@@ -121,7 +123,7 @@ void UdpSession::receive(core::FunctionRef<void(const Event&)> visitor) {
     reading.clear();
     std::swap(notices, reading);
     for (const Notice& notice : reading) {
-        visitor(Event{.kind = notice.kind, .text = notice.text});
+        visitor(Event{.kind = notice.kind, .text = notice.text, .code = notice.code});
     }
 }
 
@@ -153,7 +155,7 @@ void UdpSession::open() {
         hear(bytes, host, port);
     });
     std::ignore = socket->failed.connect([this](std::string_view text) {
-        notify(EventKind::Failed, std::string(text));
+        notices.push_back(Notice{.text = std::string(text)});
     });
     std::ignore = socket->closed.connect([this] {
         socketEnded = true;
@@ -386,7 +388,7 @@ void UdpSession::hearAccept(std::span<const std::byte> packet) {
     const bool players = welcome.player != 0 && welcome.server != 0 && welcome.player != welcome.server;
     const bool largest = welcome.maxMessageSize != 0 && welcome.maxMessageSize <= kMaxMessageSize;
     if (!players || !largest || welcome.connection == 0) {
-        end(EventKind::Failed, std::format("The server at \"{}\" is no server of a session of players, since its answer names IDs or a largest message that a session does not take.", describeServer()));
+        fail(Failure::Code::BadData, std::format("The server at \"{}\" is no server of a session of players, since its answer names IDs or a largest message that a session does not take.", describeServer()));
         return;
     }
 
@@ -414,31 +416,31 @@ void UdpSession::hearRefuse(std::span<const std::byte> packet) {
     const std::string server = describeServer();
     switch (refusal->reason) {
     case UdpProtocol::Refusal::Full:
-        end(EventKind::Failed, std::format("The server at \"{}\" holds as many players as it takes.", server));
+        fail(Failure::Code::ServerFull, std::format("The server at \"{}\" holds as many players as it takes.", server));
         return;
     case UdpProtocol::Refusal::Version:
-        end(EventKind::Failed, std::format("The server at \"{}\" speaks another version of the protocol of sessions, so the app and the server need the same version of Haylen.", server));
+        fail(Failure::Code::VersionMismatch, std::format("The server at \"{}\" speaks another version of the protocol of sessions, so the app and the server need the same version of Haylen.", server));
         return;
     case UdpProtocol::Refusal::Unknown:
-        end(EventKind::Failed, std::format("The server at \"{}\" no longer knows the player {}, whose time to join again ran out.", server, localPlayer));
+        fail(Failure::Code::SessionExpired, std::format("The server at \"{}\" no longer knows the player {}, whose time to join again ran out.", server, localPlayer));
         return;
     case UdpProtocol::Refusal::NoToken:
-        end(EventKind::Failed, std::format("The server at \"{}\" takes only players with a connect token of its backend. Hand the session the token in \"token\".", server));
+        fail(Failure::Code::TokenRequired, std::format("The server at \"{}\" takes only players with a connect token of its backend. Hand the session the token in \"token\".", server));
         return;
     case UdpProtocol::Refusal::BadToken:
-        end(EventKind::Failed, std::format("The server at \"{}\" refused the connect token, which does not carry the signature of its backend.", server));
+        fail(Failure::Code::TokenInvalid, std::format("The server at \"{}\" refused the connect token, which does not carry the signature of its backend.", server));
         return;
     case UdpProtocol::Refusal::ExpiredToken:
-        end(EventKind::Failed, std::format("The server at \"{}\" refused the connect token, which expired. Ask the backend for a new one.", server));
+        fail(Failure::Code::TokenExpired, std::format("The server at \"{}\" refused the connect token, which expired. Ask the backend for a new one.", server));
         return;
     case UdpProtocol::Refusal::OtherServer:
-        end(EventKind::Failed, std::format("The server at \"{}\" refused the connect token, which the backend issued for another server.", server));
+        fail(Failure::Code::TokenInvalid, std::format("The server at \"{}\" refused the connect token, which the backend issued for another server.", server));
         return;
     case UdpProtocol::Refusal::UsedToken:
-        end(EventKind::Failed, std::format("The server at \"{}\" refused the connect token, which a player joined with before. Ask the backend for a new one.", server));
+        fail(Failure::Code::TokenUsed, std::format("The server at \"{}\" refused the connect token, which a player joined with before. Ask the backend for a new one.", server));
         return;
     case UdpProtocol::Refusal::NoServerKey:
-        end(EventKind::Failed, std::format("The server at \"{}\" has no static key, so the session cannot check it with the key in \"serverKey\".", server));
+        fail(Failure::Code::ServerMismatch, std::format("The server at \"{}\" has no static key, so the session cannot check it with the key in \"serverKey\".", server));
         return;
     }
 }
@@ -463,7 +465,7 @@ void UdpSession::hearSealed(std::span<const std::byte> packet, std::string_view 
     }
 
     if (header->kind == UdpProtocol::Kind::Disconnect) {
-        end(EventKind::Closed, std::format("The server at \"{}\" ended the session.", describeServer()));
+        end(Notice{.kind = EventKind::Closed, .text = std::format("The server at \"{}\" ended the session.", describeServer())});
         return;
     }
 
@@ -486,7 +488,7 @@ void UdpSession::hearData(std::uint64_t id, Remote& remote, std::span<const std:
             return;
         }
 
-        end(EventKind::Failed, std::format("The server at \"{}\" sent a packet that breaks the form of a session. {}", describeServer(), error.what()));
+        fail(Failure::Code::BadData, std::format("The server at \"{}\" sent a packet that breaks the form of a session. {}", describeServer(), error.what()));
         return;
     }
 
@@ -557,17 +559,17 @@ void UdpSession::requestConnection() {
 
     const double limit = resume != 0 ? options.resumeWindow : options.timeout;
     if (now - connectingSince > limit && unopenedAccept && options.serverKey) {
-        end(EventKind::Failed, std::format("The server at \"{}\" answered with keys that do not open under the key in \"serverKey\", so it is not the server that the key names.", describeServer()));
+        fail(Failure::Code::ServerMismatch, std::format("The server at \"{}\" answered with keys that do not open under the key in \"serverKey\", so it is not the server that the key names.", describeServer()));
         return;
     }
 
     if (now - connectingSince > limit && resume != 0) {
-        end(EventKind::Failed, std::format("The server at \"{}\" did not take the player {} back within {} seconds.", describeServer(), localPlayer, options.resumeWindow));
+        fail(Failure::Code::Timeout, std::format("The server at \"{}\" did not take the player {} back within {} seconds.", describeServer(), localPlayer, options.resumeWindow));
         return;
     }
 
     if (now - connectingSince > limit) {
-        end(EventKind::Failed, std::format("No server of a session answered at \"{}\" within {} seconds.", describeServer(), options.timeout));
+        fail(Failure::Code::Timeout, std::format("No server of a session answered at \"{}\" within {} seconds.", describeServer(), options.timeout));
         return;
     }
 
@@ -610,7 +612,7 @@ void UdpSession::expire() {
         }
 
         if (options.resumeWindow <= 0.0) {
-            end(EventKind::Failed, std::format("The server at \"{}\" stopped answering for {} seconds.", describeServer(), options.timeout));
+            fail(Failure::Code::Timeout, std::format("The server at \"{}\" stopped answering for {} seconds.", describeServer(), options.timeout));
             return;
         }
 
@@ -650,10 +652,6 @@ void UdpSession::sendDisconnect(std::uint64_t id, Remote& remote) {
     }
 }
 
-void UdpSession::notify(EventKind kind, std::string text) {
-    notices.push_back(Notice{.kind = kind, .text = std::move(text)});
-}
-
 void UdpSession::leave(std::uint64_t id, bool resumable) {
     const auto found = remotes.find(id);
     const std::uint32_t player = found->second.player;
@@ -665,9 +663,13 @@ void UdpSession::leave(std::uint64_t id, bool resumable) {
     events->add(Peer::EventKind::Left, player, Peer::Channel::ReliableOrdered, {});
 }
 
+void UdpSession::fail(Failure::Code code, std::string text) {
+    end(Notice{.text = std::move(text), .code = code});
+}
+
 // A client whose session ended hears the server leave and reaches no player after, and its socket closes once the packets it sent left.
-void UdpSession::end(EventKind kind, std::string text) {
-    notify(kind, std::move(text));
+void UdpSession::end(Notice notice) {
+    notices.push_back(std::move(notice));
     for (const auto& [id, remote] : remotes) {
         events->add(Peer::EventKind::Left, remote.player, Peer::Channel::ReliableOrdered, {});
     }
@@ -697,7 +699,7 @@ std::map<std::uint64_t, UdpSession::Remote>::iterator UdpSession::getPlayer(std:
         }
     }
 
-    throw std::invalid_argument(std::format("The player {} does not reach the player {}.", getLocalPlayer(), player));
+    throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, std::format("The player {} does not reach the player {}.", getLocalPlayer(), player));
 }
 
 std::string UdpSession::describeServer() const {
@@ -716,7 +718,7 @@ void UdpSession::send(std::uint32_t player, Peer::Channel channel, std::span<con
     const auto found = getPlayer(player);
     const std::uint64_t largest = getMaxMessageSize(channel);
     if (data.size() > largest) {
-        throw std::invalid_argument(std::format("A message of {} bytes is larger than the {} bytes that the channel \"{}\" carries.", data.size(), largest, core::EnumNames<Peer::Channel>::name(channel)));
+        throw Failure::makeError(Failure::Code::TooLarge, std::format("A message of {} bytes is larger than the {} bytes that the channel \"{}\" carries.", data.size(), largest, core::EnumNames<Peer::Channel>::name(channel)));
     }
 
     found->second.connection->send(channel, data);

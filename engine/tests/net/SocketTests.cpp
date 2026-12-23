@@ -15,6 +15,7 @@
 
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/net/Socket.hpp"
+#include "support/ContractFailure.hpp"
 #include "support/LoopbackServer.hpp"
 
 namespace haylen::net {
@@ -95,7 +96,7 @@ TEST_F(SocketTest, ExchangesBytesAndClosesOnceBothSidesEnd) {
     Socket socket(jobs, "127.0.0.1", server.getPort(), {.noDelay = true});
     record(socket);
     EXPECT_EQ(socket.getState(), Socket::State::Connecting);
-    EXPECT_THROW(socket.send(bytesOf("early")), std::logic_error);
+    EXPECT_EQ(test::ContractFailure::codeOf([&] { socket.send(bytesOf("early")); }), "notOpen");
 
     ASSERT_TRUE(pumpUntil(socket, [&] { return socket.getState() == Socket::State::Open; }));
     socket.send(bytesOf("hello "));
@@ -105,7 +106,7 @@ TEST_F(SocketTest, ExchangesBytesAndClosesOnceBothSidesEnd) {
     EXPECT_EQ(socket.getBufferedAmount(), 0U);
 
     socket.shutdownSend();
-    EXPECT_THROW(socket.send(bytesOf("late")), std::logic_error);
+    EXPECT_EQ(test::ContractFailure::codeOf([&] { socket.send(bytesOf("late")); }), "notOpen");
     ASSERT_TRUE(pumpUntil(socket, [&] { return socket.getState() == Socket::State::Closed; }));
     EXPECT_EQ(events, (std::vector<std::string>{"opened", "received", "ended", "closed"}));
     EXPECT_EQ(failure, "");

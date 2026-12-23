@@ -21,6 +21,7 @@
 #include "haylen/platform/WebTransportsClient.hpp"
 #include "haylen/test/FakePlatformWebTransportConnection.hpp"
 #include "haylen/test/FakePlatformWebTransports.hpp"
+#include "support/ContractFailure.hpp"
 
 namespace haylen::net {
 
@@ -125,8 +126,8 @@ TEST_F(WebTransportTest, HandsThePlatformTheAddressAndTheHeaders) {
     EXPECT_EQ(url, "https://play.example.com/match");
     EXPECT_EQ(headers, std::vector<std::string>{"authorization: Bearer token"});
     EXPECT_EQ(transport->getState(), WebTransport::State::Connecting);
-    EXPECT_THROW(static_cast<void>(transport->openStream()), std::logic_error);
-    EXPECT_THROW(transport->sendDatagram({}), std::logic_error);
+    EXPECT_EQ(test::ContractFailure::codeOf([&] { static_cast<void>(transport->openStream()); }), "notOpen");
+    EXPECT_EQ(test::ContractFailure::codeOf([&] { transport->sendDatagram({}); }), "notOpen");
 }
 
 TEST_F(WebTransportTest, RefusesAnAddressAHashAndAHeaderThatNoSessionTakes) {
@@ -162,7 +163,7 @@ TEST_F(WebTransportTest, WritesOnTheStreamsThatItOpens) {
     outgoing->finish();
     both->finish();
     EXPECT_EQ(actions, (std::vector<std::string>{"4 hello", "8 state", "8 finished", "4 finished"}));
-    EXPECT_THROW(both->write(toBytes("late")), std::logic_error);
+    EXPECT_EQ(test::ContractFailure::codeOf([&] { both->write(toBytes("late")); }), "notOpen");
     EXPECT_TRUE(both->isReadable());
     EXPECT_FALSE(both->isWritable());
 }
@@ -219,7 +220,7 @@ TEST_F(WebTransportTest, ReportsNothingMoreOfAStreamThatItGaveUp) {
     stream->reset(6);
     EXPECT_TRUE(transport->pump());
     EXPECT_EQ(actions, std::vector<std::string>{"4 reset 5"});
-    EXPECT_THROW(stream->write(toBytes("more")), std::logic_error);
+    EXPECT_EQ(test::ContractFailure::codeOf([&] { stream->write(toBytes("more")); }), "notOpen");
 }
 
 TEST_F(WebTransportTest, SendsAndReceivesDatagramsAndMeasuresTheSession) {
@@ -237,7 +238,7 @@ TEST_F(WebTransportTest, SendsAndReceivesDatagramsAndMeasuresTheSession) {
     EXPECT_DOUBLE_EQ(transport->getRoundTrip(), 0.025);
     EXPECT_EQ(transport->getBufferedAmount(), 42U);
     EXPECT_EQ(transport->getMaxDatagramSize(), 100U);
-    EXPECT_THROW(transport->sendDatagram(std::vector<std::byte>(101)), std::invalid_argument);
+    EXPECT_EQ(test::ContractFailure::codeOf([&] { transport->sendDatagram(std::vector<std::byte>(101)); }), "tooLarge");
 }
 
 TEST_F(WebTransportTest, ClosesWithItsCodeAndReportsTheEndAlone) {
@@ -254,20 +255,20 @@ TEST_F(WebTransportTest, ClosesWithItsCodeAndReportsTheEndAlone) {
     report({.kind = EventKind::Datagram, .data = toBytes("late")});
     transport->close(3, "The match ended.");
     EXPECT_EQ(transport->getState(), WebTransport::State::Closing);
-    EXPECT_THROW(stream->write(toBytes("late")), std::logic_error);
+    EXPECT_EQ(test::ContractFailure::codeOf([&] { stream->write(toBytes("late")); }), "notOpen");
     EXPECT_TRUE(transport->pump());
     EXPECT_EQ(actions, (std::vector<std::string>{"closed 3 The match ended.", "released", "heard 3 The match ended."}));
     EXPECT_EQ(transport->getState(), WebTransport::State::Closed);
     EXPECT_FALSE(transport->pump());
 
-    EXPECT_THROW(open()->close(0, std::string(WebTransport::kMaxReasonSize + 1, 'a')), std::invalid_argument);
+    EXPECT_EQ(test::ContractFailure::codeOf([&] { open()->close(0, std::string(WebTransport::kMaxReasonSize + 1, 'a')); }), "tooLarge");
 }
 
 TEST_F(WebTransportTest, TellsTheFailureAndThenTheEndOfASession) {
     const std::shared_ptr<WebTransport> transport = WebTransport::connect(service.getClient(), "https://play.example.com/match", {});
     // clang-format off
-    std::ignore = transport->failed.connect([this](std::string_view text) {
-        actions.push_back("failed " + std::string(text));
+    std::ignore = transport->failed.connect([this](const Failure& reason) {
+        actions.push_back("failed " + std::string(core::EnumNames<Failure::Code>::name(reason.code)) + " " + std::string(reason.message));
     });
     std::ignore = transport->closed.connect([this](std::uint32_t code, std::string_view) {
         actions.push_back("heard " + std::to_string(code));
@@ -276,7 +277,7 @@ TEST_F(WebTransportTest, TellsTheFailureAndThenTheEndOfASession) {
     report({.kind = EventKind::Failed, .text = "The server refused the session."});
     report({.kind = EventKind::Closed});
     EXPECT_TRUE(transport->pump());
-    EXPECT_EQ(actions, (std::vector<std::string>{"failed The server refused the session.", "released", "heard 0"}));
+    EXPECT_EQ(actions, (std::vector<std::string>{"failed failed The server refused the session.", "released", "heard 0"}));
 }
 
 TEST_F(WebTransportTest, ClosesWithTheOwnerThatItsLinkTiesItTo) {

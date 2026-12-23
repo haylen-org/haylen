@@ -15,6 +15,7 @@
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/VariantConverter.hpp"
 #include "haylen/net/NetPlugin.hpp"
+#include "net/Failures.hpp"
 
 namespace haylen::lua::net {
 
@@ -74,8 +75,8 @@ void SignInBinding::settle(const lua::Promise& promise, const haylen::net::Authe
 
 void SignInBinding::addFunctions(lua_State* L) {
     const auto functions = std::to_array<luaL_Reg>({
-        {"signInAsync", &lua::Binding::native<&signInAsync>},
-        {"signOut", &lua::Binding::native<&signOut>},
+        {"signInAsync", &lua::Binding::native<&Failures::coded<&signInAsync>>},
+        {"signOut", &lua::Binding::native<&Failures::coded<&signOut>>},
         {nullptr, nullptr},
     });
     luaL_setfuncs(L, functions.data(), 0);

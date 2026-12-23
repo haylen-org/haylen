@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "haylen/core/Engine.hpp"
+#include "haylen/lua/CodedError.hpp"
 #include "haylen/lua/JsonConverter.hpp"
 #include "haylen/lua/ScriptPlugin.hpp"
 #include "haylen/lua/Table.hpp"
@@ -119,16 +120,7 @@ void Promise::rejectDescribed(const std::shared_ptr<varn::async::Promise>& targe
 }
 
 void Promise::pushFailure(lua_State* L, const Failure& failure) {
-    lua_createtable(L, 0, 3);
-    lua_pushlstring(L, failure.message.data(), failure.message.size());
-    lua_setfield(L, -2, "message");
-    lua_pushlstring(L, failure.code.data(), failure.code.size());
-    lua_setfield(L, -2, "code");
-
-    if (!failure.data.is_null()) {
-        JsonConverter::push(L, failure.data);
-        lua_setfield(L, -2, "data");
-    }
+    CodedError::push(L, failure.code, failure.message, failure.data);
 }
 
 void Promise::rejectFailure(lua_State* L) const {

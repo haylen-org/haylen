@@ -15,14 +15,15 @@
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/net/ConnectToken.hpp"
+#include "net/Failures.hpp"
 
 namespace haylen::lua::net {
 
 void ConnectTokenBinding::addFunctions(lua_State* L) {
     const auto functions = std::to_array<luaL_Reg>({
-        {"tokenKeys", &lua::Binding::native<&tokenKeys>},
-        {"connectToken", &lua::Binding::native<&connectToken>},
-        {"verifyConnectToken", &lua::Binding::native<&verifyConnectToken>},
+        {"tokenKeys", &lua::Binding::native<&Failures::coded<&tokenKeys>>},
+        {"connectToken", &lua::Binding::native<&Failures::coded<&connectToken>>},
+        {"verifyConnectToken", &lua::Binding::native<&Failures::coded<&verifyConnectToken>>},
         {nullptr, nullptr},
     });
     luaL_setfuncs(L, functions.data(), 0);

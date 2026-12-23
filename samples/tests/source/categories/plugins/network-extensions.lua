@@ -81,7 +81,7 @@ function NetworkExtensions:checkLobby()
     local name = 'The matchmaker of the plugin hosts a lobby'
     local hosted, lobby = pcall(net.hostLobby, NetworkExtensions.matchmaker, {maxMembers = 2, data = {mode = 'duel'}})
     if not hosted then
-        self.results:set('host', 'fail', name, tostring(lobby))
+        self.results:set('host', 'fail', name, lobby.message)
         return nil
     end
 

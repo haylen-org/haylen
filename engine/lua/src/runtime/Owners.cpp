@@ -36,7 +36,7 @@ void Owners::pushWeakTable(lua_State* L, const char* name, const char* mode) {
 void Owners::checkOwner(lua_State* L, int index) {
     const int type = lua_type(L, index);
     if (type != LUA_TTABLE && type != LUA_TUSERDATA) {
-        throw std::runtime_error(std::format("An owner must be a table or a userdata, not {}.", luaL_typename(L, index)));
+        throw std::invalid_argument(std::format("An owner must be a table or a userdata, not {}.", luaL_typename(L, index)));
     }
 }
 

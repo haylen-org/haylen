@@ -15,6 +15,7 @@
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/FunctionRef.hpp"
 #include "haylen/net/ConnectToken.hpp"
+#include "haylen/net/Failure.hpp"
 #include "haylen/net/Peer.hpp"
 
 namespace haylen::core {
@@ -73,6 +74,9 @@ class UdpSession final : public std::enable_shared_from_this<UdpSession> {
     struct Event {
         EventKind kind = EventKind::Failed;
         std::string_view text;
+
+        // Why the kind `Failed` failed.
+        Failure::Code code = Failure::Code::Failed;
     };
 
     static constexpr std::uint32_t kServerPlayer = 1;
@@ -102,7 +106,7 @@ class UdpSession final : public std::enable_shared_from_this<UdpSession> {
     // Hands every event that the session has for the app since the last call to the visitor, in their order. The text of an event stays valid while the visitor runs.
     void receive(core::FunctionRef<void(const Event&)> visitor);
 
-    // The data of the connect token that a client of this server joined with, which is empty without a token. Throws `std::invalid_argument` for a player that the peer does not reach.
+    // The data of the connect token that a client of this server joined with, which is empty without a token. Throws `core::ContractError` with `notFound` for a player that the peer does not reach.
     [[nodiscard]] std::span<const std::byte> getTokenData(std::uint32_t player);
 
     // Whether events of the session or of its peer wait for their reader.
@@ -145,6 +149,7 @@ class UdpSession final : public std::enable_shared_from_this<UdpSession> {
     struct Notice {
         EventKind kind = EventKind::Failed;
         std::string text;
+        Failure::Code code = Failure::Code::Failed;
     };
 
     enum class Stage : std::uint8_t {
@@ -180,9 +185,9 @@ class UdpSession final : public std::enable_shared_from_this<UdpSession> {
     void writeConnections();
     void sendPacket(std::string_view host, int port, std::span<const std::byte> packet);
     void sendDisconnect(std::uint64_t id, Remote& remote);
-    void notify(EventKind kind, std::string text);
     void leave(std::uint64_t id, bool resumable);
-    void end(EventKind kind, std::string text);
+    void fail(Failure::Code code, std::string text);
+    void end(Notice notice);
     [[nodiscard]] std::uint64_t makeId() const;
     [[nodiscard]] std::map<std::uint64_t, Remote>::iterator getPlayer(std::uint32_t player);
     [[nodiscard]] std::string describeServer() const;

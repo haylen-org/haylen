@@ -275,7 +275,8 @@ void NativeWebSocket::fail(const std::shared_ptr<Connection>& target, const std:
 
 // A frame that breaks the protocol or a message over the limit ends the connection with the code that says why, which the server hears unless the connection already closes.
 void NativeWebSocket::refuse(const std::shared_ptr<Connection>& target, int code, const std::string& reason) {
-    report(*target, {.kind = Event::Kind::Failed, .text = "The WebSocket connection to \"" + target->url + "\" failed. " + reason});
+    const Failure::Code failure = code == WebSocketProtocol::kMessageTooBig ? Failure::Code::TooLarge : Failure::Code::BadData;
+    report(*target, {.kind = Event::Kind::Failed, .text = "The WebSocket connection to \"" + target->url + "\" failed. " + reason, .failure = failure});
     const bool closing = std::exchange(target->closing, true);
     finish(target, code, {});
     if (closing) {

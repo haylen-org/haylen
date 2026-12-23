@@ -7,8 +7,8 @@
 #include <string>
 #include <vector>
 
-#include "haylen/core/ContractError.hpp"
 #include "net/PeerContractTest.hpp"
+#include "support/ContractFailure.hpp"
 
 namespace haylen::net {
 
@@ -92,10 +92,10 @@ TEST_P(PeerContractTest, DeliversUnreliableMessagesAtMostOnceAndWhole) {
 TEST_P(PeerContractTest, RefusesAPlayerThatItDoesNotReach) {
     const std::vector<Peer> peers = harness->startSession(2);
     const std::vector<std::byte> data = PeerHarness::bytesOf("Hello.");
-    EXPECT_THROW(peers[1].send(peers[2].getLocalPlayer(), Peer::Channel::ReliableOrdered, data), core::ContractError);
-    EXPECT_THROW(peers[1].send(0, Peer::Channel::ReliableOrdered, data), core::ContractError);
-    EXPECT_THROW(peers[0].send(peers[0].getLocalPlayer(), Peer::Channel::ReliableOrdered, data), core::ContractError);
-    EXPECT_THROW(static_cast<void>(peers[1].getStats(peers[2].getLocalPlayer())), core::ContractError);
+    EXPECT_EQ(test::ContractFailure::codeOf([&] { peers[1].send(peers[2].getLocalPlayer(), Peer::Channel::ReliableOrdered, data); }), "notFound");
+    EXPECT_EQ(test::ContractFailure::codeOf([&] { peers[1].send(0, Peer::Channel::ReliableOrdered, data); }), "notFound");
+    EXPECT_EQ(test::ContractFailure::codeOf([&] { peers[0].send(peers[0].getLocalPlayer(), Peer::Channel::ReliableOrdered, data); }), "notFound");
+    EXPECT_EQ(test::ContractFailure::codeOf([&] { static_cast<void>(peers[1].getStats(peers[2].getLocalPlayer())); }), "notFound");
 }
 
 TEST_P(PeerContractTest, CarriesTheLargestMessageOfEachChannelAndRefusesALargerOne) {
@@ -106,7 +106,7 @@ TEST_P(PeerContractTest, CarriesTheLargestMessageOfEachChannelAndRefusesALargerO
         const std::vector<std::byte> fitting(static_cast<std::size_t>(largest), std::byte{7});
         EXPECT_NO_THROW(peers[1].send(peers[0].getLocalPlayer(), channel, fitting));
         const std::vector<std::byte> larger(static_cast<std::size_t>(largest) + 1, std::byte{7});
-        EXPECT_THROW(peers[1].send(peers[0].getLocalPlayer(), channel, larger), core::ContractError);
+        EXPECT_EQ(test::ContractFailure::codeOf([&] { peers[1].send(peers[0].getLocalPlayer(), channel, larger); }), "tooLarge");
     }
 
     std::size_t reliable = 0;
@@ -133,8 +133,8 @@ TEST_P(PeerContractTest, TellsBothSidesThatADisconnectedPlayerLeft) {
     EXPECT_EQ(client[0].kind, Peer::EventKind::Left);
     EXPECT_EQ(client[0].player, peers[0].getLocalPlayer());
 
-    EXPECT_THROW(peers[1].send(peers[0].getLocalPlayer(), Peer::Channel::ReliableOrdered, PeerHarness::bytesOf("Hello.")), core::ContractError);
-    EXPECT_THROW(peers[0].send(peers[1].getLocalPlayer(), Peer::Channel::ReliableOrdered, PeerHarness::bytesOf("Hello.")), core::ContractError);
+    EXPECT_EQ(test::ContractFailure::codeOf([&] { peers[1].send(peers[0].getLocalPlayer(), Peer::Channel::ReliableOrdered, PeerHarness::bytesOf("Hello.")); }), "notFound");
+    EXPECT_EQ(test::ContractFailure::codeOf([&] { peers[0].send(peers[1].getLocalPlayer(), Peer::Channel::ReliableOrdered, PeerHarness::bytesOf("Hello.")); }), "notFound");
 }
 
 TEST_P(PeerContractTest, TellsTheOthersThatAReleasedPeerLeft) {

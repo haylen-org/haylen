@@ -6,6 +6,7 @@
 #include <string_view>
 #include <utility>
 
+#include "haylen/lua/CodedError.hpp"
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Userdata.hpp"
@@ -112,11 +113,7 @@ bool Cancellation::isFailure(lua_State* L, int index) {
 }
 
 void Cancellation::pushFailure(lua_State* L, std::string_view message) {
-    lua_createtable(L, 0, 2);
-    Stack::push(L, message);
-    lua_setfield(L, -2, "message");
-    lua_pushliteral(L, "cancelled");
-    lua_setfield(L, -2, "code");
+    CodedError::push(L, "cancelled", message, {});
 }
 
 } // namespace haylen::lua

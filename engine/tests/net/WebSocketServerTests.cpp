@@ -96,7 +96,7 @@ class WebSocketServerTest : public ::testing::Test {
             seen.messages.push_back((binary ? "binary " : "text ") + std::string(data));
         });
         // clang-format on
-        socket.failed.connect([&seen](std::string_view message) { seen.failure = message; });
+        socket.failed.connect([&seen](const Failure& reason) { seen.failure = reason.message; });
         socket.closed.connect([&seen](int code, std::string_view) { seen.closedCode = code; });
     }
 

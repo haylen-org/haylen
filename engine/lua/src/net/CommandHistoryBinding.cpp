@@ -10,6 +10,7 @@
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Userdata.hpp"
+#include "net/Failures.hpp"
 
 namespace haylen::lua::net {
 
@@ -81,14 +82,14 @@ int CommandHistoryBinding::getPlayers(lua_State* L) {
 
 void CommandHistoryBinding::addFunctions(lua_State* L) {
     const auto functions = std::to_array<luaL_Reg>({
-        {"newCommandHistory", &lua::Binding::native<&newCommandHistory>},
+        {"newCommandHistory", &lua::Binding::native<&Failures::coded<&newCommandHistory>>},
         {nullptr, nullptr},
     });
     luaL_setfuncs(L, functions.data(), 0);
 }
 
 void CommandHistoryBinding::install(lua_State* L) {
-    lua::ClassBuilder<haylen::net::CommandHistory>(L).function("add", &lua::Binding::native<&add>).function("get", &lua::Binding::native<&get>).function("takeMismatch", &lua::Binding::native<&takeMismatch>).property("unconfirmedStep", &lua::Binding::native<&getUnconfirmedStep>).property("firstStep", &lua::Binding::native<&getFirstStep>).property("players", &lua::Binding::native<&getPlayers>).install();
+    lua::ClassBuilder<haylen::net::CommandHistory>(L).function("add", &lua::Binding::native<&Failures::coded<&add>>).function("get", &lua::Binding::native<&Failures::coded<&get>>).function("takeMismatch", &lua::Binding::native<&Failures::coded<&takeMismatch>>).property("unconfirmedStep", &lua::Binding::native<&Failures::coded<&getUnconfirmedStep>>).property("firstStep", &lua::Binding::native<&Failures::coded<&getFirstStep>>).property("players", &lua::Binding::native<&Failures::coded<&getPlayers>>).install();
 }
 
 } // namespace haylen::lua::net

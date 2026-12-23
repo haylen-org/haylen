@@ -201,7 +201,7 @@ function LocalWebSocket:timeout()
     local _, failed = self:nextEvent(inbox, 'connected')
     local closed = self:nextEvent(inbox, 'closed')
     local elapsed = datetime.now():millis() - started
-    local message = failed and failed.event == 'error' and failed[1]
+    local message = failed and failed.event == 'error' and failed[1].message
     local expected = message and message:find('did not open within 0.5 seconds', 1, true) ~= nil
     self:check('timeout', name, expected and closed ~= nil and closed[1] == 1006 and elapsed >= 450, string.format('After %d ms the socket reported "%s" and closed with %s.', elapsed, tostring(message or LocalWebSocket.describe(failed)), tostring(closed and closed[1])))
 end
@@ -215,7 +215,7 @@ function LocalWebSocket:refused()
     local opened, inbox = self:open(url)
     local open <close> = ModuleTest.closing(opened)
     local _, failed = self:nextEvent(inbox, 'connected')
-    local message = failed and failed.event == 'error' and failed[1]
+    local message = failed and failed.event == 'error' and failed[1].message
     self:check('refused', name, message and message:find('refused', 1, true) ~= nil, string.format('After %d ms the socket reported "%s".', datetime.now():millis() - started, tostring(message or LocalWebSocket.describe(failed))))
 end
 

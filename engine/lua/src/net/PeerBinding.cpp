@@ -17,8 +17,10 @@
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "haylen/lua/VariantConverter.hpp"
+#include "haylen/net/Failure.hpp"
 #include "haylen/net/NetPlugin.hpp"
 #include "net/ConnectTokenBinding.hpp"
+#include "net/Failures.hpp"
 
 namespace haylen::lua::net {
 
@@ -126,7 +128,7 @@ int PeerBinding::receiveSession(lua_State* L) {
     std::vector<Notice> notices;
     // clang-format off
     session.receive([&notices](const haylen::net::WebRtcSession::Event& event) {
-        notices.push_back(Notice{.kind = event.kind, .player = event.player, .text = std::string(event.text)});
+        notices.push_back(Notice{.kind = event.kind, .player = event.player, .text = std::string(event.text), .code = event.code});
     });
     // clang-format on
 
@@ -139,6 +141,11 @@ int PeerBinding::receiveSession(lua_State* L) {
         lua_setfield(L, -2, "player");
         lua::Stack::push(L, std::string_view(notices[index].text));
         lua_setfield(L, -2, "text");
+        if (notices[index].kind == decltype(notices[index].kind)::Failed) {
+            lua::Stack::push(L, notices[index].code);
+            lua_setfield(L, -2, "code");
+        }
+
         lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
     }
 
@@ -172,7 +179,7 @@ template <typename Session> int PeerBinding::receiveNotices(lua_State* L) {
     std::vector<Notice> notices;
     // clang-format off
     session.receive([&notices](const typename Session::Event& event) {
-        notices.push_back(Notice{.kind = event.kind, .text = std::string(event.text)});
+        notices.push_back(Notice{.kind = event.kind, .text = std::string(event.text), .code = event.code});
     });
     // clang-format on
 
@@ -183,6 +190,11 @@ template <typename Session> int PeerBinding::receiveNotices(lua_State* L) {
         lua_setfield(L, -2, "kind");
         lua::Stack::push(L, std::string_view(notices[index].text));
         lua_setfield(L, -2, "text");
+        if (notices[index].kind == decltype(notices[index].kind)::Failed) {
+            lua::Stack::push(L, notices[index].code);
+            lua_setfield(L, -2, "code");
+        }
+
         lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
     }
 
@@ -302,7 +314,7 @@ int PeerBinding::getUdpPort(lua_State* L) {
 haylen::net::Peer& PeerBinding::checkOpen(lua_State* L) {
     haylen::net::Peer& peer = lua::Userdata::check<haylen::net::Peer>(L, 1);
     if (!peer.getClient().isPresent()) {
-        throw std::invalid_argument("The peer is closed.");
+        throw haylen::net::Failure::makeError(haylen::net::Failure::Code::NotOpen, "The peer is closed.");
     }
 
     return peer;
@@ -404,27 +416,27 @@ int PeerBinding::close(lua_State* L) {
 
 void PeerBinding::addFunctions(lua_State* L) {
     const auto functions = std::to_array<luaL_Reg>({
-        {"newPeer", &lua::Binding::native<&newPeer>},
-        {"newLocalNetwork", &lua::Binding::native<&newLocalNetwork>},
-        {"newWebRtcSession", &lua::Binding::native<&newWebRtcSession>},
-        {"newWebTransportSession", &lua::Binding::native<&newWebTransportSession>},
-        {"newWebSocketServer", &lua::Binding::native<&newWebSocketServer>},
-        {"newWebTransportServer", &lua::Binding::native<&newWebTransportServer>},
-        {"newUdpSession", &lua::Binding::native<&newUdpSession>},
-        {"sessionKeys", &lua::Binding::native<&sessionKeys>},
+        {"newPeer", &lua::Binding::native<&Failures::coded<&newPeer>>},
+        {"newLocalNetwork", &lua::Binding::native<&Failures::coded<&newLocalNetwork>>},
+        {"newWebRtcSession", &lua::Binding::native<&Failures::coded<&newWebRtcSession>>},
+        {"newWebTransportSession", &lua::Binding::native<&Failures::coded<&newWebTransportSession>>},
+        {"newWebSocketServer", &lua::Binding::native<&Failures::coded<&newWebSocketServer>>},
+        {"newWebTransportServer", &lua::Binding::native<&Failures::coded<&newWebTransportServer>>},
+        {"newUdpSession", &lua::Binding::native<&Failures::coded<&newUdpSession>>},
+        {"sessionKeys", &lua::Binding::native<&Failures::coded<&sessionKeys>>},
         {nullptr, nullptr},
     });
     luaL_setfuncs(L, functions.data(), 0);
 }
 
 void PeerBinding::install(lua_State* L) {
-    lua::ClassBuilder<haylen::net::LocalNetwork>(L).function("addPeer", &lua::Binding::native<&addPeer>).function("advance", &lua::Binding::native<&advance>).property("time", &lua::Binding::native<&getTime>).install();
-    lua::ClassBuilder<haylen::net::WebRtcSession>(L).function("addPeer", &lua::Binding::native<&addSessionPeer>).function("connect", &lua::Binding::native<&connect>).function("signal", &lua::Binding::native<&signal>).function("receive", &lua::Binding::native<&receiveSession>).install();
-    lua::ClassBuilder<haylen::net::WebTransportSession>(L).function("addPeer", &lua::Binding::native<&addTransportPeer>).function("receive", &lua::Binding::native<&receiveNotices<haylen::net::WebTransportSession>>).install();
-    lua::ClassBuilder<haylen::net::WebSocketServer>(L).function("addPeer", &lua::Binding::native<&addServerPeer<haylen::net::WebSocketServer>>).property("port", &lua::Binding::native<&getPort<haylen::net::WebSocketServer>>).install();
-    lua::ClassBuilder<haylen::net::WebTransportServer>(L).function("addPeer", &lua::Binding::native<&addServerPeer<haylen::net::WebTransportServer>>).function("receive", &lua::Binding::native<&receiveNotices<haylen::net::WebTransportServer>>).property("port", &lua::Binding::native<&getPort<haylen::net::WebTransportServer>>).property("certificateHash", &lua::Binding::native<&getCertificateHash>).install();
-    lua::ClassBuilder<haylen::net::UdpSession>(L).function("addPeer", &lua::Binding::native<&addUdpPeer>).function("receive", &lua::Binding::native<&receiveNotices<haylen::net::UdpSession>>).function("tokenData", &lua::Binding::native<&tokenData>).property("port", &lua::Binding::native<&getUdpPort>).install();
-    lua::ClassBuilder<haylen::net::Peer>(L).function("maxMessageSize", &lua::Binding::native<&maxMessageSize>).function("send", &lua::Binding::native<&send>).function("receive", &lua::Binding::native<&receive>).function("stats", &lua::Binding::native<&stats>).function("disconnect", &lua::Binding::native<&disconnect>).function("close", &lua::Binding::native<&close>).property("localPlayer", &lua::Binding::native<&getLocalPlayer>).property("role", &lua::Binding::native<&getRole>).install();
+    lua::ClassBuilder<haylen::net::LocalNetwork>(L).function("addPeer", &lua::Binding::native<&Failures::coded<&addPeer>>).function("advance", &lua::Binding::native<&Failures::coded<&advance>>).property("time", &lua::Binding::native<&Failures::coded<&getTime>>).install();
+    lua::ClassBuilder<haylen::net::WebRtcSession>(L).function("addPeer", &lua::Binding::native<&Failures::coded<&addSessionPeer>>).function("connect", &lua::Binding::native<&Failures::coded<&connect>>).function("signal", &lua::Binding::native<&Failures::coded<&signal>>).function("receive", &lua::Binding::native<&Failures::coded<&receiveSession>>).install();
+    lua::ClassBuilder<haylen::net::WebTransportSession>(L).function("addPeer", &lua::Binding::native<&Failures::coded<&addTransportPeer>>).function("receive", &lua::Binding::native<&Failures::coded<&receiveNotices<haylen::net::WebTransportSession>>>).install();
+    lua::ClassBuilder<haylen::net::WebSocketServer>(L).function("addPeer", &lua::Binding::native<&Failures::coded<&addServerPeer<haylen::net::WebSocketServer>>>).property("port", &lua::Binding::native<&Failures::coded<&getPort<haylen::net::WebSocketServer>>>).install();
+    lua::ClassBuilder<haylen::net::WebTransportServer>(L).function("addPeer", &lua::Binding::native<&Failures::coded<&addServerPeer<haylen::net::WebTransportServer>>>).function("receive", &lua::Binding::native<&Failures::coded<&receiveNotices<haylen::net::WebTransportServer>>>).property("port", &lua::Binding::native<&Failures::coded<&getPort<haylen::net::WebTransportServer>>>).property("certificateHash", &lua::Binding::native<&Failures::coded<&getCertificateHash>>).install();
+    lua::ClassBuilder<haylen::net::UdpSession>(L).function("addPeer", &lua::Binding::native<&Failures::coded<&addUdpPeer>>).function("receive", &lua::Binding::native<&Failures::coded<&receiveNotices<haylen::net::UdpSession>>>).function("tokenData", &lua::Binding::native<&Failures::coded<&tokenData>>).property("port", &lua::Binding::native<&Failures::coded<&getUdpPort>>).install();
+    lua::ClassBuilder<haylen::net::Peer>(L).function("maxMessageSize", &lua::Binding::native<&Failures::coded<&maxMessageSize>>).function("send", &lua::Binding::native<&Failures::coded<&send>>).function("receive", &lua::Binding::native<&Failures::coded<&receive>>).function("stats", &lua::Binding::native<&Failures::coded<&stats>>).function("disconnect", &lua::Binding::native<&Failures::coded<&disconnect>>).function("close", &lua::Binding::native<&Failures::coded<&close>>).property("localPlayer", &lua::Binding::native<&Failures::coded<&getLocalPlayer>>).property("role", &lua::Binding::native<&Failures::coded<&getRole>>).install();
 }
 
 } // namespace haylen::lua::net

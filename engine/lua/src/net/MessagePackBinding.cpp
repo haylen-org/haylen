@@ -30,6 +30,7 @@
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Userdata.hpp"
+#include "net/Failures.hpp"
 #include "net/MessagePackExtensions.hpp"
 
 namespace haylen::lua::net {
@@ -89,7 +90,7 @@ int MessagePackBinding::decodeAsync(lua_State* L, int codec, int bytes) {
         return true;
     }, [main, promise, copy, held, options](haylen::core::JobSystem::Result<bool> result) {
         if (!result.isOk()) {
-            promise.reject(std::move(result.error));
+            promise.reject(lua::Promise::Failure{.code = "invalid", .message = std::move(result.error)});
             return;
         }
 
@@ -112,7 +113,7 @@ int MessagePackBinding::decodeAsync(lua_State* L, int codec, int bytes) {
                 lua_settop(state, top);
             });
         } catch (const std::exception& exception) {
-            promise.reject(exception.what());
+            promise.reject(lua::Promise::Failure{.code = "invalid", .message = exception.what()});
             return;
         }
 
@@ -212,19 +213,19 @@ int MessagePackBinding::timestampToString(lua_State* L) {
 
 void MessagePackBinding::addFunctions(lua_State* L) {
     const auto functions = std::to_array<luaL_Reg>({
-        {"encodeMessagePack", &lua::Binding::native<&encodeMessagePack>},
-        {"decodeMessagePack", &lua::Binding::native<&decodeMessagePack>},
-        {"decodeMessagePackAsync", &lua::Binding::native<&decodeMessagePackAsync>},
-        {"newMessagePack", &lua::Binding::native<&newMessagePack>},
-        {"messagePackTimestamp", &lua::Binding::native<&messagePackTimestamp>},
+        {"encodeMessagePack", &lua::Binding::native<&Failures::coded<&encodeMessagePack>>},
+        {"decodeMessagePack", &lua::Binding::native<&Failures::coded<&decodeMessagePack>>},
+        {"decodeMessagePackAsync", &lua::Binding::native<&Failures::coded<&decodeMessagePackAsync>>},
+        {"newMessagePack", &lua::Binding::native<&Failures::coded<&newMessagePack>>},
+        {"messagePackTimestamp", &lua::Binding::native<&Failures::coded<&messagePackTimestamp>>},
         {nullptr, nullptr},
     });
     luaL_setfuncs(L, functions.data(), 0);
 }
 
 void MessagePackBinding::install(lua_State* L) {
-    lua::ClassBuilder<MessagePackExtensions>(L).function("encode", &lua::Binding::native<&codecEncode>).function("decode", &lua::Binding::native<&codecDecode>).function("decodeAsync", &lua::Binding::native<&codecDecodeAsync>).install();
-    lua::ClassBuilder<haylen::core::MessagePackTimestamp>(L).property("seconds", &lua::Binding::native<&getSeconds>).property("nanoseconds", &lua::Binding::native<&getNanoseconds>).meta("__eq", &lua::Binding::native<&timestampEqual>).meta("__lt", &lua::Binding::native<&timestampLess>).meta("__le", &lua::Binding::native<&timestampLessOrEqual>).meta("__tostring", &lua::Binding::native<&timestampToString>).install();
+    lua::ClassBuilder<MessagePackExtensions>(L).function("encode", &lua::Binding::native<&Failures::coded<&codecEncode>>).function("decode", &lua::Binding::native<&Failures::coded<&codecDecode>>).function("decodeAsync", &lua::Binding::native<&Failures::coded<&codecDecodeAsync>>).install();
+    lua::ClassBuilder<haylen::core::MessagePackTimestamp>(L).property("seconds", &lua::Binding::native<&Failures::coded<&getSeconds>>).property("nanoseconds", &lua::Binding::native<&Failures::coded<&getNanoseconds>>).meta("__eq", &lua::Binding::native<&timestampEqual>).meta("__lt", &lua::Binding::native<&timestampLess>).meta("__le", &lua::Binding::native<&timestampLessOrEqual>).meta("__tostring", &lua::Binding::native<&timestampToString>).install();
 }
 
 } // namespace haylen::lua::net

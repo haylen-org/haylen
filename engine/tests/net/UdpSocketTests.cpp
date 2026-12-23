@@ -15,6 +15,7 @@
 
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/net/UdpSocket.hpp"
+#include "support/ContractFailure.hpp"
 
 namespace haylen::net {
 
@@ -94,7 +95,7 @@ TEST_F(UdpSocketTest, CarriesDatagramsBothWaysWithTheirSender) {
     record(second, secondSeen);
     EXPECT_EQ(first.getState(), UdpSocket::State::Binding);
     EXPECT_EQ(first.getPort(), 0);
-    EXPECT_THROW(first.send("127.0.0.1", 9, bytesOf("early")), std::logic_error);
+    EXPECT_EQ(test::ContractFailure::codeOf([&] { first.send("127.0.0.1", 9, bytesOf("early")); }), "notOpen");
 
     ASSERT_TRUE(pumpUntil({&first, &second}, [&] { return first.getState() == UdpSocket::State::Open && second.getState() == UdpSocket::State::Open; }));
     EXPECT_GT(first.getPort(), 0);
@@ -207,7 +208,7 @@ TEST_F(UdpSocketTest, RefusesWhatUdpCannotCarry) {
     UdpSocket socket(jobs, {.host = "127.0.0.1"});
     ASSERT_TRUE(pumpUntil({&socket}, [&] { return socket.getState() == UdpSocket::State::Open; }));
     const std::vector<std::uint8_t> tooLarge(UdpSocket::kMaxDatagramSize + 1, 0);
-    EXPECT_THROW(socket.send("127.0.0.1", socket.getPort(), tooLarge), std::invalid_argument);
+    EXPECT_EQ(test::ContractFailure::codeOf([&] { socket.send("127.0.0.1", socket.getPort(), tooLarge); }), "tooLarge");
     EXPECT_THROW(socket.send("127.0.0.1", 0, bytesOf("x")), std::invalid_argument);
     EXPECT_THROW(socket.send("", socket.getPort(), bytesOf("x")), std::invalid_argument);
 }

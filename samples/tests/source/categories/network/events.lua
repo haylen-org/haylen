@@ -29,8 +29,8 @@ Events.sentences = {
     ['socket message'] = function(data, binary)
         return binary and string.format('A binary message of %s arrived.', readout.bytes(#data)) or string.format('The text "%s" arrived.', data)
     end,
-    ['socket error'] = function(message)
-        return message
+    ['socket error'] = function(failure)
+        return string.format('The code "%s" with the message "%s".', failure.code, failure.message)
     end,
     ['socket disconnect'] = function(code, reason)
         return string.format('The connection ended with the code %d%s.', code, Events.reason(reason))

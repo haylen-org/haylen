@@ -83,9 +83,9 @@ TEST_F(NetTest, ModuleReloadsEndTheListenersOfTheirTopLevel) {
 TEST_F(NetTest, ReportsFailedConnectionsWithTheirAddress) {
     const std::string url = refusedUrl();
     test::LuaFixture fixture;
-    fixture.runLua("local socket = require('haylen.net').connectWebSocket('" + url + "') socket:on('error', function(message) failure = socket.url .. ' ' .. tostring(#message > 0) end)");
+    fixture.runLua("local socket = require('haylen.net').connectWebSocket('" + url + "') socket:on('error', function(reason) failure = socket.url .. ' ' .. reason.code .. ' ' .. tostring(#reason.message > 0) end)");
     ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return tostring(failure)") != "nil"; }));
-    EXPECT_EQ(fixture.lua("return failure"), url + " true");
+    EXPECT_EQ(fixture.lua("return failure"), url + " failed true");
 }
 
 TEST_F(NetTest, FailuresEndWithWhatTheProjectLacksForTheNetwork) {
@@ -94,11 +94,37 @@ TEST_F(NetTest, FailuresEndWithWhatTheProjectLacksForTheNetwork) {
     test::LuaFixture fixture;
     fixture.device().setNetworkRequirement(requirement);
     fixture.restart();
-    fixture.runLua("require('haylen.net').connectWebSocket('" + url + "'):on('error', function(message) failure = message end)");
+    fixture.runLua("require('haylen.net').connectWebSocket('" + url + "'):on('error', function(reason) failure = reason.message end)");
     ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return tostring(failure)") != "nil"; }));
     const std::string failure = fixture.lua("return failure");
     EXPECT_TRUE(failure.ends_with(". " + requirement)) << failure;
     EXPECT_GT(failure.size(), requirement.size() + 2);
+}
+
+TEST_F(NetTest, TellsTheCodeOfEveryRefusedCall) {
+    const EchoServer server;
+    test::LuaFixture fixture;
+    // clang-format off
+    fixture.runLua(R"(
+        net = require('haylen.net')
+        socket = net.connectWebSocket(')" + server.getUrl() + R"(')
+        function codeOf(call, ...)
+            local done, failure = pcall(call, ...)
+            return done and 'done' or type(failure) == 'table' and failure.code .. (tostring(failure) == failure.message and '' or ' without its message') or failure
+        end
+    )");
+    // clang-format on
+
+    EXPECT_EQ(fixture.lua("return codeOf(socket.send, socket, 'early')"), "notOpen");
+    EXPECT_EQ(fixture.lua("return codeOf(socket.on, socket, 'data', print)"), "invalid");
+    EXPECT_EQ(fixture.lua("return codeOf(net.connectWebSocket, 'ftp://nowhere')"), "invalid");
+    EXPECT_EQ(fixture.lua("return codeOf(net.connectWebSocket, socket.url, {protocol = 'x'})"), "invalid");
+    ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return socket.state") == "open"; }));
+    EXPECT_EQ(fixture.lua("return codeOf(socket.ping, socket, ('x'):rep(126))"), "tooLarge");
+    EXPECT_EQ(fixture.lua("return codeOf(socket.close, socket, 1000, ('x'):rep(124))"), "tooLarge");
+    EXPECT_EQ(fixture.lua("return codeOf(socket.close, socket, 1)"), "invalid");
+    EXPECT_NE(fixture.lua("return codeOf(net.connectWebSocket)").find("bad argument #1"), std::string::npos) << "An argument of another type stays an error of Lua.";
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
 TEST_F(NetTest, EndsListenersWithTheirOwner) {
@@ -153,20 +179,20 @@ TEST_F(NetTest, KeepsListenersAwayFromEndedAndOversizedConnections) {
         local dropped = net.connectWebSocket(')" + server.getUrl() + R"(')
         dropped:on('connected', function() dropped:send('bye') end)
         dropped:on('disconnected', function()
-            local sent, message = pcall(dropped.send, dropped, 'late')
-            log[#log + 1] = 'disconnect ' .. dropped.state .. ' ' .. tostring(sent) .. ' ' .. tostring(message:find('is not open') ~= nil)
+            local sent, failure = pcall(dropped.send, dropped, 'late')
+            log[#log + 1] = 'disconnect ' .. dropped.state .. ' ' .. tostring(sent) .. ' ' .. failure.code .. ' ' .. tostring(failure.message:find('is not open') ~= nil)
             dropped:close()
         end)
         dropped:on('closed', function(code) log[#log + 1] = 'dropped close ' .. code end)
 
         local limited = net.connectWebSocket(')" + server.getUrl() + R"(', {maxMessageSize = 4})
         limited:on('connected', function() limited:send('hello') end)
-        limited:on('error', function(message) log[#log + 1] = 'limited error ' .. tostring(message:find('maximum of 4 bytes') ~= nil) end)
+        limited:on('error', function(reason) log[#log + 1] = 'limited error ' .. reason.code .. ' ' .. tostring(reason.message:find('maximum of 4 bytes') ~= nil) end)
         limited:on('closed', function(code) log[#log + 1] = 'limited close ' .. code end)
     )");
     // clang-format on
     ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return #log") == "4"; }));
-    EXPECT_EQ(fixture.lua("table.sort(log) return table.concat(log, ', ')"), "disconnect closed false true, dropped close 4001, limited close 1009, limited error true");
+    EXPECT_EQ(fixture.lua("table.sort(log) return table.concat(log, ', ')"), "disconnect closed false notOpen true, dropped close 4001, limited close 1009, limited error tooLarge true");
     EXPECT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
 }
 
