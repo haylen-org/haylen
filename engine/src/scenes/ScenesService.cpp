@@ -1,8 +1,10 @@
 #include "scenes/ScenesService.hpp"
 
 #include <cmath>
+#include <cstddef>
 #include <format>
 #include <initializer_list>
+#include <iterator>
 #include <memory>
 #include <optional>
 #include <stdexcept>
@@ -115,7 +117,7 @@ SceneClient ScenesService::getScene(std::uint32_t index) {
         return {};
     }
 
-    const std::shared_ptr<core::Scene>& scene = *(stack.begin() + index);
+    const std::shared_ptr<core::Scene>& scene = *std::next(stack.begin(), static_cast<std::ptrdiff_t>(index));
     return SceneObject::lend(scene, lentScenes);
 }
 
