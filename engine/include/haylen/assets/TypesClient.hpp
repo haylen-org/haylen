@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `22daa4ff548d123818d4b3633150a5ecee53ea1a37685cda48b400ff4ff42669`.
+// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `5e5b7fe2d514ab4561d2ed41313c5415adac98c676608bcbeafed7bb4df6efa1`.
 #pragma once
 
 #include <cstdint>
@@ -13,7 +13,7 @@
 
 namespace haylen::assets {
 
-// The client of the service `haylen.assets.Types`, which calls the table of its provider. The asset types of the engine, which every load finds by its name or by the extension of its file, whose one registry holds the types of the engine, such as `texture` and `sound`, and the types that plugins add here under names that start with their ids, such as `sofa.hrtfSet`, so the types of plugins load through the delivery of the content, the cache, the dependencies and the reloads of development as the types of the engine do.
+// The client of the service `haylen.assets.Types`, which calls the table of its provider. The asset types of the engine, which every load finds by its name or by the extension of its file, whose one registry holds the types of the engine, such as `texture` and `sound`, and the types that plugins add here under names that start with their ids, such as `audio-sofa.hrtfSet`, so the types of plugins load through the delivery of the content, the cache, the dependencies and the reloads of development as the types of the engine do.
 class TypesClient final {
   public:
     static constexpr std::string_view kName = "haylen.assets.Types";

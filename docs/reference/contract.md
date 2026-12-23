@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 252 of the contract.
+The engine follows version 253 of the contract.
 
 ## The context ai
 
@@ -426,7 +426,7 @@ What the type is.
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `name` | `string` | The name of the type, the id of its plugin, a dot and a name in `camelCase` with the dimension of the context of its value, such as `sofa.hrtfSet`. |
+| `name` | `string` | The name of the type, the id of its plugin, a dot and a name in `camelCase` with the dimension of the context of its value, such as `audio-sofa.hrtfSet`. |
 | `reloads` | `bool` | Whether its assets update in place from a changed file through `Asset.reload`, while the assets of a type that does not leave the cache, so the next load reads the file again. |
 
 #### The struct `Type.Extension` of assets
@@ -479,7 +479,7 @@ What one load of an asset asks for.
 
 ### `haylen.assets.Types`
 
-A registry service. The asset types of the engine, which every load finds by its name or by the extension of its file, whose one registry holds the types of the engine, such as `texture` and `sound`, and the types that plugins add here under names that start with their ids, such as `sofa.hrtfSet`, so the types of plugins load through the delivery of the content, the cache, the dependencies and the reloads of development as the types of the engine do. The C++ layer calls it through `assets::TypesClient` and implements it through `assets::TypesProvider`.
+A registry service. The asset types of the engine, which every load finds by its name or by the extension of its file, whose one registry holds the types of the engine, such as `texture` and `sound`, and the types that plugins add here under names that start with their ids, such as `audio-sofa.hrtfSet`, so the types of plugins load through the delivery of the content, the cache, the dependencies and the reloads of development as the types of the engine do. The C++ layer calls it through `assets::TypesClient` and implements it through `assets::TypesProvider`.
 
 In Lua: Asset types decode their files on the threads of the workers, where Lua never runs, and scripts add asset types of their own with `assets.addType`.
 
@@ -10264,7 +10264,7 @@ A call of an app to the native part of a plugin.
 | Field | Type | Description |
 | --- | --- | --- |
 | `id` | `u64` | The id of the call, which its answer names. |
-| `method` | `string` | The method, such as `camera.scan`. |
+| `method` | `string` | The method, such as `device-camera.scan`. |
 | `params` | `string` | The parameters as JSON text. |
 | `buffers` | `list<bytes>` | The byte buffers that the parameters refer to, which stay valid until the call returns. |
 | `views` | `list<view>` | The data views that the parameters refer to, which stay valid until the call returns, so a part that keeps one takes its own reference. |
@@ -10329,7 +10329,7 @@ An event of a plugin for the app.
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `name` | `string` | The name of the event, such as `camera.frame`. |
+| `name` | `string` | The name of the event, such as `device-camera.frame`. |
 | `payload` | `string` | The payload as JSON text. |
 | `buffers` | `list<bytes>` | The byte buffers that the JSON refers to. |
 | `retain` | `bool` | Whether the event waits for the first listener of its name. |

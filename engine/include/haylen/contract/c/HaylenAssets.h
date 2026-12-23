@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `3efc09dbb1579792cff49e142eb84ec9808f7a5d419b9d3c3d3f3ab4929694bc`.
+// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `7e7e93a5206aed87b7cfb9d00af3678123d2004e00d8f7da26a7126518207940`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -98,7 +98,7 @@ typedef struct HaylenAssetsAssetTable {
 // The qualified name by which plugins provide and require the service whose table is `HaylenAssetsTypesTable`.
 static const char HAYLEN_ASSETS_TYPES_SERVICE[] = "haylen.assets.Types";
 
-// The asset types of the engine, which every load finds by its name or by the extension of its file, whose one registry holds the types of the engine, such as `texture` and `sound`, and the types that plugins add here under names that start with their ids, such as `sofa.hrtfSet`, so the types of plugins load through the delivery of the content, the cache, the dependencies and the reloads of development as the types of the engine do.
+// The asset types of the engine, which every load finds by its name or by the extension of its file, whose one registry holds the types of the engine, such as `texture` and `sound`, and the types that plugins add here under names that start with their ids, such as `audio-sofa.hrtfSet`, so the types of plugins load through the delivery of the content, the cache, the dependencies and the reloads of development as the types of the engine do.
 typedef struct HaylenAssetsTypesTable {
     // Adds an asset type until its owner ends or it is removed, failing with `invalid` for a name without the id of a plugin in front, a name that another type has, an extension without its dot and an option that every load keeps for itself.
     HaylenResult (*add)(void* self, HaylenObject type, HaylenOwner owner, HaylenHandle* result, HaylenError* error);

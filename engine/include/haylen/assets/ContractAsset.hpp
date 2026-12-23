@@ -7,7 +7,7 @@
 
 namespace haylen::assets {
 
-// An asset of a type that a plugin adds through `haylen.assets.Types`, which every load of such a type hands out as `std::shared_ptr<ContractAsset>`, such as `manager.load<std::shared_ptr<assets::ContractAsset>>("sofa.hrtfSet", "voices/head.sofa")`. It lets the asset of the plugin go once nothing holds it, on whatever thread its last holder lets go.
+// An asset of a type that a plugin adds through `haylen.assets.Types`, which every load of such a type hands out as `std::shared_ptr<ContractAsset>`, such as `manager.load<std::shared_ptr<assets::ContractAsset>>("audio-sofa.hrtfSet", "voices/head.sofa")`. It lets the asset of the plugin go once nothing holds it, on whatever thread its last holder lets go.
 class ContractAsset final {
   public:
     ContractAsset(AssetClient asset, std::string assetType, std::string assetPath) noexcept;

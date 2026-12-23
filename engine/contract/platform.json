@@ -2645,7 +2645,7 @@
           "documentation": "A call of an app to the native part of a plugin.",
           "fields": [
             {"name": "id", "type": "u64", "documentation": "The id of the call, which its answer names."},
-            {"name": "method", "type": "string", "documentation": "The method, such as `camera.scan`."},
+            {"name": "method", "type": "string", "documentation": "The method, such as `device-camera.scan`."},
             {"name": "params", "type": "string", "documentation": "The parameters as JSON text."},
             {"name": "buffers", "type": "list<bytes>", "documentation": "The byte buffers that the parameters refer to, which stay valid until the call returns."},
             {"name": "views", "type": "list<view>", "documentation": "The data views that the parameters refer to, which stay valid until the call returns, so a part that keeps one takes its own reference."}
@@ -2763,7 +2763,7 @@
           "name": "Event",
           "documentation": "An event of a plugin for the app.",
           "fields": [
-            {"name": "name", "type": "string", "documentation": "The name of the event, such as `camera.frame`."},
+            {"name": "name", "type": "string", "documentation": "The name of the event, such as `device-camera.frame`."},
             {"name": "payload", "type": "string", "documentation": "The payload as JSON text."},
             {"name": "buffers", "type": "list<bytes>", "documentation": "The byte buffers that the JSON refers to."},
             {"name": "retain", "type": "bool", "documentation": "Whether the event waits for the first listener of its name."},
@@ -2854,7 +2854,7 @@
           "thread": "frame",
           "errors": ["invalid", "stale"],
           "parameters": [
-            {"name": "method", "type": "string", "documentation": "The method, such as `camera.scan`."},
+            {"name": "method", "type": "string", "documentation": "The method, such as `device-camera.scan`."},
             {"name": "handler", "type": "object<BridgeHandler>", "documentation": "The handler."},
             {"name": "owner", "type": "owner", "documentation": "The owner of the handler, or 0 for a handler that stays until it is removed."}
           ],
@@ -2875,7 +2875,7 @@
           "thread": "frame",
           "errors": [],
           "parameters": [
-            {"name": "method", "type": "string", "documentation": "The method, such as `camera.scan`."}
+            {"name": "method", "type": "string", "documentation": "The method, such as `device-camera.scan`."}
           ],
           "returns": {"type": "object<BridgeHandler>", "documentation": "The handler, which stays valid while it is added and which the caller uses during the call alone."}
         }

@@ -18,7 +18,7 @@ ContractType::ContractType(TypeClient type) : client(type) {
     name = std::string(description.name);
     reloads = description.reloads;
     if (!isTypeName(name)) {
-        throw std::invalid_argument("The asset type \"" + name + "\" of a plugin needs a name that starts with the id of its plugin and a dot, followed by a name in \"camelCase\", such as \"sofa.hrtfSet\".");
+        throw std::invalid_argument("The asset type \"" + name + "\" of a plugin needs a name that starts with the id of its plugin and a dot, followed by a name in \"camelCase\", such as \"audio-sofa.hrtfSet\".");
     }
 
     client.listExtensions(HaylenSink{.write = &ContractType::collectExtension, .user = &extensions});
