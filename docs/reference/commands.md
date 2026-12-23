@@ -337,11 +337,11 @@ Lists the plugins of an app in a table with their versions, the platforms they s
 
 ```text
 Plugins  2
-  Plugin  Version  Platforms            Source          State
-  camera  1.2.0    apple, android, web  plugins/camera  ● Ready
-  stray   1.0.0    fake                 plugins/stray   ○ Not listed
+  Plugin         Version  Platforms            Source                 State
+  device-camera  1.2.0    apple, android, web  plugins/device-camera  ● Ready
+  stray          1.0.0    fake                 plugins/stray          ○ Not listed
 
-Secrets of "camera"  1
+Secrets of "device-camera"  1
   ● The variable "CAMERA_KEY" of "key" is set.
 ```
 

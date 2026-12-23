@@ -361,7 +361,7 @@ scene.push({
     enter = function(self)
         async.spawn(function()
             -- The native part answers with the PNG of a photo as bytes.
-            local photo = bridge.callAsync('camera.takePhoto', {width = 640, height = 480}):await()
+            local photo = bridge.callAsync('device-camera.takePhoto', {width = 640, height = 480}):await()
             if photo then
                 self.texture = graphics.newTexture(photo.png, {filter = 'linear'})
             end

@@ -83,9 +83,9 @@ return plugin
 ```sh
 haylen plugin add ~/plugins/ads ~/apps/my-game
 haylen plugin add https://example.com/plugins/ads.git --ref 1.2.0 ~/apps/my-game
-haylen plugin add https://example.com/plugins.git --ref main --path share --reference ~/apps/my-game
-haylen plugin add ~/plugins/camera --reference ~/apps/my-game
-haylen plugin update share ~/apps/my-game
+haylen plugin add https://example.com/plugins.git --ref main --path share-sheet --reference ~/apps/my-game
+haylen plugin add ~/plugins/device-camera --reference ~/apps/my-game
+haylen plugin update share-sheet ~/apps/my-game
 haylen plugin list ~/apps/my-game
 haylen plugin remove ads ~/apps/my-game
 haylen project inspect ~/apps/my-game --target ios-simulator
@@ -93,7 +93,7 @@ haylen project inspect ~/apps/my-game --target ios-simulator
 
 | Command | What it does |
 | --- | --- |
-| `plugin add <folder\|repository\|archive> [app] [--ref] [--path] [--reference]` | Copies a plugin into `plugins/<id>/` of the app, replacing an earlier copy, without its git history and build outputs. The source is a plugin folder, a git repository at the branch, tag or commit that `--ref` names, its default branch otherwise, or a zip archive, an `https` address or a path whose name ends in `.zip`. The plugin lies at the root of the repository or the archive, or in the folder inside it that `--path` names, such as `share`. The copy keeps the `.gitignore`, `.editorconfig` and `.clang-format` of the plugin, which never reach the package. With `--reference`, it copies nothing and lists the folder as `path`, the repository as `git`, `ref` and `path` or the archive as `archive` and `path`, as [references](#references) describes, deletes an earlier copy and pins a repository to the commit that its ref names now and an archive to its SHA-256 in [`haylen.lock`](#haylenlock). It lists the plugin in `haylen.json` with an empty text for every required parameter, which the developer fills in, and keeps the values that the app already gives under `parameters`. It writes no default, so every other parameter takes the default of `plugin.json`, also after a newer version of the plugin changed it. |
+| `plugin add <folder\|repository\|archive> [app] [--ref] [--path] [--reference]` | Copies a plugin into `plugins/<id>/` of the app, replacing an earlier copy, without its git history and build outputs. The source is a plugin folder, a git repository at the branch, tag or commit that `--ref` names, its default branch otherwise, or a zip archive, an `https` address or a path whose name ends in `.zip`. The plugin lies at the root of the repository or the archive, or in the folder inside it that `--path` names, such as `share-sheet`. The copy keeps the `.gitignore`, `.editorconfig` and `.clang-format` of the plugin, which never reach the package. With `--reference`, it copies nothing and lists the folder as `path`, the repository as `git`, `ref` and `path` or the archive as `archive` and `path`, as [references](#references) describes, deletes an earlier copy and pins a repository to the commit that its ref names now and an archive to its SHA-256 in [`haylen.lock`](#haylenlock). It lists the plugin in `haylen.json` with an empty text for every required parameter, which the developer fills in, and keeps the values that the app already gives under `parameters`. It writes no default, so every other parameter takes the default of `plugin.json`, also after a newer version of the plugin changed it. |
 | `plugin update <id> [app]` | Fetches the ref of a plugin that the app references in a git repository and pins the commit that it names now, or reads the archive of a plugin that the app references in a zip file and pins its SHA-256, in `haylen.lock`, which every later build takes. |
 | `plugin remove <id> [app]` | Deletes the entry of the plugin in `haylen.json`, its pin in `haylen.lock` and its copy in `plugins/<id>/` of the app, while a folder or a repository that the app references stays as it is. |
 | `plugin list [app]` | Lists the plugins that `haylen.json` names with their version, their platforms, where each one comes from and what keeps it from building, such as a required parameter without a value or a folder without `plugin.json`. |
@@ -185,8 +185,8 @@ Plugins load in the order of `haylen.json`, except that every plugin loads after
         "ads": {"parameters": {"iosAppId": "ios-app-1234", "androidAppId": "android-app-1234", "testMode": true}},
         "cloud": {"parameters": {"servicesPlist": "config/cloud/Services-Info.plist", "servicesJson": "config/cloud/services.json"}},
         "cloud-analytics": {},
-        "camera": {"path": "../plugins/camera", "parameters": {"cameraUsage": "Scans codes."}},
-        "share": {"git": "https://example.com/plugins.git", "ref": "1.0.0", "path": "share"},
+        "device-camera": {"path": "../plugins/device-camera", "parameters": {"cameraUsage": "Scans codes."}},
+        "share-sheet": {"git": "https://example.com/plugins.git", "ref": "1.0.0", "path": "share-sheet"},
         "scanner": {"archive": "https://example.com/scanner-1.2.0.zip"}
     }
 }
@@ -221,8 +221,8 @@ When the app runs, the engine keeps the sections of the plugins that `plugins/<i
 A plugin that lives outside the app, such as one that several apps share or one that its author works on next to an app, stays where it is. The entry of `haylen.json` names its folder with `path`, its repository with `git` and `ref`, or a zip file of it with `archive`, such as the release of a closed plugin that its author publishes as one file. A repository or an archive that holds several plugins, one in each folder, adds `path` with the folder of the plugin. The command `plugin add` with `--reference` writes such an entry, with the path relative to the app folder after it resolved the symbolic links of both, such as `/tmp` of macOS, which leads to `/private/tmp`. A folder that shares no folder with the app but the root of the file system, or lies on another drive of Windows, stays absolute, since a path through the root breaks once the app moves:
 
 ```sh
-haylen plugin add ../plugins/camera --reference
-haylen plugin add https://example.com/plugins.git --ref 1.0.0 --path share --reference
+haylen plugin add ../plugins/device-camera --reference
+haylen plugin add https://example.com/plugins.git --ref 1.0.0 --path share-sheet --reference
 haylen plugin add https://example.com/scanner-1.2.0.zip --reference
 ```
 
@@ -236,7 +236,7 @@ The file `haylen.lock` next to `haylen.json` pins every plugin that the app refe
 {
     "version": 1,
     "plugins": {
-        "share": {"git": "https://example.com/plugins.git", "ref": "1.0.0", "commit": "4f2c9e1b7a3d5c8e0f6a2b9d1c7e3f5a8b0d2c4e"},
+        "share-sheet": {"git": "https://example.com/plugins.git", "ref": "1.0.0", "commit": "4f2c9e1b7a3d5c8e0f6a2b9d1c7e3f5a8b0d2c4e"},
         "scanner": {"archive": "https://example.com/scanner-1.2.0.zip", "sha256": "9b1e4c7a2d5f8e0b3c6a9d2f5e8b1c4a7d0e3f6b9c2a5d8e1f4b7c0a3d6e9f2b"}
     }
 }
@@ -1143,16 +1143,16 @@ The engine owns, asks for and answers no permission. A capability that a platfor
 ```json
 {
     "contract": 41,
-    "id": "camera",
-    "name": "Camera",
+    "id": "device-camera",
+    "name": "Device Camera",
     "version": "1.0.0",
     "description": "The camera into a video stream.",
     "platforms": ["ios", "android", "web"],
     "parts": {
         "lua": {},
-        "apple": {"class": "CameraPlugin", "sources": "apple"},
-        "android": {"module": "android", "class": "com.haylen.plugins.camera.CameraPlugin"},
-        "web": {"module": "web/camera.js"}
+        "apple": {"class": "DeviceCameraPlugin", "sources": "apple"},
+        "android": {"module": "android", "class": "com.haylen.plugins.devicecamera.DeviceCameraPlugin"},
+        "web": {"module": "web/device-camera.js"}
     },
     "permissions": ["camera"]
 }

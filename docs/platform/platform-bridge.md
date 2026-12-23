@@ -534,7 +534,7 @@ A C++ application adds it to its plugin set with `set.add(std::make_unique<Cloud
 
 ```cpp
 engine.getPlatform().emit("app.link", R"({"url": "island://beach"})");
-engine.getPlatform().emit("motion.reading", R"({"x": 1, "y": 2})", {}, {.batched = true});
+engine.getPlatform().emit("motion-sensors.reading", R"({"x": 1, "y": 2})", {}, {.batched = true});
 engine.getPlatform().call("profile.load", {.json = {{"id", "me"}}}, [](haylen::platform::Bridge::Result result) {
     if (!result.ok) {
         haylen::core::Log::warning("The method profile.load failed: {}", result.error.message);

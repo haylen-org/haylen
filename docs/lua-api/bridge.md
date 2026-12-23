@@ -172,7 +172,7 @@ local texture = graphics.newTexture(320, 180, {dynamic = true})
 
 async.spawn(function()
     -- The pixels arrive in a view of the memory of native code, which the texture uploads in place.
-    local shot = bridge.callAsync('camera.capture', {width = 320, height = 180}):await()
+    local shot = bridge.callAsync('device-camera.capture', {width = 320, height = 180}):await()
     texture:update(shot.pixels)
 
     -- Native code reads this view in place and may write into it.
@@ -397,7 +397,7 @@ local function leaveMenu()
 end
 
 -- A sensor sends its readings batched, so the listener runs once per frame with every reading of the frame.
-bridge.on('motion.reading', function(readings)
+bridge.on('motion-sensors.reading', function(readings)
     local last = readings[#readings]
     print(#readings .. ' readings, the last at ' .. last.x .. ', ' .. last.y .. '.')
 end)
