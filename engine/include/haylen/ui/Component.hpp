@@ -549,7 +549,12 @@ class Component {
         return parent;
     }
 
-    // The handle of the node in the table of its GUI, null while the node belongs to no GUI, such as a node of a collection cell.
+    // The node that takes the keys and the drags that this one leaves: the node that holds it, or the collection that draws the cell whose root it is.
+    [[nodiscard]] Component* getAround() const noexcept {
+        return parent != nullptr ? parent : cellHolder;
+    }
+
+    // The handle of the node in the table of its GUI, null while the node belongs to no GUI, such as a node of a collection cell that never drew.
     [[nodiscard]] NodeHandle getHandle() const noexcept {
         return handle;
     }
@@ -1060,6 +1065,9 @@ class Component {
 
     // The node table that handed out the handle, which the node gives the handle back to as it goes, since a node of a collection cell takes its handle as it first draws and leaves with its cell.
     NodeTable* nodeTable = nullptr;
+
+    // The collection that draws the node as the root of one of its cells. The cell lays out on its own, so the collection is no parent of it.
+    Component* cellHolder = nullptr;
 
     // The changed nodes of the GUI that holds the node, which a node joins once while it is marked.
     std::vector<NodeHandle>* changedNodes = nullptr;

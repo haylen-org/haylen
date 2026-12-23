@@ -235,7 +235,7 @@ bool GuiLayer::handleKey(const KeyEvent& event) {
 // Text goes to the first node from the focus out that takes it and is held by no node, since every character stands alone.
 bool GuiLayer::handleText(const TextEvent& event) {
     const Focused focused = findListening();
-    for (Component* node = focused.node; node != nullptr; node = focused.alone ? nullptr : node->getParent()) {
+    for (Component* node = focused.node; node != nullptr; node = focused.alone ? nullptr : node->getAround()) {
         InputContext input(*focused.gui);
         if (node->getCommon().enabled && node->handleText(input, event)) {
             return true;
@@ -273,7 +273,7 @@ bool GuiLayer::route(Target& holder, bool press, bool release, core::FunctionRef
 
     holder = {};
     const Focused focused = findListening();
-    for (Component* node = focused.node; node != nullptr; node = focused.alone ? nullptr : node->getParent()) {
+    for (Component* node = focused.node; node != nullptr; node = focused.alone ? nullptr : node->getAround()) {
         InputContext input(*focused.gui);
         const NodeHandle handle = node->getHandle();
         if (node->getCommon().enabled && take(*node, input)) {

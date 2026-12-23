@@ -279,8 +279,8 @@ TEST_F(InspectorWindowTest, ShowsTheGroupsHintsRangesAndChoicesOfTheFieldsOfNati
 
     const haylen::ui::Collection& editor = getWindow().getCollection("fields");
     ASSERT_EQ(editor.getCount(), 6U) << "The title of each group stands before its fields.";
-    EXPECT_EQ(editor.getSource()->getId(1), "#group/Motion");
-    EXPECT_EQ(editor.getSource()->getId(4), "#group/Look");
+    EXPECT_EQ(editor.getSource()->getId(1), "#group/1");
+    EXPECT_EQ(editor.getSource()->getId(4), "#group/3");
 }
 
 // A vector of a native object edits number by number in the field of each axis, and the other numbers stay as they are.

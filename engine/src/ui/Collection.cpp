@@ -2006,6 +2006,7 @@ void Collection::drawProxy(Context& context, bool focusDrawn, ItemStack::Id reve
 void Collection::drawFaded(Context& context, CollectionCell& cell, const math::Rect2D& rect) {
     cell.placed = rect;
     LayoutContext cellLayout(context);
+    cell.root->cellHolder = this;
     cell.root->arrange(cellLayout, rect.translated(math::Vec2{} - context.getTranslation()));
     prepareCell(context, cell);
     if (cell.opacity >= 1.0F) {

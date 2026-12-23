@@ -272,7 +272,7 @@ std::size_t FocusNavigator::addNode(const Level& level) {
     Node& node = building.nodes[building.nodeCount];
     node.id = level.id;
     node.gui = currentGui;
-    node.handle = inCell ? cellOwner->getHandle() : level.component->getHandle();
+    node.handle = level.component->getHandle();
     node.name.assign(inCell ? cellOwner->getId() : level.component->getId());
     node.item.assign(inCell ? cellItem : std::string_view());
     node.part.assign(inCell && level.component != cellOwner ? std::string_view(level.component->getId()) : std::string_view());

@@ -734,7 +734,7 @@ input::ActionMap::Capture Ui::getCapture() const {
 
     // The keys that nodes hold, and the keys and actions that the nodes from the focus out name, stay with the UI.
     capture.keys |= layer.getHeldKeys();
-    for (const ui::Component* node = focused.node; node != nullptr; node = node->getParent()) {
+    for (const ui::Component* node = focused.node; node != nullptr; node = node->getAround()) {
         for (const input::Key key : node->getCommon().keys) {
             capture.keys.set(static_cast<std::size_t>(key));
         }

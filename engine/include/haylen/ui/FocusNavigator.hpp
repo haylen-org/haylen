@@ -271,7 +271,7 @@ class FocusNavigator final {
     [[nodiscard]] std::string_view getFocusedItem() const noexcept;
     [[nodiscard]] std::string_view getFocusedPart() const noexcept;
 
-    // The node that holds the focus in the GUI that `getFocusedGui` names, as the last frame drew it, which is the collection for the focus on a part of one of its cells, or the null handle.
+    // The node that holds the focus in the GUI that `getFocusedGui` names, as the last frame drew it, which is the control inside the cell for the focus on a part of a cell of a collection and the collection for the focus on a whole cell, or the null handle.
     [[nodiscard]] NodeHandle getFocusedNode() const noexcept;
 
   private:

@@ -342,7 +342,7 @@ void NativeView::place(Context& context) {
 
     // The areas around the node that a finger drags, such as a list that scrolls or a sheet, take a drag along their axes from a view that cooperates with them.
     const PointerEvent down{.kind = PointerEvent::Kind::Down, .device = PointerEvent::Device::Touch};
-    for (const Component* around = getParent(); around != nullptr; around = around->getParent()) {
+    for (const Component* around = getAround(); around != nullptr; around = around->getAround()) {
         const GestureInterest interest = around->getGestureInterest(down);
         placement.dragsHorizontally = placement.dragsHorizontally || interest.scrollsHorizontally || interest.pansHorizontally;
         placement.dragsVertically = placement.dragsVertically || interest.scrollsVertically || interest.pansVertically;
