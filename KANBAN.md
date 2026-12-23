@@ -2795,7 +2795,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** medium
 - **Complexity:** 7
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** Forma aprovada em 2026-12-23 e escrita em andamento, nesta ordem: planos com sombras, grupos de recorte, tampas.
+- **Progress:** Os planos de corte de câmeras e materiais, com as sombras e as imagens vetoriais, estão escritos e lidos em um ramo local, à espera da entrada conjunta das mudanças do shader das malhas. Em escrita: os grupos de recorte. Depois vêm as tampas e a página `G3D-069`.
 
 #### Description
 
@@ -4826,7 +4826,7 @@ Este cartão traz também o componente de nós 3D de sonda de reflexo, registrad
 - **Priority:** medium
 - **Complexity:** 7
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** Começou em 2026-12-23. A sonda de reflexo assada pela ferramenta entra junto com o assador deste cartão.
+- **Progress:** As grades de sondas de luz, com a captura, os vários rebatimentos e a escolha por superfície, estão escritas e lidas em um ramo local, à espera da entrada conjunta das mudanças do shader das malhas. Em escrita: os mapas de luz assados pela ferramenta de modelos, com um lugar para cada cópia de um lote. Falta rodar os testes e ver as imagens da `G3D-068`.
 
 #### Description
 
@@ -4852,7 +4852,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** medium
 - **Complexity:** 5
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** Auditoria do código em 2026-12-22: só existe o contrato de volume de neblina. Faltam a neblina por distância e altura, o espalhamento, a perspectiva aérea, volumes, a neblina volumétrica, o Lua e os testes.
+- **Progress:** A neblina por distância e por altura, com a luz do sol e do céu, e a opção de cada material estão escritas e lidas em um ramo local, com a luz das superfícies separada em blocos que outros programas leem. Em escrita: a neblina volumétrica com as luzes e os volumes. Entra na `main` junto com o próximo formato do compilador de shaders.
 
 #### Description
 
@@ -4880,7 +4880,7 @@ Cada material diz se a névoa o alcança, com `Material3D::Options::fog` e o seu
 - **Priority:** medium
 - **Complexity:** 5
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** Desenho aprovado em 2026-12-23: o céu com atmosfera é mais um céu de `Environment3D`, com o sol e a lua vindos das luzes direcionais do mundo e as mesmas tabelas nos dois níveis. Está em andamento o primeiro commit, com a atmosfera, o disco do sol e o céu na luz do ambiente. Depois vêm a luz do ambiente distribuída por vários quadros, a hora do dia com lua e estrelas, o panorama no chão e as nuvens. A cena é a `G3D-070`.
+- **Progress:** O céu com atmosfera, o disco do sol e da lua e a luz deles pelo ar estão na `main`, lidos linha a linha e sem teste rodado. Em escrita: a luz do ambiente distribuída por vários quadros. Depois vêm a hora do dia com lua e estrelas, o panorama no chão, as nuvens e a página `G3D-070`.
 
 #### Description
 
@@ -6676,7 +6676,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** medium
 - **Complexity:** 5
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** As ondas, a esteira do que se move na água e a correnteza estão no main, lidas e sem teste rodado. Faltam os reflexos, a luz no fundo, a vista de baixo da água e a página G3D-067.
+- **Progress:** As ondas, a esteira do que se move na água e a correnteza estão na `main`. Os reflexos do céu, da tela e do plano estão escritos e lidos em um ramo local. Em escrita: a luz no fundo e a vista de baixo da água. Depois vem a página `G3D-067`. Nenhum teste rodou ainda.
 
 #### Description
 
@@ -6738,7 +6738,7 @@ Este cartão traz também o componente de nós 3D de terreno, registrado pela AP
 - **Priority:** medium
 - **Complexity:** 3
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** O levantamento do que já existe (vento, folhagem, impostores, árvores procedurais e corte de instâncias) está em curso, e o desenho do que falta vem antes do código.
+- **Progress:** Desenho aprovado: o nível de detalhe é escolhido por bloco de 16 cópias vizinhas em todos os aparelhos, e a visão, as sombras e os toques leem a mesma escolha. Em escrita, nesta ordem: níveis e blocos, o vento da cena com rajadas e o que dobra a grama, os impostores feitos no app, a troca gradual entre níveis e a página `G3D-028`.
 
 #### Description
 
@@ -6764,7 +6764,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** medium
 - **Complexity:** 7
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** Os campos de distância com marching cubes e surface nets, os voxels com o preenchimento em segundo plano, a erosão com limite de tempo, as peças em 3D, o espalhamento de objetos por malhas e terrenos, as booleanas, as metaballs, as árvores e as texturas de ruído sem costura estão na `main` e foram lidos. As texturas dão cores, rugosidade e normais do mesmo padrão, também em volume, e `haylen/noise.glsl` leva os mesmos ruídos para os shaders. As metaballs montam a superfície na GPU onde há programas de compute e nas threads de trabalho nos outros aparelhos. As booleanas usam a Manifold 4.0.0 no plugin opcional `haylen.procedural3d.manifold`, e o comando `haylen app bake boolean` faz o mesmo em um arquivo glTF. Faltam os quarteirões de cidade e três páginas do projeto de testes.
+- **Progress:** Todo o código está na `main` e foi lido linha a linha: campos de distância, voxels, erosão, peças, espalhamento, booleanas, metaballs, árvores, texturas de ruído, cidades com ruas, lotes e prédios, e a separação de uma malha em suas partes. Faltam as páginas `PRC-002`, `PRC-003` e `PRC-004`, suas imagens e os testes no M4.
 
 #### Description
 
@@ -7934,6 +7934,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** medium
 - **Complexity:** 8
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
+- **Progress:** Em ajuste a dificuldade das lutas, medida com jogadores simulados, e uma subida que prendia o jogador já está corrigida em um ramo local. Faltam as três voltas completas e as imagens com o player da próxima rodada de testes.
 
 #### Description
 
@@ -24177,7 +24178,7 @@ O comando `content compact` apaga do servidor os pacotes que nenhuma geração d
 - **Priority:** high
 - **Complexity:** 3
 - **Parent:** None
-- **Progress:** Desenho aprovado em 2026-12-23. A linha de build escreve.
+- **Progress:** Escrito e na `main`, lido linha a linha. Cada tipo de build do CI guarda os estágios de shader que compilou e restaura o maior conjunto das mesmas fontes. Falta a prova: a engine rodada à mão duas vezes na mesma plataforma, com quantos estágios vieram do cache e o tempo de cada rodada.
 
 #### Description
 
