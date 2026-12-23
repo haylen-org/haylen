@@ -453,7 +453,7 @@ class AnimatorComponent3D final : public nodes::ComponentType {
 
         // The count of numbers of a track of a plugin. Throws `std::invalid_argument` for a track whose keys are no numbers.
         [[nodiscard]] static std::size_t componentsOf(const Clip3D& played, const Track3D& track);
-        [[nodiscard]] static math::Vec4 valueOf(const PluginTrack& track, std::span<const float> values) noexcept;
+        [[nodiscard]] static math::Vec4 valueOf(const PluginTrack& track, std::span<const float> sampled) noexcept;
         static void apply(const nodes3d::Node3D& node, const PluginTrack& track, math::Vec4 value);
         [[nodiscard]] static nodes3d::Node3D findNode(const nodes3d::Node3D& root, std::string_view name);
     };

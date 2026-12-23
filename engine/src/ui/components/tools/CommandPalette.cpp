@@ -355,7 +355,7 @@ void CommandPalette::followScroll(Context& context, const math::Rect2D& list) {
     const ItemStack::Id id = context.getId("##rows");
     const bool underPointer = getPointerState().isOver();
     const Context::WheelScroll wheel = context.takeWheel(id, list, false, scroll.getOffset(), scroll.getMaximum(), underPointer);
-    scroll.follow(wheel, -1.0, context.getDeltaSeconds());
+    scroll.follow(wheel, -1.0);
     finger.follow(context, scroll, id, list, false, underPointer);
     scroll.update(context.getDeltaSeconds());
     if (scroll.isMoving()) {

@@ -1378,11 +1378,11 @@ void AnimatorComponent3D::Animator::runBlend(float deltaSeconds) {
 // The clip that fades out moves the value of each target that it keys from the value of the playing clip toward its own by the share of the fade that is left, as it does for the nodes, and a target that only one of the two clips keys blends with its rest in the place of the clip that leaves it unkeyed, as a node blends with its bind pose.
 void AnimatorComponent3D::Animator::applyTracks() {
     restTracks();
-    const std::span<const float> values = player->getValues();
+    const std::span<const float> sampled = player->getValues();
     const float share = getFadingShare();
     const std::span<const float> fadingValues = fading ? fading->getValues() : std::span<const float>();
     for (const PluginTrack& track : pluginTracks) {
-        const math::Vec4 value = valueOf(track, values);
+        const math::Vec4 value = valueOf(track, sampled);
         const math::Vec4 leaving = track.fadingMatch ? valueOf(fadingPluginTracks[*track.fadingMatch], fadingValues) : track.rest;
         apply(node, track, fading ? math::Vec4::lerp(value, leaving, share) : value);
     }
@@ -1417,9 +1417,9 @@ void AnimatorComponent3D::Animator::leaveTracks(std::vector<PluginTrack>& tracks
     tracks.clear();
 }
 
-math::Vec4 AnimatorComponent3D::Animator::valueOf(const PluginTrack& track, std::span<const float> values) noexcept {
+math::Vec4 AnimatorComponent3D::Animator::valueOf(const PluginTrack& track, std::span<const float> sampled) noexcept {
     std::array<float, 4> numbers{};
-    std::copy_n(values.begin() + static_cast<std::ptrdiff_t>(track.offset), track.components, numbers.begin());
+    std::copy_n(sampled.begin() + static_cast<std::ptrdiff_t>(track.offset), track.components, numbers.begin());
     return {numbers[0], numbers[1], numbers[2], numbers[3]};
 }
 
@@ -1463,10 +1463,10 @@ void AnimatorComponent3D::Animator::writeBones() {
 }
 
 void AnimatorComponent3D::Animator::writeClip() {
-    const std::span<const float> values = player->getValues();
+    const std::span<const float> sampled = player->getValues();
     const std::span<math::Transform3D> local = pose->getLocalTransforms();
     for (const BoneTrack& track : boneTracks) {
-        const float* value = values.data() + track.offset;
+        const float* value = sampled.data() + track.offset;
         math::Transform3D& bone = local[track.bone];
         switch (track.part) {
         case Part::Position:
@@ -1493,10 +1493,10 @@ void AnimatorComponent3D::Animator::writeFading() {
     }
 
     const float share = getFadingShare();
-    const std::span<const float> values = fading->getValues();
+    const std::span<const float> sampled = fading->getValues();
     const std::span<math::Transform3D> local = pose->getLocalTransforms();
     for (const BoneTrack& track : fadingBoneTracks) {
-        const float* value = values.data() + track.offset;
+        const float* value = sampled.data() + track.offset;
         math::Transform3D& bone = local[track.bone];
         switch (track.part) {
         case Part::Position:
@@ -1526,13 +1526,13 @@ void AnimatorComponent3D::Animator::writeTree() {
                 continue;
             }
 
-            const std::span<const float> values = leaf->player->getValues();
+            const std::span<const float> sampled = leaf->player->getValues();
             for (const BoneTrack& track : leaf->boneTracks) {
                 const float weight = leaf->weight * track.share;
                 float& total = treeTotals[(track.bone * 3) + static_cast<std::size_t>(track.part)];
                 total += additive ? 0.0F : weight;
                 const float share = additive ? weight : weight / total;
-                const float* value = values.data() + track.offset;
+                const float* value = sampled.data() + track.offset;
                 math::Transform3D& bone = local[track.bone];
                 switch (track.part) {
                 case Part::Position: {
@@ -1564,10 +1564,10 @@ void AnimatorComponent3D::Animator::writeLayers() {
         }
 
         const bool additive = layer.settings.mode == animation::LayerMode::Additive;
-        const std::span<const float> values = layer.player->getValues();
+        const std::span<const float> sampled = layer.player->getValues();
         for (const BoneTrack& track : layer.boneTracks) {
             const float share = layer.settings.weight * track.share;
-            const float* value = values.data() + track.offset;
+            const float* value = sampled.data() + track.offset;
             math::Transform3D& bone = local[track.bone];
             switch (track.part) {
             case Part::Position: {
@@ -1591,14 +1591,14 @@ void AnimatorComponent3D::Animator::writeLayers() {
 }
 
 void AnimatorComponent3D::Animator::writeNodes() const {
-    const std::span<const float> values = player->getValues();
+    const std::span<const float> sampled = player->getValues();
     for (const NodeTrack& track : nodeTracks) {
         if (!track.node.isValid()) {
             continue;
         }
 
         nodes3d::Node3D moved = track.node;
-        const float* value = values.data() + track.offset;
+        const float* value = sampled.data() + track.offset;
         switch (track.part) {
         case Part::Position:
             moved.setPosition({value[0], value[1], value[2]});
@@ -1613,7 +1613,7 @@ void AnimatorComponent3D::Animator::writeNodes() const {
     }
 
     for (const VisibilityTrack& track : visibilityTracks) {
-        const bool visible = values[track.offset] >= 0.5F;
+        const bool visible = sampled[track.offset] >= 0.5F;
         if (track.node.isValid() && track.node.isVisible() != visible) {
             nodes3d::Node3D shown = track.node;
             shown.setVisible(visible);
@@ -1653,9 +1653,9 @@ void AnimatorComponent3D::Animator::writeWeights() {
         std::ranges::fill(entry.weights, 0.0F);
     }
 
-    const std::span<const float> values = player->getValues();
+    const std::span<const float> sampled = player->getValues();
     for (const WeightsTrack& track : weightsTracks) {
-        std::copy_n(values.begin() + static_cast<std::ptrdiff_t>(track.offset), track.count, morphWeights[track.slot].weights.begin());
+        std::copy_n(sampled.begin() + static_cast<std::ptrdiff_t>(track.offset), track.count, morphWeights[track.slot].weights.begin());
     }
 
     if (!fading) {
@@ -1676,10 +1676,10 @@ void AnimatorComponent3D::Animator::writeWeights() {
 
 // The clip that fades out moves the value of each property that it keys from the value that the property holds toward its own by the share of the fade that is left, as it moves the nodes.
 void AnimatorComponent3D::Animator::writeProperties() {
-    const std::span<const float> values = player->getValues();
+    const std::span<const float> sampled = player->getValues();
     for (PropertyTrack& track : propertyTracks) {
         if (track.component.isValid()) {
-            writeProperty(track, values.data() + track.offset, 1.0F);
+            writeProperty(track, sampled.data() + track.offset, 1.0F);
         }
     }
 
@@ -1708,15 +1708,15 @@ void AnimatorComponent3D::Animator::writeProperty(PropertyTrack& track, const fl
 
     const nodes::Node& owner = track.component.getNode();
     const nodes::ComponentStore::Place place = owner.getTree().getComponents().locate(owner, *track.component.getType());
-    const core::TypeDescriptor& values = track.component.getType()->getValues();
+    const core::TypeDescriptor& fields = track.component.getType()->getValues();
     void* object = place.pool.getValues(place.index);
 
     core::Variant keyed = keyedValue(track, value);
     if (share < 1.0F) {
-        keyed = mixValue(values.read(object, *track.property), keyed, share);
+        keyed = mixValue(fields.read(object, *track.property), keyed, share);
     }
 
-    values.write(object, *track.property, keyed);
+    fields.write(object, *track.property, keyed);
     place.pool.apply(place.index);
 }
 

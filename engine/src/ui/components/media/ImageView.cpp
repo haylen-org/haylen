@@ -122,7 +122,7 @@ void ImageView::followZoom(Context& context, const math::Rect2D& bounds) {
     const ItemStack::Id id = context.getId("##zoom");
     const double before = zoomWheel.getOffset();
     const Context::WheelScroll wheel = context.takeWheel(id, bounds, false, length - before, length, getPointerState().isOver());
-    zoomWheel.follow(wheel, 1.0, context.getDeltaSeconds());
+    zoomWheel.follow(wheel, 1.0);
     zoomWheel.update(context.getDeltaSeconds());
     if (zoomWheel.isMoving()) {
         context.requestFrame();

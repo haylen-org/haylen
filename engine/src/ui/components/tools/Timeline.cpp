@@ -462,7 +462,7 @@ void Timeline::followPan(Context& context, const math::Rect2D& lanes, const math
     const bool mirrored = context.isRightToLeft();
     const double position = mirrored ? pan.getMaximum() - pan.getOffset() : pan.getOffset();
     const Context::WheelScroll wheel = context.takeWheel(id, area, true, position, pan.getMaximum(), underPointer);
-    pan.follow(wheel, mirrored ? 1.0 : -1.0, context.getDeltaSeconds());
+    pan.follow(wheel, mirrored ? 1.0 : -1.0);
     if (!drag && !scrubbing) {
         panFinger.follow(context, pan, id, area, true, underPointer, mirrored);
     }

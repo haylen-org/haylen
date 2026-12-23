@@ -189,7 +189,7 @@ void GridCollection::followSideways(Context& context, const math::Rect2D& rows) 
     const bool mirrored = context.isRightToLeft();
     const double position = mirrored ? sideways.getMaximum() - sideways.getOffset() : sideways.getOffset();
     const Context::WheelScroll wheel = context.takeWheel(area, rows, true, position, sideways.getMaximum(), underPointer);
-    sideways.follow(wheel, mirrored ? 1.0 : -1.0, context.getDeltaSeconds());
+    sideways.follow(wheel, mirrored ? 1.0 : -1.0);
     sidewaysFinger.follow(context, sideways, area, rows, true, underPointer, mirrored);
     sideways.update(context.getDeltaSeconds());
 

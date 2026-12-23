@@ -12,8 +12,8 @@ template <typename Value> class Fnv1a final {
 
   public:
     static constexpr bool kNarrow = std::same_as<Value, std::uint32_t>;
-    static constexpr Value kOffsetBasis = kNarrow ? Value(2166136261U) : Value(14695981039346656037ULL);
-    static constexpr Value kPrime = kNarrow ? Value(16777619U) : Value(1099511628211ULL);
+    static constexpr Value kOffsetBasis = static_cast<Value>(kNarrow ? 2166136261ULL : 14695981039346656037ULL);
+    static constexpr Value kPrime = static_cast<Value>(kNarrow ? 16777619ULL : 1099511628211ULL);
 
     constexpr Fnv1a() noexcept = default;
 

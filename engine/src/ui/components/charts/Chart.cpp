@@ -572,7 +572,7 @@ void Chart::followZoom(Context& context, const math::Rect2D& plot) {
     const bool underPointer = getPointerState().isOver();
     const double before = zoomWheel.getOffset();
     const Context::WheelScroll wheel = context.takeWheel(id, plot, false, length - before, length, underPointer);
-    zoomWheel.follow(wheel, 1.0, context.getDeltaSeconds());
+    zoomWheel.follow(wheel, 1.0);
     zoomWheel.update(context.getDeltaSeconds());
     if (zoomWheel.isMoving()) {
         context.requestFrame();
@@ -614,7 +614,7 @@ void Chart::followPan(Context& context, const math::Rect2D& plot) {
     const bool mirrored = context.isRightToLeft();
     const double position = mirrored ? pan.getMaximum() - pan.getOffset() : pan.getOffset();
     const Context::WheelScroll wheel = context.takeWheel(id, plot, true, position, pan.getMaximum(), underPointer);
-    pan.follow(wheel, mirrored ? 1.0 : -1.0, context.getDeltaSeconds());
+    pan.follow(wheel, mirrored ? 1.0 : -1.0);
     panFinger.follow(context, pan, id, plot, true, underPointer, mirrored);
     pan.update(context.getDeltaSeconds());
     if (pan.isMoving()) {
