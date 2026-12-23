@@ -2796,7 +2796,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** medium
 - **Complexity:** 7
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** Os planos de corte de câmeras e materiais, com as sombras e as imagens vetoriais, os grupos de recorte, com o componente `clipGroup3d`, as tampas da seção, com o material que o app escolhe e o desenho que acompanha o corpo, e os raios que passam pelo que foi cortado e param na tampa estão na `main`, lidos linha a linha e sem teste rodado. Faltam a página `G3D-069`, em escrita, e as capturas.
+- **Progress:** Os planos de corte de câmeras e materiais, com as sombras e as imagens vetoriais, os grupos de recorte, com o componente `clipGroup3d`, as tampas da seção, com o material que o app escolhe e o desenho que acompanha o corpo, os raios que passam pelo que foi cortado e param na tampa e a medida do custo da tampa estão na `main`, lidos linha a linha e sem teste rodado. Escritos em ramos locais: os padrões do mundo que ficam no lugar quando a origem se move, que entram junto com os outros shaders do `mesh3d`, e a página `G3D-069`, que espera as capturas.
 
 #### Description
 
@@ -2809,6 +2809,19 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 #### Acceptance criteria
 
 - [ ] O que a descrição pede está implementado, exportado para Lua quando é API, testado e documentado, sem nada silenciado nem mascarado.
+
+#### Testes pendentes
+
+- [ ] **Mac, Windows e Linux:** `haylen engine test`, com as suítes `ClipPlanes3DTest`, `Camera3DTest`, `Renderer3DTest`, `RenderWorld3DTest`, `MeshComponent3DTest`, `MeshBvh3DTest`, `MaterialFile3DTest` e `SvgExport3DTest` de haylen-tests, e `Camera3DTest`, `RenderWorld3DTest`, `Spatial3DTest` e `ReferenceTest` de haylen-lua-tests. Esperado: Todas passam. Nada deste cartão foi ligado nem executado aqui, só a sintaxe foi conferida.
+- [ ] **Metal, Direct3D 12, Direct3D 11, Vulkan, OpenGL, OpenGL ES, WebGPU e WebGL2:** `GpuRenderer3DTest.KeepsTheQuartersOfAWallThatItsClipPlanesKeep` e `GpuRenderer3DTest.CutsTheShadowOfASurfaceByItsClipPlanesWhenItsMaterialAsksForIt`, e depois `GpuRenderer3DTest.*` e `GpuRenderer3DReferenceTest.*` inteiras. Esperado: A mesma imagem em todas as APIs, dentro da tolerância de cada caso, e nenhuma imagem de referência muda.
+- [ ] **A máquina que constrói os SDKs:** Compilar os pacotes completos de 3D para todos os alvos e contar os programas de cada um antes e depois de b7fdd29591. Esperado: 264 programas a mais ao todo, em sete pacotes: terrain3d 55, text3d 59, trail3d 48, wire3d 16, library3d 2, energy3d 40 e a surface de particles 44. O `mesh3d` não ganha nenhum. Outro número volta para o main.
+- [ ] **Moto g8 (Adreno 610), só quando o dono emprestar o aparelho:** O benchmark `render3d` em Release, com o commit "test: measure layers that clip planes may cut in the render3d benchmark", e o mesmo benchmark aplicado sobre a4bfc2d0d4, o commit anterior aos planos, sem a linha do plano, que ali não compila. Comparar o tempo da GPU das linhas `behind a masked layer` e `behind a soft layer`, cinco vezes cada uma, alternando as duas versões. Esperado: Nenhuma das duas linhas mais de 2 por cento mais lenta sem planos. Acima disso o número volta para o main antes de qualquer mudança.
+- [ ] **Moto g8 (Adreno 610), só quando o dono emprestar o aparelho:** No mesmo benchmark, a linha `behind an opaque layer that a plane cuts` contra a linha `behind an opaque layer`. Esperado: Um número, sem limite combinado. Ele entra em `docs/3d/performance.md`, na parte dos planos de recorte, que hoje só explica o custo sem número.
+- [ ] **Android com Vulkan e com OpenGL ES, e WebGL2:** Uma cena com um material de surface shader com `mask` e outro sem `mask`, os dois cortados por um plano. Esperado: O primeiro corta. O segundo para com a frase que pede a variante `mask`, e nunca desenha inteiro em silêncio.
+- [ ] **Mac, Windows e Linux:** `haylen engine test`, com `ClipPlanes3DTest`, `ClipCap3DTest`, `Material3DTest`, `MaterialFile3DTest`, `Renderer3DTest` e `RenderWorld3DTest` de haylen-tests, e `RenderWorld3DTest`, `SurfaceShaders3DTest` e `ReferenceTest` de haylen-lua-tests, sobre os commits das tampas (4b81f1aa11, 9d7e8958b5, e11ae57e07, eb825dbf2e). Esperado: Todas passam. Nada das tampas foi ligado nem executado aqui.
+- [ ] **Metal, Direct3D 12, Direct3D 11, Vulkan, OpenGL, OpenGL ES, WebGPU e WebGL2:** `GpuRenderer3DTest.ClosesTheCuts*`, `ClosesTheCutWhereTheVerticesOfTheBodyMoved`, `KeepsThePatternOfACapInTheFrameOfItsGroup` e `ChangesOnlyThePixelsOfTheMaskOfAnEffect`. Depois de cf9f2fe35a chegar ao main, também `GpuMaterial3DTest.KeepsATextureOfTheWorldInItsPlaceAsTheOriginMoves`. Esperado: Todas passam em todas as APIs. Uma referência com material `stochasticTiling` ao longo do mundo pode mudar de propósito com cf9f2fe35a: ela vai para o main como par, antes e depois, e ninguém a troca antes disso.
+- [ ] **Moto g8 (Adreno 610), só quando o dono emprestar o aparelho:** No benchmark `render3d` em Release, a linha `3D view, a cut body with its cap` contra a linha `3D view, a cut body`, cinco vezes cada uma, alternando. Esperado: Um número, sem limite combinado: o custo da contagem das faces no stencil e da face da tampa. Ele entra em `docs/3d/performance.md` ao lado do custo do corte.
+- [ ] **WebGPU e WebGL2, página G3D-069 do projeto de testes, no branch local `kb077-g3d069`, depois de cf9f2fe35a:** Capturar, com o painel como abre e só o que cada item muda: 1) globo, `Through the cut`, um quarto fora, aos 2 e aos 6 segundos. 2) globo, `With its cut`, aos 2 e aos 6 segundos. 3) globo, `Not at all`, dois quadros seguidos. 4) globo parado com três quartos fora (canto da união) e com um quarto fora (canto da interseção), de perto. 5) a figura que anda, aos 1, 2 e 3 segundos. 6) as 27 bolas do batch, um quarto fora e metade fora. 7) globo com `Temporal antialiasing` ligado e desligado, parado e girando com o corte. 8) globo com `The shadow follows the cut` ligado e desligado. 9) globo com as tampas desligadas. 10) globo e bolas parados, antes e depois de `The origin lies 548 m away`, e um segundo depois. Esperado: 1) o corte fica no lugar do mundo e a hachura também. 2) a hachura da tampa gira junto com o corpo, sem escorregar. 3) quadros iguais, sem ruído nem cintilar. 4) as duas tampas se encontram numa aresta limpa, sem fresta nem sobra. 5) a tampa fecha pernas, braços e tronco em todo passo. 6) cada bola tem a sua tampa, sem buraco onde se tocam. 7) as bordas das tampas não deixam rastro. 8) desligado, a sombra continua inteira. 9) as cascas aparecem ocas. 10) os dois quadros são iguais: a hachura da tampa, a do anel e as linhas do plinto não saem do lugar.
 
 #### Attachments
 
@@ -4832,7 +4845,7 @@ Este cartão traz também o componente de nós 3D de sonda de reflexo, registrad
 - **Priority:** medium
 - **Complexity:** 7
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** Estão na `main`, lidos linha a linha: as grades de luz indireta, os sensores que as preenchem e o mapa de cada malha para a luz assada, igual em toda máquina e no tamanho pedido. Escritos e lidos em um ramo local: o assador de lightmaps com `haylen app bake lightmaps`, igual byte a byte em toda máquina, e a parte do lightmap que cabe a cada cópia de uma malha. Em escrita: a luz com direção e as máscaras das luzes mistas, as grades e os sensores assados e, em outra linha, as grades que acompanham o mundo por raios na placa de vídeo. A página `G3D-068` espera as capturas em um ramo local.
+- **Progress:** Estão na `main`, lidos linha a linha: as grades de luz indireta, os sensores que as preenchem e o mapa de cada malha para a luz assada, igual em toda máquina e no tamanho pedido. Escritos e lidos em ramos locais, à espera da entrada conjunta dos shaders do `mesh3d`: o assador de lightmaps com `haylen app bake lightmaps`, igual byte a byte em toda máquina, a parte do lightmap que cabe a cada cópia de uma malha e as grades que acompanham o mundo por raios na placa de vídeo. Em escrita: a luz com direção e as máscaras das luzes mistas, as grades e os sensores assados e, em outra linha, o assador de lightmaps na placa de vídeo. As páginas `G3D-068` e `G3D-071` esperam as capturas em ramos locais.
 
 #### Description
 
@@ -4846,6 +4859,15 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 
 - [ ] O que a descrição pede está implementado, exportado para Lua quando é API, testado e documentado, sem nada silenciado nem mascarado.
 
+#### Testes pendentes
+
+- [ ] **Qualquer desktop:** `haylen engine test`: `Renderer3DTest.FollowsItsWorldWithTheRaysOfAGridUntilTheWorldHoldsStill`, `RenderWorld3DTest.*`, `Capabilities3DTest.*`, `RenderSettings3DTest.*`, `ShaderTest.*` e os nomes Lua `RenderWorld3DTest.*`, `StatsTest.*` e `ReferenceTest.*`. Esperado: A grade viva fica dentro do orçamento de raios, segura a abertura do app, repousa sem raio nem alocação e volta a mandar raios quando a caixa, a lâmpada ou a grade muda. Com duas grades de prioridades diferentes em um mundo que muda a cada quadro, a de prioridade menor também recebe a sua luz.
+- [ ] **Mac com Metal, Windows com Direct3D 12 e Vulkan, web com WebGPU:** `haylen engine test --gpu`: `GpuLightProbeGrid3DTest.*`, `GpuTraceScene3DTest.*` e `GpuPathTracer3DTest.*`. Esperado: A sala fechada fica em luz sobre um menos a cor, a sala branca em dez vezes o brilho, a sala ao lado escura, a lâmpada apagada escurece tudo em 30 quadros e as imagens do traçador de caminhos não mudam.
+- [ ] **Os mesmos aparelhos e WebGL2:** `GpuRenderer3DReferenceTest.*` e `GpuRenderer3DTest.*` com grades assadas ou capturadas. Esperado: Nenhuma referência muda: a leitura nova só roda em uma grade viva.
+- [ ] **Mac M4 e celular Android modesto, com Adreno 610 ou parecida:** Tempo de GPU de uma tela cheia de superfícies com uma grade assada, no commit anterior e neste, com a mesma cena e resolução. Esperado: Até 2 % a mais no celular. Acima disso o caso volta ao coordenador e a leitura vira uma variante.
+- [ ] **Mac M4 e Windows com Direct3D 12:** Tempo de GPU de um quadro com uma grade viva de 160 e de 2000 sondas nas qualidades `low`, `medium` e `high`, com uma malha de muitos triângulos no nível mais fino. Depois, no Windows, a página `G3D-071` enquanto o driver reinicia (`dxcap -forcetdr` ou desligar e ligar o adaptador). Esperado: Os raios cabem no quadro e o nível mais fino da malha fica se o tempo couber. Depois do aparelho perdido a sala volta com a mesma luz, sem quadro escuro nem erro.
+- [ ] **WebGPU, WebGL2 e Mac:** Capturas da página `G3D-071` com a porta fechada, aberta e com a lâmpada apagada, e dois quadros seguidos com a luz em repouso. Esperado: À direita a segunda sala clareia pela porta e tudo escurece sem a lâmpada, à esquerda a luz antiga fica, e em repouso os quadros são iguais. No WebGL2 a página diz que a grade captura por intervalo.
+
 #### Attachments
 
 - None
@@ -4858,7 +4880,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** medium
 - **Complexity:** 5
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** Tudo está escrito e lido linha a linha em um ramo local: a neblina por distância e por altura, a neblina volumétrica com as sombras, as lâmpadas, os feixes, a luz das grades e as cáusticas, o ar do céu sobre as superfícies distantes, os volumes de neblina (`FogVolume3D`) e a opção de cada material. Entra na `main` logo depois do próximo formato do compilador de shaders. Depois a neblina passa também sobre os volumes de dados do KB-204. Nenhum teste rodou ainda.
+- **Progress:** Tudo está escrito e lido linha a linha em um ramo local: a neblina por distância e por altura, a neblina volumétrica com as sombras, as lâmpadas, os feixes, a luz das grades e as cáusticas, o ar do céu sobre as superfícies distantes, os volumes de neblina (`FogVolume3D`), a neblina sobre os volumes de dados e a opção de cada material. Entra na `main` logo depois do próximo formato do compilador de shaders. A página `G3D-072` espera as capturas em outro ramo local. Nenhum teste rodou ainda.
 
 #### Description
 
@@ -4873,6 +4895,15 @@ Cada material diz se a névoa o alcança, com `Material3D::Options::fog` e o seu
 #### Acceptance criteria
 
 - [ ] O que a descrição pede está implementado, exportado para Lua quando é API, testado e documentado, sem nada silenciado nem mascarado.
+
+#### Testes pendentes
+
+- [ ] **Mac M4 sem outro trabalho:** Compilar os pacotes `mesh3d`, `sky3d`, `splat3d`, `water3d`, `pathtrace3d`, `foggrid3d` e os das superfícies, e depois `haylen engine test`. Em `haylen-tests`, as suítes `Fog3DTest`, `FogVolumeComponent3DTest`, `RenderWorld3DTest`, `Renderer3DTest`, `Capabilities3DTest` e `ShaderTest`, que conta os storage buffers e as texturas de cada programa de todos os pacotes. Em `haylen-lua-tests`, as suítes `Fog3DTest`, `RenderWorld3DTest`, `Renderer3DTest` e `ReferenceTest`. Esperado: Todos os testes passam, e nenhum programa passa dos storage buffers e das 16 texturas do menor aparelho do seu alvo.
+- [ ] **Metal, Vulkan, Direct3D 12, Direct3D 11, OpenGL e WebGPU:** `haylen engine test --gpu`, na suíte `GpuRenderer3DTest`, com `HidesSurfacesAndTheBackgroundBehindTheFogOfAWorld`, `LaysTheFogOnceInFrontOfBlendedAndTransmissiveSurfaces`, `KeepsTheHeightOfTheFogWhileTheOriginMovesAndGlowsAroundTheSun`, `CoversTheSplatsOfACloudWithTheFogOfTheView`, `GathersInItsGridTheFogThatItsFunctionGives`, `ShowsShadowsAndLampsInAVolumetricFog`, `KeepsAVolumetricFogStillAndFreeOfFlashes`, `LaysTheAirOfAnAtmosphereOverFarSurfaces`, `ReflectsWhatStandsInFrontOfAMirrorUpright`, `LightsAVolumetricFogByTheLightProbesAroundIt`, `ShinesThroughTheCausticsIntoTheFogUnderTheWater`, `HidesWhatLiesBehindAVolumeOfFogByItsMeters`, `AddsUpVolumesOfFogInAnyOrder`, `CarriesAVolumeOfFogPastTheEndOfTheGrid` e `ShowsLampsInAVolumeOfFogAlone`. Esperado: Todos passam. A névoa da grade é igual à da fórmula onde não há sombra nem lâmpada, a sombra de um telhado escurece o ar embaixo dele e nada pisca quando a resolução muda. O espelho mostra a névoa do caminho inteiro uma vez só, e dois volumes de fumaça se somam sem linha no encontro nem no fim da grade.
+- [ ] **Mac M4 sem outro trabalho:** Medir o tempo de GPU de uma cena cheia em 1920 por 1080 com a névoa volumétrica ligada e desligada, e comparar as 8 leituras da grade em um storage buffer com uma leitura de textura 3D. Esperado: Os números vão para o cartão. Se as 8 leituras custarem mais que a textura 3D onde há um slot livre, o coordenador decide.
+- [ ] **Mac M4 sem outro trabalho e o moto g8:** Medir o tempo de GPU da grade da névoa em 1920 por 1080 com um sol com sombra e 32 lâmpadas no M4, com a qualidade `high`, e a mesma cena no telefone com a resolução 1/32 e 32 fatias, que é a qualidade `low`. O telefone só entra quando o dono emprestar, e um aparelho sem programas de computação usa a névoa da fórmula e fica fora desta medida. Esperado: Os dois números vão para o cartão, com o aparelho, a resolução e a qualidade ao lado.
+- [ ] **Um telefone modesto, como o moto g8, quando o dono emprestar:** Medir o tempo de GPU de uma tela cheia de superfícies com 0, 1 e 8 volumes de névoa (`FogVolume3D`). Esperado: Os três números vão para o cartão. Se 0 volumes custar mais de 2 %, o trabalho volta ao coordenador, para virar uma variante do shader.
+- [ ] **O telefone que roda WebGL2, como o moto g8 no Chrome, quando o dono emprestar:** Medir o tempo de GPU de uma tela cheia de superfícies com 8 volumes de névoa com ruído (`noise`), na qualidade de telefone. Esperado: O número vai para o cartão. Cada volume calcula o ruído de 160 células por pixel, então, se passar de 4 ms, volta ao coordenador e o nível `portable` toma menos amostras.
 
 #### Attachments
 
@@ -8582,7 +8613,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** medium
 - **Complexity:** 3
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** A revisão anda por área, junto com a legibilidade do KB-011, em três linhas: `ui`, cenas, entrada, conversas, localização e as partes 2D menores com uma, `runtime`, `platform`, `audio`, `net` e `storage` com outra, e `core`, `math`, `assets`, `content`, `debug`, `ai`, a física 2D e a navegação com a terceira. As áreas do 3D, das ferramentas e da camada Lua começam quando os cartões que as mudam terminarem.
+- **Progress:** A revisão anda por área, junto com a legibilidade do KB-011, em quatro linhas: `ui`, cenas, entrada, conversas, localização e as partes 2D menores com uma, `runtime`, `platform`, `audio`, `net` e `storage` com outra, `core`, `math`, `assets`, `content`, `debug`, `ai`, a física 2D e a navegação com a terceira, e a camada Lua com as ferramentas com a quarta. As primeiras correções estão na `main`. Faltam uma linha para `gpu` e `graphics` e as áreas do 3D, que começam quando os cartões que as mudam terminarem.
 
 #### Description
 
