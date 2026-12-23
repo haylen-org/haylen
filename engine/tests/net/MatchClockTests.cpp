@@ -154,6 +154,7 @@ TEST_F(MatchClockTest, RefusesOptionsAndSamplesOutOfTheirRanges) {
     static_cast<void>(clock.advance(1.0));
     EXPECT_THROW(clock.addSample(2.0, 10.0), std::invalid_argument);
     EXPECT_THROW(clock.addSample(0.5, NAN), std::invalid_argument);
+    EXPECT_THROW(clock.addSample(0.5, 1e300), std::invalid_argument);
     EXPECT_FALSE(clock.isSynced());
 }
 

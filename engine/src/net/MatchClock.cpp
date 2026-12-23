@@ -48,8 +48,8 @@ void MatchClock::addSample(double sentTime, double authorityStep) {
         throw std::invalid_argument(std::format("A sample of a match clock answers a ping sent between 0 and the {} seconds of the clock, and {} is not.", time, sentTime));
     }
 
-    if (!std::isfinite(authorityStep) || authorityStep < 0.0) {
-        throw std::invalid_argument("The step that the authority of a match answers is finite and 0 or more.");
+    if (!std::isfinite(authorityStep) || authorityStep < 0.0 || authorityStep > kMaxStep) {
+        throw std::invalid_argument(std::format("The step that the authority of a match answers is from 0 to {:.0f}.", kMaxStep));
     }
 
     // The authority answered halfway through the round trip, so its step has moved by half a round trip since then.

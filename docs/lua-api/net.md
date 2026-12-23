@@ -1689,7 +1689,7 @@ end
 
 ### clock:addSample(sentTime, authorityStep)
 
-Adds the answer of the authority to a ping. The player sends [`clock.time`](#clocktime) in the ping, the authority answers it together with its [`clock.preciseStep`](#clockprecisestep), and the player hands both here. The first answer moves the clock to the step of the authority. A ping sent before `0` or after the time of the clock, or a step that is negative or not finite, raises an error.
+Adds the answer of the authority to a ping. The player sends [`clock.time`](#clocktime) in the ping, the authority answers it together with its [`clock.preciseStep`](#clockprecisestep), and the player hands both here. The first answer moves the clock to the step of the authority. A ping sent before `0` or after the time of the clock, or a step that is negative, not finite or above `9007199254740991`, raises an error.
 
 ```lua
 local net = require('haylen.net')
@@ -2657,7 +2657,7 @@ These messages are raised by the functions and methods. Each one has the code `i
 | `A match clock reads from 1 to 256 samples.` | The option `samples` is out of its range. |
 | `A match clock advances by a finite time of 0 seconds or more.` | The time of `clock:advance` is negative or not finite. |
 | `A sample of a match clock answers a ping sent between 0 and the <time> seconds of the clock, and <sent> is not.` | The first value of `clock:addSample` is outside the time of the clock. |
-| `The step that the authority of a match answers is finite and 0 or more.` | The second value of `clock:addSample` is negative or not finite. |
+| `The step that the authority of a match answers is from 0 to 9007199254740991.` | The second value of `clock:addSample` is negative, not finite or larger than any step. |
 | `No transport is named "<name>". Add the plugin that provides it to the app.` | The function `net.newPeer` named a transport that no plugin of the app added. |
 | `No matchmaker is named "<name>". Add the plugin that provides it to the app.` | The functions `net.hostLobby`, `net.joinLobby` or `net.findLobbiesAsync` named a matchmaker that no plugin of the app added. |
 | `The options "maxLobbies", "maxMembers" and "maxLobbiesPerPlayer" of a lobby server are above 0.` | An option of `net.newLobbyServer` is `0`. |

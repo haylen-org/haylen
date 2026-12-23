@@ -30,6 +30,9 @@ class MatchClock final {
     };
 
     static constexpr double kMaxStepRate = 1000.0;
+
+    // The largest step that a double counts exactly, so the step of another machine always becomes a step of this one.
+    static constexpr double kMaxStep = 9007199254740991.0;
     static constexpr std::uint32_t kMaxSteps = 240;
     static constexpr std::uint32_t kMaxSamples = 256;
 
