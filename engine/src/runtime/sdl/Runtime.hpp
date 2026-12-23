@@ -126,16 +126,16 @@ class Runtime final {
         rawMotion = value;
     }
 
-#if !defined(__APPLE__) || TARGET_OS_OSX
-    [[nodiscard]] Gamepads& getGamepads() noexcept {
-        return gamepads;
-    }
-
     // Runs the task on the main thread in the next iteration of the main callbacks, for `haylen.platform.MainThread`, from the main thread that plays the frames. Throws `std::runtime_error` while no window plays.
     static void postToMain(std::function<void()> task);
 
     // The handles of the window that plays, for `haylen.platform.NativeHandles`, with no window while none plays.
     [[nodiscard]] static NativeHandlesClient::Handles getNativeHandles();
+
+#if !defined(__APPLE__) || TARGET_OS_OSX
+    [[nodiscard]] Gamepads& getGamepads() noexcept {
+        return gamepads;
+    }
 
     // Read, rumble and run the motion of the controllers of the runtime that plays, for `haylen.platform.Gamepads`. A process reads controllers only while its runtime plays, which runs every frame of the engine.
     static void pollGamepads(std::span<input::GamepadState> states);
