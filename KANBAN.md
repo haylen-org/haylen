@@ -7813,7 +7813,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** medium
 - **Complexity:** 7
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** Auditoria do código em 2026-12-22: faltam as páginas de materiais, shaders, ambiente, pós, procedural, desempenho e o áudio espacial.
+- **Progress:** Os dois testes do projeto, L3D-003 e M3D-005, estão no main. Falta só o guia docs/3d/procedural.md, que espera o KB-202.
 
 #### Description
 
@@ -7829,6 +7829,13 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 
 - [ ] O que a descrição pede está implementado, exportado para Lua quando é API, testado e documentado, sem nada silenciado nem mascarado.
 - [ ] O projeto de testes mostra os céus com a sua luz ambiente e os mapas de relevo, cada um num teste com código próprio.
+
+#### Testes pendentes
+
+- [ ] **Projeto de testes, L3D-003 no player do Mac e no navegador com WebGPU e WebGL2:** Abrir com --test L3D-003, passar pelos cinco céus, girar o céu, trocar a fonte da luz ambiente e borrar o fundo. Esperado: O espelho mostra o céu nítido, o metal áspero mostra o mesmo céu borrado e o gesso muda de cor com a fonte da luz. As sombras caem para o lado oposto ao sol do céu em todos os giros
+- [ ] **Projeto de testes, M3D-005 no player do Mac e no navegador com WebGPU e WebGL2:** Abrir com --test M3D-005, olhar o chão de lado, ligar e desligar cada mapa e arrastar o sol. Esperado: Com o mapa de altura as pedras escondem a junta atrás delas, a rosácea e o couro acompanham o sol, e sem o mapa de luz somem o brilho do lampião e a sombra do pufe
+- [ ] **Player headless do SDK:** Rodar o projeto de testes com as categorias 3D lighting e 3D materials. Esperado: L3D-003 e M3D-005 terminam sem erro, com os rótulos separados e o assunto inteiro na tela
+- [ ] **Aparelho Android modesto com OpenGL ES:** Abrir L3D-003 e M3D-005 e trocar cada opção. Esperado: Os dois desenham com o mesmo aspecto do Mac, sem pontos brilhantes no reflexo do sol do céu Sunset
 
 #### Attachments
 
