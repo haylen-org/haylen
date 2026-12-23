@@ -1175,6 +1175,22 @@ class Render3DBenchmark final {
             });
             // clang-format on
         }
+
+        // The same pane as one layer of each kind of program that can cut by clip planes. No plane cuts the first three, so they show what the check for planes costs each pixel, and a plane crosses the last one and keeps all that the screen shows, so its difference from the opaque layer is the cost of the cut.
+        const std::array<std::pair<graphics3d::Material3D::Options, const char*>, 4> layers{{
+            {{.roughness = 1.0F}, "3D view, 500 materials behind an opaque layer"},
+            {{.roughness = 1.0F, .alphaMode = graphics3d::Material3D::AlphaMode::Mask}, "3D view, 500 materials behind a masked layer"},
+            {{.baseColor = {1.0F, 1.0F, 1.0F, 0.5F}, .roughness = 1.0F, .alphaMode = graphics3d::Material3D::AlphaMode::Blend, .softDistance = 1.0F}, "3D view, 500 materials behind a soft layer"},
+            {{.roughness = 1.0F, .clipPlanes = {{.normal = math::Vec3::up(), .distance = -50.0F}}}, "3D view, 500 materials behind an opaque layer that a plane cuts"},
+        }};
+        for (const auto& [options, name] : layers) {
+            world->setMaterials(pane, {graphics3d::Material3D::create(options)});
+            // clang-format off
+            frames.measure(name, [world, camera](core::Engine& current) {
+                current.getService<haylen::graphics3d::Renderer3D>().render(world, camera);
+            });
+            // clang-format on
+        }
     }
 };
 
