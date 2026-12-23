@@ -142,4 +142,26 @@ void haylen_deform(bool previous, inout vec3 position, inout vec3 normal, inout 
     position = vec3(haylen_preskinned_floats[first], haylen_preskinned_floats[first + 1], haylen_preskinned_floats[first + 2]);
 #endif
 }
+
+// The turn that the skin of the instance gives the space of the mesh at the vertex, as a matrix that takes a normal of the mesh as it was made into the bent mesh, which a normal texture baked in object space reads, or the identity for a mesh without a skin. Morph targets move the vertices of a mesh and turn no space.
+mat3 haylen_deform_turn(bool previous) {
+    vec3 x = vec3(1.0, 0.0, 0.0);
+    vec3 y = vec3(0.0, 1.0, 0.0);
+    vec3 z = vec3(0.0, 0.0, 1.0);
+#ifdef HAYLEN_SKIN
+    vec4 header = haylen_mesh_texel(0);
+    vec4 directory = haylen_world_texel(int(haylen_instance_deform));
+    int palette = int(previous ? directory.y : directory.x);
+    vec3 origin = vec3(0.0);
+    vec3 unread = vec3(0.0);
+    if (palette < 0) {
+        haylen_skin_dual(header, -palette, gl_VertexIndex, origin, x, y);
+        haylen_skin_dual(header, -palette, gl_VertexIndex, origin, z, unread);
+    } else {
+        haylen_skin(header, palette, gl_VertexIndex, origin, x, y);
+        haylen_skin(header, palette, gl_VertexIndex, origin, z, unread);
+    }
+#endif
+    return mat3(x, y, z);
+}
 @end

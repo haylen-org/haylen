@@ -1098,7 +1098,7 @@ int haylen_find_cluster(float depth) {
 
 #ifdef HAYLEN_STEREO
     // Both eyes of a pass of two views read the clusters of the group camera that spans them, at the pixel of its image where the point lands.
-    vec2 pixel = haylen_stereo_cluster_point.xy / haylen_stereo_cluster_point.z;
+    vec2 pixel = vec2(haylen_stereo_cluster_x, haylen_stereo_cluster_y) / haylen_stereo_cluster_w;
 #else
     vec2 pixel = gl_FragCoord.xy;
 #endif

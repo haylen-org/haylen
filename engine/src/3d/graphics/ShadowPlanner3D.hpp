@@ -45,6 +45,7 @@ class ShadowPlanner3D final {
     static constexpr std::uint32_t kPlanarBit = 1U << 21U;
     static constexpr std::uint32_t kCausticsBit = 1U << 22U;
     static constexpr std::uint32_t kStereoBit = 1U << 23U;
+    static constexpr std::uint32_t kDisplacedBit = 1U << 30U;
 
     // The numbers of the filters of the shadows in the first number of the filter of a tile, which the lit surfaces read.
     static constexpr float kPcfMode = 0.0F;

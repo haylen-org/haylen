@@ -827,7 +827,8 @@ struct Renderer3D::State {
         std::array<float, 4> subsurface{};
         std::array<float, 4> subsurfaceRadius{};
         std::array<float, 4> relief{};
-        std::array<std::array<float, 4>, 44> maps{};
+        std::array<float, 4> displacement{};
+        std::array<std::array<float, 4>, 48> maps{};
     };
 
     // The block of the transmission of the mesh program: the turn of the world into the clip space of the view, the row that gives the depth of a point along its camera, and the size of the view in pixels with the count of the mip levels of the copy of its light in its fourth number.
@@ -1072,6 +1073,9 @@ struct Renderer3D::State {
     // The texture array of the maps of a material and its sampler, which repeats, since the standard surface wraps each map by its own wrap.
     static constexpr std::size_t kMapTextureSlot = 9;
     static constexpr std::size_t kMapSamplerSlot = 7;
+
+    // The slot of the map texture in the vertex stage of a displaced surface, which reads it through the sampler of single texels of the deformations.
+    static constexpr std::size_t kDisplacementSlot = 10;
     static constexpr std::size_t kNoMask = std::numeric_limits<std::size_t>::max();
 
     // The entries of the frame in the upper half of their range name the transitions of the frame, in their order, and the ones below it name views.
@@ -1177,6 +1181,9 @@ struct Renderer3D::State {
 
     // A skinned or morphed caster whose positions a compute program bent reads them through programs of its own, at a bit past the two eyes, which only the casters take.
     static constexpr std::uint64_t kPreskinnedBit = 1ULL << 58U;
+
+    // A standard surface whose displacement map moves its vertices, which every pass draws through variants of their own.
+    static constexpr std::uint64_t kDisplacedBit = 1ULL << 60U;
 
     // The format of the transmittance map of the shadows, which a device draws into and blends for it, as half floats that keep the depth of the nearest transparent caster in their alpha.
     static constexpr gpu::Device::PixelFormat kTransmittanceFormat = gpu::Device::PixelFormat::Rgba16Float;
@@ -1295,7 +1302,7 @@ struct Renderer3D::State {
     static constexpr std::string_view kPreskinnedFeature = "preskinned";
 
     // The features of the surface program that the bits of a draw ask for, in no order, since a variant takes the features in the order that its shader declares them.
-    static constexpr std::array<std::pair<std::uint64_t, std::string_view>, 23> kFeatureBits{{{kSoftBit, "soft"}, {kProjectedBit, "projected"}, {kLitBit, "lit"}, {kExtensionsBit, kExtensionsFeature}, {kNormalBit, "normal"}, {kTangentBit, "tangent"}, {kMapsBit, "maps"}, {kTextureBit, "uv"}, {kColorBit, "color"}, {kMaskBit, "mask"}, {kShadowBit, "shadows"}, {kPcssBit, "pcss"}, {kMomentsBit, "moments"}, {kOcclusionBit, "occlusion"}, {kTransmissionBit, "transmission"}, {kMotionBit, "motion"}, {kLogDepthBit, "logdepth"}, {kSkinBit, "skin"}, {kMorphBit, "morph"}, {kTransmittanceBit, "transmittance"}, {kCausticsBit, "caustics"}, {kStereoBit, "stereo"}, {kPreskinnedBit, kPreskinnedFeature}}};
+    static constexpr std::array<std::pair<std::uint64_t, std::string_view>, 24> kFeatureBits{{{kDisplacedBit, "displaced"}, {kSoftBit, "soft"}, {kProjectedBit, "projected"}, {kLitBit, "lit"}, {kExtensionsBit, kExtensionsFeature}, {kNormalBit, "normal"}, {kTangentBit, "tangent"}, {kMapsBit, "maps"}, {kTextureBit, "uv"}, {kColorBit, "color"}, {kMaskBit, "mask"}, {kShadowBit, "shadows"}, {kPcssBit, "pcss"}, {kMomentsBit, "moments"}, {kOcclusionBit, "occlusion"}, {kTransmissionBit, "transmission"}, {kMotionBit, "motion"}, {kLogDepthBit, "logdepth"}, {kSkinBit, "skin"}, {kMorphBit, "morph"}, {kTransmittanceBit, "transmittance"}, {kCausticsBit, "caustics"}, {kStereoBit, "stereo"}, {kPreskinnedBit, kPreskinnedFeature}}};
     // The feature of a source whose hook moves the points it shows and writes their depth, which every draw of such a source asks for, of a source whose coverage hook cuts its points, which every draw asks for too, and of a source whose light hook reflects each light, which its lit draws ask for.
     static constexpr std::string_view kFragmentDepth = "fragdepth";
     static constexpr std::string_view kCoverageFeature = "coverage";
@@ -1387,7 +1394,7 @@ struct Renderer3D::State {
     [[nodiscard]] static TransformRows makeTransformRows(const Material3D::TextureTransform& transform) noexcept;
     static void checkCoordinates(const Mesh3D& mesh, const Material3D& material);
     void bindTexture(gpu::Device::Bindings& bindings, std::size_t slot, const graphics::Texture& texture) const;
-    void bindMaps(gpu::Device::Bindings& bindings, const Material3D::Options& options) const;
+    void bindMaps(gpu::Device::Bindings& bindings, const Material3D& material) const;
 
     [[nodiscard]] bool waitsForShaders();
     [[nodiscard]] bool waitsForPipeline(gpu::Device::Pipeline pipeline);
@@ -1854,8 +1861,9 @@ std::uint64_t Renderer3D::State::getPipelineBits(const Mesh3D& mesh, const Mater
     const bool shaded = material.hasShader();
     const bool projected = !shaded && !coordinates && options.projection != Material3D::Projection::Uv;
     const bool layered = !shaded && lit && coordinates && (options.mapTexture.isValid() || options.flakes > 0.0F);
-    const bool maps = !shaded && lit && coordinates && (material.hasSurfaceTextures() || (transmits && (options.baseColorTexture.isValid() || layered)));
-    std::uint64_t variant = projected ? kProjectedBit : 0U;
+    const bool displaced = material.isDisplaced();
+    const bool maps = !shaded && lit && coordinates && (material.hasSurfaceTextures() || displaced || (transmits && (options.baseColorTexture.isValid() || layered)));
+    std::uint64_t variant = (projected ? kProjectedBit : 0U) | (displaced ? kDisplacedBit | kNormalBit : 0U);
     if (coordinates && (shaded || options.baseColorTexture.isValid() || maps || layered || material.hasExtendedAlpha())) {
         variant |= kTextureBit;
     }
@@ -1933,6 +1941,10 @@ std::uint64_t Renderer3D::State::getSurfaceBits(const Mesh3D& mesh, const Materi
         return variant | (pipelineBits & (kTextureBit | kColorBit | kMaskBit | kLayoutBits | kDeformBits));
     }
 
+    if (material.isDisplaced()) {
+        variant |= kDisplacedBit | kExtensionsBit | kTextureBit | kNormalBit;
+    }
+
     if ((pipelineBits & kMaskBit) != 0) {
         variant |= kMaskBit | (pipelineBits & (kTextureBit | kProjectedBit | kColorBit)) | (material.hasExtendedAlpha() ? kExtensionsBit : 0U);
     }
@@ -1944,7 +1956,7 @@ std::uint64_t Renderer3D::State::getSurfaceBits(const Mesh3D& mesh, const Materi
 std::uint64_t Renderer3D::State::getRevealBits(const Mesh3D& mesh, const Material3D& material, std::uint64_t pipelineBits) noexcept {
     const std::uint64_t variant = pipelineBits & (kTextureBit | kProjectedBit | kColorBit | kLayoutBits | kDeformBits);
     if (!material.hasShader()) {
-        return variant | (material.hasExtendedAlpha() ? kExtensionsBit : 0U);
+        return variant | (material.hasExtendedAlpha() ? kExtensionsBit : 0U) | (material.isDisplaced() ? kDisplacedBit | kNormalBit : 0U);
     }
 
     if (!mesh.has(MeshData3D::Semantic::Normal)) {
@@ -2007,6 +2019,10 @@ std::uint64_t Renderer3D::State::getCasterVariant(std::uint32_t casterBits) noex
 
     if ((casterBits & ShadowPlanner3D::kStereoBit) != 0) {
         variant |= kStereoBit;
+    }
+
+    if ((casterBits & ShadowPlanner3D::kDisplacedBit) != 0) {
+        variant |= kDisplacedBit;
     }
 
     return variant;
@@ -2492,12 +2508,17 @@ Renderer3D::State::TransformRows Renderer3D::State::makeTransformRows(const Mate
 }
 
 // The maps of the material read their texture array through a sampler that repeats, and a material without maps reads the white texture array.
-void Renderer3D::State::bindMaps(gpu::Device::Bindings& bindings, const Material3D::Options& options) const {
+void Renderer3D::State::bindMaps(gpu::Device::Bindings& bindings, const Material3D& material) const {
+    const Material3D::Options& options = material.getOptions();
     const graphics::Texture& mapTexture = options.mapTexture.isValid() ? options.mapTexture : device.getWhiteTexture(gpu::Device::TextureType::Array);
     graphics::Texture::Options sampling = mapTexture.getOptions();
     sampling.setWrap(graphics::Texture::Wrap::Repeat);
     bindings.textures[kMapTextureSlot] = mapTexture.getResource()->getImage();
     bindings.samplers[kMapSamplerSlot] = device.getSampler(sampling);
+    if (material.isDisplaced()) {
+        bindings.textures[kDisplacementSlot] = mapTexture.getResource()->getImage();
+        bindings.samplers[Deformations3D::kSamplerSlot] = device.getSampler({.filter = graphics::Texture::Filter::Nearest});
+    }
 }
 
 // What reads texture coordinates needs a mesh that has them: stochastic tiling along them, the maps and the flakes, and a texture or a map that reads the second ones, since a mesh without them gives the first ones in their place. The textures of a projection read none.
@@ -2518,6 +2539,10 @@ void Renderer3D::State::checkCoordinates(const Mesh3D& mesh, const Material3D& m
         }
 
         return;
+    }
+
+    if (material.isDisplaced() && !mesh.has(MeshData3D::Semantic::Normal)) {
+        throw std::invalid_argument("The displacement map of a material moves the vertices of the mesh it draws along their normals, which the mesh lacks. Give the mesh normals, or leave the displacement map out of the material.");
     }
 
     if (mesh.has(MeshData3D::Semantic::Uv1) || !Material3D::readsSecondCoordinates(options)) {
@@ -2547,10 +2572,11 @@ Renderer3D::State::ExtensionsBlock Renderer3D::State::makeExtensionsBlock(const 
         .flakeColor = {flake.r, flake.g, flake.b, 0.0F},
         .subsurface = {subsurface.r, subsurface.g, subsurface.b, options.subsurface},
         .subsurfaceRadius = {radius * radiusScale.r, radius * radiusScale.g, radius * radiusScale.b, options.subsurfaceAnisotropy},
-        .relief = {options.heightScale, options.detailNormalScale, options.lightMapRange, 0.0F},
+        .relief = {options.heightScale, options.detailNormalScale, options.lightMapRange, options.bumpScale},
+        .displacement = {options.displacementScale, options.displacementBias, options.normalSpace == Material3D::NormalSpace::Object && options.normalTexture.isValid() ? 1.0F : 0.0F, 0.0F},
     };
 
-    const std::array<const Material3D::Map*, 22> maps = Material3D::getMaps(options);
+    const std::array<const Material3D::Map*, 24> maps = Material3D::getMaps(options);
     for (std::size_t index = 0; index < maps.size(); ++index) {
         const Material3D::Map& map = *maps[index];
         TransformRows rows = makeTransformRows(map.transform);
@@ -5215,7 +5241,7 @@ void Renderer3D::State::drawCaster(CasterPass& pass, const Draw& caster) {
     }
 
     if ((bits & ShadowPlanner3D::kExtensionsBit) != 0) {
-        bindMaps(bindings, options);
+        bindMaps(bindings, material);
     }
 
     if (preskinned) {
@@ -5424,7 +5450,7 @@ void Renderer3D::State::drawDepthSurface(const View& view, const Draw& draw, std
     }
 
     if ((bits & kExtensionsBit) != 0) {
-        bindMaps(bindings, material.getOptions());
+        bindMaps(bindings, material);
     }
 
     if (bindings != applied.bindings) {
@@ -5610,7 +5636,7 @@ void Renderer3D::State::drawMaskSurface(const View& view, const MaskView& mask, 
     }
 
     if ((bits & kExtensionsBit) != 0) {
-        bindMaps(bindings, material.getOptions());
+        bindMaps(bindings, material);
     }
 
     if (bindings != applied.bindings) {
@@ -6769,7 +6795,7 @@ void Renderer3D::State::drawRevealage(const View& view, const Draw& draw, Applie
     }
 
     if ((bits & kExtensionsBit) != 0) {
-        bindMaps(bindings, options);
+        bindMaps(bindings, material);
     }
 
     if (bindings != applied.bindings) {
@@ -6976,7 +7002,7 @@ void Renderer3D::State::drawSurface(const View& view, const Draw& draw, const Me
     }
 
     if ((bits & kExtensionsBit) != 0 && !material.hasShader()) {
-        bindMaps(bindings, options);
+        bindMaps(bindings, material);
     }
 
     // A view of a group camera reads the shadows block of the view that leads the group. The search for the casters of the percentage-closer filters reads the depths of the atlas one by one through the sampler of single texels, and the variance filters blend the moments through the sampler that blends texels.
@@ -7096,7 +7122,7 @@ gpu::Device::Pipeline Renderer3D::State::getMeshPipeline(const graphics::Shader&
         return found;
     }
 
-    const std::string name = getVariant(shader, bits & (kVariantBits | kLogDepthBit | kOcclusionBit | kTransmissionBit | kSoftBit | kPcssBit | kMomentsBit | kDeformBits | kExtensionsBit | kProjectedBit | kStereoBit), meshState.adds ? Pass::Additive : Pass::View);
+    const std::string name = getVariant(shader, bits & (kVariantBits | kLogDepthBit | kOcclusionBit | kTransmissionBit | kSoftBit | kPcssBit | kMomentsBit | kDeformBits | kExtensionsBit | kProjectedBit | kStereoBit | kDisplacedBit), meshState.adds ? Pass::Additive : Pass::View);
     const graphics::Shader::Program& program = shader.getProgram(device, name, (bits & kStereoBit) != 0 ? gpu::Device::kMultiviewViews : 1);
     const VertexInputs inputs = getVertexInputs(shader, name, mesh);
 

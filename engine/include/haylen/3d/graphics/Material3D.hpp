@@ -119,6 +119,12 @@ class Material3D final {
         Object,
     };
 
+    // The space of the normals that the normal texture holds: the tangents of the surface, as a texture that repeats or that many meshes share holds them, or the axes of the mesh, as one baked for a whole model holds them, which needs no tangents and shows no seams.
+    enum class NormalSpace : std::uint8_t {
+        Tangent,
+        Object,
+    };
+
     // How a texture reads the texture coordinates of the mesh: the set it reads, 0 for the first and 1 for the second, and the offset, the turn in radians and the scale of those coordinates, which the texture transform of glTF gives as the scale, then the turn, then the offset. A set of coordinates that the mesh lacks fails its draw, since a mesh without second coordinates gives the first ones in their place.
     struct TextureTransform {
         int texCoord = 0;
@@ -252,6 +258,12 @@ class Material3D final {
         float heightScale = 0.05F;
         float detailNormalScale = 1.0F;
 
+        // The normals and the heights of the surface in other forms than a normal texture in the space of the tangents. A normal texture of the space `Object` holds the normals of the mesh along its own axes, which turn with its instance and its skin and read no normal scale and no projection. The bump map tilts the normals by the slopes of its red, black the lowest and white the highest, over the bump scale in meters, so a photograph of a height lights its bumps without a normal texture. The displacement map moves the vertices along their normals by its red, from the displacement bias in meters where it is black to the bias plus the displacement scale where it is white, in every pass, so the outline, the depth and the shadows show the relief that a mesh of enough vertices holds, on a mesh with normals and texture coordinates, through the variants of the feature `materialDisplacement`. The heights of both follow the scale of the instance. A displacement past the bounds of the mesh takes new bounds through `Mesh3D::setBounds`, since the bounds of the mesh decide which views and shadows draw it.
+        NormalSpace normalSpace = NormalSpace::Tangent;
+        float bumpScale = 0.01F;
+        float displacementScale = 0.1F;
+        float displacementBias = 0.0F;
+
         // The light map, which holds the light from every side that reaches a lit surface, baked ahead as RGBM: its color times its alpha times the light map range, linear, which takes the place of the light of the ambient and hemisphere lights, usually along the second texture coordinates of the mesh, as a scene of baked light reads it.
         float lightMapRange = 8.0F;
 
@@ -279,6 +291,8 @@ class Material3D final {
         Map transmissionMap{};
         Map thicknessMap{};
         Map retroreflectionMap{};
+        Map bumpMap{};
+        Map displacementMap{};
 
         // Whether the back faces draw too, which a surface seen from both sides, such as a leaf, needs. A blended surface of a view that sorts its blended surfaces draws its back faces before its front faces, so its far side shows through its near side.
         bool doubleSided = false;
@@ -365,8 +379,11 @@ class Material3D final {
     // Whether the alpha of the standard surface comes through the variants of the extensions, from a map texture, a projection or stochastic tiling, so the passes that read only its alpha, its shadows, its depth and its outlines, read it through them too.
     [[nodiscard]] bool hasExtendedAlpha() const noexcept;
 
-    // The maps of the material in the order of the rows that the standard surface reads them in: the clear coat, its roughness and its normal, the sheen color and roughness, the specular strength and color, the thin film and its thickness, the anisotropy, the diffuse transmission and its color, the subsurface and its color, the alpha, the height, the detail color and normal, the light map, the transmission, the thickness and the retroreflection.
-    [[nodiscard]] static std::array<const Map*, 22> getMaps(const Options& options) noexcept;
+    // Whether the displacement map of the standard surface moves the vertices of its mesh, so every pass draws it through the variants of the displacement.
+    [[nodiscard]] bool isDisplaced() const noexcept;
+
+    // The maps of the material in the order of the rows that the standard surface reads them in: the clear coat, its roughness and its normal, the sheen color and roughness, the specular strength and color, the thin film and its thickness, the anisotropy, the diffuse transmission and its color, the subsurface and its color, the alpha, the height, the detail color and normal, the light map, the transmission, the thickness, the retroreflection, the bump and the displacement.
+    [[nodiscard]] static std::array<const Map*, 24> getMaps(const Options& options) noexcept;
 
     // The transforms of the textures of the material in the order of the rows that the standard surface reads them in: the base color, the metallic and roughness, the normal, the occlusion and the emissive texture.
     [[nodiscard]] static std::array<const TextureTransform*, 5> getTransforms(const Options& options) noexcept;
@@ -445,6 +462,10 @@ template <> struct EnumNames<haylen::graphics3d::Material3D::AlphaMode> : EnumTa
 
 template <> struct EnumNames<haylen::graphics3d::Material3D::Projection> : EnumTable<haylen::graphics3d::Material3D::Projection> {
     static constexpr std::array<Entry, 3> kNames{{{"uv", Value::Uv}, {"world", Value::World}, {"object", Value::Object}}};
+};
+
+template <> struct EnumNames<haylen::graphics3d::Material3D::NormalSpace> : EnumTable<haylen::graphics3d::Material3D::NormalSpace> {
+    static constexpr std::array<Entry, 2> kNames{{{"tangent", Value::Tangent}, {"object", Value::Object}}};
 };
 
 template <> struct EnumNames<haylen::graphics3d::Material3D::Refraction> : EnumTable<haylen::graphics3d::Material3D::Refraction> {

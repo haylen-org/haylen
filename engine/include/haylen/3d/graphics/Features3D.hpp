@@ -15,7 +15,7 @@ namespace haylen::graphics3d {
 // The features of 3D that an app draws with, which `graphics3d.features` of `haylen.json` declares, so the app carries only the variants of the shaders of 3D that they need. An app without the key keeps every feature, and an empty list keeps no 3D at all. The tooling strips the shader packages of an app by these features and the renderer refuses a draw that needs a feature the app did not declare, with the sentence that names it, in every configuration alike.
 class Features3D final {
   public:
-    static constexpr std::array<std::string_view, 15> kFeatures{"alphaMask", "logarithmicDepth", "materialExtensions", "materialTextures", "morphTargets", "outlines", "screenEffects", "shadows", "skinning", "softShadows", "stereoViews", "transmission", "transparentViews", "vertexColors", "weightedTransparency"};
+    static constexpr std::array<std::string_view, 16> kFeatures{"alphaMask", "logarithmicDepth", "materialDisplacement", "materialExtensions", "materialTextures", "morphTargets", "outlines", "screenEffects", "shadows", "skinning", "softShadows", "stereoViews", "transmission", "transparentViews", "vertexColors", "weightedTransparency"};
 
     // A feature of the shaders of 3D with the features of an app that keep it, any one of them, such as the G-buffer, which the effects of the screen and the transmissive surfaces both read. The features of shaders that no row names, such as `lit`, `normal` and `uv`, belong to every app that draws in 3D.
     struct ShaderFeature {
@@ -23,8 +23,8 @@ class Features3D final {
         std::array<std::string_view, 2> keptBy{};
     };
 
-    static constexpr std::array<ShaderFeature, 25> kShaderFeatures{{
-        {"additive", {"transparentViews"}}, {"caster", {"shadows"}}, {"caustics", {"transmission"}}, {"color", {"vertexColors"}}, {"extensions", {"materialExtensions"}}, {"gbuffer", {"screenEffects", "transmission"}}, {"layer", {"stereoViews"}}, {"logdepth", {"logarithmicDepth"}}, {"maps", {"materialTextures"}}, {"mask", {"alphaMask"}}, {"moments", {"softShadows"}}, {"morph", {"morphTargets"}}, {"motion", {"screenEffects"}}, {"occlusion", {"screenEffects"}}, {"outline", {"outlines"}}, {"pcss", {"softShadows"}}, {"preskinned", {"morphTargets", "skinning"}}, {"projected", {"materialExtensions"}}, {"reveal", {"weightedTransparency"}}, {"shadows", {"shadows"}}, {"skin", {"skinning"}}, {"stereo", {"stereoViews"}}, {"tangent", {"materialTextures", "materialExtensions"}}, {"transmission", {"transmission"}}, {"transmittance", {"shadows"}},
+    static constexpr std::array<ShaderFeature, 26> kShaderFeatures{{
+        {"additive", {"transparentViews"}}, {"caster", {"shadows"}}, {"caustics", {"transmission"}}, {"color", {"vertexColors"}}, {"displaced", {"materialDisplacement"}}, {"extensions", {"materialExtensions"}}, {"gbuffer", {"screenEffects", "transmission"}}, {"layer", {"stereoViews"}}, {"logdepth", {"logarithmicDepth"}}, {"maps", {"materialTextures"}}, {"mask", {"alphaMask"}}, {"moments", {"softShadows"}}, {"morph", {"morphTargets"}}, {"motion", {"screenEffects"}}, {"occlusion", {"screenEffects"}}, {"outline", {"outlines"}}, {"pcss", {"softShadows"}}, {"preskinned", {"morphTargets", "skinning"}}, {"projected", {"materialExtensions"}}, {"reveal", {"weightedTransparency"}}, {"shadows", {"shadows"}}, {"skin", {"skinning"}}, {"stereo", {"stereoViews"}}, {"tangent", {"materialTextures", "materialExtensions"}}, {"transmission", {"transmission"}}, {"transmittance", {"shadows"}},
     }};
 
     // A shader package of 3D, which the folder `haylen-shaders` of a package holds, with the features of an app that the whole package needs, none for a package that every app that draws in 3D carries, such as the trail, whose every variant reads the tangents and the colors of its strip.

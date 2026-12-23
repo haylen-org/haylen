@@ -70,6 +70,7 @@ The vertex hook takes a `HaylenVertex` and changes the fields it wants to change
 | `color` | `vec4` | The color of the vertex in linear light. |
 | `custom0`, `custom1` | `vec4` | Two values of the hook's own, zero by default, which reach the surface hook. |
 | `model` | `mat4` | The world matrix of the instance, or of the copy of a batch. |
+| `normal_matrix` | `mat3` | The matrix that takes a normal of the space of the mesh into the world, not of unit length, which reaches the surface hook of a lit surface in the variants of `extensions`. It holds the turn and the scale of the instance alone, and `haylen_deform_turn(v.previous)` gives the turn of the skin of the vertex. |
 | `tint` | `vec4` | The tint of the instance in linear light. |
 | `custom_data` | `vec4` | The [custom data](#custom-data-of-instances) of the instance, which the copies of a batch share. |
 | `time` | `float` | The time of the world in seconds, or its time in the frame before. |
@@ -97,6 +98,8 @@ The surface hook takes a `HaylenFragment`, which only reads, and fills a `Haylen
 | `view_depth` | `float` | The distance of the point along the camera in meters. |
 | `object_position` | `vec3` | The point in the space of the mesh, in the variants of `mask` and `extensions`. |
 | `object_normal` | `vec3` | The normal in the space of the mesh, not of unit length, in the variants of `extensions`, and zero for a mesh without normals. |
+| `normal_matrix` | `mat3` | The matrix that takes a normal of the space of the mesh into the world, up to its length, in the lit variants of `extensions`, and the identity elsewhere. |
+| `instance_scale` | `float` | The mean scale of the axes of the instance, which the lengths of a material follow, in the lit variants of `extensions`, and `1` elsewhere. |
 | `time` | `float` | The time of the world in seconds. |
 
 | Field of `HaylenSurface` | Type | Starts at | Meaning |

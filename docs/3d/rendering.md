@@ -47,6 +47,7 @@ The shaders of 3D compile into many variants, one for each mix of what a surface
 | --- | --- |
 | `alphaMask` | Surfaces that draw only where their alpha reaches the cutoff, and hashed alpha. |
 | `logarithmicDepth` | Cameras that spread their depth by the logarithm of the distance. |
+| `materialDisplacement` | The [displacement maps](#relief-details-and-baked-light) of materials, which move the vertices of a surface in every pass, with `materialExtensions` and, for lit materials, `materialTextures`. |
 | `materialExtensions` | The layers of lit materials, the specular layer, the clear coat, the sheen, the thin film, the anisotropy, the diffuse transmission and the flakes, with their map textures and the tangents and second texture coordinates of their meshes, and the projections and stochastic tiling of textures, on meshes with texture coordinates and without them. |
 | `materialTextures` | The metallic and roughness, normal, occlusion and emissive textures of lit materials, with the tangents of their meshes. |
 | `morphTargets` | Meshes whose morph targets move their vertices on the GPU by the weights of their instances. |
@@ -525,7 +526,7 @@ local skin = graphics3d.newMaterial({baseColor = {r = 0.85, g = 0.62, b = 0.52, 
 
 The subsurface takes its share of the diffuse part of the surface, and the light under it takes the base color times `subsurfaceColor`. Three effects come from it. The light wraps past the edge between light and shadow by as much as the radius spans of the curve of the surface, so a nose or a finger shows a soft red edge while a flat wall shows plain diffuse light. The radius of each color is `subsurfaceRadius` in meters times its channel of `subsurfaceRadiusScale`, which is linear and starts at red 1, green 0.5 and blue 0.25, so red light wanders farthest, as it does under skin. The light of a lamp behind the surface passes through it toward the eye and fades over the radius of each color across the distance it crosses, and `subsurfaceAnisotropy`, from -1 to 1 without either end, turns it toward the eye for light that goes on, as a leaf does in the sun, or away for light that turns back. That distance is the `thickness` of the material, scaled by the instance, or the distance through the casters in front of the point that the shadows of a light that casts them measure, whichever is larger, so an ear glows red in front of a lamp while the light of a lamp behind a head stops in the head. The light of a lamp without shadows behind a surface crosses only the thickness of its material, and the light of a rectangle light scatters under the surface without wrapping past the edge or passing through.
 
-The layers draw through variants of their own, which only the materials that hold a layer, a map texture, flakes, subsurface scattering, a projection or stochastic tiling pay for and which the feature `materialExtensions` of `graphics3d.features` keeps, so an app without layered materials carries none of them. Those variants also draw the shadows, the depth, the outlines and the unlit surfaces of such a material, so an alpha map, a projection or a relief cuts its shadows and its depth where it cuts its color. The dispersion takes no variant of its own and reads in the variants of transmission. The [surface shaders guide](surfaces.md) shows how a surface shader gives the same layers.
+The layers draw through variants of their own, which only the materials that hold a layer, a map texture, flakes, subsurface scattering, a projection or stochastic tiling pay for and which the feature `materialExtensions` of `graphics3d.features` keeps, so an app without layered materials carries none of them. Those variants also draw the shadows, the depth, the outlines and the unlit surfaces of such a material, so an alpha map, a projection or a relief cuts its shadows and its depth where it cuts its color. A displacement map draws through variants of its own beside them, which the feature `materialDisplacement` keeps. The dispersion takes no variant of its own and reads in the variants of transmission. The [surface shaders guide](surfaces.md) shows how a surface shader gives the same layers.
 
 ### Textures along the world
 
@@ -549,12 +550,14 @@ local rock = graphics3d.newMaterial({
 
 ### Relief, details and baked light
 
-Five maps of the map texture of a material change its surface without more geometry, each with a property that scales it:
+Seven maps of the map texture of a material change its surface, each with the properties that scale it. Only `displacementMap` moves the geometry, and the others change what the surface shows without more of it:
 
 | Map | Property | What it does |
 | --- | --- | --- |
 | `alphaMap` | None | Scales the alpha of the surface by its red, so the alpha of a leaf or a fence cuts its shape apart from the colors of the base color texture. |
 | `heightMap` | `heightScale` | Raises the surface by its red, white the highest, down to `heightScale` in units of the texture coordinates where the map is black, through parallax occlusion: each pixel steps along the view under the surface until it meets the height of the map, and every texture and map that reads the same texture coordinates shows that point, so the bricks of a wall and the stones of a path stand out and hide one another at grazing angles while the shape, the depth and the shadows stay those of the mesh. Grazing views take more steps, up to 32. |
+| `bumpMap` | `bumpScale` | Tilts the normals along the slope of its red, white the highest, whose full range spans `bumpScale` meters, 0.01 by default, so a gray image gives scratches, pores and embossed letters without tangents. A negative scale turns the bumps into dents. |
+| `displacementMap` | `displacementScale`, `displacementBias` | Moves each vertex along its normal by its red times `displacementScale` plus `displacementBias`, both in meters, so the outline, the depth, the shadows and the motion of the surface show the relief, as [displaced surfaces](#displaced-surfaces) explains. |
 | `detailColorMap` | None | Brightens or darkens the base color by its colors around a middle gray of 0.5 in sRGB, which leaves the base as it is, usually repeated many times through its transform, as the fibers of cloth and the grain of wood show close up. |
 | `detailNormalMap` | `detailNormalScale` | Lays its normals, with their tilt scaled, over the normals of the surface, so the pores of skin follow the shape that the normal texture gives the face. |
 | `lightMap` | `lightMapRange` | Holds the light that reaches the surface from every side, baked ahead as RGBM: its color times its alpha times `lightMapRange`, in linear light, which takes the place of the light of the ambient and hemisphere lights, darkened by the occlusion as that light is. The reflection of the sky and the direct light of the other lights stay as they are. A light map usually reads the second texture coordinates of the mesh, which a baked scene gives every surface. |
@@ -571,6 +574,32 @@ local wall = graphics3d.newMaterial({
 ```
 
 A mesh can also move its vertices by a height image ahead of time with [`data:displace`](../lua-api/graphics3d.md#datadisplaceimage-options), which changes its shape, its silhouette and its shadows, as the [meshes guide](meshes.md#displacement) explains.
+
+### Displaced surfaces
+
+A `displacementMap` moves the vertices of the mesh on the GPU each time they draw, so one mesh takes the relief of any material and a tween of `displacementScale` raises it while the app runs:
+
+```lua
+local rock = graphics3d.newMaterial({
+    baseColorTexture = stone,
+    mapTexture = graphics3d.newMapTexture({stoneHeights}),
+    displacementMap = {layer = 1},
+    displacementScale = 0.15,
+    displacementBias = -0.075,
+    bumpMap = {layer = 1},
+    bumpScale = 0.15,
+})
+```
+
+- The relief is as fine as the mesh, since the map moves vertices and adds none, so a wall of two triangles stays flat. Give the mesh enough vertices, such as a plane with many segments, and the normals that the map moves them along.
+- The heights are in meters of the mesh and grow with the scale of the instance. A bias of minus half the scale moves the surface in and out by the same distance.
+- The light keeps the normals of the mesh. Name the same layer in `bumpMap` with the same scale, or give the surface a normal texture, so the light follows the relief.
+- The vertices leave the bounds of the mesh by up to the scale and the bias, and the renderer leaves out what lies outside a view by those bounds. Widen them with [`mesh:setBounds`](../lua-api/graphics3d.md#meshsetboundsbox) where the relief is large beside the mesh.
+- Two faces that meet at a hard edge hold a vertex each with a normal of its own, so a displacement pulls them apart. Displace meshes with smooth normals, or keep the map black along such edges with a bias of 0.
+
+### Normals in the space of the mesh
+
+A normal texture usually holds its normals in tangent space, relative to the surface. A texture baked in object space holds them along the axes of the mesh instead, which needs no tangents and shows no seam where the texture coordinates split. Set `normalSpace` to `'object'` for such a texture. It turns with the instance, the skin and the scale of the mesh, fits only the mesh it was baked from, ignores `normalScale` and takes no projection.
 
 ### Materials in the type registry
 

@@ -39,6 +39,7 @@
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/3d/graphics/Impostor3D.hpp"
 #include "haylen/3d/graphics/LensFlares3D.hpp"
+#include "haylen/3d/graphics/MapTexture3D.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
@@ -911,6 +912,144 @@ TEST_P(GpuRenderer3DTest, TiltsTheSurfaceByItsNormalTexture) {
         static_cast<void>(world->addLight({.intensity = math::Math::kPi, .direction = fromAbove}));
         EXPECT_NEAR(readLight(readScene(), kSize / 2, kSize / 2), 0.216F * 0.866F, 0.02F) << (tangents ? "with tangents" : "without tangents");
     }
+}
+
+// A normal of a texture in the space of the mesh keeps its side where the texture coordinates run mirrored, which turns the normal of the same texture in tangent space to the other side.
+TEST_P(GpuRenderer3DTest, KeepsTheNormalsOfAnObjectSpaceTextureWhereItsCoordinatesRunMirrored) {
+    graphics3d::MeshData3D data;
+    data.positions = {{-10.0F, -10.0F, 0.0F}, {10.0F, -10.0F, 0.0F}, {10.0F, 10.0F, 0.0F}, {-10.0F, 10.0F, 0.0F}};
+    data.normals.assign(4, {0.0F, 0.0F, 1.0F});
+    data.uv0 = {{1.0F, 1.0F}, {0.0F, 1.0F}, {0.0F, 0.0F}, {1.0F, 0.0F}};
+    data.indices = {0, 1, 2, 0, 2, 3};
+    const graphics3d::Mesh3D mirrored = graphics3d::Mesh3D::create(fixture->engine().getGraphics(), data);
+    const graphics::Texture tilted = makeFlat({.r = 0.75F, .g = 0.5F, .b = 0.933F, .a = 1.0F});
+    using Space = graphics3d::Material3D::NormalSpace;
+    for (const Space space : {Space::Tangent, Space::Object}) {
+        world = std::make_shared<graphics3d::RenderWorld3D>();
+        addWall(mirrored, {.normalTexture = tilted, .normalSpace = space});
+        const float side = space == Space::Object ? -1.0F : 1.0F;
+        const graphics3d::LightInstance3D sun = world->addLight({.intensity = math::Math::kPi, .direction = {side * std::sin(math::Math::kPi / 3.0F), 0.0F, -0.5F}});
+        EXPECT_NEAR(readLight(readScene(), kSize / 2, kSize / 2), 0.216F * 0.866F, 0.02F) << core::EnumNames<Space>::name(space);
+        world->setLight(sun, {.intensity = math::Math::kPi, .direction = {-side * std::sin(math::Math::kPi / 3.0F), 0.0F, -0.5F}});
+        EXPECT_LT(readLight(readScene(), kSize / 2, kSize / 2), 0.01F) << core::EnumNames<Space>::name(space);
+    }
+}
+
+// A height that rises to the right by the tangent of 30 degrees tilts the normal 30 degrees to the left, so the sun from the left at 60 degrees meets it at 30 and the sun from the right not at all, and the opposite scale turns it to the right.
+TEST_P(GpuRenderer3DTest, TiltsTheSurfaceAlongTheSlopeOfItsBumpMap) {
+    constexpr int kSteps = 256;
+    graphics::Image ramp(kSteps, 1);
+    for (int x = 0; x < kSteps; ++x) {
+        const float height = static_cast<float>(x) / static_cast<float>(kSteps - 1);
+        ramp.setPixel(x, 0, {.r = height, .g = height, .b = height, .a = 1.0F});
+    }
+
+    const std::array<const graphics::Image*, 1> images{&ramp};
+    const graphics::Texture layers = graphics3d::MapTexture3D::create(fixture->engine().getGraphics(), images);
+    const graphics3d::Mesh3D wall = makeWall(true);
+    for (const float side : {1.0F, -1.0F}) {
+        world = std::make_shared<graphics3d::RenderWorld3D>();
+        addWall(wall, {.bumpScale = side * 20.0F * std::tan(math::Math::kPi / 6.0F), .mapTexture = layers, .bumpMap = {.layer = 0}});
+        const graphics3d::LightInstance3D sun = world->addLight({.intensity = math::Math::kPi, .direction = {side * std::sin(math::Math::kPi / 3.0F), 0.0F, -0.5F}});
+        EXPECT_NEAR(readLight(readScene(), kSize / 2, kSize / 2), 0.216F * 0.866F, 0.02F) << side;
+        world->setLight(sun, {.intensity = math::Math::kPi, .direction = {-side * std::sin(math::Math::kPi / 3.0F), 0.0F, -0.5F}});
+        EXPECT_LT(readLight(readScene(), kSize / 2, kSize / 2), 0.01F) << side;
+    }
+}
+
+// A sphere of half a meter whose displacement map moves its vertices half a meter outward shows the outline and the light of a sphere of one meter and casts its shadow.
+TEST_P(GpuRenderer3DTest, DisplacesASphereIntoALargerOneWithItsShadow) {
+    const graphics::Image white(1, 1, math::Color::white());
+    const std::array<const graphics::Image*, 1> images{&white};
+    graphics::Device& graphics = fixture->engine().getGraphics();
+    const graphics::Texture layers = graphics3d::MapTexture3D::create(graphics, images);
+    const graphics3d::Mesh3D large = graphics3d::Mesh3D::create(graphics, graphics3d::Primitives3D::sphere({.radius = 1.0F}));
+    graphics3d::Mesh3D small = graphics3d::Mesh3D::create(graphics, graphics3d::Primitives3D::sphere({.radius = 0.5F}));
+    small.setBounds({{-1.0F, -1.0F, -1.0F}, {1.0F, 1.0F, 1.0F}});
+
+    // clang-format off
+    const auto readSphere = [&](const graphics3d::Mesh3D& mesh, const graphics3d::Material3D::Options& options) {
+        world = std::make_shared<graphics3d::RenderWorld3D>();
+        addLit(makeWall(true), math::Mat4::compose({0.0F, 0.0F, -2.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F}));
+        static_cast<void>(world->add({.mesh = mesh, .materials = {graphics3d::Material3D::create(options)}}));
+        static_cast<void>(world->addLight({.intensity = math::Math::kPi, .direction = math::Vec3{0.6F, -0.2F, -1.0F}.getNormalized(), .castsShadows = castsShadows()}));
+        return readScene();
+    };
+    // clang-format on
+    camera.position = {0.0F, 0.0F, 6.0F};
+    const graphics::Image expected = readSphere(large, {.baseColor = math::Color::white(), .roughness = 1.0F});
+    const graphics::Image displaced = readSphere(small, {.baseColor = math::Color::white(), .roughness = 1.0F, .displacementScale = 0.75F, .displacementBias = -0.25F, .mapTexture = layers, .displacementMap = {.layer = 0}});
+
+    float largest = 0.0F;
+    for (int y = 0; y < kSize; ++y) {
+        for (int x = 0; x < kSize; ++x) {
+            largest = std::max(largest, std::abs(expected.getPixel(x, y).g - displaced.getPixel(x, y).g));
+        }
+    }
+
+    EXPECT_LE(largest, kTolerance);
+}
+
+// A clear coat of roughness 0.7 over a rough black plastic adds the 0.0417 that GGX reflects of a sun straight above at the 4 percent of its varnish, and takes that 4 percent from the 0.01 of the plastic.
+TEST_P(GpuRenderer3DTest, LaysAClearCoatOverTheReflectionOfItsBase) {
+    static_cast<void>(world->add({.mesh = makeWall(true), .materials = {graphics3d::Material3D::create({.baseColor = math::Color::black(), .roughness = 1.0F, .clearcoat = 1.0F, .clearcoatRoughness = 0.7F})}}));
+    static_cast<void>(world->addLight({.intensity = math::Math::kPi, .direction = {0.0F, 0.0F, -1.0F}}));
+    EXPECT_NEAR(readLight(readScene(), kSize / 2, kSize / 2), 0.0417F + 0.01F * 0.96F, 0.006F);
+}
+
+// The highlight of a sun straight above a brushed metal stretches along its tangents, to the right of the wall, and up it once its rotation turns by a right angle.
+TEST_P(GpuRenderer3DTest, StretchesTheHighlightOfABrushedMetalAlongItsTangents) {
+    const graphics3d::Mesh3D wall = makeWall(true, true);
+    constexpr int kAway = 16;
+    for (const float rotation : {0.0F, math::Math::kPi * 0.5F}) {
+        world = std::make_shared<graphics3d::RenderWorld3D>();
+        static_cast<void>(world->add({.mesh = wall, .materials = {graphics3d::Material3D::create({.baseColor = math::Color::white(), .metallic = 1.0F, .roughness = 0.35F, .anisotropy = 1.0F, .anisotropyRotation = rotation})}}));
+        static_cast<void>(world->addLight({.intensity = 0.5F, .direction = {0.0F, 0.0F, -1.0F}}));
+        const graphics::Image image = readScene();
+        const float right = readLight(image, kSize / 2 + kAway, kSize / 2);
+        const float above = readLight(image, kSize / 2, kSize / 2 - kAway);
+        EXPECT_GT(rotation == 0.0F ? right : above, 2.0F * (rotation == 0.0F ? above : right)) << rotation;
+    }
+}
+
+// The fibers of a cloth glow in the color of its sheen where the eye grazes it, and leave the black surface that faces the eye nearly dark.
+TEST_P(GpuRenderer3DTest, GlowsTheSheenOfAClothAtGrazingAngles) {
+    const graphics3d::Material3D cloth = graphics3d::Material3D::create({.baseColor = math::Color::black(), .roughness = 1.0F, .specular = 0.0F, .sheenColor = {.r = 1.0F, .g = 0.0F, .b = 0.0F, .a = 1.0F}, .sheenRoughness = 0.3F});
+    static_cast<void>(world->add({.mesh = makeSphere(1.0F), .materials = {cloth}}));
+    static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Ambient, .intensity = math::Math::kPi}));
+    const graphics::Image image = readScene();
+
+    // The sphere ends 0.968 meters from the middle of the view, seen from 4 meters.
+    const math::Vec3 rim = camera.project({0.93F, 0.0F, 0.25F}, {0.0F, 0.0F, static_cast<float>(kSize), static_cast<float>(kSize)});
+    const math::Color grazed = image.getPixel(static_cast<int>(rim.x), static_cast<int>(rim.y)).getLinear();
+    const math::Color faced = image.getPixel(kSize / 2, kSize / 2).getLinear();
+    EXPECT_GT(grazed.r, faced.r * 4.0F + 0.01F);
+    EXPECT_NEAR(grazed.g, 0.0F, kLightTolerance);
+}
+
+// The thin film of a metal turns the color of its reflection with its thickness, as a soap bubble does.
+TEST_P(GpuRenderer3DTest, TurnsTheColorOfAThinFilmWithItsThickness) {
+    const graphics3d::Mesh3D wall = makeWall(true);
+    std::vector<math::Color> colors;
+    for (const float thickness : {250.0F, 400.0F}) {
+        world = std::make_shared<graphics3d::RenderWorld3D>();
+        static_cast<void>(world->add({.mesh = wall, .materials = {graphics3d::Material3D::create({.baseColor = kGray, .metallic = 1.0F, .roughness = 0.5F, .iridescence = 1.0F, .iridescenceThicknessMinimum = thickness, .iridescenceThicknessMaximum = thickness})}}));
+        static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Ambient, .intensity = math::Math::kPi}));
+        const math::Color seen = readScene().getPixel(kSize / 2, kSize / 2).getLinear();
+        const float brightest = std::max({seen.r, seen.g, seen.b, 0.001F});
+        colors.push_back({.r = seen.r / brightest, .g = seen.g / brightest, .b = seen.b / brightest, .a = 1.0F});
+    }
+
+    const float turned = std::max({std::abs(colors[0].r - colors[1].r), std::abs(colors[0].g - colors[1].g), std::abs(colors[0].b - colors[1].b)});
+    EXPECT_GT(turned, 0.1F);
+}
+
+// The back of a wall with two sides takes the light that reaches it from the side the camera sees, as its front does.
+TEST_P(GpuRenderer3DTest, LightsTheBackOfASurfaceOfTwoSidesAsItsFront) {
+    const graphics3d::Material3D material = graphics3d::Material3D::create({.baseColor = kGray, .roughness = 1.0F, .doubleSided = true});
+    static_cast<void>(world->add({.mesh = makeWall(true), .materials = {material}, .transform = math::Mat4::compose({}, math::Quat::fromAxisAngle(math::Vec3::up(), math::Math::kPi), {1.0F, 1.0F, 1.0F})}));
+    static_cast<void>(world->addLight({.intensity = math::Math::kPi, .direction = {0.0F, 0.0F, -1.0F}}));
+    EXPECT_NEAR(readLight(readScene(), kSize / 2, kSize / 2), 0.216F, kLightTolerance);
 }
 
 // The blue channel of the metallic and roughness texture scales the metallic share, the occlusion texture darkens the light that comes from every side, its diffuse light and the 1.23 percent of the sky that a rough plastic facing the eye reflects, and the emissive color shines without any light.

@@ -138,6 +138,10 @@ void Material3D::describe(core::TypeBuilder<Material3D>& type) {
 
     describeOption<&Options::heightScale>(type, "heightScale", {.unit = "units of the texture coordinates", .group = "Relief", .hint = "How deep the height map carves the surface."});
     describeOption<&Options::detailNormalScale>(type, "detailNormalScale", {.group = "Relief", .hint = "How much the detail normal map tilts the surface."});
+    describeOption<&Options::normalSpace>(type, "normalSpace", {.group = "Relief", .hint = "Whether the normal texture holds normals along the tangents of the surface or along the axes of the mesh."});
+    describeOption<&Options::bumpScale>(type, "bumpScale", {.unit = "meters", .group = "Relief", .hint = "The height of the white of the bump map over its black."});
+    describeOption<&Options::displacementScale>(type, "displacementScale", {.unit = "meters", .group = "Relief", .hint = "How far the white of the displacement map moves the vertices past its black."});
+    describeOption<&Options::displacementBias>(type, "displacementBias", {.unit = "meters", .group = "Relief", .hint = "How far the black of the displacement map moves the vertices."});
     describeOption<&Options::lightMapRange>(type, "lightMapRange", {.group = "Light map", .hint = "The scale of the light that the light map holds."});
     type.defaults<static_cast<Material3D (*)()>(&Material3D::create)>();
 }
@@ -150,7 +154,8 @@ bool Material3D::hasSurfaceTextures() const noexcept {
 bool Material3D::hasExtensions() const noexcept {
     const Options& options = state->options;
     const bool reflects = options.specular != 1.0F || options.specularColor != math::Color::white() || options.clearcoat > 0.0F || options.sheenColor != math::Color::black() || options.iridescence > 0.0F || options.anisotropy > 0.0F || options.retroreflection > 0.0F;
-    return reflects || options.diffuseTransmission > 0.0F || options.flakes > 0.0F || options.subsurface > 0.0F || hasExtendedAlpha();
+    const bool objectNormals = options.normalSpace == NormalSpace::Object && options.normalTexture.isValid();
+    return reflects || objectNormals || options.diffuseTransmission > 0.0F || options.flakes > 0.0F || options.subsurface > 0.0F || hasExtendedAlpha();
 }
 
 bool Material3D::hasExtendedAlpha() const noexcept {
@@ -158,8 +163,13 @@ bool Material3D::hasExtendedAlpha() const noexcept {
     return options.mapTexture.isValid() || options.projection != Projection::Uv || options.stochasticTiling;
 }
 
-std::array<const Material3D::Map*, 22> Material3D::getMaps(const Options& options) noexcept {
-    return {&options.clearcoatMap, &options.clearcoatRoughnessMap, &options.clearcoatNormalMap, &options.sheenColorMap, &options.sheenRoughnessMap, &options.specularMap, &options.specularColorMap, &options.iridescenceMap, &options.iridescenceThicknessMap, &options.anisotropyMap, &options.diffuseTransmissionMap, &options.diffuseTransmissionColorMap, &options.subsurfaceMap, &options.subsurfaceColorMap, &options.alphaMap, &options.heightMap, &options.detailColorMap, &options.detailNormalMap, &options.lightMap, &options.transmissionMap, &options.thicknessMap, &options.retroreflectionMap};
+bool Material3D::isDisplaced() const noexcept {
+    const Options& options = state->options;
+    return !options.shader.isValid() && options.displacementMap.layer >= 0 && (options.displacementScale != 0.0F || options.displacementBias != 0.0F);
+}
+
+std::array<const Material3D::Map*, 24> Material3D::getMaps(const Options& options) noexcept {
+    return {&options.clearcoatMap, &options.clearcoatRoughnessMap, &options.clearcoatNormalMap, &options.sheenColorMap, &options.sheenRoughnessMap, &options.specularMap, &options.specularColorMap, &options.iridescenceMap, &options.iridescenceThicknessMap, &options.anisotropyMap, &options.diffuseTransmissionMap, &options.diffuseTransmissionColorMap, &options.subsurfaceMap, &options.subsurfaceColorMap, &options.alphaMap, &options.heightMap, &options.detailColorMap, &options.detailNormalMap, &options.lightMap, &options.transmissionMap, &options.thicknessMap, &options.retroreflectionMap, &options.bumpMap, &options.displacementMap};
 }
 
 std::array<const Material3D::TextureTransform*, 5> Material3D::getTransforms(const Options& options) noexcept {
@@ -470,6 +480,14 @@ void Material3D::checkExtensions(const Options& options) {
 
     if (!std::isfinite(options.detailNormalScale)) {
         throw std::invalid_argument("The detail normal scale of a material must be a finite number.");
+    }
+
+    if (!(std::isfinite(options.bumpScale) && std::isfinite(options.displacementScale) && std::isfinite(options.displacementBias))) {
+        throw std::invalid_argument("The bump scale, the displacement scale and the displacement bias of a material must be finite numbers of meters.");
+    }
+
+    if (options.normalSpace == NormalSpace::Object && options.projection != Projection::Uv) {
+        throw std::invalid_argument("A normal texture of the space \"object\" holds the normals of one mesh along its texture coordinates, which no projection reads. Set the projection of the material to \"uv\", or its normal space to \"tangent\".");
     }
 
     if (!(std::isfinite(options.lightMapRange) && options.lightMapRange > 0.0F)) {

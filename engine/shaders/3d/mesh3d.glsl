@@ -1,10 +1,120 @@
-// The standard surface of 3D, the surface shader of every material without a shader of its own, on the surface contract of `haylen/3d/surface3d.glsl`: its base color times its base color texture and the colors of the vertices, and for a lit surface the metallic and roughness model of glTF with its textures, its emission and its transmission. Besides the features of the contract, the renderer compiles it with `HAYLEN_MAPS` for a lit surface with texture coordinates that reads the metallic and roughness, normal, occlusion and emissive textures of its material, while `HAYLEN_UV` means a base color texture, with `HAYLEN_PROJECTED` for a surface whose material projects its textures on a mesh without texture coordinates, which reads its base color texture along the projection and, for a lit surface, every texture of its material, and with `HAYLEN_EXTENSIONS` for a surface whose material has extensions, which reads the layers of a lit surface, the maps of its map texture, the flakes of its base, its relief, its detail maps, its alpha map, its light map and the maps of its transmission and thickness, and reads its textures along a projection or by stochastic tiling.
+// The standard surface of 3D, the surface shader of every material without a shader of its own, on the surface contract of `haylen/3d/surface3d.glsl`: its base color times its base color texture and the colors of the vertices, and for a lit surface the metallic and roughness model of glTF with its textures, its emission and its transmission. Besides the features of the contract, the renderer compiles it with `HAYLEN_MAPS` for a lit surface with texture coordinates that reads the metallic and roughness, normal, occlusion and emissive textures of its material, while `HAYLEN_UV` means a base color texture, with `HAYLEN_PROJECTED` for a surface whose material projects its textures on a mesh without texture coordinates, which reads its base color texture along the projection and, for a lit surface, every texture of its material, and with `HAYLEN_EXTENSIONS` for a surface whose material has extensions, which reads the layers of a lit surface, the maps of its map texture, the flakes of its base, its relief, its bump map, its detail maps, its alpha map, its light map and the maps of its transmission and thickness, and reads its textures along a projection or by stochastic tiling, and with `HAYLEN_DISPLACED` for a surface of a mesh with normals and texture coordinates whose displacement map moves its vertices, which every pass draws it with.
 @feature maps HAYLEN_MAPS HAYLEN_UV
 @feature projected HAYLEN_PROJECTED
+@feature displaced HAYLEN_DISPLACED
 @include haylen/3d/surface3d.glsl
 
+@block mesh3d_turn
+// Coordinates through the two rows of a transform.
+vec2 turn_coordinates(vec4 first, vec4 second, vec2 coordinates) {
+    return vec2(dot(first.xyz, vec3(coordinates, 1.0)), dot(second.xyz, vec3(coordinates, 1.0)));
+}
+@end
+
+@block mesh3d_maps
+// The layers of the material: the clear coat with its roughness and the scale of its normal map, with the retroreflection of the base in its fourth number, the sheen color in linear light with its roughness, the specular color in linear light with the strength of the specular layer, the thin film with its index of refraction and the thinnest and thickest film in nanometers, the stretch of the highlight with the cosine and the sine of the turn of its direction, the color of the diffuse light that passes from behind in linear light with its share, the flakes with their share of the base, the cells of the flakes for each unit of the texture coordinates, the tilt of their normals and their roughness, the color of the flakes in linear light, the color of the subsurface in linear light with its share, the radius of the subsurface in meters for each color with the anisotropy of its scattering, and the relief: the height scale in units of the texture coordinates, the scale of the detail normal map, the range of the light map and the height in meters of the bump map from black to white, and the displacement: the height in meters of the displacement map from black to white, the height of its black, and 1 when the normal texture holds normals in the space of the mesh. Then two rows for each map of the material, in the order of `Material3D::getMaps` of the engine: the rows of the turn of the texture coordinates of the map, with the layer of the map texture in the fourth number of the first row, or -1 for no map, and in the fourth number of the second row the set of texture coordinates plus 2 times the wrap across plus 8 times the wrap down, 0 to clamp, 1 to repeat and 2 to mirror.
+layout(binding=7) uniform mesh3d_extensions {
+    vec4 layer_clearcoat;
+    vec4 layer_sheen;
+    vec4 layer_specular;
+    vec4 layer_iridescence;
+    vec4 layer_anisotropy;
+    vec4 layer_diffuse_transmission;
+    vec4 layer_flakes;
+    vec4 layer_flake_color;
+    vec4 layer_subsurface;
+    vec4 layer_subsurface_radius;
+    vec4 layer_relief;
+    vec4 layer_displacement;
+    vec4 map_rows[48];
+};
+
+const int kLayerClearcoat = 0;
+const int kLayerClearcoatRoughness = 1;
+const int kLayerClearcoatNormal = 2;
+const int kLayerSheenColor = 3;
+const int kLayerSheenRoughness = 4;
+const int kLayerSpecular = 5;
+const int kLayerSpecularColor = 6;
+const int kLayerIridescence = 7;
+const int kLayerIridescenceThickness = 8;
+const int kLayerAnisotropy = 9;
+const int kLayerDiffuseTransmission = 10;
+const int kLayerDiffuseTransmissionColor = 11;
+const int kLayerSubsurface = 12;
+const int kLayerSubsurfaceColor = 13;
+const int kLayerAlpha = 14;
+const int kLayerHeight = 15;
+const int kLayerDetailColor = 16;
+const int kLayerDetailNormal = 17;
+const int kLayerLightMap = 18;
+const int kLayerTransmission = 19;
+const int kLayerThickness = 20;
+const int kLayerRetroreflection = 21;
+const int kLayerBump = 22;
+const int kLayerDisplacement = 23;
+
+float wrap_map(float coordinate, float mode, float half_texel) {
+    if (mode > 1.5) {
+        float folded = mod(coordinate, 2.0);
+        return folded > 1.0 ? 2.0 - folded : folded;
+    }
+    return mode > 0.5 ? coordinate : clamp(coordinate, half_texel, 1.0 - half_texel);
+}
+
+// The coordinates of a map wrapped by its wraps, with its layer, where a map texture of the size given in texels holds its texel.
+vec3 wrap_place(vec4 first, vec4 second, vec2 coordinates, vec2 texels) {
+    vec2 half_texel = 0.5 / texels;
+    float wrap_across = mod(floor(second.w * 0.5), 4.0);
+    float wrap_down = floor(second.w / 8.0);
+    return vec3(wrap_map(coordinates.x, wrap_across, half_texel.x), wrap_map(coordinates.y, wrap_down, half_texel.y), first.w);
+}
+@end
+
 @block surface_vertex
+#ifdef HAYLEN_EXTENSIONS
+@include_block mesh3d_turn
+@include_block mesh3d_maps
+#endif
+#ifdef HAYLEN_DISPLACED
+// The map texture of the material again, as the vertex stage reads its displacement map, since each stage binds its textures at slots of its own, through the sampler of single texels of the deformations, which a mesh without them declares here.
+layout(binding=10) uniform texture2DArray displacement_texture;
+#if !defined(HAYLEN_SKIN) && !defined(HAYLEN_MORPH)
+layout(binding=10) uniform sampler haylen_deform_sampler;
+#endif
+
+float displacement_texel(vec4 first, vec4 second, vec2 texel, vec2 texels) {
+    vec2 wraps = vec2(mod(floor(second.w * 0.5), 4.0), floor(second.w / 8.0));
+    float across = wraps.x > 0.5 && wraps.x < 1.5 ? mod(texel.x, texels.x) : clamp(texel.x, 0.0, texels.x - 1.0);
+    float down = wraps.y > 0.5 && wraps.y < 1.5 ? mod(texel.y, texels.y) : clamp(texel.y, 0.0, texels.y - 1.0);
+    return texelFetch(sampler2DArray(displacement_texture, haylen_deform_sampler), ivec3(int(across), int(down), int(first.w + 0.5)), 0).r;
+}
+
+// The red of the displacement map at the vertex, blended from its four nearest texels, which every graphics API reads alike in a vertex stage.
+float displacement_height(HaylenVertex v) {
+    vec4 first = map_rows[kLayerDisplacement * 2];
+    vec4 second = map_rows[kLayerDisplacement * 2 + 1];
+    vec2 texels = vec2(textureSize(sampler2DArray(displacement_texture, haylen_deform_sampler), 0).xy);
+    vec2 coordinates = turn_coordinates(first, second, mod(second.w, 2.0) > 0.5 ? v.uv1 : v.uv);
+    vec2 place = wrap_place(first, second, coordinates, texels).xy * texels - 0.5;
+    vec2 corner = floor(place);
+    vec2 share = place - corner;
+    float top = mix(displacement_texel(first, second, corner, texels), displacement_texel(first, second, corner + vec2(1.0, 0.0), texels), share.x);
+    float bottom = mix(displacement_texel(first, second, corner + vec2(0.0, 1.0), texels), displacement_texel(first, second, corner + vec2(1.0, 1.0), texels), share.x);
+    return mix(top, bottom, share.y);
+}
+#endif
+
+// The displacement map moves each vertex along the normal of its mesh by the red of the map at the vertex, in meters of the mesh, which follow the scale of its instance, in every pass, so the shape, the depth and the shadows of the surface show its relief. A normal texture in the space of the mesh turns with the skin of the mesh.
 void haylen_vertex(inout HaylenVertex v) {
+#ifdef HAYLEN_DISPLACED
+    v.world_position += v.world_normal * ((displacement_height(v) * layer_displacement.x + layer_displacement.y) * haylen_instance_scale(v.model));
+#endif
+#if defined(HAYLEN_EXTENSIONS) && defined(HAYLEN_LIT) && defined(HAYLEN_SKIN)
+    if (layer_displacement.z > 0.5) {
+        v.normal_matrix = v.normal_matrix * haylen_deform_turn(v.previous);
+    }
+#endif
 }
 @end
 
@@ -28,10 +138,7 @@ const int kTextureNormal = 2;
 const int kTextureOcclusion = 3;
 const int kTextureEmissive = 4;
 
-// Coordinates through the two rows of a transform.
-vec2 turn_coordinates(vec4 first, vec4 second, vec2 coordinates) {
-    return vec2(dot(first.xyz, vec3(coordinates, 1.0)), dot(second.xyz, vec3(coordinates, 1.0)));
-}
+@include_block mesh3d_turn
 
 // The texture coordinates of the mesh that a texture or a map reads, the second set when the lowest bit of the fourth number of the second row of its transform is set.
 vec2 mesh_coordinates(vec4 second, HaylenFragment f) {
@@ -63,44 +170,7 @@ vec2 texture_coordinates(int texture_index, HaylenFragment f) {
 }
 
 #ifdef HAYLEN_EXTENSIONS
-// The layers of the material: the clear coat with its roughness and the scale of its normal map, with the retroreflection of the base in its fourth number, the sheen color in linear light with its roughness, the specular color in linear light with the strength of the specular layer, the thin film with its index of refraction and the thinnest and thickest film in nanometers, the stretch of the highlight with the cosine and the sine of the turn of its direction, the color of the diffuse light that passes from behind in linear light with its share, the flakes with their share of the base, the cells of the flakes for each unit of the texture coordinates, the tilt of their normals and their roughness, the color of the flakes in linear light, the color of the subsurface in linear light with its share, the radius of the subsurface in meters for each color with the anisotropy of its scattering, and the relief: the height scale in units of the texture coordinates, the scale of the detail normal map and the range of the light map. Then two rows for each map of the material, in the order of `Material3D::getMaps` of the engine: the rows of the turn of the texture coordinates of the map, with the layer of the map texture in the fourth number of the first row, or -1 for no map, and in the fourth number of the second row the set of texture coordinates plus 2 times the wrap across plus 8 times the wrap down, 0 to clamp, 1 to repeat and 2 to mirror.
-layout(binding=7) uniform mesh3d_extensions {
-    vec4 layer_clearcoat;
-    vec4 layer_sheen;
-    vec4 layer_specular;
-    vec4 layer_iridescence;
-    vec4 layer_anisotropy;
-    vec4 layer_diffuse_transmission;
-    vec4 layer_flakes;
-    vec4 layer_flake_color;
-    vec4 layer_subsurface;
-    vec4 layer_subsurface_radius;
-    vec4 layer_relief;
-    vec4 map_rows[44];
-};
-
-const int kLayerClearcoat = 0;
-const int kLayerClearcoatRoughness = 1;
-const int kLayerClearcoatNormal = 2;
-const int kLayerSheenColor = 3;
-const int kLayerSheenRoughness = 4;
-const int kLayerSpecular = 5;
-const int kLayerSpecularColor = 6;
-const int kLayerIridescence = 7;
-const int kLayerIridescenceThickness = 8;
-const int kLayerAnisotropy = 9;
-const int kLayerDiffuseTransmission = 10;
-const int kLayerDiffuseTransmissionColor = 11;
-const int kLayerSubsurface = 12;
-const int kLayerSubsurfaceColor = 13;
-const int kLayerAlpha = 14;
-const int kLayerHeight = 15;
-const int kLayerDetailColor = 16;
-const int kLayerDetailNormal = 17;
-const int kLayerLightMap = 18;
-const int kLayerTransmission = 19;
-const int kLayerThickness = 20;
-const int kLayerRetroreflection = 21;
+@include_block mesh3d_maps
 
 // The maps of the material, one layer each of one texture array of the material, whose sampler repeats, so each map wraps itself by its own wrap.
 layout(binding=9) uniform texture2DArray map_texture;
@@ -262,7 +332,7 @@ vec3 untilt_normal(vec4 first, vec4 second, vec3 tangent_normal, float scale) {
 }
 
 #if defined(HAYLEN_MAPS) || (defined(HAYLEN_PROJECTED) && defined(HAYLEN_LIT))
-// The normal of the normal texture in the world from its reads. The tangents of the surface run along the texture coordinates that the texture reads, so a turned or mirrored texture turns its normals back into them, keeping their tilt. On the planes of a projection each plane tilts the normal in the frame that its own coordinates span on the surface in the world, which holds for a projection in the space of the mesh too, and the planes blend by their weights.
+// The normal of the normal texture in the world from its reads. The tangents of the surface run along the texture coordinates that the texture reads, so a turned or mirrored texture turns its normals back into them, keeping their tilt. On the planes of a projection each plane tilts the normal in the frame that its own coordinates span on the surface in the world, which holds for a projection in the space of the mesh too, and the planes blend by their weights. A texture of normals in the space of the mesh turns them into the world by the instance and the skin of the mesh.
 vec3 read_normal(HaylenFragment f, TextureReads reads) {
     vec4 first = texture_rows[kTextureNormal * 2];
     vec4 second = texture_rows[kTextureNormal * 2 + 1];
@@ -275,6 +345,11 @@ vec3 read_normal(HaylenFragment f, TextureReads reads) {
         }
         return normalize(result);
     }
+#if defined(HAYLEN_LIT)
+    if (layer_displacement.z > 0.5) {
+        return haylen_object_map_normal(f, blend_reads(reads).rgb * 2.0 - 1.0);
+    }
+#endif
 #endif
     vec3 tangent_normal = blend_reads(reads).rgb * 2.0 - 1.0;
     HaylenFragment frame = f;
@@ -284,21 +359,9 @@ vec3 read_normal(HaylenFragment f, TextureReads reads) {
 #endif
 
 #ifdef HAYLEN_EXTENSIONS
-float wrap_map(float coordinate, float mode, float half_texel) {
-    if (mode > 1.5) {
-        float folded = mod(coordinate, 2.0);
-        return folded > 1.0 ? 2.0 - folded : folded;
-    }
-    return mode > 0.5 ? coordinate : clamp(coordinate, half_texel, 1.0 - half_texel);
-}
-
 // A map at coordinates of its own with their slopes, wrapped by its wraps, which come after the slopes, so the seam of a repeated or mirrored map keeps its mip level.
 vec4 sample_map(vec4 first, vec4 second, vec2 coordinates, vec2 across, vec2 down) {
-    vec2 half_texel = 0.5 / vec2(textureSize(sampler2DArray(map_texture, map_sampler), 0).xy);
-    float wrap_across = mod(floor(second.w * 0.5), 4.0);
-    float wrap_down = floor(second.w / 8.0);
-    vec2 wrapped = vec2(wrap_map(coordinates.x, wrap_across, half_texel.x), wrap_map(coordinates.y, wrap_down, half_texel.y));
-    return textureGrad(sampler2DArray(map_texture, map_sampler), vec3(wrapped, first.w), across, down);
+    return textureGrad(sampler2DArray(map_texture, map_sampler), wrap_place(first, second, coordinates, vec2(textureSize(sampler2DArray(map_texture, map_sampler), 0).xy)), across, down);
 }
 
 bool has_map(int map) {
@@ -361,6 +424,18 @@ HaylenFragment apply_relief(HaylenFragment f) {
         result.uv = moved;
     }
     return result;
+}
+
+// The slope of the bump map tilts the normal of the surface, its red from black at the bottom to white at the top of its height in meters, which follows the scale of the instance, so a height map lights its bumps as a normal map does.
+vec3 add_bump(HaylenFragment f, vec3 normal) {
+    vec4 first = map_rows[kLayerBump * 2];
+    vec4 second = map_rows[kLayerBump * 2 + 1];
+    vec2 coordinates = transform_coordinates(first, second, f);
+    vec2 across = dFdx(coordinates);
+    vec2 down = dFdy(coordinates);
+    float height = sample_map(first, second, coordinates, across, down).r;
+    vec2 rise = vec2(sample_map(first, second, coordinates + across, across, down).r, sample_map(first, second, coordinates + down, across, down).r) - height;
+    return haylen_bump_normal(f, normal, rise * (layer_relief.w * f.instance_scale));
 }
 
 // The normal of the detail normal map laid over a normal of the world by reoriented normal mapping, in a frame around the normal of the face that both share, so the detail follows the slopes of the normal under it.
@@ -482,6 +557,9 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
     s.emission *= glow;
 #endif
 #ifdef HAYLEN_EXTENSIONS
+    if (has_map(kLayerBump)) {
+        s.normal = add_bump(f, s.normal);
+    }
     if (has_map(kLayerDetailNormal)) {
         s.normal = add_detail_normal(f, s.normal);
     }
@@ -528,7 +606,7 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
 }
 @end
 
-// Unlit surfaces take a texture, vertex colors and a mask, and lit ones also their normals, the textures of their materials, shadows with the soft filters of their lights and the light of the screen, each with and without the layers of their materials, whose maps read texture coordinates through the variants with `uv` or `maps`. Transmissive surfaces read the shadows, the light of the screen and every texture of their material whatever they hold, so they pick only their normals, tangents, textures and vertex colors, the G-buffer takes the normals, the alpha of a mask and the motion, the revealage of weighted transparency the texture and the vertex colors that its alpha reads, the shadow maps the alpha of a mask with the moments of the variance filters, the transmittance map of the shadows the texture and the vertex colors that the color and the alpha of a transparent surface read, with the normals of a volume that focuses caustics, and the mask of outlines what the G-buffer takes but the motion. The blended surfaces of a view whose camera clears only its depth draw with the variants of `additive`, which take what the other view variants take but a mask. The unlit and additive surfaces, the G-buffer, the revealage, the shadow maps and the mask of outlines also compile with the extensions, whose alpha map, projection, stochastic tiling and relief change the color and the alpha that they read. Each variant of the extensions that reads texture coordinates also compiles with `projected` in their place, for a mesh without them whose textures the projection reads. Each view variant compiles with and without logarithmic depth, and every variant with and without a skin and morph targets, which the shadow maps of depth also take as positions that a compute program bent, with `preskinned`. The views of two eyes that a pass of two views draws at once take every variant of the views, transmissive and `additive` ones among them, the G-buffer of their depth prepass, the revealage and the mask of their outlines again with `stereo`, and the casters of their planar shadows without the moments and the transmittance.
+// Unlit surfaces take a texture, vertex colors and a mask, and lit ones also their normals, the textures of their materials, shadows with the soft filters of their lights and the light of the screen, each with and without the layers of their materials, whose maps read texture coordinates through the variants with `uv` or `maps`. Transmissive surfaces read the shadows, the light of the screen and every texture of their material whatever they hold, so they pick only their normals, tangents, textures and vertex colors, the G-buffer takes the normals, the alpha of a mask and the motion, the revealage of weighted transparency the texture and the vertex colors that its alpha reads, the shadow maps the alpha of a mask with the moments of the variance filters, the transmittance map of the shadows the texture and the vertex colors that the color and the alpha of a transparent surface read, with the normals of a volume that focuses caustics, and the mask of outlines what the G-buffer takes but the motion. The blended surfaces of a view whose camera clears only its depth draw with the variants of `additive`, which take what the other view variants take but a mask. The unlit and additive surfaces, the G-buffer, the revealage, the shadow maps and the mask of outlines also compile with the extensions, whose alpha map, projection, stochastic tiling and relief change the color and the alpha that they read. Each variant of the extensions that reads texture coordinates also compiles with `projected` in their place, for a mesh without them whose textures the projection reads. Each view variant compiles with and without logarithmic depth, and every variant with and without a skin and morph targets, which the shadow maps of depth also take as positions that a compute program bent, with `preskinned`. The views of two eyes that a pass of two views draws at once take every variant of the views, transmissive and `additive` ones among them, the G-buffer of their depth prepass, the revealage and the mask of their outlines again with `stereo`, and the casters of their planar shadows without the moments and the transmittance. A displaced surface compiles for every pass with `displaced`, the extensions, the normals and the texture coordinates of its mesh, which move its vertices, and once lit with every texture of its material, white ones for those it lacks.
 @variants surface3d [uv] [color] [mask] [logdepth] [skin] [morph]
 @variants surface3d (extensions) [uv|projected] [color] [mask] [logdepth] [skin] [morph]
 @variants surface3d (lit) [uv|maps|normal|normal uv|normal maps|normal tangent maps] [color] [mask] [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth] [skin] [morph]
@@ -571,3 +649,24 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
 @variants surface3d (stereo) (additive) (lit) (extensions) [maps|normal|normal maps|normal tangent maps|projected|normal projected] [color] (shadows) [pcss] [moments] (occlusion) (transmission) [logdepth] [skin] [morph]
 @variants surface3d (stereo) (reveal) [uv] [color] [logdepth] [skin] [morph]
 @variants surface3d (stereo) (reveal) (extensions) [uv|projected] [color] [logdepth] [skin] [morph]
+@variants surface3d (extensions) (displaced) (normal) (uv) [color] [mask] [logdepth] [skin] [morph]
+@variants surface3d (lit) (extensions) (displaced) (normal) (maps) [tangent] [color] [mask] [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth] [skin] [morph]
+@variants surface3d (lit) (extensions) (displaced) (normal) (maps) [tangent] [color] (shadows) [pcss] [moments] (occlusion) (transmission) [logdepth] [skin] [morph]
+@variants surface3d (additive) (extensions) (displaced) (normal) (uv) [color] [logdepth] [skin] [morph]
+@variants surface3d (additive) (lit) (extensions) (displaced) (normal) (maps) [tangent] [color] [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth] [skin] [morph]
+@variants surface3d (additive) (lit) (extensions) (displaced) (normal) (maps) [tangent] [color] (shadows) [pcss] [moments] (occlusion) (transmission) [logdepth] [skin] [morph]
+@variants surface3d (gbuffer) (extensions) (displaced) (normal) (uv) [mask|color mask] [motion] [logdepth] [skin] [morph]
+@variants surface3d (reveal) (extensions) (displaced) (normal) (uv) [color] [logdepth] [skin] [morph]
+@variants surface3d (caster) (extensions) (displaced) (normal) (uv) [mask|color mask] [skin] [morph] [moments]
+@variants surface3d (caster) (transmittance) [caustics] (extensions) (displaced) (normal) (uv) [color] [skin] [morph]
+@variants surface3d (outline) (extensions) (displaced) (normal) (uv) [mask|color mask] [logdepth] [skin] [morph]
+@variants surface3d (stereo) (extensions) (displaced) (normal) (uv) [color] [mask] [logdepth] [skin] [morph]
+@variants surface3d (stereo) (lit) (extensions) (displaced) (normal) (maps) [tangent] [color] [mask] [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth] [skin] [morph]
+@variants surface3d (stereo) (lit) (extensions) (displaced) (normal) (maps) [tangent] [color] (shadows) [pcss] [moments] (occlusion) (transmission) [logdepth] [skin] [morph]
+@variants surface3d (stereo) (additive) (extensions) (displaced) (normal) (uv) [color] [logdepth] [skin] [morph]
+@variants surface3d (stereo) (additive) (lit) (extensions) (displaced) (normal) (maps) [tangent] [color] [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth] [skin] [morph]
+@variants surface3d (stereo) (additive) (lit) (extensions) (displaced) (normal) (maps) [tangent] [color] (shadows) [pcss] [moments] (occlusion) (transmission) [logdepth] [skin] [morph]
+@variants surface3d (stereo) (gbuffer) (extensions) (displaced) (normal) (uv) [mask|color mask] [motion] [logdepth] [skin] [morph]
+@variants surface3d (stereo) (reveal) (extensions) (displaced) (normal) (uv) [color] [logdepth] [skin] [morph]
+@variants surface3d (stereo) (caster) (extensions) (displaced) (normal) (uv) [mask|color mask] [skin] [morph]
+@variants surface3d (stereo) (outline) (extensions) (displaced) (normal) (uv) [mask|color mask] [logdepth] [skin] [morph]

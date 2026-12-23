@@ -98,6 +98,7 @@ TEST_F(RenderWorld3DTest, MaterialsTakeTheirLayersAndTheMapsOfTheirLayersAsPrope
     EXPECT_NE(lua("graphics3d.newMaterial({fadeStart = 1, fadeEnd = 2})").find("A material that fades with the distance takes the alpha mode \"hashed\" or \"blend\""), std::string::npos);
 
     EXPECT_EQ(lua("local rock = graphics3d.newMaterial({projection = 'world', projectionScale = 0.5, stochasticTiling = true, mapTexture = layers, heightMap = {layer = 1}, heightScale = 0.04, lightMap = {layer = 2, texCoord = 1}}) rock.projection = 'object' return rock.projection .. ' ' .. f(rock.projectionScale, rock.heightScale) .. ' ' .. tostring(rock.stochasticTiling) .. ' ' .. rock.heightMap.layer .. ' ' .. rock.lightMap.texCoord"), "object 0.50 0.04 true 1 1");
+    EXPECT_EQ(lua("local stone = graphics3d.newMaterial({normalSpace = 'object', mapTexture = layers, bumpMap = {layer = 1}, bumpScale = 0.02, displacementMap = {layer = 2, texCoord = 1}, displacementScale = 0.3}) stone.displacementBias = -0.15 return stone.normalSpace .. ' ' .. f(stone.bumpScale, stone.displacementScale, stone.displacementBias) .. ' ' .. stone.bumpMap.layer .. ' ' .. stone.displacementMap.texCoord"), "object 0.02 0.30 -0.15 1 1");
     EXPECT_NE(lua("graphics3d.newMaterial({projectionSharpness = 0})").find("The projection sharpness of a material must be a finite number of 1 or more."), std::string::npos);
 }
 

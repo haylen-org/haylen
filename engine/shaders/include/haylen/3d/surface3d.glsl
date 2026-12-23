@@ -60,7 +60,8 @@ in vec4 color;
 
 @include_block haylen_instance3d
 
-out vec3 haylen_world_position;
+// The position in the world with the distance along the camera, one vector, since WebGPU counts each value that reaches the fragment stage as a whole one.
+out vec4 haylen_world_place;
 #ifdef HAYLEN_NORMAL
 out vec3 haylen_world_normal;
 #endif
@@ -78,7 +79,6 @@ out vec4 haylen_color;
 #endif
 out vec4 haylen_custom0;
 out vec4 haylen_custom1;
-out float haylen_camera_depth;
 flat out vec4 haylen_tint;
 #ifdef HAYLEN_MOTION
 out float haylen_previous_camera_depth;
@@ -89,18 +89,25 @@ flat out vec4 haylen_motion_pixels;
 #if defined(HAYLEN_MASK) || defined(HAYLEN_EXTENSIONS)
 out vec3 haylen_object_position;
 #endif
-#ifdef HAYLEN_EXTENSIONS
+#if defined(HAYLEN_EXTENSIONS) && !defined(HAYLEN_LIT)
 out vec3 haylen_object_normal;
 #endif
-#if defined(HAYLEN_TRANSMISSION) || defined(HAYLEN_TRANSMITTANCE) || (defined(HAYLEN_EXTENSIONS) && defined(HAYLEN_LIT))
+#if defined(HAYLEN_EXTENSIONS) && defined(HAYLEN_LIT)
+// The columns of the matrix that takes a normal of the space of the mesh into the world, with the scale of the instance in the fourth number of the first.
+out vec4 haylen_normal_column0;
+out vec3 haylen_normal_column1;
+out vec3 haylen_normal_column2;
+#elif defined(HAYLEN_TRANSMISSION) || defined(HAYLEN_TRANSMITTANCE)
 flat out float haylen_model_scale;
 #endif
 #if defined(HAYLEN_STEREO) && defined(HAYLEN_LIT)
-// The pixel of the image of the group camera where the vertex lands, before the division by its w, which a pass of two views reads the clusters of its lights by.
-out vec3 haylen_stereo_cluster_point;
+// The pixel of the image of the group camera where the vertex lands, before the division by its w, which a pass of two views reads the clusters of its lights by, as three numbers that fill the room beside the vectors, so the stages pass no more rows than WebGL2 guarantees.
+out float haylen_stereo_cluster_x;
+out float haylen_stereo_cluster_y;
+out float haylen_stereo_cluster_w;
 #endif
 
-// A vertex of the mesh as the hook of a surface shader takes it: its position in the space of its mesh as the mesh was made, before its skin and morph targets move it, its position, normal and tangent in the world after them, which the hook may change, its two sets of texture coordinates and its color, two values of its own that reach the fragment stage, the world matrix, the tint and the custom data of its instance, which reaches the fragment stage only through those two values, the time of the world in seconds, the position and the axes of the camera, and whether the vertex is the one of the frame before, which the motion of the G-buffer moves through the hook too, so a surface that the hook moves shows its motion.
+// A vertex of the mesh as the hook of a surface shader takes it: its position in the space of its mesh as the mesh was made, before its skin and morph targets move it, its position, normal and tangent in the world after them, which the hook may change, its two sets of texture coordinates and its color, two values of its own that reach the fragment stage, the world matrix, the matrix that takes a normal of the space of its mesh into the world, which reaches the fragment stage of a lit surface with extensions and which a hook that reads normals of a skinned mesh turns by `haylen_deform_turn`, the tint and the custom data of its instance, which reaches the fragment stage only through those two values, the time of the world in seconds, the position and the axes of the camera, and whether the vertex is the one of the frame before, which the motion of the G-buffer moves through the hook too, so a surface that the hook moves shows its motion.
 struct HaylenVertex {
     vec3 object_position;
     vec3 world_position;
@@ -112,6 +119,7 @@ struct HaylenVertex {
     vec4 custom0;
     vec4 custom1;
     mat4 model;
+    mat3 normal_matrix;
     vec4 tint;
     vec4 custom_data;
     float time;
@@ -122,6 +130,11 @@ struct HaylenVertex {
 };
 
 @include_block haylen_deform3d
+
+// The scale of an instance, the mean of the lengths of the axes of its world matrix, which the lengths of a material in the space of the mesh follow, such as the thickness of a transmissive or scattering surface.
+float haylen_instance_scale(mat4 model) {
+    return (length(model[0].xyz) + length(model[1].xyz) + length(model[2].xyz)) / 3.0;
+}
 
 // The skin and the morph targets of the mesh move the vertex in the space of its mesh, by the palette and the weights of its instance in the frame of the vertex, before the world matrix places it.
 HaylenVertex haylen_make_vertex(mat4 model, float time, bool previous) {
@@ -163,6 +176,7 @@ HaylenVertex haylen_make_vertex(mat4 model, float time, bool previous) {
     v.custom0 = vec4(0.0);
     v.custom1 = vec4(0.0);
     v.model = model;
+    v.normal_matrix = haylen_normal_matrix(model);
     v.tint = haylen_instance_tint;
     v.custom_data = haylen_instance_custom_data;
     v.time = time;
@@ -190,7 +204,7 @@ void main() {
 #ifdef HAYLEN_LOG_DEPTH
     gl_Position.z = view_depth * haylen_clip_depth.x + haylen_clip_depth.y;
 #endif
-    haylen_world_position = v.world_position;
+    haylen_world_place = vec4(v.world_position, view_depth);
 #ifdef HAYLEN_NORMAL
     haylen_world_normal = v.world_normal;
 #endif
@@ -208,7 +222,6 @@ void main() {
 #endif
     haylen_custom0 = v.custom0;
     haylen_custom1 = v.custom1;
-    haylen_camera_depth = view_depth;
     haylen_tint = v.tint;
 #ifdef HAYLEN_STEREO
     haylen_stereo_layer = int(gl_ViewIndex);
@@ -216,7 +229,9 @@ void main() {
 #if defined(HAYLEN_STEREO) && defined(HAYLEN_LIT)
     // The pixel of the group camera is affine in clip space, so its parts reach each fragment exact and the fragment divides them there.
     vec4 group_clip = haylen_group_view_projection * world;
-    haylen_stereo_cluster_point = vec3((group_clip.x + group_clip.w) * 0.5 * haylen_view_pixels.x, (group_clip.w - group_clip.y) * 0.5 * haylen_view_pixels.y, group_clip.w);
+    haylen_stereo_cluster_x = (group_clip.x + group_clip.w) * 0.5 * haylen_view_pixels.x;
+    haylen_stereo_cluster_y = (group_clip.w - group_clip.y) * 0.5 * haylen_view_pixels.y;
+    haylen_stereo_cluster_w = group_clip.w;
 #endif
 #ifdef HAYLEN_MOTION
     // The point where the vertex lay in the frame before, through the world matrix of its instance, the time of the world and the matrices of the view in that frame, and its distance along the camera then.
@@ -232,13 +247,18 @@ void main() {
 #if defined(HAYLEN_MASK) || defined(HAYLEN_EXTENSIONS)
     haylen_object_position = position;
 #endif
-#ifdef HAYLEN_EXTENSIONS
+#if defined(HAYLEN_EXTENSIONS) && !defined(HAYLEN_LIT)
     // The transpose of the world matrix takes a normal of the world back into the space of the mesh, whatever the scale of each axis, up to its length.
     haylen_object_normal = transpose(mat3(model)) * v.world_normal;
 #endif
-#if defined(HAYLEN_TRANSMISSION) || defined(HAYLEN_TRANSMITTANCE) || (defined(HAYLEN_EXTENSIONS) && defined(HAYLEN_LIT))
-    // The thickness of a transmissive or scattering surface follows the scale of its instance, the mean of the lengths of its axes.
-    haylen_model_scale = (length(model[0].xyz) + length(model[1].xyz) + length(model[2].xyz)) / 3.0;
+#if defined(HAYLEN_EXTENSIONS) && defined(HAYLEN_LIT)
+    // The normal matrix keeps a length near 1, so its numbers stay well inside the range of the fragment stage at any scale of the instance.
+    float normal_length = max(max(length(v.normal_matrix[0]), length(v.normal_matrix[1])), max(length(v.normal_matrix[2]), 1e-30));
+    haylen_normal_column0 = vec4(v.normal_matrix[0] / normal_length, haylen_instance_scale(model));
+    haylen_normal_column1 = v.normal_matrix[1] / normal_length;
+    haylen_normal_column2 = v.normal_matrix[2] / normal_length;
+#elif defined(HAYLEN_TRANSMISSION) || defined(HAYLEN_TRANSMITTANCE)
+    haylen_model_scale = haylen_instance_scale(model);
 #endif
 }
 @end
@@ -249,7 +269,7 @@ void main() {
 #endif
 @include_block haylen_draw_block3d
 
-in vec3 haylen_world_position;
+in vec4 haylen_world_place;
 #ifdef HAYLEN_NORMAL
 in vec3 haylen_world_normal;
 #endif
@@ -267,7 +287,6 @@ in vec4 haylen_color;
 #endif
 in vec4 haylen_custom0;
 in vec4 haylen_custom1;
-in float haylen_camera_depth;
 flat in vec4 haylen_tint;
 #ifdef HAYLEN_MOTION
 in float haylen_previous_camera_depth;
@@ -278,14 +297,21 @@ flat in vec4 haylen_motion_pixels;
 #if defined(HAYLEN_MASK) || defined(HAYLEN_EXTENSIONS)
 in vec3 haylen_object_position;
 #endif
-#ifdef HAYLEN_EXTENSIONS
+#if defined(HAYLEN_EXTENSIONS) && !defined(HAYLEN_LIT)
 in vec3 haylen_object_normal;
 #endif
-#if defined(HAYLEN_TRANSMISSION) || defined(HAYLEN_TRANSMITTANCE) || (defined(HAYLEN_EXTENSIONS) && defined(HAYLEN_LIT))
+#if defined(HAYLEN_EXTENSIONS) && defined(HAYLEN_LIT)
+in vec4 haylen_normal_column0;
+in vec3 haylen_normal_column1;
+in vec3 haylen_normal_column2;
+#define haylen_model_scale haylen_normal_column0.w
+#elif defined(HAYLEN_TRANSMISSION) || defined(HAYLEN_TRANSMITTANCE)
 flat in float haylen_model_scale;
 #endif
 #if defined(HAYLEN_STEREO) && defined(HAYLEN_LIT)
-in vec3 haylen_stereo_cluster_point;
+in float haylen_stereo_cluster_x;
+in float haylen_stereo_cluster_y;
+in float haylen_stereo_cluster_w;
 #endif
 
 #ifndef HAYLEN_CASTER
@@ -321,7 +347,7 @@ const int kHaylenShadingHair = 2;
 @include_block haylen_sampling3d
 @include_block haylen_lighting3d
 
-// A point of the surface as the hook of a surface shader takes it: its position in the world, the normal of its mesh, or of its face for a mesh without normals, turned toward the side the camera sees, its tangent in the world, its two sets of texture coordinates, the color of its vertices, the two values of its own that the vertex hook wrote, the tint of its instance, the direction from it to the camera, the direction in which the pass sees it, from the camera of a view or from the light of a shadow map, along which a shape that a ray marches through lies, its distance along the camera, its position in the space of its mesh where its alpha is masked or its material has extensions, its normal in the space of its mesh where its material has extensions, and the time of the world in seconds.
+// A point of the surface as the hook of a surface shader takes it: its position in the world, the normal of its mesh, or of its face for a mesh without normals, turned toward the side the camera sees, its tangent in the world, its two sets of texture coordinates, the color of its vertices, the two values of its own that the vertex hook wrote, the tint of its instance, the direction from it to the camera, the direction in which the pass sees it, from the camera of a view or from the light of a shadow map, along which a shape that a ray marches through lies, its distance along the camera, its position in the space of its mesh where its alpha is masked or its material has extensions, its normal in the space of its mesh where its material has extensions, the matrix that takes a normal of the space of its mesh into the world, up to its length, and the scale of its instance where a lit material has extensions, and the time of the world in seconds.
 struct HaylenFragment {
     vec3 world_position;
     vec3 face_normal;
@@ -337,6 +363,8 @@ struct HaylenFragment {
     float view_depth;
     vec3 object_position;
     vec3 object_normal;
+    mat3 normal_matrix;
+    float instance_scale;
     float time;
 };
 
@@ -393,9 +421,9 @@ struct HaylenLight {
 
 HaylenFragment haylen_fragment() {
     HaylenFragment f;
-    f.world_position = haylen_world_position;
-    f.view_direction = normalize(haylen_draw_eye - haylen_world_position);
-    f.ray_direction = haylen_draw_ray_direction(haylen_world_position);
+    f.world_position = haylen_world_place.xyz;
+    f.view_direction = normalize(haylen_draw_eye - f.world_position);
+    f.ray_direction = haylen_draw_ray_direction(f.world_position);
 #ifdef HAYLEN_NORMAL
     // The back face of a surface drawn from both sides faces the other way.
     f.face_normal = normalize(haylen_world_normal);
@@ -404,14 +432,14 @@ HaylenFragment haylen_fragment() {
     }
 #else
     // A mesh without normals takes the normal of each face, turned toward the eye, since the eye sees the side of a face that it draws.
-    f.face_normal = normalize(cross(dFdx(haylen_world_position), dFdy(haylen_world_position)));
+    f.face_normal = normalize(cross(dFdx(f.world_position), dFdy(f.world_position)));
     if (dot(f.face_normal, f.view_direction) < 0.0) {
         f.face_normal = -f.face_normal;
     }
 #endif
     // A surface of flat shading shows each face with the normal of its plane, turned toward the eye, whatever normals its mesh holds.
     if (haylen_draw_material.y > 0.5) {
-        vec3 plane = normalize(cross(dFdx(haylen_world_position), dFdy(haylen_world_position)));
+        vec3 plane = normalize(cross(dFdx(f.world_position), dFdy(f.world_position)));
         f.face_normal = dot(plane, f.view_direction) < 0.0 ? -plane : plane;
     }
     f.world_tangent = vec4(0.0);
@@ -433,13 +461,24 @@ HaylenFragment haylen_fragment() {
     f.custom0 = haylen_custom0;
     f.custom1 = haylen_custom1;
     f.tint = haylen_tint;
-    f.view_depth = haylen_camera_depth;
+    f.view_depth = haylen_world_place.w;
     f.object_position = vec3(0.0);
     f.object_normal = vec3(0.0);
 #if defined(HAYLEN_MASK) || defined(HAYLEN_EXTENSIONS)
     f.object_position = haylen_object_position;
 #endif
-#ifdef HAYLEN_EXTENSIONS
+    f.normal_matrix = mat3(1.0);
+    f.instance_scale = 1.0;
+#if defined(HAYLEN_EXTENSIONS) && defined(HAYLEN_LIT)
+    vec3 first_column = haylen_normal_column0.xyz;
+    f.normal_matrix = mat3(first_column, haylen_normal_column1, haylen_normal_column2);
+    f.instance_scale = haylen_model_scale;
+#ifdef HAYLEN_NORMAL
+    // The inverse of the normal matrix takes the normal of the mesh back into its space, up to its length, so no value of its own carries it from the vertex stage.
+    vec3 cofactor = cross(haylen_normal_column1, haylen_normal_column2);
+    f.object_normal = vec3(dot(cofactor, haylen_world_normal), dot(cross(haylen_normal_column2, first_column), haylen_world_normal), dot(cross(first_column, haylen_normal_column1), haylen_world_normal)) * (dot(first_column, cofactor) < 0.0 ? -1.0 : 1.0);
+#endif
+#elif defined(HAYLEN_EXTENSIONS)
     f.object_normal = haylen_object_normal;
 #endif
     f.time = haylen_draw_time;
@@ -520,6 +559,26 @@ mat3 haylen_tangent_frame(HaylenFragment f, vec3 n) {
 // Takes a normal of a normal texture, from -1 to 1 in the space of the tangents of the surface, where its x runs along the first texture coordinate and its y against the second, into the world.
 vec3 haylen_map_normal(HaylenFragment f, vec3 tangent_normal) {
     return normalize(haylen_tangent_frame(f, f.face_normal) * tangent_normal);
+}
+
+#if defined(HAYLEN_EXTENSIONS) && defined(HAYLEN_LIT)
+// Takes a normal of the space of the mesh, as a normal texture baked in object space holds it, from -1 to 1 along the axes of the mesh, into the world, turned with the face toward the side the camera sees.
+vec3 haylen_object_map_normal(HaylenFragment f, vec3 object_normal) {
+    vec3 turned = normalize(f.normal_matrix * object_normal);
+    return gl_FrontFacing ? turned : -turned;
+}
+#endif
+
+// Tilts a normal of the world along the slope of a height over the surface, from how far the height in meters changes across one pixel to the right and one down, so a height map gives its bumps without tangents.
+vec3 haylen_bump_normal(HaylenFragment f, vec3 normal, vec2 rise) {
+    vec3 across = dFdx(f.world_position);
+    vec3 down = dFdy(f.world_position);
+    vec3 first = cross(down, normal);
+    vec3 second = cross(normal, across);
+    float area = dot(across, first);
+    vec3 tilted = abs(area) * normal - (area < 0.0 ? -1.0 : 1.0) * (rise.x * first + rise.y * second);
+    float tilted_length = length(tilted);
+    return tilted_length > 0.0 ? tilted / tilted_length : normal;
 }
 
 #if defined(HAYLEN_SOFT) || defined(HAYLEN_TRANSMISSION)

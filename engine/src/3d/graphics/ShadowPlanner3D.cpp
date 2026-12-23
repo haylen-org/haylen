@@ -70,6 +70,11 @@ std::uint32_t ShadowPlanner3D::getCasterBits(const Mesh3D& mesh, const Material3
         bits |= kTangentBit;
     }
 
+    // A displacement map moves the vertices of the caster along their normals, as it moves them in the views.
+    if (material.isDisplaced()) {
+        bits |= kDisplacedBit | kExtensionsBit | kTextureBit | kNormalBit;
+    }
+
     std::uint32_t attributes = 0;
     for (std::size_t index = 0; index < Mesh3D::kAttributes.size(); ++index) {
         if (mesh.has(Mesh3D::kAttributes[index])) {

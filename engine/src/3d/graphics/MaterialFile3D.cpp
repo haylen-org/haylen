@@ -84,6 +84,10 @@ void MaterialFile3D::readOptions(const core::JsonReader& file) {
     file.readInto("subsurfaceAnisotropy", options.subsurfaceAnisotropy);
     file.readInto("heightScale", options.heightScale);
     file.readInto("detailNormalScale", options.detailNormalScale);
+    file.readInto("normalSpace", options.normalSpace);
+    file.readInto("bumpScale", options.bumpScale);
+    file.readInto("displacementScale", options.displacementScale);
+    file.readInto("displacementBias", options.displacementBias);
     file.readInto("lightMapRange", options.lightMapRange);
     file.readInto("doubleSided", options.doubleSided);
     file.readInto("shadowFaces", options.shadowFaces);
@@ -126,6 +130,8 @@ void MaterialFile3D::readOptions(const core::JsonReader& file) {
     readMap(file, "transmissionMap", options.transmissionMap);
     readMap(file, "thicknessMap", options.thicknessMap);
     readMap(file, "retroreflectionMap", options.retroreflectionMap);
+    readMap(file, "bumpMap", options.bumpMap);
+    readMap(file, "displacementMap", options.displacementMap);
 
     if (const std::optional<core::JsonReader> equation = file.find("blendEquation")) {
         options.blendEquation = readBlendEquation(*equation);
