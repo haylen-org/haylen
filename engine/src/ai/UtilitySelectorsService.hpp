@@ -40,13 +40,13 @@ class UtilitySelectorsService final : public UtilitySelectorsProvider {
     [[nodiscard]] UtilitySelectorsClient::Choice choose(HaylenHandle selector) override;
 
   private:
-    // A selector with the owner that ends it, how it chooses and the inputs of its considerations, which keep their places as considerations join.
+    // A selector with the owner that ends it, how it chooses and the inputs of its considerations, which keep their places as options and considerations join.
     struct Held {
         std::unique_ptr<UtilitySelector> selector;
         core::Lifetime owner;
         float tolerance = 0.0F;
         math::Random random;
-        std::vector<std::deque<float>> inputs;
+        std::deque<std::deque<float>> inputs;
     };
 
     // Returns the selector of a handle, and throws `core::ContractError` with `HAYLEN_RESULT_STALE` for one that was released or whose owner ended.

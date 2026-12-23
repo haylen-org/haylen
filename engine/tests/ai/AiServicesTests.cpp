@@ -252,8 +252,8 @@ TEST_F(AiServicesTest, MachinesRunTheStatesOfPluginsAndSelectorsScoreWithTheShap
     const HaylenHandle selector = selectors.create(0, {.tolerance = 0.0F, .seed = 7, .next = nullptr});
     const CurveShapeClient::Curve curve{.slope = 1.0F, .exponent = 1.0F, .shift = 0.0F, .offset = 0.0F, .next = nullptr};
     const std::uint32_t attack = selectors.addOption(selector, "attack", 1.0F);
-    const std::uint32_t flee = selectors.addOption(selector, "flee", 1.0F);
     const std::uint32_t range = selectors.addConsideration(selector, attack, {.name = "range", .minimum = 0.0F, .maximum = 10.0F, .shape = "test.step", .curve = curve, .next = nullptr});
+    const std::uint32_t flee = selectors.addOption(selector, "flee", 1.0F);
     const std::uint32_t danger = selectors.addConsideration(selector, flee, {.name = "danger", .minimum = 0.0F, .maximum = 1.0F, .shape = "linear", .curve = curve, .next = nullptr});
 
     selectors.setInput(selector, attack, range, 8.0F);
