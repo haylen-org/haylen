@@ -26,7 +26,7 @@
 
 namespace haylen::lua::particles3d {
 
-// The methods and the properties that the emitters, the systems and the trails of 3D share in Lua.
+// The methods and the properties that the emitters, the systems, the trails and the fluids of 3D share in Lua.
 template <typename T> class ParticleMethods3D final {
   public:
     // Adds what everything that moves and dies has: its place, `clear`, `count` and `alive`.
@@ -42,14 +42,19 @@ template <typename T> class ParticleMethods3D final {
         // clang-format on
     }
 
+    // Adds `setCollisionField`, for whatever stops at the surface of a distance field.
+    static void addCollisionField(lua::ClassBuilder<T>& builder) {
+        builder.function("setCollisionField", &lua::Binding::native<&setCollisionField>);
+    }
+
     // Adds what one emitter and a system of emitters do.
     static void addEmission(lua::ClassBuilder<T>& builder) {
+        addCollisionField(builder);
         // clang-format off
         builder.function("update", &lua::Binding::native<&update>)
             .template method<&T::restart>("restart")
             .function("setCollisionWorld", &lua::Binding::native<&setCollisionWorld>)
             .function("setCollisionHeights", &lua::Binding::native<&setCollisionHeights>)
-            .function("setCollisionField", &lua::Binding::native<&setCollisionField>)
             .function("setVectorField", &lua::Binding::native<&setVectorField>)
             .template accessor<&T::getRotation, &T::setRotation>("rotation")
             .template accessor<&T::getScale, &T::setScale>("scale")

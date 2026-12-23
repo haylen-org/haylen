@@ -83,7 +83,7 @@ class GpuSimulation3D final {
         return refusal;
     }
 
-    // Logs once that the emitters that ask for the GPU simulate on the CPU, with the reason.
+    // Logs once that the particles that ask for the GPU simulate on the CPU, with the reason.
     void noteCpuSimulation();
 
     // The most particles that an emitter that asks for the GPU holds: as many as a storage buffer of the device takes, or as the CPU draws where the device runs no simulation.
@@ -106,6 +106,19 @@ class GpuSimulation3D final {
     [[nodiscard]] const graphics::ComputePrograms& getPrograms() const noexcept {
         return programs;
     }
+
+    // The programs of `GpuFluid3D`, which every fluid shares, and whether they compiled, as `isReady` tells of those of the emitters.
+    [[nodiscard]] graphics::ComputePrograms& getFluidPrograms() noexcept {
+        return fluidPrograms;
+    }
+    [[nodiscard]] bool isFluidReady();
+
+    // Lets go of the uniforms of the dispatches of the frame.
+    void endFrame() noexcept {
+        programs.endFrame();
+        fluidPrograms.endFrame();
+    }
+
     [[nodiscard]] const graphics::ComputeProgram& getProgram(Program program) {
         return programs.get(static_cast<std::size_t>(program));
     }
@@ -148,7 +161,7 @@ class GpuSimulation3D final {
         graphics::Texture texture;
     };
 
-    [[nodiscard]] static std::vector<std::string_view> getNames();
+    template <typename Name> [[nodiscard]] static std::vector<std::string_view> getNames();
     [[nodiscard]] static std::array<std::uint32_t, kGroundHeader> makeGroundHeader(const physics3d::CollisionShape3D::HeightField& field) noexcept;
     [[nodiscard]] static std::vector<std::uint32_t> packSolid(const procedural3d::DistanceField3D& field);
     [[nodiscard]] graphics::Buffer makeGround(std::span<const std::uint32_t> words);
@@ -158,6 +171,7 @@ class GpuSimulation3D final {
     std::optional<std::string> refusal;
     const graphics3d::Shaders3D& shaders;
     graphics::ComputePrograms programs;
+    graphics::ComputePrograms fluidPrograms;
     graphics::ParticleKernels moduleKernels;
     std::vector<Ground> grounds;
     std::vector<Solid> solids;

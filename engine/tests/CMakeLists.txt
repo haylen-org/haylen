@@ -277,6 +277,7 @@ set(HAYLEN_TEST_SOURCES
   3d/spatial/Spatial3DTests.cpp
   3d/particles/Effect3DTests.cpp
   3d/particles/Emitter3DTests.cpp
+  3d/particles/FluidSolver3DTests.cpp
   3d/particles/GpuSimulation3DTests.cpp
   3d/particles/Trail3DTests.cpp
   3d/terrain/Terrain3DTests.cpp

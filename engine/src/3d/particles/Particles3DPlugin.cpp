@@ -53,6 +53,7 @@ void Particles3DPlugin::start(core::Engine& engine) {
     modules->start(core::LifetimesClient(lifetimesObject));
     const graphics3d::Graphics3DPlugin& graphics = engine.getService<graphics3d::Graphics3DPlugin>();
     kit = std::make_shared<ParticleKit3D>(engine.getGraphics(), graphics.getShaders(), std::make_shared<GpuSimulation3D>(engine.getGraphics(), engine.getFrameComposer(), graphics.getShaders()), engine.findService<audio::Audio>());
+    jobs = &engine.getJobs();
     addEffectType(engine);
 
     // An app that leaves out the nodes has no trees, so the type joins no registry of component types.
@@ -66,6 +67,7 @@ void Particles3DPlugin::stop(core::Engine&) {
     emitters.clear();
     systems.clear();
     trails.clear();
+    fluids.clear();
     kit->stop();
     kit.reset();
     modules->stop();
@@ -149,7 +151,7 @@ void Particles3DPlugin::endFrame(core::Engine& engine, const core::Plugin::Stage
         engine.getFrames().markIncomplete();
     }
 
-    simulation.getPrograms().endFrame();
+    simulation.endFrame();
 }
 
 Particles3DPlugin::Support Particles3DPlugin::getSupport() const {
@@ -164,7 +166,7 @@ Particles3DPlugin::Support Particles3DPlugin::getSupport() const {
 }
 
 bool Particles3DPlugin::isMoving() const {
-    return emitters.any([](const Emitter3D& emitter) { return emitter.isAlive(); }) || systems.any([](const System3D& system) { return system.isAlive(); }) || trails.any([](const Trail3D& trail) { return trail.isAlive(); });
+    return emitters.any([](const Emitter3D& emitter) { return emitter.isAlive(); }) || systems.any([](const System3D& system) { return system.isAlive(); }) || trails.any([](const Trail3D& trail) { return trail.isAlive(); }) || fluids.any([](const Fluid3D& fluid) { return fluid.getCount() > 0; });
 }
 
 std::shared_ptr<Emitter3D> Particles3DPlugin::makeEmitter(EmitterConfig3D config, std::uint64_t seed) {
@@ -183,6 +185,13 @@ std::shared_ptr<Trail3D> Particles3DPlugin::makeTrail(Trail3D::Options options) 
     auto trail = std::make_shared<Trail3D>(std::move(options), requireKit());
     trails.add(trail);
     return trail;
+}
+
+std::shared_ptr<Fluid3D> Particles3DPlugin::makeFluid(const Fluid3D::Options& options) {
+    const std::shared_ptr<ParticleKit3D>& running = requireKit();
+    auto fluid = std::make_shared<Fluid3D>(options, *jobs, running);
+    fluids.add(fluid);
+    return fluid;
 }
 
 void Particles3DPlugin::setEffect(const nodes::Component& component, std::shared_ptr<const Effect3D> effect) const {

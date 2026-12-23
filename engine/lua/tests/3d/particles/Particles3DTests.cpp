@@ -6,7 +6,7 @@
 
 namespace haylen::lua::particles3d {
 
-// Runs the emitters and trails of `haylen.particles3d` from Lua on the headless engine.
+// Runs the emitters, trails and fluids of `haylen.particles3d` from Lua on the headless engine.
 class Particles3DTest : public ::testing::Test {
   protected:
     void SetUp() override {
@@ -190,6 +190,28 @@ TEST_F(Particles3DTest, RefusesATrailWhoseTextureOrColorTimesDoNotFit) {
         return trail.config.textureMode .. ' ' .. trail.config.colorTimes[1] .. ' ' .. trail.config.colorTimes[2]
     )"), "tile 0.25 0.5");
     // clang-format on
+}
+
+TEST_F(Particles3DTest, PoursAFluidThatDrawsAsAMesh) {
+    // clang-format off
+    EXPECT_EQ(lua(R"(
+        local fluid = particles3d.newFluid({box = {{0, 0, 0}, {1, 1, 1}}, radius = 0.1, method = 'mpm', simulation = 'cpu', maxParticles = 30})
+        local poured = fluid:fill({{0, 0, 0}, {0.6, 0.6, 0.6}}, {0, -1, 0})
+        fluid:setObstacles({{position = {0.8, 0, 0.5}, radius = 0.2, velocity = {0, 1, 0}}})
+        fluid.gravity, fluid.viscosity = {0, -4, 0}, 0.5
+        fluid:update(1 / 60)
+        world:add({mesh = fluid.mesh, materials = {graphics3d.newMaterial()}})
+
+        local spawned = {fluid:spawn({0.5, 0.9, 0.5}), fluid:spawn({0.5, 0.9, 0.5}), fluid:spawn({0.5, 0.9, 0.5}), fluid:spawn({0.5, 0.9, 0.5})}
+        local kept = fluid.count
+        fluid:update(0)
+        fluid:clear()
+        return poured .. ' ' .. tostring(spawned[3]) .. ' ' .. tostring(spawned[4]) .. ' ' .. kept .. ' ' .. fluid.count .. ' ' .. fluid.method .. ' ' .. fluid.simulation .. ' ' .. fluid.gravity.y .. ' ' .. fluid.viscosity
+    )"), "27 true false 30 0 mpm cpu -4.0 0.5");
+    // clang-format on
+
+    EXPECT_NE(lua("particles3d.newFluid({box = {{0, 0, 0}, {1, 0.05, 1}}})").find("at least four times as long as the radius"), std::string::npos);
+    EXPECT_NE(lua("particles3d.newFluid():setObstacles({{radius = 0}})").find("The radius of an obstacle of a fluid is above 0."), std::string::npos);
 }
 
 } // namespace haylen::lua::particles3d

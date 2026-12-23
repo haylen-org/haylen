@@ -41,7 +41,8 @@ std::size_t MarchingMesh3D::chooseTriangles(const Options& options) {
 
 bool MarchingMesh3D::runs(const gpu::Device::Capabilities& capabilities, const Options& options) {
     const std::size_t triangles = chooseTriangles(options);
-    const std::size_t work = std::max(countCells(options.cells), triangles) / static_cast<std::size_t>(kSurfaceGroup) + 1;
+    const auto longest = static_cast<std::size_t>(std::max({options.cells.x, options.cells.y, options.cells.z}));
+    const std::size_t work = std::max(std::max(countCells(options.cells), triangles) / static_cast<std::size_t>(kSurfaceGroup), longest / static_cast<std::size_t>(kCountGroup)) + 1;
     const std::size_t floats = std::max(triangles * 3 * kVertexFloats, countSamples(options.cells) + 1);
     return !graphics::GpuAlgorithms::getRefusal(capabilities) && static_cast<std::size_t>(capabilities.maxWorkgroupCount) >= work && capabilities.maxStorageBufferSize >= floats * sizeof(float);
 }

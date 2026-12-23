@@ -8,6 +8,7 @@
 #include "haylen/3d/particles/Effect3D.hpp"
 #include "haylen/3d/particles/Emitter3D.hpp"
 #include "haylen/3d/particles/EmitterConfig3D.hpp"
+#include "haylen/3d/particles/Fluid3D.hpp"
 #include "haylen/3d/particles/MeshShape3D.hpp"
 #include "haylen/3d/particles/ModuleClient.hpp"
 #include "haylen/3d/particles/ModulesProvider.hpp"
@@ -21,6 +22,7 @@
 #include "haylen/nodes/Component.hpp"
 
 namespace haylen::core {
+class JobSystem;
 template <typename Provider, typename Client> class NamedRegistry;
 } // namespace haylen::core
 
@@ -33,7 +35,7 @@ namespace haylen::particles3d {
 class ParticleKit3D;
 class ParticlesComponent3D;
 
-// Makes the emitters, the systems and the trails of 3D, whose particles draw in the render worlds of 3D and collide with the worlds of 3D physics. It registers the `particles3d` asset type for the effects of `.particles3d` files, whose textures, models and sounds load as assets of the cache and whose modules resolve before the effect is finalized, and the `particles3d` component type of 3D nodes, and provides the registry `haylen.particles3d.Modules` of the modules of particles that plugins add by name. An app that redraws on change draws while one of its emitters, systems or trails lives.
+// Makes the emitters, the systems, the trails and the fluids of 3D, whose particles draw in the render worlds of 3D and collide with the worlds of 3D physics. It registers the `particles3d` asset type for the effects of `.particles3d` files, whose textures, models and sounds load as assets of the cache and whose modules resolve before the effect is finalized, and the `particles3d` component type of 3D nodes, and provides the registry `haylen.particles3d.Modules` of the modules of particles that plugins add by name. An app that redraws on change draws while one of its emitters, systems, trails or fluids lives.
 class Particles3DPlugin final : public core::Plugin {
   public:
     static constexpr std::string_view kService = "haylen.particles3d.Particles3D";
@@ -54,7 +56,7 @@ class Particles3DPlugin final : public core::Plugin {
     // Lets go of the uniforms of the compute programs in the stage `haylen.stage.endFrame`, after the dispatches of the frame.
     void endFrame(core::Engine& engine, const core::Plugin::StageContext& context);
 
-    // Whether the emitters that ask for the simulation on the GPU run on it, or `Fallback` with the reason when they simulate on the CPU, and the most particles that such an emitter holds on this device, since one that asks for more holds that many.
+    // Whether the emitters and the fluids that ask for the simulation on the GPU run on it, or `Fallback` with the reason when they simulate on the CPU, and the most particles that such an emitter holds on this device, since one that asks for more holds that many.
     struct Support {
         graphics3d::ViewEffect3D::Support::State state = graphics3d::ViewEffect3D::Support::State::Supported;
         std::string reason{};
@@ -68,6 +70,9 @@ class Particles3DPlugin final : public core::Plugin {
     [[nodiscard]] std::shared_ptr<Emitter3D> makeEmitter(EmitterConfig3D config, std::uint64_t seed = 0);
     [[nodiscard]] std::shared_ptr<System3D> makeSystem(const Effect3D& effect, std::uint64_t seed = 0);
     [[nodiscard]] std::shared_ptr<Trail3D> makeTrail(Trail3D::Options options);
+
+    // Makes a liquid whose mesh draws as any other. Throws as the constructor of `Fluid3D` does, and `std::logic_error` while the plugin does not run.
+    [[nodiscard]] std::shared_ptr<Fluid3D> makeFluid(const Fluid3D::Options& options);
 
     // Plays an effect made in code, or the particles of one emitter, in a `particles3d` component, which saving leaves out. Both throw `std::invalid_argument` for a component of another type or no effect.
     void setEffect(const nodes::Component& component, std::shared_ptr<const Effect3D> effect) const;
@@ -93,12 +98,14 @@ class Particles3DPlugin final : public core::Plugin {
     void requireType(const nodes::Component& component) const;
     [[nodiscard]] const std::shared_ptr<ParticleKit3D>& requireKit() const;
 
-    // Whether an emitter, a system or a trail lives, which its next update moves.
+    // Whether an emitter, a system, a trail or a fluid lives, which its next update moves.
     [[nodiscard]] bool isMoving() const;
 
     core::LiveObjects<Emitter3D> emitters;
     core::LiveObjects<System3D> systems;
     core::LiveObjects<Trail3D> trails;
+    core::LiveObjects<Fluid3D> fluids;
+    core::JobSystem* jobs = nullptr;
     std::shared_ptr<ParticleKit3D> kit;
     std::shared_ptr<const ParticlesComponent3D> particles;
     std::unique_ptr<core::NamedRegistry<ModulesProvider, ModuleClient>> modules;

@@ -1,6 +1,6 @@
 # ✨ Particles
 
-This page explains the particles of 3D: emitters that simulate sparks, smoke, dust, rain and magic, the shapes they emit from, their cycles, how particles move, hit things and look over their lives, the observers that act on what happens to them, effect files, the particles of nodes, trails, the modules of plugins, the simulation on the GPU and what particles cost.
+This page explains the particles of 3D: emitters that simulate sparks, smoke, dust, rain and magic, the shapes they emit from, their cycles, how particles move, hit things and look over their lives, the observers that act on what happens to them, effect files, the particles of nodes, trails, liquids, the modules of plugins, the simulation on the GPU and what particles cost.
 
 ## What an emitter is
 
@@ -277,6 +277,47 @@ local mark = particles3d.newTrail({
 world:add(mark)
 ```
 
+## Liquids
+
+A splash of an emitter falls apart, because its particles know nothing of each other. The particles of a liquid push each other: they keep their distance, so the liquid keeps its volume, fills a glass, breaks in waves and comes to rest with a level surface. The function `particles3d.newFluid` makes one in a box, and draws no particle but the surface around all of them, as a mesh for any material:
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+local particles3d = require('haylen.particles3d')
+local scene = require('haylen.scene')
+
+scene.push({
+    enter = function(self)
+        self.time = 0
+        self.water = particles3d.newFluid({box = {{-1.5, 0, -0.5}, {1.5, 1.5, 0.5}}, radius = 0.03, method = 'mpm'})
+        self.water:fill({{-1.5, 0, -0.5}, {-0.5, 1.2, 0.5}})
+        local glass = graphics3d.newMaterial({baseColor = '#BFE6F2FF', roughness = 0.05, transmission = 0.9, thickness = 0.4})
+        graphics3d.renderWorld(scene.world(self)):add({mesh = self.water.mesh, materials = {glass}})
+    end,
+    update = function(self, dt)
+        self.time = self.time + dt
+        local x = math.sin(self.time)
+        self.water:setObstacles({{position = {x, 0.2, 0}, radius = 0.2, velocity = {math.cos(self.time), 0, 0}}})
+        self.water:update(dt)
+    end,
+})
+```
+
+The option `method` picks how the particles push each other:
+
+| Method | How it works | Use it for |
+| --- | --- | --- |
+| `'sph'` | Smoothed particle hydrodynamics. Each particle looks for the neighbors around it and moves until none stands too close. | Splashes and fine drops, such as a fountain, a glass that spills or a dam that breaks. |
+| `'mpm'` | The material point method. The particles give their mass and their speed to a grid, the grid works out the forces, and the particles take their speed back. | Many particles, waves that carry far and thick liquids, such as a tank, lava or mud. |
+
+A liquid is for the eyes. It flows around the walls of its box, up to 16 balls that the app moves and one [distance field](#distance-fields), such as the inside of a bowl, and it pushes none of them back. A body that floats takes its forces from a force field of the kind `'buoyancy'` of [3D physics](physics.md).
+
+The box and everything that the liquid takes, such as its obstacles and its gravity, stand in the space of the mesh. So an instance of the mesh places, turns and scales the liquid in the world. For a glass that a hand tilts, turn the instance and set `gravity` to the gravity of the world turned back into the space of the glass.
+
+The `radius` decides everything else. Half of it takes eight times as many particles for the same volume, and eight times as many cells for the same box. Start with a large radius and make it smaller until the drops look right. The box holds at most 262144 cells with sides of four radii.
+
+The compute programs move the particles and build the surface on a device that runs them, so no particle comes back to the CPU. On another device, such as one of WebGL2, the worker threads do the same work, which suits a few thousand particles, and the property `simulation` says `cpu`. The two look alike but do not repeat each other to the bit, so nothing of the rules of a game should depend on where the liquid went. After the GPU lost its content, a liquid there goes on empty, and the app fills it again.
+
 ## Modules of plugins
 
 A plugin of any language adds a module of particles to the registry `haylen.particles3d.Modules`, and an emitter or an effect file runs it by its name in `modules`. The module gets the particles of an update as data views that share their memory, the positions, velocities, ages and lifetimes, and changes them in place, such as a wind of the app that blows every effect alike. The [plugin contract](../reference/contract.md) lists its functions.
@@ -393,6 +434,8 @@ An emitter on the CPU costs its particles in each update, on every worker thread
 
 A lit particle costs the lights of every pixel it covers, and large particles that overlap cost more than many small ones, so a few big puffs with a good picture beat hundreds of small ones.
 
+A liquid costs its particles times its `iterations` in each step of 1/60 of a second, and its surface costs the cells of its box in each update, full or empty, so give it the smallest box that holds it.
+
 ## From C++
 
 The classes live in `engine/include/haylen/3d/particles/`. The plugin `Particles3DPlugin` makes what draws and what simulates on the GPU, whose support `getSupport` tells, and an `Emitter3D` made without it only simulates on the CPU.
@@ -413,5 +456,7 @@ std::shared_ptr<haylen::particles3d::Emitter3D> addDust(haylen::core::Engine& en
     return dust;
 }
 ```
+
+The method `Particles3DPlugin::makeFluid` makes a `Fluid3D`, whose `getMesh` any instance of a render world draws.
 
 The particles are an optional plugin of the engine, `haylen.particles3d`, on top of `haylen.graphics3d`, `haylen.physics3d` and `haylen.procedural3d`. It needs no backend of physics: an app without one uses every type of collision besides `'world'`.

@@ -1,6 +1,6 @@
 # 📖 `haylen.particles3d`
 
-The module `haylen.particles3d` simulates and draws particle effects in the world: emitters, systems of several emitters, trails and `.particles3d` effect files. The [particles guide](../3d/particles.md) explains how particles are born, move and look, how effects fit together and what particles cost.
+The module `haylen.particles3d` simulates and draws particle effects in the world: emitters, systems of several emitters, trails, liquids and `.particles3d` effect files. The [particles guide](../3d/particles.md) explains how particles are born, move and look, how effects fit together and what particles cost.
 
 ```lua
 local particles3d = require('haylen.particles3d')
@@ -20,6 +20,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`particles3d.newMeshShape(data, options)`](#particles3dnewmeshshapedata-options) | A mesh to emit from | [MeshShape3D](#meshshape3d) |
 | [`particles3d.newHeightField(heights, sampleCount, options)`](#particles3dnewheightfieldheights-samplecount-options) | A ground to fall on | [HeightField3D](#heightfield3d) |
 | [`particles3d.newVectorField(options)`](#particles3dnewvectorfieldoptions) | Vectors on a grid that push or carry particles | [VectorField3D](#vectorfield3d) |
+| [`particles3d.newFluid(options)`](#particles3dnewfluidoptions) | A liquid in a box | [Fluid3D](#fluid3d) |
 | [`particles3d.setEffect(component, effect)`](#particles3dseteffectcomponent-effect) | Nothing | [Particles of nodes](#particles-of-nodes) |
 | [`particles3d.setEmitter(component, options)`](#particles3dsetemittercomponent-options) | Nothing | [Particles of nodes](#particles-of-nodes) |
 | [`particles3d.system(component)`](#particles3dsystemcomponent) | The system that a node plays, or `nil` | [Particles of nodes](#particles-of-nodes) |
@@ -332,7 +333,7 @@ local sparks = particles3d.newEmitter(assets.load('effects/sparks.particles3d'),
 
 ### particles3d.support()
 
-Returns a table that says whether the emitters whose `simulation` is `'gpu'` run on the GPU of this device: `state`, which is `'supported'`, or `'fallback'` where they simulate on the CPU, `reason`, the sentence that says what the device lacks, empty for a supported one, and `maxParticles`, the most particles that such an emitter holds on this device.
+Returns a table that says whether the emitters and the liquids whose `simulation` is `'gpu'` run on the GPU of this device: `state`, which is `'supported'`, or `'fallback'` where they simulate on the CPU, `reason`, the sentence that says what the device lacks, empty for a supported one, and `maxParticles`, the most particles that such an emitter holds on this device.
 
 ```lua
 local particles3d = require('haylen.particles3d')
@@ -717,6 +718,91 @@ Returns the vector at a place in the space of the area as a `Vec3`, blended betw
 | `area` | [Box3D](math.md) | read | The box that the samples span. |
 | `width`, `height`, `depth` | integer | read | The samples along `x`, `y` and `z`. |
 
+## Fluid3D
+
+A `Fluid3D` is a liquid of particles in a box, whose surface is a mesh that any material draws. It is for the eyes alone: it flows around the walls of its box, moving balls and a solid, and pushes none of them. The [guide](../3d/particles.md#liquids) explains its two methods and what they cost.
+
+### particles3d.newFluid(options)
+
+Makes a liquid without particles. The optional table `options` takes these keys, in meters and seconds:
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `box` | [Box3D](math.md) | `{{-1, 0, -1}, {1, 1, 1}}` | The box that holds the liquid, in the space of its mesh. |
+| `radius` | number | `0.025` | The radius of a particle. Particles at rest lie two radii apart, and the surface shows waves and drops from about that size on. Each side of the box is at least four radii long, and the box holds at most 262144 cells whose sides are four radii long. |
+| `method` | string | `'sph'` | How the particles push each other: `'sph'`, which splashes into fine drops, or `'mpm'`, which flows as one body and costs less for each particle. |
+| `simulation` | string | `'gpu'` | Where the particles move: `'gpu'`, or `'cpu'`, where the worker threads move them. A device without the compute programs moves them on the CPU, which the property `simulation` and [`particles3d.support()`](#particles3dsupport) tell. |
+| `iterations` | integer | `4` | The passes of a step, from 1 to 16. More of them compress the liquid less and cost more. |
+| `viscosity` | number | `0.02` | The share of the difference between the speeds of neighbors that a step evens out, from 0 for water to 1 for honey. |
+| `friction` | number | `0` | The share of its speed along a surface that a particle loses in a step that touches it, from 0 to 1. |
+| `restitution` | number | `0` | The share of its speed into a surface that a particle bounces back with, from 0 to 1. |
+| `gravity` | [Vec3](math.md) | `{0, -9.81, 0}` | The acceleration of every particle. |
+| `maxSpeed` | number | `20` | The fastest speed of a particle. |
+| `maxParticles` | integer | `65536` | The most particles, from 1 to 1048576. |
+| `maxTriangles` | integer | by the box | The most triangles of the surface, from 1 to 1048576. Triangles past it stay out, and the log says so once. |
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+local particles3d = require('haylen.particles3d')
+local scene = require('haylen.scene')
+
+scene.push({
+    enter = function(self)
+        self.water = particles3d.newFluid({box = {{-1, 0, -0.5}, {1, 1.2, 0.5}}, radius = 0.03})
+        self.water:fill({{-1, 0, -0.5}, {-0.3, 1, 0.5}})
+        local material = graphics3d.newMaterial({baseColor = '#2A7FA8FF', roughness = 0.08})
+        graphics3d.renderWorld(scene.world(self)):add({mesh = self.water.mesh, materials = {material}})
+    end,
+    update = function(self, dt)
+        self.water:update(dt)
+    end,
+})
+```
+
+### Fluid properties
+
+| Property | Type | Access | Description |
+| --- | --- | --- | --- |
+| `mesh` | [`Mesh3D`](graphics3d.md#mesh3d) | read | The mesh of the surface, which shows each update by itself. Its colors are white and it has no texture coordinates. |
+| `count` | integer | read | The particles, none of which leaves before a `clear`. |
+| `gravity` | [Vec3](math.md) | read and write | The acceleration of every particle, such as one that turns with a glass that tilts. |
+| `viscosity` | number | read and write | The share of the difference between the speeds of neighbors that a step evens out. |
+| `radius` | number | read | The radius of a particle. |
+| `method` | string | read | `'sph'` or `'mpm'`. |
+| `simulation` | string | read | Where the particles move, `'gpu'` or `'cpu'`. |
+
+### fluid:update(dt)
+
+Moves the liquid by `dt` seconds and gives the mesh its new surface. Call it once in each frame before the frame renders, such as in the `update` of a scene. The liquid moves in steps of 1/60 of a second, at most four in one update, so it slows down in a frame longer than that. It waits while its compute programs compile.
+
+### fluid:spawn(position, velocity)
+
+Adds a particle and returns whether the liquid had room for it. The box takes in a position outside of it. The `velocity` is `{0, 0, 0}` by default.
+
+### fluid:fill(area, velocity)
+
+Fills the part of the [Box3D](math.md) `area` that lies inside the box of the liquid with particles two radii apart, and returns how many it added. Call it where no particle is yet, since particles that start inside others burst apart.
+
+### fluid:clear()
+
+Takes every particle away.
+
+### fluid:setObstacles(obstacles)
+
+Places the balls that the liquid flows around from the next update on, at most 16, and an empty list takes them away. Each one is a table of `position`, `radius`, which is `0.25` by default, and `velocity`, which carries the liquid along. Call it in each frame that moves them:
+
+```lua
+local particles3d = require('haylen.particles3d')
+
+local pool = particles3d.newFluid({method = 'mpm'})
+pool:fill({{-1, 0, -1}, {1, 0.4, 1}})
+pool:setObstacles({{position = {0, 0.3, 0}, radius = 0.2, velocity = {1, 0, 0}}})
+```
+
+### fluid:setCollisionField(field, options)
+
+Gives the liquid a solid to flow around, a [`DistanceField3D`](procedural3d.md#distancefield3d), or takes it away with `nil`. The option `position`, `{0, 0, 0}` by default, is where the origin of the space of the field stands in the space of the mesh. The liquid follows the later edits of the field. A particle that lies deeper in the solid than the `band` of the field stays there, so fill the liquid beside the solid.
+
 ## Events
 
 ### observed
@@ -842,3 +928,16 @@ An unknown key raises `Unknown option "<key>".`, a name that is not in its list 
 | `The shape of a mesh needs at least one triangle with an area.` | Raised by [`MeshShape3D`](#meshshape3d). |
 | `The shape of a mesh without a skin takes no pose.` | Raised by [`MeshShape3D`](#meshshape3d). |
 | `The mesh of the shape names <count> joints, and the skin has <count>.` | Raised by [`MeshShape3D`](#meshshape3d). |
+| `The box of a fluid needs finite numbers.` | Raised by [`particles3d.newFluid`](#particles3dnewfluidoptions). |
+| `The radius of the particles of a fluid is above 0.` | Raised by [`particles3d.newFluid`](#particles3dnewfluidoptions). |
+| `Each side of the box of a fluid is at least four times as long as the radius of its particles.` | Raised by [`particles3d.newFluid`](#particles3dnewfluidoptions). |
+| `The box of a fluid holds at most 262144 cells, whose sides are four times as long as the radius of its particles. Give the particles a larger "radius" or the fluid a smaller "box".` | Raised by [`particles3d.newFluid`](#particles3dnewfluidoptions). |
+| `A fluid takes from 1 to 16 iterations.` | Raised by [`particles3d.newFluid`](#particles3dnewfluidoptions). |
+| `A fluid holds from 1 to 1048576 particles.` | Raised by [`particles3d.newFluid`](#particles3dnewfluidoptions). |
+| `The "maxSpeed" of a fluid is above 0.` | Raised by [`particles3d.newFluid`](#particles3dnewfluidoptions). |
+| `The mesh of the fluid holds from 1 to 1048576 triangles.` | Raised by [`particles3d.newFluid`](#particles3dnewfluidoptions). |
+| `The <name> of a fluid goes from 0 to 1.` | Raised by the `viscosity`, `friction` or `restitution` of a [`Fluid3D`](#fluid3d). |
+| `The <name> of a fluid needs finite numbers.` | Raised by a vector or an area that a [`Fluid3D`](#fluid3d) takes, which the sentence names. |
+| `A fluid flows around at most 16 obstacles.` | Raised by `fluid:setObstacles`. |
+| `The radius of an obstacle of a fluid is above 0.` | Raised by `fluid:setObstacles`. |
+| `The time of the update of a fluid is at least 0.` | Raised by `fluid:update`. |

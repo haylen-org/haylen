@@ -4,6 +4,7 @@
 #include <bit>
 
 #include "3d/particles/EmitterCheck3D.hpp"
+#include "3d/particles/GpuFluid3D.hpp"
 #include "haylen/3d/graphics/Copies3D.hpp"
 #include "haylen/3d/graphics/Shaders3D.hpp"
 #include "haylen/3d/graphics/WrittenCopies3D.hpp"
@@ -19,7 +20,16 @@
 
 namespace haylen::particles3d {
 
-GpuSimulation3D::GpuSimulation3D(graphics::Device& device, graphics::FrameComposer& composer, const graphics3d::Shaders3D& shaderPackages) : refusal(graphics::ComputePrograms::getRefusal(device.getGpu().getCapabilities(), kNeeds)), shaders(shaderPackages), programs(device, composer, "particles3d", getNames(), [this] { return shaders.get("particles3d"); }), moduleKernels(device) {
+template <typename Name> std::vector<std::string_view> GpuSimulation3D::getNames() {
+    std::vector<std::string_view> names;
+    for (const auto& named : core::EnumNames<Name>::kNames) {
+        names.push_back(named.first);
+    }
+
+    return names;
+}
+
+GpuSimulation3D::GpuSimulation3D(graphics::Device& device, graphics::FrameComposer& composer, const graphics3d::Shaders3D& shaderPackages) : refusal(graphics::ComputePrograms::getRefusal(device.getGpu().getCapabilities(), kNeeds)), shaders(shaderPackages), programs(device, composer, "particles3d", getNames<Program>(), [this] { return shaders.get("particles3d"); }), fluidPrograms(device, composer, "fluid3d", getNames<GpuFluid3D::Program>(), [this] { return shaders.get("fluid3d"); }), moduleKernels(device) {
     // What moves the particles went with a lost device, so the next emitter that asks for it makes it again.
     // clang-format off
     device.follow({.refill = [this] {
@@ -35,22 +45,13 @@ GpuSimulation3D::GpuSimulation3D(graphics::Device& device, graphics::FrameCompos
 
 GpuSimulation3D::~GpuSimulation3D() = default;
 
-std::vector<std::string_view> GpuSimulation3D::getNames() {
-    std::vector<std::string_view> names;
-    for (const auto& named : core::EnumNames<Program>::kNames) {
-        names.push_back(named.first);
-    }
-
-    return names;
-}
-
 void GpuSimulation3D::noteCpuSimulation() {
     if (noted || !refusal) {
         return;
     }
 
     noted = true;
-    core::Log::warning("The emitters of 3D particles that ask for the simulation \"gpu\" simulate on the CPU, since {}.", *refusal);
+    core::Log::warning("The 3D particles that ask for the simulation \"gpu\" simulate on the CPU, since {}.", *refusal);
 }
 
 // The copies take the most bytes of every buffer that holds something of each particle.
@@ -85,6 +86,13 @@ bool GpuSimulation3D::isReady(bool sorts, std::span<const graphics::ComputeProgr
 
     waiting = waiting || !ready;
     return ready;
+}
+
+bool GpuSimulation3D::isFluidReady() {
+    shaders.preload();
+    const std::array<bool, 2> ready{shaders.isLoaded() && fluidPrograms.isReady(), fluidPrograms.getComposer().getAlgorithms().isReady()};
+    waiting = waiting || !ready[0] || !ready[1];
+    return ready[0] && ready[1];
 }
 
 graphics::Buffer GpuSimulation3D::makeGround(std::span<const std::uint32_t> words) {
