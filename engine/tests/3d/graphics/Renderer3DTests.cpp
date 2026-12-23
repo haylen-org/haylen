@@ -22,6 +22,7 @@
 #include <utility>
 #include <vector>
 
+#include "3d/graphics/EnvironmentBaker3D.hpp"
 #include "gpu/NullDevice.hpp"
 #include "haylen/3d/graphics/Anchor3D.hpp"
 #include "haylen/3d/graphics/Antialiasing3D.hpp"
@@ -424,6 +425,12 @@ class Renderer3DTest : public ::testing::Test {
             getRenderer().render(world, camera);
         });
         // clang-format on
+    }
+
+    // The passes of the last frame that drew the skies and the light of the environments.
+    [[nodiscard]] int countEnvironmentPasses() {
+        const std::vector<gpu::NullDevice::PassRecord>& passes = getGpu().getLastFrame().passes;
+        return static_cast<int>(std::ranges::count_if(passes, [](const gpu::NullDevice::PassRecord& pass) { return pass.groups.find("haylen-environments3d") != std::string::npos; }));
     }
 
     test::EngineFixture fixture;
@@ -3336,14 +3343,37 @@ TEST_F(Renderer3DTest, FollowsTheSunOfAnAtmosphereWithoutHoldingItsFramesBack) {
     EXPECT_FALSE(fixture.engine().isFrameComplete());
     ASSERT_TRUE(fixture.frameUntil([this] { return !getRenderer().isBakingEnvironments(); }));
     fixture.frames(1);
-    const std::size_t stillPasses = getGpu().getLastFrame().passes.size();
     EXPECT_EQ(getRenderer().getStats().lights, 1U);
+    EXPECT_EQ(countEnvironmentPasses(), 0);
+    EXPECT_FALSE(getRenderer().isSettling());
 
+    // The sea stays where it was as the origin of the world moves with the eye, so the sky stays as it is.
+    world->setOrigin({0.0, 5000.0, 0.0});
+    camera.shiftOrigin({0.0, 5000.0, 0.0});
+    fixture.frames(1);
+    EXPECT_FALSE(getRenderer().isSettling());
+
+    // The first frame of the bake draws the sky with its table and its harmonics, and each of the others one face of the two levels of the reflection.
     sun.direction = math::Vec3{1.0F, -1.0F, 0.0F}.getNormalized();
     world->setLight(light, sun);
-    fixture.frames(1);
-    EXPECT_TRUE(fixture.engine().isFrameComplete());
-    EXPECT_GT(getGpu().getLastFrame().passes.size(), stillPasses + 6U);
+    for (int frame = 0; frame < EnvironmentBaker3D::kFollowSteps; ++frame) {
+        fixture.frames(1);
+        EXPECT_TRUE(fixture.engine().isFrameComplete());
+        EXPECT_TRUE(getRenderer().isSettling()) << frame;
+        EXPECT_EQ(countEnvironmentPasses(), frame == 0 ? 8 : 2) << frame;
+    }
+    ASSERT_TRUE(fixture.frameUntil([this] { return !getRenderer().isSettling(); }));
+    EXPECT_EQ(countEnvironmentPasses(), 0);
+
+    // A sun that moves in every frame lets each bake come to its end, so the light of its sky moves on too.
+    int bakingFrames = 0;
+    for (int frame = 0; frame < 3 * EnvironmentBaker3D::kFollowSteps; ++frame) {
+        sun.direction = math::Vec3{1.0F, -1.0F - 0.01F * static_cast<float>(frame + 1), 0.0F}.getNormalized();
+        world->setLight(light, sun);
+        fixture.frames(1);
+        bakingFrames += countEnvironmentPasses() > 1 ? 1 : 0;
+    }
+    EXPECT_GE(bakingFrames, 2 * EnvironmentBaker3D::kFollowSteps);
 
     sun.direction = math::Vec3{1.0F, 0.2F, 0.0F}.getNormalized();
     world->setLight(light, sun);

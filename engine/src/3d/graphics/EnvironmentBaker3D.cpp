@@ -36,29 +36,44 @@ std::optional<EnvironmentBaker3D::Bake> EnvironmentBaker3D::request(const lighti
     // A change of the options bakes only what it changes: the sky draws its cubes again, and the ambient light works out its harmonics again, while the rotation, the intensities of the ambient light and the reflection and the background take effect at once.
     if (entry.bakedVersion != environment.getVersion()) {
         const lighting3d::Environment3D::Options& baked = entry.baked;
+        const bool follows = canFollow(entry, options, place);
+        const bool airChanged = options.atmosphere != baked.atmosphere;
         const bool skyChanged = entry.bakedVersion == 0 || options.sky != baked.sky || options.color != baked.color || options.texture != baked.texture || options.faces != baked.faces || options.gradient != baked.gradient || options.atmosphere != baked.atmosphere || options.intensity != baked.intensity || options.resolution != baked.resolution;
         const bool ambientChanged = skyChanged || options.ambient != baked.ambient || options.ambientColor != baked.ambientColor || options.groundColor != baked.groundColor || options.ambientHarmonics != baked.ambientHarmonics;
         entry.baked = options;
         entry.bakedVersion = environment.getVersion();
-        if (skyChanged) {
+        if (ambientChanged && !follows) {
+            holdIrradiance(entry);
+        }
+
+        if (follows) {
+            entry.light = getSkyLight(entry);
+            entry.skyMoved = entry.skyMoved || airChanged;
+        } else if (skyChanged) {
             takeSight(entry, place);
             prepareImages(entry, options.resolution);
             entry.bakesSky = true;
             ++entry.revision;
         }
 
-        if (ambientChanged) {
+        if (ambientChanged && !follows) {
             entry.bakesHarmonics = !workOutIrradiance(entry);
             ++entry.harmonicsRequest;
         }
     }
 
-    // The light of an atmosphere follows the sun, the moon and the height of the eye. The ambient light keeps its harmonics until those of the new sky arrive, and takes every read on the way, so it moves on while the sun moves in every frame.
+    // The light of an atmosphere follows the sun, the moon and the height of the eye: its brightness at once, and its cube and its harmonics through bakes that take the newest sky as they begin, so the light moves on while the sun moves in every frame. The sky of another world bakes at once.
     if (!entry.sight.isNear(place, kNearMeters, kNearShare) || !entry.sight.bodies.isNear(place.bodies)) {
+        if (entry.sight.world == place.world) {
+            entry.skyMoved = true;
+        } else {
+            holdIrradiance(entry);
+            entry.bakesSky = true;
+            entry.bakesHarmonics = takesSkyLight(entry.baked);
+            ++entry.harmonicsRequest;
+            ++entry.revision;
+        }
         takeSight(entry, place);
-        entry.bakesSky = true;
-        entry.bakesHarmonics = takesSkyLight(entry.baked);
-        ++entry.revision;
     }
 
     // A sky whose textures stream bakes again as larger levels arrive, until its cube shows all it can, and then lets go of them. Its harmonics stay, since the small levels hold the same light.
@@ -74,10 +89,12 @@ std::optional<EnvironmentBaker3D::Bake> EnvironmentBaker3D::request(const lighti
         ++entry.revision;
     }
 
-    Bake bake{.cube = entry.cube.get(), .levels = entry.levels, .light = entry.light, .reflectionIntensity = options.reflectionIntensity * entry.light, .ambient = entry.harmonicsKnown, .revision = entry.revision, .complete = !entry.bakesSky && !entry.awaitsTextures && entry.missingLevels == 0};
+    const bool follows = isFollowing(entry, frame);
+    Bake bake{.cube = entry.cube.get(), .levels = entry.levels, .light = entry.light, .reflectionIntensity = options.reflectionIntensity * entry.light, .ambient = entry.harmonicsKnown, .revision = entry.revision, .complete = !entry.bakesSky && !entry.awaitsTextures && entry.missingLevels == 0 && !follows, .follows = follows};
+    const float ambientLight = options.ambientIntensity * (entry.holdsShares ? entry.light : 1.0F);
     for (std::size_t index = 0; index < bake.irradiance.size(); ++index) {
         const std::array<float, 4>& value = entry.irradiance[index];
-        bake.irradiance[index] = {value[0] * options.ambientIntensity, value[1] * options.ambientIntensity, value[2] * options.ambientIntensity, 0.0F};
+        bake.irradiance[index] = {value[0] * ambientLight, value[1] * ambientLight, value[2] * ambientLight, 0.0F};
     }
     return bake;
 }
@@ -98,6 +115,8 @@ void EnvironmentBaker3D::bake(std::uint64_t frame) {
     for (Entry& entry : entries) {
         if (entry.bakesSky || entry.bakesHarmonics) {
             bakeEntry(entry, frame);
+        } else if (entry.usedFrame == frame) {
+            followSky(entry, frame);
         }
     }
 
@@ -108,6 +127,10 @@ bool EnvironmentBaker3D::isWaiting(std::uint64_t frame) const noexcept {
     return std::ranges::any_of(entries, [frame](const Entry& entry) { return entry.usedFrame == frame && !entry.harmonicsKnown; });
 }
 
+bool EnvironmentBaker3D::isFollowing(std::uint64_t frame) const noexcept {
+    return std::ranges::any_of(entries, [frame](const Entry& entry) { return entry.usedFrame == frame && isFollowing(entry, frame); });
+}
+
 void EnvironmentBaker3D::endFrame(std::uint64_t frame) {
     std::erase_if(entries, [frame](const Entry& entry) { return entry.usedFrame + kKeptFrames < frame; });
     airTables.endFrame(frame);
@@ -115,6 +138,9 @@ void EnvironmentBaker3D::endFrame(std::uint64_t frame) {
 
 void EnvironmentBaker3D::forgetReads() {
     lifetime.restart();
+    for (Entry& entry : entries) {
+        entry.awaitsHarmonics = false;
+    }
 }
 
 void EnvironmentBaker3D::refill() {
@@ -146,9 +172,25 @@ EnvironmentBaker3D::Entry& EnvironmentBaker3D::find(const lighting3d::Environmen
 }
 
 void EnvironmentBaker3D::takeSight(Entry& entry, const SkySight3D& sight) {
-    const lighting3d::Environment3D::Options& options = entry.baked;
     entry.sight = sight;
-    entry.light = options.sky == lighting3d::Environment3D::Sky::Atmosphere ? AirOptics3D(options.atmosphere).getScale(sight) * options.intensity : 1.0F;
+    entry.light = getSkyLight(entry);
+}
+
+float EnvironmentBaker3D::getSkyLight(const Entry& entry) noexcept {
+    const lighting3d::Environment3D::Options& options = entry.baked;
+    return options.sky == lighting3d::Environment3D::Sky::Atmosphere ? AirOptics3D(options.atmosphere).getScale(entry.sight) * options.intensity : 1.0F;
+}
+
+void EnvironmentBaker3D::holdIrradiance(Entry& entry) noexcept {
+    entry.blendFrames = 0;
+    if (!entry.holdsShares) {
+        return;
+    }
+
+    entry.holdsShares = false;
+    for (std::array<float, 4>& value : entry.irradiance) {
+        value = {value[0] * entry.light, value[1] * entry.light, value[2] * entry.light, 0.0F};
+    }
 }
 
 // The cube of the sky keeps every mip level, which the filter reads by the solid angle of each of its samples, and the reflection cube keeps the levels down to a side of 8 pixels, one roughness for each, from 0 at its first level to 1 at its last.
@@ -162,7 +204,23 @@ void EnvironmentBaker3D::prepareImages(Entry& entry, int resolution) {
     entry.sourceLevels = steps + 1;
     entry.levels = std::max(steps - 2, 2);
     entry.source = device.makeImage({.type = gpu::Device::TextureType::Cube, .width = resolution, .height = resolution, .layers = 6, .mipLevels = entry.sourceLevels, .format = kFormat, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-environment3d-sky"});
-    entry.cube = device.makeImage({.type = gpu::Device::TextureType::Cube, .width = resolution, .height = resolution, .layers = 6, .mipLevels = entry.levels, .format = kFormat, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-environment3d-reflection"});
+    entry.cube = makeReflectionCube(entry);
+    entry.followingCube = {};
+}
+
+graphics::GpuObject<gpu::Device::Image> EnvironmentBaker3D::makeReflectionCube(const Entry& entry) {
+    return device.makeImage({.type = gpu::Device::TextureType::Cube, .width = entry.resolution, .height = entry.resolution, .layers = 6, .mipLevels = entry.levels, .format = kFormat, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-environment3d-reflection"});
+}
+
+bool EnvironmentBaker3D::canFollow(const Entry& entry, const lighting3d::Environment3D::Options& options, const SkySight3D& sight) noexcept {
+    using Sky = lighting3d::Environment3D::Sky;
+    const lighting3d::Environment3D::Options& baked = entry.baked;
+    const bool sameSky = entry.bakedVersion != 0 && baked.sky == Sky::Atmosphere && options.sky == Sky::Atmosphere && entry.sight.world == sight.world;
+    return sameSky && options.resolution == baked.resolution && options.ambient == baked.ambient && options.ambientColor == baked.ambientColor && options.groundColor == baked.groundColor && options.ambientHarmonics == baked.ambientHarmonics;
+}
+
+bool EnvironmentBaker3D::isFollowing(const Entry& entry, std::uint64_t frame) noexcept {
+    return entry.skyMoved || entry.followStep > 0 || entry.blendFrames > 0 || entry.awaitsHarmonics || entry.changedFrame == frame;
 }
 
 std::span<const graphics::Texture> EnvironmentBaker3D::getTextures(const Entry& entry) noexcept {
@@ -206,30 +264,86 @@ void EnvironmentBaker3D::bakeEntry(Entry& entry, std::uint64_t frame) {
 
     if (entry.bakesSky) {
         entry.missingLevels = askLevels(entry);
-        AirTables3D::Sky sky;
-        if (entry.baked.sky == lighting3d::Environment3D::Sky::Atmosphere) {
-            sky = airTables.request(entry.baked.atmosphere, entry.sight, frame);
-            airTables.draw(frame);
-        }
-
-        for (int face = 0; face < 6; ++face) {
-            drawSource(entry, face, sky);
-        }
-
-        device.getGpu().generateMipmaps(entry.source.get());
+        drawSky(entry, frame);
         for (int level = 0; level < entry.levels; ++level) {
             for (int face = 0; face < 6; ++face) {
-                filterLevel(entry, level, face);
+                filterLevel(entry, entry.cube.get(), level, face);
             }
         }
         entry.bakesSky = false;
+        entry.followStep = 0;
     }
 
     if (entry.bakesHarmonics) {
         drawHarmonics(entry);
-        readHarmonics(entry);
+        readHarmonics(entry, false);
         entry.bakesHarmonics = false;
     }
+}
+
+// A bake that began goes on to its end whatever the sky does meanwhile, and the next one takes the newest sky, so a sun that moves in every frame never holds the light back. The views of the frame read the cube before it changes places with the new one, since they took it before the bake.
+void EnvironmentBaker3D::followSky(Entry& entry, std::uint64_t frame) {
+    blendIrradiance(entry, frame);
+    if (entry.followStep == 0) {
+        if (!entry.skyMoved || entry.awaitsHarmonics) {
+            return;
+        }
+
+        drawSky(entry, frame);
+        if (takesSkyLight(entry.baked)) {
+            drawHarmonics(entry);
+            readHarmonics(entry, true);
+        }
+        entry.followStep = 1;
+        return;
+    }
+
+    if (!entry.followingCube.isValid()) {
+        entry.followingCube = makeReflectionCube(entry);
+    }
+
+    for (int level = 0; level < entry.levels; ++level) {
+        filterLevel(entry, entry.followingCube.get(), level, entry.followStep - 1);
+    }
+
+    ++entry.followStep;
+    if (entry.followStep == kFollowSteps) {
+        std::swap(entry.cube, entry.followingCube);
+        entry.followStep = 0;
+        entry.changedFrame = frame;
+        ++entry.revision;
+    }
+}
+
+void EnvironmentBaker3D::blendIrradiance(Entry& entry, std::uint64_t frame) noexcept {
+    if (entry.blendFrames == 0) {
+        return;
+    }
+
+    --entry.blendFrames;
+    entry.changedFrame = frame;
+    const float share = 1.0F - static_cast<float>(entry.blendFrames) / static_cast<float>(kBlendFrames);
+    for (std::size_t index = 0; index < entry.irradiance.size(); ++index) {
+        for (std::size_t channel = 0; channel < 3; ++channel) {
+            entry.irradiance[index][channel] = std::lerp(entry.blendedFrom[index][channel], entry.blendedTo[index][channel], share);
+        }
+    }
+}
+
+// Draws the faces of the sky of an entry, as it is now, with their mip levels.
+void EnvironmentBaker3D::drawSky(Entry& entry, std::uint64_t frame) {
+    AirTables3D::Sky sky;
+    if (entry.baked.sky == lighting3d::Environment3D::Sky::Atmosphere) {
+        sky = airTables.request(entry.baked.atmosphere, entry.sight, frame);
+        airTables.draw(frame);
+    }
+
+    for (int face = 0; face < 6; ++face) {
+        drawSource(entry, face, sky);
+    }
+
+    device.getGpu().generateMipmaps(entry.source.get());
+    entry.skyMoved = false;
 }
 
 // A sky of one color, a gradient, a studio and the debug faces draw through one program, an atmosphere draws from the table of its sky, and a panorama, a cube and the faces resample their texture, of which a sky of faces reads the one of the face it draws. The edges of a panorama meet behind the camera, so its lookups go on around it there.
@@ -290,10 +404,10 @@ void EnvironmentBaker3D::applyAtmosphereBindings(const AirTables3D::Sky& sky) co
 }
 
 // Each level of the reflection cube filters the sky at its roughness, and its first level copies the sharp sky.
-void EnvironmentBaker3D::filterLevel(const Entry& entry, int level, int face) {
+void EnvironmentBaker3D::filterLevel(const Entry& entry, gpu::Device::Image cube, int level, int face) {
     gpu::Device& gpu = device.getGpu();
     const int side = entry.resolution >> level;
-    beginFace(entry.cube.get(), level, face, side, getPipeline("environment3d_filter", 3U));
+    beginFace(cube, level, face, side, getPipeline("environment3d_filter", 3U));
     gpu::Device::Bindings bindings;
     bindings.textures[0] = entry.source.get();
     bindings.samplers[0] = device.getSampler({.filter = graphics::Texture::Filter::Linear, .mipmaps = true});
@@ -335,28 +449,42 @@ void EnvironmentBaker3D::drawHarmonics(Entry& entry) {
     composer.endPass();
 }
 
-// The read hands the harmonics of radiance over in a later frame, which turn into the harmonics of illuminance, unless the ambient light changed again since the read started.
-void EnvironmentBaker3D::readHarmonics(Entry& entry) {
+// The read hands the harmonics of radiance over in a later frame, which turn into the harmonics of illuminance, unless the ambient light changed again since the read started. The first ones of an environment light it at once.
+void EnvironmentBaker3D::readHarmonics(Entry& entry, bool blends) {
     const std::uint32_t number = entry.number;
     const std::uint32_t request = entry.harmonicsRequest;
-    const float scale = entry.light;
+    entry.awaitsHarmonics = true;
     // clang-format off
-    device.readTargetLight(entry.harmonics, [this, number, request, scale](std::optional<graphics::Device::TargetLight> light, const std::string& error) {
+    device.readTargetLight(entry.harmonics, [this, number, request, blends](std::optional<graphics::Device::TargetLight> light, const std::string& error) {
         const auto found = std::ranges::find(entries, number, &Entry::number);
-        if (found == entries.end() || found->harmonicsRequest != request) {
+        if (found == entries.end()) {
             return;
         }
 
+        found->awaitsHarmonics = false;
+        if (found->harmonicsRequest != request) {
+            return;
+        }
+
+        const bool moves = blends && found->holdsShares;
         found->harmonicsKnown = true;
+        found->holdsShares = true;
+        found->blendFrames = 0;
         if (!light) {
             core::Log::error("The ambient light of an environment of 3D could not be read back from the GPU, so its surfaces take no ambient light from it: {}", error);
             found->irradiance = {};
             return;
         }
 
-        for (std::size_t index = 0; index < found->irradiance.size(); ++index) {
-            const float band = kIrradianceBands[index] * scale;
-            found->irradiance[index] = {light->values[index * 4] * band, light->values[index * 4 + 1] * band, light->values[index * 4 + 2] * band, 0.0F};
+        Harmonics& taken = moves ? found->blendedTo : found->irradiance;
+        for (std::size_t index = 0; index < taken.size(); ++index) {
+            const float band = kIrradianceBands[index];
+            taken[index] = {light->values[index * 4] * band, light->values[index * 4 + 1] * band, light->values[index * 4 + 2] * band, 0.0F};
+        }
+
+        if (moves) {
+            found->blendedFrom = found->irradiance;
+            found->blendFrames = kBlendFrames;
         }
     }, lifetime.getLifetime());
     // clang-format on

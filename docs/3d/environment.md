@@ -138,7 +138,7 @@ The table `atmosphere` describes the air. Its defaults are clear air on the Eart
 | --- | --- |
 | `airDensity` | The amount of the gas of the air. More gives a paler sky and a redder sunset. |
 | `hazeDensity` | The amount of dust and drops low in the air. More gives a white horizon and a wide glow around the sun. |
-| `ozoneDensity` | The amount of ozone high in the air, which keeps the zenith blue at dusk. |
+| `ozoneDensity` | The amount of ozone high in the air, which keeps the zenith blue at dusk. Its layer stands at 25 kilometers on every planet, so air that ends below it has none. |
 | `groundColor` | The color of the ground of the planet, which shows under the horizon and brightens the air from below. |
 | `seaLevel` | The height of the sea in the world, in meters. The eye sees the sky from its height above it. |
 | `dimsLights` | Whether the air dims the sun and the moon for the surfaces. |
@@ -179,7 +179,9 @@ The renderer draws the sky into small tables of half floats, the same on every d
 
 Environments with the same air share the first two tables, and the views of one world at about the same height share the third. The background reads the third table. The ambient light and the reflections bake from it into the cubes that every [environment bakes](#how-the-renderer-bakes-an-environment), once for the views of a world within about 50 meters or a twentieth of their height, so a camera that climbs a stair bakes nothing.
 
-A sun that moves bakes the cubes again each time it moved by about a hundredth of a degree, while the surfaces keep the ambient light of the bake before until the new one arrives. On a modest phone, move the sun in small steps every few seconds, or give the environment a `resolution` of 64, which bakes a sixteenth of the pixels.
+A sun, a moon or an air that changes never bakes the cubes in one frame. The background, the light of the sun and the brightness of the sky follow in the same frame, while the colors of the ambient light and the reflections follow through a bake that takes 7 frames: one for the sky, and one for each face of the reflection. The reflections change once the whole bake is ready, and the ambient light moves to its new colors over 8 frames, so nothing flickers. A sun that moves in every frame starts the next bake as soon as the one before ends, so the light trails it by a fraction of a second. [`graphics3d.settling()`](../lua-api/graphics3d.md#graphics3dsettling) stays `true` until the light has arrived, an app that redraws on change keeps drawing until then, and a [capture](../lua-api/graphics3d.md#graphics3dcaptureasyncworld-camera-options) waits for it.
+
+Such a bake filters into a second reflection cube, which the environment makes the first time its sun moves. At the default `resolution` of 256 it takes 4 MB, and at 64 a quarter of a megabyte. A sun that stands still bakes nothing and needs no second cube. On a modest phone, give an environment whose sun moves a `resolution` of 64, which bakes a sixteenth of the pixels.
 
 ## Ambient light
 
@@ -270,13 +272,13 @@ A sky holds one place for the whole world, while a [reflection probe](reflection
 
 ## How the renderer bakes an environment
 
-The renderer turns each environment into three things the first time a view draws it and after each change of its sky, which for the sky of an atmosphere includes a change of the sun, the moon or the height of the eye:
+The renderer turns each environment into three things the first time a view draws it and after each change of its sky:
 
 - A cube of the sky in half floats, with faces of `resolution` pixels, 256 by default, a power of 2 from 16 to 2048.
 - A cube of the reflection, whose mip levels hold the sky filtered by the reflection of GGX at a roughness that grows with each level, so a surface reads its reflection in one lookup.
 - The ambient light as nine spherical harmonics, a few numbers that describe a blurred sky, which the surfaces read without a texture.
 
-A bake draws a few dozen small passes in one frame. The renderer keeps the bake of an environment for as long as a view draws it and lets it go 120 frames after the last view that drew it. A change of the rotation, of the intensities or of the background applies at once without a bake. A change of the ambient light of `color` or `hemisphere` computes its harmonics on the CPU, and a change of the ambient light of the sky reads them back from the GPU a few frames later. While that read waits, the frame counts as incomplete, so the splash screen and a screen of the navigation wait for it.
+A bake draws a few dozen small passes in one frame. The sky of an atmosphere changes with the sun, the moon and the height of the eye, so its later bakes [spread over several frames](#what-it-costs) instead. The renderer keeps the bake of an environment for as long as a view draws it and lets it go 120 frames after the last view that drew it. A change of the rotation, of the intensities or of the background applies at once without a bake. A change of the ambient light of `color` or `hemisphere` computes its harmonics on the CPU, and a change of the ambient light of the sky reads them back from the GPU a few frames later. While that read waits, the frame counts as incomplete, so the splash screen and a screen of the navigation wait for it.
 
 A device that draws, filters or makes the mip levels of no images of half floats draws its views without their environments, and the log says so once.
 

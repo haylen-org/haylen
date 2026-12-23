@@ -342,7 +342,7 @@ class Renderer3D final : public graphics::FrameSource {
     // Adds a pass that every view draws, under a name that no connected pass holds, and returns the connection that removes it, which also ends with its owner, while a blocked connection keeps the views from drawing it. Throws `std::invalid_argument` for an empty name, no material, no layer, an empty tag or a name that a connected pass holds.
     core::Connection addPass(std::string name, PassOptions options, core::Lifetime owner = {});
 
-    // The time of the frame in seconds, which the automatic exposure of the views moves by, and whether a view of the frame adapts its exposure, runs an effect whose images still change while the view holds still or draws a surface that moves with the running time of its world, such as water or grass, which keeps an app that redraws on change drawing. The 3D plugin hands the renderer the real time of every frame.
+    // The time of the frame in seconds, which the automatic exposure of the views moves by, and whether a view of the frame adapts its exposure, runs an effect whose images still change while the view holds still, draws a surface that moves with the running time of its world, such as water or grass, or shows the light of a sky that still follows its sun, which keeps an app that redraws on change drawing. The 3D plugin hands the renderer the real time of every frame.
     void setFrameSeconds(float seconds) noexcept;
     [[nodiscard]] bool isSettling() const noexcept;
 

@@ -8278,6 +8278,44 @@ TEST_P(GpuRenderer3DTest, LightsTheGroundOfAnAtmosphereByItsSunOnce) {
     EXPECT_LT(readLight(sky, 2, 2), 0.99F);
 }
 
+// A sun that moved leaves the surfaces and their reflections in the light that a world whose sun always stood there gives them, once the bake that follows it came to its end.
+TEST_P(GpuRenderer3DTest, LightsAWorldWhoseSunMovedAsOneWhoseSunStoodThere) {
+    if (!bakesEnvironments()) {
+        GTEST_SKIP() << kNoEnvironments;
+    }
+
+    camera.position = {0.0F, 2.0F, 4.0F};
+    camera.lookAt({0.0F, 0.5F, 0.0F});
+    camera.clear = graphics3d::Camera3D::Clear::Environment;
+    const std::array<float, 2> heights{math::Math::radians(50.0F), math::Math::radians(6.0F)};
+    // clang-format off
+    const auto makeSun = [](float height) {
+        return lighting3d::Light3D{.intensity = 6.0F, .direction = {0.0F, -std::sin(height), std::cos(height)}};
+    };
+    // clang-format on
+    std::array<graphics3d::LightInstance3D, 2> suns;
+    std::array<std::shared_ptr<graphics3d::RenderWorld3D>, 2> worlds;
+    for (std::size_t index = 0; index < worlds.size(); ++index) {
+        worlds[index] = std::make_shared<graphics3d::RenderWorld3D>();
+        worlds[index]->setEnvironment(lighting3d::Environment3D::create({.sky = lighting3d::Environment3D::Sky::Atmosphere, .resolution = 64}));
+        suns[index] = worlds[index]->addLight(makeSun(heights[index]));
+        static_cast<void>(worlds[index]->add({.mesh = makeWall(true), .materials = {graphics3d::Material3D::create({.baseColor = math::Color::white(), .metallic = 0.5F, .roughness = 0.3F})}}));
+    }
+
+    world = worlds[0];
+    const graphics::Image high = readScene();
+    worlds[0]->setLight(suns[0], makeSun(heights[1]));
+    const graphics3d::Renderer3D& renderer = fixture->engine().getService<haylen::graphics3d::Renderer3D>();
+    static_cast<void>(drawScene({}, std::nullopt));
+    ASSERT_TRUE(fixture->frameUntil([&renderer] { return renderer.isSettling(); })) << "The light of the sky never followed the sun.";
+    ASSERT_TRUE(fixture->frameUntil([&renderer] { return !renderer.isSettling(); })) << "The light of the sky never came to rest.";
+    const graphics::Image moved = readTarget(target);
+
+    world = worlds[1];
+    expectSameImage(moved, readScene());
+    EXPECT_LT(readLight(moved, kSize / 2, kSize / 2), readLight(high, kSize / 2, kSize / 2));
+}
+
 // Two splats of half opacity blend from the farthest to the nearest whichever comes first in the data and from both sides, in the color space of their cloud, before the cloud covers what lies behind it in linear light.
 TEST_P(GpuRenderer3DTest, BlendsTheSplatsOfACloudInItsColorSpaceFromTheFarthestToTheNearest) {
     if (!holdsSplats()) {

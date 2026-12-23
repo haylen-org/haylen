@@ -2293,6 +2293,9 @@ struct Renderer3D::State {
     static void dimLights(View& view);
     [[nodiscard]] static const std::optional<lighting3d::Environment3D>& getEnvironment(const View& view) noexcept;
 
+    // Where a view sees the sky of an atmosphere from. The cells of an image show models side by side, so all of them see it from the origin of their world, wherever the image has room for them.
+    [[nodiscard]] static math::Vec3 getSkyEye(const View& view) noexcept;
+
     // The lights of the world of a view, with the sun and the moon as the air dims them for its eye.
     [[nodiscard]] static std::span<const lighting3d::Light3D> getLights(const View& view) noexcept;
     [[nodiscard]] SkyBodiesBlock makeBodiesBlock(const View& view, const SkyEnvironmentBlock& environment) const;
@@ -4982,7 +4985,7 @@ void Renderer3D::State::prepareReflectionEnvironments(View& view) {
 
     std::erase_if(view.reflectionEnvironments, [](const ReflectionEnvironment& reflection) { return !reflection.listed; });
     for (ReflectionEnvironment& reflection : view.reflectionEnvironments) {
-        reflection.bake = environments.request(reflection.environment, SkySight3D::find(*view.world, reflection.environment.getOptions().atmosphere, view.camera.position), frame);
+        reflection.bake = environments.request(reflection.environment, SkySight3D::find(*view.world, reflection.environment.getOptions().atmosphere, getSkyEye(view)), frame);
         view.digest = fold(view.digest, reflection.bake ? reflection.bake->revision : 0U);
     }
 }
@@ -9345,7 +9348,6 @@ void Renderer3D::State::drawPlanarCasters(View& view, const lighting3d::Light3D&
 
 // The effects run in the order that the camera names them, on the G-buffer of the view and the images of the frame before, and write the light of its screen, which its lit surfaces then read.
 void Renderer3D::State::runEffects(View& view) {
-    view.settling = false;
     if (view.effects.empty()) {
         return;
     }
@@ -11175,7 +11177,7 @@ void Renderer3D::State::takeSky(View& view) {
 
     const lighting3d::Environment3D::Options& options = environment->getOptions();
     const bool holdsAir = options.sky == lighting3d::Environment3D::Sky::Atmosphere;
-    view.sight = SkySight3D::find(*view.world, options.atmosphere, view.camera.position);
+    view.sight = SkySight3D::find(*view.world, options.atmosphere, getSkyEye(view));
     view.environment = environments.request(*environment, view.sight, frame);
     view.ambientIntensity = options.ambientIntensity;
     if (!holdsAir) {
@@ -11226,6 +11228,10 @@ void Renderer3D::State::dimLights(View& view) {
 
         view.dimsLights = true;
     }
+}
+
+math::Vec3 Renderer3D::State::getSkyEye(const View& view) noexcept {
+    return view.cells ? math::Vec3{} : view.camera.position;
 }
 
 const std::optional<lighting3d::Environment3D>& Renderer3D::State::getEnvironment(const View& view) noexcept {
@@ -11370,6 +11376,7 @@ std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& wor
     view.slotFrame = view.drawnFrame == 0 ? 0 : view.slotFrame + 1;
     view.cuts = camera.cuts;
     view.capture = sight.capture;
+    view.settling = false;
     view.cells = sight.cells;
     view.onScreen = onScreen;
     view.peak = view.onScreen ? screenHeadroom : 1.0F;
@@ -12841,7 +12848,7 @@ void Renderer3D::render(std::shared_ptr<RenderWorld3D> world, const Camera3D& ca
     render(std::move(world), camera, ViewOptions{});
 }
 
-// Every cell takes the light of the world, so a change of it reaches all of them. An environment whose first bake still works out its light keeps the cells drawing, which bakes it.
+// Every cell takes the light of the world, so a change of it reaches all of them. An environment whose first bake still works out its light, or whose bake follows a sky that moves, keeps the cells drawing, which bakes it.
 void Renderer3D::findChangedCells(const RenderWorld3D& world, ViewCells3D& cells) {
     requireRunning();
     State& current = *state;
@@ -12851,7 +12858,16 @@ void Renderer3D::findChangedCells(const RenderWorld3D& world, ViewCells3D& cells
         const std::optional<EnvironmentBaker3D::Bake> bake = current.environments.request(*environment, SkySight3D::find(world, environment->getOptions().atmosphere, {}), current.frame);
         light = State::fold(State::fold(State::fold(light, environment->getId()), environment->getVersion()), bake ? bake->revision : 0U);
         light = State::fold(light, bake && bake->ambient ? 1U : 0U);
-        moves = bake && !bake->ambient;
+        moves = bake && (!bake->ambient || bake->follows);
+        if (bake) {
+            light = State::fold(light, std::bit_cast<std::uint32_t>(bake->light));
+            for (const std::array<float, 4>& harmonic : bake->irradiance) {
+                for (const float value : harmonic) {
+                    light = State::fold(light, std::bit_cast<std::uint32_t>(value));
+                }
+            }
+        }
+
         for (const float value : {world.getEnvironmentRotation().x, world.getEnvironmentRotation().y, world.getEnvironmentRotation().z, world.getEnvironmentRotation().w}) {
             light = State::fold(light, std::bit_cast<std::uint32_t>(value));
         }
@@ -14363,8 +14379,10 @@ void Renderer3D::endFrame() noexcept {
     current.lensImages.resize(current.lenses.size());
     current.lenses.clear();
     current.settling = false;
+    const bool skyFollows = current.environments.isFollowing(current.frame);
     for (std::size_t index = 0; index < current.viewCount; ++index) {
         State::View& view = current.views[index];
+        view.settling = view.settling || (skyFollows && view.environment);
         if (view.probeFace) {
             // A face whose environment waits for its ambient light would keep a dark world, so it draws again too.
             current.reflectionProbes.finishFace(*view.probeFace, view.waiting || (view.environment && !view.environment->ambient));
