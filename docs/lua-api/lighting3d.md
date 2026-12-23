@@ -1,6 +1,6 @@
 # 📖 `haylen.lighting3d`
 
-The module `haylen.lighting3d` makes the environments of 3D worlds and cameras: the sky around a scene, the ambient light and the reflections that it gives the surfaces, and the background that a view shows behind them. It also holds the light of [light probes](../3d/light-probes.md) and reads the profiles of real lamps, which the [lights](graphics3d.md#lightinstance3d) of a world shine by. The [environment guide](../3d/environment.md) explains how an environment lights a scene and what a bake costs.
+The module `haylen.lighting3d` makes the environments of 3D worlds and cameras: the sky around a scene, the ambient light and the reflections that it gives the surfaces, and the background that a view shows behind them. It also makes the fog that lies between the eye and the scene, holds the light of [light probes](../3d/light-probes.md) and reads the profiles of real lamps, which the [lights](graphics3d.md#lightinstance3d) of a world shine by. The [environment guide](../3d/environment.md) explains how an environment lights a scene and what a bake costs, and the [fog guide](../3d/fog.md) shows what a fog does.
 
 ```lua
 local lighting3d = require('haylen.lighting3d')
@@ -13,6 +13,7 @@ The module has these functions, which the sections of what they make describe.
 | Function | Returns | Section |
 | --- | --- | --- |
 | [`lighting3d.newEnvironment(options)`](#lighting3dnewenvironmentoptions) | A new environment | [Environment3D](#environment3d) |
+| [`lighting3d.newFog(options)`](#lighting3dnewfogoptions) | A new fog | [Fog3D](#fog3d) |
 | [`lighting3d.newLightHarmonics(colors)`](#lighting3dnewlightharmonicscolors) | The light around a point | [LightHarmonics3D](#lightharmonics3d) |
 | [`lighting3d.newLightProbes(options)`](#lighting3dnewlightprobesoptions) | The light of a grid of probes | [LightProbes3D](#lightprobes3d) |
 | [`lighting3d.newLightProfile(text, name)`](#lighting3dnewlightprofiletext-name) | A new light profile | [LightProfile3D](#lightprofile3d) |
@@ -123,6 +124,40 @@ The keys of each layer in the `clouds` of an environment, whose [guide](../3d/en
 | `wind` | `Vec2` | `(0, 0)` | The speed of the clouds along the x and the z axis of the world in meters per second. |
 | `color` | `Color` | white | The sRGB color that the light of the clouds takes on. |
 | `shadow` | number | `1` | The share of the shadow of the clouds that falls on the world, from 0 to 1. |
+
+## Fog3D
+
+A `Fog3D` hides what lies far from the eye behind light of its own, as the [fog guide](../3d/fog.md) explains. A render world takes one in its property [`fog`](graphics3d.md#renderworld3d), and a camera takes one of its own in its property [`fog`](graphics3d.md#camera3d), which wins over the fog of the world. Two values compare equal with `==` when they are the same fog, and a change through one value reaches every world and camera that holds it.
+
+### lighting3d.newFog(options)
+
+Returns a new fog. The table `options` is optional and takes the keys of the properties, each with its default:
+
+```lua
+local lighting3d = require('haylen.lighting3d')
+
+world.fog = lighting3d.newFog({color = '#C7D3CF', density = 0.15, heightFalloff = 0.4, scattering = 0.5})
+```
+
+### Fog3D properties
+
+Every property reads and writes, and a write takes the checks of `lighting3d.newFog`.
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| `falloff` | string | `'exponential'` | `'linear'`, `'exponential'` or `'exponentialSquared'`, how the fog hides more with the distance, as the [guide](../3d/fog.md#how-a-fog-closes-with-the-distance) explains. |
+| `color` | `Color` | `'#B8C4CF'` | The sRGB color of the light of the fog. |
+| `intensity` | number | `1` | The factor of that light, 0 or more, in the units that the exposure of a view takes. |
+| `environment` | number | `0` | The share of that light that comes from the environment of the view, from 0 to 1. A view without the ambient light of an environment takes none of it. |
+| `density` | number | `0.02` | The share of the light that each meter of an exponential fog takes away, from 0 to 100. |
+| `height` | number | `0` | The height in the world, in meters, where the fog is as dense as `density`. |
+| `heightFalloff` | number | `0` | The share that the fog thins out by in each meter above that height, from 0 to 100, with 0 for a fog that is the same at any height. |
+| `startDistance` | number | `0` | The meters from the eye where the fog starts, 0 or more. |
+| `endDistance` | number | `100` | The meters from the eye where a `'linear'` fog hides all that it can. |
+| `maxOpacity` | number | `1` | The most that the fog hides, from 0 to 1. |
+| `backgroundOpacity` | number | `1` | The share of that over the background of the view, from 0 to 1. |
+| `scattering` | number | `0` | The share of the light of the sun that the fog scatters, from 0 to 1. |
+| `anisotropy` | number | `0.6` | Where that light goes, from -0.95, back toward the sun, to 0.95, on along its way. |
 
 ## LightProfile3D
 
@@ -263,7 +298,7 @@ print(time.sunDirection.y > 0 and 'Night' or 'Day')
 
 | Message | Cause |
 | --- | --- |
-| `Unknown option "<key>".` | Raised by `lighting3d.newEnvironment`, by the tables of its `gradient`, `atmosphere`, `clouds`, `background` and `ground`, by `lighting3d.newLightProbes` and by `lighting3d.timeOfDay`. |
+| `Unknown option "<key>".` | Raised by `lighting3d.newEnvironment`, by the tables of its `gradient`, `atmosphere`, `clouds`, `background` and `ground`, by `lighting3d.newFog`, by `lighting3d.newLightProbes` and by `lighting3d.timeOfDay`. |
 | `An environment with a panorama sky needs a flat texture of the panorama, twice as wide as it is tall.` | Raised for a `'panorama'` sky without a flat `texture`. |
 | `An environment with a cube sky needs a cube texture of six faces.` | Raised for a `'cube'` sky without a cube `texture`. |
 | `An environment with a sky of faces needs six square flat textures of one size, the faces +X, -X, +Y, -Y, +Z and -Z.` | Raised for a `'faces'` sky whose `faces` are missing, not square and flat, or of different sizes. |
@@ -315,3 +350,9 @@ print(time.sunDirection.y > 0 and 'Night' or 'Day')
 | `The latitude of a time of day must be from -pi / 2, the south pole, to pi / 2, the north pole.` | Raised by `lighting3d.timeOfDay`, the `latitude` of a `TimeOfDay3D` and the `timeOfDay3d` component for a latitude past a pole. |
 | `A time of day takes finite numbers.` | Raised by the same for a number that is not finite. |
 | `The IES file "<name>" <reason>.` | Raised by `lighting3d.newLightProfile` and a load of a `lightProfile3d` asset for a text that is no IES file that Haylen reads, as [LightProfile3D](#lightprofile3d) explains. |
+| `The <option> of a fog must be a number from <least> to <most>.` | Raised for a number of a fog outside its range. |
+| `The color of a fog must hold finite numbers, and its intensity must be a finite number of 0 or more.` | Raised for a `color` that is not finite or an `intensity` below 0 or not finite. |
+| `The height of a fog must be a finite number of meters.` | Raised for a `height` that is not finite. |
+| `The start of a fog must be a finite number of meters of 0 or more, and its end a finite number of meters.` | Raised for a `startDistance` below 0 or not finite, or an `endDistance` that is not finite. |
+| `A linear fog must end farther from the eye than it starts.` | Raised for a `'linear'` fog whose `endDistance` is not past its `startDistance`. |
+| `A linear fog is the same at any height. Give a fog that thins out with the height the exponential falloff.` | Raised for a `'linear'` fog with a `heightFalloff` above 0. |

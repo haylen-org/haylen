@@ -35,6 +35,7 @@ void LineComponent3D::Settings::describe(core::TypeBuilder<Settings>& type) {
     type.nested<&Settings::draw, &DrawOptions3D::depthTest>("depthTest", {.flags = saved});
     type.nested<&Settings::draw, &DrawOptions3D::lit>("lit", {.flags = saved});
     type.nested<&Settings::draw, &DrawOptions3D::toneMapped>("toneMapped", {.flags = saved});
+    type.nested<&Settings::draw, &DrawOptions3D::fog>("fog", {.flags = saved});
     type.nested<&Settings::draw, &DrawOptions3D::renderOrder>("renderOrder", {.flags = saved});
     type.nested<&Settings::draw, &DrawOptions3D::layers>("layers", {.flags = saved});
     type.nested<&Settings::draw, &DrawOptions3D::castsShadows>("castsShadows", {.flags = saved});

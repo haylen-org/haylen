@@ -137,6 +137,7 @@ void MaterialFile3D::readOptions(const core::JsonReader& file) {
     file.readInto("clipCap", options.clipCap.closes);
     file.readInto("overlay", options.overlay);
     file.readInto("toneMapped", options.toneMapped);
+    file.readInto("fog", options.fog);
     file.readInto("blend", options.blend);
     file.readInto("depthTest", options.depthTest);
     file.readInto("depthBias", options.depthBias);

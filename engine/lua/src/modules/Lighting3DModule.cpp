@@ -1,6 +1,7 @@
 #include "modules/Lighting3DModule.hpp"
 
 #include "3d/lighting/Environment3DBinding.hpp"
+#include "3d/lighting/Fog3DBinding.hpp"
 #include "3d/lighting/LightHarmonics3DBinding.hpp"
 #include "3d/lighting/LightProbes3DBinding.hpp"
 #include "3d/lighting/LightProfile3DBinding.hpp"
@@ -14,6 +15,7 @@ namespace haylen::lua::modules {
 
 void Lighting3DModule::install(haylen::core::Engine& engine, lua_State* L) {
     lua::lighting3d::Environment3DBinding::install(L);
+    lua::lighting3d::Fog3DBinding::install(L);
     lua::lighting3d::LightHarmonics3DBinding::install(L);
     lua::lighting3d::LightProbes3DBinding::install(L);
     lua::lighting3d::LightProfile3DBinding::install(L);

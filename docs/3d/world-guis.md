@@ -35,7 +35,7 @@ The option `unitsPerMeter`, 400 by default, says how many units of the UI fit in
 
 A `curveRadius` bends the panel. A value above 0 bends it around the person, as a wide screen on a desk does, and one below 0 bends it away, as the label of a bottle does. The width of the panel runs along the arc, so the GUI never stretches.
 
-The image starts transparent, so only what the GUI draws shows. The option `clearColor` gives it a background and `color` multiplies all of it, such as to fade it out. The panel shows both of its sides and keeps the colors of the theme whatever the light and the tone mapping of the view, unless `lit` or `toneMapped` ask for them.
+The image starts transparent, so only what the GUI draws shows. The option `clearColor` gives it a background and `color` multiplies all of it, such as to fade it out. The panel shows both of its sides and keeps the colors of the theme whatever the light and the tone mapping of the view, unless `lit` or `toneMapped` ask for them. A panel with `toneMapped` also lies in the [fog](fog.md) of the view, unless its `fog` is `false`.
 
 ## Sharp text
 

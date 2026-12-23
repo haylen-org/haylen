@@ -1,6 +1,8 @@
-// The sky queue of a 3D view, which draws behind its surfaces at the farthest depth, so only the pixels that no surface covers take it. The program `sky3d_image` shows the flat background image of the camera as light, fitted to the view, over the clear color, the program `sky3d_panorama` shows a panorama of the camera around the view, looking along the direction of each pixel into an equirectangular image of the whole turn or of the half turn in front, the program `sky3d_environment` shows the background of the environment of the view, its sky blurred by the roughness levels of its reflection cube, the program `sky3d_ground` shows such a background whose lower half lies on a ground that the camera moves over, and the program `sky3d_bodies` shows the background of an environment whose sky holds the sun and the moon of the world, a gradient or an atmosphere, with the stars of the night of an atmosphere. The program `sky3d_depth` draws first in a view whose background has a depth, which it writes into the depth of the view with the background image, so the surfaces behind what the image shows hide behind it. Every program also compiles with `stereo` for a view of two eyes that a pass of two views draws at once, where each eye looks at the environment and the panorama through its own matrix and shows its own background image with its own depth, reading the half of its eye of a stereo image.
+// The sky queue of a 3D view, which draws behind its surfaces at the farthest depth, so only the pixels that no surface covers take it. The program `sky3d_image` shows the flat background image of the camera as light, fitted to the view, over the clear color, the program `sky3d_panorama` shows a panorama of the camera around the view, looking along the direction of each pixel into an equirectangular image of the whole turn or of the half turn in front, the program `sky3d_environment` shows the background of the environment of the view, its sky blurred by the roughness levels of its reflection cube, the program `sky3d_ground` shows such a background whose lower half lies on a ground that the camera moves over, and the program `sky3d_bodies` shows the background of an environment whose sky holds the sun and the moon of the world, a gradient or an atmosphere, with the stars of the night of an atmosphere. The program `sky3d_depth` draws first in a view whose background has a depth, which it writes into the depth of the view with the background image, so the surfaces behind what the image shows hide behind it. The program `sky3d_fog` draws last and lays the fog of the view in front of the background, whatever drew it. Every program also compiles with `stereo` for a view of two eyes that a pass of two views draws at once, where each eye looks at the environment and the panorama through its own matrix and shows its own background image with its own depth, reading the half of its eye of a stereo image.
+@include haylen/3d/draw3d.glsl
 @include haylen/3d/tone3d.glsl
 @include haylen/3d/air3d.glsl
+@include haylen/3d/media3d.glsl
 @include haylen/3d/skyground3d.glsl
 @include haylen/3d/clouds3d.glsl
 @include haylen/noise.glsl
@@ -580,15 +582,53 @@ void main() {
 }
 @end
 
+@fs sky3d_fog_fs
+// The matrix and the place of `sky3d_environment_fs`.
+layout(binding=0) uniform sky3d_fog_params {
+    mat4 to_world;
+    vec4 place;
+};
+#ifdef HAYLEN_STEREO
+// The position of each eye of a view of two eyes.
+layout(binding=2) uniform sky3d_fog_eyes {
+    vec4 fog_eyes[2];
+};
+in vec4 sky_near;
+flat in int sky_eye;
+#define haylen_draw_eye fog_eyes[sky_eye].xyz
+#endif
+
+out vec4 frag_color;
+
+@include_block haylen_gamut3d
+@include_block haylen_view_lights3d
+@include_block haylen_media3d
+@include_block haylen_view_fog3d
+
+// The fog lies over whatever background the view shows, premultiplied by the share of it that it hides.
+void main() {
+#ifdef HAYLEN_STEREO
+    vec4 near = sky_near;
+#else
+    vec4 near = to_world * vec4(gl_FragCoord.xy * place.xy + place.zw, 1.0, 1.0);
+#endif
+    vec4 fog = haylen_media_sky_fog(normalize(near.xyz / near.w));
+    float hidden = 1.0 - fog.a;
+    frag_color = vec4(haylen_view_light(fog.rgb / max(hidden, 1e-6)) * hidden, hidden);
+}
+@end
+
 @program sky3d_image sky3d_vs sky3d_image_fs
 @program sky3d_panorama sky3d_panorama_vs sky3d_panorama_fs
 @program sky3d_environment sky3d_environment_vs sky3d_environment_fs
 @program sky3d_ground sky3d_panorama_vs sky3d_ground_fs
 @program sky3d_bodies sky3d_environment_vs sky3d_bodies_fs
 @program sky3d_depth sky3d_vs sky3d_depth_fs
+@program sky3d_fog sky3d_panorama_vs sky3d_fog_fs
 @variants sky3d_image [stereo]
 @variants sky3d_panorama [stereo]
 @variants sky3d_environment [stereo]
 @variants sky3d_ground [stereo]
 @variants sky3d_bodies [stereo] [clouds]
 @variants sky3d_depth [stereo]
+@variants sky3d_fog [stereo]

@@ -20,6 +20,7 @@ void Strokes3DBinding::readDraw(const lua::Options& fields, haylen::graphics3d::
     fields.read("depthTest", draw.depthTest);
     fields.read("lit", draw.lit);
     fields.read("toneMapped", draw.toneMapped);
+    fields.read("fog", draw.fog);
     fields.read("renderOrder", draw.renderOrder);
     fields.read("layers", draw.layers);
     fields.read("castsShadows", draw.castsShadows);

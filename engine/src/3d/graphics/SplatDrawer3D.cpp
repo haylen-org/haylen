@@ -57,6 +57,10 @@ bool SplatDrawer3D::draw(const SplatOrders3D::Entry& entry, const math::Mat4& mo
         bindings.samplers[slot] = nearest;
     }
 
+    if (part == Part::Color) {
+        bindings.uniformBuffers[kLightsBlock] = {.buffer = look.lights};
+    }
+
     if (part == Part::Seen) {
         bindings.textures[textures.size()] = target.sceneDepth;
         bindings.samplers[textures.size()] = nearest;
@@ -84,18 +88,22 @@ bool SplatDrawer3D::draw(const SplatOrders3D::Entry& entry, const math::Mat4& mo
 SplatDrawer3D::DrawBlock SplatDrawer3D::makeBlock(const Splats3D& cloud, const math::Mat4& model, math::Color tint, const Look& look) {
     DrawBlock block;
     const math::Mat4 inverse = model.getInverse();
+    const float fog = !cloud.getMaterial().getOptions().fog ? 0.0F : (look.parallel ? 2.0F : 1.0F);
     for (std::size_t eye = 0; eye < static_cast<std::size_t>(look.views); ++eye) {
         const math::Vec3 position = inverse.apply(look.eyes[eye].position);
         block.clip[eye] = (look.eyes[eye].viewProjection * model).values;
-        block.eye[eye] = {position.x, position.y, position.z, 0.0F};
+        block.eye[eye] = {position.x, position.y, position.z, fog};
     }
 
     // The tint multiplies the colors of the cloud in their own color space, which keeps the colors of an app in display sRGB.
-    const math::Color own = cloud.getColorSpace() == SplatData3D::ColorSpace::Srgb ? tint : tint.getLinear();
+    const bool display = cloud.getColorSpace() == SplatData3D::ColorSpace::Srgb;
+    const math::Color own = display ? tint : tint.getLinear();
+    block.world = model.values;
     block.turn = getTurn(model).values;
     block.tint = {own.r, own.g, own.b, own.a};
     block.view = {static_cast<float>(look.width), static_cast<float>(look.height), static_cast<float>(cloud.getDegree()), static_cast<float>(cloud.getHarmonicTexels())};
     block.logDepth = look.logDepth;
+    block.space = {display ? 1.0F : 0.0F, 0.0F, 0.0F, 0.0F};
     return block;
 }
 

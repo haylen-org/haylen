@@ -31,6 +31,7 @@ void GuiPanelComponent3D::Settings::describe(core::TypeBuilder<Settings>& type) 
     type.nested<&Settings::panel, &Options::depthTest>("depthTest", {.flags = saved});
     type.nested<&Settings::panel, &Options::lit>("lit", {.flags = saved});
     type.nested<&Settings::panel, &Options::toneMapped>("toneMapped", {.flags = saved});
+    type.nested<&Settings::panel, &Options::fog>("fog", {.flags = saved});
     type.nested<&Settings::panel, &Options::renderOrder>("renderOrder", {.flags = saved});
     type.nested<&Settings::panel, &Options::layers>("layers", {.flags = saved});
     type.nested<&Settings::panel, &Options::castsShadows>("castsShadows", {.flags = saved});

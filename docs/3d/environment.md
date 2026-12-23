@@ -1,6 +1,6 @@
 # 🌅 3D environments
 
-This guide covers the environment of a 3D world: the sky that lies around everything, the light that this sky gives every surface, its reflection in smooth and metal surfaces, and the background that a view shows behind its surfaces. The lights that stand in the world, such as a sun, a lamp or a spot, are the subject of the [lighting guide](lighting.md), and the [materials guide](materials.md#how-surfaces-reflect-light) shows how a surface adds every light up.
+This guide covers the environment of a 3D world: the sky that lies around everything, the light that this sky gives every surface, its reflection in smooth and metal surfaces, and the background that a view shows behind its surfaces. The lights that stand in the world, such as a sun, a lamp or a spot, are the subject of the [lighting guide](lighting.md), the haze between the eye and the scene is that of the [fog guide](fog.md), and the [materials guide](materials.md#how-surfaces-reflect-light) shows how a surface adds every light up.
 
 ## What an environment is
 

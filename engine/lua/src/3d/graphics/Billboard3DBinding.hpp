@@ -26,7 +26,7 @@ namespace haylen::lua::graphics3d {
 // What the bindings of the parts of a render world share, `Part` being the class of the part, such as `Sprite3D`: the properties of their options, the options of the `Billboard3D` of a sprite and a text, and how a part joins its world.
 class Billboard3DBinding final {
   public:
-    static constexpr std::array<std::string_view, 12> kFields{"billboard", "screenSize", "pixelsPerMeter", "depthTest", "lit", "toneMapped", "renderOrder", "layers", "castsShadows", "receivesShadows", "visible", "pickable"};
+    static constexpr std::array<std::string_view, 13> kFields{"billboard", "screenSize", "pixelsPerMeter", "depthTest", "lit", "toneMapped", "fog", "renderOrder", "layers", "castsShadows", "receivesShadows", "visible", "pickable"};
 
     static void read(const lua::Options& fields, haylen::graphics3d::Billboard3D& billboard);
 
@@ -144,6 +144,7 @@ template <typename Part> void Billboard3DBinding::addProperties(lua::ClassBuilde
     addNested<Part, &Part::Options::billboard, &Billboard3D::depthTest>(builder, "depthTest");
     addNested<Part, &Part::Options::billboard, &Billboard3D::lit>(builder, "lit");
     addNested<Part, &Part::Options::billboard, &Billboard3D::toneMapped>(builder, "toneMapped");
+    addNested<Part, &Part::Options::billboard, &Billboard3D::fog>(builder, "fog");
     addNested<Part, &Part::Options::billboard, &Billboard3D::renderOrder>(builder, "renderOrder");
     addNested<Part, &Part::Options::billboard, &Billboard3D::layers>(builder, "layers");
     addNested<Part, &Part::Options::billboard, &Billboard3D::castsShadows>(builder, "castsShadows");

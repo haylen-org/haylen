@@ -35,7 +35,7 @@ class Volume3DBinding final {
   private:
     using Volume3D = haylen::graphics3d::Volume3D;
 
-    static constexpr std::array<std::string_view, 19> kFields{"data", "size", "transfer", "window", "density", "color", "emission", "noise", "crop", "stepSize", "maxSteps", "lit", "toneMapped", "renderOrder", "layers", "receivesShadows", "visible", "pickable", "transform"};
+    static constexpr std::array<std::string_view, 20> kFields{"data", "size", "transfer", "window", "density", "color", "emission", "noise", "crop", "stepSize", "maxSteps", "lit", "toneMapped", "fog", "renderOrder", "layers", "receivesShadows", "visible", "pickable", "transform"};
     static constexpr std::array<std::string_view, 2> kPointFields{"value", "color"};
     static constexpr std::array<std::string_view, 6> kNoiseFields{"amount", "frequency", "speed", "octaves", "gain", "seed"};
 

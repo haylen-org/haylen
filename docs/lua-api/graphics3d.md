@@ -768,6 +768,7 @@ The properties of the `sprite3d` component, which `node:addComponent('sprite3d',
 | `depthTest` | boolean | `true` | Whether what stands in front hides it. |
 | `lit` | boolean | `false` | Whether the lights of the world reach it. |
 | `toneMapped` | boolean | `true` | Whether the exposure and the tone mapping of the view reach its colors. |
+| `fog` | boolean | `true` | Whether the [fog](../3d/fog.md) of the view lies in front of it, with no effect while `toneMapped` is `false`. |
 | `pickable` | boolean | `false` | Whether the rays of [`world:raycast`](#worldraycastray-options) meet its rectangle. |
 | `renderOrder` | integer | `0` | Its order among the surfaces that blend, as that of a material. |
 | `layers` | integer | every layer | The layers whose cameras see it. |
@@ -818,6 +819,7 @@ The properties of the `text3d` component, which `node:addComponent('text3d', opt
 | `depthTest` | boolean | `true` | Whether what stands in front hides it. |
 | `lit` | boolean | `false` | Whether the lights of the world reach it. |
 | `toneMapped` | boolean | `true` | Whether the exposure and the tone mapping of the view reach its colors. |
+| `fog` | boolean | `true` | Whether the [fog](../3d/fog.md) of the view lies in front of it, with no effect while `toneMapped` is `false`. |
 | `pickable` | boolean | `false` | Whether the rays of [`world:raycast`](#worldraycastray-options) meet its block, or its letters along a `path`. |
 | `renderOrder` | integer | `0` | Its order among the surfaces that blend, as that of a material. |
 | `layers` | integer | every layer | The layers whose cameras see it. |
@@ -865,6 +867,7 @@ The properties of the `lines3d` component, which `node:addComponent('lines3d', o
 | `depthTest` | boolean | `true` | Whether what stands in front hides them. |
 | `lit` | boolean | `false` | Whether the lights of the world shade each line as a tube. |
 | `toneMapped` | boolean | `true` | Whether the exposure and the tone mapping of the view reach their colors. |
+| `fog` | boolean | `true` | Whether the [fog](../3d/fog.md) of the view lies in front of them, with no effect while `toneMapped` is `false`. |
 | `pickable` | boolean | `false` | Whether the rays of [`world:raycast`](#worldraycastray-options) meet them. |
 | `renderOrder` | integer | `0` | Their order among the surfaces that blend, as that of a material. |
 | `layers` | integer | every layer | The layers whose cameras see them. |
@@ -906,6 +909,7 @@ The properties of the `points3d` component, which `node:addComponent('points3d',
 | `depthTest` | boolean | `true` | Whether what stands in front hides them. |
 | `lit` | boolean | `false` | Whether the lights of the world shade a round point as a ball. |
 | `toneMapped` | boolean | `true` | Whether the exposure and the tone mapping of the view reach their colors. |
+| `fog` | boolean | `true` | Whether the [fog](../3d/fog.md) of the view lies in front of them, with no effect while `toneMapped` is `false`. |
 | `pickable` | boolean | `false` | Whether the rays of [`world:raycast`](#worldraycastray-options) meet them. |
 | `renderOrder` | integer | `0` | Their order among the surfaces that blend, as that of a material. |
 | `layers` | integer | every layer | The layers whose cameras see them. |
@@ -957,6 +961,7 @@ The properties of the `volume3d` component, which `node:addComponent('volume3d',
 | `maxSteps` | integer | `512` | The most steps of a ray, from 1 to 1024. A box that needs more takes longer steps. |
 | `lit` | boolean | `true` | Whether the lights of the world shine on it. |
 | `toneMapped` | boolean | `true` | Whether the exposure and the tone mapping of the view reach its colors. |
+| `fog` | boolean | `true` | Whether the [fog](../3d/fog.md) of the view lies in front of it, with no effect while `toneMapped` is `false`. |
 | `renderOrder` | integer | `0` | Its order among the surfaces that blend, as that of a material. |
 | `layers` | integer | every layer | The layers whose cameras see it. |
 | `receivesShadows` | boolean | `true` | Whether shadows fall on it while it is `lit`. |
@@ -978,7 +983,7 @@ Returns the [`GuiPanel3D`](#guipanel3d) of a [`Component`](nodes.md#component) o
 
 #### Panel component properties
 
-The properties of the `guiPanel3d` component are the options of [`GuiPanel3D`](#guipanel3d) without `transform`, which is that of the node, with the same defaults, meanings and errors: `size`, `unitsPerMeter`, `curveRadius`, `resolution`, `maxSide`, `clearColor`, `color`, `interactive`, `focusOnPress`, `decorative`, `depthTest`, `lit`, `toneMapped`, `renderOrder`, `layers`, `castsShadows`, `receivesShadows` and `visible`. Tweens animate `color`.
+The properties of the `guiPanel3d` component are the options of [`GuiPanel3D`](#guipanel3d) without `transform`, which is that of the node, with the same defaults, meanings and errors: `size`, `unitsPerMeter`, `curveRadius`, `resolution`, `maxSide`, `clearColor`, `color`, `interactive`, `focusOnPress`, `decorative`, `depthTest`, `lit`, `toneMapped`, `fog`, `renderOrder`, `layers`, `castsShadows`, `receivesShadows` and `visible`. Tweens animate `color`.
 
 ### The pointer component
 
@@ -2204,6 +2209,7 @@ A point of view in the world, which looks along its negative `z` axis with `y` u
 | `clearColor` | `Color` | black | The color that `'color'`, `'image'` and `'environment'` clear to. |
 | `background` | table | no image, `fit` of `'cover'` and `intensity` of `1` | The background image that `'image'` shows behind the surfaces of the view: `image`, a flat texture, `fit`, `'stretch'`, `'cover'` or `'contain'`, `intensity`, the factor of its light, 0 or more, `transform`, a `Mat3` that takes the texture coordinates of the fitted image to those that it is read at, the identity by default, `depth`, a flat texture of the distances in meters of what the image shows, which the view writes into its depth before its surfaces, and `depthTransform`, a `Mat3` that takes the texture coordinates of the view to those that the depth is read at, the identity by default, `projection`, `'flat'` for an image fitted to the view, or `'equirect360'` and `'equirect180'` for a panorama of the whole turn or of the half turn in front around the view, `'flat'` by default, `layout`, `'mono'`, `'sideBySide'` or `'topAndBottom'`, how a stereo image gives each eye its half, `'mono'` by default, and `rotation`, the turn of a panorama around the up axis in radians, counter-clockwise seen from above, `0` by default, as the [guide](../3d/cameras.md#panoramas-around-the-view) explains. A table takes the defaults for what it leaves out, and `nil` takes them all back. An image of another kind raises `The background image of a camera must be a flat texture, not one of the kind "<kind>".`, a depth of another kind raises `The depth of the background of a camera must be a flat texture, not one of the kind "<kind>".`, an image or a depth in a format that the device [does not filter](graphics.md#textures-that-the-device-does-not-filter) raises `The background image of a camera is filtered, and this device samples the format "<format>" only without filtering. ...` or the same sentence about `The depth of the background of a camera`, another intensity raises `The intensity of the background of a camera must be a finite number of at least 0.`, a transform whose last row is not 0, 0, 1 raises `The transforms of the background of a camera must be 2D affine transforms of finite numbers, whose last row is 0, 0, 1.`, a rotation that is not a finite number raises `The rotation of the background of a camera must be a finite number of radians.`, and a panorama with a depth raises `A panorama in the background of a camera takes no depth, which only a flat image of the view takes. Take the depth away, or make the background flat.` A camera with logarithmic depth that draws a background with a depth raises `A camera with logarithmic depth takes no depth of its background. Turn its logarithmic depth off, or take the depth of its background away.`, and one with an oblique plane raises `A camera with an oblique plane takes no depth of its background, since the oblique plane bends the depth that the distances of the background turn into. Take the oblique plane or the depth of its background away.` |
 | `environment` | [`Environment3D`](lighting3d.md#environment3d) or `nil` | `nil` | The environment of the view, which wins over the environment of the world it draws, as the [environment guide](../3d/environment.md) explains. |
+| `fog` | [`Fog3D`](lighting3d.md#fog3d) or `nil` | `nil` | The fog of the view, which wins over the fog of the world it draws, as the [fog guide](../3d/fog.md#a-fog-of-one-camera) explains. |
 | `occlusionCulling` | boolean | `true` | Whether the view skips the instances and the copies that lie behind [occluders](../3d/performance.md#occluders) and large opaque surfaces, whose image is the same without it. |
 | `lodFadeDuration` | number | `0.25` | The seconds in which an instance goes from one [level of detail](../3d/performance.md#how-a-level-changes) to another, or `0` to change it at once. A value that is no finite number of 0 or more raises `The seconds in which the levels of detail of a camera change must be a finite number of 0 or more.`. |
 | `depthPrepass` | boolean | `false` | Whether the view draws the depth of its opaque surfaces before it lights them, as the [rendering guide](../3d/rendering.md#depth-prepass) explains. |
@@ -4081,7 +4087,7 @@ A cloud of gaussian splats on the GPU, such as a capture of a real place, which 
 | `colorSpace` | string | The color space of its colors, `'srgb'` for display sRGB or `'linear'`. |
 | `bounds` | `Box3D` | The box around every splat out to three standard deviations, in meters in the space of the cloud. |
 | `mesh` | [`Mesh3D`](#mesh3d) | A mesh that stands for the cloud in the instance that draws it, with the bounds of the cloud and no triangle that shows. |
-| `material` | [`Material3D`](#material3d) | The material that stands for the cloud in the instance that draws it, unlit and blended, since the cloud colors its splats itself. |
+| `material` | [`Material3D`](#material3d) | The material that stands for the cloud in the instance that draws it, unlit and blended, since the cloud colors its splats itself. Its `fog` tells whether the [fog](../3d/fog.md) of the view lies in front of the splats. |
 
 ### graphics3d.newSplats(splats, options)
 
@@ -4200,6 +4206,7 @@ How a surface of a mesh draws. Every handle of one material is the same material
 | `clipCap` | boolean or `Material3D` | `false` | What closes the cuts through the surface, of the planes of the camera and of its clip groups too: `false` leaves them open, `true` closes them with this material and a material with that one, as the [materials guide](../3d/materials.md#caps) explains. A material that is not opaque or tone mapped, that never writes its depth or that has transmission or an overlay raises `A cap closes a cut with a solid face, so its material needs the alpha mode "opaque", tone mapping and its depth, and no transmission and no overlay. Give the cap such a material with "clipCap", or set "clipCap" to false.`, one with a stencil, shells or a displacement map raises `A cap is one flat face that the renderer finds with the stencil, so its material takes no stencil, no shells and no displacement map. Give the cap another material with "clipCap", or set "clipCap" to false.`, and one whose own `clipCap` is another material raises `The material of a cap closes its own cuts with another material. Set "clipCap" of the material of the cap to true or false.` |
 | `overlay` | boolean | `false` | Whether the surface draws in the overlay queue, after every other surface and over whatever lies in front of it, as the [rendering guide](../3d/rendering.md#the-order-of-the-draws) explains. |
 | `toneMapped` | boolean | `true` | Whether the light of the surface takes the exposure, the grading and the tone mapping of its view. A surface without them draws after every other surface into a layer that the output lays over the toned image, so an unlit color shows as it is written, as the [post-processing guide](../3d/post-processing.md#surfaces-without-tone-mapping) explains. A transmission above 0 raises `A material without tone mapping draws after the light of its view, so no light passes through it. Turn on its tone mapping, or set its transmission to 0.` |
+| `fog` | boolean | `true` | Whether the [fog](../3d/fog.md) of the view lies in front of the surface, with no effect while `toneMapped` is `false`. |
 | `blend` | string | `'normal'` | How a blended surface lays its light over what lies behind it: `'normal'`, over it by its alpha, `'additive'`, added to it, as fire and sparks do, `'subtractive'`, taken away from it, `'multiply'`, multiplied with it where its alpha covers it, as a stain or a tinted film does, `'premultiplied'`, over it with light that is already multiplied by its alpha, as clear glass with bright highlights is, or `'custom'`, by `blendEquation`, as the [rendering guide](../3d/rendering.md#render-state) explains. A blend other than `'normal'` for a surface whose `alphaMode` is not `'blend'` raises `Only a blended surface lays its light over what lies behind it, so a material with a blend other than "normal" takes the alpha mode "blend".` |
 | `blendEquation` | table | over by the alpha | The equation of the blend `'custom'`, `{colorOperation, sourceColor, destinationColor, alphaOperation, sourceAlpha, destinationAlpha}`, whose operations are `'add'`, `'subtract'`, `'reverseSubtract'`, `'minimum'` and `'maximum'` and whose factors are `'zero'`, `'one'`, `'sourceColor'`, `'oneMinusSourceColor'`, `'sourceAlpha'`, `'oneMinusSourceAlpha'`, `'destinationColor'`, `'oneMinusDestinationColor'`, `'destinationAlpha'`, `'oneMinusDestinationAlpha'` and `'sourceAlphaSaturated'`, on the light of the surface multiplied by its alpha. The factors `'blendColor'` and `'oneMinusBlendColor'` raise `A material holds no blend color, so its blend equation takes no factor "blendColor" or "oneMinusBlendColor".` |
 | `depthTest` | string | `'nearer'` | Which depth of the view lets a point of the surface draw: `'nearer'`, where the point lies nearer than what the view holds, `'nearerOrEqual'`, `'equal'`, `'farther'`, `'fartherOrEqual'`, `'notEqual'`, `'always'` or `'never'`, in every pass of the view that draws the surface, its depth prepass included. |
@@ -4393,6 +4400,7 @@ What the 3D renderer draws: mesh instances placed in the world in meters, the li
 | `timeScale` | number | `1` | How fast the time of the world moves, 0 to hold it still. A scale below 0 or not finite raises `The time scale of a render world must be a finite number of 0 or more.` |
 | `environment` | [`Environment3D`](lighting3d.md#environment3d) or `nil` | `nil` | The sky around the world, which gives its surfaces their ambient light and reflections and the views that clear to `'environment'` their background, unless a camera has an environment of its own, as the [environment guide](../3d/environment.md) explains. |
 | `environmentRotation` | `Quat` | identity | A rotation that turns the environment of the world after its own `rotation`, so worlds that share an environment turn it apart, which an [`environment3d` component](#the-environment-component) sets from the rotation of its node. A quaternion that is not of length one raises `The environment rotation of a render world must be a quaternion of length one.` |
+| `fog` | [`Fog3D`](lighting3d.md#fog3d) or `nil` | `nil` | The fog between the eye and the surfaces and the background of every view of the world, unless a camera has one of its own, as the [fog guide](../3d/fog.md) explains. |
 
 ### graphics3d.renderWorld(world)
 
@@ -5104,6 +5112,7 @@ A picture in the world, a texture or a frame of a sprite sheet on a flat quad, w
 | `depthTest` | boolean | `true` | Whether what stands in front hides it. |
 | `lit` | boolean | `false` | Whether the lights of the world reach it. |
 | `toneMapped` | boolean | `true` | Whether the exposure and the tone mapping of the view reach its colors. |
+| `fog` | boolean | `true` | Whether the [fog](../3d/fog.md) of the view lies in front of it, with no effect while `toneMapped` is `false`. |
 | `pickable` | boolean | `false` | Whether the rays of [`world:raycast`](#worldraycastray-options) meet its rectangle. |
 | `renderOrder` | integer | `0` | Its order among the surfaces that blend, as that of a material. |
 | `layers` | integer | every layer | The layers whose cameras see it. |
@@ -5141,6 +5150,7 @@ Text in the world, which [`world:addText`](#worldaddtextoptions) adds to a rende
 | `depthTest` | boolean | `true` | Whether what stands in front hides it. |
 | `lit` | boolean | `false` | Whether the lights of the world reach it. |
 | `toneMapped` | boolean | `true` | Whether the exposure and the tone mapping of the view reach its colors. |
+| `fog` | boolean | `true` | Whether the [fog](../3d/fog.md) of the view lies in front of it, with no effect while `toneMapped` is `false`. |
 | `pickable` | boolean | `false` | Whether the rays of [`world:raycast`](#worldraycastray-options) meet its block, or its letters along a `path`. |
 | `renderOrder` | integer | `0` | Its order among the surfaces that blend, as that of a material. |
 | `layers` | integer | every layer | The layers whose cameras see it. |
@@ -5183,6 +5193,7 @@ Lines in the world that face the camera, which [`world:addLines`](#worldaddlines
 | `depthTest` | boolean | `true` | Whether what stands in front hides them. |
 | `lit` | boolean | `false` | Whether the lights of the world shade each line as a tube. |
 | `toneMapped` | boolean | `true` | Whether the exposure and the tone mapping of the view reach their colors. |
+| `fog` | boolean | `true` | Whether the [fog](../3d/fog.md) of the view lies in front of them, with no effect while `toneMapped` is `false`. |
 | `pickable` | boolean | `false` | Whether the rays of [`world:raycast`](#worldraycastray-options) meet them. |
 | `renderOrder` | integer | `0` | Their order among the surfaces that blend, as that of a material. |
 | `layers` | integer | every layer | The layers whose cameras see them. |
@@ -5254,6 +5265,7 @@ Points in the world that face the camera, which [`world:addPoints`](#worldaddpoi
 | `depthTest` | boolean | `true` | Whether what stands in front hides them. |
 | `lit` | boolean | `false` | Whether the lights of the world shade a round point as a ball. |
 | `toneMapped` | boolean | `true` | Whether the exposure and the tone mapping of the view reach their colors. |
+| `fog` | boolean | `true` | Whether the [fog](../3d/fog.md) of the view lies in front of them, with no effect while `toneMapped` is `false`. |
 | `pickable` | boolean | `false` | Whether the rays of [`world:raycast`](#worldraycastray-options) meet them. |
 | `renderOrder` | integer | `0` | Their order among the surfaces that blend, as that of a material. |
 | `layers` | integer | every layer | The layers whose cameras see them. |
@@ -5417,6 +5429,7 @@ A box of values that rays march through, which [`world:addVolume`](#worldaddvolu
 | `maxSteps` | integer | `512` | The most steps of a ray, from 1 to 1024. A box that needs more takes longer steps. |
 | `lit` | boolean | `true` | Whether the lights of the world shine on it. |
 | `toneMapped` | boolean | `true` | Whether the exposure and the tone mapping of the view reach its colors. |
+| `fog` | boolean | `true` | Whether the [fog](../3d/fog.md) of the view lies in front of it, with no effect while `toneMapped` is `false`. |
 | `renderOrder` | integer | `0` | Its order among the surfaces that blend, as that of a material. |
 | `layers` | integer | every layer | The layers whose cameras see it. |
 | `receivesShadows` | boolean | `true` | Whether shadows fall on it while it is `lit`. |
@@ -5550,6 +5563,7 @@ A flat or curved panel of the world that shows GUIs, with its size in meters, wh
 | `depthTest` | boolean | `true` | Whether what stands in front hides it. |
 | `lit` | boolean | `false` | Whether the lights of the world reach it. |
 | `toneMapped` | boolean | `false` | Whether the exposure and the tone mapping of the view reach its colors, which otherwise show as the theme gives them. |
+| `fog` | boolean | `true` | Whether the [fog](../3d/fog.md) of the view lies in front of it, with no effect while `toneMapped` is `false`. |
 | `renderOrder` | integer | `0` | Its order among the surfaces that blend, as that of a material. |
 | `layers` | integer | every layer | The layers whose cameras see it. |
 | `clipGroup` | [`ClipGroup3D`](#clipgroup3d) or `nil` | `nil` | The [clip group](../3d/materials.md#clip-groups) whose planes cut it. |

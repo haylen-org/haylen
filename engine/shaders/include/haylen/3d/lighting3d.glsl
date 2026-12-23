@@ -411,15 +411,6 @@ vec3 haylen_environment_light(vec3 direction, float roughness) {
     vec3 light = textureLod(samplerCube(haylen_environment_cube, haylen_linear_sampler), sky_direction, roughness * haylen_environment.y).rgb;
     return light * haylen_environment.x;
 }
-
-// The illuminance that the ambient light of the environment gives a surface that faces a direction, from the nine spherical harmonics of the irradiance of the view, which hold zeros without an environment.
-vec3 haylen_environment_irradiance(vec3 n) {
-    vec3 light = haylen_irradiance[0].rgb * 0.282095;
-    light += haylen_irradiance[1].rgb * (0.488603 * n.y) + haylen_irradiance[2].rgb * (0.488603 * n.z) + haylen_irradiance[3].rgb * (0.488603 * n.x);
-    light += haylen_irradiance[4].rgb * (1.092548 * n.x * n.y) + haylen_irradiance[5].rgb * (1.092548 * n.y * n.z) + haylen_irradiance[6].rgb * (0.315392 * (3.0 * n.z * n.z - 1.0));
-    light += haylen_irradiance[7].rgb * (1.092548 * n.x * n.z) + haylen_irradiance[8].rgb * (0.546274 * (n.x * n.x - n.y * n.y));
-    return max(light, vec3(0.0));
-}
 #endif
 #ifdef HAYLEN_SHADOWS
 @include_block haylen_shadow_atlas3d
@@ -1837,9 +1828,11 @@ vec3 haylen_copied_light(vec2 place, float level) {
     return copied / haylen_eye.w;
 }
 
-// The light that reaches a place of the copy of the light of the view at a mip level, or the light of the sky along the direction the light leaves in, where the place lies outside the view.
-vec3 haylen_transmission_light(vec3 p, vec3 place, vec3 leaving, float level) {
-    return mix(haylen_sky_light(p, leaving), haylen_copied_light(place.xy, level), place.z);
+// The light that reaches a place of the copy of the light of the view at a mip level, or the light of the sky along the direction the light leaves in, where the place lies outside the view. The copy holds what lies behind the surface through all of the fog between it and the eye, so the part of the fog in front of the surface, which `medium` holds, leaves it here and comes back once with the surface.
+vec3 haylen_transmission_light(vec3 p, vec3 place, vec3 leaving, float level, vec4 medium) {
+    vec3 sky = haylen_media_cover(haylen_sky_light(p, leaving), haylen_media_sky_fog(leaving));
+    vec3 behind = mix(sky, haylen_copied_light(place.xy, level), place.z);
+    return haylen_media_behind(behind, medium);
 }
 
 // The light behind a transmissive surface that passes through it. The ray of the view bends into the surface by the index of refraction and crosses the volume that the refraction describes, as thick as the thickness: a thin wall lets it through as it came, a sphere tangent to the surface at the point bends it out again where it leaves, as far from the center as it came in, so it never reflects inside, and a slab lets it out parallel to how it came in. The light that leaves meets the scene where it reaches the depth of the G-buffer on its way across the view, and the copy of the light of the view shows what lies at that point, or the light of the sky where the point lies outside the view. The copy blurs by the roughness of the material as the index of refraction spreads it, and by how far the first guess moves across the pixel, so a view that the volume shrinks never sparkles. A dispersion above 0 bends the red and the blue light by indices of refraction spread around the index of the surface, as the Abbe number of glTF describes, so the edges of what lies behind split into their colors. The light takes the base color, the attenuation color over the distance it crossed, and the share that the surface does not reflect.
@@ -1854,7 +1847,8 @@ vec3 haylen_transmit_light(vec3 n, vec3 v, vec3 p, vec3 base, float metallic, fl
     float footprint = max(length(dFdx(guess_texels)), length(dFdy(guess_texels)));
     float spread = roughness * clamp(ior * 2.0 - 2.0, 0.0, 1.0);
     float level = min(max(log2(max(haylen_transmission_pixels.x, haylen_transmission_pixels.y)) * spread, log2(max(footprint, 1.0))), haylen_transmission_pixels.w - 1.0);
-    vec3 behind = haylen_transmission_light(p, place, leaving, level);
+    vec4 medium = haylen_draw_fog(p);
+    vec3 behind = haylen_transmission_light(p, place, leaving, level, medium);
 
     // A dispersive volume bends red less and blue more than the index of refraction, by a spread that its Abbe number sets, so the light behind it splits into its colors at the edges.
     if (dispersion > 0.0) {
@@ -1867,8 +1861,8 @@ vec3 haylen_transmit_light(vec3 n, vec3 v, vec3 p, vec3 base, float metallic, fl
         vec3 blue_leaving = vec3(0.0);
         float blue_crossed = 0.0;
         vec3 blue = haylen_transmission_target(n, v, p, ior + half_spread, refraction, thickness, scene, depth_numbers, blue_guess, blue_leaving, blue_crossed);
-        behind.r = haylen_transmission_light(p, red, red_leaving, level).r;
-        behind.b = haylen_transmission_light(p, blue, blue_leaving, level).b;
+        behind.r = haylen_transmission_light(p, red, red_leaving, level, medium).r;
+        behind.b = haylen_transmission_light(p, blue, blue_leaving, level, medium).b;
     }
 
     vec3 tint = attenuation > 0.0 ? pow(attenuation_color, vec3(crossed * attenuation)) : vec3(1.0);

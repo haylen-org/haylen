@@ -534,7 +534,7 @@ A fog draws each pixel once, through the faces that face the camera from outside
 
 ## The light inside a medium
 
-A medium, such as fog, smoke, a cloud or water, does two things to the light along a ray: it hides a share of what lies behind it, and it scatters light of its own toward the eye. The library `haylen/3d/media3d.glsl` gives a shader the math of both in its block `haylen_media3d`, which binds nothing, so any stage of any program pastes it. Lengths are in meters, densities are the share of the light lost in a meter, and a part of a ray is a `vec4` that holds the light it scatters toward the eye and, in its alpha, the share of the light behind it that comes through.
+A medium, such as fog, smoke, a cloud or water, does two things to the light along a ray: it hides a share of what lies behind it, and it scatters light of its own toward the eye. The library `haylen/3d/media3d.glsl` gives a shader the math of both in its block `haylen_media3d`, which binds nothing. A surface shader and a raw shader already hold it in their fragment stage, where they take the [fog of the view](fog.md) through it, and any other stage of any program pastes it. Lengths are in meters, densities are the share of the light lost in a meter, and a part of a ray is a `vec4` that holds the light it scatters toward the eye and, in its alpha, the share of the light behind it that comes through.
 
 | Function | What it gives |
 | --- | --- |
@@ -555,7 +555,6 @@ A bank of smoke that glows on the side of the sun marches with them. Its light a
 
 ```glsl
 @include haylen/3d/fog3d.glsl
-@include haylen/3d/media3d.glsl
 
 @block surface_vertex
 @include_block haylen_fog3d_vertex
@@ -567,7 +566,6 @@ void haylen_vertex(inout HaylenVertex v) {
 
 @block surface_fragment
 @include_block haylen_fog3d_fragment
-@include_block haylen_media3d
 
 void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
     HaylenFogSegment segment = haylen_fog_segment(f);

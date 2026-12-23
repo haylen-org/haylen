@@ -37,7 +37,7 @@ class Camera3DBinding final {
     [[nodiscard]] static haylen::math::Rect2D readDestination(lua_State* L, int index);
 
   private:
-    static constexpr std::array<std::string_view, 46> kFields{"position", "rotation", "projection", "fieldOfView", "fovAxis", "orthographicSize", "edges", "nearPlane", "farPlane", "logarithmicDepth", "physical", "exposure", "autoExposure", "post", "obliquePlane", "viewport", "scissor", "layers", "clear", "clearColor", "background", "clipPlanes", "clipMode", "occlusionCulling", "lodFadeDuration", "depthPrepass", "transparency", "debugView", "jitter", "antialiasing", "samples", "resolutionScale", "renderHeight", "dynamicResolution", "upscaling", "sharpness", "variableRateShading", "shadingRateContrast", "pathTracing", "colorFormat", "outputColorSpace", "screen", "stereo", "effects", "parameters", "target"};
+    static constexpr std::array<std::string_view, 48> kFields{"position", "rotation", "projection", "fieldOfView", "fovAxis", "orthographicSize", "edges", "nearPlane", "farPlane", "logarithmicDepth", "physical", "exposure", "autoExposure", "post", "obliquePlane", "viewport", "scissor", "layers", "clear", "clearColor", "background", "clipPlanes", "clipMode", "environment", "fog", "occlusionCulling", "lodFadeDuration", "depthPrepass", "transparency", "debugView", "jitter", "antialiasing", "samples", "resolutionScale", "renderHeight", "dynamicResolution", "upscaling", "sharpness", "variableRateShading", "shadingRateContrast", "pathTracing", "colorFormat", "outputColorSpace", "screen", "stereo", "effects", "parameters", "target"};
     static constexpr std::array<std::string_view, 4> kEdgeFields{"left", "right", "bottom", "top"};
     static constexpr std::array<std::string_view, 5> kPhysicalFields{"focalLength", "sensor", "aperture", "shutterTime", "iso"};
     static constexpr std::array<std::string_view, 3> kScreenFields{"lowerLeft", "lowerRight", "upperLeft"};
@@ -81,6 +81,9 @@ class Camera3DBinding final {
     // The environment of the camera, which reads `nil` for a camera that takes the environment of its world and takes it away when set to `nil`.
     static int getEnvironment(lua_State* L);
     static int setEnvironment(lua_State* L);
+    // The fog of the camera, which reads `nil` for a camera that takes the fog of its world and takes it away when set to `nil`.
+    static int getFog(lua_State* L);
+    static int setFog(lua_State* L);
     static int getScissor(lua_State* L);
     static int setScissor(lua_State* L);
     static int getAntialiasing(lua_State* L);

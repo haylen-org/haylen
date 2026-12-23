@@ -51,6 +51,7 @@ set(HAYLEN_LUA_SOURCES
   src/2d/tiled/MapQueryBinding.cpp
   src/2d/tiled/TiledBinding.cpp
   src/3d/lighting/Environment3DBinding.cpp
+  src/3d/lighting/Fog3DBinding.cpp
   src/3d/lighting/LightHarmonics3DBinding.cpp
   src/3d/lighting/LightProbes3DBinding.cpp
   src/3d/lighting/LightProfile3DBinding.cpp

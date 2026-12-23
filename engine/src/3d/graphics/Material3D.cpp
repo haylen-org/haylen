@@ -110,6 +110,7 @@ void Material3D::describe(core::TypeBuilder<Material3D>& type) {
     describeOption<&Options::clipShadows>(type, "clipShadows", {.group = "Alpha", .hint = "Whether the clip planes cut the shadow of the surface too."});
     describeOption<&Options::overlay>(type, "overlay", {.group = "Alpha", .hint = "Whether the surface draws over everything in front of it."});
     describeOption<&Options::toneMapped>(type, "toneMapped", {.group = "Render", .hint = "Whether the light of the surface takes the exposure, the grading and the tone mapping of its view."});
+    describeOption<&Options::fog>(type, "fog", {.group = "Render", .hint = "Whether the fog of its view lies in front of the surface."});
 
     const core::TypeDescriptor::Range order{.min = kMinRenderOrder, .max = kMaxRenderOrder};
     const core::TypeDescriptor::Range shells{.min = 1, .max = kMaxShells};
@@ -424,6 +425,7 @@ void Material3D::prepareContour(const graphics::Shader& shader) const {
         .clipPlanes = options.clipPlanes,
         .clipMode = options.clipMode,
         .toneMapped = options.toneMapped,
+        .fog = options.fog,
         .shader = shader,
     };
     if (state->contour.isValid()) {
@@ -497,6 +499,7 @@ void Material3D::followWireframe() const {
         .clipMode = options.clipMode,
         .overlay = options.overlay,
         .toneMapped = options.toneMapped,
+        .fog = options.fog,
         .shader = state->wireframe.isValid() ? state->wireframe.getOptions().shader : graphics::Shader{},
     };
     if (state->wireframe.isValid()) {

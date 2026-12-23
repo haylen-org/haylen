@@ -32,7 +32,7 @@ class GuiPanel3DBinding final {
     static int guiPanel(lua_State* L);
 
   private:
-    static constexpr std::array<std::string_view, 19> kFields{"size", "unitsPerMeter", "curveRadius", "resolution", "maxSide", "clearColor", "color", "interactive", "focusOnPress", "decorative", "depthTest", "lit", "toneMapped", "renderOrder", "layers", "castsShadows", "receivesShadows", "visible", "transform"};
+    static constexpr std::array<std::string_view, 20> kFields{"size", "unitsPerMeter", "curveRadius", "resolution", "maxSide", "clearColor", "color", "interactive", "focusOnPress", "decorative", "depthTest", "lit", "toneMapped", "fog", "renderOrder", "layers", "castsShadows", "receivesShadows", "visible", "transform"};
     static constexpr std::array<std::string_view, 1> kOwnerFields{"owner"};
 
     static int surface(lua_State* L);

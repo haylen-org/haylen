@@ -18,6 +18,7 @@
 @include haylen/3d/alpha3d.glsl
 @include haylen/3d/sampling3d.glsl
 @include haylen/3d/lighting3d.glsl
+@include haylen/3d/air3d.glsl
 @include haylen/3d/media3d.glsl
 @include haylen/noise.glsl
 
@@ -115,6 +116,9 @@ layout(binding=1) uniform sampler volume3d_texel_sampler;
 @include_block haylen_sampling3d
 @include_block haylen_lighting3d
 @include_block haylen_media3d
+@include_block haylen_air3d
+@include_block haylen_view_fog3d
+@include_block haylen_surface_fog3d
 @include_block haylen_noise
 
 // The most steps of a ray, which `Volume3D::kMaxSteps` repeats, with room for the ends of the clip planes.
@@ -435,8 +439,8 @@ vec3 volume_light(vec3 p, vec3 v) {
 }
 #endif
 
-// The light and the share of what lies behind that a march from the eye leaves, with the place along the ray that shows the most.
-vec4 volume_gather(VolumeRay ray, out float shown) {
+// The light and the share of what lies behind that a march from the eye leaves, with the place along the ray that shows the most and the mean of the places by what each one shows.
+vec4 volume_gather(VolumeRay ray, out float shown, out float centered) {
     vec3 values = ray.box_direction * volume_counts.xyz;
     float reach = max(ray.end - ray.start, 0.0);
     float meters = max(volume_march.x / max(length(values), 1e-20), reach / volume_march.y);
@@ -453,6 +457,7 @@ vec4 volume_gather(VolumeRay ray, out float shown) {
     vec3 light = vec3(1.0);
     float waiting = 1.0;
     float most = 0.0;
+    float reached = 0.0;
     bool known = false;
     VolumeSample from = VolumeSample(0.0, vec4(0.0), vec4(0.0));
     shown = ray.start;
@@ -502,6 +507,7 @@ vec4 volume_gather(VolumeRay ray, out float shown) {
         if (share > 0.0) {
             float middle = (along + next) * 0.5;
             waiting += share;
+            reached += share * middle;
 #ifdef HAYLEN_LIT
             if (waiting >= kVolumeLightShare) {
                 volume_find_normal(volume_place(ray, middle), ray.direction);
@@ -522,13 +528,15 @@ vec4 volume_gather(VolumeRay ray, out float shown) {
         ahead = 0.0;
         along = next;
     }
+    centered = reached / max(1.0 - gathered.a, 1e-6);
     return gathered;
 }
 
 void main() {
     VolumeRay ray = volume_ray();
     float shown;
-    vec4 gathered = volume_gather(ray, shown);
+    float centered;
+    vec4 gathered = volume_gather(ray, shown, centered);
     float alpha = 1.0 - gathered.a;
     if (alpha <= 0.0) {
         discard;
@@ -564,10 +572,13 @@ void main() {
     // The march ends at the light that no longer shows, so its alpha reaches 1 there.
     float covered = min(alpha / (1.0 - kVolumeOpaque), 1.0);
     vec3 light = gathered.rgb / alpha * volume_tint.rgb;
-    haylen_frag_color = vec4(haylen_view_light(light) * covered, covered);
+
+    // The fog of the view lies in front of the mean of the places that show, so it stays even along a deep volume and between two clouds behind each other.
+    vec4 fogged = haylen_fog_surface(vec4(light, covered), volume_world_place.xyz + ray.direction * centered, 1.0);
+    haylen_frag_color = vec4(haylen_view_light(fogged.rgb) * fogged.a, fogged.a);
 #ifdef HAYLEN_ADDITIVE
     // A volume adds no light past its alpha to what lies behind the view.
-    haylen_frag_additive = vec4(0.0, 0.0, 0.0, covered);
+    haylen_frag_additive = vec4(0.0, 0.0, 0.0, fogged.a);
 #endif
 #endif
 }

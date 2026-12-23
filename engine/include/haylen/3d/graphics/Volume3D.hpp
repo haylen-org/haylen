@@ -73,6 +73,7 @@ class Volume3D final : public RenderWorld3D::Part {
         int maxSteps = 512;
         bool lit = true;
         bool toneMapped = true;
+        bool fog = true;
         int renderOrder = 0;
         std::uint32_t layers = 0xFFFFFFFFU;
         bool receivesShadows = true;

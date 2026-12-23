@@ -5,7 +5,11 @@
 @include haylen/3d/tone3d.glsl
 @include haylen/3d/lobes3d.glsl
 @include haylen/3d/trace3d.glsl
+@include haylen/3d/draw3d.glsl
+@include haylen/3d/media3d.glsl
 @include haylen/3d/pathmaterial3d.glsl
+// The header of the lights that `pathtrace3d_show` reads knows views of two eyes, which trace no paths, so no program declares the variant.
+@feature stereo HAYLEN_STEREO
 
 @block pathtrace3d_view
 // The rays of the pixels, which start at `path_origin` and run along `path_direction`, each with what a pixel to the right and a pixel down adds, the turn of the sky, how its light scales diffuse light and reflections with its last mip level and whether there is one, the size of the image with the first tile and the tiles of a row, the number of the sample with the bounces of a path, the layers of the camera and the root of the tree of the world, and the first record of the lights with their count, whether the camera sees the sky itself, and the count of the ambient and hemisphere lights, which come first.
@@ -984,6 +988,16 @@ layout(binding=0) uniform pathtrace3d_show_params {
     vec4 show_settings;
 };
 
+// The rays of the pixels, as `pathtrace3d_params` holds them.
+layout(binding=2) uniform pathtrace3d_show_rays {
+    vec4 show_origin;
+    vec4 show_origin_across;
+    vec4 show_origin_down;
+    vec4 show_direction;
+    vec4 show_direction_across;
+    vec4 show_direction_down;
+};
+
 #ifdef HAYLEN_STORAGE_BUFFERS
 layout(binding=0) readonly buffer pathtrace3d_show_sums {
     uvec4 show_sums[];
@@ -1003,10 +1017,31 @@ vec4 show_light(ivec2 pixel) {
     int tile = (pixel.y / 8) * ((show_image.x + 7) / 8) + pixel.x / 8;
     return uintBitsToFloat(show_sums[place * 2]) / (show_settings.x + (tile < show_image.w ? 1.0 : 0.0));
 }
+
+// How far the first surface of a pixel lies along its ray. The first sample of a pixel on an edge may miss the surface that later ones met, so such a pixel takes the distance of its nearest neighbor.
+float show_distance(ivec2 pixel) {
+    float found = uintBitsToFloat(show_sums[(pixel.y * show_image.x + pixel.x) * 2 + 1].y);
+    if (found > 0.0) {
+        return found;
+    }
+
+    for (int row = -1; row <= 1; ++row) {
+        for (int column = -1; column <= 1; ++column) {
+            ivec2 place = clamp(pixel + ivec2(column, row), ivec2(0), show_image.xy - 1);
+            float other = uintBitsToFloat(show_sums[(place.y * show_image.x + place.x) * 2 + 1].y);
+            found = other > 0.0 && (found == 0.0 || other < found) ? other : found;
+        }
+    }
+    return found;
+}
 #else
 // A device without storage buffers traces no paths, so nothing draws this program there.
 vec4 show_light(ivec2 pixel) {
     return vec4(0.0);
+}
+
+float show_distance(ivec2 pixel) {
+    return 0.0;
 }
 #endif
 
@@ -1014,10 +1049,27 @@ in vec2 uv;
 out vec4 frag_color;
 
 @include_block haylen_gamut3d
+@include_block haylen_view_lights3d
+@include_block haylen_media3d
+@include_block haylen_view_fog3d
+
+// The paths cross no fog, so the fog of the view lies over their image by the distance of the first surface of each pixel, as it lies over a surface that the view draws.
+vec4 show_fogged(ivec2 pixel, vec4 light) {
+    if (haylen_fog_light.a < 0.5 || light.a <= 0.0) {
+        return light;
+    }
+
+    vec2 place = vec2(pixel) + 0.5;
+    vec3 origin = show_origin.xyz + show_origin_across.xyz * place.x + show_origin_down.xyz * place.y;
+    vec3 direction = normalize(show_direction.xyz + show_direction_across.xyz * place.x + show_direction_down.xyz * place.y);
+    vec3 point = origin + direction * show_distance(pixel);
+    vec4 fog = haylen_fog_ray(point, direction, dot(point - haylen_lights_eye(), direction));
+    return haylen_media_blend(light, fog, light.a, false);
+}
 
 void main() {
     ivec2 pixel = min(ivec2(uv * vec2(show_image.xy)), show_image.xy - 1);
-    vec4 light = show_light(pixel);
+    vec4 light = show_fogged(pixel, show_light(pixel));
     vec3 shown = light.rgb * show_settings.y;
     if (show_settings.w > 0.5) {
         shown = haylen_fit_gamut(shown, vec3(0.2126, 0.7152, 0.0722));

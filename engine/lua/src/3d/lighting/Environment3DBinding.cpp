@@ -10,6 +10,7 @@
 #include <string_view>
 #include <type_traits>
 
+#include "3d/lighting/Fog3DBinding.hpp"
 #include "3d/lighting/LightHarmonics3DBinding.hpp"
 #include "3d/lighting/LightProbes3DBinding.hpp"
 #include "3d/lighting/LightProfile3DBinding.hpp"
@@ -494,6 +495,7 @@ void Environment3DBinding::install(lua_State* L) {
 int Environment3DBinding::open(lua_State* L) {
     const auto functions = std::to_array<luaL_Reg>({
         {"newEnvironment", &lua::Binding::native<&create>},
+        {"newFog", &lua::Binding::native<&Fog3DBinding::create>},
         {"newLightHarmonics", &lua::Binding::native<&LightHarmonics3DBinding::create>},
         {"newLightProbes", &lua::Binding::native<&LightProbes3DBinding::create>},
         {"newLightProfile", &lua::Binding::native<&LightProfile3DBinding::create>},

@@ -105,6 +105,7 @@
 #include "haylen/3d/graphics/Water3D.hpp"
 #include "haylen/3d/graphics/Wind3D.hpp"
 #include "haylen/3d/lighting/Environment3D.hpp"
+#include "haylen/3d/lighting/Fog3D.hpp"
 #include "haylen/3d/lighting/Light3D.hpp"
 #include "haylen/3d/lighting/LightHarmonics3D.hpp"
 #include "haylen/3d/lighting/LightProbeGrid3D.hpp"
@@ -952,6 +953,120 @@ TEST_P(GpuRenderer3DTest, HidesFarSurfacesBehindNearOnes) {
 
     expectColor(image, kSize / 2, kSize / 2, math::Color::fromHex(0xFF0000FFU));
     expectColor(image, 1, 1, math::Color::black());
+}
+
+// The fog of a world hides a surface by the share of its light that 4 meters of it take away, and the background by the share that the fog names, with its own light in place of what it hides, while a camera with a fog of its own sees through that one and a material without fog stays as it is.
+TEST_P(GpuRenderer3DTest, HidesSurfacesAndTheBackgroundBehindTheFogOfAWorld) {
+    const math::Color mist = math::Color::fromLinear({.r = 0.0F, .g = 0.6F, .b = 0.0F, .a = 1.0F});
+    world->setFog(lighting3d::Fog3D::create({.color = mist, .density = 0.25F, .maxOpacity = 0.8F, .backgroundOpacity = 0.5F}));
+    camera.clearColor = math::Color::fromLinear({.r = 0.5F, .g = 0.0F, .b = 0.0F, .a = 1.0F});
+    const math::Color sky = readScene().getPixel(1, 1).getLinear();
+    EXPECT_NEAR(sky.r, 0.5F * 0.6F, kLightTolerance);
+    EXPECT_NEAR(sky.g, 0.6F * 0.4F, kLightTolerance);
+
+    const graphics3d::Mesh3D wall = makeWall(false);
+    addAt(wall, 0.0F, math::Color::fromLinear({.r = 0.0F, .g = 0.0F, .b = 1.0F, .a = 1.0F}));
+    const float hidden = (1.0F - std::exp(-1.0F)) * 0.8F;
+    const math::Color seen = readScene().getPixel(kSize / 2, kSize / 2).getLinear();
+    EXPECT_NEAR(seen.g, 0.6F * hidden, kLightTolerance);
+    EXPECT_NEAR(seen.b, 1.0F - hidden, kLightTolerance);
+
+    camera.fog = lighting3d::Fog3D::create({.falloff = lighting3d::Fog3D::Falloff::Linear, .color = mist, .startDistance = 2.0F, .endDistance = 10.0F});
+    EXPECT_NEAR(readScene().getPixel(kSize / 2, kSize / 2).getLinear().b, 0.75F, kLightTolerance);
+
+    static_cast<void>(world->add({.mesh = wall, .materials = {graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = math::Color::white(), .fog = false})}, .transform = math::Mat4::compose({0.0F, 0.0F, 1.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})}));
+    expectColor(readScene(), kSize / 2, kSize / 2, math::Color::white());
+}
+
+// A blended surface 2 meters from the eye in front of a wall at 4 meters takes the fog in front of itself alone, whatever its blend is, since the wall behind it holds its own. A pane that only lets the light through leaves the wall as the view shows it without the pane.
+TEST_P(GpuRenderer3DTest, LaysTheFogOnceInFrontOfBlendedAndTransmissiveSurfaces) {
+    using Material = graphics3d::Material3D;
+    constexpr float kFog = 0.2F;
+    constexpr float kSurface = 0.6F;
+    constexpr float kWall = 0.5F;
+    constexpr float kAlpha = 0.5F;
+    const float near = std::exp(-0.5F);
+    const float far = std::exp(-1.0F);
+    const float behind = kWall * far + kFog * (1.0F - far);
+    const float mist = kFog * (1.0F - near);
+    // clang-format off
+    const auto makeGray = [](float light, float alpha) {
+        math::Color color = math::Color::fromLinear({.r = light, .g = light, .b = light, .a = 1.0F});
+        color.a = alpha;
+        return color;
+    };
+    // clang-format on
+    const std::array<std::pair<Material::Blend, float>, 5> cases{{
+        {Material::Blend::Normal, (kSurface * near + mist) * kAlpha + behind * (1.0F - kAlpha)},
+        {Material::Blend::Premultiplied, kSurface * near + mist * kAlpha + behind * (1.0F - kAlpha)},
+        {Material::Blend::Additive, behind + kSurface * near * kAlpha},
+        {Material::Blend::Subtractive, std::max(behind - kSurface * near * kAlpha, 0.0F)},
+        {Material::Blend::Multiply, behind * (kSurface * kAlpha * near + 1.0F - kAlpha * near)},
+    }};
+
+    const graphics3d::Mesh3D wall = makeWall(true);
+    for (const auto& [blend, expected] : cases) {
+        SCOPED_TRACE(core::EnumNames<Material::Blend>::name(blend));
+        world = std::make_shared<graphics3d::RenderWorld3D>();
+        world->setFog(lighting3d::Fog3D::create({.color = makeGray(kFog, 1.0F), .density = 0.25F}));
+        addAt(wall, 0.0F, makeGray(kWall, 1.0F));
+        const Material surface = Material::create({.model = Material::Model::Unlit, .baseColor = makeGray(kSurface, kAlpha), .alphaMode = Material::AlphaMode::Blend, .blend = blend});
+        static_cast<void>(world->add({.mesh = wall, .materials = {surface}, .transform = math::Mat4::compose({0.0F, 0.0F, 2.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})}));
+        EXPECT_NEAR(readLight(readScene(), kSize / 2, kSize / 2), expected, kLightTolerance);
+    }
+
+    world = std::make_shared<graphics3d::RenderWorld3D>();
+    world->setFog(lighting3d::Fog3D::create({.color = makeGray(kFog, 1.0F), .density = 0.25F}));
+    addAt(wall, 0.0F, makeGray(kWall, 1.0F));
+    const Material pane = Material::create({.baseColor = math::Color::white(), .roughness = 0.0F, .transmission = 1.0F, .ior = 1.0F});
+    static_cast<void>(world->add({.mesh = wall, .materials = {pane}, .transform = math::Mat4::compose({0.0F, 0.0F, 2.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})}));
+    EXPECT_NEAR(readLight(readScene(), kSize / 2, kSize / 2), behind, kLightTolerance);
+
+    // A volume of values so dense that its front face shows alone takes the fog of that face.
+    for (const bool fog : {true, false}) {
+        world = std::make_shared<graphics3d::RenderWorld3D>();
+        world->setFog(lighting3d::Fog3D::create({.color = makeGray(kFog, 1.0F), .density = 0.25F}));
+        addAt(wall, 0.0F, makeGray(kWall, 1.0F));
+        const std::shared_ptr<graphics3d::VolumeData3D> full = graphics3d::VolumeData3D::fromBytes({.width = 4, .height = 4, .depth = 32}, std::vector<std::uint8_t>(std::size_t{4 * 4 * 32}, 255));
+        world->addPart(fixture->engine().getService<graphics3d::Graphics3DPlugin>().createVolume({.data = full, .size = math::Vec3{1.0F, 1.0F, 1.0F}, .transfer = {{.color = makeGray(kSurface, 1.0F)}}, .density = 1000.0F, .lit = false, .fog = fog, .transform = math::Mat4::compose({0.0F, 0.0F, 1.5F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})}));
+        EXPECT_NEAR(readLight(readScene(), kSize / 2, kSize / 2), fog ? kSurface * near + mist : kSurface, kLightTolerance);
+    }
+
+    // An even thin volume from half a meter to three and a half meters before the eye takes the fog of the mean of its places, each weighted by what of it still shows, which lies more than a meter behind its front face, the place that shows the most.
+    constexpr float kStart = 0.5F;
+    constexpr float kDepth = 3.0F;
+    constexpr float kThin = 0.3F;
+    world = std::make_shared<graphics3d::RenderWorld3D>();
+    world->setFog(lighting3d::Fog3D::create({.color = makeGray(kFog, 1.0F), .density = 0.25F}));
+    addAt(wall, 0.0F, makeGray(kWall, 1.0F));
+    const std::shared_ptr<graphics3d::VolumeData3D> even = graphics3d::VolumeData3D::fromBytes({.width = 4, .height = 4, .depth = 64}, std::vector<std::uint8_t>(std::size_t{4 * 4 * 64}, 255));
+    world->addPart(fixture->engine().getService<graphics3d::Graphics3DPlugin>().createVolume({.data = even, .size = math::Vec3{1.0F, 1.0F, kDepth}, .transfer = {{.color = makeGray(kSurface, 1.0F)}}, .density = kThin, .lit = false, .transform = math::Mat4::compose({0.0F, 0.0F, 2.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})}));
+    const float left = std::exp(-kThin * kDepth);
+    const float mean = kStart + 1.0F / kThin - kDepth * left / (1.0F - left);
+    const float fade = std::exp(-0.25F * mean);
+    EXPECT_NEAR(readLight(readScene(), kSize / 2, kSize / 2), (kSurface * fade + kFog * (1.0F - fade)) * (1.0F - left) + behind * left, kLightTolerance);
+}
+
+// A fog that thins out with the height keeps its place in the world while the origin of the world moves with the camera, and glows around the sun.
+TEST_P(GpuRenderer3DTest, KeepsTheHeightOfTheFogWhileTheOriginMovesAndGlowsAroundTheSun) {
+    constexpr float kAnisotropy = 0.7F;
+    constexpr float kSun = 0.2F;
+    world->setFog(lighting3d::Fog3D::create({.color = math::Color::black(), .density = 0.2F, .height = 101.0F, .heightFalloff = 0.7F, .scattering = 1.0F, .anisotropy = kAnisotropy}));
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Directional, .intensity = kSun, .direction = {0.0F, 0.0F, 1.0F}}));
+    const graphics3d::Material3D white = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = math::Color::white()});
+    static_cast<void>(world->add({.mesh = makeWall(false), .materials = {white}, .transform = math::Mat4::compose({0.0F, 100.0F, 0.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})}));
+    camera.position = {0.0F, 100.0F, 4.0F};
+
+    // One meter under its height, the fog is e to the 0.7 times as dense, and the sun shines straight into the camera from behind the wall.
+    const float passes = std::exp(-0.2F * std::exp(0.7F) * 4.0F);
+    const float glow = kSun * (1.0F + kAnisotropy) / (4.0F * math::Math::kPi * (1.0F - kAnisotropy) * (1.0F - kAnisotropy));
+    const float expected = passes + glow * (1.0F - passes);
+    EXPECT_NEAR(readLight(readScene(), kSize / 2, kSize / 2), expected, kLightTolerance);
+
+    const math::DVec3 origin{0.0, 90.0, 0.0};
+    world->setOrigin(origin);
+    camera.shiftOrigin(origin);
+    EXPECT_NEAR(readLight(readScene(), kSize / 2, kSize / 2), expected, kLightTolerance);
 }
 
 // The bytes of a vertex buffer that holds the attributes of each vertex side by side draw as the mesh of the same attributes apart, with indices of either size, with the vertices of the GPU interleaved and with the positions in a buffer of their own.
@@ -8040,7 +8155,7 @@ TEST_P(GpuRenderer3DTest, ReflectsWhatStandsInFrontOfAMirrorUpright) {
     ASSERT_TRUE(reflected.has_value());
     reflected->clearColor = math::Color::fromHex(0x00FF00FFU);
     // clang-format off
-    playScene([this, &reflection, &reflected](core::Engine& engine) {
+    const auto draw = [this, &reflection, &reflected](core::Engine& engine) {
         graphics3d::Renderer3D& renderer = engine.getService<haylen::graphics3d::Renderer3D>();
         engine.getFrameComposer().beginCapture(reflection);
         renderer.render(world, *reflected);
@@ -8048,8 +8163,9 @@ TEST_P(GpuRenderer3DTest, ReflectsWhatStandsInFrontOfAMirrorUpright) {
         engine.getFrameComposer().beginCapture(target);
         renderer.render(world, camera);
         engine.getFrameComposer().endCapture();
-    }, 3);
+    };
     // clang-format on
+    playScene(draw, 3);
 
     // The squares stand 6 meters from the eye in the mirror, so their middles show at two thirds of their place from the middle of the mirror plane, about 4.6 pixels across and 3.7 pixels up or down, and the sky of the reflection fills the corners of the mirror where a mirror upside down would show them.
     const graphics::Image image = readTarget(target);
@@ -9411,6 +9527,32 @@ TEST_P(GpuRenderer3DTest, BlendsTheSplatsOfACloudInItsColorSpaceFromTheFarthestT
             const math::Color expected = math::Color::fromLinear({.r = side > 0.0F ? farthest : nearest, .g = side > 0.0F ? nearest : farthest, .b = 0.0F, .a = 1.0F});
             expectColor(readScene(), kSize / 2, kSize / 2, expected);
         }
+    }
+}
+
+// A splat takes the fog in front of its center as light, in the color space of its cloud, and a cloud whose material takes no fog keeps its color.
+TEST_P(GpuRenderer3DTest, CoversTheSplatsOfACloudWithTheFogOfTheView) {
+    if (!holdsSplats()) {
+        GTEST_SKIP() << kNoSplats;
+    }
+
+    const float kept = std::exp(-1.0F);
+    camera.position = {0.0F, 0.0F, 4.0F};
+    camera.lookAt({0.0F, 0.0F, 0.0F});
+    for (const graphics3d::SplatData3D::ColorSpace colorSpace : {graphics3d::SplatData3D::ColorSpace::Srgb, graphics3d::SplatData3D::ColorSpace::Linear}) {
+        SCOPED_TRACE(core::EnumNames<graphics3d::SplatData3D::ColorSpace>::name(colorSpace));
+        world = std::make_shared<graphics3d::RenderWorld3D>();
+        world->setFog(lighting3d::Fog3D::create({.color = math::Color::fromLinear({.r = 0.0F, .g = 0.5F, .b = 0.0F, .a = 1.0F}), .density = 0.25F, .backgroundOpacity = 0.0F}));
+        graphics3d::SplatData3D data;
+        data.colorSpace = colorSpace;
+        addSplat(data, {0.0F, 0.0F, 0.0F}, 1.0F, {1.0F, 0.0F, 0.0F}, 1.0F);
+        const graphics3d::Splats3D cloud = graphics3d::Splats3D::create(fixture->engine().getGraphics(), data);
+        graphics3d::Material3D material = cloud.getMaterial();
+        world->setSplats(world->add({.mesh = cloud.getMesh(), .materials = {material}}), cloud);
+        expectColor(readScene(), kSize / 2, kSize / 2, math::Color::fromLinear({.r = kept, .g = 0.5F * (1.0F - kept), .b = 0.0F, .a = 1.0F}));
+
+        material.setOption<&graphics3d::Material3D::Options::fog>(false);
+        expectColor(readScene(), kSize / 2, kSize / 2, math::Color{.r = 1.0F, .g = 0.0F, .b = 0.0F, .a = 1.0F});
     }
 }
 

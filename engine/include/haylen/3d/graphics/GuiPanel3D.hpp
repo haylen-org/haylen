@@ -27,7 +27,7 @@ class GuiPanels3D;
 // A panel of the world that shows GUIs, flat or curved, with its size in meters, such as the screen of a machine, a sign or the menu of an app of XR. Its GUIs mount on its `ui::Surface`, which lays them out in the units of the UI, and draw at the resolution that the panel covers in the views of the frame, so their text stays sharp from up close and at an angle, while a panel that no view shows costs nothing. The mouse, the fingers and the pens of the screen reach the GUIs through the camera that shows the panel, under the GUIs of the screen, the rays of `XrControllers3D` through the hands of the player, and any other aim through `RenderWorld3D::point`, all by the rule that the GUIs of the screen follow, so a pointer that no item of the panel takes goes on to the app. Screen readers find the elements of the GUIs where the view on the screen shows them. `Graphics3DPlugin::createGuiPanel` makes one, and it shows once `RenderWorld3D::addPart` adds it to a world.
 class GuiPanel3D final : public RenderWorld3D::Part {
   public:
-    // The size in meters, whose width runs along the arc of a curved panel, the units of the UI in a meter, and the radius of the curve in meters, 0 for a flat panel, above 0 for one that bends around the viewer and below 0 for one that bends away. The resolution is the pixels in a unit of the UI, or 0 for the pixels that the views of each frame show, and the longest side of the image stays within `maxSide` pixels. The color that the image clears to and the color that multiplies the panel are sRGB. A panel that is not interactive lets every pointer and every ray of the world through, a press that its GUIs take moves the keys to its surface unless `focusOnPress` is off, and screen readers leave a decorative one out. The rest draws the panel as a `Billboard3D` does, besides its colors, which show as the theme gives them unless `toneMapped` asks for the tone mapping of the view.
+    // The size in meters, whose width runs along the arc of a curved panel, the units of the UI in a meter, and the radius of the curve in meters, 0 for a flat panel, above 0 for one that bends around the viewer and below 0 for one that bends away. The resolution is the pixels in a unit of the UI, or 0 for the pixels that the views of each frame show, and the longest side of the image stays within `maxSide` pixels. The color that the image clears to and the color that multiplies the panel are sRGB. A panel that is not interactive lets every pointer and every ray of the world through, a press that its GUIs take moves the keys to its surface unless `focusOnPress` is off, and screen readers leave a decorative one out. The rest draws the panel as a `Billboard3D` does, besides its colors, which show as the theme gives them, without the fog of the view, unless `toneMapped` asks for its tone mapping. The fog then lies in front of the panel too, besides one whose `fog` is off.
     struct Options {
         math::Vec2 size{1.6F, 0.9F};
         float unitsPerMeter = 400.0F;
@@ -42,6 +42,7 @@ class GuiPanel3D final : public RenderWorld3D::Part {
         bool depthTest = true;
         bool lit = false;
         bool toneMapped = false;
+        bool fog = true;
         int renderOrder = 0;
         std::uint32_t layers = 0xFFFFFFFFU;
         bool castsShadows = false;

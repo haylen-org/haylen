@@ -76,6 +76,7 @@ Material3D::Options VolumeKit3D::makeMaterialOptions(const Volume3D::Options& op
     material.depthTest = Material3D::DepthTest::Always;
     material.renderOrder = options.renderOrder;
     material.toneMapped = options.toneMapped;
+    material.fog = options.fog;
     material.softDistance = 1.0F;
     material.shader = shaders->get("volume3d");
     return material;

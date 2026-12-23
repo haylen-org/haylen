@@ -18,6 +18,7 @@
 @include haylen/3d/view3d.glsl
 @include haylen/3d/tone3d.glsl
 @include haylen/3d/alpha3d.glsl
+@include haylen/3d/media3d.glsl
 @include haylen/3d/deform3d.glsl
 
 @block haylen_raw3d_vertex
@@ -94,6 +95,9 @@ vec4 haylen_raw_clip(vec3 world_position, vec3 previous_world_position) {
 @include_block haylen_view3d
 @include_block haylen_gamut3d
 @include_block haylen_view_lights3d
+@include_block haylen_media3d
+@include_block haylen_view_fog3d
+@include_block haylen_surface_fog3d
 @include_block haylen_alpha3d
 
 #ifdef HAYLEN_MOTION
@@ -221,7 +225,11 @@ void haylen_raw_write(vec4 color, vec3 world_position, vec3 object_position, vec
     if (haylen_draw_settings.z < 0.5 || (haylen_draw_settings.z > 2.5 && haylen_draw_settings.z < 3.5)) {
         alpha = 1.0;
     }
-    vec3 shown = haylen_view_light(color.rgb);
+
+    // The fog of the view lies in front of the surface, over the light that the surface hides from what lies behind it.
+    vec4 fogged = haylen_fog_surface(vec4(color.rgb, alpha), world_position, 1.0);
+    alpha = fogged.a;
+    vec3 shown = haylen_view_light(fogged.rgb);
     haylen_frag_color = haylen_draw_settings.z > 1.5 && haylen_draw_settings.z < 2.5 ? vec4(shown, alpha) : vec4(shown * alpha, alpha);
 #ifdef HAYLEN_ADDITIVE
     // A raw surface adds its light to what lies behind the view only where the blend of its material adds, and otherwise covers the light that the surfaces behind it add.

@@ -44,6 +44,7 @@ int GuiPanel3DBinding::addGuiPanel(lua_State* L) {
         fields->read("depthTest", options.depthTest);
         fields->read("lit", options.lit);
         fields->read("toneMapped", options.toneMapped);
+        fields->read("fog", options.fog);
         fields->read("renderOrder", options.renderOrder);
         fields->read("layers", options.layers);
         fields->read("castsShadows", options.castsShadows);
@@ -118,6 +119,7 @@ void GuiPanel3DBinding::install(lua_State* L) {
     Billboard3DBinding::addOption<GuiPanel3D, &Options::depthTest>(builder, "depthTest");
     Billboard3DBinding::addOption<GuiPanel3D, &Options::lit>(builder, "lit");
     Billboard3DBinding::addOption<GuiPanel3D, &Options::toneMapped>(builder, "toneMapped");
+    Billboard3DBinding::addOption<GuiPanel3D, &Options::fog>(builder, "fog");
     Billboard3DBinding::addOption<GuiPanel3D, &Options::renderOrder>(builder, "renderOrder");
     Billboard3DBinding::addOption<GuiPanel3D, &Options::layers>(builder, "layers");
     Billboard3DBinding::addOption<GuiPanel3D, &Options::castsShadows>(builder, "castsShadows");

@@ -41,6 +41,7 @@ TEST_F(Volume3DTest, KeepsWhatItsOptionsAndItsPropertiesSay) {
             maxSteps = 100,
             lit = false,
             toneMapped = false,
+            fog = false,
             renderOrder = 3,
             layers = 5,
             receivesShadows = false,
@@ -51,9 +52,9 @@ TEST_F(Volume3DTest, KeepsWhatItsOptionsAndItsPropertiesSay) {
         local second, noise = volume.transfer[2], volume.noise
         return string.format('%s %g %d %g %g %g %g %g %g', volume.data == data, volume.size.z, #volume.transfer, second.value, second.color.g, volume.window[2], volume.density, volume.color.r, volume.emission)
             .. string.format(' %g %g %g %d %g %d', noise.amount, noise.frequency, noise.speed.y, noise.octaves, noise.gain, noise.seed)
-            .. string.format(' %g %g %d %s %s %d %d', volume.crop.max.y, volume.stepSize, volume.maxSteps, volume.lit, volume.toneMapped, volume.renderOrder, volume.layers)
+            .. string.format(' %g %g %d %s %s %s %d %d', volume.crop.max.y, volume.stepSize, volume.maxSteps, volume.lit, volume.toneMapped, volume.fog, volume.renderOrder, volume.layers)
             .. string.format(' %s %s %s %g', volume.receivesShadows, volume.visible, volume.pickable, volume.transform:translation().x)
-    )"), "true 3 2 0.75 1 5 4 0.5 2 0.5 3 1 2 0.25 9 0.5 0.5 100 false false 3 5 false false true 7");
+    )"), "true 3 2 0.75 1 5 4 0.5 2 0.5 3 1 2 0.25 9 0.5 0.5 100 false false false 3 5 false false true 7");
     EXPECT_EQ(fixture.lua(R"(
         local volume = world:addVolume({data = data, size = {2, 2, 2}})
         volume.size, volume.window, volume.density, volume.transfer, volume.noise = nil, {2, 3}, 5, {{value = 0.5}}, {amount = 1}

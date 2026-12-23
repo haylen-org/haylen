@@ -350,7 +350,7 @@ void Volume3D::setOptions(Options value) {
     }
 
     current.spacesChanged = current.spacesChanged || value.window.min != old.window.min || value.window.max != old.window.max || value.noise.amount != old.noise.amount;
-    current.materialChanged = current.materialChanged || value.lit != old.lit || value.toneMapped != old.toneMapped || value.renderOrder != old.renderOrder;
+    current.materialChanged = current.materialChanged || value.lit != old.lit || value.toneMapped != old.toneMapped || value.fog != old.fog || value.renderOrder != old.renderOrder;
     current.lookChanged = true;
     current.options = std::move(value);
 }

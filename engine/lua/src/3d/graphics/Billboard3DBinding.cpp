@@ -9,6 +9,7 @@ void Billboard3DBinding::read(const lua::Options& fields, haylen::graphics3d::Bi
     fields.read("depthTest", billboard.depthTest);
     fields.read("lit", billboard.lit);
     fields.read("toneMapped", billboard.toneMapped);
+    fields.read("fog", billboard.fog);
     fields.read("renderOrder", billboard.renderOrder);
     fields.read("layers", billboard.layers);
     fields.read("castsShadows", billboard.castsShadows);

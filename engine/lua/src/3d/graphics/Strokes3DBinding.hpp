@@ -26,7 +26,7 @@ namespace haylen::lua::graphics3d {
 // What the bindings of `Lines3D` and `Points3D` share: the properties and options of their `DrawOptions3D`, and the lists of their data, which are tables or float buffers.
 class Strokes3DBinding final {
   public:
-    static constexpr std::array<std::string_view, 10> kDrawFields{"screenSize", "depthTest", "lit", "toneMapped", "renderOrder", "layers", "castsShadows", "receivesShadows", "visible", "pickable"};
+    static constexpr std::array<std::string_view, 11> kDrawFields{"screenSize", "depthTest", "lit", "toneMapped", "fog", "renderOrder", "layers", "castsShadows", "receivesShadows", "visible", "pickable"};
 
     static void readDraw(const lua::Options& fields, haylen::graphics3d::DrawOptions3D& draw);
 
@@ -63,6 +63,7 @@ template <typename Part> void Strokes3DBinding::addProperties(lua::ClassBuilder<
     Billboard3DBinding::addNested<Part, kDraw, &DrawOptions3D::depthTest>(builder, "depthTest");
     Billboard3DBinding::addNested<Part, kDraw, &DrawOptions3D::lit>(builder, "lit");
     Billboard3DBinding::addNested<Part, kDraw, &DrawOptions3D::toneMapped>(builder, "toneMapped");
+    Billboard3DBinding::addNested<Part, kDraw, &DrawOptions3D::fog>(builder, "fog");
     Billboard3DBinding::addNested<Part, kDraw, &DrawOptions3D::renderOrder>(builder, "renderOrder");
     Billboard3DBinding::addNested<Part, kDraw, &DrawOptions3D::layers>(builder, "layers");
     Billboard3DBinding::addNested<Part, kDraw, &DrawOptions3D::castsShadows>(builder, "castsShadows");

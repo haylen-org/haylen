@@ -151,6 +151,7 @@ Material3D VertexAnimation3D::makeMaterial(const graphics::Shader& surface, cons
 
     options.overlay = look.overlay;
     options.toneMapped = look.toneMapped;
+    options.fog = look.fog;
     options.reflectionEnvironment = look.reflectionEnvironment;
     options.shader = surface;
 

@@ -41,14 +41,16 @@ class SplatDrawer3D final {
         math::Vec3 position{};
     };
 
-    // The view that a pass draws: its eyes, two in a pass of two views, its size in pixels, and the numbers of its depth and of its logarithmic depth, whose first number is 0 without it.
+    // The view that a pass draws: its eyes, two in a pass of two views, whether its rays run in parallel, its size in pixels, the numbers of its depth and of its logarithmic depth, whose first number is 0 without it, and the block of its lights, which holds its fog and which the part `Color` reads.
     struct Look {
         std::array<Eye, 2> eyes{};
         int views = 1;
+        bool parallel = false;
         int width = 0;
         int height = 0;
         std::array<float, 4> depthNumbers{};
         std::array<float, 4> logDepth{};
+        gpu::Device::Buffer lights{};
     };
 
     // The image that a pass draws into, with the format of its depth, and the depth of the G-buffer that the part `Seen` reads and the share of a distance that a splat may lie behind a surface and still count as in sight.
@@ -88,6 +90,7 @@ class SplatDrawer3D final {
     static constexpr int kQuads = 128;
     static constexpr int kDrawBlock = 0;
     static constexpr int kSeenBlock = 1;
+    static constexpr int kLightsBlock = 3;
     static constexpr int kLayBlock = 0;
     static constexpr int kTurnBlock = 1;
     static constexpr std::uint64_t kLayKey = 1ULL << 40U;
@@ -96,10 +99,12 @@ class SplatDrawer3D final {
     struct DrawBlock {
         std::array<std::array<float, 16>, 2> clip{};
         std::array<std::array<float, 4>, 2> eye{};
+        std::array<float, 16> world{};
         std::array<float, 16> turn{};
         std::array<float, 4> tint{};
         std::array<float, 4> view{};
         std::array<float, 4> logDepth{};
+        std::array<float, 4> space{};
     };
 
     // The uniform block `splat3d_seen`.

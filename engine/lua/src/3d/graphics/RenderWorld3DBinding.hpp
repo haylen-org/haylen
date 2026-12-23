@@ -153,6 +153,8 @@ class RenderWorld3DBinding final {
     static int getTimeScale(lua_State* L);
     static int getEnvironment(lua_State* L);
     static int setEnvironment(lua_State* L);
+    static int getFog(lua_State* L);
+    static int setFog(lua_State* L);
     static int getEnvironmentRotation(lua_State* L);
     static int setEnvironmentRotation(lua_State* L);
     static int setTimeScale(lua_State* L);

@@ -135,7 +135,7 @@ The paths leave out these parts of a material or a light:
 | The `reflectionEnvironment` of a material, and reflection probes | What the paths meet. |
 | The profile and the cookie of a light | Its light without them. |
 | A light with a negative intensity | Nothing. |
-| Fog | A clear view. |
+| The [fog](fog.md) | The light of a clear world. The fog of the view then lies over the image, by the distance of the first surface of each pixel, and covers the materials with `fog = false` as well. Mirrors show the world without fog. |
 | The filter `nearest` of a texture | The filter `linear`. |
 
 ## Cameras and devices

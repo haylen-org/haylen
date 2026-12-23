@@ -49,6 +49,11 @@ vec3 haylen_media_cover(vec3 light, vec4 medium) {
     return light * medium.a + medium.rgb;
 }
 
+// The light behind a medium, for a light that already holds the medium in front of it, such as what the copy of a view shows behind a surface, so the medium that the surface then takes counts once.
+vec3 haylen_media_behind(vec3 light, vec4 medium) {
+    return max(light - medium.rgb, vec3(0.0)) / max(medium.a, 1e-3);
+}
+
 // Lays a medium in front of a surface that blends with an image whose surfaces already have theirs, so what shows through the surface never takes the medium twice. The number `covers` is the share of the light of the medium that the surface hides from what lies behind it: 1 for a surface whose light its alpha still multiplies, the alpha itself for one whose light is already multiplied by it, 0 for one that adds its light or takes it away, and what lies between for a surface that adds a share of its light. A surface that multiplies what lies behind it keeps its color and gives up its alpha instead, so it fades to a surface that changes nothing.
 vec4 haylen_media_blend(vec4 color, vec4 medium, float covers, bool multiplies) {
     return multiplies ? vec4(color.rgb, color.a * medium.a) : vec4(color.rgb * medium.a + medium.rgb * covers, color.a);
@@ -78,4 +83,80 @@ float haylen_media_height(float height, float climb, float meters, vec2 fall) {
 float haylen_media_endless(float height, float climb, vec2 fall) {
     return haylen_media_density(height, fall) / max(climb * fall.y, 1e-9);
 }
+@end
+
+// The fog of a view, which a stage pastes in with `@include_block haylen_view_fog3d` after `haylen_view_lights3d` of `haylen/3d/draw3d.glsl`, whose block holds its numbers, and `haylen_media3d`.
+@block haylen_view_fog3d
+#ifndef HAYLEN_CASTER
+// The share of the light behind the fog that it lets through, by the meters of a fog as dense as at its height that the ray crosses past its start.
+float haylen_fog_passes(float crossed) {
+    float falloff = haylen_fog_light.a;
+    if (falloff < 1.5) {
+        return clamp(1.0 - crossed * haylen_fog_limits.z, 0.0, 1.0);
+    }
+
+    float fade = min(crossed * haylen_fog_numbers.x, 40.0);
+    return exp(-(falloff > 2.5 ? fade * fade : fade));
+}
+
+// The light that the fog sends toward the eye along a ray where it hides everything: its own light, with the share of it that the environment gives from the side that the ray looks toward, and the glow of the light that it scatters.
+vec3 haylen_fog_color(vec3 direction) {
+    vec3 own = haylen_fog_light.rgb;
+    if (haylen_fog_limits.w > 0.0) {
+        own *= mix(vec3(1.0), haylen_environment_irradiance(direction) * 0.318309886, haylen_fog_limits.w);
+    }
+
+    return own + haylen_fog_sun_light.rgb * haylen_media_phase(dot(direction, haylen_fog_sun.xyz), haylen_fog_sun.w);
+}
+
+// The fog between the eye and the background of the view in a direction, as the light that it scatters and the share of the background that it lets through.
+vec4 haylen_media_sky_fog(vec3 direction) {
+    if (haylen_fog_light.a < 0.5) {
+        return vec4(0.0, 0.0, 0.0, 1.0);
+    }
+
+    float height = haylen_lights_eye().y + direction.y * haylen_fog_numbers.w;
+    float passes = haylen_fog_passes(haylen_media_endless(height, direction.y, haylen_fog_numbers.yz));
+    float hidden = (1.0 - passes) * haylen_fog_limits.x * haylen_fog_limits.y;
+    return vec4(haylen_fog_color(direction) * hidden, 1.0 - hidden);
+}
+
+// The fog along a ray that the view sees in a direction and that ends at a point of the world after some meters, as the light that it scatters and the share of the light of the point that it lets through.
+vec4 haylen_fog_ray(vec3 point, vec3 direction, float meters) {
+    if (haylen_fog_light.a < 0.5) {
+        return vec4(0.0, 0.0, 0.0, 1.0);
+    }
+
+    float inside = max(meters - haylen_fog_numbers.w, 0.0);
+    float crossed = haylen_media_height(point.y - direction.y * inside, direction.y, inside, haylen_fog_numbers.yz);
+    float hidden = (1.0 - haylen_fog_passes(crossed)) * haylen_fog_limits.x;
+    return vec4(haylen_fog_color(direction) * hidden, 1.0 - hidden);
+}
+#endif
+@end
+
+// The fog of a view in front of its surfaces, which a stage pastes in with `@include_block haylen_surface_fog3d` after `haylen_view_fog3d` and `haylen_draw_block3d`.
+@block haylen_surface_fog3d
+#ifndef HAYLEN_CASTER
+// The fog between the eye and a point of the world, as the light that it scatters and the share of the light of the point that it lets through. The ray starts at the eye, or for a camera of parallel rays on its plane.
+vec4 haylen_media_fog(vec3 point) {
+    vec3 direction = haylen_draw_ray_direction(point);
+    return haylen_fog_ray(point, direction, dot(point - haylen_draw_eye, direction));
+}
+
+// The fog in front of a point of the surface that draws, none for a surface whose material takes no fog.
+vec4 haylen_draw_fog(vec3 point) {
+    return haylen_draw_eye_sides.w > 0.5 ? haylen_media_fog(point) : vec4(0.0, 0.0, 0.0, 1.0);
+}
+
+// The light and the alpha of a surface seen through the fog of the view, by how the surface meets what lies behind it. The number `covers` is the share of the light of the fog that the surface hides from what lies behind it, as `haylen_media_blend` takes it, for a surface that covers.
+vec4 haylen_fog_surface(vec4 color, vec3 point, float covers) {
+    float kind = haylen_draw_eye_sides.w;
+    if (kind < 0.5 || haylen_fog_light.a < 0.5) {
+        return color;
+    }
+
+    return haylen_media_blend(color, haylen_media_fog(point), kind < 1.5 ? covers : 0.0, kind > 2.5);
+}
+#endif
 @end

@@ -42,6 +42,7 @@ void VolumeComponent3D::Settings::describe(core::TypeBuilder<Settings>& type) {
     type.field<&Settings::maxSteps>("maxSteps", {.flags = saved});
     type.field<&Settings::lit>("lit", {.flags = saved});
     type.field<&Settings::toneMapped>("toneMapped", {.flags = saved});
+    type.field<&Settings::fog>("fog", {.flags = saved});
     type.field<&Settings::renderOrder>("renderOrder", {.flags = saved});
     type.field<&Settings::layers>("layers", {.flags = saved});
     type.field<&Settings::receivesShadows>("receivesShadows", {.flags = saved});
@@ -113,6 +114,7 @@ void VolumeComponent3D::Pool::refresh(Entry& entry) {
         .maxSteps = settings.maxSteps,
         .lit = settings.lit,
         .toneMapped = settings.toneMapped,
+        .fog = settings.fog,
         .renderOrder = settings.renderOrder,
         .layers = settings.layers,
         .receivesShadows = settings.receivesShadows,

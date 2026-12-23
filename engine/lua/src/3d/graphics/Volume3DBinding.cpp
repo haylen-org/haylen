@@ -95,6 +95,7 @@ int Volume3DBinding::addVolume(lua_State* L) {
     fields.read("maxSteps", options.maxSteps);
     fields.read("lit", options.lit);
     fields.read("toneMapped", options.toneMapped);
+    fields.read("fog", options.fog);
     fields.read("renderOrder", options.renderOrder);
     fields.read("layers", options.layers);
     fields.read("receivesShadows", options.receivesShadows);
@@ -241,6 +242,7 @@ void Volume3DBinding::install(lua_State* L) {
     Billboard3DBinding::addOption<Volume3D, &Options::maxSteps>(builder, "maxSteps");
     Billboard3DBinding::addOption<Volume3D, &Options::lit>(builder, "lit");
     Billboard3DBinding::addOption<Volume3D, &Options::toneMapped>(builder, "toneMapped");
+    Billboard3DBinding::addOption<Volume3D, &Options::fog>(builder, "fog");
     Billboard3DBinding::addOption<Volume3D, &Options::renderOrder>(builder, "renderOrder");
     Billboard3DBinding::addOption<Volume3D, &Options::layers>(builder, "layers");
     Billboard3DBinding::addOption<Volume3D, &Options::receivesShadows>(builder, "receivesShadows");

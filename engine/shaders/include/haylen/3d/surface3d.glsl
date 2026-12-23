@@ -35,6 +35,7 @@
 @include haylen/3d/view3d.glsl
 @include haylen/3d/tone3d.glsl
 @include haylen/3d/alpha3d.glsl
+@include haylen/3d/media3d.glsl
 @include haylen/3d/sampling3d.glsl
 @include haylen/3d/lighting3d.glsl
 @include haylen/3d/deform3d.glsl
@@ -378,6 +379,9 @@ const int kHaylenRefractionPlanar = 2;
 @include_block haylen_view3d
 @include_block haylen_gamut3d
 @include_block haylen_view_lights3d
+@include_block haylen_media3d
+@include_block haylen_view_fog3d
+@include_block haylen_surface_fog3d
 @include_block haylen_srgb
 @include_block haylen_alpha3d
 @include_block haylen_expand3d
@@ -664,7 +668,7 @@ vec3 haylen_scene_normal() {
 #ifdef HAYLEN_TRANSMISSION
 // The light of the view behind the surface at a place from 0 at the top-left corner of the view to 1 at the bottom-right one, in linear light as the surface gives off its emission, or the light of the sky where nothing but the sky lies there.
 vec3 haylen_scene_color(vec2 place) {
-    return haylen_transmission_light(haylen_eye.xyz, vec3(place, 1.0), vec3(0.0, 0.0, -1.0), 0.0);
+    return haylen_transmission_light(haylen_eye.xyz, vec3(place, 1.0), vec3(0.0, 0.0, -1.0), 0.0, haylen_draw_fog(haylen_world_place.xyz));
 }
 
 // The place of the pixel on the view, from 0 at the top-left corner to 1 at the bottom-right one, which `haylen_scene_color` reads.
@@ -687,7 +691,7 @@ float haylen_ray_scene(vec2 place) {
 const int kHaylenRaySteps = 32;
 const int kHaylenRayHalves = 5;
 
-// The light of the opaque scene that a ray of the world meets within a reach in meters, for the field `reflection`, with a share of 0 where the ray leaves the view or meets nothing that the view shows. The roughness from 0 to 1 blurs it.
+// The light of the opaque scene that a ray of the world meets within a reach in meters, for the field `reflection`, with a share of 0 where the ray leaves the view or meets nothing that the view shows. The fog in front of the point leaves the light, since the surface takes it. The roughness from 0 to 1 blurs it.
 vec4 haylen_scene_reflection(vec3 point, vec3 direction, float reach, float roughness) {
     vec4 from = haylen_transmission_view_projection * vec4(point, 1.0);
     vec4 along = haylen_transmission_view_projection * vec4(direction, 0.0);
@@ -725,7 +729,7 @@ vec4 haylen_scene_reflection(vec3 point, vec3 direction, float reach, float roug
             vec2 hit = start + across * far;
             float share = clamp((1.0 - max(abs(hit.x), abs(hit.y))) / kHaylenTransmissionEdge, 0.0, 1.0);
             float level = min(log2(max(haylen_transmission_pixels.x, haylen_transmission_pixels.y)) * roughness, haylen_transmission_pixels.w - 1.0);
-            return vec4(haylen_copied_light(haylen_ray_place(hit), level), share);
+            return vec4(haylen_media_behind(haylen_copied_light(haylen_ray_place(hit), level), haylen_draw_fog(point)), share);
         }
 
         before = ray;
@@ -899,6 +903,11 @@ void main() {
     if (haylen_draw_settings.z < 0.5 || (haylen_draw_settings.z > 2.5 && haylen_draw_settings.z < 3.5)) {
         result.a = 1.0;
     }
+
+    // The fog of the view lies in front of the surface, over the light that the surface hides from what lies behind it.
+    bool holds_alpha = haylen_draw_material.x > 0.5;
+    float adds = haylen_draw_settings.z > 0.5 && haylen_draw_settings.z < 1.5 ? clamp(s.additive, 0.0, 1.0) : 0.0;
+    result = haylen_fog_surface(result, f.world_position, (holds_alpha ? result.a : 1.0) * (1.0 - adds));
     vec3 shown = haylen_view_light(result.rgb);
 
     // A surface that dithers its light adds a noise of one step of a byte, which turns the bands of a smooth gradient into a grain that the eye does not see.
@@ -907,14 +916,12 @@ void main() {
     }
 
     // Blended surfaces draw premultiplied by their alpha, unless their light already is, with the alpha that covers what lies behind them lowered by their additive share, the samples that a masked surface covers take its color as it is, and opaque surfaces keep an alpha of 1.
-    bool premultiplied = haylen_draw_settings.z > 1.5 && haylen_draw_settings.z < 2.5 || haylen_draw_material.x > 0.5;
+    bool premultiplied = haylen_draw_settings.z > 1.5 && haylen_draw_settings.z < 2.5 || holds_alpha;
     haylen_frag_color = premultiplied ? vec4(shown, result.a) : vec4(shown * result.a, result.a);
-    if (haylen_draw_settings.z > 0.5 && haylen_draw_settings.z < 1.5) {
-        haylen_frag_color.a *= 1.0 - clamp(s.additive, 0.0, 1.0);
-    }
+    haylen_frag_color.a *= 1.0 - adds;
 #ifdef HAYLEN_ADDITIVE
     // A view whose camera clears only its depth keeps the additive share of the light of its blended surfaces, all of it for a material whose blend adds, in a second image, which the surfaces in front of it cover with the same blending, and the other surfaces add none.
-    float added = haylen_draw_settings.z > 0.5 && haylen_draw_settings.z < 1.5 ? max(clamp(s.additive, 0.0, 1.0), haylen_draw_material.w) : 0.0;
+    float added = haylen_draw_settings.z > 0.5 && haylen_draw_settings.z < 1.5 ? max(adds, haylen_draw_material.w) : 0.0;
     haylen_frag_additive = vec4(haylen_frag_color.rgb * added, haylen_frag_color.a);
 #endif
 

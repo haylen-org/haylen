@@ -1,5 +1,8 @@
-// The programs that draw the clouds of gaussian splats of `graphics3d::Splats3D` in a view. The program `splat3d` draws each splat that the order of the cloud names as the ellipse that its gaussian covers on the screen out to three standard deviations, in the color of its spherical harmonics toward the eye and in the color space of the cloud, premultiplied by its alpha, into the layer of the clouds of the view, where the splats blend from the farthest to the nearest as `KHR_gaussian_splatting` asks, before any change of color space. Its variant `coverage` draws the alpha alone, which the reactive mask of a view keeps, and its variant `seen` the alpha with the share of it that no surface of the G-buffer hides, which the masks of the effects of the post chain keep. The program `splatlay3d` lays the layer over the view as light: it takes the color back from its alpha, decodes it into linear light and covers what lies behind it, and its variant `additive` covers the light that the blended surfaces of a view whose camera clears only its depth add by the same share. The variants `stereo` draw both eyes of a view of two eyes at once.
+// The programs that draw the clouds of gaussian splats of `graphics3d::Splats3D` in a view. The program `splat3d` draws each splat that the order of the cloud names as the ellipse that its gaussian covers on the screen out to three standard deviations, in the color of its spherical harmonics toward the eye and in the color space of the cloud, premultiplied by its alpha, into the layer of the clouds of the view, where the splats blend from the farthest to the nearest as `KHR_gaussian_splatting` asks, before any change of color space. Each splat takes the fog of the view in front of its center, in linear light. Its variant `coverage` draws the alpha alone, which the reactive mask of a view keeps, and its variant `seen` the alpha with the share of it that no surface of the G-buffer hides, which the masks of the effects of the post chain keep. The program `splatlay3d` lays the layer over the view as light: it takes the color back from its alpha, decodes it into linear light and covers what lies behind it, and its variant `additive` covers the light that the blended surfaces of a view whose camera clears only its depth add by the same share. The variants `stereo` draw both eyes of a view of two eyes at once.
+@include haylen/3d/draw3d.glsl
+@include haylen/3d/media3d.glsl
 @include haylen/3d/stereo3d.glsl
+@include haylen/3d/tone3d.glsl
 @include haylen/3d/view3d.glsl
 @include haylen/tone.glsl
 
@@ -12,14 +15,16 @@
 @requires multiview feature=stereo
 @include_block haylen_view3d
 
-// The matrices from the space of the cloud to the clip space of each eye and the eyes in that space, the turn of the directions of the cloud into the space of its harmonics, the tint of the instance in the color space of the cloud, the size of the view in pixels with the degree of the harmonics and the texels that the higher harmonics of a splat take, and the numbers of logarithmic depth.
+// The matrices from the space of the cloud to the clip space of each eye and the eyes in that space, with 1 in their fourth numbers for a cloud that takes the fog of the view and 2 for one that a camera of parallel rays sees through it, the matrix from the space of the cloud to the world, the turn of the directions of the cloud into the space of its harmonics, the tint of the instance in the color space of the cloud, the size of the view in pixels with the degree of the harmonics and the texels that the higher harmonics of a splat take, the numbers of logarithmic depth, and 1 for a cloud in the colors of display sRGB and 0 for one in linear light.
 layout(binding=0) uniform splat3d_draw {
     mat4 splat_clip[2];
     vec4 splat_eye[2];
+    mat4 splat_world;
     mat4 splat_turn;
     vec4 splat_tint;
     vec4 splat_view;
     vec4 splat_log_depth;
+    vec4 splat_space;
 };
 
 // The center of each splat with the radius of its cutoff, three texels with its rotation, its scale with the reach of its higher harmonics and the color of its first harmonic with its opacity, the higher harmonics as bytes from the reach below 0 to the reach above it, and the splat that each place of the order draws, below 0 for none.
@@ -48,6 +53,29 @@ flat out float splat_distance;
 #endif
 #if defined(HAYLEN_STEREO) && defined(HAYLEN_SEEN)
 flat out int haylen_view_eye;
+#endif
+
+#if !defined(HAYLEN_COVERAGE) && !defined(HAYLEN_SEEN)
+#ifdef HAYLEN_STEREO
+#define haylen_draw_eye (splat_world * vec4(splat_eye[int(gl_ViewIndex)].xyz, 1.0)).xyz
+#endif
+
+@include_block haylen_encode
+@include_block haylen_gamut3d
+@include_block haylen_srgb
+@include_block haylen_view_lights3d
+@include_block haylen_media3d
+@include_block haylen_view_fog3d
+
+// The color of a splat in the space of its cloud seen through the fog between the eye and its center, which the fog covers as light, times the exposure of the view that the surfaces around the cloud take.
+vec3 splat_fog(vec3 color, vec3 center, vec4 eye) {
+    vec3 point = (splat_world * vec4(center, 1.0)).xyz;
+    vec3 seen_from = (splat_world * vec4(eye.xyz, 1.0)).xyz;
+    vec3 direction = eye.w > 1.5 ? haylen_depth_row.xyz : normalize(point - seen_from);
+    vec4 fog = haylen_fog_ray(point, direction, dot(point - seen_from, direction));
+    fog.rgb *= haylen_eye.w;
+    return splat_space.x > 0.5 ? haylen_encode_srgb(haylen_media_cover(haylen_decode_srgb(color), fog)) : haylen_media_cover(color, fog);
+}
 #endif
 
 // The images hold 2048 texels in a row, and those of several texels for each splat 2048 rows in a layer.
@@ -217,6 +245,11 @@ void main() {
     }
 
     splat_color = vec4(max(color, vec3(0.0)), base.a) * splat_tint;
+#if !defined(HAYLEN_COVERAGE) && !defined(HAYLEN_SEEN)
+    if (splat_eye[eye].w > 0.5 && haylen_fog_light.a > 0.5) {
+        splat_color.rgb = splat_fog(splat_color.rgb, center, splat_eye[eye]);
+    }
+#endif
     gl_Position = clip + vec4(pixels / half_size * w, 0.0, 0.0);
 #ifdef HAYLEN_LOG_DEPTH
     splat_depth = haylen_log_depth(w, splat_log_depth);

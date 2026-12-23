@@ -43,6 +43,7 @@ void TextComponent3D::Settings::describe(core::TypeBuilder<Settings>& type) {
     type.nested<&Settings::billboard, &Billboard3D::depthTest>("depthTest", {.flags = saved});
     type.nested<&Settings::billboard, &Billboard3D::lit>("lit", {.flags = saved});
     type.nested<&Settings::billboard, &Billboard3D::toneMapped>("toneMapped", {.flags = saved});
+    type.nested<&Settings::billboard, &Billboard3D::fog>("fog", {.flags = saved});
     type.nested<&Settings::billboard, &Billboard3D::renderOrder>("renderOrder", {.flags = saved});
     type.nested<&Settings::billboard, &Billboard3D::layers>("layers", {.flags = saved});
     type.nested<&Settings::billboard, &Billboard3D::castsShadows>("castsShadows", {.flags = saved});

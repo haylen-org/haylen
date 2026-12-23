@@ -29,6 +29,7 @@
 #include "haylen/3d/graphics/Splats3D.hpp"
 #include "haylen/3d/graphics/WrittenCopies3D.hpp"
 #include "haylen/3d/lighting/Environment3D.hpp"
+#include "haylen/3d/lighting/Fog3D.hpp"
 #include "haylen/3d/lighting/Light3D.hpp"
 #include "haylen/3d/lighting/LightProbeGrid3D.hpp"
 #include "haylen/3d/lighting/LightProfile3D.hpp"
@@ -914,6 +915,15 @@ class RenderWorld3D final {
         return environmentRotation;
     }
 
+    // The fog of the world, which lies between the eye and the surfaces and the background of every view of it, unless a camera names a fog of its own. A world without one is clear.
+    void setFog(std::optional<lighting3d::Fog3D> value) {
+        checkThread();
+        fog = std::move(value);
+    }
+    [[nodiscard]] const std::optional<lighting3d::Fog3D>& getFog() const noexcept {
+        return fog;
+    }
+
     // Moves the time of the world by the seconds times its time scale, which the renderer does once for each frame that draws the world.
     void advanceTime(double seconds) noexcept;
 
@@ -1158,6 +1168,7 @@ class RenderWorld3D final {
     float timeScale = 1.0F;
     std::optional<lighting3d::Environment3D> environment{};
     math::Quat environmentRotation = math::Quat::identity();
+    std::optional<lighting3d::Fog3D> fog{};
 };
 
 } // namespace haylen::graphics3d

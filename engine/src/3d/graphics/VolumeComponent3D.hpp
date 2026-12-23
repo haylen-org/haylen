@@ -50,6 +50,7 @@ class VolumeComponent3D final : public nodes::ComponentType {
         int maxSteps = Volume3D::Options{}.maxSteps;
         bool lit = true;
         bool toneMapped = true;
+        bool fog = true;
         int renderOrder = 0;
         std::uint32_t layers = Volume3D::Options{}.layers;
         bool receivesShadows = true;

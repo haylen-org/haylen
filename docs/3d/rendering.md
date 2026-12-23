@@ -306,7 +306,7 @@ A view draws each submesh of each instance with the material of its slot, in fiv
 | --- | --- | --- |
 | Opaque | `alphaMode = 'opaque'` | By pipeline, material and mesh, then from front to back. |
 | Masked | `alphaMode = 'mask'` or `'hashed'` | The same as the opaque queue. |
-| Sky | The background image of a camera that clears to `'image'`, or the background of the environment of one that clears to `'environment'` | One draw at the farthest depth. |
+| Sky | The background image of a camera that clears to `'image'`, or the background of the environment of one that clears to `'environment'`, and then the [fog](fog.md) of the view in front of it | One draw at the farthest depth for each. |
 | Blended | `alphaMode = 'blend'` | From back to front, by instance. |
 | Overlay | `overlay = true`, whatever the alpha mode | From back to front, over everything. |
 

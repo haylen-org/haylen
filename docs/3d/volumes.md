@@ -169,6 +169,7 @@ A ray of [`world:raycast`](../lua-api/graphics3d.md#worldraycastray-options) mee
 - Blended surfaces, such as glass and particles, draw before or after a whole volume, by their distance or by `renderOrder`. Two volumes that cross each other blend in that order too.
 - A camera inside the box sees the volume around it.
 - A [mirror](cameras.md#mirrors-refractors-and-portals), a portal and a camera with clip planes show the volume as they show surfaces: the plane of the camera cuts it too.
+- The [fog](fog.md) of the view lies in front of a volume by the mean distance of its places, each weighted by how much of it shows, so it stays even along a deep volume. The option `fog = false` keeps a volume clear of it.
 - The [view under water](surfaces.md#under-water) fades a volume by the distance of the opaque surface behind it, as it fades every blended surface.
 - A view that [traces paths](path-tracing.md) draws the volume over the traced image with its own lights. The paths pass it by, so no mirror in that image shows it.
 - The two eyes of a stereo camera each march their own rays.

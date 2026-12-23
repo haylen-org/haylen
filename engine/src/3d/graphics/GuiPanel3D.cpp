@@ -109,7 +109,7 @@ ui::Surface::Options GuiPanel3D::State::makeSurface(float wanted) const noexcept
 }
 
 Billboard3D GuiPanel3D::State::makeBillboard() const noexcept {
-    return {.depthTest = options.depthTest, .lit = options.lit, .toneMapped = options.toneMapped, .renderOrder = options.renderOrder, .layers = options.layers, .castsShadows = options.castsShadows && !layer, .receivesShadows = options.receivesShadows, .visible = options.visible};
+    return {.depthTest = options.depthTest, .lit = options.lit, .toneMapped = options.toneMapped, .fog = options.fog, .renderOrder = options.renderOrder, .layers = options.layers, .castsShadows = options.castsShadows && !layer, .receivesShadows = options.receivesShadows, .visible = options.visible};
 }
 
 math::Vec3 GuiPanel3D::State::toWorld(math::Vec2 point) const noexcept {

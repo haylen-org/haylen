@@ -141,9 +141,9 @@ void water3d_from_below(HaylenFragment f, float foam, inout HaylenSurface s) {
         // What the view shows there counts only where it lies behind the surface.
         vec3 place = haylen_transmission_place(vec4(out_of_water, 0.0));
         place.z *= haylen_ray_scene(place.xy) * f.view_depth < 1.0 ? 1.0 : 0.0;
-        above = haylen_transmission_light(f.world_position, place, out_of_water, 0.0);
+        above = haylen_transmission_light(f.world_position, place, out_of_water, 0.0, haylen_draw_fog(f.world_position));
 #else
-        above = haylen_sky_light(f.world_position, out_of_water);
+        above = haylen_media_cover(haylen_sky_light(f.world_position, out_of_water), haylen_media_sky_fog(out_of_water));
 #endif
     }
 

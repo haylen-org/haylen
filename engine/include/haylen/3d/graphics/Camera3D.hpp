@@ -16,6 +16,7 @@
 #include "haylen/3d/graphics/PathTracing3D.hpp"
 #include "haylen/3d/graphics/PostSettings3D.hpp"
 #include "haylen/3d/lighting/Environment3D.hpp"
+#include "haylen/3d/lighting/Fog3D.hpp"
 #include "haylen/audio/Listener.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/gpu/Device.hpp"
@@ -356,6 +357,9 @@ class Camera3D final {
     // The planes in the world, at most `ClipPlanes3D::kMaxPlanes` with those of the material of a surface, that cut every surface of the view, and whether a point leaves behind any of them or behind all of them. They cut what the camera sees alone, so the shadows of the world, its other views and the splats stay whole. The views of a group camera take those of the group.
     std::vector<math::Plane3D> clipPlanes{};
     ClipPlanes3D::Mode clipMode = ClipPlanes3D::Mode::Union;
+
+    // The fog of the view, which takes the place of the fog of its world, such as the murk of a camera that dives under water. A fog whose largest opacity is 0 keeps the view clear in a world with a fog.
+    std::optional<lighting3d::Fog3D> fog{};
 
     // Whether the view skips what its occluders hide: the instances behind the occluders of its world and, on a device that culls on the GPU, the copies of large batches and runs behind the large opaque surfaces that the view draws. The image is the same either way, and a camera whose view hides little, such as one that looks straight down on a field, saves the work of the test without it.
     bool occlusionCulling = true;

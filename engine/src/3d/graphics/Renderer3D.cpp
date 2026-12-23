@@ -111,6 +111,7 @@
 #include "haylen/3d/graphics/TemporalAntialiasing3D.hpp"
 #include "haylen/3d/graphics/ViewCells3D.hpp"
 #include "haylen/3d/graphics/Wind3D.hpp"
+#include "haylen/3d/lighting/Fog3D.hpp"
 #include "haylen/3d/lighting/Light3D.hpp"
 #include "haylen/3d/lighting/LightProbeGrid3D.hpp"
 #include "haylen/3d/lighting/LightProfile3D.hpp"
@@ -572,7 +573,7 @@ struct Renderer3D::State {
         std::unique_ptr<TraceScene3D> scene{};
     };
 
-    // The lights block of the mesh program, laid out under the std140 rules: the position of the camera with the exposure of the view, the count of the lights without a position, which come first, and of those with one, the row of the view matrix that gives the depth of a point along the camera and the row that gives its place to the right of the camera, the settings of logarithmic depth, the numbers that give the distance of a fragment from its position with logarithmic depth, the settings of the clusters of the lights, 1 in the first number of the row of the screen when the effects of the view write the ambient occlusion, and the environment of the view: its reflection intensity, the count of the mip levels of its reflection cube less 1 and 1 when it gives ambient light, the inverse of the rotation of its sky as a quaternion, which takes a direction of the world back into its cube, with the nine spherical harmonics of the illuminance of its ambient light turned with its sky. The third number of the counts is 1 for a view of 8 bits, which keeps its light compressed, and the fourth is 1 for a view whose format holds no light below 0, whose surfaces bring their light into the gamut of sRGB before they write it.
+    // The lights block of the mesh program, laid out under the std140 rules: the position of the camera with the exposure of the view, the count of the lights without a position, which come first, and of those with one, the row of the view matrix that gives the depth of a point along the camera and the row that gives its place to the right of the camera, the settings of logarithmic depth, the numbers that give the distance of a fragment from its position with logarithmic depth, the settings of the clusters of the lights, 1 in the first number of the row of the screen when the effects of the view write the ambient occlusion, and the environment of the view: its reflection intensity, the count of the mip levels of its reflection cube less 1 and 1 when it gives ambient light, the inverse of the rotation of its sky as a quaternion, which takes a direction of the world back into its cube, with the nine spherical harmonics of the illuminance of its ambient light turned with its sky. The third number of the counts is 1 for a view of 8 bits, which keeps its light compressed, and the fourth is 1 for a view whose format holds no light below 0, whose surfaces bring their light into the gamut of sRGB before they write it. The fog of the view follows: its own light in linear light with the number of its falloff, 0 for a view without fog, its density, its height from the origin of the world, how fast it thins out above it and where it starts, the most that it hides, its share over the background, 1 over the meters from its start to its end for a linear one and the share of its light that the environment gives, the direction toward the strongest directional light of the view with the anisotropy, and the light of that light that the fog scatters.
     struct LightsBlock {
         std::array<float, 4> eye{};
         std::array<float, 4> counts{};
@@ -586,6 +587,11 @@ struct Renderer3D::State {
         std::array<float, 4> environment{};
         std::array<float, 4> environmentTurn{};
         std::array<std::array<float, 4>, 9> irradiance{};
+        std::array<float, 4> fogLight{};
+        std::array<float, 4> fogNumbers{};
+        std::array<float, 4> fogLimits{};
+        std::array<float, 4> fogSun{};
+        std::array<float, 4> fogSunLight{};
 
         [[nodiscard]] bool operator==(const LightsBlock&) const noexcept = default;
     };
@@ -1134,6 +1140,7 @@ struct Renderer3D::State {
         std::optional<EnvironmentBaker3D::Bake> environment;
         math::Quat environmentRotation = math::Quat::identity();
         float ambientIntensity = 1.0F;
+        std::optional<lighting3d::Fog3D> fog;
 
         // What the view sees of the sky: the place of its eye with the sun and the moon of its world, the share of their light that the air and the day leave the surfaces, the sharp sky of an atmosphere that its background shows, and what the clouds leave of the light of the sun and the moon. The lights of the world with the sun and the moon as the air dims them, in the place of the lights of the world while the air dims any, and the version of the lights that they were copied at.
         SkySight3D sight;
@@ -1731,7 +1738,12 @@ struct Renderer3D::State {
         Level,
     };
 
-    // The programs of the sky queue that show a background: the flat background image, a panorama of the background around the view, the background of the environment, the one whose sky lies on a ground, that of an environment whose sky holds the sun and the moon of the world, and that of one whose clouds pass in front of them.
+    struct SkyFogBlock {
+        std::array<float, 16> toWorld{};
+        std::array<float, 4> place{};
+    };
+
+    // The programs of the sky queue: the flat background image, a panorama of the background around the view, the background of the environment, the one whose sky lies on a ground, that of an environment whose sky holds the sun and the moon of the world, that of one whose clouds pass in front of them and the fog in front of the background.
     enum class SkyProgram : std::uint8_t {
         Image,
         Panorama,
@@ -1739,10 +1751,11 @@ struct Renderer3D::State {
         Ground,
         Bodies,
         CloudyBodies,
+        Fog,
     };
 
-    // The names of the programs of the sky queue that show a background, each without and with `stereo`, in the order of `SkyProgram`.
-    static constexpr std::array<std::string_view, 12> kSkyPrograms{"sky3d_image", "sky3d_image_stereo", "sky3d_panorama", "sky3d_panorama_stereo", "sky3d_environment", "sky3d_environment_stereo", "sky3d_ground", "sky3d_ground_stereo", "sky3d_bodies", "sky3d_bodies_stereo", "sky3d_bodies_clouds", "sky3d_bodies_stereo_clouds"};
+    // The names of the programs of the sky queue, each without and with `stereo`, in the order of `SkyProgram`.
+    static constexpr std::array<std::string_view, 14> kSkyPrograms{"sky3d_image", "sky3d_image_stereo", "sky3d_panorama", "sky3d_panorama_stereo", "sky3d_environment", "sky3d_environment_stereo", "sky3d_ground", "sky3d_ground_stereo", "sky3d_bodies", "sky3d_bodies_stereo", "sky3d_bodies_clouds", "sky3d_bodies_stereo_clouds", "sky3d_fog", "sky3d_fog_stereo"};
 
     // The blocks of the passes of the automatic exposure, whose numbers `exposure3d.glsl` describes.
     struct LuminanceBlock {
@@ -1862,6 +1875,7 @@ struct Renderer3D::State {
 
     static constexpr int kOutputBlock = 0;
     static constexpr int kTurnBlock = 1;
+    static constexpr int kSkyEyesBlock = 2;
 
     // The bits of the variants of the mesh program: texture coordinates that read a base color texture, colors of the vertices, an alpha mask, the lights of the view, normals of the mesh, the other textures of a lit material, which need texture coordinates, tangents of the mesh, which only those textures read, and the shadows of the view, which only a lit surface reads.
     static constexpr std::uint32_t kTextureBit = 1;
@@ -2445,6 +2459,7 @@ struct Renderer3D::State {
     void writeShells(ShellStream& stream, const WorldBuffer& buffer, const RenderWorld3D::Instances& instances);
     void bindShells(gpu::Device::Bindings& bindings, std::size_t slot, const WorldBuffer& buffer, const Stream& stream, const Draw& draw, const RenderWorld3D::Instances& instances) const;
     void chooseLights(View& view) const;
+    void writeFog(View& view, std::size_t globals) const;
     void chooseDecals(View& view) const;
     static void writeDecal(const RenderWorld3D::DecalOptions& decal, float share, std::span<LightRecord, kDecalRecords> records) noexcept;
     void requestDecalLayers(View& view);
@@ -2601,6 +2616,10 @@ struct Renderer3D::State {
     void prepareScaleShader();
     void prepareScreenTexels();
     void loadSkyShader();
+    [[nodiscard]] static bool showsBackground(const View& view) noexcept;
+    [[nodiscard]] static bool fogsBackground(const View& view) noexcept;
+    void drawSky(View& view);
+    void drawBackgroundFog(const View& view);
     void drawBackground(View& view);
     void drawBackgroundDepth(const View& view);
     [[nodiscard]] math::Mat3 getBackgroundPlace(const View& view, bool fitsImage) const;
@@ -2672,6 +2691,7 @@ struct Renderer3D::State {
     void drawUntoned(View& view);
     [[nodiscard]] static bool isUntoned(const Material3D& material) noexcept;
     void pairEyes(std::size_t first, std::size_t second);
+    [[nodiscard]] static float getFogKind(const Material3D::Options& options) noexcept;
     void mergeEyes();
     [[nodiscard]] bool canMergeEyes(const View& first, const View& second);
     [[nodiscard]] bool drawsStereo(const graphics::Shader& shader);
@@ -3814,7 +3834,7 @@ void Renderer3D::State::applyMaterial(gpu::Device::Pipeline pipeline, const Mate
         // Only a masked surface has a cutoff, and one below every alpha keeps the whole of the others in the programs that cut.
         const float cutoff = options.alphaMode == Material3D::AlphaMode::Mask ? options.alphaCutoff : -1.0F;
         DrawBlock block{.settings = {cutoff, options.softDistance, static_cast<float>(alpha), noise}, .eye = view.block.eye, .time = view.block.time, .depth = view.depthNumbers, .outline = outline, .clipDepth = clipDepth, .clipW = clipW, .ray = ray ? *ray : getRay(viewProjection)};
-        block.eyeSides = {static_cast<float>(view.camera.stereoEye), static_cast<float>(secondEye), static_cast<float>(view.width) / static_cast<float>(view.lightWidth), 0.0F};
+        block.eyeSides = {static_cast<float>(view.camera.stereoEye), static_cast<float>(secondEye), static_cast<float>(view.width) / static_cast<float>(view.lightWidth), getFogKind(options)};
         const bool blends = options.alphaMode == Material3D::AlphaMode::Blend;
         const bool premultiplied = blends && options.blend == Material3D::Blend::Premultiplied;
         const bool adds = blends && options.blend == Material3D::Blend::Additive;
@@ -4768,7 +4788,7 @@ bool Renderer3D::State::showsPaths(const View& view, const Draw& draw, const Mat
 // The image lies over the background, with the depth of the opaque surfaces that it shows, so what the view draws after it stands among them.
 void Renderer3D::State::drawPaths(const View& view, Applied& applied) {
     drawDepthSurfaces(view, Queue::Mask, getViewBits(view), true, true);
-    view.tracer->draw(*pathPrograms, {.format = view.format, .depthFormat = view.depthFormat, .samples = view.samples, .exposure = view.exposure, .compresses = view.compresses, .fitsGamut = view.unsignedLight});
+    view.tracer->draw(*pathPrograms, {.format = view.format, .depthFormat = view.depthFormat, .samples = view.samples, .exposure = view.exposure, .compresses = view.compresses, .fitsGamut = view.unsignedLight, .lights = view.lightsBuffer.getGpuBuffer()});
     ++stats.drawCalls;
     ++stats.pipelineChanges;
     applied = {};
@@ -7009,7 +7029,7 @@ void Renderer3D::State::prepareSplats(View& view) {
 }
 
 SplatDrawer3D::Look Renderer3D::State::getSplatLook(const View& view) const {
-    SplatDrawer3D::Look look{.views = getViews(view), .width = view.width, .height = view.height, .depthNumbers = view.depthNumbers, .logDepth = view.logarithmicDepth ? view.logDepth : std::array<float, 4>{}};
+    SplatDrawer3D::Look look{.views = getViews(view), .parallel = view.camera.projection == Camera3D::Projection::Orthographic, .width = view.width, .height = view.height, .depthNumbers = view.depthNumbers, .logDepth = view.logarithmicDepth ? view.logDepth : std::array<float, 4>{}, .lights = view.lightsBuffer.getGpuBuffer()};
     look.eyes[0] = {.viewProjection = view.viewProjection, .position = view.camera.position};
     if (view.eyeLayer == 0) {
         const View& second = views[*view.partner];
@@ -7635,7 +7655,45 @@ void Renderer3D::State::writeLights(View& view, std::size_t taken) const {
     }
 
     block.environment[3] = static_cast<float>(view.reflectionProbes.size());
+    writeFog(view, globals);
     buildClusters(view, globals, taken);
+}
+
+// The fog of a view glows around the strongest directional light that the view takes, which its candidates hold first.
+void Renderer3D::State::writeFog(View& view, std::size_t globals) const {
+    LightsBlock& block = view.lights;
+    block.fogLight = {};
+    block.fogNumbers = {};
+    block.fogLimits = {};
+    block.fogSun = {};
+    block.fogSunLight = {};
+
+    if (!view.fog) {
+        return;
+    }
+
+    const lighting3d::Fog3D::Options& options = view.fog->getOptions();
+    const bool linear = options.falloff == lighting3d::Fog3D::Falloff::Linear;
+    const math::Color color = options.color.getLinear();
+    const auto height = static_cast<float>(static_cast<double>(options.height) - view.world->getOrigin().y);
+    block.fogLight = {color.r * options.intensity, color.g * options.intensity, color.b * options.intensity, static_cast<float>(options.falloff) + 1.0F};
+    block.fogNumbers = {options.density, height, options.heightFalloff, options.startDistance};
+    block.fogLimits = {options.maxOpacity, options.backgroundOpacity, linear ? 1.0F / (options.endDistance - options.startDistance) : 0.0F, block.environment[2] > 0.5F ? options.environment : 0.0F};
+
+    const std::span<const lighting3d::Light3D> lights = getLights(view);
+    const auto candidates = std::span(view.lightCandidates).first(globals);
+    // clang-format off
+    const auto sun = std::ranges::find_if(candidates, [lights](const LightCandidate& candidate) { return lights[candidate.place].type == lighting3d::Light3D::Type::Directional; });
+    // clang-format on
+    if (sun == candidates.end() || options.scattering == 0.0F) {
+        return;
+    }
+
+    const lighting3d::Light3D& light = lights[sun->place];
+    const math::Color lit = light.getLinearColor();
+    const float intensity = light.getStandardIntensity() * sun->share * options.scattering;
+    block.fogSun = {-light.direction.x, -light.direction.y, -light.direction.z, options.anisotropy};
+    block.fogSunLight = {lit.r * intensity, lit.g * intensity, lit.b * intensity, 0.0F};
 }
 
 // A point of the world, with a w of 1, or a direction, with a w of 0, in the space of the camera.
@@ -10835,10 +10893,10 @@ void Renderer3D::State::drawView(View& view) {
     const std::size_t overlays = weighing ? findOverlays(view) : view.draws.size();
     const std::size_t lastPass = weighing ? view.draws.size() : findLastPass(view, 0, overlays, DrawPass::View);
     Applied applied;
-    bool skyDrawn = (view.camera.clear != Camera3D::Clear::Image || backgroundDepth) && view.camera.clear != Camera3D::Clear::Environment;
+    bool skyDrawn = !showsBackground(view) && !fogsBackground(view);
     if (view.traced != nullptr) {
         if (!skyDrawn) {
-            drawBackground(view);
+            drawSky(view);
             skyDrawn = true;
         }
 
@@ -10859,7 +10917,7 @@ void Renderer3D::State::drawView(View& view) {
         }
 
         if (!skyDrawn && drawQueue >= Queue::Blend) {
-            drawBackground(view);
+            drawSky(view);
             skyDrawn = true;
             applied = {};
         }
@@ -10912,7 +10970,7 @@ void Renderer3D::State::drawView(View& view) {
     }
 
     if (!skyDrawn) {
-        drawBackground(view);
+        drawSky(view);
     }
 
     composer.endPass();
@@ -10995,6 +11053,31 @@ void Renderer3D::State::drawUntoned(View& view) {
     }
 
     view.untoned = resolved;
+}
+
+// How the fog of a view meets a surface, by the numbers of `haylen/3d/draw3d.glsl`: not at all for one that takes none or draws without tone mapping, over the light that the surface hides from what lies behind it, or, for a surface that changes the light behind it, which already holds its fog, only as less of that change.
+float Renderer3D::State::getFogKind(const Material3D::Options& options) noexcept {
+    if (!options.fog || !options.toneMapped) {
+        return 0.0F;
+    }
+
+    if (options.alphaMode != Material3D::AlphaMode::Blend) {
+        return 1.0F;
+    }
+
+    switch (options.blend) {
+    case Material3D::Blend::Normal:
+    case Material3D::Blend::Premultiplied:
+    case Material3D::Blend::Custom:
+        break;
+    case Material3D::Blend::Additive:
+    case Material3D::Blend::Subtractive:
+        return 2.0F;
+    case Material3D::Blend::Multiply:
+        return 3.0F;
+    }
+
+    return 1.0F;
 }
 
 bool Renderer3D::State::isUntoned(const Material3D& material) noexcept {
@@ -12207,6 +12290,58 @@ void Renderer3D::State::loadSkyShader() {
     }
 }
 
+// The view shows its background image in the queue of the sky, unless the depth of the background drew it already, and the background of its environment.
+bool Renderer3D::State::showsBackground(const View& view) noexcept {
+    const bool showsImage = view.camera.clear == Camera3D::Clear::Image && !view.camera.background.depth.isValid();
+    return showsImage || view.camera.clear == Camera3D::Clear::Environment;
+}
+
+// The fog of the view lies in front of the background that the view clears to, and never over what another view or the 2D renderer drew behind it.
+bool Renderer3D::State::fogsBackground(const View& view) noexcept {
+    if (!view.fog || view.camera.clear == Camera3D::Clear::None || view.camera.clear == Camera3D::Clear::Depth) {
+        return false;
+    }
+
+    const lighting3d::Fog3D::Options& options = view.fog->getOptions();
+    return options.maxOpacity > 0.0F && options.backgroundOpacity > 0.0F;
+}
+
+void Renderer3D::State::drawSky(View& view) {
+    if (showsBackground(view)) {
+        drawBackground(view);
+    }
+
+    if (fogsBackground(view)) {
+        drawBackgroundFog(view);
+    }
+}
+
+// The fog in front of the background covers the pixels of the view that no opaque or masked surface covers, along the direction of each pixel of the whole image that the view draws a part of.
+void Renderer3D::State::drawBackgroundFog(const View& view) {
+    loadSkyShader();
+    gpu::Device& gpu = device.getGpu();
+    gpu.applyPipeline(getSkyPipeline(view, SkyProgram::Fog));
+    gpu::Device::Bindings bindings;
+    bindings.uniformBuffers[kLightsBlock] = {.buffer = view.lightsBuffer.getGpuBuffer()};
+    gpu.applyBindings(bindings);
+
+    SkyFogBlock block{.toWorld = {}, .place = getSkyPlace(view)};
+    std::ranges::copy(getSkyToWorld(view).values, block.toWorld.begin());
+    gpu.applyUniforms(kOutputBlock, std::as_bytes(std::span(&block, 1)));
+    if (view.eyeLayer == 0) {
+        const SkyStereoDepthBlock eyes = makeSkyStereoBlock(view);
+        gpu.applyUniforms(kTurnBlock, std::as_bytes(std::span(&eyes, 1)));
+        gpu.applyUniforms(kSkyEyesBlock, std::as_bytes(std::span(view.stereoBlock.eye)));
+    } else {
+        const SkyDepthBlock far{.farDepth = {depth.reversedDepth ? 0.0F : 1.0F, 0.0F, 0.0F, 0.0F}};
+        gpu.applyUniforms(kTurnBlock, std::as_bytes(std::span(&far, 1)));
+    }
+
+    gpu.draw(0, 3, 1);
+    ++stats.drawCalls;
+    ++stats.pipelineChanges;
+}
+
 // The background image covers the pixels of the view that no opaque or masked surface covers, at the farthest depth, fitted to the aspect of its projection, and draws over the clear color by its alpha, and each eye of a pass of two views shows its own image. The background of the environment covers them the same way, and a view whose device bakes no environment keeps the clear color there.
 void Renderer3D::State::drawBackground(View& view) {
     loadSkyShader();
@@ -13154,6 +13289,8 @@ std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& wor
     view.camera.position = sight.position;
     view.camera.stereoEye = sight.eye.value_or(camera.stereoEye);
     findEnvironment(view);
+    const bool takesFog = !sight.picks && shown == DebugView3D::None;
+    view.fog = !takesFog ? std::nullopt : camera.fog ? camera.fog : world->getFog();
     view.area = sight.area;
     view.scissor = camera.scissor ? placePart(*camera.scissor, destination).intersection(sight.area) : sight.area;
     view.channels = sight.channels;
@@ -14393,6 +14530,7 @@ Camera3D Renderer3D::State::makePickCamera(const Camera3D& camera, std::uint32_t
     view.clear = Camera3D::Clear::Color;
     view.background = {};
     view.environment.reset();
+    view.fog.reset();
     view.occlusionCulling = false;
     view.depthPrepass = false;
     view.transparency = Camera3D::Transparency::Sorted;
@@ -14917,6 +15055,10 @@ void Renderer3D::findChangedCells(const RenderWorld3D& world, ViewCells3D& cells
         for (const float value : {world.getEnvironmentRotation().x, world.getEnvironmentRotation().y, world.getEnvironmentRotation().z, world.getEnvironmentRotation().w}) {
             light = State::fold(light, std::bit_cast<std::uint32_t>(value));
         }
+    }
+
+    if (const std::optional<lighting3d::Fog3D>& fog = world.getFog()) {
+        light = State::fold(State::fold(light, fog->getId()), fog->getVersion());
     }
 
     for (const auto& [name, entry] : current.passes) {

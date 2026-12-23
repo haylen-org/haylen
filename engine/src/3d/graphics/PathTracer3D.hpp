@@ -90,6 +90,9 @@ class PathTracer3D final {
         float exposure = 1.0F;
         bool compresses = false;
         bool fitsGamut = false;
+
+        // The block of the lights of the view, which holds its fog.
+        gpu::Device::Buffer lights{};
     };
 
     // Whether the device runs the programs of the paths and of the pass that shows them.
@@ -142,14 +145,19 @@ class PathTracer3D final {
         friend bool operator==(const Subject&, const Subject&) = default;
     };
 
-    // The uniform block of the paths, laid out under the std140 rules as `pathtrace3d_params` declares it.
-    struct ParamsBlock {
+    // The rays of the pixels, laid out as the first vectors of `pathtrace3d_params` and as `pathtrace3d_show_rays`.
+    struct Rays {
         std::array<float, 4> origin{};
         std::array<float, 4> originAcross{};
         std::array<float, 4> originDown{};
         std::array<float, 4> direction{};
         std::array<float, 4> directionAcross{};
         std::array<float, 4> directionDown{};
+    };
+
+    // The uniform block of the paths, laid out under the std140 rules as `pathtrace3d_params` declares it.
+    struct ParamsBlock {
+        Rays rays;
         std::array<float, 4> skyTurn{0.0F, 0.0F, 0.0F, 1.0F};
         std::array<float, 4> sky{};
         std::array<std::int32_t, 4> image{};
@@ -195,6 +203,8 @@ class PathTracer3D final {
     static constexpr int kShowStorages = 2;
     static constexpr int kShowBlock = 0;
     static constexpr int kTurnBlock = 1;
+    static constexpr int kRaysBlock = 2;
+    static constexpr int kLightsBlock = 3;
 
     void restart() noexcept;
     void report(PathTracing3D::State state, std::string_view reason = {});
@@ -204,13 +214,15 @@ class PathTracer3D final {
     [[nodiscard]] bool reserve(int width, int height);
     void plan(int most);
     void writeBlocks(const Frame& frame);
-    [[nodiscard]] static ParamsBlock makeBlock(const Frame& frame);
+    [[nodiscard]] static Rays makeRays(const Subject& shown);
+    [[nodiscard]] ParamsBlock makeBlock(const Frame& frame) const;
     void smooth(const Programs& programs, graphics::FrameComposer& composer);
 
     graphics::Device& device;
     PathPace3D pace;
     PathTracing3D::Progress progress;
     Subject subject;
+    Rays rays;
     graphics::Buffer params;
     graphics::Buffer tables;
     graphics::Buffer sums;

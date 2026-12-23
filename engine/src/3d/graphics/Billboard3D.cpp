@@ -28,6 +28,7 @@ Material3D::Options Billboard3D::makeMaterial(const graphics::Shader& shader) co
     options.singlePass = true;
     options.overlay = !depthTest;
     options.toneMapped = toneMapped;
+    options.fog = fog;
     options.shader = shader;
     return options;
 }

@@ -208,6 +208,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/tiled/WangSet.cpp
   src/2d/tiled/World.cpp
   src/3d/lighting/Environment3D.cpp
+  src/3d/lighting/Fog3D.cpp
   src/3d/lighting/IesReader3D.cpp
   src/3d/lighting/Light3D.cpp
   src/3d/lighting/LightHarmonics3D.cpp

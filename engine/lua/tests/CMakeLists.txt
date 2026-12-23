@@ -86,6 +86,7 @@ set(HAYLEN_LUA_TEST_SOURCES
   3d/graphics/Volume3DTests.cpp
   3d/graphics/Water3DTests.cpp
   3d/lighting/Environment3DTests.cpp
+  3d/lighting/Fog3DTests.cpp
   3d/lighting/LightProbes3DTests.cpp
   3d/navigation/Navigation3DTests.cpp
   3d/nodes/NodeTree3DTests.cpp

@@ -25,6 +25,7 @@
 #include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/3d/graphics/ViewEffect3D.hpp"
 #include "haylen/3d/lighting/Environment3D.hpp"
+#include "haylen/3d/lighting/Fog3D.hpp"
 #include "haylen/3d/lighting/Light3D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EnumNames.hpp"
@@ -152,6 +153,22 @@ TEST_P(GpuPathTracer3DTest, ShowsTheSurfacesWhereTheRasterDrawsThem) {
     camera.projection = Camera3D::Projection::Frustum;
     camera.edges = {.left = -0.7F, .right = 0.3F, .bottom = -0.4F, .top = 0.6F};
     expectSameSurfaces(trace({.samples = 4, .denoise = false}), drawSurfaces(), "The frustum");
+}
+
+// The fog of the view lies over the image of the paths and its background as over the surfaces that the view draws, by the distance and the height of each point.
+TEST_P(GpuPathTracer3DTest, LaysTheFogOfTheViewOverTheImage) {
+    camera.clearColor = {0.1F, 0.2F, 0.4F, 1.0F};
+    camera.position = {1.0F, 1.2F, 4.0F};
+    camera.rotation = math::Quat::lookRotation(camera.position * -1.0F, math::Vec3::up());
+    camera.fog = lighting3d::Fog3D::create({.color = {0.8F, 0.7F, 0.3F, 1.0F}, .density = 0.2F, .heightFalloff = 0.5F, .backgroundOpacity = 0.5F});
+    static_cast<void>(add(Primitives3D::box({}), {.model = Material3D::Model::Unlit, .baseColor = {0.9F, 0.2F, 0.1F, 1.0F}}, placedAt({-0.7F, 0.0F, 0.0F})));
+    static_cast<void>(add(Primitives3D::sphere({.radius = 0.6F}), {.model = Material3D::Model::Unlit, .baseColor = {0.2F, 0.8F, 0.3F, 1.0F}}, placedAt({0.6F, 0.3F, -0.5F})));
+
+    expectSameSurfaces(trace({.samples = 4, .denoise = false}), drawSurfaces(), "The perspective");
+
+    camera.projection = Camera3D::Projection::Orthographic;
+    camera.orthographicSize = 4.0F;
+    expectSameSurfaces(trace({.samples = 4, .denoise = false}), drawSurfaces(), "The orthographic view");
 }
 
 // A white matte ball and a white metal one send back all the light of an even sky, so neither shows before it.

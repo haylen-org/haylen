@@ -206,6 +206,7 @@ set(HAYLEN_TEST_SOURCES
   3d/graphics/XrControllers3DTests.cpp
   3d/graphics/XrHands3DTests.cpp
   3d/lighting/Environment3DTests.cpp
+  3d/lighting/Fog3DTests.cpp
   3d/lighting/Light3DTests.cpp
   3d/lighting/LightHarmonics3DTests.cpp
   3d/lighting/LightProbes3DTests.cpp
