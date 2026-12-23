@@ -60,8 +60,9 @@ class ContractTest:
             if name.endswith(".cpp"):
                 modules.update(test_docs.DocsTest.PRELOAD.findall((Repository.ROOT / name).read_text(encoding="utf-8")))
         wrong = []
-        for _, document in ContractTest.description().contexts:
-            for category, holder in ContractTest.description().holders(document):
+        description = ContractTest.description()
+        for _, document in description.contexts:
+            for category, holder in description.holders(document):
                 named = f'the {category} "{ContractNames.qualified(document["context"], None, holder["name"])}"'
                 reach = holder.get("lua")
                 if reach is None:

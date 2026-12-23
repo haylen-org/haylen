@@ -41,12 +41,15 @@ class EnumNamesTest:
 
     def test_no_source_compares_a_text_by_hand_with_the_names_of_its_own_enums(self):
         sources = EngineSources.read()
+        headers: dict[str, list[str]] = {}
+        for name, text in sources.items():
+            if Path(name).suffix in {".hpp", ".h"}:
+                headers.setdefault(Path(name).stem, []).append(text)
         problems = []
         for name, text in sources.items():
             if "/tests/" in name or Path(name).suffix not in {".cpp", ".mm"}:
                 continue
-            own = [other for other in sources if Path(other).stem == Path(name).stem and Path(other).suffix in {".hpp", ".h"}]
-            tables = EnumTables.tables(text) + [table for header in own for table in EnumTables.tables(sources[header])]
+            tables = [table for source in (text, *headers.get(Path(name).stem, ())) for table in EnumTables.tables(source)]
             problems += [f"{name} {problem}." for problem in EnumTables.hand_compares(text, tables)]
         assert problems == []
 

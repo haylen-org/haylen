@@ -13,6 +13,7 @@ class CallbackEntries:
     DEFINITION = re.compile(r"\b(\w+)::(\w+)\s*\(")
     NAMESPACE = re.compile(r"\bnamespace\s+([\w:]+)\s*\{")
     REFERENCE = re.compile(r"(?<=[=(,{])\s*(&?)\s*((?:\w+::)*)(\w+)\b(?!\s*(?:[(.\[<\w]|::|->))")
+    PARENTHESIS = re.compile(r"[()]")
     LAMBDA = re.compile(r"\[\]\s*\([^()]*\bvoid\s*\*")
     GUARD = re.compile(r"^(?:return\s+)?(?:haylen::)?(?:(?:platform::)?BoundaryGuard::run(?:Realtime)?\(__func__,|(?:core::)?ContractGuard::(?:run|call)\()")
     C_SIGNATURE = re.compile(
@@ -88,13 +89,12 @@ class CallbackEntries:
             for reference in CallbackEntries.REFERENCE.finditer(text):
                 qualifier = reference.group(2).rstrip(":")
                 function = reference.group(3)
-                if not qualifier and re.search(rf"[\w>&*]\s+{function}\s*[={{]", text):
-                    continue
                 namespace = self.namespace_at(name, reference.start())
                 owners = [self.resolve(qualifier, namespace)] if qualifier else [self.resolve(Path(name).stem, namespace), *self.owners[name]]
                 owner = next((candidate for candidate in owners if function in self.statics.get(candidate, set())), None)
-                if owner is not None:
-                    found.setdefault(f"{owner}::{function}", []).append(name)
+                if owner is None or (not qualifier and re.search(rf"[\w>&*]\s+{function}\s*[={{]", text)):
+                    continue
+                found.setdefault(f"{owner}::{function}", []).append(name)
         return found
 
     def c_callbacks(self) -> dict[str, list[str]]:
@@ -127,13 +127,10 @@ class CallbackEntries:
     def closing(text: str, parenthesis: int) -> int | None:
         """The position of the parenthesis that closes the one at the position."""
         depth = 0
-        for position in range(parenthesis, len(text)):
-            if text[position] == "(":
-                depth += 1
-            elif text[position] == ")":
-                depth -= 1
-                if depth == 0:
-                    return position
+        for bracket in CallbackEntries.PARENTHESIS.finditer(text, parenthesis):
+            depth += 1 if bracket.group() == "(" else -1
+            if depth == 0:
+                return bracket.start()
         return None
 
     @staticmethod

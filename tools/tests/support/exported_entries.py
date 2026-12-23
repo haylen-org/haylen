@@ -10,6 +10,7 @@ class ExportedEntries:
     LINKAGE = re.compile(r'\bextern\s*"C"\s*')
     NAME = re.compile(r"(\w+)\s*\((?:[^()]|\([^()]*\))*\)\s*(?:noexcept\s*)?$")
     GUARD = re.compile(r"^(?:return\s+)?haylen::platform::BoundaryGuard::run\(__func__,\s*(?:[^,\[\]]+,\s*)?\[&?\]\s*(?:\(\)\s*->\s*[\w:<>*]+\s*)?\{(?P<body>.*)\}\);$", re.DOTALL)
+    SEPARATOR = re.compile(r"[;{]")
     CONTROL = re.compile(r"^(?:if|for|while|do|switch|try|const|constexpr|static|auto|using|throw)\b")
     OPENERS: ClassVar[dict[str, str]] = {"(": ")", "{": "}", "[": "]"}
 
@@ -34,18 +35,13 @@ class ExportedEntries:
     def scan(code: str, once: bool = False) -> list[tuple[str, str]]:
         """The functions that a stretch of code defines at its own level, or only the first declaration of it with `once`."""
         found = []
-        head = ""
         index = 0
-        while index < len(code):
-            character = code[index]
-            if character == ";":
+        while (mark := ExportedEntries.SEPARATOR.search(code, index)) is not None:
+            head = code[index : mark.start()]
+            index = mark.start()
+            if mark.group() == ";":
                 if once:
                     break
-                head = ""
-                index += 1
-                continue
-            if character != "{":
-                head += character
                 index += 1
                 continue
 
@@ -55,7 +51,6 @@ class ExportedEntries:
                 found.append((name.group(1), code[index + 1 : end]))
             if once:
                 break
-            head = ""
             index = end + 1
         return found
 

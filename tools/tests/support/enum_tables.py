@@ -4,6 +4,7 @@ import re
 class EnumTables:
     """Reads the tables of the names of enums in a C++ source: the `core::EnumNames` specializations with their names, the classes that derive `core::EnumTable` for a file format of others, and the tables of names that live anywhere else."""
 
+    BRACE = re.compile(r"[{}]")
     # A specialization of the names of one enum, with the body that holds its names.
     SPECIALIZATION = re.compile(r"template <> struct EnumNames<([^\n]+?)> : EnumTable<[^\n]+?> \{(.*?)\n[ \t]*\};", re.S)
     # Any specialization of the names of an enum, whatever its shape.
@@ -24,13 +25,10 @@ class EnumTables:
     @staticmethod
     def body_end(text: str, opening: int) -> int:
         depth = 0
-        for index in range(opening, len(text)):
-            if text[index] == "{":
-                depth += 1
-            elif text[index] == "}":
-                depth -= 1
-                if depth == 0:
-                    return index
+        for brace in EnumTables.BRACE.finditer(text, opening):
+            depth += 1 if brace.group() == "{" else -1
+            if depth == 0:
+                return brace.start()
         return len(text)
 
     @staticmethod
@@ -100,6 +98,8 @@ class EnumTables:
     @staticmethod
     def hand_compares(text: str, tables: list[tuple[str, set[str]]]) -> list[str]:
         """The expressions that a source compares by hand with two names or more of one table, which the lookup of that table reads instead."""
+        if not tables:
+            return []
         words: dict[str, set[str]] = {}
         for match in EnumTables.COMPARE.finditer(text):
             words.setdefault(match.group(1), set()).add(match.group(2))

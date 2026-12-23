@@ -8,6 +8,8 @@ class ScriptScope:
     """Reads the statements that a JavaScript source makes at its top level and names the ones that the code rules forbid there. A script holds classes, its imports and the one entry that the platform dictates, which forwards to a class: a call of a method of a class, such as `HaylenRuntime.install(Module)`, the `self.onmessage` of a worker, the `registerProcessor` of an audio worklet, or the global `Module` that Emscripten reads. The web module of a plugin exports the class of the plugin with `export default class`."""
 
     WHITESPACE = re.compile(r"\s+")
+    # The characters that open and close a block and end a statement.
+    MARK = re.compile(r"[()\[\]{};]")
     # A slash starts a regular expression literal after these characters, and a division anywhere else.
     REGEX_STARTS = frozenset("(,=:[!&|?{};+-*%<>~^")
     DECLARATION = re.compile(r"^(?:export (?:default )?)?class [A-Z]\w*\b")
@@ -76,20 +78,17 @@ class ScriptScope:
     def statements(code: str) -> list[str]:
         """The statements of the top level, each with its whitespace collapsed, where a statement ends with a semicolon or with the brace that closes a declaration at the top level."""
         statements = []
-        current = []
-        depth = 0
-        for character in code:
-            current.append(character)
-            if character in "([{":
-                depth += 1
-            elif character in ")]}":
-                depth -= 1
-            text = "".join(current).strip()
-            block_ends = character == "}" and depth == 0 and ScriptScope.BLOCK.match(text)
-            if depth == 0 and (character == ";" or block_ends):
+        start = depth = 0
+        for match in ScriptScope.MARK.finditer(code):
+            mark = match.group()
+            depth += (mark in "([{") - (mark in ")]}")
+            if depth != 0 or mark not in ";}":
+                continue
+            text = code[start : match.end()].strip()
+            if mark == ";" or ScriptScope.BLOCK.match(text):
                 statements.append(ScriptScope.WHITESPACE.sub(" ", text.rstrip(";")).strip())
-                current = []
-        rest = "".join(current).strip()
+                start = match.end()
+        rest = code[start:].strip()
         if rest:
             statements.append(ScriptScope.WHITESPACE.sub(" ", rest))
         return statements

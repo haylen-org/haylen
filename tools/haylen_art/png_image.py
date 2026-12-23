@@ -4,12 +4,14 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import ClassVar
 
+import numpy
+
 from haylen.core.errors.damaged_file_error import DamagedFileError
 
 
 @dataclass
 class Image:
-    """An 8-bit RGBA image that reads 8-bit RGBA, RGB and palette PNG files and writes 8-bit RGBA ones with the Python standard library alone, for the tools that draw and check the art of the samples."""
+    """An 8-bit RGBA image that reads 8-bit RGBA, RGB and palette PNG files and writes 8-bit RGBA ones, for the tools that draw and check the art of the samples."""
 
     SIGNATURE = b"\x89PNG\r\n\x1a\n"
     # The bytes of one pixel of each color type that the reader takes: RGB, palette and RGBA.
@@ -74,12 +76,10 @@ class Image:
         return runs
 
     @staticmethod
-    def paeth(left: int, up: int, corner: int) -> int:
-        estimate = left + up - corner
-        distances = (abs(estimate - left), abs(estimate - up), abs(estimate - corner))
-        if distances[0] <= distances[1] and distances[0] <= distances[2]:
-            return left
-        return up if distances[1] <= distances[2] else corner
+    def paeth(left: numpy.ndarray, up: numpy.ndarray, corner: numpy.ndarray) -> numpy.ndarray:
+        """Returns for each byte the neighbor nearest to `left + up - corner`, the prediction of the Paeth filter of PNG."""
+        from_left, from_up, from_corner = numpy.abs(up - corner), numpy.abs(left - corner), numpy.abs(left + up - 2 * corner)
+        return numpy.where((from_left <= from_up) & (from_left <= from_corner), left, numpy.where(from_up <= from_corner, up, corner))
 
     @staticmethod
     def origin(path: Path | bytes) -> str:
@@ -114,61 +114,54 @@ class Image:
             elif kind == b"IEND":
                 break
 
-        raw = zlib.decompress(bytes(compressed))
-        step = Image.BYTES_PER_PIXEL[color]
-        stride = width * step
-        unfiltered = bytearray(height * stride)
-        previous = bytearray(stride)
-        for row in range(height):
-            start = row * (stride + 1)
-            kind = raw[start]
-            line = bytearray(raw[start + 1 : start + 1 + stride])
-            for index in range(stride):
-                left = line[index - step] if index >= step else 0
-                up = previous[index]
-                corner = previous[index - step] if index >= step else 0
-                if kind == 1:
-                    line[index] = (line[index] + left) & 0xFF
-                elif kind == 2:
-                    line[index] = (line[index] + up) & 0xFF
-                elif kind == 3:
-                    line[index] = (line[index] + ((left + up) >> 1)) & 0xFF
-                elif kind == 4:
-                    line[index] = (line[index] + Image.paeth(left, up, corner)) & 0xFF
-            unfiltered[row * stride : (row + 1) * stride] = line
-            previous = line
-        return Image(width, height, Image.rgba(unfiltered, color, palette, transparency))
+        unfiltered = Image.unfiltered(zlib.decompress(bytes(compressed)), width, height, Image.BYTES_PER_PIXEL[color])
+        return Image(width, height, bytearray(Image.rgba(unfiltered, color, palette, transparency).tobytes()))
 
     @staticmethod
-    def rgba(unfiltered: bytearray, color: int, palette: bytes, transparency: bytes) -> bytearray:
+    def unfiltered(raw: bytes, width: int, height: int, step: int) -> numpy.ndarray:
+        """Undoes the filter of every row of a PNG image and returns its rows of pixels.
+
+        A pixel needs only the ones on its left, above it and above on its left, so every pixel of one diagonal is found at once from the two diagonals before it. The diagonals are the rows of a table with an empty column and two empty rows before the pixels, which stand for the pixels outside the image.
+        """
+        rows = numpy.frombuffer(raw, numpy.uint8, count=height * (width * step + 1)).reshape(height, width * step + 1)
+        lines = numpy.arange(height)[:, None]
+        places = lines + numpy.arange(width)
+        diagonals = numpy.zeros((width + height + 1, height + 1, step), numpy.int16)
+        diagonals[places + 2, lines + 1] = rows[:, 1:].reshape(height, width, step)
+        kinds = rows[:, :1]
+        before, above, average, nearest = (kinds == kind for kind in (1, 2, 3, 4))
+
+        for index in range(width + height - 1):
+            first, end = max(0, index - width + 1), min(height, index + 1)
+            span = slice(first, end)
+            left, up, corner = diagonals[index + 1, first + 1 : end + 1], diagonals[index + 1, span], diagonals[index, span]
+            predicted = left * before[span] + up * above[span] + ((left + up) >> 1) * average[span] + Image.paeth(left, up, corner) * nearest[span]
+            diagonals[index + 2, first + 1 : end + 1] = (diagonals[index + 2, first + 1 : end + 1] + predicted) & 0xFF
+        return diagonals[places + 2, lines + 1].astype(numpy.uint8)
+
+    @staticmethod
+    def rgba(unfiltered: numpy.ndarray, color: int, palette: bytes, transparency: bytes) -> numpy.ndarray:
         """Expands unfiltered RGB or palette pixels to RGBA, where the transparency chunk gives the alpha of the palette entries it lists."""
         if color == 6:
             return unfiltered
-        pixels = bytearray(len(unfiltered) // Image.BYTES_PER_PIXEL[color] * 4)
         if color == 2:
-            for index in range(len(unfiltered) // 3):
-                pixels[index * 4 : index * 4 + 4] = unfiltered[index * 3 : index * 3 + 3] + b"\xff"
-            return pixels
-        entries = [palette[index * 3 : index * 3 + 3] + bytes((transparency[index] if index < len(transparency) else 255,)) for index in range(len(palette) // 3)]
-        for index, entry in enumerate(unfiltered):
-            pixels[index * 4 : index * 4 + 4] = entries[entry]
-        return pixels
+            return numpy.pad(unfiltered, ((0, 0), (0, 0), (0, 1)), constant_values=255)
+        entries = numpy.full((len(palette) // 3, 4), 255, numpy.uint8)
+        entries[:, :3] = numpy.frombuffer(palette, numpy.uint8).reshape(-1, 3)
+        entries[: len(transparency), 3] = numpy.frombuffer(transparency, numpy.uint8)[: len(entries)]
+        return entries[unfiltered[:, :, 0]]
 
     @staticmethod
-    def filtered(line: bytes, previous: bytes) -> bytes:
-        """Returns the row with the filter that leaves the smallest sum of its bytes as signed values, which is the row that compresses best, after the byte of that filter."""
-        left = bytes(4) + line[:-4]
-        corner = bytes(4) + previous[:-4]
-        candidates = [
-            bytes(line),
-            bytes((value - before) & 0xFF for value, before in zip(line, left, strict=True)),
-            bytes((value - above) & 0xFF for value, above in zip(line, previous, strict=True)),
-            bytes((value - ((before + above) >> 1)) & 0xFF for value, before, above in zip(line, left, previous, strict=True)),
-            bytes((value - Image.paeth(before, above, diagonal)) & 0xFF for value, before, above, diagonal in zip(line, left, previous, corner, strict=True)),
-        ]
-        costs = [sum(value if value < 128 else 256 - value for value in candidate) for candidate in candidates]
-        kind = costs.index(min(costs))
-        return bytes((kind,)) + candidates[kind]
+    def filtered(rows: numpy.ndarray) -> numpy.ndarray:
+        """Returns every row of RGBA bytes with the filter that leaves the smallest sum of its bytes as signed values, which is the row that compresses best, after the byte of that filter."""
+        height, stride = rows.shape
+        padded = numpy.zeros((height + 1, stride + 4), numpy.int16)
+        padded[1:, 4:] = rows
+        line, left, up, corner = padded[1:, 4:], padded[1:, :-4], padded[:-1, 4:], padded[:-1, :-4]
+        predictions = (numpy.zeros_like(line), left, up, (left + up) >> 1, Image.paeth(left, up, corner))
+        candidates = numpy.stack([(line - predicted).astype(numpy.uint8) for predicted in predictions])
+        kinds = numpy.minimum(candidates, 256 - candidates.astype(numpy.int16)).sum(axis=2).argmin(axis=0)
+        return numpy.column_stack((kinds.astype(numpy.uint8), candidates[kinds, numpy.arange(height)]))
 
     @staticmethod
     def chunk(kind: bytes, payload: bytes) -> bytes:
@@ -176,9 +169,7 @@ class Image:
 
     def encode(self, level: int = 9) -> bytes:
         """Returns the image as a PNG file, whose data the compression level of zlib packs. Level 0 stores the data without compressing it, which gives the same bytes with every build of zlib."""
-        stride = self.width * 4
-        rows = [bytes(self.pixels[row * stride : (row + 1) * stride]) for row in range(self.height)]
-        raw = b"".join(Image.filtered(line, rows[index - 1] if index else bytes(stride)) for index, line in enumerate(rows))
+        raw = Image.filtered(numpy.frombuffer(bytes(self.pixels), numpy.uint8).reshape(self.height, self.width * 4)).tobytes()
         header = struct.pack(">IIBBBBB", self.width, self.height, 8, 6, 0, 0, 0)
         return Image.SIGNATURE + Image.chunk(b"IHDR", header) + Image.chunk(b"IDAT", zlib.compress(raw, level)) + Image.chunk(b"IEND", b"")
 

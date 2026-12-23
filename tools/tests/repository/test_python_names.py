@@ -1,4 +1,5 @@
 import ast
+import functools
 from pathlib import Path
 
 from haylen.core.repository import Repository
@@ -35,6 +36,12 @@ class PythonNamesTest:
         return found
 
     @staticmethod
+    @functools.cache
+    def defined(source: Path) -> dict[str, ast.stmt]:
+        """Returns the names that a module defines, which many files import."""
+        return PythonNamesTest.names(ast.parse(source.read_text(encoding="utf-8")).body)
+
+    @staticmethod
     def problems(name: str) -> list[str]:
         """Returns the names that a Python file takes from the repository and that do not exist there."""
         script = Repository.ROOT / name
@@ -47,7 +54,7 @@ class PythonNamesTest:
                 source = PythonNamesTest.module(script, node.module)
                 if source is None:
                     continue
-                defined = PythonNamesTest.names(ast.parse(source.read_text(encoding="utf-8")).body)
+                defined = PythonNamesTest.defined(source)
                 for alias in node.names:
                     if alias.name not in defined:
                         found.append(f"{name}:{node.lineno} imports {alias.name} from {node.module}, which does not define it")
@@ -57,7 +64,7 @@ class PythonNamesTest:
                 for alias in node.names:
                     source = PythonNamesTest.module(script, alias.name)
                     if source is not None and alias.asname is None and "." not in alias.name:
-                        modules[alias.name] = PythonNamesTest.names(ast.parse(source.read_text(encoding="utf-8")).body)
+                        modules[alias.name] = PythonNamesTest.defined(source)
         owners = {**modules, **classes}
         for node in ast.walk(tree):
             if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and node.value.id in owners and node.attr not in owners[node.value.id]:

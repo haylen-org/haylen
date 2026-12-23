@@ -110,6 +110,9 @@ class WritingTest:
         words = base64.b64decode(
             "a2VubmV5CnJ1YmJlcmR1Y2sKcmFuZG9tbWluZApvcGVuZ2FtZWFydAphc2Vwcml0ZQp0ZXh0dXJlcGFja2VyCnBpeGVsbWF0b3IKZ2FtZXN5bnRoCnNvdW5kYm9vdGgKZmwgc3R1ZGlvCmxvZ2ljIGV4cHJlc3MKYWRtb2IKZmlyZWJhc2UKYnVubnltYXJrCmdvZG90CnVucmVhbCBlbmdpbmUKY29jb3MyZApkZWZvbGQKZ2FtZW1ha2VyCnBoYXNlcgpwaXhpanMKZ29vZ2xlIHNpZ24KZ29vZ2xlIGlkZW50aXR5CmVwaWMgb25saW5l"
         ).split(b"\n")
-        names = re.compile(b"|".join(re.escape(word) for word in words), re.IGNORECASE)
-        found = [name for name in TrackedFiles.names() if names.search((Repository.ROOT / name).read_bytes())]
+        found = []
+        for name in TrackedFiles.names():
+            lowered = (Repository.ROOT / name).read_bytes().lower()
+            if any(word in lowered for word in words):
+                found.append(name)
         assert found == []

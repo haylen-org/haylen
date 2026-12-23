@@ -8,6 +8,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import numpy
+
 from haylen.core.repository import Repository
 from haylen_art.png_image import Image
 
@@ -24,29 +26,19 @@ class ImageEdges:
     @staticmethod
     def leftovers(image: Image) -> list[int]:
         """Returns the pixels that are partly transparent and still close to the magenta of the background."""
-        found = []
-        for index in range(image.width * image.height):
-            alpha = image.pixels[index * 4 + 3]
-            distance = sum((image.pixels[index * 4 + channel] - ImageEdges.KEY[channel]) ** 2 for channel in range(3))
-            if 0 < alpha < 200 and distance < ImageEdges.KEY_DISTANCE**2:
-                found.append(index)
-        return found
+        pixels = numpy.frombuffer(bytes(image.pixels), numpy.uint8).reshape(-1, 4).astype(numpy.int32)
+        alphas = pixels[:, 3]
+        distances = ((pixels[:, :3] - ImageEdges.KEY) ** 2).sum(axis=1)
+        return numpy.flatnonzero((alphas > 0) & (alphas < 200) & (distances < ImageEdges.KEY_DISTANCE**2)).tolist()
 
     @staticmethod
     def jagged(image: Image) -> float:
         """Returns the share of the opaque outline pixels that are steps, which touch transparency both sideways and up or down."""
-        width, alphas = image.width, image.pixels[3::4]
-        outline = steps = 0
-        for y in range(1, image.height - 1):
-            for x in range(1, width - 1):
-                index = y * width + x
-                if alphas[index] != 255:
-                    continue
-                sideways = alphas[index - 1] == 0 or alphas[index + 1] == 0
-                upright = alphas[index - width] == 0 or alphas[index + width] == 0
-                if sideways or upright:
-                    outline += 1
-                    steps += sideways and upright
+        alphas = numpy.frombuffer(bytes(image.pixels[3::4]), numpy.uint8).reshape(image.height, image.width)
+        opaque, clear = alphas[1:-1, 1:-1] == 255, alphas == 0
+        sideways = opaque & (clear[1:-1, :-2] | clear[1:-1, 2:])
+        upright = opaque & (clear[:-2, 1:-1] | clear[2:, 1:-1])
+        outline, steps = int((sideways | upright).sum()), int((sideways & upright).sum())
         return steps / outline if outline > 40 else 0.0
 
     @staticmethod

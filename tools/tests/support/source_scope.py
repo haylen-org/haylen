@@ -20,7 +20,6 @@ class SourceScope:
         r"^(?:@[\w.]+(?:\([^)]*\))?\s+)*(?:(?:public|private|protected|abstract|final|static|sealed|non-sealed|strictfp)\s+)*(class|interface|enum|record|@interface)\s+(\w+)"
     )
     SPECIALIZATION = re.compile(r"^template\s*<\s*>")
-    STATEMENT_END = re.compile(r"[;{}]")
     BRACKETS: ClassVar[dict[str, int]] = {"(": 1, "{": 1, ")": -1, "}": -1}
     LUA_TOKEN = re.compile(r"""(?P<comment>--\[(?P<level>=*)\[[\s\S]*?\](?P=level)\]|--[^\n]*)|\[(?P<long>=*)\[[\s\S]*?\](?P=long)\]|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'""")
     LUA_LOCAL_FUNCTION = re.compile(r"^local\s+function\s+([\w.]+)|^local\s+([\w]+)\s*=\s*function\b|^function\s+([A-Za-z_]\w*)\s*\(")
@@ -50,7 +49,7 @@ class SourceScope:
         found = []
         scopes: list[bool] = []
         start = 0
-        while (mark := SourceScope.STATEMENT_END.search(code, start)) is not None:
+        while (mark := NamespaceScope.MARK.search(code, start)) is not None:
             index = mark.start()
             if code[index] != "{":
                 if code[index] == "}":

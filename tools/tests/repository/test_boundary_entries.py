@@ -1,4 +1,5 @@
 import re
+from functools import cache
 from typing import ClassVar
 
 from tests.support.callback_entries import CallbackEntries
@@ -31,6 +32,12 @@ class BoundaryEntriesTest:
         """The sources of the engine and of its Lua layer, without the tests, whose fuzzers and native test library stand for code outside the engine."""
         return {name: text for name, text in EngineSources.read().items() if name.startswith(("engine/src/", "engine/lua/src/"))}
 
+    @staticmethod
+    @cache
+    def callbacks() -> CallbackEntries:
+        """The scan of the callbacks of the engine, which its tests share."""
+        return CallbackEntries({name: text for name, text in EngineSources.read().items() if name.startswith(("engine/src/", "engine/include/"))})
+
     def test_every_entry_of_the_engine_forwards_through_the_guard(self):
         problems = []
         for name, text in BoundaryEntriesTest.sources().items():
@@ -38,12 +45,10 @@ class BoundaryEntriesTest:
         assert problems == []
 
     def test_every_callback_of_c_runs_through_the_guard(self):
-        sources = {name: text for name, text in EngineSources.read().items() if name.startswith(("engine/src/", "engine/include/"))}
-        assert CallbackEntries(sources).problems(BoundaryEntriesTest.OUTSIDE) == []
+        assert BoundaryEntriesTest.callbacks().problems(BoundaryEntriesTest.OUTSIDE) == []
 
     def test_the_callbacks_of_c_are_found(self):
-        sources = {name: text for name, text in EngineSources.read().items() if name.startswith(("engine/src/", "engine/include/"))}
-        found = {CallbackEntries.display(callback) for callback in CallbackEntries(sources).c_callbacks()}
+        found = {CallbackEntries.display(callback) for callback in BoundaryEntriesTest.callbacks().c_callbacks()}
         assert {"Device::onData", "Runtime::onIterate", "Desktop::windowProcedure", "Network::changed", "ContactFilter2D::preSolve", *BoundaryEntriesTest.OUTSIDE} <= found
 
     def test_the_callback_scan_finds_what_the_rule_forbids(self):

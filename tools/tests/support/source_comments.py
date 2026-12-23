@@ -12,6 +12,8 @@ class SourceComments:
     MARKUP = (".html", ".xml", ".plist", ".storyboard", ".xcprivacy", ".svg", ".manifest")
     # The prefix of a raw string of C++, such as `R"(` or `u8R"json(`, which no other identifier ends with.
     RAW_PREFIX = re.compile(r"(?<![\w])(?:u8|[uUL])?R$")
+    # What opens a comment or a literal of the C family.
+    OPENING = re.compile(r"//|/\*|[\"'`]")
 
     @dataclass(frozen=True)
     class Comment:
@@ -64,41 +66,26 @@ class SourceComments:
         found = []
         index = 0
         line = 1
-        line_start = 0
-        length = len(text)
-        while index < length:
-            character = text[index]
-            following = text[index + 1] if index + 1 < length else ""
-            if character == "\n":
-                line += 1
-                line_start = index + 1
-                index += 1
-                continue
-            alone = not text[line_start:index].strip()
-            if character == "/" and following == "/" and not css:
-                end = text.find("\n", index)
-                end = length if end < 0 else end
-                found.append(SourceComments.Comment(line, text[index + 2 : end], alone, False))
-                index = end
-                continue
-            if character == "/" and following == "*":
-                end = text.find("*/", index + 2)
-                end = length if end < 0 else end
-                body = text[index + 2 : end]
-                found.append(SourceComments.Comment(line, body, alone, True))
-                line += body.count("\n")
-                if "\n" in body:
-                    line_start = index + 2 + body.rfind("\n") + 1
+        counted = 0
+        while opening := SourceComments.OPENING.search(text, index):
+            start = opening.start()
+            line += text.count("\n", counted, start)
+            counted = start
+            token = opening.group()
+            alone = not text[text.rfind("\n", 0, start) + 1 : start].strip()
+            if token == "//" and css:
+                index = start + 1
+            elif token == "//":
+                end = text.find("\n", start)
+                index = len(text) if end < 0 else end
+                found.append(SourceComments.Comment(line, text[start + 2 : index], alone, False))
+            elif token == "/*":
+                end = text.find("*/", start + 2)
+                end = len(text) if end < 0 else end
+                found.append(SourceComments.Comment(line, text[start + 2 : end], alone, True))
                 index = end + 2
-                continue
-            if character in "\"'`":
-                end = SourceComments.literal_end(text, index)
-                line += text.count("\n", index, end)
-                if "\n" in text[index:end]:
-                    line_start = text.rfind("\n", index, end) + 1
-                index = end
-                continue
-            index += 1
+            else:
+                index = SourceComments.literal_end(text, start)
         return found
 
     @staticmethod

@@ -1,4 +1,5 @@
 import re
+from functools import cache
 
 
 class NamespaceScope:
@@ -7,6 +8,9 @@ class NamespaceScope:
     TOKEN = re.compile(
         r"""(?P<raw>(?:u8|[uUL])?R"(?P<delimiter>[^(\s"]*)\([\s\S]*?\)(?P=delimiter)")|(?P<line>//[^\n]*)|(?P<block>/\*[\s\S]*?(?:\*/|\Z))|(?P<string>"(?:\\[\s\S]|[^"\\])*")|(?P<number>\b\d[\w']*)|(?P<character>'(?:\\.|[^'\\])*')"""
     )
+    BRACE = re.compile(r"[{}]")
+    VISIBLE = re.compile(r"\S")
+    MARK = re.compile(r"[;{}]")
     DIRECTIVE = re.compile(r"^\s*#\s*(\w*)")
     OBJECTIVE_C_SECTION = re.compile(r"@(?:interface|implementation|protocol)\s+\w[^;{\n]*|@end\b")
     ATTRIBUTE = re.compile(r"\[\[.*?\]\]|\b__attribute__\s*\(\(.*?\)\)|\b__declspec\s*\([^)]*\)|\balignas\s*\([^)]*\)", re.DOTALL)
@@ -29,6 +33,7 @@ class NamespaceScope:
     BLOCK_ENDS_STATEMENT = re.compile(r"[\w~@\[}]")
 
     @staticmethod
+    @cache
     def stripped(text: str) -> str:
         """The code of a source without its comments, the contents of its literals and its preprocessor lines, with each Objective-C section opened and closed as a statement, so only the code that declares remains."""
         code = NamespaceScope.TOKEN.sub(NamespaceScope.token_code, text)
@@ -81,13 +86,10 @@ class NamespaceScope:
     @staticmethod
     def matching_brace(code: str, index: int) -> int:
         depth = 0
-        for position in range(index, len(code)):
-            if code[position] == "{":
-                depth += 1
-            elif code[position] == "}":
-                depth -= 1
-                if depth == 0:
-                    return position
+        for brace in NamespaceScope.BRACE.finditer(code, index):
+            depth += 1 if brace.group() == "{" else -1
+            if depth == 0:
+                return brace.start()
         raise ValueError("A brace of the source has no closing brace.")
 
     @staticmethod
@@ -97,8 +99,10 @@ class NamespaceScope:
         scopes: list[bool] = []
         statement = ""
         index = 0
-        while index < len(code):
-            character = code[index]
+        while (mark := NamespaceScope.MARK.search(code, index)) is not None:
+            character = mark.group()
+            statement += code[index : mark.start()]
+            index = mark.start()
             if character == ";":
                 found.append((statement, any(scopes)))
                 statement = ""
@@ -107,10 +111,6 @@ class NamespaceScope:
             if character == "}":
                 scopes.pop()
                 statement = ""
-                index += 1
-                continue
-            if character != "{":
-                statement += character
                 index += 1
                 continue
 
@@ -129,8 +129,8 @@ class NamespaceScope:
             opens_requirements = NamespaceScope.REQUIRES_EXPRESSION.search(statement)
             statement += "{}"
             index = end + 1
-            following = code[index:].lstrip()
-            if not opens_requirements and (not following or NamespaceScope.BLOCK_ENDS_STATEMENT.match(following[0])):
+            following = NamespaceScope.VISIBLE.search(code, index)
+            if not opens_requirements and (not following or NamespaceScope.BLOCK_ENDS_STATEMENT.match(following.group())):
                 found.append((statement, any(scopes)))
                 statement = ""
         return found
