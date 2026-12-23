@@ -5,17 +5,22 @@
 
 namespace haylen::graphics3d {
 
-LodGroupComponent3D::LodGroupComponent3D(core::TypeRegistry& types) : ComponentType(types.add<Settings>()), pools(std::make_shared<Pools>()) {}
+LodGroupComponent3D::LodGroupComponent3D(core::TypeRegistry& types) : ComponentType(types.add<Entry>()), pools(std::make_shared<Pools>()) {}
 
-void LodGroupComponent3D::Settings::describe(core::TypeBuilder<Settings>& type) {
+std::uint32_t LodGroupComponent3D::Entry::getLodLevel() const {
+    return world != nullptr && world->containsLodGroup(group) ? world->getLodGroupLevel(group) : options.minLodLevel;
+}
+
+void LodGroupComponent3D::Entry::describe(core::TypeBuilder<Entry>& type) {
     using Group = LodGroups3D::Options;
     const core::TypeDescriptor::Flags saved{.serialize = true, .inspect = true};
     type.name("LodGroupComponent3D");
     type.defaults();
-    type.nested<&Settings::group, &Group::screenSizes>("screenSizes", {.flags = saved});
-    type.nested<&Settings::group, &Group::lodBias>("lodBias", {.flags = saved});
-    type.nested<&Settings::group, &Group::minLodLevel>("minLodLevel", {.flags = saved});
-    type.nested<&Settings::group, &Group::lodGroupLevel>("lodGroupLevel", {.flags = saved});
+    type.nested<&Entry::options, &Group::screenSizes>("screenSizes", {.flags = saved});
+    type.nested<&Entry::options, &Group::lodBias>("lodBias", {.flags = saved});
+    type.nested<&Entry::options, &Group::minLodLevel>("minLodLevel", {.flags = saved});
+    type.nested<&Entry::options, &Group::lodGroupLevel>("lodGroupLevel", {.flags = saved});
+    type.property<&Entry::getLodLevel>("lodLevel", {.flags = {.inspect = true}});
 }
 
 LodGroupComponent3D::Pool* LodGroupComponent3D::find(const nodes3d::NodeTree3D& tree) const noexcept {
@@ -63,11 +68,11 @@ void LodGroupComponent3D::Pool::remove(std::size_t index) {
 void LodGroupComponent3D::Pool::apply(std::size_t index) {
     const Entry& entry = entries[index];
     if (!attached || !attached->containsLodGroup(entry.group)) {
-        LodGroups3D::checkOptions(entry.settings.group);
+        LodGroups3D::checkOptions(entry.options);
         return;
     }
 
-    LodGroups3D::Options options = entry.settings.group;
+    LodGroups3D::Options options = entry.options;
     options.lodGroup = attached->getLodGroup(entry.group).lodGroup;
     options.lodGroupLevel = options.lodGroup.isValid() ? options.lodGroupLevel : 0;
     attached->setLodGroup(entry.group, options);
@@ -109,17 +114,18 @@ bool LodGroupComponent3D::Pool::sync(const std::shared_ptr<RenderWorld3D>& world
 // Every group leaves the one around it first, so groups that trade places never lie inside each other on the way.
 void LodGroupComponent3D::Pool::build() {
     for (Entry& entry : entries) {
-        LodGroups3D::Options alone = entry.settings.group;
+        LodGroups3D::Options alone = entry.options;
         alone.lodGroupLevel = 0;
         if (entry.group.isValid()) {
             attached->setLodGroup(entry.group, alone);
         } else {
             entry.group = attached->addLodGroup(alone);
+            entry.world = attached.get();
         }
     }
 
     for (const Entry& entry : entries) {
-        LodGroups3D::Options options = entry.settings.group;
+        LodGroups3D::Options options = entry.options;
         options.lodGroup = find(entry.node.getParent());
         if (options.lodGroup.isValid()) {
             attached->setLodGroup(entry.group, options);
@@ -145,6 +151,7 @@ void LodGroupComponent3D::Pool::releaseAll() {
         }
 
         entry.group = {};
+        entry.world = nullptr;
     }
 }
 

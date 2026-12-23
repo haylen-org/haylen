@@ -660,6 +660,7 @@ The properties of the `lodGroup3d` component, which `node:addComponent('lodGroup
 | `lodBias` | number | `1` | The factor of the share of the view that the group covers. |
 | `minLodLevel` | integer | `0` | The finest level that the group shows. |
 | `lodGroupLevel` | integer | `0` | The level of the group above it that shows this one, which means nothing without one. |
+| `lodLevel` | integer, read-only | `0` | The level that the views drew last, which is never below `minLodLevel`. |
 
 ### The sprite component
 

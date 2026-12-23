@@ -24,18 +24,17 @@ namespace haylen::graphics3d {
 // The `lodGroup3d` component type of 3D nodes: a group of levels of detail of the render world of the tree, whose members are the meshes at its node and below it, each at the `lodGroupLevel` of its own component. A component inside the subtree of another one is a member of that one. The type runs in no phase of the nodes: the meshes of the tree bring the groups up to date before they join them, and a tree at rest costs nothing.
 class LodGroupComponent3D final : public nodes::ComponentType {
   public:
-    // The options of the group, whose own group comes from the nodes above.
-    struct Settings {
-        LodGroups3D::Options group{};
-
-        static void describe(core::TypeBuilder<Settings>& type);
-    };
-
-    // One component: its node, its values and its group in the render world of its tree.
+    // One component: its node, the options of its group, whose own group comes from the nodes above, and its group in the render world of its tree, once the meshes of the tree brought the groups up to date.
     struct Entry {
         nodes3d::Node3D node{};
-        Settings settings{};
+        LodGroups3D::Options options{};
         LodGroup3D group{};
+        const RenderWorld3D* world = nullptr;
+
+        // The level that the views drew last, or the finest level that the options allow while the component has no group in a render world.
+        [[nodiscard]] std::uint32_t getLodLevel() const;
+
+        static void describe(core::TypeBuilder<Entry>& type);
     };
 
     class Pool;
@@ -58,10 +57,10 @@ class LodGroupComponent3D final : public nodes::ComponentType {
         void add(const nodes::Node& node) override;
         void remove(std::size_t index) override;
         [[nodiscard]] void* getValues(std::size_t index) noexcept override {
-            return &entries[index].settings;
+            return &entries[index];
         }
         [[nodiscard]] const void* getValues(std::size_t index) const noexcept override {
-            return &entries[index].settings;
+            return &entries[index];
         }
 
         // Hands the settings to the group of the component, with the errors of `RenderWorld3D::setLodGroup`, or checks them alone while the group waits for the next `sync`.
