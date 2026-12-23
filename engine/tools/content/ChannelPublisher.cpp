@@ -224,7 +224,12 @@ ChannelPublisher::Compaction ChannelPublisher::compact(const std::filesystem::pa
         }
 
         haylen::content::Digest next = descriptor->manifest;
-        for (std::uint64_t generation = 0; generation < keep && !next.isZero() && std::filesystem::exists(tree / haylen::content::PublicationLayout::getManifestPath(next)); ++generation) {
+        for (std::uint64_t generation = 0; generation < keep && !next.isZero(); ++generation) {
+            // An earlier compaction may have removed the generations before the current one, whose manifest the tree must hold, or the compaction would remove every pack of the channel.
+            if (generation > 0 && !std::filesystem::exists(tree / haylen::content::PublicationLayout::getManifestPath(next))) {
+                break;
+            }
+
             const haylen::content::Manifest manifest = readManifest(tree, next);
             keepManifest(manifest, haylen::content::PublicationLayout::getManifestPath(next), kept);
             next = manifest.getEnvelope().previousManifest;

@@ -196,6 +196,7 @@ TEST_F(ChannelPublisherTest, RefusesTreesWhosePointersAndManifestsDisagree) {
 
     ASSERT_TRUE(std::filesystem::remove(current));
     expectError(haylen::content::Error::Code::MissingManifest, "The tree has no manifest \"" + second.manifest.toHex() + "\", which a channel names.", [&] { static_cast<void>(publish("5")); });
+    expectError(haylen::content::Error::Code::MissingManifest, "The tree has no manifest \"" + second.manifest.toHex() + "\", which a channel names.", [&] { static_cast<void>(publisher.compact(tree.getPath(), 1)); });
 
     std::filesystem::rename(saved, current);
     EXPECT_EQ(publish("5").generation, 3U);
