@@ -50,7 +50,7 @@ class Renderer3DFixture : public ::testing::TestWithParam<gpu::Api> {
 
     [[nodiscard]] static math::Mat4 placedAt(math::Vec3 position, math::Quat rotation = math::Quat::identity(), float scale = 1.0F);
 
-    // Draws the world through the camera into the target in the frames of the count and in none after them, so the frames that wait for a read add no work to the GPU, and plays frames until the engine completed the last of them, since a device that compiles pipelines in the background shows a view only once they compiled.
+    // Draws the world through the camera into the target in the frames of the count, as `ViewCapture3D::draw` does.
     void drawFrames(int frames);
 
     // Reads the target as the view drew it in its frame of the count, from 1 for its first frame.

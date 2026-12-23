@@ -7,14 +7,12 @@
 #include <utility>
 
 #include "gpu/support/GpuFixture.hpp"
+#include "gpu/support/ViewCapture3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EnumNames.hpp"
 #include "haylen/core/LifetimeSource.hpp"
-#include "haylen/core/SceneManager.hpp"
-#include "haylen/graphics/FrameComposer.hpp"
-#include "support/DrawingScene.hpp"
 
 namespace haylen::test {
 
@@ -110,15 +108,7 @@ math::Mat4 Renderer3DFixture::placedAt(math::Vec3 position, math::Quat rotation,
 }
 
 void Renderer3DFixture::drawFrames(int frames) {
-    // clang-format off
-    const auto scene = std::make_shared<DrawingScene>([this](core::Engine& engine) {
-        engine.getFrameComposer().beginCapture(target);
-        engine.getService<graphics3d::Renderer3D>().render(world, camera);
-        engine.getFrameComposer().endCapture();
-    }, frames);
-    // clang-format on
-    fixture->engine().getService<core::SceneManager>().replace(scene);
-    EXPECT_TRUE(fixture->frameUntil([this, &scene] { return scene->hasDrawnItsFrames(fixture->engine()); })) << "The scene never drew its frames.";
+    ViewCapture3D::draw(*fixture, target, world, camera, frames);
 }
 
 graphics::Image Renderer3DFixture::readScene(int frame) {
@@ -127,25 +117,7 @@ graphics::Image Renderer3DFixture::readScene(int frame) {
 }
 
 graphics::Image Renderer3DFixture::readTarget(const graphics::RenderTarget& source) {
-    std::optional<graphics::Image> image;
-    std::string failure;
-    bool done = false;
-    // The read ends with this call, so a read that the wait gave up on never writes into it later.
-    const core::LifetimeSource reading;
-    // clang-format off
-    fixture->engine().getGraphics().readTarget(source, [&](std::optional<graphics::Image> read, const std::string& error) {
-        image = std::move(read);
-        failure = error;
-        done = true;
-    }, reading.getLifetime());
-    // clang-format on
-    EXPECT_TRUE(fixture->frameUntil([&done] { return done; })) << "The read of the render target never finished.";
-    if (!image) {
-        ADD_FAILURE() << failure;
-        return graphics::Image(1, 1, math::Color::transparent());
-    }
-
-    return std::move(*image);
+    return ViewCapture3D::read(*fixture, source);
 }
 
 graphics::Device::TargetLight Renderer3DFixture::readLight(int frame) {
