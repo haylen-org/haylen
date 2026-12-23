@@ -2,12 +2,14 @@
 
 #include <cstdint>
 #include <memory>
+#include <string>
 #include <string_view>
 #include <vector>
 
 #include "haylen/assets/AssetIds.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/FrameClock.hpp"
+#include "haylen/core/Json.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/LiveObjects.hpp"
 #include "haylen/core/Plugin.hpp"
@@ -15,6 +17,8 @@
 #include "haylen/nodes/ComponentTypes.hpp"
 #include "haylen/nodes/Dimension.hpp"
 #include "haylen/nodes/NodeTree.hpp"
+#include "haylen/nodes/PrefabContent.hpp"
+#include "haylen/nodes/PrefabKinds.hpp"
 #include "haylen/nodes/World.hpp"
 
 namespace haylen::nodes {
@@ -22,7 +26,7 @@ namespace haylen::nodes {
 class ComponentTypesService;
 class NodeObjects;
 
-// Holds the registry of the component types of the nodes of both dimensions, where built-in types and the types of plugins register, registers the `prefab` asset type for `.prefab` files, which are checked on a worker thread, the `listener2d` and `listener3d` component types, which place the listener of the mixer while one runs, and the `sound3d` component type, which plays a sound at a 3D node, and runs the trees of the worlds that it makes: their components in the fixed steps, before the scenes update and after them, by the process mode of each tree while their world is not paused, and then the update of each tree on the job system, so the world state of every node is current before anything draws. Plugins of every language add component types through `haylen.nodes.ComponentTypes`, whose components receive their nodes as objects of the registered types `Node2D` and `Node3D`.
+// Holds the registry of the component types of the nodes of both dimensions, where built-in types and the types of plugins register, registers the `prefab` asset type for `.prefab` files, which are checked on a worker thread and load the prefabs that they name first, the `listener2d` and `listener3d` component types, which place the listener of the mixer while one runs, and the `sound3d` component type, which plays a sound at a 3D node, and runs the trees of the worlds that it makes: their components in the fixed steps, before the scenes update and after them, by the process mode of each tree while their world is not paused, and then the update of each tree on the job system, so the world state of every node is current before anything draws. Plugins of every language add component types through `haylen.nodes.ComponentTypes`, whose components receive their nodes as objects of the registered types `Node2D` and `Node3D`.
 class NodesPlugin final : public core::Plugin {
   public:
     static constexpr std::string_view kService = "haylen.nodes.Nodes";
@@ -49,6 +53,14 @@ class NodesPlugin final : public core::Plugin {
     [[nodiscard]] ComponentTypes& getComponentTypes() noexcept {
         return types;
     }
+
+    // The kinds of assets that the key `prefab` of a description names, where a plugin adds the kind of an asset type that it builds nodes from.
+    [[nodiscard]] PrefabKinds& getPrefabKinds() noexcept {
+        return prefabKinds;
+    }
+
+    // Makes the content of an asset that builds its own nodes, such as a model, for its kind of prefab: the build runs once in a world of its own, and what its nodes save is what the instances change and compare with. The build makes the same nodes in the same order every time. Throws as the build does, and `std::invalid_argument` for nodes that nest deeper than `NodeSerializer::kMaxDepth` levels.
+    [[nodiscard]] std::shared_ptr<const PrefabContent> createContent(std::string path, core::Json options, Dimension dimension, PrefabContent::Build build);
 
     // Registers a type that leaves when its connection disconnects or its owner ends, which takes its components out of every tree, such as a type of Lua whose module reloads. Throws as `ComponentTypes::add` does.
     core::Connection addComponentType(std::shared_ptr<const ComponentType> type, core::Lifetime owner = {});
@@ -112,6 +124,9 @@ class NodesPlugin final : public core::Plugin {
 
     void removeComponentType(const ComponentType& type);
 
+    // Adds the asset type of the `.prefab` files and the kind of prefab that they are.
+    void addPrefabs(assets::Manager& manager);
+
     // Whether a component of a tree that runs moves by itself, so an app that redraws on change draws while an animator plays.
     [[nodiscard]] bool isMoving() const;
 
@@ -128,6 +143,7 @@ class NodesPlugin final : public core::Plugin {
     const core::FrameClock* clock = nullptr;
     const assets::AssetIds* assetIds = nullptr;
     ComponentTypes types;
+    PrefabKinds prefabKinds;
     std::vector<std::shared_ptr<OwnedType>> ownedTypes;
 
     // The types that run a phase, taken before any of them finishes it, so a type that a script adds or removes then changes nothing of the phase.

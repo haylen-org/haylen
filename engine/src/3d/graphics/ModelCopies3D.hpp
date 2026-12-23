@@ -38,6 +38,9 @@ class ModelCopies3D final {
         return types;
     }
 
+    // Returns the place of the scene of a model by its name. Throws `std::invalid_argument` for a name that no scene of the model has.
+    [[nodiscard]] static std::size_t requireScene(const Model3D& model, std::string_view name);
+
     // Places a copy of the scene at a place among those of the model, or of the scene that its file shows, as `ModelInstancer3D::instantiate` does, and keeps it with the node of the tree of each node of the file while its root lives, which keeps the model too.
     [[nodiscard]] nodes3d::Node3D instantiate(const Model3D& model, nodes3d::NodeTree3D& tree, const nodes3d::Node3D& parent, nodes3d::NodeProperties3D properties, std::optional<std::size_t> scene);
 

@@ -29,7 +29,7 @@ std::shared_ptr<NodeTree> World::getTree(Dimension dimension) {
 
 Node World::instantiate(const Prefab& prefab, const core::Json& overrides) {
     const std::shared_ptr<NodeTree> tree = getTree(prefab.getDimension());
-    return prefab.instantiate(*tree, {}, overrides, plugin->getComponentTypes());
+    return prefab.instantiate(*tree, {}, overrides, plugin->getComponentTypes(), plugin->getPrefabKinds());
 }
 
 World::Part* World::findPart(std::string_view key) const noexcept {

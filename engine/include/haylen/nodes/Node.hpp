@@ -78,6 +78,9 @@ class Node {
     [[nodiscard]] Component findComponent(const std::shared_ptr<const ComponentType>& type) const;
     [[nodiscard]] std::vector<Component> getComponents() const;
 
+    // The path of the asset that the node is the root of an instance of, such as a `.prefab` file or a model, or an empty text for any other node.
+    [[nodiscard]] std::string getPrefab() const;
+
     // Calls the slot on every event of the kind for this node, until the connection ends or the node goes.
     core::Connection on(NodeEvent event, core::Signal<const Node&>::Slot slot, core::Signal<const Node&>::Options options = {}) const;
 

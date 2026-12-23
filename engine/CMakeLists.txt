@@ -819,6 +819,10 @@ set(HAYLEN_ENGINE_SOURCES
   src/nodes/NodeTree.cpp
   src/nodes/NodesPlugin.cpp
   src/nodes/Prefab.cpp
+  src/nodes/PrefabContent.cpp
+  src/nodes/PrefabKinds.cpp
+  src/nodes/PrefabLoader.cpp
+  src/nodes/PrefabResolver.cpp
   src/nodes/PropertyJson.cpp
   src/nodes/World.cpp
   src/platform/Accessibility.cpp
@@ -1740,6 +1744,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/ModelMerger3D.cpp
     src/3d/graphics/ModelInstancer3D.cpp
     src/3d/graphics/ModelCopies3D.cpp
+    src/3d/graphics/ModelPrefabs3D.cpp
     src/3d/graphics/ModelExport3D.cpp
     src/3d/graphics/ModelExporter3D.cpp
     src/3d/graphics/ModelScene3D.cpp

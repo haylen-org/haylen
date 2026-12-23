@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -160,6 +161,10 @@ core::Json ComponentStore::save(const Node& node) const {
 
 // A new component starts from the defaults of its type, so the options that hold their default stay out of what a node saves.
 core::Json ComponentStore::save(const Node& node, const ComponentType& type) const {
+    return saveChanges(node, type, core::Json::object());
+}
+
+core::Json ComponentStore::saveChanges(const Node& node, const ComponentType& type, const core::Json& base) const {
     const Pool& pool = requirePool(node, type);
     const void* object = pool.components->getValues(place(pool, node));
     const core::TypeDescriptor& values = type.getValues();
@@ -167,15 +172,30 @@ core::Json ComponentStore::save(const Node& node, const ComponentType& type) con
     // clang-format off
     visitOptions(values, [&](const core::TypeDescriptor::Property& property) {
         const core::Variant value = values.read(object, property);
-        if (property.getDefaultValue() == value) {
+        const auto held = base.find(property.getName());
+        const bool given = held != base.end();
+        const std::optional<core::Variant> before = given ? PropertyJson::read(type.getName(), property, *held) : property.getDefaultValue();
+        if (before == value) {
             return;
         }
 
-        const bool named = property.getFlags().asset && assetIds != nullptr && value.getKind() == core::Variant::Kind::String;
-        saved[property.getName()] = named ? core::Json(assetIds->refer(value.getString())) : PropertyJson::write(property, value);
+        if (!property.getFlags().asset || value.getKind() != core::Variant::Kind::String) {
+            saved[property.getName()] = PropertyJson::write(property, value);
+            return;
+        }
+
+        // The path of an asset and its id name one asset, so a component that holds the other one of them did not change.
+        const std::string reference = refer(value.getString());
+        if (!given || reference != refer(before->getString())) {
+            saved[property.getName()] = reference;
+        }
     });
     // clang-format on
     return saved;
+}
+
+std::string ComponentStore::refer(std::string_view path) const {
+    return assetIds != nullptr ? assetIds->refer(path) : std::string(path);
 }
 
 void ComponentStore::load(const Node& node, const core::Json& components, const ComponentTypes& registry) {

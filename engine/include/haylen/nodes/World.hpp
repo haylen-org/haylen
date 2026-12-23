@@ -60,7 +60,7 @@ class World final {
         return trees[indexOf(dimension)];
     }
 
-    // Builds a prefab, such as the `.prefab` file of a scene, at the root of the tree of its dimension, where the keys of the overrides replace the keys of its root description. Throws as `Prefab::instantiate` does.
+    // Builds a prefab, such as the `.prefab` file of a scene, at the root of the tree of its dimension, where the keys of the overrides change its nodes as those of a node that names the prefab. Throws as `Prefab::instantiate` does.
     Node instantiate(const Prefab& prefab, const core::Json& overrides);
 
     // The part under the key, or null.

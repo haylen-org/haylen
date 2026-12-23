@@ -275,34 +275,35 @@ void NodeTree2D::readLocal(std::uint32_t index, const core::Json& description) {
     setLocal(index, readProperties(description, {}));
 }
 
-void NodeTree2D::writeLocal(std::uint32_t index, core::Json& description) const {
+void NodeTree2D::writeLocal(std::uint32_t index, core::Json& description, const core::Json& base) const {
     const Slot& slot = slots[index];
+    const NodeProperties2D before = readProperties(base, {});
     // clang-format off
-    const auto put = [&description](std::string_view key, float value, float fallback) {
-        if (value != fallback) {
+    const auto put = [&description](std::string_view key, float value, float held) {
+        if (value != held) {
             description[std::string(key)] = core::JsonNumber::fromFloat(value);
         }
     };
     // clang-format on
-    put("x", slot.position.x, 0.0F);
-    put("y", slot.position.y, 0.0F);
-    put("rotation", slot.rotation, 0.0F);
-    put("scaleX", slot.scale.x, 1.0F);
-    put("scaleY", slot.scale.y, 1.0F);
-    if (slot.color != math::Color::white()) {
+    put("x", slot.position.x, before.position.x);
+    put("y", slot.position.y, before.position.y);
+    put("rotation", slot.rotation, before.rotation);
+    put("scaleX", slot.scale.x, before.scale.x);
+    put("scaleY", slot.scale.y, before.scale.y);
+    if (slot.color != before.color) {
         description["color"] = slot.color.toHex();
     }
 
-    if (!slot.visible) {
-        description["visible"] = false;
+    if (slot.visible != before.visible) {
+        description["visible"] = slot.visible;
     }
 
-    if (slot.layer != 0) {
+    if (slot.layer != before.layer) {
         description["layer"] = slot.layer;
     }
 
-    put("depth", slot.depth, 0.0F);
-    put("sortOffset", slot.sortOffset, 0.0F);
+    put("depth", slot.depth, before.depth);
+    put("sortOffset", slot.sortOffset, before.sortOffset);
 }
 
 } // namespace haylen::nodes2d

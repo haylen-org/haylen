@@ -25,6 +25,7 @@ std::uint32_t NodeTree::insert(std::int32_t parent, const CommonProperties& prop
     Detail& detail = details[slot];
     detail.name = properties.name;
     detail.data = properties.data;
+    detail.origin = properties.origin;
     link(index, parent);
     ++count;
     orderChanged = true;
@@ -63,7 +64,7 @@ Node NodeTree::clone(const Node& source, const Node& parent) {
         const std::vector<std::string> tags = getTags(copy.source);
         const std::string name = detail.name;
         const core::Json data = detail.data;
-        const std::uint32_t index = insert(under, {.name = name, .enabled = enabled[copy.source] != 0, .tags = tags, .data = data});
+        const std::uint32_t index = insert(under, {.name = name, .enabled = enabled[copy.source] != 0, .tags = tags, .data = data, .origin = detail.origin});
         copySlot(copy.source, index);
         markChanged(index);
         made.emplace_back(handle(static_cast<std::int32_t>(copy.source)), handle(static_cast<std::int32_t>(index)));
@@ -704,6 +705,8 @@ void NodeTree::save(State& state) const {
             entry.data = detail.data;
         }
 
+        entry.origin = detail.origin;
+
         entry.tags.clear();
         for (const auto& [tag, member] : detail.tags) {
             entry.tags.push_back(tag);
@@ -741,6 +744,8 @@ void NodeTree::restore(const State& state) {
         if (detail.data != entry.data) {
             detail.data = entry.data;
         }
+
+        detail.origin = entry.origin;
 
         restoreTags(slot, entry.tags);
         if ((enabled[slot] != 0) != entry.enabled) {

@@ -362,12 +362,13 @@ int NodeBinding::treeLoad(lua_State* L) {
     }
 
     const Node parent = readParent(L, 3);
+    auto& nodes = lua::Runtime::getEngine(L).getService<haylen::nodes::NodesPlugin>();
     const CallScope scope(L);
-    pushNode(L, haylen::nodes::NodeSerializer::load(tree, parent, description, lua::Runtime::getEngine(L).getService<haylen::nodes::NodesPlugin>().getComponentTypes()));
+    pushNode(L, haylen::nodes::NodeSerializer::load(tree, parent, description, nodes.getComponentTypes(), nodes.getPrefabKinds()));
     return 1;
 }
 
-// Builds a prefab with `instantiate(prefab, {parent = node, overrides = {x = 10}})`, whose overrides replace keys of its root.
+// Builds a prefab with `instantiate(prefab, {parent = node, overrides = {x = 10}})`, whose overrides change its nodes as the keys of a node that names it do.
 int NodeBinding::treeInstantiate(lua_State* L) {
     NodeTree& tree = checkTree(L, 1);
     const haylen::nodes::Prefab& prefab = NodesBinding::checkPrefab(L, 2);
@@ -378,8 +379,9 @@ int NodeBinding::treeInstantiate(lua_State* L) {
 
     const haylen::core::Json overrides = readOverrides(L, 3);
     const Node parent = readParent(L, 3);
+    auto& nodes = lua::Runtime::getEngine(L).getService<haylen::nodes::NodesPlugin>();
     const CallScope scope(L);
-    pushNode(L, prefab.instantiate(tree, parent, overrides, lua::Runtime::getEngine(L).getService<haylen::nodes::NodesPlugin>().getComponentTypes()));
+    pushNode(L, prefab.instantiate(tree, parent, overrides, nodes.getComponentTypes(), nodes.getPrefabKinds()));
     return 1;
 }
 
@@ -607,6 +609,18 @@ int NodeBinding::nodeRemoveTag(lua_State* L) {
 
 int NodeBinding::nodeHasTag(lua_State* L) {
     lua::Stack::push(L, checkNode(L, 1).hasTag(lua::Stack::read<std::string_view>(L, 2)));
+    return 1;
+}
+
+// The asset that the node is an instance of, or nil for any other node.
+int NodeBinding::nodePrefab(lua_State* L) {
+    const std::string path = checkNode(L, 1).getPrefab();
+    if (path.empty()) {
+        lua_pushnil(L);
+    } else {
+        lua::Stack::push(L, path);
+    }
+
     return 1;
 }
 

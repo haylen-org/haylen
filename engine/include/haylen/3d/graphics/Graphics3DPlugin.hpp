@@ -89,6 +89,7 @@ class BehaviorOperations3DService;
 class Materials3DService;
 class MaterialTrack3D;
 class ModelCopies3D;
+class ModelPrefabs3D;
 class ModelVideos3D;
 class Parameters3DService;
 class Passes3DService;
@@ -323,6 +324,7 @@ class Graphics3DPlugin final : public core::Plugin {
     std::unique_ptr<Materials3DService> materialsService;
     std::unique_ptr<ModelVideos3D> videos;
     std::unique_ptr<ModelCopies3D> copies;
+    std::unique_ptr<ModelPrefabs3D> prefabs;
     std::unique_ptr<MaterialTrack3D> materialTrack;
     std::unique_ptr<VideoTrack3D> videoTrack;
     std::unique_ptr<Parameters3DService> parametersService;

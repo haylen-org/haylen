@@ -1,29 +1,21 @@
 #include "haylen/nodes/NodeSerializer.hpp"
 
 #include <algorithm>
-#include <exception>
-#include <span>
+#include <array>
+#include <cstdint>
+#include <memory>
 #include <stdexcept>
-#include <string>
-#include <vector>
+#include <string_view>
+#include <utility>
 
 #include "haylen/nodes/ComponentStore.hpp"
 #include "haylen/nodes/NodeTree.hpp"
-#include "haylen/nodes/PropertyJson.hpp"
+#include "haylen/nodes/PrefabContent.hpp"
 #include "nodes/DescriptionReader.hpp"
+#include "nodes/PrefabLoader.hpp"
+#include "nodes/PrefabResolver.hpp"
 
 namespace haylen::nodes {
-
-std::string NodeSerializer::describe(std::string_view path, std::string_view key) {
-    return DescriptionReader::describe(path, key);
-}
-
-// The path of a node joins the names of the nodes above it, and a name that is no text reads as empty here, since its own check names it.
-std::string NodeSerializer::pathOf(const core::Json& description, const std::string& parent) {
-    const auto name = description.is_object() ? description.find("name") : description.end();
-    const std::string own = description.is_object() && name != description.end() && name->is_string() ? name->get<std::string>() : std::string();
-    return parent.empty() ? own : parent + "/" + own;
-}
 
 void NodeSerializer::validate(const core::Json& description) {
     if (!description.is_object()) {
@@ -35,7 +27,26 @@ void NodeSerializer::validate(const core::Json& description) {
         throw std::invalid_argument("The root of a description of nodes names its \"dimension\", 2 or 3.");
     }
 
-    validateNode(description, pathOf(description, {}), 1);
+    validateNode(description, DescriptionReader::pathOf(description, {}), 1);
+}
+
+void NodeSerializer::validateOverrides(const core::Json& overrides) {
+    if (!overrides.is_object()) {
+        throw std::invalid_argument("The overrides of a prefab must be an object of the keys of a description.");
+    }
+
+    constexpr std::array<std::string_view, 3> kFixedKeys{"dimension", "prefab", "prefabOptions"};
+    for (const std::string_view key : kFixedKeys) {
+        if (overrides.contains(key)) {
+            throw std::invalid_argument("The overrides of a prefab change its nodes, so they take no \"" + std::string(key) + "\".");
+        }
+    }
+
+    const std::string path = DescriptionReader::pathOf(overrides, {});
+    validateKeys(overrides, path, 1);
+    if (const auto nodes = overrides.find("nodes"); nodes != overrides.end()) {
+        validateChanges(*nodes, path, 1);
+    }
 }
 
 Dimension NodeSerializer::getDimension(const core::Json& description) {
@@ -52,20 +63,46 @@ void NodeSerializer::validateNode(const core::Json& description, const std::stri
     }
 
     if (depth > 1 && description.contains("dimension")) {
-        throw std::invalid_argument(describe(path, "dimension") + " is for the root of a description alone.");
+        throw std::invalid_argument(DescriptionReader::describe(path, "dimension") + " is for the root of a description alone.");
     }
 
+    validateKeys(description, path, depth);
+    const auto prefab = description.find("prefab");
+    const auto options = description.find("prefabOptions");
+    const auto nodes = description.find("nodes");
+    if (prefab == description.end()) {
+        if (options != description.end() || nodes != description.end()) {
+            throw std::invalid_argument(DescriptionReader::describe(path, options != description.end() ? "prefabOptions" : "nodes") + " is for a node that names its \"prefab\".");
+        }
+
+        return;
+    }
+
+    if (!prefab->is_string() || prefab->get_ref<const std::string&>().empty()) {
+        throw std::invalid_argument(DescriptionReader::describe(path, "prefab") + " must be the path of a \".prefab\" file or of a model.");
+    }
+
+    if (options != description.end() && !options->is_object()) {
+        throw std::invalid_argument(DescriptionReader::describe(path, "prefabOptions") + " must be an object.");
+    }
+
+    if (nodes != description.end()) {
+        validateChanges(*nodes, path, depth);
+    }
+}
+
+void NodeSerializer::validateKeys(const core::Json& description, const std::string& path, int depth) {
     if (const auto name = description.find("name"); name != description.end() && !name->is_string()) {
-        throw std::invalid_argument(describe(path, "name") + " must be a string.");
+        throw std::invalid_argument(DescriptionReader::describe(path, "name") + " must be a string.");
     }
 
     static_cast<void>(DescriptionReader::flag(description, "enabled", true, path));
     if (const auto tags = description.find("tags"); tags != description.end() && (!tags->is_array() || !std::ranges::all_of(*tags, [](const core::Json& tag) { return tag.is_string(); }))) {
-        throw std::invalid_argument(describe(path, "tags") + " must be a list of strings.");
+        throw std::invalid_argument(DescriptionReader::describe(path, "tags") + " must be a list of strings.");
     }
 
     if (const auto components = description.find("components"); components != description.end() && !components->is_object()) {
-        throw std::invalid_argument(describe(path, "components") + " must be an object of the options of each component by the name of its type.");
+        throw std::invalid_argument(DescriptionReader::describe(path, "components") + " must be an object of the options of each component by the name of its type.");
     }
 
     const auto children = description.find("children");
@@ -74,119 +111,44 @@ void NodeSerializer::validateNode(const core::Json& description, const std::stri
     }
 
     if (!children->is_array()) {
-        throw std::invalid_argument(describe(path, "children") + " must be a list of descriptions.");
+        throw std::invalid_argument(DescriptionReader::describe(path, "children") + " must be a list of descriptions.");
     }
 
     for (const core::Json& child : *children) {
-        validateNode(child, pathOf(child, path), depth + 1);
+        validateNode(child, DescriptionReader::pathOf(child, path), depth + 1);
     }
 }
 
-Node NodeSerializer::load(NodeTree& tree, const Node& parent, const core::Json& description, const ComponentTypes& types) {
+void NodeSerializer::validateChanges(const core::Json& nodes, const std::string& path, int depth) {
+    if (!nodes.is_object()) {
+        throw std::invalid_argument(DescriptionReader::describe(path, "nodes") + " must be an object of the changes of each node of the prefab by its path.");
+    }
+
+    constexpr std::array<std::string_view, 4> kRootKeys{"dimension", "prefab", "prefabOptions", "nodes"};
+    for (const auto& [target, changes] : nodes.items()) {
+        if (changes == false) {
+            continue;
+        }
+
+        const std::string changed = path + "/" + target;
+        if (!changes.is_object()) {
+            throw std::invalid_argument("The changes of the node \"" + changed + "\" must be an object of keys, or false to take the node away.");
+        }
+
+        for (const std::string_view key : kRootKeys) {
+            if (changes.contains(key)) {
+                throw std::invalid_argument(DescriptionReader::describe(changed, key) + " is not for the changes of a node of a prefab. Name a prefab in a child, and change the nodes of a nested prefab by their whole path.");
+            }
+        }
+
+        validateKeys(changes, changed, depth + 1);
+    }
+}
+
+Node NodeSerializer::load(NodeTree& tree, const Node& parent, const core::Json& description, const ComponentTypes& types, const PrefabKinds& kinds) {
     validate(description);
-    const Dimension dimension = getDimension(description);
-    if (dimension != tree.getDimension()) {
-        throw std::invalid_argument("The description holds " + std::to_string(static_cast<int>(dimension)) + "D nodes, and the tree holds " + std::to_string(static_cast<int>(tree.getDimension())) + "D nodes.");
-    }
-
-    if (parent.isValid()) {
-        static_cast<void>(tree.check(parent));
-    }
-
-    checkNode(tree, description, pathOf(description, {}), types);
-    return loadNode(tree, parent, description, types);
-}
-
-void NodeSerializer::checkNode(const NodeTree& tree, const core::Json& description, const std::string& path, const ComponentTypes& types) {
-    const std::span<const std::string_view> local = tree.getLocalKeys();
-    for (const auto& [key, value] : description.items()) {
-        const bool known = key == "dimension" || std::ranges::find(kCommonKeys, key) != kCommonKeys.end() || std::ranges::find(local, key) != local.end();
-        if (!known) {
-            throw std::invalid_argument(describe(path, key) + " is unknown to " + std::to_string(static_cast<int>(tree.getDimension())) + "D nodes.");
-        }
-    }
-
-    tree.checkLocal(description, path);
-    if (const auto components = description.find("components"); components != description.end()) {
-        checkComponents(tree, *components, path, types);
-    }
-
-    if (const auto children = description.find("children"); children != description.end()) {
-        for (const core::Json& child : *children) {
-            checkNode(tree, child, pathOf(child, path), types);
-        }
-    }
-}
-
-// The options of a component are read as the store reads them, so a description that passes adds its components unless a component refuses the values themselves, such as the path of an asset that is missing.
-void NodeSerializer::checkComponents(const NodeTree& tree, const core::Json& components, const std::string& path, const ComponentTypes& types) {
-    for (const auto& [name, options] : components.items()) {
-        const std::shared_ptr<const ComponentType> type = types.find(name);
-        if (!type) {
-            throw std::invalid_argument("The node \"" + path + "\" holds a \"" + name + "\" component, and no component type has that name. Register it in the component types of the nodes plugin.");
-        }
-
-        if (!type->supports(tree.getDimension())) {
-            throw std::invalid_argument("The node \"" + path + "\" holds a \"" + name + "\" component, which does not go on " + std::to_string(static_cast<int>(tree.getDimension())) + "D nodes.");
-        }
-
-        if (!options.is_object()) {
-            throw std::invalid_argument("The options of the \"" + name + "\" component of the node \"" + path + "\" are an object of the values of its properties by their names.");
-        }
-
-        const core::TypeDescriptor& values = type->getValues();
-        for (const auto& [key, value] : options.items()) {
-            const core::TypeDescriptor::Property* property = values.findProperty(key);
-            if (property == nullptr || !property->getFlags().serialize) {
-                throw std::invalid_argument("The \"" + name + "\" component of the node \"" + path + "\" has no option \"" + key + "\".");
-            }
-
-            static_cast<void>(PropertyJson::read(name, *property, value));
-        }
-    }
-}
-
-// A node that fails as its components or children load goes with every node under it, so a load leaves the tree as it was.
-Node NodeSerializer::loadNode(NodeTree& tree, const Node& parent, const core::Json& description, const ComponentTypes& types) {
-    std::vector<std::string> tags;
-    if (const auto found = description.find("tags"); found != description.end()) {
-        tags = found->get<std::vector<std::string>>();
-    }
-
-    const auto data = description.find("data");
-    const std::string name = description.value("name", std::string());
-    const core::Json values = data != description.end() ? *data : core::Json();
-    const std::int32_t above = parent.isValid() ? static_cast<std::int32_t>(parent.getIndex()) : NodeTree::kNone;
-    const std::uint32_t index = tree.insert(above, {.name = name, .enabled = description.value("enabled", true), .tags = tags, .data = values});
-    tree.readLocal(index, description);
-    tree.markChanged(index);
-
-    Node node = tree.handle(static_cast<std::int32_t>(index));
-    if (parent.isValid()) {
-        tree.announceChild(parent, node);
-    }
-
-    std::exception_ptr failure;
-    try {
-        if (const auto components = description.find("components"); components != description.end()) {
-            tree.getComponents().load(node, *components, types);
-        }
-
-        if (const auto children = description.find("children"); children != description.end()) {
-            for (const core::Json& child : *children) {
-                static_cast<void>(loadNode(tree, node, child, types));
-            }
-        }
-    } catch (...) {
-        failure = std::current_exception();
-    }
-
-    if (failure) {
-        node.destroy();
-        std::rethrow_exception(failure);
-    }
-
-    return node;
+    const std::shared_ptr<const PrefabContent> content = PrefabResolver::resolve(description, {}, kinds);
+    return PrefabLoader::load(tree, parent, {content, &content->getRoot()}, content->getDimension(), types);
 }
 
 core::Json NodeSerializer::save(const Node& node) {
@@ -200,29 +162,11 @@ core::Json NodeSerializer::saveNode(const Node& node, int depth) {
         throw std::invalid_argument("The description of the node \"" + node.getPath() + "\" nests deeper than " + std::to_string(kMaxDepth) + " levels.");
     }
 
-    NodeTree& tree = node.getTree();
-    core::Json description = core::Json::object();
-    if (!node.getName().empty()) {
-        description["name"] = node.getName();
+    if (const PrefabContent* content = PrefabContent::findInstanced(node.getTree().getOrigin(node.getIndex()).get())) {
+        return saveInstance(node, *content, depth);
     }
 
-    if (!node.isEnabled()) {
-        description["enabled"] = false;
-    }
-
-    if (const std::vector<std::string> tags = node.getTags(); !tags.empty()) {
-        description["tags"] = tags;
-    }
-
-    if (!node.getData().is_null()) {
-        description["data"] = node.getData();
-    }
-
-    tree.writeLocal(node.getIndex(), description);
-    if (core::Json components = tree.getComponents().save(node); !components.empty()) {
-        description["components"] = std::move(components);
-    }
-
+    core::Json description = saveKeys(node, core::Json::object());
     const std::vector<Node> children = node.getChildren();
     if (!children.empty()) {
         core::Json list = core::Json::array();
@@ -234,6 +178,131 @@ core::Json NodeSerializer::saveNode(const Node& node, int depth) {
     }
 
     return description;
+}
+
+core::Json NodeSerializer::saveInstance(const Node& node, const PrefabContent& content, int depth) {
+    core::Json description = saveKeys(node, content.getRoot().keys);
+    description["prefab"] = node.getTree().getComponents().refer(content.getPath());
+    if (!content.getOptions().empty()) {
+        description["prefabOptions"] = content.getOptions();
+    }
+
+    core::Json nodes = core::Json::object();
+    std::vector<Step> steps;
+    if (core::Json added = saveChildren(node, content.getRoot(), content, steps, depth, nodes); !added.empty()) {
+        description["children"] = std::move(added);
+    }
+
+    if (!nodes.empty()) {
+        description["nodes"] = std::move(nodes);
+    }
+
+    return description;
+}
+
+// The children that stand in the order of the prefab are those of the prefab. A child that breaks that order, such as a second copy of one, joins the instance as a node of its own.
+core::Json NodeSerializer::saveChildren(const Node& node, const PrefabNode& entry, const PrefabContent& content, std::vector<Step>& steps, int depth, core::Json& nodes) {
+    core::Json added = core::Json::array();
+    std::size_t next = 0;
+    // clang-format off
+    const auto remove = [&entry, &steps, &nodes](std::size_t begin, std::size_t end) {
+        for (std::size_t place = begin; place < end; ++place) {
+            steps.push_back({.parent = &entry, .place = place});
+            nodes[joinSteps(steps)] = false;
+            steps.pop_back();
+        }
+    };
+    // clang-format on
+
+    for (const Node& child : node.getChildren()) {
+        const PrefabNode* counterpart = content.findCounterpart(child.getTree().getOrigin(child.getIndex()).get());
+        std::size_t place = next;
+        while (counterpart != nullptr && place < entry.children.size() && &entry.children[place] != counterpart) {
+            ++place;
+        }
+
+        if (counterpart == nullptr || place == entry.children.size()) {
+            added.push_back(saveNode(child, depth + 1));
+            continue;
+        }
+
+        remove(next, place);
+        next = place + 1;
+        steps.push_back({.parent = &entry, .place = place});
+        core::Json changes = saveKeys(child, counterpart->keys);
+        if (core::Json joined = saveChildren(child, *counterpart, content, steps, depth + 1, nodes); !joined.empty()) {
+            changes["children"] = std::move(joined);
+        }
+
+        if (!changes.empty()) {
+            nodes[joinSteps(steps)] = std::move(changes);
+        }
+
+        steps.pop_back();
+    }
+
+    remove(next, entry.children.size());
+    return added;
+}
+
+std::string NodeSerializer::joinSteps(const std::vector<Step>& steps) {
+    std::string path;
+    for (const Step& step : steps) {
+        path += path.empty() ? "" : "/";
+        path += PrefabResolver::getSegment(*step.parent, step.place);
+    }
+
+    return path;
+}
+
+core::Json NodeSerializer::saveKeys(const Node& node, const core::Json& base) {
+    core::Json description = core::Json::object();
+    if (node.getName() != base.value("name", std::string())) {
+        description["name"] = node.getName();
+    }
+
+    if (node.isEnabled() != base.value("enabled", true)) {
+        description["enabled"] = node.isEnabled();
+    }
+
+    // The tags of a node are a set, so their order is no change.
+    const std::vector<std::string> tags = node.getTags();
+    const std::vector<std::string> before = base.value("tags", std::vector<std::string>());
+    if (!std::ranges::is_permutation(tags, before)) {
+        description["tags"] = tags;
+    }
+
+    // Data that went saves as an empty object, since a null leaves a table of Lua.
+    if (const core::Json& data = node.getData(); data != base.value("data", core::Json())) {
+        description["data"] = data.is_null() ? core::Json::object() : data;
+    }
+
+    node.getTree().writeLocal(node.getIndex(), description, base);
+    saveComponents(node, base.value("components", core::Json::object()), description);
+    return description;
+}
+
+void NodeSerializer::saveComponents(const Node& node, const core::Json& base, core::Json& description) {
+    const ComponentStore& store = node.getTree().getComponents();
+    core::Json components = core::Json::object();
+    for (const auto& [name, options] : base.items()) {
+        components[name] = false;
+    }
+
+    for (const std::shared_ptr<const ComponentType>& type : store.getTypes(node)) {
+        const std::string name(type->getName());
+        const auto built = base.find(name);
+        core::Json options = built != base.end() ? store.saveChanges(node, *type, *built) : store.save(node, *type);
+        if (built != base.end() && options.empty()) {
+            components.erase(name);
+        } else {
+            components[name] = std::move(options);
+        }
+    }
+
+    if (!components.empty()) {
+        description["components"] = std::move(components);
+    }
 }
 
 } // namespace haylen::nodes

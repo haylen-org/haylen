@@ -249,7 +249,9 @@ std::shared_ptr<void> Manager::makeResource(Request& request, const Loader& load
     // The dependencies stay cached while the finalizer takes them.
     std::vector<std::shared_ptr<void>> held;
     if (loader.dependencies) {
-        for (const Dependency& dependency : loader.dependencies(decoded, request)) {
+        std::vector<Dependency> needed;
+        create(request, [&] { needed = loader.dependencies(decoded, request); });
+        for (const Dependency& dependency : needed) {
             held.push_back(loadResource(dependency.type, dependency.path, dependency.options));
         }
     }
@@ -471,11 +473,9 @@ void Manager::queueUpload(Upload upload) {
     std::vector<Dependency> needed;
     if (assetType.dependencies && upload.decoded) {
         try {
-            needed = assetType.dependencies(upload.decoded, *upload.request);
+            create(*upload.request, [&] { needed = assetType.dependencies(upload.decoded, *upload.request); });
         } catch (const LoadError& failure) {
             upload.error = failure;
-        } catch (const std::exception& failure) {
-            upload.error = LoadError(LoadError::Problem::Unreadable, failure.what());
         }
     }
 

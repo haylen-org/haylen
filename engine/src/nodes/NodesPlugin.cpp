@@ -1,6 +1,8 @@
 #include "haylen/nodes/NodesPlugin.hpp"
 
 #include <memory>
+#include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -19,9 +21,11 @@
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Stages.hpp"
 #include "haylen/nodes/ComponentTypesClient.hpp"
+#include "haylen/nodes/NodeSerializer.hpp"
 #include "haylen/nodes/Prefab.hpp"
 #include "nodes/ComponentTypesService.hpp"
 #include "nodes/NodeObjects.hpp"
+#include "nodes/PrefabResolver.hpp"
 
 namespace haylen::nodes {
 
@@ -49,17 +53,7 @@ void NodesPlugin::start(core::Engine& engine) {
     objects3D = std::make_unique<nodes3d::NodeObjects3D>(engine.getTypes());
     componentTypesService->start(engine, *objects2D, *objects3D);
 
-    // clang-format off
-    engine.getAssets().addType<std::shared_ptr<Prefab>, std::shared_ptr<Prefab>, Prefab>({
-        .name = "prefab",
-        .extensions = {".prefab"},
-        .normalize = [](const core::Json&) { return core::Json::object(); },
-        .decode = [](assets::Manager::Request& request) {
-            return std::make_shared<Prefab>(Prefab::parse(core::Json::parse(request.bytes.begin(), request.bytes.end())));
-        },
-        .finalize = [](std::shared_ptr<Prefab> decoded, const assets::Manager::Request&) { return decoded; },
-    }, getLifetime());
-    // clang-format on
+    addPrefabs(engine.getAssets());
 
     // The listeners of 2D and 3D nodes place the listener of whichever mixer the app runs and the sounds of 3D nodes play through it, and an app without audio has none.
     if (const audio::MixerClient mixer(mixerObject); mixer.isPresent()) {
@@ -67,6 +61,42 @@ void NodesPlugin::start(core::Engine& engine) {
         types.add(std::make_shared<nodes3d::ListenerComponent3D>(engine.getTypes(), mixer));
         types.add(std::make_shared<nodes3d::SoundComponent3D>(engine.getTypes(), mixer, engine.getAssets()));
     }
+}
+
+// A file loads the prefabs and the models that it names before its nodes come together, and a file that changes gives its new nodes to the next instances of every file that names it.
+void NodesPlugin::addPrefabs(assets::Manager& manager) {
+    prefabKinds.setAssets(&manager);
+    // clang-format off
+    const auto parse = [](const assets::Manager::Request& request) {
+        return Prefab::parse(core::Json::parse(request.bytes.begin(), request.bytes.end()), request.inMemory ? std::string() : request.path);
+    };
+    manager.addType<std::shared_ptr<Prefab>, std::shared_ptr<Prefab>, Prefab>({
+        .name = "prefab",
+        .extensions = {".prefab"},
+        .normalize = [](const core::Json&) { return core::Json::object(); },
+        .decode = [parse](assets::Manager::Request& request) { return std::make_shared<Prefab>(parse(request)); },
+        .finalize = [this](std::shared_ptr<Prefab> decoded, const assets::Manager::Request&) {
+            static_cast<void>(decoded->getContent(prefabKinds));
+            return decoded;
+        },
+        .reload = [parse](const std::shared_ptr<Prefab>& prefab, assets::Manager::Request& request) { prefab->reload(parse(request)); },
+        .dependencies = [this](const std::shared_ptr<Prefab>& decoded, const assets::Manager::Request&) {
+            std::vector<assets::Manager::Dependency> needed;
+            for (const std::string& path : decoded->getPrefabs()) {
+                needed.push_back(prefabKinds.getDependency(path));
+            }
+
+            return needed;
+        },
+    }, getLifetime());
+    prefabKinds.add({
+        .assetType = "prefab",
+        .open = [this, &manager](std::string_view path, const core::Json&) {
+            const auto prefab = manager.load<std::shared_ptr<Prefab>>("prefab", path);
+            return PrefabContent::Use{.content = prefab->getContent(prefabKinds), .asset = prefab};
+        },
+    }, getLifetime());
+    // clang-format on
 }
 
 // The types that apps and plugins added leave with the stop, since a type that a script describes holds functions of the Lua state, which closes before the plugin goes away.
@@ -80,6 +110,7 @@ void NodesPlugin::stop(core::Engine&) {
 
     ownedTypes.clear();
     phaseTypes.clear();
+    prefabKinds.setAssets(nullptr);
     clock = nullptr;
 }
 
@@ -87,6 +118,13 @@ std::shared_ptr<World> NodesPlugin::createWorld() {
     auto world = std::make_shared<World>(*this, ++worldCount, World::Passkey{});
     worlds.add(world);
     return world;
+}
+
+std::shared_ptr<const PrefabContent> NodesPlugin::createContent(std::string path, core::Json options, Dimension dimension, PrefabContent::Build build) {
+    const std::shared_ptr<World> sample = createWorld();
+    PrefabNode root = PrefabResolver::read(NodeSerializer::save(build(*sample->getTree(dimension), {})));
+    sample->destroy();
+    return PrefabContent::create({.path = std::move(path), .options = std::move(options), .dimension = dimension, .root = std::move(root), .build = std::move(build)});
 }
 
 // The trees of an engine save the assets of their components by the ids of the package of the engine.

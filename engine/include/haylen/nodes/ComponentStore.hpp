@@ -5,6 +5,7 @@
 #include <limits>
 #include <memory>
 #include <span>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -86,10 +87,16 @@ class ComponentStore final {
     [[nodiscard]] core::Json save(const Node& node) const;
     [[nodiscard]] core::Json save(const Node& node, const ComponentType& type) const;
 
+    // Returns the options of the component of the type that differ from those of the base, an object of the options that another component of the type was made with, whose missing options hold the default of their property.
+    [[nodiscard]] core::Json saveChanges(const Node& node, const ComponentType& type, const core::Json& base) const;
+
     // The ids of the assets of the package of the engine, which the trees of the worlds of an engine save by, or nothing for a tree that saves the paths of its assets as they are.
     void setAssetIds(const assets::AssetIds* value) noexcept {
         assetIds = value;
     }
+
+    // Returns the reference that a saved node keeps for the path of an asset: `id:<id>` for an asset that has an id, by the ids that `setAssetIds` names, and the path otherwise.
+    [[nodiscard]] std::string refer(std::string_view path) const;
 
     // Adds the components of an object that `save` wrote, whose types the registry names. Throws `std::invalid_argument` for a type that the registry lacks, before it adds anything.
     void load(const Node& node, const core::Json& components, const ComponentTypes& registry);

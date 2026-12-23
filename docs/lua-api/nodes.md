@@ -29,7 +29,10 @@ A description is a table, or the JSON of a `.prefab` file, with the local state 
 | `tags` | list of strings | none | The tags of the node. |
 | `data` | object | none | The data of the node, which `node.data` returns. |
 | `components` | object | none | The options of each [component](#component) by the name of its type, as `node:saveComponents` writes them. |
-| `children` | list | none | The descriptions of the children, in order. A description nests up to 64 levels of nodes. |
+| `children` | list | none | The descriptions of the children, in order. A description nests up to 64 levels of nodes, with those of its prefabs. |
+| `prefab` | string | none | The asset that builds the node and the nodes under it, a `.prefab` file or a model, as [prefabs inside a description](#prefabs-inside-a-description) explains. |
+| `prefabOptions` | object | none | What the kind of prefab takes. A model takes `scene`, the name of a scene of its file, and a `.prefab` file takes nothing. |
+| `nodes` | object | none | The changes of the nodes under the root of the prefab, by their paths. |
 
 The local state of a node takes the keys of its dimension: the [keys of 2D nodes](nodes2d.md#descriptions-of-2d-nodes) and the [keys of 3D nodes](nodes3d.md#treeaddproperties) without `tags`, `data` and `children`, with a `Vec3` as a list of three numbers and a `Quat` as a list of four. A description names its assets by their package paths, such as the texture of a sprite, and a texture, a font or particles that code made have no path, so a saved description leaves them out.
 
@@ -44,6 +47,50 @@ The local state of a node takes the keys of its dimension: the [keys of 2D nodes
         {"name": "smoke", "x": -30, "components": {"particles2d": {"effect": "effects/smoke.particles"}}}
     ]
 }
+```
+
+#### Prefabs inside a description
+
+A node with the key `prefab` is an instance: the asset builds the node and everything under it, and the other keys say what this instance changes. An instance may stand anywhere, at the root of a description too, so a `.prefab` file whose root names another one is a variant of it. Prefabs hold prefabs to any depth within the 64 levels, and one description builds up to 262,144 nodes.
+
+| Key of the instance | What it does |
+| --- | --- |
+| `name`, `enabled`, `tags`, `data` and the keys of the dimension | Each one replaces the value of the root of the prefab. |
+| `components` | The options of a component replace those of the same names and the others stay. A component that the root lacks joins it, and a component of `false` leaves it. |
+| `children` | The nodes join after the children of the prefab. |
+| `nodes` | An object of changes by path. The changes of a node take the same keys as this table, besides `nodes`, and `false` takes the node away with everything under it. |
+
+A path of `nodes` holds the names from the root of the prefab, without the name of the root, such as `turret/barrel`, and it goes on into the prefabs that the prefab holds. The part `#2` names the second child of its parent, for a child without a name, with the name of an earlier sibling, with a `/` in its name or with a name that starts with `#`. Every path names a node as the prefab describes it, so the name that an instance gives a node changes no path. A path without a node is an error.
+
+```json
+{
+    "dimension": 2,
+    "name": "squad",
+    "children": [
+        {"prefab": "units/tank.prefab", "name": "leader", "nodes": {
+            "turret": {"rotation": 0.5, "components": {"sprite2d": {"filter": "nearest"}}, "children": [{"name": "flag", "y": -20}]},
+            "smoke": false
+        }},
+        {"prefab": "units/tank.prefab", "name": "second", "x": 90}
+    ]
+}
+```
+
+A description of 3D nodes names a `.glb` or `.gltf` file the same way, as [models in prefabs](../3d/models.md#models-in-prefabs) shows. The prefabs that a `.prefab` file names load before it, so `assets.loadAsync` brings all of them, and a file that leads back to itself fails with the error of [`assets.load`](assets.md#errors).
+
+#### node.prefab
+
+The path of the asset that the node is an instance of, or `nil` for any other node, the nodes under an instance included. The property is read-only.
+
+```lua
+local assets = require('haylen.assets')
+local nodes = require('haylen.nodes')
+local nodes2d = require('haylen.nodes2d')
+
+local nodesWorld = nodes.newWorld()
+local tree = nodes2d.tree(nodesWorld)
+local squad = tree:instantiate(assets.load('units/squad.prefab'))
+print(squad.prefab, squad:find('leader').prefab, squad:find('leader/turret').prefab) -- units/squad.prefab units/tank.prefab nil
 ```
 
 #### tree:load(description, options)
@@ -62,7 +109,7 @@ print(board:find('title').path)
 
 #### tree:instantiate(prefab, options)
 
-Builds the subtree of a [`Prefab`](#prefab) and returns its root, as `tree:load` does. The optional table `options` takes `parent` and `overrides`, a table of keys of a description that replace those keys of the root, such as its place and its name. Overrides that are not a table of keys raise `The overrides of a prefab must be an object of the keys of a description.`.
+Builds the subtree of a [`Prefab`](#prefab) and returns its root, as `tree:load` does. The optional table `options` takes `parent` and `overrides`, a table with the keys of an [instance](#prefabs-inside-a-description), which change the root of the prefab, such as its place and its name, and the nodes under it through `nodes`. Overrides that are not a table of keys raise `The overrides of a prefab must be an object of the keys of a description.`.
 
 ```lua
 local assets = require('haylen.assets')
@@ -73,13 +120,17 @@ local nodesWorld = nodes.newWorld()
 local tree = nodes2d.tree(nodesWorld)
 local tank = assets.load('prefabs/tank.prefab')
 for index = 1, 5 do
-    tree:instantiate(tank, {overrides = {name = 'tank' .. index, x = index * 160, y = 300}})
+    tree:instantiate(tank, {overrides = {name = 'tank' .. index, x = index * 160, y = 300, nodes = {turret = {rotation = index * 0.2}}}})
 end
 ```
 
 #### node:save()
 
-Returns the description of a node and its descendants as a table, with the `dimension` at its root. The methods `tree:load` and `nodes.newPrefab` read it back, and the `json` module of Varn writes it to a file. Values equal to their defaults are left out. A node whose subtree is more than 64 levels deep raises `The description of the node "<path>" nests deeper than 64 levels.`, which names the first node too deep.
+Returns the description of a node and its descendants as a table, with the `dimension` at its root. The methods `tree:load` and `nodes.newPrefab` read it back, and the `json` module of Varn writes it to a file. Values equal to their defaults are left out.
+
+An instance of a prefab saves as the key `prefab` with what the app changed since, in the form of [prefabs inside a description](#prefabs-inside-a-description): the keys that differ, the nodes that went as `false` and the nodes that joined as `children`, so the saved level takes the later changes of the file. Clones and snapshots keep the prefab of their nodes too. A prefab that `nodes.newPrefab` made has no path, so its nodes save whole. A node of a prefab that moved to another parent leaves its instance, which saves it as gone and the other parent as a node of its own.
+
+A node whose subtree is more than 64 levels deep raises `The description of the node "<path>" nests deeper than 64 levels.`, which names the first node too deep.
 
 ```lua
 local json = require('json')
@@ -106,7 +157,17 @@ Every error names the node by its path of names, written here as `<path>`, and t
 - `The node "<path>" holds a "<type>" component, and no component type has that name. Register it in the component types of the nodes plugin.`
 - `The node "<path>" holds a "<type>" component, which does not go on 2D nodes.`, or on 3D nodes.
 - `The "<type>" component of the node "<path>" has no option "<key>".`, and the sentence of the type for a value that it refuses.
-- `The description of the node "<path>" nests deeper than 64 levels.` for a node below 64 levels of descriptions.
+- `The description of the node "<path>" nests deeper than 64 levels.` for a node below 64 levels of descriptions, and `The description of the node "<path>" nests deeper than 64 levels with the nodes of its prefabs.` where the prefabs reach below them.
+- `The key "prefab" of the node "<path>" must be the path of a ".prefab" file or of a model.`, `The key "prefabOptions" of the node "<path>" must be an object.` and `The key "nodes" of the node "<path>" must be an object of the changes of each node of the prefab by its path.`
+- `The key "nodes" of the node "<path>" is for a node that names its "prefab".`, or the same for `prefabOptions`.
+- `The changes of the node "<path>" must be an object of keys, or false to take the node away.`
+- `The key "<key>" of the node "<path>" is not for the changes of a node of a prefab. Name a prefab in a child, and change the nodes of a nested prefab by their whole path.`
+- `The node "<path>" changes the node "<target>" of its prefab, and the prefab has no node there. Write the path of names from the root of the prefab, without the name of the root.`
+- `The node "<path>" lies among 2D nodes, and its prefab "<file>" holds 3D nodes.`, or the other way.
+- `The asset "<file>" builds no nodes, so a description cannot name it in "prefab". Name a ".prefab" file or a model.`
+- `The prefab "<file>" takes no "prefabOptions", and the description gives it "<key>".` and `Unknown option "<key>" in the "prefabOptions" of a model, which take the name of a "scene" of its file.`
+- `The description builds more than 262144 nodes with those of its prefabs, up to the node "<path>". Split it into prefabs that the app instantiates one by one.`
+- `The prefab "<file>" cannot be used. <reason>` for a mistake in the file of a prefab, with one of the sentences above as its reason.
 
 ## World
 
@@ -162,7 +223,7 @@ scene.push({
 
 ## Prefab
 
-A `Prefab` is a description whose shape is checked. It comes from a `.prefab` file, which `assets.load` loads as the asset type `prefab` and checks on a worker thread, or from `nodes.newPrefab`. A build checks the keys of the dimension of its tree. Two prefab values compare equal with `==` when they are the same prefab.
+A `Prefab` is a description whose shape is checked. It comes from a `.prefab` file, which `assets.load` loads as the asset type `prefab` and checks on a worker thread, or from `nodes.newPrefab`. A build checks the keys of the dimension of its tree. In development, a saved `.prefab` file changes the prefab in place, and so does a file that it names: the next instances take the change, and the instances that stand keep their nodes. Two prefab values compare equal with `==` when they are the same prefab.
 
 ### nodes.newPrefab(description)
 
@@ -182,7 +243,7 @@ tree:instantiate(marker, {overrides = {x = 200, y = 100}})
 
 | Property | Type | Access | Meaning |
 | --- | --- | --- | --- |
-| `description` | table | read | The [description](#descriptions) as a table. |
+| `description` | table | read | The [description](#descriptions) as a table, with the prefabs that it names by their paths. |
 | `dimension` | integer | read | The dimension of its nodes, `2` or `3`. |
 
 ```lua

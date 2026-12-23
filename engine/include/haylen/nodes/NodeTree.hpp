@@ -31,6 +31,8 @@ class JobSystem;
 
 namespace haylen::nodes {
 
+struct PrefabNode;
+
 // A retained tree of nodes with what every dimension shares: the hierarchy, names and paths, tags, data, whether each node is on, the events of nodes, clones, the components of the nodes and the update of their world state. Nodes live in contiguous arrays and keep their places in the order of a walk from the roots. `nodes2d::NodeTree2D` and `nodes3d::NodeTree3D` derive from it and keep the transforms of their dimension in arrays of their own, by the same places. Only the subtrees under a node that changed compute their world state again, at the first read of world state or at `update`, which spreads large changes over the job system. A tree lives in a shared pointer, which its node handles watch.
 class NodeTree : public std::enable_shared_from_this<NodeTree> {
   public:
@@ -39,7 +41,7 @@ class NodeTree : public std::enable_shared_from_this<NodeTree> {
     // Updates of at least this many nodes run on the worker pool when `update` has a job system.
     static constexpr std::size_t kParallelNodes = 4096;
 
-    // The tree in one step, which `save` copies and `restore` takes back, so the snapshots of a simulation hold the tree through a `core::StatePart`: every node in the order of a walk from the roots, with its slot, its generation, the slot of its parent or -1 at the roots, whether it is on, its name, the ids of its tags, its data and the local state of its dimension, the components of the tree, and the slots that the tree gives the nodes it adds next.
+    // The tree in one step, which `save` copies and `restore` takes back, so the snapshots of a simulation hold the tree through a `core::StatePart`: every node in the order of a walk from the roots, with its slot, its generation, the slot of its parent or -1 at the roots, whether it is on, its name, the ids of its tags, its data, the entry of the prefab that it came from and the local state of its dimension, the components of the tree, and the slots that the tree gives the nodes it adds next.
     struct State {
         struct Entry {
             std::uint32_t index = 0;
@@ -49,6 +51,7 @@ class NodeTree : public std::enable_shared_from_this<NodeTree> {
             std::string name{};
             core::Json data{};
             std::vector<std::uint32_t> tags{};
+            std::shared_ptr<const PrefabNode> origin{};
         };
 
         std::vector<Entry> nodes{};
@@ -163,6 +166,7 @@ class NodeTree : public std::enable_shared_from_this<NodeTree> {
     friend class ComponentStore;
     friend class Node;
     friend class NodeSerializer;
+    friend class PrefabLoader;
 
     static constexpr std::int32_t kNone = -1;
 
@@ -172,6 +176,7 @@ class NodeTree : public std::enable_shared_from_this<NodeTree> {
         bool enabled = true;
         std::span<const std::string> tags{};
         const core::Json& data;
+        std::shared_ptr<const PrefabNode> origin{};
     };
 
     NodeTree() = default;
@@ -197,8 +202,8 @@ class NodeTree : public std::enable_shared_from_this<NodeTree> {
     // Gives the new node at the index the local state of a description that `checkLocal` accepted.
     virtual void readLocal(std::uint32_t index, const core::Json& description) = 0;
 
-    // Writes the local state of the node into its description, leaving out the values that equal their defaults.
-    virtual void writeLocal(std::uint32_t index, core::Json& description) const = 0;
+    // Writes the local state of the node into its description, leaving out the values that equal those of the base, a description that `checkLocal` accepted whose missing keys stand for their defaults.
+    virtual void writeLocal(std::uint32_t index, core::Json& description, const core::Json& base) const = 0;
 
     // The most words of 32 bits that the local state of the dimension of one node takes in a saved state.
     static constexpr std::size_t kMaxLocalWords = 16;
@@ -228,6 +233,14 @@ class NodeTree : public std::enable_shared_from_this<NodeTree> {
 
     // Moves the node out of its parent and under the new parent, after its children.
     void relink(std::uint32_t index, std::int32_t parent);
+
+    // The entry of the prefab that the node came from, which its clones and the saved states of the tree keep.
+    [[nodiscard]] const std::shared_ptr<const PrefabNode>& getOrigin(std::uint32_t index) const noexcept {
+        return details[index].origin;
+    }
+    void setOrigin(std::uint32_t index, std::shared_ptr<const PrefabNode> value) noexcept {
+        details[index].origin = std::move(value);
+    }
 
     // Tells the listeners of the parent that a child joined.
     void announceChild(const Node& parent, const Node& child);
@@ -274,6 +287,9 @@ class NodeTree : public std::enable_shared_from_this<NodeTree> {
     struct Detail {
         std::string name{};
         core::Json data{};
+
+        // The entry of the prefab that the node came from, or null for a node that no prefab built.
+        std::shared_ptr<const PrefabNode> origin{};
 
         // The tags of the node, each with the place of the node among the members of the tag.
         std::vector<std::pair<std::uint32_t, std::uint32_t>> tags{};

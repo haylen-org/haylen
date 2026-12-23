@@ -327,36 +327,36 @@ void NodeTree3D::readLocal(std::uint32_t index, const core::Json& description) {
     setLocal(index, readProperties(description, {}));
 }
 
-void NodeTree3D::writeLocal(std::uint32_t index, core::Json& description) const {
+void NodeTree3D::writeLocal(std::uint32_t index, core::Json& description, const core::Json& base) const {
     const Slot& slot = slots[index];
-    const NodeProperties3D defaults;
-    if (slot.position != defaults.position) {
+    const NodeProperties3D before = readProperties(base, {});
+    if (slot.position != before.position) {
         description["position"] = {core::JsonNumber::fromFloat(slot.position.x), core::JsonNumber::fromFloat(slot.position.y), core::JsonNumber::fromFloat(slot.position.z)};
     }
 
-    if (slot.rotation != defaults.rotation) {
+    if (slot.rotation != before.rotation) {
         description["rotation"] = {core::JsonNumber::fromFloat(slot.rotation.x), core::JsonNumber::fromFloat(slot.rotation.y), core::JsonNumber::fromFloat(slot.rotation.z), core::JsonNumber::fromFloat(slot.rotation.w)};
     }
 
-    if (slot.scale != defaults.scale) {
+    if (slot.scale != before.scale) {
         description["scale"] = {core::JsonNumber::fromFloat(slot.scale.x), core::JsonNumber::fromFloat(slot.scale.y), core::JsonNumber::fromFloat(slot.scale.z)};
     }
 
     // clang-format off
-    const auto put = [&description](std::string_view key, auto value, auto fallback) {
-        if (value != fallback) {
+    const auto put = [&description](std::string_view key, auto value, auto held) {
+        if (value != held) {
             description[std::string(key)] = value;
         }
     };
     // clang-format on
-    put("visible", slot.visible, defaults.visible);
-    put("layers", slot.layers, defaults.layers);
-    put("static", slot.isStatic, defaults.isStatic);
-    put("frustumCulling", slot.frustumCulling, defaults.frustumCulling);
-    put("renderOrder", slot.renderOrder, defaults.renderOrder);
-    put("inheritPosition", slot.inheritance.position, defaults.inheritance.position);
-    put("inheritRotation", slot.inheritance.rotation, defaults.inheritance.rotation);
-    put("inheritScale", slot.inheritance.scale, defaults.inheritance.scale);
+    put("visible", slot.visible, before.visible);
+    put("layers", slot.layers, before.layers);
+    put("static", slot.isStatic, before.isStatic);
+    put("frustumCulling", slot.frustumCulling, before.frustumCulling);
+    put("renderOrder", slot.renderOrder, before.renderOrder);
+    put("inheritPosition", slot.inheritance.position, before.inheritance.position);
+    put("inheritRotation", slot.inheritance.rotation, before.inheritance.rotation);
+    put("inheritScale", slot.inheritance.scale, before.inheritance.scale);
 }
 
 } // namespace haylen::nodes3d

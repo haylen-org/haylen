@@ -38,7 +38,7 @@ class NodeSerializerTest : public ::testing::Test {
         const std::shared_ptr<nodes::World> world = getNodes().createWorld();
         const std::shared_ptr<nodes2d::NodeTree2D> tree = world->getTree<nodes2d::NodeTree2D>();
         try {
-            static_cast<void>(NodeSerializer::load(*tree, {}, core::Json::parse(text), getNodes().getComponentTypes()));
+            static_cast<void>(NodeSerializer::load(*tree, {}, core::Json::parse(text), getNodes().getComponentTypes(), getNodes().getPrefabKinds()));
         } catch (const std::invalid_argument& error) {
             EXPECT_EQ(tree->size(), 0U);
             return error.what();
@@ -69,7 +69,7 @@ TEST_F(NodeSerializerTest, InstantiatesPrefabsAndSavesSubtreesWithTheirComponent
 
     const std::shared_ptr<nodes::World> world = getNodes().createWorld();
     const std::shared_ptr<nodes2d::NodeTree2D> tree = world->getTree<nodes2d::NodeTree2D>();
-    const nodes2d::Node2D tank = nodes2d::Node2D::from(prefab.instantiate(*tree, {}, core::Json::parse(R"({"x": 300, "y": 40, "name": "first"})"), getNodes().getComponentTypes()));
+    const nodes2d::Node2D tank = nodes2d::Node2D::from(prefab.instantiate(*tree, {}, core::Json::parse(R"({"x": 300, "y": 40, "name": "first"})"), getNodes().getComponentTypes(), getNodes().getPrefabKinds()));
     EXPECT_EQ(tank.getName(), "first");
     test::VectorExpectations::expectNear(tank.getPosition(), {300.0F, 40.0F});
     EXPECT_EQ(tank.getData()["armor"], 3);
@@ -86,15 +86,15 @@ TEST_F(NodeSerializerTest, InstantiatesPrefabsAndSavesSubtreesWithTheirComponent
     EXPECT_EQ(saved["components"]["sprite2d"]["texture"], "units/tank.png");
     EXPECT_EQ(saved["children"][0]["components"]["text2d"]["lineHeight"], "uniform");
     EXPECT_FALSE(saved.contains("visible"));
-    const Node copy = NodeSerializer::load(*tree, {}, saved, getNodes().getComponentTypes());
+    const Node copy = NodeSerializer::load(*tree, {}, saved, getNodes().getComponentTypes(), getNodes().getPrefabKinds());
     EXPECT_EQ(NodeSerializer::save(copy), saved);
 }
 
 TEST_F(NodeSerializerTest, LoadsAssetsByTheirIdsAndSavesTheIdOfEveryAssetThatHasOne) {
     const std::shared_ptr<nodes::World> world = getNodes().createWorld();
     const std::shared_ptr<nodes2d::NodeTree2D> tree = world->getTree<nodes2d::NodeTree2D>();
-    const Node byId = NodeSerializer::load(*tree, {}, core::Json::parse(R"({"dimension": 2, "components": {"sprite2d": {"texture": "id:jeep"}}})"), getNodes().getComponentTypes());
-    const Node byPath = NodeSerializer::load(*tree, {}, core::Json::parse(R"({"dimension": 2, "components": {"sprite2d": {"texture": "units/jeep.png"}}})"), getNodes().getComponentTypes());
+    const Node byId = NodeSerializer::load(*tree, {}, core::Json::parse(R"({"dimension": 2, "components": {"sprite2d": {"texture": "id:jeep"}}})"), getNodes().getComponentTypes(), getNodes().getPrefabKinds());
+    const Node byPath = NodeSerializer::load(*tree, {}, core::Json::parse(R"({"dimension": 2, "components": {"sprite2d": {"texture": "units/jeep.png"}}})"), getNodes().getComponentTypes(), getNodes().getPrefabKinds());
     const graphics2d::Graphics2DPlugin& graphics = fixture.engine().getService<graphics2d::Graphics2DPlugin>();
     const Component sprite = byId.findComponent(getNodes().getComponentTypes().find("sprite2d"));
     EXPECT_EQ(graphics.getSprite(sprite).texture.getWidth(), 24);
@@ -114,7 +114,7 @@ TEST_F(NodeSerializerTest, SavesAndLoadsTheNodesOf3D) {
     EXPECT_EQ(saved["dimension"], 3);
     EXPECT_EQ(saved["position"], core::Json::array({1.0, 2.0, 3.0}));
     EXPECT_EQ(saved["static"], true);
-    const Node copy = NodeSerializer::load(*tree, {}, saved, getNodes().getComponentTypes());
+    const Node copy = NodeSerializer::load(*tree, {}, saved, getNodes().getComponentTypes(), getNodes().getPrefabKinds());
     EXPECT_EQ(NodeSerializer::save(copy), saved);
     EXPECT_EQ(loadMessage(saved.dump().c_str()), "The description holds 3D nodes, and the tree holds 2D nodes.");
 }

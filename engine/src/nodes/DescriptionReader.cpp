@@ -1,5 +1,7 @@
 #include "nodes/DescriptionReader.hpp"
 
+#include <cmath>
+#include <limits>
 #include <optional>
 #include <stdexcept>
 #include <utility>
@@ -10,6 +12,12 @@ namespace haylen::nodes {
 
 std::string DescriptionReader::describe(std::string_view path, std::string_view key) {
     return "The key \"" + std::string(key) + "\" of the node \"" + std::string(path) + "\"";
+}
+
+std::string DescriptionReader::pathOf(const core::Json& description, const std::string& parent) {
+    const auto name = description.is_object() ? description.find("name") : description.end();
+    const std::string own = description.is_object() && name != description.end() && name->is_string() ? name->get<std::string>() : std::string();
+    return parent.empty() ? own : parent + "/" + own;
 }
 
 float DescriptionReader::number(const core::Json& description, std::string_view key, float fallback, std::string_view path) {
@@ -104,11 +112,14 @@ math::Quat DescriptionReader::quat(const core::Json& description, std::string_vi
     }
 
     const math::Quat rotation{core::JsonNumber::toFloat((*found)[0]), core::JsonNumber::toFloat((*found)[1]), core::JsonNumber::toFloat((*found)[2]), core::JsonNumber::toFloat((*found)[3])};
-    if (rotation.getLengthSquared() == 0.0F) {
+    const float length = rotation.getLengthSquared();
+    if (length == 0.0F) {
         throw std::invalid_argument(describe(path, key) + " must be a rotation with a length.");
     }
 
-    return rotation.getNormalized();
+    // A rotation that a save wrote is as close to one as its floats get, and dividing it again would move its last bits with every load.
+    constexpr float kRounding = 4.0F * std::numeric_limits<float>::epsilon();
+    return std::abs(length - 1.0F) <= kRounding ? rotation : rotation.getNormalized();
 }
 
 } // namespace haylen::nodes

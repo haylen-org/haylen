@@ -75,7 +75,7 @@ class NodeTree2D final : public nodes::NodeTree {
     }
     void checkLocal(const core::Json& description, std::string_view path) const override;
     void readLocal(std::uint32_t index, const core::Json& description) override;
-    void writeLocal(std::uint32_t index, core::Json& description) const override;
+    void writeLocal(std::uint32_t index, core::Json& description, const core::Json& base) const override;
     [[nodiscard]] std::size_t getLocalStateSize() const noexcept override {
         return kLocalWords;
     }

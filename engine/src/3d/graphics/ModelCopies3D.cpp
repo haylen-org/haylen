@@ -24,6 +24,15 @@
 
 namespace haylen::graphics3d {
 
+std::size_t ModelCopies3D::requireScene(const Model3D& model, std::string_view name) {
+    const std::optional<std::size_t> found = model.findScene(name);
+    if (!found) {
+        throw std::invalid_argument(std::format("The model \"{}\" has no scene \"{}\". Pick one of the names of its \"scenes\".", model.getFile(), name));
+    }
+
+    return *found;
+}
+
 nodes3d::Node3D ModelCopies3D::instantiate(const Model3D& model, nodes3d::NodeTree3D& tree, const nodes3d::Node3D& parent, nodes3d::NodeProperties3D properties, std::optional<std::size_t> scene) {
     std::vector<nodes3d::Node3D> placed;
     const nodes3d::Node3D root = ModelInstancer3D::instantiate(model, tree, parent, std::move(properties), scene.value_or(model.getScene()), types, placed);

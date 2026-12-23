@@ -5,6 +5,7 @@
 
 #include "haylen/nodes/Component.hpp"
 #include "haylen/nodes/NodeTree.hpp"
+#include "haylen/nodes/PrefabContent.hpp"
 
 namespace haylen::nodes {
 
@@ -149,6 +150,11 @@ std::vector<Component> Node::getComponents() const {
 
 core::Connection Node::on(NodeEvent event, core::Signal<const Node&>::Slot slot, core::Signal<const Node&>::Options options) const {
     return lock()->on(*this, event, std::move(slot), std::move(options));
+}
+
+std::string Node::getPrefab() const {
+    const PrefabContent* content = PrefabContent::findInstanced(lock()->getOrigin(index).get());
+    return content != nullptr ? content->getPath() : std::string();
 }
 
 void Node::destroy() {

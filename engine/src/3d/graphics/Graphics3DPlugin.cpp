@@ -27,6 +27,7 @@
 #include "3d/graphics/ModelExporter3D.hpp"
 #include "3d/graphics/ModelInstancer3D.hpp"
 #include "3d/graphics/ModelNodes3D.hpp"
+#include "3d/graphics/ModelPrefabs3D.hpp"
 #include "3d/graphics/ModelVideos3D.hpp"
 #include "3d/graphics/ModelView3D.hpp"
 #include "3d/graphics/Parameters3DService.hpp"
@@ -227,6 +228,11 @@ void Graphics3DPlugin::start(core::Engine& engine) {
         videoTrackHandle = tracks.add(animation3d::Clip3D::kVideoTrack, videoTrack->getClient(), 0);
     }
 
+    if (nodes::NodesPlugin* plugin = engine.findService<nodes::NodesPlugin>()) {
+        prefabs = std::make_unique<ModelPrefabs3D>(*plugin, engine.getAssets(), *copies);
+        plugin->getPrefabKinds().add(prefabs->makeKind(), getLifetime());
+    }
+
     addModelType(engine);
     addLightProfileType(engine);
     addVertexAnimationType(engine);
@@ -278,6 +284,9 @@ void Graphics3DPlugin::addModelType(core::Engine& engine) {
             const gltf::Document document = readDocument(request);
             const ModelData3D data = ModelData3D::fromGltf(document, device.getGpu().getCapabilities(), decoders, readModelOptions(request.options, settings.features));
             copies->reload(*model, createModel(device, data), engine.findService<nodes::NodesPlugin>());
+            if (prefabs) {
+                prefabs->reload(request.path);
+            }
         },
         .upload = [&device](ModelLoad& load, const assets::Manager::Request&) { return load.upload.step(device); },
     }, getLifetime());
@@ -434,12 +443,7 @@ nodes3d::Node3D Graphics3DPlugin::instantiate(const Model3D& model, nodes3d::Nod
 }
 
 nodes3d::Node3D Graphics3DPlugin::instantiate(const Model3D& model, nodes3d::NodeTree3D& tree, const nodes3d::Node3D& parent, nodes3d::NodeProperties3D properties, std::string_view scene) {
-    const std::optional<std::size_t> found = model.findScene(scene);
-    if (!found) {
-        throw std::invalid_argument(std::format("The model \"{}\" has no scene \"{}\". Pick one of the names of its \"scenes\".", model.getFile(), scene));
-    }
-
-    return copies->instantiate(model, tree, parent, std::move(properties), found);
+    return copies->instantiate(model, tree, parent, std::move(properties), ModelCopies3D::requireScene(model, scene));
 }
 
 // A window without an area, such as one that is minimized, gives the cameras a square view.
@@ -495,6 +499,7 @@ void Graphics3DPlugin::stop(core::Engine& engine) {
         behavior->setCopies(nullptr, nullptr, {});
     }
 
+    prefabs.reset();
     copies.reset();
     videos.reset();
     worldInspector.reset();

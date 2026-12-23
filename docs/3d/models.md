@@ -303,6 +303,38 @@ A copy keeps its model while its root lives, so an app that keeps only the root 
 
 The morph weights of a mesh start from the weights of its node, or of its mesh where the node gives none. The weights of a node then change through [`graphics3d.setMorphWeights`](../lua-api/graphics3d.md#graphics3dsetmorphweightscomponent-weights) of its `mesh3d` component, and the tracks of weights of the animations of the file replace them while they play.
 
+## Models in prefabs
+
+A [description of nodes](../lua-api/nodes.md#descriptions) places a model by its path in the key `prefab`. So a level is a `.prefab` file that names its models and changes their nodes, and the app places all of it with one call. The option `scene` of `prefabOptions` picks a scene of the file by its name.
+
+```json
+{
+    "dimension": 3,
+    "name": "street",
+    "children": [
+        {"prefab": "models/house.glb", "position": [0, 0, -6]},
+        {"prefab": "models/house.glb", "prefabOptions": {"scene": "Night"}, "name": "corner", "position": [9, 0, -6], "nodes": {
+            "Chimney": false,
+            "Door": {"components": {"mesh3d": {"castsShadows": false}}, "children": [{"prefab": "models/lantern.glb", "position": [0.6, 1.8, 0.1]}]}
+        }}
+    ]
+}
+```
+
+```lua
+local assets = require('haylen.assets')
+local nodes = require('haylen.nodes')
+local nodes3d = require('haylen.nodes3d')
+
+local tree = nodes3d.tree(nodes.newWorld())
+local street = tree:instantiate(assets.load('levels/street.prefab'))
+print(street:find('corner').prefab) -- models/house.glb
+```
+
+The nodes of the file take changes by their paths of names, and `false` takes one away. The place of the node of the instance is the place of the root of the model, whose name is the file name unless the instance names it. Everything else is a copy as `model:instantiate` places it, with its materials, its animator and its videos. Such an instance saves as its path with what changed, while a copy of `model:instantiate` saves its nodes without their meshes, since those belong to the file. So build what you want to save from a description.
+
+A model that changes while the app runs changes the copies that stand, as the next section explains. An instance still compares with the file that it was built from, so build it again before you save it after such a change.
+
 ## Changing a model while the app runs
 
 In development, a saved `.glb` or `.gltf` file changes its model in place. Every value of the model that the app holds shows the new file, and every copy of it in a tree takes the new meshes, materials and skins, while a material that the app gave a mesh stays. An animator that holds the skeleton or the clips of the model takes the new skeleton and the new clips of the same names. Each copy matches its nodes to the nodes of the new file by their paths of names from the root of the file, such as `Body/Wheel`. A node that stays keeps its transform, the components and children that the app gave it and its camera and light, which the app may have changed, and takes its new mesh. A node that the file lost goes with everything under it, and a node that the file gained joins the copy where the file puts it. The log names the few changes that a copy cannot follow, such as a node that turned into a bone or a new node under a node that the app removed.

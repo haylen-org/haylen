@@ -17,6 +17,9 @@ class DescriptionReader final {
     // Names the key of the node, such as `The key "x" of the node "tank/turret"`, for the sentences of every refusal.
     [[nodiscard]] static std::string describe(std::string_view path, std::string_view key);
 
+    // The path of a node joins the names of the nodes above it, and a name that is no text reads as empty here, since its own check names it.
+    [[nodiscard]] static std::string pathOf(const core::Json& description, const std::string& parent);
+
     [[nodiscard]] static float number(const core::Json& description, std::string_view key, float fallback, std::string_view path);
 
     // A whole number that an `int` holds, such as a layer, so a fraction never truncates and no number wraps.

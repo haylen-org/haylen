@@ -234,7 +234,7 @@ A description is a plain table that describes a node: its local state, its compo
 
 - The function `assets.load('prefabs/tank.prefab')` reads a `.prefab` file and checks it on a worker thread. The result is a `Prefab`, a description that is known to be valid.
 - The function `nodes.newPrefab(description)` of `haylen.nodes` makes a `Prefab` from a table.
-- The method `tree:instantiate(prefab, {parent = node, overrides = keys})` builds a new subtree from a prefab. The overrides replace keys of its root, such as its place and its name.
+- The method `tree:instantiate(prefab, {parent = node, overrides = keys})` builds a new subtree from a prefab. The overrides change its root, such as its place and its name, and the nodes under it.
 - The method `tree:load(description, {parent = node})` builds a subtree straight from a table.
 - The method `node:save()` turns a node and its descendants back into a description.
 
@@ -266,6 +266,34 @@ for index = 1, 3 do
 end
 print(json.encode(tree:find('tank2'):save()))
 ```
+
+### Prefabs inside prefabs
+
+A level is made of things that repeat. So a node of a description may name another prefab in its key `prefab` instead of describing everything again. That node is an instance: the file builds it, and its other keys say what this one changes.
+
+- A key of the node, such as `x`, `name` or `tags`, replaces the one of the prefab. The options of a component replace those of the same names, and the others stay.
+- The key `children` adds nodes after those of the prefab.
+- The key `nodes` changes the nodes inside the prefab by their paths, such as `turret/barrel`, and `false` takes one away.
+- A file whose root names another prefab is a variant of it, such as a tank with a heavier gun.
+
+```json
+{
+    "dimension": 2,
+    "name": "camp",
+    "children": [
+        {"prefab": "prefabs/tank.prefab", "x": 100, "y": 300},
+        {"prefab": "prefabs/tank.prefab", "name": "boss", "x": 400, "y": 300, "scaleX": 2, "scaleY": 2, "nodes": {
+            "label": {"components": {"text2d": {"text": "Boss"}}}
+        }}
+    ]
+}
+```
+
+A change of `prefabs/tank.prefab` reaches every tank of every level, besides what a level changed. An instance keeps this link while the app runs: the property `node.prefab` tells its file, and `node:save()` writes the instance back as its prefab with what changed since. So an editor, or a game that lets the player build, saves a level that still follows its prefabs.
+
+In development, a `.prefab` file that you save reaches the next instances of it and of every prefab that names it. The instances that stand keep their nodes, so a level shows the change once it builds again.
+
+The reference lists [every key and rule](../lua-api/nodes.md#prefabs-inside-a-description).
 
 ## Nodes with tweens and animation
 

@@ -489,6 +489,7 @@ set(HAYLEN_TEST_SOURCES
   net/quic/WebTransportWireTests.cpp
   nodes/ComponentTypesServiceTests.cpp
   nodes/NodeSerializerTests.cpp
+  nodes/PrefabTests.cpp
   nodes/WorldTests.cpp
   runtime/AccessibilityServiceTests.cpp
   platform/AccessibilityTests.cpp

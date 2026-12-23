@@ -47,6 +47,7 @@
 #include "haylen/math/Vec3.hpp"
 #include "haylen/math/Vec4.hpp"
 #include "haylen/nodes/Component.hpp"
+#include "haylen/nodes/NodeSerializer.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
 #include "math/HalfFloat.hpp"
 #include "support/EngineFixture.hpp"
@@ -510,6 +511,42 @@ TEST_F(Model3DTest, PlacesAnyOfItsScenes) {
     EXPECT_TRUE(night.find("Moon").isValid());
     EXPECT_TRUE(night.find("Star").isValid());
     EXPECT_FALSE(night.find("Sun").isValid());
+}
+
+// A description names a model as a prefab, changes the nodes of the scene that it picks and saves back to the same text, and the next instance takes a node that the file gained.
+TEST_F(Model3DTest, BuildsThePrefabsThatNameIt) {
+    test::GltfFiles::File file = test::GltfFiles::triangle();
+    file.document["nodes"] = core::Json::array({core::Json{{"name", "Sun"}, {"mesh", 0}}, core::Json{{"name", "Moon"}, {"mesh", 0}}, core::Json{{"name", "Star"}, {"mesh", 0}}});
+    file.document["scenes"] = core::Json::parse(R"([{"name": "Day", "nodes": [0]}, {"name": "Night", "nodes": [1, 2]}])");
+    app.package().setFile("content/sky.glb", test::GltfFiles::glb(file));
+    const Model3D model = load("sky.glb");
+    // clang-format off
+    const core::Json description = core::Json::parse(R"({"dimension": 3, "name": "level", "children": [{
+        "prefab": "sky.glb", "prefabOptions": {"scene": "Night"}, "name": "sky", "position": [0, 2, 0],
+        "nodes": {"Moon": {"position": [1, 0, 0], "components": {"mesh3d": {"castsShadows": false}}, "children": [{"name": "Flag"}, {"prefab": "sky.glb", "prefabOptions": {"scene": "Night"}, "name": "inner"}]}, "Star": false}
+    }]})");
+    // clang-format on
+    auto& nodes = app.engine().getService<nodes::NodesPlugin>();
+    const auto build = [&] { return nodes3d::Node3D::from(nodes::NodeSerializer::load(*tree, {}, description, nodes.getComponentTypes(), nodes.getPrefabKinds())); };
+    const nodes3d::Node3D level = build();
+    const nodes3d::Node3D moon = level.find("sky/Moon");
+    ASSERT_TRUE(moon.isValid());
+    EXPECT_EQ(moon.getPosition().x, 1.0F);
+    EXPECT_TRUE(level.find("sky/Moon/Flag").isValid());
+    EXPECT_TRUE(level.find("sky/Moon/inner/Star").isValid());
+    EXPECT_FALSE(level.find("sky/Star").isValid());
+    EXPECT_FALSE(level.find("sky/Sun").isValid());
+    EXPECT_EQ(level.find("sky").getPrefab(), "sky.glb");
+    EXPECT_EQ(nodes::NodeSerializer::save(level), description);
+    app.frames(1);
+    const RenderWorld3D::Instances instances = renderWorld->getInstances();
+    EXPECT_EQ(std::ranges::count(instances.meshes, model.getMeshes()[0]), 3);
+
+    file.document["nodes"].push_back(core::Json{{"name", "Comet"}, {"mesh", 0}});
+    file.document["scenes"][1]["nodes"] = core::Json::array({1, 2, 3});
+    app.package().setFile("content/sky.glb", test::GltfFiles::glb(file));
+    EXPECT_EQ(app.engine().getAssets().reload("sky.glb").inPlace, 1U);
+    EXPECT_TRUE(build().find("sky/Comet").isValid());
 }
 
 // The nodes of each copy match the nodes of the reloaded file by their paths of names, so a node that stays keeps the transform and the children that the app gave it, a node that the file lost goes and a node that the file gained joins the copy.

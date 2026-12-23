@@ -30,7 +30,10 @@ TEST(Nodes2DTest, BuildsSavesAndDestroysTreesFromLua) {
 
     // A prefab from the package instantiates with overrides, and a tank saves back to a description of 2D nodes.
     EXPECT_EQ(fixture.lua("local prefab = assets.load('units/tank.prefab') local tank = tree:instantiate(prefab, {overrides = {x = 40}}) return prefab.dimension .. ' ' .. tank.name .. ' ' .. tank.x .. ' ' .. tank:find('turret').x"), "2 tank 40.0 8.0");
-    EXPECT_EQ(fixture.lua("local saved = tree:find('tank'):save() return saved.dimension .. ' ' .. saved.components.sprite2d.texture .. ' ' .. saved.children[1].name"), "2 units/tank.png turret");
+    EXPECT_EQ(fixture.lua("local saved = tree:find('hull'):save() return saved.dimension .. ' ' .. saved.components.sprite2d.texture .. ' ' .. saved.children[1].name"), "2 units/tank.png gun");
+
+    // An instance saves as its prefab with what changed, and what went stays away once a script loads the save.
+    EXPECT_EQ(fixture.lua("local tank = tree:find('tank') tank:find('turret'):destroy() tank:removeComponent('sprite2d') local saved = tank:save() tank:destroy() local copy = tree:load(saved) local result = saved.prefab .. ' ' .. copy.prefab .. ' ' .. copy.x .. ' ' .. copy.childCount .. ' ' .. #copy:components() .. ' ' .. tostring(hull.prefab) copy:destroy() return result"), "units/tank.prefab units/tank.prefab 40.0 0 0 nil");
     EXPECT_EQ(fixture.lua("local copy = tree:load({dimension = 2, name = 'copy', children = {{name = 'part'}}}) return copy:find('part').path"), "copy/part");
     EXPECT_EQ(fixture.lua("local size = tree.size local ok = pcall(tree.load, tree, {dimension = 2, name = 'broken', children = {{name = 'part'}, {name = 'bad', components = {sprite2d = {texture = 'units/missing.png'}}}}}) return tostring(ok) .. ' ' .. tostring(tree.size == size)"), "false true");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(tree.load, tree, {dimension = 3, name = 'deep'}) return message:match('The description.*')"), "The description holds 3D nodes, and the tree holds 2D nodes.");
@@ -45,7 +48,7 @@ TEST(Nodes2DTest, BuildsSavesAndDestroysTreesFromLua) {
         tree:on('destroyed', function(node) heard[#heard + 1] = 'tree:' .. node.name end, {owner = owner})
         hull:destroy()
         return table.concat(heard, ',') .. ' ' .. tostring(gun.valid) .. ' ' .. tree.size
-    )"), "tree:tip,tip,tree:gun,gun,tree:hull false 4");
+    )"), "tree:tip,tip,tree:gun,gun,tree:hull false 2");
     // clang-format on
     EXPECT_EQ(fixture.lua("local ok, message = pcall(function() return gun.x end) return message:match('The node.*')"), "The node was destroyed.");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(tree.on, tree, 'added', function() end) return message:match('The .*')"), "The node tree has no event \"added\". Its only event is \"destroyed\".");
