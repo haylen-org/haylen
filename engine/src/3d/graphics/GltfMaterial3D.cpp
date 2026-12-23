@@ -198,8 +198,7 @@ graphics::Image GltfMaterial3D::decodePixels(std::size_t image) const {
 
     const std::string label = std::format("image {} of {}", image, document.file);
     const graphics::TextureImage texture = graphics::TextureImage::decode(document.getImageBytes(image), {}, gpu::Device::Capabilities{}, decoders, label);
-    const bool pixels = texture.getFormat() == gpu::Device::PixelFormat::Rgba8 || texture.getFormat() == gpu::Device::PixelFormat::Rgba8Srgb;
-    if (!pixels || texture.getType() != gpu::Device::TextureType::Flat) {
+    if (texture.getFormat() != gpu::Device::PixelFormat::Rgba8 || texture.getType() != gpu::Device::TextureType::Flat) {
         throw gltf::ReadError(gltf::ReadError::Problem::TextureSource, std::format("The KTX2 image {} of the glTF file \"{}\" is a map of a layer of a material, which takes the pixels of one flat image of low dynamic range. Give the map a PNG, JPEG or WebP image, or a KTX2 image of ETC1S or UASTC, in the tool that made the file.", image, document.file));
     }
 
@@ -238,7 +237,9 @@ std::size_t GltfMaterial3D::readTexture(const gltf::Material::TextureInfo& info,
     options.colorSpace = colorSpace;
     const gltf::Image& source = document.images[image];
     std::string label = source.name.empty() ? std::format("{} image {}", document.file, image) : source.name;
-    graphics::TextureImage decoded = graphics::TextureImage::decode(document.getImageBytes(image), options, device, decoders, label);
+    // The sampler decodes the colors of sRGB of a KTX2 image, and the values of a map stay as they are.
+    const auto sampling = colorSpace == graphics::Texture::ColorSpace::Srgb ? graphics::TextureImage::Sampling::Decoded : graphics::TextureImage::Sampling::Encoded;
+    graphics::TextureImage decoded = graphics::TextureImage::decode(document.getImageBytes(image), options, device, decoders, label, sampling);
     result.textures.push_back({.image = std::move(decoded), .options = options, .label = std::move(label)});
     textures.emplace(key, result.textures.size() - 1);
     return result.textures.size() - 1;

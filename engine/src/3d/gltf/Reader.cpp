@@ -262,8 +262,12 @@ void Reader::loadImage(Image& image, std::size_t index) {
         image.data = readFile(image.path, owner, limits.maxImageBytes, 0);
     }
 
-    // The bytes of an image tell its format, which must be the format the file names for it.
+    // The bytes of an image tell its format, which must be the format the file names for it, besides the KTX2 texture that the build of the app encodes a file of the package into at the path of the file.
     const std::string detected(detectMimeType(document.getImageBytes(index)));
+    if (image.storage == Buffer::Storage::File && detected == "image/ktx2") {
+        image.mimeType = detected;
+    }
+
     if (!detected.empty() && !image.mimeType.empty() && detected != image.mimeType) {
         diagnostics.invalid(Problem::InvalidImage, owner + " is named \"" + image.mimeType + "\" but holds an image of the type \"" + detected + "\"");
     }

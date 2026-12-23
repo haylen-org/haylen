@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 
+#include "gpu/ImageInfo.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/ImageDecoders.hpp"
 #include "haylen/graphics/TextureImage.hpp"
@@ -197,6 +198,12 @@ TEST_F(TextureImageTest, KeepsTheLinearLightThatItIsGiven) {
     EXPECT_EQ(refusal([] { (void)TextureImage::fromLight(1, 1, std::vector<float>(4, 1.0F), {.colorSpace = Texture::ColorSpace::Srgb}); }), "A texture of light holds linear light, so its color space is \"linear\".");
 }
 
+// The pixels of a KTX2 texture stay on the GPU, so what decodes an image itself names the asset that loads it.
+TEST_F(TextureImageTest, SendsAKtx2FileThatAnImageDecodesToTheTextureAsset) {
+    const std::vector<std::uint8_t> file = ktxFile({.format = 43, .levels = {std::vector<std::uint8_t>(16, 200)}});
+    EXPECT_EQ(refusal([&] { (void)kDecoders.decode(file, 64, "ui/logo.png"); }), "The image \"ui/logo.png\" is a KTX2 texture, whose pixels only the GPU reads. Load it as a \"texture\" asset, and leave the images that the app decodes itself out of the profiles of \"textures\" of \"haylen.json\".");
+}
+
 // No device reads an OpenEXR image, so a texture of one sends the app to the KTX2 texture that its build writes beside it.
 TEST_F(TextureImageTest, SendsAnOpenExrImageToTheTextureThatTheBuildWrites) {
     const std::vector<std::uint8_t> image{0x76, 0x2F, 0x31, 0x01, 2, 0, 0, 0};
@@ -226,11 +233,30 @@ TEST_F(TextureImageTest, ReadsTheLevelsOfAKtx2File) {
     packed.resize(ZSTD_compress(packed.data(), packed.size(), plain.data(), plain.size(), 3));
     const TextureImage array = TextureImage::decode(ktxFile({.format = 43, .layers = 4, .supercompression = 2, .levels = {packed}, .plainLengths = {plain.size()}}), {}, kDevice, kDecoders);
     EXPECT_EQ(array.getType(), gpu::Device::TextureType::Array);
-    EXPECT_EQ(array.getFormat(), gpu::Device::PixelFormat::Rgba8Srgb);
+    EXPECT_EQ(array.getFormat(), gpu::Device::PixelFormat::Rgba8);
     EXPECT_EQ(array.getColorSpace(), Texture::ColorSpace::Srgb);
     EXPECT_EQ(array.getLayers(), 4);
     ASSERT_EQ(array.getFileLevels().size(), 1U);
     EXPECT_EQ(std::to_integer<int>(array.getFileLevels()[0].back()), 200);
+}
+
+// The colors of sRGB of a KTX2 file reach the shaders encoded, as those of every other image do, unless the renderer asks the sampler to decode them, and a format of plain values stays as it is.
+TEST_F(TextureImageTest, SamplesTheColorsOfAKtx2FileAsTheRendererAsks) {
+    using Sampling = TextureImage::Sampling;
+    const std::vector<std::uint8_t> colors(2U * 2U * 4U, 200);
+    const std::vector<std::uint8_t> file = ktxFile({.format = 43, .levels = {colors}});
+    const TextureImage encoded = TextureImage::decode(file, {}, kDevice, kDecoders);
+    EXPECT_EQ(encoded.getFormat(), gpu::Device::PixelFormat::Rgba8);
+    EXPECT_EQ(encoded.getColorSpace(), Texture::ColorSpace::Srgb);
+    const TextureImage decoded = TextureImage::decode(file, {}, kDevice, kDecoders, {}, Sampling::Decoded);
+    EXPECT_EQ(decoded.getFormat(), gpu::Device::PixelFormat::Rgba8Srgb);
+    EXPECT_EQ(decoded.getColorSpace(), Texture::ColorSpace::Srgb);
+
+    using Format = gpu::Device::PixelFormat;
+    EXPECT_EQ(gpu::ImageInfo::getEncoded(Format::Bc7Srgb), Format::Bc7);
+    EXPECT_EQ(gpu::ImageInfo::getEncoded(Format::Astc12x12Srgb), Format::Astc12x12);
+    EXPECT_EQ(gpu::ImageInfo::getEncoded(Format::Etc2Rgb8A1Srgb), Format::Etc2Rgb8A1);
+    EXPECT_EQ(gpu::ImageInfo::getEncoded(Format::Rgba16Float), Format::Rgba16Float);
 }
 
 // A KTX2 file names a format and a supercompression that Haylen reads, and holds every level at the size its format gives it inside the data.

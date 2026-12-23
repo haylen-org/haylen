@@ -429,7 +429,7 @@ Each texture takes the first format that the device samples, in this order:
 | UASTC HDR 4x4 | `astc4x4Hdr`, `bc6hUfloat`, then `rgba16Float` |
 | ASTC HDR 6x6 or UASTC HDR 6x6 | `astc6x6Hdr`, `bc6hUfloat`, then `rgba16Float` |
 
-A texture whose file names the color space of sRGB takes the sRGB variant of its format. A device that samples none of the compressed formats takes the pixels uncompressed, as the last format of its row, which keeps the texture working at four or eight times the memory, and the log reports each such texture with the memory it takes. UASTC HDR 4x4 and ASTC HDR 6x6 are formats of ASTC HDR themselves, so a device that samples ASTC HDR reads their files as they are, and any other device transcodes them.
+The colors of a file that names the color space of sRGB reach the shaders as those of a PNG image do, encoded with the curve of sRGB, so a sprite draws the same colors from either file. The base color and emissive images of a glTF model take the sRGB variant of their format, such as `bc7Srgb`, whose colors the sampler turns into linear light for the 3D renderer. A device that samples none of the compressed formats takes the pixels uncompressed, as the last format of its row, which keeps the texture working at four or eight times the memory, and the log reports each such texture with the memory it takes. UASTC HDR 4x4 and ASTC HDR 6x6 are formats of ASTC HDR themselves, so a device that samples ASTC HDR reads their files as they are, and any other device transcodes them.
 
 ```lua
 local assets = require('haylen.assets')
@@ -439,7 +439,7 @@ local crate = assets.texture('textures/crate.ktx2', {filter = 'linear'})
 print(crate.format, crate.width)
 ```
 
-In C++, `graphics::TextureImage::decode` takes the `gpu::Device::Capabilities` of the device that the texture is for, which `graphics::Device::getGpu().getCapabilities()` gives, and transcodes for it. Light of high dynamic range that a program decoded itself, such as the faces of an image-based light that a file stores in its own encoding, becomes a texture through `graphics::TextureImage::fromLight`, which keeps four linear floats for each pixel as half floats with mipmaps that average the light.
+In C++, `graphics::TextureImage::decode` takes the `gpu::Device::Capabilities` of the device that the texture is for, which `graphics::Device::getGpu().getCapabilities()` gives, and transcodes for it. Its last argument, `Sampling::Encoded` by default or `Sampling::Decoded`, tells whether the sampler decodes the colors of sRGB of a KTX2 file. Light of high dynamic range that a program decoded itself, such as the faces of an image-based light that a file stores in its own encoding, becomes a texture through `graphics::TextureImage::fromLight`, which keeps four linear floats for each pixel as half floats with mipmaps that average the light.
 
 ```cpp
 std::vector<float> light(16 * 16 * 4, 2.0F);

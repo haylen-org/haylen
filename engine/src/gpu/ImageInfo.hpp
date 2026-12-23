@@ -229,7 +229,17 @@ class ImageInfo final {
 
     // Whether the format holds colors encoded with the curve of sRGB that the GPU decodes as it samples them, which every such format tells by the end of its name.
     [[nodiscard]] static constexpr bool isSrgb(Device::PixelFormat format) noexcept {
-        return core::EnumNames<Device::PixelFormat>::name(format).ends_with("Srgb");
+        return core::EnumNames<Device::PixelFormat>::name(format).ends_with(kSrgb);
+    }
+
+    // The format of the same pixels whose samples stay encoded with the curve of sRGB, such as `Bc7` for `Bc7Srgb`, which is any other format itself.
+    [[nodiscard]] static constexpr Device::PixelFormat getEncoded(Device::PixelFormat format) noexcept {
+        std::string_view name = core::EnumNames<Device::PixelFormat>::name(format);
+        if (name.ends_with(kSrgb)) {
+            name.remove_suffix(kSrgb.size());
+        }
+
+        return core::EnumNames<Device::PixelFormat>::fromName(name).value_or(format);
     }
 
     // The bytes of one row of blocks of pixels of the width, whose last block may hold columns beyond it.
@@ -278,6 +288,9 @@ class ImageInfo final {
         const Extent extent = getLevelExtent(desc, level);
         return getRegionBytes(desc.format, extent.width, extent.height) * static_cast<std::size_t>(extent.depth);
     }
+
+  private:
+    static constexpr std::string_view kSrgb = "Srgb";
 };
 
 } // namespace haylen::gpu

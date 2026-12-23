@@ -4,17 +4,20 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <map>
 #include <memory>
 #include <optional>
 #include <set>
 #include <span>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "haylen/3d/gltf/AccessorReader.hpp"
 #include "haylen/3d/gltf/Reader.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/ImageDecoders.hpp"
+#include "haylen/io/MemoryPackage.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "support/CountingPackage.hpp"
@@ -482,6 +485,21 @@ TEST_F(ReaderTest, ReadsTheKtx2ImageOfItsExtension) {
     EXPECT_EQ(texture.source, 0U);
     EXPECT_EQ(texture.extensions.at("KHR_texture_basisu").at("source"), 1);
     EXPECT_EQ(document.images.at(1).mimeType, "image/ktx2");
+}
+
+// The build of an app encodes the image beside a model into a KTX2 texture at the path of the image, which the model takes by the bytes of the file.
+TEST_F(ReaderTest, TakesTheKtx2TextureThatTheBuildWroteAtThePathOfAnImage) {
+    const Document basis = read("texture-basisu.glb");
+    const std::span<const std::uint8_t> texture = basis.getImageBytes(1);
+    std::map<std::string, std::vector<std::uint8_t>> files;
+    for (const char* path : {"cube/cube.gltf", "cube/cube.bin"}) {
+        files.emplace(std::string("content/") + path, bytes(path));
+    }
+    files.emplace("content/textures/checker-board.png", std::vector<std::uint8_t>(texture.begin(), texture.end()));
+
+    const Document document = Reader::read(io::MemoryPackage("app", std::move(files)), "cube/cube.gltf");
+    EXPECT_EQ(document.images.at(0).path, "textures/checker-board.png");
+    EXPECT_EQ(document.images.at(0).mimeType, "image/ktx2");
 }
 
 // The buffer views of streams of meshoptimizer decode into their fallback buffer, which the file leaves without bytes, and give the data of the cube that no stream compresses: positions in version 0 of the vertex codec, normals of signed bytes through the octahedral filter and indices of triangles.

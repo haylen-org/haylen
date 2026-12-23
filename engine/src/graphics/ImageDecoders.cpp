@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "graphics/EngineImageDecoder.hpp"
+#include "graphics/KtxTexture.hpp"
 #include "graphics/RadianceImageDecoder.hpp"
 
 namespace haylen::graphics {
@@ -67,6 +68,10 @@ std::shared_ptr<const ImageDecoder> ImageDecoders::find(std::span<const std::uin
     // The build of an app converts each OpenEXR image of its content into a KTX2 texture beside it, so no device reads one.
     if (Image::hasSignature(encoded, 0, "v/1\x01")) {
         throw std::runtime_error(Image::describe(file) + " is an OpenEXR image, which the build of the app converts into the KTX2 texture of the same name with the extension \".ktx2\". Load that texture.");
+    }
+
+    if (KtxTexture::isKtx(encoded)) {
+        throw std::runtime_error(Image::describe(file) + " is a KTX2 texture, whose pixels only the GPU reads. Load it as a \"texture\" asset, and leave the images that the app decodes itself out of the profiles of \"textures\" of \"haylen.json\".");
     }
 
     std::string extensions;

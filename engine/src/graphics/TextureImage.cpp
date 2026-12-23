@@ -7,6 +7,7 @@
 
 #include <stdexcept>
 
+#include "gpu/ImageInfo.hpp"
 #include "graphics/HdrImage.hpp"
 #include "graphics/KtxTexture.hpp"
 #include "haylen/math/Color.hpp"
@@ -15,9 +16,9 @@
 
 namespace haylen::graphics {
 
-TextureImage TextureImage::decode(std::span<const std::uint8_t> encoded, Texture::Options options, const gpu::Device::Capabilities& device, const ImageDecoders& decoders, std::string_view file) {
+TextureImage TextureImage::decode(std::span<const std::uint8_t> encoded, Texture::Options options, const gpu::Device::Capabilities& device, const ImageDecoders& decoders, std::string_view file, Sampling sampling) {
     if (KtxTexture::isKtx(encoded)) {
-        return prepareKtx(encoded, device, file);
+        return prepareKtx(encoded, device, file, sampling);
     }
 
     ImageDecoder::Decoded decoded = decoders.decodePixels(encoded, Image::kMaxSide, file);
@@ -61,7 +62,7 @@ TextureImage TextureImage::prepareLight(int width, int height, std::vector<float
 }
 
 // A KTX2 file holds what the GPU takes, so its levels reach the texture as they are, and a texture whose options keep mipmaps and whose file holds one level takes the others from the GPU.
-TextureImage TextureImage::prepareKtx(std::span<const std::uint8_t> encoded, const gpu::Device::Capabilities& device, std::string_view file) {
+TextureImage TextureImage::prepareKtx(std::span<const std::uint8_t> encoded, const gpu::Device::Capabilities& device, std::string_view file, Sampling sampling) {
     KtxTexture texture = KtxTexture::read(encoded, Image::kMaxSide, device, file);
     TextureImage prepared;
     prepared.width = texture.width;
@@ -69,7 +70,7 @@ TextureImage TextureImage::prepareKtx(std::span<const std::uint8_t> encoded, con
     prepared.type = texture.type;
     prepared.layers = texture.layers;
     prepared.depth = texture.depth;
-    prepared.format = texture.format;
+    prepared.format = sampling == Sampling::Decoded ? texture.format : gpu::ImageInfo::getEncoded(texture.format);
     prepared.colorSpace = texture.colorSpace;
     prepared.fileLevels = std::move(texture.levels);
     return prepared;
