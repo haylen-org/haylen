@@ -1289,3 +1289,20 @@ Every platform runs the 3D of the engine on the processor, its nodes, physics, a
 | Linux | The modern tier on Vulkan and OpenGL. | `openXr`, as on Windows, which binds OpenGL only through GLX on X11, so a window on Wayland draws its sessions through Vulkan. | Vulkan 1.1 or OpenGL 4.3, and a runtime of OpenXR 1.0. |
 | Android | The modern tier on Vulkan and on OpenGL ES 3.1 where both stages read 4 storage buffers, and the portable tier on the other drivers of OpenGL ES 3.1 and on OpenGL ES 3.0. | `openXr`, as on Windows, which starts the app on a headset of Android XR as a panel or immersive, as `platforms.android.xrStart` says, while the same APK runs on phones and tablets without it. | Android 8.1 (API 27), Vulkan 1.1 or OpenGL ES 3.0, and on a headset a runtime of OpenXR 1.0, with `XR_EXT_spatial_container` for the immersive sessions of a panel. |
 | Web | The modern tier on WebGPU and the portable tier on WebGL2. | `webXr`, through the [WebXR](../xr/webxr.md) API of the browser in a secure context, with `xr-spatial-tracking` in the permissions policy of the site, on WebGL2, and on WebGPU where the browser has `XRGPUBinding`. | The browsers of the platform, and WebXR in a browser that offers it on the device, such as the browser of a headset or Chrome on a phone of Android. |
+
+The 3D of an app is one API with one result on every platform, and this table lists each part of it that depends on the platform:
+
+| Part of 3D | Apple platforms | Windows | Linux | Android | Web |
+| --- | --- | --- | --- | --- | --- |
+| Nodes, animation, navigation, terrain and procedural solids | Yes | Yes | Yes | Yes | Yes |
+| [Physics](../3d/physics.md) with the same result to the bit | Yes | Yes | Yes | Yes | Yes |
+| Models of glTF, with Draco, meshoptimizer, KTX2 and WebP inside, and splats | Yes | Yes | Yes | Yes | Yes |
+| Work off the frame thread, such as decoding, path finding and physics steps | Worker threads | Worker threads | Worker threads | Worker threads | The one thread of the page runs it. |
+| Materials, models, lights, shadows, particles and environments on the GPU | Yes | Yes | Yes | Yes | Yes |
+| [Global illumination of the screen](../3d/post-processing.md#global-illumination-of-the-screen) and [caustics](../3d/lighting.md#shadows-of-transparent-surfaces) | Yes | Yes | Yes | On the modern tier | On WebGPU |
+| [Culling of copies](../3d/performance.md#culling-on-the-gpu) on the GPU | Every Mac, and the A9 and later | Yes | Yes | On the modern tier | On WebGPU |
+| [Videos on materials](../3d/models.md#videos-of-gltf) | Yes | Yes | With GStreamer and the plugins of the format | From Android 9 | Yes |
+| Light above white on the [screen](../graphics/rhi.md#extended-range) | Yes | On Direct3D 12 and 11, and on Vulkan where the surface offers it | On Vulkan where the surface offers it | On Vulkan where the surface offers it | On WebGPU where the browser offers it |
+| Pipelines kept for the [next start](../graphics/rhi.md#pipelines-that-outlive-the-run) | By the system | Yes | Yes | Yes | By the browser |
+
+Where a cell names a limit, the image keeps every surface and the part runs another way or leaves its effect out, as the table [3D on each graphics API](../graphics/rhi.md#3d-on-each-graphics-api) of the RHI guide explains for each graphics API.

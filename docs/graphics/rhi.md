@@ -7,9 +7,9 @@ This guide explains the render hardware interface of Haylen, the RHI. It covers 
 The engine draws through five layers. Each layer talks only to the one under it.
 
 ```text
-Lua scripts and C++ apps          draw sprites, shapes, text and the UI
+Lua scripts and C++ apps          draw sprites, shapes, text, the UI and worlds of 3D
         |
-Renderer2D                        graphics2d::Renderer2D, a future Renderer3D next to it
+Renderer2D and Renderer3D         graphics2d::Renderer2D and graphics3d::Renderer3D, side by side
         |
 graphics::Device                  textures, render targets, shaders and readbacks
         |
@@ -20,9 +20,9 @@ platform layer                    the window, the frames, the input and gpu::Sur
 
 | Layer | Where | What it does |
 | --- | --- | --- |
-| Scripts and apps | `haylen.graphics2d`, `haylen.ui` and the C++ API | Record draws into canvases. They see design units, colors, textures and materials, never a graphics API. |
+| Scripts and apps | `haylen.graphics2d`, `haylen.graphics3d`, `haylen.ui` and the C++ API | Record draws into canvases and place models and lights in worlds that cameras see. They see design units, meters, colors, textures and materials, never a graphics API. |
 | Renderer2D | `engine/src/2d/graphics/` | Sorts and batches the draws of a frame, uploads their data once and turns them into passes and draws of the device. |
-| Renderer3D | A future `engine/src/3d/graphics/` | Does not exist yet. It will draw through the same `graphics::Device` and `gpu::Device` as the 2D renderer, so both share textures, render targets and the window. |
+| Renderer3D | `engine/src/3d/graphics/` | Draws the worlds that the cameras of the app see, with their shadows, light and effects. It draws through the same `graphics::Device` and `gpu::Device` as the 2D renderer, so both share textures, render targets and the window, as the [3D rendering guide](../3d/rendering.md) describes. |
 | `graphics::Device` | `engine/src/graphics/Device.cpp` | Owns the GPU device of the app. It makes textures, font atlases and render targets, keeps the graveyard of released objects, reads render targets back and gives every renderer, of every dimension and of plugins alike, its samplers, its owners of GPU objects and the textures it keeps for a frame, as [the graphics device of the renderers](#the-graphics-device-of-the-renderers) describes. |
 | `gpu::Device` | `engine/include/haylen/gpu/Device.hpp` | The RHI. Each graphics API has a device in `engine/src/gpu/<api>/` that implements it with the native API alone. |
 | Platform layer | `engine/src/runtime/sdl/`, `engine/src/runtime/worker/`, `engine/src/runtime/android/` | Opens the window, hands the device a `gpu::Surface` with the native handles of the window, runs the frames and tells the device when the window changes size, goes away or comes back. |
@@ -1163,6 +1163,50 @@ The matrix lists what each device reports. "From the GPU" means that the device 
 | Vertical sync off | On macOS and Mac Catalyst | Yes, with tearing where the display allows it | Mailbox or immediate where the surface offers them | Swap interval 0 | Swap interval 0 | The swap interval that SDL hands the page | No, the browser paces the canvas |
 
 The device pages explain each value: [Metal](metal.md#capabilities), [Direct3D](direct3d.md#capabilities), [Vulkan](vulkan.md#capabilities), [OpenGL](opengl.md#capabilities) and [WebGPU](webgpu.md#capabilities).
+
+### 3D on each graphics API
+
+Every device draws the 3D of the engine: the materials and the surface shaders of apps, models with their skins and morph targets, every kind of light with its shadows, environments, decals, lines, points, text, sprites, particles, splats, terrain and water. The [Android emulator on SwiftShader](#driver-issues) is the one exception, since a bug of its driver leaves its views without shadows.
+
+What differs is how some parts run. The 3D renderer reads the capabilities of the device once at its start, takes the way that the device allows and says so once in the log where the image changes. The [tier](../3d/post-processing.md#tiers) sums up the largest difference. The modern tier keeps the records of instances, lights and decals in storage buffers, and the portable tier hands them to the shaders as attributes and as a data image.
+
+These rows change the image or an effect:
+
+| Part of 3D | Metal | Direct3D 12 and 11 | Vulkan | OpenGL | OpenGL ES | WebGL2 | WebGPU | Without it |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Tier | Modern | Modern | Modern | Modern | Modern from OpenGL ES 3.1 where both stages read 4 storage buffers, portable elsewhere | Portable | Modern | |
+| [Light in half floats](../3d/rendering.md#color-formats) | Yes | Yes | Yes | Yes | With `GL_EXT_color_buffer_float` or `GL_EXT_color_buffer_half_float` | With `EXT_color_buffer_float` or `EXT_color_buffer_half_float` | Yes | Views draw into 8 bits of sRGB. The effects that keep light or motion in half floats, such as bloom, depth of field and temporal antialiasing, do not run, blended surfaces sort in place of [weighted transparency](../3d/materials.md#weighted-transparency), `vsm` and `evsm` shadows take `pcf`, transmissive surfaces cast whole shadows and blended surfaces cast none. |
+| [Ambient occlusion](../3d/post-processing.md#ambient-occlusion) by horizons | By default | By default | By default | By default | By default on the modern tier | When the effect asks for it | By default | Points of the hemisphere measure it. |
+| [Global illumination of the screen](../3d/post-processing.md#global-illumination-of-the-screen) | Yes | Yes | Yes | Yes | On the modern tier | No | Yes | Surfaces take the indirect light of the sky alone. |
+| [Caustics](../3d/lighting.md#shadows-of-transparent-surfaces) of transmissive surfaces | Yes | Yes | Yes | Yes | On the modern tier | No | Yes | Their shadows keep the tint without the bright spots. |
+| Samples [weighed by their light](../3d/rendering.md#smooth-edges) | Yes | Yes | Where the GPU samples them | Yes | From OpenGL ES 3.1 | No | Yes, at 4 samples | The GPU averages them, so the edges of very bright surfaces may show steps. |
+| [Reversed depth](../3d/cameras.md) | Yes | Yes | Yes | With `glClipControl` of OpenGL 4.5 or `GL_ARB_clip_control` | With `GL_EXT_clip_control` | With `EXT_clip_control` | Yes | Far surfaces of a view with a huge range of distances lose precision, which logarithmic depth brings back. |
+
+These rows change only the cost, and the image stays the same:
+
+| Part of 3D | Metal | Direct3D 12 and 11 | Vulkan | OpenGL | OpenGL ES | WebGL2 | WebGPU | Without it |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| [Clusters of lights](../3d/lighting.md#the-lights-that-a-view-takes) sorted on the GPU | Yes | Yes | Yes | Yes | On the modern tier | No | Yes | The CPU sorts them. |
+| [Culling of copies](../3d/performance.md#culling-on-the-gpu) on the GPU | Every Mac and the A9 and later | Yes | Yes, and behind occluders with 5 storage buffers in a compute stage | Yes | On the modern tier with 4 storage buffers in a compute stage, and behind occluders with 5 | No | Yes | Every copy of a batch that the view reaches draws. |
+| Meshes of a [pool](../3d/meshes.md#many-different-meshes) in one indirect draw | Every Mac and the A9 and later | Yes | With the feature `drawIndirectFirstInstance` | Yes | On the modern tier with `GL_EXT_base_instance` | No | With the feature `indirect-first-instance` | Each mesh takes a draw of its own. |
+| Casters with [skins and morph targets](../3d/render-worlds.md#skinned-and-morphed-instances) bent once for every shadow map | Yes | Yes | Yes | Yes | On the modern tier | No | Yes | Each shadow map bends their vertices again. |
+| [Splats](../3d/rendering.md#gaussian-splats) sorted on the GPU | Yes | Yes | With 5 storage buffers in a compute stage | Yes | On the modern tier with 5 storage buffers in a compute stage | No | Yes | The workers of the task pool sort them. |
+| Both eyes of [XR](../xr/rendering.md) in one pass | The Apple5 and Mac2 families | On Direct3D 12 with shader model 6.1 and view instancing | With the feature `multiview` | With `GL_OVR_multiview2` | With `GL_OVR_multiview2` | With `OVR_multiview2` | No | Each eye draws in passes of its own. |
+| Pipelines of surfaces [compiled in the background](../3d/performance.md#pipelines-that-compile-in-the-background) | Yes | On Direct3D 12 | Yes | With `GL_KHR_parallel_shader_compile` or `GL_ARB_parallel_shader_compile` | With `GL_KHR_parallel_shader_compile` | With `KHR_parallel_shader_compile` | Yes | A pipeline compiles when its first draw needs it. |
+
+An app asks at run time with [`graphics3d.tier()`](../lua-api/graphics3d.md#graphics3dtier), [`graphics3d.colorFormat()`](../lua-api/graphics3d.md#graphics3dcolorformat) and the method `support` of an effect, and never by the name of a graphics API:
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local bounce = graphics3d.newScreenGlobalIllumination()
+local answer = bounce:support()
+if answer.state ~= 'supported' then
+    print('The light of the walls does not bounce here. ' .. answer.reason)
+end
+```
+
+A plugin that needs a capability of its own reads it from the capabilities of `graphics.capabilities()`, and an effect of a plugin answers its `getSupport` in the same way. The table [3D and XR](../tools/distribution.md#3d-and-xr) lists which platform draws through which graphics API.
 
 ## Choosing the graphics API
 
