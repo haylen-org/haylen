@@ -84,6 +84,7 @@ vec4 haylen_ltc_lookup(int layer, vec2 place) {
 @include_block haylen_path_material3d
 @include_block haylen_path_sky3d
 @include_block haylen_path_lights3d
+@include_block haylen_path_matter3d
 @include_block haylen_probe_octahedron3d
 @include_block haylen_probe_harmonics3d
 @include_block haylen_probe_sight3d
@@ -103,38 +104,14 @@ uint path_seen_layers() {
 // A bounce sends at most this share of the light on, so the light of a closed white room settles at ten times the light of its lamps.
 const float kProbeMostReflected = 0.9;
 
-// What a surface does with light that falls on it, in shares of each color: what it scatters back and what it scatters through to its other side, with the light that it sends out itself and the share of the light that it lets through straight.
-struct ProbeMatter {
-    vec3 scattered;
-    vec3 passed;
-    vec3 emission;
-    vec3 straight;
-};
-
-ProbeMatter probe_find_matter(PathPoint point) {
-    uint material = point.material;
-    vec3 base = path_base_color(point).rgb;
-    float metallic = path_material(material, 2u).x * path_texture(point, 1u, vec4(1.0)).b;
-    float transmission = path_material(material, 4u).x * path_map(point, 19u, vec4(1.0)).r * (1.0 - metallic);
-    vec4 through = path_material(material, kPathLayerValues + 5u);
-    float diffuse_transmission = through.w * path_map(point, 10u, vec4(1.0)).a;
-    vec4 specular = path_material(material, kPathLayerValues + 2u);
-    float mirrored = 0.04 * specular.w * path_map(point, 5u, vec4(1.0)).a;
-
-    // The body under the surface takes the light that the surface does not mirror, and a metal mirrors all that it does not take, in its color.
-    vec3 body = base * (1.0 - metallic) * (1.0 - transmission) * (1.0 - mirrored);
-    ProbeMatter matter;
-    matter.scattered = body * (1.0 - diffuse_transmission) + mix(vec3(mirrored), base, metallic);
-    matter.passed = body * diffuse_transmission * through.rgb * haylen_decode_srgb(path_map(point, 11u, vec4(1.0)).rgb);
+PathMatter probe_find_matter(PathPoint point) {
+    PathMatter matter = path_find_matter(point);
     vec3 both = matter.scattered + matter.passed;
     float most = max(both.r, max(both.g, both.b));
     if (most > kProbeMostReflected) {
         matter.scattered *= kProbeMostReflected / most;
         matter.passed *= kProbeMostReflected / most;
     }
-
-    matter.emission = path_material(material, 3u).rgb * haylen_decode_srgb(path_texture(point, 4u, vec4(1.0)).rgb);
-    matter.straight = base * transmission;
     return matter;
 }
 
@@ -205,36 +182,6 @@ float probe_gather(vec3 position, vec3 surface_normal, vec3 normal, out vec3 fro
     return share;
 }
 
-// The illuminance that one of the lamps and the areas of light, picked by its guess, gives the two sides of a surface.
-void probe_add_lamp(PathPoint point, bool passes, inout vec3 front, inout vec3 back) {
-    float taken;
-    float total;
-    int picked = path_pick_light(point.instance, point.position, point.normal, passes, taken, total);
-    if (picked < 0) {
-        return;
-    }
-
-    vec2 pair = path_random_pair();
-    vec3 direction;
-    vec3 light;
-    if (path_is_area(picked)) {
-        PathAim aim = path_aim_at_area(picked, point.position, pair);
-        if (aim.density <= 0.0) {
-            return;
-        }
-        direction = aim.direction;
-        light = path_light(picked, 2).rgb * path_reach(path_leave(point, direction), direction, aim.distance * 0.9999, kPathSeesSky) * (path_area_window(picked, point.position) / aim.density);
-    } else {
-        PathLamp lamp = path_find_lamp(picked, point.position);
-        direction = lamp.direction;
-        light = lamp.light * path_reach_lamp(point, lamp, path_light(picked, 4).x, pair);
-    }
-
-    float facing = dot(point.normal, direction);
-    front += light * (max(facing, 0.0) * total / taken);
-    back += light * (max(-facing, 0.0) * total / taken);
-}
-
 // The light that comes back along a ray, with the distance to the first surface that lets no light through straight.
 vec4 probe_follow(vec3 origin, vec3 direction) {
     vec3 through = vec3(1.0);
@@ -260,7 +207,7 @@ vec4 probe_follow(vec3 origin, vec3 direction) {
         }
 
         // A clear body takes its share of each color on the way through it, and the probes see it as if it bent nothing.
-        ProbeMatter matter = probe_find_matter(point);
+        PathMatter matter = probe_find_matter(point);
         bool inside = (kind & kPathVolume) != 0u && !point.front;
         float clear = dot(matter.straight, kPathLuminance);
         if (clear > 0.0) {
@@ -286,7 +233,7 @@ vec4 probe_follow(vec3 origin, vec3 direction) {
         if (share < 1.0) {
             probe_add_surroundings(point.instance, point.normal, 1.0 - share, front, back);
         }
-        probe_add_lamp(point, dot(matter.passed, vec3(1.0)) > 0.0, front, back);
+        path_add_lamp(path_lights.y, point, dot(matter.passed, vec3(1.0)) > 0.0, front, back);
         return vec4(through * (matter.emission + (matter.scattered * front + matter.passed * back) / kPathPi), travelled);
     }
     return vec4(0.0, 0.0, 0.0, travelled);
