@@ -680,14 +680,16 @@ void ContentManager::askSource(std::string pack, std::shared_ptr<const PackSourc
         return;
     }
 
+    // The source stays alive through its call, also when its answer removes it.
     const std::shared_ptr<PackSourceLink>& link = (*sources)[index];
+    const std::shared_ptr<PackSource> source = link->source;
     const std::uint64_t request = ++packRequests;
 
     // The source answers once, and a source that its connection removes first answers that it does not deliver the pack, in the next frame.
     // clang-format off
     auto answer = std::make_shared<std::function<void(std::optional<std::filesystem::path>, std::optional<Error>)>>();
     *answer = [this, owner = lifetime.getLifetime(), held = std::weak_ptr(link), request, pack, sources, index, onProgress, done = std::move(done)](std::optional<std::filesystem::path> folder, std::optional<Error> failure) mutable {
-        const std::shared_ptr<PackSourceLink> source = held.lock();
+        const std::shared_ptr<PackSourceLink> asked = held.lock();
 
         if (owner.isEnded() || !done) {
             return;
@@ -695,8 +697,8 @@ void ContentManager::askSource(std::string pack, std::shared_ptr<const PackSourc
 
         Completion finish = std::exchange(done, nullptr);
 
-        if (source) {
-            source->waiting.erase(request);
+        if (asked) {
+            asked->waiting.erase(request);
         }
 
         if (failure) {
@@ -725,7 +727,7 @@ void ContentManager::askSource(std::string pack, std::shared_ptr<const PackSourc
             }
         });
     });
-    link->source->acquire(pack, [owner = lifetime.getLifetime(), onProgress](const PackSource::Progress& received) {
+    source->acquire(pack, [owner = lifetime.getLifetime(), onProgress](const PackSource::Progress& received) {
         if (!owner.isEnded() && onProgress) {
             onProgress({.receivedBytes = received.receivedBytes, .totalBytes = received.totalBytes});
         }
