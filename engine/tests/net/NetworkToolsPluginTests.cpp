@@ -81,7 +81,7 @@ class NetworkToolsPluginTest : public ::testing::Test {
             return {};
         }
 
-        const std::vector<std::uint8_t> bytes = storage.read("match-recordings/" + files.front());
+        const std::vector<std::uint8_t> bytes = storage.read(files.front());
         const std::span<const std::byte> view = std::as_bytes(std::span(bytes));
         return {view.begin(), view.end()};
     }

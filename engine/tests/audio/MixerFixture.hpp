@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <memory>
 #include <numbers>
+#include <optional>
 #include <string>
 #include <thread>
 #include <utility>
@@ -24,6 +25,7 @@
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/io/MemoryReader.hpp"
 #include "haylen/io/PackageReader.hpp"
+#include "support/TemporaryDirectory.hpp"
 #include "support/TestFiles.hpp"
 #include "varn/runtime/Scheduler.h"
 
@@ -184,6 +186,8 @@ class MixerFixture : public ::testing::Test {
         return peak(count);
     }
 
+    // The folder of a test whose sounds stream from files, which stays until the mixer let go of the files that it reads.
+    std::optional<test::TemporaryDirectory> folder;
     std::vector<std::string> jobErrors;
     core::JobSystem jobs{[this](const std::string& message) { jobErrors.push_back(message); }};
     Mixer mixer{{.device = false, .sampleRate = kRate, .maxVoices = 8}, jobs};

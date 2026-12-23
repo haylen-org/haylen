@@ -3684,6 +3684,7 @@ TEST_F(Renderer3DTest, CullsTheCopiesOfALargeBatchOnTheGpu) {
     static_cast<void>(addAt({0.0F, 0.0F, 2.0F}, Material3D::create()));
     fixture.frames(1);
     const std::size_t passes = getGpu().getLastFrame().passes.size();
+    ASSERT_GE(passes, 2U);
     EXPECT_GT(getGpu().getLastFrame().dispatches, 1);
     EXPECT_EQ(getGpu().getLastFrame().passes[0].draws, 1);
     EXPECT_EQ(getGpu().getLastFrame().passes[1].draws, 2);
@@ -3716,6 +3717,7 @@ TEST_F(Renderer3DTest, CullsALargeRunOnTheGpuOnlyBehindOccluders) {
     static_cast<void>(addAt({0.0F, 0.0F, 2.0F}, Material3D::create()));
     fixture.frames(1);
     EXPECT_EQ(getRenderer().getStats().testedCopies, 600U);
+    ASSERT_GE(getGpu().getLastFrame().passes.size(), 2U);
     EXPECT_EQ(getGpu().getLastFrame().passes[1].indirectDraws, 1);
 
     // clang-format off

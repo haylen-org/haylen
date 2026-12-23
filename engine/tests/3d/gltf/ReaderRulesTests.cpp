@@ -659,15 +659,15 @@ TEST_F(ReaderRulesTest, RefusesAnimationsThatBreakTheirRules) {
     };
     // clang-format on
     const core::Json visible = {{"extensions", {{"KHR_node_visibility", {{"visible", true}}}}}};
-    EXPECT_EQ(problemOf(animated(sampler, {pointed("/nodes/1/translation")}, core::Json::object())), std::nullopt);
+    EXPECT_EQ(problemOf(animated(sampler, core::Json::array({pointed("/nodes/1/translation")}), core::Json::object())), std::nullopt);
     EXPECT_EQ(problemOf(animated(sampler, {translation[0], pointed("/nodes/1/translation")}, core::Json::object())), Problem::AnimationTarget);
     EXPECT_EQ(problemOf(animated(sampler, {pointed("/nodes/1/scale/0"), pointed("/nodes/1/scale")}, core::Json::object())), Problem::AnimationTarget);
-    EXPECT_EQ(problemOf(animated(sampler, {pointed("/nodes/9/translation")}, core::Json::object())), Problem::InvalidIndex);
-    EXPECT_EQ(problemOf(animated(sampler, {pointed("/nodes/1/rotation")}, core::Json::object())), Problem::AccessorFormat);
-    EXPECT_EQ(problemOf(animated(sampler, {pointed("/nodes/1/extensions/KHR_node_visibility/visible")}, core::Json::object())), Problem::AnimationTarget);
-    EXPECT_EQ(problemOf(animated(sampler, {pointed("/nodes/1/extensions/KHR_node_visibility/visible")}, visible)), Problem::AccessorFormat);
-    EXPECT_EQ(problemOf(animated(sampler, {pointed("/materials/0/emissiveFactor")}, core::Json::object())), Problem::InvalidIndex);
-    EXPECT_EQ(problemOf(animated(sampler, {pointed("/materials/0/extensions/VENDOR_materials_glow/glowColor")}, core::Json::object())), std::nullopt);
+    EXPECT_EQ(problemOf(animated(sampler, core::Json::array({pointed("/nodes/9/translation")}), core::Json::object())), Problem::InvalidIndex);
+    EXPECT_EQ(problemOf(animated(sampler, core::Json::array({pointed("/nodes/1/rotation")}), core::Json::object())), Problem::AccessorFormat);
+    EXPECT_EQ(problemOf(animated(sampler, core::Json::array({pointed("/nodes/1/extensions/KHR_node_visibility/visible")}), core::Json::object())), Problem::AnimationTarget);
+    EXPECT_EQ(problemOf(animated(sampler, core::Json::array({pointed("/nodes/1/extensions/KHR_node_visibility/visible")}), visible)), Problem::AccessorFormat);
+    EXPECT_EQ(problemOf(animated(sampler, core::Json::array({pointed("/materials/0/emissiveFactor")}), core::Json::object())), Problem::InvalidIndex);
+    EXPECT_EQ(problemOf(animated(sampler, core::Json::array({pointed("/materials/0/extensions/VENDOR_materials_glow/glowColor")}), core::Json::object())), std::nullopt);
     EXPECT_EQ(problemOf(animated(sampler, {{{"sampler", 0}, {"target", {{"node", 1}, {"path", "pointer"}, {"extensions", {{"KHR_animation_pointer", {{"pointer", "/nodes/1/scale"}}}}}}}}}, core::Json::object())), Problem::InvalidValue);
     EXPECT_EQ(problemOf(animated(sampler, {{{"sampler", 0}, {"target", {{"path", "pointer"}}}}}, core::Json::object())), Problem::MissingProperty);
 

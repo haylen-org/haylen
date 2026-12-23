@@ -268,7 +268,7 @@ TEST_F(ReaderTest, ReadsTheLayersOfMaterialsAndTheTransformsOfTheirTextures) {
     test::GltfFiles::File file = test::GltfFiles::triangle();
     file.document["extensionsUsed"] = {"KHR_materials_clearcoat", "KHR_materials_sheen", "KHR_materials_dispersion", "KHR_materials_iridescence", "KHR_materials_diffuse_transmission", "KHR_materials_retroreflection", "KHR_texture_transform"};
     file.document["extensionsRequired"] = {"KHR_materials_clearcoat"};
-    file.document["textures"] = {core::Json::object()};
+    file.document["textures"] = core::Json::array({core::Json::object()});
     const core::Json transform = {{"KHR_texture_transform", {{"offset", {0.5, 0.25}}, {"rotation", 1.5}, {"texCoord", 1}}}};
     const core::Json clearcoat = {{"clearcoatFactor", 1.0}, {"clearcoatRoughnessFactor", 0.2}, {"clearcoatNormalTexture", {{"index", 0}, {"scale", 0.5}, {"extensions", transform}}}};
     const core::Json layers = {{"KHR_materials_clearcoat", clearcoat}, {"KHR_materials_sheen", {{"sheenColorFactor", {1.0, 0.5, 0.0}}}}, {"KHR_materials_dispersion", {{"dispersion", 0.4}}}, {"KHR_materials_iridescence", core::Json::object()}, {"KHR_materials_diffuse_transmission", {{"diffuseTransmissionFactor", 0.6}}}, {"KHR_materials_retroreflection", {{"retroreflectionTexture", {{"index", 0}}}}}};
@@ -311,7 +311,7 @@ TEST_F(ReaderTest, ReadsTheLayersOfMaterialsAndTheTransformsOfTheirTextures) {
 TEST_F(ReaderTest, ReadsTheScatterOfMaterials) {
     test::GltfFiles::File file = test::GltfFiles::triangle();
     file.document["extensionsUsed"] = {"KHR_materials_scatter", "KHR_materials_transmission"};
-    file.document["textures"] = {core::Json::object()};
+    file.document["textures"] = core::Json::array({core::Json::object()});
     const core::Json scatter = {{"scatterStrengthFactor", 0.75}, {"multiscatterColorTexture", {{"index", 0}}}, {"scatterAnisotropy", -0.5}};
     file.document["materials"] = {{{"extensions", {{"KHR_materials_scatter", scatter}, {"KHR_materials_transmission", {{"transmissionFactor", 1.0}}}}}}, {{"extensions", {{"KHR_materials_scatter", core::Json::object()}}}}};
     const Document document = Reader::read(test::GltfFiles::glb(file), "models/triangle.glb");

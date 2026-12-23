@@ -29,7 +29,6 @@
 #include "support/AudioFiles.hpp"
 #include "support/ContentServer.hpp"
 #include "support/OffFrame.hpp"
-#include "support/TemporaryDirectory.hpp"
 
 namespace haylen::audio {
 
@@ -98,13 +97,13 @@ class RemoteSoundTest : public MixerFixture {
         return true;
     }
 
-    test::TemporaryDirectory served;
-    test::TemporaryDirectory caches;
+    test::TemporaryDirectory& served = folder.emplace();
+    const std::filesystem::path caches = served.getPath() / "caches";
     test::ContentServer server{served.getPath()};
     net::Http client{jobs};
     core::LifetimeSource owner;
-    std::shared_ptr<net::RemoteFiles> files = std::make_shared<net::RemoteFiles>(net::RemoteFiles::Setup{.jobs = jobs, .client = client, .owner = owner.getLifetime(), .folder = caches.getPath(), .refusal = {}});
-    std::shared_ptr<net::RemoteFiles> pageFiles = std::make_shared<net::RemoteFiles>(net::RemoteFiles::Setup{.jobs = jobs, .client = client, .owner = owner.getLifetime(), .folder = caches.getPath(), .refusal = {}, .waits = false});
+    std::shared_ptr<net::RemoteFiles> files = std::make_shared<net::RemoteFiles>(net::RemoteFiles::Setup{.jobs = jobs, .client = client, .owner = owner.getLifetime(), .folder = caches, .refusal = {}});
+    std::shared_ptr<net::RemoteFiles> pageFiles = std::make_shared<net::RemoteFiles>(net::RemoteFiles::Setup{.jobs = jobs, .client = client, .owner = owner.getLifetime(), .folder = caches, .refusal = {}, .waits = false});
 };
 
 // Every format of the engine decodes from the network to the same frames as from the file.

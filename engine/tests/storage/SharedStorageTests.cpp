@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <filesystem>
 #include <memory>
 #include <stdexcept>
 #include <string>
@@ -40,9 +41,9 @@ TEST_F(SharedStorageTest, AnotherAppOfTheGroupReadsWhatTheAppWrote) {
 
 TEST_F(SharedStorageTest, KeepsTheFilesInTheFolderThatThePlatformAnswers) {
     fixture.frames(1);
-    const std::string folder(fixture.engine().getClient<SharedContainerClient>().getFolder(kGroup));
-    EXPECT_EQ(getPlugin().getSharedStorage(kGroup).getRoot().generic_string(), folder);
-    EXPECT_TRUE(folder.ends_with("app-groups/group.com.haylen.app.notes")) << folder;
+    const std::filesystem::path folder(fixture.engine().getClient<SharedContainerClient>().getFolder(kGroup));
+    EXPECT_EQ(getPlugin().getSharedStorage(kGroup).getRoot(), folder);
+    EXPECT_TRUE(folder.generic_string().ends_with("app-groups/group.com.haylen.app.notes")) << folder;
 }
 
 TEST_F(SharedStorageTest, RefusesAGroupThatTheManifestLeavesOut) {

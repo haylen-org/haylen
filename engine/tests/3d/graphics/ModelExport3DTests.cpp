@@ -134,7 +134,7 @@ class ModelExport3DTest : public ::testing::Test {
         for (std::size_t triangle = 0; triangle < mesh.getIndexCount() / 3; ++triangle) {
             for (const Semantic semantic : {Semantic::Position, Semantic::Normal, Semantic::Tangent, Semantic::Uv0, Semantic::Color, Semantic::Weights}) {
                 std::array<float, 4> sum{};
-                for (std::size_t corner = triangle * 3; corner < triangle * 3 + 3; ++corner) {
+                for (std::size_t corner = triangle * 3; mesh.has(semantic) && corner < triangle * 3 + 3; ++corner) {
                     const std::array<float, 4> value = mesh.getValue(semantic, mesh.getCorner(corner));
                     std::ranges::transform(sum, value, sum.begin(), std::plus<>());
                 }
@@ -143,7 +143,7 @@ class ModelExport3DTest : public ::testing::Test {
             }
 
             float moved = 0.0F;
-            for (std::size_t corner = triangle * 3; corner < triangle * 3 + 3; ++corner) {
+            for (std::size_t corner = triangle * 3; mesh.has(Semantic::Joints) && corner < triangle * 3 + 3; ++corner) {
                 const std::array<float, 4> joints = mesh.getValue(Semantic::Joints, mesh.getCorner(corner));
                 const std::array<float, 4> weights = mesh.getValue(Semantic::Weights, mesh.getCorner(corner));
                 moved = std::inner_product(joints.begin(), joints.end(), weights.begin(), moved);

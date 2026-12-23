@@ -210,7 +210,7 @@ TEST_F(WriterTest, KeepsEveryLayerOfAMaterial) {
         {"extensions": {"HAYLEN_impostor": {"views": 12, "hemisphere": true, "center": [0.5, 1, -2], "radius": 2.5, "normalDepthTexture": {"index": 0}}}}
     ])");
     // clang-format on
-    file.document["textures"] = {core::Json::object()};
+    file.document["textures"] = core::Json::array({core::Json::object()});
     std::vector<std::string> used{"KHR_texture_transform"};
     for (const core::Json& material : file.document["materials"]) {
         for (const auto& [name, layer] : material["extensions"].items()) {

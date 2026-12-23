@@ -59,6 +59,7 @@ class MeshTools3DTest : public ::testing::Test {
         mesh.colors = {{0.1F, 0.6F, 0.9F, 0.4F}};
         mesh.joints = {{3, 200, 7, 0}};
         mesh.weights = {{0.41F, 0.33F, 0.16F, 0.1F}};
+        mesh.barycentrics = {{0.5F, 0.25F, 0.125F}};
         return mesh;
     }
 
@@ -303,7 +304,7 @@ TEST_F(MeshTools3DTest, InterleavedValuesReadBackFromEveryFormat) {
         }
     }
 
-    EXPECT_EQ(formats, 26);
+    EXPECT_EQ(formats, 29);
 }
 
 TEST_F(MeshTools3DTest, QuantizedWeightsAddUpToOne) {
