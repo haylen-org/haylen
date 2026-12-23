@@ -1,5 +1,33 @@
-Compiles the library with MSVC, which takes no attribute of a vendor in `__has_c_attribute`, has no statement expressions and takes `_Atomic` only as an experimental option: only Clang is asked for its attribute, a function moves the pointers of `_Take`, and the count of threads takes the atomic type of the library.
+Compiles the library with MSVC, which takes no attribute of a vendor in `__has_c_attribute`, has no statement expressions and no `__builtin_ctz` or `__builtin_clz`, and takes `_Atomic` only as an experimental option: only Clang is asked for its attribute, a function moves the pointers of `_Take`, the vector code of HTJ2K finds its bits with the function of the library, and the count of threads takes the atomic type of the library.
 
+--- a/src/exr_jph_simd.c
++++ b/src/exr_jph_simd.c
+@@ -12,6 +12,7 @@
+  * SPDX-License-Identifier: BSD-3-Clause
+  */
+ 
++#include "exr_jph_block.h"
+ #include "exr_jph_entropy_reader.h"
+ #include "exr_internal.h"
+ 
+@@ -87,7 +88,7 @@
+             _mm256_cmpeq_epi8(v, ff));
+         if (prev_ff && data[i] > max_after_ff) return EXR_ERROR_CORRUPT;
+         while (marks) {
+-            uint32_t j = (uint32_t)__builtin_ctz(marks);
++            uint32_t j = 31u - (uint32_t)jph_clz32(marks & (0u - marks));
+             if (i + (size_t)j + 1u < size &&
+                 data[i + (size_t)j + 1u] > max_after_ff)
+                 return EXR_ERROR_CORRUPT;
+@@ -957,7 +958,7 @@
+     next_unstuff = flags >> 16u;
+     flags = (flags | msp->unstuff) & 0xffffu;
+     while (flags) {
+-        uint32_t loc = 31u - (uint32_t)__builtin_clz(flags);
++        uint32_t loc = 31u - (uint32_t)jph_clz32(flags);
+         __m128i t, m, c;
+         --bits;
+         flags ^= 1u << loc;
 --- a/src/exr_thread.c
 +++ b/src/exr_thread.c
 @@ -20,7 +20,7 @@
