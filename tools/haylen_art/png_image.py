@@ -58,23 +58,6 @@ class Image:
             start = ((top + row) * self.width + left) * 4
             self.pixels[start : start + source.width * 4] = source.pixels[row * source.width * 4 : (row + 1) * source.width * 4]
 
-    def opaque_runs(self, axis: str) -> list[tuple[int, int]]:
-        """Returns the `[start, end)` spans of columns or rows that hold at least one visible pixel."""
-        count = self.width if axis == "x" else self.height
-        other = self.height if axis == "x" else self.width
-        filled = []
-        for index in range(count):
-            filled.append(any(self.alpha(index, cross) if axis == "x" else self.alpha(cross, index) for cross in range(other)))
-        runs = []
-        start = None
-        for index, visible in enumerate([*filled, False]):
-            if visible and start is None:
-                start = index
-            elif not visible and start is not None:
-                runs.append((start, index))
-                start = None
-        return runs
-
     @staticmethod
     def paeth(left: numpy.ndarray, up: numpy.ndarray, corner: numpy.ndarray) -> numpy.ndarray:
         """Returns for each byte the neighbor nearest to `left + up - corner`, the prediction of the Paeth filter of PNG."""
