@@ -28,6 +28,7 @@
 #include "haylen/platform/DevelopmentSession.hpp"
 #include "io/OverlayPackage.hpp"
 #include "platform/ConsoleRelay.hpp"
+#include "platform/native/LibraryLoader.hpp"
 #include "runtime/Player.hpp"
 #include "runtime/Process.hpp"
 #include "runtime/web/Bridge.hpp"
@@ -391,6 +392,20 @@ int Editor::stopApp() {
     return Call::answer(lastError, [this] {
         Player::stop();
         return revision;
+    });
+    // clang-format on
+}
+
+bool Editor::loadsPlugins() noexcept {
+    return LibraryLoader::isAvailable();
+}
+
+int Editor::usePlugins(const char* list) {
+    // clang-format off
+    return Call::answer(lastError, [list] {
+        requireEditable();
+        Process::getCurrent().stagePluginLibraries(list);
+        return 1;
     });
     // clang-format on
 }

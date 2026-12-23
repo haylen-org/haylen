@@ -15,11 +15,12 @@
 
 namespace haylen::platform {
 
-void PluginLibraries::load(const std::filesystem::path& list) {
+std::vector<core::AppPlugins::Entry> PluginLibraries::load(const std::filesystem::path& list) {
     if (!LibraryLoader::isAvailable()) {
         throw std::runtime_error(std::format("The player cannot load the plugins of \"{}\", since this platform loads no libraries while an app runs.", list.generic_string()));
     }
 
+    std::vector<core::AppPlugins::Entry> entries;
     for (const Listed& plugin : read(list)) {
         const HaylenPluginEntry entry = open(plugin);
         const std::string& id = names.emplace_back(plugin.id);
@@ -31,6 +32,8 @@ void PluginLibraries::load(const std::filesystem::path& list) {
         const std::string& parameters = names.emplace_back(plugin.parameters);
         entries.push_back({.id = id, .entry = entry, .scope = plugin.scope, .chooses = chooses, .parameters = parameters});
     }
+
+    return entries;
 }
 
 // The list is `{"plugins": [{"id", "library", "entry", "scope", "chooses", "parameters"}]}`, with the secrets that a plugin ships among its parameters, which the tooling writes into the build folder of the app, and a library without a folder of its own sits next to the list. A list that breaks this form is outdated or damaged, so its error says how to write it again.

@@ -1133,9 +1133,9 @@ Callbacks run in a microtask right after the frame that raised them. So they may
 
 ### The editor contract
 
-An editor, such as a playground of a website, edits a project and runs it with `Module.haylen.editor`. The playground runs Lua, JSON and assets against the precompiled engine of the page, so it never compiles C++ or native plugins.
+An editor, such as a playground of a website, edits a project and runs it with `Module.haylen.editor`. The playground runs Lua, JSON and assets against the precompiled engine of the page, so it never compiles C++. The engine parts of plugins reach it as prebuilt side modules, which the [dynamic runtime](#loading-the-engine-parts-of-plugins) loads.
 
-The contract has a version, `Module.haylen.editor.protocol`, which is `4`. A later version that changes a request or a record raises it. Every request goes through one function:
+The contract has a version, `Module.haylen.editor.protocol`, which is `5`. A later version that changes a request or a record raises it. Every request goes through one function:
 
 ```js
 const answer = await Module.haylen.editor.request(method, params);
@@ -1155,10 +1155,10 @@ Each request gets an id, which its answer carries as `request`, and a promise. T
 | `pause`, `resume` | | `{paused}` |
 | `console` | `{line}` | `{ok, output}` once the next frame ran the line |
 | `inspect` | `{path}` | `{path, entries}` |
-| `plugins` | `{plugins}` | `{plugins}` once every module of the list started |
+| `plugins` | `{plugins}` | `{plugins}` once every module of the list started and every engine part loaded |
 | `dispose` | | `{disposed}` once the runtime ended |
 
-The `capabilities` say what this runtime offers, each as a boolean: `packageEditing`, which the runtime of a release lacks, `developmentReload` for a page in development, `pause`, `console`, `inspection`, `cancellation` for the [execution budget](../core/lua.md#the-execution-budget) of a page in development, `storageNamespaces`, `workerHosting`, which is `true` when the runtime runs in a dedicated worker, as [hosting the runtime](#hosting-the-runtime) explains, `pluginModules`, which tells that the request `plugins` runs the web modules of plugins, and `editorModules`, which tells that it runs their [editor modules](#extending-the-editor) too. The `storage` is `{namespace, available, reason}`: the storage namespace of the page, or `null` for the default database, whether this tab holds its user data, and the sentence that tells why not, or `null`, as [the user data of a tab](#the-user-data-of-a-tab) describes.
+The `capabilities` say what this runtime offers, each as a boolean: `packageEditing`, which the runtime of a release lacks, `developmentReload` for a page in development, `pause`, `console`, `inspection`, `cancellation` for the [execution budget](../core/lua.md#the-execution-budget) of a page in development, `storageNamespaces`, `workerHosting`, which is `true` when the runtime runs in a dedicated worker, as [hosting the runtime](#hosting-the-runtime) explains, `pluginModules`, which tells that the request `plugins` runs the web modules of plugins, `editorModules`, which tells that it runs their [editor modules](#extending-the-editor) too, and `engineModules`, which is `true` on the dynamic runtime alone and tells that the request [loads their engine parts](#loading-the-engine-parts-of-plugins). The `storage` is `{namespace, available, reason}`: the storage namespace of the page, or `null` for the default database, whether this tab holds its user data, and the sentence that tells why not, or `null`, as [the user data of a tab](#the-user-data-of-a-tab) describes.
 
 #### Editing the package
 
@@ -1198,7 +1198,7 @@ The request stops the web parts that run first, the last that started first, wit
 
 #### Extending the editor
 
-A plugin extends the editor through an editor module, an ES module of its folder that the [`web.editorModule` contribution](../platform/plugins.md#the-site-of-a-plugin) names. The site of an app leaves it out, since only an editor runs it. An item of the request `plugins` hands it in `editorModule`, as an address relative to the page or as the bytes of its source, next to the `module` of the web part or without one, and an item needs at least one of them. The request starts the modules in the order of the list, the web module of each plugin first and then its editor module, and stops them in reverse, as it does for web modules, so either every module of the list runs or none does.
+A plugin extends the editor through an editor module, an ES module of its folder that the [`web.editorModule` contribution](../platform/plugins.md#the-site-of-a-plugin) names. The site of an app leaves it out, since only an editor runs it. An item of the request `plugins` hands it in `editorModule`, as an address relative to the page or as the bytes of its source. An item needs at least one of `module`, `editorModule` and `engineModule`, the [engine part](#loading-the-engine-parts-of-plugins). The request starts the modules in the order of the list, the web module of each plugin first and then its editor module, and stops them in reverse, as it does for web modules, so either every module of the list runs or none does.
 
 The editor module exports its class as its default export, and the runtime calls its `start(context)` and its optional `stop(context)`. The context holds the `id` and the `parameters` of the plugin and adds the extensions of the editor, each until the connection that its method returns disconnects or the module stops:
 
@@ -1258,6 +1258,24 @@ Module.haylen.pluginLibraries = [
 haylen sdk build --target web --dynamic-runtime
 haylen plugin package plugins/camera-scanner --target web --output ../camera-scanner-release
 ```
+
+An editor gives a project its engine parts through the request `plugins`, without a reload of the page. An item names the side module of the plugin in `engineModule`, as an address relative to the page or as its bytes in an `ArrayBuffer` or a view of one, next to the `parameters` of the plugin:
+
+```js
+const { capabilities } = await editor.request("hello");
+if (capabilities.engineModules) {
+    await editor.request("plugins", { plugins: [{ id: "camera-scanner", engineModule: "plugins/libhaylen-plugin-camera-scanner.so", parameters: { quality: "high" } }] });
+    await editor.request("run");
+}
+```
+
+- The next `run` or `loadZip` starts the app with the engine parts of the list. The app that plays keeps its own until then.
+- Every request replaces the engine parts of the list before it, and those of the engine scope that `Module.haylen.pluginLibraries` named. An empty list leaves the engine with its built-in plugins alone.
+- A plugin of the process scope starts with the page, before any request, so only `Module.haylen.pluginLibraries` loads it, by its `processEntry`.
+- A side module that cannot load, such as one that another version of Haylen built, fails the request with `failed`, and then no module of the list runs. The runtime of the web player, which links its plugins in, fails it with `unsupported`.
+- WebAssembly never unloads a module. The same bytes of a plugin load once, while every changed version of its side module stays in the memory of the page until the page reloads.
+
+An app that a developer publishes never takes this runtime. Its build links the engine parts of its plugins into a runtime of its own. The [plugin library check](testing.md#the-plugin-library-check-of-the-web) loads an engine part both ways and measures the size and the start of the dynamic runtime next to the runtime of the web player.
 
 The engine port compiles the dynamic runtime in a tree of its own, `web-dynamic-<configuration>`, whose objects are all position-independent code, as a main module needs. It builds the libraries of the tree first and writes the list of what they take from the C and C++ libraries of Emscripten, `haylen-dynamic-exports.txt`, which the link of the player exports to side modules. A side module reaches the engine through the tables of the [plugin contract](contract.md) alone, so those functions are all it imports. The slice keeps the list in `share/haylen` as its file `exports`, where `plugin package` refuses a side module that imports anything else and names each import. A side module runs only on the version of the plugin contract that built it, like every prebuilt binary, as [prebuilt engine parts](distribution.md#prebuilt-engine-parts) describe.
 

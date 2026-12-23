@@ -47,6 +47,12 @@ class Editor final {
     int runFiles(double request);
     int loadZip(double request, const std::uint8_t* bytes, int size);
     int stopApp();
+
+    // Whether this runtime loads the engine parts of plugins, which the dynamic runtime of the web SDK does.
+    [[nodiscard]] static bool loadsPlugins() noexcept;
+
+    // Loads the side modules of the engine parts that the list names, a file in the form of the file of `--plugins`, for the next app that runs, in place of those of the list before it.
+    int usePlugins(const char* list);
     void inspect(double request, const char* path);
 
     // Queues a line of the developer console from the page, whose result reaches the page in the next frame.

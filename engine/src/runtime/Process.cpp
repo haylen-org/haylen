@@ -33,6 +33,7 @@ Process::Process(const Runtime& value) : bridgeHandlers(kernel.getLifetimes().ge
 
     if (value.appPlugins) {
         addPlugins(value.appPlugins());
+        linkedAppPlugins = program.appPlugins.size();
     }
 
     if (value.nativeLibraries) {
@@ -65,8 +66,22 @@ Process::Process(const Runtime& value) : bridgeHandlers(kernel.getLifetimes().ge
 }
 
 void Process::loadPluginLibraries(const std::filesystem::path& list) {
-    pluginLibraries.load(list);
-    addPlugins(pluginLibraries.getEntries());
+    addPlugins(pluginLibraries.load(list));
+}
+
+void Process::stagePluginLibraries(const std::filesystem::path& list) {
+    stagedPlugins = pluginLibraries.load(list);
+}
+
+void Process::adoptPluginLibraries() {
+    if (!stagedPlugins) {
+        return;
+    }
+
+    std::vector<core::AppPlugins::Entry>& plugins = kernel.getProgram().appPlugins;
+    plugins.resize(linkedAppPlugins);
+    plugins.insert(plugins.end(), stagedPlugins->begin(), stagedPlugins->end());
+    stagedPlugins.reset();
 }
 
 void Process::addPlugins(std::span<const core::AppPlugins::Entry> plugins) {

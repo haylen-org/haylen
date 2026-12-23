@@ -11,7 +11,7 @@
 <body>
 <canvas id="canvas"></canvas>
 <script>
-    // The page of the plugin library check, which names the side module of the engine part of a plugin the way a web editor does and plays the zipped package of the app that lists the plugin, on the page or with "?hosting=worker" in the Worker mode.
+    // The page of the plugin library check, which names the side module of the engine part of a plugin the way a web editor does and plays the zipped package of the app that lists the plugin, on the page or with "?hosting=worker" in the Worker mode. With "?plugins=none" it names no module, as the page of the runtime that links its plugins in, and the log tells how long each page took to start the app.
     class PluginLibraryPage {
         static start() {
             const params = new URLSearchParams(location.search);
@@ -22,7 +22,8 @@
                     hosting,
                     graphicsApi: params.get("graphicsApi") || undefined,
                     packageUrl: "package.zip",
-                    pluginLibraries: [{ id: "loaded-part", url: "libhaylen-plugin-loaded-part.so", entry: "haylen_plugin_loaded_part" }],
+                    pluginLibraries: params.get("plugins") === "none" ? undefined : [{ id: "loaded-part", url: "libhaylen-plugin-loaded-part.so", entry: "haylen_plugin_loaded_part" }],
+                    onStarted: () => console.info("The app started after " + Math.round(performance.now()) + " ms."),
                     onError: (error) => console.error(error.message),
                 },
             };

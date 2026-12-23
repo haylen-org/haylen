@@ -696,7 +696,7 @@ Builds and runs the engine tests of this machine by default. The [testing guide]
 | `--graphics-api` | A name of `core::EnumNames<gpu::Api>` that the GPU tests, or the pages of the checks of the web, use alone. |
 | `--device` | The device, simulator or emulator of the target, or the iOS simulator of `--browser safari`, which `haylen devices` lists. |
 | `--browser` | The browser of the checks of the web with `--target web`, `chrome` by default, a headless Chrome that runs every check. With `firefox` a headless Firefox and with `safari` Safari of an iOS simulator on a Mac run [the clipboard check](../tools/testing.md#the-clipboard-check-of-the-web), whose outcome their own rules decide, without a shard or the GPU tests, and Safari without `--graphics-api`. |
-| `--dynamic-runtime` | With `--target web`, runs [the plugin library check](../tools/testing.md#the-plugin-library-check-of-the-web) instead of the other checks, whose page loads the engine part of a plugin at run time. The dynamic runtime comes from [`haylen sdk build`](#sdk-build) with `--dynamic-runtime`. |
+| `--dynamic-runtime` | With `--target web`, runs [the plugin library check](../tools/testing.md#the-plugin-library-check-of-the-web) instead of the other checks, whose page and whose editor load the engine part of a plugin at run time. The dynamic runtime comes from [`haylen sdk build`](#sdk-build) with `--dynamic-runtime`. |
 | `--libraries` | With `--target android`, runs the tests of the Android libraries of the engine instead: the tests of `src/test` on the Java of this machine and the instrumented tests of `src/androidTest` on the device of `--device` or on an emulator that it starts. Gradle installs the test app, runs it and uninstalls it. |
 | `--port` | Builds the engine with the test port and plays its app instead. |
 
@@ -706,7 +706,7 @@ Result: the build tree with what ran, which depends on what the command ran:
 - The GPU tests: `tree`, `graphicsApi` and the `output` folder of their images, with the `target` or the `abi` and the `device` where they ran on the web, Android and the Apple platforms.
 - The checks of the web: `graphicsApi`, `memory` and `shard`.
 - The checks of the web in Firefox: `browser` and `graphicsApi`, and in Safari: `browser` and `device`.
-- The plugin library check of the web: `site` and `graphicsApi`.
+- The plugin library check of the web: `site`, `graphicsApi` and `runtimes`, whose `dynamic` and `static` hold the `bytes`, the `compressedBytes` and the `startMilliseconds` of each runtime.
 - The tests of the Android libraries: `tree`, `abi` and `reports`.
 - The test port: `tree` and `app`.
 

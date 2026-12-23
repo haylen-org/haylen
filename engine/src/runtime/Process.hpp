@@ -1,6 +1,7 @@
 #pragma once
 
 #include <atomic>
+#include <cstddef>
 #include <filesystem>
 #include <functional>
 #include <memory>
@@ -109,6 +110,12 @@ class Process final {
 
     // Loads the libraries of the plugins of the app that the list names, which the program of the kernel gives the process or every engine of the process, by their scope, after the plugins that the executable links in. The player loads them before the first launch phase, which starts the plugins of the process. Throws `std::runtime_error` as `PluginLibraries::load` does.
     void loadPluginLibraries(const std::filesystem::path& list);
+
+    // Loads the libraries of the plugins of the engine scope that the list names for the next app that the player loads, in place of those of the engine scope that a list named before, such as the plugins of a project of a web editor, while the app that plays keeps its own. Throws as `loadPluginLibraries` does and then changes nothing.
+    void stagePluginLibraries(const std::filesystem::path& list);
+
+    // Gives the engines that start from now on the plugins of the last `stagePluginLibraries`, if any, which the player calls before it adds the plugins of an app.
+    void adoptPluginLibraries();
 
     // Adds the plugins of the process after the plugin of the runtime: the plugins of the contract of the process scope that the program links in or the player loaded, with the services that `haylen.json` chooses them for, and then those of `Application::configureProcess`.
     void configureProcess(core::PluginSet& set);
@@ -256,6 +263,10 @@ class Process final {
     std::string windowLaunchReason;
     core::Engine::AppVariant appVariant;
     PluginLibraries pluginLibraries;
+
+    // How many plugins of the engine scope the executable links in, which stay in front of those of the libraries.
+    std::size_t linkedAppPlugins = 0;
+    std::optional<std::vector<core::AppPlugins::Entry>> stagedPlugins;
     std::unique_ptr<Player> player;
     std::atomic<NativeWindow*> window = nullptr;
     std::mutex postedMutex;

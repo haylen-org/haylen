@@ -10,7 +10,7 @@ class EditorCheck {
     static kScope = "for (let tries = 0; tries < 300 && typeof EditorCheckPage === 'undefined'; ++tries) { await new Promise((resolve) => setTimeout(resolve, 100)); } const { check, editor } = EditorCheckPage;";
     static kLoadMilliseconds = 30000;
 
-    // The request "plugins" runs the greeter of the bytes of its module with one greeting, then again with another after it stopped the first, refuses a plugin without its module, and an empty list stops the greeter and takes its id from the plugins of the page.
+    // The request "plugins" runs the greeter of the bytes of its module with one greeting, then again with another after it stopped the first, refuses a plugin without its module and an engine part, which this runtime cannot load, and an empty list stops the greeter and takes its id from the plugins of the page.
     static kPlugins = `
         const greeter = (greeting) => ({ id: 'greeter', module: new TextEncoder().encode(check.greeterModule), parameters: { greeting } });
         const greet = async () => {
@@ -29,9 +29,10 @@ class EditorCheck {
         await editor.request('plugins', { plugins: [greeter('Hi')] });
         const second = await greet();
         const refused = await editor.request('plugins', { plugins: [{ id: 'greeter' }] }).then(() => 'loaded', (error) => error.code);
+        const unloadable = await editor.request('plugins', { plugins: [{ id: 'greeter', engineModule: new Uint8Array(8) }] }).then(() => 'loaded', (error) => error.code);
         await editor.request('plugins', { plugins: [] });
         await editor.request('stop');
-        return loaded.plugins.join() === 'greeter' && first === 'Hello, Ada' && second === 'Hi, Ada' && refused === 'invalidRequest' && globalThis.greeterStops === 2 && !Module.haylen.nativePlugins().includes('greeter');
+        return loaded.plugins.join() === 'greeter' && first === 'Hello, Ada' && second === 'Hi, Ada' && refused === 'invalidRequest' && unloadable === 'unsupported' && globalThis.greeterStops === 2 && !Module.haylen.nativePlugins().includes('greeter');
     `;
     // The request "plugins" starts the editor module of the bytes of the inspector kit, which adds an inspector, a property editor, a gizmo, a panel and a command that sends a request of the editor, and the editor lists each one with the id of the plugin and tells every change, while a module that sends the request "dispose" is refused and an item whose editor module is no module refuses the list. An empty list stops the module, and the editor lists nothing of it.
     static kEditorModules = `
@@ -48,7 +49,7 @@ class EditorCheck {
         const left = kinds.reduce((count, kind) => count + editor.extensions.list(kind).length, 0);
         const owned = listed.every((entries) => entries.length === 1 && entries[0].plugin === 'inspector-kit');
         const described = listed[0][0].type === 'Camera2D' && listed[1][0].property === 'zoom' && listed[3][0].name === 'inspector-kit.palette' && listed[4][0].title === 'Bake the lights';
-        return owned && described && answer === 4 && refused === 'invalidRequest' && globalThis.inspectorKitRefusal === 'invalidRequest' && changes === 10 && left === 0 && globalThis.inspectorKitStops === 1 && !Module.haylen.nativePlugins().includes('inspector-kit');
+        return owned && described && answer === 5 && refused === 'invalidRequest' && globalThis.inspectorKitRefusal === 'invalidRequest' && changes === 10 && left === 0 && globalThis.inspectorKitStops === 1 && !Module.haylen.nativePlugins().includes('inspector-kit');
     `;
     // The steps of the mirror of screen readers hand the mirror of the page updates of their own once the runtime is disposed of, so no update of the engine comes between, and every element they give takes the focus and activates, which no step asks the engine for. Each update is the records that the engine writes, in little-endian order: whether it replaces the tree, the focus, the removed ids and each element with its id, parent, order, bounds, offset, role, states, actions, live setting, whether it clips its children, the native view that it shows, its texts, its places in its text and its selection.
     static kMirror = [
@@ -85,7 +86,7 @@ class EditorCheck {
     }
 
     static readyScript(worker) {
-        return `for (let tries = 0; tries < 300 && !(window.Module && Module.haylen && Module.haylen.editor); ++tries) { await new Promise((resolve) => setTimeout(resolve, 100)); } const hello = await Module.haylen.editor.request('hello'); return hello.protocol === 4 && hello.capabilities.packageEditing && hello.capabilities.editorModules && hello.capabilities.developmentReload && hello.capabilities.workerHosting === ${worker} && hello.storage.available && hello.storage.namespace === 'editor-check';`;
+        return `for (let tries = 0; tries < 300 && !(window.Module && Module.haylen && Module.haylen.editor); ++tries) { await new Promise((resolve) => setTimeout(resolve, 100)); } const hello = await Module.haylen.editor.request('hello'); return hello.protocol === 5 && hello.capabilities.packageEditing && hello.capabilities.editorModules && !hello.capabilities.engineModules && hello.capabilities.developmentReload && hello.capabilities.workerHosting === ${worker} && hello.storage.available && hello.storage.namespace === 'editor-check';`;
     }
 
     static font(name) {

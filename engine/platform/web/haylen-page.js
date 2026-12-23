@@ -781,24 +781,23 @@ class HaylenPlugins {
         }
     }
 
-    // The request `plugins` of the editor contract, which replaces the web parts and the editor modules of the plugins that run with those of the plugins that the editor names, before its next run and without a reload of the page. The modules that run stop first, the last that started first, and their contexts let go of what they still hold. Then every module imports, from its address or from its bytes, and the modules start in the order of the list, the web module of each plugin with the same context that the plugins of a built site get and then its editor module with a context of the editor. A list that is not well formed fails with `invalidRequest`, and a module that does not import or does not start fails with `failed`, after the modules of the list that started stopped again, so either every module of the list runs or none does.
+    // The request `plugins` of the editor contract, which replaces the web parts, the editor modules and the engine parts of the plugins that run with those of the plugins that the editor names, before its next run and without a reload of the page. The modules that run stop first, the last that started first, and their contexts let go of what they still hold. Then every module imports, from its address or from its bytes, and the modules start in the order of the list, the web module of each plugin with the same context that the plugins of a built site get and then its editor module with a context of the editor. The engine parts load last and serve the next app that runs, while the app that plays keeps its own. A list that is not well formed fails with `invalidRequest`, an engine part that the runtime cannot load fails with `unsupported`, and a module that does not import, does not start or does not load fails with `failed`, after the modules of the list that started stopped again, so either every module of the list runs or none does.
     async load(params) {
         const plugins = HaylenPlugins.readEditorList(params);
         await this.unload();
+        await this.page.engine.loadPluginLibraries([]);
 
-        let modules;
         try {
             const imports = plugins.flatMap((plugin) => HaylenPlugins.kEditorFields.filter((field) => plugin[field] !== undefined).map((field) => HaylenPlugins.importEditorModule(plugin, field)));
-            modules = await Promise.all(imports);
-        } catch (error) {
-            throw HaylenEditor.failure("failed", error.message);
-        }
-
-        try {
+            const reads = plugins.filter((plugin) => plugin.engineModule !== undefined).map((plugin) => HaylenPlugins.readEngineModule(plugin));
+            const [modules, libraries] = await Promise.all([Promise.all(imports), Promise.all(reads)]);
             await this.startModules(modules);
+            if (libraries.length > 0) {
+                await this.page.engine.loadPluginLibraries(libraries);
+            }
         } catch (error) {
             await this.unload();
-            throw HaylenEditor.failure("failed", error.message);
+            throw HaylenEditor.failure(error.code || "failed", error.message);
         }
 
         return { plugins: plugins.map((plugin) => plugin.id) };
@@ -813,7 +812,7 @@ class HaylenPlugins {
         }
     }
 
-    // Reads the plugins of the request `plugins`: each one with its `id`, the `module` that holds its web module and the `editorModule` that holds its editor module, at least one of them, each as an address or as the bytes of its source, its `parameters` and the names of its methods that need the `userActivation` of the person.
+    // Reads the plugins of the request `plugins`: each one with its `id`, the `module` that holds its web module, the `editorModule` that holds its editor module and the `engineModule` that holds the side module of its engine part, at least one of them, each as an address or as its bytes, its `parameters` and the names of its methods that need the `userActivation` of the person.
     static readEditorList(params) {
         const plugins = params?.plugins;
         if (!Array.isArray(plugins)) {
@@ -831,15 +830,15 @@ class HaylenPlugins {
                 throw HaylenEditor.failure("invalidRequest", where + " names the plugin \"" + plugin.id + "\" a second time.");
             }
 
-            const given = HaylenPlugins.kEditorFields.filter((field) => plugin[field] !== undefined);
+            const given = [...HaylenPlugins.kEditorFields, "engineModule"].filter((field) => plugin[field] !== undefined);
             if (given.length === 0) {
-                throw HaylenEditor.failure("invalidRequest", where + " needs a \"module\" with the web module of \"" + plugin.id + "\", an \"editorModule\" with its editor module or both.");
+                throw HaylenEditor.failure("invalidRequest", where + " needs a \"module\" with the web module of \"" + plugin.id + "\", an \"editorModule\" with its editor module, an \"engineModule\" with its engine part or several of them.");
             }
 
             for (const field of given) {
                 const module = plugin[field];
                 if (typeof module !== "string" && !(module instanceof ArrayBuffer) && !ArrayBuffer.isView(module)) {
-                    throw HaylenEditor.failure("invalidRequest", where + " needs its \"" + field + "\" as the address of the module as a string, or its source as an ArrayBuffer or a view of one.");
+                    throw HaylenEditor.failure("invalidRequest", where + " needs its \"" + field + "\" as the address of the module as a string, or its bytes as an ArrayBuffer or a view of one.");
                 }
             }
 
@@ -849,7 +848,7 @@ class HaylenPlugins {
         return plugins;
     }
 
-    // The fields of an item of the request `plugins` that hold a module, in the order their modules start.
+    // The fields of an item of the request `plugins` that hold an ES module, in the order their modules start.
     static kEditorFields = ["module", "editorModule"];
 
     // Imports the web module or the editor module of a plugin of the editor, by the field of the item that holds it, from its address, relative to the page, or from the bytes of its source, through an address of a blob that lives while the module imports.
@@ -866,6 +865,23 @@ class HaylenPlugins {
         } finally {
             URL.revokeObjectURL(source);
         }
+    }
+
+    // Reads the side module of the engine part of a plugin of the editor, from its address, relative to the page, or as a copy of its bytes, which stay with the caller.
+    static async readEngineModule(plugin) {
+        const { id, engineModule, parameters = {} } = plugin;
+        if (typeof engineModule !== "string") {
+            const bytes = engineModule instanceof ArrayBuffer ? new Uint8Array(engineModule) : new Uint8Array(engineModule.buffer, engineModule.byteOffset, engineModule.byteLength);
+            return { id, module: bytes.slice(), parameters };
+        }
+
+        const address = new URL(engineModule, document.baseURI).href;
+        const response = await fetch(address);
+        if (!response.ok) {
+            throw new Error("The engine part of the plugin \"" + id + "\" could not be downloaded from \"" + address + "\", and the server answered " + response.status + ".");
+        }
+
+        return { id, module: new Uint8Array(await response.arrayBuffer()), parameters };
     }
 
     // A plugin id: words of lowercase letters, digits and dashes that start with a letter, joined by dots.
@@ -4129,10 +4145,10 @@ class HaylenOrientation {
     }
 }
 
-// The editor contract of `Module.haylen.editor`, version 4 of `protocol`, whose requests the engine side answers: the `HaylenEditorHost` of `haylen-runtime.js` on the page, or the worker in the Worker mode, whose bridge answers the request `plugins` on the page, where the web parts of plugins run.
+// The editor contract of `Module.haylen.editor`, version 5 of `protocol`, whose requests the engine side answers: the `HaylenEditorHost` of `haylen-runtime.js` on the page, or the worker in the Worker mode, whose bridge answers the request `plugins` on the page, where the web parts of plugins run.
 class HaylenEditor {
     constructor(engine, extensions) {
-        this.protocol = 4;
+        this.protocol = 5;
         this.engine = engine;
         this.extensions = extensions;
     }
@@ -6148,6 +6164,21 @@ class HaylenWorkerBridge {
     }
 
     request(method, params) {
+        if (method !== "plugins" || this.ended !== null) {
+            return this.ask({ type: "request", method, params });
+        }
+
+        const request = this.nextRequest++;
+        return this.page.plugins.load(params).then((result) => ({ request, ...result }));
+    }
+
+    // The bytes of the side modules move to the worker.
+    loadPluginLibraries(plugins) {
+        return this.ask({ type: "pluginLibraries", plugins }, plugins.map((plugin) => plugin.module.buffer));
+    }
+
+    // Posts a message that the worker answers by its id, and settles with that answer.
+    ask(message, transfer) {
         return new Promise((resolve, reject) => {
             if (this.ended !== null) {
                 reject(HaylenWorkerBridge.failure(this.ended, this.ended === "disposed" ? "The runtime was disposed of, so it takes no more requests." : "The worker of the runtime was terminated, so it takes no more requests."));
@@ -6155,13 +6186,8 @@ class HaylenWorkerBridge {
             }
 
             const id = this.nextRequest++;
-            if (method === "plugins") {
-                this.page.plugins.load(params).then((result) => resolve({ request: id, ...result }), reject);
-                return;
-            }
-
-            this.requests.set(id, { method, resolve, reject });
-            this.post({ type: "request", id, method, params });
+            this.requests.set(id, { method: message.method, resolve, reject });
+            this.post({ ...message, id }, transfer);
         });
     }
 

@@ -1,10 +1,10 @@
 #pragma once
 
-#include <functional>
 #include <map>
 #include <mutex>
 #include <string>
 #include <string_view>
+#include <utility>
 
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/PluginParametersProvider.hpp"
@@ -12,7 +12,7 @@
 
 namespace haylen::core {
 
-// The provider of `haylen.core.PluginParameters`, which reads the values of the parameters of each plugin from its entry in the program of the process the first time a plugin asks, from any thread, and keeps them while the process runs.
+// The provider of `haylen.core.PluginParameters`, which reads the values of the parameters of each plugin from its entry in the program of the process the first time a plugin asks, from any thread, and keeps them while the process runs. A plugin that takes other values for a later app, as a project of a web editor gives it, reads them from its new entry, while the map that it received before stays.
 class PluginParametersService final : public PluginParametersProvider {
   public:
     explicit PluginParametersService(const Kernel::Program& source) noexcept : program(source) {}
@@ -24,7 +24,9 @@ class PluginParametersService final : public PluginParametersProvider {
 
     const Kernel::Program& program;
     std::mutex mutex;
-    std::map<std::string, Variant, std::less<>> values;
+
+    // The values by the id of the plugin and the text that they parse from.
+    std::map<std::pair<std::string, std::string>, Variant> values;
 };
 
 } // namespace haylen::core

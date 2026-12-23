@@ -104,9 +104,9 @@ class HaylenEngineCalls {
     }
 }
 
-// The editor contract, version 4 of `Module.haylen.editor.protocol`: the requests that the editor of the page side sends to the runtime. Every request gets an id and a promise, which resolves with the result and the id as `request` once the request completed, and rejects with an `Error` whose `code` is a stable code of the contract and whose message is a sentence for the person. The callbacks `onLog`, `onError`, `onStarted`, `onStopped`, `onReloaded` and `onStats` carry what the app does by itself.
+// The editor contract, version 5 of `Module.haylen.editor.protocol`: the requests that the editor of the page side sends to the runtime. Every request gets an id and a promise, which resolves with the result and the id as `request` once the request completed, and rejects with an `Error` whose `code` is a stable code of the contract and whose message is a sentence for the person. The callbacks `onLog`, `onError`, `onStarted`, `onStopped`, `onReloaded` and `onStats` carry what the app does by itself.
 class HaylenEditorHost {
-    static kProtocol = 4;
+    static kProtocol = 5;
 
     constructor(runtime) {
         this.runtime = runtime;
@@ -189,6 +189,7 @@ class HaylenEditorHost {
             workerHosting: this.runtime.hostedInWorker,
             pluginModules: true,
             editorModules: true,
+            engineModules: HaylenPluginLibraries.areLoadable(),
         };
     }
 
@@ -380,10 +381,17 @@ class HaylenSockets {
     }
 }
 
-// The side modules of the engine parts of plugins that a page hands the dynamic runtime of the web SDK as `Module.haylen.pluginLibraries`, each `{id, url, entry, processEntry, chooses, parameters}`, which `haylen plugin package` writes for the web. The runtime preloads each one into the folder of the plugins, where the preload plugin of Emscripten compiles it while it downloads, and writes the list that `--plugins` names with an item for each entry of a module, the plugin of the engine scope and the plugin of the process scope with the services that `chooses` names for it, each with the values of the `parameters` of the plugin, so the player loads them as the desktop player loads the libraries of plugins. A runtime that links its plugins in loads no side module, and its player stops the start with a sentence that says so.
+// The side modules of the engine parts of plugins that a page hands the dynamic runtime of the web SDK as `Module.haylen.pluginLibraries`, each `{id, url, entry, processEntry, chooses, parameters}`, which `haylen plugin package` writes for the web. The runtime preloads each one into the folder of the plugins, where the preload plugin of Emscripten compiles it while it downloads, and writes the list that `--plugins` names with an item for each entry of a module, the plugin of the engine scope and the plugin of the process scope with the services that `chooses` names for it, each with the values of the `parameters` of the plugin, so the player loads them as the desktop player loads the libraries of plugins. A runtime that links its plugins in loads no side module, and its player stops the start with a sentence that says so. The request `plugins` of the editor contract loads the engine parts of a project the same way while the page runs, for the next app that runs.
 class HaylenPluginLibraries {
     static kFolder = "/haylen-plugins";
     static kList = "/haylen-plugins/plugins.json";
+    static kEditorList = "/haylen-plugins/editor-plugins.json";
+
+    constructor() {
+        // The path of the module that each plugin of the editor loaded last, by the id of the plugin.
+        this.paths = new Map();
+        this.nextVersion = 1;
+    }
 
     static prepare(libraries) {
         Module.preRun.push(() => {
@@ -407,6 +415,57 @@ class HaylenPluginLibraries {
             plugins.push({ id: library.id, library: path, entry: library.processEntry, scope: "process", chooses: library.chooses ?? [], parameters });
         }
         return plugins;
+    }
+
+    // Whether this runtime loads side modules, which only the dynamic runtime does.
+    static areLoadable() {
+        return Module._haylen_web_loads_plugins() === 1;
+    }
+
+    // Loads the engine parts of the plugins of the editor, each `{id, module, parameters}` with the bytes of its side module, in place of those of the list before it, for the next app that runs. A runtime that links its plugins in fails with `unsupported` unless the list is empty.
+    async load(plugins) {
+        if (!HaylenPluginLibraries.areLoadable()) {
+            if (plugins.length === 0) {
+                return;
+            }
+
+            throw HaylenEngineCalls.failure("unsupported", "This runtime cannot load the engine part of the plugin \"" + plugins[0].id + "\", since it links its plugins in. Serve the dynamic runtime, which \"haylen sdk build --target web --dynamic-runtime\" builds.");
+        }
+
+        const items = [];
+        for (const { id, module, parameters } of plugins) {
+            items.push({ id, library: await this.store(id, module), entry: "haylen_plugin_" + id.replaceAll("-", "_"), scope: "engine", chooses: [], parameters });
+        }
+
+        FS.mkdirTree(HaylenPluginLibraries.kFolder);
+        FS.writeFile(HaylenPluginLibraries.kEditorList, JSON.stringify({ plugins: items }));
+        HaylenEngineCalls.checked(HaylenEngineCalls.callWithStrings("haylen_web_use_plugins", "number", ["string"], [HaylenPluginLibraries.kEditorList]), Module._haylen_web_editor_error);
+    }
+
+    // Compiles a side module and answers its path. A loaded module never leaves the program and is known by its path, so a module that changed takes a folder of its own, while the same bytes keep the module that loaded before.
+    async store(id, module) {
+        const known = this.paths.get(id);
+        if (known !== undefined && HaylenPluginLibraries.areEqual(FS.readFile(known), module)) {
+            return known;
+        }
+
+        const folder = HaylenPluginLibraries.kFolder + "/" + this.nextVersion++;
+        const name = "libhaylen-plugin-" + id + ".so";
+        FS.mkdirTree(folder);
+        try {
+            await FS.preloadFile(folder, name, module, true, false);
+        } catch (error) {
+            console.debug("The browser refused the side module of the plugin \"" + id + "\": " + (error.message || error));
+            throw HaylenEngineCalls.failure("failed", "The engine part of the plugin \"" + id + "\" could not be loaded, since its side module is damaged or was not built for this version of Haylen. Build it again with \"haylen plugin package --target web\".");
+        }
+
+        const path = folder + "/" + name;
+        this.paths.set(id, path);
+        return path;
+    }
+
+    static areEqual(first, second) {
+        return first.length === second.length && first.every((byte, place) => byte === second[place]);
     }
 }
 
@@ -1800,15 +1859,15 @@ class HaylenPageLink {
         this.streamRoom(message.key, streams.room(message.key));
     }
 
-    // Answers a request of the editor with its result, or with the code and the sentence of its failure.
-    answerRequest(message) {
-        this.runtime.editor.request(message.method, message.params).then(
-            (result) => this.post({ type: "answer", id: message.id, ok: true, result }),
-            (error) => this.post({ type: "answer", id: message.id, ok: false, error: { code: error.code || "failed", message: String(error.message || error) } }),
+    // Answers a request of the page with the result of its work, or with the code and the sentence of its failure.
+    answer(id, work) {
+        work.then(
+            (result) => this.post({ type: "answer", id, ok: true, result }),
+            (error) => this.post({ type: "answer", id, ok: false, error: { code: error.code || "failed", message: String(error.message || error) } }),
         );
     }
 
-    // The page posts the calls of its page side into the engine, its input, the state that the engine reads during a frame, the requests of the editor, the ports of the audio outputs, the pushes of streams, the pictures, state and sound of videos and the canvases of outputs.
+    // The page posts the calls of its page side into the engine, its input, the state that the engine reads during a frame, the requests of the editor, the engine parts of its plugins, the ports of the audio outputs, the pushes of streams, the pictures, state and sound of videos and the canvases of outputs.
     receive(message) {
         const runtime = this.runtime;
         switch (message.type) {
@@ -1819,7 +1878,10 @@ class HaylenPageLink {
             Object.assign(this.state, message.values);
             return;
         case "request":
-            this.answerRequest(message);
+            this.answer(message.id, runtime.editor.request(message.method, message.params));
+            return;
+        case "pluginLibraries":
+            this.answer(message.id, runtime.loadPluginLibraries(message.plugins));
             return;
         case "audioPort":
             runtime.mixer.connect(message.device, message.port);
@@ -2228,6 +2290,7 @@ class HaylenRuntime {
         this.projectBudget = HaylenRuntime.readProjectBudget(options.projectBudget);
         this.userData = new HaylenUserData(this, options.storageNamespace, options.appGroups);
         this.editor = new HaylenEditorHost(this);
+        this.pluginLibraries = new HaylenPluginLibraries();
         this.sockets = new HaylenSockets();
         this.webTransports = new HaylenWebTransports();
         this.contentStore = new HaylenContentStoreLink();
@@ -2377,6 +2440,11 @@ class HaylenRuntime {
 
     request(method, params) {
         return this.editor.request(method, params);
+    }
+
+    // Loads the engine parts of the plugins of the editor for the next app that runs, as `HaylenPluginLibraries.load` describes.
+    loadPluginLibraries(plugins) {
+        return new Promise((resolve) => this.whenReady(() => resolve(this.pluginLibraries.load(plugins))));
     }
 
     isPaused() {

@@ -485,7 +485,7 @@ The check then runs again in the [Worker mode](build.md#hosting-the-runtime), on
 
 ## The plugin library check of the web
 
-A web editor plays the [dynamic runtime](build.md#loading-the-engine-parts-of-plugins) of the web SDK, which loads the engine parts of plugins while the page starts. The check of that runtime takes an SDK of its own, so it runs alone, once the SDK holds the runtime:
+A web editor plays the [dynamic runtime](build.md#loading-the-engine-parts-of-plugins) of the web SDK, which loads the engine parts of plugins while the page starts and between two runs of an editor. The check of that runtime takes an SDK of its own, so it runs alone, once the SDK holds the runtime:
 
 ```sh
 haylen sdk build --target web
@@ -497,7 +497,9 @@ haylen engine test --target web --dynamic-runtime
 2. It serves the page `engine/tests/web/plugin-library-check.html` next to the player of the dynamic runtime. The page names the side module in `Module.haylen.pluginLibraries` and plays the zipped package of the app.
 3. The driver `engine/tests/web/plugin-library-check.mjs` opens the page in a headless Chrome. The app calls a method of the plugin, which its engine part must answer with the updates that it counted in the stage `haylen.stage.update`.
 4. The driver presses R, which restarts the app, and the engine part must answer the app of the new engine too.
-5. The same steps run again in the Worker mode.
+5. The driver then replaces the engine parts through the request `plugins` of the [editor contract](build.md#the-editor-contract) and runs the app again after each request. An empty list leaves the call of the app without an answer. The side module by its address answers it again, and so does another version of the module from its bytes.
+6. The same steps run again in the Worker mode.
+7. The driver loads the page of the dynamic runtime and the page of the web player, which links its plugins in, five times each. The check prints the bytes of `haylen.js` and `haylen.wasm` of both, as they are and compressed, and the median time from the start of the page to the start of the app. The key `runtimes` of `--json` holds the same numbers.
 
 ## The memory check of the web
 
