@@ -175,7 +175,7 @@ class UdpConnection final {
         return static_cast<std::int16_t>(static_cast<std::uint16_t>(value - than)) > 0;
     }
 
-    [[nodiscard]] static std::uint32_t countPieces(std::size_t size) noexcept;
+    [[nodiscard]] static std::uint32_t countPieces(std::uint64_t size) noexcept;
     [[nodiscard]] static Peer::Channel toChannel(std::uint8_t outbox) noexcept;
     [[nodiscard]] static std::size_t reserve(Outbox& outbox, std::size_t size);
     [[nodiscard]] static std::span<const std::byte> getBytes(const Outbox& outbox, const Piece& piece) noexcept;

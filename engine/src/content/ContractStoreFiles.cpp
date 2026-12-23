@@ -24,7 +24,7 @@ std::optional<std::vector<std::uint8_t>> ContractStoreFiles::read(const std::str
         return std::nullopt;
     }
 
-    std::vector<std::uint8_t> bytes(getSize(name));
+    std::vector<std::uint8_t> bytes(static_cast<std::size_t>(getSize(name)));
     readRange(name, 0, bytes);
     return bytes;
 }

@@ -48,7 +48,7 @@ void FrameSourcesService::remove(HaylenHandle source) {
 std::uint64_t FrameSourcesService::addEntry(HaylenHandle source, std::uint64_t entry, std::int32_t order) {
     ContractFrameSource& found = find(source);
     try {
-        return composer->addEntry(found, entry, order);
+        return composer->addEntry(found, sizeOf(entry), order);
     } catch (const std::logic_error& failure) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, failure.what());
     }
@@ -57,7 +57,7 @@ std::uint64_t FrameSourcesService::addEntry(HaylenHandle source, std::uint64_t e
 void FrameSourcesService::addOffscreenEntry(HaylenHandle source, std::uint64_t entry) {
     ContractFrameSource& found = find(source);
     try {
-        composer->addEntry(found, entry, std::nullopt);
+        composer->addEntry(found, sizeOf(entry), std::nullopt);
     } catch (const std::logic_error& failure) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, failure.what());
     }
@@ -78,6 +78,15 @@ ContractFrameSource& FrameSourcesService::find(HaylenHandle source) const {
     }
 
     return *found->second;
+}
+
+// The composer counts the entries of a source in the size type of the platform, which has 32 bits on the web.
+std::size_t FrameSourcesService::sizeOf(std::uint64_t entry) {
+    if (!std::in_range<std::size_t>(entry)) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The entry {} of a frame source is larger than this platform counts. Number the entries from 0.", entry));
+    }
+
+    return static_cast<std::size_t>(entry);
 }
 
 void FrameSourcesService::leave(HaylenHandle source) {

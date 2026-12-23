@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <new>
+#include <utility>
 
 #include "haylen/core/ContractError.hpp"
 #include "varn/dataview/DataView.h"
@@ -17,7 +18,12 @@ void DataViewsService::require(const varn_dataview* view) {
 
 varn_dataview* DataViewsService::allocate(std::uint64_t size) {
     try {
-        return varn::dataview::DataView::allocate(size).detach();
+        // A size past the address space of the platform, which has 32 bits on the web, is memory that no allocation gives.
+        if (!std::in_range<std::size_t>(size)) {
+            throw std::bad_alloc();
+        }
+
+        return varn::dataview::DataView::allocate(static_cast<std::size_t>(size)).detach();
     } catch (const std::bad_alloc&) {
         throw core::ContractError(HAYLEN_RESULT_OUT_OF_MEMORY, "The memory of a data view of that size could not be allocated.");
     }

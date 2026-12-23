@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <string_view>
@@ -40,6 +41,8 @@ class FrameSourcesService final : public FrameSourcesProvider {
     [[nodiscard]] core::ContractRegistry<FrameSourceClient>& require() const;
     [[nodiscard]] ContractFrameSource& find(HaylenHandle source) const;
     void leave(HaylenHandle source);
+
+    [[nodiscard]] static std::size_t sizeOf(std::uint64_t entry);
 
     std::unique_ptr<core::ContractRegistry<FrameSourceClient>> registry;
     std::unordered_map<HaylenHandle, std::unique_ptr<ContractFrameSource>> sources;

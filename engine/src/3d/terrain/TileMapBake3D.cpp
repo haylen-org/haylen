@@ -1,6 +1,7 @@
 #include "haylen/3d/terrain/TileMapBake3D.hpp"
 
 #include <algorithm>
+#include <span>
 #include <stdexcept>
 #include <utility>
 
@@ -112,9 +113,9 @@ void TileMapBake3D::joinMaterials(Piece& piece, std::span<const std::uint32_t> s
     // The triangles of each material, by its place among the materials of the bake, in the order that the materials have there.
     std::map<std::uint32_t, std::vector<std::uint32_t>> triangles;
     for (const graphics3d::MeshData3D::Submesh& submesh : piece.mesh.submeshes) {
-        const auto first = piece.mesh.indices.begin() + submesh.firstIndex;
+        const auto drawn = std::span(piece.mesh.indices).subspan(submesh.firstIndex, submesh.indexCount);
         std::vector<std::uint32_t>& list = triangles[slots[submesh.material]];
-        list.insert(list.end(), first, first + submesh.indexCount);
+        list.insert(list.end(), drawn.begin(), drawn.end());
     }
 
     piece.mesh.indices.clear();

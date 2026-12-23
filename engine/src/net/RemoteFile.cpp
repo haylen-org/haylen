@@ -60,7 +60,7 @@ struct RemoteFile::State : std::enable_shared_from_this<State> {
     // A source that reads forward keeps one connection for as long as it sends, so no request has a deadline of its own: a ranged request that sends nothing for the timeout of the options stops and is asked for again, and a read that waits has the timeout as its deadline.
     static constexpr std::chrono::hours kStreamDeadline{24 * 365};
 
-    State(core::JobSystem& owningJobs, Http& httpClient, core::Lifetime lifetime, bool canWait, std::string url, const Options& wanted, std::filesystem::path cache) : jobs(owningJobs), client(httpClient), owner(std::move(lifetime)), waits(canWait), address(std::move(url)), options(wanted), path(std::move(cache)), writes(owningJobs, core::JobSystem::Pool::Io), slotCount(wanted.cacheBytes / kBlockBytes), slotBlocks(slotCount, kFree), slotUses(slotCount, 0) {}
+    State(core::JobSystem& owningJobs, Http& httpClient, core::Lifetime lifetime, bool canWait, std::string url, const Options& wanted, std::filesystem::path cache) : jobs(owningJobs), client(httpClient), owner(std::move(lifetime)), waits(canWait), address(std::move(url)), options(wanted), path(std::move(cache)), writes(owningJobs, core::JobSystem::Pool::Io), slotCount(static_cast<std::size_t>(wanted.cacheBytes / kBlockBytes)), slotBlocks(slotCount, kFree), slotUses(slotCount, 0) {}
 
     void openCache() {
         std::filesystem::create_directories(path.parent_path());
@@ -337,7 +337,7 @@ struct RemoteFile::State : std::enable_shared_from_this<State> {
 
     // Writes a block into its slot of the cache on the I/O pool, one write at a time. A source that reads forward fills the slots in turn, and a ranged file takes a free slot or the one read longest ago.
     void store(std::uint64_t block, const std::vector<std::uint8_t>& bytes) {
-        std::uint64_t slot = 0;
+        std::size_t slot = 0;
         {
             const std::scoped_lock lock(mutex);
             if (failure) {
@@ -373,13 +373,13 @@ struct RemoteFile::State : std::enable_shared_from_this<State> {
         changed.notify_all();
     }
 
-    [[nodiscard]] std::uint64_t pickSlot(std::uint64_t block) const {
+    [[nodiscard]] std::size_t pickSlot(std::uint64_t block) const {
         if (kind != Kind::Ranges) {
-            return block % slotCount;
+            return static_cast<std::size_t>(block % slotCount);
         }
 
-        std::uint64_t oldest = 0;
-        for (std::uint64_t slot = 0; slot < slotCount; ++slot) {
+        std::size_t oldest = 0;
+        for (std::size_t slot = 0; slot < slotCount; ++slot) {
             if (slotBlocks[slot] == kFree) {
                 return slot;
             }
@@ -655,7 +655,7 @@ struct RemoteFile::State : std::enable_shared_from_this<State> {
     Options options;
     std::filesystem::path path;
     core::SerialQueue writes;
-    std::uint64_t slotCount;
+    std::size_t slotCount;
 
     std::mutex mutex;
     std::condition_variable changed;
@@ -672,7 +672,7 @@ struct RemoteFile::State : std::enable_shared_from_this<State> {
     std::uint64_t tick = 0;
     std::vector<std::uint64_t> slotBlocks;
     std::vector<std::uint64_t> slotUses;
-    std::unordered_map<std::uint64_t, std::uint64_t> slots;
+    std::unordered_map<std::uint64_t, std::size_t> slots;
     std::unordered_map<std::uint64_t, std::shared_ptr<const std::vector<std::uint8_t>>> pending;
     std::unordered_set<std::uint64_t> requested;
     std::vector<std::shared_ptr<Fetch>> fetches;

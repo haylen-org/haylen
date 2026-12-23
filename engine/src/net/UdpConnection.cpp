@@ -21,7 +21,7 @@ UdpConnection::UdpConnection(std::uint64_t value, std::uint64_t largest, double 
     }
 }
 
-std::uint32_t UdpConnection::countPieces(std::size_t size) noexcept {
+std::uint32_t UdpConnection::countPieces(std::uint64_t size) noexcept {
     return std::max<std::uint32_t>(1, static_cast<std::uint32_t>((size + kPieceSize - 1) / kPieceSize));
 }
 

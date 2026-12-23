@@ -82,7 +82,7 @@ bool UdpCipher::isFresh(std::uint64_t counter) const noexcept {
         return false;
     }
 
-    const std::uint64_t slot = counter % kReplayWindow;
+    const auto slot = static_cast<std::size_t>(counter % kReplayWindow);
     return (received[slot / 64] & (std::uint64_t{1} << (slot % 64))) == 0;
 }
 
@@ -91,14 +91,14 @@ void UdpCipher::markReceived(std::uint64_t counter) noexcept {
     if (counter > newest) {
         const std::uint64_t steps = std::min(counter - newest, kReplayWindow);
         for (std::uint64_t step = 1; step <= steps; ++step) {
-            const std::uint64_t slot = (newest + step) % kReplayWindow;
+            const auto slot = static_cast<std::size_t>((newest + step) % kReplayWindow);
             received[slot / 64] &= ~(std::uint64_t{1} << (slot % 64));
         }
 
         newest = counter;
     }
 
-    const std::uint64_t slot = counter % kReplayWindow;
+    const auto slot = static_cast<std::size_t>(counter % kReplayWindow);
     received[slot / 64] |= std::uint64_t{1} << (slot % 64);
 }
 
