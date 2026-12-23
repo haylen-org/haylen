@@ -1796,12 +1796,12 @@ TEST_F(ComponentTest, DecoratesFoldsMapsAndComparesACodeEditorOfAScript) {
     // clang-format off
     script.runLua(R"(
         ui = require('haylen.ui')
-        doc = ui.mount(ui.column{ui.codeEditor{id = 'code', value = 'let x', language = {name = 'tiny', keywords = {keyword = {'let'}}}, markers = {{line = 1}, {line = 1, kind = 'warning'}}}}, {placement = 'screen'})
+        doc = ui.mount(ui.column{ui.codeEditor{id = 'code', value = 'let x', codeLanguage = {name = 'tiny', keywords = {keyword = {'let'}}}, markers = {{line = 1}, {line = 1, kind = 'warning'}}}}, {placement = 'screen'})
     )");
     // clang-format on
     script.frames(2);
-    EXPECT_EQ(script.lua("local code = doc:get('code') return code.language.name .. ' ' .. code.markers[1].kind .. ' ' .. code.markers[2].kind .. ' ' .. tostring(code.lineNumbers)"), "tiny breakpoint warning true");
-    EXPECT_NE(script.lua("doc:set('code', {language = 'cobol'})").find("The property \"language\" of a \"codeEditor\" names the built-in rules \"lua\", \"json\" or \"shader\", or is a table of rules."), std::string::npos);
+    EXPECT_EQ(script.lua("local code = doc:get('code') return code.codeLanguage.name .. ' ' .. code.markers[1].kind .. ' ' .. code.markers[2].kind .. ' ' .. tostring(code.lineNumbers)"), "tiny breakpoint warning true");
+    EXPECT_NE(script.lua("doc:set('code', {codeLanguage = 'cobol'})").find("The property \"codeLanguage\" of a \"codeEditor\" names the built-in rules \"lua\", \"json\" or \"shader\", or is a table of rules."), std::string::npos);
     script.runLua("doc:set('code', {minimap = true, decorations = {{line = 1, from = 1, to = 3, severity = 'warning', message = 'Unknown.'}}}) doc:command('code', 'foldAll')");
     script.frames(1);
     EXPECT_EQ(script.lua("local code = doc:get('code') local item = code.decorations[1] return tostring(code.minimap) .. ' ' .. item.severity .. ' ' .. item.from .. ' ' .. item.to .. ' ' .. item.message"), "true warning 1 3 Unknown.");

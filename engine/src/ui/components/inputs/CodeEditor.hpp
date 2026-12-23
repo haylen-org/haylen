@@ -119,8 +119,8 @@ class CodeEditor final : public TextEditor {
     void command(Context& context, std::string_view name, const core::Json& arguments) override;
 
     // Reads the language and the marks that a GUI gives the editor, and reads them back.
-    void readLanguage(PropertyReader& reader, std::string_view name, Invalidation what);
-    [[nodiscard]] core::Json writeLanguage(std::string_view name) const;
+    void readCodeLanguage(PropertyReader& reader, std::string_view name, Invalidation what);
+    [[nodiscard]] core::Json writeCodeLanguage(std::string_view name) const;
     void readMarkers(PropertyReader& reader, std::string_view name, Invalidation what);
     [[nodiscard]] core::Json writeMarkers(std::string_view name) const;
     void readDecorations(PropertyReader& reader, std::string_view name, Invalidation what);
@@ -255,7 +255,7 @@ class CodeEditor final : public TextEditor {
 
     [[nodiscard]] CodeTyping::Options getTypingOptions() const noexcept;
 
-    // Highlights the document by the rules that the property `language` names, or by the extension of the name of the document, and starts again from its first line.
+    // Highlights the document by the rules that the property `codeLanguage` names, or by the extension of the name of the document, and starts again from its first line.
     void startHighlighter();
     [[nodiscard]] std::shared_ptr<const text::HighlightRules> findRules();
 
@@ -301,7 +301,7 @@ class CodeEditor final : public TextEditor {
     // The color of a severity, for its underline or for its message.
     [[nodiscard]] static Theme::Color getSeverityColor(LanguageProvider::Severity severity, bool text) noexcept;
 
-    // The name of the language that its provider answers: the name of the built-in rules that the property `language` names, or the extension of the document.
+    // The name of the language that its provider answers: the name of the built-in rules that the property `codeLanguage` names, or the extension of the document.
     [[nodiscard]] std::string_view getLanguageName() const;
 
     [[nodiscard]] static core::Json writeList(const std::vector<LanguageProvider::Diagnostic>& list);
@@ -312,7 +312,7 @@ class CodeEditor final : public TextEditor {
     // Moves the caret to the start of the next decoration or diagnostic after it, or before it, around the ends of the text.
     void goToDiagnostic(Context& context, bool backward);
 
-    std::optional<core::Json> language;
+    std::optional<core::Json> codeLanguage;
     std::shared_ptr<const text::HighlightRules> chosenRules;
     std::shared_ptr<const text::HighlightRules> namedRules;
     std::string namedLanguage;

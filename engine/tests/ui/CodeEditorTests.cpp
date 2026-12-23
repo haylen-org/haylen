@@ -67,7 +67,7 @@ class CodeEditorTest : public ::testing::Test, public test::UiFixture {
     }
 };
 
-// The tokens of the language that the extension of the document names take the colors of the theme, and the property `language` names other rules.
+// The tokens of the language that the extension of the document names take the colors of the theme, and the property `codeLanguage` names other rules.
 TEST_F(CodeEditorTest, ColorsTheTokensOfItsLanguage) {
     auto gui = mountEditor({{"document", "main.lua"}, {"value", "local x = 'hi' -- note"}});
     frames(3);
@@ -80,7 +80,7 @@ TEST_F(CodeEditorTest, ColorsTheTokensOfItsLanguage) {
     frames(3);
     EXPECT_TRUE(findDrawnText(getUi(), "{\"key\": true}").colors.empty());
 
-    gui->set("editor", {{"language", "json"}});
+    gui->set("editor", {{"codeLanguage", "json"}});
     frames(3);
     const DrawListPlayer::DrawnText json = findDrawnText(getUi(), "{\"key\": true}");
     EXPECT_NE(std::ranges::find(json.colors, text::ColorRun{.begin = 1, .end = 6, .color = getColor(Theme::Color::CodeProperty)}), json.colors.end());
@@ -277,7 +277,7 @@ TEST_F(CodeEditorTest, ComparesSideBySide) {
 // The language, the marks, the decorations, the comparison and the folds refuse what they cannot read with a sentence that names the property or the command.
 TEST_F(CodeEditorTest, RefusesWhatItCannotRead) {
     auto gui = mountEditor({});
-    EXPECT_THROW(gui->set("editor", {{"language", "cobol"}}), std::invalid_argument);
+    EXPECT_THROW(gui->set("editor", {{"codeLanguage", "cobol"}}), std::invalid_argument);
     EXPECT_THROW(gui->set("editor", {{"markers", core::Json::array({{{"line", 0}}})}}), std::invalid_argument);
     EXPECT_THROW(gui->set("editor", {{"markers", core::Json::array({{{"line", 1}, {"kind", "note"}}})}}), std::invalid_argument);
     EXPECT_THROW(gui->set("editor", {{"decorations", core::Json::array({{{"line", 1}, {"from", 3}}})}}), std::invalid_argument);

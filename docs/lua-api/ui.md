@@ -1058,7 +1058,7 @@ A code editor is a `textEditor` for code, as the [code editor section of the tex
 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `language` | string, table or `nil` | `nil` | The rules that highlight the code: `'lua'`, `'json'` or `'shader'` for the built-in rules, or a table of rules in the [format of rule files](../graphics/text.md#highlight-rules). Without one, the extension of `document` names the built-in rules, such as `main.lua`, and a document of another extension shows plain text. |
+| `codeLanguage` | string, table or `nil` | `nil` | The rules that highlight the code: `'lua'`, `'json'` or `'shader'` for the built-in rules, or a table of rules in the [format of rule files](../graphics/text.md#highlight-rules). Without one, the extension of `document` names the built-in rules, such as `main.lua`, and a document of another extension shows plain text. |
 | `markers` | list of tables | `{}` | The marks of the lines, each `{line = number, kind = string}` with the line counted from 1 and the kind `'breakpoint'`, the default, `'bookmark'`, `'error'`, `'warning'` or `'information'`. The gutter draws them in a lane before the numbers. |
 | `indent` | integer from 0 to 16 | `4` | The spaces of one level of indentation, which a new line, Tab and the lines that Tab indents take. With `0`, they take a tab. |
 | `pairs` | boolean | `true` | Closes brackets and quotes as they open, types over a closer that follows the caret, wraps a selection in the pair typed over it, and removes an empty pair with one backspace. |
@@ -1112,7 +1112,7 @@ end})
 
 #### ui.addLanguageProvider(definition)
 
-Adds the definition table as a provider of the language services of code editors for a language, and returns a [`Connection`](signal.md#connection) that removes it. Every `codeEditor` whose `language`, or the extension of whose `document`, names the language asks it, as the [language services section of the text editor guide](../ui/text-editor.md#language-services) explains. The table joins the registry `haylen.ui.LanguageProviders` of the [plugin contract](../tools/contract.md), the same list that plugins of C++ and prebuilt plugins add to, so the provider added last for a language answers, whatever language it was written in. The provider lasts until the connection disconnects or its owner ends.
+Adds the definition table as a provider of the language services of code editors for a language, and returns a [`Connection`](signal.md#connection) that removes it. Every `codeEditor` whose `codeLanguage`, or the extension of whose `document`, names the language asks it, as the [language services section of the text editor guide](../ui/text-editor.md#language-services) explains. The table joins the registry `haylen.ui.LanguageProviders` of the [plugin contract](../tools/contract.md), the same list that plugins of C++ and prebuilt plugins add to, so the provider added last for a language answers, whatever language it was written in. The provider lasts until the connection disconnects or its owner ends.
 
 The definition takes these keys, with at least one of the methods of a service:
 

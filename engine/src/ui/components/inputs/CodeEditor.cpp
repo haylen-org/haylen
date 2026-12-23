@@ -27,7 +27,7 @@ void CodeEditor::describe(KindBuilder<CodeEditor>& builder) {
     builder.name("CodeEditor").parts({"surface", "text", "gutter", "scrollbar", "popup"});
     describeEditor(builder);
     builder.event<GutterPressed>().event<DiagnosticsChanged>();
-    builder.custom<&CodeEditor::readLanguage, &CodeEditor::writeLanguage>("language", {.invalidation = Invalidation::kPaint});
+    builder.custom<&CodeEditor::readCodeLanguage, &CodeEditor::writeCodeLanguage>("codeLanguage", {.invalidation = Invalidation::kPaint});
     builder.custom<&CodeEditor::readMarkers, &CodeEditor::writeMarkers>("markers", {.invalidation = Invalidation::kPaint});
     builder.property<&CodeEditor::indent>("indent", {.minimum = 0, .maximum = 16, .flags = inspected});
     builder.property<&CodeEditor::pairs>("pairs", {.flags = inspected});
@@ -42,7 +42,7 @@ void CodeEditor::describe(KindBuilder<CodeEditor>& builder) {
 CodeEditor::CodeEditor() : TextEditor(Defaults{.wrap = false, .lineNumbers = true, .font = Theme::Font::Monospace}) {}
 
 // A language is the name of built-in rules or a table of rules, and an empty name or `nil` takes the rules that the extension of the document names.
-void CodeEditor::readLanguage(PropertyReader& reader, std::string_view name, Invalidation what) {
+void CodeEditor::readCodeLanguage(PropertyReader& reader, std::string_view name, Invalidation what) {
     const core::Json* value = reader.take(name, what);
     if (value == nullptr) {
         return;
@@ -50,7 +50,7 @@ void CodeEditor::readLanguage(PropertyReader& reader, std::string_view name, Inv
 
     std::shared_ptr<const text::HighlightRules> next;
     if (value->is_object()) {
-        next = std::make_shared<const text::HighlightRules>(text::HighlightRules::fromJson(*value, "\"" + std::string(getKind()) + ".language\""));
+        next = std::make_shared<const text::HighlightRules>(text::HighlightRules::fromJson(*value, "\"" + std::string(getKind()) + ".codeLanguage\""));
     } else if (value->is_string() && !value->get_ref<const std::string&>().empty()) {
         const std::string& named = value->get_ref<const std::string&>();
         if (!core::EnumNames<text::HighlightRules::BuiltIn>::fromName(named)) {
@@ -62,13 +62,13 @@ void CodeEditor::readLanguage(PropertyReader& reader, std::string_view name, Inv
         reader.fail(name, "names the built-in rules \"lua\", \"json\" or \"shader\", or is a table of rules");
     }
 
-    language = value->is_null() || (value->is_string() && value->get_ref<const std::string&>().empty()) ? std::nullopt : std::optional<core::Json>(*value);
+    codeLanguage = value->is_null() || (value->is_string() && value->get_ref<const std::string&>().empty()) ? std::nullopt : std::optional<core::Json>(*value);
     chosenRules = std::move(next);
     startHighlighter();
 }
 
-core::Json CodeEditor::writeLanguage(std::string_view) const {
-    return language ? *language : core::Json();
+core::Json CodeEditor::writeCodeLanguage(std::string_view) const {
+    return codeLanguage ? *codeLanguage : core::Json();
 }
 
 // The marks are a list of tables with the line of each mark, counted from one, and its kind, a breakpoint by default.
@@ -746,8 +746,8 @@ void CodeEditor::renderPopups(Context& context) {
 }
 
 std::string_view CodeEditor::getLanguageName() const {
-    if (language && language->is_string()) {
-        return language->get_ref<const std::string&>();
+    if (codeLanguage && codeLanguage->is_string()) {
+        return codeLanguage->get_ref<const std::string&>();
     }
 
     const std::string& document = getDocumentName();
