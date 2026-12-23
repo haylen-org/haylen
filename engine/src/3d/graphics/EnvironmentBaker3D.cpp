@@ -12,7 +12,6 @@
 #include "haylen/core/Log.hpp"
 #include "haylen/graphics/TextureResource.hpp"
 #include "haylen/math/Mat3.hpp"
-#include "haylen/math/Vec3.hpp"
 
 namespace haylen::graphics3d {
 
@@ -115,11 +114,16 @@ std::optional<EnvironmentBaker3D::Bake> EnvironmentBaker3D::request(const lighti
 EnvironmentBaker3D::Bake EnvironmentBaker3D::makeBake(const Entry& entry, const lighting3d::Environment3D::Options& options, std::uint64_t frame) {
     const bool follows = isFollowing(entry, frame);
     Bake bake{.cube = entry.cube.get(), .levels = entry.levels, .light = entry.light, .reflectionIntensity = options.reflectionIntensity * entry.light, .ambient = entry.harmonicsKnown, .revision = entry.revision, .steadyRevision = entry.revision - entry.timedRevisions, .number = entry.number, .complete = !entry.bakesSky && !entry.awaitsTextures && entry.missingLevels == 0 && !follows, .follows = follows, .blends = entry.cubeBlend > 0, .pending = entry.awaitsShader};
-    const float ambientLight = options.ambientIntensity * (entry.holdsShares ? entry.light : 1.0F);
+    const float light = entry.holdsShares ? entry.light : 1.0F;
+    const float ambientLight = options.ambientIntensity * light;
     for (std::size_t index = 0; index < bake.irradiance.size(); ++index) {
         const std::array<float, 4>& value = entry.irradiance[index];
         bake.irradiance[index] = {value[0] * ambientLight, value[1] * ambientLight, value[2] * ambientLight, 0.0F};
     }
+
+    // The constant harmonic of the illuminance is pi times the mean of the radiance.
+    const std::array<float, 4>& constant = entry.irradiance[0];
+    bake.meanLight = math::Vec3{constant[0], constant[1], constant[2]} * (kConstantHarmonic * light / math::Math::kPi);
     return bake;
 }
 

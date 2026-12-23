@@ -9618,6 +9618,61 @@ TEST_P(GpuRenderer3DTest, LightsAWorldWhoseSunMovedAsOneWhoseSunStoodThere) {
     EXPECT_LT(readLight(moved, kSize / 2, kSize / 2), readLight(high, kSize / 2, kSize / 2));
 }
 
+// The air of an atmosphere lies over a far surface: it scatters the light of a sun overhead toward the eye by the phase of its gas or of its haze and takes the same light from the surface, and a material without fog, and an atmosphere that leaves its surfaces clear, keep the color of the surface.
+TEST_P(GpuRenderer3DTest, LaysTheAirOfAnAtmosphereOverFarSurfaces) {
+    if (!bakesEnvironments()) {
+        GTEST_SKIP() << kNoEnvironments;
+    }
+
+    using Atmosphere = lighting3d::Environment3D::Atmosphere;
+    constexpr float kSun = 8.0F;
+    constexpr float kDensity = 1e-4F;
+    constexpr float kFall = 1200.0F;
+    constexpr float kMeters = 8000.0F;
+    constexpr math::Vec3 kNone{};
+    constexpr math::Vec3 kEven{kDensity, kDensity, kDensity};
+    const Atmosphere gas{.hazeDensity = 0.0F, .ozoneDensity = 0.0F, .airScattering = kEven, .airHeight = kFall};
+    const Atmosphere haze{.airDensity = 0.0F, .ozoneDensity = 0.0F, .hazeScattering = kEven, .hazeAbsorption = kNone, .hazeHeight = kFall, .hazeAnisotropy = 0.0F};
+    static_cast<void>(world->addLight({.intensity = kSun, .direction = {0.0F, -1.0F, 0.0F}}));
+    const graphics3d::Mesh3D wall = makeWall(false);
+    const math::Mat4 place = math::Mat4::compose({0.0F, 0.0F, 4.0F - kMeters}, math::Quat::identity(), {1000.0F, 1000.0F, 1.0F});
+    const auto addWall = [this, &wall, &place](bool fog) { return world->add({.mesh = wall, .materials = {graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = {.r = 0.0F, .g = 0.0F, .b = 1.0F, .a = 1.0F}, .fog = fog})}, .transform = place}); };
+    graphics3d::MeshInstance3D instance = addWall(true);
+    camera.farPlane = kMeters * 2.0F;
+    camera.fieldOfView = math::Math::radians(1.0F);
+
+    const float arriving = kSun * std::exp(-kDensity * kFall);
+    const float passes = std::exp(-kDensity * kMeters);
+    for (const auto& [atmosphere, phase] : {std::pair{gas, 3.0F / (16.0F * math::Math::kPi)}, std::pair{haze, 1.0F / (4.0F * math::Math::kPi)}}) {
+        world->setEnvironment(lighting3d::Environment3D::create({.sky = lighting3d::Environment3D::Sky::Atmosphere, .atmosphere = atmosphere, .ambient = lighting3d::Environment3D::Ambient::Color, .ambientColor = math::Color::black(), .resolution = 16}));
+        const math::Color seen = readScene().getPixel(kSize / 2, kSize / 2).getLinear();
+        const float scattered = arriving * phase * (1.0F - passes);
+        EXPECT_NEAR(seen.r, scattered, kLightTolerance);
+        EXPECT_NEAR(seen.g, scattered, kLightTolerance);
+        EXPECT_NEAR(seen.b, scattered + passes, kLightTolerance);
+    }
+
+    // The light of the sky around the air adds to that of the sun, whatever share of it the surfaces take as ambient light.
+    std::array<math::Color, 2> around;
+    for (const std::size_t index : {0U, 1U}) {
+        world->setEnvironment(lighting3d::Environment3D::create({.sky = lighting3d::Environment3D::Sky::Atmosphere, .atmosphere = haze, .ambientIntensity = static_cast<float>(index), .resolution = 16}));
+        around[index] = readScene().getPixel(kSize / 2, kSize / 2).getLinear();
+    }
+    EXPECT_GT(around[0].r, arriving * (1.0F - passes) / (4.0F * math::Math::kPi) + kLightTolerance);
+    EXPECT_NEAR(around[0].r, around[1].r, kLightTolerance);
+
+    world->remove(instance);
+    instance = addWall(false);
+    expectColor(readScene(), kSize / 2, kSize / 2, {.r = 0.0F, .g = 0.0F, .b = 1.0F, .a = 1.0F});
+
+    world->remove(instance);
+    static_cast<void>(addWall(true));
+    Atmosphere clear = haze;
+    clear.aerialPerspective = false;
+    world->setEnvironment(lighting3d::Environment3D::create({.sky = lighting3d::Environment3D::Sky::Atmosphere, .atmosphere = clear, .resolution = 16}));
+    expectColor(readScene(), kSize / 2, kSize / 2, {.r = 0.0F, .g = 0.0F, .b = 1.0F, .a = 1.0F});
+}
+
 // Two splats of half opacity blend from the farthest to the nearest whichever comes first in the data and from both sides, in the color space of their cloud, before the cloud covers what lies behind it in linear light.
 TEST_P(GpuRenderer3DTest, BlendsTheSplatsOfACloudInItsColorSpaceFromTheFarthestToTheNearest) {
     if (!holdsSplats()) {

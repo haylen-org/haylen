@@ -152,7 +152,7 @@ vec4 haylen_media_sky_fog(vec3 direction) {
 #endif
 @end
 
-// The fog that a view sees at a pixel, which a stage pastes in with `@include_block haylen_view_fog3d` in the place of `haylen_fog3d`. A view with a grid of the fog reads it up to the distance that the grid reaches, with the lights, the shadows and the volumes that lie in it, and goes on behind it by the function of the ray.
+// The fog and the air that a view sees at a pixel, which a stage pastes in with `@include_block haylen_view_fog3d` in the place of `haylen_fog3d`, after `haylen_air3d` of `haylen/3d/air3d.glsl`. A view with a grid of the fog reads it up to the distance that the grid reaches, with the lights, the shadows and the volumes that lie in it, and goes on behind it by the function of the ray.
 @block haylen_view_fog3d
 @include_block haylen_fog3d
 #ifndef HAYLEN_CASTER
@@ -192,13 +192,13 @@ vec4 haylen_fog_gathered(vec2 pixel, int eye, float meters) {
 }
 #endif
 
-// Whether the view has fog in front of anything.
+// Whether the view has fog or air in front of its surfaces.
 bool haylen_has_fog() {
-    return haylen_fog_light.a > 0.5 || haylen_fog_grid.x > 0.0;
+    return haylen_fog_light.a > 0.5 || haylen_fog_grid.x > 0.0 || haylen_air_gas.w > 0.0;
 }
 
-// The fog along the ray of a pixel of an eye that the view sees in a direction and that ends at a point of the world after some meters, as the light that it scatters and the share of the light of the point that it lets through.
-vec4 haylen_fog_ray(vec3 point, vec3 direction, float meters, vec2 pixel, int eye) {
+// The fog alone along the ray of a pixel, as `haylen_fog_ray` takes it.
+vec4 haylen_fog_between(vec3 point, vec3 direction, float meters, vec2 pixel, int eye) {
     vec4 front = vec4(0.0, 0.0, 0.0, 1.0);
     float before = 1.0;
 #ifdef HAYLEN_STORAGE_BUFFERS
@@ -219,7 +219,26 @@ vec4 haylen_fog_ray(vec3 point, vec3 direction, float meters, vec2 pixel, int ey
     return haylen_media_join(front, vec4(haylen_fog_color(direction) * (1.0 - passes), passes));
 }
 
-// The same fog between the eye and the background of the view, as much of it as the fog lays over the background.
+// The fog and the air behind it along the ray of a pixel of an eye that the view sees in a direction and that ends at a point of the world after some meters, as the light that they scatter and the share of the light of the point that they let through.
+vec4 haylen_fog_ray(vec3 point, vec3 direction, float meters, vec2 pixel, int eye) {
+    vec4 fog = haylen_fog_between(point, direction, meters, pixel, eye);
+    if (haylen_air_gas.w <= 0.0) {
+        return fog;
+    }
+
+    HaylenAirRay air;
+    air.gas = haylen_air_gas;
+    air.haze = haylen_air_haze;
+    air.haze_extinction = haylen_air_haze_extinction;
+    air.scattered = haylen_air_scattered;
+    air.toward[0] = haylen_air_toward[0].xyz;
+    air.toward[1] = haylen_air_toward[1].xyz;
+    air.light[0] = haylen_air_light[0].rgb;
+    air.light[1] = haylen_air_light[1].rgb;
+    return haylen_media_join(fog, haylen_air_ray(air, point - direction * meters, direction, meters));
+}
+
+// The fog between the eye and the background of the view, as much of it as the fog lays over the background. The sky already holds its air.
 vec4 haylen_fog_background(vec3 direction, vec2 pixel, int eye) {
 #ifdef HAYLEN_STORAGE_BUFFERS
     if (haylen_fog_grid.x > 0.0) {
@@ -238,7 +257,7 @@ vec4 haylen_fog_background(vec3 direction, vec2 pixel, int eye) {
 // The fog of a view in front of its surfaces, which a stage pastes in with `@include_block haylen_surface_fog3d` after `haylen_view_fog3d` and `haylen_draw_block3d`.
 @block haylen_surface_fog3d
 #ifndef HAYLEN_CASTER
-// The fog between the eye and a point of the world, as the light that it scatters and the share of the light of the point that it lets through. The ray starts at the eye, or for a camera of parallel rays on its plane.
+// The fog and the air between the eye and a point of the world, as the light that they scatter and the share of the light of the point that they let through. The ray starts at the eye, or for a camera of parallel rays on its plane.
 vec4 haylen_media_fog(vec3 point) {
     vec3 direction = haylen_draw_ray_direction(point);
 #ifdef HAYLEN_STEREO

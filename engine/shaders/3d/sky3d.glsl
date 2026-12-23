@@ -603,6 +603,7 @@ out vec4 frag_color;
 @include_block haylen_gamut3d
 @include_block haylen_view_lights3d
 @include_block haylen_media3d
+@include_block haylen_air3d
 @include_block haylen_view_fog3d
 
 // The fog lies over whatever background the view shows, premultiplied by the share of it that it hides.

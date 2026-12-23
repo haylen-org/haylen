@@ -18,13 +18,14 @@
 #include "haylen/graphics/GpuObject.hpp"
 #include "haylen/graphics/RenderTarget.hpp"
 #include "haylen/math/Quat.hpp"
+#include "haylen/math/Vec3.hpp"
 
 namespace haylen::graphics3d {
 
 // The bakes of the environments that the views of the renderer draw, on the GPU: the sky of each environment drawn into a cube of half floats with its mip levels, the reflection cube that filters it by the reflection of GGX at a roughness for each of its levels, and the irradiance of its ambient light as nine spherical harmonics. An ambient light of one color or of two halves of a sky has harmonics that the baker works out itself, and the harmonics of any other sky come back from the GPU through a read a few frames later, while the frame stays incomplete. The cubes and the harmonics hold the sky without its rotation, which the views apply as they read them, so turning a sky bakes nothing. An environment bakes again when its sky or its ambient light changes, and one that no view drew for `kKeptFrames` frames lets its cubes go. A sky of an atmosphere that moves to another one, as with a sun that rises, bakes in the steps of `kFollowSteps` frames beside the cube that the views read, which its new cube replaces once it is whole, while its brightness follows at once. Clouds that drift ask for such a bake only once they passed by far enough, and the reflections of a sky with clouds then blend from one cube to the next over a few frames. One that jumps, as at a cut, bakes whole in one frame. The sky of a shader bakes whole once its program compiled, follows its values, its textures, the sun and the moon in the same steps, and follows the time of the world only as often as its environment asks for it.
 class EnvironmentBaker3D final {
   public:
-    // What the lit surfaces of a view read of a baked environment: its reflection cube with the count of its mip levels, the light that takes what the cube holds to the light of the sky, its reflection intensity times that light, whether it gives ambient light, and the nine spherical harmonics of the illuminance of its ambient light in linear light times its ambient intensity, whose fourth numbers are 0. The revision counts the times that the cube took a sky, which tells a view that holds still that the environment changed. A bake is complete once its cube shows the whole of its sky, and follows while its cube or its ambient light are on their way to a sky that moved. The number tells one bake from another, and the steady revision leaves out the changes that the time alone made. A bake is pending while it shows the sky from before the shader that still compiles.
+    // What the lit surfaces of a view read of a baked environment: its reflection cube with the count of its mip levels, the light that takes what the cube holds to the light of the sky, its reflection intensity times that light, whether it gives ambient light, and the nine spherical harmonics of the illuminance of its ambient light in linear light times its ambient intensity, whose fourth numbers are 0, and the mean of that light over every direction, as radiance, before its ambient intensity. The revision counts the times that the cube took a sky, which tells a view that holds still that the environment changed. A bake is complete once its cube shows the whole of its sky, and follows while its cube or its ambient light are on their way to a sky that moved. The number tells one bake from another, and the steady revision leaves out the changes that the time alone made. A bake is pending while it shows the sky from before the shader that still compiles.
     struct Bake {
         gpu::Device::Image cube{};
         int levels = 0;
@@ -32,6 +33,7 @@ class EnvironmentBaker3D final {
         float reflectionIntensity = 0.0F;
         bool ambient = false;
         std::array<std::array<float, 4>, 9> irradiance{};
+        math::Vec3 meanLight{};
         std::uint32_t revision = 0;
         std::uint32_t steadyRevision = 0;
         std::uint32_t number = 0;

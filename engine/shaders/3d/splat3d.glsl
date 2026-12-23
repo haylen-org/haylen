@@ -1,5 +1,6 @@
 // The programs that draw the clouds of gaussian splats of `graphics3d::Splats3D` in a view. The program `splat3d` draws each splat that the order of the cloud names as the ellipse that its gaussian covers on the screen out to three standard deviations, in the color of its spherical harmonics toward the eye and in the color space of the cloud, premultiplied by its alpha, into the layer of the clouds of the view, where the splats blend from the farthest to the nearest as `KHR_gaussian_splatting` asks, before any change of color space. Each splat takes the fog of the view in front of its center, in linear light. Its variant `coverage` draws the alpha alone, which the reactive mask of a view keeps, and its variant `seen` the alpha with the share of it that no surface of the G-buffer hides, which the masks of the effects of the post chain keep. The program `splatlay3d` lays the layer over the view as light: it takes the color back from its alpha, decodes it into linear light and covers what lies behind it, and its variant `additive` covers the light that the blended surfaces of a view whose camera clears only its depth add by the same share. The variants `stereo` draw both eyes of a view of two eyes at once.
 @include haylen/3d/draw3d.glsl
+@include haylen/3d/air3d.glsl
 @include haylen/3d/media3d.glsl
 @include haylen/3d/stereo3d.glsl
 @include haylen/3d/tone3d.glsl
@@ -65,6 +66,7 @@ flat out int haylen_view_eye;
 @include_block haylen_srgb
 @include_block haylen_view_lights3d
 @include_block haylen_media3d
+@include_block haylen_air3d
 @include_block haylen_view_fog3d
 
 // The color of a splat in the space of its cloud seen through the fog between the eye and its center, at the pixel where the center lies, which the fog covers as light, times the exposure of the view that the surfaces around the cloud take.

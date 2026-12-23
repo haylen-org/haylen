@@ -6,6 +6,7 @@
 @include haylen/3d/lobes3d.glsl
 @include haylen/3d/trace3d.glsl
 @include haylen/3d/draw3d.glsl
+@include haylen/3d/air3d.glsl
 @include haylen/3d/media3d.glsl
 @include haylen/3d/pathmaterial3d.glsl
 // The header of the lights that `pathtrace3d_show` reads knows views of two eyes, which trace no paths, so no program declares the variant.
@@ -1051,6 +1052,7 @@ out vec4 frag_color;
 @include_block haylen_gamut3d
 @include_block haylen_view_lights3d
 @include_block haylen_media3d
+@include_block haylen_air3d
 @include_block haylen_view_fog3d
 
 // The paths cross no fog, so the fog of the view lies over their image by the distance of the first surface of each pixel, as it lies over a surface that the view draws.

@@ -18,6 +18,7 @@
 @include haylen/3d/view3d.glsl
 @include haylen/3d/tone3d.glsl
 @include haylen/3d/alpha3d.glsl
+@include haylen/3d/air3d.glsl
 @include haylen/3d/media3d.glsl
 @include haylen/3d/deform3d.glsl
 
@@ -96,6 +97,7 @@ vec4 haylen_raw_clip(vec3 world_position, vec3 previous_world_position) {
 @include_block haylen_gamut3d
 @include_block haylen_view_lights3d
 @include_block haylen_media3d
+@include_block haylen_air3d
 @include_block haylen_view_fog3d
 @include_block haylen_surface_fog3d
 @include_block haylen_alpha3d

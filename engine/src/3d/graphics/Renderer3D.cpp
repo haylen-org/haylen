@@ -595,6 +595,12 @@ struct Renderer3D::State {
         std::array<float, 4> fogSunLight{};
         std::array<float, 4> fogGrid{};
         std::array<float, 4> fogGridSize{};
+        std::array<float, 4> airGas{};
+        std::array<float, 4> airHaze{};
+        std::array<float, 4> airHazeExtinction{};
+        std::array<float, 4> airScattered{};
+        std::array<std::array<float, 4>, 2> airToward{};
+        std::array<std::array<float, 4>, 2> airLight{};
 
         [[nodiscard]] bool operator==(const LightsBlock&) const noexcept = default;
     };
@@ -1150,12 +1156,13 @@ struct Renderer3D::State {
         bool gathersFog = false;
         bool awaitsFog = false;
 
-        // What the view sees of the sky: the place of its eye with the sun and the moon of its world, the share of their light that the air and the day leave the surfaces, the sharp sky of an atmosphere that its background shows, and what the clouds leave of the light of the sun and the moon. The lights of the world with the sun and the moon as the air dims them, in the place of the lights of the world while the air dims any, and the version of the lights that they were copied at.
+        // What the view sees of the sky: the place of its eye with the sun and the moon of its world, the share of their light that the air and the day leave the surfaces, the sharp sky of an atmosphere that its background shows, and what the clouds leave of the light of the sun and the moon. The lights of the world with the sun and the moon as the air dims them, in the place of the lights of the world while the air dims any, and the version of the lights that they were copied at. The fog and the air lie in front of the surfaces of every view but the picks and the debug views.
         SkySight3D sight;
         std::array<math::Vec3, 2> arriving{};
         std::optional<AirTables3D::Sky> sky;
         std::array<CloudLayers3D::Shadow, 2> cloudShadows{};
         bool dimsLights = false;
+        bool seesAir = false;
         bool feedsWorld = false;
 
         // The sky that the view goes on with while the shader of a new one compiles: the world and the frame that it last took a sky of, the identifier of the environment that it last showed, that environment while it stands in for the new one, and the pass that last drew its background. The view awaits a sky until its own shows whole, and tells one that its shader draws from one that still shows its cube.
@@ -2476,6 +2483,7 @@ struct Renderer3D::State {
     void bindShells(gpu::Device::Bindings& bindings, std::size_t slot, const WorldBuffer& buffer, const Stream& stream, const Draw& draw, const RenderWorld3D::Instances& instances) const;
     void chooseLights(View& view) const;
     void writeFog(View& view, std::size_t globals) const;
+    static void writeAir(View& view);
     void chooseDecals(View& view) const;
     static void writeDecal(const RenderWorld3D::DecalOptions& decal, float share, std::span<LightRecord, kDecalRecords> records) noexcept;
     void requestDecalLayers(View& view);
@@ -7677,6 +7685,7 @@ void Renderer3D::State::writeLights(View& view, std::size_t taken) const {
 
     block.environment[3] = static_cast<float>(view.reflectionProbes.size());
     writeFog(view, globals);
+    writeAir(view);
     buildClusters(view, globals, taken);
 }
 
@@ -7719,6 +7728,41 @@ void Renderer3D::State::writeFog(View& view, std::size_t globals) const {
     const float intensity = light.getStandardIntensity() * sun->share * options.scattering * light.fogIntensity;
     block.fogSun = {-light.direction.x, -light.direction.y, -light.direction.z, options.anisotropy};
     block.fogSunLight = {lit.r * intensity, lit.g * intensity, lit.b * intensity, options.scattering};
+}
+
+// The air of an atmosphere lies over the surfaces of a view as it lies in its sky: the light of the sun and the moon that arrives at the eye, whether or not it dims their light on the surfaces, and the light that the air scattered before, whose mean over every direction the bake of the environment holds.
+void Renderer3D::State::writeAir(View& view) {
+    LightsBlock& block = view.lights;
+    block.airGas = {};
+    block.airHaze = {};
+    block.airHazeExtinction = {};
+    block.airScattered = {};
+    block.airToward = {};
+    block.airLight = {};
+    const std::optional<lighting3d::Environment3D>& environment = getEnvironment(view);
+    if (!view.seesAir || !environment) {
+        return;
+    }
+
+    const lighting3d::Environment3D::Options& options = environment->getOptions();
+    if (options.sky != lighting3d::Environment3D::Sky::Atmosphere || !options.atmosphere.aerialPerspective) {
+        return;
+    }
+
+    const AirOptics3D optics(options.atmosphere);
+    const AirOptics3D::Numbers& numbers = optics.getNumbers();
+    block.airGas = numbers[0];
+    block.airHaze = numbers[1];
+    block.airHazeExtinction = numbers[2];
+    const math::Vec3 around = view.environment ? view.environment->meanLight : math::Vec3{};
+    block.airScattered = {around.x, around.y, around.z, static_cast<float>(options.atmosphere.seaLevel - view.world->getOrigin().y)};
+    const std::array<const SkyBodies3D::Body*, 2> bodies{&view.sight.bodies.sun, &view.sight.bodies.moon};
+    for (std::size_t index = 0; index < bodies.size(); ++index) {
+        const SkyBodies3D::Body& body = *bodies[index];
+        const math::Vec3 light = body.getShine() * optics.getArriving(view.sight.height, body) * options.intensity;
+        block.airToward[index] = {body.toward.x, body.toward.y, body.toward.z, 0.0F};
+        block.airLight[index] = {light.x, light.y, light.z, 0.0F};
+    }
 }
 
 // A volumetric fog that scatters light gathers it in a grid of the view, and any other one is a function of the ray alone. The second eye of a pair that draws in one pass of two views reads the grid of the first, and the picks, the debug views, the views that ready materials, the faces of the reflection probes and the views whose image the world reads take the function. A view that already shows the fog without its grid keeps it until the programs of the grid compiled, and one that starts waits for them.
@@ -13401,8 +13445,8 @@ std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& wor
     view.camera.position = sight.position;
     view.camera.stereoEye = sight.eye.value_or(camera.stereoEye);
     findEnvironment(view);
-    const bool takesFog = !sight.picks && shown == DebugView3D::None;
-    view.fog = !takesFog ? std::nullopt : camera.fog ? camera.fog : world->getFog();
+    view.seesAir = !sight.picks && shown == DebugView3D::None;
+    view.fog = !view.seesAir ? std::nullopt : camera.fog ? camera.fog : world->getFog();
     view.area = sight.area;
     view.scissor = camera.scissor ? placePart(*camera.scissor, destination).intersection(sight.area) : sight.area;
     view.channels = sight.channels;

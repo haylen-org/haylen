@@ -214,6 +214,21 @@ Turn `dimsLights` off to keep the light of the sun as the app set it, such as in
 world.environment = lighting3d.newEnvironment({sky = 'atmosphere', atmosphere = {dimsLights = false}})
 ```
 
+### The air over far surfaces
+
+Painters know that far mountains look pale and blue. The air in front of them scatters the light of the sun toward the eye and takes a part of the light of the mountain. The renderer lays the same air over every surface that takes the [fog](fog.md) of its view, so a far hill fades into the sky behind it without a fog of its own. At noon in the default air, a dark hill 10 kilometers away already shines with a clear part of the light of the horizon, and at a few hundred meters the air is hard to see. A higher `hazeDensity` brings that closer.
+
+The air of the sky is already in the sky, so the background takes none. A fog lies in front of the air, and a surface whose material has `fog = false` takes neither. Turn `aerialPerspective` off for a world whose far surfaces must stay clear, such as a map seen from far above:
+
+```lua
+world.environment = lighting3d.newEnvironment({sky = 'atmosphere', atmosphere = {aerialPerspective = false}})
+```
+
+The fragment stage works it out with one formula for each pixel, without an image, so it runs on every device. The formula has two limits:
+
+- It takes the ground as flat and the light of the sun as the same along the whole ray. That holds for an eye near the ground. From a plane at 10 kilometers the far ground shows the light of the air up there, so its colors differ from those of the sky at the horizon.
+- The light that the air scatters more than once comes from the ambient light of the environment. An `ambient` of `color` or `hemisphere` therefore tints the air with the color that the app chose. The `ambientIntensity` is a choice for the surfaces and changes nothing in the air.
+
 ### The air
 
 The table `atmosphere` describes the air. Its defaults are clear air on the Earth, and most scenes change only the three amounts and the sea level:
@@ -227,6 +242,7 @@ The table `atmosphere` describes the air. Its defaults are clear air on the Eart
 | `seaLevel` | The height of the sea in the world, in meters. The eye sees the sky from its height above it. |
 | `dimsLights` | Whether the air dims the sun and the moon for the surfaces. |
 | `moonPhases` | Whether the moon shows its [phase](#the-phases-of-the-moon) and gives the light of it. |
+| `aerialPerspective` | Whether the air lies over the surfaces far from the eye. |
 
 The other keys describe another planet: how much light a meter of the air scatters and takes, how fast the air thins out, the `planetRadius` and the `thickness` of the air. The [reference](../lua-api/lighting3d.md#environment3d-properties) lists each one with its default.
 

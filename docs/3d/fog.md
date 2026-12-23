@@ -4,7 +4,7 @@ This guide covers the fog of a 3D world: the haze that hides what lies far from 
 
 ## What a fog does
 
-Look at hills on a hazy day. The near ones keep their colors, and each row behind them turns paler until the last one is almost the color of the sky. The haze does two things on the way from a hill to the eye: it takes away a part of the light of the hill, and it puts light of its own in place of it. A fog of Haylen does the same with every pixel. It gives a scene depth, hides the edge of a world that ends, and sets a mood with one value.
+Look at hills on a hazy day. The near ones keep their colors, and each row behind them turns paler until the last one is almost the color of the sky. The haze does two things on the way from a hill to the eye: it takes away a part of the light of the hill, and it puts light of its own in place of it. A fog of Haylen does the same with every pixel. An [atmosphere](environment.md#the-air-over-far-surfaces) lays its clear air over far surfaces by itself, and a fog adds to it. It gives a scene depth, hides the edge of a world that ends, and sets a mood with one value.
 
 A fog is a value of the type `Fog3D` of `haylen.lighting3d`, which a render world takes in its property `fog`. Copies of a fog share one state, so a change through one copy reaches every world and camera that holds it.
 
@@ -138,7 +138,7 @@ A surface shader and a raw shader that write their light through the library tak
 
 | Function | What it gives |
 | --- | --- |
-| `vec4 haylen_media_fog(vec3 point)` | The fog between the eye and a point of the world: the light that it scatters and, in its alpha, the share of the light of the point that it lets through. |
+| `vec4 haylen_media_fog(vec3 point)` | The fog and the air between the eye and a point of the world: the light that they scatter and, in its alpha, the share of the light of the point that they let through. |
 | `vec4 haylen_media_sky_fog(vec3 direction)` | The fog between the eye and the background in a direction. |
 
 Both come before the exposure of the view, as `s.emission` and the light of a surface do. The [math of a medium](surfaces.md#the-light-inside-a-medium) joins them with a medium of the shader.

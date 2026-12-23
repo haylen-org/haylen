@@ -43,13 +43,13 @@ TEST_F(Environment3DTest, TakesItsOptionsAsProperties) {
     // clang-format off
     fixture.runLua(R"(
         environment = lighting3d.newEnvironment({sky = 'atmosphere', intensity = 2, rotation = m.fromAxisAngle(m.right(), 0.5), ambient = 'hemisphere', ambientColor = '#88aaff', groundColor = '#443322',
-            gradient = {zenithColor = '#102030'}, atmosphere = {hazeDensity = 3, seaLevel = -20, dimsLights = false, moonPhases = false, airScattering = m.vec3(1e-5, 2e-5, 3e-5)}, background = {blur = 0.25, intensity = 0.5}, resolution = 64, starIntensity = 0.5})
+            gradient = {zenithColor = '#102030'}, atmosphere = {hazeDensity = 3, seaLevel = -20, dimsLights = false, moonPhases = false, aerialPerspective = false, airScattering = m.vec3(1e-5, 2e-5, 3e-5)}, background = {blur = 0.25, intensity = 0.5}, resolution = 64, starIntensity = 0.5})
     )");
     // clang-format on
     EXPECT_EQ(lua("return environment.sky"), "atmosphere");
     EXPECT_EQ(lua("return environment.ambient"), "hemisphere");
     EXPECT_EQ(lua("return environment.resolution"), "64");
-    EXPECT_EQ(lua("return environment.atmosphere.hazeDensity .. ' ' .. environment.atmosphere.airDensity .. ' ' .. environment.atmosphere.seaLevel .. ' ' .. tostring(environment.atmosphere.dimsLights) .. ' ' .. tostring(environment.atmosphere.moonPhases) .. ' ' .. environment.starIntensity"), "3.0 1.0 -20.0 false false 0.5");
+    EXPECT_EQ(lua("return environment.atmosphere.hazeDensity .. ' ' .. environment.atmosphere.airDensity .. ' ' .. environment.atmosphere.seaLevel .. ' ' .. tostring(environment.atmosphere.dimsLights) .. ' ' .. tostring(environment.atmosphere.moonPhases) .. ' ' .. tostring(environment.atmosphere.aerialPerspective) .. ' ' .. environment.starIntensity"), "3.0 1.0 -20.0 false false false 0.5");
     EXPECT_EQ(lua("return math.abs(environment.atmosphere.airScattering.y - 2e-5) < 1e-9"), "true");
     EXPECT_EQ(lua("return math.abs(environment.gradient.zenithColor.r - 16 / 255) < 1e-5"), "true");
     EXPECT_NE(lua("environment.atmosphere = {hazeAnisotropy = 1}").find("atmosphere"), std::string::npos);

@@ -409,6 +409,8 @@ void Environment3DBinding::pushAtmosphere(lua_State* L, const Environment3D::Atm
     lua_setfield(L, -2, "dimsLights");
     lua::Stack::push(L, atmosphere.moonPhases);
     lua_setfield(L, -2, "moonPhases");
+    lua::Stack::push(L, atmosphere.aerialPerspective);
+    lua_setfield(L, -2, "aerialPerspective");
 }
 
 void Environment3DBinding::pushBackground(lua_State* L, const Environment3D::Background& background) {
@@ -463,6 +465,7 @@ Environment3D::Atmosphere Environment3DBinding::readAtmosphere(lua_State* L, int
     fields.read("seaLevel", atmosphere.seaLevel);
     fields.read("dimsLights", atmosphere.dimsLights);
     fields.read("moonPhases", atmosphere.moonPhases);
+    fields.read("aerialPerspective", atmosphere.aerialPerspective);
     return atmosphere;
 }
 

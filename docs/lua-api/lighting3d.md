@@ -110,6 +110,7 @@ The keys of the `atmosphere` of an environment, whose [guide](../3d/environment.
 | `seaLevel` | number | `0` | The height of the sea level along the up axis of the world, before its origin moved. |
 | `dimsLights` | boolean | `true` | Whether the air dims the light of the sun and the moon on the surfaces of the world. |
 | `moonPhases` | boolean | `true` | Whether the sun lights the moon from its side, so the moon shows its [phase](../3d/environment.md#the-phases-of-the-moon) and gives the light of that phase, where the light of the world is the full moon. |
+| `aerialPerspective` | boolean | `true` | Whether the air between the eye and the surfaces lies over them, so far hills turn pale and blue. |
 
 ### The table of a layer of clouds
 

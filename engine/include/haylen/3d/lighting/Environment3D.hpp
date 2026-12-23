@@ -84,6 +84,9 @@ class Environment3D final {
         // Whether the sun of the world lights the moon from its side, so the moon shows its phase and gives the light of that phase. The light of the moon in the world is then the light of a full moon.
         bool moonPhases = true;
 
+        // Whether the air between the eye and the surfaces of the world lies over them, so far hills turn pale and blue.
+        bool aerialPerspective = true;
+
         friend bool operator==(const Atmosphere&, const Atmosphere&) = default;
     };
 

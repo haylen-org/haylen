@@ -35,6 +35,7 @@
 @include haylen/3d/view3d.glsl
 @include haylen/3d/tone3d.glsl
 @include haylen/3d/alpha3d.glsl
+@include haylen/3d/air3d.glsl
 @include haylen/3d/media3d.glsl
 @include haylen/3d/sampling3d.glsl
 @include haylen/3d/lighting3d.glsl
@@ -380,6 +381,7 @@ const int kHaylenRefractionPlanar = 2;
 @include_block haylen_gamut3d
 @include_block haylen_view_lights3d
 @include_block haylen_media3d
+@include_block haylen_air3d
 @include_block haylen_view_fog3d
 @include_block haylen_surface_fog3d
 @include_block haylen_srgb
