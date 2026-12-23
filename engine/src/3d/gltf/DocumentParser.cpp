@@ -839,6 +839,34 @@ std::optional<Mesh::Primitive::GaussianSplatting> DocumentParser::readGaussianSp
     return Splatting{.colorSpace = *colorSpace, .degree = readSplatDegree(primitive, spzBufferView.has_value(), owner), .spzBufferView = spzBufferView};
 }
 
+// The nodes of the octree take the points in the order of the vertices, which indices or morph targets would change.
+std::optional<Mesh::Primitive::PointOctree> DocumentParser::readPointOctree(const Mesh::Primitive& primitive, const std::string& owner) {
+    const core::Json* object = findExtension(primitive.extensions, FormatNames::kPointOctree, owner);
+    if (object == nullptr) {
+        return std::nullopt;
+    }
+
+    const std::string holder = Diagnostics::key(FormatNames::kPointOctree, owner);
+    if (primitive.mode != Mesh::Primitive::Mode::Points || primitive.indices || !primitive.targets.empty() || primitive.gaussianSplatting) {
+        diagnostics.invalid(Problem::InvalidValue, holder + " splits something else than plain points without indices and morph targets");
+    }
+
+    if (!primitive.findAttribute("POSITION")) {
+        diagnostics.invalid(Problem::MissingProperty, owner + " has an octree of points but lacks the attribute \"POSITION\"");
+    }
+
+    Mesh::Primitive::PointOctree octree;
+    octree.bufferView = readIndex(*object, "bufferView", holder, counts.bufferViews, "buffer view");
+    const std::vector<float> corner = readFloats(*object, "corner", holder, 3);
+    octree.corner = {corner[0], corner[1], corner[2]};
+    octree.size = readFloat(require(*object, "size", holder), "size", holder);
+    if (!(octree.size > 0.0F)) {
+        diagnostics.invalid(Problem::InvalidValue, Diagnostics::key("size", holder) + " is not above 0");
+    }
+
+    return octree;
+}
+
 // The coefficients of the spherical harmonics come in whole degrees from the first, so a degree takes every coefficient of its own and of the degrees below it. The attributes of compressed splats only tell what the compressed file holds, so their highest degree counts as it is.
 int DocumentParser::readSplatDegree(const Mesh::Primitive& primitive, bool compressed, const std::string& owner) const {
     using Splatting = Mesh::Primitive::GaussianSplatting;
@@ -1251,6 +1279,7 @@ Mesh::Primitive DocumentParser::readPrimitive(const core::Json& object, const st
     primitive.draco = readDraco(primitive, owner);
     primitive.variantMaterials = readVariantMaterials(primitive, owner);
     primitive.gaussianSplatting = readGaussianSplatting(primitive, owner);
+    primitive.octree = readPointOctree(primitive, owner);
     return primitive;
 }
 

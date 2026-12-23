@@ -119,6 +119,7 @@ class DocumentParser final {
     [[nodiscard]] std::optional<Mesh::Primitive::Draco> readDraco(const Mesh::Primitive& primitive, const std::string& owner) const;
     [[nodiscard]] std::vector<Mesh::Primitive::VariantMaterial> readVariantMaterials(const Mesh::Primitive& primitive, const std::string& owner);
     [[nodiscard]] std::optional<Mesh::Primitive::GaussianSplatting> readGaussianSplatting(const Mesh::Primitive& primitive, const std::string& owner) const;
+    [[nodiscard]] std::optional<Mesh::Primitive::PointOctree> readPointOctree(const Mesh::Primitive& primitive, const std::string& owner);
     [[nodiscard]] int readSplatDegree(const Mesh::Primitive& primitive, bool compressed, const std::string& owner) const;
     // Returns the object of an extension among the extensions of an object, or null when the object lacks it.
     [[nodiscard]] const core::Json* findExtension(const core::Json& extensions, std::string_view name, const std::string& owner) const;

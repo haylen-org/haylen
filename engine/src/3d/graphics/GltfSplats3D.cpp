@@ -96,7 +96,7 @@ SplatData3D GltfSplats3D::readVertices(const gltf::Document& document, const glt
 SplatData3D GltfSplats3D::decodeVertices(const gltf::Document& document, std::size_t mesh, const gltf::Mesh::Primitive& primitive) {
     SplatData3D vertices;
     try {
-        vertices = SplatData3D::fromSpz(document.getSplatBytes(*primitive.gaussianSplatting->spzBufferView), document.file, SplatData3D::Axes::LeftUpFront);
+        vertices = SplatData3D::fromSpz(document.getViewBytes(*primitive.gaussianSplatting->spzBufferView), document.file, SplatData3D::Axes::LeftUpFront);
     } catch (const std::runtime_error& error) {
         throw gltf::ReadError(gltf::ReadError::Problem::CompressedData, error.what());
     }

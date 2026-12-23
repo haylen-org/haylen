@@ -182,7 +182,7 @@ TEST_F(SpzReader3DTest, ReadsTheCompressedSplatsOfAGltfFile) {
     const auto& splatting = document.meshes.at(0).primitives.at(0).gaussianSplatting;
     ASSERT_TRUE(splatting.has_value());
     EXPECT_EQ(splatting->spzBufferView, std::optional<std::size_t>(3));
-    EXPECT_TRUE(std::ranges::equal(document.getSplatBytes(3), spz));
+    EXPECT_TRUE(std::ranges::equal(document.getViewBytes(3), spz));
     const std::optional<SplatData3D> cloud = GltfSplats3D::read(document, 0);
     ASSERT_TRUE(cloud.has_value());
     ASSERT_EQ(cloud->size(), 2U);

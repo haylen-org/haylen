@@ -126,6 +126,10 @@ void LinkValidator::validatePrimitive(const Mesh::Primitive& primitive, const st
         useView(*primitive.gaussianSplatting->spzBufferView, ViewUse::Splats, "the compressed splats of " + owner);
     }
 
+    if (primitive.octree) {
+        useView(primitive.octree->bufferView, ViewUse::PointOctree, "the octree of the points of " + owner);
+    }
+
     const std::uint64_t vertices = document.accessors[primitive.attributes.front().accessor].count;
     for (const Mesh::Attribute& attribute : primitive.attributes) {
         if (document.accessors[attribute.accessor].count != vertices) {
@@ -768,7 +772,7 @@ void LinkValidator::validateTextures() {
     useWholeViews(document.audioClips, ViewUse::Sound, "sound");
     useWholeViews(document.lightProfiles, ViewUse::LightProfile, "light profile");
 
-    // A buffer view that an image, a video, a sound, a light profile or compressed splats take as a whole is not divided by accessors.
+    // A buffer view that an image, a video, a sound, a light profile, compressed splats or an octree of points take as a whole is not divided by accessors.
     for (std::size_t index = 0; index < document.accessors.size(); ++index) {
         const Accessor& accessor = document.accessors[index];
         const ViewUse use = accessor.bufferView ? viewUses[*accessor.bufferView] : ViewUse::None;
@@ -791,6 +795,8 @@ std::string_view LinkValidator::describeWhole(ViewUse use) noexcept {
         return "a light profile";
     case ViewUse::Splats:
         return "compressed splats";
+    case ViewUse::PointOctree:
+        return "an octree of points";
     default:
         return {};
     }

@@ -231,6 +231,11 @@ TEST_F(WriterTest, KeepsGaussianSplats) {
     expectSame(test::GltfFiles::compressedSplats(kSpz, 3));
 }
 
+// The octree of a cloud of points keeps its cube and its table.
+TEST_F(WriterTest, KeepsTheOctreesOfPoints) {
+    expectSame(test::GltfFiles::pointOctree());
+}
+
 // The data of an extension that the reader does not know stays wherever an object carries it, with the extensions inside it, and so do the keys that an extension that it knows holds beside the known ones.
 TEST_F(WriterTest, KeepsTheDataThatTheReaderDoesNotKnow) {
     test::GltfFiles::File file = test::GltfFiles::triangle();

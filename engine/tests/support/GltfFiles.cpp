@@ -127,6 +127,21 @@ GltfFiles::File GltfFiles::compressedSplats(std::span<const std::uint8_t> spz, s
     return file;
 }
 
+GltfFiles::File GltfFiles::pointOctree() {
+    File file = triangle();
+    constexpr std::array<std::uint8_t, 4> kTable{0, 1, 3, 0};
+    const std::size_t offset = file.binary.size();
+    file.binary.insert(file.binary.end(), kTable.begin(), kTable.end());
+    file.document["buffers"][0]["byteLength"] = file.binary.size();
+    const core::Json view = {{"buffer", 0}, {"byteOffset", offset}, {"byteLength", kTable.size()}};
+    file.document["bufferViews"].push_back(view);
+    const core::Json octree = {{"bufferView", 3}, {"corner", {0, 0, 0}}, {"size", 1}};
+    const core::Json primitive = {{"attributes", {{"POSITION", 0}, {"NORMAL", 1}}}, {"mode", 0}, {"extensions", {{"HAYLEN_point_octree", octree}}}};
+    file.document["meshes"][0]["primitives"] = core::Json::array({primitive});
+    file.document["extensionsUsed"] = {"HAYLEN_point_octree"};
+    return file;
+}
+
 std::size_t GltfFiles::addAccessor(File& file, std::span<const float> values, std::string_view type, std::size_t count) {
     const std::uint32_t offset = append(file.binary, values);
     const core::Json view = {{"buffer", 0}, {"byteOffset", offset}, {"byteLength", values.size_bytes()}};

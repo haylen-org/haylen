@@ -158,6 +158,10 @@ std::set<std::size_t> BufferPacker::collectReadViews() const {
                 read.insert(*primitive.gaussianSplatting->spzBufferView);
             }
 
+            if (primitive.octree) {
+                read.insert(primitive.octree->bufferView);
+            }
+
             if (!primitive.draco) {
                 continue;
             }

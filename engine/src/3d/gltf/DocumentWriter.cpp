@@ -209,6 +209,7 @@ core::Json DocumentWriter::writePrimitive(const Mesh::Primitive& primitive) {
     core::Json extensions = ObjectWriter::copyExtensions(primitive.extensions);
     writeDraco(extensions, primitive);
     writeSplats(extensions, primitive);
+    writePointOctree(extensions, primitive);
     if (core::Json* variants = ObjectWriter::open(extensions, FormatNames::kMaterialsVariants, !primitive.variantMaterials.empty())) {
         // clang-format off
         setList(*variants, "mappings", primitive.variantMaterials, [](const Mesh::Primitive::VariantMaterial& mapping) {
@@ -254,6 +255,18 @@ void DocumentWriter::writeSplats(core::Json& extensions, const Mesh::Primitive& 
     }
 
     ObjectWriter::set(*splats, "extensions", std::move(held), core::Json::object());
+}
+
+void DocumentWriter::writePointOctree(core::Json& extensions, const Mesh::Primitive& primitive) const {
+    core::Json* octree = ObjectWriter::open(extensions, FormatNames::kPointOctree, primitive.octree.has_value());
+    if (octree == nullptr) {
+        return;
+    }
+
+    const math::Vec3& corner = primitive.octree->corner;
+    (*octree)["bufferView"] = getView(primitive.octree->bufferView);
+    (*octree)["corner"] = {corner.x, corner.y, corner.z};
+    (*octree)["size"] = primitive.octree->size;
 }
 
 core::Json DocumentWriter::writeMesh(const Mesh& mesh) {

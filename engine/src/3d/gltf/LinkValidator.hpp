@@ -35,6 +35,7 @@ class LinkValidator final {
         Sound,
         LightProfile,
         Splats,
+        PointOctree,
         Other,
     };
 

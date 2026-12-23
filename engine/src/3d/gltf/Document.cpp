@@ -48,8 +48,8 @@ std::span<const std::uint8_t> Document::getAudioBytes(std::size_t clip) const {
     return getResourceBytes(found.bufferView, found.data, "a sound");
 }
 
-std::span<const std::uint8_t> Document::getSplatBytes(std::size_t bufferView) const {
-    return getResourceBytes(bufferView, {}, "compressed splats");
+std::span<const std::uint8_t> Document::getViewBytes(std::size_t bufferView) const {
+    return getResourceBytes(bufferView, {}, "buffer view");
 }
 
 graphics::Image Document::decodeImage(std::size_t image, int maxSide, const graphics::ImageDecoders& decoders) const {
