@@ -13,6 +13,7 @@ from haylen.core.repository import Repository
 from haylen.extensions.backend_registry import BackendRegistry
 from haylen.model.configuration import Configuration
 from haylen.model.host_tool import HostTool
+from haylen.model.sdk_manifest import SdkManifest
 from haylen.model.sdk_request import SdkRequest
 from haylen.model.sdk_slice import SdkSlice
 from haylen.model.target import Target
@@ -93,6 +94,7 @@ class DesktopPortTest:
         assert manifest.slices[0].files["server"] == Path(headless).with_name(Host.executable("haylen-server")).as_posix()
         assert manifest.slices[0].libraries["haylen-server"].endswith("libhaylen-server.a")
         assert manifest.slices[0].libraries["haylen-test"].endswith("libhaylen-test.a")
+        assert SdkManifest.load(tmp_path / "sdk").slices == manifest.slices
 
     def test_the_desktop_port_builds_only_the_sdk_of_this_machine(self, tmp_path: Path):
         fixture = ToolingFixture(tmp_path)
