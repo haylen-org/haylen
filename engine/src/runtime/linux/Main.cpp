@@ -23,7 +23,7 @@
 
 namespace haylen::platform::linux {
 
-int Main::run(int argc, char* argv[]) {
+int Main::run(int argc, char** argv) {
     const auto accessibility = std::make_shared<Accessibility>();
     const auto desktop = std::make_shared<platform::sdl::linux::Desktop>();
     // A window of a Wayland session takes its frames by the frame callbacks of its surface and shows at once, since the compositor takes its frames only once it shows, and screen readers follow the focus of the window that is active and read the GUIs on an output in its window.

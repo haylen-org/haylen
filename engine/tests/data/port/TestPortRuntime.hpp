@@ -17,7 +17,7 @@ class TestPortRuntime final {
     static constexpr int kMaxFrames = 600;
     static constexpr double kFrameSeconds = 1.0 / 60.0;
 
-    [[nodiscard]] static int run(int argc, char* argv[]);
+    [[nodiscard]] static int run(int argc, char** argv);
 
     // Asks the app to quit as a request of the platform does, which closes the window once the app heard it.
     void requestClose() noexcept {

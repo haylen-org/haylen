@@ -83,7 +83,7 @@ Runtime* Runtime::find() noexcept {
     return layer != nullptr ? layer->running : nullptr;
 }
 
-int Runtime::run(int argc, char* argv[]) {
+int Runtime::run(int argc, char** argv) {
     if (!Player::loadPlugins(LaunchOptions::parse(argc, argv).plugins) || !Player::launchProcess(core::Kernel::Phase::Early)) {
         return Player::getExitStatus();
     }
@@ -208,12 +208,12 @@ int Runtime::enterMainCallbacks() {
     return enter(layer.commandCount, layer.commandArguments);
 }
 
-int Runtime::enter(int argc, char* argv[]) {
+int Runtime::enter(int argc, char** argv) {
     return BoundaryGuard::run(__func__, EXIT_FAILURE, [&]() -> int { return SDL_EnterAppMainCallbacks(argc, argv, &Runtime::onInitialize, &Runtime::onIterate, &Runtime::onEvent, &Runtime::onQuit); });
 }
 
 // SDL hands the state to the quit callback also when the initialization fails, so the runtime exists before it initializes.
-SDL_AppResult Runtime::onInitialize(void** state, int argc, char* argv[]) {
+SDL_AppResult Runtime::onInitialize(void** state, int argc, char** argv) {
     // clang-format off
     return BoundaryGuard::run(__func__, SDL_APP_FAILURE, [&]() -> SDL_AppResult {
         auto* runtime = new Runtime(getLayer().parts);
@@ -274,7 +274,7 @@ void Runtime::listenToPlayer() {
 }
 
 // Debug builds validate every call of the graphics API, and the app picks the GPU of a machine that has two.
-SDL_AppResult Runtime::initialize(int argc, char* argv[]) {
+SDL_AppResult Runtime::initialize(int argc, char** argv) {
     getLayer().running = this;
     try {
         Player::create(argc, argv, getLayer().parts.player);

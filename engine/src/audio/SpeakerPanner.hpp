@@ -3,7 +3,6 @@
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
-#include <memory>
 #include <optional>
 #include <vector>
 
@@ -36,8 +35,8 @@ class SpeakerPanner final : public Effect {
     std::vector<float> point;
 
     // What each channel plays of its own input and of the mix down to one, as the frame thread asks and as the audio thread plays it now.
-    std::unique_ptr<std::atomic<float>[]> dryTargets;
-    std::unique_ptr<std::atomic<float>[]> wetTargets;
+    std::vector<std::atomic<float>> dryTargets;
+    std::vector<std::atomic<float>> wetTargets;
     std::vector<float> dry;
     std::vector<float> wet;
     std::vector<float> dryStep;

@@ -27,8 +27,7 @@ void HttpTransportPlugin::stop(core::Engine&) {
 }
 
 TransferClient HttpTransportPlugin::fetch(const TransportClient::Request& request, HaylenCallback events) {
-    auto* transfer = new HttpTransfer(*http, request, events);
-    return transfer->getClient();
+    return std::make_unique<HttpTransfer>(*http, request, events).release()->getClient();
 }
 
 // The events of the download reach the callback while the transfer lives, since its release ends the lifetime that the download runs under.

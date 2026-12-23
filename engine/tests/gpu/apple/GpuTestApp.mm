@@ -13,7 +13,7 @@
 namespace haylen::test {
 
 // The program takes every argument but the option of the shown results and its file.
-int GpuTestApp::run(int argc, char* argv[], Program start) {
+int GpuTestApp::run(int argc, char** argv, Program start) {
     program = start;
     arguments.assign(argv, argv + argc);
     if (argc >= 3 && argv[1] == kShowResults) {

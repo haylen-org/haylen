@@ -16,7 +16,7 @@
 
 namespace haylen::platform::apple {
 
-int Main::run(int argc, char* argv[]) {
+int Main::run(int argc, char** argv) {
     if (const std::optional<std::string_view> missing = Process::start({.name = "sdl", .provide = &Services::provide, .openBundledPackage = &Services::openBundledPackage, .appVariant = Services::getAppVariant()})) {
         std::fprintf(stderr, "%.*s\n", static_cast<int>(missing->size()), missing->data());
         return EXIT_FAILURE;
@@ -30,6 +30,6 @@ int Main::run(int argc, char* argv[]) {
 } // namespace haylen::platform::apple
 
 // Apple apps call this from their main function.
-extern "C" int haylen_main(int argc, char* argv[]) {
+extern "C" int haylen_main(int argc, char** argv) {
     return haylen::platform::BoundaryGuard::run(__func__, EXIT_FAILURE, [&] { return haylen::platform::apple::Main::run(argc, argv); });
 }

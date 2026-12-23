@@ -16,7 +16,7 @@ struct LaunchOptions {
     std::string link;
     std::vector<std::string> arguments;
 
-    [[nodiscard]] static LaunchOptions parse(int argc, char* argv[]);
+    [[nodiscard]] static LaunchOptions parse(int argc, char** argv);
 };
 
 } // namespace haylen::platform

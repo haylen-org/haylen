@@ -27,8 +27,8 @@ class ImageDecoder {
 
     // The pixels of a decoded image: the image of an image of `Rgba8`, or for an image of `RgbaFloat` its light, four floats for each pixel from the top row, with the size of either.
     struct Decoded {
-        Image image;
-        std::vector<float> light;
+        Image image{};
+        std::vector<float> light{};
         int width = 0;
         int height = 0;
     };

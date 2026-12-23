@@ -65,7 +65,7 @@ class Player final {
     explicit Player(const Options& options);
 
     // Creates the player of the process for the command line with what its runtime allows. A process that a link launched, with `--link`, hands the link to the instance of the app that runs already where the platform starts a process for every link, and then plays nothing, as `isLaunchForwarded` tells.
-    static void create(int argc, char* argv[], const Options& options);
+    static void create(int argc, char** argv, const Options& options);
     [[nodiscard]] static bool isLaunchForwarded() noexcept;
 
     // What the runtime of the player that plays allows.
@@ -178,7 +178,7 @@ class Player final {
     static void requestRedraw() noexcept;
 
   private:
-    static void prepare(int argc, char* argv[], const Options& options);
+    static void prepare(int argc, char** argv, const Options& options);
 
     // Keeps the window alive with an empty screen after the page stops the app.
     class StoppedApplication final : public core::Application {

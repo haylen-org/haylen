@@ -17,7 +17,7 @@
 namespace haylen::platform {
 
 // The test port reaches the point of its platform at once, so the launch phases up to the platform one run together.
-int TestPortRuntime::run(int argc, char* argv[]) {
+int TestPortRuntime::run(int argc, char** argv) {
     const auto audio = std::make_shared<TestPortAudioOutput>();
     TestPortRuntime runtime(audio);
     port::Process::start(TestPortServices::create(std::filesystem::absolute(argv[0]).parent_path(), audio, std::make_shared<TestPortWindowService>(runtime)));

@@ -29,7 +29,7 @@ class Panes final {
     struct Options {
         Id id = 0;
         math::Rect2D area{};
-        std::optional<math::Rect2D> clip;
+        std::optional<math::Rect2D> clip{};
         bool input = true;
         bool inert = false;
         Stack stack = Stack::Base;

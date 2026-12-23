@@ -24,7 +24,7 @@
 namespace haylen::platform::windows {
 
 // The frame thread, which is the thread of the window, is a single-threaded apartment of COM from the start of the process until it ends, so SDL, the services of the platform and the engine parts of plugins call COM and the Windows Runtime there without joining one, and the messages that SDL takes in every frame deliver the calls that reach its objects.
-int Main::run(int argc, char* argv[]) {
+int Main::run(int argc, char** argv) {
     if (FAILED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE))) {
         MessageBoxA(nullptr, "Windows could not prepare the thread of the window of the app.", nullptr, MB_OK | MB_ICONERROR);
         return EXIT_FAILURE;

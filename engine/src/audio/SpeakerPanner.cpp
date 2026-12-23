@@ -9,8 +9,8 @@ SpeakerPanner::SpeakerPanner(const ChannelLayout& value, std::uint32_t sourceCha
     const std::size_t placed = channels - (lowFrequency ? 1 : 0);
     downmix = 1.0F / static_cast<float>(std::clamp<std::size_t>(sourceChannels, 2, std::max<std::size_t>(placed, 2)));
     point.resize(channels);
-    dryTargets = std::make_unique<std::atomic<float>[]>(channels);
-    wetTargets = std::make_unique<std::atomic<float>[]>(channels);
+    dryTargets = std::vector<std::atomic<float>>(channels);
+    wetTargets = std::vector<std::atomic<float>>(channels);
     place(std::nullopt, 0.0F, 0.0F);
 }
 

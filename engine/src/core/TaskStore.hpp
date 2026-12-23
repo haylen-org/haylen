@@ -2,7 +2,6 @@
 
 #include <atomic>
 #include <cstddef>
-#include <memory>
 #include <mutex>
 #include <vector>
 
@@ -37,7 +36,7 @@ class TaskStore final {
     void cancelRefused();
 
     std::mutex mutex;
-    std::vector<std::unique_ptr<ScheduledTask[]>> chunks;
+    std::vector<std::vector<ScheduledTask>> chunks;
     std::vector<ScheduledTask*> unused;
     std::atomic<ScheduledTask*> refused = nullptr;
 };

@@ -56,7 +56,7 @@ EM_JS(int, haylen_js_read_gamepads, (float* values, int capacity, int recordSize
 namespace haylen::platform::worker {
 
 // The worker needs the animation frames of the browser, which every browser that runs WebGPU or WebGL2 in workers gives them, so a browser without them gets the reason instead of frames that a timer paces on its own. The check follows the early phase, whose plugins of the process carry the reason to the page.
-int Runtime::run(int argc, char* argv[]) {
+int Runtime::run(int argc, char** argv) {
     if (!Player::launchProcess(core::Kernel::Phase::Early)) {
         return Player::getExitStatus();
     }
@@ -212,7 +212,7 @@ Player::Options Runtime::getPlayerOptions() {
 }
 
 // Without a player there is no window and no error screen, so a failure to create one goes to the log and the page, which would otherwise wait for an app that never starts.
-int Runtime::initialize(int argc, char* argv[]) {
+int Runtime::initialize(int argc, char** argv) {
     Layer& layer = platform::Process::getCurrent().getCapabilities().get<Layer>();
     layer.running = this;
     try {

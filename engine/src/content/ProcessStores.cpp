@@ -8,7 +8,7 @@
 namespace haylen::content {
 
 ProcessStores& ProcessStores::getShared() {
-    static auto* shared = new ProcessStores();
+    static auto* const shared = std::make_unique<ProcessStores>().release();
     return *shared;
 }
 

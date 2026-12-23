@@ -23,7 +23,7 @@ class GpuTestApp final {
 
     GpuTestApp() = delete;
 
-    static int run(int argc, char* argv[], Program start);
+    static int run(int argc, char** argv, Program start);
 
     // Runs the program and quits with its status, or returns what the app shows when it was launched with `--show-results`.
     [[nodiscard]] static Results runProgram();

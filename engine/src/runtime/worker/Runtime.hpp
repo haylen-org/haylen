@@ -31,7 +31,7 @@ class Runtime final {
     };
 
     // Starts the frames of the command line, once the entry of the page started the process, and returns at once, while the animation frames of the worker keep running them. Returns 1 when the worker runs no animation frames or the player could not start.
-    static int run(int argc, char* argv[]);
+    static int run(int argc, char** argv);
 
     // The runtime of the worker while its window lives.
     [[nodiscard]] static Runtime* find() noexcept;
@@ -80,7 +80,7 @@ class Runtime final {
     [[nodiscard]] static Player::Options getPlayerOptions();
     [[nodiscard]] static std::uint64_t toEngineTime(double moment) noexcept;
 
-    [[nodiscard]] int initialize(int argc, char* argv[]);
+    [[nodiscard]] int initialize(int argc, char** argv);
     void frame();
     void start();
     [[nodiscard]] bool openWindow();

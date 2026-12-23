@@ -67,7 +67,7 @@ int Player::getExitStatus() noexcept {
 }
 
 // A player that fails to start leaves no player behind, so the process ends without a player to clean up.
-void Player::create(int argc, char* argv[], const Options& options) {
+void Player::create(int argc, char** argv, const Options& options) {
     try {
         prepare(argc, argv, options);
     } catch (...) {
@@ -76,7 +76,7 @@ void Player::create(int argc, char* argv[], const Options& options) {
     }
 }
 
-void Player::prepare(int argc, char* argv[], const Options& options) {
+void Player::prepare(int argc, char** argv, const Options& options) {
     Process& process = Process::getCurrent();
     process.setPlayer(std::make_unique<Player>(options));
     Player& runtime = getCurrent();

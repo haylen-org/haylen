@@ -4,10 +4,13 @@
 
 #include <cstddef>
 #include <deque>
+#include <iterator>
 #include <memory>
 #include <span>
 #include <string>
 #include <string_view>
+#include <type_traits>
+#include <valarray>
 #include <vector>
 
 #include "haylen/contract/HaylenContract.h"
@@ -44,8 +47,10 @@ class ContractValues final {
 
         // Returns the items of a list, each of its empty value, which live as long as the storage.
         template <typename T> [[nodiscard]] std::span<T> makeItems(std::size_t count) {
-            auto items = std::make_shared<T[]>(count);
-            const std::span<T> made(items.get(), count);
+            // A vector packs its flags into bits, which the contract cannot read as a list of `bool`.
+            using Items = std::conditional_t<std::is_same_v<T, bool>, std::valarray<bool>, std::vector<T>>;
+            auto items = std::make_shared<Items>(count);
+            const std::span<T> made(std::begin(*items), count);
             lists.push_back(std::move(items));
             return made;
         }

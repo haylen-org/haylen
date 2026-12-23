@@ -78,7 +78,7 @@ class ContractCallback final {
     }
 
     template <typename Arguments> static void releaseEntry(void* user) noexcept {
-        delete static_cast<std::function<void(const Arguments&)>*>(user);
+        const std::unique_ptr<std::function<void(const Arguments&)>> released(static_cast<std::function<void(const Arguments&)>*>(user));
     }
 
     HaylenCallback callback{};

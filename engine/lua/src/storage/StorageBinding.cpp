@@ -104,59 +104,59 @@ const char* StorageBinding::describe(Target target, const char* module, const ch
     return target == Target::App ? module : method;
 }
 
-template <StorageBinding::Target target> int StorageBinding::readText(lua_State* L) {
-    const Located located = locate(L, target);
+template <StorageBinding::Target Where> int StorageBinding::readText(lua_State* L) {
+    const Located located = locate(L, Where);
     lua::Stack::push(L, located.storage.readText(lua::Stack::read<std::string_view>(L, located.first)));
     return 1;
 }
 
-template <StorageBinding::Target target> int StorageBinding::writeText(lua_State* L) {
-    const Located located = locate(L, target);
+template <StorageBinding::Target Where> int StorageBinding::writeText(lua_State* L) {
+    const Located located = locate(L, Where);
     located.storage.writeText(lua::Stack::read<std::string_view>(L, located.first), lua::Stack::read<std::string_view>(L, located.first + 1));
     return 0;
 }
 
-template <StorageBinding::Target target> int StorageBinding::readJson(lua_State* L) {
-    const Located located = locate(L, target);
+template <StorageBinding::Target Where> int StorageBinding::readJson(lua_State* L) {
+    const Located located = locate(L, Where);
     const auto path = lua::Stack::read<std::string_view>(L, located.first);
     lua::JsonConverter::push(L, haylen::core::JsonValidator::parse(located.storage.readText(path), path));
     return 1;
 }
 
-template <StorageBinding::Target target> int StorageBinding::writeJson(lua_State* L) {
-    const Located located = locate(L, target);
+template <StorageBinding::Target Where> int StorageBinding::writeJson(lua_State* L) {
+    const Located located = locate(L, Where);
     const std::string_view path = lua::Stack::read<std::string_view>(L, located.first);
     located.storage.writeText(path, readStorable(L, located.first + 1).dump(2));
     return 0;
 }
 
-template <StorageBinding::Target target> int StorageBinding::exists(lua_State* L) {
-    const Located located = locate(L, target);
+template <StorageBinding::Target Where> int StorageBinding::exists(lua_State* L) {
+    const Located located = locate(L, Where);
     lua::Stack::push(L, located.storage.exists(lua::Stack::read<std::string_view>(L, located.first)));
     return 1;
 }
 
-template <StorageBinding::Target target> int StorageBinding::remove(lua_State* L) {
-    const Located located = locate(L, target);
+template <StorageBinding::Target Where> int StorageBinding::remove(lua_State* L) {
+    const Located located = locate(L, Where);
     lua::Stack::push(L, located.storage.remove(lua::Stack::read<std::string_view>(L, located.first)));
     return 1;
 }
 
-template <StorageBinding::Target target> int StorageBinding::list(lua_State* L) {
-    const Located located = locate(L, target);
+template <StorageBinding::Target Where> int StorageBinding::list(lua_State* L) {
+    const Located located = locate(L, Where);
     const std::string_view directory = lua_isnoneornil(L, located.first) ? std::string_view{} : lua::Stack::read<std::string_view>(L, located.first);
     lua::Stack::push(L, located.storage.list(directory));
     return 1;
 }
 
-template <StorageBinding::Target target> int StorageBinding::flush(lua_State* L) {
-    locate(L, target).storage.flush();
+template <StorageBinding::Target Where> int StorageBinding::flush(lua_State* L) {
+    locate(L, Where).storage.flush();
     return 0;
 }
 
 // Returns the absolute path of the storage folder, where Varn's `fs` module reads and writes asynchronously.
-template <StorageBinding::Target target> int StorageBinding::root(lua_State* L) {
-    lua::Stack::push(L, locate(L, target).storage.getRoot().generic_string());
+template <StorageBinding::Target Where> int StorageBinding::root(lua_State* L) {
+    lua::Stack::push(L, locate(L, Where).storage.getRoot().generic_string());
     return 1;
 }
 
@@ -358,66 +358,66 @@ void StorageBinding::pushWritten(lua_State* L, const haylen::storage::SaveSlots:
     lua_pushboolean(L, 1);
 }
 
-template <StorageBinding::Target target> int StorageBinding::readTextAsync(lua_State* L) {
-    const Located located = locate(L, target);
+template <StorageBinding::Target Where> int StorageBinding::readTextAsync(lua_State* L) {
+    const Located located = locate(L, Where);
     lua::Promise::checkOptions(L, located.first + 1);
     const lua::Promise promise(lua::Runtime::getEngine(L));
     std::ignore = located.storage.readTextAsync(lua::Stack::read<std::string>(L, located.first), answer<std::string>(L, promise, &pushText));
-    promise.tie(L, located.first + 1, describe(target, "storage.readTextAsync", "SharedStorage:readTextAsync"));
+    promise.tie(L, located.first + 1, describe(Where, "storage.readTextAsync", "SharedStorage:readTextAsync"));
     promise.push(L);
     return 1;
 }
 
-template <StorageBinding::Target target> int StorageBinding::writeTextAsync(lua_State* L) {
-    const Located located = locate(L, target);
+template <StorageBinding::Target Where> int StorageBinding::writeTextAsync(lua_State* L) {
+    const Located located = locate(L, Where);
     lua::Promise::checkOptions(L, located.first + 2);
     const lua::Promise promise(lua::Runtime::getEngine(L));
     std::ignore = located.storage.writeTextAsync(lua::Stack::read<std::string>(L, located.first), lua::Stack::read<std::string>(L, located.first + 1), answer<std::monostate>(L, promise, &pushDone));
-    promise.tie(L, located.first + 2, describe(target, "storage.writeTextAsync", "SharedStorage:writeTextAsync"));
+    promise.tie(L, located.first + 2, describe(Where, "storage.writeTextAsync", "SharedStorage:writeTextAsync"));
     promise.push(L);
     return 1;
 }
 
-template <StorageBinding::Target target> int StorageBinding::readJsonAsync(lua_State* L) {
-    const Located located = locate(L, target);
+template <StorageBinding::Target Where> int StorageBinding::readJsonAsync(lua_State* L) {
+    const Located located = locate(L, Where);
     lua::Promise::checkOptions(L, located.first + 1);
     const lua::Promise promise(lua::Runtime::getEngine(L));
     std::ignore = located.storage.readJsonAsync(lua::Stack::read<std::string>(L, located.first), answer<haylen::core::Json>(L, promise, &pushJson));
-    promise.tie(L, located.first + 1, describe(target, "storage.readJsonAsync", "SharedStorage:readJsonAsync"));
+    promise.tie(L, located.first + 1, describe(Where, "storage.readJsonAsync", "SharedStorage:readJsonAsync"));
     promise.push(L);
     return 1;
 }
 
 // The value becomes JSON on the frame thread, which owns the Lua state, and its text reaches the disk on the I/O pool.
-template <StorageBinding::Target target> int StorageBinding::writeJsonAsync(lua_State* L) {
-    const Located located = locate(L, target);
+template <StorageBinding::Target Where> int StorageBinding::writeJsonAsync(lua_State* L) {
+    const Located located = locate(L, Where);
     lua::Promise::checkOptions(L, located.first + 2);
     const lua::Promise promise(lua::Runtime::getEngine(L));
     std::ignore = located.storage.writeJsonAsync(lua::Stack::read<std::string>(L, located.first), lua::JsonConverter::read(L, located.first + 1), answer<std::monostate>(L, promise, &pushDone));
-    promise.tie(L, located.first + 2, describe(target, "storage.writeJsonAsync", "SharedStorage:writeJsonAsync"));
+    promise.tie(L, located.first + 2, describe(Where, "storage.writeJsonAsync", "SharedStorage:writeJsonAsync"));
     promise.push(L);
     return 1;
 }
 
-template <StorageBinding::Target target> int StorageBinding::removeAsync(lua_State* L) {
-    const Located located = locate(L, target);
+template <StorageBinding::Target Where> int StorageBinding::removeAsync(lua_State* L) {
+    const Located located = locate(L, Where);
     lua::Promise::checkOptions(L, located.first + 1);
     const lua::Promise promise(lua::Runtime::getEngine(L));
     std::ignore = located.storage.removeAsync(lua::Stack::read<std::string>(L, located.first), answer<bool>(L, promise, &pushBoolean));
-    promise.tie(L, located.first + 1, describe(target, "storage.removeAsync", "SharedStorage:removeAsync"));
+    promise.tie(L, located.first + 1, describe(Where, "storage.removeAsync", "SharedStorage:removeAsync"));
     promise.push(L);
     return 1;
 }
 
 // Takes `listAsync([directory][, options])`, so a table in the place of the directory is the options.
-template <StorageBinding::Target target> int StorageBinding::listAsync(lua_State* L) {
-    const Located located = locate(L, target);
+template <StorageBinding::Target Where> int StorageBinding::listAsync(lua_State* L) {
+    const Located located = locate(L, Where);
     const int options = lua_istable(L, located.first) ? located.first : located.first + 1;
     lua::Promise::checkOptions(L, options);
     const lua::Promise promise(lua::Runtime::getEngine(L));
     std::string directory = options == located.first || lua_isnoneornil(L, located.first) ? std::string() : lua::Stack::read<std::string>(L, located.first);
     std::ignore = located.storage.listAsync(std::move(directory), answer<std::vector<std::string>>(L, promise, &pushFiles));
-    promise.tie(L, options, describe(target, "storage.listAsync", "SharedStorage:listAsync"));
+    promise.tie(L, options, describe(Where, "storage.listAsync", "SharedStorage:listAsync"));
     promise.push(L);
     return 1;
 }

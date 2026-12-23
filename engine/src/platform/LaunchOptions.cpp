@@ -9,7 +9,7 @@
 namespace haylen::platform {
 
 // Options of the player start with two dashes, other options with two dashes are left to the system without a value, and everything after `--` belongs to the app.
-LaunchOptions LaunchOptions::parse(int argc, char* argv[]) {
+LaunchOptions LaunchOptions::parse(int argc, char** argv) {
     LaunchOptions options;
     for (int index = 1; index < argc; ++index) {
         const std::string_view argument = argv[index];

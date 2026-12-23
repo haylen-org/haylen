@@ -5,11 +5,11 @@ namespace haylen::core {
 ScheduledTask& TaskStore::take() {
     const std::scoped_lock lock(mutex);
     if (unused.empty()) {
-        std::unique_ptr<ScheduledTask[]>& chunk = chunks.emplace_back(std::make_unique<ScheduledTask[]>(kChunkTasks));
+        std::vector<ScheduledTask>& chunk = chunks.emplace_back(kChunkTasks);
         unused.reserve(chunks.size() * kChunkTasks);
-        for (std::size_t index = 0; index < kChunkTasks; ++index) {
-            chunk[index].edges.reserve(ScheduledTask::kReservedEdges);
-            unused.push_back(&chunk[index]);
+        for (ScheduledTask& task : chunk) {
+            task.edges.reserve(ScheduledTask::kReservedEdges);
+            unused.push_back(&task);
         }
     }
 
@@ -34,9 +34,8 @@ void TaskStore::refuse(ScheduledTask& task) noexcept {
 ScheduledTask* TaskStore::collect() {
     ScheduledTask* listed = nullptr;
     const std::scoped_lock lock(mutex);
-    for (const std::unique_ptr<ScheduledTask[]>& chunk : chunks) {
-        for (std::size_t index = 0; index < kChunkTasks; ++index) {
-            ScheduledTask& task = chunk[index];
+    for (std::vector<ScheduledTask>& chunk : chunks) {
+        for (ScheduledTask& task : chunk) {
             if (task.inUse && task.tryRetain()) {
                 task.nextSwept = listed;
                 listed = &task;

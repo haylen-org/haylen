@@ -11,7 +11,7 @@ class Accessibility;
 // Starts a Linux process, whose failure before the window opens reaches the standard error.
 class Main final {
   public:
-    [[nodiscard]] static int run(int argc, char* argv[]);
+    [[nodiscard]] static int run(int argc, char** argv);
 
   private:
     // The window of an output holds the native views and the elements of the GUIs on the output while it lives, and the views end before it goes.

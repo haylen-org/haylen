@@ -63,7 +63,7 @@ class Owners final {
     struct Listener {
         int owner = 0;
         haylen::core::Lifetime lifetime{};
-        std::shared_ptr<Function> function;
+        std::shared_ptr<Function> function{};
     };
 
     // Raises a Lua error unless the value at index can own things, which tables and userdata can.

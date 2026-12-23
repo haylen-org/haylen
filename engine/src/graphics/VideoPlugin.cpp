@@ -27,7 +27,7 @@ void VideoPlugin::define(core::PluginDefinition& definition) {
     definition.provide(VideoDecodersClient::kName, decoders->getObject());
     definition.require(platform::SystemVideoDecodersClient::kName, systemDecodersObject, core::PluginDefinition::Need::Optional);
     definition.hook<&VideoPlugin::requestFrames>(core::Stages::kPlatform);
-    definition.hook<&VideoPlugin::beginFrame>(core::Stages::kPreUpdate, {.before = {"haylen.graphics"}});
+    definition.hook<&VideoPlugin::beginFrame>(core::Stages::kPreUpdate, {.before = {"haylen.graphics"}, .after = {}});
 }
 
 void VideoPlugin::start(core::Engine& engine) {

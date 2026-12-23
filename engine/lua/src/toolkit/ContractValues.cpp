@@ -291,7 +291,7 @@ void ContractValues::invokeFunction(void* user, const HaylenStruct* arguments) n
 }
 
 void ContractValues::releaseFunction(void* user) noexcept {
-    delete static_cast<FunctionCallback*>(user);
+    const std::unique_ptr<FunctionCallback> released(static_cast<FunctionCallback*>(user));
 }
 
 void ContractValues::pushSink(lua_State* L, HaylenSink sink, SinkWriter write, Lent& lent) {

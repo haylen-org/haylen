@@ -94,7 +94,7 @@ class Runtime final {
     };
 
     // Plays the command line with the parts of the platform that the layer of the process holds until the window closes, once the entry of the platform started the process with the layer among the capabilities of its runtime, and returns the status the process exits with. UIKit and the browser keep running the frames once it returns.
-    static int run(int argc, char* argv[]);
+    static int run(int argc, char** argv);
 
     // Enters the main callbacks of SDL with the command line of the process, as `run` does, for a platform that starts the app on its own, such as UIKit for a hold of the engine that comes before any scene.
     static int enterMainCallbacks();
@@ -219,8 +219,8 @@ class Runtime final {
     // The runtime whose window lives. Throws `std::logic_error` once the window closed.
     [[nodiscard]] static Runtime& getRunning();
 
-    static int enter(int argc, char* argv[]);
-    static SDL_AppResult onInitialize(void** state, int argc, char* argv[]);
+    static int enter(int argc, char** argv);
+    static SDL_AppResult onInitialize(void** state, int argc, char** argv);
     static SDL_AppResult onIterate(void* state);
     static bool SDLCALL onFilter(void* state, SDL_Event* event);
     static SDL_AppResult onEvent(void* state, SDL_Event* event);
@@ -229,7 +229,7 @@ class Runtime final {
     [[nodiscard]] static bool isHiddenUntilComplete() noexcept;
     [[nodiscard]] static SDL_AppResult failStart(const std::string& reason);
 
-    SDL_AppResult initialize(int argc, char* argv[]);
+    SDL_AppResult initialize(int argc, char** argv);
     [[nodiscard]] SDL_AppResult start();
     [[nodiscard]] bool openWindow();
     [[nodiscard]] SDL_AppResult iterate();

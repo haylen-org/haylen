@@ -31,7 +31,7 @@ EM_JS(int, haylen_js_hosted_in_worker, (), {
 
 namespace haylen::platform::web {
 
-int Main::run(int argc, char* argv[]) {
+int Main::run(int argc, char** argv) {
     Services::forwardLog();
     const bool hostedInWorker = haylen_js_hosted_in_worker() != 0;
     // clang-format off

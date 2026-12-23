@@ -5,7 +5,7 @@
 namespace haylen::content {
 
 std::unique_ptr<const Bootstrap>& Bootstrap::getInstalled() noexcept {
-    static auto* installed = new std::unique_ptr<const Bootstrap>();
+    static auto* const installed = std::make_unique<std::unique_ptr<const Bootstrap>>().release();
     return *installed;
 }
 
