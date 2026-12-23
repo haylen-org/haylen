@@ -23,6 +23,18 @@ void DirectExchange::setLocalEndpoints(std::vector<NetworkEndpoint> value) {
     localEndpoints = std::move(value);
 }
 
+void DirectExchange::forgetAddresses() {
+    finishAsking();
+    outerEndpoints.clear();
+    firstAnswerAt.reset();
+    knownSince.reset();
+    for (auto& [player, link] : links) {
+        if (link.signalled && !link.connection) {
+            link = makeLink(link.attempt + 1);
+        }
+    }
+}
+
 bool DirectExchange::reaches(std::uint32_t player) const noexcept {
     const auto found = links.find(player);
     return found != links.end() && found->second.connection != nullptr;

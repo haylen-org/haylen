@@ -252,6 +252,7 @@ void DirectSession::update(double time) {
 
         if (ways[index].ended && ways[index].opened) {
             openSocket(index);
+            exchange->forgetAddresses();
         }
     }
 

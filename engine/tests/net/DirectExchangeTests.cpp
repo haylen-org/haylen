@@ -196,6 +196,20 @@ TEST_F(DirectExchangeTest, FollowsAPlayerThatMovesToAnotherNetwork) {
     expectMessages(moving, staying);
 }
 
+// The router gives a new socket another address, and the earlier one is still young when the next player connects.
+TEST_F(DirectExchangeTest, TellsTheNextPlayerTheAddressOfANewSocket) {
+    const std::uint32_t player = addPlayer(network.addHost(Kind::PortRestricted));
+    const std::uint32_t earlier = addPlayer(network.addHost(Kind::Open));
+    const std::uint32_t next = addPlayer(network.addHost(Kind::PortRestricted));
+    get(player).exchange->connect(earlier);
+    expectPlay(player, earlier);
+
+    network.move(get(player).host);
+    get(player).exchange->forgetAddresses();
+    get(player).exchange->connect(next);
+    expectPlay(player, next);
+}
+
 // Two players of one house meet at the addresses of their network only when both share them, and a player that does not share them sends nothing to a private address that somebody else names, which would reach a stranger in its own network.
 TEST_F(DirectExchangeTest, MeetsInsideAHouseOnlyWithTheAddressesOfItsNetwork) {
     const std::size_t host = network.addHost(Kind::PortRestricted);

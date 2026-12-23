@@ -62,6 +62,9 @@ class DirectExchange final {
     // The addresses of the player in its own network, which its signals name only where the options share them.
     void setLocalEndpoints(std::vector<NetworkEndpoint> value);
 
+    // Forgets the addresses that the STUN servers saw, once a socket opened again on another port. A connection on its way starts again with the new ones, and an open one goes on, since the other side follows it.
+    void forgetAddresses();
+
     [[nodiscard]] bool knows(std::uint32_t player) const noexcept {
         return links.contains(player);
     }
