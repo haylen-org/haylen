@@ -17,6 +17,7 @@
 #include <utility>
 #include <vector>
 
+#include "core/FailureList.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/core/SerialQueue.hpp"
@@ -618,11 +619,13 @@ struct RemoteFile::State : std::enable_shared_from_this<State> {
             }
         }
 
+        core::FailureList failures;
         for (Answer& answer : answers) {
-            answer.done(std::move(answer.failure));
+            failures.attempt([&answer] { answer.done(std::move(answer.failure)); });
         }
 
         answers.clear();
+        failures.raise();
     }
 
     void fail(std::string reason) {
