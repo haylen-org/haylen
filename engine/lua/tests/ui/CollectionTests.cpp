@@ -539,7 +539,7 @@ TEST_F(CollectionTest, RefusesChangesWhileItBindsCellsOrLoadsAPage) {
         std::string_view message;
     };
     static constexpr std::string_view kItems = "The collection \"list\" cannot change its items while it binds cells or loads them.";
-    static constexpr std::string_view kNodes = "The GUI cannot replace nodes or unmount while its collections bind cells or its composite nodes make their children.";
+    static constexpr std::string_view kNodes = "The GUI cannot replace nodes or unmount while it draws, its collections bind cells or its composite nodes make their children.";
     static constexpr std::array<Refusal, 3> kRefusals{{{"list:insert(1, {{id = 'x'}})", kItems}, {"gui:replaceChildren('list', {})", kNodes}, {"gui:close()", kNodes}}};
 
     mountRows(100);

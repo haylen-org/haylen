@@ -6140,7 +6140,7 @@ The methods raise these errors besides the ones each method lists:
 - `The collection "<id>" pages its items, so it changes them with "setPages".`, for `insert`, `remove`, `move`, `replace` and `reload` of a paged collection.
 - `The collection "<id>" has no list of items. Give it one with "setItems".`, for the same methods before `setItems`.
 - `The collection "<id>" cannot change its items while it binds cells or loads them.`, for a change of the items from a binder or a page loader.
-- `The GUI cannot replace nodes or unmount while its collections bind cells or its composite nodes make their children.`, for `replaceChildren` and `unmount` inside a binder or the function `build` of a component kind, which stops the app.
+- `The GUI cannot replace nodes or unmount while it draws, its collections bind cells or its composite nodes make their children.`, for `replaceChildren` and `unmount` inside a binder or the functions `build` and `paint` of a component kind, which stops the app.
 - `The scroll offset of the collection "<id>" must be a finite number.`, `The distance to scroll of the collection "<id>" must be a finite number.`, `The offset of a scroll to an item of the collection "<id>" must be a finite number.` and `The distance of a saved state of the collection "<id>" must be a finite number.`, for a NaN or an infinite number given to `scrollOffset`, `scrollBy`, the option `offset` of `scrollTo` and the field `distance` of `restoreState`.
 - `The types of a collection are named by strings, not by a <type>.` and `The fields of the collection type "<type>" are named by strings, not by a <type>.`, for a table of `types` with a key that is not a string.
 

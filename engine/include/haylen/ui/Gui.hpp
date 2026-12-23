@@ -128,8 +128,8 @@ class Gui final {
     // Lets the nodes that prepare themselves do it before the GUIs draw, such as collections that bind their cells and run their binders. Meanwhile the GUI refuses to replace nodes or to unmount.
     void prepare(Context& context);
 
-    // Throws while the GUI prepares or its composite nodes make their children, when it can neither replace nodes nor unmount.
-    void checkNotPreparing() const;
+    // Throws while the GUI walks its nodes, as it prepares, lays out or draws them or its composite nodes make their children, when it can neither replace nodes nor unmount.
+    void checkNotWalked() const;
 
     // Draws the GUI laid out in the area moved by the offset of the pose, scaled around its center, faded and tinted by the rest of it, as a screen that its transition moves.
     void draw(Context& context, const math::Rect2D& area, const Transform& pose = {});
@@ -220,7 +220,7 @@ class Gui final {
   private:
     class EventScope;
     class RecordingScope;
-    class PreparingScope;
+    class WalkScope;
 
     static debug::ObjectCounter& counter;
 
@@ -280,7 +280,7 @@ class Gui final {
 
     // Gives the bound nodes the values of the fields of the model that changed since they took them last.
     void takeModel();
-    void takeFields(Component& component, std::uint64_t since);
+    void takeFields(NodeHandle handle, std::uint64_t since);
     static void saveHandoverFrom(const Component& component, GuiHandover::Kept& kept);
     static void takeHandoverFrom(Context& context, Component& component, GuiHandover::Kept& kept);
     void clearChanges() noexcept;
@@ -317,7 +317,7 @@ class Gui final {
     std::vector<Component*> preparations;
     std::shared_ptr<Model> model;
     std::vector<Bound> bound;
-    bool preparing = false;
+    bool walked = false;
     EventQueue events;
     EventQueue delivered;
     Delivery delivery;

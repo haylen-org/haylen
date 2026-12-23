@@ -60,7 +60,7 @@ std::shared_ptr<Gui> GuiHost::remove(const Gui& gui) {
         return nullptr;
     }
 
-    gui.checkNotPreparing();
+    gui.checkNotWalked();
     std::shared_ptr<Gui> removed = found->gui;
     guis.erase(found);
     return removed;

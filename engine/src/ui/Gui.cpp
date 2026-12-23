@@ -72,22 +72,21 @@ class Gui::RecordingScope final {
     NodeTable* outerTable;
 };
 
-// Marks the GUI as preparing while it lives, also when a binder fails.
-class Gui::PreparingScope final {
+// Marks the GUI as walked while it lives, also when a binder fails, since a GUI that draws may make the children of a node within.
+class Gui::WalkScope final {
   public:
-    explicit PreparingScope(bool& flag) noexcept : preparing(flag) {
-        preparing = true;
+    explicit WalkScope(bool& flag) noexcept : walked(flag), outer(std::exchange(flag, true)) {}
+
+    ~WalkScope() {
+        walked = outer;
     }
 
-    ~PreparingScope() {
-        preparing = false;
-    }
-
-    PreparingScope(const PreparingScope&) = delete;
-    PreparingScope& operator=(const PreparingScope&) = delete;
+    WalkScope(const WalkScope&) = delete;
+    WalkScope& operator=(const WalkScope&) = delete;
 
   private:
-    bool& preparing;
+    bool& walked;
+    bool outer;
 };
 
 Gui::Gui(const ComponentRegistry& componentRegistry, const core::Json& tree, Placement where) : registry(componentRegistry), motions(std::make_unique<MotionSet>()), events(componentRegistry.getTypes()), delivered(componentRegistry.getTypes()), placement(where) {
@@ -213,14 +212,23 @@ void Gui::takeHandoverFrom(Context& context, Component& component, GuiHandover::
     }
 }
 
+// A composite node that changed after the GUI made the children of this frame stays in the list, so the next frame makes them.
 void Gui::clearChanges() noexcept {
-    for (const NodeHandle handle : changedNodes) {
-        if (Component* component = nodes.find(handle)) {
-            component->invalidation = {};
+    // clang-format off
+    std::erase_if(changedNodes, [this](NodeHandle handle) {
+        Component* component = nodes.find(handle);
+        if (component == nullptr) {
+            return true;
         }
-    }
 
-    changedNodes.clear();
+        if (component->isComposite() && component->childrenStale) {
+            return false;
+        }
+
+        component->invalidation = {};
+        return true;
+    });
+    // clang-format on
 }
 
 void Gui::collectPreparations(Component& component, std::vector<Component*>& found) {
@@ -380,20 +388,20 @@ Collection& Gui::getCollection(std::string_view id) const {
     return *collection;
 }
 
-void Gui::checkNotPreparing() const {
+void Gui::checkNotWalked() const {
     checkLiving();
-    if (preparing) {
-        throw std::logic_error("The GUI cannot replace nodes or unmount while its collections bind cells or its composite nodes make their children.");
+    if (walked) {
+        throw std::logic_error("The GUI cannot replace nodes or unmount while it draws, its collections bind cells or its composite nodes make their children.");
     }
 }
 
 // Preparing may run Lua, which may change properties but never the structure of the GUI, so the list of nodes stays valid.
 void Gui::prepare(Context& context) {
-    checkNotPreparing();
+    checkNotWalked();
     takeKinds();
     takeModel();
     remakeComposites();
-    const PreparingScope scope(preparing);
+    const WalkScope scope(walked);
 
     for (Component* component : preparations) {
         component->prepare(context);
@@ -423,9 +431,17 @@ void Gui::set(Component& component, const core::Json& changes) {
         listBound(component);
     }
 
-    if (component.isComposite()) {
-        remakeChildren(component);
+    if (!component.isComposite()) {
+        return;
     }
+
+    // A script that runs while the GUI walks its nodes, such as a binder or a component that paints, leaves the new children to the next frame.
+    if (walked) {
+        component.childrenStale = true;
+        return;
+    }
+
+    remakeChildren(component);
 }
 
 // A node whose `bind` changed takes every field again.
@@ -466,29 +482,32 @@ void Gui::takeModel() {
         }
 
         bound[index].revision = revision;
-        if (Component* component = nodes.find(bound[index].handle)) {
-            takeFields(*component, since);
-        }
+        takeFields(bound[index].handle, since);
     }
 }
 
-// A value that the node already shows, such as the value that the person changed and the node wrote back, sets nothing. The bindings are read by their index, since making the children of a composite node runs its script.
-void Gui::takeFields(Component& component, std::uint64_t since) {
-    for (std::size_t index = 0; index < component.common.bindings.size(); ++index) {
-        const auto [property, field] = component.common.bindings[index];
+// A value that the node already shows, such as the value that the person changed and the node wrote back, sets nothing. Making the children of a composite node runs its script and the handlers of the nodes that leave, which may take the node or the model away, so each binding finds both again.
+void Gui::takeFields(NodeHandle handle, std::uint64_t since) {
+    for (std::size_t index = 0;; ++index) {
+        Component* component = nodes.find(handle);
+        if (component == nullptr || model == nullptr || index >= component->common.bindings.size()) {
+            return;
+        }
+
+        const auto [property, field] = component->common.bindings[index];
         const core::Json* value = model->find(field);
         if (value == nullptr || model->getRevision(field) <= since) {
             continue;
         }
 
         core::Json shown = core::Json::object();
-        component.getKindDescriptor().findProperty(property)->write(component, shown);
+        component->getKindDescriptor().findProperty(property)->write(*component, shown);
         if (const auto current = shown.find(property); current != shown.end() && *current == *value) {
             continue;
         }
 
         try {
-            set(component, core::Json{{property, *value}});
+            set(*component, core::Json{{property, *value}});
         } catch (const std::invalid_argument& error) {
             throw std::invalid_argument("The field \"" + field + "\" of the model holds a value that the node that binds it refuses. " + error.what());
         }
@@ -530,7 +549,7 @@ void Gui::remakeChildren(Component& component) {
     component.childrenStale = false;
     core::Json trees;
     {
-        const PreparingScope scope(preparing);
+        const WalkScope scope(walked);
         trees = component.makeChildren();
     }
 
@@ -558,7 +577,7 @@ void Gui::replaceChildren(std::string_view id, const core::Json& trees) {
 }
 
 void Gui::replaceChildren(Component& component, const core::Json& trees) {
-    checkNotPreparing();
+    checkNotWalked();
     if (!trees.is_array()) {
         throw std::invalid_argument("The \"replaceChildren\" method of a GUI takes a list of nodes.");
     }
@@ -584,7 +603,7 @@ void Gui::replaceChildren(Component& component, const core::Json& trees) {
     std::vector<std::unique_ptr<Component>> built;
     const std::size_t depth = *findDepth(*root, component, 0) + 1;
     {
-        const PreparingScope building(preparing);
+        const WalkScope building(walked);
         for (const core::Json& child : trees) {
             Built nested = build(child, depth, count, component.key, built.size());
             for (auto& [childId, target] : nested.ids) {
@@ -732,6 +751,11 @@ void Gui::draw(Context& context, const math::Rect2D& area, const Transform& pose
     }
 
     clearChanges();
+    if (!changedNodes.empty()) {
+        context.requestFrame();
+    }
+
+    const WalkScope walk(walked);
     const EventScope scope(context, events);
     const RecordingScope recording(context, displayList, nodes);
     context.getFocus().beginGui(*this);
@@ -868,6 +892,7 @@ void Gui::forgetRelayoutRoots() noexcept {
 
 math::Vec2 Gui::measure(Context& context, float width) {
     checkLiving();
+    const WalkScope walk(walked);
     LayoutContext layout(context);
     const bool writing = root->pushWriting(context);
     const math::Vec2 size = root->measure(layout, Constraints::forWidth(width));
