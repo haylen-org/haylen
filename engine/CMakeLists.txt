@@ -2699,13 +2699,6 @@ endif()
 
 add_subdirectory(lua)
 
-# A port installs the SDK of its platform only when its `haylen_port` says that it builds one.
-if(HAYLEN_BUILD_SDK AND HAYLEN_PORT_PLATFORM AND NOT HAYLEN_PORT_SDK)
-  message(FATAL_ERROR "The port of \"${HAYLEN_PORT_DIR}\" builds no SDK, since its \"haylen_port\" does not pass \"SDK ON\", so \"HAYLEN_BUILD_SDK\" stays off.")
-elseif(HAYLEN_BUILD_SDK)
-  include(haylen-install)
-endif()
-
 # The benchmarks build on the desktops, on Android and on iOS, whose devices, emulators and simulators `haylen engine bench` runs them on.
 if(HAYLEN_BUILD_BENCHMARKS AND (HAYLEN_DESKTOP OR ANDROID OR (HAYLEN_PLATFORM STREQUAL "ios" AND NOT HAYLEN_CATALYST)))
   set(haylen_benchmarks ON)
@@ -2801,6 +2794,13 @@ if(HAYLEN_BUILD_PLAYER AND HAYLEN_DESKTOP)
   target_link_libraries(haylen-server PRIVATE haylen::server haylen::player haylen-built-in-plugins haylen-built-in-modules)
   set_target_properties(haylen-server PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
   haylen_enable_warnings(haylen-server)
+endif()
+
+# A port installs the SDK of its platform only when its `haylen_port` says that it builds one.
+if(HAYLEN_BUILD_SDK AND HAYLEN_PORT_PLATFORM AND NOT HAYLEN_PORT_SDK)
+  message(FATAL_ERROR "The port of \"${HAYLEN_PORT_DIR}\" builds no SDK, since its \"haylen_port\" does not pass \"SDK ON\", so \"HAYLEN_BUILD_SDK\" stays off.")
+elseif(HAYLEN_BUILD_SDK)
+  include(haylen-install)
 endif()
 
 # Each slice of the Apple SDK merges the engine, its dependencies and the runtime into the library of `Haylen.xcframework`, and the Lua layer with the Lua player into the library of `HaylenLua.xcframework`.
