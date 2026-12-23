@@ -89,7 +89,8 @@ void UploadRing::flush(WGPUQueue queue) noexcept {
 }
 
 std::size_t UploadRing::trim() noexcept {
-    while (chunks.size() > reached) {
+    const std::size_t needed = getNeededChunks();
+    while (chunks.size() > needed) {
         releaseChunk(chunks.back());
         chunks.pop_back();
     }
@@ -99,11 +100,15 @@ std::size_t UploadRing::trim() noexcept {
 
 std::size_t UploadRing::getSpareBytes() const noexcept {
     std::size_t spare = 0;
-    for (std::size_t index = reached; index < chunks.size(); ++index) {
+    for (std::size_t index = getNeededChunks(); index < chunks.size(); ++index) {
         spare += chunks[index].bytes.size();
     }
 
     return spare;
+}
+
+std::size_t UploadRing::getNeededChunks() const noexcept {
+    return std::max<std::size_t>(reached, current + 1U);
 }
 
 } // namespace haylen::gpu::webgpu

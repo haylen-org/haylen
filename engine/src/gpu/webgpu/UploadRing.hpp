@@ -44,10 +44,10 @@ class UploadRing final {
     // Writes the pushes of the frame into the buffers of the GPU, before the frame is submitted, and starts the next frame from the first chunk.
     void flush(WGPUQueue queue) noexcept;
 
-    // Releases the chunks beyond the ones that the last frame reached, and returns how many chunks stay, so the device lets go of the bind groups of the others.
+    // Releases the chunks beyond the ones that the last frame or the open one reached, and returns how many chunks stay, so the device lets go of the bind groups of the others.
     std::size_t trim() noexcept;
 
-    // The bytes of the chunks beyond the ones that the last frame reached.
+    // The bytes of the chunks beyond the ones that the last frame or the open one reached.
     [[nodiscard]] std::size_t getSpareBytes() const noexcept;
 
   private:
@@ -59,6 +59,7 @@ class UploadRing final {
 
     [[nodiscard]] Chunk makeChunk(std::size_t size) const;
     static void releaseChunk(const Chunk& chunk) noexcept;
+    [[nodiscard]] std::size_t getNeededChunks() const noexcept;
 
     WGPUDevice device;
     WGPUBufferUsage usages;
