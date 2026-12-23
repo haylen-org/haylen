@@ -79,7 +79,14 @@ haylen::math::Vec2 Converter<haylen::math::Vec2>::read(lua_State* L, int index) 
 }
 
 bool Converter<haylen::math::Vec2>::is(lua_State* L, int index) {
-    return Userdata::test<haylen::math::Vec2>(L, index) != nullptr || lua_istable(L, index);
+    if (!lua_istable(L, index)) {
+        return Userdata::test<haylen::math::Vec2>(L, index) != nullptr;
+    }
+
+    TypeConverter::pushComponent(L, lua_absindex(L, index), "z", 3);
+    const bool flat = lua_isnil(L, -1);
+    lua_pop(L, 1);
+    return flat;
 }
 
 haylen::math::Vec3 Converter<haylen::math::Vec3>::read(lua_State* L, int index) {

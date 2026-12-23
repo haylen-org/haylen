@@ -286,6 +286,8 @@ template <> struct Converter<haylen::math::Vec2> {
         Userdata::emplace<haylen::math::Vec2>(L, value);
     }
     static haylen::math::Vec2 read(lua_State* L, int index);
+
+    // A table with a third component is no `Vec2`, so a value that takes either vector tells a table of a point in 3D from one in 2D.
     static bool is(lua_State* L, int index);
 };
 
