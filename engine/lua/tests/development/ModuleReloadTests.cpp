@@ -766,6 +766,36 @@ TEST_F(ModuleReloadTest, ShowsTheStackInsideAModuleWhoseFirstLoadFailed) {
     }
 }
 
+// The components of a type that a module adds stay on their nodes as the module reloads, with their values and their `self`, and leave once the module adds the type no more. Properties that differ restart the app, since the type registry keeps them.
+TEST_F(ModuleReloadTest, KeepsTheComponentsOfATypeThatAReloadAddsAgain) {
+    const auto guard = [](const std::string& step, const std::string& properties) {
+        return "require('haylen.nodes').addComponentType({name = 'guard', properties = " + properties + R"(,
+            start = function(self) calls[#calls + 1] = 'start' self.steps = 0 end,
+            stop = function(self) calls[#calls + 1] = 'stop' .. self:describe() end,
+            update = function(self) self.steps = self.steps + )" + step + R"( end,
+            methods = {describe = function(self) return ' )" + step + R"( ' .. self.steps end},
+        }) return {})";
+    };
+    start({{"source/guard.lua", guard("1", "{health = 10}")}, {"source/main.lua", R"(
+        calls = {}
+        require('guard')
+        world = require('haylen.nodes').newWorld()
+        node = require('haylen.nodes3d').tree(world):add({name = 'gate'})
+        component = node:addComponent('guard', {health = 5})
+    )"}});
+    fixture->runLua("component:set('health', 4) guard = component.instance guard.name = 'Ada' guard.steps = 0");
+
+    edit({{"source/guard.lua", guard("10", "{health = 20}")}});
+    EXPECT_EQ(lua("return table.concat(calls, ',') .. ' ' .. guard:describe() .. ' ' .. guard.name .. ' ' .. guard.health .. ' ' .. tostring(component.instance == guard)"), "start  10 10 Ada 4.0 true");
+
+    edit({{"source/guard.lua", "return {}"}});
+    EXPECT_EQ(lua("return table.concat(calls, ',') .. ' ' .. tostring(node:component('guard'))"), "start,stop 10 10 nil");
+    EXPECT_FALSE(restarted());
+
+    edit({{"source/guard.lua", guard("1", "{health = 10, armor = 2}")}});
+    EXPECT_TRUE(restarted());
+}
+
 TEST_F(ModuleReloadTest, ResumesAfterAFixedUpdateError) {
     start({{"source/level.lua", R"(
 local Level = {}

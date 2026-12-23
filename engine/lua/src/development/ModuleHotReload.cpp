@@ -106,6 +106,11 @@ bool ModuleHotReload::reload(haylen::core::Engine& engine, const std::vector<std
             result = {.status = ModuleReloader::Status::Failed, .error = ErrorReader::read(exception.what())};
         }
 
+        // Code that a module registers may ask for a restart as it refuses a change that cannot apply in place, such as other properties of a component type.
+        if (result.status == ModuleReloader::Status::Failed && engine.isRestartRequested()) {
+            result = {.status = ModuleReloader::Status::Restart, .reason = result.error->getMessage()};
+        }
+
         if (result.status == ModuleReloader::Status::Restart) {
             const std::string reason = result.reason + " The app restarts.";
             report.files.push_back({.path = path, .change = Change::Restart, .reason = reason});

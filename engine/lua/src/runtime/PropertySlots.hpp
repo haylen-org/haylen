@@ -41,6 +41,9 @@ class PropertySlots final {
     // Returns the type named `name` with a slot for each property, which a type of the same name and properties that a script added before, such as by a module that reloads, already registered. Throws `std::invalid_argument` for a name of a type of the engine and for a type of the name whose properties differ in more than their default values.
     [[nodiscard]] static const haylen::core::TypeDescriptor& describe(haylen::core::TypeRegistry& registry, std::string name, std::span<const Property> properties, const Owner& owner);
 
+    // Whether a script registered the type before with properties that differ in more than their default values, which only a restart of the app changes.
+    [[nodiscard]] static bool changes(const haylen::core::TypeRegistry& registry, std::string_view name, std::span<const Property> properties);
+
   private:
     static constexpr std::array<std::string_view, 7> kPropertyFields{"default", "range", "options", "unit", "group", "hint", "asset"};
     static constexpr std::array<std::string_view, 3> kRangeFields{"min", "max", "step"};
@@ -52,6 +55,7 @@ class PropertySlots final {
 
     // Whether a property of a registered type is the one that the script describes, besides its default value, which the registry does not keep.
     [[nodiscard]] static bool isSame(const haylen::core::TypeDescriptor::Property& held, const Property& property);
+    [[nodiscard]] static bool areSame(const haylen::core::TypeDescriptor& known, std::span<const Property> properties);
 
     [[nodiscard]] static std::array<std::size_t, kMaxProperties> makeSlots() noexcept;
     [[nodiscard]] static haylen::core::Variant readSlot(const void* context, const void* object);

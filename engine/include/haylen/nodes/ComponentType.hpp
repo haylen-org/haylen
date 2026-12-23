@@ -62,6 +62,9 @@ class ComponentType {
     // Runs once after every tree ran a phase that the type names, for a type whose work spans the trees, such as a type of Lua that calls its script once for the components that its pools ran. The default does nothing.
     virtual void finishPhase(Phase phase, float seconds) const;
 
+    // Goes on as the type that a hot reload adds under the same name, which this type takes everything of, so its components stay on their nodes and run the new code. Returns false for a type that cannot, as the default does, whose components then leave with it.
+    [[nodiscard]] virtual bool takeOver(ComponentType& added);
+
     [[nodiscard]] bool runsIn(Phase phase) const noexcept;
     [[nodiscard]] bool supports(Dimension dimension) const noexcept;
 

@@ -21,6 +21,10 @@ std::vector<ComponentType::Asset> ComponentType::getAssets(const core::Json& opt
     return assets;
 }
 
+bool ComponentType::takeOver(ComponentType&) {
+    return false;
+}
+
 void ComponentType::readOptions(void* object, const core::Json& options) const {
     for (const auto& [name, value] : options.items()) {
         if (const core::TypeDescriptor::Property* property = values.findProperty(name)) {

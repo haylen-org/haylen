@@ -13,10 +13,14 @@ void ComponentTypes::add(std::shared_ptr<const ComponentType> type) {
     }
 
     if (find(type->getName())) {
-        throw std::invalid_argument("A component type named \"" + std::string(type->getName()) + "\" is registered already.");
+        throw std::invalid_argument(describeTaken(type->getName()));
     }
 
     types.push_back(std::move(type));
+}
+
+std::string ComponentTypes::describeTaken(std::string_view name) {
+    return "A component type named \"" + std::string(name) + "\" is registered already.";
 }
 
 void ComponentTypes::remove(const ComponentType& type) {

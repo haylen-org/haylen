@@ -28,6 +28,9 @@ class ComponentScript final {
         // The component waits for the first phase that runs while its node is on, which calls `start`.
         Waiting,
         Running,
+
+        // The `start` of the component failed, so its hooks rest until a hot reload brings other ones.
+        Failed,
         Ended,
     };
 
@@ -36,6 +39,12 @@ class ComponentScript final {
         haylen::nodes::Node node{};
         State state = State::Waiting;
         lua::Reference self{};
+
+        // The owner of the handlers of `events`, for a type that has some.
+        lua::Reference listeners{};
+
+        // The revision of the hooks that `self` finds its methods in.
+        std::uint32_t revision = 0;
     };
 
     // The keys of the table of a component type that belong to its hooks.
@@ -43,8 +52,21 @@ class ComponentScript final {
 
     ComponentScript(lua_State* mainThread, std::string typeName, std::vector<haylen::nodes::Phase> hookPhases, std::shared_ptr<lua::Owners::Function> hookTable);
 
-    // Reads the hooks of the type that the table at the index describes, which the owner at `owner` keeps, or returns null for a type without any. Throws `std::invalid_argument` for a hook, a method or an event that is no function, and for a property that takes the name of a field or a method of `self`.
-    [[nodiscard]] static std::shared_ptr<const ComponentScript> read(lua_State* L, int index, const std::string& typeName, std::span<const PropertySlots::Property> properties, int owner);
+    // Reads the hooks of the type that the table at the index describes, which the owner at `owner` keeps, which are empty for a type without any. Throws `std::invalid_argument` for a hook, a method or an event that is no function, and for a property that takes the name of a field or a method of `self`.
+    [[nodiscard]] static std::shared_ptr<ComponentScript> read(lua_State* L, int index, const std::string& typeName, std::span<const PropertySlots::Property> properties, int owner);
+
+    // Whether the type has no hook, method or event, so its components have no `self`.
+    [[nodiscard]] bool isEmpty() const noexcept {
+        return hooks == nullptr;
+    }
+
+    // Follows the hooks of the type before a hot reload, so every `self` that they made goes on with these ones.
+    void follow(const ComponentScript& previous) noexcept {
+        revision = previous.revision + 1;
+    }
+
+    // Pushes the `self` of the component, or nil for one that no hook ran for yet.
+    void pushSelf(lua_State* L, Instance& instance) const;
 
     // The phases that the hooks name.
     [[nodiscard]] const std::vector<haylen::nodes::Phase>& getPhases() const noexcept {
@@ -85,8 +107,12 @@ class ComponentScript final {
     void callPhase(lua_State* L, haylen::nodes::Phase phase, float seconds, std::span<const std::shared_ptr<Instance>> instances, const std::shared_ptr<const haylen::nodes::ComponentType>& type, std::shared_ptr<Instance>& starting) const;
     void start(lua_State* L, int table, Instance& instance, const std::shared_ptr<const haylen::nodes::ComponentType>& type) const;
 
-    // Connects the handlers of `events` to the node and to its other components, with `self` as their owner.
-    void connect(lua_State* L, int table, int self, const haylen::nodes::Node& node) const;
+    // Takes the `self` of a component from the hooks before a hot reload to these ones: it finds the new methods and its node and components call the new handlers, and a component whose `start` failed starts again.
+    void refresh(lua_State* L, int table, Instance& instance) const;
+
+    // Connects the handlers of `events` to the node and to its other components, in place of those that the component had.
+    void connect(lua_State* L, int table, Instance& instance) const;
+    static void disconnect(lua_State* L, Instance& instance);
 
     // Pushes the object whose method `on` hears the events that the key of `events` names. Throws `std::invalid_argument` for a component that the node lacks.
     void pushSource(lua_State* L, const haylen::nodes::Node& node, const std::string& source) const;
@@ -105,6 +131,7 @@ class ComponentScript final {
 
     // A function that returns the table of the hooks, so the owner of the type keeps the hooks as it keeps every function.
     std::shared_ptr<lua::Owners::Function> hooks;
+    std::uint32_t revision = 0;
 };
 
 } // namespace haylen::lua::nodes

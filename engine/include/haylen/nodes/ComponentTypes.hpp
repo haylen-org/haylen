@@ -1,6 +1,7 @@
 #pragma once
 
 #include <memory>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -19,6 +20,9 @@ class ComponentTypes final {
 
     // Returns the type with the name, or null.
     [[nodiscard]] std::shared_ptr<const ComponentType> find(std::string_view name) const;
+
+    // The message that refuses a name that a registered type has.
+    [[nodiscard]] static std::string describeTaken(std::string_view name);
 
     [[nodiscard]] const std::vector<std::shared_ptr<const ComponentType>>& getTypes() const noexcept {
         return types;

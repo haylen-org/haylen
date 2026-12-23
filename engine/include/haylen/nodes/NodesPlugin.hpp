@@ -97,8 +97,13 @@ class NodesPlugin final : public core::Plugin {
     // Whether a world that lives holds the tree.
     [[nodiscard]] bool holdsTree(const NodeTree& tree) const;
 
-    // Registers a type that leaves when its connection disconnects or its owner ends, which takes its components out of every tree, such as a type of Lua whose module reloads. Throws as `ComponentTypes::add` does.
-    core::Connection addComponentType(std::shared_ptr<const ComponentType> type, core::Lifetime owner = {});
+    // Registers a type that leaves when its connection disconnects or its owner ends, which takes its components out of every tree. While a hot reload runs, a type of the name of one that `addComponentType` registered waits for that one to leave and takes its place, with its components when `ComponentType::takeOver` keeps them. Throws as `ComponentTypes::add` does.
+    core::Connection addComponentType(std::shared_ptr<ComponentType> type, core::Lifetime owner = {});
+
+    // Whether the frame runs the code of a hot reload, from the moment its files changed until the next frame begins.
+    [[nodiscard]] bool isReloading() const noexcept {
+        return reloading;
+    }
 
     // Makes a world, whose trees the plugin runs while something else holds the world, such as the scene that owns it.
     [[nodiscard]] std::shared_ptr<World> createWorld();
@@ -131,7 +136,7 @@ class NodesPlugin final : public core::Plugin {
     // A type that `addComponentType` registered, which the plugin holds until it leaves. Blocking it changes nothing, since its trees decide when it runs.
     class OwnedType final : public core::Connection::Link {
       public:
-        OwnedType(NodesPlugin& nodes, std::shared_ptr<const ComponentType> owned) noexcept : plugin(&nodes), type(std::move(owned)) {}
+        OwnedType(NodesPlugin& nodes, std::shared_ptr<ComponentType> owned) noexcept : plugin(&nodes), type(std::move(owned)) {}
 
         void disconnect() override;
         [[nodiscard]] bool isConnected() const noexcept override {
@@ -152,12 +157,16 @@ class NodesPlugin final : public core::Plugin {
         friend class NodesPlugin;
 
         NodesPlugin* plugin = nullptr;
-        std::shared_ptr<const ComponentType> type;
+        std::shared_ptr<ComponentType> type;
         core::Connection ownerEnd;
         bool blocked = false;
     };
 
-    void removeComponentType(const ComponentType& type);
+    // Takes the type out of the registry and the trees, unless one that a hot reload added waits for its place and keeps its components.
+    void removeComponentType(OwnedType& owned);
+
+    // Ends the hot reload of the last frame. A type that still waits holds the name of one that did not leave, so it leaves with the error of a taken name.
+    void endReload(core::Engine& engine);
 
     // Adds the asset type of the `.prefab` files and the kind of prefab that they are.
     void addPrefabs(assets::Manager& manager);
@@ -188,6 +197,10 @@ class NodesPlugin final : public core::Plugin {
     double buildBudget = kDefaultBuildBudget;
     assets::Manager* assets = nullptr;
     std::vector<std::shared_ptr<OwnedType>> ownedTypes;
+
+    // The types that the hot reload of this frame added under the names of types that have yet to leave.
+    std::vector<std::shared_ptr<OwnedType>> waitingTypes;
+    bool reloading = false;
 
     // The types that run a phase, taken before any of them finishes it, so a type that a script adds or removes then changes nothing of the phase.
     std::vector<std::shared_ptr<const ComponentType>> phaseTypes;

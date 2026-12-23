@@ -42,13 +42,16 @@ class ScriptedComponentType final : public haylen::nodes::ComponentType {
         std::vector<PropertySlots::Property> properties;
     };
 
-    ScriptedComponentType(const haylen::core::TypeDescriptor& valueType, Definition definition, const haylen::nodes::ComponentTypes& types, lua_State* main, std::shared_ptr<lua::Owners::Function> function, std::shared_ptr<const ComponentScript> hooks);
+    ScriptedComponentType(const haylen::core::TypeDescriptor& valueType, Definition definition, const haylen::nodes::ComponentTypes& types, lua_State* main, std::shared_ptr<lua::Owners::Function> function, std::shared_ptr<ComponentScript> hooks);
 
     // Pushes the `self` of the hooks of the component, or nil for one that no hook ran for yet.
     static void pushSelf(lua_State* L, const haylen::nodes::Component& component);
 
     // Returns the type of the values of the definition in the registry, which a type of the same name and properties added before, such as by a module that reloads, already registered. Throws `std::invalid_argument` for a name of a type of the engine and for a type of the name that holds other properties.
     [[nodiscard]] static const haylen::core::TypeDescriptor& describeValues(haylen::core::TypeRegistry& registry, const Definition& definition);
+
+    // Whether the registry holds the type of the values of the definition with other properties, which only a restart of the app changes.
+    [[nodiscard]] static bool changesValues(const haylen::core::TypeRegistry& registry, const Definition& definition);
 
     [[nodiscard]] std::string_view getName() const noexcept override {
         return definition.name;
@@ -61,6 +64,9 @@ class ScriptedComponentType final : public haylen::nodes::ComponentType {
     }
     [[nodiscard]] std::unique_ptr<haylen::nodes::ComponentPool> createPool(haylen::nodes::NodeTree& tree) const override;
     void finishPhase(haylen::nodes::Phase phase, float seconds) const override;
+
+    // The components keep their values and their `self`, and a type that leaves out a dimension that this one had cannot take them.
+    [[nodiscard]] bool takeOver(haylen::nodes::ComponentType& added) override;
 
   private:
     // The components of the type in one tree, whose values lie in one array with a stride of the count of the properties, next to the scripts of a type with hooks. Running a phase only records the components whose nodes are on for the type.
@@ -79,14 +85,19 @@ class ScriptedComponentType final : public haylen::nodes::ComponentType {
         [[nodiscard]] const void* getValues(std::size_t index) const noexcept override;
         void run(haylen::nodes::Phase phase, const Batch& batch) override;
 
-        // The script of the component at the index, or null for a type without hooks.
-        [[nodiscard]] const ComponentScript::Instance* findInstance(std::size_t index) const noexcept {
-            return instances.empty() ? nullptr : instances[index].get();
+        // The script of the component at the index, or null for one that no hook of the type ran for.
+        [[nodiscard]] ComponentScript::Instance* findInstance(std::size_t index) const noexcept {
+            return instances[index].get();
         }
 
       private:
+        // Lets go of the script of the component, whose `self` the next phase releases.
+        void drop(std::size_t index);
+
         const ScriptedComponentType& owner;
         std::vector<haylen::core::Variant> values;
+
+        // The script of each component, null in a type without hooks and until the first phase after a hot reload that adds some.
         std::vector<std::shared_ptr<ComponentScript::Instance>> instances;
         std::size_t count = 0;
     };
@@ -111,15 +122,15 @@ class ScriptedComponentType final : public haylen::nodes::ComponentType {
     const haylen::nodes::ComponentTypes& registry;
     lua_State* main;
 
-    // The function `run`, or null for a type without it, and the hooks, or null for a type without any.
+    // The function `run`, or null for a type without it, and the hooks.
     std::shared_ptr<lua::Owners::Function> batchFunction;
-    std::shared_ptr<const ComponentScript> script;
+    std::shared_ptr<ComponentScript> script;
 
     // What the pools recorded in each phase, and what the scripts work on while they run.
     mutable std::array<Recorded, haylen::core::EnumNames<haylen::nodes::Phase>::kNames.size()> pending;
     mutable Recorded running;
 
-    // The scripts whose components a restored step took away, which the next phase releases, since no code of the app runs while a tree goes back.
+    // The scripts whose components a restored step took away or that a hot reload left without hooks, which the next phase releases, since no code of the app runs while a tree goes back.
     mutable std::vector<std::shared_ptr<ComponentScript::Instance>> dropped;
 };
 

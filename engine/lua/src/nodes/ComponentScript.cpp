@@ -27,7 +27,7 @@ using haylen::nodes::Phase;
 
 ComponentScript::ComponentScript(lua_State* mainThread, std::string typeName, std::vector<Phase> hookPhases, std::shared_ptr<lua::Owners::Function> hookTable) : main(mainThread), name(std::move(typeName)), phases(std::move(hookPhases)), hooks(std::move(hookTable)) {}
 
-std::shared_ptr<const ComponentScript> ComponentScript::read(lua_State* L, int index, const std::string& typeName, std::span<const PropertySlots::Property> properties, int owner) {
+std::shared_ptr<ComponentScript> ComponentScript::read(lua_State* L, int index, const std::string& typeName, std::span<const PropertySlots::Property> properties, int owner) {
     const int top = lua_gettop(L);
     const lua::Options fields = lua::Options::unchecked(L, index);
     std::vector<Phase> hookPhases;
@@ -60,7 +60,7 @@ std::shared_ptr<const ComponentScript> ComponentScript::read(lua_State* L, int i
 
     if (!given) {
         lua_settop(L, top);
-        return nullptr;
+        return std::make_shared<ComponentScript>(lua::Runtime::getMainThread(L), typeName, std::move(hookPhases), nullptr);
     }
 
     lua_getfield(L, table, "methods");
@@ -156,7 +156,7 @@ int ComponentScript::getHooks(lua_State* L) {
 }
 
 bool ComponentScript::pushHooks(lua_State* L) const {
-    if (!hooks->push(L)) {
+    if (hooks == nullptr || !hooks->push(L)) {
         return false;
     }
 
@@ -172,7 +172,7 @@ void ComponentScript::run(Phase phase, float seconds, std::span<const std::share
     } catch (const std::exception& exception) {
         lua::Runtime::reportError(main, exception);
         if (starting) {
-            starting->state = State::Ended;
+            starting->state = State::Failed;
             release(*starting);
         }
     }
@@ -190,11 +190,15 @@ void ComponentScript::callPhase(lua_State* L, Phase phase, float seconds, std::s
     const int hook = lua_gettop(L);
     // clang-format off
     const auto rests = [](const Instance& instance) {
-        return instance.state == State::Ended || !instance.node.isWorldEnabled();
+        return instance.state == State::Ended || instance.state == State::Failed || !instance.node.isWorldEnabled();
     };
     // clang-format on
 
     for (const std::shared_ptr<Instance>& instance : instances) {
+        if (instance->revision != revision) {
+            refresh(L, table, *instance);
+        }
+
         if (rests(*instance)) {
             continue;
         }
@@ -229,7 +233,7 @@ void ComponentScript::start(lua_State* L, int table, Instance& instance, const s
     instance.self = lua::Reference(L, self);
     instance.state = State::Running;
 
-    connect(L, table, self, instance.node);
+    connect(L, table, instance);
     if (lua_getfield(L, table, "start") == LUA_TFUNCTION) {
         lua_pushvalue(L, self);
         lua_call(L, 1, 0);
@@ -238,21 +242,71 @@ void ComponentScript::start(lua_State* L, int table, Instance& instance, const s
     lua_settop(L, top);
 }
 
-void ComponentScript::connect(lua_State* L, int table, int self, const haylen::nodes::Node& node) const {
+// A component that another hook ends keeps its state, and the revision counts from here on, so a handler that cannot connect raises its error once.
+void ComponentScript::refresh(lua_State* L, int table, Instance& instance) const {
+    instance.revision = revision;
+    if (instance.state == State::Failed) {
+        instance.state = State::Waiting;
+    }
+
+    if (instance.state != State::Running) {
+        return;
+    }
+
+    instance.self.push(L);
+    lua_getfield(L, table, kMetatable);
+    lua_setmetatable(L, -2);
+    lua_pop(L, 1);
+    disconnect(L, instance);
+    connect(L, table, instance);
+}
+
+void ComponentScript::pushSelf(lua_State* L, Instance& instance) const {
+    if (!instance.self.isValid()) {
+        lua_pushnil(L);
+        return;
+    }
+
+    const int top = lua_gettop(L);
+    if (instance.revision != revision && pushHooks(L)) {
+        refresh(L, lua_gettop(L), instance);
+    }
+
+    lua_settop(L, top);
+    instance.self.push(L);
+}
+
+void ComponentScript::disconnect(lua_State* L, Instance& instance) {
+    if (!instance.listeners.isValid()) {
+        return;
+    }
+
+    instance.listeners.push(L);
+    lua::Owners::release(L, lua_gettop(L));
+    lua_pop(L, 1);
+    instance.listeners.reset();
+}
+
+void ComponentScript::connect(lua_State* L, int table, Instance& instance) const {
+    const int top = lua_gettop(L);
     if (lua_getfield(L, table, "events") != LUA_TTABLE) {
+        lua_settop(L, top);
         return;
     }
 
     const int events = lua_gettop(L);
+    instance.self.push(L);
+    const int self = lua_gettop(L);
     lua_createtable(L, 0, 1);
-    lua_pushvalue(L, self);
+    lua_newtable(L);
+    instance.listeners = lua::Reference(L, -1);
     lua_setfield(L, -2, "owner");
     const int options = lua_gettop(L);
     lua_pushnil(L);
     while (lua_next(L, events) != 0) {
         const int handlers = lua_gettop(L);
         const std::string source = lua::Stack::read<std::string>(L, handlers - 1);
-        pushSource(L, node, source);
+        pushSource(L, instance.node, source);
         const int object = lua_gettop(L);
         lua_pushnil(L);
         while (lua_next(L, handlers) != 0) {
@@ -270,6 +324,8 @@ void ComponentScript::connect(lua_State* L, int table, int self, const haylen::n
 
         lua_settop(L, handlers - 1);
     }
+
+    lua_settop(L, top);
 }
 
 void ComponentScript::pushSource(lua_State* L, const haylen::nodes::Node& node, const std::string& source) const {
@@ -298,8 +354,15 @@ void ComponentScript::stop(const std::shared_ptr<Instance>& instance) const {
     // clang-format off
     lua::Runtime::runReporting(main, [this, &instance] {
         lua::Runtime::protectedRun(main, [this, &instance](lua_State* L) {
-            if (pushHooks(L) && lua_getfield(L, -1, "stop") == LUA_TFUNCTION) {
+            if (!pushHooks(L)) {
+                return;
+            }
+
+            const int table = lua_gettop(L);
+            if (lua_getfield(L, table, "stop") == LUA_TFUNCTION) {
                 instance->self.push(L);
+                lua_getfield(L, table, kMetatable);
+                lua_setmetatable(L, -2);
                 lua_call(L, 1, 0);
             }
         });
@@ -316,6 +379,7 @@ void ComponentScript::release(Instance& instance) const {
     // clang-format off
     lua::Runtime::runReporting(main, [this, &instance] {
         lua::Runtime::protectedRun(main, [&instance](lua_State* L) {
+            disconnect(L, instance);
             instance.self.push(L);
             lua::Owners::release(L, lua_gettop(L));
         });

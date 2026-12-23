@@ -116,6 +116,7 @@ A module that ran without errors joins its new code to the state of the app:
 - Arrays that `json.decode` of Varn returns, and tables of `json.array` and `json.object`, are tables of data like any other, although Varn marks them with a metatable of its own.
 - A field keyed by a table of the module, such as `labels[Kind]`, merges under the live table of its key, whatever the order of the fields.
 - An engine object that the module registered at its top level, such as a GUI, a timer, a tween or a world, ends with the last load, as the paragraph below says. So a field or a variable that holds it takes the object of the new load, and goes away when the new load has nothing there.
+- A component type that the module adds with [`nodes.addComponentType`](nodes.md#nodesaddcomponenttypetype-options) keeps its components on their nodes, with their values and their `self`, when the new load adds a type of the same name. A new load that changes the properties of the type restarts the app.
 - Every other engine object, such as a signal, an image or what [`hotReload.keep`](#hotreloadkeepkey-create) keeps, and every instance of a class keep their identity. The ones that the new load created are dropped.
 - The globals that the module writes merge into the globals by the same rules.
 

@@ -98,17 +98,23 @@ int ComponentBinding::addType(lua_State* L) {
     lua_settop(L, 2);
     ScriptedComponentType::Definition definition = readType(L, 1);
     const lua::Owners::Listener listener = lua::Owners::readOwner(L, 2);
-    const std::shared_ptr<const ComponentScript> script = ComponentScript::read(L, 1, definition.name, definition.properties, listener.owner);
+    std::shared_ptr<ComponentScript> script = ComponentScript::read(L, 1, definition.name, definition.properties, listener.owner);
     std::shared_ptr<lua::Owners::Function> batch = lua::Owners::readFunction(L, 1, "run", listener.owner);
-    if (!batch && !script) {
+    if (!batch && script->isEmpty()) {
         throw std::invalid_argument("The component type \"" + definition.name + "\" needs a function to call: \"run\", which receives the nodes of its components once for each phase, or a hook that each component runs, such as \"start\" or \"update\".");
     }
 
-    setPhases(definition, batch != nullptr, script.get());
+    setPhases(definition, batch != nullptr, *script);
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     haylen::nodes::NodesPlugin& plugin = engine.getService<haylen::nodes::NodesPlugin>();
+
+    // The type registry keeps the properties of a type for the whole run of the app, so a saved module that changes them restarts it.
+    if (plugin.isReloading() && ScriptedComponentType::changesValues(engine.getTypes(), definition)) {
+        engine.requestRestart();
+    }
+
     const haylen::core::TypeDescriptor& values = ScriptedComponentType::describeValues(engine.getTypes(), definition);
-    auto type = std::make_shared<ScriptedComponentType>(values, std::move(definition), plugin.getComponentTypes(), lua::Runtime::getMainThread(L), std::move(batch), script);
+    auto type = std::make_shared<ScriptedComponentType>(values, std::move(definition), plugin.getComponentTypes(), lua::Runtime::getMainThread(L), std::move(batch), std::move(script));
     lua::Owners::pushConnection(L, listener, plugin.addComponentType(std::move(type), listener.lifetime));
     return 1;
 }
@@ -148,7 +154,7 @@ ScriptedComponentType::Definition ComponentBinding::readType(lua_State* L, int i
     return definition;
 }
 
-void ComponentBinding::setPhases(ScriptedComponentType::Definition& definition, bool batched, const ComponentScript* script) {
+void ComponentBinding::setPhases(ScriptedComponentType::Definition& definition, bool batched, const ComponentScript& script) {
     if (!batched && !definition.batchPhases.empty()) {
         throw std::invalid_argument("The \"phases\" of the component type \"" + definition.name + "\" call its function \"run\", which it lacks. A hook runs in the phase that it is named after.");
     }
@@ -158,11 +164,9 @@ void ComponentBinding::setPhases(ScriptedComponentType::Definition& definition, 
     }
 
     definition.phases = definition.batchPhases;
-    if (script != nullptr) {
-        for (const haylen::nodes::Phase phase : script->getPhases()) {
-            if (std::ranges::find(definition.phases, phase) == definition.phases.end()) {
-                definition.phases.push_back(phase);
-            }
+    for (const haylen::nodes::Phase phase : script.getPhases()) {
+        if (std::ranges::find(definition.phases, phase) == definition.phases.end()) {
+            definition.phases.push_back(phase);
         }
     }
 }

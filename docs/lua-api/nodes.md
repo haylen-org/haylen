@@ -347,7 +347,11 @@ Adds a component type of Lua that the table `type` describes and returns a [`Con
 
 A type works in one of two ways, or in both. Its [hooks](#hooks-of-a-type), such as `start`, `update` and `stop`, run for each component with a `self` of its own, which is the simple way to write what one thing does. Its function `run` is called once for each phase it names with the list of the nodes of its components that are on, the seconds of the phase and the name of the phase, which is the fast way to move thousands. Both run after the types added before it ran the phase in every tree, and `run` before the hooks.
 
-The type leaves when its connection disconnects or its owner ends, which takes its components off every node. The table `options` takes `owner`, which is the [default owner](events.md#owners) when it is left out, so a module that reloads adds its type again. A type added again under the name of an earlier one takes properties of the same names and kinds, each with the same `range`, `options`, `unit`, `group`, `hint` and `asset`, with any defaults, since the type registry keeps the type of its values for the whole run of the app.
+The type leaves when its connection disconnects or its owner ends, which takes its components off every node. The table `options` takes `owner`, which is the [default owner](events.md#owners) when it is left out, so a module that reloads adds its type again.
+
+In development, the components stay while the module that adds their type reloads. When its new code adds a type of the same name, each component keeps its place, its values and its `self`, whose methods and hooks are the new ones from the next phase on. The hook `start` does not run again, unless it failed before, and `stop` does not run. When the new code adds no type of that name, or one without a dimension that the type had, the components leave with their `stop`. When it changes the properties, the app restarts.
+
+A type added again under the name of an earlier one takes properties of the same names and kinds, each with the same `range`, `options`, `unit`, `group`, `hint` and `asset`, with any defaults, since the type registry keeps the type of its values for the whole run of the app.
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |

@@ -130,15 +130,18 @@ bool PropertySlots::isSame(const TypeDescriptor::Property& held, const Property&
     return sameValues && held.getUnit() == options.unit && held.getGroup() == options.group && held.getHint() == options.hint;
 }
 
+bool PropertySlots::areSame(const TypeDescriptor& known, std::span<const Property> properties) {
+    return std::ranges::equal(known.getProperties(), properties, &isSame);
+}
+
+bool PropertySlots::changes(const haylen::core::TypeRegistry& registry, std::string_view name, std::span<const Property> properties) {
+    const TypeDescriptor* known = registry.find(name);
+    return known != nullptr && known->getOrigin() == TypeDescriptor::Origin::Script && !areSame(*known, properties);
+}
+
 const TypeDescriptor& PropertySlots::describe(haylen::core::TypeRegistry& registry, std::string name, std::span<const Property> properties, const Owner& owner) {
     if (const TypeDescriptor* known = registry.find(name)) {
-        const std::span<const TypeDescriptor::Property> held = known->getProperties();
-        bool same = known->getOrigin() == TypeDescriptor::Origin::Script && held.size() == properties.size();
-        for (std::size_t index = 0; same && index < held.size(); ++index) {
-            same = isSame(held[index], properties[index]);
-        }
-
-        if (!same) {
+        if (known->getOrigin() != TypeDescriptor::Origin::Script || !areSame(*known, properties)) {
             throw std::invalid_argument(std::format("The {} \"{}\" holds other properties than the type of the name that the app added before, or its name belongs to a type of the engine. Restart the app to change the properties of a {}.", owner.noun, owner.name, owner.noun));
         }
 
