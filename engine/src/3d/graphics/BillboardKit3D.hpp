@@ -13,6 +13,7 @@
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/graphics/VectorImage.hpp"
 #include "haylen/math/Rect2D.hpp"
+#include "haylen/platform/TextCurve.hpp"
 
 namespace haylen::graphics {
 class Device;
@@ -41,6 +42,18 @@ class BillboardKit3D final {
     void stop() noexcept;
     [[nodiscard]] bool isRunning() const noexcept {
         return device != nullptr;
+    }
+
+    // How the person asked the system for text to read, which the texts that follow it draw by: how large it draws text of each size and whether it asked for more contrast. The revision counts the changes, so a text tells when it builds its letters again.
+    void setReading(const platform::TextCurve& curve, bool contrast) noexcept;
+    [[nodiscard]] const platform::TextCurve& getTextCurve() const noexcept {
+        return textCurve;
+    }
+    [[nodiscard]] bool isHighContrast() const noexcept {
+        return highContrast;
+    }
+    [[nodiscard]] std::uint64_t getReadingRevision() const noexcept {
+        return readingRevision;
     }
 
     // A quad over the rectangle of the plane of `x` and `y`, whose texture coordinates run from 0 at its top left to 1.
@@ -94,6 +107,9 @@ class BillboardKit3D final {
     std::vector<SpriteEntry> sprites;
     std::vector<TextEntry> texts;
     std::vector<Picture> pictures;
+    platform::TextCurve textCurve;
+    bool highContrast = false;
+    std::uint64_t readingRevision = 0;
 };
 
 } // namespace haylen::graphics3d

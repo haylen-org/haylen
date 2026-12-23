@@ -26,6 +26,8 @@
 #include "haylen/3d/graphics/Antialiasing3D.hpp"
 #include "haylen/3d/graphics/Bloom3D.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
+#include "haylen/3d/graphics/ColorVision3D.hpp"
+#include "haylen/3d/graphics/FlashReduction3D.hpp"
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/3d/graphics/ImageLayout3D.hpp"
 #include "haylen/3d/graphics/Lens3D.hpp"
@@ -48,6 +50,7 @@
 #include "haylen/core/Log.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/debug/Counters.hpp"
+#include "haylen/graphics/ColorVision.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/Image.hpp"
@@ -3264,6 +3267,32 @@ TEST_F(Renderer3DTest, DrawsTheCameraEffectsAndSkipsTheBlursThatMoveUnderReduced
     EXPECT_EQ(passesWith({{"motionBlur"}}), motion);
     EXPECT_EQ(passesWith({{"radialBlur"}}), plain);
     EXPECT_EQ(passesWith({{"lens"}}), plain + 1U);
+}
+
+// The flash reduction measures the view, limits its cells and dims its pixels in three passes, only while the person asked the system for less motion or its options ask for it always, and settles once a view that holds still showed its light. The color vision takes one pass, and none for normal vision.
+TEST_F(Renderer3DTest, ReducesFlashesUnderReducedMotionAndShowsTheColorVision) {
+    static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
+    renderWorldEachFrame();
+    // clang-format off
+    const auto passesWith = [this](std::vector<Camera3D::PostEffect> effects) {
+        camera.post.effects = std::move(effects);
+        fixture.frames(1);
+        return getGpu().getLastFrame().passes.size();
+    };
+    // clang-format on
+
+    const PostSettings3D always = PostSettings3D::of(FlashReduction3D::Options{.always = true});
+    const PostSettings3D corrected = PostSettings3D::of(ColorVision3D::Options{.vision = graphics::ColorVision::Kind::Deuteranopia, .correct = true});
+    const std::size_t plain = passesWith({{"colorVision"}});
+    EXPECT_EQ(passesWith({{"flashReduction"}}), plain);
+    EXPECT_EQ(passesWith({{.name = "flashReduction", .settings = always}}), plain + 3U);
+    EXPECT_EQ(passesWith({{.name = "colorVision", .settings = corrected}}), plain + 1U);
+
+    fixture.device().setAccessibilitySettings({.reducedMotion = true});
+    EXPECT_EQ(passesWith({{"flashReduction"}}), plain + 3U);
+
+    EXPECT_THROW(FlashReduction3D::Options{.maxRise = 0.0F}.check(), std::invalid_argument);
+    EXPECT_THROW(FlashReduction3D::Options{.maxRise = std::numeric_limits<float>::infinity()}.check(), std::invalid_argument);
 }
 
 // A batched instance draws every copy in one draw call, and one whose batch is empty draws nothing.

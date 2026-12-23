@@ -1029,6 +1029,7 @@ The accessibility settings of the system and what follows them, the elements tha
 | `ACC-002` | Screen reader elements | The elements a screen reader reads of a form, with their roles, labels, values and states, the actions it performs and announcements. |  |
 | `ACC-003` | Color vision | Colors that tell things apart, as protanopia, deuteranopia and tritanopia see them, and corrected for each. |  |
 | `ACC-004` | Live elements and text | A field whose characters, words and lines a screen reader moves through, selects and replaces, a status that tells its changes politely and an alert that tells them at once. |  |
+| `ACC-005` | Comfort in a 3D world | A lighthouse in a storm whose lightning the flash reduction dims, a wave that shakes the camera unless it holds still, harbor lamps as a deficiency of color vision sees them or corrected for it, and a name in the world that follows the text size and the contrast of the system. |  |
 
 #### Orientation (ORI)
 

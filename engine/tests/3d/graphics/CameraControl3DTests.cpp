@@ -141,7 +141,7 @@ TEST_F(CameraControl3DTest, FlyKeepsItsPlaceUnderAShake) {
     float farthest = 0.0F;
     for (int frame = 0; frame < 240; ++frame) {
         fly.update(camera, {}, kFrame);
-        shake.apply(camera, kFrame);
+        shake.apply(camera, kFrame, false);
         farthest = std::max(farthest, (camera.position - fly.getPosition()).getLength());
     }
 
@@ -297,14 +297,27 @@ TEST_F(CameraControl3DTest, ShakeFadesItsTraumaAndThenLeavesTheCameraStill) {
     EXPECT_FLOAT_EQ(shake.getTrauma(), 1.0F);
 
     Camera3D camera = facingOrigin();
-    shake.apply(camera, 0.25F);
+    shake.apply(camera, 0.25F, false);
     EXPECT_NEAR(shake.getTrauma(), 0.5F, 1e-5F);
 
-    shake.apply(camera, 1.0F);
+    shake.apply(camera, 1.0F, false);
     Camera3D still = facingOrigin();
-    shake.apply(still, kFrame);
+    shake.apply(still, kFrame, false);
     EXPECT_FLOAT_EQ(shake.getTrauma(), 0.0F);
     EXPECT_EQ(still.position, facingOrigin().position);
+}
+
+TEST_F(CameraControl3DTest, ShakeHoldsTheCameraStillUnderReducedMotionWhileItsTraumaFades) {
+    CameraShake3D shake{CameraShake3D::Options{.decay = 1.0F}};
+    shake.addTrauma(1.0F);
+    Camera3D camera = facingOrigin();
+    shake.apply(camera, 0.25F, true);
+    EXPECT_EQ(camera.position, facingOrigin().position);
+    EXPECT_EQ(camera.rotation, facingOrigin().rotation);
+    EXPECT_NEAR(shake.getTrauma(), 0.75F, 1e-5F);
+
+    shake.apply(camera, kFrame, false);
+    EXPECT_NE(camera.rotation, facingOrigin().rotation);
 }
 
 // Every control eases its camera toward its goal and lands on the goal, so a camera that nothing moves any longer stays the same in every frame, whatever the times of the frames.

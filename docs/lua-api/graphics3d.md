@@ -116,6 +116,8 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics3d.newDepthOfField(options)`](#graphics3dnewdepthoffieldoptions) | A new depth of field | [DepthOfField3D](#depthoffield3d) |
 | [`graphics3d.newMotionBlur(options)`](#graphics3dnewmotionbluroptions) | A new motion blur | [MotionBlur3D](#motionblur3d) |
 | [`graphics3d.newRadialBlur(options)`](#graphics3dnewradialbluroptions) | A new radial blur | [RadialBlur3D](#radialblur3d) |
+| [`graphics3d.newColorVision(options)`](#graphics3dnewcolorvisionoptions) | A new color vision | [ColorVision3D](#colorvision3d) |
+| [`graphics3d.newFlashReduction(options)`](#graphics3dnewflashreductionoptions) | A new flash reduction | [FlashReduction3D](#flashreduction3d) |
 | [`graphics3d.newPostMaterial(shader, options)`](#graphics3dnewpostmaterialshader-options) | A new post material | [PostMaterial3D](#postmaterial3d) |
 
 ### Mirrors, refractors and portals
@@ -672,6 +674,8 @@ The properties of the `text3d` component, which `node:addComponent('text3d', opt
 | `layers` | integer | every layer | The layers whose cameras see it. |
 | `castsShadows` | boolean | `false` | Whether it casts shadows. |
 | `visible` | boolean | `true` | Whether it shows while its node is on. |
+| `followsTextScale` | boolean | `true` | Whether a text with `screenSize` grows with the text size of the system. |
+| `followsContrast` | boolean | `true` | Whether its letters take an outline of black or white that stands out from their color while the system asks for more contrast. |
 
 ### The panel component
 
@@ -1353,11 +1357,11 @@ camera.antialiasing = 'steady'
 
 ### Effects of the lens
 
-An effect of the lens runs on the light of a view after its antialiasing and after its automatic exposure measured it, and an effect of the scene, the light shafts, before its antialiasing, each in the order that the `effects` of the [`post`](#the-post-chain) of its camera name it, with the settings that the camera gives it there or its own options, as the [post-processing guide](../3d/post-processing.md#effects-of-the-lens) explains. The [post materials](#postmaterial3d) of the app run at the stage that each names, those of the display and the output after the tone mapping. The renderer offers `'bloom'`, `'lensFlares'`, `'lightShafts'`, `'depthOfField'`, `'motionBlur'`, `'radialBlur'` and `'lens'` with their default options. Every effect of the lens has the method `effect:support()`, which returns how it runs on this device as `effect:support()` of the effects of the screen does.
+An effect of the lens runs on the light of a view after its antialiasing and after its automatic exposure measured it, and an effect of the scene, the light shafts, before its antialiasing, each in the order that the `effects` of the [`post`](#the-post-chain) of its camera name it, with the settings that the camera gives it there or its own options, as the [post-processing guide](../3d/post-processing.md#effects-of-the-lens) explains. The [post materials](#postmaterial3d) of the app run at the stage that each names, those of the display and the output after the tone mapping. The renderer offers `'bloom'`, `'lensFlares'`, `'lightShafts'`, `'depthOfField'`, `'motionBlur'`, `'radialBlur'`, `'lens'`, `'flashReduction'` and `'colorVision'` with their default options, the last two at the stage of the display. Every effect of the lens has the method `effect:support()`, which returns how it runs on this device as `effect:support()` of the effects of the screen does.
 
 #### graphics3d.addPostEffect(name, effect, options)
 
-Offers the effect, a `Bloom3D`, a `LensFlares3D`, a `LightShafts3D`, a `Lens3D`, a `DepthOfField3D`, a `MotionBlur3D`, a `RadialBlur3D`, a `PostMaterial3D` or an effect of a plugin, to the cameras of 3D views under the name and returns the `Connection` that removes it. Another value raises an argument error that names an effect of the lens of 3D views. The effect leaves with its owner, and without one it takes the default owner of the code that adds it.
+Offers the effect, a `Bloom3D`, a `LensFlares3D`, a `LightShafts3D`, a `Lens3D`, a `DepthOfField3D`, a `MotionBlur3D`, a `RadialBlur3D`, a `ColorVision3D`, a `FlashReduction3D`, a `PostMaterial3D` or an effect of a plugin, to the cameras of 3D views under the name and returns the `Connection` that removes it. Another value raises an argument error that names an effect of the lens of 3D views. The effect leaves with its owner, and without one it takes the default owner of the code that adds it.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -1459,7 +1463,7 @@ The table of the `post` of a camera has these keys:
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `effects` | table | `{}` | The names of the effects of the lens that the view runs on its light, the effects of the scene before its antialiasing, those of the lens after it and those of the display and the output after its tone mapping, each in order, such as the built-in `'bloom'`, `'lensFlares'`, `'lightShafts'`, `'depthOfField'`, `'motionBlur'`, `'radialBlur'` and `'lens'`, as the [post-processing guide](../3d/post-processing.md#effects-of-the-lens) explains. A name that no effect of the lens holds raises `No effect of the lens of 3D views has the name "<name>". Add the effect with "addPostEffect" before a camera names it.` when the camera draws. |
+| `effects` | table | `{}` | The names of the effects of the lens that the view runs on its light, the effects of the scene before its antialiasing, those of the lens after it and those of the display and the output after its tone mapping, each in order, such as the built-in `'bloom'`, `'lensFlares'`, `'lightShafts'`, `'depthOfField'`, `'motionBlur'`, `'radialBlur'`, `'lens'`, `'flashReduction'` and `'colorVision'`, as the [post-processing guide](../3d/post-processing.md#effects-of-the-lens) explains. A name that no effect of the lens holds raises `No effect of the lens of 3D views has the name "<name>". Add the effect with "addPostEffect" before a camera names it.` when the camera draws. |
 | `toneMapping` | string | `'agx'` | The name of the tone mapping that takes the light of the view to the colors of the screen: `'agx'`, `'aces'`, `'reinhard'`, `'cineon'`, `'neutral'` or `'none'`, which keeps exact colors and clips the light at 1 unless the view writes `linear` colors, as the [post-processing guide](../3d/post-processing.md#tone-mapping) explains, or one that [`graphics3d.addToneMapping`](#graphics3daddtonemappingname-shader-options) added. |
 | `toneSettings` | `Vec4` | `(0, 0, 0, 0)` | Four numbers that the tone mapping of the view reads as `tone_settings`, such as the settings of a tone mapping of the app. |
 | `agxLook` | string | `'base'` | The look of `'agx'`: `'base'`, `'punchy'` with more contrast and saturation, or `'golden'` with warm highlights and calmer colors. |
@@ -1953,9 +1957,9 @@ Adds the `amount` to the trauma, which stays from 0 to 1. An amount that is not 
 shake:addTrauma(0.4)
 ```
 
-### shake:apply(camera, dt)
+### shake:apply(camera, dt, options)
 
-Moves the time of the shake on by `dt` seconds, fades the trauma and turns and moves the `Camera3D` by its shake. Call it once a frame after the control placed the camera, so the shake never adds up.
+Moves the time of the shake on by `dt` seconds, fades the trauma and turns and moves the `Camera3D` by its shake. Call it once a frame after the control placed the camera, so the shake never adds up. The option `reducedMotion` fades the trauma and leaves the camera where it is, and takes the setting of the system when it is missing.
 
 ```lua
 orbit:update(dt)
@@ -3499,6 +3503,8 @@ Text in the world, which [`world:addText`](#worldaddtextoptions) adds to a rende
 | `layers` | integer | every layer | The layers whose cameras see it. |
 | `castsShadows` | boolean | `false` | Whether it casts shadows. |
 | `visible` | boolean | `true` | Whether it shows. |
+| `followsTextScale` | boolean | `true` | Whether a text with `screenSize` grows with the text size of the system. |
+| `followsContrast` | boolean | `true` | Whether its letters take an outline of black or white that stands out from their color while the system asks for more contrast. |
 | `worldSize` | `Vec2` | | The width and the height of the block of the text in meters before its transform, or in points of the screen with `screenSize`. |
 | `valid` | boolean | | Whether it is still in its world. |
 
@@ -4610,6 +4616,50 @@ camera.post = {effects = {'boost'}}
 
 -- In the update of the scene, the blur grows with the speed of the car.
 boost.strength = math.min(car.speed * 0.004, 0.2)
+```
+
+## ColorVision3D
+
+The color vision of 3D views, which shows a view as a person with a deficiency of color vision sees it, or corrects for the deficiency, as the [accessibility guide](../3d/accessibility.md#color-vision) explains. It changes the colors of the display after the tone mapping. Its properties read and write:
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `vision` | string | `'normal'` | The deficiency: `'normal'`, which leaves the view as it is, `'protanopia'`, `'deuteranopia'` or `'tritanopia'`. |
+| `correct` | boolean | `false` | Whether the view shifts the differences that such an eye cannot see into colors it can, in place of showing what it sees. |
+
+### graphics3d.newColorVision(options)
+
+Returns a new `ColorVision3D`, whose options are its properties. An unknown option raises `Unknown option "<key>".`
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local vision = graphics3d.newColorVision({vision = 'deuteranopia', correct = true})
+graphics3d.addPostEffect('vision', vision, {owner = self})
+camera.post = {effects = {'vision'}}
+```
+
+## FlashReduction3D
+
+The flash reduction of 3D views, which dims light that comes up too fast over a large part of the view, such as lightning or a strobe, as the [accessibility guide](../3d/accessibility.md#flashes) explains. Views show their light as it is while the system does not ask for reduced motion, unless `always` is on. Its properties read and write:
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `maxRise` | number | `0.3` | How much brighter a part of the view may become in a second, as a share of the white of the display. |
+| `always` | boolean | `false` | Whether it works while the system does not ask for reduced motion too. |
+
+A `maxRise` that is not a finite number above 0 raises `The most that a flash reduction lets a part of the view brighten in a second must be a finite number above 0.` A device that draws into no images of half floats answers `'unsupported'` from `effect:support()`, and its views show their flashes.
+
+### graphics3d.newFlashReduction(options)
+
+Returns a new `FlashReduction3D`, whose options are its properties. An unknown option raises `Unknown option "<key>".`
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local calm = graphics3d.newFlashReduction({always = true})
+graphics3d.addPostEffect('calm', calm, {owner = self})
+camera.post = {effects = {'bloom', 'calm'}}
 ```
 
 ## PostMaterial3D

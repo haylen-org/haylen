@@ -29,8 +29,8 @@ class CameraShake3D final {
     }
     void setTrauma(float value);
 
-    // Moves the time of the shake on, fades the trauma and turns and moves the camera by its shake.
-    void apply(Camera3D& camera, float deltaTime);
+    // Moves the time of the shake on, fades the trauma and turns and moves the camera by its shake. The camera holds still with `reducedMotion`, which an app passes while the person asked the system for less motion, and the trauma still fades.
+    void apply(Camera3D& camera, float deltaTime, bool reducedMotion);
 
   private:
     Options options;

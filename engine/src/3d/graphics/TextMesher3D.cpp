@@ -22,6 +22,7 @@ void TextMesher3D::begin(const text::Layout& layout, const Placement& value) {
     data.submeshes.clear();
     batches.clear();
     placement = value;
+    multiplier = value.tint.getLinear();
     origin = layout.size * value.anchor;
     if (value.path != nullptr) {
         pathBaseline = layout.lines.empty() ? 0.0F : layout.lines.front().baseline;
@@ -91,7 +92,7 @@ void TextMesher3D::addVertex(math::Vec3 position, math::Vec3 normal, const Corne
     data.normals.push_back(normal);
     data.uv0.push_back(corner.uv);
     data.uv1.push_back(region);
-    data.colors.push_back(corner.color);
+    data.colors.push_back(corner.color * multiplier);
 }
 
 // The corners run counter-clockwise as the reader sees them, and the polygon is convex, so a fan of its first corner covers it.
@@ -233,6 +234,19 @@ TextMesher3D::Ramp TextMesher3D::makeRamp(const text::Layout& layout, const text
     return {.gradient = &gradient, .line = gradient.getLine(layout.getLineBox(glyph))};
 }
 
+TextMesher3D::Edge TextMesher3D::getEdge(const text::Layout::Look& look, const Edge& styled, math::Color fill, const std::optional<text::Gradient>& gradient) const noexcept {
+    const float least = placement.contrastOutline * look.size;
+    if (least <= 0.0F) {
+        return styled;
+    }
+
+    // The color in the middle of a gradient stands for the letters that it fills.
+    const math::Color drawn = gradient ? fill * gradient->getColor(0.5F) : fill;
+    const math::Color shown = drawn * placement.tint.withAlpha(1.0F);
+    const bool readable = styled.width > 0.0F && styled.color.a >= 1.0F && math::Color::contrast(styled.color, shown) >= kLeastContrast;
+    return {.width = std::max(styled.width, least), .color = readable ? styled.color : shown.getContrastingColor(), .picked = !readable};
+}
+
 // A synthetic bold bitmap glyph draws a second copy a native pixel to the right, and only the glyphs of a distance field have outlines, soft edges and weights.
 void TextMesher3D::addTextGlyph(const text::Layout::Glyph& glyph, const text::Layout::Look& look, float outline, float softness, math::Vec2 offset, math::Color color, const std::optional<Ramp>& ramp, bool silhouette) {
     const graphics::Texture& page = look.font->getPage(glyph.page);
@@ -251,6 +265,16 @@ void TextMesher3D::addTextGlyph(const text::Layout::Glyph& glyph, const text::La
     addGlyph(glyph, look, offset, color, ramp);
 }
 
+void TextMesher3D::addEdge(const text::Layout::Glyph& glyph, const text::Layout::Look& look, const Edge& edge) {
+    const math::Color kept = multiplier;
+    if (edge.picked) {
+        multiplier = math::Color::white().withAlpha(kept.a);
+    }
+
+    addTextGlyph(glyph, look, edge.width, 0.0F, {}, edge.color);
+    multiplier = kept;
+}
+
 // A color glyph shows the picture of its colors with the alpha of the text, and its silhouette in the color of a shadow.
 void TextMesher3D::addColorGlyph(const text::Layout::Glyph& glyph, const text::Layout::Look& look, math::Vec2 offset, math::Color color, bool silhouette) {
     useLook({.texture = images(glyph.image), .image = true, .silhouette = silhouette});
@@ -263,7 +287,7 @@ void TextMesher3D::buildText(const text::Layout& layout, const text::Style& styl
         addPlainGlyphs(layout, style, colors, Layer::Shadow);
     }
 
-    if (style.outlineWidth > 0.0F) {
+    if (style.outlineWidth > 0.0F || value.contrastOutline > 0.0F) {
         addPlainGlyphs(layout, style, colors, Layer::Outline);
     }
 
@@ -286,13 +310,15 @@ void TextMesher3D::addPlainGlyphs(const text::Layout& layout, const text::Style&
             if (colored) {
                 addColorGlyph(glyph, look, style.shadowOffset, style.shadowColor, true);
             } else {
-                addTextGlyph(glyph, look, style.outlineWidth, style.shadowBlur, style.shadowOffset, style.shadowColor, std::nullopt, true);
+                const Edge edge = getEdge(look, {.width = style.outlineWidth, .color = style.outlineColor}, color, style.gradient);
+                addTextGlyph(glyph, look, edge.width, style.shadowBlur, style.shadowOffset, style.shadowColor, std::nullopt, true);
             }
 
             break;
         case Layer::Outline:
             if (!colored && look.font->isDistanceField()) {
-                addTextGlyph(glyph, look, style.outlineWidth, 0.0F, {}, style.outlineColor);
+                const Edge edge = getEdge(look, {.width = style.outlineWidth, .color = style.outlineColor}, color, style.gradient);
+                addEdge(glyph, look, edge);
             }
 
             break;
@@ -416,8 +442,13 @@ void TextMesher3D::addImages(const text::Layout& layout) {
 void TextMesher3D::addOutlines(const text::Layout& layout) {
     for (const text::Layout::Glyph& glyph : layout.glyphs) {
         const text::Layout::Look& look = layout.looks[glyph.look];
-        if (isOnPath(getMiddle(glyph)) && look.font->isDistanceField() && !glyph.image.isValid() && look.outlineWidth > 0.0F) {
-            addTextGlyph(glyph, look, look.outlineWidth, 0.0F, {}, look.outlineColor.withAlpha(look.outlineColor.a * getAlpha(glyph)));
+        if (!isOnPath(getMiddle(glyph)) || !look.font->isDistanceField() || glyph.image.isValid()) {
+            continue;
+        }
+
+        const Edge edge = getEdge(look, {.width = look.outlineWidth, .color = look.outlineColor}, glyph.color.withAlpha(1.0F), look.gradient);
+        if (edge.width > 0.0F) {
+            addEdge(glyph, look, {.width = edge.width, .color = edge.color.withAlpha(edge.color.a * getAlpha(glyph)), .picked = edge.picked});
         }
     }
 }

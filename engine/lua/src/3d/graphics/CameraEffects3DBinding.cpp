@@ -179,15 +179,75 @@ int CameraEffects3DBinding::createRadialBlur(lua_State* L) {
     return 1;
 }
 
+haylen::graphics3d::ColorVision3D::Options CameraEffects3DBinding::readColorVisionOptions(lua_State* L, int index) {
+    haylen::graphics3d::ColorVision3D::Options options;
+    if (lua_isnoneornil(L, index)) {
+        return options;
+    }
+
+    luaL_checktype(L, index, LUA_TTABLE);
+    const lua::Options fields(L, index, {kColorVisionFields});
+    fields.read("vision", options.vision);
+    fields.read("correct", options.correct);
+    return options;
+}
+
+void CameraEffects3DBinding::pushColorVisionOptions(lua_State* L, const haylen::graphics3d::ColorVision3D::Options& options) {
+    lua_createtable(L, 0, static_cast<int>(kColorVisionFields.size()));
+    lua::Stack::push(L, options.vision);
+    lua_setfield(L, -2, "vision");
+    lua::Stack::push(L, options.correct);
+    lua_setfield(L, -2, "correct");
+}
+
+int CameraEffects3DBinding::createColorVision(lua_State* L) {
+    const haylen::graphics3d::ColorVision3D::Options options = readColorVisionOptions(L, 1);
+    haylen::core::Engine& engine = lua::Runtime::getEngine(L);
+    lua::Userdata::emplace<haylen::graphics3d::ColorVision3D>(L, std::make_shared<haylen::graphics3d::ColorVision3D>(engine.getGraphics(), options));
+    return 1;
+}
+
+haylen::graphics3d::FlashReduction3D::Options CameraEffects3DBinding::readFlashReductionOptions(lua_State* L, int index) {
+    haylen::graphics3d::FlashReduction3D::Options options;
+    if (lua_isnoneornil(L, index)) {
+        return options;
+    }
+
+    luaL_checktype(L, index, LUA_TTABLE);
+    const lua::Options fields(L, index, {kFlashReductionFields});
+    fields.read("maxRise", options.maxRise);
+    fields.read("always", options.always);
+    return options;
+}
+
+void CameraEffects3DBinding::pushFlashReductionOptions(lua_State* L, const haylen::graphics3d::FlashReduction3D::Options& options) {
+    lua_createtable(L, 0, static_cast<int>(kFlashReductionFields.size()));
+    lua::Stack::push(L, options.maxRise);
+    lua_setfield(L, -2, "maxRise");
+    lua::Stack::push(L, options.always);
+    lua_setfield(L, -2, "always");
+}
+
+int CameraEffects3DBinding::createFlashReduction(lua_State* L) {
+    const haylen::graphics3d::FlashReduction3D::Options options = readFlashReductionOptions(L, 1);
+    haylen::core::Engine& engine = lua::Runtime::getEngine(L);
+    lua::Userdata::emplace<haylen::graphics3d::FlashReduction3D>(L, std::make_shared<haylen::graphics3d::FlashReduction3D>(engine.getGraphics(), options));
+    return 1;
+}
+
 void CameraEffects3DBinding::install(lua_State* L) {
     lua::PostEffects3D::add<haylen::graphics3d::Lens3D, haylen::graphics3d::Lens3D::Options, &readLensOptions, &pushLensOptions>(L);
     lua::PostEffects3D::add<haylen::graphics3d::DepthOfField3D, haylen::graphics3d::DepthOfField3D::Options, &readDepthOfFieldOptions, &pushDepthOfFieldOptions>(L);
     lua::PostEffects3D::add<haylen::graphics3d::MotionBlur3D, haylen::graphics3d::MotionBlur3D::Options, &readMotionBlurOptions, &pushMotionBlurOptions>(L);
     lua::PostEffects3D::add<haylen::graphics3d::RadialBlur3D, haylen::graphics3d::RadialBlur3D::Options, &readRadialBlurOptions, &pushRadialBlurOptions>(L);
+    lua::PostEffects3D::add<haylen::graphics3d::ColorVision3D, haylen::graphics3d::ColorVision3D::Options, &readColorVisionOptions, &pushColorVisionOptions>(L);
+    lua::PostEffects3D::add<haylen::graphics3d::FlashReduction3D, haylen::graphics3d::FlashReduction3D::Options, &readFlashReductionOptions, &pushFlashReductionOptions>(L);
     lua::ClassBuilder<haylen::graphics3d::Lens3D>(L).property("chromaticAberration", &lua::Binding::native<&ViewEffect3DBinding::getOption<haylen::graphics3d::Lens3D, &haylen::graphics3d::Lens3D::Options::chromaticAberration>>, &lua::Binding::native<&ViewEffect3DBinding::setOption<haylen::graphics3d::Lens3D, &haylen::graphics3d::Lens3D::Options::chromaticAberration>>).property("distortion", &lua::Binding::native<&ViewEffect3DBinding::getOption<haylen::graphics3d::Lens3D, &haylen::graphics3d::Lens3D::Options::distortion>>, &lua::Binding::native<&ViewEffect3DBinding::setOption<haylen::graphics3d::Lens3D, &haylen::graphics3d::Lens3D::Options::distortion>>).property("sharpen", &lua::Binding::native<&ViewEffect3DBinding::getOption<haylen::graphics3d::Lens3D, &haylen::graphics3d::Lens3D::Options::sharpen>>, &lua::Binding::native<&ViewEffect3DBinding::setOption<haylen::graphics3d::Lens3D, &haylen::graphics3d::Lens3D::Options::sharpen>>).property("vignette", &lua::Binding::native<&ViewEffect3DBinding::getOption<haylen::graphics3d::Lens3D, &haylen::graphics3d::Lens3D::Options::vignette>>, &lua::Binding::native<&ViewEffect3DBinding::setOption<haylen::graphics3d::Lens3D, &haylen::graphics3d::Lens3D::Options::vignette>>).property("vignetteSmoothness", &lua::Binding::native<&ViewEffect3DBinding::getOption<haylen::graphics3d::Lens3D, &haylen::graphics3d::Lens3D::Options::vignetteSmoothness>>, &lua::Binding::native<&ViewEffect3DBinding::setOption<haylen::graphics3d::Lens3D, &haylen::graphics3d::Lens3D::Options::vignetteSmoothness>>).property("vignetteRoundness", &lua::Binding::native<&ViewEffect3DBinding::getOption<haylen::graphics3d::Lens3D, &haylen::graphics3d::Lens3D::Options::vignetteRoundness>>, &lua::Binding::native<&ViewEffect3DBinding::setOption<haylen::graphics3d::Lens3D, &haylen::graphics3d::Lens3D::Options::vignetteRoundness>>).property("grain", &lua::Binding::native<&ViewEffect3DBinding::getOption<haylen::graphics3d::Lens3D, &haylen::graphics3d::Lens3D::Options::grain>>, &lua::Binding::native<&ViewEffect3DBinding::setOption<haylen::graphics3d::Lens3D, &haylen::graphics3d::Lens3D::Options::grain>>).property("grainSize", &lua::Binding::native<&ViewEffect3DBinding::getOption<haylen::graphics3d::Lens3D, &haylen::graphics3d::Lens3D::Options::grainSize>>, &lua::Binding::native<&ViewEffect3DBinding::setOption<haylen::graphics3d::Lens3D, &haylen::graphics3d::Lens3D::Options::grainSize>>).function("support", &lua::Binding::native<&ViewEffect3DBinding::support<haylen::graphics3d::Lens3D>>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<haylen::graphics3d::Lens3D>>).install();
     lua::ClassBuilder<haylen::graphics3d::DepthOfField3D>(L).property("mode", &lua::Binding::native<&ViewEffect3DBinding::getOption<haylen::graphics3d::DepthOfField3D, &haylen::graphics3d::DepthOfField3D::Options::mode>>, &lua::Binding::native<&ViewEffect3DBinding::setOption<haylen::graphics3d::DepthOfField3D, &haylen::graphics3d::DepthOfField3D::Options::mode>>).property("focusDistance", &lua::Binding::native<&ViewEffect3DBinding::getOption<haylen::graphics3d::DepthOfField3D, &haylen::graphics3d::DepthOfField3D::Options::focusDistance>>, &lua::Binding::native<&ViewEffect3DBinding::setOption<haylen::graphics3d::DepthOfField3D, &haylen::graphics3d::DepthOfField3D::Options::focusDistance>>).property("focusRange", &lua::Binding::native<&ViewEffect3DBinding::getOption<haylen::graphics3d::DepthOfField3D, &haylen::graphics3d::DepthOfField3D::Options::focusRange>>, &lua::Binding::native<&ViewEffect3DBinding::setOption<haylen::graphics3d::DepthOfField3D, &haylen::graphics3d::DepthOfField3D::Options::focusRange>>).property("nearTransition", &lua::Binding::native<&ViewEffect3DBinding::getOption<haylen::graphics3d::DepthOfField3D, &haylen::graphics3d::DepthOfField3D::Options::nearTransition>>, &lua::Binding::native<&ViewEffect3DBinding::setOption<haylen::graphics3d::DepthOfField3D, &haylen::graphics3d::DepthOfField3D::Options::nearTransition>>).property("farTransition", &lua::Binding::native<&ViewEffect3DBinding::getOption<haylen::graphics3d::DepthOfField3D, &haylen::graphics3d::DepthOfField3D::Options::farTransition>>, &lua::Binding::native<&ViewEffect3DBinding::setOption<haylen::graphics3d::DepthOfField3D, &haylen::graphics3d::DepthOfField3D::Options::farTransition>>).property("maxBlur", &lua::Binding::native<&ViewEffect3DBinding::getOption<haylen::graphics3d::DepthOfField3D, &haylen::graphics3d::DepthOfField3D::Options::maxBlur>>, &lua::Binding::native<&ViewEffect3DBinding::setOption<haylen::graphics3d::DepthOfField3D, &haylen::graphics3d::DepthOfField3D::Options::maxBlur>>).property("blades", &lua::Binding::native<&ViewEffect3DBinding::getOption<haylen::graphics3d::DepthOfField3D, &haylen::graphics3d::DepthOfField3D::Options::blades>>, &lua::Binding::native<&ViewEffect3DBinding::setOption<haylen::graphics3d::DepthOfField3D, &haylen::graphics3d::DepthOfField3D::Options::blades>>).property("bandCenter", &lua::Binding::native<&ViewEffect3DBinding::getOption<haylen::graphics3d::DepthOfField3D, &haylen::graphics3d::DepthOfField3D::Options::bandCenter>>, &lua::Binding::native<&ViewEffect3DBinding::setOption<haylen::graphics3d::DepthOfField3D, &haylen::graphics3d::DepthOfField3D::Options::bandCenter>>).property("bandWidth", &lua::Binding::native<&ViewEffect3DBinding::getOption<haylen::graphics3d::DepthOfField3D, &haylen::graphics3d::DepthOfField3D::Options::bandWidth>>, &lua::Binding::native<&ViewEffect3DBinding::setOption<haylen::graphics3d::DepthOfField3D, &haylen::graphics3d::DepthOfField3D::Options::bandWidth>>).property("bandTransition", &lua::Binding::native<&ViewEffect3DBinding::getOption<haylen::graphics3d::DepthOfField3D, &haylen::graphics3d::DepthOfField3D::Options::bandTransition>>, &lua::Binding::native<&ViewEffect3DBinding::setOption<haylen::graphics3d::DepthOfField3D, &haylen::graphics3d::DepthOfField3D::Options::bandTransition>>).function("support", &lua::Binding::native<&ViewEffect3DBinding::support<haylen::graphics3d::DepthOfField3D>>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<haylen::graphics3d::DepthOfField3D>>).install();
     lua::ClassBuilder<haylen::graphics3d::MotionBlur3D>(L).property("intensity", &lua::Binding::native<&ViewEffect3DBinding::getOption<haylen::graphics3d::MotionBlur3D, &haylen::graphics3d::MotionBlur3D::Options::intensity>>, &lua::Binding::native<&ViewEffect3DBinding::setOption<haylen::graphics3d::MotionBlur3D, &haylen::graphics3d::MotionBlur3D::Options::intensity>>).property("maxLength", &lua::Binding::native<&ViewEffect3DBinding::getOption<haylen::graphics3d::MotionBlur3D, &haylen::graphics3d::MotionBlur3D::Options::maxLength>>, &lua::Binding::native<&ViewEffect3DBinding::setOption<haylen::graphics3d::MotionBlur3D, &haylen::graphics3d::MotionBlur3D::Options::maxLength>>).property("samples", &lua::Binding::native<&ViewEffect3DBinding::getOption<haylen::graphics3d::MotionBlur3D, &haylen::graphics3d::MotionBlur3D::Options::samples>>, &lua::Binding::native<&ViewEffect3DBinding::setOption<haylen::graphics3d::MotionBlur3D, &haylen::graphics3d::MotionBlur3D::Options::samples>>).function("support", &lua::Binding::native<&ViewEffect3DBinding::support<haylen::graphics3d::MotionBlur3D>>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<haylen::graphics3d::MotionBlur3D>>).install();
     lua::ClassBuilder<haylen::graphics3d::RadialBlur3D>(L).property("mode", &lua::Binding::native<&ViewEffect3DBinding::getOption<haylen::graphics3d::RadialBlur3D, &haylen::graphics3d::RadialBlur3D::Options::mode>>, &lua::Binding::native<&ViewEffect3DBinding::setOption<haylen::graphics3d::RadialBlur3D, &haylen::graphics3d::RadialBlur3D::Options::mode>>).property("strength", &lua::Binding::native<&ViewEffect3DBinding::getOption<haylen::graphics3d::RadialBlur3D, &haylen::graphics3d::RadialBlur3D::Options::strength>>, &lua::Binding::native<&ViewEffect3DBinding::setOption<haylen::graphics3d::RadialBlur3D, &haylen::graphics3d::RadialBlur3D::Options::strength>>).property("center", &lua::Binding::native<&ViewEffect3DBinding::getOption<haylen::graphics3d::RadialBlur3D, &haylen::graphics3d::RadialBlur3D::Options::center>>, &lua::Binding::native<&ViewEffect3DBinding::setOption<haylen::graphics3d::RadialBlur3D, &haylen::graphics3d::RadialBlur3D::Options::center>>).property("samples", &lua::Binding::native<&ViewEffect3DBinding::getOption<haylen::graphics3d::RadialBlur3D, &haylen::graphics3d::RadialBlur3D::Options::samples>>, &lua::Binding::native<&ViewEffect3DBinding::setOption<haylen::graphics3d::RadialBlur3D, &haylen::graphics3d::RadialBlur3D::Options::samples>>).function("support", &lua::Binding::native<&ViewEffect3DBinding::support<haylen::graphics3d::RadialBlur3D>>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<haylen::graphics3d::RadialBlur3D>>).install();
+    lua::ClassBuilder<haylen::graphics3d::ColorVision3D>(L).property("vision", &lua::Binding::native<&ViewEffect3DBinding::getOption<haylen::graphics3d::ColorVision3D, &haylen::graphics3d::ColorVision3D::Options::vision>>, &lua::Binding::native<&ViewEffect3DBinding::setOption<haylen::graphics3d::ColorVision3D, &haylen::graphics3d::ColorVision3D::Options::vision>>).property("correct", &lua::Binding::native<&ViewEffect3DBinding::getOption<haylen::graphics3d::ColorVision3D, &haylen::graphics3d::ColorVision3D::Options::correct>>, &lua::Binding::native<&ViewEffect3DBinding::setOption<haylen::graphics3d::ColorVision3D, &haylen::graphics3d::ColorVision3D::Options::correct>>).function("support", &lua::Binding::native<&ViewEffect3DBinding::support<haylen::graphics3d::ColorVision3D>>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<haylen::graphics3d::ColorVision3D>>).install();
+    lua::ClassBuilder<haylen::graphics3d::FlashReduction3D>(L).property("maxRise", &lua::Binding::native<&ViewEffect3DBinding::getOption<haylen::graphics3d::FlashReduction3D, &haylen::graphics3d::FlashReduction3D::Options::maxRise>>, &lua::Binding::native<&ViewEffect3DBinding::setOption<haylen::graphics3d::FlashReduction3D, &haylen::graphics3d::FlashReduction3D::Options::maxRise>>).property("always", &lua::Binding::native<&ViewEffect3DBinding::getOption<haylen::graphics3d::FlashReduction3D, &haylen::graphics3d::FlashReduction3D::Options::always>>, &lua::Binding::native<&ViewEffect3DBinding::setOption<haylen::graphics3d::FlashReduction3D, &haylen::graphics3d::FlashReduction3D::Options::always>>).function("support", &lua::Binding::native<&ViewEffect3DBinding::support<haylen::graphics3d::FlashReduction3D>>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<haylen::graphics3d::FlashReduction3D>>).install();
 }
 
 } // namespace haylen::lua::graphics3d

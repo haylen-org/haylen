@@ -87,7 +87,7 @@ class Graphics2DBinding final {
     [[nodiscard]] static haylen::graphics2d::PostProcess readPostProcess(lua_State* L, int post);
 
     // Reads the name of a color vision on top of the stack.
-    [[nodiscard]] static haylen::graphics2d::PostProcess::ColorVision readColorVision(lua_State* L);
+    [[nodiscard]] static haylen::graphics::ColorVision::Kind readColorVision(lua_State* L);
 
     // Kept from draw to draw on the frame thread, so the lists of points, colors, outlines, vertices and sprites that a frame draws allocate nothing once they have grown.
     inline static std::vector<haylen::math::Vec2> pointScratch;

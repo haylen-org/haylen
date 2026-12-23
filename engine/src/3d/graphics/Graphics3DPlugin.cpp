@@ -436,10 +436,12 @@ void Graphics3DPlugin::stop(core::Engine& engine) {
     shaders.reset();
 }
 
-// The exposure adapts in the real time of the frame, so a paused or slowed game still lets an eye adapt, the effects of the lens follow the motion that the person asked the system for, outlines take the density of the window, and the views on the screen map their light to the headroom of the display of the window where the swapchains hold extended range.
+// The exposure adapts in the real time of the frame, so a paused or slowed game still lets an eye adapt, the effects of the lens follow the motion that the person asked the system for and the texts its text size and its contrast, outlines take the density of the window, and the views on the screen map their light to the headroom of the display of the window where the swapchains hold extended range.
 void Graphics3DPlugin::beginFrame(core::Engine& engine, const core::Plugin::StageContext&) {
     renderer.setFrameSeconds(static_cast<float>(engine.getClock().getUnscaledDelta()));
-    renderer.setReducedMotion(engine.getAccessibility().getSettings().reducedMotion);
+    const platform::AccessibilitySettings& accessibility = engine.getAccessibility().getSettings();
+    renderer.setReducedMotion(accessibility.reducedMotion);
+    billboards->setReading(accessibility.textCurve, accessibility.highContrast);
     renderer.setPixelsPerPoint(engine.getWindow().getDpiScale());
     renderer.setScreenHeadroom(extendedRange ? engine.getDisplays().getWindowDisplay().headroom : 1.0F);
 }

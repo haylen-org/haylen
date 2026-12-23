@@ -25,10 +25,12 @@
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Accessibility.hpp"
 #include "haylen/platform/AccessibilityElement.hpp"
+#include "haylen/platform/AccessibilitySettings.hpp"
 #include "haylen/platform/Display.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/Output.hpp"
 #include "haylen/platform/Outputs.hpp"
+#include "haylen/platform/TextCurve.hpp"
 #include "haylen/ui/FocusNavigator.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/InteractionState.hpp"
@@ -321,6 +323,17 @@ TEST_F(SurfaceTest, GivesScreenReadersTheElementsOfASurfaceWhereItShowsOnTheScre
 
     const float nan = std::numeric_limits<float>::quiet_NaN();
     EXPECT_THROW(surface->setScreenCorners(std::array<math::Vec2, 4>{math::Vec2{nan, 0.0F}, math::Vec2{}, math::Vec2{}, math::Vec2{}}), std::invalid_argument);
+}
+
+// The GUIs of a surface, such as those of a panel in a 3D world, draw their text at the text size of the system as the GUIs of the screen do.
+TEST_F(SurfaceTest, FollowsTheTextSizeOfTheSystem) {
+    const std::shared_ptr<Surface> surface = getUi().createSurface({.width = 400, .height = 200});
+    const std::shared_ptr<Gui> gui = mountOn(*surface, R"({"kind": "column", "align": "start", "children": [{"kind": "label", "id": "title", "text": "Panel"}]})");
+    const math::Vec2 size = getBounds(*gui, "title").getSize();
+
+    getFixture().device().setAccessibilitySettings({.textScale = 1.5F, .textCurve = platform::TextCurve::uniform(1.5F)});
+    frames(2);
+    EXPECT_GT(getBounds(*gui, "title").getSize().y, size.y * 1.3F);
 }
 
 // A surface checks its shape before it makes its target.

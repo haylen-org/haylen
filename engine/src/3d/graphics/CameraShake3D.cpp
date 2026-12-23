@@ -31,11 +31,11 @@ void CameraShake3D::setTrauma(float value) {
     trauma = std::clamp(value, 0.0F, 1.0F);
 }
 
-void CameraShake3D::apply(Camera3D& camera, float deltaTime) {
+void CameraShake3D::apply(Camera3D& camera, float deltaTime, bool reducedMotion) {
     time += deltaTime;
     trauma = std::max(0.0F, trauma - options.decay * deltaTime);
     const float shake = trauma * trauma;
-    if (shake <= 0.0F) {
+    if (shake <= 0.0F || reducedMotion) {
         return;
     }
 

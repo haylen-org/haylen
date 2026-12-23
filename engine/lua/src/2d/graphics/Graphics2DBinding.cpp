@@ -165,9 +165,9 @@ haylen::graphics2d::PostProcess Graphics2DBinding::readPostProcess(lua_State* L,
     return process;
 }
 
-haylen::graphics2d::PostProcess::ColorVision Graphics2DBinding::readColorVision(lua_State* L) {
+haylen::graphics::ColorVision::Kind Graphics2DBinding::readColorVision(lua_State* L) {
     const auto name = lua::Stack::read<std::string_view>(L, -1);
-    const std::optional<haylen::graphics2d::PostProcess::ColorVision> found = haylen::core::EnumNames<haylen::graphics2d::PostProcess::ColorVision>::fromName(name);
+    const std::optional<haylen::graphics::ColorVision::Kind> found = haylen::core::EnumNames<haylen::graphics::ColorVision::Kind>::fromName(name);
     if (!found) {
         throw std::runtime_error(std::format("The color vision \"{}\" is unknown. It is \"normal\", \"protanopia\", \"deuteranopia\" or \"tritanopia\".", name));
     }

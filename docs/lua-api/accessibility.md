@@ -281,6 +281,7 @@ The engine follows the settings on its own where it can, and leaves the rest to 
 - The UI scales its text by the text size of the system for each family of its type scale, until the app sets a scale with [`ui.setTextScale`](ui.md#uisettextscalescale). It draws the high contrast theme of its theme with `highContrast`, and draws the surfaces of its theme opaque with `reducedTransparency`, as the [UI guide](../ui/ui.md#accessibility-settings) describes.
 - Tweens and scene transitions that opt in with their option `reducedMotion` shorten or skip their motion while `reducedMotion` is on, as the options of [tweens](tween.md#options) and [transitions](scene.md) describe. The others keep their motion, since only the app knows which motion carries meaning.
 - The post-processing of world canvases shows how players with a deficiency of color vision see the app, or corrects for it, with the options `colorVision` and `correctColorVision` of [`haylen.graphics2d`](graphics2d.md#graphics2dbeginworldcamera-options). An app offers that as a setting of its own.
+- The cameras, the effects, the texts and the GUIs of a 3D world follow the settings as the guide of [accessibility in 3D](../3d/accessibility.md) describes.
 
 ```lua
 local scene = require('haylen.scene')

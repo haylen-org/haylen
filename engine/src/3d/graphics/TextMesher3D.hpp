@@ -48,11 +48,13 @@ class TextMesher3D final {
         friend bool operator==(const Batch&, const Batch&) = default;
     };
 
-    // The units of the mesh in a pixel of the text, the point of the block that lies on the origin as a share of its size, and the path that its first line follows, or null.
+    // The units of the mesh in a pixel of the text, the point of the block that lies on the origin as a share of its size, the path that its first line follows, or null, and the least width of the outline of every letter as a share of its size, black or white against its color, which a person who asked for more contrast reads by, or 0, and the color that multiplies every color of the text besides those outlines, which keep their own.
     struct Placement {
         float pixelSize = 1.0F;
         math::Vec2 anchor{0.5F, 0.5F};
         const TextPath3D* path = nullptr;
+        float contrastOutline = 0.0F;
+        math::Color tint = math::Color::white();
     };
 
     // Gives the texture that shows the whole vector image of a color glyph.
@@ -106,6 +108,13 @@ class TextMesher3D final {
         math::Vec2 offset{};
     };
 
+    // The width in pixels and the color of the outline of a letter, and whether the contrast that the text asks for picked that color, which no tint changes.
+    struct Edge {
+        float width = 0.0F;
+        math::Color color{};
+        bool picked = false;
+    };
+
     // A gradient with its run over the line of a glyph.
     struct Ramp {
         const text::Gradient* gradient = nullptr;
@@ -115,6 +124,9 @@ class TextMesher3D final {
             return line.base + math::Vec2::dot(point, line.slope);
         }
     };
+
+    // The least contrast of an outline with the letter inside it, as the contrast rules of accessibility ask of small text.
+    static constexpr float kLeastContrast = 4.5F;
 
     // The pieces that a gradient splits into besides its stops, since the vertices blend their colors in linear light and the gradient blends them as they are written.
     static constexpr int kGradientPieces = 8;
@@ -147,6 +159,7 @@ class TextMesher3D final {
 
     // Adds the glyph in the look of its font, with an outline and a softness in pixels, drawn once more for the synthetic bold of a bitmap font.
     void addTextGlyph(const text::Layout::Glyph& glyph, const text::Layout::Look& look, float outline, float softness, math::Vec2 offset, math::Color color, const std::optional<Ramp>& ramp = std::nullopt, bool silhouette = false);
+    void addEdge(const text::Layout::Glyph& glyph, const text::Layout::Look& look, const Edge& edge);
     void addColorGlyph(const text::Layout::Glyph& glyph, const text::Layout::Look& look, math::Vec2 offset, math::Color color, bool silhouette);
     void addPlainGlyphs(const text::Layout& layout, const text::Style& style, std::span<const text::ColorRun> colors, Layer layer);
     void addBoxes(const text::Layout& layout, bool underText, math::Color tint);
@@ -157,6 +170,8 @@ class TextMesher3D final {
     void addOutlines(const text::Layout& layout);
     void addFills(const text::Layout& layout);
 
+    // The outline of a letter: the one that its style names, or one that stands out from its color where the text asks for contrast and that one is too thin or too close to it.
+    [[nodiscard]] Edge getEdge(const text::Layout::Look& look, const Edge& styled, math::Color fill, const std::optional<text::Gradient>& gradient) const noexcept;
     [[nodiscard]] static Ramp makeRamp(const text::Layout& layout, const text::Layout::Glyph& glyph, const text::Gradient& gradient) noexcept;
 
     // Cuts the polygon to the side of the line where the position along the ramp lies at or past the limit, or at or before it.
@@ -167,6 +182,7 @@ class TextMesher3D final {
     std::vector<Batch> batches;
     Placement placement;
     math::Vec2 origin{};
+    math::Color multiplier = math::Color::white();
     float pathStart = 0.0F;
     float pathBaseline = 0.0F;
 };

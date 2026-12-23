@@ -343,6 +343,7 @@ set(HAYLEN_TEST_SOURCES
   gpu/RetireQueueTests.cpp
   gpu/SurfaceTurnTests.cpp
   gpu/WindowBuffersTests.cpp
+  graphics/ColorVisionTests.cpp
   graphics/ExternalTextureTests.cpp
   graphics/FrameComposerTests.cpp
   graphics/FrameSourcesTests.cpp

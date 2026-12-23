@@ -135,7 +135,6 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/graphics/PolygonShape2D.cpp
   src/2d/graphics/PolygonShapes2DService.cpp
   src/2d/graphics/PolygonTessellation2D.cpp
-  src/2d/graphics/PostProcess.cpp
   src/2d/graphics/Renderer2D.cpp
   src/2d/graphics/RendererState.cpp
   src/2d/graphics/SceneTransition.cpp
@@ -524,6 +523,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/graphics/CaptureRequest.cpp
   src/graphics/ComputeProgram.cpp
   src/graphics/ColorLut.cpp
+  src/graphics/ColorVision.cpp
   src/graphics/ContractFrameSource.cpp
   src/graphics/Device.cpp
   src/graphics/DeviceState.cpp
@@ -1582,6 +1582,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/CameraComponent3D.cpp
     src/3d/graphics/Captions3D.cpp
     src/3d/graphics/CameraTransition3D.cpp
+    src/3d/graphics/ColorVision3D.cpp
     src/3d/graphics/ContactShadows3D.cpp
     src/3d/graphics/ContractAntialiasing3D.cpp
     src/3d/graphics/ContractShader3D.cpp
@@ -1594,6 +1595,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/EnvironmentBaker3D.cpp
     src/3d/graphics/EnvironmentComponent3D.cpp
     src/3d/graphics/Features3D.cpp
+    src/3d/graphics/FlashReduction3D.cpp
     src/3d/graphics/FlyControl3D.cpp
     src/3d/graphics/FollowControl3D.cpp
     src/3d/graphics/Fur3D.cpp
@@ -1955,6 +1957,8 @@ if(HAYLEN_PLUGIN_GRAPHICS3D)
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/post/shafts3d.glsl")
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/post/bloom3d.glsl")
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/post/camera3d.glsl")
+  haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/post/flash3d.glsl")
+  haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/post/colorvision3d.glsl")
   foreach(curve agx aces reinhard cineon neutral none)
     haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/post/tone/${curve}.glsl" FILE "tone3d-${curve}")
   endforeach()

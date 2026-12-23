@@ -15,6 +15,8 @@
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
+#include "haylen/platform/AccessibilitySettings.hpp"
+#include "haylen/platform/TextCurve.hpp"
 #include "haylen/text/FontFamily.hpp"
 #include "haylen/text/FontLibrary.hpp"
 #include "haylen/text/RichText.hpp"
@@ -139,6 +141,36 @@ TEST_F(Text3DTest, SharesTheMaterialsOfALook) {
     EXPECT_NE(instances.materials[1], instances.materials[2]);
     EXPECT_EQ(instances.culled[0], 0U);
     EXPECT_EQ(instances.culled[2], 1U);
+}
+
+// A name of a screen size grows with the text size of the system and a sign of the world keeps its meters, and both take an outline while the person asked for more contrast, unless their options say otherwise.
+TEST_F(Text3DTest, FollowsTheTextSizeAndTheContrastOfTheSystem) {
+    const Billboard3D name{.mode = Billboard3D::Mode::Spherical, .screenSize = true};
+    const std::shared_ptr<Text3D> label = add({.text = "Ada", .color = {.r = 0.0F, .g = 0.0F, .b = 0.5F, .a = 0.5F}, .billboard = name});
+    const std::shared_ptr<Text3D> fixed = add({.text = "Ada", .billboard = name, .followsTextScale = false, .followsContrast = false});
+    const std::shared_ptr<Text3D> sign = add({.text = "Ada"});
+    const math::Vec2 labelSize = label->getSize();
+    const math::Vec2 fixedSize = fixed->getSize();
+    const math::Vec2 signSize = sign->getSize();
+    const float width = getMesh().getBox().max.x;
+
+    app.device().setAccessibilitySettings({.textScale = 1.5F, .textCurve = platform::TextCurve::uniform(1.5F), .highContrast = true});
+    app.frames(2);
+    world.prepareParts();
+    EXPECT_NEAR(label->getSize().x, labelSize.x * 1.5F, 1e-2F);
+    EXPECT_GT(getMesh().getBox().max.x, width * 1.3F);
+    EXPECT_EQ(fixed->getSize(), fixedSize);
+    EXPECT_EQ(sign->getSize(), signSize);
+    EXPECT_EQ(getMesh(0).getSubmeshes().size(), 2U);
+    EXPECT_EQ(getMesh(1).getSubmeshes().size(), 1U);
+    EXPECT_EQ(getMesh(2).getSubmeshes().size(), 2U);
+    EXPECT_EQ(world.getInstances().tints[0], math::Color::white().withAlpha(0.5F));
+
+    app.device().setAccessibilitySettings({});
+    app.frames(2);
+    world.prepareParts();
+    EXPECT_EQ(label->getSize(), labelSize);
+    EXPECT_EQ(getMesh(0).getSubmeshes().size(), 1U);
 }
 
 TEST_F(Text3DTest, RefusesWhatTheWorldPlacesInstead) {

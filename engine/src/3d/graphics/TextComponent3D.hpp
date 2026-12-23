@@ -55,6 +55,8 @@ class TextComponent3D final : public nodes::ComponentType {
         text::LineHeight lineHeight = text::LineHeight::Natural;
         math::Vec2 anchor{0.5F, 0.5F};
         Billboard3D billboard{};
+        bool followsTextScale = true;
+        bool followsContrast = true;
 
         static void describe(core::TypeBuilder<Settings>& type);
     };

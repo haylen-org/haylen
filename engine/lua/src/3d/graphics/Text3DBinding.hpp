@@ -32,7 +32,7 @@ class Text3DBinding final {
     static int setComponentFont(lua_State* L);
 
   private:
-    static constexpr std::array<std::string_view, 8> kFields{"text", "font", "style", "richText", "path", "anchor", "color", "transform"};
+    static constexpr std::array<std::string_view, 10> kFields{"text", "font", "style", "richText", "path", "anchor", "color", "transform", "followsTextScale", "followsContrast"};
 
     // Reads the style table of `drawText` with its `colors` into the options.
     static void readStyle(lua_State* L, int index, haylen::graphics3d::Text3D::Options& options);

@@ -39,6 +39,8 @@
 #include "haylen/3d/graphics/Billboard3D.hpp"
 #include "haylen/3d/graphics/Bloom3D.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
+#include "haylen/3d/graphics/ColorVision3D.hpp"
+#include "haylen/3d/graphics/FlashReduction3D.hpp"
 #include "haylen/3d/graphics/Fur3D.hpp"
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/3d/graphics/GuiPanel3D.hpp"
@@ -86,6 +88,7 @@
 #include "haylen/debug/Counters.hpp"
 #include "haylen/gpu/Devices.hpp"
 #include "haylen/graphics/ColorLut.hpp"
+#include "haylen/graphics/ColorVision.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/Image.hpp"
@@ -2558,6 +2561,55 @@ TEST_P(GpuRenderer3DTest, KeepsTheMotionOfAStillSurfaceAtZeroWhereTheGpuSnapsIts
         EXPECT_GT(covered, kSize * kSize / 8) << "Frame " << frame + 1 << " drew the triangle into too few pixels of the motion image.";
         ASSERT_EQ(moved, 0) << "Frame " << frame + 1 << " moved " << moved << " of the " << covered << " pixels of the still triangle, where the " << first << ".";
     }
+}
+
+// The color vision of a view shows each color of the display through the matrix of the deficiency in linear light.
+TEST_P(GpuRenderer3DTest, ShowsTheColorsThatADeficiencyOfColorVisionSees) {
+    const graphics3d::Material3D red = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = math::Color::fromHex(0xC04020FFU)});
+    static_cast<void>(world->add({.mesh = makeWall(false), .materials = {red}}));
+    const math::Color light = math::Color::fromHex(0xC04020FFU).getLinear();
+    for (const bool correct : {false, true}) {
+        SCOPED_TRACE(correct ? "corrected" : "simulated");
+        const graphics3d::ColorVision3D::Options options{.vision = graphics::ColorVision::Kind::Deuteranopia, .correct = correct};
+        const graphics::ColorVision::Matrix matrix = graphics::ColorVision::getMatrix(options.vision, options.correct);
+        std::array<float, 3> seen{};
+        for (std::size_t row = 0; row < seen.size(); ++row) {
+            seen[row] = std::clamp(matrix[row][0] * light.r + matrix[row][1] * light.g + matrix[row][2] * light.b, 0.0F, 1.0F);
+        }
+
+        camera.post.effects = {{.name = "colorVision", .settings = graphics3d::PostSettings3D::of(options)}};
+        expectColor(readScene(), kSize / 2, kSize / 2, math::Color::fromLinear({seen[0], seen[1], seen[2], 1.0F}));
+    }
+}
+
+// A wall that turns from black to white in one frame flashes at full light without the flash reduction, comes up by a small step in each frame with it while the person asked the system for less motion, and light that stays white from the first frame of a view shows at once.
+TEST_P(GpuRenderer3DTest, KeepsTheViewFromFlashingUnderReducedMotion) {
+    const Device::Capabilities& capabilities = fixture->engine().getGraphics().getGpu().getCapabilities();
+    if (!capabilities.getFormat(Device::PixelFormat::R16Float).render || !capabilities.getFormat(Device::PixelFormat::Rg16Float).render) {
+        GTEST_SKIP() << "The device draws into no images of half floats, which hold the brightness that the flash reduction follows.";
+    }
+
+    const graphics3d::Material3D white = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = math::Color::white()});
+    const graphics3d::MeshInstance3D wall = world->add({.mesh = makeWall(false), .materials = {white}});
+    camera.post.effects = {{"flashReduction"}};
+    // clang-format off
+    const auto flash = [this, wall] {
+        world->setTint(wall, math::Color::black());
+        int drawn = 0;
+        return readLight(readScene([this, wall, &drawn](graphics2d::Renderer2D&) {
+            if (++drawn == 2) {
+                world->setTint(wall, math::Color::white());
+            }
+        }, 4), kSize / 2, kSize / 2);
+    };
+    // clang-format on
+    EXPECT_NEAR(flash(), 1.0F, 0.01F);
+
+    fixture->device().setAccessibilitySettings({.reducedMotion = true});
+    EXPECT_NEAR(readLight(readScene(), kSize / 2, kSize / 2), 1.0F, 0.01F);
+    const float dimmed = flash();
+    EXPECT_GT(dimmed, 0.002F);
+    EXPECT_LT(dimmed, 0.05F);
 }
 
 // A small square that glows at 50 times white on black, through a view without a curve, spreads a glow around itself with the bloom of the camera, which fades with the distance from the square and leaves the far corners dark, while without the bloom the black around it stays black. A threshold above the light of the square keeps it from glowing.

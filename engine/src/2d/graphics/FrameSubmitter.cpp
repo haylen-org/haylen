@@ -863,7 +863,7 @@ void FrameSubmitter::composite(const Canvas& canvas, PassTarget2D pass, Stage st
     const bool grains = stage == Stage::Tones || !(canvas.options.mapsTones() && canvas.hasPostMaterials());
     const bool keepsRange = canvas.options.highDynamicRange && stage != Stage::Tones && canvas.hasPostMaterials();
     const Renderer2D::CanvasOptions& options = canvas.options;
-    const std::array<std::array<float, 3>, 3> vision = post.getColorVisionMatrix();
+    const graphics::ColorVision::Matrix vision = graphics::ColorVision::getMatrix(post.colorVision, post.correctColorVision);
     const CompositeParams params{
         .tint = {post.tint.r, post.tint.g, post.tint.b, post.tint.a},
         .fade = {post.fade.r, post.fade.g, post.fade.b, post.fade.a},

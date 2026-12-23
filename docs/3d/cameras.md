@@ -619,7 +619,7 @@ The plugin adds it in its `start` with `engine.getClient<haylen::graphics3d::Cam
 
 ### Shake
 
-A [`CameraShake3D`](../lua-api/graphics3d.md#camerashake3d) shakes the camera by its trauma, a number from 0 to 1. Each hit adds to it with `shake:addTrauma`, and it fades by `decay` each second. The shake turns and moves the camera by smooth noise whose strength is the square of the trauma, so a small hit nudges the view, many hits in a row shake it hard, and the motion reads as a camera that shakes rather than as noise. Call `shake:apply(camera, dt)` once a frame after the control placed the camera. The shake follows no setting of the system, so an app that respects reduced motion adds less trauma while `accessibility.settings().reducedMotion` is on.
+A [`CameraShake3D`](../lua-api/graphics3d.md#camerashake3d) shakes the camera by its trauma, a number from 0 to 1. Each hit adds to it with `shake:addTrauma`, and it fades by `decay` each second. The shake turns and moves the camera by smooth noise whose strength is the square of the trauma, so a small hit nudges the view, many hits in a row shake it hard, and the motion reads as a camera that shakes rather than as noise. Call `shake:apply(camera, dt)` once a frame after the control placed the camera. The camera holds still while the person asked the system for less motion, and the trauma fades all the same, as the [accessibility guide](accessibility.md#less-motion) explains.
 
 ### Transitions
 

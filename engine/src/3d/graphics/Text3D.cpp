@@ -16,6 +16,9 @@
 namespace haylen::graphics3d {
 
 struct Text3D::State {
+    // The outline of letters under more contrast, as a share of their size, wide enough to part them from any ground and thin enough to keep them open.
+    static constexpr float kContrastOutline = 0.08F;
+
     State(std::shared_ptr<BillboardKit3D> sharedKit, std::shared_ptr<text::FontFamily> defaultFamily);
 
     // The layout of this moment, with whether it is another one than the mesh shows, which the frame of a rich text counts and a plain text tells by the layout it holds.
@@ -23,12 +26,21 @@ struct Text3D::State {
     void buildMesh(const text::Layout& layout);
     [[nodiscard]] bool fitsMesh() const;
 
+    // The units of a pixel of the text, which grow with the text size of the system for a text of a screen size that follows it.
+    [[nodiscard]] float getPixelSize() const noexcept;
+
+    // Whether the letters stand out by outlines of their own, whose mesh then holds the color of the text, so the outlines keep theirs.
+    [[nodiscard]] bool isContrasting() const noexcept {
+        return options.followsContrast && kit->isHighContrast();
+    }
+
     std::shared_ptr<BillboardKit3D> kit;
     std::shared_ptr<text::FontFamily> family;
     Options options;
     TextMesher3D mesher;
     std::shared_ptr<const text::Layout> laid;
     std::uint64_t richRevision = 0;
+    std::uint64_t readingRevision = 0;
     Mesh3D mesh;
     std::vector<std::uint32_t> indices;
     std::vector<TextMesher3D::Batch> batches;
@@ -41,6 +53,17 @@ struct Text3D::State {
 };
 
 Text3D::State::State(std::shared_ptr<BillboardKit3D> sharedKit, std::shared_ptr<text::FontFamily> defaultFamily) : kit(std::move(sharedKit)), family(std::move(defaultFamily)), mesher([held = kit](const graphics::VectorImage& image) { return held->getPicture(image); }) {}
+
+float Text3D::State::getPixelSize() const noexcept {
+    const float pixel = options.billboard.getPixelSize();
+    if (!options.billboard.screenSize || !options.followsTextScale) {
+        return pixel;
+    }
+
+    const platform::TextCurve& curve = kit->getTextCurve();
+    const float size = options.style.size;
+    return options.richText || size <= 0.0F ? pixel * curve.getFactor() : pixel * curve.apply(platform::TextCurve::Family::Body, size) / size;
+}
 
 const text::Layout& Text3D::State::takeLayout(bool& changed) {
     if (options.richText) {
@@ -68,7 +91,7 @@ void Text3D::State::buildMesh(const text::Layout& layout) {
         look.font->sync();
     }
 
-    const TextMesher3D::Placement placement{.pixelSize = options.billboard.getPixelSize(), .anchor = options.anchor, .path = options.path ? &*options.path : nullptr};
+    const TextMesher3D::Placement placement{.pixelSize = getPixelSize(), .anchor = options.anchor, .path = options.path ? &*options.path : nullptr, .contrastOutline = isContrasting() ? kContrastOutline : 0.0F, .tint = isContrasting() ? options.color.withAlpha(1.0F) : math::Color::white()};
     if (options.richText) {
         mesher.buildRichText(layout, placement);
     } else {
@@ -149,6 +172,8 @@ void Text3D::setTransform(const math::Mat4& value) {
 }
 
 void Text3D::setColor(math::Color value) {
+    const bool faded = value.withAlpha(1.0F) == state->options.color.withAlpha(1.0F);
+    state->reshaped = state->reshaped || (state->isContrasting() && !faded);
     state->options.color = value;
     state->moved = true;
 }
@@ -156,7 +181,7 @@ void Text3D::setColor(math::Color value) {
 math::Vec2 Text3D::getSize() {
     const Options& options = state->options;
     const math::Vec2 pixels = options.richText ? options.richText->getSize() : (options.family ? options.family : state->family)->measure(options.text, options.style);
-    return pixels * options.billboard.getPixelSize();
+    return pixels * state->getPixelSize();
 }
 
 // Asking for the layout again costs one look into the cache of the family, which hands another one once a font of the system or a changed font file arrives.
@@ -170,7 +195,9 @@ void Text3D::prepare(RenderWorld3D& world) {
 
     bool changed = false;
     const text::Layout& layout = current.takeLayout(changed);
-    const bool built = changed || current.reshaped;
+    const bool read = current.readingRevision != current.kit->getReadingRevision();
+    current.readingRevision = current.kit->getReadingRevision();
+    const bool built = changed || read || current.reshaped;
     if (built) {
         current.buildMesh(layout);
         current.reshaped = false;
@@ -193,7 +220,7 @@ void Text3D::prepare(RenderWorld3D& world) {
     }
 
     shown.transform = current.options.transform;
-    shown.tint = current.options.color;
+    shown.tint = current.isContrasting() ? math::Color::white().withAlpha(current.options.color.a) : current.options.color;
     current.instance.show(world, current.options.billboard, std::move(shown));
 }
 

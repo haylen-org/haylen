@@ -47,8 +47,10 @@
 #include "core/EmbeddedFiles.hpp"
 #include "haylen/3d/graphics/AmbientOcclusion3D.hpp"
 #include "haylen/3d/graphics/Bloom3D.hpp"
+#include "haylen/3d/graphics/ColorVision3D.hpp"
 #include "haylen/3d/graphics/ContactShadows3D.hpp"
 #include "haylen/3d/graphics/DepthOfField3D.hpp"
+#include "haylen/3d/graphics/FlashReduction3D.hpp"
 #include "haylen/3d/graphics/Fxaa3D.hpp"
 #include "haylen/3d/graphics/Gizmo3D.hpp"
 #include "haylen/3d/graphics/Lens3D.hpp"
@@ -3839,6 +3841,7 @@ void Renderer3D::State::runPostEffects(View& view, PostEffect3D::Stage stage) {
             .motion = view.motion.get(),
             .history = view.history,
             .stillFrames = view.stillFrames,
+            .seconds = frameSeconds,
             .tile = view.tile,
             .reducedMotion = reducedMotion,
             .parameters = parameters,
@@ -9408,6 +9411,8 @@ void Renderer3D::start(graphics::Device& device, core::JobSystem& jobs, graphics
     static_cast<void>(addPostEffect("motionBlur", std::make_shared<MotionBlur3D>(device)));
     static_cast<void>(addPostEffect("radialBlur", std::make_shared<RadialBlur3D>(device)));
     static_cast<void>(addPostEffect("lens", std::make_shared<Lens3D>(device)));
+    static_cast<void>(addPostEffect("flashReduction", std::make_shared<FlashReduction3D>(device)));
+    static_cast<void>(addPostEffect("colorVision", std::make_shared<ColorVision3D>(device)));
     for (const std::string_view name : State::kBuiltInToneMappings) {
         static_cast<void>(State::connect<graphics::Shader>(state->toneMappings, std::string(name), graphics::Shader(), {}, "tone mapping"));
     }

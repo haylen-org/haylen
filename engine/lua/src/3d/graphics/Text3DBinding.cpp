@@ -57,6 +57,8 @@ int Text3DBinding::addText(lua_State* L) {
     fields.read("anchor", options.anchor);
     fields.read("color", options.color);
     fields.read("transform", options.transform);
+    fields.read("followsTextScale", options.followsTextScale);
+    fields.read("followsContrast", options.followsContrast);
     Billboard3DBinding::read(fields, options.billboard);
     return Billboard3DBinding::add(L, lua::Runtime::getEngine(L).getService<haylen::graphics3d::Graphics3DPlugin>().createText(std::move(options)));
 }
@@ -160,6 +162,8 @@ void Text3DBinding::install(lua_State* L) {
     builder.property("richText", &lua::Binding::native<&getRichText>, &lua::Binding::native<&setRichText>);
     builder.property("path", &lua::Binding::native<&getPath>, &lua::Binding::native<&setPath>);
     Billboard3DBinding::addOption<Text3D, &Text3D::Options::anchor>(builder, "anchor");
+    Billboard3DBinding::addOption<Text3D, &Text3D::Options::followsTextScale>(builder, "followsTextScale");
+    Billboard3DBinding::addOption<Text3D, &Text3D::Options::followsContrast>(builder, "followsContrast");
     builder.function("setStyle", &lua::Binding::native<&setStyle>);
     Billboard3DBinding::addProperties(builder);
     builder.meta("__eq", &lua::Binding::native<&lua::Userdata::equal<Text3D>>).install();

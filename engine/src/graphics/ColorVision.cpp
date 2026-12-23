@@ -1,10 +1,11 @@
-#include "haylen/2d/graphics/PostProcess.hpp"
+#include "haylen/graphics/ColorVision.hpp"
 
-namespace haylen::graphics2d {
+#include <cstddef>
+
+namespace haylen::graphics {
 
 // The simulations are the matrices of full severity that Machado, Oliveira and Fernandes derived from the physiology of the cones. The correction adds the difference between a color and its simulation back into the channels the deficiency still sees, which keeps the whole operation one matrix.
-std::array<std::array<float, 3>, 3> PostProcess::getColorVisionMatrix() const noexcept {
-    using Matrix = std::array<std::array<float, 3>, 3>;
+ColorVision::Matrix ColorVision::getMatrix(Kind kind, bool correct) noexcept {
     constexpr Matrix kIdentity{{{1.0F, 0.0F, 0.0F}, {0.0F, 1.0F, 0.0F}, {0.0F, 0.0F, 1.0F}}};
     constexpr Matrix kProtanopia{{{0.152286F, 1.052583F, -0.204868F}, {0.114503F, 0.786281F, 0.099216F}, {-0.003882F, -0.048116F, 1.051998F}}};
     constexpr Matrix kDeuteranopia{{{0.367322F, 0.860646F, -0.227968F}, {0.280085F, 0.672501F, 0.047413F}, {-0.011820F, 0.042940F, 0.968881F}}};
@@ -12,21 +13,21 @@ std::array<std::array<float, 3>, 3> PostProcess::getColorVisionMatrix() const no
     constexpr Matrix kShift{{{0.0F, 0.0F, 0.0F}, {0.7F, 1.0F, 0.0F}, {0.7F, 0.0F, 1.0F}}};
 
     const Matrix* simulation = nullptr;
-    switch (colorVision) {
-    case ColorVision::Normal:
+    switch (kind) {
+    case Kind::Normal:
         return kIdentity;
-    case ColorVision::Protanopia:
+    case Kind::Protanopia:
         simulation = &kProtanopia;
         break;
-    case ColorVision::Deuteranopia:
+    case Kind::Deuteranopia:
         simulation = &kDeuteranopia;
         break;
-    case ColorVision::Tritanopia:
+    case Kind::Tritanopia:
         simulation = &kTritanopia;
         break;
     }
 
-    if (!correctColorVision) {
+    if (!correct) {
         return *simulation;
     }
 
@@ -43,4 +44,4 @@ std::array<std::array<float, 3>, 3> PostProcess::getColorVisionMatrix() const no
     return corrected;
 }
 
-} // namespace haylen::graphics2d
+} // namespace haylen::graphics

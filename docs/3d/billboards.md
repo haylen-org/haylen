@@ -115,6 +115,8 @@ end
 
 Text needs the feature `vertexColors` in the list `graphics3d.features` of `haylen.json`, as the [rendering guide](rendering.md#features-of-3d) explains. An app without the list has every feature.
 
+Text with `screenSize` grows with the text size of the system, and the letters of every text take an outline that stands out from their color while the system asks for more contrast. The options `followsTextScale` and `followsContrast` turn each off, as the [accessibility guide](accessibility.md#text-and-guis-of-the-world) explains.
+
 ## Text along a curve
 
 A [`TextPath3D`](../lua-api/graphics3d.md#textpath3d) lays the lines of a text along a curve of `haylen.math`, such as a closed spline around a drum. The baseline of the first line sits on the curve, every letter turns with it, and the tops of the letters point along its normals. The option `up` picks the side they point to, and the normals turn with the curve as little as they can. The `alignment` starts the text at the start of the curve, centers it or ends it at the end, `offset` slides it along the curve and `distance` lifts it off the curve. Letters past the end of an open curve do not show, and a closed curve goes around.

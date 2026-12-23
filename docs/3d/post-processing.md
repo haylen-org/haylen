@@ -445,7 +445,7 @@ camera.post = {effects = {'glow', 'palette'}, glow = {mask = {layers = 2, stenci
 
 ### Less motion
 
-While the person asks the system for less motion, which [`accessibility.settings().reducedMotion`](../lua-api/accessibility.md#what-follows-the-settings) reads, the motion blur and the radial blur leave the light as it is and the grain of the lens holds still, so a view never blurs or flickers for someone who gets sick from motion. The depth of field, the bloom and the other effects of the lens keep their look, since they hold still on a still image.
+While the person asks the system for less motion, which [`accessibility.settings().reducedMotion`](../lua-api/accessibility.md#what-follows-the-settings) reads, the motion blur and the radial blur leave the light as it is and the grain of the lens holds still, so a view never blurs or flickers for someone who gets sick from motion. The depth of field, the bloom and the other effects of the lens keep their look, since they hold still on a still image. The `'flashReduction'` that a camera names in its `effects` then keeps the light of the view from flashing, as the [accessibility guide](accessibility.md#flashes) explains.
 
 ### Effects of the lens of plugins
 

@@ -30,6 +30,16 @@ Billboard3D BillboardKit3D::keepSurface(const Billboard3D& billboard) noexcept {
     return kept;
 }
 
+void BillboardKit3D::setReading(const platform::TextCurve& curve, bool contrast) noexcept {
+    if (curve == textCurve && contrast == highContrast) {
+        return;
+    }
+
+    textCurve = curve;
+    highContrast = contrast;
+    ++readingRevision;
+}
+
 Mesh3D BillboardKit3D::getQuad(const math::Rect2D& rect, const Billboard3D& billboard) {
     const bool turning = billboard.isTurning();
     const auto found = std::ranges::find_if(quads, [&rect, turning](const Quad& quad) { return quad.rect == rect && quad.turning == turning; });

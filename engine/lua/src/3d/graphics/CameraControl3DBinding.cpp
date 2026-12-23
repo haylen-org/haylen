@@ -533,10 +533,17 @@ int CameraControl3DBinding::setTrauma(lua_State* L) {
     return 0;
 }
 
-// Shakes the camera with `apply(camera, dt)` after its controls placed it.
+// Shakes the camera with `apply(camera, dt, {reducedMotion})` after its controls placed it, which holds still while the person asked the system for less motion unless the option says otherwise.
 int CameraControl3DBinding::applyShake(lua_State* L) {
     CameraShake3D& shake = lua::Userdata::check<CameraShake3D>(L, 1);
-    shake.apply(lua::Userdata::check<Camera3D>(L, 2), static_cast<float>(luaL_checknumber(L, 3)));
+    Camera3D& camera = lua::Userdata::check<Camera3D>(L, 2);
+    const auto deltaTime = static_cast<float>(luaL_checknumber(L, 3));
+    bool reducedMotion = lua::Runtime::getEngine(L).getAccessibility().getSettings().reducedMotion;
+    if (const std::optional<lua::Options> fields = lua::Options::find(L, 4, {kApplyShakeFields})) {
+        fields->read("reducedMotion", reducedMotion);
+    }
+
+    shake.apply(camera, deltaTime, reducedMotion);
     return 0;
 }
 

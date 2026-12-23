@@ -47,6 +47,8 @@ void TextComponent3D::Settings::describe(core::TypeBuilder<Settings>& type) {
     type.nested<&Settings::billboard, &Billboard3D::layers>("layers", {.flags = saved});
     type.nested<&Settings::billboard, &Billboard3D::castsShadows>("castsShadows", {.flags = saved});
     type.nested<&Settings::billboard, &Billboard3D::visible>("visible", {.flags = saved});
+    type.field<&Settings::followsTextScale>("followsTextScale", {.flags = saved});
+    type.field<&Settings::followsContrast>("followsContrast", {.flags = saved});
 }
 
 void TextComponent3D::setFamily(const nodes::Component& component, std::shared_ptr<text::FontFamily> family) {
@@ -93,7 +95,7 @@ void TextComponent3D::Pool::refresh(Entry& entry) {
     style.lineSpacing = settings.lineSpacing;
     style.lineHeight = settings.lineHeight;
 
-    Text3D::Options options{.text = settings.text, .family = entry.source.family, .style = std::move(style), .anchor = settings.anchor, .billboard = settings.billboard, .transform = entry.placed};
+    Text3D::Options options{.text = settings.text, .family = entry.source.family, .style = std::move(style), .anchor = settings.anchor, .billboard = settings.billboard, .transform = entry.placed, .followsTextScale = settings.followsTextScale, .followsContrast = settings.followsContrast};
     if (entry.drawn) {
         entry.drawn->setOptions(std::move(options));
         return;

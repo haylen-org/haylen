@@ -6,7 +6,7 @@
 
 namespace haylen::lua::graphics3d {
 
-// Makes the effects of the lens of a camera from Lua on the headless engine: the lens, the depth of field, the motion blur and the radial blur, with their options, their checks and the names a camera takes them under.
+// Makes the effects of the lens of a camera from Lua on the headless engine: the lens, the depth of field, the motion blur, the radial blur, the color vision and the flash reduction, with their options, their checks and the names a camera takes them under.
 class CameraEffects3DTest : public ::testing::Test {
   protected:
     void SetUp() override {
@@ -31,6 +31,19 @@ TEST_F(CameraEffects3DTest, MakesTheEffectsWithTheirOptions) {
 
     fixture.runLua("lens.distortion = -0.2 focus.mode = 'distance'");
     EXPECT_EQ(lua("return string.format('%.2f', lens.distortion) .. ' ' .. focus.mode"), "-0.20 distance");
+}
+
+TEST_F(CameraEffects3DTest, MakesTheEffectsOfAccessibility) {
+    fixture.runLua("vision = graphics3d.newColorVision({vision = 'protanopia', correct = true}) flashes = graphics3d.newFlashReduction({maxRise = 0.5})");
+    EXPECT_EQ(lua("return vision.vision .. ' ' .. tostring(vision.correct) .. ' ' .. vision:support().state"), "protanopia true supported");
+    EXPECT_EQ(lua("return flashes.maxRise .. ' ' .. tostring(flashes.always)"), "0.5 false");
+
+    fixture.runLua("vision.vision = 'normal' flashes.always = true");
+    EXPECT_EQ(lua("return vision.vision .. ' ' .. tostring(flashes.always)"), "normal true");
+    fixture.runLua("camera = graphics3d.newCamera({post = {effects = {'flashReduction', 'colorVision'}, colorVision = {vision = 'tritanopia'}}})");
+    EXPECT_EQ(lua("return camera.post.colorVision.vision .. ' ' .. tostring(camera.post.flashReduction)"), "tritanopia nil");
+    EXPECT_NE(lua("flashes.maxRise = 0").find("The most that a flash reduction lets a part of the view brighten in a second must be a finite number above 0."), std::string::npos);
+    EXPECT_NE(lua("graphics3d.newColorVision({vision = 'blurred'})").find("blurred"), std::string::npos);
 }
 
 TEST_F(CameraEffects3DTest, JoinsTheCameraUnderANameOfItsOwn) {

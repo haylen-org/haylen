@@ -99,6 +99,29 @@ TEST_F(TextMesher3DTest, ColorsTheCharactersOfEachRun) {
 }
 
 // A gradient splits every glyph along itself, from the color at the top of the line to the color at its bottom, and the pieces cover the glyph and nothing more.
+// A person who asked for more contrast reads every letter inside an outline of black or white that stands out from its color, which the tint of the text leaves as it is, while an outline that already stands out keeps its color.
+TEST_F(TextMesher3DTest, OutlinesTheLettersThatAskForContrast) {
+    const std::array<text::ColorRun, 1> runs{{{.begin = 1, .end = 2, .color = kBlue}}};
+    build("ab", {.size = 50.0F}, {.contrastOutline = 0.08F}, runs);
+    ASSERT_EQ(mesher.getBatches().size(), 2U);
+    EXPECT_GT(mesher.getBatches()[0].look.outline, 0.0F);
+    EXPECT_EQ(mesher.getData().colors[0], math::Color::black());
+    EXPECT_EQ(mesher.getData().colors[4], math::Color::white());
+
+    build("a", {.size = 50.0F}, {.contrastOutline = 0.08F, .tint = kBlue});
+    EXPECT_EQ(mesher.getData().colors[0], math::Color::white());
+    EXPECT_EQ(mesher.getData().colors[4], kBlue.getLinear());
+
+    const math::Color dark = math::Color::fromHex(0x202020FFU);
+    build("a", {.size = 50.0F, .outlineWidth = 6.0F, .outlineColor = dark}, {.contrastOutline = 0.08F});
+    EXPECT_EQ(mesher.getData().colors[0], dark.getLinear());
+
+    text::RichText rich("[color=blue]a[/color]b", {.family = getFamily(), .size = 50.0F}, app.engine().getService<text::TextPlugin>().getRegistry());
+    mesher.buildRichText(rich.getFrame(), {.contrastOutline = 0.08F});
+    ASSERT_EQ(mesher.getBatches().size(), 2U);
+    EXPECT_EQ(mesher.getData().colors[4], math::Color::black());
+}
+
 TEST_F(TextMesher3DTest, SplitsGlyphsAlongTheirGradient) {
     const std::array<math::Color, 2> colors{kRed, kBlue};
     build("H", {.size = 64.0F}, {});
