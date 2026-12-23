@@ -152,7 +152,7 @@ int Agent3DBinding::getFilter(lua_State* L) {
 }
 
 int Agent3DBinding::setFilter(lua_State* L) {
-    lua::Userdata::check<Agent3D>(L, 1).setFilter(lua::Userdata::check<ScriptedQueryFilter3D>(L, 2).filter);
+    lua::Userdata::check<Agent3D>(L, 1).setFilter(lua::Userdata::check<ScriptedQueryFilter3D>(L, 3).filter);
     return 0;
 }
 

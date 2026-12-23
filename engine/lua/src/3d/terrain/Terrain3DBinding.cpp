@@ -460,7 +460,7 @@ int Terrain3DBinding::maxHeight(lua_State* L) {
 }
 
 int Terrain3DBinding::setPosition(lua_State* L) {
-    lua::Userdata::check<Terrain3D>(L, 1).setPosition(lua::Stack::read<haylen::math::Vec3>(L, 2));
+    lua::Userdata::check<Terrain3D>(L, 1).setPosition(lua::Stack::read<haylen::math::Vec3>(L, 3));
     return 0;
 }
 

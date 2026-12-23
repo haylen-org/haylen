@@ -147,7 +147,7 @@ int ModelAtlas3DBinding::isPaused(lua_State* L) {
 }
 
 int ModelAtlas3DBinding::setPaused(lua_State* L) {
-    lua::Userdata::check<ModelAtlas3D>(L, 1).setPaused(lua::Stack::read<bool>(L, 2));
+    lua::Userdata::check<ModelAtlas3D>(L, 1).setPaused(lua::Stack::read<bool>(L, 3));
     return 0;
 }
 

@@ -39,7 +39,7 @@ TEST_F(ModelAtlas3DTest, HandsModelsToTheSpritesOf2D) {
     EXPECT_EQ(lua("return tostring(math.abs(sprite.width - 80) < 2 and math.abs(sprite.height - 60) < 2) .. ' ' .. sprite.pivotX .. ' ' .. sprite.blend"), "true 0.5 premultiplied");
     EXPECT_EQ(lua("return atlas.modelCount .. ' ' .. atlas.pageCount .. ' ' .. tostring(model.texture.width >= 1024)"), "1 1 true");
     EXPECT_EQ(lua("atlas.sun.intensity = 5 atlas.ambient.intensity = 0.5 return atlas.renderWorld.lightCount .. ' ' .. atlas.sun.intensity"), "2 5.0");
-    EXPECT_EQ(lua("model.node.x = 0.1 atlas.paused = true return tostring(atlas.paused)"), "true");
+    EXPECT_EQ(lua("model.node.x = 0.1 atlas.paused = false local running = atlas.paused atlas.paused = true return tostring(running) .. ' ' .. tostring(atlas.paused)"), "false true");
     fixture.frames(1);
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }

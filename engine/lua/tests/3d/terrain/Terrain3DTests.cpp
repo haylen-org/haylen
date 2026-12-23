@@ -37,6 +37,7 @@ TEST_F(Terrain3DTest, AnswersHeightsNormalsAndRays) {
     EXPECT_EQ(lua("local hit = terrain:raycast(m.ray3d({8, 30, 8}, {0, -1, 0})) return hit.point.y .. ' ' .. hit.distance"), "2.0 28.0");
     EXPECT_EQ(lua("return terrain.resolution .. ' ' .. terrain.size .. ' ' .. terrain.spacing .. ' ' .. terrain.levelCount .. ' ' .. terrain.bounds.max.y"), "33 32.0 1.0 3 8.0");
     EXPECT_EQ(lua("local heights = terrain:heights() return #heights .. ' ' .. heights[5] .. ' ' .. heights[33 + 5]"), "1089 1.0 1.0");
+    EXPECT_EQ(lua("terrain.position = m.vec3(100, 2, 0) return terrain:heightAt(104, 10) .. ' ' .. tostring(terrain:heightAt(4, 10))"), "3.0 nil");
 }
 
 TEST_F(Terrain3DTest, TakesSixteenBitHeightsFromBytes) {
@@ -164,9 +165,11 @@ TEST_F(Terrain3DTest, StreamsTilesAroundAViewer) {
         local chunks = tiles:selectChunks({8, 4, 8})
         local mesh = tiles:newChunkMesh(chunks[1])
         local height = tiles:heightAt(20, 4)
+        tiles.position = m.vec3(0, 3, 0)
+        local moved = tiles:heightAt(20, 4)
         local far = tiles:update({100, 0, 8})
-        return #changes.wanted .. ' ' .. changes.wanted[1].column .. ' ' .. height .. ' ' .. tostring(mesh ~= nil) .. ' ' .. #far.released .. ' ' .. tiles.tileCount
-    )"), "5 0 1.0 true 5 0");
+        return #changes.wanted .. ' ' .. changes.wanted[1].column .. ' ' .. height .. ' ' .. tostring(mesh ~= nil) .. ' ' .. moved .. ' ' .. #far.released .. ' ' .. tiles.tileCount
+    )"), "5 0 1.0 true 4.0 5 0");
     // clang-format on
     EXPECT_EQ(lua("local tiles = terrain3d.newTiles({tile = {resolution = 17, size = 16, chunkCells = 4}, loadRadius = 10, unloadRadius = 20}) local ok, message = pcall(tiles.place, tiles, 3, 3, tiles:newTile(3, 3)) return message"), "The terrain tiles do not wait for the tile at column 3 and row 3, which is placed or was let go while it loaded.");
 }

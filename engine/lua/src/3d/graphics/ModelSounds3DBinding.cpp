@@ -74,7 +74,7 @@ int ModelSounds3DBinding::getVolume(lua_State* L) {
 }
 
 int ModelSounds3DBinding::setVolume(lua_State* L) {
-    lua::Userdata::check<ModelSounds3D>(L, 1).setVolume(lua::Stack::read<float>(L, 2));
+    lua::Userdata::check<ModelSounds3D>(L, 1).setVolume(lua::Stack::read<float>(L, 3));
     return 0;
 }
 
@@ -84,7 +84,7 @@ int ModelSounds3DBinding::getBus(lua_State* L) {
 }
 
 int ModelSounds3DBinding::setBus(lua_State* L) {
-    lua::Userdata::check<ModelSounds3D>(L, 1).setBus(lua::Stack::read<std::string_view>(L, 2));
+    lua::Userdata::check<ModelSounds3D>(L, 1).setBus(lua::Stack::read<std::string_view>(L, 3));
     return 0;
 }
 

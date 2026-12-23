@@ -237,7 +237,7 @@ int TileMap3DBinding::getTransform(lua_State* L) {
 }
 
 int TileMap3DBinding::setTransform(lua_State* L) {
-    lua::Userdata::check<TileMap3D>(L, 1).setTransform(lua::Stack::read<haylen::math::Mat4>(L, 2));
+    lua::Userdata::check<TileMap3D>(L, 1).setTransform(lua::Stack::read<haylen::math::Mat4>(L, 3));
     return 0;
 }
 

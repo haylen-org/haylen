@@ -307,6 +307,8 @@ TEST_F(Model3DTest, PlaysTheSoundsOfItsFileThroughItsAudioGraph) {
     }));
     // clang-format on
 
+    EXPECT_EQ(lua("sounds.volume = 0.5 sounds.bus = 'music' return sounds.volume .. ' ' .. sounds.bus"), "0.5 music");
+
     fixture.runLua("copy:destroy()");
     EXPECT_TRUE(fixture.frameUntil([this] { return hear().horn < 0.001F; }));
 }

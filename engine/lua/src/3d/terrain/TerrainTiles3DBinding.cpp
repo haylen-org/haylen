@@ -148,7 +148,7 @@ int TerrainTiles3DBinding::position(lua_State* L) {
 }
 
 int TerrainTiles3DBinding::setPosition(lua_State* L) {
-    lua::Userdata::check<TerrainTiles3D>(L, 1).setPosition(lua::Stack::read<haylen::math::Vec3>(L, 2));
+    lua::Userdata::check<TerrainTiles3D>(L, 1).setPosition(lua::Stack::read<haylen::math::Vec3>(L, 3));
     return 0;
 }
 
