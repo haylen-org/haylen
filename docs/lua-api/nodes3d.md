@@ -206,6 +206,53 @@ end
 tree:writeTransforms(flock, places)
 ```
 
+### tree:raycast(ray, options)
+
+Casts the [`Ray3D`](math.md#ray3d) `ray`, in the world, against what the nodes of the tree show, and returns a table of the nearest hit, or `nil`. The ray meets the pickable meshes, sprites, texts and panels of the components of the nodes where the last frame drew them, as [`world:raycast`](graphics3d.md#worldraycastray-options) of the render world does with the same options, `layers`, `hidden`, `camera` and `viewSize`, and passes what no node of the tree shows, such as an instance that the app added to the render world itself. The table holds `node`, the [`Node3D`](#node3d) whose component the ray met, and the fields `copy`, `submesh`, `triangle`, `point`, `normal`, `smoothNormal`, `uv`, `front` and `distance` of a hit of the render world.
+
+The methods `tree:raycast`, `tree:pick` and `tree:pickRect` come from the 3D graphics, so a tree of an app that leaves out the plugin `haylen.graphics3d` has none of them.
+
+```lua
+local m = require('haylen.math')
+
+local hit = tree:raycast(m.ray3d(m.vec3(0, 10, 0), m.vec3(0, -1, 0)))
+if hit then
+    print(hit.node.path, hit.distance)
+end
+```
+
+### tree:pick(camera, x, y, options)
+
+Returns the node that the person sees at `x` and `y` of the screen through the `Camera3D` `camera`, in the table of [`tree:raycast`](#treeraycastray-options), or `nil`. A point that the interface of the app covers answers `nil`, since the person sees a button there and not the world behind it, and so does a point outside the part of the destination that the camera draws.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `layers` | integer | the `layers` of the camera | The layers whose nodes the pick reaches. |
+| `hidden` | boolean | `false` | Whether the pick reaches what the world hides, as in [`world:raycast`](graphics3d.md#worldraycastray-options). |
+| `destination` | `Rect2D` | the visible part of the screen | The rectangle that the camera draws its view into, in the units of the point. |
+| `throughUi` | boolean | `false` | Whether the pick looks through the interface. |
+
+```lua
+local input = require('haylen.input')
+
+if input.mousePressed('left') then
+    local x, y = input.mousePosition()
+    local hit = tree:pick(camera, x, y)
+    print(hit and hit.node.path or 'Nothing')
+end
+```
+
+### tree:pickRect(camera, rect, options)
+
+Returns the list of the nodes that the `Rect2D` `rect` of the screen reaches through the camera, each node once, such as those that a person drags a rectangle around. The rectangle may have a width or a height below `0`, as one that is dragged to the left or up has, and a rectangle without area selects nothing. The options are `layers`, `hidden` and `destination` of [`tree:pick`](#treepickcamera-x-y-options), and `whole`, a boolean that is `false` by default and with which only the nodes that lie inside the rectangle as a whole are selected. The test is that of [`world:queryFrustum`](graphics3d.md#worldqueryfrustumfrustum-options), by the triangles that a node shows and not by its bounds.
+
+```lua
+local m = require('haylen.math')
+
+local selected = tree:pickRect(camera, m.rect2d(200, 100, 300, 240), {whole = true})
+print(#selected .. ' nodes selected.')
+```
+
 ## NodeList3D
 
 A `NodeList3D`, named `haylen.NodeList3D` in messages, is an ordered list of nodes of one tree, which [`tree:newNodeList`](#treenewnodelistnodes) makes. The engine reads it in place, so `tree:writeTransforms` and `tree:readTransforms` walk no Lua table and a frame that moves thousands of nodes runs no Lua for each one. A list reads like a Lua array, and `ipairs` walks it.

@@ -461,6 +461,7 @@ haylen_add_plugin_module(haylen.graphics3d PLUGIN haylen.graphics3d CLASS haylen
   src/3d/graphics/ModelExport3DBinding.cpp
   src/3d/graphics/SvgExport3DBinding.cpp
   src/3d/graphics/MeshPool3DBinding.cpp
+  src/3d/graphics/NodePicks3DBinding.cpp
   src/3d/graphics/OccluderMesh3DBinding.cpp
   src/3d/graphics/Parameters3DBinding.cpp
   src/3d/graphics/PlanarCamera3DBinding.cpp

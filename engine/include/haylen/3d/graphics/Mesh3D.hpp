@@ -17,6 +17,8 @@
 #include "haylen/gpu/Device.hpp"
 #include "haylen/graphics/Buffer.hpp"
 #include "haylen/math/Box3D.hpp"
+#include "haylen/math/Frustum3D.hpp"
+#include "haylen/math/Mat4.hpp"
 #include "haylen/math/Ray3D.hpp"
 #include "haylen/math/Sphere3D.hpp"
 #include "haylen/math/Vec3.hpp"
@@ -181,6 +183,9 @@ class Mesh3D final {
     [[nodiscard]] std::optional<Hit> raycast(const math::Ray3D& ray) const;
     [[nodiscard]] std::optional<Hit> raycast(const math::Ray3D& ray, const Pose& pose) const;
 
+    // Whether a frustum of the world reaches a triangle of the first level of the mesh, bent by the pose and placed by the matrix, or holds every one of them for a whole mesh. Throws as `raycast` does.
+    [[nodiscard]] bool isReached(const math::Frustum3D& frustum, const math::Mat4& transform, const Pose& pose, bool whole) const;
+
     // A number that no other mesh of the process takes, which sorts the draws of one mesh together.
     [[nodiscard]] std::uint32_t getId() const noexcept;
 
@@ -259,6 +264,7 @@ class Mesh3D final {
     static void writeValue(const MeshData3D& data, MeshData3D::Semantic semantic, std::size_t vertex, std::byte* target);
     void checkUpdate(const char* what) const;
     void checkPickable() const;
+    void checkPose(const Pose& pose) const;
     void keepData(const MeshData3D& data, const Options& options) const;
 
     // The data of a mesh that keeps it, for an update to change. What `getKeptData` handed out stays as it is.

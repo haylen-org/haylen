@@ -243,6 +243,15 @@ std::optional<RenderWorld3D::Hit> Text3D::raycast(const RenderWorld3D& world, co
     return state->instance.raycast(world, billboard, state->block, ray, options);
 }
 
+std::optional<MeshInstance3D> Text3D::findInside(const RenderWorld3D& world, const math::Frustum3D& frustum, const RenderWorld3D::FrustumOptions& options) const {
+    const Billboard3D& billboard = state->options.billboard;
+    if (state->options.path) {
+        return state->instance.findInside(world, billboard, state->mesher.getData(), frustum, options);
+    }
+
+    return state->instance.findInside(world, billboard, state->block, frustum, options);
+}
+
 void Text3D::leave(RenderWorld3D& world) noexcept {
     state->instance.remove(world);
     state->moved = true;

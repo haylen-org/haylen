@@ -381,7 +381,7 @@ bool WorldInspector3D::setInstance(const Place& place, std::span<const std::stri
     }
 
     if (const std::optional<nodes3d::Node3D> node = meshes->findNode(world, *instance)) {
-        throw std::invalid_argument(std::format("The instance belongs to the node \"{}\". Set the value in the node or in its component \"{}\".", node->getPath(), meshes->getName()));
+        throw std::invalid_argument(std::format("The instance belongs to the node \"{}\". Set the value in the node or in one of its components.", node->getPath()));
     }
 
     if (keys[1] == kPosition) {

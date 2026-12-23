@@ -1,9 +1,11 @@
 #include "3d/graphics/BillboardInstance3D.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <utility>
 
+#include "3d/graphics/FrustumCut3D.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/math/Geometry3D.hpp"
 #include "haylen/math/Mat3.hpp"
@@ -98,6 +100,39 @@ std::optional<RenderWorld3D::Hit> BillboardInstance3D::raycast(const RenderWorld
     }
 
     return nearest;
+}
+
+std::optional<MeshInstance3D> BillboardInstance3D::findInside(const RenderWorld3D& world, const Billboard3D& billboard, const math::Rect2D& area, const math::Frustum3D& frustum, const RenderWorld3D::FrustumOptions& options) const {
+    if (!isReached(billboard, options.reach) || area.isEmpty() || (billboard.isTurning() && options.reach.camera == nullptr)) {
+        return std::nullopt;
+    }
+
+    const std::optional<math::Mat4> placed = place(billboard, world.getTransform(*instance), {}, options.reach);
+    if (!placed) {
+        return std::nullopt;
+    }
+
+    const std::array<math::Triangle3D, 2> halves{{
+        {{area.x, area.y, 0.0F}, {area.getRight(), area.y, 0.0F}, {area.x, area.getBottom(), 0.0F}},
+        {{area.getRight(), area.getBottom(), 0.0F}, {area.x, area.getBottom(), 0.0F}, {area.getRight(), area.y, 0.0F}},
+    }};
+    const bool reached = FrustumCut3D(frustum, *placed).reaches(halves.size(), [&halves](std::size_t half) { return halves[half]; }, options.whole);
+    return reached ? instance : std::nullopt;
+}
+
+std::optional<MeshInstance3D> BillboardInstance3D::findInside(const RenderWorld3D& world, const Billboard3D& billboard, const MeshData3D& data, const math::Frustum3D& frustum, const RenderWorld3D::FrustumOptions& options) const {
+    if (!isReached(billboard, options.reach)) {
+        return std::nullopt;
+    }
+
+    // clang-format off
+    const auto getTriangle = [&data](std::size_t triangle) {
+        const std::size_t corner = triangle * 3;
+        return math::Triangle3D{data.positions[data.indices[corner]], data.positions[data.indices[corner + 1]], data.positions[data.indices[corner + 2]]};
+    };
+    // clang-format on
+    const bool reached = FrustumCut3D(frustum, world.getTransform(*instance)).reaches(data.indices.size() / 3, getTriangle, options.whole);
+    return reached ? instance : std::nullopt;
 }
 
 // Without a camera, the viewer stands at the origin of the ray and holds the head level.

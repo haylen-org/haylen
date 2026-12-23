@@ -65,7 +65,17 @@ std::optional<nodes3d::Node3D> MeshComponent3D::findNode(const RenderWorld3D& wo
         }
     }
 
-    return std::nullopt;
+    const std::shared_ptr<RenderWorld3D::Part> part = world.findPart(instance);
+    const auto found = attachments->parts.find(part.get());
+    return found != attachments->parts.end() ? std::optional(found->second) : std::nullopt;
+}
+
+void MeshComponent3D::keepPart(const RenderWorld3D::Part& part, const nodes3d::Node3D& node) const {
+    attachments->parts.insert_or_assign(&part, node);
+}
+
+void MeshComponent3D::forgetPart(const RenderWorld3D::Part& part) const noexcept {
+    attachments->parts.erase(&part);
 }
 
 // The world matrix of a node is the matrix of its space times its own, whatever it inherits, so the space is the world matrix without its own, which a scale of zero leaves without an inverse.
@@ -441,6 +451,7 @@ void MeshComponent3D::Pool::releaseAll() {
 
 void MeshComponent3D::Pool::release(Entry& entry) {
     if (entry.instance && attached) {
+        nodeOfInstance.erase(entry.instance->slot);
         attached->remove(*entry.instance);
     }
 
@@ -457,6 +468,7 @@ void MeshComponent3D::Pool::wait(std::size_t index) {
 void MeshComponent3D::Pool::build(Entry& entry) {
     const Settings& settings = entry.settings;
     entry.instance = attached->add({.mesh = entry.mesh, .materials = entry.materials, .transform = entry.node.getWorldMatrix(), .tint = settings.tint, .customData = settings.customData, .attributes = entry.attributes, .layers = settings.layers, .castsShadows = settings.castsShadows, .shadowOnly = settings.shadowOnly, .visible = settings.visible && entry.node.isWorldVisible(), .lodBias = settings.lodBias, .dualQuaternions = settings.dualQuaternions});
+    nodeOfInstance.insert_or_assign(entry.instance->slot, entry.node.getIndex());
     if (entry.splats) {
         attached->setSplats(*entry.instance, *entry.splats);
     }
@@ -511,12 +523,13 @@ std::optional<nodes3d::Node3D> MeshComponent3D::Pool::findNode(const RenderWorld
         return std::nullopt;
     }
 
-    const auto found = std::ranges::find_if(entries, [instance](const Entry& entry) { return entry.instance == instance; });
-    if (found == entries.end()) {
+    const auto found = nodeOfInstance.find(instance.slot);
+    if (found == nodeOfInstance.end()) {
         return std::nullopt;
     }
 
-    return found->node;
+    const Entry& entry = entries[bySlot.at(found->second)];
+    return entry.instance == instance ? std::optional(entry.node) : std::nullopt;
 }
 
 } // namespace haylen::graphics3d

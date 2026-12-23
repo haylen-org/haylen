@@ -102,6 +102,22 @@ std::optional<Mesh3D::Hit> MeshPicking3D::raycast(const math::Ray3D& ray, const 
     return describe(*nearest, posed.normals);
 }
 
+bool MeshPicking3D::isReached(const FrustumCut3D& frustum, const Mesh3D::Pose& pose, bool whole) {
+    const bool bends = skin || morphs;
+    if (bends) {
+        bend(pose);
+    }
+
+    const std::vector<math::Vec3>& shown = bends ? posed.positions : positions;
+    // clang-format off
+    const auto getTriangle = [this, &shown](std::size_t triangle) {
+        const std::array<std::uint32_t, 3> vertices = getVertices(triangle);
+        return math::Triangle3D{shown[vertices[0]], shown[vertices[1]], shown[vertices[2]]};
+    };
+    // clang-format on
+    return frustum.reaches(triangleCorners.size(), getTriangle, whole);
+}
+
 // The targets move the vertices before the skin bends them, the order of glTF and of the vertex stages.
 void MeshPicking3D::bend(const Mesh3D::Pose& pose) {
     const bool same = posed.bent && posed.dualQuaternions == pose.dualQuaternions && std::ranges::equal(posed.palette, pose.palette) && std::ranges::equal(posed.morphWeights, pose.morphWeights);

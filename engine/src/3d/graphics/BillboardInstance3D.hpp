@@ -6,6 +6,7 @@
 #include "haylen/3d/graphics/MeshData3D.hpp"
 #include "haylen/3d/graphics/MeshInstance3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
+#include "haylen/math/Frustum3D.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Ray3D.hpp"
 #include "haylen/math/Rect2D.hpp"
@@ -29,6 +30,10 @@ class BillboardInstance3D final {
 
     // Where the ray meets the nearest triangle of a mesh that stays as its transform turns it, such as the quads of the letters of a text along a path, or nothing. The hit has no texture coordinates.
     [[nodiscard]] std::optional<RenderWorld3D::Hit> raycast(const RenderWorld3D& world, const Billboard3D& billboard, const MeshData3D& data, const math::Ray3D& ray, const RenderWorld3D::RaycastOptions& options) const;
+
+    // The instance when a frustum of the world reaches the rectangle or the mesh, which lies as a ray meets it, or holds all of it where the options ask for whole things, or nothing. A billboard that turns lies nowhere without the camera of the options.
+    [[nodiscard]] std::optional<MeshInstance3D> findInside(const RenderWorld3D& world, const Billboard3D& billboard, const math::Rect2D& area, const math::Frustum3D& frustum, const RenderWorld3D::FrustumOptions& options) const;
+    [[nodiscard]] std::optional<MeshInstance3D> findInside(const RenderWorld3D& world, const Billboard3D& billboard, const MeshData3D& data, const math::Frustum3D& frustum, const RenderWorld3D::FrustumOptions& options) const;
 
   private:
     // The least lengths that `haylen/3d/billboard3d.glsl` tells an axis from none by: the squared length of the axis across the view, the length of the level line and the height of the view.

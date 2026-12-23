@@ -46,6 +46,7 @@
 #include "3d/graphics/MeshTools3DBinding.hpp"
 #include "3d/graphics/Model3DBinding.hpp"
 #include "3d/graphics/ModelExport3DBinding.hpp"
+#include "3d/graphics/NodePicks3DBinding.hpp"
 #include "3d/graphics/OccluderMesh3DBinding.hpp"
 #include "3d/graphics/Parameters3DBinding.hpp"
 #include "3d/graphics/PlanarCamera3DBinding.hpp"
@@ -732,6 +733,7 @@ void Graphics3DBinding::install(lua_State* L) {
     Mesh3DBinding::install(L);
     Model3DBinding::install(L);
     RenderWorld3DBinding::install(L);
+    NodePicks3DBinding::install(L);
     VertexAnimationData3DBinding::install(L);
     VertexAnimation3DBinding::install(L);
     Sprite3DBinding::install(L);

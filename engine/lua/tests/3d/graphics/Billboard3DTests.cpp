@@ -146,4 +146,39 @@ TEST_F(Billboard3DTest, ShowsThemAtNodes) {
     EXPECT_NE(lua("graphics3d.setFont(marker, graphics.fontFamily('monospace'))").find("needs a component of the type \"text3d\""), std::string::npos);
 }
 
+// The rays, the picks and the rectangles of a tree find the nodes by the meshes and the sprites that they show, pass what the app added to the render world itself, and stay out of what the interface covers.
+TEST_F(Billboard3DTest, FindsNodesByWhatTheyShow) {
+    // clang-format off
+    fixture.runLua(R"(
+        tree = require('haylen.nodes3d').tree(nodesWorld)
+        mesh = graphics3d.newMesh({positions = {m.vec3(-1, -1, 0), m.vec3(1, -1, 0), m.vec3(0, 1, 0)}, indices = {1, 2, 3}, pickable = true})
+        material = graphics3d.newMaterial()
+        ship = tree:add({name = 'ship', position = m.vec3(-1, 0, 0)})
+        graphics3d.setMesh(ship:addComponent('mesh3d'), mesh, {material})
+        marker = tree:add({name = 'marker', position = m.vec3(1.5, 0, 0)})
+        graphics3d.setTexture(marker:addComponent('sprite3d', {pixelsPerMeter = 64, pickable = true}), sheet)
+        world:add({mesh = mesh, materials = {material}, transform = m.compose({-1, 0, 1})})
+        view = m.rect2d(0, 0, 100, 100)
+        function names(nodes)
+            local found = {}
+            for index, node in ipairs(nodes) do found[index] = node.name end
+            table.sort(found)
+            return table.concat(found, ' ')
+        end
+    )");
+    // clang-format on
+    fixture.frames(1);
+    EXPECT_EQ(draw(), "3");
+
+    EXPECT_EQ(lua("local hit = tree:raycast(m.ray3d(m.vec3(-1, 0, 5), m.vec3(0, 0, -1))) return hit.node.name .. ' ' .. f(hit.distance, hit.point.x, hit.normal.z) .. ' ' .. hit.triangle"), "ship 5.00 -1.00 1.00 1");
+    EXPECT_EQ(lua("local hit = tree:pick(camera, 76, 50, {destination = view}) return tostring(hit.node == marker) .. ' ' .. f(hit.uv.x, hit.uv.y)"), "true 0.50 0.50");
+    EXPECT_EQ(lua("return tostring(tree:pick(camera, 50, 5, {destination = view}))"), "nil");
+    EXPECT_EQ(lua("return names(tree:pickRect(camera, m.rect2d(100, 100, -100, -100), {destination = view}))"), "marker ship");
+    EXPECT_EQ(lua("local rect = m.rect2d(30, 45, 65, 15) return names(tree:pickRect(camera, rect, {destination = view})) .. ', ' .. names(tree:pickRect(camera, rect, {destination = view, whole = true}))"), "marker ship, marker");
+
+    fixture.runLua("ui = require('haylen.ui') ui.mount(ui.column{ui.panel{width = 600, height = 600}}, {placement = 'screen'})");
+    fixture.frames(2);
+    EXPECT_EQ(lua("return tostring(tree:pick(camera, 76, 50, {destination = view})) .. ' ' .. tree:pick(camera, 76, 50, {destination = view, throughUi = true}).node.name"), "nil marker");
+}
+
 } // namespace haylen::lua::graphics3d

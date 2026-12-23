@@ -18,6 +18,7 @@
 #include "haylen/3d/animation/Pose3D.hpp"
 #include "haylen/3d/animation/Skeleton3D.hpp"
 #include "haylen/3d/animation/Skin3D.hpp"
+#include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/3d/graphics/LightProfile3D.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
@@ -30,6 +31,7 @@
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Ray3D.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/input/PointerEvent.hpp"
 
@@ -692,6 +694,39 @@ TEST_F(RenderWorld3DTest, RaycastMeetsADeformedMeshInItsPose) {
         EXPECT_NEAR(hit->distance, tested.batched ? 3.0F : 1.0F, 1e-5F);
         world.remove(instance);
     }
+}
+
+// A frustum through a rectangle of the view tells what it reaches by the triangles in the pose of the instance, never by the corners of its bounds, also where no vertex lies inside it, and a whole thing lies inside with every triangle.
+TEST_F(RenderWorld3DTest, AFrustumFindsWhatItsTrianglesReach) {
+    struct Case {
+        const char* name;
+        math::Rect2D part;
+        bool reached;
+        bool whole;
+    };
+
+    Camera3D camera;
+    camera.position = {0.0F, 0.0F, 5.0F};
+    camera.projection = Camera3D::Projection::Orthographic;
+    camera.orthographicSize = 4.0F;
+    const math::Rect2D destination{0.0F, 0.0F, 400.0F, 400.0F};
+    const MeshInstance3D instance = world.add({.mesh = makeDeformed(false, true), .materials = {material}});
+    std::vector<RenderWorld3D::Reached> found;
+    for (const Case& tested : std::to_array<Case>({{"Empty corner of the bounds", {100.0F, 100.0F, 30.0F, 30.0F}, false, false}, {"Inside the triangle", {195.0F, 220.0F, 10.0F, 10.0F}, true, false}, {"Around the triangle", {90.0F, 90.0F, 220.0F, 220.0F}, true, true}, {"Beside the triangle", {320.0F, 100.0F, 50.0F, 200.0F}, false, false}})) {
+        SCOPED_TRACE(tested.name);
+        const math::Frustum3D frustum = camera.getFrustum(tested.part, destination);
+        world.queryFrustum(frustum, found, {});
+        EXPECT_EQ(found.size(), tested.reached ? 1U : 0U);
+        world.queryFrustum(frustum, found, {.whole = true});
+        EXPECT_EQ(found.size(), tested.whole ? 1U : 0U);
+    }
+
+    const math::Frustum3D above = camera.getFrustum({195.0F, 50.0F, 10.0F, 30.0F}, destination);
+    world.queryFrustum(above, found, {});
+    EXPECT_TRUE(found.empty());
+    world.setMorphWeights(instance, std::array{1.0F});
+    world.queryFrustum(above, found, {});
+    EXPECT_EQ(found.size(), 1U);
 }
 
 TEST_F(RenderWorld3DTest, RefusesDrawDistancesOutOfOrderAndBiasesAtOrBelowZero) {

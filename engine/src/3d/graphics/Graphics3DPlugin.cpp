@@ -5,6 +5,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -843,6 +844,65 @@ void Graphics3DPlugin::setFamily(const nodes::Component& component, std::shared_
 
 std::optional<nodes3d::Node3D> Graphics3DPlugin::findNode(const RenderWorld3D& world, MeshInstance3D instance) const {
     return mesh ? mesh->findNode(world, instance) : std::nullopt;
+}
+
+// Most rays meet a node of the tree first, so only a ray that meets something else first asks for what lies behind it.
+std::optional<Graphics3DPlugin::NodeHit> Graphics3DPlugin::raycast(const nodes3d::NodeTree3D& tree, const math::Ray3D& ray, const RenderWorld3D::RaycastOptions& options) {
+    checkRunning();
+    const std::shared_ptr<RenderWorld3D> world = mesh->find(tree);
+    const std::optional<RenderWorld3D::Hit> nearest = world ? world->raycast(ray, options) : std::nullopt;
+    if (!nearest) {
+        return std::nullopt;
+    }
+
+    if (const std::optional<nodes3d::Node3D> node = findNode(*world, nearest->instance); node && &node->getTree() == &tree) {
+        return NodeHit{.node = *node, .hit = *nearest};
+    }
+
+    hits.clear();
+    world->raycastAll(ray, hits, options);
+    for (const RenderWorld3D::Hit& hit : hits) {
+        if (const std::optional<nodes3d::Node3D> node = findNode(*world, hit.instance); node && &node->getTree() == &tree) {
+            return NodeHit{.node = *node, .hit = hit};
+        }
+    }
+
+    return std::nullopt;
+}
+
+std::optional<Graphics3DPlugin::NodeHit> Graphics3DPlugin::pick(core::Engine& engine, const nodes3d::NodeTree3D& tree, const Camera3D& viewer, math::Vec2 point, const math::Rect2D& destination, const PickOptions& options) {
+    if (!viewer.getViewArea(destination).contains(point)) {
+        return std::nullopt;
+    }
+
+    const ui::Ui* interface = options.throughUi ? nullptr : engine.findService<ui::Ui>();
+    if (interface != nullptr && interface->isCovering(point)) {
+        return std::nullopt;
+    }
+
+    return raycast(tree, viewer.getRay(point, destination), {.layers = options.layers.value_or(viewer.layers), .hidden = options.hidden, .camera = &viewer, .viewSize = getViewSize(engine, viewer, destination)});
+}
+
+std::vector<nodes3d::Node3D> Graphics3DPlugin::pickRect(core::Engine& engine, const nodes3d::NodeTree3D& tree, const Camera3D& viewer, const math::Rect2D& rect, const math::Rect2D& destination, const PickOptions& options, bool whole) {
+    checkRunning();
+    const std::shared_ptr<RenderWorld3D> world = mesh->find(tree);
+    const math::Rect2D part = viewer.getViewArea(destination).intersection(rect);
+    std::vector<nodes3d::Node3D> nodes;
+    if (!world || part.isEmpty()) {
+        return nodes;
+    }
+
+    const RenderWorld3D::RaycastOptions reach{.layers = options.layers.value_or(viewer.layers), .hidden = options.hidden, .camera = &viewer, .viewSize = getViewSize(engine, viewer, destination)};
+    world->queryFrustum(viewer.getFrustum(part, destination), reachedInstances, {.reach = reach, .whole = whole});
+    std::unordered_set<std::uint64_t> taken;
+    for (const RenderWorld3D::Reached& reached : reachedInstances) {
+        const std::optional<nodes3d::Node3D> node = findNode(*world, reached.instance);
+        if (node && &node->getTree() == &tree && taken.insert(node->getKey()).second) {
+            nodes.push_back(*node);
+        }
+    }
+
+    return nodes;
 }
 
 std::shared_ptr<const nodes::ComponentType> Graphics3DPlugin::getBehaviorType() const noexcept {

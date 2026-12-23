@@ -104,6 +104,10 @@ std::optional<RenderWorld3D::Hit> RenderWorld3D::Part::raycast(const RenderWorld
     return std::nullopt;
 }
 
+std::optional<MeshInstance3D> RenderWorld3D::Part::findInside(const RenderWorld3D&, const math::Frustum3D&, const FrustumOptions&) const {
+    return std::nullopt;
+}
+
 bool RenderWorld3D::Part::takesPointers(MeshInstance3D) const noexcept {
     return false;
 }
@@ -702,8 +706,7 @@ void RenderWorld3D::raycastAll(const math::Ray3D& ray, std::vector<Hit>& hits, c
 void RenderWorld3D::visitHits(const math::Ray3D& ray, const RaycastOptions& options, core::FunctionRef<float(const Hit&)> visit) const {
     float reach = ray.length;
     for (std::uint32_t place = 0; place < meshes.size(); ++place) {
-        const Mesh3D& mesh = meshes[place];
-        if (!mesh.isPickable() || (layers[place] & options.layers) == 0 || ((visible[place] == 0 || shadowOnly[place] != 0 || !lodGroups.isDetailed(instanceSlots.slotOfPlace[place])) && !options.hidden)) {
+        if (!isReached(place, options)) {
             continue;
         }
 
@@ -742,6 +745,51 @@ void RenderWorld3D::visitHits(const math::Ray3D& ray, const RaycastOptions& opti
         const std::optional<Hit> hit = part->raycast(*this, ray, options);
         if (hit && hit->distance <= reach) {
             reach = visit(*hit);
+        }
+    }
+}
+
+bool RenderWorld3D::isReached(std::uint32_t place, const RaycastOptions& options) const noexcept {
+    const bool shown = visible[place] != 0 && shadowOnly[place] == 0 && lodGroups.isDetailed(instanceSlots.slotOfPlace[place]);
+    return meshes[place].isPickable() && (layers[place] & options.layers) != 0 && (shown || options.hidden);
+}
+
+// The sphere around an instance or a copy settles most of them, and the triangles settle those that the planes cut. The sphere of a batch leaves its hidden copies out, so a query of hidden ones asks each copy.
+void RenderWorld3D::queryFrustum(const math::Frustum3D& frustum, std::vector<Reached>& found, const FrustumOptions& options) const {
+    using Containment = math::Frustum3D::Containment;
+    found.clear();
+    for (std::uint32_t place = 0; place < meshes.size(); ++place) {
+        if (!isReached(place, options.reach)) {
+            continue;
+        }
+
+        const Batch& batch = batches[place];
+        if (!options.reach.hidden && frustum.classify(bounds[place]) == Containment::Outside) {
+            continue;
+        }
+
+        const Mesh3D::Pose pose{.palette = palettes[place], .morphWeights = morphWeights[place], .dualQuaternions = dualQuaternions[place] != 0};
+        const std::uint32_t slot = instanceSlots.slotOfPlace[place];
+        const std::size_t copies = batch.batched ? batch.copies.transforms.size() : 1;
+        const math::Sphere3D posed = batch.batched ? getMeshSphere(place) : math::Sphere3D{};
+        for (std::size_t copy = 0; copy < copies; ++copy) {
+            if (batch.batched && !options.reach.hidden && !batch.copies.isVisible(copy)) {
+                continue;
+            }
+
+            const math::Mat4 transform = batch.batched ? transforms[place] * batch.copies.transforms[copy] : transforms[place];
+            const Containment sphere = frustum.classify(batch.batched ? placeBounds(posed, transform) : bounds[place]);
+            if (sphere == Containment::Outside || (sphere == Containment::Intersecting && !meshes[place].isReached(frustum, transform, pose, options.whole))) {
+                continue;
+            }
+
+            found.push_back({.instance = {.slot = slot, .generation = instanceSlots.generationOfSlot[slot]}, .copy = static_cast<std::uint32_t>(copy)});
+        }
+    }
+
+    for (const std::shared_ptr<Part>& part : parts) {
+        if (const std::optional<MeshInstance3D> instance = part->findInside(*this, frustum, options)) {
+            found.push_back({.instance = *instance});
         }
     }
 }

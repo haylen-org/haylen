@@ -142,6 +142,37 @@ end
 print(tree:find('door').worldPosition)
 ```
 
+## Finding nodes by what they show
+
+The 3D graphics find a node by the mesh, the sprite, the text or the panel that its components show, without physics. The function `tree:raycast(ray)` returns the first node along a ray, with the point, the normal and the texture coordinate where the ray met it. The function `tree:pick(camera, x, y)` casts the ray that the camera sees through a point of the screen, and answers `nil` where the interface of the app covers that point. The function `tree:pickRect(camera, rect)` returns every node that a rectangle of the screen reaches, or with `whole = true` only those that lie inside it completely.
+
+They test the triangles that the last frame drew, in the pose of a skinned mesh, so a rectangle over the empty corner beside a round tree does not select the tree. Only meshes made with `pickable = true` and sprites and texts whose `pickable` is `true` take part, as [picking](render-worlds.md#picking) explains. Every pick takes the `layers` it reaches, so one click selects a unit and never the ground below it.
+
+```lua
+local input = require('haylen.input')
+local m = require('haylen.math')
+local scene = require('haylen.scene')
+
+scene.push({
+    update = function(self, dt)
+        local x, y = input.mousePosition()
+        if input.mousePressed('left') then
+            self.start = m.vec2(x, y)
+        end
+
+        if self.start and input.mouseReleased('left') then
+            self.selected = tree:pickRect(camera, m.rect2d(self.start.x, self.start.y, x - self.start.x, y - self.start.y))
+            local hit = tree:pick(camera, x, y)
+            if #self.selected == 0 and hit then
+                self.selected = {hit.node}
+            end
+
+            self.start = nil
+        end
+    end,
+})
+```
+
 ## Cloning nodes
 
 `node:clone()` copies a node and its descendants: their names, local state, flags, tags and data. The copy goes under the same parent, or under the parent that the option `parent` names. Listeners are not copied. A node can even be cloned under one of its own descendants, since the clone reads the whole subtree before it adds anything.

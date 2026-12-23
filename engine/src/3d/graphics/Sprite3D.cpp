@@ -198,6 +198,10 @@ std::optional<RenderWorld3D::Hit> Sprite3D::raycast(const RenderWorld3D& world, 
     return hit;
 }
 
+std::optional<MeshInstance3D> Sprite3D::findInside(const RenderWorld3D& world, const math::Frustum3D& frustum, const RenderWorld3D::FrustumOptions& options) const {
+    return state->instance.findInside(world, state->options.billboard, state->getQuad(), frustum, options);
+}
+
 void Sprite3D::leave(RenderWorld3D& world) noexcept {
     state->instance.remove(world);
     state->changed = true;

@@ -8,6 +8,7 @@
 #include <span>
 #include <vector>
 
+#include "3d/graphics/FrustumCut3D.hpp"
 #include "haylen/3d/animation/MorphTargets3D.hpp"
 #include "haylen/3d/animation/SkinWeights3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
@@ -35,6 +36,9 @@ class MeshPicking3D final {
 
     [[nodiscard]] std::optional<Mesh3D::Hit> raycast(const math::Ray3D& ray);
     [[nodiscard]] std::optional<Mesh3D::Hit> raycast(const math::Ray3D& ray, const Mesh3D::Pose& pose);
+
+    // Whether the frustum reaches a triangle of the mesh in the pose, or holds every one of them for a whole mesh.
+    [[nodiscard]] bool isReached(const FrustumCut3D& frustum, const Mesh3D::Pose& pose, bool whole);
 
   private:
     // The most influences of a vertex of a skin.

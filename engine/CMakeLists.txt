@@ -1690,6 +1690,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/FlyControl3D.cpp
     src/3d/graphics/FollowControl3D.cpp
     src/3d/graphics/Fur3D.cpp
+    src/3d/graphics/FrustumCut3D.cpp
     src/3d/graphics/Fxaa3D.cpp
     src/3d/graphics/Gizmo3D.cpp
     src/3d/graphics/Glitch3D.cpp

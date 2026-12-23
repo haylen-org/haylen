@@ -15,6 +15,7 @@
 #include <stdexcept>
 #include <tuple>
 
+#include "3d/graphics/FrustumCut3D.hpp"
 #include "3d/graphics/MeshDeformation3D.hpp"
 #include "3d/graphics/MeshPicking3D.hpp"
 #include "3d/graphics/RepeatSizes3D.hpp"
@@ -427,12 +428,20 @@ std::optional<Mesh3D::Hit> Mesh3D::raycast(const math::Ray3D& ray) const {
 }
 
 std::optional<Mesh3D::Hit> Mesh3D::raycast(const math::Ray3D& ray, const Pose& pose) const {
+    checkPose(pose);
+    return state->picking->raycast(ray, pose);
+}
+
+bool Mesh3D::isReached(const math::Frustum3D& frustum, const math::Mat4& transform, const Pose& pose, bool whole) const {
+    checkPose(pose);
+    return state->picking->isReached(FrustumCut3D(frustum, transform), pose, whole);
+}
+
+void Mesh3D::checkPose(const Pose& pose) const {
     checkPickable();
     if (pose.palette.size() != state->deformation.jointCount * animation3d::Skin3D::kRowFloats) {
         throw std::invalid_argument(std::format("The palette of a pose holds {} floats for each of the {} joints of the mesh, while {} were given.", animation3d::Skin3D::kRowFloats, state->deformation.jointCount, pose.palette.size()));
     }
-
-    return state->picking->raycast(ray, pose);
 }
 
 void Mesh3D::checkPickable() const {

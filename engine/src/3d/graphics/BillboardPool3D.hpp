@@ -101,7 +101,12 @@ template <typename Settings, typename Source, typename Drawn> class BillboardPoo
 
     // Takes what a component shows out of the world that holds it.
     void release(Entry& entry) noexcept {
-        if (attached && entry.drawn && entry.drawn->isInWorld()) {
+        if (!entry.drawn) {
+            return;
+        }
+
+        meshes->forgetPart(*entry.drawn);
+        if (attached && entry.drawn->isInWorld()) {
             attached->removePart(*entry.drawn);
         }
     }
@@ -130,6 +135,7 @@ template <typename Settings, typename Source, typename Drawn> class BillboardPoo
 
         if (!entry.drawn->isInWorld()) {
             attached->addPart(entry.drawn);
+            meshes->keepPart(*entry.drawn, entry.node);
         }
     }
 

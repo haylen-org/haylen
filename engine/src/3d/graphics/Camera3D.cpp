@@ -478,6 +478,21 @@ math::Ray3D Camera3D::getRay(math::Vec2 point, const math::Rect2D& destination) 
     return math::Ray3D::fromView(viewProjection, toDevice(point, area), math::Mat4::DepthRange::ZeroToOne, false);
 }
 
+// The rectangle spreads over the whole view, so the planes of that view are the planes through the edges of the rectangle.
+math::Frustum3D Camera3D::getFrustum(const math::Rect2D& part, const math::Rect2D& destination) const {
+    if (!(part.width > 0.0F && part.height > 0.0F)) {
+        throw std::invalid_argument("The rectangle that a camera looks through needs a width and a height above 0.");
+    }
+
+    const math::Rect2D area = getViewArea(destination);
+    const math::Vec2 low = toDevice({part.x, part.getBottom()}, area);
+    const math::Vec2 high = toDevice({part.getRight(), part.y}, area);
+    const math::Vec2 scale{2.0F / (high.x - low.x), 2.0F / (high.y - low.y)};
+    const math::Vec2 middle = (low + high) * 0.5F;
+    const math::Mat4 spread = math::Mat4::compose({-middle.x * scale.x, -middle.y * scale.y, 0.0F}, math::Quat{}, {scale.x, scale.y, 1.0F});
+    return math::Frustum3D::fromMatrix(spread * getPlainProjection(area.width / area.height) * getViewMatrix(), math::Mat4::DepthRange::ZeroToOne);
+}
+
 void Camera3D::checkFieldOfView(float value) {
     if (!(value > 0.0F && value < math::Math::kPi)) {
         throw std::invalid_argument("The field of view of a camera must be an angle above 0 and below pi radians.");

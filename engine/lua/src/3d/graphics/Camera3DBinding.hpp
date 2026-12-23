@@ -94,6 +94,7 @@ class Camera3DBinding final {
     static int project(lua_State* L);
     static int unproject(lua_State* L);
     static int ray(lua_State* L);
+    static int frustum(lua_State* L);
 };
 
 } // namespace haylen::lua::graphics3d

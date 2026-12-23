@@ -40,6 +40,8 @@
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Ray3D.hpp"
+#include "haylen/math/Rect2D.hpp"
+#include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "haylen/text/FontFamily.hpp"
 
@@ -266,8 +268,30 @@ class Graphics3DPlugin final : public core::Plugin {
     // Tells the behavior graphs which node a pointer is over by its ray, as `selectNode` finds it by the nodes that may be hovered, or that the pointer left them for no ray, such as a finger that lifted. An app calls it in every frame that the pointer is over the world, since the nodes and the camera move under a pointer that rests.
     std::optional<PickedNode> hoverNode(const RenderWorld3D& world, const std::optional<math::Ray3D>& ray, std::int32_t controller = 0, std::uint32_t layers = 0xFFFFFFFFU);
 
-    // The node of 3D whose `mesh3d` component shows as the instance of the world, or nothing when no node holds it, such as for the inspector of the debug tools, which edits a node that a pick of its instance selects.
+    // The node of 3D whose component shows as the instance of the world, a mesh, a sprite, a text or a panel, or nothing when no node holds it, such as for the inspector of the debug tools, which edits a node that a pick of its instance selects.
     [[nodiscard]] std::optional<nodes3d::Node3D> findNode(const RenderWorld3D& world, MeshInstance3D instance) const;
+
+    // A node of a tree that a ray met, with where the ray met what a component of it shows.
+    struct NodeHit {
+        nodes3d::Node3D node{};
+        RenderWorld3D::Hit hit{};
+    };
+
+    // Which nodes a pick through a camera reaches: those of the layers, by default the layers of the camera, and, for a pick at a point, also behind the interface of the app where it asks for them.
+    struct PickOptions {
+        std::optional<std::uint32_t> layers{};
+        bool hidden = false;
+        bool throughUi = false;
+    };
+
+    // The node of the tree that a ray of its world meets first, or nothing. It asks what `RenderWorld3D::raycast` asks, the pickable meshes, sprites, texts and panels where the last frame drew them, and passes what no node of the tree shows, such as an instance that the app added to the render world itself.
+    [[nodiscard]] std::optional<NodeHit> raycast(const nodes3d::NodeTree3D& tree, const math::Ray3D& ray, const RenderWorld3D::RaycastOptions& options);
+
+    // The node of the tree that the person sees at a point of a destination through a camera, or nothing outside the part of the destination that the camera draws and where the interface of the app covers the point.
+    [[nodiscard]] std::optional<NodeHit> pick(core::Engine& engine, const nodes3d::NodeTree3D& tree, const Camera3D& viewer, math::Vec2 point, const math::Rect2D& destination, const PickOptions& options);
+
+    // The nodes of the tree that a rectangle of a destination reaches through a camera, each once, such as those that a person drags a rectangle around, or only those that lie in it as a whole. A rectangle without area reaches none.
+    [[nodiscard]] std::vector<nodes3d::Node3D> pickRect(core::Engine& engine, const nodes3d::NodeTree3D& tree, const Camera3D& viewer, const math::Rect2D& rect, const math::Rect2D& destination, const PickOptions& options, bool whole);
 
     // The size in points of the screen of the view that a camera draws into a destination in design units, such as the visible part of the screen, which the `viewSize` of `RenderWorld3D::RaycastOptions` takes.
     [[nodiscard]] static math::Vec2 getViewSize(core::Engine& engine, const Camera3D& camera, const math::Rect2D& destination);
@@ -345,6 +369,7 @@ class Graphics3DPlugin final : public core::Plugin {
     nodes3d::BehaviorOperations3D behaviorOperations;
     std::shared_ptr<BehaviorComponent3D> behavior;
     std::vector<RenderWorld3D::Hit> hits;
+    std::vector<RenderWorld3D::Reached> reachedInstances;
     std::shared_ptr<SpriteComponent3D> sprites;
     std::shared_ptr<TextComponent3D> texts;
     text::FontLibrary* fonts = nullptr;

@@ -18,6 +18,7 @@
 #include "haylen/gpu/Device.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Color.hpp"
+#include "haylen/math/Frustum3D.hpp"
 #include "haylen/math/Mat3.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Math.hpp"
@@ -434,6 +435,9 @@ class Camera3D final {
 
     // Returns the ray that the camera sees through a point of the destination, in its units, from the near plane and without an end, such as what lies under the pointer.
     [[nodiscard]] math::Ray3D getRay(math::Vec2 point, const math::Rect2D& destination) const;
+
+    // Returns the space that the camera sees through a rectangle of the destination, in its units, such as the one that a person drags around what to select. Throws `std::invalid_argument` for a rectangle that is not finite or has no area.
+    [[nodiscard]] math::Frustum3D getFrustum(const math::Rect2D& part, const math::Rect2D& destination) const;
 
     // The checks of the fields that the methods use, which throw `std::invalid_argument` with a sentence that names the field.
     static void checkFieldOfView(float value);

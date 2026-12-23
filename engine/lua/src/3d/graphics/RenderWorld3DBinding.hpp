@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <span>
@@ -13,6 +14,7 @@
 #include "haylen/lua/HandleList.hpp"
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Userdata.hpp"
+#include "haylen/math/Vec3.hpp"
 
 struct lua_State;
 
@@ -62,8 +64,14 @@ class RenderWorld3DBinding final {
     // Pushes the table of a hit of a raycast, `{instance, copy, submesh, triangle, point, normal, smoothNormal, uv, front, distance, part}` with the submesh and the triangle counted from 1, whose instance names the world at `world`, and with the sprite, text, panel or captions that hold the instance as the part.
     static void pushHit(lua_State* L, const haylen::graphics3d::RenderWorld3D::Hit& hit, int world);
 
+    // Sets the fields of a hit that name no instance, from `copy` to `distance`, into the table on the top of the stack.
+    static void setHit(lua_State* L, const haylen::graphics3d::RenderWorld3D::Hit& hit);
+
     // Pushes the table of a surface that a pick of the GPU found, `{instance, copy, submesh, point, distance, part}`, whose fields say the same as those of a hit.
     static void pushPick(lua_State* L, const haylen::graphics3d::Renderer3D::Pick& pick, int world);
+
+    // Reads the options of a ray at the index, or their defaults without a table.
+    [[nodiscard]] static haylen::graphics3d::RenderWorld3D::RaycastOptions readRaycastOptions(lua_State* L, int index);
 
     // Reads the list of materials of the option or the property named `field` at the index.
     [[nodiscard]] static std::vector<haylen::graphics3d::Material3D> readMaterials(lua_State* L, int index, const char* field);
@@ -79,6 +87,7 @@ class RenderWorld3DBinding final {
     static constexpr std::array<std::string_view, 4> kCopyFields{"tints", "customData", "attributes", "visible"};
     static constexpr std::array<std::string_view, 6> kOutlineFields{"color", "width", "hiddenOpacity", "hiddenColor", "glow", "pulse"};
     static constexpr std::array<std::string_view, 4> kRaycastFields{"layers", "hidden", "camera", "viewSize"};
+    static constexpr std::array<std::string_view, 1> kFrustumFields{"whole"};
     static constexpr std::array<std::string_view, 1> kTransformFields{"scale"};
     static constexpr std::array<std::string_view, 4> kOccluderFields{"transform", "size", "mesh", "layers"};
     static constexpr std::array<std::string_view, 28> kLightFields{"type", "color", "groundColor", "intensity", "position", "direction", "range", "innerConeAngle", "outerConeAngle", "castsShadows", "shadowMethod", "shadowPlane", "shadowCascades", "shadowDistance", "shadowBias", "shadowNormalBias", "shadowFilter", "sourceRadius", "sourceAngle", "shadowBlur", "shadowIntensity", "contactShadows", "lensFlare", "lightShafts", "size", "widthAxis", "profile", "visible"};
@@ -94,11 +103,12 @@ class RenderWorld3DBinding final {
     static int raycast(lua_State* L);
     static int raycastAll(lua_State* L);
     static int point(lua_State* L);
-    [[nodiscard]] static haylen::graphics3d::RenderWorld3D::RaycastOptions readRaycastOptions(lua_State* L, int index);
+    static int queryFrustum(lua_State* L);
     static void readRaycastFields(lua_State* L, const lua::Options& fields, haylen::graphics3d::RenderWorld3D::RaycastOptions& options);
 
-    // Sets the fields that the tables of a hit and of a pick share into the table on the top of the stack.
-    static void setSurface(lua_State* L, const haylen::graphics3d::Renderer3D::Pick& surface, int world);
+    // Set the fields that the tables of hits, picks and queries share into the table on the top of the stack: the instance with the part that holds it, and the place on its surface.
+    static void setInstance(lua_State* L, haylen::graphics3d::MeshInstance3D instance, int world);
+    static void setPlace(lua_State* L, std::uint32_t copy, std::uint32_t submesh, haylen::math::Vec3 point, float distance);
 
     // Pushes the userdata of a part of a kind that Lua has, which names the world at `world`, and returns whether it did.
     static bool pushPart(lua_State* L, const std::shared_ptr<haylen::graphics3d::RenderWorld3D::Part>& part, int world);

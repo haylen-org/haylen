@@ -71,7 +71,7 @@ class MeshComponent3D final : public nodes::ComponentType, public Renderer3D::Pi
 
     class Pool;
 
-    // The render worlds of the trees and the pools that live, which the type and every pool share, so a pool outlives the plugin that made its type.
+    // The render worlds of the trees, the pools that live and the nodes of the sprites, texts and panels that components show, which the type and every pool share, so a pool outlives the plugin that made its type.
     struct Attachments {
         struct Link {
             std::weak_ptr<nodes3d::NodeTree3D> tree;
@@ -80,6 +80,7 @@ class MeshComponent3D final : public nodes::ComponentType, public Renderer3D::Pi
 
         std::vector<Link> links;
         std::vector<Pool*> pools;
+        std::unordered_map<const RenderWorld3D::Part*, nodes3d::Node3D> parts;
 
         [[nodiscard]] std::shared_ptr<RenderWorld3D> find(const nodes3d::NodeTree3D& tree) const;
     };
@@ -161,6 +162,9 @@ class MeshComponent3D final : public nodes::ComponentType, public Renderer3D::Pi
         std::vector<Entry> entries;
         std::shared_ptr<RenderWorld3D> attached;
         std::unordered_map<std::uint32_t, std::size_t> bySlot;
+
+        // The index of the node of each instance in the world by the slot of the instance.
+        std::unordered_map<std::uint32_t, std::uint32_t> nodeOfInstance;
         std::vector<std::size_t> pending;
         std::vector<std::size_t> skinned;
         std::vector<std::size_t> morphed;
@@ -177,7 +181,11 @@ class MeshComponent3D final : public nodes::ComponentType, public Renderer3D::Pi
     // Places the instances of every tree, which the 3D graphics plugin runs before each frame draws.
     void sync();
 
-    // The node whose mesh shows as the instance of the world, or nothing when no node holds it.
+    // Notes the node whose component shows a part, such as a sprite, and forgets it as the component lets go of the part.
+    void keepPart(const RenderWorld3D::Part& part, const nodes3d::Node3D& node) const;
+    void forgetPart(const RenderWorld3D::Part& part) const noexcept;
+
+    // The node whose mesh, sprite, text or panel shows as the instance of the world, or nothing when no node holds it.
     [[nodiscard]] std::optional<nodes3d::Node3D> findNode(const RenderWorld3D& world, MeshInstance3D instance) const;
 
     // Places an instance of a node at the transform of the node in the space that its parent and what it inherits make, which the app edits as its position, rotation and scale.

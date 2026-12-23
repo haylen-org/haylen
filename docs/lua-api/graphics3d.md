@@ -1847,6 +1847,19 @@ local camera = graphics3d.newCamera({position = m.vec3(0, 5, 10), target = m.vec
 local ray = camera:ray(input.mousePosition())
 ```
 
+### camera:frustum(rect, destination)
+
+Returns the [`Frustum3D`](math.md#frustum3d) that the camera sees through the `Rect2D` `rect` of the destination, such as the rectangle that a person drags around what to select, which [`world:queryFrustum`](#worldqueryfrustumfrustum-options) takes. A rectangle without area raises `The rectangle that a camera looks through needs a width and a height above 0.`
+
+```lua
+local m = require('haylen.math')
+local graphics3d = require('haylen.graphics3d')
+
+local camera = graphics3d.newCamera({position = m.vec3(0, 5, 10), target = m.vec3(0, 0, 0)})
+local left = camera:frustum(m.rect2d(0, 0, 400, 600), m.rect2d(0, 0, 800, 600))
+print(left:contains(m.vec3(-1, 0, 0))) -- true
+```
+
 ### camera:viewArea(destination)
 
 Returns the `Rect2D` of the destination that the viewport of the camera covers, in the units of the destination.
@@ -3563,6 +3576,21 @@ Casts the ray as [`world:raycast`](#worldraycastray-options) does, with the same
 ```lua
 for _, hit in ipairs(world:raycastAll(camera:ray(input.mousePosition()))) do
     print(hit.instance, hit.distance)
+end
+```
+
+### world:queryFrustum(frustum, options)
+
+Returns the list of what the [`Frustum3D`](math.md#frustum3d) `frustum` reaches, in no order: every instance that a ray of [`world:raycast`](#worldraycastray-options) could meet, and every copy of a batch. It tells by the triangles of the first level of each mesh in the pose of its instance, so a frustum that reaches only an empty corner of the bounds of an instance leaves it out. The function [`camera:frustum`](#camerafrustumrect-destination) makes the frustum of a rectangle of the screen, and [`tree:pickRect`](nodes3d.md#treepickrectcamera-rect-options) selects the nodes of a tree in one call.
+
+The options are those of [`world:raycast`](#worldraycastray-options) and `whole`, a boolean that is `false` by default and with which the list holds only what lies inside the frustum with every triangle. A sprite or a text that turns toward the camera or keeps its size on the screen joins the list only with the option `camera`. Each entry is a table with `instance`, the [`MeshInstance3D`](#meshinstance3d), `copy`, the copy of its batch counted from 1, and `part`, as in a hit of a ray.
+
+```lua
+local m = require('haylen.math')
+
+local dragged = m.rect2d(200, 100, 300, 240)
+for _, found in ipairs(world:queryFrustum(camera:frustum(dragged), {camera = camera, whole = true})) do
+    found.instance.tint = {r = 1, g = 0.8, b = 0.3, a = 1}
 end
 ```
 

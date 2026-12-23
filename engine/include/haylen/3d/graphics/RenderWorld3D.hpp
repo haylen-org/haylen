@@ -28,6 +28,7 @@
 #include "haylen/core/FunctionRef.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Color.hpp"
+#include "haylen/math/Frustum3D.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Plane3D.hpp"
@@ -251,6 +252,18 @@ class RenderWorld3D final {
         math::Vec2 viewSize{};
     };
 
+    // Which instances a frustum reaches, in the terms of a ray, where a sprite or a text that turns toward a camera or keeps its size on the screen needs the camera, and whether it takes only what lies inside it as a whole.
+    struct FrustumOptions {
+        RaycastOptions reach{};
+        bool whole = false;
+    };
+
+    // An instance that a frustum reaches and the copy of its batch, 0 for an instance without a batch.
+    struct Reached {
+        MeshInstance3D instance{};
+        std::uint32_t copy = 0;
+    };
+
     // Where a ray meets an instance of a pickable mesh, or a pickable sprite or text, in the world, with what `Mesh3D::raycast` reports and the copy of its batch that it met, 0 for an instance without a batch. A sprite gives the place in its texture and a text the place in its block, from the top left at 0 to the bottom right at 1, besides a text along a path, whose letters give none.
     struct Hit {
         MeshInstance3D instance{};
@@ -376,6 +389,9 @@ class RenderWorld3D final {
 
         // The nearest place where the ray meets the part in the world that holds it, for what it draws without a pickable mesh, such as the quad of a sprite that turns toward the camera, or nothing. The hit names one of its instances, and a part leaves out what the options do not reach.
         [[nodiscard]] virtual std::optional<Hit> raycast(const RenderWorld3D& world, const math::Ray3D& ray, const RaycastOptions& options) const;
+
+        // The instance of the part that a frustum reaches in the world that holds it, for what it draws without a pickable mesh, as `raycast` answers for a ray, or nothing.
+        [[nodiscard]] virtual std::optional<MeshInstance3D> findInside(const RenderWorld3D& world, const math::Frustum3D& frustum, const FrustumOptions& options) const;
 
         // Whether the instance is one of its own that hears pointers, which `RenderWorld3D::point` then hands it.
         [[nodiscard]] virtual bool takesPointers(MeshInstance3D instance) const noexcept;
@@ -515,6 +531,9 @@ class RenderWorld3D final {
 
     // Casts the ray as `raycast` does and fills `hits` with the nearest hit of every instance that it meets, and of every copy of a batch, from the start of the ray.
     void raycastAll(const math::Ray3D& ray, std::vector<Hit>& hits, const RaycastOptions& options) const;
+
+    // Fills `found` with every instance that a ray could meet and that the frustum reaches, and every copy of a batch, such as what a person selects with the frustum of `Camera3D::getFrustum`. It tells by the triangles of the first level of each mesh, in the pose of its instance, so a frustum that reaches only the empty corners of the bounds of an instance leaves it out.
+    void queryFrustum(const math::Frustum3D& frustum, std::vector<Reached>& found, const FrustumOptions& options) const;
 
     // Draws the mesh of the instance once for each copy that is visible, placed by its matrix in the space of the instance, so the transform of the instance moves the whole batch. The copies take the palette and the morph weights of the instance, so every copy of a skinned or morphed mesh shows the same pose, as a crowd that moves in step does, while the copies of a vertex animation each play their own custom data. The form without the other lists takes the matrices alone. Throws `std::invalid_argument` as `Copies3D::check` does, for a handle that names no instance and for an instance that draws a cloud of splats, and keeps the batch of the instance then.
     void setBatch(MeshInstance3D instance, const Copies3D& copies);
@@ -795,6 +814,9 @@ class RenderWorld3D final {
     [[nodiscard]] static bool isSquare(math::Vec3 first, math::Vec3 second, float lengths) noexcept;
     static void checkPlacement(std::span<const float> values);
     void moveInstance(std::uint32_t from, std::uint32_t to) noexcept;
+    // Whether rays and frustums with the options reach the instance at a place.
+    [[nodiscard]] bool isReached(std::uint32_t place, const RaycastOptions& options) const noexcept;
+
     // Hands the nearest hit of every instance and copy that the options reach to `visit`, which returns how far the rest of the cast reaches.
     void visitHits(const math::Ray3D& ray, const RaycastOptions& options, core::FunctionRef<float(const Hit&)> visit) const;
     [[nodiscard]] static bool missesSphere(const math::Ray3D& ray, const math::Sphere3D& sphere, float reach) noexcept;
