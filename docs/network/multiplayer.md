@@ -275,12 +275,12 @@ local DesyncCheck = {interval = 60}
 DesyncCheck.__index = DesyncCheck
 
 function DesyncCheck.new(peer)
-    return setmetatable({peer = peer, next = 0, own = {}, heard = {}}, DesyncCheck)
+    return setmetatable({peer = peer, next = 0, own = {}, waiting = {}, heard = {}}, DesyncCheck)
 end
 
 -- Notes the state of a step right after its save. A step that plays again notes its new state.
 function DesyncCheck:note(step)
-    if step % self.interval == 0 then
+    if step % self.interval == 0 and step >= self.next then
         self.own[step] = snapshots.hash(step)
     end
 end
@@ -288,14 +288,19 @@ end
 -- Sends the states that are final, which are those of the steps up to `confirmed`.
 function DesyncCheck:send(players, confirmed)
     while self.next <= confirmed and self.own[self.next] do
+        local step = self.next
+        self.next = step + self.interval
+        self.waiting[step] = {}
         for player in pairs(players) do
             if player ~= self.peer.localPlayer then
-                self.peer:send(player, string.pack('<c1I4i8', 'H', self.next, self.own[self.next]))
+                self.waiting[step][player] = true
+                self.peer:send(player, string.pack('<c1I4i8', 'H', step, self.own[step]))
             end
         end
 
-        self:compare(self.next)
-        self.next = self.next + self.interval
+        for player, hashes in pairs(self.heard) do
+            self:compare(player, step, hashes[step])
+        end
     end
 end
 
@@ -306,19 +311,34 @@ function DesyncCheck:hear(player, data)
     end
 
     local _, step, hash = string.unpack('<c1I4i8', data)
-    self.heard[player] = {step = step, hash = hash}
     if step < self.next then
-        self:compare(step)
+        self:compare(player, step, hash)
+    elseif step % self.interval == 0 and step <= self.next + 600 then
+        self.heard[player] = self.heard[player] or {}
+        self.heard[player][step] = hash
     end
 
     return true
 end
 
-function DesyncCheck:compare(step)
-    for player, heard in pairs(self.heard) do
-        if heard.step == step and self.own[step] and heard.hash ~= self.own[step] then
-            self.desync = {step = step, player = player}
-        end
+-- Compares a step with one player, and drops its hash once every player compared it.
+function DesyncCheck:compare(player, step, hash)
+    local waiting = self.waiting[step]
+    if not hash or not waiting or not waiting[player] then
+        return
+    end
+
+    if hash ~= self.own[step] then
+        self.desync = {step = step, player = player}
+    end
+
+    waiting[player] = nil
+    if self.heard[player] then
+        self.heard[player][step] = nil
+    end
+
+    if not next(waiting) then
+        self.waiting[step], self.own[step] = nil, nil
     end
 end
 
@@ -506,7 +526,7 @@ The match goes on when the host leaves, if the players agree on another one. The
 
 Prediction adds one thing to replicated state: the own character moves at once. The app runs the simulation of its own player without waiting for the server, and remembers the commands. Each state of the server says which step it is the result of. The app starts from that state, runs the commands that the server has not run yet, and lands where it already was, unless something happened that it could not know, such as a push of another player. Only then does the player see a correction.
 
-The server runs the command of step 100 in its step 100, so the command has to arrive before. The clock of the player therefore reads ahead: [`clock.inputStep`](../lua-api/net.md#clockinputstep) is the step whose command arrives just in time, and it follows the round trip. This is `source/match/prediction-server.lua`:
+The server runs the command of step 100 in its step 100, so the command has to arrive before. The clock of the player therefore reads ahead: [`clock.inputStep`](../lua-api/net.md#clockinputstep) is the step whose command arrives just in time, and it follows the round trip. The `margin` of the client adds two steps to it, since a command also waits for the next frame of the player and of the server. This is `source/match/prediction-server.lua`:
 
 ```lua
 local net = require('haylen.net')
@@ -626,7 +646,7 @@ local MatchTime = require('match.match-time')
 local PredictionServer = require('match.prediction-server')
 
 -- A player that moves at once and corrects itself with every state of its server.
-local PredictionClient = {viewDelay = 6}
+local PredictionClient = {viewDelay = 6, margin = 2}
 PredictionClient.__index = PredictionClient
 
 function PredictionClient.new(peer)
@@ -645,8 +665,9 @@ function PredictionClient:update(dt, buttons)
     end
 
     -- A command leaves so early that it reaches the server before the server runs its step.
-    self.step = math.max(self.step, self.time.clock.inputStep - 30)
-    while self.step < self.time.clock.inputStep do
+    local target = self.time.clock.inputStep + self.margin
+    self.step = math.max(self.step, target - 30)
+    while self.step < target do
         self.step = self.step + 1
         self.commands[self.step] = buttons
         if self.own then
