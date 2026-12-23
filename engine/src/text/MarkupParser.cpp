@@ -538,6 +538,7 @@ void MarkupParser::openBlock(const Tag& tag) {
     Block block = blocks.back();
     block.list.reset();
     block.items = 0;
+    block.filled = false;
     const std::string& name = tag.name;
     if (name == "p") {
         requireNoValue(tag);
