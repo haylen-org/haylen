@@ -372,7 +372,7 @@ The build settings of the app target come from the backend: C++20, the bridging 
 | `SDKROOT`, `SUPPORTS_MACCATALYST` | The target. |
 | `TARGETED_DEVICE_FAMILY` | [iOS devices](#ios-devices) on iPhones, iPads and Mac Catalyst, and the target elsewhere. |
 | `IPHONEOS_DEPLOYMENT_TARGET`, `MACOSX_DEPLOYMENT_TARGET`, `TVOS_DEPLOYMENT_TARGET`, `XROS_DEPLOYMENT_TARGET` | The oldest system version of the target, which `minimumSystemVersion` or the SDK settles. |
-| `PRODUCT_NAME`, `PRODUCT_BUNDLE_IDENTIFIER`, `MARKETING_VERSION`, `CURRENT_PROJECT_VERSION` | `name`, `identifier`, `version` and `build` of `haylen.json`. |
+| `PRODUCT_NAME`, `PRODUCT_BUNDLE_IDENTIFIER`, `MARKETING_VERSION`, `CURRENT_PROJECT_VERSION` | `name`, `identifier`, `version` and `build` of `haylen.json`. The bundle and the executable take a dash for each slash of the name, and the Home Screen shows the name as it is. |
 | `DEVELOPMENT_TEAM` | `platforms.apple.team`, when it names one. |
 | `INFOPLIST_FILE`, `GENERATE_INFOPLIST_FILE`, `CODE_SIGN_ENTITLEMENTS` | The `Info.plist` and the entitlements that join the template, the engine, the plugins and the app, which the app changes through `infoPlist`, `entitlements` and `files`. |
 | `DEBUG_INFORMATION_FORMAT`, `DEPLOYMENT_POSTPROCESSING`, `STRIP_INSTALLED_PRODUCT`, `STRIP_STYLE`, `SWIFT_SERIALIZE_DEBUGGING_OPTIONS`, `SWIFT_ENABLE_EXPLICIT_MODULES` | The Release configuration, whose apps ship without symbols, keep them in a dSYM for crash reports and name no folder of the machine, as [paths in objects](build.md#paths-in-objects) describes. |

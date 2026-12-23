@@ -10,6 +10,7 @@ from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.frozen import Frozen
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
+from haylen.model.app_manifest import AppManifest
 from haylen.model.configuration import Configuration
 from haylen.model.core_contributions import CoreContributions
 from haylen.model.file_type import FileType
@@ -299,16 +300,26 @@ class AppleProject:
         merged = PrivacyManifest.merge([engine, *self.contributed(AppleContributions.PRIVACY)])
         self.tree.write_bytes(AppleProject.PRIVACY, PropertyLists.dumps(merged))
 
-    def xcconfig(self) -> str:
-        """The settings of the identity of the app, which every target of the project and the values of plugins name as `$(NAME)`."""
-        app = self.product.app
-        settings = {
-            "HAYLEN_PRODUCT_NAME": app.name,
+    @staticmethod
+    def product_name(app: AppManifest) -> str:
+        """The name of the bundle and the executable of an app, its name with a dash for each slash, which separates folders."""
+        return app.name.replace("/", "-")
+
+    @staticmethod
+    def identity(app: AppManifest) -> dict[str, str]:
+        """The build settings of the identity of an app."""
+        return {
+            "HAYLEN_PRODUCT_NAME": AppleProject.product_name(app),
             "HAYLEN_DISPLAY_NAME": app.name,
             "HAYLEN_BUNDLE_IDENTIFIER": app.identifier,
             "MARKETING_VERSION": app.version,
             "CURRENT_PROJECT_VERSION": str(app.build),
         }
+
+    def xcconfig(self) -> str:
+        """The settings of the identity of the app, which every target of the project and the values of plugins name as `$(NAME)`."""
+        # Two slashes start a comment in this file, so an empty setting stands after each slash of a name.
+        settings = {name: value.replace("/", "/$()") for name, value in AppleProject.identity(self.product.app).items()}
         lines = [
             "// Written by the Apple backend with the identity of the app from `haylen.json`, which every target of the project takes.",
             *(f"{name} = {value}" for name, value in settings.items()),
@@ -391,7 +402,7 @@ class AppleProject:
             "SUPPORTS_MACCATALYST": AppleBuildSettings.Owned(str(settings.get("SUPPORTS_MACCATALYST", "NO")), f'the target "{target.name}"'),
             "TARGETED_DEVICE_FAMILY": AppleBuildSettings.Owned(str(settings.get("TARGETED_DEVICE_FAMILY", "")), self.family_owner(), words=True),
             AppleProject.DEPLOYMENT_TARGETS[target.xcode_platform]: AppleBuildSettings.Owned(str(minimum.value), f"the oldest system version from {minimum.origin}"),
-            "PRODUCT_NAME": AppleBuildSettings.Owned(app.name, f'"name" of `{app.origin}`'),
+            "PRODUCT_NAME": AppleBuildSettings.Owned(AppleProject.product_name(app), f'"name" of `{app.origin}`'),
             "PRODUCT_BUNDLE_IDENTIFIER": AppleBuildSettings.Owned(app.identifier, f'"identifier" of `{app.origin}`'),
             "MARKETING_VERSION": AppleBuildSettings.Owned(app.version, f'"version" of `{app.origin}`'),
             "CURRENT_PROJECT_VERSION": AppleBuildSettings.Owned(str(app.build), f'"build" of `{app.origin}`'),

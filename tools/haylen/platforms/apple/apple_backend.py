@@ -127,7 +127,7 @@ class AppleBackend(PlatformBackend):
         self.context.process.run(command)
 
         products = derived / "Build" / "Products" / f"{configuration}{target.products}"
-        path = products / f"{product.app.name}.app"
+        path = products / f"{AppleProject.product_name(product.app)}.app"
         if not path.is_dir():
             raise BuildError(f'Xcode built no app `{Repository.shown(path)}` for "{target.name}", although it succeeded. Prepare the app again with "haylen app prepare".')
         executable = AppBundle(self.context, path, target.runs_on_mac).executable

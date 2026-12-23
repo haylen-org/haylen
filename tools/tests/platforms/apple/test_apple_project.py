@@ -237,6 +237,12 @@ class AppleProjectTest:
             with pytest.raises(InvalidManifestError, match=re.escape(f'Signing an app for a device of "{target}" needs an identifier that Apple registers for your team, and')):
                 apple.prepare(app, target)
 
+    def test_a_name_with_slashes_names_one_bundle_and_shows_as_it_is(self, apple):
+        # Two slashes start a comment in an xcconfig file and one separates folders, so Xcode would cut the name or build the app into a folder of its own.
+        config = (apple.prepare(apple.app({"name": "Day/Night //1"})).folders.project / AppleProject.CONFIG).read_text(encoding="utf-8")
+        assert "HAYLEN_PRODUCT_NAME = Day-Night --1\n" in config
+        assert "HAYLEN_DISPLAY_NAME = Day/$()Night /$()/$()1\n" in config
+
     def test_simulators_and_this_mac_sign_ad_hoc(self, apple):
         app = apple.app({})
         for target in ("ios-simulator", "macos", "catalyst"):

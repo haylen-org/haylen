@@ -61,13 +61,7 @@ class AppleVerifier:
         project = resolved.primary
         app = resolved.app
         bundle = AppBundle(self.context, product.path, target.runs_on_mac)
-        settings = {
-            "HAYLEN_PRODUCT_NAME": app.name,
-            "HAYLEN_DISPLAY_NAME": app.name,
-            "HAYLEN_BUNDLE_IDENTIFIER": app.identifier,
-            "MARKETING_VERSION": app.version,
-            "CURRENT_PROJECT_VERSION": str(app.build),
-        }
+        settings = AppleProject.identity(app)
         checks: list[VerificationCheck] = []
 
         wanted = {project_target.target.architecture for project_target in resolved.projects}
