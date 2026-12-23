@@ -192,7 +192,7 @@ void Device::processPreparations() {
         const std::shared_ptr<ShaderResource> shader = preparation.shader.lock();
         if (shader && shader->version == preparation.version && !shader->compiled.contains(preparation.program)) {
             const auto found = shader->decodes.find(preparation.program);
-            if (found != shader->decodes.end() && !found->second.outcome->failure) {
+            if (found != shader->decodes.end() && found->second.task.isDone() && !found->second.outcome->failure) {
                 shader->prepare(*state->gpu, state->preparations, preparation.program);
             }
         }

@@ -16,7 +16,7 @@
 
 namespace haylen::graphics {
 
-// A shader package of the format that the Haylen shader compiler writes, with every count, offset and size of its bytes checked: it reads its header and its index by range from the reader of its file, with each reflection and interface once, and reads and decodes its chunks of code one at a time, the first time a source they hold is asked for, so it never holds the whole file. Every name of its items is a view into its decompressed index, which the package owns, so a name lives as long as the package, and whatever keeps a name longer copies it. The bytes of a package are hostile until they pass these checks. Every method may run on any thread.
+// A shader package of the format that the Haylen shader compiler writes, with every count, offset and size of its bytes checked: it reads its header and its index by range from the reader of its file, with each reflection and interface once, and reads and decodes its chunks of code one at a time, when a source they hold is asked for, and keeps only the ones used last within `kMaxKeptBytes`, so it never holds the whole file. Every name of its items is a view into its decompressed index, which the package owns, so a name lives as long as the package, and whatever keeps a name longer copies it. The bytes of a package are hostile until they pass these checks. Every method may run on any thread.
 class ShaderPackage final {
   public:
     static constexpr std::array<char, 8> kMagic{'h', 'a', 'y', 'l', 'e', 'n', 's', 'h'};
@@ -26,6 +26,9 @@ class ShaderPackage final {
     // The count of the targets that the format numbers, `msl-macos`, `msl-ios`, `msl-ios-simulator`, `hlsl5`, `dxil`, `glsl430`, `glsl300es`, `glsl310es`, `wgsl`, `spirv` and `port`, the last one written by the shader tool of a port.
     static constexpr std::size_t kTargetCount = 11;
     static constexpr std::size_t kMaxFeatures = 64;
+
+    // The bytes of the decoded chunks and dictionaries that a package keeps once nothing else holds them, room for the dictionary of a language and the chunks of a few programs, so programs made one after the other share them.
+    static constexpr std::size_t kMaxKeptBytes = std::size_t{8} * 1024 * 1024;
 
     // The numbers of the stages and of the kinds of programs, a render program of a vertex and a fragment stage or a compute program of a compute stage.
     static constexpr std::uint8_t kVertexStage = 0;
@@ -231,8 +234,9 @@ class ShaderPackage final {
         std::uint32_t librarySize = 0;
     };
 
-    // The decoded bytes of a source, which live as long as the package: its code and the Metal library that follows it, empty for a source without one.
+    // The decoded bytes of a source: its code and the Metal library that follows it, empty for a source without one, which live as long as `chunk`, the decoded chunk that holds them.
     struct SourceBytes {
+        std::shared_ptr<const std::vector<std::byte>> chunk;
         std::span<const std::byte> code;
         std::span<const std::byte> library;
     };
@@ -273,11 +277,11 @@ class ShaderPackage final {
     // Reads and decodes the chunk of the source the first time one of its sources is asked for. Throws `ShaderPackageError` for a chunk that does not decompress to the size it declares.
     [[nodiscard]] SourceBytes getSource(std::size_t index) const;
 
-    // The number of chunks decoded so far.
+    // The number of chunks decoded so far, which counts a chunk again each time it decodes after the package let go of it.
     [[nodiscard]] std::size_t getDecodedChunkCount() const;
 
     // Reads and decodes the dictionary that the chunk of a source compresses with the first time it is asked for, and returns it, empty for a chunk without one. Throws `ShaderPackageError` for a dictionary that does not decompress to the size it declares.
-    [[nodiscard]] std::span<const std::byte> getSourceDictionary(std::size_t index) const;
+    [[nodiscard]] std::shared_ptr<const std::vector<std::byte>> getSourceDictionary(std::size_t index) const;
 
     // The names of the features that a key holds, in the order of the features.
     [[nodiscard]] std::vector<std::string_view> getFeatureNames(std::uint64_t key) const;
@@ -317,10 +321,17 @@ class ShaderPackage final {
     static constexpr std::size_t kInterfaceSize = 7;
     static constexpr std::size_t kProgramSize = 15;
 
+    // A chunk or a dictionary that the package keeps decoded.
+    struct Decoded {
+        const Part* part = nullptr;
+        std::shared_ptr<const std::vector<std::byte>> bytes;
+    };
+
     ShaderPackage() = default;
 
     [[nodiscard]] static std::vector<std::byte> decompress(std::span<const std::uint8_t> packed, std::size_t length, std::size_t limit, std::span<const std::byte> dictionary);
-    [[nodiscard]] std::shared_ptr<const std::vector<std::byte>> decodeOnce(std::shared_ptr<const std::vector<std::byte>>& slot, const Part& part, std::size_t limit, std::span<const std::byte> dictionary) const;
+    [[nodiscard]] std::shared_ptr<const std::vector<std::byte>> findDecoded(const Part& part) const;
+    [[nodiscard]] std::shared_ptr<const std::vector<std::byte>> decode(const Part& part, std::size_t limit, std::span<const std::byte> dictionary) const;
     [[nodiscard]] static Part readPart(Cursor& index, std::uint64_t area, std::size_t limit);
     [[nodiscard]] std::vector<std::uint8_t> readRange(std::uint64_t offset, std::size_t size) const;
     [[nodiscard]] static std::vector<Binding> readBindings(Cursor& index);
@@ -348,9 +359,11 @@ class ShaderPackage final {
     std::vector<Interface> interfaces;
     std::vector<Program> programs;
 
+    // The decoded chunks and dictionaries used last, the last one at the end, and the bytes they hold together.
     mutable std::mutex decoding;
-    mutable std::vector<std::shared_ptr<const std::vector<std::byte>>> decodedDictionaries;
-    mutable std::vector<std::shared_ptr<const std::vector<std::byte>>> decoded;
+    mutable std::vector<Decoded> decoded;
+    mutable std::size_t decodedBytes = 0;
+    mutable std::size_t decodedChunks = 0;
 };
 
 } // namespace haylen::graphics

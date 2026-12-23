@@ -108,14 +108,14 @@ std::vector<std::uint8_t> ShaderPackageWriter::write(const Contents& contents) {
         index.writeByte(target);
     }
 
-    // The sources split into chunks of consecutive sources of one target, at most `kChunkSources` each, and every chunk holds the code of its sources, each followed by its library.
+    // The sources split into chunks of consecutive sources of one target, at most `chunkSourcesOf` their target each, and every chunk holds the code of its sources, each followed by its library.
     std::vector<std::vector<std::uint8_t>> chunks;
     std::vector<std::uint8_t> chunkTargets;
     std::vector<std::pair<std::size_t, std::size_t>> places;
     std::size_t inChunk = 0;
     for (std::size_t place = 0; place < contents.sources.size(); ++place) {
         const Source& source = contents.sources[place];
-        if (chunks.empty() || inChunk == kChunkSources || contents.sources[place - 1].target != source.target) {
+        if (chunks.empty() || inChunk == chunkSourcesOf(source.target) || contents.sources[place - 1].target != source.target) {
             chunks.emplace_back();
             chunkTargets.push_back(source.target);
             inChunk = 0;
@@ -474,9 +474,13 @@ ShaderPackageWriter::Contents ShaderPackageWriter::keep(const ShaderPackage& pac
         const std::uint8_t target = package.getSources()[index].target;
         const ShaderPackage::SourceBytes bytes = package.getSource(index);
         kept.sources.push_back({.target = target, .code = {bytes.code.begin(), bytes.code.end()}, .library = {bytes.library.begin(), bytes.library.end()}});
-        const std::span<const std::byte> dictionary = kept.dictionaries.contains(target) ? std::span<const std::byte>() : package.getSourceDictionary(index);
-        if (!dictionary.empty()) {
-            kept.dictionaries.emplace(target, std::vector<std::byte>(dictionary.begin(), dictionary.end()));
+        if (kept.dictionaries.contains(target)) {
+            continue;
+        }
+
+        const std::shared_ptr<const std::vector<std::byte>> dictionary = package.getSourceDictionary(index);
+        if (dictionary) {
+            kept.dictionaries.emplace(target, *dictionary);
         }
     }
 

@@ -530,8 +530,50 @@ TEST_F(ShaderTest, DecodesTheCodeOfAProgramOnlyWhenItIsAskedFor) {
     EXPECT_EQ(&resource->getLayout("sprite_39", device), &resource->getLayout("sprite", device));
 
     test::EngineFixture fixture;
-    (void)resource->getProgram(device, fixture.engine().getGraphics().getPreparations(), "sprite_39");
+    core::SerialQueue& preparations = fixture.engine().getGraphics().getPreparations();
+    (void)resource->getProgram(device, preparations, "sprite_39");
     EXPECT_EQ(package->getDecodedChunkCount(), 1U);
+    EXPECT_TRUE(resource->decodes.empty());
+
+    // A device of another language that takes the place of the one that asked for a program reads the code of its own language.
+    (void)resource->request(device, preparations, "sprite");
+    EXPECT_EQ(resource->decodes.at("sprite").language, gpu::Language::MetalMacos);
+    gpu::NullDevice replacement(gpu::Language::Glsl430);
+    (void)resource->request(replacement, preparations, "sprite");
+    EXPECT_EQ(resource->decodes.at("sprite").language, gpu::Language::Glsl430);
+    EXPECT_NE(resource->getProgram(replacement, preparations, "sprite").program.get().id, 0U);
+    EXPECT_TRUE(resource->decodes.empty());
+}
+
+// A package keeps the chunks used last within a bound and lets the others go, which decode again when they are asked for, while whoever holds the code of a source keeps its chunk.
+TEST_F(ShaderTest, KeepsOnlyTheDecodedChunksUsedLast) {
+    constexpr std::size_t kChunks = 12;
+    constexpr std::size_t kChunkSources = graphics::ShaderPackageWriter::chunkSourcesOf(test::ShaderPackages::kPort);
+    constexpr std::size_t kChunkBytes = std::size_t{1} << 20;
+    static_assert(kChunks * kChunkBytes > graphics::ShaderPackage::kMaxKeptBytes);
+    Contents contents = test::ShaderPackages::withTarget(test::ShaderPackages::kPort, test::ShaderPackages::bytes("PORT"), {{.slot = 1, .set = 0, .binding = 1}, {.slot = 1, .set = 0, .binding = 2}, {.slot = 1, .set = 0, .binding = 3}});
+    const std::size_t first = contents.sources.size() - 1;
+    contents.sources.back().code.assign(kChunkBytes / kChunkSources, std::byte{1});
+    while (contents.sources.size() < first + kChunks * kChunkSources) {
+        contents.sources.push_back({.target = test::ShaderPackages::kPort, .code = std::vector<std::byte>(kChunkBytes / kChunkSources, static_cast<std::byte>(contents.sources.size()))});
+    }
+
+    const std::shared_ptr<const graphics::ShaderPackage> package = graphics::ShaderPackage::read(test::ShaderPackages::write(contents));
+    const graphics::ShaderPackage::SourceBytes held = package->getSource(first);
+    const std::weak_ptr<const std::vector<std::byte>> second = package->getSource(first + kChunkSources).chunk;
+    EXPECT_FALSE(second.expired());
+    for (std::size_t chunk = 2; chunk < kChunks; ++chunk) {
+        EXPECT_TRUE(std::ranges::equal(package->getSource(first + chunk * kChunkSources).code, contents.sources[first + chunk * kChunkSources].code));
+    }
+
+    EXPECT_EQ(package->getDecodedChunkCount(), kChunks);
+    EXPECT_TRUE(second.expired());
+    EXPECT_TRUE(std::ranges::equal(held.code, contents.sources[first].code));
+
+    (void)package->getSource(first + (kChunks - 1) * kChunkSources);
+    EXPECT_EQ(package->getDecodedChunkCount(), kChunks);
+    EXPECT_TRUE(std::ranges::equal(package->getSource(first + kChunkSources).code, contents.sources[first + kChunkSources].code));
+    EXPECT_EQ(package->getDecodedChunkCount(), kChunks + 1);
 }
 
 // The properties of a package reach the shader as they are, its flags hold no bit the format does not know, and a range holds two finite numbers, the smaller first.
@@ -649,7 +691,7 @@ TEST_F(ShaderTest, CompressesTheChunksOfATargetWithItsDictionaryWhileItsSourcesH
     // Each program of a stage of its own reads code of 8 KiB, so the sources of all of them hold more than ten times the dictionary and those of the first eighteen less, over two chunks.
     const graphics::ShaderPackage::Program first = sprite(contents);
     std::set<std::string, std::less<>> few;
-    for (std::size_t copy = 0; copy < 4 * graphics::ShaderPackageWriter::kChunkSources; ++copy) {
+    for (std::size_t copy = 0; copy < 4 * graphics::ShaderPackageWriter::chunkSourcesOf(test::ShaderPackages::kGlsl430); ++copy) {
         std::vector<std::byte> code = test::ShaderPackages::bytes(std::format("// The stage {}.\n", copy));
         while (code.size() < 8192) {
             code.insert(code.end(), line.begin(), line.end());
@@ -669,17 +711,17 @@ TEST_F(ShaderTest, CompressesTheChunksOfATargetWithItsDictionaryWhileItsSourcesH
     contents.dictionaries.emplace(test::ShaderPackages::kGlsl430, dictionary);
     const std::shared_ptr<const graphics::ShaderPackage> package = graphics::ShaderPackage::read(test::ShaderPackages::write(contents));
     const std::size_t last = package->getSources().size() - 1;
-    EXPECT_TRUE(std::ranges::equal(package->getSourceDictionary(last), dictionary));
-    EXPECT_TRUE(package->getSourceDictionary(0).empty());
+    EXPECT_TRUE(std::ranges::equal(*package->getSourceDictionary(last), dictionary));
+    EXPECT_EQ(package->getSourceDictionary(0), nullptr);
     EXPECT_TRUE(std::ranges::equal(package->getSource(last).code, contents.sources.back().code));
 
     const Contents all = graphics::ShaderPackageWriter::keep(*package, [](const graphics::ShaderPackage::Program& program) { return program.name != "sprite"; });
     const std::shared_ptr<const graphics::ShaderPackage> kept = graphics::ShaderPackage::read(graphics::ShaderPackageWriter::write(all));
-    EXPECT_TRUE(std::ranges::equal(kept->getSourceDictionary(kept->getSources().size() - 1), dictionary));
+    EXPECT_TRUE(std::ranges::equal(*kept->getSourceDictionary(kept->getSources().size() - 1), dictionary));
 
     const Contents some = graphics::ShaderPackageWriter::keep(*package, [&few](const graphics::ShaderPackage::Program& program) { return few.contains(program.name); });
     const std::shared_ptr<const graphics::ShaderPackage> fewer = graphics::ShaderPackage::read(graphics::ShaderPackageWriter::write(some));
-    EXPECT_TRUE(fewer->getSourceDictionary(fewer->getSources().size() - 1).empty());
+    EXPECT_EQ(fewer->getSourceDictionary(fewer->getSources().size() - 1), nullptr);
     EXPECT_TRUE(std::ranges::equal(fewer->getSource(fewer->getSources().size() - 1).code, package->getSource(19).code));
 }
 

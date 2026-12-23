@@ -6,7 +6,6 @@
 #include <cstdint>
 #include <format>
 #include <limits>
-#include <span>
 #include <stdexcept>
 #include <utility>
 
@@ -520,20 +519,25 @@ ShaderResource::Binding ShaderResource::findBinding(const std::vector<Binding>& 
 }
 
 // A SPIR-V module and the code of a port hold whole words of four bytes, which the decode checks once, off the frame thread.
-void ShaderResource::decode(const ShaderPackage& package, const Target& target, bool compute, gpu::Language language) {
-    const std::array<std::size_t, 2> render{target.vertex, target.fragment};
-    const std::array<std::size_t, 1> computed{target.compute};
-    const std::span<const std::size_t> sources = compute ? std::span<const std::size_t>(computed) : std::span<const std::size_t>(render);
-    for (const std::size_t source : sources) {
-        const ShaderPackage::SourceBytes bytes = package.getSource(source);
-        if (language == gpu::Language::Spirv && bytes.code.size() % 4 != 0) {
+ShaderResource::ProgramCode ShaderResource::decode(const ShaderPackage& package, const Target& target, bool compute, gpu::Language language) {
+    ProgramCode code;
+    if (compute) {
+        code.compute = package.getSource(target.compute);
+    } else {
+        code.vertex = package.getSource(target.vertex);
+        code.fragment = package.getSource(target.fragment);
+    }
+
+    for (const ShaderPackage::SourceBytes* bytes : {&code.vertex, &code.fragment, &code.compute}) {
+        if (language == gpu::Language::Spirv && bytes->code.size() % 4 != 0) {
             throw ShaderPackageError(ShaderPackageError::Problem::Code);
         }
     }
+
+    return code;
 }
 
-gpu::Device::StageCode ShaderResource::describeStage(const ShaderPackage& package, std::size_t source, std::string_view entry, std::string_view profile, gpu::Language language) {
-    const ShaderPackage::SourceBytes bytes = package.getSource(source);
+gpu::Device::StageCode ShaderResource::describeStage(const ShaderPackage::SourceBytes& bytes, std::string_view entry, std::string_view profile, gpu::Language language) {
     if (isBinary(language)) {
         return {.bytecode = bytes.code, .entry = entry};
     }
@@ -543,7 +547,7 @@ gpu::Device::StageCode ShaderResource::describeStage(const ShaderPackage& packag
     return {.source = text, .bytecode = bytes.library, .entry = entry, .profile = profile};
 }
 
-void ShaderResource::describe(const ProgramInfo& program, const gpu::Device& device, std::string_view label, Described& described) const {
+void ShaderResource::describe(const ProgramInfo& program, const ProgramCode& code, const gpu::Device& device, std::string_view label, Described& described) const {
     const gpu::Language language = device.getLanguage();
     const std::optional<Target> target = findTarget(program, device);
     if (!target) {
@@ -606,32 +610,35 @@ void ShaderResource::describe(const ProgramInfo& program, const gpu::Device& dev
     // The device of the headless platform runs no code, so a compute program reaches it with the entry of its stage alone.
     if (program.compute) {
         described.desc.workgroupSize = layout.workgroupSize;
-        described.desc.compute = language != gpu::Language::None ? describeStage(*package, target->compute, interface.computeEntry, interface.computeProfile, language) : gpu::Device::StageCode{.entry = interface.computeEntry};
+        described.desc.compute = language != gpu::Language::None ? describeStage(code.compute, interface.computeEntry, interface.computeProfile, language) : gpu::Device::StageCode{.entry = interface.computeEntry};
         return;
     }
 
     if (language != gpu::Language::None) {
-        described.desc.vertex = describeStage(*package, target->vertex, interface.vertexEntry, interface.vertexProfile, language);
-        described.desc.fragment = describeStage(*package, target->fragment, interface.fragmentEntry, interface.fragmentProfile, language);
+        described.desc.vertex = describeStage(code.vertex, interface.vertexEntry, interface.vertexProfile, language);
+        described.desc.fragment = describeStage(code.fragment, interface.fragmentEntry, interface.fragmentProfile, language);
     }
 }
 
 const ShaderResource::Decode& ShaderResource::request(gpu::Device& device, core::SerialQueue& preparations, std::string_view program) {
+    // A decode for the language of a device that another one replaced serves the new device only when both read the same language.
+    const gpu::Language language = device.getLanguage();
     const auto found = decodes.find(program);
-    if (found != decodes.end()) {
+    if (found != decodes.end() && found->second.language == language) {
         return found->second;
     }
 
     // A program without code for the language decodes nothing, and making it reports the missing code.
     const ProgramInfo& info = getInfo(program);
-    const std::optional<Target> target = info.targets[static_cast<std::size_t>(device.getLanguage())];
+    const std::optional<Target> target = info.targets[static_cast<std::size_t>(language)];
     auto outcome = std::make_shared<Outcome>();
     // clang-format off
-    core::TaskHandle task = preparations.post([read = package, target, compute = info.compute, language = device.getLanguage(), outcome] {
+    core::TaskHandle task = preparations.post([read = package, target, compute = info.compute, language, outcome] {
+        ProgramCode code;
         std::exception_ptr failure;
         try {
             if (target) {
-                decode(*read, *target, compute, language);
+                code = decode(*read, *target, compute, language);
             }
         } catch (...) {
             failure = std::current_exception();
@@ -639,6 +646,7 @@ const ShaderResource::Decode& ShaderResource::request(gpu::Device& device, core:
 
         {
             const std::scoped_lock lock(outcome->mutex);
+            outcome->code = std::move(code);
             outcome->failure = failure;
             outcome->done = true;
         }
@@ -646,7 +654,7 @@ const ShaderResource::Decode& ShaderResource::request(gpu::Device& device, core:
         outcome->finished.notify_all();
     });
     // clang-format on
-    return decodes.emplace(std::string(program), Decode{.task = std::move(task), .outcome = std::move(outcome)}).first->second;
+    return decodes.insert_or_assign(std::string(program), Decode{.language = language, .task = std::move(task), .outcome = std::move(outcome)}).first->second;
 }
 
 // A platform with workers decodes there while the frame thread waits, and a page, whose one thread runs every job, runs the decode in the wait.
@@ -684,12 +692,18 @@ void ShaderResource::checkRequirements(const ProgramInfo& program, const gpu::De
 
 void ShaderResource::prepare(gpu::Device& device, core::SerialQueue& preparations, std::string_view program) const {
     const ProgramInfo& info = getInfo(program);
-    if (!hasRequirements(info, device.getCapabilities()) || !info.targets[static_cast<std::size_t>(device.getLanguage())]) {
+    const gpu::Language language = device.getLanguage();
+    if (!hasRequirements(info, device.getCapabilities()) || !info.targets[static_cast<std::size_t>(language)]) {
+        return;
+    }
+
+    const auto decoded = decodes.find(program);
+    if (decoded == decodes.end() || decoded->second.language != language) {
         return;
     }
 
     Described described;
-    describe(info, device, program, described);
+    describe(info, decoded->second.outcome->code, device, program, described);
     device.prepareProgram(described.desc, preparations);
 }
 
@@ -730,7 +744,7 @@ const Shader::Program& ShaderResource::getProgram(gpu::Device& device, core::Ser
 
     const std::string label = std::format("{}/{}", name, program);
     Described described;
-    describe(info, device, label, described);
+    describe(info, decoded.outcome->code, device, label, described);
 
     Shader::Program made;
     made.program = GpuObject<gpu::Device::Program>(graveyard, device.makeProgram(described.desc));
@@ -772,6 +786,8 @@ const Shader::Program& ShaderResource::getProgram(gpu::Device& device, core::Ser
         }
     }
 
+    // The device copied what it keeps of the code, so the chunks that hold it leave once no other program needs them.
+    decodes.erase(decodes.find(program));
     return compiled.emplace(std::string(program), std::move(made)).first->second;
 }
 

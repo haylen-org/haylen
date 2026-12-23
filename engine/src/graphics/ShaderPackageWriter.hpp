@@ -17,8 +17,9 @@ namespace haylen::graphics {
 // Writes shader packages in the format that `ShaderPackage` reads and the Haylen shader compiler writes, the same bytes for the same contents, and keeps the programs of a package that a filter accepts, as the content tool does for the features of 3D of an app, decoding only the chunks that hold their code. It belongs to the writing side of the tools and the tests, which apps never link.
 class ShaderPackageWriter final {
   public:
-    // The number of sources that one chunk holds at most, and the level of zstd of the index and the chunks, as the shader compiler writes them.
-    static constexpr std::size_t kChunkSources = 16;
+    // The number of the target `dxil`.
+    static constexpr std::uint8_t kDxilTarget = 4;
+    // The level of zstd of the index and the chunks, as the shader compiler writes them.
     static constexpr int kCompressionLevel = 19;
     // The chunks of a target compress with its dictionary while its sources hold at least this many times the bytes of the dictionary, since the dictionaries of the engine pay for their own bytes from four to seven times.
     static constexpr std::size_t kDictionaryShare = 10;
@@ -29,6 +30,11 @@ class ShaderPackageWriter final {
         std::vector<std::byte> code{};
         std::vector<std::byte> library{};
     };
+
+    // The number of sources that one chunk of a target holds at most, as the shader compiler writes them, twice as many for `dxil`, whose containers share the most with each other.
+    [[nodiscard]] static constexpr std::size_t chunkSourcesOf(std::uint8_t target) noexcept {
+        return target == kDxilTarget ? 32 : 16;
+    }
 
     // Everything a package holds, with the code of every source decoded, whose programs name their layouts, interfaces and sources by their places in the lists. The names of its items are views, into the package that `keep` read, into literals or into `names`, which holds the names that the contents make themselves and keeps them in place as it grows.
     struct Contents {

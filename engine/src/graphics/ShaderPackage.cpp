@@ -82,8 +82,6 @@ std::shared_ptr<const ShaderPackage> ShaderPackage::open(std::unique_ptr<io::Pac
     package->indexBytes = decompress(package->readRange(kHeaderSize, packedSize), indexLength, kMaxIndexLength, {});
     package->readIndex(size - kHeaderSize - packedSize);
     package->chunkArea = kHeaderSize + packedSize;
-    package->decodedDictionaries.resize(package->dictionaries.size());
-    package->decoded.resize(package->chunks.size());
     return package;
 }
 
@@ -475,53 +473,70 @@ ShaderPackage::Part ShaderPackage::readPart(Cursor& index, std::uint64_t area, s
     return read;
 }
 
-// Two threads that ask for one part at once may both decode it, and the first one keeps it.
-std::shared_ptr<const std::vector<std::byte>> ShaderPackage::decodeOnce(std::shared_ptr<const std::vector<std::byte>>& slot, const Part& part, std::size_t limit, std::span<const std::byte> dictionary) const {
-    {
-        const std::scoped_lock lock(decoding);
-        if (slot) {
-            return slot;
-        }
-    }
-
-    auto made = std::make_shared<const std::vector<std::byte>>(decompress(readRange(chunkArea + part.offset, part.size), part.length, limit, dictionary));
+// A part that is asked for goes to the end, behind the parts that the package lets go of first.
+std::shared_ptr<const std::vector<std::byte>> ShaderPackage::findDecoded(const Part& part) const {
     const std::scoped_lock lock(decoding);
-    if (!slot) {
-        slot = std::move(made);
+    const auto found = std::ranges::find(decoded, &part, &Decoded::part);
+    if (found == decoded.end()) {
+        return nullptr;
     }
 
-    return slot;
+    std::rotate(found, std::next(found), decoded.end());
+    return decoded.back().bytes;
 }
 
-std::span<const std::byte> ShaderPackage::getSourceDictionary(std::size_t index) const {
-    const std::uint8_t dictionary = chunks[sources.at(index).chunk].dictionary;
-    if (dictionary == 0) {
-        return {};
+// Two threads that ask for one part at once may both decode it, and the first one keeps it. The part that decoded last stays whatever its size, and whoever holds a part that leaves keeps it alive.
+std::shared_ptr<const std::vector<std::byte>> ShaderPackage::decode(const Part& part, std::size_t limit, std::span<const std::byte> dictionary) const {
+    auto made = std::make_shared<const std::vector<std::byte>>(decompress(readRange(chunkArea + part.offset, part.size), part.length, limit, dictionary));
+    const std::scoped_lock lock(decoding);
+    const auto found = std::ranges::find(decoded, &part, &Decoded::part);
+    if (found != decoded.end()) {
+        return found->bytes;
     }
 
-    return *decodeOnce(decodedDictionaries[dictionary - 1U], dictionaries[dictionary - 1U], kMaxDictionaryLength, {});
+    decodedBytes += made->size();
+    decoded.push_back({.part = &part, .bytes = made});
+    auto kept = decoded.begin();
+    while (decodedBytes > kMaxKeptBytes && std::next(kept) != decoded.end()) {
+        decodedBytes -= kept->bytes->size();
+        ++kept;
+    }
+
+    decoded.erase(decoded.begin(), kept);
+    return made;
+}
+
+std::shared_ptr<const std::vector<std::byte>> ShaderPackage::getSourceDictionary(std::size_t index) const {
+    const std::uint8_t dictionary = chunks[sources.at(index).chunk].dictionary;
+    if (dictionary == 0) {
+        return nullptr;
+    }
+
+    const Part& part = dictionaries[dictionary - 1U];
+    std::shared_ptr<const std::vector<std::byte>> plain = findDecoded(part);
+    return plain ? plain : decode(part, kMaxDictionaryLength, {});
 }
 
 ShaderPackage::SourceBytes ShaderPackage::getSource(std::size_t index) const {
     const Source& source = sources.at(index);
-    std::shared_ptr<const std::vector<std::byte>> plain;
-    {
-        const std::scoped_lock lock(decoding);
-        plain = decoded[source.chunk];
-    }
+    const Part& part = chunks[source.chunk].part;
+    std::shared_ptr<const std::vector<std::byte>> plain = findDecoded(part);
 
-    // The dictionary is read only for a chunk that no thread decoded yet.
+    // The dictionary is read only for a chunk that the package does not keep.
     if (!plain) {
-        plain = decodeOnce(decoded[source.chunk], chunks[source.chunk].part, kMaxChunkLength, getSourceDictionary(index));
+        const std::shared_ptr<const std::vector<std::byte>> dictionary = getSourceDictionary(index);
+        plain = decode(part, kMaxChunkLength, dictionary ? std::span<const std::byte>(*dictionary) : std::span<const std::byte>());
+        const std::scoped_lock lock(decoding);
+        ++decodedChunks;
     }
 
     const std::span<const std::byte> all(*plain);
-    return {.code = all.subspan(source.offset, source.size), .library = all.subspan(source.offset + source.size, source.librarySize)};
+    return {.chunk = std::move(plain), .code = all.subspan(source.offset, source.size), .library = all.subspan(source.offset + source.size, source.librarySize)};
 }
 
 std::size_t ShaderPackage::getDecodedChunkCount() const {
     const std::scoped_lock lock(decoding);
-    return static_cast<std::size_t>(std::ranges::count_if(decoded, [](const auto& chunk) { return chunk != nullptr; }));
+    return decodedChunks;
 }
 
 // A property keeps the numbers of its range only when its flags give it one, and its flags hold no bit that the format does not know.

@@ -214,21 +214,30 @@ struct ShaderResource {
     std::uint64_t constantFeatures = 0;
     std::uint32_t version = 1;
 
-    // How a decode on the queue of preparations ended: whether it finished and the failure it hands back to the frame thread, which `getProgram` throws.
+    // The decoded sources of the stages of a program, which keep the chunks that hold them.
+    struct ProgramCode {
+        ShaderPackage::SourceBytes vertex{};
+        ShaderPackage::SourceBytes fragment{};
+        ShaderPackage::SourceBytes compute{};
+    };
+
+    // How a decode on the queue of preparations ended: whether it finished, the code it hands to the frame thread and the failure, which `getProgram` throws.
     struct Outcome {
         std::mutex mutex;
         std::condition_variable finished;
         bool done = false;
+        ProgramCode code;
         std::exception_ptr failure;
     };
 
-    // A decode of the code of a program on the queue of preparations.
+    // A decode of the code of a program for a language on the queue of preparations.
     struct Decode {
+        gpu::Language language = gpu::Language::None;
         core::TaskHandle task{};
         std::shared_ptr<Outcome> outcome{};
     };
 
-    // The decodes that the programs asked for, by program, which `getProgram` waits for.
+    // The decodes that the programs asked for, by program, which `getProgram` waits for and lets go of with their code once it made the program.
     std::unordered_map<std::string, Decode, NameHash, std::equal_to<>> decodes;
     std::unordered_map<std::string, Shader::Program, NameHash, std::equal_to<>> compiled;
     std::unordered_map<std::uint64_t, GpuObject<gpu::Device::Pipeline>> pipelines;
@@ -257,10 +266,10 @@ struct ShaderResource {
     // Starts decoding the code of a program for the language of the device on the queue of preparations, once, and returns the decode. Throws `std::invalid_argument` for a program the package lacks.
     const Decode& request(gpu::Device& device, core::SerialQueue& preparations, std::string_view program);
 
-    // Hands a program whose code decoded to the device to prepare, so making it later waits less.
+    // Hands a program whose code decoded for the language of the device to the device to prepare, so making it later waits less.
     void prepare(gpu::Device& device, core::SerialQueue& preparations, std::string_view program) const;
 
-    // Hands the GPU programs and pipelines to the graveyard, so the next draws create them again.
+    // Hands the GPU programs and pipelines to the graveyard, so the next draws create them again from code that decodes again.
     void release() noexcept;
 
     // The shader language of a target of a package, which the targets number from the first language after `None`.
@@ -303,12 +312,12 @@ struct ShaderResource {
     [[nodiscard]] static std::vector<LibraryBinding> readLibraryBindings(const LayoutInfo& layout);
 
     // Decodes the sources of the stages of a program, which checks that a SPIR-V module or the code of a port holds whole words.
-    static void decode(const ShaderPackage& package, const Target& target, bool compute, gpu::Language language);
+    [[nodiscard]] static ProgramCode decode(const ShaderPackage& package, const Target& target, bool compute, gpu::Language language);
     static void wait(const Decode& decode);
-    [[nodiscard]] static gpu::Device::StageCode describeStage(const ShaderPackage& package, std::size_t source, std::string_view entry, std::string_view profile, gpu::Language language);
+    [[nodiscard]] static gpu::Device::StageCode describeStage(const ShaderPackage::SourceBytes& bytes, std::string_view entry, std::string_view profile, gpu::Language language);
 
-    // Describes a program for a device, or for the device of the headless platform, which gives no code.
-    void describe(const ProgramInfo& program, const gpu::Device& device, std::string_view label, Described& described) const;
+    // Describes a program with its decoded code for a device, or for the device of the headless platform, which gives no code.
+    void describe(const ProgramInfo& program, const ProgramCode& code, const gpu::Device& device, std::string_view label, Described& described) const;
 };
 
 } // namespace haylen::graphics
