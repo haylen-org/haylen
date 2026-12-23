@@ -211,6 +211,9 @@ class Mesh3D final {
     [[nodiscard]] std::span<const int> getStrides() const noexcept;
     [[nodiscard]] const graphics::Buffer& getIndexBuffer() const noexcept;
 
+    // The bytes of the vertices of a dynamic mesh in one of its vertex buffers as the GPU holds them, or nothing for another mesh, whose buffers `graphics::Device::readBuffer` reads back.
+    [[nodiscard]] std::span<const std::byte> getVertexBytes(std::size_t buffer) const noexcept;
+
     // The bytes of the indices of a dynamic mesh as the GPU holds them, up to a whole word, or nothing for another mesh.
     [[nodiscard]] std::span<const std::byte> getIndexBytes() const noexcept;
 

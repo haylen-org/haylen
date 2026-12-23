@@ -349,7 +349,7 @@ void Mesh3D::makeBuffers(graphics::Device& device, std::span<const std::vector<s
 
     const graphics::Buffer::Update update = options.dynamic ? graphics::Buffer::Update::Dynamic : graphics::Buffer::Update::Immutable;
     for (const std::vector<std::byte>& bytes : vertices) {
-        state->buffers.push_back(device.createBuffer(bytes, {.usage = {.vertex = true}, .update = update, .label = options.label, .keepContent = options.keepContent}));
+        state->buffers.push_back(device.createBuffer(bytes, {.usage = {.vertex = true, .copySource = !options.dynamic}, .update = update, .label = options.label, .keepContent = options.keepContent}));
     }
 
     state->indexBuffer = device.createBuffer(indices, {.usage = {.index = true, .copySource = !options.dynamic}, .update = update, .label = options.label, .keepContent = options.keepContent});
@@ -604,6 +604,10 @@ const graphics::Buffer& Mesh3D::getIndexBuffer() const noexcept {
 
 std::span<const std::byte> Mesh3D::getIndexBytes() const noexcept {
     return state->indexBytes;
+}
+
+std::span<const std::byte> Mesh3D::getVertexBytes(std::size_t buffer) const noexcept {
+    return buffer < state->staged.size() ? std::span<const std::byte>(state->staged[buffer]) : std::span<const std::byte>{};
 }
 
 std::uint32_t Mesh3D::getFirstIndex() const noexcept {
