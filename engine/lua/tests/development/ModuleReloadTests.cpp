@@ -953,7 +953,7 @@ TEST_F(ModuleReloadTest, RemovesAModuleThatNoCodeRequiresInPlace) {
     const std::string ticks = lua("return ticks");
     fixture->frames(3);
     EXPECT_EQ(lua("return ticks"), ticks);
-    EXPECT_NE(lua("return select(2, pcall(require, 'gone'))").find("module 'gone' not found"), std::string::npos);
+    EXPECT_NE(lua("return select(2, pcall(require, 'gone'))").find("The module \"gone\" was not found."), std::string::npos);
 }
 
 TEST_F(ModuleReloadTest, RestartsForRemovedModulesThatCodeRequires) {

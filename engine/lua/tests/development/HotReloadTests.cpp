@@ -78,6 +78,7 @@ TEST_F(HotReloadPluginTest, ReloadsFontsAndSoundsInPlace) {
     fixture.frames(1);
     haylen::core::Engine& engine = fixture.engine();
     const std::shared_ptr<haylen::text::Font> font = engine.getAssets().load<std::shared_ptr<haylen::text::Font>>("font", "fonts/title.ttf");
+    const std::uint64_t revision = font->getRevision();
     const haylen::math::Vec2 before = font->measure("Hello", {.size = 32.0F});
     haylen::core::Json report;
     const haylen::core::Connection connection = engine.getService<haylen::platform::HotReloadPlugin>().reloaded.connect([&report](const haylen::platform::HotReloadPlugin::Report& value) { report = value.toJson(); });
@@ -94,7 +95,7 @@ TEST_F(HotReloadPluginTest, ReloadsFontsAndSoundsInPlace) {
         EXPECT_EQ(file.at("change"), "inPlace") << file.dump();
     }
 
-    EXPECT_EQ(font->getRevision(), 1U);
+    EXPECT_EQ(font->getRevision(), revision + 1U);
     EXPECT_EQ(engine.getAssets().load<std::shared_ptr<haylen::text::Font>>("font", "fonts/title.ttf"), font);
     EXPECT_NE(font->measure("Hello", {.size = 32.0F}).x, before.x);
     EXPECT_EQ(fixture.lua("return string.format('%.1f', beep.duration)"), "1.0");

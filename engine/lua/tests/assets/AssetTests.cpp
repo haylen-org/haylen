@@ -966,7 +966,9 @@ TEST_F(AssetsManagerTest, MakesAssetsFromBytesOutsideTheCache) {
     });
     // clang-format on
 
+    // The tile that the test holds stays in the cache, where every map finds it.
     const std::string text = "tiles/grass.tile";
+    const std::shared_ptr<int> tile = assets.load<std::shared_ptr<int>>("tile", text);
     const std::shared_ptr<int> map = assets.decode<std::shared_ptr<int>>("map", "downloads/one.map", std::vector<std::uint8_t>(text.begin(), text.end()));
     EXPECT_EQ(*map, 14);
     EXPECT_NE(assets.decode<std::shared_ptr<int>>("map", "downloads/one.map", std::vector<std::uint8_t>(text.begin(), text.end())), map);

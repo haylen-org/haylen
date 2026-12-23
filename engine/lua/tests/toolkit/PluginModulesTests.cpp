@@ -165,7 +165,7 @@ TEST_F(PluginModulesTest, ScriptsUseTheObjectsOfATypeOfAPluginWithNoBinding) {
 
     // A module that leaves takes its name out of the state, while the value that a script already required stays with it.
     getModules(engine).remove(handle);
-    EXPECT_NE(fixture.lua("return require('maps')").find("module 'maps' not found"), std::string::npos);
+    EXPECT_NE(fixture.lua("return require('maps')").find("The module \"maps\" was not found."), std::string::npos);
 }
 
 TEST_F(PluginModulesTest, AModuleOfSourceRunsOnceAScriptRequiresIt) {
@@ -214,7 +214,7 @@ TEST_F(PluginModulesTest, ASearcherOfAPluginFindsTheModulesThatNoOtherModuleTake
     // A searcher that leaves finds nothing more, while a module that a script already required stays.
     getSearchers(engine).remove(handle);
     EXPECT_EQ(fixture.lua("return require('levels.forest').name"), "levels.forest");
-    EXPECT_NE(fixture.lua("return require('levels.cave')").find("module 'levels.cave' not found"), std::string::npos);
+    EXPECT_NE(fixture.lua("return require('levels.cave')").find("The module \"levels.cave\" was not found."), std::string::npos);
 }
 
 TEST_F(PluginModulesTest, AnAutoloadOfAPluginLoadsWhileTheAppRunsAndStopsWhenItLeaves) {

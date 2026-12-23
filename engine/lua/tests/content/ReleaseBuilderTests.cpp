@@ -278,7 +278,7 @@ TEST_F(ReleaseBuilderTest, RefusesFoldersAndAppsItCannotBuild) {
     EXPECT_THROW(static_cast<void>(build(source, "release")), std::invalid_argument) << "A release never builds over another one.";
 
     Files broken = makeFiles();
-    broken["haylen.json"] = test::TestFiles::bytes(R"({"name": "Release Test", "identifier": "com.haylen.app.tests", "unknown": 1})");
+    broken["haylen.json"] = test::TestFiles::bytes(R"({"name": "Release Test", "identifier": "com.haylen.app.tests", "build": "one"})");
     EXPECT_THROW(static_cast<void>(build(haylen::io::MemoryPackage("source", broken), "broken")), std::invalid_argument);
 }
 

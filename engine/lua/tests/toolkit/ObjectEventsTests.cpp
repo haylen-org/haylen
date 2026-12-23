@@ -11,6 +11,7 @@
 #include <type_traits>
 
 #include "haylen/core/EnumTable.hpp"
+#include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/ObjectEvents.hpp"
 #include "haylen/lua/Stack.hpp"
@@ -58,9 +59,9 @@ namespace haylen::lua {
 
 void ObjectEventsTest::SetUp() {
     lua_State* L = fixture.lua();
-    lua_register(L, "listen", &listen);
-    lua_register(L, "report", &report);
-    lua_register(L, "heard", &heard);
+    lua_register(L, "listen", &Binding::native<&listen>);
+    lua_register(L, "report", &Binding::native<&report>);
+    lua_register(L, "heard", &Binding::native<&heard>);
     Userdata::emplace<ObjectEvents>(L, "test object", std::type_identity<Event>{});
     lua_setglobal(L, "events");
 }

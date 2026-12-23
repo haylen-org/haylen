@@ -633,10 +633,10 @@ TEST(ErrorTest, HandsTheErrorToTheClosingVariablesOfAFailedHook) {
 TEST(EnvironmentTest, RejectsStatesWithoutAnEngine) {
     lua_State* L = luaL_newstate();
     // clang-format off
-    lua_pushcfunction(L, [](lua_State* state) -> int {
+    lua_pushcfunction(L, &Binding::native<+[](lua_State* state) -> int {
         static_cast<void>(Runtime::getEngine(state));
         return 0;
-    });
+    }>);
     // clang-format on
     ASSERT_NE(lua_pcall(L, 0, 0, 0), LUA_OK);
     EXPECT_NE(std::string(lua_tostring(L, -1)).find("not bound to a Haylen engine"), std::string::npos);
@@ -802,7 +802,7 @@ TEST(TableTest, ReadsTheKeysAnOptionTableHoldsInOnePass) {
         return 1;
     };
     // clang-format on
-    lua_register(L, "readOptions", read);
+    lua_register(L, "readOptions", &Binding::native<read>);
 
     EXPECT_EQ(fixture.lua("return readOptions({speed = 2.5, visible = false, layer = 3})"), "2.5 none false");
     EXPECT_EQ(fixture.lua("return readOptions({name = 'fast', speed = '4'})"), "4.0 fast true");
@@ -827,7 +827,7 @@ TEST(OptionsTest, ChecksTheKeysAndValuesOfAnOptionTable) {
         return 1;
     };
     // clang-format on
-    lua_register(L, "checkOptions", read);
+    lua_register(L, "checkOptions", &Binding::native<read>);
 
     EXPECT_EQ(fixture.lua("return checkOptions({data = {1, 2}})"), "none [1,2]");
     EXPECT_NE(fixture.lua("return checkOptions({names = 'x'})").find("Unknown option \"names\"."), std::string::npos);
@@ -941,8 +941,8 @@ TEST(ConverterTest, RefusesNumbersPastTheRangeOfFloats) {
         return 1;
     };
     // clang-format on
-    lua_register(L, "readOption", readOption);
-    lua_register(L, "readPoint", readPoint);
+    lua_register(L, "readOption", &Binding::native<readOption>);
+    lua_register(L, "readPoint", &Binding::native<readPoint>);
 
     EXPECT_NE(fixture.lua("return require('haylen.math').vec2(1e39, 0)").find("(number out of range)"), std::string::npos);
     EXPECT_NE(fixture.lua("return require('haylen.math').vec2(1, 2) * -1e39").find("(number out of range)"), std::string::npos);
@@ -1033,11 +1033,11 @@ TEST(WeakReferenceTest, RefersOnlyToTablesAndUserdata) {
     lua_pop(L, 2);
 
     // clang-format off
-    lua_pushcfunction(L, [](lua_State* state) -> int {
+    lua_pushcfunction(L, &Binding::native<+[](lua_State* state) -> int {
         lua_pushinteger(state, 7);
         const WeakReference number(state, -1);
         return 0;
-    });
+    }>);
     // clang-format on
     ASSERT_NE(lua_pcall(L, 0, 0, 0), LUA_OK);
     EXPECT_STREQ(lua_tostring(L, -1), "Only a table or a userdata can be referenced weakly, not number.");
@@ -1065,12 +1065,12 @@ TEST(VariantConverterTest, MovesListsAndMapsBetweenLuaAndValues) {
     test::LuaFixture fixture;
     lua_State* L = fixture.lua();
     // clang-format off
-    lua_pushcfunction(L, [](lua_State* state) -> int {
+    lua_pushcfunction(L, &Binding::native<+[](lua_State* state) -> int {
         const haylen::core::Variant value = VariantConverter::read(state, 1);
         VariantConverter::push(state, value);
         lua::Stack::push(state, haylen::core::EnumNames<haylen::core::Variant::Kind>::name(value.getKind()));
         return 2;
-    });
+    }>);
     // clang-format on
     lua_setglobal(L, "carry");
 

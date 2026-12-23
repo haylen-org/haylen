@@ -95,8 +95,8 @@ TEST_F(ContentCatalogTest, KeepsTheKindOfEveryFile) {
     EXPECT_EQ(catalog.getFile(0).kind, haylen::content::Catalog::Kind::LuaBytecode);
     EXPECT_EQ(catalog.getFile(1).kind, haylen::content::Catalog::Kind::File);
 
-    // The kind of the first file lies at byte 12 of its row, right after the header.
-    bytes[haylen::content::Catalog::kHeaderSize + 12] = 2;
+    // The kind of the first file lies at byte 12 of its row, right after the header, and no kind follows compiled code.
+    bytes[haylen::content::Catalog::kHeaderSize + 12] = static_cast<std::uint8_t>(haylen::content::Catalog::Kind::CompiledCode) + 1;
     expectCorrupt(bytes, 1);
 }
 
