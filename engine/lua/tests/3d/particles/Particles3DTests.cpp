@@ -85,7 +85,7 @@ TEST_F(Particles3DTest, MovesParticlesByTheFieldsOfTheApp) {
 TEST_F(Particles3DTest, PlaysTheEmittersOfAFileAndOfAComponent) {
     // clang-format off
     EXPECT_EQ(lua(R"(
-        local fire = require('haylen.assets').load('particles3d', 'effects/fire.particles3d')
+        local fire = require('haylen.assets').load('effects/fire.particles3d', 'particles3d')
         local system = world:add(particles3d.newSystem(fire, {seed = 3}))
         system.position = m.vec3(0, 4, 0)
         system:update(0.1)
