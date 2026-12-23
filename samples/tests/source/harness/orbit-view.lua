@@ -93,13 +93,19 @@ function OrbitView:init(options)
     end
 end
 
--- A world of nodes that the owner holds, whose render world stands under the light rig of the panes for a camera that starts at the yaw, with its sky and its sun, which it returns with the world of nodes. The trees of that world show their meshes in the render world and build their bodies in its physics world. A test whose scenes show other worlds, such as a scene that it pushes, makes them with it, so every world of the stage looks alike.
+-- A world of nodes that the owner holds, whose render world stands under the light rig of the panes for a camera that starts at the yaw, with its sky and its sun, which it returns with the world of nodes. The trees of that world show their meshes in the render world and build their bodies in its physics world. A test whose scenes show other worlds makes them with it, so every world of the stage looks alike.
 function OrbitView.newWorld(yaw, owner)
     local place = nodes.newWorld({owner = owner})
+    local world, sky, sun = OrbitView.lightWorld(place, yaw)
+    return world, sky, sun, place
+end
+
+-- Puts the light rig of the panes into the render world of a world of nodes, such as the one that a scene owns, and returns the render world, its sky and its sun.
+function OrbitView.lightWorld(place, yaw)
     local world = graphics3d.renderWorld(place)
     local sky = world:addLight({type = 'hemisphere', color = OrbitView.skyColor, groundColor = OrbitView.groundColor, intensity = OrbitView.skyIntensity})
     local sun = world:addLight({type = 'directional', color = OrbitView.sunColor, intensity = OrbitView.sunIntensity, direction = OrbitView.sunDirection(yaw), castsShadows = true, shadowCascades = 2, shadowDistance = 30})
-    return world, sky, sun, place
+    return world, sky, sun
 end
 
 -- A camera of the conventions of the panes: a field of view of 40 degrees, the exposure and the tone mapping of the stage, ambient occlusion and the backdrop of the stage as the background image of its view. The table `options` takes the other properties of a camera, such as `fieldOfView` or `post`. A test that shows a world through cameras of its own, such as one that follows a car, makes them with it, so every view of the stage looks alike.

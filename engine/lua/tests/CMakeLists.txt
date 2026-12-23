@@ -72,6 +72,7 @@ set(HAYLEN_LUA_TEST_SOURCES
   3d/graphics/Renderer3DTests.cpp
   3d/graphics/Renderer3DViewsTests.cpp
   3d/graphics/RenderWorld3DTests.cpp
+  3d/graphics/Scene3DTests.cpp
   3d/graphics/SceneTransition3DTests.cpp
   3d/graphics/Shaders3DTests.cpp
   3d/graphics/Splats3DTests.cpp

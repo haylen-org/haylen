@@ -166,6 +166,57 @@ end
 
 A view draws into an image of its own, and the capture takes it into the target once every view of the target drew, so a material that reads the target of its own view, such as a mirror that sees itself, shows what the target held in the frame before, and no pass samples the image it draws into. A material takes only the colors of a target, so a depth texture as the texture of a material raises `The base color texture of a material must hold colors, not the depth of a render target.`, and so does every other texture with its own name.
 
+## A scene of 3D from its load to its end
+
+A [scene](../lua-api/scene.md) of the app owns a world, `scene.world(self)`, from the start of its load until it unloads. That world holds the 3D nodes of the scene, their physics and the render world that its views draw. So a scene of 3D builds everything in its `load` hook and lets go only of the models that it preloaded:
+
+- The function `context:preloadAsync` reads the models and textures of a group in the background, and their progress reaches the loading view.
+- The method `world:instantiateAsync` places the nodes of the level over frames, so the loading view never stutters.
+- While another scene covers it, the world pauses and draws nothing, and it goes on once the scene is on top again.
+- When the scene unloads, or when its load is given up halfway, its nodes, its bodies, its lights and its render world end with it. A preload group keeps its models in memory until `assets.unloadGroup`, so the `unload` hook, which also runs after a load that is given up, calls it for the models that the next scene does not need.
+
+```lua
+local assets = require('haylen.assets')
+local graphics2d = require('haylen.graphics2d')
+local graphics3d = require('haylen.graphics3d')
+local m = require('haylen.math')
+local scene = require('haylen.scene')
+
+assets.defineGroup('village', {'levels/village.prefab', 'models/windmill.glb', 'models/house.glb'})
+
+local loading = {
+    render = function(self, progress, message)
+        graphics2d.beginScreen()
+        graphics2d.drawRect({560, 700, 800 * progress, 24}, '#FFF2C14E')
+        graphics2d.drawText(nil, message, 560, 740, {size = 28})
+    end,
+}
+
+local village = {
+    load = function(self, context)
+        context:progress(0, 'Reading the models')
+        context:preloadAsync('village'):await()
+
+        context:progress(0.5, 'Placing the houses')
+        local world = scene.world(self)
+        self.view = graphics3d.renderWorld(world)
+        self.view:addLight({type = 'directional', direction = m.vec3(-1, -2, -1), castsShadows = true})
+        self.camera = graphics3d.newCamera({position = m.vec3(0, 3, 12)})
+        self.root = world:instantiateAsync(assets.load('levels/village.prefab'), {owner = self}):await()
+    end,
+    render = function(self)
+        graphics3d.render(self.view, self.camera)
+    end,
+    unload = function()
+        assets.unloadGroup('village')
+    end,
+}
+
+scene.push(village, {effect = 'crossFade', duration = 0.6, loading = loading, loadingDelay = 0.2})
+```
+
+The test `SCN-008` of the test project shows a village that loads this way, stops under a scene that covers it and ends with its scene.
+
 ## Scene transitions of 3D
 
 The 3D graphics plugin offers the scene manager three transitions that read the depth of the scenes: `depthBlend`, `depthWipe` and `depthDissolve`, which the [reference of `haylen.scene`](../lua-api/scene.md#effects-of-3d) lists. A change through one of them makes its outgoing and incoming images with a depth texture in the format of 3D views, so every 3D view that draws a scene into an image writes the depth of its opaque and masked surfaces there, as a view into any render target with depth does. The renderer keeps, for each image, the projection of the last view of the frame that drew into it and the nearest and the farthest distances of the bounds of the surfaces that its views drew. The transition turns the depth of each pixel into its distance along the camera through that projection and places it between those two distances, so the share runs from 0 at the nearest surface to 1 at the farthest one in every scene, whatever its size. A pixel where no surface drew, such as the sky, and an image that no 3D view filled, such as a scene of 2D, lie at 1 and come in last.

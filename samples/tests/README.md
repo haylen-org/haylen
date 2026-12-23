@@ -439,6 +439,7 @@ The scene stack with every transition effect, custom effects, loading with progr
 | `SCN-003` | Loading and errors | A fade as the loading screen, a custom loading view with progress, preloading and a failing load routed by a listener of "sceneLoadFailed". |  |
 | `SCN-004` | Stack and hooks | Push, pop, replace and "popTo" with the stack and every scene hook, from "load" to "unload", shown on screen. |  |
 | `SCN-005` | Transparent overlays | Overlay scenes that let the scenes below keep rendering while only the top one updates. |  |
+| `SCN-008` | Scene of 3D | A scene of 3D that loads a windmill and a cottage in "load" behind a loading view, turns the sails while it is on top, stops them under a scene that covers it and ends its world as it unloads. |  |
 
 #### Shaders (SHD)
 
