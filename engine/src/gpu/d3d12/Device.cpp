@@ -1151,13 +1151,13 @@ gpu::Device::PipelineCounts Device::getPipelineCounts() const noexcept {
     return {.compiled = made.compiled + stages.compiled, .restored = made.restored + stages.restored};
 }
 
-void Device::keepPipelines(core::SerialQueue& queue) {
+void Device::keepPipelines(core::SerialQueue& writes) {
     if (isLost()) {
         return;
     }
 
-    library->keep(queue);
-    compiler->keep(queue);
+    library->keep(writes);
+    compiler->keep(writes);
 }
 
 gpu::Device::Pipeline Device::makeComputePipeline(const ComputePipelineDesc& desc) {

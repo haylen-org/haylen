@@ -41,13 +41,13 @@ class GpuPipelineCacheTest : public test::GpuFixture {
     [[nodiscard]] Run play(const std::filesystem::path& folder) {
         DeviceOptions options = getDeviceOptions();
         options.pipelineCache = PipelineFile::Location{.folder = folder, .build = "1"};
-        std::unique_ptr<test::OffscreenSurface> surface;
-        const std::unique_ptr<Device> played = makeDevice(GetParam(), surface, options);
-        const auto graveyard = std::make_shared<graphics::ResourceGraveyard>();
+        std::unique_ptr<test::OffscreenSurface> canvas;
+        const std::unique_ptr<Device> played = makeDevice(GetParam(), canvas, options);
+        const auto released = std::make_shared<graphics::ResourceGraveyard>();
         Run run;
         {
             graphics::Shader shader = graphics::Shader::parse(core::EmbeddedFiles::getConformanceShader());
-            shader.getResource()->graveyard = graveyard;
+            shader.getResource()->graveyard = released;
             const std::array<Device::ColorTarget, 1> formats{};
             const Device::Pipeline pipeline = played->makePipeline({.program = shader.getResource()->getProgram(*played, queue, "plane").program.get(), .colors = formats, .label = "haylen-test-kept"});
             const Device::Image target = played->makeImage({.width = kSize, .height = kSize, .kind = Device::ImageKind::RenderTarget, .label = "haylen-test-target"});
@@ -60,7 +60,7 @@ class GpuPipelineCacheTest : public test::GpuFixture {
             played->destroy(target);
         }
 
-        graveyard->collect(*played);
+        released->collect(*played);
         played->commit();
         return run;
     }

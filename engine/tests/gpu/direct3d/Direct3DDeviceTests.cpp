@@ -23,6 +23,7 @@
 #endif
 #include "core/EmbeddedFiles.hpp"
 #include "gpu/Desktop.hpp"
+#include "gpu/DeviceRequestList.hpp"
 #include "gpu/direct3d/Adapter.hpp"
 #include "graphics/ResourceGraveyard.hpp"
 #include "graphics/ShaderResource.hpp"
@@ -112,14 +113,15 @@ class Direct3DDeviceTest : public ::testing::TestWithParam<Api> {
         const DeviceOptions options{.validation = true, .extendedRange = extendedRange};
         Microsoft::WRL::ComPtr<IDXGIFactory6> factory = Adapter::createFactory(true);
         Microsoft::WRL::ComPtr<IDXGIAdapter1> warp = Adapter::getSoftware(*factory.Get());
+        DeviceRequestList requests;
 #if defined(HAYLEN_GPU_DIRECT3D11)
         if (GetParam() == Api::Direct3D11) {
-            device = std::make_unique<d3d11::Device>(factory, warp, surface, options);
+            device = std::make_unique<d3d11::Device>(factory, warp, surface, options, requests);
         }
 #endif
 #if defined(HAYLEN_GPU_DIRECT3D12)
         if (GetParam() == Api::Direct3D12) {
-            device = std::make_unique<d3d12::Device>(factory, warp, surface, options);
+            device = std::make_unique<d3d12::Device>(factory, warp, surface, options, requests);
         }
 #endif
     }

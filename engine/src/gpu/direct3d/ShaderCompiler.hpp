@@ -37,9 +37,9 @@ class ShaderCompiler final {
     // Starts compiling every stage of the program on the threads of the compiler, unless they compile already. A compilation holds only the library, the flags and the bytecode that the compiler keeps, never the compiler, so the compilations that did not start when the compiler goes away never run.
     void prepare(const Device::ProgramDesc& desc);
 
-    // Writes the bytecode into its file on the queue once the compiler made some since the last write.
-    void keep(core::SerialQueue& queue) {
-        cache.keep(queue);
+    // Writes the bytecode into its file on the queue of writes once the compiler made some since the last write.
+    void keep(core::SerialQueue& writes) {
+        cache.keep(writes);
     }
 
     // How many stages the compiler made and how many an earlier run kept.
