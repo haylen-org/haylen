@@ -63,6 +63,8 @@ class TextInputSessionsService final : public TextInputSessionsProvider {
         TextInputSessionsService& sessions;
     };
 
+    // Returns the session that edits while its owner lasts, and null otherwise.
+    [[nodiscard]] const Session* findLiveSession() const;
     [[nodiscard]] bool hear(const TextEvent& event);
     [[nodiscard]] bool hearKey(const KeyEvent& event);
     [[nodiscard]] platform::TextInput& getInput() const;

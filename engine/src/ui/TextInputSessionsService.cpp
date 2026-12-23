@@ -117,8 +117,14 @@ void TextInputSessionsService::leave(bool pluginEnded) {
     }
 }
 
-bool TextInputSessionsService::hear(const TextEvent& event) {
+// A plugin whose owner ended may have freed what hears the editing, and the next update takes its session out.
+const TextInputSessionsService::Session* TextInputSessionsService::findLiveSession() const {
     const Session* session = sessions.find(current);
+    return session != nullptr && !session->owner.isEnded() ? session : nullptr;
+}
+
+bool TextInputSessionsService::hear(const TextEvent& event) {
+    const Session* session = findLiveSession();
     if (session == nullptr) {
         return false;
     }
@@ -163,7 +169,7 @@ bool TextInputSessionsService::hear(const TextEvent& event) {
 
 // A key goes up wherever the focus went. A native field types and moves the caret itself and reports its return key, tab and escape as actions, and elsewhere and for the keys that the app posts the session edits by the keys, where escape ends the editing and return submits a field of one line.
 bool TextInputSessionsService::hearKey(const KeyEvent& event) {
-    const Session* session = sessions.find(current);
+    const Session* session = findLiveSession();
     if (session == nullptr) {
         return false;
     }
@@ -233,7 +239,7 @@ void TextInputSessionsService::follow(const platform::TextInputClient::Field& fi
 
 // The selection reaches the plugin in code points, from its first to the one after its last, whichever way the person extended it.
 void TextInputSessionsService::report(const TextEditing::Result& result) {
-    const Session* session = sessions.find(current);
+    const Session* session = findLiveSession();
     if (session == nullptr || !result.isChanged()) {
         return;
     }
