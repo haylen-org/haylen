@@ -12,27 +12,10 @@
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/GpuAlgorithms.hpp"
+#include "haylen/math/Math.hpp"
 #include "math/NoiseHelper.hpp"
 
 namespace haylen::particles3d {
-
-void GpuEmitter3D::check(const GpuSimulation3D& simulation, const EmitterConfig3D& settings) {
-    const std::size_t largest = simulation.getPrograms().getDevice().getGpu().getCapabilities().maxStorageBufferSize;
-    const std::size_t needed = getLargestBuffer(plan(settings));
-    if (needed > largest) {
-        throw std::invalid_argument(std::format("A particle emitter of 3D that simulates on the GPU needs a buffer of {} bytes for {} particles, and this device binds at most {} bytes. Give the emitter fewer particles.", needed, settings.maxParticles, largest));
-    }
-
-    for (const EmitterConfig3D::SubEmitter& sub : settings.subEmitters) {
-        check(simulation, *sub.config);
-    }
-
-    for (const EmitterConfig3D::Observer& observer : settings.observers) {
-        if (observer.action == EmitterConfig3D::Observer::Action::Emit) {
-            check(simulation, *observer.emission.config);
-        }
-    }
-}
 
 GpuEmitter3D::GpuEmitter3D(GpuSimulation3D& simulation, const EmitterConfig3D& settings, const std::vector<math::Vec4>& frameRegions, std::uint64_t noiseSeed) : gpu(simulation), programs(simulation.getPrograms()), config(settings), frames(frameRegions), seed(noiseSeed) {
     configure();
@@ -41,33 +24,30 @@ GpuEmitter3D::GpuEmitter3D(GpuSimulation3D& simulation, const EmitterConfig3D& s
 
 GpuEmitter3D::~GpuEmitter3D() = default;
 
-// The state holds its header, the lights that the CPU reads with it, the sums of the workgroups of the scan for the particles and for each sub-emitter, and the records of every sub-emitter one after the other.
-GpuEmitter3D::Layout GpuEmitter3D::plan(const EmitterConfig3D& settings) {
+// The state holds its header, the lights that the CPU reads with it, the sums of the workgroups of the scan for the particles and for each sub-emitter, and the records of every sub-emitter one after the other, which share what the largest buffer of the device leaves them.
+GpuEmitter3D::Layout GpuEmitter3D::plan() const {
+    const std::size_t subs = config.subEmitters.size();
     Layout planned;
-    planned.capacity = settings.maxParticles;
-    planned.lights = settings.particleLights ? settings.particleLights->max : 0;
-    std::size_t recordCount = 0;
-    for (const EmitterConfig3D::SubEmitter& sub : settings.subEmitters) {
-        planned.subCapacities.push_back(sub.config->maxParticles);
-        recordCount += sub.config->maxParticles;
-    }
-
-    const std::size_t subs = planned.subCapacities.size();
+    planned.capacity = config.maxParticles;
+    planned.lights = config.particleLights ? config.particleLights->max : 0;
     planned.groups = (planned.capacity + GpuSimulation3D::kWorkgroupSize - 1) / GpuSimulation3D::kWorkgroupSize;
     planned.reports = kTriggerCounts + subs * 2;
     planned.blocks = planned.reports + planned.lights * kReportWords;
     planned.records = planned.blocks + (subs + 1) * planned.groups;
-    planned.words = planned.records + recordCount * kRecordWords;
-    return planned;
-}
+    planned.words = planned.records;
 
-std::size_t GpuEmitter3D::getLargestBuffer(const Layout& planned) noexcept {
-    return std::max(planned.capacity * graphics3d::WrittenCopies3D::kRecordSize, planned.words * sizeof(std::uint32_t));
+    const std::size_t room = programs.getDevice().getGpu().getCapabilities().maxStorageBufferSize / sizeof(std::uint32_t) - planned.records;
+    for (const EmitterConfig3D::SubEmitter& sub : config.subEmitters) {
+        planned.subCapacities.push_back(std::min({sub.config->maxParticles, gpu.getMaxParticles(), room / (subs * kRecordWords)}));
+        planned.words += planned.subCapacities.back() * kRecordWords;
+    }
+
+    return planned;
 }
 
 void GpuEmitter3D::configure() {
     using Trigger = EmitterConfig3D::SubEmitter::Trigger;
-    if (const Layout planned = plan(config); planned != layout) {
+    if (const Layout planned = plan(); planned != layout) {
         build(planned);
     }
 
@@ -284,6 +264,7 @@ void GpuEmitter3D::writeInputs() {
     inputWords[81] = static_cast<std::uint32_t>(layout.reports);
     inputWords[82] = static_cast<std::uint32_t>(layout.capacity);
     measure();
+    attractorsMoved = false;
 
     const std::span<const std::byte> bytes = std::as_bytes(std::span(inputWords));
     if (inputs.isValid() && inputs.getSize() >= bytes.size()) {
@@ -298,7 +279,25 @@ float GpuEmitter3D::getLargest(math::FloatRange range) noexcept {
     return std::max(std::fabs(range.min), std::fabs(range.max));
 }
 
-// A curve that passes its ends, such as one that swings back, makes the sizes and the speeds go past theirs.
+// A curve that passes its ends, such as one that swings back, makes a size go past its start or its end, so the largest size stands at the lowest or the highest value of the curve with sizes at the ends of their ranges.
+float GpuEmitter3D::measureSize() const noexcept {
+    math::FloatRange share{0.0F, 1.0F};
+    for (std::size_t sample = 0; sample < kCurveSamples; ++sample) {
+        const float value = config.sizeCurve.apply(static_cast<float>(sample) / static_cast<float>(kCurveSamples - 1));
+        share = {std::min(share.min, value), std::max(share.max, value)};
+    }
+
+    float largest = 0.0F;
+    for (const float start : {config.startSize.min, config.startSize.max}) {
+        const math::FloatRange ends = config.endSizeScale ? math::FloatRange{start * config.endSizeScale->min, start * config.endSizeScale->max} : config.endSize;
+        for (const float end : {ends.min, ends.max}) {
+            largest = std::max({largest, std::fabs(math::Math::lerp(start, end, share.min)), std::fabs(math::Math::lerp(start, end, share.max))});
+        }
+    }
+
+    return largest;
+}
+
 void GpuEmitter3D::measure() {
     using Shape = EmitterConfig3D::Shape;
     reach = {.speed = getLargest(config.speed), .acceleration = getLargest(config.radialAcceleration) + getLargest(config.tangentialAcceleration)};
@@ -306,16 +305,13 @@ void GpuEmitter3D::measure() {
         reach.acceleration += std::fabs(attractor.strength);
     }
 
-    float growth = 0.0F;
-    for (std::size_t sample = 0; sample < kCurveSamples; ++sample) {
-        const float life = static_cast<float>(sample) / static_cast<float>(kCurveSamples - 1);
-        growth = std::max(growth, std::fabs(config.sizeCurve.apply(life)));
-        reach.gain = config.speedCurve ? std::max(reach.gain, std::fabs(1.0F - config.speedCurve->apply(life))) : reach.gain;
+    if (config.speedCurve) {
+        for (std::size_t sample = 0; sample < kCurveSamples; ++sample) {
+            reach.gain = std::max(reach.gain, std::fabs(1.0F - config.speedCurve->apply(static_cast<float>(sample) / static_cast<float>(kCurveSamples - 1))));
+        }
     }
 
-    const float end = config.endSizeScale ? config.startSize.max * config.endSizeScale->max : config.endSize.max;
-    const float size = std::max(config.startSize.max, end);
-    const float largest = growth > 1.0F ? config.startSize.max + size * growth : size;
+    const float largest = measureSize();
     if (config.mesh.isValid()) {
         const math::Box3D& box = config.mesh.getBox();
         reach.extent = math::Vec3::max(box.max, box.min * -1.0F).getLength() * largest * std::max(config.aspect.max, 1.0F);
@@ -348,9 +344,9 @@ void GpuEmitter3D::measure() {
     }
 }
 
-// A mesh that bent since the last step hands its places to the kernels again.
-void GpuEmitter3D::followPose() {
-    if (!shapeValues.empty() && config.shapeMesh->getPoseRevision() != poseRevision) {
+// A mesh that bent and attractors that moved since the last step reach the kernels again.
+void GpuEmitter3D::followSettings() {
+    if (attractorsMoved || (!shapeValues.empty() && config.shapeMesh->getPoseRevision() != poseRevision)) {
         writeInputs();
     }
 }
@@ -602,7 +598,7 @@ void GpuEmitter3D::step(float deltaSeconds, const std::array<Request, 2>& reques
     }
 
     runPending();
-    followPose();
+    followSettings();
     Block block = makeBlock(moment);
     block.update[0] = deltaSeconds;
     for (std::size_t index = 0; index < requests.size(); ++index) {
@@ -638,7 +634,7 @@ void GpuEmitter3D::burst(const Request& request, const Moment& moment) {
     }
 
     runPending();
-    followPose();
+    followSettings();
     Block block = makeBlock(moment);
     setRequest(block, 0, request, moment, layout.capacity);
     dispatch(GpuSimulation3D::Program::BurstPlan, {{"particles3d_params", writeBlock(block)}, {"particles3d_state", bound(state)}, {"particles3d_arguments", bound(arguments)}}, 1);
@@ -650,7 +646,7 @@ void GpuEmitter3D::burst(const Request& request, const Moment& moment) {
 // The births of a sub-emitter read the records of its parent, as many as its room takes, and fire the records of its own sub-emitters of births.
 void GpuEmitter3D::spawnFrom(const GpuEmitter3D& parent, std::size_t subEmitter, const Moment& moment) {
     runPending();
-    followPose();
+    followSettings();
     Block block = makeBlock(moment);
     block.births = {static_cast<std::int32_t>(kTriggerCounts + subEmitter * 2), static_cast<std::int32_t>(parent.getRecordsWord(subEmitter)), static_cast<std::int32_t>(layout.capacity), 0};
     dispatch(GpuSimulation3D::Program::BirthsPlan, {{"particles3d_params", writeBlock(block)}, {"particles3d_state", bound(state)}, {"particles3d_arguments", bound(arguments)}, {"particles3d_parent", bound(parent.state)}}, 1);

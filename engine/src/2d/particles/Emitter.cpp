@@ -323,6 +323,11 @@ bool Emitter::prepareGpu() {
         return false;
     }
 
+    if (const std::size_t most = simulation->getMaxParticles(config.trail.length); config.maxParticles > most) {
+        simulation->noteFewerParticles(config.maxParticles, most);
+        config.maxParticles = most;
+    }
+
     particles.forEachArray([](auto& values) { values = {}; });
     particles.trails = {};
     moduleViews = {};

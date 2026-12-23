@@ -36,17 +36,18 @@ void EmitterSimulation3D::check(const EmitterConfig3D& settings) const {
     if (!gpuSimulation) {
         throw std::invalid_argument("A particle emitter that asks for the simulation \"gpu\" needs the GPU simulation of the 3D particles plugin, which the emitters that the particles module makes take.");
     }
-
-    if (!gpuSimulation->getRefusal()) {
-        GpuEmitter3D::check(*gpuSimulation, settings);
-    }
 }
 
 void EmitterSimulation3D::take(EmitterConfig3D settings) {
     config = std::move(settings);
-    if (config.simulation == EmitterConfig3D::Simulation::Gpu && gpuSimulation->getRefusal()) {
-        gpuSimulation->noteCpuSimulation();
-        config.maxParticles = std::min(config.maxParticles, graphics3d::Copies3D::kMaxCount);
+    if (config.simulation == EmitterConfig3D::Simulation::Cpu) {
+        return;
+    }
+
+    gpuSimulation->noteCpuSimulation();
+    if (const std::size_t most = gpuSimulation->getMaxParticles(); config.maxParticles > most) {
+        gpuSimulation->noteFewerParticles(config.maxParticles);
+        config.maxParticles = most;
     }
 }
 
@@ -199,7 +200,7 @@ void EmitterSimulation3D::setAttractor(std::size_t index, math::Vec3 value) {
 
     config.attractors[index].position = value;
     if (gpu) {
-        gpu->writeInputs();
+        gpu->followAttractors();
     }
 }
 
@@ -238,7 +239,7 @@ void EmitterSimulation3D::shiftOrigin(const math::DVec3& offset) {
     if (gpu) {
         gpu->shiftOrigin(offset);
         if (attracts) {
-            gpu->writeInputs();
+            gpu->followAttractors();
         }
     } else if (!place.local) {
         store.shiftOrigin(offset);

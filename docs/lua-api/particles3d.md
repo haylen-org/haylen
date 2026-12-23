@@ -39,7 +39,7 @@ An options table describes how particles are born, move, look and die. Every key
 | `cycle` | string | `'endless'` | With `'endless'` the emitter emits until the app stops it, and each burst fires once. With `'once'` it emits for one cycle of `duration` and stops, and with `'loop'` it starts the cycle again when it ends. |
 | `duration` | number | `1` | The length of the cycle of `'once'` and `'loop'` in seconds, at least 0.001 for them. |
 | `prewarm` | number | `0` | Seconds simulated on the first update, from 0 to 60, so effects such as smoke start fully grown. |
-| `maxParticles` | integer | `256` | The most live particles, from 1 to 65536 on the CPU and to 4194304 on the GPU. New particles are skipped while the emitter is full. |
+| `maxParticles` | integer | `256` | The most live particles, from 1 to 65536 on the CPU and to 4194304 on the GPU. An emitter whose `simulation` is `'gpu'` holds at most the `maxParticles` of [`particles3d.support()`](#particles3dsupport), which its `config` then shows. New particles are skipped while the emitter is full. |
 | `simulation` | string | `'cpu'` | Where the particles live and move: `'cpu'`, or `'gpu'`, where compute programs move, spawn and draw them without the frame thread touching a particle, as [GPU simulation](../3d/particles.md#gpu-simulation) explains. A device without compute programs simulates on the CPU, with at most 65536 particles, which the property `simulation` and [`particles3d.support()`](#particles3dsupport) tell. Changing it drops the live particles. |
 | `seed` | integer | `0` | The seed of the random numbers of the emitter. The same seed, options and updates always give the same particles. Only `particles3d.newEmitter` takes it. |
 
@@ -330,13 +330,14 @@ local sparks = particles3d.newEmitter(assets.load('effects/sparks.particles3d'),
 
 ### particles3d.support()
 
-Returns a table that says whether the emitters whose `simulation` is `'gpu'` run on the GPU of this device: `state`, which is `'supported'`, or `'fallback'` where they simulate on the CPU, and `reason`, the sentence that says what the device lacks, empty for a supported one.
+Returns a table that says whether the emitters whose `simulation` is `'gpu'` run on the GPU of this device: `state`, which is `'supported'`, or `'fallback'` where they simulate on the CPU, `reason`, the sentence that says what the device lacks, empty for a supported one, and `maxParticles`, the most particles that such an emitter holds on this device.
 
 ```lua
 local particles3d = require('haylen.particles3d')
 
-local onGpu = particles3d.support().state == 'supported'
-local snow = particles3d.newEmitter({simulation = 'gpu', maxParticles = onGpu and 400000 or 20000, rate = onGpu and 80000 or 4000, lifetime = 5, shape = 'box', shapeSize = {40, 0, 40}, direction = {0, -1, 0}, speed = 2})
+local support = particles3d.support()
+local flakes = support.state == 'supported' and math.min(400000, support.maxParticles) or 20000
+local snow = particles3d.newEmitter({simulation = 'gpu', maxParticles = flakes, rate = flakes // 5, lifetime = 5, shape = 'box', shapeSize = {40, 0, 40}, direction = {0, -1, 0}, speed = 2})
 print(snow.simulation)
 ```
 
@@ -681,7 +682,6 @@ An unknown key raises `Unknown option "<key>".`, a name that is not in its list 
 | `The <name> of a particle emitter needs finite numbers, with the minimum of a range at most its maximum.` | Raised by the [emitter options](#emitter-options), which the sentence names. |
 | `The <name> of a particle emitter must be at least 0.` | Raised by the [emitter options](#emitter-options), which the sentence names. |
 | `A particle emitter of 3D holds from 1 to 65536 particles on the CPU and to 4194304 on the GPU.` | Raised by the [emitter options](#emitter-options), which the sentence names. |
-| `A particle emitter of 3D that simulates on the GPU needs a buffer of <bytes> bytes for <count> particles, and this device binds at most <bytes> bytes. Give the emitter fewer particles.` | Raised by the `maxParticles` of an emitter whose `simulation` is `'gpu'`. |
 | `The particles of an emitter that simulates on the GPU collide with the floor, with bounds or with heights, and not with the bodies of a physics world. Simulate the emitter on the CPU for them.` | Raised by the collision type `'world'` with the simulation `'gpu'`, on every device. |
 | `The particles of an emitter that simulates on the GPU leave no trails. Simulate the emitter on the CPU for them.` | Raised by a `trail` with the simulation `'gpu'`, on every device. |
 | `The modules of plugins move particles on the CPU, so an emitter that simulates on the GPU takes none.` | Raised by `modules` with the simulation `'gpu'`, on every device. |

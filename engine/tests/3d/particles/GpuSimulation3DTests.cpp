@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
-#include <algorithm>
+#include <cmath>
+#include <cstddef>
 #include <map>
 #include <memory>
 #include <optional>
@@ -24,6 +25,8 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/math/Box3D.hpp"
+#include "haylen/math/Easing.hpp"
+#include "haylen/math/EasingCurve.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "support/EngineFixture.hpp"
@@ -101,8 +104,9 @@ TEST_F(GpuSimulation3DTest, SimulatesOnTheCpuWhereTheDeviceRunsNoComputePrograms
     };
     // clang-format on
     start({.gpuDevice = makeDevice});
-    const graphics3d::ViewEffect3D::Support support = plugin().getSupport();
+    const Particles3DPlugin::Support support = plugin().getSupport();
     EXPECT_EQ(support.state, graphics3d::ViewEffect3D::Support::State::Fallback);
+    EXPECT_EQ(support.maxParticles, graphics3d::Copies3D::kMaxCount);
     EXPECT_NE(support.reason.find("simulate on the CPU, since"), std::string::npos) << support.reason;
 
     const std::shared_ptr<Emitter3D> emitter = plugin().makeEmitter({.rate = 64.0F, .maxParticles = 1000000, .simulation = Simulation::Gpu});
@@ -110,6 +114,30 @@ TEST_F(GpuSimulation3DTest, SimulatesOnTheCpuWhereTheDeviceRunsNoComputePrograms
     EXPECT_EQ(emitter->getSimulation(), Simulation::Cpu);
     EXPECT_EQ(emitter->getConfig().maxParticles, graphics3d::Copies3D::kMaxCount);
     EXPECT_EQ(emitter->getPositions().size(), 16U);
+}
+
+// A device that binds small buffers plays the effect with as many particles as one holds, which the emitter and the plugin tell, and the records of its sub-emitters share one buffer.
+TEST_F(GpuSimulation3DTest, HoldsTheParticlesThatTheBuffersOfTheDeviceTake) {
+    // clang-format off
+    const auto makeDevice = [] {
+        gpu::Device::Capabilities capabilities = gpu::NullDevice::getDefaultCapabilities();
+        capabilities.maxStorageBufferSize = std::size_t{8} << 20U;
+        return std::make_unique<gpu::NullDevice>(gpu::Language::None, capabilities);
+    };
+    // clang-format on
+    start({.gpuDevice = makeDevice});
+    const std::size_t most = plugin().getSupport().maxParticles;
+    EXPECT_EQ(most, (std::size_t{8} << 20U) / graphics3d::WrittenCopies3D::kRecordSize);
+
+    const auto world = std::make_shared<graphics3d::RenderWorld3D>();
+    const auto smoke = std::make_shared<EmitterConfig3D>(EmitterConfig3D{.maxParticles = 1000000});
+    const EmitterConfig3D::SubEmitter death{.config = smoke};
+    const std::shared_ptr<Emitter3D> emitter = plugin().makeEmitter({.rate = 100.0F, .maxParticles = 1000000, .simulation = Simulation::Gpu, .subEmitters = {death, death, death, death, death}});
+    EXPECT_EQ(emitter->getSimulation(), Simulation::Gpu);
+    EXPECT_EQ(emitter->getConfig().maxParticles, most);
+    world->addPart(emitter);
+    emitter->update(kStep);
+    EXPECT_GT(show(*world), 0);
 }
 
 // What the compute programs do not run is refused with what to do about it, in the effect of a sub-emitter as well, whatever the device runs.
@@ -140,7 +168,7 @@ TEST_F(GpuSimulation3DTest, HoldsEveryPlaceThatAParticleMayReachInItsBox) {
     const graphics3d::Graphics3DPlugin& graphics = fixture->engine().getService<graphics3d::Graphics3DPlugin>();
     const auto shared = std::make_shared<GpuSimulation3D>(fixture->engine().getGraphics(), fixture->engine().getFrameComposer(), graphics.getShaders());
     const std::vector<std::pair<std::string_view, EmitterConfig3D>> cases{
-        {"gravity", {.speed = {2.0F, 5.0F}, .spread = 6.0F, .gravity = {0.0F, -9.81F, 0.0F}}}, {"damping", {.speed = {8.0F, 8.0F}, .damping = 4.0F, .shape = Shape::Box, .shapeSize = {1.0F, 2.0F, 3.0F}}}, {"growth", {.speed = {1.0F, 1.0F}, .damping = -1.0F, .shape = Shape::Ring, .shapeSize = {2.0F, 0.0F, 0.0F}, .shapeThickness = 0.5F}}, {"forces", {.radialAcceleration = {4.0F, 4.0F}, .tangentialAcceleration = {-3.0F, 3.0F}, .turbulence = {.strength = 6.0F, .frequency = 0.5F}, .attractors = {{.position = {4.0F, 4.0F, 0.0F}, .strength = 12.0F, .radius = 20.0F}}, .shape = Shape::Cone, .shapeSize = {1.0F, 2.0F, 0.0F}}}, {"floor", {.gravity = {0.0F, -20.0F, 0.0F}, .collision = {.type = Collision::Type::Floor, .y = 1.0F, .bounce = 1.0F}}}, {"bounds", {.speed = {6.0F, 6.0F}, .spread = 6.0F, .collision = {.type = Collision::Type::Bounds, .area = {{-1.0F, 2.0F, -1.0F}, {1.0F, 3.0F, 1.0F}}, .bounce = 0.5F}}}, {"wrap", {.speed = {6.0F, 6.0F}, .bounds = math::Box3D{{-2.0F, -5.0F, -2.0F}, {2.0F, 1.0F, 2.0F}}, .boundsMode = EmitterConfig3D::BoundsMode::Wrap}}, {"local", {.gravity = {0.0F, -9.81F, 0.0F}, .localSpace = true}}, {"stretch", {.speed = {10.0F, 10.0F}, .speedCurve = math::EasingCurve{math::Easing::Type::BackIn}, .inheritVelocity = 1.0F, .stretch = 0.5F, .facing = EmitterConfig3D::Facing::Velocity}},
+        {"a size that swings back", {.speed = {0.0F, 0.0F}, .startSize = {1.0F, 1.0F}, .endSize = {0.0F, 0.0F}, .sizeCurve = math::EasingCurve(math::Easing::Type::BackIn)}}, {"gravity", {.speed = {2.0F, 5.0F}, .spread = 6.0F, .gravity = {0.0F, -9.81F, 0.0F}}}, {"damping", {.speed = {8.0F, 8.0F}, .damping = 4.0F, .shape = Shape::Box, .shapeSize = {1.0F, 2.0F, 3.0F}}}, {"growth", {.speed = {1.0F, 1.0F}, .damping = -1.0F, .shape = Shape::Ring, .shapeSize = {2.0F, 0.0F, 0.0F}, .shapeThickness = 0.5F}}, {"forces", {.radialAcceleration = {4.0F, 4.0F}, .tangentialAcceleration = {-3.0F, 3.0F}, .turbulence = {.strength = 6.0F, .frequency = 0.5F}, .attractors = {{.position = {4.0F, 4.0F, 0.0F}, .strength = 12.0F, .radius = 20.0F}}, .shape = Shape::Cone, .shapeSize = {1.0F, 2.0F, 0.0F}}}, {"floor", {.gravity = {0.0F, -20.0F, 0.0F}, .collision = {.type = Collision::Type::Floor, .y = 1.0F, .bounce = 1.0F}}}, {"bounds", {.speed = {6.0F, 6.0F}, .spread = 6.0F, .collision = {.type = Collision::Type::Bounds, .area = {{-1.0F, 2.0F, -1.0F}, {1.0F, 3.0F, 1.0F}}, .bounce = 0.5F}}}, {"wrap", {.speed = {6.0F, 6.0F}, .bounds = math::Box3D{{-2.0F, -5.0F, -2.0F}, {2.0F, 1.0F, 2.0F}}, .boundsMode = EmitterConfig3D::BoundsMode::Wrap}}, {"local", {.gravity = {0.0F, -9.81F, 0.0F}, .localSpace = true}}, {"stretch", {.speed = {10.0F, 10.0F}, .speedCurve = math::EasingCurve{math::Easing::Type::BackIn}, .inheritVelocity = 1.0F, .stretch = 0.5F, .facing = EmitterConfig3D::Facing::Velocity}},
     };
     for (auto [name, config] : cases) {
         config.rate = 60.0F;
@@ -166,7 +194,7 @@ TEST_F(GpuSimulation3DTest, HoldsEveryPlaceThatAParticleMayReachInItsBox) {
             ASSERT_TRUE(copies.has_value() || onCpu->getCount() == 0) << name << " at step " << step;
             for (std::size_t index = 0; index < onCpu->getCount(); ++index) {
                 const Emitter3D::Particle particle = onCpu->getParticle(index);
-                const float reach = std::max(particle.size.x, particle.size.y) * 0.5F;
+                const float reach = std::hypot(particle.size.x, particle.size.y) * 0.5F;
                 ASSERT_TRUE(copies->bounds.expanded(1e-3F - reach).contains(particle.position)) << name << " at step " << step << " with the particle at " << particle.position.x << ", " << particle.position.y << ", " << particle.position.z;
             }
 

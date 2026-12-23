@@ -480,6 +480,8 @@ print(storm.simulation)
 
 The GPU simulation needs a device that runs compute programs with indirect arguments, at least four storage buffers in a compute program and workgroups of 128 invocations, which the devices of Metal, Direct3D, Vulkan and WebGPU give, as do those of OpenGL 4.3 and OpenGL ES 3.1. On another device, such as one of WebGL2 or OpenGL ES 3.0, an emitter that asks for `gpu` simulates on the CPU, the property `simulation` says `cpu`, and the log tells it once with what the device lacks.
 
+Each particle of `maxParticles` takes 176 bytes on the GPU, two records of 64 bytes and the 48 bytes of its sprite, and a particle with a trail takes 80 more, with 168 for each point of `trail.length`. An emitter that asks for more particles than a storage buffer of the device holds takes what fits, which its `config.maxParticles` shows, and the log tells it once with both numbers. The function `particles2d.support()` answers whether the GPU simulates, and the most particles that an emitter without a trail holds there.
+
 Every option runs on the GPU as it runs on the CPU: the emission with its bursts and cycles, every spawn area, the image shapes among them, every force, the curves, the floor, bounds and walls, collision with the shapes of a physics world, which holds the colliders of tile maps too, collision with a distance field, the sub-emitters of every trigger, trails, the lights of particles, the frames, tints and `particleOrder`. An update runs these dispatches, in the order of the steps of the CPU:
 
 1. A plan writes the workgroups of the next dispatches into the arguments of the emitter.

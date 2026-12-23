@@ -74,6 +74,12 @@ class GpuSimulation3D final {
     // Logs once that the emitters that ask for the GPU simulate on the CPU, with the reason.
     void noteCpuSimulation();
 
+    // The most particles that an emitter that asks for the GPU holds: as many as a storage buffer of the device takes, or as the CPU draws where the device runs no simulation.
+    [[nodiscard]] std::size_t getMaxParticles() const noexcept;
+
+    // Logs once that an emitter holds fewer particles than it asks for.
+    void noteFewerParticles(std::size_t asked);
+
     [[nodiscard]] graphics::ComputePrograms& getPrograms() noexcept {
         return programs;
     }
@@ -106,6 +112,7 @@ class GpuSimulation3D final {
     std::vector<Ground> grounds;
     graphics::Buffer noGround;
     bool noted = false;
+    bool notedFewer = false;
     core::LifetimeSource following;
 };
 

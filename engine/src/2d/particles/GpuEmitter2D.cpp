@@ -28,24 +28,26 @@ GpuEmitter2D::GpuEmitter2D(GpuSimulation2D& simulation, const EmitterConfig& con
 
 GpuEmitter2D::~GpuEmitter2D() = default;
 
-// The state holds its header, the sums of the workgroups of the scan for the particles and for each sub-emitter, the records of every sub-emitter one after the other and the two regions of the trails.
-GpuEmitter2D::Layout GpuEmitter2D::plan(const EmitterConfig& config) {
+// The state holds its header, the sums of the workgroups of the scan for the particles and for each sub-emitter, the records of every sub-emitter one after the other and the two regions of the trails. The records share what the largest buffer of the device leaves them.
+GpuEmitter2D::Layout GpuEmitter2D::plan(const EmitterConfig& config) const {
+    const std::size_t subs = config.subEmitters.size();
     Layout planned;
     planned.capacity = config.maxParticles;
     planned.trailLength = config.trail.length;
     planned.lights = config.particleLights ? config.particleLights->max : 0;
-    std::size_t recordCount = 0;
-    for (const EmitterConfig::SubEmitter& sub : config.subEmitters) {
-        planned.subCapacities.push_back(sub.config->maxParticles);
-        recordCount += sub.config->maxParticles;
-    }
-
-    const std::size_t subs = planned.subCapacities.size();
     planned.groups = (planned.capacity + GpuSimulation2D::kWorkgroupSize - 1) / GpuSimulation2D::kWorkgroupSize;
     planned.blocks = kTriggerCounts + subs * 2;
     planned.records = planned.blocks + (subs + 1) * planned.groups;
-    planned.trails = planned.records + recordCount * kRecordWords;
-    planned.words = planned.trails + 2 * planned.capacity * planned.trailLength * 2;
+    planned.trails = planned.records;
+
+    const std::size_t trailWords = 2 * planned.capacity * planned.trailLength * 2;
+    const std::size_t room = programs.getDevice().getGpu().getCapabilities().maxStorageBufferSize / sizeof(std::uint32_t) - planned.records - trailWords;
+    for (const EmitterConfig::SubEmitter& sub : config.subEmitters) {
+        planned.subCapacities.push_back(std::min({sub.config->maxParticles, gpu.getMaxParticles(sub.config->trail.length), room / (subs * kRecordWords)}));
+        planned.trails += planned.subCapacities.back() * kRecordWords;
+    }
+
+    planned.words = planned.trails + trailWords;
     return planned;
 }
 
@@ -70,16 +72,7 @@ void GpuEmitter2D::configure(const EmitterConfig& config, const Derived& derived
     writeInputs(config, derived);
 }
 
-// A buffer larger than the device binds stops the configuration before any buffer exists, with the room that the emitter asked for.
 void GpuEmitter2D::build(const Layout& planned) {
-    graphics::Device& device = programs.getDevice();
-    const std::size_t largest = device.getGpu().getCapabilities().maxStorageBufferSize;
-    const std::size_t vertices = planned.capacity * (planned.trailLength + 1) * kTrailVertices * graphics2d::MeshBuffer2D::kVertexSize;
-    const std::size_t needed = std::max({planned.capacity * kParticleBytes, planned.words * sizeof(std::uint32_t), vertices});
-    if (needed > largest) {
-        throw std::invalid_argument(std::format("A particle emitter that simulates on the GPU needs a buffer of {} bytes for {} particles, and this device binds at most {} bytes. Give the emitter fewer particles or a shorter trail.", needed, planned.capacity, largest));
-    }
-
     std::vector<std::uint32_t> header(planned.words, 0U);
     header[kTrails] = static_cast<std::uint32_t>(planned.trails);
     header[kBlocks] = static_cast<std::uint32_t>(planned.blocks);
@@ -88,6 +81,7 @@ void GpuEmitter2D::build(const Layout& planned) {
     header[kSubCount] = static_cast<std::uint32_t>(planned.subCapacities.size());
 
     using Update = gpu::Device::BufferUpdate;
+    graphics::Device& device = programs.getDevice();
     for (graphics::Buffer& buffer : particles) {
         buffer = device.createBuffer(planned.capacity * kParticleBytes, {.usage = {.storage = true}, .update = Update::Dynamic, .label = "haylen-particles2d-particles", .announcesLoss = false});
     }
@@ -96,7 +90,7 @@ void GpuEmitter2D::build(const Layout& planned) {
     arguments = device.createBuffer(kArgumentWords * sizeof(std::uint32_t), {.usage = {.storage = true, .indirect = true}, .update = Update::Dynamic, .label = "haylen-particles2d-arguments", .announcesLoss = false});
     instances = device.createBuffer(planned.capacity * graphics2d::SpriteBuffer2D::kRecordSize, {.usage = {.vertex = true, .storage = true}, .update = Update::Dynamic, .label = "haylen-particles2d-sprites", .announcesLoss = false});
     lights = planned.lights > 0 ? device.createBuffer(planned.lights * graphics2d::LightBuffer2D::kRecordSize, {.usage = {.vertex = true, .storage = true}, .update = Update::Dynamic, .label = "haylen-particles2d-lights", .announcesLoss = false}) : graphics::Buffer{};
-    trailVertices = planned.trailLength > 0 ? device.createBuffer(vertices, {.usage = {.vertex = true, .storage = true}, .update = Update::Dynamic, .label = "haylen-particles2d-trails", .announcesLoss = false}) : graphics::Buffer{};
+    trailVertices = planned.trailLength > 0 ? device.createBuffer(planned.capacity * (planned.trailLength + 1) * kTrailVertices * graphics2d::MeshBuffer2D::kVertexSize, {.usage = {.vertex = true, .storage = true}, .update = Update::Dynamic, .label = "haylen-particles2d-trails", .announcesLoss = false}) : graphics::Buffer{};
     trailIndices = {};
     if (planned.trailLength > 0) {
         const std::vector<std::uint32_t> indices = makeTrailIndices(planned.capacity, planned.trailLength);

@@ -155,6 +155,32 @@ TEST_F(GpuSimulation2DTest, RunsTheComputeProgramsOfTheModulesOfPlugins) {
     EXPECT_EQ(wind.updates, 0);
 }
 
+// A device that binds small buffers plays the effect with as many particles as one holds, fewer where they leave trails, which the emitter and the simulation tell.
+TEST_F(GpuSimulation2DTest, HoldsTheParticlesThatTheBuffersOfTheDeviceTake) {
+    // clang-format off
+    const auto makeDevice = [] {
+        gpu::Device::Capabilities capabilities = gpu::NullDevice::getDefaultCapabilities();
+        capabilities.maxStorageBufferSize = std::size_t{8} << 20U;
+        return std::make_unique<gpu::NullDevice>(gpu::Language::None, capabilities);
+    };
+    // clang-format on
+    start({.gpuDevice = makeDevice});
+    const std::size_t most = plugin().getGpuSimulation()->getSupport().maxParticles;
+    EXPECT_EQ(most, (std::size_t{8} << 20U) / 64U);
+
+    const auto spark = std::make_shared<EmitterConfig>(EmitterConfig{.texture = texture(), .maxParticles = 200000});
+    const EmitterConfig::SubEmitter death{.config = spark};
+    Emitter emitter = makeEmitter({.texture = texture(), .rate = 100.0F, .maxParticles = 200000, .subEmitters = {death, death, death}});
+    EXPECT_EQ(emitter.getConfig().maxParticles, most);
+    emitter.update(0.1F);
+    EXPECT_GT(drawFrame({&emitter}).first, 0);
+
+    Emitter ribbons = makeEmitter({.texture = texture(), .rate = 100.0F, .maxParticles = 200000, .trail = {.length = 4}});
+    EXPECT_LT(ribbons.getConfig().maxParticles, most);
+    ribbons.update(0.1F);
+    EXPECT_GT(drawFrame({&ribbons}).first, 0);
+}
+
 // A device without compute programs runs the emitters that ask for the GPU on the CPU, which they tell, and an emitter that asks for the GPU without the simulation of the plugin is refused.
 TEST_F(GpuSimulation2DTest, SimulatesOnTheCpuWhereTheDeviceRunsNoComputePrograms) {
     // clang-format off

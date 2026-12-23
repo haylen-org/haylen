@@ -35,6 +35,10 @@ namespace haylen::particles2d {
 // The particles of one emitter on the GPU, which the compute programs of `GpuSimulation2D` move, spawn and draw in the dispatches of the frame, in the order the emitter asks for them, so the CPU never reads a particle. The emitter keeps the emission cycle and asks each step for the particles of its bursts and of its rate, and it counts its particles through reads of the GPU, which arrive some frames later. Every step, burst and birth counts as a change, and a read covers the changes before it was asked for.
 class GpuEmitter2D final {
   public:
+    // The bytes of a particle, and the vertices across each point of its trail.
+    static constexpr std::size_t kParticleBytes = 64;
+    static constexpr std::size_t kTrailVertices = 4;
+
     // Where the emitter stands as it steps or draws: its position, scale and rotation, the clock of its turbulence, its position in the space of its particles and the point of the world that the positions of its particles are relative to.
     struct Place {
         math::Vec2 position{};
@@ -70,7 +74,7 @@ class GpuEmitter2D final {
     GpuEmitter2D& operator=(const GpuEmitter2D&) = delete;
     ~GpuEmitter2D();
 
-    // Takes a configuration, which keeps the live particles while it keeps the room of the particles, of the trails, of the lights and of the sub-emitters. Throws `std::invalid_argument` for a module that gives no compute program or runs other workgroups, and for buffers larger than the device holds.
+    // Takes a configuration, which keeps the live particles while it keeps the room of the particles, of the trails, of the lights and of the sub-emitters. Throws `std::invalid_argument` for a module that gives no compute program or runs other workgroups.
     void configure(const EmitterConfig& config, const Derived& derived);
 
     // Writes the settings again after a change of the attractors or of the shape points.
@@ -162,10 +166,8 @@ class GpuEmitter2D final {
     static constexpr std::size_t kFixedInputs = 136;
     static constexpr std::size_t kLightRecord = 100;
 
-    static constexpr std::size_t kParticleBytes = 64;
     static constexpr std::size_t kRecordWords = 8;
     static constexpr std::size_t kTrailSegmentIndices = 18;
-    static constexpr std::size_t kTrailVertices = 4;
     static constexpr std::size_t kCurveSamples = 64;
 
     // The grid of the shapes of the world: its header of ten words and the twenty words of each part, over at most 64 cells along each side.
@@ -173,7 +175,7 @@ class GpuEmitter2D final {
     static constexpr std::size_t kPartWords = 20;
     static constexpr float kMaxCells = 64.0F;
 
-    [[nodiscard]] static Layout plan(const EmitterConfig& config);
+    [[nodiscard]] Layout plan(const EmitterConfig& config) const;
     [[nodiscard]] static std::vector<std::uint32_t> makeInputs(const EmitterConfig& config, const Derived& derived, const Layout& planned);
     [[nodiscard]] static std::vector<std::uint32_t> makeTrailIndices(std::size_t capacity, std::size_t length);
     [[nodiscard]] static std::uint32_t append(std::vector<std::uint32_t>& words, std::span<const float> values);

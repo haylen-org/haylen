@@ -63,9 +63,6 @@ class GpuEmitter3D final {
         math::Color color{};
     };
 
-    // Throws `std::invalid_argument` for a configuration whose buffers are larger than the device binds.
-    static void check(const GpuSimulation3D& simulation, const EmitterConfig3D& settings);
-
     // Reads the configuration and the frames of the emitter that owns it.
     GpuEmitter3D(GpuSimulation3D& simulation, const EmitterConfig3D& settings, const std::vector<math::Vec4>& frameRegions, std::uint64_t noiseSeed);
     ~GpuEmitter3D();
@@ -76,8 +73,10 @@ class GpuEmitter3D final {
     // Takes the configuration again after a change, which keeps the live particles while it keeps the room of the particles, of the lights and of the sub-emitters.
     void configure();
 
-    // Writes the settings again after a change of the attractors.
-    void writeInputs();
+    // Hands the attractors to the kernels again with the next particles that move or are born, since the dispatches that the frame already holds read the places from before.
+    void followAttractors() noexcept {
+        attractorsMoved = true;
+    }
     void setCollisionHeights(const std::shared_ptr<const HeightField3D>& value);
 
     // Moves the particles that live in the world to an origin that moved by the offset, in the next dispatches that the emitter makes, with the places that the frame before drew them from, the box that holds them and the lights.
@@ -184,8 +183,7 @@ class GpuEmitter3D final {
     // How far the box of an emitter reaches in meters whose particles gain speed with every hit, which nothing bounds.
     static constexpr float kFar = 1.0e6F;
 
-    [[nodiscard]] static Layout plan(const EmitterConfig3D& settings);
-    [[nodiscard]] static std::size_t getLargestBuffer(const Layout& planned) noexcept;
+    [[nodiscard]] Layout plan() const;
     [[nodiscard]] static Resource bound(const graphics::Buffer& buffer) noexcept;
     [[nodiscard]] static std::array<float, 4> pack(math::Vec3 value, float last) noexcept;
     [[nodiscard]] static std::array<float, 4> pack(const math::Quat& value) noexcept;
@@ -202,12 +200,16 @@ class GpuEmitter3D final {
     void appendCurve(std::size_t index, const math::EasingCurve& curve);
     void appendShape();
     void appendSubEmitters();
+    void writeInputs();
     void measure();
+
+    // The largest size that a particle draws at while its life goes on, without the scale of the emitter.
+    [[nodiscard]] float measureSize() const noexcept;
 
     void build(const Layout& planned);
     void refill();
     void runPending();
-    void followPose();
+    void followSettings();
     [[nodiscard]] Block makeBlock(const Moment& moment) const;
     [[nodiscard]] Resource writeBlock(const Block& block);
     static void setRequest(Block& block, std::size_t index, const Request& request, const Moment& moment, std::size_t room) noexcept;
@@ -261,6 +263,7 @@ class GpuEmitter3D final {
     std::vector<std::uint32_t> inputWords;
     std::vector<float> shapeValues;
     std::uint64_t poseRevision = 0;
+    bool attractorsMoved = false;
     std::shared_ptr<const HeightField3D> heights;
     float highestSample = 0.0F;
 

@@ -54,8 +54,15 @@ class Particles3DPlugin final : public core::Plugin {
     // Lets go of the uniforms of the compute programs in the stage `haylen.stage.endFrame`, after the dispatches of the frame.
     void endFrame(core::Engine& engine, const core::Plugin::StageContext& context);
 
-    // Whether the device runs the compute programs of the emitters that ask for the simulation on the GPU, or `Fallback` with the reason when these emitters simulate on the CPU. Throws `std::logic_error` while the plugin does not run.
-    [[nodiscard]] graphics3d::ViewEffect3D::Support getSupport() const;
+    // Whether the emitters that ask for the simulation on the GPU run on it, or `Fallback` with the reason when they simulate on the CPU, and the most particles that such an emitter holds on this device, since one that asks for more holds that many.
+    struct Support {
+        graphics3d::ViewEffect3D::Support::State state = graphics3d::ViewEffect3D::Support::State::Supported;
+        std::string reason;
+        std::size_t maxParticles = 0;
+    };
+
+    // Throws `std::logic_error` while the plugin does not run.
+    [[nodiscard]] Support getSupport() const;
 
     // Makes an emitter, a system or a trail that draws once `graphics3d::RenderWorld3D::addPart` takes it. The same seed repeats the same particles. They throw as the constructors of their classes do, and `std::logic_error` while the plugin does not run.
     [[nodiscard]] std::shared_ptr<Emitter3D> makeEmitter(EmitterConfig3D config, std::uint64_t seed = 0);

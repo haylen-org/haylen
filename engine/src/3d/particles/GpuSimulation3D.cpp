@@ -3,7 +3,10 @@
 #include <algorithm>
 #include <bit>
 
+#include "3d/particles/EmitterCheck3D.hpp"
+#include "haylen/3d/graphics/Copies3D.hpp"
 #include "haylen/3d/graphics/Shaders3D.hpp"
+#include "haylen/3d/graphics/WrittenCopies3D.hpp"
 #include "haylen/3d/particles/HeightField3D.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/graphics/Device.hpp"
@@ -39,6 +42,24 @@ void GpuSimulation3D::noteCpuSimulation() {
 
     noted = true;
     core::Log::warning("The emitters of 3D particles that ask for the simulation \"gpu\" simulate on the CPU, since {}.", *refusal);
+}
+
+// The copies take the most bytes of every buffer that holds something of each particle.
+std::size_t GpuSimulation3D::getMaxParticles() const noexcept {
+    if (refusal) {
+        return graphics3d::Copies3D::kMaxCount;
+    }
+
+    return std::min(EmitterCheck3D::kMaxGpuParticles, programs.getDevice().getGpu().getCapabilities().maxStorageBufferSize / graphics3d::WrittenCopies3D::kRecordSize);
+}
+
+void GpuSimulation3D::noteFewerParticles(std::size_t asked) {
+    if (notedFewer) {
+        return;
+    }
+
+    notedFewer = true;
+    core::Log::warning("An emitter of 3D particles asks for {} particles and holds {}, the most that the {} simulates on this device.", asked, getMaxParticles(), refusal ? "CPU" : "GPU");
 }
 
 graphics::Buffer GpuSimulation3D::makeGround(std::span<const std::uint32_t> words) {

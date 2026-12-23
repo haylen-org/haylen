@@ -209,7 +209,7 @@ class Wind final : public haylen::particles3d::ModuleProvider {
 
 ## GPU simulation
 
-An emitter whose `simulation` is `gpu` keeps its particles on the GPU. Compute programs move, spawn, end and draw them, so the frame thread only records a few dispatches for every update and one draw for every pass, whatever the number of particles. It suits large effects, such as a snowfall over a valley or the dust of a collapse, and holds up to 4194304 particles, where the buffers of the device take them. The default `cpu` keeps the particles in the arrays of the CPU, where scripts read them.
+An emitter whose `simulation` is `gpu` keeps its particles on the GPU. Compute programs move, spawn, end and draw them, so the frame thread only records a few dispatches for every update and one draw for every pass, whatever the number of particles. It suits large effects, such as a snowfall over a valley or the dust of a collapse, and holds up to 4194304 particles where the buffers of the device take them. The default `cpu` keeps the particles in the arrays of the CPU, where scripts read them.
 
 ```lua
 local graphics3d = require('haylen.graphics3d')
@@ -232,6 +232,8 @@ scene.push({
 ```
 
 The GPU simulation needs a device that runs compute programs with indirect arguments, at least five storage buffers in a compute program and workgroups of 128 invocations, which the devices of Metal, Direct3D, Vulkan and WebGPU give, as do those of OpenGL 4.3 and the drivers of OpenGL ES 3.1 that bind five such buffers. On another device, such as one of WebGL2 or OpenGL ES 3.0, an emitter that asks for `gpu` simulates on the CPU with at most 65536 particles, its property `simulation` says `cpu`, and `particles3d.support()` answers `fallback` with what the device lacks, which the log tells once. The options that the GPU refuses raise their error on every device, so an effect that plays on one plays on all.
+
+Each particle of `maxParticles` takes 304 bytes on the GPU, two records of 80 bytes and the 144 bytes of its copy, so a million particles take 304 MB, before the buffers of a sort. A storage buffer holds all the copies, and some devices bind only 128 MiB in one, which is room for 932067 particles. There an emitter that asks for more holds what fits, its `config.maxParticles` shows the number, the log tells it once with both numbers, and `particles3d.support().maxParticles` answers it before you make the emitter. The births that the sub-emitters of one emitter take from one update share a buffer of the same size.
 
 These run on the GPU as they run on the CPU: the emission with its bursts and cycles, every shape, the shapes of meshes among them, every force, the curves, the collision with a floor, with bounds and with a ground of heights, the sub-emitters of every trigger, the lights of particles, the frames, facings, meshes and materials of the look, and the order of the particles. An update runs these dispatches, in the order of the steps of the CPU:
 

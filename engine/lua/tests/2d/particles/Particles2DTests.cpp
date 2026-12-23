@@ -121,7 +121,7 @@ TEST(Particles2DTest, SimulatesTheEmittersThatAskForTheGpuOnTheGpu) {
     )");
     // clang-format on
 
-    EXPECT_EQ(fixture.lua("return sparks.simulation .. ' ' .. dust.simulation .. ' ' .. sparks.config.simulation .. ' ' .. tostring(sparks.alive)"), "gpu cpu gpu true");
+    EXPECT_EQ(fixture.lua("local support = particles2d.support() return support.state .. ' ' .. math.min(support.maxParticles, 1000) .. ' ' .. sparks.simulation .. ' ' .. dust.simulation .. ' ' .. sparks.config.simulation .. ' ' .. tostring(sparks.alive)"), "supported 1000 gpu cpu gpu true");
     EXPECT_NE(fixture.lua("sparks:positions()").find("keeps its particles on the GPU"), std::string::npos);
     EXPECT_NE(fixture.lua("particles2d.newEmitter({texture = graphics.whiteTexture(), simulation = 'fast'})").find("unknown value 'fast'"), std::string::npos);
 }

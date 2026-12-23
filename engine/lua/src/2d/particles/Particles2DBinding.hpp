@@ -96,6 +96,7 @@ class Particles2DBinding final {
     static int newEmitter(lua_State* L);
     static int newSystem(lua_State* L);
     static int newTrail(lua_State* L);
+    static int support(lua_State* L);
     static int emitterConfigure(lua_State* L);
     static int emitterConfig(lua_State* L);
     static int emitterPositions(lua_State* L);

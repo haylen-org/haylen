@@ -6,7 +6,10 @@
 #include <string_view>
 #include <utility>
 
+#include "2d/particles/GpuEmitter2D.hpp"
 #include "core/EmbeddedFiles.hpp"
+#include "haylen/2d/graphics/MeshBuffer2D.hpp"
+#include "haylen/2d/particles/Emitter.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Shader.hpp"
@@ -24,6 +27,29 @@ void GpuSimulation2D::noteCpuSimulation() {
 
     noted = true;
     core::Log::warning("The emitters of particles that ask for the simulation \"gpu\" simulate on the CPU, since {}.", *reason);
+}
+
+GpuSimulation2D::Support GpuSimulation2D::getSupport() const {
+    if (reason) {
+        return {.state = Support::State::Fallback, .reason = std::format("The particles that ask for the GPU simulate on the CPU, since {}.", *reason), .maxParticles = Emitter::kMaxParticles};
+    }
+
+    return {.maxParticles = getMaxParticles(0)};
+}
+
+// The particles themselves take the most bytes, or the vertices of their trails where they leave some.
+std::size_t GpuSimulation2D::getMaxParticles(std::size_t trailLength) const noexcept {
+    const std::size_t vertices = trailLength > 0 ? (trailLength + 1) * GpuEmitter2D::kTrailVertices * graphics2d::MeshBuffer2D::kVertexSize : 0;
+    return std::min(Emitter::kMaxParticles, programs.getDevice().getGpu().getCapabilities().maxStorageBufferSize / std::max(GpuEmitter2D::kParticleBytes, vertices));
+}
+
+void GpuSimulation2D::noteFewerParticles(std::size_t asked, std::size_t held) {
+    if (notedFewer) {
+        return;
+    }
+
+    notedFewer = true;
+    core::Log::warning("An emitter of 2D particles asks for {} particles and holds {}, the most that the GPU simulates on this device.", asked, held);
 }
 
 const graphics::ComputeProgram& GpuSimulation2D::getProgram(Program program) {

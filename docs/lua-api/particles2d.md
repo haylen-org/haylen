@@ -16,6 +16,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`particles2d.newEmitter(effect, overrides)`](#particles2dnewemittereffect-overrides) | An emitter of an effect of one emitter | [ParticleEmitter](#particleemitter) |
 | [`particles2d.newSystem(effect, options)`](#particles2dnewsystemeffect-options) | A system of the emitters of an effect | [ParticleSystem](#particlesystem) |
 | [`particles2d.newTrail(options)`](#particles2dnewtrailoptions) | A ribbon that follows a point | [Trail](#trail) |
+| [`particles2d.support()`](#particles2dsupport) | Whether the particles that ask for the GPU run on it | [ParticleEmitter](#particleemitter) |
 | [`particles2d.setEffect(component, effect)`](#particles2dseteffectcomponent-effect) | Nothing | [Particles of nodes](#particles-of-nodes) |
 | [`particles2d.setEmitter(component, options)`](#particles2dsetemittercomponent-options) | Nothing | [Particles of nodes](#particles-of-nodes) |
 | [`particles2d.system(component)`](#particles2dsystemcomponent) | The system that a node plays, or `nil` | [Particles of nodes](#particles-of-nodes) |
@@ -36,7 +37,7 @@ The function `particles2d.newEmitter`, its overrides table and `emitter:configur
 | `cycle` | string | `'endless'` | How long the emitter emits after its delay. With `'endless'` it emits until the app stops it, and each burst fires once. With `'once'` it emits for one cycle of `duration` and stops, and with `'loop'` it starts the cycle again when it ends. A frame longer than the cycle of a loop runs every loop it spans and fires the average count of the bursts of each. |
 | `duration` | number | `1` | The length of the cycle of `'once'` and `'loop'` in seconds, a finite number of at least 0.001 for them. An endless emitter has no cycle. |
 | `prewarm` | number | `0` | Seconds simulated on the first update, from 0 to 60, so effects such as smoke start fully grown. |
-| `maxParticles` | integer | `256` | The most live particles, from 1 to 1000000. New particles are skipped while the emitter is full. |
+| `maxParticles` | integer | `256` | The most live particles, from 1 to 1000000. An emitter whose `simulation` is `'gpu'` holds at most what the buffers of the device take, which [`particles2d.support()`](#particles2dsupport) answers and its `config` then shows. New particles are skipped while the emitter is full. |
 | `simulation` | string | `'cpu'` | Where the particles live and move: `'cpu'`, or `'gpu'`, where compute programs move, spawn and draw them without the frame thread touching a particle, as [GPU simulation](../2d/particles.md#gpu-simulation) explains. A device without compute programs simulates on the CPU, which the property `simulation` tells. Changing it drops the live particles. |
 | `seed` | integer | `0` | The seed of the random numbers of the emitter. The same seed and options always give the same particles. Only `particles2d.newEmitter` takes it. |
 
@@ -174,7 +175,6 @@ Unknown keys raise `Unknown option "<key>".`, and an unknown name raises an erro
 - `A particle emitter needs a texture, room for particles and at least one color.`
 - `A particle emitter holds at most 1000000 particles.`
 - `The particle module "<name>" of the plugin "<plugin>" gives no compute program, so an emitter that simulates on the GPU cannot run it. Give the module a compute program, or simulate the emitter on the CPU.`, for a module of an emitter whose `simulation` is `'gpu'`.
-- `A particle emitter that simulates on the GPU needs a buffer of <bytes> bytes for <count> particles, and this device binds at most <bytes> bytes. Give the emitter fewer particles or a shorter trail.`
 - `Particles need a finite, non-negative rate and a positive lifetime range.`
 - `Particle durations must be finite and not negative, and prewarm times must be from 0 to 60 seconds.`
 - `A particle emitter that plays once or loops needs a duration of at least 0.001 seconds.`
@@ -417,6 +417,20 @@ local particles2d = require('haylen.particles2d')
 
 local sparks = assets.load('effects/sparks.particles')
 local blue = particles2d.newEmitter(sparks, {colors = {'#FFA0E0FF', '#002080FF'}, seed = 7})
+```
+
+### particles2d.support()
+
+Returns a table that says whether the emitters whose `simulation` is `'gpu'` run on the GPU of this device: `state`, which is `'supported'`, or `'fallback'` where they simulate on the CPU, `reason`, the sentence that says what the device lacks, empty for a supported one, and `maxParticles`, the most particles that such an emitter holds on this device. The buffers of the device take fewer particles that leave trails.
+
+```lua
+local graphics = require('haylen.graphics')
+local particles2d = require('haylen.particles2d')
+
+local support = particles2d.support()
+local drops = support.state == 'supported' and math.min(400000, support.maxParticles) or 5000
+local rain = particles2d.newEmitter({texture = graphics.whiteTexture(), simulation = 'gpu', maxParticles = drops, rate = drops / 4, lifetime = 4})
+print(rain.simulation)
 ```
 
 ### Properties

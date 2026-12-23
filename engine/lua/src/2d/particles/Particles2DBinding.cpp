@@ -1132,11 +1132,22 @@ int Particles2DBinding::componentEmitter(lua_State* L) {
     return 1;
 }
 
+// Answers whether the particles that ask for the GPU run on it, with the reason of a fallback and the most particles that an emitter holds there.
+int Particles2DBinding::support(lua_State* L) {
+    const haylen::particles2d::GpuSimulation2D::Support answer = lua::Runtime::getEngine(L).getService<haylen::particles2d::Particles2DPlugin>().getGpuSimulation()->getSupport();
+    lua_createtable(L, 0, 3);
+    setValue(L, "state", answer.state);
+    setValue(L, "reason", answer.reason);
+    setValue(L, "maxParticles", answer.maxParticles);
+    return 1;
+}
+
 int Particles2DBinding::open(lua_State* L) {
     const auto functions = std::to_array<luaL_Reg>({
         {"newEmitter", &lua::Binding::native<&newEmitter>},
         {"newSystem", &lua::Binding::native<&newSystem>},
         {"newTrail", &lua::Binding::native<&newTrail>},
+        {"support", &lua::Binding::native<&support>},
         {"setEffect", &lua::Binding::native<&setComponentEffect>},
         {"setEmitter", &lua::Binding::native<&setComponentEmitter>},
         {"system", &lua::Binding::native<&componentSystem>},

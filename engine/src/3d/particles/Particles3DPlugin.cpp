@@ -146,14 +146,15 @@ void Particles3DPlugin::endFrame(core::Engine&, const core::Plugin::StageContext
     kit->getGpuSimulation()->getPrograms().endFrame();
 }
 
-graphics3d::ViewEffect3D::Support Particles3DPlugin::getSupport() const {
-    using State = graphics3d::ViewEffect3D::Support::State;
-    const std::optional<std::string>& refusal = requireKit()->getGpuSimulation()->getRefusal();
-    if (!refusal) {
-        return {};
+Particles3DPlugin::Support Particles3DPlugin::getSupport() const {
+    const GpuSimulation3D& simulation = *requireKit()->getGpuSimulation();
+    Support support{.maxParticles = simulation.getMaxParticles()};
+    if (const std::optional<std::string>& refusal = simulation.getRefusal()) {
+        support.state = graphics3d::ViewEffect3D::Support::State::Fallback;
+        support.reason = std::format("The particles that ask for the GPU simulate on the CPU, since {}.", *refusal);
     }
 
-    return {.state = State::Fallback, .reason = std::format("The particles that ask for the GPU simulate on the CPU, since {}.", *refusal)};
+    return support;
 }
 
 bool Particles3DPlugin::isMoving() const {

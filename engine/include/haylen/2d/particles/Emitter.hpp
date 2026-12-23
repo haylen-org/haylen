@@ -44,6 +44,9 @@ class GpuEmitter2D;
 // Simulates particles on the frame thread and draws them in one batch. Particles live in parallel arrays, so large emitters update in parallel chunks when given the job system, and the features a configuration leaves out cost nothing. The modules of plugins that the configuration names change the particles after they moved, through views of those arrays that the emitter makes once for each configuration. The emitters of the sub-emitters update and draw with their parent. An emitter whose `simulation` is `gpu` keeps its particles on the GPU of the simulation it takes, where `GpuSimulation2D` moves and draws them and the CPU never reads them, and it simulates on the CPU on a device without that simulation, as `getSimulation` tells.
 class Emitter final {
   public:
+    // The most particles that an emitter holds.
+    static constexpr std::size_t kMaxParticles = 1000000;
+
     // A live particle as it moves and draws now: its place in the world, its velocity, its age and lifetime, and the sprite it draws as.
     struct Particle {
         math::Vec2 position{};
@@ -161,7 +164,6 @@ class Emitter final {
     static constexpr float kPrewarmStep = 1.0F / 30.0F;
     static constexpr float kMaxPrewarm = 60.0F;
     static constexpr float kMinimumCycle = 0.001F;
-    static constexpr std::size_t kMaxParticles = 1000000;
     static constexpr std::int64_t kMaxFirings = 65536;
     static constexpr std::int64_t kMaxFrames = 65536;
     static constexpr std::size_t kMaxTrailLength = 64;

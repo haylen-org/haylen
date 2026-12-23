@@ -96,7 +96,10 @@ int Particles3DBinding::getEmitter(lua_State* L) {
 }
 
 int Particles3DBinding::support(lua_State* L) {
-    lua::graphics3d::ViewEffect3DBinding::pushSupport(L, getPlugin(L).getSupport());
+    const haylen::particles3d::Particles3DPlugin::Support answer = getPlugin(L).getSupport();
+    lua::graphics3d::ViewEffect3DBinding::pushSupport(L, {.state = answer.state, .reason = answer.reason});
+    lua_pushinteger(L, static_cast<lua_Integer>(answer.maxParticles));
+    lua_setfield(L, -2, "maxParticles");
     return 1;
 }
 
