@@ -161,7 +161,7 @@ class StepHashesTest : public ::testing::Test {
 
 TEST_F(StepHashesTest, EverySourceOfAStepComputesTheSameOnEveryPlatform) {
     const std::vector<Source> sources{
-        {"path2d", 441842593707745431U, &hashPath2D}, {"path3d", 14870429126335262288U, &hashPath3D}, {"curves", 9655573531948831578U, &hashCurves}, {"nodes", 4313085410918458680U, &hashNodes}, {"responseCurves", 1506010045538731038U, &hashResponseCurves}, {"behaviorGraph", 15477096172095461529U, &hashBehaviorGraph},
+        {"path2d", 441842593707745431U, &hashPath2D}, {"path3d", 14870429126335262288U, &hashPath3D}, {"curves", 11053742154434327443U, &hashCurves}, {"nodes", 4313085410918458680U, &hashNodes}, {"responseCurves", 1506010045538731038U, &hashResponseCurves}, {"behaviorGraph", 15477096172095461529U, &hashBehaviorGraph},
     };
     for (const Source& source : sources) {
         SCOPED_TRACE(source.name);

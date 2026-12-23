@@ -63,6 +63,7 @@ TEST_F(Spline3DTest, MatchesTheFlatSplineOfEveryKind) {
     expectSameAsFlat(points, Spline2D::Kind::CatmullRom, Spline3D::Kind::CatmullRom, false);
     expectSameAsFlat(points, Spline2D::Kind::CatmullRom, Spline3D::Kind::CatmullRom, true);
     expectSameAsFlat(points, Spline2D::Kind::Bezier, Spline3D::Kind::Bezier, false);
+    expectSameAsFlat({{900.0F, 400.0F}, {900.0F, 400.0F}, {1700.0F, 300.0F}, {1700.0F, 300.0F}}, Spline2D::Kind::CatmullRom, Spline3D::Kind::CatmullRom, false);
     expectSameAsFlat({points.begin(), points.begin() + 6}, Spline2D::Kind::Bezier, Spline3D::Kind::Bezier, true);
     expectSameAsFlat(points, Spline2D::Kind::BSpline, Spline3D::Kind::BSpline, false);
     expectSameAsFlat(points, Spline2D::Kind::BSpline, Spline3D::Kind::BSpline, true);

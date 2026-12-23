@@ -80,12 +80,13 @@ Vec2 Spline2D::catmullRom(std::size_t segment, float u) const noexcept {
     const float t3 = t2 + knot(p2, p3);
     const float t = t1 + (t2 - t1) * u;
 
-    const Vec2 a1 = p0 * ((t1 - t) / (t1 - t0)) + p1 * ((t - t0) / (t1 - t0));
-    const Vec2 a2 = p1 * ((t2 - t) / (t2 - t1)) + p2 * ((t - t1) / (t2 - t1));
-    const Vec2 a3 = p2 * ((t3 - t) / (t3 - t2)) + p3 * ((t - t2) / (t3 - t2));
-    const Vec2 b1 = a1 * ((t2 - t) / (t2 - t0)) + a2 * ((t - t0) / (t2 - t0));
-    const Vec2 b2 = a2 * ((t3 - t) / (t3 - t1)) + a3 * ((t - t1) / (t3 - t1));
-    return b1 * ((t2 - t) / (t2 - t1)) + b2 * ((t - t1) / (t2 - t1));
+    // Each step moves from a point by a share of a difference, so points that repeat add nothing instead of canceling large numbers.
+    const Vec2 a1 = p1 + (p1 - p0) * ((t - t1) / (t1 - t0));
+    const Vec2 a2 = p1 + (p2 - p1) * ((t - t1) / (t2 - t1));
+    const Vec2 a3 = p2 + (p3 - p2) * ((t - t2) / (t3 - t2));
+    const Vec2 b1 = a1 + (a2 - a1) * ((t - t0) / (t2 - t0));
+    const Vec2 b2 = a2 + (a3 - a2) * ((t - t1) / (t3 - t1));
+    return b1 + (b2 - b1) * ((t - t1) / (t2 - t1));
 }
 
 Vec2 Spline2D::bezier(std::size_t segment, float u) const noexcept {
@@ -130,8 +131,9 @@ Vec2 Spline2D::getPoint(float t) const noexcept {
 
 Vec2 Spline2D::getTangent(float t) const {
     const float step = 1e-3F / static_cast<float>(segmentCount);
-    const float before = closed ? t - step : std::max(0.0F, t - step);
-    const float after = closed ? t + step : std::min(1.0F, t + step);
+    const float at = closed ? t : std::clamp(t, 0.0F, 1.0F);
+    const float before = closed ? at - step : std::max(0.0F, at - step);
+    const float after = closed ? at + step : std::min(1.0F, at + step);
     const Vec2 travel = getPoint(after) - getPoint(before);
     if (travel.isZero()) {
         throw std::invalid_argument("The spline stands still at this parameter, so it has no direction.");
