@@ -62,7 +62,7 @@ std::string_view Formatter::getDayPeriodName(std::string_view language, Client::
 }
 
 core::Json Formatter::ask(const core::Json& request) {
-    char* text = haylen_js_format(request.dump().c_str());
+    char* text = haylen_js_format(request.dump(-1, ' ', false, core::Json::error_handler_t::replace).c_str());
     core::Json answer = core::Json::parse(text);
     std::free(text);
     if (answer.contains("code")) {

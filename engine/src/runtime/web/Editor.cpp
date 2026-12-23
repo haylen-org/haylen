@@ -467,7 +467,7 @@ void Editor::answerDebug(const core::Json& message) {
 
 void Editor::reportReloaded(const core::Json& report) {
     frameReports.push_back(report);
-    haylen_js_reloaded(report.dump().c_str());
+    haylen_js_reloaded(report.dump(-1, ' ', false, core::Json::error_handler_t::replace).c_str());
 }
 
 void Editor::runConsoleLine(double id, const char* line) {

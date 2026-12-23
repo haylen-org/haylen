@@ -42,7 +42,7 @@ void TextInput::setVisibleFields(std::span<const Field> fields, float tapSlop) {
         list.push_back(toJson(field));
     }
 
-    haylen_js_text_fields(list.dump().c_str(), tapSlop);
+    haylen_js_text_fields(list.dump(-1, ' ', false, core::Json::error_handler_t::replace).c_str(), tapSlop);
 }
 
 void TextInput::submitForm(std::uint64_t form) {
