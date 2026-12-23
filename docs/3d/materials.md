@@ -140,7 +140,10 @@ local fog = graphics3d.newMaterial({model = 'depth', rangeStart = 2, rangeEnd = 
 The bands of a toon go from dark, next to the side turned away from the light, to its full light, and 1 band lights the whole side that faces it. The edges between them soften over `toonSoftness` of a band, 0 for a hard cut. The layer of `toonRampMap` in the map texture replaces the bands with a row of shades in sRGB, from the side turned away from a light at its left to the side that faces it at its right, so shadows turn blue or skin stays warm:
 
 ```lua
-local shades = graphics3d.newMapTexture({graphics.newImage('textures/skin-ramp.png')})
+local assets = require('haylen.assets')
+local graphics = require('haylen.graphics')
+
+local shades = graphics3d.newMapTexture({graphics.decodeImage(assets.bytes('textures/skin-ramp.png'))})
 local skin = graphics3d.newMaterial({model = 'toon', mapTexture = shades, toonRampMap = {layer = 1}})
 ```
 

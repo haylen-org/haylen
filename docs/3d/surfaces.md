@@ -147,6 +147,11 @@ A toon surface takes its shades from the hook `vec3 haylen_toon_ramp(float n_dot
 ```glsl
 @include haylen/3d/surface3d.glsl
 
+@block surface_vertex
+void haylen_vertex(inout HaylenVertex v) {
+}
+@end
+
 @block surface_fragment
 void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
     s.shading = kHaylenShadingToon;
@@ -518,6 +523,8 @@ A fog draws each pixel once, through the faces that face the camera from outside
 Each mesh instance holds four numbers of the app, its `customData`, which its vertex hook reads as `custom_data` and a raw shader as `haylen_raw_custom_data()`, so one material shows each instance its own way without a material for each, such as the damage of a car, the health of a unit or a random seed that varies the color of each rock. The numbers travel in the record of the instance with its matrix and its tint, so a change sends only that record, and the copies of a batch share the numbers of their instance unless the [batch](#batches) gives each copy its own. The fragment stage reads them through `custom0` or `custom1`, which the vertex hook fills, since every number that reaches the fragment stage takes a slot between the stages, and an app passes only the ones it needs.
 
 ```glsl
+@include haylen/3d/surface3d.glsl
+
 @block surface_vertex
 void haylen_vertex(inout HaylenVertex v) {
     v.custom0 = v.custom_data;
@@ -552,7 +559,7 @@ A shader that needs more than those four numbers reads the attributes of the ins
 @include_block haylen_attributes3d
 
 void haylen_vertex(inout HaylenVertex v) {
-    v.world_position += haylen_instance_attribute(1).xyz * v.uv0.y;
+    v.world_position += haylen_instance_attribute(1).xyz * v.uv.y;
     v.custom0 = haylen_instance_attribute(0);
 }
 @end
