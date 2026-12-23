@@ -301,6 +301,9 @@ TEST_F(ApplicationsTest, HaltsAnAppOfTheRuntimeAtABreakpointOfTheDebuggerClient)
     EXPECT_EQ(stopped.front().at("body").at("line"), 2);
     EXPECT_EQ(getCounts(fixture.engine()).halts, 1U);
     EXPECT_EQ(getCounts(fixture.engine()).lines, 3U);
+
+    // The app goes on as soon as it hears the client, and its answer travels meanwhile.
+    ASSERT_TRUE(fixture.frameUntil([&] { return !server.find("response", "continue").empty(); }));
     ASSERT_EQ(server.find("response", "continue").size(), 1U);
     EXPECT_TRUE(server.find("response", "continue").front().at("success").get<bool>());
     EXPECT_FALSE(fixture.engine().isHalted());
