@@ -222,7 +222,7 @@ int Emitter3DBinding::open(lua_State* L) {
 void Emitter3DBinding::install(lua_State* L) {
     lua::ClassBuilder<Emitter3D>(L).function("update", &lua::Binding::native<&update>).function("burst", &lua::Binding::native<&burst>).function("clear", &lua::Binding::native<&clear>).function("restart", &lua::Binding::native<&restart>).function("setOptions", &lua::Binding::native<&setOptions>).function("writeTo", &lua::Binding::native<&writeTo>).property("position", &lua::Binding::native<&getPosition>, &lua::Binding::native<&setPosition>).property("rotation", &lua::Binding::native<&getRotation>, &lua::Binding::native<&setRotation>).property("emitting", &lua::Binding::native<&getEmitting>, &lua::Binding::native<&setEmitting>).property("count", &lua::Binding::native<&count>).property("alive", &lua::Binding::native<&alive>).property("cycleTime", &lua::Binding::native<&cycleTime>).install();
     Trail3DBinding::install(L);
-    lua::Binding::preload(L, "haylen.particles3d", &open);
+    lua::Binding::preload(L, "haylen.particles3d", &lua::Binding::native<&open>);
 }
 
 } // namespace haylen::lua::particles3d

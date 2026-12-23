@@ -24,7 +24,7 @@ void Spatial2DBinding::install(lua_State* L) {
     SpatialIndexBinding::install(L);
     GridBinding::install(L);
     OverlapWorldBinding::install(L);
-    lua::Binding::preload(L, "haylen.spatial2d", &open);
+    lua::Binding::preload(L, "haylen.spatial2d", &lua::Binding::native<&open>);
 }
 
 } // namespace haylen::lua::spatial2d

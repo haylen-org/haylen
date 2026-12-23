@@ -108,7 +108,7 @@ int SystemBinding::setClipboard(lua_State* L) {
 
 int SystemBinding::open(lua_State* L) {
     const luaL_Reg functions[] = {
-        {"info", &info}, {"theme", &theme}, {"battery", &battery}, {"powerSaving", &powerSaving}, {"thermalState", &thermalState}, {"timeZone", &timeZone}, {"languages", &languages}, {"readClipboardAsync", &lua::Binding::native<&clipboard>}, {"writeClipboardAsync", &lua::Binding::native<&setClipboard>}, {nullptr, nullptr},
+        {"info", &lua::Binding::native<&info>}, {"theme", &lua::Binding::native<&theme>}, {"battery", &lua::Binding::native<&battery>}, {"powerSaving", &lua::Binding::native<&powerSaving>}, {"thermalState", &lua::Binding::native<&thermalState>}, {"timeZone", &lua::Binding::native<&timeZone>}, {"languages", &lua::Binding::native<&languages>}, {"readClipboardAsync", &lua::Binding::native<&clipboard>}, {"writeClipboardAsync", &lua::Binding::native<&setClipboard>}, {nullptr, nullptr},
     };
     lua::Binding::newModule(L, functions);
     return 1;
@@ -116,7 +116,7 @@ int SystemBinding::open(lua_State* L) {
 
 void SystemBinding::install(lua_State* L) {
     lua::core::EventsBinding::addPayload<haylen::platform::System::SystemLanguagesChanged>(&pushLanguagesChanged);
-    lua::Binding::preload(L, "haylen.system", &open);
+    lua::Binding::preload(L, "haylen.system", &lua::Binding::native<&open>);
 }
 
 } // namespace haylen::lua::platform

@@ -458,7 +458,7 @@ int ModuleGraph::pushRecordingEnvironment(lua_State* L, int chunk) {
     lua_pushglobaltable(L);
     lua_setfield(L, -2, "__index");
     lua_pushvalue(L, written);
-    lua_pushcclosure(L, &recordGlobal, 1);
+    lua_pushcclosure(L, &Binding::native<&recordGlobal>, 1);
     lua_setfield(L, -2, "__newindex");
     lua_setmetatable(L, -2);
     setEnvironment(L, chunk);

@@ -492,7 +492,7 @@ int DebugBinding::open(lua_State* L) {
 }
 
 void DebugBinding::install(lua_State* L) {
-    lua::Binding::preload(L, "haylen.debug", &open);
+    lua::Binding::preload(L, "haylen.debug", &lua::Binding::native<&open>);
 }
 
 } // namespace haylen::lua::debug

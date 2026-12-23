@@ -92,7 +92,7 @@ void BoneMap3DBinding::pushHumanoidBones(lua_State* L) {
 }
 
 void BoneMap3DBinding::install(lua_State* L) {
-    lua::ClassBuilder<BoneMap3D>(L).property("skeleton", &lua::Binding::native<&skeleton>).property("bones", &lua::Binding::native<&bones>).meta("__eq", &lua::Userdata::equal<BoneMap3D>).install();
+    lua::ClassBuilder<BoneMap3D>(L).property("skeleton", &lua::Binding::native<&skeleton>).property("bones", &lua::Binding::native<&bones>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<BoneMap3D>>).install();
 }
 
 } // namespace haylen::lua::animation3d

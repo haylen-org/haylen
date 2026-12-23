@@ -167,14 +167,14 @@ int SnapshotsBinding::simulating(lua_State* L) {
 
 int SnapshotsBinding::open(lua_State* L) {
     const luaL_Reg functions[] = {
-        {"add", &lua::Binding::native<&add>}, {"addTable", &lua::Binding::native<&addTable>}, {"save", &lua::Binding::native<&save>}, {"restore", &lua::Binding::native<&restore>}, {"discard", &lua::Binding::native<&discard>}, {"hasStep", &lua::Binding::native<&hasStep>}, {"hash", &lua::Binding::native<&hash>}, {"hashes", &lua::Binding::native<&hashes>}, {"compare", &lua::Binding::native<&compare>}, {"setResimulating", &lua::Binding::native<&setResimulating>}, {"resimulating", &resimulating}, {"setSimulating", &lua::Binding::native<&setSimulating>}, {"simulating", &simulating}, {nullptr, nullptr},
+        {"add", &lua::Binding::native<&add>}, {"addTable", &lua::Binding::native<&addTable>}, {"save", &lua::Binding::native<&save>}, {"restore", &lua::Binding::native<&restore>}, {"discard", &lua::Binding::native<&discard>}, {"hasStep", &lua::Binding::native<&hasStep>}, {"hash", &lua::Binding::native<&hash>}, {"hashes", &lua::Binding::native<&hashes>}, {"compare", &lua::Binding::native<&compare>}, {"setResimulating", &lua::Binding::native<&setResimulating>}, {"resimulating", &lua::Binding::native<&resimulating>}, {"setSimulating", &lua::Binding::native<&setSimulating>}, {"simulating", &lua::Binding::native<&simulating>}, {nullptr, nullptr},
     };
     lua::Binding::newModule(L, functions);
     return 1;
 }
 
 void SnapshotsBinding::install(lua_State* L) {
-    lua::Binding::preload(L, "haylen.snapshots", &open);
+    lua::Binding::preload(L, "haylen.snapshots", &lua::Binding::native<&open>);
 }
 
 } // namespace haylen::lua::core

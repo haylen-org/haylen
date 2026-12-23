@@ -763,8 +763,8 @@ void ImageBinding::install(lua_State* L) {
         .function("compare", &lua::Binding::native<&compare>)
         .function("compareAsync", &lua::Binding::native<&compareAsync>)
         .function("difference", &lua::Binding::native<&difference>)
-        .property("width", &width)
-        .property("height", &height)
+        .property("width", &lua::Binding::native<&width>)
+        .property("height", &lua::Binding::native<&height>)
         .install();
     // clang-format on
 }

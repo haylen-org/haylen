@@ -143,7 +143,7 @@ int TapBinding::isClosed(lua_State* L) {
 }
 
 void TapBinding::install(lua_State* L) {
-    lua::ClassBuilder<AudioTap>(L).function("read", &lua::Binding::native<&read>).function("close", &lua::Binding::native<&close>).property("available", &lua::Binding::native<&getAvailable>).property("dropped", &lua::Binding::native<&getDropped>).property("sampleRate", &getSampleRate).property("channels", &getChannels).property("closed", &isClosed).meta("__eq", &lua::Userdata::equal<AudioTap>).install();
+    lua::ClassBuilder<AudioTap>(L).function("read", &lua::Binding::native<&read>).function("close", &lua::Binding::native<&close>).property("available", &lua::Binding::native<&getAvailable>).property("dropped", &lua::Binding::native<&getDropped>).property("sampleRate", &lua::Binding::native<&getSampleRate>).property("channels", &lua::Binding::native<&getChannels>).property("closed", &lua::Binding::native<&isClosed>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<AudioTap>>).install();
 }
 
 } // namespace haylen::lua::audio

@@ -75,7 +75,7 @@ int HitTestBinding::remove(lua_State* L) {
 }
 
 void HitTestBinding::install(lua_State* L) {
-    lua::ClassBuilder<haylen::xr::HitTest>(L).property("space", &space).property("origin", &origin).property("direction", &direction).property("kinds", &kinds).property("hits", &hits).property("removed", &removed).function("remove", &lua::Binding::native<&remove>).meta("__eq", &lua::Userdata::equal<haylen::xr::HitTest>).install();
+    lua::ClassBuilder<haylen::xr::HitTest>(L).property("space", &lua::Binding::native<&space>).property("origin", &lua::Binding::native<&origin>).property("direction", &lua::Binding::native<&direction>).property("kinds", &lua::Binding::native<&kinds>).property("hits", &lua::Binding::native<&hits>).property("removed", &lua::Binding::native<&removed>).function("remove", &lua::Binding::native<&remove>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<haylen::xr::HitTest>>).install();
 }
 
 } // namespace haylen::lua::xr

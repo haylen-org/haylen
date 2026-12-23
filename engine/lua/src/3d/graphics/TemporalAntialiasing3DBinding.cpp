@@ -30,7 +30,7 @@ int TemporalAntialiasing3DBinding::create(lua_State* L) {
 }
 
 void TemporalAntialiasing3DBinding::install(lua_State* L) {
-    lua::ClassBuilder<TemporalAntialiasing3D>(L).property("feedback", &lua::Binding::native<&ViewEffect3DBinding::getOption<TemporalAntialiasing3D, &TemporalAntialiasing3D::Options::feedback>>, &lua::Binding::native<&ViewEffect3DBinding::setOption<TemporalAntialiasing3D, &TemporalAntialiasing3D::Options::feedback>>).property("varianceClip", &lua::Binding::native<&ViewEffect3DBinding::getOption<TemporalAntialiasing3D, &TemporalAntialiasing3D::Options::varianceClip>>, &lua::Binding::native<&ViewEffect3DBinding::setOption<TemporalAntialiasing3D, &TemporalAntialiasing3D::Options::varianceClip>>).function("support", &lua::Binding::native<&ViewEffect3DBinding::support<TemporalAntialiasing3D>>).meta("__eq", &lua::Userdata::equal<TemporalAntialiasing3D>).install();
+    lua::ClassBuilder<TemporalAntialiasing3D>(L).property("feedback", &lua::Binding::native<&ViewEffect3DBinding::getOption<TemporalAntialiasing3D, &TemporalAntialiasing3D::Options::feedback>>, &lua::Binding::native<&ViewEffect3DBinding::setOption<TemporalAntialiasing3D, &TemporalAntialiasing3D::Options::feedback>>).property("varianceClip", &lua::Binding::native<&ViewEffect3DBinding::getOption<TemporalAntialiasing3D, &TemporalAntialiasing3D::Options::varianceClip>>, &lua::Binding::native<&ViewEffect3DBinding::setOption<TemporalAntialiasing3D, &TemporalAntialiasing3D::Options::varianceClip>>).function("support", &lua::Binding::native<&ViewEffect3DBinding::support<TemporalAntialiasing3D>>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<TemporalAntialiasing3D>>).install();
 }
 
 } // namespace haylen::lua::graphics3d

@@ -43,7 +43,7 @@ void Animation3DBinding::install(lua_State* L) {
     Skin3DBinding::install(L);
     PoseBatch3DBinding::install(L);
     MorphTargets3DBinding::install(L);
-    lua::Binding::preload(L, "haylen.animation3d", &open);
+    lua::Binding::preload(L, "haylen.animation3d", &lua::Binding::native<&open>);
 }
 
 } // namespace haylen::lua::animation3d

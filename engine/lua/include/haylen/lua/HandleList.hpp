@@ -60,7 +60,7 @@ template <typename Handle, auto Check> class HandleList final {
     }
 
     static void install(lua_State* L) {
-        ClassBuilder<HandleList>(L).function("add", &Binding::native<&add>).function("remove", &Binding::native<&remove>).function("clear", &Binding::native<&clear>).meta("__len", &length).indexer(&at, &Binding::native<&assign>).install();
+        ClassBuilder<HandleList>(L).function("add", &Binding::native<&add>).function("remove", &Binding::native<&remove>).function("clear", &Binding::native<&clear>).meta("__len", &Binding::native<&length>).indexer(&Binding::native<&at>, &Binding::native<&assign>).install();
     }
 
   private:

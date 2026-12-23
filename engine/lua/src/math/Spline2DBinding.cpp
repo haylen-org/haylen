@@ -97,7 +97,7 @@ int Spline2DBinding::getSegmentCount(lua_State* L) {
 }
 
 void Spline2DBinding::install(lua_State* L) {
-    lua::ClassBuilder<haylen::math::Spline2D>(L).function("point", &lua::Binding::native<&point>).function("tangent", &lua::Binding::native<&tangent>).function("pointAtDistance", &lua::Binding::native<&pointAtDistance>).function("tangentAtDistance", &lua::Binding::native<&tangentAtDistance>).function("parameterAtDistance", &lua::Binding::native<&parameterAtDistance>).function("sample", &lua::Binding::native<&sample>).function("sampleByDistance", &lua::Binding::native<&sampleByDistance>).function("flatten", &lua::Binding::native<&flatten>).property("length", &getLength).property("kind", &getKind).property("closed", &isClosed).property("points", &getPoints).property("segmentCount", &getSegmentCount).install();
+    lua::ClassBuilder<haylen::math::Spline2D>(L).function("point", &lua::Binding::native<&point>).function("tangent", &lua::Binding::native<&tangent>).function("pointAtDistance", &lua::Binding::native<&pointAtDistance>).function("tangentAtDistance", &lua::Binding::native<&tangentAtDistance>).function("parameterAtDistance", &lua::Binding::native<&parameterAtDistance>).function("sample", &lua::Binding::native<&sample>).function("sampleByDistance", &lua::Binding::native<&sampleByDistance>).function("flatten", &lua::Binding::native<&flatten>).property("length", &lua::Binding::native<&getLength>).property("kind", &lua::Binding::native<&getKind>).property("closed", &lua::Binding::native<&isClosed>).property("points", &lua::Binding::native<&getPoints>).property("segmentCount", &lua::Binding::native<&getSegmentCount>).install();
 }
 
 void Spline2DBinding::addFunctions(lua_State* L) {

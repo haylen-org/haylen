@@ -150,7 +150,7 @@ void SphericalBinding::install(lua_State* L) {
 
     lua::ClassBuilder<Cylindrical>(L).field<&Cylindrical::radius>("radius").field<&Cylindrical::azimuth>("azimuth").field<&Cylindrical::height>("height").method<&Cylindrical::toVector>("vector").meta("__tostring", &lua::Binding::native<&cylindricalToString>).install();
 
-    lua::ClassBuilder<SphericalHarmonics>(L).function("evaluate", &lua::Binding::function<&harmonicsEvaluate>).function("convolveLambert", &lua::Binding::function<&harmonicsConvolveLambert>).function("lerp", &lua::Binding::function<&harmonicsLerp>).function("projectDirection", &lua::Binding::native<&harmonicsProjectDirection>).property("coefficients", &harmonicsCoefficients).meta("__add", &lua::Binding::native<&harmonicsAdd>).meta("__mul", &lua::Binding::native<&harmonicsMultiply>).meta("__eq", &lua::Binding::native<&harmonicsEqual>).meta("__tostring", &lua::Binding::native<&harmonicsToString>).install();
+    lua::ClassBuilder<SphericalHarmonics>(L).function("evaluate", &lua::Binding::function<&harmonicsEvaluate>).function("convolveLambert", &lua::Binding::function<&harmonicsConvolveLambert>).function("lerp", &lua::Binding::function<&harmonicsLerp>).function("projectDirection", &lua::Binding::native<&harmonicsProjectDirection>).property("coefficients", &lua::Binding::native<&harmonicsCoefficients>).meta("__add", &lua::Binding::native<&harmonicsAdd>).meta("__mul", &lua::Binding::native<&harmonicsMultiply>).meta("__eq", &lua::Binding::native<&harmonicsEqual>).meta("__tostring", &lua::Binding::native<&harmonicsToString>).install();
 }
 
 void SphericalBinding::addFunctions(lua_State* L) {

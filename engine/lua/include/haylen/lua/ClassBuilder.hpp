@@ -2,6 +2,8 @@
 
 #include <lua.hpp>
 
+#include <format>
+#include <stdexcept>
 #include <tuple>
 #include <type_traits>
 
@@ -308,6 +310,14 @@ template <Bound T> class ClassBuilder final {
         return 0;
     }
 
+    static int refuseMember(lua_State* L) {
+        throw std::runtime_error(std::format("The type \"{}\" has no member \"{}\".", Type<T>::kName, luaL_tolstring(L, 2, nullptr)));
+    }
+
+    static int refuseProperty(lua_State* L) {
+        throw std::runtime_error(std::format("The type \"{}\" has no writable property \"{}\".", Type<T>::kName, luaL_tolstring(L, 2, nullptr)));
+    }
+
     static int index(lua_State* L) {
         lua_pushvalue(L, 2);
         if (lua_rawget(L, lua_upvalueindex(1)) != LUA_TNIL) {
@@ -323,7 +333,7 @@ template <Bound T> class ClassBuilder final {
             return getter(L);
         }
 
-        return luaL_error(L, "The type \"%s\" has no member \"%s\".", Type<T>::kName, luaL_tolstring(L, 2, nullptr));
+        return Binding::native<&refuseMember>(L);
     }
 
     static int indexWithIntegers(lua_State* L) {
@@ -380,7 +390,7 @@ template <Bound T> class ClassBuilder final {
             return setter(L);
         }
 
-        return luaL_error(L, "The type \"%s\" has no writable property \"%s\".", Type<T>::kName, luaL_tolstring(L, 2, nullptr));
+        return Binding::native<&refuseProperty>(L);
     }
 
     lua_State* state;

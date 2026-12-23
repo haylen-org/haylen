@@ -334,10 +334,10 @@ haylen::platform::Screens::Options BridgeBinding::readScreenOptions(lua_State* L
 }
 
 int BridgeBinding::open(lua_State* L) {
-    lua::ClassBuilder<haylen::platform::NativePlugin>(L).property("id", &getPluginId).property("version", &getPluginVersion).property("parameters", &getPluginParameters).property("native", &lua::Binding::native<&isPluginNative>).function("callAsync", &lua::Binding::native<&callPluginAsync>).function("send", &lua::Binding::native<&sendToPlugin>).function("on", &lua::Binding::native<&onPlugin>).function("videoStream", &lua::Binding::native<&videoStreamOfPlugin>).function("audioStream", &lua::Binding::native<&audioStreamOfPlugin>).function("openScreenAsync", &lua::Binding::native<&openScreenOfPluginAsync>).install();
+    lua::ClassBuilder<haylen::platform::NativePlugin>(L).property("id", &lua::Binding::native<&getPluginId>).property("version", &lua::Binding::native<&getPluginVersion>).property("parameters", &lua::Binding::native<&getPluginParameters>).property("native", &lua::Binding::native<&isPluginNative>).function("callAsync", &lua::Binding::native<&callPluginAsync>).function("send", &lua::Binding::native<&sendToPlugin>).function("on", &lua::Binding::native<&onPlugin>).function("videoStream", &lua::Binding::native<&videoStreamOfPlugin>).function("audioStream", &lua::Binding::native<&audioStreamOfPlugin>).function("openScreenAsync", &lua::Binding::native<&openScreenOfPluginAsync>).install();
 
     const luaL_Reg functions[] = {
-        {"callAsync", &lua::Binding::native<&callAsync>}, {"send", &lua::Binding::native<&send>}, {"on", &lua::Binding::native<&on>}, {"bytes", &lua::Binding::native<&bytes>}, {"plugins", &lua::Binding::native<&plugins>}, {"plugin", &lua::Binding::native<&plugin>}, {"screenShowing", &screenShowing}, {nullptr, nullptr},
+        {"callAsync", &lua::Binding::native<&callAsync>}, {"send", &lua::Binding::native<&send>}, {"on", &lua::Binding::native<&on>}, {"bytes", &lua::Binding::native<&bytes>}, {"plugins", &lua::Binding::native<&plugins>}, {"plugin", &lua::Binding::native<&plugin>}, {"screenShowing", &lua::Binding::native<&screenShowing>}, {nullptr, nullptr},
     };
     lua::Binding::newModule(L, functions);
     return 1;
@@ -345,9 +345,9 @@ int BridgeBinding::open(lua_State* L) {
 
 // The bytes that a module of a plugin marks exist before any module is required, so every module finds their class.
 void BridgeBinding::install(lua_State* L) {
-    lua::ClassBuilder<lua::Bytes>(L).property("size", &getBytesSize).install();
+    lua::ClassBuilder<lua::Bytes>(L).property("size", &lua::Binding::native<&getBytesSize>).install();
     StreamsBinding::install(L);
-    lua::Binding::preload(L, "haylen.bridge", &open);
+    lua::Binding::preload(L, "haylen.bridge", &lua::Binding::native<&open>);
 }
 
 } // namespace haylen::lua::platform

@@ -185,7 +185,7 @@ void Physics3DBinding::install(lua_State* L) {
     Ragdoll3DBinding::install(L);
     Chain3DBinding::install(L);
     Articulation3DBinding::install(L);
-    lua::Binding::preload(L, "haylen.physics3d", &open);
+    lua::Binding::preload(L, "haylen.physics3d", &lua::Binding::native<&open>);
 }
 
 } // namespace haylen::lua::physics3d

@@ -33,7 +33,7 @@ void Navigation2DBinding::install(lua_State* L) {
     QueryFilterBinding::install(L);
     NavMeshBinding::install(L);
     CrowdBinding::install(L);
-    lua::Binding::preload(L, "haylen.navigation2d", &open);
+    lua::Binding::preload(L, "haylen.navigation2d", &lua::Binding::native<&open>);
 }
 
 } // namespace haylen::lua::navigation2d

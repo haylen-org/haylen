@@ -65,7 +65,7 @@ int PixelCanvasBinding::texture(lua_State* L) {
 }
 
 void PixelCanvasBinding::install(lua_State* L) {
-    lua::ClassBuilder<haylen::graphics2d::PixelCanvas>(L).function("begin", &lua::Binding::native<&begin>).function("draw", &lua::Binding::native<&draw>).function("fraction", &lua::Binding::native<&fraction>).property("width", &width).property("height", &height).property("texture", &texture).install();
+    lua::ClassBuilder<haylen::graphics2d::PixelCanvas>(L).function("begin", &lua::Binding::native<&begin>).function("draw", &lua::Binding::native<&draw>).function("fraction", &lua::Binding::native<&fraction>).property("width", &lua::Binding::native<&width>).property("height", &lua::Binding::native<&height>).property("texture", &lua::Binding::native<&texture>).install();
 }
 
 } // namespace haylen::lua::graphics2d

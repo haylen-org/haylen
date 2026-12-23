@@ -5,6 +5,7 @@
 #include <string_view>
 
 #include "development/Evaluation.hpp"
+#include "haylen/lua/Binding.hpp"
 
 namespace haylen::lua::development {
 
@@ -400,11 +401,11 @@ bool HaltedStack::pushEnvironment(int frameId) {
     lua_createtable(state, 0, 2);
     lua_pushvalue(state, names);
     pushGlobals(state, function);
-    lua_pushcclosure(state, &readName, 2);
+    lua_pushcclosure(state, &Binding::native<&readName>, 2);
     lua_setfield(state, -2, "__index");
     lua_pushvalue(state, names);
     pushGlobals(state, function);
-    lua_pushcclosure(state, &writeName, 2);
+    lua_pushcclosure(state, &Binding::native<&writeName>, 2);
     lua_setfield(state, -2, "__newindex");
     lua_setmetatable(state, environment);
     lua_settop(state, environment);

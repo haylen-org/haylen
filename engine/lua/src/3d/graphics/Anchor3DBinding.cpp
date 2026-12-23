@@ -163,7 +163,7 @@ void Anchor3DBinding::install(lua_State* L) {
         .property("fadeTime", &lua::Binding::native<&ViewEffect3DBinding::getOption<Anchor3D, &Anchor3D::Options::fadeTime>>, &lua::Binding::native<&ViewEffect3DBinding::setOption<Anchor3D, &Anchor3D::Options::fadeTime>>)
         .property("occlusionRadius", &lua::Binding::native<&ViewEffect3DBinding::getOption<Anchor3D, &Anchor3D::Options::occlusionRadius>>, &lua::Binding::native<&ViewEffect3DBinding::setOption<Anchor3D, &Anchor3D::Options::occlusionRadius>>)
         .property("visibility", &lua::Binding::native<&getVisibility>)
-        .meta("__eq", &lua::Userdata::equal<Anchor3D>)
+        .meta("__eq", &lua::Binding::native<&lua::Userdata::equal<Anchor3D>>)
         .install();
     // clang-format on
     luaL_getmetatable(L, lua::Type<Anchor3D>::kName);

@@ -498,7 +498,7 @@ int SpatialIndexBinding::depth(lua_State* L) {
 }
 
 template <typename Structure> lua::ClassBuilder<ScriptedIndex3D<Structure>>& SpatialIndexBinding::addQueries(lua::ClassBuilder<ScriptedIndex3D<Structure>>& builder) {
-    return builder.function("remove", &lua::Binding::native<&remove<Structure>>).function("has", &lua::Binding::native<&has<Structure>>).function("query", &lua::Binding::native<&query<Structure>>).function("querySphere", &lua::Binding::native<&querySphere<Structure>>).function("queryPoint", &lua::Binding::native<&queryPoint<Structure>>).function("queryFrustum", &lua::Binding::native<&queryFrustum<Structure>>).function("raycast", &lua::Binding::native<&raycast<Structure>>).function("nearest", &lua::Binding::native<&nearest<Structure>>).function("kNearest", &lua::Binding::native<&nearestList<Structure>>).function("clear", &lua::Binding::native<&clear<Structure>>).property("size", &size<Structure>);
+    return builder.function("remove", &lua::Binding::native<&remove<Structure>>).function("has", &lua::Binding::native<&has<Structure>>).function("query", &lua::Binding::native<&query<Structure>>).function("querySphere", &lua::Binding::native<&querySphere<Structure>>).function("queryPoint", &lua::Binding::native<&queryPoint<Structure>>).function("queryFrustum", &lua::Binding::native<&queryFrustum<Structure>>).function("raycast", &lua::Binding::native<&raycast<Structure>>).function("nearest", &lua::Binding::native<&nearest<Structure>>).function("kNearest", &lua::Binding::native<&nearestList<Structure>>).function("clear", &lua::Binding::native<&clear<Structure>>).property("size", &lua::Binding::native<&size<Structure>>);
 }
 
 void SpatialIndexBinding::addFunctions(lua_State* L) {
@@ -516,19 +516,19 @@ void SpatialIndexBinding::install(lua_State* L) {
     using haylen::spatial3d::Octree;
 
     lua::ClassBuilder<ScriptedIndex3D<HashGrid3D>> hash(L);
-    addQueries(hash).function("set", &lua::Binding::native<&set<HashGrid3D>>).function("setAll", &lua::Binding::native<&setAll<HashGrid3D>>).function("boundsOf", &lua::Binding::native<&boundsOf<HashGrid3D>>).property("cellSize", &cellSize).install();
+    addQueries(hash).function("set", &lua::Binding::native<&set<HashGrid3D>>).function("setAll", &lua::Binding::native<&setAll<HashGrid3D>>).function("boundsOf", &lua::Binding::native<&boundsOf<HashGrid3D>>).property("cellSize", &lua::Binding::native<&cellSize>).install();
 
     lua::ClassBuilder<ScriptedIndex3D<Octree>> octree(L);
-    addQueries(octree).function("set", &lua::Binding::native<&set<Octree>>).function("setAll", &lua::Binding::native<&setAll<Octree>>).function("boundsOf", &lua::Binding::native<&boundsOf<Octree>>).property("bounds", &octreeBounds).property("nodeCount", &octreeNodeCount).install();
+    addQueries(octree).function("set", &lua::Binding::native<&set<Octree>>).function("setAll", &lua::Binding::native<&setAll<Octree>>).function("boundsOf", &lua::Binding::native<&boundsOf<Octree>>).property("bounds", &lua::Binding::native<&octreeBounds>).property("nodeCount", &lua::Binding::native<&octreeNodeCount>).install();
 
     lua::ClassBuilder<ScriptedIndex3D<AabbTree3D>> aabbTree(L);
-    addQueries(aabbTree).function("set", &lua::Binding::native<&set<AabbTree3D>>).function("setAll", &lua::Binding::native<&setAll<AabbTree3D>>).function("boundsOf", &lua::Binding::native<&boundsOf<AabbTree3D>>).property("height", &height).property("margin", &margin).install();
+    addQueries(aabbTree).function("set", &lua::Binding::native<&set<AabbTree3D>>).function("setAll", &lua::Binding::native<&setAll<AabbTree3D>>).function("boundsOf", &lua::Binding::native<&boundsOf<AabbTree3D>>).property("height", &lua::Binding::native<&height>).property("margin", &lua::Binding::native<&margin>).install();
 
     lua::ClassBuilder<ScriptedIndex3D<Bvh>> bvh(L);
-    addQueries(bvh).function("set", &lua::Binding::native<&set<Bvh>>).function("setAll", &lua::Binding::native<&setAll<Bvh>>).function("boundsOf", &lua::Binding::native<&boundsOf<Bvh>>).function("build", &lua::Binding::native<&build<Bvh>>).function("refit", &lua::Binding::native<&refit>).property("built", &isBuilt<Bvh>).property("nodeCount", &bvhNodeCount).property("depth", &depth).install();
+    addQueries(bvh).function("set", &lua::Binding::native<&set<Bvh>>).function("setAll", &lua::Binding::native<&setAll<Bvh>>).function("boundsOf", &lua::Binding::native<&boundsOf<Bvh>>).function("build", &lua::Binding::native<&build<Bvh>>).function("refit", &lua::Binding::native<&refit>).property("built", &lua::Binding::native<&isBuilt<Bvh>>).property("nodeCount", &lua::Binding::native<&bvhNodeCount>).property("depth", &lua::Binding::native<&depth>).install();
 
     lua::ClassBuilder<ScriptedIndex3D<KdTree3D>> kdTree(L);
-    addQueries(kdTree).function("set", &lua::Binding::native<&setPoint>).function("setAll", &lua::Binding::native<&setAllPoints>).function("sphereOf", &lua::Binding::native<&sphereOf>).function("build", &lua::Binding::native<&build<KdTree3D>>).property("built", &isBuilt<KdTree3D>).install();
+    addQueries(kdTree).function("set", &lua::Binding::native<&setPoint>).function("setAll", &lua::Binding::native<&setAllPoints>).function("sphereOf", &lua::Binding::native<&sphereOf>).function("build", &lua::Binding::native<&build<KdTree3D>>).property("built", &lua::Binding::native<&isBuilt<KdTree3D>>).install();
 }
 
 } // namespace haylen::lua::spatial3d

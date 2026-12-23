@@ -208,9 +208,9 @@ int StateGraphBinding::open(lua_State* L) {
 
 void StateGraphBinding::install(lua_State* L) {
     lua::ClassBuilder<haylen::animation::StateGraph>(L).property("states", &lua::Binding::native<&states>).property("parameters", &lua::Binding::native<&parameters>).function("newPlayer", &lua::Binding::native<&newPlayer>).install();
-    lua::ClassBuilder<haylen::animation::StateGraphPlayer>(L).function("set", &lua::Binding::native<&set>).function("get", &lua::Binding::native<&get>).function("trigger", &lua::Binding::native<&trigger>).function("update", &lua::Binding::native<&update>).function("enter", &lua::Binding::native<&enter>).function("travel", &lua::Binding::native<&travel>).function("on", &lua::Binding::native<&on>).property("state", &state).property("stateTime", &stateTime).property("clip", &clip).property("traveling", &traveling).install();
+    lua::ClassBuilder<haylen::animation::StateGraphPlayer>(L).function("set", &lua::Binding::native<&set>).function("get", &lua::Binding::native<&get>).function("trigger", &lua::Binding::native<&trigger>).function("update", &lua::Binding::native<&update>).function("enter", &lua::Binding::native<&enter>).function("travel", &lua::Binding::native<&travel>).function("on", &lua::Binding::native<&on>).property("state", &lua::Binding::native<&state>).property("stateTime", &lua::Binding::native<&stateTime>).property("clip", &lua::Binding::native<&clip>).property("traveling", &lua::Binding::native<&traveling>).install();
     lua::ClassBuilder<TargetMaker>(L).install();
-    lua::Binding::preload(L, "haylen.animation", &open);
+    lua::Binding::preload(L, "haylen.animation", &lua::Binding::native<&open>);
 }
 
 void StateGraphBinding::addTarget(lua_State* L, const char* typeName, MakeTarget make) {

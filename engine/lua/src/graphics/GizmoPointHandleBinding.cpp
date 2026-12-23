@@ -44,7 +44,7 @@ void GizmoPointHandleBinding::install(lua_State* L) {
         .property("name", &lua::Binding::native<&getName>)
         .property("point", &lua::Binding::native<&getPoint>, &lua::Binding::native<&setPoint>)
         .property("anchor", &lua::Binding::native<&getAnchor>, &lua::Binding::native<&setAnchor>)
-        .meta("__eq", &lua::Userdata::equal<GizmoPointHandle>)
+        .meta("__eq", &lua::Binding::native<&lua::Userdata::equal<GizmoPointHandle>>)
         .install();
     // clang-format on
 }

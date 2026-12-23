@@ -129,12 +129,12 @@ int LayerBinding::remove(lua_State* L) {
 void LayerBinding::install(lua_State* L) {
     using Shape = haylen::xr::Layer::Shape;
     lua::ClassBuilder<haylen::xr::Layer> builder(L);
-    builder.property("kind", &kind).property("layout", &layout).property("space", &space).property("composed", &composed).property("removed", &removed).property("target", &target);
-    builder.property("position", &position, &lua::Binding::native<&setPosition>).property("orientation", &orientation, &lua::Binding::native<&setOrientation>);
-    builder.property("width", &getSize<&Shape::width>, &lua::Binding::native<&setSize<&Shape::width>>).property("height", &getSize<&Shape::height>, &lua::Binding::native<&setSize<&Shape::height>>);
-    builder.property("radius", &getSize<&Shape::radius>, &lua::Binding::native<&setSize<&Shape::radius>>).property("centralAngle", &getSize<&Shape::centralAngle>, &lua::Binding::native<&setSize<&Shape::centralAngle>>).property("aspectRatio", &getSize<&Shape::aspectRatio>, &lua::Binding::native<&setSize<&Shape::aspectRatio>>);
-    builder.property("centralHorizontalAngle", &getSize<&Shape::centralHorizontalAngle>, &lua::Binding::native<&setSize<&Shape::centralHorizontalAngle>>).property("upperVerticalAngle", &getSize<&Shape::upperVerticalAngle>, &lua::Binding::native<&setSize<&Shape::upperVerticalAngle>>).property("lowerVerticalAngle", &getSize<&Shape::lowerVerticalAngle>, &lua::Binding::native<&setSize<&Shape::lowerVerticalAngle>>);
-    builder.function("faceTarget", &lua::Binding::native<&faceTarget>).function("remove", &lua::Binding::native<&remove>).meta("__eq", &lua::Userdata::equal<haylen::xr::Layer>).install();
+    builder.property("kind", &lua::Binding::native<&kind>).property("layout", &lua::Binding::native<&layout>).property("space", &lua::Binding::native<&space>).property("composed", &lua::Binding::native<&composed>).property("removed", &lua::Binding::native<&removed>).property("target", &lua::Binding::native<&target>);
+    builder.property("position", &lua::Binding::native<&position>, &lua::Binding::native<&setPosition>).property("orientation", &lua::Binding::native<&orientation>, &lua::Binding::native<&setOrientation>);
+    builder.property("width", &lua::Binding::native<&getSize<&Shape::width>>, &lua::Binding::native<&setSize<&Shape::width>>).property("height", &lua::Binding::native<&getSize<&Shape::height>>, &lua::Binding::native<&setSize<&Shape::height>>);
+    builder.property("radius", &lua::Binding::native<&getSize<&Shape::radius>>, &lua::Binding::native<&setSize<&Shape::radius>>).property("centralAngle", &lua::Binding::native<&getSize<&Shape::centralAngle>>, &lua::Binding::native<&setSize<&Shape::centralAngle>>).property("aspectRatio", &lua::Binding::native<&getSize<&Shape::aspectRatio>>, &lua::Binding::native<&setSize<&Shape::aspectRatio>>);
+    builder.property("centralHorizontalAngle", &lua::Binding::native<&getSize<&Shape::centralHorizontalAngle>>, &lua::Binding::native<&setSize<&Shape::centralHorizontalAngle>>).property("upperVerticalAngle", &lua::Binding::native<&getSize<&Shape::upperVerticalAngle>>, &lua::Binding::native<&setSize<&Shape::upperVerticalAngle>>).property("lowerVerticalAngle", &lua::Binding::native<&getSize<&Shape::lowerVerticalAngle>>, &lua::Binding::native<&setSize<&Shape::lowerVerticalAngle>>);
+    builder.function("faceTarget", &lua::Binding::native<&faceTarget>).function("remove", &lua::Binding::native<&remove>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<haylen::xr::Layer>>).install();
 }
 
 } // namespace haylen::lua::xr

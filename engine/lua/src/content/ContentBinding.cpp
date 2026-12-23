@@ -320,7 +320,7 @@ int ContentBinding::open(lua_State* L) {
 }
 
 void ContentBinding::install(lua_State* L) {
-    lua::Binding::preload(L, "haylen.content", &open);
+    lua::Binding::preload(L, "haylen.content", &lua::Binding::native<&open>);
 }
 
 } // namespace haylen::lua::content

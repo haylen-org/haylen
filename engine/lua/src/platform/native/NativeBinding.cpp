@@ -126,17 +126,17 @@ void NativeBinding::pushFfi(lua_State* L) {
 }
 
 int NativeBinding::open(lua_State* L) {
-    lua::ClassBuilder<haylen::platform::NativeCallback>(L).property("pointer", &getPointer).property("released", &isReleased).function("release", &lua::Binding::native<&releaseCallback>).install();
+    lua::ClassBuilder<haylen::platform::NativeCallback>(L).property("pointer", &lua::Binding::native<&getPointer>).property("released", &lua::Binding::native<&isReleased>).function("release", &lua::Binding::native<&releaseCallback>).install();
 
     const luaL_Reg functions[] = {
-        {"available", &available}, {"load", &lua::Binding::native<&load>}, {"findSymbol", &lua::Binding::native<&findSymbol>}, {"callback", &lua::Binding::native<&callback>}, {nullptr, nullptr},
+        {"available", &lua::Binding::native<&available>}, {"load", &lua::Binding::native<&load>}, {"findSymbol", &lua::Binding::native<&findSymbol>}, {"callback", &lua::Binding::native<&callback>}, {nullptr, nullptr},
     };
     lua::Binding::newModule(L, functions);
     return 1;
 }
 
 void NativeBinding::install(lua_State* L) {
-    lua::Binding::preload(L, "haylen.native", &open);
+    lua::Binding::preload(L, "haylen.native", &lua::Binding::native<&open>);
 }
 
 } // namespace haylen::lua::platform

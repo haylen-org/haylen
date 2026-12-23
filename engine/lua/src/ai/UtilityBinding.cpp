@@ -219,7 +219,7 @@ int UtilityBinding::options(lua_State* L) {
 }
 
 void UtilityBinding::install(lua_State* L) {
-    lua::ClassBuilder<Scripted>(L).function("choose", &lua::Binding::native<&choose>).function("score", &lua::Binding::native<&score>).property("options", &options).install();
+    lua::ClassBuilder<Scripted>(L).function("choose", &lua::Binding::native<&choose>).function("score", &lua::Binding::native<&score>).property("options", &lua::Binding::native<&options>).install();
 }
 
 void UtilityBinding::addFunctions(lua_State* L) {

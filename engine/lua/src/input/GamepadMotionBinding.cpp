@@ -171,12 +171,12 @@ int GamepadMotionBinding::sensors(lua_State* L) {
 }
 
 void GamepadMotionBinding::install(lua_State* L) {
-    lua::ClassBuilder<Request>(L).function("stop", &stop).property("running", &running).property("sensors", &sensors).install();
+    lua::ClassBuilder<Request>(L).function("stop", &lua::Binding::native<&stop>).property("running", &lua::Binding::native<&running>).property("sensors", &lua::Binding::native<&sensors>).install();
 }
 
 void GamepadMotionBinding::addFunctions(lua_State* L) {
     const luaL_Reg functions[] = {
-        {"startGamepadMotion", &lua::Binding::native<&startGamepadMotion>}, {"gamepadSensors", &gamepadSensors}, {"gamepadAcceleration", &gamepadAcceleration}, {"gamepadRotationRate", &gamepadRotationRate}, {"gamepadAttitude", &gamepadAttitude}, {"gamepadTilt", &gamepadTilt}, {"gamepadTouches", &gamepadTouches}, {nullptr, nullptr},
+        {"startGamepadMotion", &lua::Binding::native<&startGamepadMotion>}, {"gamepadSensors", &lua::Binding::native<&gamepadSensors>}, {"gamepadAcceleration", &lua::Binding::native<&gamepadAcceleration>}, {"gamepadRotationRate", &lua::Binding::native<&gamepadRotationRate>}, {"gamepadAttitude", &lua::Binding::native<&gamepadAttitude>}, {"gamepadTilt", &lua::Binding::native<&gamepadTilt>}, {"gamepadTouches", &lua::Binding::native<&gamepadTouches>}, {nullptr, nullptr},
     };
     luaL_setfuncs(L, functions, 0);
 }

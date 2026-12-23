@@ -87,7 +87,7 @@ void CommandHistoryBinding::addFunctions(lua_State* L) {
 }
 
 void CommandHistoryBinding::install(lua_State* L) {
-    lua::ClassBuilder<haylen::net::CommandHistory>(L).function("add", &lua::Binding::native<&add>).function("get", &lua::Binding::native<&get>).function("takeMismatch", &lua::Binding::native<&takeMismatch>).property("unconfirmedStep", &getUnconfirmedStep).property("firstStep", &getFirstStep).property("players", &getPlayers).install();
+    lua::ClassBuilder<haylen::net::CommandHistory>(L).function("add", &lua::Binding::native<&add>).function("get", &lua::Binding::native<&get>).function("takeMismatch", &lua::Binding::native<&takeMismatch>).property("unconfirmedStep", &lua::Binding::native<&getUnconfirmedStep>).property("firstStep", &lua::Binding::native<&getFirstStep>).property("players", &lua::Binding::native<&getPlayers>).install();
 }
 
 } // namespace haylen::lua::net

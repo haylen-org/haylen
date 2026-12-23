@@ -13,7 +13,7 @@ namespace haylen::lua::graphics3d {
 using haylen::graphics3d::LightProfile3D;
 
 void LightProfile3DBinding::install(lua_State* L) {
-    lua::ClassBuilder<LightProfile3D>(L).property("peakIntensity", &lua::Binding::native<&getPeakIntensity>).function("sample", &lua::Binding::native<&sample>).meta("__eq", &lua::Userdata::equal<LightProfile3D>).install();
+    lua::ClassBuilder<LightProfile3D>(L).property("peakIntensity", &lua::Binding::native<&getPeakIntensity>).function("sample", &lua::Binding::native<&sample>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<LightProfile3D>>).install();
 }
 
 int LightProfile3DBinding::create(lua_State* L) {

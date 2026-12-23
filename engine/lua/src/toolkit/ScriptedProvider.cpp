@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "haylen/core/Log.hpp"
+#include "haylen/lua/Binding.hpp"
 #include "haylen/lua/Promise.hpp"
 
 namespace haylen::lua {
@@ -57,7 +58,7 @@ void ScriptedProvider::callCompleting(lua_State* L, int arguments) {
         lua_getfield(L, -1, "next");
         lua_insert(L, -2);
         lua_pushvalue(L, -3);
-        lua_pushcclosure(L, &complete, 1);
+        lua_pushcclosure(L, &Binding::native<&complete>, 1);
         lua_call(L, 2, 0);
         lua_pop(L, 1);
         return;

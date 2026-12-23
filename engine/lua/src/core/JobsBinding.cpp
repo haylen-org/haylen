@@ -86,7 +86,7 @@ int JobsBinding::open(lua_State* L) {
 }
 
 void JobsBinding::install(lua_State* L) {
-    Binding::preload(L, "haylen.jobs", &open);
+    Binding::preload(L, "haylen.jobs", &lua::Binding::native<&open>);
 }
 
 } // namespace haylen::lua::core

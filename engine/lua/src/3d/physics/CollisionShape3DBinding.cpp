@@ -504,7 +504,7 @@ void CollisionShape3DBinding::addFunctions(lua_State* L) {
 }
 
 void CollisionShape3DBinding::install(lua_State* L) {
-    lua::ClassBuilder<const CollisionShape3D>(L).property("kind", &getKind).property("backend", &getBackend).property("bounds", &getBounds).property("centerOfMass", &getCenterOfMass).property("volume", &getVolume).property("mass", &getMass).property("solid", &isSolid).function("triangles", &lua::Binding::native<&readTriangles>).function("geometry", &lua::Binding::native<&readGeometry>).meta("__eq", &lua::Userdata::equal<const CollisionShape3D>).install();
+    lua::ClassBuilder<const CollisionShape3D>(L).property("kind", &lua::Binding::native<&getKind>).property("backend", &lua::Binding::native<&getBackend>).property("bounds", &lua::Binding::native<&getBounds>).property("centerOfMass", &lua::Binding::native<&getCenterOfMass>).property("volume", &lua::Binding::native<&getVolume>).property("mass", &lua::Binding::native<&getMass>).property("solid", &lua::Binding::native<&isSolid>).function("triangles", &lua::Binding::native<&readTriangles>).function("geometry", &lua::Binding::native<&readGeometry>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<const CollisionShape3D>>).install();
 }
 
 } // namespace haylen::lua::physics3d

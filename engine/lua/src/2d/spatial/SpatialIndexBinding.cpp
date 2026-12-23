@@ -463,7 +463,7 @@ int SpatialIndexBinding::margin(lua_State* L) {
 }
 
 template <typename Structure> lua::ClassBuilder<ScriptedIndex2D<Structure>>& SpatialIndexBinding::addQueries(lua::ClassBuilder<ScriptedIndex2D<Structure>>& builder) {
-    return builder.function("remove", &lua::Binding::native<&remove<Structure>>).function("has", &lua::Binding::native<&has<Structure>>).function("query", &lua::Binding::native<&query<Structure>>).function("queryCircle", &lua::Binding::native<&queryCircle<Structure>>).function("queryPoint", &lua::Binding::native<&queryPoint<Structure>>).function("raycast", &lua::Binding::native<&raycast<Structure>>).function("nearest", &lua::Binding::native<&nearest<Structure>>).function("kNearest", &lua::Binding::native<&nearestList<Structure>>).function("clear", &lua::Binding::native<&clear<Structure>>).property("size", &size<Structure>);
+    return builder.function("remove", &lua::Binding::native<&remove<Structure>>).function("has", &lua::Binding::native<&has<Structure>>).function("query", &lua::Binding::native<&query<Structure>>).function("queryCircle", &lua::Binding::native<&queryCircle<Structure>>).function("queryPoint", &lua::Binding::native<&queryPoint<Structure>>).function("raycast", &lua::Binding::native<&raycast<Structure>>).function("nearest", &lua::Binding::native<&nearest<Structure>>).function("kNearest", &lua::Binding::native<&nearestList<Structure>>).function("clear", &lua::Binding::native<&clear<Structure>>).property("size", &lua::Binding::native<&size<Structure>>);
 }
 
 void SpatialIndexBinding::addFunctions(lua_State* L) {
@@ -480,16 +480,16 @@ void SpatialIndexBinding::install(lua_State* L) {
     using haylen::spatial2d::QuadTree;
 
     lua::ClassBuilder<ScriptedIndex2D<HashGrid2D>> hash(L);
-    addQueries(hash).function("set", &lua::Binding::native<&set<HashGrid2D>>).function("setAll", &lua::Binding::native<&setAll<HashGrid2D>>).function("boundsOf", &lua::Binding::native<&boundsOf<HashGrid2D>>).property("cellSize", &cellSize).install();
+    addQueries(hash).function("set", &lua::Binding::native<&set<HashGrid2D>>).function("setAll", &lua::Binding::native<&setAll<HashGrid2D>>).function("boundsOf", &lua::Binding::native<&boundsOf<HashGrid2D>>).property("cellSize", &lua::Binding::native<&cellSize>).install();
 
     lua::ClassBuilder<ScriptedIndex2D<QuadTree>> quadTree(L);
-    addQueries(quadTree).function("set", &lua::Binding::native<&set<QuadTree>>).function("setAll", &lua::Binding::native<&setAll<QuadTree>>).function("boundsOf", &lua::Binding::native<&boundsOf<QuadTree>>).property("bounds", &quadTreeBounds).property("nodeCount", &nodeCount).install();
+    addQueries(quadTree).function("set", &lua::Binding::native<&set<QuadTree>>).function("setAll", &lua::Binding::native<&setAll<QuadTree>>).function("boundsOf", &lua::Binding::native<&boundsOf<QuadTree>>).property("bounds", &lua::Binding::native<&quadTreeBounds>).property("nodeCount", &lua::Binding::native<&nodeCount>).install();
 
     lua::ClassBuilder<ScriptedIndex2D<AabbTree2D>> aabbTree(L);
-    addQueries(aabbTree).function("set", &lua::Binding::native<&set<AabbTree2D>>).function("setAll", &lua::Binding::native<&setAll<AabbTree2D>>).function("boundsOf", &lua::Binding::native<&boundsOf<AabbTree2D>>).property("height", &height).property("margin", &margin).install();
+    addQueries(aabbTree).function("set", &lua::Binding::native<&set<AabbTree2D>>).function("setAll", &lua::Binding::native<&setAll<AabbTree2D>>).function("boundsOf", &lua::Binding::native<&boundsOf<AabbTree2D>>).property("height", &lua::Binding::native<&height>).property("margin", &lua::Binding::native<&margin>).install();
 
     lua::ClassBuilder<ScriptedIndex2D<KdTree2D>> kdTree(L);
-    addQueries(kdTree).function("set", &lua::Binding::native<&setPoint>).function("setAll", &lua::Binding::native<&setAllPoints>).function("circleOf", &lua::Binding::native<&circleOf>).function("build", &lua::Binding::native<&build<KdTree2D>>).property("built", &isBuilt<KdTree2D>).install();
+    addQueries(kdTree).function("set", &lua::Binding::native<&setPoint>).function("setAll", &lua::Binding::native<&setAllPoints>).function("circleOf", &lua::Binding::native<&circleOf>).function("build", &lua::Binding::native<&build<KdTree2D>>).property("built", &lua::Binding::native<&isBuilt<KdTree2D>>).install();
 }
 
 } // namespace haylen::lua::spatial2d

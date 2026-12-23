@@ -29,7 +29,7 @@ namespace haylen::lua::animation3d {
 using haylen::animation3d::SkeletonModifier3D;
 
 void SkeletonModifier3DBinding::install(lua_State* L) {
-    lua::ClassBuilder<SkeletonModifier3D>(L).property("target", &lua::Binding::native<&getTarget>, &lua::Binding::native<&setTarget>).property("moving", &lua::Binding::native<&moving>).function("reset", &lua::Binding::native<&reset>).meta("__eq", &lua::Userdata::equal<SkeletonModifier3D>).install();
+    lua::ClassBuilder<SkeletonModifier3D>(L).property("target", &lua::Binding::native<&getTarget>, &lua::Binding::native<&setTarget>).property("moving", &lua::Binding::native<&moving>).function("reset", &lua::Binding::native<&reset>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<SkeletonModifier3D>>).install();
     ModifierPose3DBinding::install(L);
 }
 

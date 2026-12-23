@@ -419,12 +419,12 @@ int BehaviorTreeBinding::setValue(lua_State* L) {
 }
 
 void BehaviorTreeBinding::install(lua_State* L) {
-    lua::ClassBuilder<Scripted>(L).function("tick", &lua::Binding::native<&tick>).function("reset", &lua::Binding::native<&reset>).function("getValue", &lua::Binding::native<&getValue>).function("setValue", &lua::Binding::native<&setValue>).property("status", &getStatus).property("time", &getTime).property("nodeCount", &getNodeCount).property("blackboard", &getBlackboard, &setBlackboard).install();
+    lua::ClassBuilder<Scripted>(L).function("tick", &lua::Binding::native<&tick>).function("reset", &lua::Binding::native<&reset>).function("getValue", &lua::Binding::native<&getValue>).function("setValue", &lua::Binding::native<&setValue>).property("status", &lua::Binding::native<&getStatus>).property("time", &lua::Binding::native<&getTime>).property("nodeCount", &lua::Binding::native<&getNodeCount>).property("blackboard", &lua::Binding::native<&getBlackboard>, &lua::Binding::native<&setBlackboard>).install();
 }
 
 void BehaviorTreeBinding::addFunctions(lua_State* L) {
     const luaL_Reg functions[] = {
-        {"sequence", &sequence}, {"selector", &selector}, {"parallel", &parallel}, {"inverter", &inverter}, {"succeeder", &succeeder}, {"failer", &failer}, {"repeater", &repeater}, {"retry", &retry}, {"cooldown", &cooldown}, {"timeout", &timeout}, {"wait", &wait}, {"condition", &condition}, {"action", &action}, {"node", &node}, {"newBehaviorTree", &lua::Binding::native<&newTree>}, {nullptr, nullptr},
+        {"sequence", &lua::Binding::native<&sequence>}, {"selector", &lua::Binding::native<&selector>}, {"parallel", &lua::Binding::native<&parallel>}, {"inverter", &lua::Binding::native<&inverter>}, {"succeeder", &lua::Binding::native<&succeeder>}, {"failer", &lua::Binding::native<&failer>}, {"repeater", &lua::Binding::native<&repeater>}, {"retry", &lua::Binding::native<&retry>}, {"cooldown", &lua::Binding::native<&cooldown>}, {"timeout", &lua::Binding::native<&timeout>}, {"wait", &lua::Binding::native<&wait>}, {"condition", &lua::Binding::native<&condition>}, {"action", &lua::Binding::native<&action>}, {"node", &lua::Binding::native<&node>}, {"newBehaviorTree", &lua::Binding::native<&newTree>}, {nullptr, nullptr},
     };
     luaL_setfuncs(L, functions, 0);
 }

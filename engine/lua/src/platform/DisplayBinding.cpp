@@ -120,7 +120,7 @@ int DisplayBinding::open(lua_State* L) {
 
 void DisplayBinding::install(lua_State* L) {
     OutputBinding::install(L);
-    lua::Binding::preload(L, "haylen.display", &open);
+    lua::Binding::preload(L, "haylen.display", &lua::Binding::native<&open>);
 }
 
 } // namespace haylen::lua::platform

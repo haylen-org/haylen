@@ -68,7 +68,7 @@ int Spatial3DBinding::open(lua_State* L) {
 void Spatial3DBinding::install(lua_State* L) {
     SpatialIndexBinding::install(L);
     MeshBvhBinding::install(L);
-    lua::Binding::preload(L, "haylen.spatial3d", &open);
+    lua::Binding::preload(L, "haylen.spatial3d", &lua::Binding::native<&open>);
 }
 
 } // namespace haylen::lua::spatial3d

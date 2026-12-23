@@ -156,7 +156,7 @@ int PostMaterial3DBinding::getStage(lua_State* L) {
 
 void PostMaterial3DBinding::install(lua_State* L) {
     lua::PostEffects3D::add<PostMaterial3D, PostMaterial3D::Settings, &readSettings, &pushSettings>(L);
-    lua::ClassBuilder<PostMaterial3D>(L).function("set", &lua::Binding::native<&set>).function("get", &lua::Binding::native<&get>).property("shader", &lua::Binding::native<&getShader>).property("stage", &lua::Binding::native<&getStage>).named(&lua::Binding::native<&get>, &lua::Binding::native<&set>).function("support", &lua::Binding::native<&ViewEffect3DBinding::support<PostMaterial3D>>).meta("__eq", &lua::Userdata::equal<PostMaterial3D>).install();
+    lua::ClassBuilder<PostMaterial3D>(L).function("set", &lua::Binding::native<&set>).function("get", &lua::Binding::native<&get>).property("shader", &lua::Binding::native<&getShader>).property("stage", &lua::Binding::native<&getStage>).named(&lua::Binding::native<&get>, &lua::Binding::native<&set>).function("support", &lua::Binding::native<&ViewEffect3DBinding::support<PostMaterial3D>>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<PostMaterial3D>>).install();
 }
 
 } // namespace haylen::lua::graphics3d

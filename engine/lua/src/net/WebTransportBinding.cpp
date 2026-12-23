@@ -284,8 +284,8 @@ void WebTransportBinding::addFunctions(lua_State* L) {
 }
 
 void WebTransportBinding::install(lua_State* L) {
-    lua::ClassBuilder<haylen::net::WebTransport>(L).function("openStream", &lua::Binding::native<&openStream>).function("sendDatagram", &lua::Binding::native<&sendDatagram>).function("close", &lua::Binding::native<&close>).function("on", &lua::Binding::native<&onTransport>).property("state", &getState).property("url", &getUrl).property("maxDatagramSize", &getMaxDatagramSize).property("roundTrip", &getRoundTrip).property("bufferedAmount", &getBufferedAmount).install();
-    lua::ClassBuilder<haylen::net::WebTransportStream>(L).function("write", &lua::Binding::native<&write>).function("finish", &lua::Binding::native<&finish>).function("reset", &lua::Binding::native<&reset>).function("on", &lua::Binding::native<&onStream>).property("id", &getId).property("bidirectional", &isBidirectional).property("readable", &isReadable).property("writable", &isWritable).install();
+    lua::ClassBuilder<haylen::net::WebTransport>(L).function("openStream", &lua::Binding::native<&openStream>).function("sendDatagram", &lua::Binding::native<&sendDatagram>).function("close", &lua::Binding::native<&close>).function("on", &lua::Binding::native<&onTransport>).property("state", &lua::Binding::native<&getState>).property("url", &lua::Binding::native<&getUrl>).property("maxDatagramSize", &lua::Binding::native<&getMaxDatagramSize>).property("roundTrip", &lua::Binding::native<&getRoundTrip>).property("bufferedAmount", &lua::Binding::native<&getBufferedAmount>).install();
+    lua::ClassBuilder<haylen::net::WebTransportStream>(L).function("write", &lua::Binding::native<&write>).function("finish", &lua::Binding::native<&finish>).function("reset", &lua::Binding::native<&reset>).function("on", &lua::Binding::native<&onStream>).property("id", &lua::Binding::native<&getId>).property("bidirectional", &lua::Binding::native<&isBidirectional>).property("readable", &lua::Binding::native<&isReadable>).property("writable", &lua::Binding::native<&isWritable>).install();
 }
 
 } // namespace haylen::lua::net

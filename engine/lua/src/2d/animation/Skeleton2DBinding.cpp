@@ -62,7 +62,7 @@ int Skeleton2DBinding::duration(lua_State* L) {
 }
 
 void Skeleton2DBinding::install(lua_State* L) {
-    lua::ClassBuilder<haylen::animation2d::Skeleton2D>(L).property("bones", &lua::Binding::native<&bones>).property("slots", &lua::Binding::native<&slots>).property("skins", &lua::Binding::native<&skins>).property("clips", &lua::Binding::native<&clips>).property("events", &lua::Binding::native<&events>).function("duration", &lua::Binding::native<&duration>).meta("__eq", &lua::Userdata::equal<haylen::animation2d::Skeleton2D>).install();
+    lua::ClassBuilder<haylen::animation2d::Skeleton2D>(L).property("bones", &lua::Binding::native<&bones>).property("slots", &lua::Binding::native<&slots>).property("skins", &lua::Binding::native<&skins>).property("clips", &lua::Binding::native<&clips>).property("events", &lua::Binding::native<&events>).function("duration", &lua::Binding::native<&duration>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<haylen::animation2d::Skeleton2D>>).install();
 }
 
 } // namespace haylen::lua::animation2d

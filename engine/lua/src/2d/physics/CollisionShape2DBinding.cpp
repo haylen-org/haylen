@@ -365,7 +365,7 @@ void CollisionShape2DBinding::addFunctions(lua_State* L) {
 }
 
 void CollisionShape2DBinding::install(lua_State* L) {
-    lua::ClassBuilder<const CollisionShape2D>(L).property("kind", &getKind).property("radius", &lua::Binding::native<&getRadius>).property("size", &lua::Binding::native<&getSize>).property("first", &lua::Binding::native<&getFirst>).property("second", &lua::Binding::native<&getSecond>).property("points", &lua::Binding::native<&getPoints>).property("loop", &lua::Binding::native<&isLoop>).property("pieces", &lua::Binding::native<&getPieces>).property("children", &lua::Binding::native<&getChildren>).meta("__eq", &lua::Userdata::equal<const CollisionShape2D>).install();
+    lua::ClassBuilder<const CollisionShape2D>(L).property("kind", &lua::Binding::native<&getKind>).property("radius", &lua::Binding::native<&getRadius>).property("size", &lua::Binding::native<&getSize>).property("first", &lua::Binding::native<&getFirst>).property("second", &lua::Binding::native<&getSecond>).property("points", &lua::Binding::native<&getPoints>).property("loop", &lua::Binding::native<&isLoop>).property("pieces", &lua::Binding::native<&getPieces>).property("children", &lua::Binding::native<&getChildren>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<const CollisionShape2D>>).install();
 }
 
 } // namespace haylen::lua::physics2d

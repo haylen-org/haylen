@@ -92,7 +92,7 @@ int HotReloadBinding::open(lua_State* L) {
 }
 
 void HotReloadBinding::install(lua_State* L) {
-    Binding::preload(L, "haylen.hotReload", &open);
+    Binding::preload(L, "haylen.hotReload", &Binding::native<&open>);
 }
 
 } // namespace haylen::lua::development

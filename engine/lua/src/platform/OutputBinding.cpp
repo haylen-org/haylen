@@ -191,7 +191,7 @@ void OutputBinding::pushInput(lua_State* L, const haylen::platform::Outputs::Out
 
 void OutputBinding::install(lua_State* L) {
     lua::core::EventsBinding::addPayload<haylen::platform::Outputs::OutputInput>(&pushInput);
-    lua::ClassBuilder<haylen::platform::Output>(L).property("id", &id).property("display", &display).property("state", &state).property("shown", &shown).property("ending", &ending).property("width", &width).property("height", &height).property("scale", &scale).property("workArea", &workArea).property("appearance", &appearance).property("target", &target).property("clearColor", &clearColor, &lua::Binding::native<&setClearColor>).function("close", &lua::Binding::native<&close>).meta("__eq", &lua::Userdata::equal<haylen::platform::Output>).install();
+    lua::ClassBuilder<haylen::platform::Output>(L).property("id", &lua::Binding::native<&id>).property("display", &lua::Binding::native<&display>).property("state", &lua::Binding::native<&state>).property("shown", &lua::Binding::native<&shown>).property("ending", &lua::Binding::native<&ending>).property("width", &lua::Binding::native<&width>).property("height", &lua::Binding::native<&height>).property("scale", &lua::Binding::native<&scale>).property("workArea", &lua::Binding::native<&workArea>).property("appearance", &lua::Binding::native<&appearance>).property("target", &lua::Binding::native<&target>).property("clearColor", &lua::Binding::native<&clearColor>, &lua::Binding::native<&setClearColor>).function("close", &lua::Binding::native<&close>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<haylen::platform::Output>>).install();
 }
 
 } // namespace haylen::lua::platform

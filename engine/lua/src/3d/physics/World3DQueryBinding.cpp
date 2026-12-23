@@ -420,7 +420,7 @@ void World3DQueryBinding::addFunctions(lua_State* L) {
 }
 
 void World3DQueryBinding::install(lua_State* L) {
-    lua::ClassBuilder<RayBatch3D>(L).property("size", &lua::Binding::native<&batchSize>, &lua::Binding::native<&setBatchSize>).property("casting", &isBatchCasting).function("setRay", &lua::Binding::native<&batchSetRay>).function("ray", &lua::Binding::native<&batchRay>).function("hit", &lua::Binding::native<&batchHit>).function("body", &lua::Binding::native<&batchBody>).function("writeRays", &lua::Binding::native<&batchWriteRays>).function("readHits", &lua::Binding::native<&batchReadHits>).install();
+    lua::ClassBuilder<RayBatch3D>(L).property("size", &lua::Binding::native<&batchSize>, &lua::Binding::native<&setBatchSize>).property("casting", &lua::Binding::native<&isBatchCasting>).function("setRay", &lua::Binding::native<&batchSetRay>).function("ray", &lua::Binding::native<&batchRay>).function("hit", &lua::Binding::native<&batchHit>).function("body", &lua::Binding::native<&batchBody>).function("writeRays", &lua::Binding::native<&batchWriteRays>).function("readHits", &lua::Binding::native<&batchReadHits>).install();
 }
 
 } // namespace haylen::lua::physics3d

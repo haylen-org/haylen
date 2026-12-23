@@ -103,7 +103,7 @@ int TileLayerBinding::batchCount(lua_State* L) {
 }
 
 void TileLayerBinding::install(lua_State* L) {
-    lua::ClassBuilder<haylen::graphics2d::TileLayer>(L).function("defineFrame", &lua::Binding::native<&defineFrame>).function("setCell", &lua::Binding::native<&setCell>).function("setCells", &lua::Binding::native<&setCells>).function("cell", &lua::Binding::native<&cell>).function("clear", &lua::Binding::native<&clear>).function("draw", &lua::Binding::native<&draw>).property("chunkCount", &chunkCount).property("batchCount", &batchCount).install();
+    lua::ClassBuilder<haylen::graphics2d::TileLayer>(L).function("defineFrame", &lua::Binding::native<&defineFrame>).function("setCell", &lua::Binding::native<&setCell>).function("setCells", &lua::Binding::native<&setCells>).function("cell", &lua::Binding::native<&cell>).function("clear", &lua::Binding::native<&clear>).function("draw", &lua::Binding::native<&draw>).property("chunkCount", &lua::Binding::native<&chunkCount>).property("batchCount", &lua::Binding::native<&batchCount>).install();
 }
 
 } // namespace haylen::lua::graphics2d

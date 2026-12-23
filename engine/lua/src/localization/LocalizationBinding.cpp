@@ -421,7 +421,7 @@ int LocalizationBinding::open(lua_State* L) {
 }
 
 void LocalizationBinding::install(lua_State* L) {
-    lua::Binding::preload(L, "haylen.localization", &open);
+    lua::Binding::preload(L, "haylen.localization", &lua::Binding::native<&open>);
 }
 
 } // namespace haylen::lua::localization

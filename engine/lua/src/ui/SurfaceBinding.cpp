@@ -252,21 +252,21 @@ int SurfaceBinding::close(lua_State* L) {
 void SurfaceBinding::install(lua_State* L) {
     // clang-format off
     lua::ClassBuilder<haylen::ui::Surface>(L)
-        .property("width", &width)
-        .property("height", &height)
-        .property("scale", &scale)
-        .property("safeArea", &safeArea)
-        .property("target", &target)
-        .property("output", &output)
-        .property("closed", &closed)
-        .property("focused", &focused, &lua::Binding::native<&setFocused>)
-        .property("clearColor", &clearColor, &lua::Binding::native<&setClearColor>)
-        .property("decorative", &decorative, &lua::Binding::native<&setDecorative>)
-        .property("screenCorners", &screenCorners, &lua::Binding::native<&setScreenCorners>)
+        .property("width", &lua::Binding::native<&width>)
+        .property("height", &lua::Binding::native<&height>)
+        .property("scale", &lua::Binding::native<&scale>)
+        .property("safeArea", &lua::Binding::native<&safeArea>)
+        .property("target", &lua::Binding::native<&target>)
+        .property("output", &lua::Binding::native<&output>)
+        .property("closed", &lua::Binding::native<&closed>)
+        .property("focused", &lua::Binding::native<&focused>, &lua::Binding::native<&setFocused>)
+        .property("clearColor", &lua::Binding::native<&clearColor>, &lua::Binding::native<&setClearColor>)
+        .property("decorative", &lua::Binding::native<&decorative>, &lua::Binding::native<&setDecorative>)
+        .property("screenCorners", &lua::Binding::native<&screenCorners>, &lua::Binding::native<&setScreenCorners>)
         .function("pointer", &lua::Binding::native<&pointer>)
         .function("reshape", &lua::Binding::native<&reshape>)
         .function("close", &lua::Binding::native<&close>)
-        .meta("__eq", &lua::Userdata::equal<haylen::ui::Surface>)
+        .meta("__eq", &lua::Binding::native<&lua::Userdata::equal<haylen::ui::Surface>>)
         .install();
     // clang-format on
 }

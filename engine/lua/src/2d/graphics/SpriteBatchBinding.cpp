@@ -260,7 +260,7 @@ haylen::graphics::Texture SpriteBatchBinding::staticTexture(const haylen::graphi
 
 void SpriteBatchBinding::install(lua_State* L) {
     lua::ClassBuilder<haylen::graphics2d::StaticSpriteBatch>(L).function("size", &lua::Binding::function<&staticSize>).function("bounds", &lua::Binding::function<&staticBounds>).function("texture", &lua::Binding::function<&staticTexture>).install();
-    lua::ClassBuilder<haylen::graphics2d::SpriteBatch>(L).function("add", &lua::Binding::native<&add>).function("set", &lua::Binding::native<&set>).function("get", &lua::Binding::native<&get>).function("reserve", &lua::Binding::native<&reserve>).function("resize", &lua::Binding::native<&resize>).function("writeFields", &lua::Binding::native<&writeFields>).function("readFields", &lua::Binding::native<&readFields>).function("remove", &lua::Binding::native<&remove>).function("clear", &clear).function("size", &size).function("draw", &lua::Binding::native<&draw>).function("bake", &lua::Binding::native<&bake>).install();
+    lua::ClassBuilder<haylen::graphics2d::SpriteBatch>(L).function("add", &lua::Binding::native<&add>).function("set", &lua::Binding::native<&set>).function("get", &lua::Binding::native<&get>).function("reserve", &lua::Binding::native<&reserve>).function("resize", &lua::Binding::native<&resize>).function("writeFields", &lua::Binding::native<&writeFields>).function("readFields", &lua::Binding::native<&readFields>).function("remove", &lua::Binding::native<&remove>).function("clear", &lua::Binding::native<&clear>).function("size", &lua::Binding::native<&size>).function("draw", &lua::Binding::native<&draw>).function("bake", &lua::Binding::native<&bake>).install();
 }
 
 } // namespace haylen::lua::graphics2d

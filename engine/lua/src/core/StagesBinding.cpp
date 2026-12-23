@@ -74,7 +74,7 @@ int StagesBinding::open(lua_State* L) {
 }
 
 void StagesBinding::install(lua_State* L) {
-    Binding::preload(L, "haylen.stages", &open);
+    Binding::preload(L, "haylen.stages", &lua::Binding::native<&open>);
 }
 
 } // namespace haylen::lua::core

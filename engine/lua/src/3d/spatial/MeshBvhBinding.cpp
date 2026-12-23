@@ -216,7 +216,7 @@ void MeshBvhBinding::addFunctions(lua_State* L) {
 }
 
 void MeshBvhBinding::install(lua_State* L) {
-    lua::ClassBuilder<ScriptedMesh3D>(L).function("raycast", &lua::Binding::native<&raycast>).function("intersects", &lua::Binding::native<&intersects>).function("closestPoint", &lua::Binding::native<&closestPoint>).function("queryBox", &lua::Binding::native<&queryBox>).function("querySphere", &lua::Binding::native<&querySphere>).function("triangle", &lua::Binding::native<&triangle>).property("vertexCount", &vertexCount).property("triangleCount", &triangleCount).property("bounds", &bounds).property("nodeCount", &nodeCount).property("depth", &depth).install();
+    lua::ClassBuilder<ScriptedMesh3D>(L).function("raycast", &lua::Binding::native<&raycast>).function("intersects", &lua::Binding::native<&intersects>).function("closestPoint", &lua::Binding::native<&closestPoint>).function("queryBox", &lua::Binding::native<&queryBox>).function("querySphere", &lua::Binding::native<&querySphere>).function("triangle", &lua::Binding::native<&triangle>).property("vertexCount", &lua::Binding::native<&vertexCount>).property("triangleCount", &lua::Binding::native<&triangleCount>).property("bounds", &lua::Binding::native<&bounds>).property("nodeCount", &lua::Binding::native<&nodeCount>).property("depth", &lua::Binding::native<&depth>).install();
 }
 
 } // namespace haylen::lua::spatial3d

@@ -58,7 +58,7 @@ int NineSliceBinding::layout(lua_State* L) {
 }
 
 void NineSliceBinding::install(lua_State* L) {
-    lua::ClassBuilder<haylen::graphics2d::NineSlice>(L).field<&haylen::graphics2d::NineSlice::texture>("texture").property("pieces", &getPieces, &lua::Binding::native<&setPieces>).field<&haylen::graphics2d::NineSlice::fill>("fill").property("borders", &getBorders).property("valid", &isValid).function("layout", &lua::Binding::native<&layout>).install();
+    lua::ClassBuilder<haylen::graphics2d::NineSlice>(L).field<&haylen::graphics2d::NineSlice::texture>("texture").property("pieces", &lua::Binding::native<&getPieces>, &lua::Binding::native<&setPieces>).field<&haylen::graphics2d::NineSlice::fill>("fill").property("borders", &lua::Binding::native<&getBorders>).property("valid", &lua::Binding::native<&isValid>).function("layout", &lua::Binding::native<&layout>).install();
 }
 
 } // namespace haylen::lua::graphics2d

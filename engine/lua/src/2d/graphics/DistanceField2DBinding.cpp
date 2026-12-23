@@ -165,7 +165,7 @@ void DistanceField2DBinding::readStyleField(lua_State* L, std::string_view key, 
 
 void DistanceField2DBinding::install(lua_State* L) {
     using Field = haylen::graphics2d::DistanceField2D;
-    lua::ClassBuilder<Field>(L).function("build", &lua::Binding::native<&build>).function("buildAsync", &lua::Binding::native<&buildAsync>).method<&Field::getDistance>("distance").method<&Field::getNormal>("normal").property("area", &lua::Binding::method<&Field::getArea>).property("columns", &lua::Binding::method<&Field::getColumns>).property("rows", &lua::Binding::method<&Field::getRows>).property("cellSize", &lua::Binding::method<&Field::getCellSize>).property("texture", &lua::Binding::method<&Field::getTexture>).meta("__eq", &lua::Userdata::equal<Field>).install();
+    lua::ClassBuilder<Field>(L).function("build", &lua::Binding::native<&build>).function("buildAsync", &lua::Binding::native<&buildAsync>).method<&Field::getDistance>("distance").method<&Field::getNormal>("normal").property("area", &lua::Binding::method<&Field::getArea>).property("columns", &lua::Binding::method<&Field::getColumns>).property("rows", &lua::Binding::method<&Field::getRows>).property("cellSize", &lua::Binding::method<&Field::getCellSize>).property("texture", &lua::Binding::method<&Field::getTexture>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<Field>>).install();
 }
 
 } // namespace haylen::lua::graphics2d

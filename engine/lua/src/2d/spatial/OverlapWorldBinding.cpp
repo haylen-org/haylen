@@ -229,7 +229,7 @@ int OverlapWorldBinding::entityCount(lua_State* L) {
 }
 
 void OverlapWorldBinding::install(lua_State* L) {
-    lua::ClassBuilder<ScriptedOverlapWorld>(L).function("defineSet", &lua::Binding::native<&defineSet>).function("add", &add).function("place", &lua::Binding::native<&place>).function("placeAll", &lua::Binding::native<&placeAll>).function("remove", &lua::Binding::native<&remove>).function("contacts", &lua::Binding::native<&contacts>).function("rest", &lua::Binding::native<&rest>).function("resting", &resting).function("step", &step).function("clear", &clear).function("debugDraw", &lua::Binding::native<&debugDraw>).property("entityCount", &entityCount).install();
+    lua::ClassBuilder<ScriptedOverlapWorld>(L).function("defineSet", &lua::Binding::native<&defineSet>).function("add", &lua::Binding::native<&add>).function("place", &lua::Binding::native<&place>).function("placeAll", &lua::Binding::native<&placeAll>).function("remove", &lua::Binding::native<&remove>).function("contacts", &lua::Binding::native<&contacts>).function("rest", &lua::Binding::native<&rest>).function("resting", &lua::Binding::native<&resting>).function("step", &lua::Binding::native<&step>).function("clear", &lua::Binding::native<&clear>).function("debugDraw", &lua::Binding::native<&debugDraw>).property("entityCount", &lua::Binding::native<&entityCount>).install();
 }
 
 void OverlapWorldBinding::addFunctions(lua_State* L) {

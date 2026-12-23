@@ -95,7 +95,7 @@ int PreferencesBinding::open(lua_State* L) {
 }
 
 void PreferencesBinding::install(lua_State* L) {
-    lua::Binding::preload(L, "haylen.preferences", &open);
+    lua::Binding::preload(L, "haylen.preferences", &lua::Binding::native<&open>);
 }
 
 } // namespace haylen::lua::storage

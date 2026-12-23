@@ -1222,7 +1222,7 @@ void GltfBinding::install(lua_State* L) {
     }
 
     builder.install();
-    lua::Binding::preload(L, "haylen.gltf", &open);
+    lua::Binding::preload(L, "haylen.gltf", &lua::Binding::native<&open>);
 }
 
 } // namespace haylen::lua::gltf

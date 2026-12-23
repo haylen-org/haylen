@@ -174,7 +174,7 @@ int FluidBinding::stepMilliseconds(lua_State* L) {
 }
 
 void FluidBinding::install(lua_State* L) {
-    lua::ClassBuilder<ScriptedOwner<haylen::physics2d::Fluid2D>>(L).function("spawn", &lua::Binding::native<&spawn>).function("fill", &lua::Binding::native<&fill>).function("remove", &lua::Binding::native<&remove>).function("clear", &lua::Binding::native<&clear>).function("positions", &lua::Binding::native<&positions>).function("velocities", &lua::Binding::native<&velocities>).function("draw", &lua::Binding::native<&draw>).property("size", &size).property("radius", &radius).property("stepMilliseconds", &stepMilliseconds).install();
+    lua::ClassBuilder<ScriptedOwner<haylen::physics2d::Fluid2D>>(L).function("spawn", &lua::Binding::native<&spawn>).function("fill", &lua::Binding::native<&fill>).function("remove", &lua::Binding::native<&remove>).function("clear", &lua::Binding::native<&clear>).function("positions", &lua::Binding::native<&positions>).function("velocities", &lua::Binding::native<&velocities>).function("draw", &lua::Binding::native<&draw>).property("size", &lua::Binding::native<&size>).property("radius", &lua::Binding::native<&radius>).property("stepMilliseconds", &lua::Binding::native<&stepMilliseconds>).install();
 }
 
 } // namespace haylen::lua::physics2d

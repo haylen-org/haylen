@@ -121,7 +121,7 @@ int HrtfSetBinding::getResponseCount(lua_State* L) {
 }
 
 void HrtfSetBinding::install(lua_State* L) {
-    lua::ClassBuilder<const haylen::audio::HrtfSet>(L).property("sampleRate", &getSampleRate).property("length", &getLength).property("responseCount", &getResponseCount).meta("__eq", &equal).install();
+    lua::ClassBuilder<const haylen::audio::HrtfSet>(L).property("sampleRate", &lua::Binding::native<&getSampleRate>).property("length", &lua::Binding::native<&getLength>).property("responseCount", &lua::Binding::native<&getResponseCount>).meta("__eq", &lua::Binding::native<&equal>).install();
 }
 
 } // namespace haylen::lua::audio

@@ -268,12 +268,12 @@ int AiBinding::open(lua_State* L) {
 }
 
 void AiBinding::install(lua_State* L) {
-    lua::ClassBuilder<Scripted>(L).function("change", &lua::Binding::native<&machineChange>).function("update", &lua::Binding::native<&machineUpdate>).function("has", &lua::Binding::native<&machineHas>).function("on", &lua::Binding::native<&machineOn>).property("current", &machineCurrent).property("previous", &machinePrevious).property("elapsed", &machineElapsed).install();
+    lua::ClassBuilder<Scripted>(L).function("change", &lua::Binding::native<&machineChange>).function("update", &lua::Binding::native<&machineUpdate>).function("has", &lua::Binding::native<&machineHas>).function("on", &lua::Binding::native<&machineOn>).property("current", &lua::Binding::native<&machineCurrent>).property("previous", &lua::Binding::native<&machinePrevious>).property("elapsed", &lua::Binding::native<&machineElapsed>).install();
     BehaviorTreeBinding::install(L);
     UtilityBinding::install(L);
     InfluenceMapBinding::install(L);
     PerceptionBinding::install(L);
-    lua::Binding::preload(L, "haylen.ai", &open);
+    lua::Binding::preload(L, "haylen.ai", &lua::Binding::native<&open>);
 }
 
 } // namespace haylen::lua::ai

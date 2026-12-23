@@ -992,7 +992,7 @@ int GraphicsBinding::open(lua_State* L) {
         {"newImage", &lua::Binding::native<&ImageBinding::create>},
         {"newImageFromPixels", &lua::Binding::native<&ImageBinding::createFromPixels>},
         {"decodeImage", &lua::Binding::native<&ImageBinding::decode>},
-        {"maxImageSize", &ImageBinding::maxSize},
+        {"maxImageSize", &lua::Binding::native<&ImageBinding::maxSize>},
         {"decodeImageAsync", &lua::Binding::native<&ImageBinding::decodeAsync>},
         {"decodePlaceholder", &lua::Binding::native<&ImageBinding::decodePlaceholder>},
         {"readTargetAsync", &lua::Binding::native<&ImageBinding::readTarget>},
@@ -1000,20 +1000,20 @@ int GraphicsBinding::open(lua_State* L) {
         {"readTargetLightAsync", &lua::Binding::native<&ImageBinding::readTargetLight>},
         {"beginCapture", &lua::Binding::native<&beginCapture>},
         {"endCapture", &lua::Binding::native<&endCapture>},
-        {"capturing", &capturing},
-        {"whiteTexture", &whiteTexture},
-        {"apiName", &apiName},
-        {"maxTextureSize", &maxTextureSize},
+        {"capturing", &lua::Binding::native<&capturing>},
+        {"whiteTexture", &lua::Binding::native<&whiteTexture>},
+        {"apiName", &lua::Binding::native<&apiName>},
+        {"maxTextureSize", &lua::Binding::native<&maxTextureSize>},
         {"trim", &lua::Binding::native<&trim>},
-        {"capabilities", &capabilities},
+        {"capabilities", &lua::Binding::native<&capabilities>},
         {"formatSupport", &lua::Binding::native<&formatSupport>},
-        {"depthRange", &depthRange},
+        {"depthRange", &lua::Binding::native<&depthRange>},
         {"renderGraph", &lua::Binding::native<&renderGraph>},
         {"newFontFamily", &lua::Binding::native<&lua::text::FontBinding::newFontFamily>},
-        {"systemFonts", &lua::text::FontBinding::systemFonts},
+        {"systemFonts", &lua::Binding::native<&lua::text::FontBinding::systemFonts>},
         {"addFontFamily", &lua::Binding::native<&lua::text::FontBinding::addFontFamily>},
         {"fontFamily", &lua::Binding::native<&lua::text::FontBinding::fontFamily>},
-        {"fontFamilyNames", &lua::text::FontBinding::fontFamilyNames},
+        {"fontFamilyNames", &lua::Binding::native<&lua::text::FontBinding::fontFamilyNames>},
         {"newBitmapFont", &lua::Binding::native<&lua::text::FontBinding::newBitmapFont>},
         {"newGridFont", &lua::Binding::native<&lua::text::FontBinding::newGridFont>},
         {nullptr, nullptr},
@@ -1030,58 +1030,58 @@ void GraphicsBinding::install(lua_State* L) {
         .function("write", &lua::Binding::native<&writeBuffer>)
         .function("copy", &lua::Binding::native<&copyBuffer>)
         .function("readAsync", &lua::Binding::native<&readBufferAsync>)
-        .property("size", &bufferSize)
-        .property("usage", &bufferUsage)
-        .property("update", &bufferUpdate)
-        .property("label", &bufferLabel)
-        .meta("__eq", &lua::Userdata::equal<haylen::graphics::Buffer>)
+        .property("size", &lua::Binding::native<&bufferSize>)
+        .property("usage", &lua::Binding::native<&bufferUsage>)
+        .property("update", &lua::Binding::native<&bufferUpdate>)
+        .property("label", &lua::Binding::native<&bufferLabel>)
+        .meta("__eq", &lua::Binding::native<&lua::Userdata::equal<haylen::graphics::Buffer>>)
         .install();
     lua::ClassBuilder<haylen::graphics::Texture>(L)
         .function("update", &lua::Binding::native<&updateTexture>)
         .function("view", &lua::Binding::native<&viewTexture>)
-        .property("width", &textureWidth)
-        .property("height", &textureHeight)
-        .property("filter", &textureFilter)
-        .property("minFilter", &textureMinFilter)
-        .property("mipFilter", &textureMipFilter)
-        .property("wrapU", &textureWrapU)
-        .property("wrapV", &textureWrapV)
-        .property("wrapW", &textureWrapW)
-        .property("anisotropy", &textureAnisotropy)
-        .property("lodBias", &textureLodBias)
-        .property("minLod", &textureMinLod)
-        .property("maxLod", &textureMaxLod)
-        .property("borderColor", &textureBorderColor)
-        .property("colorSpace", &textureColorSpace)
-        .property("mipmaps", &textureMipmaps)
-        .property("format", &textureFormat)
-        .property("kind", &textureKind)
-        .property("layers", &textureLayers)
-        .property("depth", &textureDepth)
-        .property("mipLevels", &textureMipLevels)
-        .property("storage", &textureStorage)
-        .meta("__eq", &lua::Userdata::equal<haylen::graphics::Texture>)
+        .property("width", &lua::Binding::native<&textureWidth>)
+        .property("height", &lua::Binding::native<&textureHeight>)
+        .property("filter", &lua::Binding::native<&textureFilter>)
+        .property("minFilter", &lua::Binding::native<&textureMinFilter>)
+        .property("mipFilter", &lua::Binding::native<&textureMipFilter>)
+        .property("wrapU", &lua::Binding::native<&textureWrapU>)
+        .property("wrapV", &lua::Binding::native<&textureWrapV>)
+        .property("wrapW", &lua::Binding::native<&textureWrapW>)
+        .property("anisotropy", &lua::Binding::native<&textureAnisotropy>)
+        .property("lodBias", &lua::Binding::native<&textureLodBias>)
+        .property("minLod", &lua::Binding::native<&textureMinLod>)
+        .property("maxLod", &lua::Binding::native<&textureMaxLod>)
+        .property("borderColor", &lua::Binding::native<&textureBorderColor>)
+        .property("colorSpace", &lua::Binding::native<&textureColorSpace>)
+        .property("mipmaps", &lua::Binding::native<&textureMipmaps>)
+        .property("format", &lua::Binding::native<&textureFormat>)
+        .property("kind", &lua::Binding::native<&textureKind>)
+        .property("layers", &lua::Binding::native<&textureLayers>)
+        .property("depth", &lua::Binding::native<&textureDepth>)
+        .property("mipLevels", &lua::Binding::native<&textureMipLevels>)
+        .property("storage", &lua::Binding::native<&textureStorage>)
+        .meta("__eq", &lua::Binding::native<&lua::Userdata::equal<haylen::graphics::Texture>>)
         .install();
     // clang-format on
     // clang-format off
     lua::ClassBuilder<haylen::graphics::RenderTarget>(L)
-        .property("width", &targetWidth)
-        .property("height", &targetHeight)
-        .property("texture", &targetTexture)
-        .property("textures", &targetTextures)
-        .property("depthTexture", &targetDepthTexture)
-        .property("colors", &targetColors)
-        .property("depthFormat", &targetDepthFormat)
-        .property("samples", &targetSamples)
-        .property("memoryless", &targetMemoryless)
-        .meta("__eq", &lua::Userdata::equal<haylen::graphics::RenderTarget>)
+        .property("width", &lua::Binding::native<&targetWidth>)
+        .property("height", &lua::Binding::native<&targetHeight>)
+        .property("texture", &lua::Binding::native<&targetTexture>)
+        .property("textures", &lua::Binding::native<&targetTextures>)
+        .property("depthTexture", &lua::Binding::native<&targetDepthTexture>)
+        .property("colors", &lua::Binding::native<&targetColors>)
+        .property("depthFormat", &lua::Binding::native<&targetDepthFormat>)
+        .property("samples", &lua::Binding::native<&targetSamples>)
+        .property("memoryless", &lua::Binding::native<&targetMemoryless>)
+        .meta("__eq", &lua::Binding::native<&lua::Userdata::equal<haylen::graphics::RenderTarget>>)
         .install();
     // clang-format on
-    lua::ClassBuilder<haylen::graphics::Shader>(L).property("name", &shaderName).property("uniforms", &shaderUniforms).property("textures", &shaderTextures).property("storageBuffers", &shaderStorageBuffers).property("readUniforms", &shaderReadUniforms).property("properties", &shaderProperties).meta("__eq", &lua::Userdata::equal<haylen::graphics::Shader>).install();
-    lua::ClassBuilder<haylen::graphics::VectorImage>(L).property("width", &vectorWidth).property("height", &vectorHeight).function("rasterizeAsync", &lua::Binding::native<&rasterizeVector>).function("rasterizeImageAsync", &lua::Binding::native<&rasterizeVectorImage>).meta("__eq", &lua::Userdata::equal<haylen::graphics::VectorImage>).install();
+    lua::ClassBuilder<haylen::graphics::Shader>(L).property("name", &lua::Binding::native<&shaderName>).property("uniforms", &lua::Binding::native<&shaderUniforms>).property("textures", &lua::Binding::native<&shaderTextures>).property("storageBuffers", &lua::Binding::native<&shaderStorageBuffers>).property("readUniforms", &lua::Binding::native<&shaderReadUniforms>).property("properties", &lua::Binding::native<&shaderProperties>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<haylen::graphics::Shader>>).install();
+    lua::ClassBuilder<haylen::graphics::VectorImage>(L).property("width", &lua::Binding::native<&vectorWidth>).property("height", &lua::Binding::native<&vectorHeight>).function("rasterizeAsync", &lua::Binding::native<&rasterizeVector>).function("rasterizeImageAsync", &lua::Binding::native<&rasterizeVectorImage>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<haylen::graphics::VectorImage>>).install();
     ComputeProgramBinding::install(L);
     lua::text::FontBinding::install(L);
-    lua::Binding::preload(L, "haylen.graphics", &open);
+    lua::Binding::preload(L, "haylen.graphics", &lua::Binding::native<&open>);
 }
 
 } // namespace haylen::lua::graphics

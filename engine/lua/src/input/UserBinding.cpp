@@ -130,14 +130,14 @@ int UserBinding::remove(lua_State* L) {
 }
 
 void UserBinding::install(lua_State* L) {
-    lua::ClassBuilder<Handle>(L).property("id", &id).property("actions", &lua::Binding::native<&actions>).property("devices", &lua::Binding::native<&devices>, &lua::Binding::native<&pair>).property("lost", &lua::Binding::native<&lost>).function("remove", &remove).install();
+    lua::ClassBuilder<Handle>(L).property("id", &lua::Binding::native<&id>).property("actions", &lua::Binding::native<&actions>).property("devices", &lua::Binding::native<&devices>, &lua::Binding::native<&pair>).property("lost", &lua::Binding::native<&lost>).function("remove", &lua::Binding::native<&remove>).install();
 }
 
 void UserBinding::addFunctions(lua_State* L) {
     const luaL_Reg functions[] = {
         {"addUser", &lua::Binding::native<&addUser>},
-        {"users", &users},
-        {"gamepadUser", &gamepadUser},
+        {"users", &lua::Binding::native<&users>},
+        {"gamepadUser", &lua::Binding::native<&gamepadUser>},
         {nullptr, nullptr},
     };
     luaL_setfuncs(L, functions, 0);

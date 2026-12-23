@@ -419,10 +419,10 @@ int Procedural2DBinding::open(lua_State* L) {
 }
 
 void Procedural2DBinding::install(lua_State* L) {
-    lua::ClassBuilder<haylen::procedural2d::Region>(L).function("contains", &lua::Binding::native<&regionContains>).function("randomPoint", &lua::Binding::native<&regionRandomPoint>).property("area", &regionArea).property("bounds", &regionBounds).property("kind", &regionKind).install();
-    lua::ClassBuilder<haylen::math::Delaunay2D>(L).function("circumcenter", &lua::Binding::native<&delaunayCircumcenter>).function("findNearest", &lua::Binding::native<&delaunayFindNearest>).property("points", &delaunayPoints).property("triangles", &delaunayTriangles).property("halfedges", &delaunayHalfedges).property("hull", &delaunayHull).property("neighbors", &delaunayNeighbors).property("triangleCount", &delaunayTriangleCount).install();
+    lua::ClassBuilder<haylen::procedural2d::Region>(L).function("contains", &lua::Binding::native<&regionContains>).function("randomPoint", &lua::Binding::native<&regionRandomPoint>).property("area", &lua::Binding::native<&regionArea>).property("bounds", &lua::Binding::native<&regionBounds>).property("kind", &lua::Binding::native<&regionKind>).install();
+    lua::ClassBuilder<haylen::math::Delaunay2D>(L).function("circumcenter", &lua::Binding::native<&delaunayCircumcenter>).function("findNearest", &lua::Binding::native<&delaunayFindNearest>).property("points", &lua::Binding::native<&delaunayPoints>).property("triangles", &lua::Binding::native<&delaunayTriangles>).property("halfedges", &lua::Binding::native<&delaunayHalfedges>).property("hull", &lua::Binding::native<&delaunayHull>).property("neighbors", &lua::Binding::native<&delaunayNeighbors>).property("triangleCount", &lua::Binding::native<&delaunayTriangleCount>).install();
     MapGeneratorsBinding::install(L);
-    lua::Binding::preload(L, "haylen.procedural2d", &open);
+    lua::Binding::preload(L, "haylen.procedural2d", &lua::Binding::native<&open>);
 }
 
 } // namespace haylen::lua::procedural2d

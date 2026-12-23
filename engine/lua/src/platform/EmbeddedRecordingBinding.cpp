@@ -44,7 +44,7 @@ int EmbeddedRecordingBinding::duration(lua_State* L) {
 }
 
 void EmbeddedRecordingBinding::install(lua_State* L) {
-    lua::ClassBuilder<EmbeddedRecording>(L).property("width", &width).property("height", &height).property("frames", &frames).property("duration", &duration).function("bytes", &lua::Binding::native<&bytes>).install();
+    lua::ClassBuilder<EmbeddedRecording>(L).property("width", &lua::Binding::native<&width>).property("height", &lua::Binding::native<&height>).property("frames", &lua::Binding::native<&frames>).property("duration", &lua::Binding::native<&duration>).function("bytes", &lua::Binding::native<&bytes>).install();
 }
 
 } // namespace haylen::lua::platform

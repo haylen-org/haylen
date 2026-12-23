@@ -44,8 +44,8 @@ int NodesBinding::open(lua_State* L) {
 
 void NodesBinding::install(lua_State* L) {
     WorldBinding::install(L);
-    lua::ClassBuilder<haylen::nodes::Prefab>(L).property("description", &lua::Binding::native<&prefabDescription>).property("dimension", &lua::Binding::native<&prefabDimension>).meta("__eq", &lua::Userdata::equal<haylen::nodes::Prefab>).install();
-    lua::Binding::preload(L, "haylen.nodes", &open);
+    lua::ClassBuilder<haylen::nodes::Prefab>(L).property("description", &lua::Binding::native<&prefabDescription>).property("dimension", &lua::Binding::native<&prefabDimension>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<haylen::nodes::Prefab>>).install();
+    lua::Binding::preload(L, "haylen.nodes", &lua::Binding::native<&open>);
 }
 
 } // namespace haylen::lua::nodes

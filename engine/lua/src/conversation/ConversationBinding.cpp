@@ -246,7 +246,7 @@ int ConversationBinding::addFunction(lua_State* L) {
     HaylenOwner owner = 0;
     haylen::core::Connection connection = lua::ContractValues::makeOwner(L, lua::Owners::pushOwner(L, fields), owner);
     auto function = std::make_unique<ScriptedFunctionProvider>();
-    function->bindTable(makeAdapter(L, 2, "call", &callFunction));
+    function->bindTable(makeAdapter(L, 2, "call", &lua::Binding::native<&callFunction>));
     const haylen::conversation::FunctionClient object(function->getProvidedObject());
 
     lua::ContractValues::Storage storage;
@@ -271,7 +271,7 @@ int ConversationBinding::addStepType(lua_State* L) {
     HaylenOwner owner = 0;
     haylen::core::Connection connection = lua::ContractValues::makeOwner(L, lua::Owners::pushOwner(L, fields), owner);
     auto type = std::make_unique<ScriptedStepTypeProvider>();
-    type->bindTable(makeAdapter(L, 2, "run", &runStep));
+    type->bindTable(makeAdapter(L, 2, "run", &lua::Binding::native<&runStep>));
     const haylen::conversation::StepTypeClient object(type->getProvidedObject());
 
     lua::ContractValues::Storage storage;
@@ -336,7 +336,7 @@ int ConversationBinding::open(lua_State* L) {
 void ConversationBinding::install(lua_State* L) {
     lua::ClassBuilder<haylen::conversation::Conversation>(L).function("start", &lua::Binding::native<&start>).function("restore", &lua::Binding::native<&restore>).property("texts", &lua::Binding::native<&texts>).property("nodes", &lua::Binding::native<&nodes>).install();
     lua::ClassBuilder<haylen::conversation::ConversationState>(L).property("line", &lua::Binding::native<&line>).property("choices", &lua::Binding::native<&choices>).property("finished", &lua::Binding::native<&finished>).property("variables", &lua::Binding::native<&variables>).property("node", &lua::Binding::native<&node>).function("advance", &lua::Binding::native<&advance>).function("choose", &lua::Binding::native<&choose>).function("setVariable", &lua::Binding::native<&setVariable>).function("visits", &lua::Binding::native<&visits>).function("save", &lua::Binding::native<&save>).function("on", &lua::Binding::native<&on>).install();
-    lua::Binding::preload(L, "haylen.conversation", &open);
+    lua::Binding::preload(L, "haylen.conversation", &lua::Binding::native<&open>);
 }
 
 } // namespace haylen::lua::conversation

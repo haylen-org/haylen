@@ -98,7 +98,7 @@ int PluginsBinding::open(lua_State* L) {
 }
 
 void PluginsBinding::install(lua_State* L) {
-    Binding::preload(L, "haylen.plugins", &open);
+    Binding::preload(L, "haylen.plugins", &lua::Binding::native<&open>);
 }
 
 } // namespace haylen::lua::core

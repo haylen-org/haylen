@@ -223,7 +223,7 @@ int AccessibilityBinding::outputMirrorEnabled(lua_State* L) {
 
 int AccessibilityBinding::open(lua_State* L) {
     const luaL_Reg functions[] = {
-        {"settings", &settings}, {"scaleText", &lua::Binding::native<&scaleText>}, {"announce", &lua::Binding::native<&announce>}, {"elements", &elements}, {"focused", &focused}, {"perform", &lua::Binding::native<&perform>}, {"setTreeEnabled", &lua::Binding::native<&setTreeEnabled>}, {"treeEnabled", &treeEnabled}, {"setOutputMirrorEnabled", &lua::Binding::native<&setOutputMirrorEnabled>}, {"outputMirrorEnabled", &outputMirrorEnabled}, {nullptr, nullptr},
+        {"settings", &lua::Binding::native<&settings>}, {"scaleText", &lua::Binding::native<&scaleText>}, {"announce", &lua::Binding::native<&announce>}, {"elements", &lua::Binding::native<&elements>}, {"focused", &lua::Binding::native<&focused>}, {"perform", &lua::Binding::native<&perform>}, {"setTreeEnabled", &lua::Binding::native<&setTreeEnabled>}, {"treeEnabled", &lua::Binding::native<&treeEnabled>}, {"setOutputMirrorEnabled", &lua::Binding::native<&setOutputMirrorEnabled>}, {"outputMirrorEnabled", &lua::Binding::native<&outputMirrorEnabled>}, {nullptr, nullptr},
     };
     lua::Binding::newModule(L, functions);
     return 1;
@@ -231,7 +231,7 @@ int AccessibilityBinding::open(lua_State* L) {
 
 void AccessibilityBinding::install(lua_State* L) {
     lua::core::EventsBinding::addPayload<haylen::platform::Accessibility::AccessibilitySettingsChanged>(&pushSettingsChanged);
-    lua::Binding::preload(L, "haylen.accessibility", &open);
+    lua::Binding::preload(L, "haylen.accessibility", &lua::Binding::native<&open>);
 }
 
 } // namespace haylen::lua::platform

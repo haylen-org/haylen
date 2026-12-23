@@ -234,10 +234,10 @@ int TimerBinding::open(lua_State* L) {
 }
 
 void TimerBinding::install(lua_State* L) {
-    lua::ClassBuilder<Timer>(L).function("cancel", &lua::Binding::native<&cancel>).property("paused", &isPaused, &lua::Binding::native<&setPaused>).property("active", &isActive).install();
+    lua::ClassBuilder<Timer>(L).function("cancel", &lua::Binding::native<&cancel>).property("paused", &lua::Binding::native<&isPaused>, &lua::Binding::native<&setPaused>).property("active", &lua::Binding::native<&isActive>).install();
     lua::ClassBuilder<haylen::core::TimerScheduler>(L).function("after", &lua::Binding::native<&schedulerAfter>).function("every", &lua::Binding::native<&schedulerEvery>).function("advance", &lua::Binding::native<&advance>).property("size", &lua::Binding::native<&getSize>).install();
     lua::SnapshotSubjects::add<haylen::core::TimerScheduler>(L);
-    lua::Binding::preload(L, "haylen.timer", &open);
+    lua::Binding::preload(L, "haylen.timer", &lua::Binding::native<&open>);
 }
 
 } // namespace haylen::lua::core

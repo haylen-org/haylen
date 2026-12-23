@@ -197,8 +197,8 @@ int AssemblyBinding::ragdollMass(lua_State* L) {
 }
 
 void AssemblyBinding::install(lua_State* L) {
-    lua::ClassBuilder<ScriptedHandle<haylen::physics2d::Rope2D>>(L).function("bodies", &lua::Binding::native<&ropeBodies>).function("joints", &lua::Binding::native<&ropeJoints>).function("segments", &lua::Binding::native<&ropeSegments>).function("points", &lua::Binding::native<&ropePoints>).function("destroy", &lua::Binding::native<&ropeDestroy>).property("valid", &ropeValid).property("segmentLength", &ropeSegmentLength).install();
-    lua::ClassBuilder<ScriptedHandle<haylen::physics2d::Ragdoll2D>>(L).function("body", &lua::Binding::native<&ragdollBody>).function("bodies", &lua::Binding::native<&ragdollBodies>).function("joints", &lua::Binding::native<&ragdollJoints>).function("destroy", &lua::Binding::native<&ragdollDestroy>).property("valid", &ragdollValid).property("mass", &lua::Binding::native<&ragdollMass>).install();
+    lua::ClassBuilder<ScriptedHandle<haylen::physics2d::Rope2D>>(L).function("bodies", &lua::Binding::native<&ropeBodies>).function("joints", &lua::Binding::native<&ropeJoints>).function("segments", &lua::Binding::native<&ropeSegments>).function("points", &lua::Binding::native<&ropePoints>).function("destroy", &lua::Binding::native<&ropeDestroy>).property("valid", &lua::Binding::native<&ropeValid>).property("segmentLength", &lua::Binding::native<&ropeSegmentLength>).install();
+    lua::ClassBuilder<ScriptedHandle<haylen::physics2d::Ragdoll2D>>(L).function("body", &lua::Binding::native<&ragdollBody>).function("bodies", &lua::Binding::native<&ragdollBodies>).function("joints", &lua::Binding::native<&ragdollJoints>).function("destroy", &lua::Binding::native<&ragdollDestroy>).property("valid", &lua::Binding::native<&ragdollValid>).property("mass", &lua::Binding::native<&ragdollMass>).install();
 }
 
 } // namespace haylen::lua::physics2d

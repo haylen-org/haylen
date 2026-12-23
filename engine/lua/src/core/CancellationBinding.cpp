@@ -2,6 +2,7 @@
 
 #include <memory>
 
+#include "haylen/lua/Binding.hpp"
 #include "haylen/lua/Cancellation.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Stack.hpp"
@@ -26,7 +27,7 @@ int CancellationBinding::isCancelled(lua_State* L) {
 }
 
 void CancellationBinding::install(lua_State* L) {
-    lua::ClassBuilder<lua::Cancellation>(L).function("cancel", &lua::Binding::native<&cancel>).property("cancelled", &isCancelled).install();
+    lua::ClassBuilder<lua::Cancellation>(L).function("cancel", &lua::Binding::native<&cancel>).property("cancelled", &lua::Binding::native<&isCancelled>).install();
 }
 
 } // namespace haylen::lua::core

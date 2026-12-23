@@ -1,5 +1,10 @@
 #include "development/Evaluation.hpp"
 
+#include <format>
+#include <stdexcept>
+
+#include "haylen/lua/Binding.hpp"
+
 namespace haylen::lua::development {
 
 Evaluation::Running Evaluation::running;
@@ -80,7 +85,7 @@ void Evaluation::onCount(lua_State* L, lua_Debug*) {
     }
 
     if (std::chrono::steady_clock::now() > running.deadline) {
-        luaL_error(L, "The evaluation ran longer than %d ms, so it stopped.", static_cast<int>(running.allowed.count()));
+        Binding::guarded(L, []() -> int { throw std::runtime_error(std::format("The evaluation ran longer than {} ms, so it stopped.", running.allowed.count())); });
     }
 }
 

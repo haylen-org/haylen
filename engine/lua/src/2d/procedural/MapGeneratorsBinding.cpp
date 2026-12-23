@@ -447,8 +447,8 @@ int MapGeneratorsBinding::autotileWang(lua_State* L) {
 }
 
 void MapGeneratorsBinding::install(lua_State* L) {
-    lua::ClassBuilder<haylen::procedural2d::Maze>(L).function("openings", &lua::Binding::native<&mazeOpenings>).function("open", &lua::Binding::native<&mazeOpen>).function("toGrid", &lua::Binding::native<&mazeToGrid>).property("width", &mazeWidth).property("height", &mazeHeight).property("passageCount", &mazePassageCount).install();
-    lua::ClassBuilder<haylen::procedural2d::WaveFunctionCollapse::Rules>(L).function("allowed", &lua::Binding::native<&rulesAllowed>).function("weight", &lua::Binding::native<&rulesWeight>).function("valid", &lua::Binding::native<&rulesValid>).property("tileCount", &rulesTileCount).install();
+    lua::ClassBuilder<haylen::procedural2d::Maze>(L).function("openings", &lua::Binding::native<&mazeOpenings>).function("open", &lua::Binding::native<&mazeOpen>).function("toGrid", &lua::Binding::native<&mazeToGrid>).property("width", &lua::Binding::native<&mazeWidth>).property("height", &lua::Binding::native<&mazeHeight>).property("passageCount", &lua::Binding::native<&mazePassageCount>).install();
+    lua::ClassBuilder<haylen::procedural2d::WaveFunctionCollapse::Rules>(L).function("allowed", &lua::Binding::native<&rulesAllowed>).function("weight", &lua::Binding::native<&rulesWeight>).function("valid", &lua::Binding::native<&rulesValid>).property("tileCount", &lua::Binding::native<&rulesTileCount>).install();
 }
 
 void MapGeneratorsBinding::addFunctions(lua_State* L) {

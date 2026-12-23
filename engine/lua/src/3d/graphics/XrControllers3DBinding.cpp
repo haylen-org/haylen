@@ -201,7 +201,7 @@ void XrControllers3DBinding::install(lua_State* L) {
         .property("models", &lua::Binding::native<&models>, &lua::Binding::native<&setModels>)
         .property("beams", &lua::Binding::native<&beams>, &lua::Binding::native<&setBeams>)
         .property("rayLength", &lua::Binding::native<&rayLength>, &lua::Binding::native<&setRayLength>)
-        .meta("__eq", &lua::Userdata::equal<XrControllers3D>)
+        .meta("__eq", &lua::Binding::native<&lua::Userdata::equal<XrControllers3D>>)
         .install();
     // clang-format on
 }

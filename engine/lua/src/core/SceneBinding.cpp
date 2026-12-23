@@ -452,7 +452,7 @@ int SceneBinding::addEffect(lua_State* L) {
 
 int SceneBinding::open(lua_State* L) {
     const luaL_Reg functions[] = {
-        {"push", &lua::Binding::native<&push>}, {"replace", &lua::Binding::native<&replace>}, {"pop", &lua::Binding::native<&pop>}, {"popTo", &lua::Binding::native<&popTo>}, {"popToRoot", &lua::Binding::native<&popToRoot>}, {"preloadAsync", &lua::Binding::native<&preloadAsync>}, {"clear", &lua::Binding::native<&clear>}, {"size", &size}, {"top", &top}, {"at", &lua::Binding::native<&at>}, {"list", &list}, {"transitioning", &transitioning}, {"loadingViewOpacity", &loadingViewOpacity}, {"state", &lua::Binding::native<&state>}, {"loadProgress", &lua::Binding::native<&sceneLoadProgress>}, {"world", &lua::Binding::native<&world>}, {"addEffect", &lua::Binding::native<&addEffect>}, {nullptr, nullptr},
+        {"push", &lua::Binding::native<&push>}, {"replace", &lua::Binding::native<&replace>}, {"pop", &lua::Binding::native<&pop>}, {"popTo", &lua::Binding::native<&popTo>}, {"popToRoot", &lua::Binding::native<&popToRoot>}, {"preloadAsync", &lua::Binding::native<&preloadAsync>}, {"clear", &lua::Binding::native<&clear>}, {"size", &lua::Binding::native<&size>}, {"top", &lua::Binding::native<&top>}, {"at", &lua::Binding::native<&at>}, {"list", &lua::Binding::native<&list>}, {"transitioning", &lua::Binding::native<&transitioning>}, {"loadingViewOpacity", &lua::Binding::native<&loadingViewOpacity>}, {"state", &lua::Binding::native<&state>}, {"loadProgress", &lua::Binding::native<&sceneLoadProgress>}, {"world", &lua::Binding::native<&world>}, {"addEffect", &lua::Binding::native<&addEffect>}, {nullptr, nullptr},
     };
     lua::Binding::newModule(L, functions);
     return 1;
@@ -462,7 +462,7 @@ void SceneBinding::install(lua_State* L) {
     lua::VariantConverter::addObject<haylen::core::Scene>(&pushScene);
     EventsBinding::addPayload<haylen::core::SceneManager::SceneLoadFailed>(&pushLoadFailure);
     lua::ClassBuilder<haylen::core::SceneLoad>(L).function("progress", &lua::Binding::native<&loadProgress>).function("preloadAsync", &lua::Binding::native<&loadPreload>).property("parameters", &lua::Binding::native<&loadParameters>).install();
-    lua::Binding::preload(L, "haylen.scene", &open);
+    lua::Binding::preload(L, "haylen.scene", &lua::Binding::native<&open>);
 }
 
 } // namespace haylen::lua::core

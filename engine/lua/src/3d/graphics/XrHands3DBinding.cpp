@@ -77,7 +77,7 @@ void XrHands3DBinding::install(lua_State* L) {
         .function("update", &lua::Binding::native<&update>)
         .property("joints", &lua::Binding::native<&joints>, &lua::Binding::native<&setJoints>)
         .property("bones", &lua::Binding::native<&bones>, &lua::Binding::native<&setBones>)
-        .meta("__eq", &lua::Userdata::equal<XrHands3D>)
+        .meta("__eq", &lua::Binding::native<&lua::Userdata::equal<XrHands3D>>)
         .install();
     // clang-format on
 }

@@ -561,7 +561,7 @@ void Graphics3DBinding::install(lua_State* L) {
     Mesh3DBinding::install(L);
     Model3DBinding::install(L);
     RenderWorld3DBinding::install(L);
-    lua::Binding::preload(L, "haylen.graphics3d", &open);
+    lua::Binding::preload(L, "haylen.graphics3d", &lua::Binding::native<&open>);
 }
 
 } // namespace haylen::lua::graphics3d

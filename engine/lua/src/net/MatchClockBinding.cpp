@@ -110,7 +110,7 @@ void MatchClockBinding::addFunctions(lua_State* L) {
 }
 
 void MatchClockBinding::install(lua_State* L) {
-    lua::ClassBuilder<haylen::net::MatchClock>(L).function("advance", &lua::Binding::native<&advance>).function("addSample", &lua::Binding::native<&addSample>).property("time", &getTime).property("step", &getStep).property("alpha", &getAlpha).property("preciseStep", &getPreciseStep).property("speed", &getSpeed).property("synced", &isSynced).property("roundTrip", &getRoundTrip).property("jitter", &getJitter).property("inputDelay", &getInputDelay).property("inputStep", &getInputStep).property("resyncs", &getResyncCount).property("stepRate", &getStepRate).install();
+    lua::ClassBuilder<haylen::net::MatchClock>(L).function("advance", &lua::Binding::native<&advance>).function("addSample", &lua::Binding::native<&addSample>).property("time", &lua::Binding::native<&getTime>).property("step", &lua::Binding::native<&getStep>).property("alpha", &lua::Binding::native<&getAlpha>).property("preciseStep", &lua::Binding::native<&getPreciseStep>).property("speed", &lua::Binding::native<&getSpeed>).property("synced", &lua::Binding::native<&isSynced>).property("roundTrip", &lua::Binding::native<&getRoundTrip>).property("jitter", &lua::Binding::native<&getJitter>).property("inputDelay", &lua::Binding::native<&getInputDelay>).property("inputStep", &lua::Binding::native<&getInputStep>).property("resyncs", &lua::Binding::native<&getResyncCount>).property("stepRate", &lua::Binding::native<&getStepRate>).install();
 }
 
 } // namespace haylen::lua::net

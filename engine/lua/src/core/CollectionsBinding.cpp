@@ -348,11 +348,11 @@ int CollectionsBinding::open(lua_State* L) {
 }
 
 void CollectionsBinding::install(lua_State* L) {
-    lua::ClassBuilder<Pool>(L).function("acquire", &lua::Binding::native<&poolAcquire>).function("release", &lua::Binding::native<&poolRelease>).function("releaseAll", &lua::Binding::native<&poolReleaseAll>).function("each", &lua::Binding::native<&poolEach>).function("prewarm", &lua::Binding::native<&poolPrewarm>).property("active", &poolActive).property("idle", &poolIdle).property("capacity", &poolCapacity).install();
-    lua::ClassBuilder<ValueBuffer>(L).function("push", &lua::Binding::native<&bufferPush>).function("pop", &lua::Binding::native<&bufferPop>).function("front", &lua::Binding::native<&bufferFront>).function("back", &lua::Binding::native<&bufferBack>).function("get", &lua::Binding::native<&bufferGet>).function("values", &lua::Binding::native<&bufferValues>).function("clear", &lua::Binding::native<&bufferClear>).property("size", &bufferSize).property("capacity", &bufferCapacity).property("full", &bufferFull).install();
+    lua::ClassBuilder<Pool>(L).function("acquire", &lua::Binding::native<&poolAcquire>).function("release", &lua::Binding::native<&poolRelease>).function("releaseAll", &lua::Binding::native<&poolReleaseAll>).function("each", &lua::Binding::native<&poolEach>).function("prewarm", &lua::Binding::native<&poolPrewarm>).property("active", &lua::Binding::native<&poolActive>).property("idle", &lua::Binding::native<&poolIdle>).property("capacity", &lua::Binding::native<&poolCapacity>).install();
+    lua::ClassBuilder<ValueBuffer>(L).function("push", &lua::Binding::native<&bufferPush>).function("pop", &lua::Binding::native<&bufferPop>).function("front", &lua::Binding::native<&bufferFront>).function("back", &lua::Binding::native<&bufferBack>).function("get", &lua::Binding::native<&bufferGet>).function("values", &lua::Binding::native<&bufferValues>).function("clear", &lua::Binding::native<&bufferClear>).property("size", &lua::Binding::native<&bufferSize>).property("capacity", &lua::Binding::native<&bufferCapacity>).property("full", &lua::Binding::native<&bufferFull>).install();
     FloatBufferBinding::install(L);
     BytesBinding::install(L);
-    lua::Binding::preload(L, "haylen.collections", &open);
+    lua::Binding::preload(L, "haylen.collections", &lua::Binding::native<&open>);
 }
 
 } // namespace haylen::lua::core

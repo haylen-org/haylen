@@ -704,7 +704,7 @@ void Gizmo3DBinding::install(lua_State* L) {
         .function("addPointHandle", &lua::Binding::native<&addPointHandle>)
         .function("addHandle", &lua::Binding::native<&addHandle>)
         .function("removeHandle", &lua::Binding::native<&removeHandle>)
-        .meta("__eq", &lua::Userdata::equal<Gizmo3D>)
+        .meta("__eq", &lua::Binding::native<&lua::Userdata::equal<Gizmo3D>>)
         .install();
     // clang-format on
 }

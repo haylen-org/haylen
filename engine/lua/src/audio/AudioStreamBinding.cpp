@@ -127,7 +127,7 @@ int AudioStreamBinding::getUnderruns(lua_State* L) {
 }
 
 void AudioStreamBinding::install(lua_State* L) {
-    lua::ClassBuilder<haylen::platform::AudioStream>(L).function("play", &lua::Binding::native<&play>).function("push", &lua::Binding::native<&push>).function("read", &lua::Binding::native<&read>).property("sampleRate", &getSampleRate).property("channels", &getChannels).property("capacity", &getCapacity).property("buffered", &getBuffered).property("underruns", &getUnderruns).meta("__eq", &lua::Userdata::equal<haylen::platform::AudioStream>).install();
+    lua::ClassBuilder<haylen::platform::AudioStream>(L).function("play", &lua::Binding::native<&play>).function("push", &lua::Binding::native<&push>).function("read", &lua::Binding::native<&read>).property("sampleRate", &lua::Binding::native<&getSampleRate>).property("channels", &lua::Binding::native<&getChannels>).property("capacity", &lua::Binding::native<&getCapacity>).property("buffered", &lua::Binding::native<&getBuffered>).property("underruns", &lua::Binding::native<&getUnderruns>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<haylen::platform::AudioStream>>).install();
 }
 
 } // namespace haylen::lua::audio

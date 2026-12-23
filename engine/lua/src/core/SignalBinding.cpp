@@ -264,7 +264,7 @@ int SignalBinding::list(lua_State* L) {
 int SignalBinding::open(lua_State* L) {
     const luaL_Reg functions[] = {
         {"newSignal", &lua::Binding::native<&create>},
-        {"list", &list},
+        {"list", &lua::Binding::native<&list>},
         {nullptr, nullptr},
     };
     lua::Binding::newModule(L, functions);
@@ -292,10 +292,10 @@ int SignalBinding::connectionSetBlocked(lua_State* L) {
 }
 
 void SignalBinding::install(lua_State* L) {
-    lua::ClassBuilder<haylen::core::Connection>(L).function("disconnect", &lua::Binding::native<&connectionDisconnect>).property("connected", &connectionConnected).property("blocked", &connectionBlocked, &lua::Binding::native<&connectionSetBlocked>).install();
+    lua::ClassBuilder<haylen::core::Connection>(L).function("disconnect", &lua::Binding::native<&connectionDisconnect>).property("connected", &lua::Binding::native<&connectionConnected>).property("blocked", &lua::Binding::native<&connectionBlocked>, &lua::Binding::native<&connectionSetBlocked>).install();
     lua::ClassBuilder<lua::ObjectEvents>(L).install();
-    lua::ClassBuilder<ScriptedSignal>(L).function("connect", &lua::Binding::native<&connectFunction>).function("emit", &lua::Binding::native<&emit>).function("clear", &clear).property("size", &size).property("emissionCount", &emissionCount).property("name", &name).property("blocked", &blocked, &setBlocked).install();
-    lua::Binding::preload(L, "haylen.signal", &open);
+    lua::ClassBuilder<ScriptedSignal>(L).function("connect", &lua::Binding::native<&connectFunction>).function("emit", &lua::Binding::native<&emit>).function("clear", &lua::Binding::native<&clear>).property("size", &lua::Binding::native<&size>).property("emissionCount", &lua::Binding::native<&emissionCount>).property("name", &lua::Binding::native<&name>).property("blocked", &lua::Binding::native<&blocked>, &lua::Binding::native<&setBlocked>).install();
+    lua::Binding::preload(L, "haylen.signal", &lua::Binding::native<&open>);
 }
 
 } // namespace haylen::lua::core

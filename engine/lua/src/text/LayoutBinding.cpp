@@ -80,13 +80,13 @@ int LayoutBinding::waitingForFonts(lua_State* L) {
 void LayoutBinding::install(lua_State* L) {
     // clang-format off
     lua::ClassBuilder<const haylen::text::Layout>(L)
-        .property("size", &size)
-        .property("width", &width)
-        .property("height", &height)
-        .property("lineCount", &lineCount)
-        .property("minimumWidth", &minimumWidth)
-        .property("characterCount", &characterCount)
-        .property("waitingForFonts", &waitingForFonts)
+        .property("size", &lua::Binding::native<&size>)
+        .property("width", &lua::Binding::native<&width>)
+        .property("height", &lua::Binding::native<&height>)
+        .property("lineCount", &lua::Binding::native<&lineCount>)
+        .property("minimumWidth", &lua::Binding::native<&minimumWidth>)
+        .property("characterCount", &lua::Binding::native<&characterCount>)
+        .property("waitingForFonts", &lua::Binding::native<&waitingForFonts>)
         .install();
     // clang-format on
 }

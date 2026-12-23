@@ -15,7 +15,7 @@ void ModuleLoader::install(lua_State* L, lua_CFunction packageSearcher) {
 
     lua_getglobal(L, "package");
     lua_createtable(L, 2, 0);
-    lua_pushcfunction(L, &searchPreloaded);
+    lua_pushcfunction(L, &Binding::native<&searchPreloaded>);
     lua_rawseti(L, -2, 1);
     lua_pushcfunction(L, packageSearcher);
     lua_rawseti(L, -2, 2);

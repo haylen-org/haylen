@@ -209,7 +209,7 @@ int MeshBinding::setTexture(lua_State* L) {
 }
 
 void MeshBinding::install(lua_State* L) {
-    lua::ClassBuilder<haylen::graphics2d::Mesh>(L).function("setPositions", &lua::Binding::native<&setPositions>).function("readPositions", &lua::Binding::native<&readPositions>).function("setVertex", &lua::Binding::native<&setVertex>).function("vertex", &lua::Binding::native<&vertexAt>).function("setIndices", &lua::Binding::native<&setIndices>).function("draw", &lua::Binding::native<&draw>).property("vertexCount", &vertexCount).property("indexCount", &indexCount).property("bounds", &bounds).property("texture", &getTexture, &lua::Binding::native<&setTexture>).install();
+    lua::ClassBuilder<haylen::graphics2d::Mesh>(L).function("setPositions", &lua::Binding::native<&setPositions>).function("readPositions", &lua::Binding::native<&readPositions>).function("setVertex", &lua::Binding::native<&setVertex>).function("vertex", &lua::Binding::native<&vertexAt>).function("setIndices", &lua::Binding::native<&setIndices>).function("draw", &lua::Binding::native<&draw>).property("vertexCount", &lua::Binding::native<&vertexCount>).property("indexCount", &lua::Binding::native<&indexCount>).property("bounds", &lua::Binding::native<&bounds>).property("texture", &lua::Binding::native<&getTexture>, &lua::Binding::native<&setTexture>).install();
 }
 
 } // namespace haylen::lua::graphics2d

@@ -56,7 +56,7 @@ int AnchorBinding::remove(lua_State* L) {
 }
 
 void AnchorBinding::install(lua_State* L) {
-    lua::ClassBuilder<haylen::xr::Anchor>(L).property("id", &id).property("tracked", &tracked).property("position", &position).property("orientation", &orientation).property("persistentId", &persistentId).property("label", &label).property("addedByApp", &addedByApp).property("removed", &removed).function("remove", &lua::Binding::native<&remove>).meta("__eq", &lua::Userdata::equal<haylen::xr::Anchor>).install();
+    lua::ClassBuilder<haylen::xr::Anchor>(L).property("id", &lua::Binding::native<&id>).property("tracked", &lua::Binding::native<&tracked>).property("position", &lua::Binding::native<&position>).property("orientation", &lua::Binding::native<&orientation>).property("persistentId", &lua::Binding::native<&persistentId>).property("label", &lua::Binding::native<&label>).property("addedByApp", &lua::Binding::native<&addedByApp>).property("removed", &lua::Binding::native<&removed>).function("remove", &lua::Binding::native<&remove>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<haylen::xr::Anchor>>).install();
 }
 
 } // namespace haylen::lua::xr

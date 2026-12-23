@@ -200,7 +200,7 @@ void Physics2DBinding::install(lua_State* L) {
     Senses2DBinding::install(L);
     TileCollision2DBinding::install(L);
     BodyComponent2DBinding::install(L);
-    lua::Binding::preload(L, "haylen.physics2d", &open);
+    lua::Binding::preload(L, "haylen.physics2d", &lua::Binding::native<&open>);
 }
 
 } // namespace haylen::lua::physics2d

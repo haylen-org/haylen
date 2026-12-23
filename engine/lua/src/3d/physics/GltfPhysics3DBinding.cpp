@@ -163,7 +163,7 @@ int GltfPhysics3DBinding::isValid(lua_State* L) {
 }
 
 void GltfPhysics3DBinding::install(lua_State* L) {
-    lua::ClassBuilder<ScriptedPhysics>(L).function("body", &lua::Binding::native<&body>).function("joint", &lua::Binding::native<&joint>).function("destroy", &lua::Binding::native<&destroy>).property("bodies", &lua::Binding::native<&getBodies>).property("joints", &lua::Binding::native<&getJoints>).property("valid", &isValid).install();
+    lua::ClassBuilder<ScriptedPhysics>(L).function("body", &lua::Binding::native<&body>).function("joint", &lua::Binding::native<&joint>).function("destroy", &lua::Binding::native<&destroy>).property("bodies", &lua::Binding::native<&getBodies>).property("joints", &lua::Binding::native<&getJoints>).property("valid", &lua::Binding::native<&isValid>).install();
 }
 
 } // namespace haylen::lua::physics3d

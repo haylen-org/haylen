@@ -158,7 +158,7 @@ int TypesBinding::open(lua_State* L) {
 }
 
 void TypesBinding::install(lua_State* L) {
-    lua::Binding::preload(L, "haylen.types", &open);
+    lua::Binding::preload(L, "haylen.types", &lua::Binding::native<&open>);
 }
 
 } // namespace haylen::lua::core

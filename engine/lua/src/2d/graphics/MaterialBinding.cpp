@@ -126,7 +126,7 @@ int MaterialBinding::shader(lua_State* L) {
 }
 
 void MaterialBinding::install(lua_State* L) {
-    lua::ClassBuilder<haylen::graphics2d::Material>(L).function("set", &lua::Binding::native<&set>).function("get", &lua::Binding::native<&get>).property("shader", &shader).meta("__eq", &lua::Userdata::equal<haylen::graphics2d::Material>).install();
+    lua::ClassBuilder<haylen::graphics2d::Material>(L).function("set", &lua::Binding::native<&set>).function("get", &lua::Binding::native<&get>).property("shader", &lua::Binding::native<&shader>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<haylen::graphics2d::Material>>).install();
 }
 
 } // namespace haylen::lua::graphics2d

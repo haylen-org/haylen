@@ -280,7 +280,7 @@ int Environment::finishDoFile(lua_State* L, int, lua_KContext) {
 void Environment::wrapLoader(lua_State* L, const char* name, int modeIndex) {
     lua_getglobal(L, name);
     lua_pushinteger(L, modeIndex);
-    lua_pushcclosure(L, &loadAsText, 2);
+    lua_pushcclosure(L, &Binding::native<&loadAsText>, 2);
     lua_setglobal(L, name);
 }
 
@@ -315,13 +315,13 @@ int Environment::refuseProcess(lua_State* L) {
 void Environment::refuseProcesses(lua_State* L) {
     lua_getglobal(L, "io");
     lua_pushliteral(L, "io.popen");
-    lua_pushcclosure(L, &refuseProcess, 1);
+    lua_pushcclosure(L, &Binding::native<&refuseProcess>, 1);
     lua_setfield(L, -2, "popen");
     lua_pop(L, 1);
 
     lua_getglobal(L, "os");
     lua_pushliteral(L, "os.execute");
-    lua_pushcclosure(L, &refuseProcess, 1);
+    lua_pushcclosure(L, &Binding::native<&refuseProcess>, 1);
     lua_setfield(L, -2, "execute");
     lua_pop(L, 1);
 }
@@ -334,7 +334,7 @@ void Environment::withholdNativeAccess(lua_State* L) {
     for (const char* name : kNativeModules) {
         lua_pushnil(L);
         lua_setfield(L, -3, name);
-        lua_pushcfunction(L, &refuseNativeModule);
+        lua_pushcfunction(L, &Binding::native<&refuseNativeModule>);
         lua_setfield(L, -2, name);
         lua_pushnil(L);
         lua_setglobal(L, name);
@@ -435,16 +435,16 @@ void Environment::restrictDebug(lua_State* L) {
     lua_getglobal(L, "getmetatable");
     lua_setfield(L, -2, "getmetatable");
     lua_getfield(L, -1, "setmetatable");
-    lua_pushcclosure(L, &setUnprotectedMetatable, 1);
+    lua_pushcclosure(L, &Binding::native<&setUnprotectedMetatable>, 1);
     lua_setfield(L, -2, "setmetatable");
 
     for (const char* name : {"getupvalue", "setupvalue"}) {
         lua_getfield(L, -1, name);
-        lua_pushcclosure(L, &accessScriptUpvalue, 1);
+        lua_pushcclosure(L, &Binding::native<&accessScriptUpvalue>, 1);
         lua_setfield(L, -2, name);
     }
 
-    for (const auto& [name, wrapper] : {std::pair<const char*, lua_CFunction>{"getlocal", &getScriptLocal}, {"setlocal", &setScriptLocal}, {"getinfo", &getScriptInfo}}) {
+    for (const auto& [name, wrapper] : {std::pair<const char*, lua_CFunction>{"getlocal", &Binding::native<&getScriptLocal>}, {"setlocal", &Binding::native<&setScriptLocal>}, {"getinfo", &Binding::native<&getScriptInfo>}}) {
         lua_getfield(L, -1, name);
         lua_pushcclosure(L, wrapper, 1);
         lua_setfield(L, -2, name);

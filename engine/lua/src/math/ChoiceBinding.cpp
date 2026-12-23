@@ -141,8 +141,8 @@ int ChoiceBinding::choiceSize(lua_State* L) {
 }
 
 void ChoiceBinding::install(lua_State* L) {
-    lua::ClassBuilder<haylen::math::ShuffleBag>(L).function("next", &lua::Binding::native<&bagNext>).function("refill", &lua::Binding::native<&bagRefill>).property("remaining", &bagRemaining).property("size", &bagSize).install();
-    lua::ClassBuilder<haylen::math::WeightedChoice>(L).function("pick", &lua::Binding::native<&choicePick>).function("probability", &lua::Binding::native<&choiceProbability>).property("size", &choiceSize).install();
+    lua::ClassBuilder<haylen::math::ShuffleBag>(L).function("next", &lua::Binding::native<&bagNext>).function("refill", &lua::Binding::native<&bagRefill>).property("remaining", &lua::Binding::native<&bagRemaining>).property("size", &lua::Binding::native<&bagSize>).install();
+    lua::ClassBuilder<haylen::math::WeightedChoice>(L).function("pick", &lua::Binding::native<&choicePick>).function("probability", &lua::Binding::native<&choiceProbability>).property("size", &lua::Binding::native<&choiceSize>).install();
 }
 
 void ChoiceBinding::addFunctions(lua_State* L) {

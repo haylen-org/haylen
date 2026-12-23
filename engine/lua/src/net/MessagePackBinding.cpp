@@ -218,7 +218,7 @@ void MessagePackBinding::addFunctions(lua_State* L) {
 
 void MessagePackBinding::install(lua_State* L) {
     lua::ClassBuilder<MessagePackExtensions>(L).function("encode", &lua::Binding::native<&codecEncode>).function("decode", &lua::Binding::native<&codecDecode>).function("decodeAsync", &lua::Binding::native<&codecDecodeAsync>).install();
-    lua::ClassBuilder<haylen::core::MessagePackTimestamp>(L).property("seconds", &getSeconds).property("nanoseconds", &getNanoseconds).meta("__eq", &lua::Binding::native<&timestampEqual>).meta("__lt", &lua::Binding::native<&timestampLess>).meta("__le", &lua::Binding::native<&timestampLessOrEqual>).meta("__tostring", &lua::Binding::native<&timestampToString>).install();
+    lua::ClassBuilder<haylen::core::MessagePackTimestamp>(L).property("seconds", &lua::Binding::native<&getSeconds>).property("nanoseconds", &lua::Binding::native<&getNanoseconds>).meta("__eq", &lua::Binding::native<&timestampEqual>).meta("__lt", &lua::Binding::native<&timestampLess>).meta("__le", &lua::Binding::native<&timestampLessOrEqual>).meta("__tostring", &lua::Binding::native<&timestampToString>).install();
 }
 
 } // namespace haylen::lua::net

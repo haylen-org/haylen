@@ -196,7 +196,7 @@ void LobbyBinding::addFunctions(lua_State* L) {
 }
 
 void LobbyBinding::install(lua_State* L) {
-    lua::ClassBuilder<haylen::net::Lobby>(L).function("receive", &lua::Binding::native<&receive>).function("setData", &lua::Binding::native<&setData>).function("close", &lua::Binding::native<&close>).property("state", &getState).property("id", &getId).property("code", &getCode).property("owner", &getOwner).property("localMember", &getLocalMember).property("maxMembers", &getMaxMembers).property("data", &lua::Binding::native<&getData>).property("members", &getMembers).property("message", &getMessage).install();
+    lua::ClassBuilder<haylen::net::Lobby>(L).function("receive", &lua::Binding::native<&receive>).function("setData", &lua::Binding::native<&setData>).function("close", &lua::Binding::native<&close>).property("state", &lua::Binding::native<&getState>).property("id", &lua::Binding::native<&getId>).property("code", &lua::Binding::native<&getCode>).property("owner", &lua::Binding::native<&getOwner>).property("localMember", &lua::Binding::native<&getLocalMember>).property("maxMembers", &lua::Binding::native<&getMaxMembers>).property("data", &lua::Binding::native<&getData>).property("members", &lua::Binding::native<&getMembers>).property("message", &lua::Binding::native<&getMessage>).install();
 }
 
 } // namespace haylen::lua::net

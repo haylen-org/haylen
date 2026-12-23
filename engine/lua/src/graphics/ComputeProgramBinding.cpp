@@ -196,11 +196,11 @@ int ComputeProgramBinding::programBindings(lua_State* L) {
 void ComputeProgramBinding::install(lua_State* L) {
     // clang-format off
     lua::ClassBuilder<haylen::graphics::ComputeProgram>(L)
-        .property("name", &programName)
-        .property("shader", &programShader)
+        .property("name", &lua::Binding::native<&programName>)
+        .property("shader", &lua::Binding::native<&programShader>)
         .property("workgroupSize", &lua::Binding::native<&programWorkgroupSize>)
         .property("bindings", &lua::Binding::native<&programBindings>)
-        .meta("__eq", &lua::Userdata::equal<haylen::graphics::ComputeProgram>)
+        .meta("__eq", &lua::Binding::native<&lua::Userdata::equal<haylen::graphics::ComputeProgram>>)
         .install();
     // clang-format on
 }

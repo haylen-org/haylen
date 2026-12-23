@@ -113,7 +113,7 @@ int OccluderBinding::worldPoints(lua_State* L) {
 }
 
 void OccluderBinding::install(lua_State* L) {
-    lua::ClassBuilder<haylen::lighting2d::Occluder>(L).property("points", &getPoints, &lua::Binding::native<&setPoints>).field<&haylen::lighting2d::Occluder::closed>("closed").field<&haylen::lighting2d::Occluder::cull>("cull").field<&haylen::lighting2d::Occluder::mask>("mask").nestedField<&haylen::lighting2d::Occluder::position, &haylen::math::Vec2::x>("x").nestedField<&haylen::lighting2d::Occluder::position, &haylen::math::Vec2::y>("y").field<&haylen::lighting2d::Occluder::position>("position").field<&haylen::lighting2d::Occluder::rotation>("rotation").nestedField<&haylen::lighting2d::Occluder::scale, &haylen::math::Vec2::x>("scaleX").nestedField<&haylen::lighting2d::Occluder::scale, &haylen::math::Vec2::y>("scaleY").function("worldPoints", &worldPoints).install();
+    lua::ClassBuilder<haylen::lighting2d::Occluder>(L).property("points", &lua::Binding::native<&getPoints>, &lua::Binding::native<&setPoints>).field<&haylen::lighting2d::Occluder::closed>("closed").field<&haylen::lighting2d::Occluder::cull>("cull").field<&haylen::lighting2d::Occluder::mask>("mask").nestedField<&haylen::lighting2d::Occluder::position, &haylen::math::Vec2::x>("x").nestedField<&haylen::lighting2d::Occluder::position, &haylen::math::Vec2::y>("y").field<&haylen::lighting2d::Occluder::position>("position").field<&haylen::lighting2d::Occluder::rotation>("rotation").nestedField<&haylen::lighting2d::Occluder::scale, &haylen::math::Vec2::x>("scaleX").nestedField<&haylen::lighting2d::Occluder::scale, &haylen::math::Vec2::y>("scaleY").function("worldPoints", &lua::Binding::native<&worldPoints>).install();
 }
 
 } // namespace haylen::lua::lighting2d

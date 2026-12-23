@@ -65,7 +65,7 @@ int CaptureBinding::isClosed(lua_State* L) {
 }
 
 void CaptureBinding::install(lua_State* L) {
-    lua::ClassBuilder<haylen::audio::Capture>(L).function("close", &lua::Binding::native<&close>).property("stream", &getStream).property("sampleRate", &getSampleRate).property("channels", &getChannels).property("failure", &getFailure).property("closed", &isClosed).meta("__eq", &lua::Userdata::equal<haylen::audio::Capture>).install();
+    lua::ClassBuilder<haylen::audio::Capture>(L).function("close", &lua::Binding::native<&close>).property("stream", &lua::Binding::native<&getStream>).property("sampleRate", &lua::Binding::native<&getSampleRate>).property("channels", &lua::Binding::native<&getChannels>).property("failure", &lua::Binding::native<&getFailure>).property("closed", &lua::Binding::native<&isClosed>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<haylen::audio::Capture>>).install();
 }
 
 } // namespace haylen::lua::audio

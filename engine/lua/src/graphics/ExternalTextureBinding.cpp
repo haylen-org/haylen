@@ -83,7 +83,7 @@ int ExternalTextureBinding::on(lua_State* L) {
 }
 
 void ExternalTextureBinding::install(lua_State* L) {
-    lua::ClassBuilder<haylen::graphics::ExternalTexture>(L).property("texture", &lua::Binding::native<&getTexture>).property("width", &getWidth).property("height", &getHeight).property("frameCount", &getFrameCount).property("copiedFrameCount", &getCopiedFrameCount).property("timestamp", &getTimestamp).function("on", &lua::Binding::native<&on>).meta("__eq", &lua::Userdata::equal<haylen::graphics::ExternalTexture>).install();
+    lua::ClassBuilder<haylen::graphics::ExternalTexture>(L).property("texture", &lua::Binding::native<&getTexture>).property("width", &lua::Binding::native<&getWidth>).property("height", &lua::Binding::native<&getHeight>).property("frameCount", &lua::Binding::native<&getFrameCount>).property("copiedFrameCount", &lua::Binding::native<&getCopiedFrameCount>).property("timestamp", &lua::Binding::native<&getTimestamp>).function("on", &lua::Binding::native<&on>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<haylen::graphics::ExternalTexture>>).install();
 }
 
 } // namespace haylen::lua::graphics

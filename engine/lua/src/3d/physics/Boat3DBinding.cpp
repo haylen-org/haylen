@@ -105,7 +105,7 @@ template <int Slot> int Boat3DBinding::getSlot(lua_State* L) {
 
 void Boat3DBinding::install(lua_State* L) {
     using Input = Boat::Input;
-    lua::ClassBuilder<ScriptedBoat>(L).function("destroy", &lua::Binding::native<&destroy>).property("valid", &isValid).property("forward", &lua::Binding::native<&getInput<&Input::forward>>, &lua::Binding::native<&setInput<&Input::forward>>).property("right", &lua::Binding::native<&getInput<&Input::right>>, &lua::Binding::native<&setInput<&Input::right>>).property("inWater", &lua::Binding::native<&isInWater>).property("body", &lua::Binding::native<&getSlot<kBodySlot>>).property("water", &lua::Binding::native<&getSlot<kWaterSlot>>).install();
+    lua::ClassBuilder<ScriptedBoat>(L).function("destroy", &lua::Binding::native<&destroy>).property("valid", &lua::Binding::native<&isValid>).property("forward", &lua::Binding::native<&getInput<&Input::forward>>, &lua::Binding::native<&setInput<&Input::forward>>).property("right", &lua::Binding::native<&getInput<&Input::right>>, &lua::Binding::native<&setInput<&Input::right>>).property("inWater", &lua::Binding::native<&isInWater>).property("body", &lua::Binding::native<&getSlot<kBodySlot>>).property("water", &lua::Binding::native<&getSlot<kWaterSlot>>).install();
 }
 
 } // namespace haylen::lua::physics3d

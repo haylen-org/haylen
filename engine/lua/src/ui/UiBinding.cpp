@@ -1647,19 +1647,19 @@ void UiBinding::install(lua_State* L) {
         .function("describeElements", &lua::Binding::native<&DrawnElementsBinding::describe>)
         .function("removeHandler", &lua::Binding::native<&guiRemoveHandler>)
         .function("close", &lua::Binding::native<&guiClose>)
-        .property("visible", &guiVisible, &lua::Binding::native<&guiSetVisible>)
-        .property("sharedFocus", &guiSharedFocus, &lua::Binding::native<&guiSetSharedFocus>)
-        .property("model", &guiModel, &lua::Binding::native<&guiSetModel>)
-        .property("mounted", &guiMounted)
-        .property("placement", &guiPlacement)
+        .property("visible", &lua::Binding::native<&guiVisible>, &lua::Binding::native<&guiSetVisible>)
+        .property("sharedFocus", &lua::Binding::native<&guiSharedFocus>, &lua::Binding::native<&guiSetSharedFocus>)
+        .property("model", &lua::Binding::native<&guiModel>, &lua::Binding::native<&guiSetModel>)
+        .property("mounted", &lua::Binding::native<&guiMounted>)
+        .property("placement", &lua::Binding::native<&guiPlacement>)
         .function("anchorTo", &lua::Binding::native<&guiAnchorTo>)
-        .property("anchor", &guiAnchor)
+        .property("anchor", &lua::Binding::native<&guiAnchor>)
         .function("transform", &lua::Binding::native<&guiTransform>)
         .function("node", &lua::Binding::native<&guiNode>)
         .function("collection", &lua::Binding::native<&guiCollection>)
         .install();
     // clang-format on
-    lua::Binding::preload(L, "haylen.ui", &open);
+    lua::Binding::preload(L, "haylen.ui", &lua::Binding::native<&open>);
 }
 
 void UiBinding::deliverEvent(lua_State* L, haylen::ui::Gui& gui, const haylen::ui::NodeEvent& event) {

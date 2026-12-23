@@ -6,6 +6,7 @@
 
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Log.hpp"
+#include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ScriptPlugin.hpp"
 #include "runtime/Config.hpp"
 
@@ -72,6 +73,17 @@ void DeterminismCheckPlugin::wrap(lua_State* L, std::size_t index, haylen::core:
 }
 
 int DeterminismCheckPlugin::check(lua_State* L) {
+    Binding::guarded(L, [L] { return warnOfCall(L); });
+
+    const int arguments = lua_gettop(L);
+    lua_pushvalue(L, lua_upvalueindex(1));
+    lua_insert(L, 1);
+    lua_callk(L, arguments, LUA_MULTRET, 0, &returnAll);
+    return returnAll(L, LUA_OK, 0);
+}
+
+// Warns of a call that a simulation makes to a function whose answer another machine may not share.
+int DeterminismCheckPlugin::warnOfCall(lua_State* L) {
     const Source& source = kSources[static_cast<std::size_t>(lua_tointeger(L, lua_upvalueindex(2)))];
     const auto* snapshots = static_cast<const haylen::core::Snapshots*>(lua_touserdata(L, lua_upvalueindex(3)));
     if (snapshots->isSimulating()) {
@@ -81,11 +93,7 @@ int DeterminismCheckPlugin::check(lua_State* L) {
         }
     }
 
-    const int arguments = lua_gettop(L);
-    lua_pushvalue(L, lua_upvalueindex(1));
-    lua_insert(L, 1);
-    lua_callk(L, arguments, LUA_MULTRET, 0, &returnAll);
-    return returnAll(L, LUA_OK, 0);
+    return 0;
 }
 
 // The function may yield, such as the `__pairs` of a table that waits, so the call goes on in this continuation and returns everything the function returned.

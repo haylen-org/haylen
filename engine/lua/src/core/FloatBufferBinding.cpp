@@ -176,7 +176,7 @@ int FloatBufferBinding::getView(lua_State* L) {
 }
 
 void FloatBufferBinding::install(lua_State* L) {
-    lua::ClassBuilder<haylen::core::FloatBuffer>(L).function("set", &lua::Binding::native<&set>).function("get", &lua::Binding::native<&get>).function("fill", &lua::Binding::native<&fill>).property("view", &getView).meta("__len", &length).indexer(&at, &assign).install();
+    lua::ClassBuilder<haylen::core::FloatBuffer>(L).function("set", &lua::Binding::native<&set>).function("get", &lua::Binding::native<&get>).function("fill", &lua::Binding::native<&fill>).property("view", &lua::Binding::native<&getView>).meta("__len", &lua::Binding::native<&length>).indexer(&lua::Binding::native<&at>, &lua::Binding::native<&assign>).install();
 }
 
 } // namespace haylen::lua::core

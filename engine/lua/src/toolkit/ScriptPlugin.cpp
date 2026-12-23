@@ -219,7 +219,7 @@ void ScriptPlugin::attachBudget(haylen::core::Engine& engine, lua_State* L, deve
     lua::development::ExecutionBudget::guardMessageHandlers(L);
     lua::development::ExecutionBudget::guardFinalizers(L);
     lua_getglobal(L, "debug");
-    lua_pushcfunction(L, &refuseHook);
+    lua_pushcfunction(L, &Binding::native<&refuseHook>);
     lua_setfield(L, -2, "sethook");
     lua_pop(L, 1);
 }

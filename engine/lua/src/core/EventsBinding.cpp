@@ -273,7 +273,7 @@ int EventsBinding::open(lua_State* L) {
 void EventsBinding::install(lua_State* L) {
     lua_newtable(L);
     lua_rawsetp(L, LUA_REGISTRYINDEX, &kScriptEvents);
-    lua::Binding::preload(L, "haylen.events", &open);
+    lua::Binding::preload(L, "haylen.events", &lua::Binding::native<&open>);
 }
 
 } // namespace haylen::lua::core

@@ -104,7 +104,7 @@ void ViewGizmo3DBinding::install(lua_State* L) {
         .function("render", &lua::Binding::native<&render>)
         .function("axes", &lua::Binding::native<&axes>)
         .function("pick", &lua::Binding::native<&pick>)
-        .meta("__eq", &lua::Userdata::equal<ViewGizmo3D>)
+        .meta("__eq", &lua::Binding::native<&lua::Userdata::equal<ViewGizmo3D>>)
         .install();
     // clang-format on
 }

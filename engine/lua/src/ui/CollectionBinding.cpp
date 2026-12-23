@@ -718,7 +718,7 @@ void CollectionBinding::install(lua_State* L) {
         .property("item", &lua::Binding::native<&cellItem>)
         .property("index", &lua::Binding::native<&cellIndex>)
         .property("type", &lua::Binding::native<&cellType>)
-        .property("bound", &cellBound)
+        .property("bound", &lua::Binding::native<&cellBound>)
         .install();
     // clang-format on
 }

@@ -186,15 +186,15 @@ int InputRecordingBinding::playbackData(lua_State* L) {
 }
 
 void InputRecordingBinding::install(lua_State* L) {
-    lua::ClassBuilder<haylen::input::Recording>(L).function("write", &lua::Binding::native<&write>).function("advance", &lua::Binding::native<&advance>).function("bytes", &bytes).property("steps", &recordingSteps).property("players", &recordingPlayers).property("buttons", &recordingButtons).property("data", &recordingData).install();
-    lua::ClassBuilder<haylen::input::Playback>(L).function("mask", &lua::Binding::native<&mask>).function("hash", &hash).function("advance", &play).function("seek", &seek).property("step", &playbackStep).property("steps", &playbackSteps).property("finished", &finished).property("data", &playbackData).install();
+    lua::ClassBuilder<haylen::input::Recording>(L).function("write", &lua::Binding::native<&write>).function("advance", &lua::Binding::native<&advance>).function("bytes", &lua::Binding::native<&bytes>).property("steps", &lua::Binding::native<&recordingSteps>).property("players", &lua::Binding::native<&recordingPlayers>).property("buttons", &lua::Binding::native<&recordingButtons>).property("data", &lua::Binding::native<&recordingData>).install();
+    lua::ClassBuilder<haylen::input::Playback>(L).function("mask", &lua::Binding::native<&mask>).function("hash", &lua::Binding::native<&hash>).function("advance", &lua::Binding::native<&play>).function("seek", &lua::Binding::native<&seek>).property("step", &lua::Binding::native<&playbackStep>).property("steps", &lua::Binding::native<&playbackSteps>).property("finished", &lua::Binding::native<&finished>).property("data", &lua::Binding::native<&playbackData>).install();
 }
 
 void InputRecordingBinding::addFunctions(lua_State* L) {
     const luaL_Reg functions[] = {
         {"newRecorder", &lua::Binding::native<&newRecorder>},
         {"loadRecording", &lua::Binding::native<&loadRecording>},
-        {"newPlayback", &newPlayback},
+        {"newPlayback", &lua::Binding::native<&newPlayback>},
         {nullptr, nullptr},
     };
     luaL_setfuncs(L, functions, 0);

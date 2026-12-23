@@ -73,7 +73,7 @@ int TileCollision2DBinding::remove(lua_State* L) {
 }
 
 void TileCollision2DBinding::install(lua_State* L) {
-    lua::ClassBuilder<Scripted>(L).function("bodies", &lua::Binding::native<&bodies>).property("valid", &isValid).function("update", &lua::Binding::native<&update>).function("remove", &lua::Binding::native<&remove>).install();
+    lua::ClassBuilder<Scripted>(L).function("bodies", &lua::Binding::native<&bodies>).property("valid", &lua::Binding::native<&isValid>).function("update", &lua::Binding::native<&update>).function("remove", &lua::Binding::native<&remove>).install();
 }
 
 } // namespace haylen::lua::physics2d

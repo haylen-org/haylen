@@ -68,14 +68,14 @@ int LogBinding::addSink(lua_State* L) {
 
 int LogBinding::open(lua_State* L) {
     const luaL_Reg functions[] = {
-        {"debug", &logMessage<haylen::core::Log::Level::Debug>}, {"info", &logMessage<haylen::core::Log::Level::Info>}, {"warning", &logMessage<haylen::core::Log::Level::Warning>}, {"error", &logMessage<haylen::core::Log::Level::Error>}, {"level", &lua::Binding::function<&haylen::core::Log::getLevel>}, {"setLevel", &lua::Binding::function<&haylen::core::Log::setLevel>}, {"format", &lua::Binding::function<&haylen::core::Log::getFormat>}, {"setFormat", &lua::Binding::function<&haylen::core::Log::setFormat>}, {"addSink", &lua::Binding::native<&addSink>}, {nullptr, nullptr},
+        {"debug", &lua::Binding::native<&logMessage<haylen::core::Log::Level::Debug>>}, {"info", &lua::Binding::native<&logMessage<haylen::core::Log::Level::Info>>}, {"warning", &lua::Binding::native<&logMessage<haylen::core::Log::Level::Warning>>}, {"error", &lua::Binding::native<&logMessage<haylen::core::Log::Level::Error>>}, {"level", &lua::Binding::function<&haylen::core::Log::getLevel>}, {"setLevel", &lua::Binding::function<&haylen::core::Log::setLevel>}, {"format", &lua::Binding::function<&haylen::core::Log::getFormat>}, {"setFormat", &lua::Binding::function<&haylen::core::Log::setFormat>}, {"addSink", &lua::Binding::native<&addSink>}, {nullptr, nullptr},
     };
     lua::Binding::newModule(L, functions);
     return 1;
 }
 
 void LogBinding::install(lua_State* L) {
-    lua::Binding::preload(L, "haylen.log", &open);
+    lua::Binding::preload(L, "haylen.log", &lua::Binding::native<&open>);
 }
 
 } // namespace haylen::lua::core

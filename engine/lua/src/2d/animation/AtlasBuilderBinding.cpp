@@ -110,7 +110,7 @@ int AtlasBuilderBinding::count(lua_State* L) {
 }
 
 void AtlasBuilderBinding::install(lua_State* L) {
-    lua::ClassBuilder<haylen::animation2d::AtlasBuilder>(L).function("add", &lua::Binding::native<&add>).function("addAtlas", &lua::Binding::native<&addAtlas>).function("build", &lua::Binding::native<&build>).function("buildAsync", &lua::Binding::native<&buildAsync>).property("count", &count).install();
+    lua::ClassBuilder<haylen::animation2d::AtlasBuilder>(L).function("add", &lua::Binding::native<&add>).function("addAtlas", &lua::Binding::native<&addAtlas>).function("build", &lua::Binding::native<&build>).function("buildAsync", &lua::Binding::native<&buildAsync>).property("count", &lua::Binding::native<&count>).install();
 }
 
 } // namespace haylen::lua::animation2d

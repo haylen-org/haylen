@@ -68,29 +68,45 @@ class Binding final {
 
     template <auto Member> static int getField(lua_State* L) {
         using Traits = haylen::core::FunctionTraits<decltype(Member)>;
-        Stack::push(L, Userdata::check<typename Traits::Class>(L, 1).*Member);
-        return 1;
+        // clang-format off
+        return guarded(L, [L] {
+            Stack::push(L, Userdata::check<typename Traits::Class>(L, 1).*Member);
+            return 1;
+        });
+        // clang-format on
     }
 
     // Setters receive the object, the key and the value, the way `__newindex` calls them.
     template <auto Member> static int setField(lua_State* L) {
         using Traits = haylen::core::FunctionTraits<decltype(Member)>;
-        auto& self = Userdata::check<typename Traits::Class>(L, 1);
-        self.*Member = Stack::read<typename Traits::Field>(L, 3);
-        return 0;
+        // clang-format off
+        return guarded(L, [L] {
+            auto& self = Userdata::check<typename Traits::Class>(L, 1);
+            self.*Member = Stack::read<typename Traits::Field>(L, 3);
+            return 0;
+        });
+        // clang-format on
     }
 
     template <auto Outer, auto Inner> static int getNestedField(lua_State* L) {
         using Traits = haylen::core::FunctionTraits<decltype(Outer)>;
-        Stack::push(L, (Userdata::check<typename Traits::Class>(L, 1).*Outer).*Inner);
-        return 1;
+        // clang-format off
+        return guarded(L, [L] {
+            Stack::push(L, (Userdata::check<typename Traits::Class>(L, 1).*Outer).*Inner);
+            return 1;
+        });
+        // clang-format on
     }
 
     template <auto Outer, auto Inner> static int setNestedField(lua_State* L) {
         using OuterTraits = haylen::core::FunctionTraits<decltype(Outer)>;
         using InnerTraits = haylen::core::FunctionTraits<decltype(Inner)>;
-        (Userdata::check<typename OuterTraits::Class>(L, 1).*Outer).*Inner = Stack::read<typename InnerTraits::Field>(L, 3);
-        return 0;
+        // clang-format off
+        return guarded(L, [L] {
+            (Userdata::check<typename OuterTraits::Class>(L, 1).*Outer).*Inner = Stack::read<typename InnerTraits::Field>(L, 3);
+            return 0;
+        });
+        // clang-format on
     }
 
     // Registers a module of the engine that owns the state, so `require(name)` returns the table built by `opener`. Throws `std::runtime_error` when a module of Varn or an earlier registration already has the name.

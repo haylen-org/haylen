@@ -35,7 +35,7 @@ void ComponentBinding::install(lua_State* L) {
     }
 
     lua_pop(L, 1);
-    lua::ClassBuilder<haylen::nodes::Component>(L).function("get", &lua::Binding::native<&get>).function("set", &lua::Binding::native<&set>).function("save", &lua::Binding::native<&save>).function("remove", &lua::Binding::native<&remove>).property("type", &lua::Binding::native<&type>).property("node", &lua::Binding::native<&node>).property("valid", &lua::Binding::native<&valid>).meta("__eq", &lua::Userdata::equal<haylen::nodes::Component>).install();
+    lua::ClassBuilder<haylen::nodes::Component>(L).function("get", &lua::Binding::native<&get>).function("set", &lua::Binding::native<&set>).function("save", &lua::Binding::native<&save>).function("remove", &lua::Binding::native<&remove>).property("type", &lua::Binding::native<&type>).property("node", &lua::Binding::native<&node>).property("valid", &lua::Binding::native<&valid>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<haylen::nodes::Component>>).install();
 }
 
 void ComponentBinding::push(lua_State* L, const haylen::nodes::Component& component) {

@@ -670,7 +670,7 @@ void WorldRaycastBinding::addFunctions(lua_State* L) {
 }
 
 void WorldRaycastBinding::install(lua_State* L) {
-    lua::ClassBuilder<RayBatch2D>(L).property("size", &lua::Binding::native<&batchSize>, &lua::Binding::native<&setBatchSize>).property("casting", &isBatchCasting).function("setRay", &lua::Binding::native<&batchSetRay>).function("ray", &lua::Binding::native<&batchRay>).function("hit", &lua::Binding::native<&batchHit>).function("body", &lua::Binding::native<&batchBody>).function("writeRays", &lua::Binding::native<&batchWriteRays>).function("readHits", &lua::Binding::native<&batchReadHits>).install();
+    lua::ClassBuilder<RayBatch2D>(L).property("size", &lua::Binding::native<&batchSize>, &lua::Binding::native<&setBatchSize>).property("casting", &lua::Binding::native<&isBatchCasting>).function("setRay", &lua::Binding::native<&batchSetRay>).function("ray", &lua::Binding::native<&batchRay>).function("hit", &lua::Binding::native<&batchHit>).function("body", &lua::Binding::native<&batchBody>).function("writeRays", &lua::Binding::native<&batchWriteRays>).function("readHits", &lua::Binding::native<&batchReadHits>).install();
     lua::ClassBuilder<haylen::physics2d::RayDebugDraw2D>(L).install();
 }
 

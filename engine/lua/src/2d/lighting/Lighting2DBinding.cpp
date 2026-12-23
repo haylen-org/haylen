@@ -40,7 +40,7 @@ int Lighting2DBinding::open(lua_State* L) {
 void Lighting2DBinding::install(lua_State* L) {
     LightBinding::install(L);
     OccluderBinding::install(L);
-    lua::Binding::preload(L, "haylen.lighting2d", &open);
+    lua::Binding::preload(L, "haylen.lighting2d", &lua::Binding::native<&open>);
 }
 
 } // namespace haylen::lua::lighting2d

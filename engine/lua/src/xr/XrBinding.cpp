@@ -121,7 +121,7 @@ void XrBinding::install(lua_State* L) {
     AnchorBinding::install(L);
     HitTestBinding::install(L);
     RigBinding::install(L);
-    lua::Binding::preload(L, "haylen.xr", &open);
+    lua::Binding::preload(L, "haylen.xr", &lua::Binding::native<&open>);
 }
 
 } // namespace haylen::lua::xr

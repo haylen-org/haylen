@@ -2,6 +2,7 @@
 
 #include <new>
 #include <optional>
+#include <stdexcept>
 #include <utility>
 
 #include "haylen/lua/Binding.hpp"
@@ -64,7 +65,7 @@ void ScriptedPackSource::acquire(const std::string& pack, std::function<void(con
     }
 
     lua_setmetatable(L, -2);
-    lua_pushcclosure(L, &reportProgress, 1);
+    lua_pushcclosure(L, &lua::Binding::native<&reportProgress>, 1);
 
     // clang-format off
     lua::Task::start(L, runner, 3, ownerIndex, [answer, pack](const std::optional<haylen::core::AppError>& error) {
@@ -97,12 +98,12 @@ int ScriptedPackSource::continueRun(lua_State* L, int, lua_KContext context) {
         lua_pop(L, 1);
     }
 
-    if (!lua_isnil(L, -1) && lua_type(L, -1) != LUA_TSTRING) {
-        return luaL_error(L, "The source of packs must return the folder of the pack, nil or a promise of either.");
-    }
-
     // clang-format off
     return lua::Binding::guarded(L, [L] {
+        if (!lua_isnil(L, -1) && lua_type(L, -1) != LUA_TSTRING) {
+            throw std::runtime_error("The source of packs must return the folder of the pack, nil or a promise of either.");
+        }
+
         Answer& answer = **static_cast<std::shared_ptr<Answer>*>(lua_touserdata(L, lua_upvalueindex(1)));
         if (lua_isnil(L, -1)) {
             answer.deliver(std::nullopt, std::nullopt);

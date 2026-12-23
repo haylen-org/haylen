@@ -73,9 +73,9 @@ void ScriptedSource::acquire(std::vector<std::string> paths, Progress progress, 
     lua_setmetatable(L, -2);
     const int holder = lua_gettop(L);
     lua_pushvalue(L, holder);
-    lua_pushcclosure(L, &reportProgress, 1);
+    lua_pushcclosure(L, &lua::Binding::native<&reportProgress>, 1);
     lua_pushvalue(L, holder);
-    lua_pushcclosure(L, &reportDone, 1);
+    lua_pushcclosure(L, &lua::Binding::native<&reportDone>, 1);
     lua_remove(L, holder);
 
     try {

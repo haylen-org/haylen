@@ -29,7 +29,7 @@ void TextBinding::install(lua_State* L) {
     RangeSetBinding::install(L);
     LineHeightsBinding::install(L);
     SegmenterBinding::install(L);
-    lua::Binding::preload(L, "haylen.text", &open);
+    lua::Binding::preload(L, "haylen.text", &lua::Binding::native<&open>);
 }
 
 } // namespace haylen::lua::text

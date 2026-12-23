@@ -168,7 +168,7 @@ int ChainBinding::length(lua_State* L) {
 }
 
 void ChainBinding::install(lua_State* L) {
-    lua::ClassBuilder<haylen::animation2d::Chain>(L).function("reach", &lua::Binding::native<&reach>).function("follow", &follow).function("straighten", &straighten).function("point", &point).function("setPoint", &setPoint).function("angle", &angle).function("writePoints", &writePoints).property("x", &getX, &setX).property("y", &getY, &setY).property("count", &count).property("length", &length).accessor<&haylen::animation2d::Chain::getMaxBend, &haylen::animation2d::Chain::setMaxBend>("maxBend").install();
+    lua::ClassBuilder<haylen::animation2d::Chain>(L).function("reach", &lua::Binding::native<&reach>).function("follow", &lua::Binding::native<&follow>).function("straighten", &lua::Binding::native<&straighten>).function("point", &lua::Binding::native<&point>).function("setPoint", &lua::Binding::native<&setPoint>).function("angle", &lua::Binding::native<&angle>).function("writePoints", &lua::Binding::native<&writePoints>).property("x", &lua::Binding::native<&getX>, &lua::Binding::native<&setX>).property("y", &lua::Binding::native<&getY>, &lua::Binding::native<&setY>).property("count", &lua::Binding::native<&count>).property("length", &lua::Binding::native<&length>).accessor<&haylen::animation2d::Chain::getMaxBend, &haylen::animation2d::Chain::setMaxBend>("maxBend").install();
 }
 
 } // namespace haylen::lua::animation2d

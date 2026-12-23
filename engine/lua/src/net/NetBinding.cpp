@@ -259,14 +259,14 @@ int NetBinding::addPeer(lua_State* L) {
 }
 
 void NetBinding::install(lua_State* L) {
-    lua::ClassBuilder<haylen::net::WebSocket>(L).function("send", &lua::Binding::native<&send>).function("sendBinary", &lua::Binding::native<&sendBinary>).function("ping", &lua::Binding::native<&ping>).function("close", &lua::Binding::native<&close>).function("on", &lua::Binding::native<&on>).function("addPeer", &lua::Binding::native<&addPeer>).property("state", &getState).property("url", &getUrl).property("protocol", &getProtocol).property("attempt", &getAttempt).property("bufferedAmount", &getBufferedAmount).property("roundTrip", &getRoundTrip).install();
+    lua::ClassBuilder<haylen::net::WebSocket>(L).function("send", &lua::Binding::native<&send>).function("sendBinary", &lua::Binding::native<&sendBinary>).function("ping", &lua::Binding::native<&ping>).function("close", &lua::Binding::native<&close>).function("on", &lua::Binding::native<&on>).function("addPeer", &lua::Binding::native<&addPeer>).property("state", &lua::Binding::native<&getState>).property("url", &lua::Binding::native<&getUrl>).property("protocol", &lua::Binding::native<&getProtocol>).property("attempt", &lua::Binding::native<&getAttempt>).property("bufferedAmount", &lua::Binding::native<&getBufferedAmount>).property("roundTrip", &lua::Binding::native<&getRoundTrip>).install();
     MessagePackBinding::install(L);
     PeerBinding::install(L);
     LobbyBinding::install(L);
     CommandHistoryBinding::install(L);
     MatchClockBinding::install(L);
     WebTransportBinding::install(L);
-    lua::Binding::preload(L, "haylen.net", &open);
+    lua::Binding::preload(L, "haylen.net", &lua::Binding::native<&open>);
 }
 
 } // namespace haylen::lua::net

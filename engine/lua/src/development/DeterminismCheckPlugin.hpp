@@ -43,6 +43,7 @@ class DeterminismCheckPlugin final : public haylen::core::Plugin {
 
     static void wrap(lua_State* L, std::size_t index, haylen::core::Snapshots& snapshots, int warned, bool seeded);
     static int check(lua_State* L);
+    static int warnOfCall(lua_State* L);
     static int returnAll(lua_State* L, int status, lua_KContext context);
     [[nodiscard]] static const Source* findCause(lua_State* L, const Source& source, bool seeded);
     static void warnOnce(lua_State* L, const Source& source);

@@ -10,6 +10,7 @@
 #include <string>
 #include <string_view>
 
+#include "haylen/lua/Binding.hpp"
 #include "haylen/lua/Converter.hpp"
 
 namespace haylen::lua {
@@ -62,7 +63,7 @@ class Table final {
             }
         }
 
-        lua_pushcfunction(L, &readProtected<T>);
+        lua_pushcfunction(L, &Binding::native<&readProtected<T>>);
         lua_pushvalue(L, -2);
         lua_pushlightuserdata(L, &target);
         if (lua_pcall(L, 2, 0, 0) != LUA_OK) {
@@ -87,21 +88,14 @@ class Table final {
     }
 
     template <typename T> static int readProtected(lua_State* L) {
-        std::string message;
-        try {
-            T& target = *static_cast<T*>(lua_touserdata(L, 2));
-            if constexpr (requires(lua_State* state, T& value) { Converter<T>::readInto(state, 1, value); }) {
-                Converter<T>::readInto(L, 1, target);
-            } else {
-                target = Converter<T>::read(L, 1);
-            }
-
-            return 0;
-        } catch (const std::exception& exception) {
-            message = exception.what();
+        T& target = *static_cast<T*>(lua_touserdata(L, 2));
+        if constexpr (requires(lua_State* state, T& value) { Converter<T>::readInto(state, 1, value); }) {
+            Converter<T>::readInto(L, 1, target);
+        } else {
+            target = Converter<T>::read(L, 1);
         }
 
-        return luaL_error(L, "%s", message.c_str());
+        return 0;
     }
 
     // Returns the key under the value on top of the stack when `own` names it, nothing when `extras` names it, and raises an error for any other key.

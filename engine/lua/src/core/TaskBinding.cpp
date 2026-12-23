@@ -60,7 +60,7 @@ int TaskBinding::getPromise(lua_State* L) {
 }
 
 void TaskBinding::install(lua_State* L) {
-    lua::ClassBuilder<Handle>(L).function("cancel", &lua::Binding::native<&cancel>).property("active", &isActive).property("promise", &getPromise).install();
+    lua::ClassBuilder<Handle>(L).function("cancel", &lua::Binding::native<&cancel>).property("active", &lua::Binding::native<&isActive>).property("promise", &lua::Binding::native<&getPromise>).install();
 }
 
 } // namespace haylen::lua::core

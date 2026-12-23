@@ -308,28 +308,28 @@ void VideoBinding::install(lua_State* L) {
         .function("release", &lua::Binding::native<&release>)
         .function("on", &lua::Binding::native<&on>)
         .property("texture", &lua::Binding::native<&getTexture>)
-        .property("file", &getFile)
-        .property("width", &getWidth)
-        .property("height", &getHeight)
-        .property("duration", &getDuration)
-        .property("time", &getTime, &lua::Binding::native<&setTime>)
-        .property("playing", &isPlaying)
-        .property("completed", &isCompleted)
-        .property("state", &getState)
-        .property("error", &getError)
-        .property("frameCount", &getFrameCount)
-        .property("loop", &isLooping, &lua::Binding::native<&setLoop>)
-        .property("rate", &getRate, &lua::Binding::native<&setRate>)
-        .property("volume", &getVolume, &lua::Binding::native<&setVolume>)
-        .property("muted", &isMuted, &lua::Binding::native<&setMuted>)
-        .meta("__eq", &lua::Userdata::equal<haylen::graphics::Video>)
+        .property("file", &lua::Binding::native<&getFile>)
+        .property("width", &lua::Binding::native<&getWidth>)
+        .property("height", &lua::Binding::native<&getHeight>)
+        .property("duration", &lua::Binding::native<&getDuration>)
+        .property("time", &lua::Binding::native<&getTime>, &lua::Binding::native<&setTime>)
+        .property("playing", &lua::Binding::native<&isPlaying>)
+        .property("completed", &lua::Binding::native<&isCompleted>)
+        .property("state", &lua::Binding::native<&getState>)
+        .property("error", &lua::Binding::native<&getError>)
+        .property("frameCount", &lua::Binding::native<&getFrameCount>)
+        .property("loop", &lua::Binding::native<&isLooping>, &lua::Binding::native<&setLoop>)
+        .property("rate", &lua::Binding::native<&getRate>, &lua::Binding::native<&setRate>)
+        .property("volume", &lua::Binding::native<&getVolume>, &lua::Binding::native<&setVolume>)
+        .property("muted", &lua::Binding::native<&isMuted>, &lua::Binding::native<&setMuted>)
+        .meta("__eq", &lua::Binding::native<&lua::Userdata::equal<haylen::graphics::Video>>)
         .install();
     lua::ClassBuilder<haylen::graphics::VideoFile>(L)
-        .property("path", &getPath)
-        .meta("__eq", &lua::Userdata::equal<haylen::graphics::VideoFile>)
+        .property("path", &lua::Binding::native<&getPath>)
+        .meta("__eq", &lua::Binding::native<&lua::Userdata::equal<haylen::graphics::VideoFile>>)
         .install();
     // clang-format on
-    lua::Binding::preload(L, "haylen.video", &open);
+    lua::Binding::preload(L, "haylen.video", &lua::Binding::native<&open>);
 }
 
 } // namespace haylen::lua::graphics
