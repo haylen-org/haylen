@@ -126,8 +126,9 @@ double PropertyJson::wideNumber(const Subject& subject, const core::Json& value,
 
 // A property that takes a value without end, such as the far plane of a camera, holds the infinity that a script or a file gives it, while a finite number past the range of floats has no float to become.
 std::optional<double> PropertyJson::readNumber(const Subject& subject, const core::Json& value) {
-    if (value == kInfinity || value == kNegativeInfinity) {
-        return value == kInfinity ? std::numeric_limits<double>::infinity() : -std::numeric_limits<double>::infinity();
+    const auto* text = value.get_ptr<const std::string*>();
+    if (text != nullptr && (*text == kInfinity || *text == kNegativeInfinity)) {
+        return *text == kInfinity ? std::numeric_limits<double>::infinity() : -std::numeric_limits<double>::infinity();
     }
 
     if (!value.is_number()) {
