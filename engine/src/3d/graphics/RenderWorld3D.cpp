@@ -835,7 +835,7 @@ OccluderInstance3D RenderWorld3D::addOccluder(const OccluderOptions& options) {
     const Occluder placed = placeOccluder(options);
     const auto place = static_cast<std::uint32_t>(occluders.size());
     occluders.push_back(options);
-    occluderCorners.push_back(placed);
+    placedOccluders.push_back(placed);
     const auto [slot, generation] = occluderSlots.claim(place);
     return {.slot = slot, .generation = generation};
 }
@@ -850,12 +850,12 @@ void RenderWorld3D::removeOccluder(OccluderInstance3D occluder) {
     const auto last = static_cast<std::uint32_t>(occluders.size() - 1);
     if (place != last) {
         occluders[place] = occluders[last];
-        occluderCorners[place] = occluderCorners[last];
+        placedOccluders[place] = placedOccluders[last];
         occluderSlots.move(last, place);
     }
 
     occluders.pop_back();
-    occluderCorners.pop_back();
+    placedOccluders.pop_back();
     occluderSlots.release(occluder.slot);
 }
 
@@ -865,7 +865,7 @@ bool RenderWorld3D::containsOccluder(OccluderInstance3D occluder) const noexcept
 
 void RenderWorld3D::setOccluder(OccluderInstance3D occluder, const OccluderOptions& value) {
     const std::uint32_t place = placeOf(occluder);
-    occluderCorners[place] = placeOccluder(value);
+    placedOccluders[place] = placeOccluder(value);
     occluders[place] = value;
 }
 
@@ -944,9 +944,13 @@ RenderWorld3D::Occluder RenderWorld3D::placeOccluder(const OccluderOptions& valu
         throw std::invalid_argument("The size of an occluder must have finite sides above 0.");
     }
 
-    const math::Vec2 half = value.size * 0.5F;
-    Occluder occluder{.layers = value.layers};
-    occluder.corners = {value.transform.apply({-half.x, -half.y, 0.0F}), value.transform.apply({half.x, -half.y, 0.0F}), value.transform.apply({half.x, half.y, 0.0F}), value.transform.apply({-half.x, half.y, 0.0F})};
+    Occluder occluder{.transform = value.transform, .mesh = value.mesh, .layers = value.layers};
+    if (!occluder.mesh) {
+        occluder.transform = value.transform * math::Mat4::compose({}, math::Quat::identity(), {value.size.x, value.size.y, 1.0F});
+        occluder.mesh = OccluderMesh3D::getSquare();
+    }
+
+    occluder.bounds = placeBounds(occluder.mesh->getBounds(), occluder.transform);
     return occluder;
 }
 

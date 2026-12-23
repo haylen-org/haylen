@@ -306,7 +306,7 @@ class Render3DBenchmark final {
         }
     }
 
-    // The baseline of a large 3D world: ten thousand instances of a hundred kinds of rocks with three levels of detail each, spread over a field four hundred meters deep under a sun without shadows, seen by a camera that sees about a third of them, then with a draw distance of 80 meters on each rock, so the difference is what the culling by distance saves, and then with a bias of 0.5 on the levels of detail, which turns the far rocks coarse sooner.
+    // The baseline of a large 3D world: ten thousand instances of a hundred kinds of rocks with three levels of detail each, spread over a field four hundred meters deep under a sun without shadows, seen by a camera that sees about a third of them, then with a draw distance of 80 meters on each rock, so the difference is what the culling by distance saves, before that with a ridge forty meters away whose occluder hides what lies behind it, so the difference is what the occluders save over the cost of drawing them on the CPU, and then with a bias of 0.5 on the levels of detail, which turns the far rocks coarse sooner.
     static void measureCrowd3D(core::Engine& engine, BenchmarkFrames& frames) {
         std::vector<graphics3d::Mesh3D> rocks;
         for (int kind = 0; kind < 100; ++kind) {
@@ -336,6 +336,11 @@ class Render3DBenchmark final {
         };
         // clang-format on
         frames.measure("3D view, 10000 rocks of 100 kinds", draw);
+
+        const graphics3d::MeshData3D ridge = graphics3d::Primitives3D::sphere({.radius = 1.0F, .widthSegments = 64, .heightSegments = 32, .tangents = false});
+        const graphics3d::OccluderInstance3D occluder = world->addOccluder({.transform = math::Mat4::compose({0.0F, 0.0F, -40.0F}, math::Quat::identity(), {200.0F, 9.0F, 6.0F}), .mesh = graphics3d::OccluderMesh3D::create(ridge, {.triangles = 256})});
+        frames.measure("3D view, 10000 rocks with a ridge that hides", draw);
+        world->removeOccluder(occluder);
 
         for (const graphics3d::MeshInstance3D instance : instances) {
             world->setDrawDistance(instance, 0.0F, 80.0F);

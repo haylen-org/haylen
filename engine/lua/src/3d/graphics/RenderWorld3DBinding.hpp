@@ -68,7 +68,7 @@ class RenderWorld3DBinding final {
     static constexpr std::array<std::string_view, 3> kOutlineFields{"color", "width", "hiddenOpacity"};
     static constexpr std::array<std::string_view, 2> kRaycastFields{"layers", "hidden"};
     static constexpr std::array<std::string_view, 1> kTransformFields{"scale"};
-    static constexpr std::array<std::string_view, 3> kOccluderFields{"transform", "size", "layers"};
+    static constexpr std::array<std::string_view, 4> kOccluderFields{"transform", "size", "mesh", "layers"};
     static constexpr std::array<std::string_view, 28> kLightFields{"type", "color", "groundColor", "intensity", "position", "direction", "range", "innerConeAngle", "outerConeAngle", "castsShadows", "shadowMethod", "shadowPlane", "shadowCascades", "shadowDistance", "shadowBias", "shadowNormalBias", "shadowFilter", "sourceRadius", "sourceAngle", "shadowBlur", "shadowIntensity", "contactShadows", "lensFlare", "lightShafts", "size", "widthAxis", "profile", "visible"};
 
     [[nodiscard]] static haylen::graphics3d::RenderWorld3D& checkWorld(lua_State* L, int index);
@@ -152,6 +152,11 @@ class RenderWorld3DBinding final {
     // The properties of an occluder, which read and write one field of its options in its world.
     template <auto Field> static int getOccluderField(lua_State* L);
     template <auto Field> static int setOccluderField(lua_State* L);
+
+    // The mesh of an occluder, or `nil` for a rectangle.
+    static int getOccluderMesh(lua_State* L);
+    static int setOccluderMesh(lua_State* L);
+    [[nodiscard]] static std::shared_ptr<const haylen::graphics3d::OccluderMesh3D> readOccluderMesh(lua_State* L, int index);
 };
 
 // The list of mesh instances that `world:newInstanceList` makes and that `world:setTransforms` and `world:writeTransforms` read in place.

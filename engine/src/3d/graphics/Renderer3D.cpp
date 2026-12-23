@@ -30,7 +30,7 @@
 #include "3d/graphics/LightClusters3D.hpp"
 #include "3d/graphics/LightCulling3D.hpp"
 #include "3d/graphics/MeshDeformation3D.hpp"
-#include "3d/graphics/OcclusionVolume3D.hpp"
+#include "3d/graphics/OcclusionBuffer3D.hpp"
 #include "3d/graphics/Outline3D.hpp"
 #include "3d/graphics/PanoramaCapture3D.hpp"
 #include "3d/graphics/ScreenPass3D.hpp"
@@ -694,7 +694,7 @@ struct Renderer3D::State {
         std::size_t distanceCulled = 0;
         std::size_t occlusionCulled = 0;
         std::size_t lodDraws = 0;
-        std::vector<OcclusionVolume3D> occluderVolumes;
+        OcclusionBuffer3D occluders;
         std::size_t lightsCut = 0;
         bool wantsShadows = false;
         std::vector<std::shared_ptr<ViewEffect3D>> effects;
@@ -1584,7 +1584,8 @@ struct Renderer3D::State {
     void follow(View& view, const View& leader) const;
     [[nodiscard]] static const Camera3D& getSightCamera(const View& view) noexcept;
     [[nodiscard]] const Stream& getStream(const View& view) const noexcept;
-    static void gatherOcclusion(View& view);
+    void drawOccluders(View& view) const;
+    [[nodiscard]] bool isOccluded(const View& view, const RenderWorld3D::Instances& instances, std::uint32_t place) const noexcept;
     static void keepLevels(View& view) noexcept;
     void orderSplats();
     [[nodiscard]] static bool isCloud(const RenderWorld3D::Instances& instances, const Draw& draw) noexcept;
@@ -3991,7 +3992,6 @@ void Renderer3D::State::cull(View& view) const {
     view.distanceCulled = 0;
     view.occlusionCulled = 0;
     view.lodDraws = 0;
-    gatherOcclusion(view);
     const std::span<const std::uint8_t> lodLevels = std::as_const(*view.world).getLodLevels();
     const math::Mat4& projection = view.grouped ? view.groupProjection : view.projection;
     const bool perspective = projection.get(3, 3) == 0.0F;
@@ -4034,12 +4034,10 @@ void Renderer3D::State::cull(View& view) const {
             continue;
         }
 
-        // clang-format off
-        if (culled && std::ranges::any_of(view.occluderVolumes, [&bounds](const OcclusionVolume3D& volume) { return volume.hides(bounds); })) {
+        if (culled && isOccluded(view, instances, place)) {
             ++view.occlusionCulled;
             continue;
         }
-        // clang-format on
 
         const Mesh3D& mesh = instances.meshes[place];
         const std::vector<Material3D>& materials = instances.materials[place];
@@ -4198,32 +4196,27 @@ const Renderer3D::State::Stream& Renderer3D::State::getStream(const View& view) 
     return views[view.leader].stream;
 }
 
-// Keeps the volumes of the occluders of the world that the camera sees through its layers and that cover the most of its sight, at most `kMaxViewOccluders`, so the cost of the test of each instance stays bounded however many occluders the world holds.
-void Renderer3D::State::gatherOcclusion(View& view) {
-    view.occluderVolumes.clear();
-    const Camera3D& sight = getSightCamera(view);
-    for (const RenderWorld3D::Occluder& occluder : view.world->getOccluders()) {
-        if ((occluder.layers & sight.layers) == 0) {
-            continue;
-        }
+// A view of a group camera draws the occluders of the layers that the group sees through its own eye.
+void Renderer3D::State::drawOccluders(View& view) const {
+    const float aspect = static_cast<float>(view.width) / static_cast<float>(view.height);
+    view.occluders.draw({.viewMatrix = view.viewMatrix, .projection = view.projection, .depthRange = depth.depthRange, .layers = getSightCamera(view).layers, .aspect = aspect}, view.world->getOccluders(), jobs);
+}
 
-        const std::optional<OcclusionVolume3D> volume = OcclusionVolume3D::fromOccluder(occluder, sight.position);
-        if (!volume) {
-            continue;
-        }
-
-        if (view.occluderVolumes.size() < kMaxViewOccluders) {
-            view.occluderVolumes.push_back(*volume);
-            continue;
-        }
-
-        // clang-format off
-        const auto weakest = std::ranges::min_element(view.occluderVolumes, {}, [](const OcclusionVolume3D& kept) { return kept.getCover(); });
-        // clang-format on
-        if (weakest->getCover() < volume->getCover()) {
-            *weakest = *volume;
-        }
+// The views that share the draws of the view leading them skip an instance only when the occluders hide it from the eye of every one of them. An instance with an outline or under a pass over every surface shows through what hides it, so occluders never skip it.
+bool Renderer3D::State::isOccluded(const View& view, const RenderWorld3D::Instances& instances, std::uint32_t place) const noexcept {
+    if (instances.outlines[place]) {
+        return false;
     }
+
+    // clang-format off
+    if (std::ranges::any_of(view.passes, [&](const ViewPass& pass) { return pass.overlay && (pass.layers & instances.layers[place]) != 0; })) {
+        return false;
+    }
+
+    return std::ranges::all_of(std::span(views).first(viewCount), [&](const View& other) {
+        return other.leader != view.leader || other.occluders.hides(instances.bounds[place]);
+    });
+    // clang-format on
 }
 
 // Each view orders the splats of its clouds for its own eye once every view culled, without the jitter of its antialiasing, so the order of a still view stays, and the views of a group camera draw the clouds in the order of the view leading them.
@@ -9697,7 +9690,13 @@ void Renderer3D::prepare(graphics::FrameComposer&) {
         current.claimBuffer(view);
     }
 
+    // Every view draws the occluders that its own eye sees before any view culls, since the view leading a group asks them all.
     // clang-format off
+    current.jobs.parallelFor(0, current.viewCount, 1, [&current](std::size_t begin, std::size_t end) {
+        for (std::size_t index = begin; index < end; ++index) {
+            current.drawOccluders(current.views[index]);
+        }
+    });
     current.jobs.parallelFor(0, current.viewCount, 1, [&current](std::size_t begin, std::size_t end) {
         for (std::size_t index = begin; index < end; ++index) {
             if (current.views[index].leader == index) {

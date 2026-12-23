@@ -22,6 +22,8 @@
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
+#include "haylen/3d/graphics/OccluderMesh3D.hpp"
+#include "haylen/3d/graphics/Primitives3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/graphics/Device.hpp"
@@ -167,22 +169,29 @@ TEST_F(RenderWorld3DTest, ListsEachChangedPlaceOnceUntilTheRendererTakesThem) {
     EXPECT_TRUE(world.getChanged().empty());
 }
 
-// An occluder keeps its rectangle as corners in the world, keeps its handle through removals and refuses a size without area.
-TEST_F(RenderWorld3DTest, KeepsOccludersAsCornersInTheWorld) {
+// An occluder keeps the place of its shape in the world, the rectangle of its size or its mesh, keeps its handle through removals and refuses a size without area.
+TEST_F(RenderWorld3DTest, KeepsOccludersWhereTheyLieInTheWorld) {
     const OccluderInstance3D first = world.addOccluder({.transform = math::Mat4::compose({0.0F, 1.0F, -2.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F}), .size = {4.0F, 2.0F}});
     const OccluderInstance3D second = world.addOccluder({});
     ASSERT_EQ(world.getOccluderCount(), 2U);
-    EXPECT_EQ(world.getOccluders()[0].corners[0], (math::Vec3{-2.0F, 0.0F, -2.0F}));
-    EXPECT_EQ(world.getOccluders()[0].corners[2], (math::Vec3{2.0F, 2.0F, -2.0F}));
+    EXPECT_EQ(world.getOccluders()[0].mesh, OccluderMesh3D::getSquare());
+    EXPECT_EQ(world.getOccluders()[0].transform.apply({0.5F, 0.5F, 0.0F}), (math::Vec3{2.0F, 2.0F, -2.0F}));
+    EXPECT_EQ(world.getOccluders()[0].bounds.center, (math::Vec3{0.0F, 1.0F, -2.0F}));
+    EXPECT_GE(world.getOccluders()[0].bounds.radius, std::sqrt(5.0F) - 1e-5F);
 
     world.removeOccluder(first);
     EXPECT_FALSE(world.containsOccluder(first));
     EXPECT_TRUE(world.containsOccluder(second));
-    EXPECT_EQ(world.getOccluders()[0].corners[0], (math::Vec3{-0.5F, -0.5F, 0.0F}));
+    EXPECT_EQ(world.getOccluders()[0].bounds.center, (math::Vec3{}));
 
     world.setOccluder(second, {.size = {2.0F, 2.0F}, .layers = 4});
     EXPECT_EQ(world.getOccluder(second).layers, 4U);
     EXPECT_EQ(world.getOccluders()[0].layers, 4U);
+
+    const std::shared_ptr<const OccluderMesh3D> block = OccluderMesh3D::create(Primitives3D::box({}));
+    world.setOccluder(second, {.size = {2.0F, 2.0F}, .mesh = block});
+    EXPECT_EQ(world.getOccluders()[0].mesh, block);
+    EXPECT_EQ(world.getOccluders()[0].transform, math::Mat4::identity());
     EXPECT_THROW(static_cast<void>(world.addOccluder({.size = {0.0F, 1.0F}})), std::invalid_argument);
     EXPECT_THROW(world.setOccluder(first, {}), std::invalid_argument);
 }

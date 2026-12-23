@@ -180,6 +180,28 @@ TEST_F(Renderer3DViewsTest, DrawsTheSubcamerasOfAGroupWithOnePreparationOfTheWor
     EXPECT_EQ(getGpu().getLastFrame().passes.size() + 1, separatePasses);
 }
 
+// The views of a group share their draws, so an occluder skips an instance only when it hides it from the eye of every subcamera, though the camera of the group sees nothing of it.
+TEST_F(Renderer3DViewsTest, SkipsWhatOccludersHideFromEverySubcameraOfAGroup) {
+    static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
+    left.position = {-2.5F, 0.0F, 10.0F};
+    const math::Mat4 place = math::Mat4::compose({0.0F, 0.0F, 5.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F});
+    const OccluderInstance3D wall = world->addOccluder({.transform = place, .size = {2.0F, 2.0F}});
+    const std::array<const Camera3D*, 2> subcameras{&left, &right};
+    // clang-format off
+    drawEachFrame([this, &subcameras](core::Engine&) {
+        getRenderer().renderGroup(world, group, subcameras);
+    });
+    // clang-format on
+    fixture.frames(1);
+    EXPECT_EQ(getRenderer().getStats().occlusionCulled, 0U);
+    EXPECT_EQ(getRenderer().getStats().instances, 2U);
+
+    world->setOccluder(wall, {.transform = place, .size = {4.0F, 4.0F}});
+    fixture.frames(1);
+    EXPECT_EQ(getRenderer().getStats().occlusionCulled, 2U);
+    EXPECT_EQ(getRenderer().getStats().instances, 0U);
+}
+
 // The views of an XR session draw side by side into the one image of its runtime with one preparation of the world, which the device takes once and lets go once the session ends, the runtime hears the planes of the camera that their depth spans, and the mirror draws the first eye again into the window.
 TEST_F(Renderer3DViewsTest, DrawsTheViewsOfAnXrSessionIntoTheImageOfItsRuntime) {
     static_cast<void>(addAt({0.0F, 1.6F, -2.0F}, Material3D::create()));

@@ -18,6 +18,7 @@
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/MeshInstance3D.hpp"
 #include "haylen/3d/graphics/OccluderInstance3D.hpp"
+#include "haylen/3d/graphics/OccluderMesh3D.hpp"
 #include "haylen/3d/graphics/Splats3D.hpp"
 #include "haylen/3d/lighting/Environment3D.hpp"
 #include "haylen/core/EnumTable.hpp"
@@ -152,16 +153,19 @@ class RenderWorld3D final {
         bool dualQuaternions = false;
     };
 
-    // A rectangle that hides what lies behind it from the cameras whose layers share a bit with its own, such as a wall, a floor or a large rock, whose shape the app gives without a mesh and draws through instances of its own: the rectangle of `size` meters centered on the origin of the plane of `x` and `y` of its transform, which may scale, turn and move it. A camera skips every instance whose sphere lies wholly behind an occluder as seen from it, and an occluder hides from both of its sides. A rectangle covers no more than what it hides, so a wall with a door is two or three occluders around the door.
+    // A shape that hides what lies behind it from the cameras whose layers share a bit with its own, such as a wall, a floor or a large rock, which the app draws through instances of its own: the mesh, or without one the rectangle of `size` meters centered on the origin of the plane of `x` and `y`, placed by a transform that may scale, turn and move it. A camera skips every instance whose sphere lies wholly behind the occluders as seen from it. A rectangle and an open mesh hide from both of their sides. A shape covers no more than what it hides, so a rectangle for a wall with a door is two or three occluders around the door.
     struct OccluderOptions {
         math::Mat4 transform = math::Mat4::identity();
         math::Vec2 size{1.0F, 1.0F};
+        std::shared_ptr<const OccluderMesh3D> mesh{};
         std::uint32_t layers = 0xFFFFFFFFU;
     };
 
-    // The corners of an occluder in the world, counter-clockwise around the normal of its plane, which the renderer reads.
+    // An occluder in the world, which the renderer reads: its shape, which is the square of one meter for a rectangle, the matrix that takes the shape to the world and the sphere around it there.
     struct Occluder {
-        std::array<math::Vec3, 4> corners{};
+        math::Mat4 transform{};
+        std::shared_ptr<const OccluderMesh3D> mesh{};
+        math::Sphere3D bounds{};
         std::uint32_t layers = 0xFFFFFFFFU;
     };
 
@@ -472,9 +476,9 @@ class RenderWorld3D final {
     void setOccluder(OccluderInstance3D occluder, const OccluderOptions& value);
     [[nodiscard]] const OccluderOptions& getOccluder(OccluderInstance3D occluder) const;
 
-    // The occluders of the world as corners in the world, which the renderer reads. A removal moves the last occluder into the place it leaves.
+    // The occluders of the world where they lie in it, which the renderer reads. A removal moves the last occluder into the place it leaves.
     [[nodiscard]] std::span<const Occluder> getOccluders() const noexcept {
-        return occluderCorners;
+        return placedOccluders;
     }
 
     // The places of the instances whose transform, tint or count changed since the renderer last took them, each once, which the renderer sends to the GPU and then clears.
@@ -643,7 +647,7 @@ class RenderWorld3D final {
     std::vector<std::size_t> lightProfileUses;
     std::uint64_t lightsVersion = 0;
     std::vector<OccluderOptions> occluders;
-    std::vector<Occluder> occluderCorners;
+    std::vector<Occluder> placedOccluders;
     Slots occluderSlots;
 
     // The places that changed.

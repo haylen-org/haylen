@@ -142,8 +142,15 @@ TEST_F(RenderWorld3DTest, OccludersReadAndWriteTheirWorld) {
     EXPECT_NE(lua("local other = nodes.newWorld() graphics3d.renderWorld(other):removeOccluder(wall)").find("This occluder belongs to another render world."), std::string::npos);
     EXPECT_NE(lua("world:addOccluder({depth = 1})").find("Unknown option \"depth\"."), std::string::npos);
 
+    // A mesh takes the place of the rectangle until the occluder lets go of it.
+    fixture.runLua("shape = graphics3d.newOccluderMesh(graphics3d.primitives.sphere({radius = 2}), {triangles = 100, maxError = 0.1}) wall.mesh = shape");
+    EXPECT_EQ(lua("return tostring(wall.mesh == shape) .. ' ' .. tostring(shape.closed) .. ' ' .. tostring(shape.triangleCount <= 100) .. ' ' .. tostring(shape.sphere.radius < 2)"), "true true true true");
+    EXPECT_EQ(lua("wall.mesh = nil return tostring(wall.mesh) .. ' ' .. tostring(world:addOccluder({mesh = shape}).mesh == shape)"), "nil true");
+    EXPECT_NE(lua("graphics3d.newOccluderMesh(graphics3d.primitives.box(), {triangles = 0})").find("An occluder mesh aims for 1 to 16384 triangles, but 0 were asked for."), std::string::npos);
+    EXPECT_NE(lua("graphics3d.newOccluderMesh(graphics3d.primitives.box(), {error = 1})").find("Unknown option \"error\"."), std::string::npos);
+
     fixture.runLua("world:removeOccluder(wall)");
-    EXPECT_EQ(lua("return world.occluderCount .. ' ' .. tostring(wall.valid)"), "0 false");
+    EXPECT_EQ(lua("return world.occluderCount .. ' ' .. tostring(wall.valid)"), "1 false");
 }
 
 // A rectangle light takes its size and its width axis, which turns across its direction, and refuses shadows.

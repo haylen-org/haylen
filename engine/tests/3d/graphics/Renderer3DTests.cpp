@@ -3077,6 +3077,25 @@ TEST_F(Renderer3DTest, SkipsInstancesWhollyBehindAnOccluder) {
     EXPECT_EQ(getRenderer().getStats().occlusionCulled, 0U);
 }
 
+// An instance with an outline, whose hidden part shows, and the instances of a pass over every surface draw behind an occluder too.
+TEST_F(Renderer3DTest, KeepsTheInstancesThatShowThroughAnOccluder) {
+    const Material3D material = Material3D::create();
+    const MeshInstance3D hero = addAt({0.0F, 0.0F, 0.0F}, material);
+    static_cast<void>(world->addOccluder({.transform = placedAt({0.0F, 0.0F, 5.0F}), .size = {4.0F, 4.0F}}));
+    renderWorldEachFrame();
+    fixture.frames(1);
+    EXPECT_EQ(getRenderer().getStats().occlusionCulled, 1U);
+
+    world->setOutline(hero, RenderWorld3D::Outline{});
+    fixture.frames(1);
+    EXPECT_EQ(getRenderer().getStats().occlusionCulled, 0U);
+
+    world->setOutline(hero, std::nullopt);
+    const core::Connection pass = getRenderer().addPass("xray", {.material = material, .point = Renderer3D::PassOptions::Point::Overlay});
+    fixture.frames(1);
+    EXPECT_EQ(getRenderer().getStats().occlusionCulled, 0U);
+}
+
 // The level of detail follows the share of the view that the instance takes, scaled by its bias, and changes only once the share passes the screen size of the level by the margin around it.
 TEST_F(Renderer3DTest, PicksTheLevelOfDetailWithAMarginAroundEachScreenSize) {
     MeshData3D data;

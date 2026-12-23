@@ -28,6 +28,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics3d.newMesh(options)`](#graphics3dnewmeshoptions) | A new mesh on the GPU | [Mesh3D](#mesh3d) |
 | [`graphics3d.newMeshAsync(options)`](#graphics3dnewmeshasyncoptions) | A promise of a new mesh on the GPU | [Mesh3D](#mesh3d) |
 | [`graphics3d.newMeshData(options)`](#graphics3dnewmeshdataoptions) | A new mesh on the CPU | [MeshData3D](#meshdata3d) |
+| [`graphics3d.newOccluderMesh(data, options)`](#graphics3dnewoccludermeshdata-options) | A new shape of an occluder | [OccluderMesh3D](#occludermesh3d) |
 | [`graphics3d.newModelAsync(bytes, options)`](#graphics3dnewmodelasyncbytes-options) | A promise of a new model | [Model3D](#model3d) |
 | [`graphics3d.setMaterialVariant(root, name)`](#graphics3dsetmaterialvariantroot-name) | Nothing | [Model3D](#model3d) |
 | [`graphics3d.materialVariant(root)`](#graphics3dmaterialvariantroot) | A string or `nil` | [Model3D](#model3d) |
@@ -2864,7 +2865,7 @@ print(first:containsLight(sun), second:containsLight(sun)) -- true false
 
 ### world:addOccluder(options)
 
-Adds an [`OccluderInstance3D`](#occluderinstance3d), a rectangle that hides from the cameras the instances wholly behind it, as the [render worlds guide](../3d/render-worlds.md#occluders) explains, and returns it. The table `options` takes `transform`, `size` and `layers`, the properties of an occluder with their checks. An unknown key raises `Unknown option "<key>".`
+Adds an [`OccluderInstance3D`](#occluderinstance3d), a rectangle or a mesh that hides from the cameras the instances wholly behind it, as the [render worlds guide](../3d/render-worlds.md#occluders) explains, and returns it. The table `options` takes `transform`, `size`, `mesh` and `layers`, the properties of an occluder with their checks. An unknown key raises `Unknown option "<key>".`
 
 ```lua
 local m = require('haylen.math')
@@ -3203,8 +3204,9 @@ An occluder of a render world, which keeps its world alive. Its properties read 
 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `transform` | `Mat4` | identity | The world matrix of the plane of `x` and `y` that the rectangle lies on, centered on its origin. A matrix that is not finite raises `The transform of an occluder must hold finite numbers.` |
-| `size` | `Vec2` | `(1, 1)` | The width along `x` and the height along `y` of the rectangle in meters, before the transform scales it. A side that is not a finite number above 0 raises `The size of an occluder must have finite sides above 0.` |
+| `transform` | `Mat4` | identity | The world matrix of the occluder, which places its mesh or the plane of `x` and `y` that its rectangle lies on, centered on its origin. A matrix that is not finite raises `The transform of an occluder must hold finite numbers.` |
+| `size` | `Vec2` | `(1, 1)` | The width along `x` and the height along `y` of the rectangle in meters, before the transform scales it, which a mesh leaves out of use. A side that is not a finite number above 0 raises `The size of an occluder must have finite sides above 0.` |
+| `mesh` | [`OccluderMesh3D`](#occludermesh3d) or `nil` | `nil` | The shape that hides, or `nil` for the rectangle. |
 | `layers` | integer | all | The layers of the cameras that it hides instances from, as bits that it shares with the `layers` of a camera. |
 | `valid` | boolean | | Whether it is still in its world. |
 
@@ -3215,6 +3217,38 @@ local m = require('haylen.math')
 
 wall.size = m.vec2(12, 4)
 wall.transform = m.compose({0, 2, -14})
+```
+
+## OccluderMesh3D
+
+The shape of an occluder: a few triangles that lie inside the mesh they stand for, so what they hide is hidden by the mesh too. It never changes, any number of occluders and worlds share one, and nothing of it lives on the GPU. Its properties read:
+
+| Property | Type | Meaning |
+| --- | --- | --- |
+| `triangleCount` | integer | The count of its triangles. |
+| `closed` | boolean | Whether the shape has no open edge, so it hides through the sides that face the camera alone, while an open one hides from both of its sides. |
+| `sphere` | `Sphere3D` | The sphere around it. |
+
+Two handles of one shape are `==`.
+
+### graphics3d.newOccluderMesh(data, options)
+
+Returns a new [`OccluderMesh3D`](#occludermesh3d) from the positions of the first level of detail of a [`MeshData3D`](#meshdata3d). The optional table `options` takes these keys, and an unknown key raises `Unknown option "<key>".`
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `triangles` | integer | `128` | The count of triangles that the shape aims for, which it stays above where fewer would break the error. A count out of range raises `An occluder mesh aims for 1 to 16384 triangles, but <count> were asked for.` |
+| `maxError` | number | `0.05` | The farthest that the simplification moves the surface of a solid, as a share of the longest side of the mesh. A larger error keeps fewer triangles and a smaller shape. A value out of range raises `The error of an occluder mesh must be a finite number of 0 or more.` |
+
+The surface of a solid, a closed mesh whose triangles face out of it, moves inward by more than the simplification moved it. An open mesh and a room whose triangles face into it only join the triangles of their flat parts. A mesh without a triangle that has an area raises `An occluder needs a mesh with triangles that have an area.`, and one that keeps too many raises `An occluder takes at most 16384 triangles, but the mesh keeps <count> within its error. Give the occluder a larger error or a simpler mesh.`
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local rock = graphics3d.primitives.icosphere({radius = 3, subdivisions = 4})
+local shape = graphics3d.newOccluderMesh(rock, {triangles = 100})
+print(shape.closed, shape.triangleCount <= 100) -- true true
+world:addOccluder({mesh = shape})
 ```
 
 ## Anchor3D
@@ -4427,6 +4461,10 @@ camera.effects = {'ambientOcclusion', 'wideBounce'}
 | `The colors of a light must hold finite numbers.` | Raised by [LightInstance3D](#lightinstance3d), as its section explains. |
 | `The transform of an occluder must hold finite numbers.` | Raised by [OccluderInstance3D](#occluderinstance3d), as its section explains. |
 | `The size of an occluder must have finite sides above 0.` | Raised by [OccluderInstance3D](#occluderinstance3d), as its section explains. |
+| `An occluder mesh aims for 1 to 16384 triangles, but <count> were asked for.` | Raised by `graphics3d.newOccluderMesh`, as its section explains. |
+| `The error of an occluder mesh must be a finite number of 0 or more.` | Raised by `graphics3d.newOccluderMesh`, as its section explains. |
+| `An occluder needs a mesh with triangles that have an area.` | Raised by `graphics3d.newOccluderMesh`, as its section explains. |
+| `An occluder takes at most 16384 triangles, but the mesh keeps <count> within its error. Give the occluder a larger error or a simpler mesh.` | Raised by `graphics3d.newOccluderMesh`, as its section explains. |
 | `The engine has no surface shader "<name>". The surface shaders are "bend", "foliage", "fur", "impostor", "particle", "terrain", "trail" and "water".` | Raised by `graphics3d.surfaceShader`, as its section explains. |
 | `Only a material with the fur surface shader of "graphics3d.surfaceShader" takes a coat of fur.` | Raised by `graphics3d.setFur`, as its section explains. |
 | `The shells of fur show its strands by what their alpha cuts away, so a material of fur takes the alpha mode "mask" or "hashed".` | Raised by `graphics3d.setFur`, as its section explains. |

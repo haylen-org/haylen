@@ -236,9 +236,7 @@ print(statue.lodLevel) -- 0 while it is large on the screen
 
 ## Occluders
 
-An occluder is a rectangle that hides what lies behind it, such as a wall, a floor between two stories or a large rock, so a camera skips the instances it cannot see through it. The app gives the rectangle with `world:addOccluder`, by its `size` in meters on the plane of `x` and `y` of its `transform`, and draws the wall itself with instances of its own, so an occluder costs nothing to draw. A camera tests each instance against the occluders that cover the most of its sight, at most 8, and skips an instance only when the whole sphere around it lies behind one of them, so nothing that shows past an edge is ever lost. An occluder hides from both of its sides, and `layers` limits it to the cameras whose layers share a bit with its own. The counter `occlusionCulled3D` of the statistics counts the instances that occluders hid in the last frame.
-
-A rectangle hides no more than it covers, so a wall with a door is two or three occluders around the door, and a thin or holed shape, such as a fence or a tree, is no occluder at all. The test runs on the CPU and reads no depth from the GPU, so it gives the same answer on every device and in the first frame.
+An occluder is a shape that hides what lies behind it, such as a wall, a floor between two stories, a house or a large rock, so a camera skips the instances it cannot see through it. The app adds it with `world:addOccluder`, as a rectangle or as a mesh, and draws the wall or the rock itself with instances of its own, so an occluder never reaches the GPU. A rectangle has a `size` in meters on the plane of `x` and `y` of its `transform` and hides from both of its sides. The option `layers` limits an occluder to the cameras whose layers share a bit with its own.
 
 ```lua
 local m = require('haylen.math')
@@ -247,6 +245,29 @@ local wall = world:add({mesh = wallMesh, materials = {brick}, transform = m.comp
 local hider = world:addOccluder({transform = m.compose({0, 2, -10}), size = m.vec2(20, 4)})
 print(world.occluderCount) -- 1
 ```
+
+The mesh of an occluder comes from the mesh that draws, through `graphics3d.newOccluderMesh`. It keeps only a few triangles of the shape and pulls the surface of a solid a little inward, so the occluder always lies inside what it stands for and never hides more than it. Many occluders share one mesh, such as the houses of one kind in a town.
+
+```lua
+local rock = graphics3d.primitives.icosphere({radius = 3, subdivisions = 4})
+local rockMesh = graphics3d.newMesh(rock)
+local rockShape = graphics3d.newOccluderMesh(rock, {triangles = 100})
+for _, place in ipairs(places) do
+    world:add({mesh = rockMesh, materials = {stone}, transform = place})
+    world:addOccluder({mesh = rockShape, transform = place})
+end
+```
+
+In every frame each camera draws the occluders that cover the most of its sight, at most 128 of them with 32,768 triangles, into a small image of depth on the CPU, spread over the worker threads. It then skips an instance only when the whole sphere around it lies behind that image. A cell of the image counts only where one occluder covers all of it, so nothing that shows past an edge or through a gap is ever lost, while an instance that shows less than a cell of the image, 1 part in 256 of the longer side of the view, may still draw. The image reads nothing from the GPU and nothing from the frame before, so it is right in the first frame, after the camera jumps and on every device. The counter `occlusionCulled3D` of the statistics counts the instances that occluders hid in the last frame.
+
+These rules give the most out of occluders:
+
+- A rectangle hides no more than it covers, so a wall with a door is two or three occluders around the door.
+- Two occluders side by side leave a thin line open where they meet, so the parts of one long wall hide best as one rectangle or one mesh.
+- A thin or holed shape, such as a fence or a tree, hides nothing and is no occluder.
+- A solid hides only from outside, so a camera inside it sees everything. The mesh of a room whose sides face into it hides what lies outside of the room.
+- An instance with an outline and the instances of a pass over every surface show through walls, so occluders never skip them.
+- The views of a group camera and the two eyes of a stereo camera share their draws, so an instance leaves them only when it is hidden from every one of them.
 
 ## What a world keeps
 
