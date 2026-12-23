@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <span>
@@ -136,7 +137,19 @@ class FrameComposer final : public debug::StatsSource {
     // Draws an image that the frame handed the presenter into the swapchain of a surface, as large as it fits, and submits and presents it as a frame of its own before the frame goes on. Throws `core::ContractError` for an image that the frame did not hand over and for a surface that the frame shows nothing on.
     void presentImage(std::uint64_t image, int surface);
 
-    // Renders the frame and presents it through the presenter. A transparent window composes the alpha of the frame with the desktop, and every other frame keeps alpha 1 whatever it draws. A failure inside a pass ends it and the frame before it goes on, and every source drops what it recorded either way.
+    // Joins the frames of this composer to those of another one on the same GPU device, such as the frames of an embedded app to those of the app around it. The end of a frame then only prepares it, and the other composer renders it in its own frame, once the images of both reached the GPU in the one call that a frame has for them and before its own passes, which sample what this one drew. It calls the function for that, which calls `renderFrame` and handles its failures, and lives longer than the frames that join it.
+    void joinFrames(FrameComposer& composer, std::function<void()> render);
+
+    // Whether the frame ended and waits for the composer it joins to render it, until which nothing that the frame draws may change.
+    [[nodiscard]] bool isWaiting() const noexcept;
+
+    // Renders the frame that ended, whose images the GPU has. Throws what `endFrame` throws.
+    void renderFrame();
+
+    // Drops the frame that waits, such as when its app stops before the frame around it rendered.
+    void dropFrame() noexcept;
+
+    // Renders the frame and presents it through the presenter, or leaves it to the composer that `joinFrames` names. A transparent window composes the alpha of the frame with the desktop, and every other frame keeps alpha 1 whatever it draws. A failure inside a pass ends it and the frame before it goes on, and every source drops what it recorded either way.
     void endFrame(bool transparent);
 
     // Hands the GPU capture of the frame to its tool, reads the screen back for the reads that the frame answers and runs the reads of the device that finished.
@@ -154,6 +167,10 @@ class FrameComposer final : public debug::StatsSource {
     // Calls the function with every source that the frame had as the call began and that is still added, so a source that a call adds or removes never changes the sources that the call goes through.
     template <typename Visit> void visitSources(Visit visit);
 
+    void prepareFrame();
+    void writeImages();
+    void gatherWrites(std::vector<gpu::Device::ImageWrite>& writes);
+    void renderJoined();
     void runDispatches();
     void renderOffscreen();
     void renderCapture(std::size_t index);

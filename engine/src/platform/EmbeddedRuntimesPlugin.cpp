@@ -17,6 +17,7 @@ void EmbeddedRuntimesPlugin::define(core::PluginDefinition& definition) {
     definition.setName("Embedded runtimes");
     definition.provide(*this);
     definition.hook<&EmbeddedRuntimesPlugin::run>(core::Stages::kPreUpdate);
+    definition.hook<&EmbeddedRuntimesPlugin::complete>(core::Stages::kEndFrame);
 }
 
 // The embedded apps go to the background with the app and come back with it, besides those that the app paused itself.
@@ -99,6 +100,15 @@ void EmbeddedRuntimesPlugin::run(core::Engine& engine, const core::Plugin::Stage
 
     if (playing) {
         engine.getFrames().requestFrame(getLifetime());
+    }
+
+    running.clear();
+}
+
+void EmbeddedRuntimesPlugin::complete(core::Engine&, const core::Plugin::StageContext&) {
+    running = getRuntimes();
+    for (const std::shared_ptr<EmbeddedRuntime>& runtime : running) {
+        runtime->completeFrame();
     }
 
     running.clear();

@@ -43,6 +43,7 @@
 #include "haylen/core/StageHooksClient.hpp"
 #include "haylen/core/StartHoldsClient.hpp"
 #include "haylen/core/TypesClient.hpp"
+#include "haylen/debug/ProfileScope.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/PresenterClient.hpp"
 #include "haylen/input/ActionMap.hpp"
@@ -150,6 +151,10 @@ Engine::Engine(const Setup& setup, std::unique_ptr<gpu::Device> device, std::sha
 
     current.platform = std::make_unique<platform::EnginePlatform>(*this, current);
     current.composer = std::make_unique<graphics::FrameComposer>(*current.graphics, *current.jobs);
+    if (current.outer) {
+        current.composer->joinFrames(current.outer->composer, [this] { renderInOuter(); });
+    }
+
     current.assets = std::make_unique<assets::Manager>(current.package, *current.jobs, current.events);
     current.content = std::make_unique<content::ContentManager>(*this, current.package.getAppPackage(), current.config);
 
@@ -331,6 +336,8 @@ void Engine::stop() {
     attempt([&current] { current.events.emit(AppStopping{}); });
     attempt([this, &current] { current.application->stop(*this); });
 
+    current.composer->dropFrame();
+    current.waitingFrame.reset();
     current.composer->cancelScreenReads();
     current.graphics->cancelReads();
     current.graphics->cancelCapture();
@@ -429,6 +436,56 @@ void Engine::frame(double frameSeconds) {
         runner.drawFrame();
     }
 
+    // The deferred code of an embedded app may change what its frame draws, so it runs once the app around it rendered the frame.
+    if (current.composer->isWaiting()) {
+        current.waitingFrame = frameSeconds;
+        profiler.pauseFrame();
+        return;
+    }
+
+    endFrame(frameSeconds);
+}
+
+bool Engine::isFrameWaiting() const noexcept {
+    return state->waitingFrame.has_value();
+}
+
+// The frame renders inside the frame of the app around it, which goes on whatever fails here.
+void Engine::renderInOuter() {
+    // clang-format off
+    state->outer->run([this] {
+        const EntryScope entry(*this, "frame");
+        EngineState& current = *state;
+        current.profiler.resumeFrame();
+        try {
+            const debug::ProfileScope scope(current.profiler, "submit");
+            current.composer->renderFrame();
+        } catch (const std::exception& exception) {
+            reportError(exception);
+        }
+
+        current.profiler.pauseFrame();
+    });
+    // clang-format on
+}
+
+void Engine::completeFrame() {
+    EngineState& current = *state;
+    if (!current.waitingFrame) {
+        return;
+    }
+
+    const EntryScope entry(*this, "frame");
+    const double frameSeconds = *std::exchange(current.waitingFrame, std::nullopt);
+    current.composer->dropFrame();
+    current.profiler.resumeFrame();
+    current.frameRunner->finishDrawing();
+    endFrame(frameSeconds);
+}
+
+void Engine::endFrame(double frameSeconds) {
+    EngineState& current = *state;
+
     // Deferred signal slots and queued events run last, after everything the frame did, so what they change shows in the next frame.
     try {
         if (current.frameQueue.size() > 0) {
@@ -448,8 +505,8 @@ void Engine::frame(double frameSeconds) {
         input->endFrame();
     }
 
-    current.frames.endFrame(runner.isDrawing());
-    profiler.endFrame();
+    current.frames.endFrame(current.frameRunner->isDrawing());
+    current.profiler.endFrame();
 }
 
 // The input of the player turns the mouse and the fingers into the device the app asked for, which may turn one event into several. An engine without a provider of `input::PlayerInput` takes no input of the player.

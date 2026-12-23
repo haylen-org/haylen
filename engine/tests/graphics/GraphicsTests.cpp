@@ -783,7 +783,9 @@ TEST(DeviceTest, UploadsEachChangedDynamicTextureOncePerFrame) {
     // A texture released before the upload is skipped.
     graphics::Texture temporary = device.createDynamicTexture(graphics::Image(1, 1, math::Color::white()));
     temporary = {};
-    EXPECT_EQ(device.uploadTextures(), 0U);
+    std::vector<gpu::Device::ImageWrite> writes;
+    EXPECT_EQ(device.gatherUploads(writes), 0U);
+    EXPECT_TRUE(writes.empty());
 
     EXPECT_THROW(device.updateTexture(atlas, std::vector<std::uint8_t>(3)), std::invalid_argument);
     EXPECT_THROW(device.updateTexture(device.createTexture(2, 2, math::Color::white()), std::vector<std::uint8_t>(16)), std::logic_error);

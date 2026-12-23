@@ -135,8 +135,9 @@ HaylenStageContext FrameRunner::makeStageContext(double delta, double step, cons
 
 void FrameRunner::drawFrame() {
     render();
-    state.platform->markFrameDrawn();
-    frameComplete = checkFrameComplete();
+    if (!state.composer->isWaiting()) {
+        finishDrawing();
+    }
 }
 
 void FrameRunner::render() {
@@ -182,9 +183,11 @@ void FrameRunner::render() {
     } catch (const std::exception& exception) {
         engine.reportError(exception);
     }
+}
 
+void FrameRunner::finishDrawing() {
     try {
-        composer.processReads();
+        state.composer->processReads();
     } catch (const std::exception& exception) {
         engine.reportError(exception);
     }
@@ -200,6 +203,9 @@ void FrameRunner::render() {
     } catch (const std::exception& exception) {
         engine.reportError(exception);
     }
+
+    state.platform->markFrameDrawn();
+    frameComplete = checkFrameComplete();
 }
 
 // Each view of `haylen.scenes.Views` runs the drawing and then the interface of the plugins, which the provider opens and closes around them, so the views before the last one of a transition render into their own images. Without a provider the frame has one view, the current one.

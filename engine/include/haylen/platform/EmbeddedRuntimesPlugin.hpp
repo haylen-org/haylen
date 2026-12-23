@@ -12,7 +12,7 @@
 
 namespace haylen::platform {
 
-// The apps that an app runs inside it, as `EmbeddedRuntime` describes. The plugin runs a frame of each embedded app that runs at the start of every frame of the app, in the stage `haylen.stage.preUpdate`, so the app draws the texture of each one in the same frame, asks for the frames that they need while one runs, sends them to the background with the app, takes the input of the player from the embedded app that has it while the window of the app loses the focus and destroys every one it made as it stops.
+// The apps that an app runs inside it, as `EmbeddedRuntime` describes. The plugin runs a frame of each embedded app that runs at the start of every frame of the app, in the stage `haylen.stage.preUpdate`, so the app draws the texture of each one in the same frame, ends those frames in the stage `haylen.stage.endFrame`, once the frame of the app that rendered them was submitted, asks for the frames that they need while one runs, sends them to the background with the app, takes the input of the player from the embedded app that has it while the window of the app loses the focus and destroys every one it made as it stops.
 class EmbeddedRuntimesPlugin final : public core::Plugin {
   public:
     static constexpr std::string_view kService = "haylen.platform.EmbeddedRuntimes";
@@ -32,6 +32,7 @@ class EmbeddedRuntimesPlugin final : public core::Plugin {
 
   private:
     void run(core::Engine& engine, const core::Plugin::StageContext& context);
+    void complete(core::Engine& engine, const core::Plugin::StageContext& context);
     void setBackground(bool value);
     void followWindowFocus(bool value);
 

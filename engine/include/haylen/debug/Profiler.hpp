@@ -43,6 +43,10 @@ class Profiler final {
     void beginFrame(double shownSeconds);
     void endFrame();
 
+    // Leaves the time from the pause to the resume out of the frame time, such as while the app around an embedded app runs its own frame before the frame of the embedded app ends.
+    void pauseFrame();
+    void resumeFrame();
+
     void beginScope(std::string_view name);
     void endScope();
 
@@ -110,6 +114,8 @@ class Profiler final {
     std::size_t nextInterval = 0;
     std::size_t intervalCount = 0;
     double frameStart = 0.0;
+    double pauseStart = 0.0;
+    double pausedSeconds = 0.0;
     double lastFrameMilliseconds = 0.0;
     bool inFrame = false;
 };

@@ -61,7 +61,7 @@ namespace haylen::core {
 
 // Everything one engine owns, kept out of the public header so apps do not compile every subsystem.
 struct EngineState {
-    EngineState(const Engine::Setup& setup, std::shared_ptr<io::Package> source, AppConfig settings, std::unique_ptr<Application> app) : kernel(setup.kernel), window(setup.window), launches(setup.launches), nativeOverlays(setup.nativeOverlays), systemState(setup.systemState), nativeReplies(setup.nativeReplies), pluginStreams(setup.pluginStreams), providedDisplays(setup.providedDisplays), launchReason(setup.launchReason), appVariant(setup.appVariant), embedded(setup.embedded), budget(setup.budget), services(&kernel.getServices()), package(std::move(source)), config(std::move(settings)), application(std::move(app)), clock(1.0 / config.fixedRate, config.maxFrameTime, config.maxFixedSteps), events(types, frameQueue) {}
+    EngineState(const Engine::Setup& setup, std::shared_ptr<io::Package> source, AppConfig settings, std::unique_ptr<Application> app) : kernel(setup.kernel), window(setup.window), launches(setup.launches), nativeOverlays(setup.nativeOverlays), systemState(setup.systemState), nativeReplies(setup.nativeReplies), pluginStreams(setup.pluginStreams), providedDisplays(setup.providedDisplays), launchReason(setup.launchReason), appVariant(setup.appVariant), embedded(setup.embedded), budget(setup.budget), outer(setup.outer), services(&kernel.getServices()), package(std::move(source)), config(std::move(settings)), application(std::move(app)), clock(1.0 / config.fixedRate, config.maxFrameTime, config.maxFixedSteps), events(types, frameQueue) {}
 
     Kernel& kernel;
     platform::Window& window;
@@ -75,6 +75,7 @@ struct EngineState {
     const Engine::AppVariant appVariant;
     const bool embedded;
     const std::optional<Engine::Budget> budget;
+    const std::optional<Engine::Outer> outer;
 
     // The services of the engine, which find the services of the process when the engine has no provider of its own.
     ServiceRegistry services;
@@ -136,6 +137,9 @@ struct EngineState {
     Frames frames;
 
     bool started = false;
+
+    // The seconds of the frame of an embedded app that drew and waits for the frame of the app around it, or none.
+    std::optional<double> waitingFrame;
 
     // The holds that keep the app from starting, and whether the app waits for them to end.
     StartHolds startHolds{clock};

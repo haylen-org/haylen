@@ -29,7 +29,14 @@ The app around it is the host, and the embedded app sees the host only through t
 
 ## Frames, picture and sound
 
-The plugin `haylen.platform.embedded-runtimes` of the host runs one frame of every embedded app that runs at the start of each frame of the host, in the stage `haylen.stage.preUpdate`, on the frame thread. So the texture of an embedded app already holds its frame of this frame when the host draws it, and an app whose `window.redraw` is `onChange` keeps drawing while an embedded app runs.
+The plugin `haylen.platform.embedded-runtimes` of the host runs one frame of every embedded app that runs at the start of each frame of the host, in the stage `haylen.stage.preUpdate`, on the frame thread. An app whose `window.redraw` is `onChange` keeps drawing while an embedded app runs, and an embedded app draws only in the frames that the host draws.
+
+A GPU device takes the images of a frame in one call, before the first pass. So the frame of an embedded app only records what it draws in that stage, and it renders inside the frame of the host:
+
+1. The images that both apps changed, such as the glyphs of their fonts, go to the GPU together.
+2. The embedded app renders into its texture.
+3. The host renders, so what it draws samples the picture that the embedded app made in the same frame.
+4. The frame of the embedded app ends in the stage `haylen.stage.endFrame` of the host. Its reads of the screen, its own `endFrame` hooks and the events that it deferred run there, and so do its restart, its launch of another app and its quit.
 
 The embedded app draws through the GPU device of the host into a texture of the host, with no copy through the CPU. Its canvases, its 3D views and its UI draw as they draw on a window, and the host shows the result through `runtime.texture`, which keeps the last frame while the app is stopped. The function `runtime:captureAsync()` reads that frame back as an image, such as the thumbnail of a project. A resize hands the app a new texture of the new size, and the app hears that its window resized in its next frame.
 

@@ -76,7 +76,7 @@ float EmbeddedWindow::getStatusBarHeight() const noexcept {
 }
 
 bool EmbeddedWindow::isTakingFrames() const noexcept {
-    return true;
+    return takingFrames;
 }
 
 Window::SystemGestures EmbeddedWindow::getSystemGestures() const noexcept {

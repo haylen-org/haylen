@@ -36,11 +36,10 @@ void TextureUploads::discard(TextureResource& resource, int layer) noexcept {
     resource.staged[static_cast<std::size_t>(layer)].pending = false;
 }
 
-std::size_t TextureUploads::upload(gpu::Device& gpu, std::span<const gpu::Device::ImageWrite> frameImages) {
+std::size_t TextureUploads::gather(std::vector<gpu::Device::ImageWrite>& writes) {
     ++uploads;
     std::swap(changed, walking);
     sending.clear();
-    writes.clear();
     std::size_t bytes = 0;
     for (const std::weak_ptr<TextureResource>& waiting : walking) {
         std::shared_ptr<TextureResource> resource = waiting.lock();
@@ -64,20 +63,17 @@ std::size_t TextureUploads::upload(gpu::Device& gpu, std::span<const gpu::Device
         sending.push_back(std::move(resource));
     }
 
-    writes.insert(writes.end(), frameImages.begin(), frameImages.end());
-    if (!writes.empty()) {
-        gpu.writeImages(writes);
-    }
+    return bytes;
+}
 
+void TextureUploads::finish(gpu::Device& gpu) {
     for (const std::shared_ptr<TextureResource>& resource : sending) {
         if (resource->generatesMipmaps) {
             gpu.generateMipmaps(resource->image.get());
         }
     }
 
-    writes.clear();
     sending.clear();
-
     for (const std::weak_ptr<TextureResource>& sent : uploaded) {
         const std::shared_ptr<TextureResource> resource = sent.lock();
         if (resource && !resource->pending && resource->uploadedAt != uploads) {
@@ -89,7 +85,6 @@ std::size_t TextureUploads::upload(gpu::Device& gpu, std::span<const gpu::Device
 
     std::swap(uploaded, walking);
     walking.clear();
-    return bytes;
 }
 
 } // namespace haylen::graphics

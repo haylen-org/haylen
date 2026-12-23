@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <exception>
 #include <format>
+#include <functional>
 #include <iterator>
 #include <map>
 #include <optional>
@@ -159,8 +160,13 @@ struct EmbeddedRuntime::State {
         return found;
     }
 
-    [[nodiscard]] core::Engine::Setup getSetup() noexcept {
-        return {.kernel = host.getKernel(), .window = window, .launches = launches, .nativeOverlays = overlays, .systemState = systemState, .nativeReplies = nativeReplies, .console = console, .bridgeHandlers = bridgeHandlers, .screenOpeners = screenOpeners, .nativeLibraries = nativeLibraries, .pluginStreams = pluginStreams, .providedDisplays = providedDisplays, .launchReason = core::Engine::kWindowLaunchReason, .appVariant = host.getAppVariant(), .audioDevice = false, .embedded = true, .budget = options.budget};
+    void runInScope(const std::function<void()>& work) {
+        const Scope scope(*this);
+        work();
+    }
+
+    [[nodiscard]] core::Engine::Setup getSetup() {
+        return {.kernel = host.getKernel(), .window = window, .launches = launches, .nativeOverlays = overlays, .systemState = systemState, .nativeReplies = nativeReplies, .console = console, .bridgeHandlers = bridgeHandlers, .screenOpeners = screenOpeners, .nativeLibraries = nativeLibraries, .pluginStreams = pluginStreams, .providedDisplays = providedDisplays, .launchReason = core::Engine::kWindowLaunchReason, .appVariant = host.getAppVariant(), .audioDevice = false, .embedded = true, .budget = options.budget, .outer = core::Engine::Outer{.composer = host.getFrameComposer(), .run = [this](const std::function<void()>& work) { runInScope(work); }}};
     }
 
     core::Engine& host;
@@ -182,6 +188,9 @@ struct EmbeddedRuntime::State {
     EmbeddedWindow window{textInput};
     EmbeddedChannel channel;
     graphics::RenderTarget target;
+
+    // The texture that the frame of the app draws into, which stays until the frame ended, whatever size the app takes in between.
+    graphics::RenderTarget drawn;
     std::shared_ptr<debug::ObjectAccount> account;
     gpu::EmbeddedDevice::Census gpuObjects;
     std::vector<debug::ObjectAccount::Entry> leaks;
@@ -400,7 +409,6 @@ void EmbeddedRuntime::resize(math::Vec2 size, float density, const math::Insets&
     current.window.setSurface({static_cast<float>(width), static_cast<float>(height)}, density, pixels);
     current.textInput.setPlacement(current.placement, {static_cast<float>(width), static_cast<float>(height)});
     if (current.device != nullptr) {
-        current.device->setImages({.color = current.target.getColorAttachment(0), .depth = current.target.getDepthAttachment(), .width = width, .height = height});
         current.events.push_back({.type = Event::Type::Resized});
     }
 }
@@ -432,9 +440,12 @@ void EmbeddedRuntime::capture(graphics::Device::ReadCallback done, core::Lifetim
     state->host.getGraphics().readTarget(state->target, std::move(done), std::move(owner));
 }
 
-// The app runs its frame with its lines named after it, and the app around it hears what the frame did once the frame ended, so a listener that stops or restarts the app never runs inside its frame.
+// The app runs its frame with its lines named after it, and the app around it hears what the frame did once the code of the app returned, so a listener that stops or restarts the app never runs inside it.
 void EmbeddedRuntime::frame(double seconds) {
     State& current = *state;
+
+    // A hook of the app around it that failed at the end of its frame kept the plugin from ending the frame of this one.
+    completeFrame();
 
     // No plugin pumps the development session of an app that is stopped, so the runtime keeps its connection going until the app starts again.
     if (current.engine == nullptr) {
@@ -457,6 +468,9 @@ void EmbeddedRuntime::frame(double seconds) {
     }
 
     current.gamepads.write(current.host, current.virtualGamepads, current.contributions, current.hasInput());
+    current.window.setTakingFrames(current.host.isDrawing());
+    current.drawn = current.target;
+    current.device->setImages({.color = current.drawn.getColorAttachment(0), .depth = current.drawn.getDepthAttachment(), .width = current.drawn.getWidth(), .height = current.drawn.getHeight()});
     {
         const State::Scope scope(current);
         current.handing.clear();
@@ -472,6 +486,32 @@ void EmbeddedRuntime::frame(double seconds) {
         finishPlaying(true);
     }
 
+    if (!current.engine->isFrameWaiting()) {
+        followRequests();
+    }
+
+    report();
+}
+
+void EmbeddedRuntime::completeFrame() {
+    State& current = *state;
+    if (current.engine == nullptr || !current.engine->isFrameWaiting()) {
+        return;
+    }
+
+    {
+        const State::Scope scope(current);
+        current.engine->completeFrame();
+    }
+
+    followRequests();
+    report();
+}
+
+// The app quits, restarts or launches another one once its frame ended.
+void EmbeddedRuntime::followRequests() {
+    State& current = *state;
+    current.drawn = {};
     if (!current.engine->isRunning()) {
         end();
     } else if (current.engine->isRestartRequested()) {
@@ -479,8 +519,6 @@ void EmbeddedRuntime::frame(double seconds) {
     } else if (const std::optional<core::Engine::Launch>& request = current.engine->getLaunchRequest()) {
         launch(*request);
     }
-
-    report();
 }
 
 EmbeddedRuntime::Status EmbeddedRuntime::getStatus() const noexcept {
@@ -625,6 +663,7 @@ void EmbeddedRuntime::close() {
     current.gamepads.clear();
     current.virtualGamepads = {};
     current.device = nullptr;
+    current.drawn = {};
     current.events.clear();
     current.channel.toApp.clear();
     failCommands();

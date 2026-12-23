@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <exception>
 #include <filesystem>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <span>
@@ -484,7 +485,13 @@ class Engine final {
         std::size_t memory = std::size_t{256} * 1024 * 1024;
     };
 
-    // What the player of the platform hands every engine that it makes and the plugin set of each one: the kernel of the process, the window of the app, the apps that launched the app that plays with what it started with, the native views of plugins over the app, the state of the system, the native replies, the console requests, the native API, the handlers of the bridge and the openers of screens that plugins add, the native libraries, the plugin streams and the provided displays of the process, which carry the links, the actions of screen readers, the answers, handlers, libraries, streams and displays of native code and the lines of the console to the app, why the engine starts, as `getLaunchReason` tells, which product of the app the process runs, as `getAppVariant` tells, whether the mix may play through the audio device of the system where the platform provides no audio output, whether the engine is an app that another app runs inside it through `platform::EmbeddedRuntime`, which reaches only the services of the process that `platform::EmbeddedScope` shares, and the budget of its Lua.
+    // The app around an embedded app: the composer of its frames, which the frames of the embedded app join, and the function that runs a part of such a frame as work of the embedded app, so its log lines and its objects count as those of that app.
+    struct Outer {
+        graphics::FrameComposer& composer;
+        std::function<void(const std::function<void()>& work)> run;
+    };
+
+    // What the player of the platform hands every engine that it makes and the plugin set of each one: the kernel of the process, the window of the app, the apps that launched the app that plays with what it started with, the native views of plugins over the app, the state of the system, the native replies, the console requests, the native API, the handlers of the bridge and the openers of screens that plugins add, the native libraries, the plugin streams and the provided displays of the process, which carry the links, the actions of screen readers, the answers, handlers, libraries, streams and displays of native code and the lines of the console to the app, why the engine starts, as `getLaunchReason` tells, which product of the app the process runs, as `getAppVariant` tells, whether the mix may play through the audio device of the system where the platform provides no audio output, whether the engine is an app that another app runs inside it through `platform::EmbeddedRuntime`, which reaches only the services of the process that `platform::EmbeddedScope` shares, the budget of its Lua and the app around it.
     struct Setup {
         Kernel& kernel;
         platform::Window& window;
@@ -503,6 +510,7 @@ class Engine final {
         bool audioDevice = false;
         bool embedded = false;
         std::optional<Budget> budget{};
+        std::optional<Outer> outer{};
     };
 
     // Makes the plugin set of an engine of an app: the built-ins with the optional built-ins that the program links, then the plugins of the contract that the app links in or loads, through their entries, then the plugins that the application adds in `Application::configurePlugins`, which reads the package of the app through `PluginSet::findPackage`, then the removals and choices of the `engine` section of `haylen.json`, which `AppConfig::readEnginePlugins` reads. The sections of `haylen.json` that the plugins read, which `AppConfig::fromPackage` keeps, come from `PluginSet::getConfigSections`. Throws `std::invalid_argument` for a removal of a plugin that the set does not hold and that is no optional built-in, which the program leaves out once the app removes it, and `PluginSet::Error` for an entry that fails.
@@ -520,6 +528,12 @@ class Engine final {
 
     void start();
     void frame(double frameSeconds);
+
+    // Whether the frame of an embedded app drew and waits for the frame of the app around it, which renders it, until `completeFrame` ends it. No code of the embedded app runs between the two, so what the frame draws stays as it drew it.
+    [[nodiscard]] bool isFrameWaiting() const noexcept;
+
+    // Ends the frame that waits, once the app around the embedded app submitted its own: the reads that the frame answers, the stage `haylen.stage.endFrame` and the events and slots that the frame deferred.
+    void completeFrame();
     void handleEvent(const platform::Event& event);
 
     // Queues input of the player that the engine handles at the start of its next frame as the input of the platform, so the filters, the UI, the gestures, the listeners and the action map read it, such as the input of a test, of a tutorial that plays by itself or of a remote control over the network. Throws `std::invalid_argument` for an event that is no input of the player.
@@ -797,6 +811,8 @@ class Engine final {
     void leaveErrorScreen();
     void showError(const core::AppError& error, bool resumable);
     void handPostedInput();
+    void renderInOuter();
+    void endFrame(double frameSeconds);
     void takeEvent(const platform::Event& event);
     void dispatchEvent(const platform::Event& event);
 

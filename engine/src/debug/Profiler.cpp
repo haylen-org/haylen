@@ -34,7 +34,16 @@ void Profiler::beginFrame(double shownSeconds) {
     }
 
     frameStart = clock();
+    pausedSeconds = 0.0;
     inFrame = true;
+}
+
+void Profiler::pauseFrame() {
+    pauseStart = clock();
+}
+
+void Profiler::resumeFrame() {
+    pausedSeconds += clock() - pauseStart;
 }
 
 void Profiler::endFrame() {
@@ -50,7 +59,7 @@ void Profiler::endFrame() {
         tracer->record("frame", frameStart, now);
     }
 
-    lastFrameMilliseconds = (now - frameStart) * 1000.0;
+    lastFrameMilliseconds = (now - frameStart - pausedSeconds) * 1000.0;
     history[next] = static_cast<float>(lastFrameMilliseconds);
     next = (next + 1) % history.size();
     recorded = std::min(recorded + 1, history.size());

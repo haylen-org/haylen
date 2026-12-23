@@ -1016,12 +1016,15 @@ void Device::updateTexture(const Texture& texture, int layer, std::span<const st
     ++resource->revision;
 }
 
-// Every texture uploads the region that changed since the last upload, from the last pixels it received, all of them in one hand-over to the GPU device before the passes of the frame.
+// Every texture uploads the region that changed since the last upload, from the last pixels it received.
+std::size_t Device::gatherUploads(std::vector<gpu::Device::ImageWrite>& writes) {
+    return state->uploads.gather(writes);
+}
+
 // The frames of streams convert once the uploads were written, since a device writes the images of a frame before its first pass.
-std::size_t Device::uploadTextures(std::span<const gpu::Device::ImageWrite> frameImages) {
-    const std::size_t bytes = state->uploads.upload(*state->gpu, frameImages);
+void Device::finishUploads() {
+    state->uploads.finish(*state->gpu);
     state->streams.convert(*this);
-    return bytes;
 }
 
 gpu::Device::Sampler Device::getSampler(Texture::Options options) {

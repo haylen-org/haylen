@@ -22,6 +22,11 @@ class EmbeddedWindow final : public Window {
     // Sets the size of the surface in pixels, the pixels of each point and the safe area in pixels.
     void setSurface(math::Vec2 pixels, float density, const math::Insets& safeArea) noexcept;
 
+    // Sets whether the surface takes the next frame, which it does while the app around it draws.
+    void setTakingFrames(bool value) noexcept {
+        takingFrames = value;
+    }
+
     [[nodiscard]] const EmbeddedRuntime::WindowRequests& getRequests() const noexcept {
         return requests;
     }
@@ -87,6 +92,7 @@ class EmbeddedWindow final : public Window {
     EmbeddedRuntime::WindowRequests requests;
     SystemGestures systemGestures = SystemGestures::System;
     float maxPixelDensity = 0.0F;
+    bool takingFrames = true;
     bool resizable = false;
     bool transparent = false;
     TextInput& textInput;

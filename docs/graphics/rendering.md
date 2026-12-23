@@ -53,7 +53,7 @@ A frame goes through these steps:
 
 1. `FrameComposer::beginFrame` takes the viewport and the clear color of the frame and begins the frame of every source.
 2. The scenes and the plugins draw. Each entry that begins reaches the screen, or the capture that is open, with the order it gives, and an entry without an order, such as a canvas of a render target, reaches only its own target.
-3. `FrameComposer::endFrame` asks every source to prepare: it makes the render targets of its passes and hands the composer the pixels of the textures that the frame writes. The composer uploads the textures of the frame once, and the sources write their buffers.
+3. `FrameComposer::endFrame` asks every source to prepare: it makes the render targets of its passes and hands the composer the pixels of the textures that the frame writes. The composer uploads the textures of the frame once, with those of the [frames that joined it](#frames-that-join-another-frame), and the sources write their buffers.
 4. The [render graph](#the-render-graph) of the frame compiles and runs its passes. Then every entry renders the passes of its own in the order the entries began, and each capture renders as soon as the entries before its end did.
 5. The composer opens the pass of the screen, and each entry of the screen draws into it by its order and then in the order it began. When an entry reads what lies under it, such as glass, the screen draws into an image of its own first, which the pass of the window then copies.
 6. The composer draws the outputs on other displays, commits the frame and reads the screen back for the reads that the app asked for.
@@ -244,6 +244,21 @@ class FrameGeneration final : public haylen::core::Plugin, public haylen::graphi
     void generate(std::uint64_t screen, std::uint64_t target);
 
     HaylenObject inner{};
+};
+```
+
+### Frames that join another frame
+
+A GPU device takes the images of a frame once, before its first pass. So when two composers draw through one device in the same frame, as the engine of an [embedded app](../platform/embedded-apps.md) and the engine of the app around it do, the frame of one joins the frame of the other. `FrameComposer::joinFrames` names the composer to join. From then on `endFrame` only prepares the frame, which waits, and `isWaiting` tells it. The outer composer hands the GPU device the images of both frames in one call, renders every frame that joined it and then its own passes, which sample what the joined frames drew. `EmbeddedRuntime` sets this up, so an app or a renderer never calls it.
+
+```cpp
+#include "haylen/graphics/FrameComposer.hpp"
+
+class PreviewFrames final {
+  public:
+    static void join(haylen::graphics::FrameComposer& preview, haylen::graphics::FrameComposer& app) {
+        preview.joinFrames(app, [&preview] { preview.renderFrame(); });
+    }
 };
 ```
 

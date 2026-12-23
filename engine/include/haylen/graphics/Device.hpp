@@ -185,8 +185,11 @@ class Device final {
     // Takes every pixel of one layer of a dynamic texture, a layer of an array, a face of a cube or a slice of a volume, of which only the region changed, the way the other forms take the pixels of a flat texture.
     void updateTexture(const Texture& texture, int layer, std::span<const std::uint8_t> pixels, Region changed);
 
-    // Sends the regions of the dynamic textures that changed since the last upload and returns how many bytes they took, together with the images that the frame fills itself, such as the shadow atlas of the lights, since the GPU device takes the images of a frame in one call, and then generates the mip levels of the textures whose GPU makes them. The renderer calls it once per frame, before its passes.
-    std::size_t uploadTextures(std::span<const gpu::Device::ImageWrite> frameImages = {});
+    // Adds the regions of the dynamic textures that changed since the last upload to the writes of the frame and returns how many bytes they take. The frame composer calls it once per frame, before the passes, and hands the GPU device every write of the frame in one call, since the device takes the images of a frame at once. The pixels of the writes stay until `finishUploads`.
+    std::size_t gatherUploads(std::vector<gpu::Device::ImageWrite>& writes);
+
+    // Generates the mip levels of the textures whose GPU makes them and converts the new frames of streams, once the GPU device took the writes of the frame.
+    void finishUploads();
 
     // The name of the graphics API the device draws through, from `core::EnumNames<gpu::Api>`: `metal`, `direct3D12`, `direct3D11`, `vulkan`, `openGl`, `openGlEs`, `webGl2`, `webGpu`, `port` for the device of a port, or `none` where nothing draws, such as the headless platform of tests.
     [[nodiscard]] std::string_view getApiName() const;

@@ -4,6 +4,7 @@
 #include <array>
 #include <cmath>
 #include <format>
+#include <functional>
 #include <stdexcept>
 #include <string_view>
 #include <utility>
@@ -115,6 +116,14 @@ struct FrameComposer::State {
     std::vector<std::size_t> closedCaptures;
     std::vector<Presentation> presentations;
     std::vector<gpu::Device::ImageWrite> imageWrites;
+
+    // The composer whose frames render those of this one, what it calls for that, whether the frame that ended waits for it, whether that frame has a transparent window, the composers whose frames joined this one and the writes of the images of them all.
+    FrameComposer* outer = nullptr;
+    std::function<void()> renderInOuter;
+    bool waiting = false;
+    bool transparent = false;
+    std::vector<FrameComposer*> joined;
+    std::vector<gpu::Device::ImageWrite> frameWrites;
     std::vector<QueuedDispatch> dispatches;
     std::vector<DebugGroup> debugGroups;
 
@@ -393,25 +402,86 @@ void FrameComposer::pushPendingGroups() {
     }
 }
 
+void FrameComposer::joinFrames(FrameComposer& composer, std::function<void()> render) {
+    state->outer = &composer;
+    state->renderInOuter = std::move(render);
+}
+
+bool FrameComposer::isWaiting() const noexcept {
+    return state->waiting;
+}
+
+void FrameComposer::dropFrame() noexcept {
+    if (state->waiting) {
+        std::erase(state->outer->state->joined, this);
+        finishFrame();
+    }
+}
+
 void FrameComposer::endFrame(bool transparent) {
     State& current = *state;
+    current.transparent = transparent;
     try {
-        current.presenter.mark(PresenterClient::FrameMarker::RenderSubmitStart, current.frameNumber);
-        visitSources([](FrameSource& source) { source.closeEntry(); });
-        while (!current.openCaptures.empty()) {
-            endCapture();
+        prepareFrame();
+        if (current.outer != nullptr) {
+            current.outer->state->joined.push_back(this);
+            current.waiting = true;
+            return;
         }
 
-        visitSources([this](FrameSource& source) { source.prepare(*this); });
-        current.stats.uploadedBytes += current.device.uploadTextures(current.imageWrites);
+        writeImages();
+    } catch (...) {
+        closeFailedFrame();
+        throw;
+    }
+
+    renderFrame();
+}
+
+void FrameComposer::prepareFrame() {
+    State& current = *state;
+    current.presenter.mark(PresenterClient::FrameMarker::RenderSubmitStart, current.frameNumber);
+    visitSources([](FrameSource& source) { source.closeEntry(); });
+    while (!current.openCaptures.empty()) {
+        endCapture();
+    }
+
+    visitSources([this](FrameSource& source) { source.prepare(*this); });
+}
+
+// A device takes the images of a frame in one call before its first pass, so the images of the frames that joined this one go with its own.
+void FrameComposer::writeImages() {
+    State& current = *state;
+    current.frameWrites.clear();
+    gatherWrites(current.frameWrites);
+    if (!current.frameWrites.empty()) {
+        current.device.getGpu().writeImages(current.frameWrites);
+    }
+}
+
+void FrameComposer::gatherWrites(std::vector<gpu::Device::ImageWrite>& writes) {
+    State& current = *state;
+    for (FrameComposer* inner : current.joined) {
+        inner->gatherWrites(writes);
+    }
+
+    current.stats.uploadedBytes += current.device.gatherUploads(writes);
+    writes.insert(writes.end(), current.imageWrites.begin(), current.imageWrites.end());
+}
+
+void FrameComposer::renderFrame() {
+    State& current = *state;
+    try {
+        current.device.finishUploads();
         visitSources([this](FrameSource& source) { source.upload(*this); });
 
         current.submitting = true;
+        renderJoined();
         runDispatches();
         renderOffscreen();
         current.device.drawTextureReads();
         if (current.windowShown) {
-            renderScreen(transparent);
+            renderScreen(current.transparent);
         }
 
         renderPresentations();
@@ -429,6 +499,13 @@ void FrameComposer::endFrame(bool transparent) {
     }
 
     finishFrame();
+}
+
+// The frames that joined this one render first, since what this one draws samples their images.
+void FrameComposer::renderJoined() {
+    for (FrameComposer* inner : state->joined) {
+        inner->state->renderInOuter();
+    }
 }
 
 // A draw can still fail inside a pass, such as a material whose program the GPU device rejects, so the groups and the pass close and the frame ends before the error goes on, and the next frame starts clean. The groups of the pass close before it ends and the others after it.
@@ -821,9 +898,17 @@ gpu::Device::Pipeline FrameComposer::getCopyPipeline(const FramePass& pass, bool
     return current.filter->keepPipeline(key, std::move(made));
 }
 
-// Every source drops the frame, and the composer keeps only what lives between frames.
+// Every source drops the frame, and the composer keeps only what lives between frames. A frame that joined this one and never rendered, since this one failed before, ends with it.
 void FrameComposer::finishFrame() noexcept {
     State& current = *state;
+    for (FrameComposer* inner : current.joined) {
+        if (inner->isWaiting()) {
+            inner->finishFrame();
+        }
+    }
+
+    current.joined.clear();
+    current.waiting = false;
     visitSources([](FrameSource& source) { source.endFrame(); });
     std::erase(current.sources, nullptr);
     current.entries.clear();

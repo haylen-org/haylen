@@ -28,8 +28,11 @@ class FrameRunner final {
     void runPreUpdateStage(double delta);
     void updateApp(double delta);
 
-    // Renders the frame, which the platform then shows, and records whether it drew the app complete.
+    // Renders the frame, which the platform then shows, or leaves it to the frame of the app around an embedded app, whose engine calls `finishDrawing` once that frame was submitted.
     void drawFrame();
+
+    // Runs what follows the submission of the frame and records whether it drew the app complete.
+    void finishDrawing();
 
     void requestRedraw() noexcept;
     void setRedraw(platform::Window::Redraw value) noexcept;

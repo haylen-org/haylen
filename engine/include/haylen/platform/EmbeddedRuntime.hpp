@@ -145,8 +145,11 @@ class EmbeddedRuntime final {
     // The objects of the engine and of the GPU that the app made in its last run and that still lived once its engine closed, by kind, which something outside the app holds, such as a plugin of the process. It is empty for an app that let go of everything, and while the app runs.
     [[nodiscard]] const std::vector<debug::ObjectAccount::Entry>& getLeaks() const noexcept;
 
-    // Runs a frame of the app, which `EmbeddedRuntimes` does in every frame of the app around it.
+    // Runs a frame of the app, which the plugin does as every frame of the app around it begins. A frame that draws reaches the texture inside the frame of the app around it, before the passes that sample it, and `completeFrame` ends it.
     void frame(double seconds);
+
+    // Ends the frame that the app drew once the app around it submitted its own, which does nothing for a frame that drew nothing.
+    void completeFrame();
 
     [[nodiscard]] Status getStatus() const noexcept;
 
@@ -197,6 +200,7 @@ class EmbeddedRuntime final {
     [[nodiscard]] double takeRecordedFrame();
     void recordFrame(double seconds);
     void finishPlaying(bool completed);
+    void followRequests();
     void leaveRecordings();
     void failCommands();
     void findLeaks();
