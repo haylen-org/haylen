@@ -363,6 +363,11 @@ class Device final {
 
     [[nodiscard]] gpu::Device& getGpu() noexcept;
 
+    // Begin and end the native scope of a plugin on the GPU device. The frame composer calls `closeNativeScope` as a frame fails, which ends a scope that the failure left open with each of its uses in the state that the scope asked for, so the frame still ends and the next one records.
+    [[nodiscard]] gpu::Device::NativeScope beginNativeScope(std::span<const gpu::Device::NativeUse> uses);
+    void endNativeScope(std::span<const gpu::Device::NativeUse> left);
+    void closeNativeScope();
+
     // Leaves a feature of drawing out for as long as the device lives, by the name that `haylen.json` gives it, such as `contours`, which the plugin that draws the feature does as it starts for an app that never draws it, so what the app makes on the device from then on keeps no data for it. The frame thread calls both.
     void leaveOut(std::string_view feature);
     [[nodiscard]] bool leavesOut(std::string_view feature) const noexcept;

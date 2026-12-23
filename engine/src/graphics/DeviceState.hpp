@@ -103,6 +103,10 @@ struct DeviceState {
     TextureCompressor compressor;
     ImageClears imageClears;
     CaptureRequest capture;
+
+    // The uses of the native scope of a plugin that is open.
+    std::vector<gpu::Device::NativeUse> nativeUses;
+    bool nativeScopeOpen = false;
     Texture white;
 
     // The white textures of the other kinds, by `gpu::Device::TextureType`, made when a material first samples one.

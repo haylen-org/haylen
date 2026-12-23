@@ -237,6 +237,7 @@ std::vector<std::exception_ptr> Device::releaseObjects(gpu::Device& standIn) {
     state->readbacks.failAll(std::string(kLostRead), failures);
     state->streams.clear();
     state->retained.clear();
+    state->nativeScopeOpen = false;
     failures.add(state->preparations.drain());
     failures.add(state->pipelineCompiles.drain());
     failures.add(state->pipelineWrites.drain());
@@ -369,6 +370,24 @@ Device::GraphicsRestored Device::describeRestored() const {
 
 gpu::Device& Device::getGpu() noexcept {
     return *state->gpu;
+}
+
+gpu::Device::NativeScope Device::beginNativeScope(std::span<const gpu::Device::NativeUse> uses) {
+    const gpu::Device::NativeScope scope = state->gpu->beginNativeScope(uses);
+    state->nativeUses.assign(uses.begin(), uses.end());
+    state->nativeScopeOpen = true;
+    return scope;
+}
+
+void Device::endNativeScope(std::span<const gpu::Device::NativeUse> left) {
+    state->gpu->endNativeScope(left);
+    state->nativeScopeOpen = false;
+}
+
+void Device::closeNativeScope() {
+    if (std::exchange(state->nativeScopeOpen, false)) {
+        state->gpu->endNativeScope(state->nativeUses);
+    }
 }
 
 void Device::leaveOut(std::string_view feature) {

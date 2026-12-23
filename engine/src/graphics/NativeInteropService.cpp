@@ -54,13 +54,13 @@ gpu::NativeInteropClient::Buffer NativeInteropService::getBuffer(std::uint64_t b
 
 gpu::NativeInteropClient::Scope NativeInteropService::beginScope(std::span<const HaylenGpuNativeInteropUse> uses) {
     const std::span<const gpu::Device::NativeUse> asked = convert(uses);
-    const gpu::Device::NativeScope scope = translate([&]() { return getGpu().beginNativeScope(asked); });
+    const gpu::Device::NativeScope scope = translate([&]() { return device->beginNativeScope(asked); });
     return {.commands = scope.commands, .encoder = scope.encoder, .target = scope.target, .colorFormat = scope.colorFormat, .depthFormat = scope.depthFormat, .samples = static_cast<std::uint32_t>(scope.samples)};
 }
 
 void NativeInteropService::endScope(std::span<const HaylenGpuNativeInteropUse> left) {
     const std::span<const gpu::Device::NativeUse> leaving = convert(left);
-    translate([&]() { getGpu().endNativeScope(leaving); });
+    translate([&]() { device->endNativeScope(leaving); });
 }
 
 std::span<const gpu::Device::NativeUse> NativeInteropService::convert(std::span<const HaylenGpuNativeInteropUse> uses) {

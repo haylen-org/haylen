@@ -692,10 +692,11 @@ void FrameComposer::renderJoined() {
     }
 }
 
-// A draw can still fail inside a pass, such as a material whose program the GPU device rejects, so the groups and the pass close and the frame ends before the error goes on, and the next frame starts clean. The groups of the pass close before it ends and the others after it.
+// A draw can still fail inside a pass, such as a material whose program the GPU device rejects, and a plugin inside its native scope, so the scope, the groups and the pass close and the frame ends before the error goes on, and the next frame starts clean. The groups of the pass close before it ends and the others after it.
 void FrameComposer::closeFailedFrame() {
     State& current = *state;
     gpu::Device& gpu = current.device.getGpu();
+    current.device.closeNativeScope();
     while (!current.debugGroups.empty() && current.debugGroups.back().inPass) {
         current.debugGroups.pop_back();
         gpu.popDebugGroup();
