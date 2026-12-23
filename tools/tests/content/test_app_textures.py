@@ -1,3 +1,4 @@
+import json
 import sys
 from typing import ClassVar
 
@@ -43,6 +44,28 @@ class AppTexturesTest:
             ["panel.PNG", "--formats", "astc,none", *sprites],
             ["glow.webp", "--formats", "astc,none", *sprites],
         ]
+
+    def test_the_baked_light_of_a_model_stays_as_it_is_and_the_build_says_so_once(self, tmp_path, monkeypatch):
+        fixture = PreparedAssetsFixture(tmp_path, monkeypatch, {"textures": {"profiles": {"all": {}}, "rules": [{"match": "**", "profile": "all"}]}})
+        document = {
+            "materials": [{"extensions": {"HAYLEN_lightmap": {"lightMapTexture": {"index": 1, "texCoord": 1}, "range": 8}}}],
+            "textures": [{"source": 1}, {"source": 0}],
+            "images": [{"uri": "house%20light.png"}, {"uri": "bricks.png"}],
+        }
+        for path in ("models/house light.png", "models/bricks.png"):
+            fixture.file(path)
+        page = "content/models/house light.png"
+        assert fixture.assets.update(fixture.layout("ios")) == ["content/models/bricks.png", page]
+
+        # The model starts to name the image and stops again while the app runs.
+        model = fixture.file("models/house.gltf", json.dumps(document).encode())
+        assert fixture.assets.update(fixture.layout("ios")) == []
+        assert fixture.layout("ios").files()[page] == fixture.app / page
+        fixture.assets.update(fixture.layout("ios"))
+        assert fixture.tooling.output.getvalue().count("since it holds the baked light of a model") == 1
+        model.unlink()
+        assert fixture.assets.update(fixture.layout("ios")) == [page]
+        assert fixture.layout("ios").files()[page] != fixture.app / page
 
     def test_a_texture_keeps_the_path_of_its_image_besides_the_suffix_of_openexr(self):
         assert AppTextures.output("content/ui/panel.png") == "content/ui/panel.png"

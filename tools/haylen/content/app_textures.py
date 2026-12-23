@@ -2,8 +2,11 @@ import functools
 from collections.abc import Mapping
 from pathlib import Path, PurePosixPath
 
+from haylen.content.app_models import AppModels
 from haylen.content.asset_task import AssetTask
+from haylen.content.gltf_references import GltfReferences
 from haylen.content.model_tool import ModelTool
+from haylen.core.repository import Repository
 from haylen.model.app_manifest import AppManifest
 from haylen.model.asset_profiles import AssetProfiles
 from haylen.model.package_layout import PackageLayout
@@ -37,17 +40,33 @@ class AppTextures:
         """The images of the package that the model tool encodes for its platform."""
         section = app.section("textures")
         logo = app.section("splash").get("logo")
+        files = layout.unprepared()
+        lightmaps = AppTextures.lightmaps(files) if section.get("rules") else frozenset()
         tasks = []
-        for path, source in layout.unprepared().items():
+        for path, source in files.items():
             asset = PackageLayout.asset_path(path)
             if asset is None or asset == logo or not AppTextures.takes(path):
                 continue
             profile = AssetProfiles.of_asset(section, asset)
-            if profile is not None:
+            if profile is not None and path in lightmaps:
+                tasks.append(AssetTask(path, source, path, {"lightmap": True}, functools.partial(self.keep, source)))
+            elif profile is not None:
                 tasks.append(self.task(path, source, AssetProfiles.formats(profile, layout.platform), profile))
             elif source.suffix == AppTextures.OPENEXR:
                 tasks.append(self.task(path, source, AppTextures.OPENEXR_FORMATS, AppTextures.OPENEXR_PROFILE))
         return tasks
+
+    @staticmethod
+    def lightmaps(files: Mapping[str, Path]) -> frozenset[str]:
+        """The images that hold the baked light of the models beside them, which stay as they are, since the blocks of every compressed format show in the dark parts of the light."""
+        models = {path: file for path, file in files.items() if AppModels.takes(path) and file.suffix in AppModels.MODELS}
+        return frozenset(image for path, file in models.items() for image in GltfReferences.lightmaps(GltfReferences.read(file), path))
+
+    def keep(self, source: Path, output: Path) -> None:
+        """Writes no texture, so the package takes the image itself, and says why the rule does not apply."""
+        self.tool.context.terminal.note(
+            f'Kept `{Repository.shown(source)}` as it is, although a rule of "textures" names it, since it holds the baked light of a model, whose dark parts would show the blocks of a compressed texture.'
+        )
 
     def task(self, path: str, source: Path, formats: tuple[str, ...], profile: Mapping[str, object]) -> AssetTask:
         options = {**profile, "formats": list(formats)}

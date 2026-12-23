@@ -67,8 +67,9 @@ class PreparedAssets:
                 outputs = PreparedAssets.write(task, layout.prepared, functools.partial(PreparedAssets.copy, *made))
             else:
                 outputs = PreparedAssets.write(task, layout.prepared, functools.partial(PreparedAssets.run, task))
-                self.context.terminal.success(f"Prepared `{Repository.shown(task.source)}`.")
-                ran.append(task.path)
+                if outputs:
+                    self.context.terminal.success(f"Prepared `{Repository.shown(task.source)}`.")
+                    ran.append(task.path)
                 # A source that was saved while the tool read it may not be the one that the result holds, so the asset runs again.
                 if PreparedAssets.stamp(task) != saved:
                     inputs = PreparedAssets.UNKNOWN

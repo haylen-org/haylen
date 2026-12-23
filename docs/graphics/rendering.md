@@ -495,7 +495,7 @@ A PNG image is small on disk and takes 4 bytes of memory on the GPU for each pix
 }
 ```
 
-A rule gives the images whose asset paths match its pattern a profile, and the first rule that matches an image decides. A rule without a profile keeps its images as they are, such as the icons above. An image that no rule matches reaches the package as it is too.
+A rule gives the images whose asset paths match its pattern a profile, and the first rule that matches an image decides. A rule without a profile keeps its images as they are, such as the icons above. An image that no rule matches reaches the package as it is too. An image that holds the [baked light](../3d/lightmaps.md#what-lightmaps-cost) of a model, which a `.gltf` file names beside it in the extension `HAYLEN_lightmap`, stays as it is whatever rule matches it, also when another material reads it as an ordinary texture, and the build says so.
 
 The texture keeps the path of its image, since the engine tells a texture by its first bytes. So the app loads `backgrounds/harbor.png` on every platform, in development and in a release, and no code changes when a profile does. Only an OpenEXR image changes its suffix to `.ktx2`, as the [environment guide](../3d/environment.md#openexr-images) explains.
 

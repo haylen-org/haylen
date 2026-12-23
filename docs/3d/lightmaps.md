@@ -49,7 +49,7 @@ Follow these rules for a good bake:
 - Give the walls a thickness, or close the rooms from outside. Light of the sky comes in through every gap, as it does in a real house.
 - Start with `--density 8 --samples 64` while you place the lamps, and bake the final file with the default options.
 - Raise `--samples` where the light looks spotted, such as in a room that light enters through a small window. The bake smooths the rest of the noise and never smooths across the edge of a surface or a crease.
-- Raise `--density` for shadows with a sharper edge, and raise `--light-radius` for softer ones.
+- Raise `--density` where a sharp baked shadow matters. The light blends across the texel that holds the edge, so more texels in each meter make the edge finer. Raise `--light-radius` for softer shadows.
 
 The same file bakes into the same bytes on every machine and with any count of `--threads`, so a baked file in the repository changes only when the scene does.
 
@@ -103,4 +103,4 @@ The image holds light as RGBM: the light is the color times the fourth power of 
 - A page of 2048 by 2048 texels takes 16 MiB in memory, or 21 MiB with its smaller levels. A wall of 3 by 4 meters takes about 48 by 64 texels at the default density.
 - The bake holds each page in full precision, which takes 64 MiB on the machine that bakes for a page of 2048 texels and 1 GiB for one of 8192, and several times that while it finishes a mesh that fills such a page alone.
 - The vertex stage reads one texel for each vertex of a copy that has a place of its own.
-- The lightmaps of the file are PNG images, which a profile of [`models`](models.md#images) leaves as they are, since the engine reads their pixels.
+- The lightmaps of the file are PNG images, which the build leaves as they are: a profile of [`models`](models.md#images) skips the ones inside the file, and a rule of `textures` skips the ones that a `.gltf` file names beside it. The compressed formats of a profile, UASTC, ETC1S, ASTC and BC7, store blocks of 4 by 4 texels. A small error of the alpha changes the light four times as much, so dark corners would show blocks up to 30 percent too bright or too dark.
