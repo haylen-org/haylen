@@ -144,7 +144,9 @@ void Device::writeBuffer(const Buffer& buffer, std::size_t offset, std::span<con
     const bool stream = buffer.isValid() && buffer.getUpdate() == Buffer::Update::Stream;
     validateRange(buffer, offset, data.size(), "write", !stream);
     state->gpu->writeBuffer(buffer.getGpuBuffer(), offset, data);
-    buffer.getResource()->emptied = false;
+    if (data.size() == buffer.getSize()) {
+        buffer.getResource()->emptied = false;
+    }
 }
 
 void Device::copyBuffer(const Buffer& source, std::size_t sourceOffset, const Buffer& destination, std::size_t destinationOffset, std::size_t size) {

@@ -24,7 +24,7 @@ struct BufferResource {
     bool keepContent = true;
     bool announcesLoss = true;
 
-    // Whether the bytes went with a lost GPU device and nothing wrote into the buffer since.
+    // Whether the bytes went with a lost GPU device and nothing filled the whole buffer since.
     bool emptied = false;
     debug::TrackedObject tracked{counter};
 
