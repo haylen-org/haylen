@@ -405,6 +405,19 @@ class GpuRenderer3DTest : public ::testing::TestWithParam<Api> {
         EXPECT_TRUE(fixture->frameUntil([this, &scene] { return scene.hasDrawnItsFrames(fixture->engine()); })) << "The scene never drew its frames.";
     }
 
+    // Replaces the scene with one that runs the drawing in the frames of a count, and plays them until the engine completed the last of them.
+    void playScene(std::function<void(core::Engine&)> drawing, int frames) {
+        const auto scene = std::make_shared<test::DrawingScene>(std::move(drawing), frames);
+        fixture->engine().getService<core::SceneManager>().replace(scene);
+        finishScene(*scene);
+    }
+
+    // Plays frames of a scene that draws in every frame until the engine completes one, since a device that compiles pipelines in the background shows a view only once they compiled.
+    void waitForView() {
+        fixture->frames(1);
+        EXPECT_TRUE(fixture->frameUntil([this] { return fixture->engine().isFrameComplete(); })) << "The view never drew.";
+    }
+
     // Draws the world for the frames, two unless the test lets the history of effects gather, with the 2D of `overlay` after it, and reads the target back as the last of them drew it.
     [[nodiscard]] graphics::Image readScene(std::function<void(graphics2d::Renderer2D&)> overlay = {}, int frames = 2) {
         finishScene(*drawScene(std::move(overlay), frames));
@@ -649,11 +662,10 @@ class GpuRenderer3DTest : public ::testing::TestWithParam<Api> {
         return changed;
     }
 
-    // Draws the world in every frame, with the 2D of `overlay` after it, and plays the frames that the view takes to keep its image from a cut of the camera in the first frame that the engine completed, since a device that compiles pipelines in the background shows the view only once they compiled.
+    // Draws the world in every frame, with the 2D of `overlay` after it, and plays the frames that the view takes to keep its image from a cut of the camera in the first frame that the engine completed.
     void drawUntilKept(std::function<void(graphics2d::Renderer2D&)> overlay = {}) {
         drawScene(std::move(overlay), std::nullopt);
-        fixture->frames(1);
-        EXPECT_TRUE(fixture->frameUntil([this] { return fixture->engine().isFrameComplete(); })) << "The view never drew.";
+        waitForView();
         camera.cut();
         fixture->frames(kKeepFrames - 1);
     }
@@ -2265,25 +2277,17 @@ TEST_P(GpuRenderer3DTest, DrawsAHeldToolOverTheWorldThroughACameraOfItsOwn) {
     held.layers = 2;
 
     // clang-format off
-    fixture->engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([this, &held](core::Engine& engine) {
+    playScene([this, &held](core::Engine& engine) {
         engine.getFrameComposer().beginCapture(target);
         graphics3d::Renderer3D& renderer = engine.getService<haylen::graphics3d::Renderer3D>();
         renderer.render(world, camera);
         renderer.render(world, held, {.order = 1});
         engine.getFrameComposer().endCapture();
-    }));
+    }, 2);
     // clang-format on
-    fixture->frames(2);
-    std::optional<graphics::Image> apart;
-    const core::LifetimeSource reading;
-    // clang-format off
-    fixture->engine().getGraphics().readTarget(target, [&apart](std::optional<graphics::Image> read, const std::string&) {
-        apart = std::move(read);
-    }, reading.getLifetime());
-    // clang-format on
-    ASSERT_TRUE(fixture->frameUntil([&apart] { return apart.has_value(); }));
-    expectColor(*apart, kSize / 2, kSize / 2, {0.0F, 1.0F, 0.0F, 1.0F});
-    expectColor(*apart, 2, 2, {1.0F, 0.0F, 0.0F, 1.0F});
+    const graphics::Image apart = readTarget(target);
+    expectColor(apart, kSize / 2, kSize / 2, {0.0F, 1.0F, 0.0F, 1.0F});
+    expectColor(apart, 2, 2, {1.0F, 0.0F, 0.0F, 1.0F});
 
     world->setLayers(tool, 1);
     expectColor(readScene(), kSize / 2, kSize / 2, {1.0F, 0.0F, 0.0F, 1.0F});
@@ -2299,27 +2303,19 @@ TEST_P(GpuRenderer3DTest, DrawsThePartOfAViewportInsideTheImage) {
     camera.viewport = math::Rect2D{-0.5F, 0.0F, 1.0F, 1.0F};
 
     // clang-format off
-    fixture->engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([this, &backdrop](core::Engine& engine) {
+    playScene([this, &backdrop](core::Engine& engine) {
         engine.getFrameComposer().beginCapture(target);
         graphics3d::Renderer3D& renderer = engine.getService<haylen::graphics3d::Renderer3D>();
         renderer.render(world, backdrop);
         renderer.render(world, camera, {.order = 1});
         engine.getFrameComposer().endCapture();
-    }));
+    }, 2);
     // clang-format on
-    fixture->frames(2);
-    std::optional<graphics::Image> image;
-    const core::LifetimeSource reading;
-    // clang-format off
-    fixture->engine().getGraphics().readTarget(target, [&image](std::optional<graphics::Image> read, const std::string&) {
-        image = std::move(read);
-    }, reading.getLifetime());
-    // clang-format on
-    ASSERT_TRUE(fixture->frameUntil([&image] { return image.has_value(); }));
+    const graphics::Image image = readTarget(target);
 
-    expectColor(*image, 1, kSize / 2, math::Color::fromHex(0xFF0000FFU));
-    expectColor(*image, kSize / 2 - 2, 1, math::Color::black());
-    expectColor(*image, kSize - 2, kSize / 2, math::Color::fromHex(0x0000FFFFU));
+    expectColor(image, 1, kSize / 2, math::Color::fromHex(0xFF0000FFU));
+    expectColor(image, kSize / 2 - 2, 1, math::Color::black());
+    expectColor(image, kSize - 2, kSize / 2, math::Color::fromHex(0x0000FFFFU));
 }
 
 // A lit scene with the shadows of the sun, ambient occlusion, subpixel morphological antialiasing, bloom, the lens flare of a lamp, whose ghosts cross the image through its middle, and an automatic exposure, captured at 896 by 512 pixels in one tile and in four tiles of 448 pixels, whose guard bands reach across both seams inside the image, comes out the same both ways, so the tiles meet without a seam.
@@ -2651,6 +2647,7 @@ TEST_P(GpuRenderer3DTest, KeepsTheMotionOfAStillSurfaceAtZeroWhereTheGpuSnapsIts
         engine.getFrameComposer().endCapture();
     }));
     // clang-format on
+    waitForView();
 
     // Each frame of the jitter places the corners at other subpixels, so every one of them reads its motion image.
     constexpr int kJitterFrames = 8;
@@ -5477,7 +5474,7 @@ TEST_P(GpuRenderer3DTest, WritesTheDepthOfItsViewIntoARenderTargetThatKeepsIt) {
         depthView.setTexture("scene_depth", scene.getDepthTexture());
         const math::Rect2D visible = fixture->engine().getService<graphics::Viewport>().getVisibleRect();
         // clang-format off
-        fixture->engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([this, &scene, &depthView, visible](core::Engine& engine) {
+        playScene([this, &scene, &depthView, visible](core::Engine& engine) {
             engine.getFrameComposer().beginCapture(scene);
             engine.getService<haylen::graphics3d::Renderer3D>().render(world, camera);
             engine.getFrameComposer().endCapture();
@@ -5486,9 +5483,8 @@ TEST_P(GpuRenderer3DTest, WritesTheDepthOfItsViewIntoARenderTargetThatKeepsIt) {
             flat.beginScreen();
             flat.draw({.texture = scene.getTexture(), .position = visible.getCenter(), .size = {visible.width, visible.height}, .order = {.material = depthView}});
             engine.getFrameComposer().endCapture();
-        }));
+        }, 2);
         // clang-format on
-        fixture->frames(2);
 
         const graphics::Image depth = readTarget(target);
         EXPECT_NEAR(depth.getPixel(2, 2).r, cleared, kTolerance) << samples << " samples";
@@ -5516,7 +5512,7 @@ TEST_P(GpuRenderer3DTest, KeepsTheHighDynamicRangeOfAViewInARenderTargetOfFloats
     const graphics3d::Material3D screen = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = math::Color::fromLinear({0.25F, 0.25F, 0.25F, 1.0F}), .baseColorTexture = light.getTexture()});
     static_cast<void>(world->add({.mesh = makeWall(false), .materials = {screen}}));
     // clang-format off
-    fixture->engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([this, &light, &glowing, &linear](core::Engine& engine) {
+    playScene([this, &light, &glowing, &linear](core::Engine& engine) {
         graphics3d::Renderer3D& renderer = engine.getService<haylen::graphics3d::Renderer3D>();
         engine.getFrameComposer().beginCapture(light);
         renderer.render(glowing, linear);
@@ -5524,9 +5520,8 @@ TEST_P(GpuRenderer3DTest, KeepsTheHighDynamicRangeOfAViewInARenderTargetOfFloats
         engine.getFrameComposer().beginCapture(target);
         renderer.render(world, camera);
         engine.getFrameComposer().endCapture();
-    }));
+    }, 3);
     // clang-format on
-    fixture->frames(3);
     expectColor(readTarget(target), kSize / 2, kSize / 2, math::Color::fromLinear({0.75F, 0.75F, 0.75F, 1.0F}));
 }
 
@@ -5547,13 +5542,12 @@ TEST_P(GpuRenderer3DTest, DrawsTheImageOfOneCameraThroughTheSubcamerasOfAGroup) 
     right.viewport = {0.5F, 0.0F, 0.5F, 1.0F};
     const std::array<const graphics3d::Camera3D*, 2> subcameras{&left, &right};
     // clang-format off
-    fixture->engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([this, &subcameras](core::Engine& engine) {
+    playScene([this, &subcameras](core::Engine& engine) {
         engine.getFrameComposer().beginCapture(target);
         engine.getService<haylen::graphics3d::Renderer3D>().renderGroup(world, camera, subcameras);
         engine.getFrameComposer().endCapture();
-    }));
+    }, 2);
     // clang-format on
-    fixture->frames(2);
     const graphics::Image grouped = readTarget(target);
     for (int y = 0; y < kSize; y += 3) {
         for (int x = 0; x < kSize; x += 3) {
@@ -5588,7 +5582,7 @@ TEST_P(GpuRenderer3DTest, ReflectsWhatStandsInFrontOfAMirrorUpright) {
     ASSERT_TRUE(reflected.has_value());
     reflected->clearColor = math::Color::fromHex(0x00FF00FFU);
     // clang-format off
-    fixture->engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([this, &reflection, &reflected](core::Engine& engine) {
+    playScene([this, &reflection, &reflected](core::Engine& engine) {
         graphics3d::Renderer3D& renderer = engine.getService<haylen::graphics3d::Renderer3D>();
         engine.getFrameComposer().beginCapture(reflection);
         renderer.render(world, *reflected);
@@ -5596,9 +5590,8 @@ TEST_P(GpuRenderer3DTest, ReflectsWhatStandsInFrontOfAMirrorUpright) {
         engine.getFrameComposer().beginCapture(target);
         renderer.render(world, camera);
         engine.getFrameComposer().endCapture();
-    }));
+    }, 3);
     // clang-format on
-    fixture->frames(3);
 
     // The squares stand 6 meters from the eye in the mirror, so their middles show at two thirds of their place from the middle of the mirror plane, about 4.6 pixels across and 3.7 pixels up or down, and the sky of the reflection fills the corners of the mirror where a mirror upside down would show them.
     const graphics::Image image = readTarget(target);
