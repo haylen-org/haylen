@@ -615,7 +615,35 @@ The properties of the `mesh3d` component, which `node:addComponent('mesh3d', opt
 | `shadowOnly` | boolean | `false` | Whether the instance draws in no view and only casts its shadows. |
 | `visible` | boolean | `true` | Whether the instance shows while its node is visible. |
 | `lodBias` | number | `1` | How early the instance takes its finer levels of detail. |
+| `lodGroupLevel` | integer | `0` | The level of the nearest [`lodGroup3d` component](#the-group-of-levels-component) at its node or above it that shows the instance, which means nothing without one. |
 | `dualQuaternions` | boolean | `false` | Whether the skin of the mesh bends the instance by dual quaternions. |
+
+### The group of levels component
+
+The `lodGroup3d` component of a [3D node](nodes.md#component) is a [group of levels of detail](#lodgroup3d) in the render world of the [world](nodes.md#world) of its tree, as [groups of levels](../3d/performance.md#groups-of-levels) explains. The meshes at its node and below it are its members, each at the `lodGroupLevel` of its [`mesh3d` component](#mesh-component-properties). A component below the node of another one makes its group a member of that one, at its own `lodGroupLevel`. A node that moves below another group changes its group with it, and a clone of the node has a group of its own.
+
+```lua
+local tree = nodes3d.tree(scene.world(self))
+local block = tree:add({name = 'block'})
+block:addComponent('lodGroup3d', {screenSizes = {0.3}})
+for _, house in ipairs(houses) do
+    house:setParent(block)
+end
+
+local far = block:add({name = 'far block'})
+graphics3d.setMesh(far:addComponent('mesh3d', {lodGroupLevel = 1}), blockMesh, {brick})
+```
+
+#### Group of levels component properties
+
+The properties of the `lodGroup3d` component, which `node:addComponent('lodGroup3d', options)` takes and `component:set` changes, with the meanings and the errors of the properties of a [`LodGroup3D`](#lodgroup3d).
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `screenSizes` | list of numbers | empty | The share of the view under which each level after the first shows, the largest first. A component without any puts a whole subtree, such as a model, at one level of the group above it. |
+| `lodBias` | number | `1` | The factor of the share of the view that the group covers. |
+| `minLodLevel` | integer | `0` | The finest level that the group shows. |
+| `lodGroupLevel` | integer | `0` | The level of the group above it that shows this one, which means nothing without one. |
 
 ### The sprite component
 
@@ -3690,7 +3718,7 @@ print(world:containsOccluder(wall))
 
 ### world:addLodGroup(options)
 
-Adds a [`LodGroup3D`](#lodgroup3d), which shows its members of one level of detail at a time, as [groups of levels](../3d/performance.md#groups-of-levels) explains, and returns it. The table `options` takes `screenSizes`, which is required, `lodBias`, `bounds`, `lodGroup` and `lodGroupLevel`, the properties of a group with their checks. An unknown key raises `Unknown option "<key>".`
+Adds a [`LodGroup3D`](#lodgroup3d), which shows its members of one level of detail at a time, as [groups of levels](../3d/performance.md#groups-of-levels) explains, and returns it. The table `options` takes `screenSizes`, `lodBias`, `minLodLevel`, `bounds`, `lodGroup` and `lodGroupLevel`, the properties of a group with their checks. An unknown key raises `Unknown option "<key>".`
 
 ```lua
 local graphics3d = require('haylen.graphics3d')
@@ -4256,9 +4284,10 @@ A group of levels of detail of a render world, which keeps its world alive and s
 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `screenSizes` | list of numbers | required | The share of the narrower side of the view under which each level after the first shows, the largest first. It reads as a new list, so a changed one is set again. Values out of order or out of range raise `The screen sizes of a group of levels of detail must run from below 1 to above 0, each below the one before it.`, an empty list raises `A group of levels of detail needs a screen size for each level after the first.`, and a list too short for its members raises `A group of levels of detail keeps a screen size for each level that has members, but <count> were given. Move the members of the later levels first.` |
+| `screenSizes` | list of numbers | empty | The share of the narrower side of the view under which each level after the first shows, the largest first. A group without any has one level, which puts all its members at one level of the group around it. It reads as a new list, so a changed one is set again. Values out of order or out of range raise `The screen sizes of a group of levels of detail must run from below 1 to above 0, each below the one before it.`, and a list too short for its members raises `A group of levels of detail keeps a screen size for each level that has members, but <count> were given. Move the members of the later levels first.` |
 | `lodBias` | number | `1` | The factor of the share of the view that the group covers, so a bias above 1 keeps the finer levels longer. A value that is not a finite number above 0 raises `The bias of a group of levels of detail must be a finite number above 0.` |
-| `bounds` | `Sphere3D` | | The sphere in the world whose share of the view picks the level. A group that was given none reads the sphere around the members of its first level that has any, and `nil` goes back to it. A sphere without a finite center and a radius above 0 raises `The bounds of a group of levels of detail must be a sphere with a finite center and a radius above 0.` |
+| `minLodLevel` | integer | `0` | The finest level that the group shows, however much of the view it covers, such as `1` while the parts of a place still [load](../3d/performance.md#a-place-that-loads-while-it-shows). A level that the group lacks raises `The finest level of a group of levels of detail runs from 0 to <last>, one after the first for each of its screen sizes, but <level> was given.` |
+| `bounds` | `Sphere3D` | | The sphere in the world whose share of the view picks the level. A group that was given none reads the sphere around the members of the finest level that it shows and that has any, and `nil` goes back to it. A sphere without a finite center and a radius above 0 raises `The bounds of a group of levels of detail must be a sphere with a finite center and a radius above 0.` |
 | `lodGroup` | `LodGroup3D` or `nil` | `nil` | The group that this one is a member of. A group inside itself raises `A group of levels of detail cannot be a member of itself or of a group inside it.`, and too many of them raise `At most 8 groups of levels of detail lie one inside another.` |
 | `lodGroupLevel` | integer | `0` | The level of that group that this one shows at, with the errors of the property of an [instance](#meshinstance3d). |
 | `lodLevel` | integer | | The level that the views drew last, `0` for the closest one. |

@@ -24,7 +24,7 @@ LodGroup3D LodGroups3D::add(const Options& options) {
     Group& group = groups[slot];
     group.options = options;
     group.bounds = options.bounds.value_or(math::Sphere3D{});
-    group.level = 0;
+    group.level = options.minLodLevel;
     group.used = true;
     ++count;
     joinParent(slot);
@@ -75,7 +75,7 @@ void LodGroups3D::set(LodGroup3D group, const Options& value) {
 
     leaveParent(slot);
     entry.options = value;
-    entry.level = std::min(entry.level, static_cast<std::uint32_t>(levels));
+    entry.level = std::clamp(entry.level, value.minLodLevel, static_cast<std::uint32_t>(levels));
     if (value.bounds) {
         entry.bounds = *value.bounds;
     }
@@ -151,12 +151,16 @@ bool LodGroups3D::isDetailed(std::uint32_t instance) const noexcept {
 
     std::uint32_t level = members[instance].level;
     std::uint32_t slot = members[instance].group;
-    while (slot != kNone && level == 0) {
+    while (slot != kNone) {
+        if (level != groups[slot].options.minLodLevel) {
+            return false;
+        }
+
         level = groups[slot].options.lodGroupLevel;
         slot = groups[slot].parent;
     }
 
-    return level == 0;
+    return true;
 }
 
 void LodGroups3D::move(std::uint32_t instance) noexcept {
@@ -198,16 +202,26 @@ void LodGroups3D::update(core::FunctionRef<const math::Sphere3D&(std::uint32_t)>
     }
 }
 
-// The sphere shares the middle of the box around the spheres of the members, and reaches the farthest one.
+// A group whose shown levels have no members yet measures its first level that has any. The sphere shares the middle of the box around the spheres of the members, and reaches the farthest one.
 math::Sphere3D LodGroups3D::measure(const Group& group, core::FunctionRef<const math::Sphere3D&(std::uint32_t)> getBounds) const {
     std::uint32_t first = kNone;
+    std::uint32_t shown = kNone;
+    // clang-format off
+    const auto find = [&](std::uint32_t level) {
+        first = std::min(first, level);
+        shown = level >= group.options.minLodLevel ? std::min(shown, level) : shown;
+    };
+    // clang-format on
+
     for (const std::uint32_t instance : group.instances) {
-        first = std::min(first, members[instance].level);
+        find(members[instance].level);
     }
 
     for (const std::uint32_t child : group.groups) {
-        first = std::min(first, groups[child].options.lodGroupLevel);
+        find(groups[child].options.lodGroupLevel);
     }
+
+    first = shown != kNone ? shown : first;
 
     // clang-format off
     const auto visit = [&](auto&& take) {
@@ -261,12 +275,12 @@ void LodGroups3D::checkOptions(const Options& value) {
         above = size;
     }
 
-    if (value.screenSizes.empty()) {
-        throw std::invalid_argument("A group of levels of detail needs a screen size for each level after the first.");
-    }
-
     if (!(std::isfinite(value.lodBias) && value.lodBias > 0.0F)) {
         throw std::invalid_argument("The bias of a group of levels of detail must be a finite number above 0.");
+    }
+
+    if (value.minLodLevel > value.screenSizes.size()) {
+        throw std::invalid_argument(std::format("The finest level of a group of levels of detail runs from 0 to {}, one after the first for each of its screen sizes, but {} was given.", value.screenSizes.size(), value.minLodLevel));
     }
 
     if (value.bounds && !(value.bounds->center.isFinite() && std::isfinite(value.bounds->radius) && value.bounds->radius > 0.0F)) {

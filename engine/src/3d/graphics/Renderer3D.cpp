@@ -4680,7 +4680,8 @@ std::uint32_t Renderer3D::State::pickLevel(const View& view, const RenderWorld3D
 std::uint32_t Renderer3D::State::pickGroupLevel(const View& view, std::uint32_t slot) noexcept {
     const LodGroups3D::Group& group = view.world->getLodGroups().getGroups()[slot];
     const float share = getShare(view, group.bounds, getProjectionScale(view)) * group.options.lodBias;
-    return LodLevels3D::pick(group.options.screenSizes, share, view.groupLevels.getLevel({.slot = slot, .generation = group.generation}, group.level));
+    const std::uint32_t current = view.groupLevels.getLevel({.slot = slot, .generation = group.generation}, group.level);
+    return std::max(LodLevels3D::pick(group.options.screenSizes, share, current), group.options.minLodLevel);
 }
 
 // Chooses the level of every group, the groups around it first. A group inside one that fades or shows another level keeps the level it has, so no surface fades twice.

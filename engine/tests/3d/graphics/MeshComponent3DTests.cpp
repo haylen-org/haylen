@@ -78,6 +78,44 @@ TEST_F(MeshComponent3DTest, ShowsAnInstanceThatFollowsItsNode) {
     EXPECT_THROW(graphics().setMesh(component, Mesh3D(), {material}), std::logic_error);
 }
 
+// A mesh joins the nearest group of levels at its node or above it, at the level of its component, wherever its node moves, and the meshes of a group that leaves join the one around it.
+TEST_F(MeshComponent3DTest, JoinsTheNearestGroupOfLevelsAboveIt) {
+    nodes3d::Node3D block = tree->add({.name = "block"});
+    nodes3d::Node3D house = block.add({.name = "house"});
+    block.addComponent(graphics().getLodGroupType(), {{"screenSizes", {0.25}}});
+    nodes::Component inner = house.addComponent(graphics().getLodGroupType());
+    nodes::Component wall = addMesh({});
+    nodes::Component joined = addMesh({});
+    nodes3d::Node3D::from(wall.getNode()).setParent(house, false);
+    nodes3d::Node3D::from(joined.getNode()).setParent(block, false);
+    joined.set("lodGroupLevel", core::Variant::fromInteger(1));
+    app.frames(1);
+    ASSERT_EQ(world->getLodGroupCount(), 2U);
+    const LodGroups3D& groups = world->getLodGroups();
+    const RenderWorld3D::Instances instances = world->getInstances();
+    ASSERT_NE(instances.getMember(0), nullptr);
+    ASSERT_NE(instances.getMember(1), nullptr);
+    EXPECT_EQ(groups.getGroups()[instances.getMember(0)->group].parent, instances.getMember(1)->group);
+    EXPECT_EQ(instances.getMember(1)->level, 1U);
+
+    // A level that the group lacks is refused where it is written, and the component keeps its value.
+    EXPECT_THROW(joined.set("lodGroupLevel", core::Variant::fromInteger(2)), std::invalid_argument);
+    EXPECT_EQ(joined.get("lodGroupLevel").getInteger(), 1);
+
+    // Two groups trade places in one frame.
+    house.setParent({}, false);
+    block.setParent(house, false);
+    app.frames(1);
+    EXPECT_EQ(groups.getGroups()[world->getInstances().getMember(1)->group].parent, world->getInstances().getMember(0)->group);
+
+    inner.remove();
+    app.frames(1);
+    EXPECT_EQ(world->getLodGroupCount(), 1U);
+    EXPECT_EQ(world->getInstances().getMember(0), nullptr);
+    EXPECT_NE(world->getInstances().getMember(1), nullptr);
+    EXPECT_FALSE(inner.isValid());
+}
+
 // Once the meshes are in place, a frame whose nodes hold still places no instance and allocates nothing in the sync, and a world that is destroyed takes the instances of its tree along.
 TEST_F(MeshComponent3DTest, LeavesStillNodesAlone) {
     for (int index = 0; index < 500; ++index) {

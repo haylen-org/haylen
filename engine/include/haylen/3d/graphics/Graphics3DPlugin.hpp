@@ -51,6 +51,7 @@ class EnvironmentComponent3D;
 class GuiPanelComponent3D;
 class GuiPanels3D;
 class LightComponent3D;
+class LodGroupComponent3D;
 class MeshComponent3D;
 class SpriteComponent3D;
 class TextComponent3D;
@@ -151,6 +152,9 @@ class Graphics3DPlugin final : public core::Plugin {
     // The `mesh3d` component type, and the mesh and materials that a component of it shows from the next frame. Throws `std::invalid_argument` for a component of another type, an invalid mesh, no material or an invalid material, and as `nodes::Component` does once its node is gone.
     [[nodiscard]] std::shared_ptr<const nodes::ComponentType> getMeshType() const noexcept;
     void setMesh(const nodes::Component& component, Mesh3D mesh, std::vector<Material3D> materials) const;
+
+    // The `lodGroup3d` component type, a group of levels of detail of the meshes at its node and below it, each at the level that the `lodGroupLevel` of its component names.
+    [[nodiscard]] std::shared_ptr<const nodes::ComponentType> getLodGroupType() const noexcept;
 
     // The cloud of gaussian splats that a mesh component draws from the next frame in place of a mesh, as `RenderWorld3D::setSplats` draws it, or none. Throws `std::invalid_argument` for a component of another type, an invalid cloud and a component with copies.
     void setSplats(const nodes::Component& component, Splats3D splats) const;
@@ -322,6 +326,7 @@ class Graphics3DPlugin final : public core::Plugin {
     std::unique_ptr<BehaviorOperations3DService> behaviorOperationsService;
     std::unique_ptr<core::NamedRegistry<CameraControls3DProvider, CameraControl3DClient>> cameraControls;
     std::vector<core::Connection> transitions;
+    std::shared_ptr<LodGroupComponent3D> lodGroups;
     std::shared_ptr<MeshComponent3D> mesh;
     std::shared_ptr<EnvironmentComponent3D> environment;
     std::shared_ptr<LightComponent3D> light;

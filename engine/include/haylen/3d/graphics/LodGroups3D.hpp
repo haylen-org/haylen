@@ -21,13 +21,16 @@ class LodGroups3D final {
     static constexpr std::uint32_t kMaxDepth = 8;
 
     struct Options {
-        // The share of the narrower side of the view below which each level after the first shows, the largest first, as `MeshData3D::Lod::screenSize` gives it for the levels of a mesh.
+        // The share of the narrower side of the view below which each level after the first shows, the largest first, as `MeshData3D::Lod::screenSize` gives it for the levels of a mesh. A group without any has one level, which puts all its members at one level of the group around it.
         std::vector<float> screenSizes;
 
         // The factor of the share of the view that the group covers, as the one of an instance.
         float lodBias = 1.0F;
 
-        // The sphere in the world whose share of the view picks the level. Without one, the group takes the sphere around the members of its first level that has any, which follows them as they move.
+        // The finest level that the group shows, however much of the view it covers, such as 1 while the parts of a place still load behind the mesh that stands for them.
+        std::uint32_t minLodLevel = 0;
+
+        // The sphere in the world whose share of the view picks the level. Without one, the group takes the sphere around the members of the finest level that it shows and that has any, which follows them as they move.
         std::optional<math::Sphere3D> bounds{};
 
         // The group that this one is a member of, and the level at which it shows there.
@@ -66,7 +69,7 @@ class LodGroups3D final {
         bool leftOut = false;
     };
 
-    // Adds a group. Throws `std::invalid_argument` for screen sizes that do not fall from below 1 to above 0, a bias or a sphere that is not valid, and a group that does not exist, has no such level or lies too deep.
+    // Adds a group. Throws `std::invalid_argument` for screen sizes that do not fall from below 1 to above 0, a bias, a finest level or a sphere that is not valid, and a group that does not exist, has no such level or lies too deep.
     LodGroup3D add(const Options& options);
 
     // Removes a group, whose members then show as if they had none.
@@ -78,6 +81,9 @@ class LodGroups3D final {
 
     // Changes a group, checked as `add` checks it, and refuses to take away a level that has members and a group that is a member of itself.
     void set(LodGroup3D group, const Options& value);
+
+    // Checks the screen sizes, the bias, the finest level and the sphere of a group, as `add` does.
+    static void checkOptions(const Options& value);
     [[nodiscard]] const Group& get(LodGroup3D group) const;
 
     // Makes the instance of a slot a member of a group, or of none for a handle that is not valid.
@@ -86,7 +92,7 @@ class LodGroups3D final {
     void checkMembership(const Membership& value) const;
     [[nodiscard]] Membership getMembership(std::uint32_t instance) const noexcept;
 
-    // Whether the instance of a slot shows up close, since it has no group or lies in the first level of every group around it, which is what a ray meets.
+    // Whether the instance of a slot shows up close, since it has no group or lies in the finest level that every group around it shows, which is what a ray meets.
     [[nodiscard]] bool isDetailed(std::uint32_t instance) const noexcept;
 
     // Notes that the bounds of the instance of a slot changed.
@@ -111,7 +117,6 @@ class LodGroups3D final {
 
   private:
     [[nodiscard]] std::uint32_t slotOf(LodGroup3D group) const;
-    static void checkOptions(const Options& value);
     void checkParent(const Options& value, std::uint32_t slot) const;
     [[nodiscard]] std::uint32_t getHeight(std::uint32_t slot) const noexcept;
     [[nodiscard]] bool isLeftOut(std::uint32_t slot) const noexcept;

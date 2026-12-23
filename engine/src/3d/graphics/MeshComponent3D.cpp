@@ -15,7 +15,7 @@
 
 namespace haylen::graphics3d {
 
-MeshComponent3D::MeshComponent3D(core::TypeRegistry& types, std::shared_ptr<const nodes::ComponentType> animatorType) : ComponentType(types.add<Settings>()), animators(std::move(animatorType)), attachments(std::make_shared<Attachments>()) {}
+MeshComponent3D::MeshComponent3D(core::TypeRegistry& types, std::shared_ptr<const LodGroupComponent3D> groupType, std::shared_ptr<const nodes::ComponentType> animatorType) : ComponentType(types.add<Settings>()), lodGroups(std::move(groupType)), animators(std::move(animatorType)), attachments(std::make_shared<Attachments>()) {}
 
 void MeshComponent3D::Settings::describe(core::TypeBuilder<Settings>& type) {
     const core::TypeDescriptor::Flags saved{.serialize = true, .inspect = true};
@@ -28,6 +28,7 @@ void MeshComponent3D::Settings::describe(core::TypeBuilder<Settings>& type) {
     type.field<&Settings::shadowOnly>("shadowOnly", {.flags = saved});
     type.field<&Settings::visible>("visible", {.flags = saved});
     type.field<&Settings::lodBias>("lodBias", {.flags = saved});
+    type.field<&Settings::lodGroupLevel>("lodGroupLevel", {.flags = saved});
     type.field<&Settings::dualQuaternions>("dualQuaternions", {.flags = saved});
 }
 
@@ -150,7 +151,7 @@ std::unique_ptr<nodes::ComponentPool> MeshComponent3D::createPool(nodes::NodeTre
 }
 
 // The pool follows the nodes that move from the moment it exists, which is for as long as its tree lives.
-MeshComponent3D::Pool::Pool(const MeshComponent3D& meshType, nodes3d::NodeTree3D& owner) : ComponentPool(meshType), animators(meshType.animators), attachments(meshType.attachments), tree(owner) {
+MeshComponent3D::Pool::Pool(const MeshComponent3D& meshType, nodes3d::NodeTree3D& owner) : ComponentPool(meshType), animators(meshType.animators), lodGroups(meshType.lodGroups), attachments(meshType.attachments), tree(owner) {
     attachments->pools.push_back(this);
     tree.setTrackingMoves(true);
 }
@@ -341,6 +342,8 @@ void MeshComponent3D::Pool::sync() {
     tree.update();
     moved.clear();
     tree.takeMoved(moved);
+    LodGroupComponent3D::Pool* groups = lodGroups->find(tree);
+    const bool regrouped = groups != nullptr && groups->sync(world, moved);
     if (!world) {
         return;
     }
@@ -351,6 +354,12 @@ void MeshComponent3D::Pool::sync() {
     }
 
     pending.clear();
+    if (regrouped) {
+        for (const Entry& entry : entries) {
+            join(entry);
+        }
+    }
+
     for (const std::uint32_t slot : moved) {
         const auto found = bySlot.find(slot);
         if (found == bySlot.end()) {
@@ -361,6 +370,7 @@ void MeshComponent3D::Pool::sync() {
         if (entry.instance && entry.node.isValid()) {
             attached->setTransform(*entry.instance, entry.node.getWorldMatrix());
             attached->setVisible(*entry.instance, entry.settings.visible && entry.node.isWorldVisible());
+            join(entry);
         }
     }
 
@@ -458,6 +468,21 @@ void MeshComponent3D::Pool::build(Entry& entry) {
     if (entry.copies) {
         batch(entry);
     }
+
+    join(entry);
+}
+
+void MeshComponent3D::Pool::join(const Entry& entry) {
+    const LodGroupComponent3D::Pool* groups = lodGroups->find(tree);
+    if (groups == nullptr || !entry.instance || !entry.node.isValid()) {
+        return;
+    }
+
+    const LodGroup3D group = groups->find(entry.node);
+    const LodGroups3D::Membership membership{.group = group, .level = group.isValid() ? entry.settings.lodGroupLevel : 0};
+    if (attached->getMembership(*entry.instance) != membership) {
+        attached->joinLodGroup(*entry.instance, membership);
+    }
 }
 
 void MeshComponent3D::Pool::batch(const Entry& entry) {
@@ -478,6 +503,7 @@ void MeshComponent3D::Pool::show(const Entry& entry) {
     attached->setVisible(*entry.instance, settings.visible && entry.node.isWorldVisible());
     attached->setLodBias(*entry.instance, settings.lodBias);
     attached->setDualQuaternions(*entry.instance, settings.dualQuaternions);
+    join(entry);
 }
 
 std::optional<nodes3d::Node3D> MeshComponent3D::Pool::findNode(const RenderWorld3D& world, MeshInstance3D instance) const {

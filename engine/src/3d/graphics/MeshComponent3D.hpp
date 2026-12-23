@@ -10,6 +10,7 @@
 #include <unordered_map>
 #include <vector>
 
+#include "3d/graphics/LodGroupComponent3D.hpp"
 #include "haylen/3d/animation/Animator3D.hpp"
 #include "haylen/3d/animation/Skin3D.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
@@ -43,6 +44,9 @@ class MeshComponent3D final : public nodes::ComponentType, public Renderer3D::Pi
         bool shadowOnly = false;
         bool visible = true;
         float lodBias = 1.0F;
+
+        // The level of detail of the nearest `lodGroup3d` component at its node or above it that shows the instance, which means nothing without one.
+        std::uint32_t lodGroupLevel = 0;
         bool dualQuaternions = false;
 
         static void describe(core::TypeBuilder<Settings>& type);
@@ -141,6 +145,9 @@ class MeshComponent3D final : public nodes::ComponentType, public Renderer3D::Pi
         void pose(const Entry& entry);
         void morph(const Entry& entry);
         void batch(const Entry& entry);
+
+        // Makes the instance a member of the nearest group of levels of detail at its node or above it.
+        void join(const Entry& entry);
         void followMorphs(std::size_t index);
         static void checkMorphWeights(const Mesh3D& mesh, std::span<const float> weights);
 
@@ -148,6 +155,7 @@ class MeshComponent3D final : public nodes::ComponentType, public Renderer3D::Pi
         [[nodiscard]] std::optional<animation3d::Animator3D> findAnimator(const nodes3d::Node3D& node) const;
 
         std::shared_ptr<const nodes::ComponentType> animators;
+        std::shared_ptr<const LodGroupComponent3D> lodGroups;
         std::shared_ptr<Attachments> attachments;
         nodes3d::NodeTree3D& tree;
         std::vector<Entry> entries;
@@ -159,8 +167,8 @@ class MeshComponent3D final : public nodes::ComponentType, public Renderer3D::Pi
         std::vector<std::uint32_t> moved;
     };
 
-    // Registers the values of a mesh in the types of the engine. The skinned meshes follow the animators of the type of animators, which is null when the app leaves out the plugin of 3D animation.
-    MeshComponent3D(core::TypeRegistry& types, std::shared_ptr<const nodes::ComponentType> animatorType);
+    // Registers the values of a mesh in the types of the engine. The meshes join the groups of the type of groups, and the skinned ones follow the animators of the type of animators, which is null when the app leaves out the plugin of 3D animation.
+    MeshComponent3D(core::TypeRegistry& types, std::shared_ptr<const LodGroupComponent3D> groupType, std::shared_ptr<const nodes::ComponentType> animatorType);
 
     // Attaches a tree to a render world, in place of the world it had, so the meshes of the tree show in that world. The attachment ends with the tree or with the world.
     void attach(const std::shared_ptr<nodes3d::NodeTree3D>& tree, const std::shared_ptr<RenderWorld3D>& world);
@@ -214,6 +222,7 @@ class MeshComponent3D final : public nodes::ComponentType, public Renderer3D::Pi
   private:
     static constexpr std::array<nodes::Dimension, 1> kDimensions{nodes::Dimension::ThreeD};
 
+    std::shared_ptr<const LodGroupComponent3D> lodGroups;
     std::shared_ptr<const nodes::ComponentType> animators;
     std::shared_ptr<Attachments> attachments;
 };

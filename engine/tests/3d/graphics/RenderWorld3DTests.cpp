@@ -672,7 +672,6 @@ TEST_F(RenderWorld3DTest, RefusesDrawDistancesOutOfOrderAndBiasesAtOrBelowZero) 
 }
 
 // The bounds of a batched instance hold every copy, placed in the space of the instance, and each change of the copies grows the revision of the batch.
-// An outline belongs to its instance through every removal that moves it, the world counts the instances that draw one, and an outline that cannot draw is refused.
 // The sphere of a group follows the members of its first level, through the groups inside it, and a ray meets only what the group shows up close.
 TEST_F(RenderWorld3DTest, MeasuresAGroupOfLevelsByTheMembersOfItsFirstLevel) {
     const LodGroup3D block = world.addLodGroup({.screenSizes = {0.2F}});
@@ -696,6 +695,15 @@ TEST_F(RenderWorld3DTest, MeasuresAGroupOfLevelsByTheMembersOfItsFirstLevel) {
     world.joinLodGroup(joined, {});
     EXPECT_TRUE(world.raycast(ray, {}));
 
+    // While the parts still load, the group shows the joined mesh, whose sphere it takes and which a ray meets.
+    world.joinLodGroup(joined, {.group = block, .level = 1});
+    world.setLodGroup(block, {.screenSizes = {0.2F}, .minLodLevel = 1});
+    EXPECT_EQ(world.getLodGroupLevel(block), 1U);
+    EXPECT_NEAR(world.getLodGroupBounds(block).center.x, 500.0F, 1e-3F);
+    EXPECT_TRUE(world.raycast(ray, {}));
+    EXPECT_FALSE(world.raycast({.origin = {10.0F, 0.0F, 5.0F}, .direction = {0.0F, 0.0F, -1.0F}}, {}));
+    world.joinLodGroup(joined, {});
+
     // The members of a group that leaves show on their own, and the handles of the others hold.
     world.remove(roof);
     world.removeLodGroup(block);
@@ -706,10 +714,10 @@ TEST_F(RenderWorld3DTest, MeasuresAGroupOfLevelsByTheMembersOfItsFirstLevel) {
 }
 
 TEST_F(RenderWorld3DTest, RefusesGroupsOfLevelsThatCannotShow) {
-    EXPECT_THROW(world.addLodGroup({}), std::invalid_argument);
     EXPECT_THROW(world.addLodGroup({.screenSizes = {0.2F, 0.4F}}), std::invalid_argument);
     EXPECT_THROW(world.addLodGroup({.screenSizes = {0.2F}, .lodBias = 0.0F}), std::invalid_argument);
     EXPECT_THROW(world.addLodGroup({.screenSizes = {0.2F}, .lodGroupLevel = 1}), std::invalid_argument);
+    EXPECT_THROW(world.addLodGroup({.screenSizes = {0.2F}, .minLodLevel = 2}), std::invalid_argument);
 
     const LodGroup3D outer = world.addLodGroup({.screenSizes = {0.4F, 0.2F}});
     const LodGroup3D inner = world.addLodGroup({.screenSizes = {0.2F}, .lodGroup = outer});
@@ -728,6 +736,7 @@ TEST_F(RenderWorld3DTest, RefusesGroupsOfLevelsThatCannotShow) {
     EXPECT_THROW(world.addLodGroup({.screenSizes = {0.2F}, .lodGroup = deepest}), std::invalid_argument);
 }
 
+// An outline belongs to its instance through every removal that moves it, the world counts the instances that draw one, and an outline that cannot draw is refused.
 TEST_F(RenderWorld3DTest, KeepsTheOutlinesOfItsInstancesAndCountsThem) {
     const RenderWorld3D::Outline outline{.color = kRed, .width = 3.0F, .hiddenOpacity = 0.5F};
     const MeshInstance3D first = world.add({.mesh = mesh, .materials = {material}, .outline = outline});

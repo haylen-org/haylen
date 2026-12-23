@@ -18,6 +18,7 @@
 #include "3d/graphics/GuiPanelComponent3D.hpp"
 #include "3d/graphics/GuiPanels3D.hpp"
 #include "3d/graphics/LightComponent3D.hpp"
+#include "3d/graphics/LodGroupComponent3D.hpp"
 #include "3d/graphics/MaterialFile3D.hpp"
 #include "3d/graphics/MaterialTrack3D.hpp"
 #include "3d/graphics/Materials3DService.hpp"
@@ -170,7 +171,8 @@ void Graphics3DPlugin::start(core::Engine& engine) {
         boneAttachments = animation->getBoneAttachmentType();
     }
 
-    mesh = std::make_shared<MeshComponent3D>(engine.getTypes(), animators);
+    lodGroups = std::make_shared<LodGroupComponent3D>(engine.getTypes());
+    mesh = std::make_shared<MeshComponent3D>(engine.getTypes(), lodGroups, animators);
     environment = std::make_shared<EnvironmentComponent3D>(engine.getTypes(), mesh);
     light = std::make_shared<LightComponent3D>(engine.getTypes(), mesh, engine.getAssets());
     decal = std::make_shared<DecalComponent3D>(engine.getTypes(), mesh, engine.getAssets());
@@ -191,6 +193,7 @@ void Graphics3DPlugin::start(core::Engine& engine) {
     meshPicks = renderer.addPickSource("mesh", *mesh, getLifetime());
     if (nodes::NodesPlugin* plugin = engine.findService<nodes::NodesPlugin>()) {
         plugin->getComponentTypes().add(mesh);
+        plugin->getComponentTypes().add(lodGroups);
         plugin->getComponentTypes().add(environment);
         plugin->getComponentTypes().add(light);
         plugin->getComponentTypes().add(decal);
@@ -649,6 +652,10 @@ std::span<const math::Mat4> Graphics3DPlugin::getBatch(const nodes::Component& c
     checkMeshComponent(component);
     const std::optional<Copies3D>& batch = MeshComponent3D::getCopies(component);
     return batch ? std::span<const math::Mat4>(batch->transforms) : std::span<const math::Mat4>();
+}
+
+std::shared_ptr<const nodes::ComponentType> Graphics3DPlugin::getLodGroupType() const noexcept {
+    return lodGroups;
 }
 
 void Graphics3DPlugin::checkMeshComponent(const nodes::Component& component) const {

@@ -40,7 +40,7 @@ class LodGroup3DBinding final {
     [[nodiscard]] static haylen::graphics3d::LodGroup3D readGroup(lua_State* L, int index, int world);
 
   private:
-    static constexpr std::array<std::string_view, 5> kFields{"screenSizes", "lodBias", "bounds", "lodGroup", "lodGroupLevel"};
+    static constexpr std::array<std::string_view, 6> kFields{"screenSizes", "lodBias", "minLodLevel", "bounds", "lodGroup", "lodGroupLevel"};
 
     static void pushGroup(lua_State* L, haylen::graphics3d::LodGroup3D group, int world);
 

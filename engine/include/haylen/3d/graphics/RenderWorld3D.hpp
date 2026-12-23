@@ -650,7 +650,7 @@ class RenderWorld3D final {
     [[nodiscard]] math::Sphere3D getLodGroupBounds(LodGroup3D group);
     [[nodiscard]] std::uint32_t getLodGroupLevel(LodGroup3D group) const;
 
-    // Makes an instance a member of a group at one of its levels, or of none with a handle that is not valid. A ray meets the members of the first level alone, whatever level the group shows, as it meets the first level of a mesh.
+    // Makes an instance a member of a group at one of its levels, or of none with a handle that is not valid. A ray meets the members of the finest level that the group may show alone, whatever level it shows, as it meets the first level of a mesh.
     void joinLodGroup(MeshInstance3D instance, const LodGroups3D::Membership& value);
     [[nodiscard]] LodGroups3D::Membership getMembership(MeshInstance3D instance) const;
 

@@ -175,6 +175,9 @@ TEST_F(RenderWorld3DTest, GroupsOfLevelsReadAndWriteTheirWorld) {
     EXPECT_EQ(lua("joined.lodGroup = nil joined.lodGroup = house joined.lodGroupLevel = 2 return joined.lodGroupLevel"), "2");
     EXPECT_EQ(lua("block.bounds = m.sphere3d(m.vec3(1, 0, 0), 5) return f(block.bounds.radius)"), "5.00");
 
+    EXPECT_EQ(lua("block.minLodLevel = 1 return block.minLodLevel .. ' ' .. block.lodLevel"), "1 1");
+    EXPECT_EQ(lua("local part = require('haylen.nodes3d').tree(nodesWorld):add({}):addComponent('lodGroup3d', {screenSizes = {0.5, 0.25}, lodBias = 2}) return #part:get('screenSizes') .. ' ' .. f(part:get('screenSizes')[2], part:get('lodBias'))"), "2 0.25 2.00");
+
     EXPECT_NE(lua("world:addLodGroup({screenSizes = {0.1, 0.4}})").find("The screen sizes of a group of levels of detail must run from below 1 to above 0, each below the one before it."), std::string::npos);
     EXPECT_NE(lua("block.lodGroup = house").find("A group of levels of detail cannot be a member of itself or of a group inside it."), std::string::npos);
     EXPECT_NE(lua("graphics3d.renderWorld(nodes.newWorld()):addLodGroup({screenSizes = {0.2}, lodGroup = block})").find("This group of levels of detail belongs to another render world."), std::string::npos);

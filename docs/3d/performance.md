@@ -123,10 +123,38 @@ print(block.lodLevel) -- 0 while the block is large on the screen
 - The share comes from the sphere around the whole group, so every member changes together. The engine measures that sphere from the members of the first level that has any, and follows them as they move. The property `bounds` gives the group a sphere of its own.
 - A group can be a member of another group, up to 8 of them one inside another. A house shows its rooms or its shell, a block shows its houses or one joined mesh, and a district shows its blocks or a single one. A group draws only while the group around it shows its level.
 - A level without members draws nothing, so `screenSizes = {0.3, 0.02}` with members on levels `0` and `1` alone hides the block once it covers less than 2 percent of the view.
-- Shadows cast with the members that the views drew last. Rays meet the members of the first level alone, so a click hits the same thing at any distance.
+- Shadows cast with the members that the views drew last. Rays meet the members of the finest level that the group may show, so a click hits the same thing at any distance.
+- A group without `screenSizes` has one level, so it puts all its members, such as the many meshes of a simple model, at one level of the group around it.
 - An instance keeps its own levels of detail, its draw distances and its `visible` inside a group.
 
 The members of the levels that do not show cost one test each in a view. They reach no list of draws and no pass, so a group saves the draws, the triangles and most of the time on the CPU.
+
+On nodes, the `lodGroup3d` component makes a group of every mesh at its node and below it, and the `lodGroupLevel` of each `mesh3d` component names its level:
+
+```lua
+local block = tree:add({name = 'block'})
+block:addComponent('lodGroup3d', {screenSizes = {0.3}})
+local house = assets.load('models/house.glb'):instantiate(block)
+local far = assets.load('models/house-far.glb'):instantiate(block)
+far:addComponent('lodGroup3d', {lodGroupLevel = 1}) -- The whole model shows at level 1 of the block.
+```
+
+#### A place that loads while it shows
+
+A world too large for the memory loads the parts of a place as the camera comes near. The joined mesh shows until every part is there. The `minLodLevel` of the group holds it at that level, and once the parts joined, `0` lets the group fade to them:
+
+```lua
+local block = world:addLodGroup({screenSizes = {0.3}, minLodLevel = 1})
+world:add({mesh = blockMesh, materials = {stone}, lodGroup = block, lodGroupLevel = 1})
+
+-- Later, once the meshes of the parts loaded.
+for index, mesh in ipairs(partMeshes) do
+    world:add({mesh = mesh, materials = {stone}, transform = places[index], lodGroup = block})
+end
+block.minLodLevel = 0
+```
+
+The fade starts once the programs of every part are ready, so no part is ever missing. Before the parts leave the memory, `block.minLodLevel = 1` brings the joined mesh back, and `block.lodLevel` reads `1` once it shows. The parts leave after `lodFadeDuration`, when the fade is over. While a group holds a level, rays meet the members of that level.
 
 ## Occluders
 

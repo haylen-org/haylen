@@ -57,6 +57,7 @@ int LodGroup3DBinding::addLodGroup(lua_State* L) {
     LodGroups3D::Options options;
     fields.read("screenSizes", options.screenSizes);
     fields.read("lodBias", options.lodBias);
+    fields.read("minLodLevel", options.minLodLevel);
     fields.read("bounds", options.bounds);
     fields.read("lodGroupLevel", options.lodGroupLevel);
     if (fields.push("lodGroup")) {
@@ -186,7 +187,7 @@ int LodGroup3DBinding::equal(lua_State* L) {
 }
 
 void LodGroup3DBinding::install(lua_State* L) {
-    lua::ClassBuilder<LodGroup3D>(L).property("screenSizes", &lua::Binding::native<&getField<&LodGroups3D::Options::screenSizes>>, &lua::Binding::native<&setField<&LodGroups3D::Options::screenSizes>>).property("lodBias", &lua::Binding::native<&getField<&LodGroups3D::Options::lodBias>>, &lua::Binding::native<&setField<&LodGroups3D::Options::lodBias>>).property("bounds", &lua::Binding::native<&getBounds>, &lua::Binding::native<&setField<&LodGroups3D::Options::bounds>>).property("lodGroup", &lua::Binding::native<&getGroup>, &lua::Binding::native<&setGroup>).property("lodGroupLevel", &lua::Binding::native<&getField<&LodGroups3D::Options::lodGroupLevel>>, &lua::Binding::native<&setField<&LodGroups3D::Options::lodGroupLevel>>).property("lodLevel", &lua::Binding::native<&getLodLevel>).property("valid", &lua::Binding::native<&getValid>).meta("__eq", &lua::Binding::native<&equal>).install();
+    lua::ClassBuilder<LodGroup3D>(L).property("screenSizes", &lua::Binding::native<&getField<&LodGroups3D::Options::screenSizes>>, &lua::Binding::native<&setField<&LodGroups3D::Options::screenSizes>>).property("lodBias", &lua::Binding::native<&getField<&LodGroups3D::Options::lodBias>>, &lua::Binding::native<&setField<&LodGroups3D::Options::lodBias>>).property("minLodLevel", &lua::Binding::native<&getField<&LodGroups3D::Options::minLodLevel>>, &lua::Binding::native<&setField<&LodGroups3D::Options::minLodLevel>>).property("bounds", &lua::Binding::native<&getBounds>, &lua::Binding::native<&setField<&LodGroups3D::Options::bounds>>).property("lodGroup", &lua::Binding::native<&getGroup>, &lua::Binding::native<&setGroup>).property("lodGroupLevel", &lua::Binding::native<&getField<&LodGroups3D::Options::lodGroupLevel>>, &lua::Binding::native<&setField<&LodGroups3D::Options::lodGroupLevel>>).property("lodLevel", &lua::Binding::native<&getLodLevel>).property("valid", &lua::Binding::native<&getValid>).meta("__eq", &lua::Binding::native<&equal>).install();
 }
 
 } // namespace haylen::lua::graphics3d
