@@ -100,7 +100,7 @@ int GltfBinding::readAsync(lua_State* L) {
     // clang-format off
     engine.getAssets().acquireAsync({path}, [&engine, main, promise, lifetime, path, limits, extensions = std::move(extensions)](const std::string& error) {
         if (!error.empty()) {
-            promise.reject(error);
+            promise.reject(lua::Promise::Failure{.code = std::string(haylen::core::EnumNames<haylen::assets::LoadError::Problem>::name(haylen::assets::LoadError::Problem::Download)), .message = error});
             return;
         }
 
@@ -277,7 +277,7 @@ void GltfBinding::loadAsync(haylen::core::Engine& engine, lua_State* main, const
     // clang-format off
     const auto load = [&engine, main, promise, lifetime, reader](const std::string& error) {
         if (!error.empty()) {
-            promise.reject(error);
+            promise.reject(lua::Promise::Failure{.code = std::string(haylen::core::EnumNames<haylen::assets::LoadError::Problem>::name(haylen::assets::LoadError::Problem::Download)), .message = error});
             return;
         }
 

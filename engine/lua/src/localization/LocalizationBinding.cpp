@@ -71,7 +71,7 @@ int LocalizationBinding::loadFolderAsync(lua_State* L) {
     // clang-format off
     owner.getService<haylen::localization::LocalizationPlugin>().loadFolderAsync(folder, [promise](std::vector<std::string> languages, const haylen::assets::LoadError* error) {
         if (error) {
-            promise.reject(error->what());
+            promise.reject(lua::Promise::Failure{.code = std::string(haylen::core::EnumNames<haylen::assets::LoadError::Problem>::name(error->getProblem())), .message = error->what()});
             return;
         }
 

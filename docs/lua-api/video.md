@@ -60,7 +60,7 @@ Takes the arguments of `video.load` and returns a promise. A path loads the asse
 | --- | --- | --- | --- |
 | `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
 
-An owner or a cancellation that ends before the video is ready releases the video, and the promise rejects with the code `cancelled` and the message `The call "video.loadAsync" was cancelled.`, which never stops the app.
+An owner or a cancellation that ends before the video is ready releases the video, and the promise rejects with the code `cancelled` and the message `The call "video.loadAsync" was cancelled.`, which never stops the app. A video that cannot play rejects it with the code of the [`error` event](#events), `unsupported` or `failed`, and its message.
 
 ```lua
 local async = require('async')

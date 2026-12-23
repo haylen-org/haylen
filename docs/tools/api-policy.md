@@ -130,7 +130,7 @@ Each platform decides on its own when a person grants a capability, such as the 
 ### Errors
 
 - An error message is a complete sentence that says what was wrong and what is expected. The messages that a reference page lists are part of the API.
-- Every failure that apps tell apart takes one shape, the table `{code, message, data}`, whose stable `code`, such as `unsupported` or `timeout`, apps compare instead of the message. The errors of the bridge, the rejections of promises, the `error` events and the errors that a function raises share it. A binding raises one by throwing a `lua::CodedError`, and `tostring` reads the table as its message.
+- Every failure that apps tell apart takes one shape, the table `{code, message, data}`, whose stable `code`, such as `unsupported` or `timeout`, apps compare instead of the message. The errors of the bridge, the rejections of promises, the `error` events and the errors that a function raises share it. A failure that nothing tells apart from the others takes the code `failed`, so every rejection has a code to read. A binding raises a failure by throwing a `lua::CodedError`, and `tostring` reads the table as its message.
 
 ## One vocabulary
 

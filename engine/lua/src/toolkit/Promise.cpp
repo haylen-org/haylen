@@ -79,19 +79,11 @@ void Promise::resolveWith(std::function<void(lua_State* L)> pushValue) const {
 }
 
 void Promise::reject(std::string message) const {
-    if (!claim()) {
-        return;
-    }
-
-    promise->reject(std::move(message));
+    reject(Failure{.code = std::string(kFailedCode), .message = std::move(message)});
 }
 
 void Promise::rejectHandled(std::string message) const {
-    if (!claim()) {
-        return;
-    }
-
-    promise->rejectReported(std::move(message));
+    rejectHandled(Failure{.code = std::string(kFailedCode), .message = std::move(message)});
 }
 
 void Promise::reject(Failure failure) const {

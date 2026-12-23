@@ -36,6 +36,9 @@ class Promise final {
     // The keys that every asynchronous function takes in its options table for `tie`, which its own keys join in `Table::checkFields`.
     static constexpr std::array<std::string_view, 2> kTieOptions{"owner", "cancel"};
 
+    // The code of a failure that has only its sentence, since nothing about it tells it apart from any other.
+    static constexpr std::string_view kFailedCode = "failed";
+
     explicit Promise(haylen::core::Engine& engine);
 
     // Checks the options table at index of a function whose options are only the keys of `tie`, which may be left out: it raises `Unknown option "<key>".` for any other key, and an error for an `owner` that cannot own things or a `cancel` that is no cancellation.
@@ -66,10 +69,10 @@ class Promise final {
         resolveWith([pushValue = std::move(pushValue), value](lua_State* L) { pushValue(L, *value); });
     }
 
-    // A rejection that nothing awaits or catches stops the app like a failed task, as `async.onFailure` receives it.
+    // Rejects with the failure of the code `kFailedCode` and the message. A rejection that nothing awaits or catches stops the app like a failed task, as `async.onFailure` receives it.
     void reject(std::string message) const;
 
-    // Rejects with a failure that reaches the app another way, such as through an error handler or the log, or that the app asked for, such as a cancellation, so the rejection never stops the app when nothing awaits it.
+    // Rejects like `reject` with a failure that reaches the app another way, such as through an error handler or the log, or that the app asked for, such as a cancellation, so the rejection never stops the app when nothing awaits it.
     void rejectHandled(std::string message) const;
 
     // Rejects with the failure from any thread, and the handled one never stops the app when nothing awaits it, like `rejectHandled`. The table of the failure lives in the Lua state, so the promise settles once the frame thread built it. Throws `std::invalid_argument` when Lua cannot hold the data, as `resolve` rejects such a value.

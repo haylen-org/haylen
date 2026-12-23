@@ -91,8 +91,9 @@ int VideoBinding::loadAsync(lua_State* L) {
         connections->first.disconnect();
         connections->second.disconnect();
     });
-    connections->second = video->failed.connect([promise, connections](const std::string& message) {
-        promise.reject(message);
+    connections->second = video->failed.connect([promise, weak, connections](const std::string& message) {
+        const std::shared_ptr<haylen::graphics::Video> refused = weak.lock();
+        promise.reject(lua::Promise::Failure{.code = std::string(refused != nullptr && refused->isUnsupported() ? "unsupported" : lua::Promise::kFailedCode), .message = message});
         connections->first.disconnect();
         connections->second.disconnect();
     });
