@@ -9,6 +9,6 @@ local preferences = require('systems.preferences')
 assets.defineGroups(assets.json('preload.json'))
 input.loadActions(assets.json('input/actions.json'))
 ui.setTheme(ui.loadTheme('ui/theme.json', 'dark'))
-preferences.apply()
+preferences.start()
 
 scene.push(require('scenes.boot').new())

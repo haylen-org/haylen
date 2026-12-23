@@ -1,6 +1,8 @@
 -- The player's preferences and best run. Preferences live in `haylen.preferences` and apply to the audio buses, the language and the window.
 local audio = require('haylen.audio')
+local events = require('haylen.events')
 local localization = require('haylen.localization')
+local log = require('haylen.log')
 local haylen = require('haylen')
 local storage = require('haylen.storage')
 local stored = require('haylen.preferences')
@@ -19,32 +21,64 @@ function preferences.get(key)
     return stored.get(key, defaults[key])
 end
 
--- Changes a preference and applies it at once. Sliders change preferences every frame, so writing them to storage waits for `save`.
+-- Changes a preference and applies that one at once. Sliders change preferences every frame, so writing them to storage waits for `save`.
 function preferences.set(key, value)
     stored.set(key, value)
-    preferences.apply()
+    local apply = preferences.apply[key]
+    if apply then
+        apply()
+    end
 end
 
 function preferences.save()
     stored.save()
 end
 
-function preferences.apply()
+-- How each preference that lives in the engine applies. The game reads the others where it needs them.
+preferences.apply = {}
+
+function preferences.apply.music()
     audio.setBusVolume('music', preferences.get('music'))
+end
+
+function preferences.apply.effects()
     local effects = preferences.get('effects')
     audio.setBusVolume('sfx', effects)
     audio.setBusVolume('ui', effects)
     audio.setBusVolume('ambience', effects)
-    -- The language follows the system until the player picks one.
+end
+
+-- The language follows the system until the player picks one.
+function preferences.apply.language()
     local language = stored.get('language')
     if language then
         localization.setLanguage(language)
     else
         localization.followSystem()
     end
-    if preferences.desktop() and window.fullscreen() ~= preferences.get('fullscreen') then
-        window.setFullscreenAsync(preferences.get('fullscreen'))
+end
+
+-- Applies every preference as the game starts. From then on the window keeps the mode that the player gives it, here or through the system, and the next start brings it back.
+function preferences.start()
+    for _, apply in pairs(preferences.apply) do
+        apply()
     end
+    if preferences.desktop() then
+        if preferences.get('fullscreen') then
+            preferences.askFullscreen(true)
+        end
+        events.on('windowFullscreenChanged', function(event) stored.set('fullscreen', event.fullscreen) end, {owner = preferences})
+    end
+end
+
+-- Asks for the fullscreen or the window. A system that refuses leaves the window as it is, and `onRefused` hears of it.
+function preferences.askFullscreen(enabled, onRefused)
+    window.setFullscreenAsync(enabled, {owner = preferences}):catch(function(message)
+        log.warning(message)
+        if onRefused then
+            onRefused()
+        end
+    end)
 end
 
 function preferences.best()

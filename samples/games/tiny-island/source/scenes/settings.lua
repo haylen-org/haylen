@@ -35,8 +35,8 @@ function settings:enter()
         end}},
     }
     if preferences.desktop() then
-        rows[#rows + 1] = ui.settingsRow{label = widgets.text('settings.fullscreen'), ui.toggle{checked = preferences.get('fullscreen'), onChange = function(event)
-            preferences.set('fullscreen', event.checked)
+        rows[#rows + 1] = ui.settingsRow{label = widgets.text('settings.fullscreen'), ui.toggle{id = 'fullscreen', checked = window.fullscreen(), onChange = function(event)
+            self:changeFullscreen(event.checked)
         end}}
     end
 
@@ -63,6 +63,15 @@ function settings:enter()
         },
     })
     self.gui:command('back', 'focus')
+end
+
+-- Asks for the other mode of the window, and shows the mode it has when the system refuses.
+function settings:changeFullscreen(enabled)
+    preferences.askFullscreen(enabled, function()
+        if not self.closing then
+            self.gui:set('fullscreen', {checked = window.fullscreen()})
+        end
+    end)
 end
 
 function settings:showDevice()
