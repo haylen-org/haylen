@@ -17,10 +17,11 @@ namespace haylen::tools::model {
 // Writes a glTF file again with one buffer that holds only what the file still names: every accessor that its JSON keeps, written whole from the decoded document into a buffer view of its own, so the data that Draco, meshopt or a sparse part held comes out plain, every image and light profile that lies in a buffer view, and the accessors and images that a preparation adds. With compression, the buffer views of the accessors take `KHR_meshopt_compression` over a fallback buffer that holds no bytes, which the file then requires.
 class GltfRepacker final {
   public:
-    // What an accessor serves, which decides how its elements lie and how its view compresses: every element of the attribute of a vertex starts on four bytes, and the indices of triangles compress as triangles.
+    // What an accessor serves, which decides how its elements lie and how its view compresses: every element of the attribute of a vertex starts on four bytes, the indices of triangles compress as triangles, whose corners the codec may turn, and the indices that something else names by their places, as the merges of a manifold do, compress in their exact order.
     enum class Use : std::uint8_t {
         Vertices,
         Triangles,
+        OrderedIndices,
         Other,
     };
 
@@ -107,6 +108,8 @@ class GltfRepacker final {
     }
     [[nodiscard]] static std::vector<std::uint8_t> spread(const Data& data, std::uint32_t stride);
     [[nodiscard]] static std::uint32_t getStride(const Data& data);
+    // The name that the format gives the codec of a view.
+    [[nodiscard]] static std::string_view getMode(Use use) noexcept;
     [[nodiscard]] static std::vector<std::uint8_t> encode(const View& view);
     [[nodiscard]] static bool compresses(const View& view) noexcept;
     [[nodiscard]] core::Json writeViews(bool compress, std::vector<std::uint8_t>& binary, std::uint64_t& fallback) const;

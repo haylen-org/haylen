@@ -105,7 +105,7 @@ class ModelPreparer final {
     [[nodiscard]] static graphics3d::MeshData3D transform(graphics3d::MeshData3D data, const Options& options, std::span<const double> levels, bool levelsAllowed, bool manifold);
     static void addLevels(graphics3d::MeshData3D& data, std::span<const double> levels);
     [[nodiscard]] static std::vector<std::size_t> writeMesh(GltfRepacker& repacker, const gltf::Document& document, const Prepared& prepared, const Options& options);
-    [[nodiscard]] static core::Json writePrimitives(GltfRepacker& repacker, const core::Json& original, const graphics3d::MeshData3D& data, std::span<const graphics3d::MeshData3D::Submesh> submeshes, const core::Json& attributes, const core::Json& targets);
+    [[nodiscard]] static core::Json writePrimitives(GltfRepacker& repacker, const core::Json& original, const graphics3d::MeshData3D& data, std::span<const graphics3d::MeshData3D::Submesh> submeshes, const core::Json& attributes, const core::Json& targets, GltfRepacker::Use use);
     static void writeManifold(GltfRepacker& repacker, core::Json& mesh, const graphics3d::MeshData3D& data, std::size_t positions);
     [[nodiscard]] static core::Json writePrimitive(const core::Json& original, const core::Json& attributes, std::size_t indices, const core::Json& targets);
     [[nodiscard]] static core::Json writeAttributes(GltfRepacker& repacker, const graphics3d::MeshData3D& data, bool quantize);

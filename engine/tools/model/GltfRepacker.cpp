@@ -170,12 +170,12 @@ void GltfRepacker::renameMeshes(const std::set<std::size_t>& written) {
     }
 }
 
-// The indices of the primitives of a manifold mesh lie in one buffer view, in the widest component type among them, and its manifold names the positions that its primitives share.
+// The indices of the primitives of a manifold mesh lie in one buffer view, in the widest component type among them, in the exact order that the merges of its manifold name, and the manifold names the positions that its primitives share.
 void GltfRepacker::renameManifold(core::Json& mesh) {
     std::vector<Data> parts;
     gltf::Accessor::ComponentType widest = gltf::Accessor::ComponentType::UnsignedByte;
     for (const core::Json& primitive : mesh["primitives"]) {
-        parts.push_back(readAccessor(primitive["indices"].get<std::size_t>(), Use::Triangles));
+        parts.push_back(readAccessor(primitive["indices"].get<std::size_t>(), Use::OrderedIndices));
         if (gltf::Accessor::getComponentSize(parts.back().componentType) > gltf::Accessor::getComponentSize(widest)) {
             widest = parts.back().componentType;
         }
@@ -192,7 +192,7 @@ void GltfRepacker::renameManifold(core::Json& mesh) {
 
     core::Json& manifold = mesh["extensions"]["EXT_mesh_manifold"];
     renameAttributes(manifold["manifoldPrimitive"]["attributes"], Use::Vertices);
-    manifold["manifoldPrimitive"]["indices"] = keep(manifold["manifoldPrimitive"]["indices"].get<std::size_t>(), Use::Triangles);
+    manifold["manifoldPrimitive"]["indices"] = keep(manifold["manifoldPrimitive"]["indices"].get<std::size_t>(), Use::OrderedIndices);
     for (const char* merges : {"mergeIndices", "mergeValues"}) {
         if (manifold.contains(merges)) {
             manifold[merges] = keep(manifold[merges].get<std::size_t>(), Use::Other);
@@ -411,7 +411,7 @@ std::vector<std::uint8_t> GltfRepacker::spread(const Data& data, std::uint32_t s
     return bytes;
 }
 
-// The codec of attributes takes strides of four bytes up to 256, and the codec of triangles takes whole triangles of indices of 16 or 32 bits.
+// The codec of attributes takes strides of four bytes up to 256, the codec of triangles takes whole triangles of indices of 16 or 32 bits, and the codec of sequences takes any number of them.
 bool GltfRepacker::compresses(const View& view) noexcept {
     if (view.resource || view.count == 0) {
         return false;
@@ -419,11 +419,27 @@ bool GltfRepacker::compresses(const View& view) noexcept {
     if (view.use == Use::Triangles) {
         return (view.stride == 2 || view.stride == 4) && view.count % 3 == 0;
     }
+    if (view.use == Use::OrderedIndices) {
+        return view.stride == 2 || view.stride == 4;
+    }
     return view.stride % 4 == 0 && view.stride <= 256;
 }
 
+std::string_view GltfRepacker::getMode(Use use) noexcept {
+    switch (use) {
+    case Use::Triangles:
+        return "TRIANGLES";
+    case Use::OrderedIndices:
+        return "INDICES";
+    case Use::Vertices:
+    case Use::Other:
+        break;
+    }
+    return "ATTRIBUTES";
+}
+
 std::vector<std::uint8_t> GltfRepacker::encode(const View& view) {
-    if (view.use != Use::Triangles) {
+    if (view.use != Use::Triangles && view.use != Use::OrderedIndices) {
         std::vector<std::uint8_t> encoded(meshopt_encodeVertexBufferBound(view.count, view.stride));
         encoded.resize(meshopt_encodeVertexBuffer(encoded.data(), encoded.size(), view.bytes.data(), view.count, view.stride));
         return encoded;
@@ -441,6 +457,12 @@ std::vector<std::uint8_t> GltfRepacker::encode(const View& view) {
     }
 
     const std::size_t vertices = std::ranges::max(indices) + std::size_t{1};
+    if (view.use == Use::OrderedIndices) {
+        std::vector<std::uint8_t> encoded(meshopt_encodeIndexSequenceBound(indices.size(), vertices));
+        encoded.resize(meshopt_encodeIndexSequence(encoded.data(), encoded.size(), indices.data(), indices.size()));
+        return encoded;
+    }
+
     std::vector<std::uint8_t> encoded(meshopt_encodeIndexBufferBound(indices.size(), vertices));
     encoded.resize(meshopt_encodeIndexBuffer(encoded.data(), encoded.size(), indices.data(), indices.size()));
     return encoded;
@@ -453,9 +475,8 @@ core::Json GltfRepacker::writeViews(bool compress, std::vector<std::uint8_t>& bi
         core::Json entry{{"buffer", 0}};
         if (compress && compresses(view)) {
             const std::vector<std::uint8_t> encoded = encode(view);
-            const std::string_view mode = view.use == Use::Triangles ? "TRIANGLES" : "ATTRIBUTES";
             entry = {{"buffer", 1}, {"byteOffset", fallback}, {"byteLength", view.bytes.size()}};
-            entry["extensions"]["KHR_meshopt_compression"] = {{"buffer", 0}, {"byteOffset", binary.size()}, {"byteLength", encoded.size()}, {"byteStride", view.stride}, {"count", view.count}, {"mode", mode}};
+            entry["extensions"]["KHR_meshopt_compression"] = {{"buffer", 0}, {"byteOffset", binary.size()}, {"byteLength", encoded.size()}, {"byteStride", view.stride}, {"count", view.count}, {"mode", getMode(view.use)}};
             binary.insert(binary.end(), encoded.begin(), encoded.end());
             fallback += (view.bytes.size() + 3U) / 4U * 4U;
         } else {

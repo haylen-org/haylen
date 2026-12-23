@@ -292,8 +292,9 @@ std::vector<std::size_t> ModelPreparer::writeMesh(GltfRepacker& repacker, const 
     const core::Json attributes = writeAttributes(repacker, prepared.data, options.quantize);
     const core::Json targets = writeTargets(repacker, prepared.data);
     const std::vector<graphics3d::MeshData3D::Submesh> submeshes = prepared.data.getSubmeshes();
-    json["meshes"][prepared.mesh]["primitives"] = writePrimitives(repacker, original, prepared.data, submeshes, attributes, targets);
-    if (document.meshes[prepared.mesh].manifold) {
+    const bool manifold = document.meshes[prepared.mesh].manifold.has_value();
+    json["meshes"][prepared.mesh]["primitives"] = writePrimitives(repacker, original, prepared.data, submeshes, attributes, targets, manifold ? GltfRepacker::Use::OrderedIndices : GltfRepacker::Use::Triangles);
+    if (manifold) {
         writeManifold(repacker, json["meshes"][prepared.mesh], prepared.data, attributes["POSITION"].get<std::size_t>());
     }
 
@@ -306,7 +307,7 @@ std::vector<std::size_t> ModelPreparer::writeMesh(GltfRepacker& repacker, const 
     for (std::size_t level = 0; level < prepared.data.lods.size(); ++level) {
         core::Json mesh = original;
         mesh["name"] = std::format("{} LOD {}", original.value("name", std::format("Mesh {}", prepared.mesh)), level + 1);
-        mesh["primitives"] = writePrimitives(repacker, original, prepared.data, prepared.data.lods[level].submeshes, attributes, targets);
+        mesh["primitives"] = writePrimitives(repacker, original, prepared.data, prepared.data.lods[level].submeshes, attributes, targets, GltfRepacker::Use::Triangles);
         if (mesh.contains("extensions")) {
             mesh["extensions"].erase("EXT_mesh_manifold");
             if (mesh["extensions"].empty()) {
@@ -344,7 +345,7 @@ std::vector<std::size_t> ModelPreparer::writeMesh(GltfRepacker& repacker, const 
 }
 
 // The indices of the primitives of one level lie one after another in one buffer view, in 16 bits while the vertices fit in them.
-core::Json ModelPreparer::writePrimitives(GltfRepacker& repacker, const core::Json& original, const graphics3d::MeshData3D& data, std::span<const graphics3d::MeshData3D::Submesh> submeshes, const core::Json& attributes, const core::Json& targets) {
+core::Json ModelPreparer::writePrimitives(GltfRepacker& repacker, const core::Json& original, const graphics3d::MeshData3D& data, std::span<const graphics3d::MeshData3D::Submesh> submeshes, const core::Json& attributes, const core::Json& targets, GltfRepacker::Use use) {
     const auto highest = static_cast<std::uint32_t>(data.getVertexCount());
     std::vector<GltfRepacker::Data> parts;
     for (const graphics3d::MeshData3D::Submesh& submesh : submeshes) {
@@ -352,7 +353,7 @@ core::Json ModelPreparer::writePrimitives(GltfRepacker& repacker, const core::Js
         for (std::uint32_t corner = 0; corner < submesh.indexCount; ++corner) {
             corners[corner] = data.getCorner(submesh.firstIndex + corner);
         }
-        parts.push_back(writeIntegers(corners, highest, GltfRepacker::Use::Triangles));
+        parts.push_back(writeIntegers(corners, highest, use));
     }
 
     const std::vector<std::size_t> indices = repacker.addShared(std::move(parts));
@@ -389,7 +390,7 @@ void ModelPreparer::writeManifold(GltfRepacker& repacker, core::Json& mesh, cons
     core::Json& manifold = mesh["extensions"]["EXT_mesh_manifold"];
     const auto highest = static_cast<std::uint32_t>(data.getVertexCount());
     manifold["manifoldPrimitive"]["attributes"] = {{"POSITION", positions}};
-    manifold["manifoldPrimitive"]["indices"] = repacker.add(writeIntegers(solid, highest, GltfRepacker::Use::Triangles));
+    manifold["manifoldPrimitive"]["indices"] = repacker.add(writeIntegers(solid, highest, GltfRepacker::Use::OrderedIndices));
     manifold.erase("mergeIndices");
     manifold.erase("mergeValues");
     if (!places.empty()) {
