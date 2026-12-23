@@ -358,7 +358,7 @@ vec3 haylen_surface_light(vec3 direction, vec3 color, vec3 attenuation, float sp
 
 // The light that the lights of the view, their shadows and the sky send toward the eye from a point of the volume that reflects all of it.
 vec3 volume_light(vec3 p, vec3 v) {
-    HaylenLobes lobes = HaylenLobes(vec3(1.0), vec3(0.0), vec3(0.0), 1.0, 1.0, vec2(0.0), vec3(1.0), -1.0);
+    HaylenLobes lobes = HaylenLobes(vec3(1.0), vec3(0.0), vec3(0.0), 1.0, 1.0, vec3(1.0), vec3(0.0), -1.0);
     vec3 direct = vec3(0.0);
     vec3 even = vec3(0.0);
     vec3 facing = vec3(0.0);
