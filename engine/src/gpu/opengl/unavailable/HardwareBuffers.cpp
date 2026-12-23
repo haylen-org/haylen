@@ -25,11 +25,11 @@ int HardwareBuffers::makeFence() {
 
 void HardwareBuffers::waitFence(int) {}
 
-std::optional<void*> HardwareBuffers::importFrame(std::uint64_t, int, int, int) {
+std::optional<void*> HardwareBuffers::importFrame(std::uint64_t, int, int, FrameFormat, int) {
     return std::nullopt;
 }
 
-void HardwareBuffers::bindFrame(void*) {}
+void HardwareBuffers::bindFrame(Gl::Enum, void*) {}
 
 void HardwareBuffers::destroyFrame(void*) noexcept {}
 

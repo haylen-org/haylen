@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 259 of the contract.
+The engine follows version 260 of the contract.
 
 ## The context ai
 
@@ -2686,7 +2686,7 @@ The pixel formats of the frames in buffers of the platform: colors of four bytes
 | --- | --- |
 | `rgba8` | Red, green, blue and alpha, one byte each. |
 | `bgra8` | Blue, green, red and alpha, one byte each. |
-| `nv12` | Video of 8 bits, a byte of luma per pixel and the two bytes of the blue and red chroma of each block of two by two pixels. |
+| `nv12` | Video of 8 bits, a byte of luma per pixel and the two bytes of the blue and red chroma of each block of two by two pixels. A buffer of Android of this format may hold its video in a layout of its driver, as the frames of a camera often do. |
 | `p010` | Video of 10 bits in the high bits of 16, as `nv12` lays them out with two bytes for each value. |
 
 #### The enum `ColorMatrix` of gpu
@@ -2695,6 +2695,7 @@ The colors of the primaries that the luma and chroma of a frame of video encode.
 
 | Value | Description |
 | --- | --- |
+| `unknown` | The producer does not know the matrix, so the driver of the GPU picks the one of the buffer. Only a buffer of Android takes it for video. |
 | `bt601` | The matrix of standard definition video, ITU-R BT.601. |
 | `bt709` | The matrix of high definition video, ITU-R BT.709. |
 | `bt2020` | The matrix of ultra high definition video, ITU-R BT.2020. |
@@ -2705,6 +2706,7 @@ The span of the values of the luma and chroma of a frame of video.
 
 | Value | Description |
 | --- | --- |
+| `unknown` | The producer does not know the range, so the driver of the GPU picks the one of the buffer. Only a buffer of Android takes it for video. |
 | `video` | Luma from 16 to 235 and chroma from 16 to 240 in 8 bits, as video carries them. |
 | `full` | Every value of their bits, as cameras often write them. |
 
@@ -2719,8 +2721,8 @@ A frame in a buffer of the platform on the GPU, which the device samples without
 | `width` | `u32` | The width in pixels. |
 | `height` | `u32` | The height in pixels. |
 | `format` | `enum<FrameFormat>` | The pixel format of the buffer. |
-| `matrix` | `enum<ColorMatrix>` | The matrix of the colors of a frame of video, and `bt601` for the colors of the other formats, which ignore it. |
-| `range` | `enum<ColorRange>` | The range of the values of a frame of video, and `video` for the colors of the other formats, which ignore it. |
+| `matrix` | `enum<ColorMatrix>` | The matrix of the colors of a frame of video, which only a buffer of Android may leave `unknown`, while the colors of the other formats ignore it. |
+| `range` | `enum<ColorRange>` | The range of the values of a frame of video, which only a buffer of Android may leave `unknown`, while the colors of the other formats ignore it. |
 | `stride` | `u32` | The bytes from the start of one row of the first plane of a DMA-BUF to the start of the next, and 0 for the other kinds. |
 | `offset` | `u32` | The bytes before the first pixel of the first plane of a DMA-BUF, and 0 for the other kinds. |
 | `chromaHandle` | `i64` | The file descriptor of the chroma plane of a DMA-BUF of video, and -1 where it shares the file descriptor of `handle` and for the other kinds. |

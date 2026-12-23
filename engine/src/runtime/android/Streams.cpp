@@ -9,6 +9,7 @@
 #include <span>
 #include <utility>
 
+#include "gpu/android/FrameBuffers.hpp"
 #include "haylen/platform/PluginStreams.hpp"
 #include "runtime/Process.hpp"
 #include "runtime/android/Jni.hpp"
@@ -66,9 +67,9 @@ void Streams::pushHardwareBuffer(JNIEnv& env, jlong stream, jobject buffer, jint
     AHardwareBuffer* native = AHardwareBuffer_fromHardwareBuffer(&env, buffer);
     AHardwareBuffer_Desc description{};
     AHardwareBuffer_describe(native, &description);
-    const std::optional<gpu::FrameFormat> format = getFrameFormat(description.format);
+    const std::optional<gpu::FrameFormat> format = gpu::FrameBuffers::getFormat(description.format);
     if (!format || (description.usage & AHARDWAREBUFFER_USAGE_GPU_SAMPLED_IMAGE) == 0) {
-        raise(env, Failure{.javaClass = kIllegalArgument, .message = "A video frame takes a hardware buffer of the format \"RGBA_8888\", \"YCBCR_420_888\" or \"YCBCR_P010\" with the usage \"USAGE_GPU_SAMPLED_IMAGE\"."});
+        raise(env, Failure{.javaClass = kIllegalArgument, .message = "A video frame takes a hardware buffer with the usage \"USAGE_GPU_SAMPLED_IMAGE\" of the format \"RGBA_8888\", \"YCBCR_420_888\" or \"YCBCR_P010\", or of the format of the driver that a camera or a decoder gives its images."});
         return;
     }
 
@@ -144,21 +145,8 @@ template <typename Sample> jint Streams::pushSamples(JNIEnv& env, jlong stream, 
     return static_cast<jint>(written);
 }
 
-std::optional<gpu::FrameFormat> Streams::getFrameFormat(std::uint32_t format) noexcept {
-    switch (format) {
-    case AHARDWAREBUFFER_FORMAT_R8G8B8A8_UNORM:
-        return gpu::FrameFormat::Rgba8;
-    case AHARDWAREBUFFER_FORMAT_Y8Cb8Cr8_420:
-        return gpu::FrameFormat::Nv12;
-    case AHARDWAREBUFFER_FORMAT_YCbCr_P010:
-        return gpu::FrameFormat::P010;
-    default:
-        return std::nullopt;
-    }
-}
-
 // The constant luminance of BT.2020 and the standards of film and of other primaries convert with no matrix of a frame, and an extended range spans no range of video.
-std::optional<gpu::ColorMatrix> Streams::getFrameMatrix(std::int32_t dataSpace) noexcept {
+gpu::ColorMatrix Streams::getFrameMatrix(std::int32_t dataSpace) noexcept {
     switch (dataSpace & ADATASPACE_STANDARD_MASK) {
     case ADATASPACE_STANDARD_BT601_625:
     case ADATASPACE_STANDARD_BT601_625_UNADJUSTED:
@@ -170,18 +158,18 @@ std::optional<gpu::ColorMatrix> Streams::getFrameMatrix(std::int32_t dataSpace) 
     case ADATASPACE_STANDARD_BT2020:
         return gpu::ColorMatrix::Bt2020;
     default:
-        return std::nullopt;
+        return gpu::ColorMatrix::Unknown;
     }
 }
 
-std::optional<gpu::ColorRange> Streams::getFrameRange(std::int32_t dataSpace) noexcept {
+gpu::ColorRange Streams::getFrameRange(std::int32_t dataSpace) noexcept {
     switch (dataSpace & ADATASPACE_RANGE_MASK) {
     case ADATASPACE_RANGE_LIMITED:
         return gpu::ColorRange::Video;
     case ADATASPACE_RANGE_FULL:
         return gpu::ColorRange::Full;
     default:
-        return std::nullopt;
+        return gpu::ColorRange::Unknown;
     }
 }
 

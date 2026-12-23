@@ -234,7 +234,9 @@ void Device::readCapabilities() {
     // A context with the extensions of EGL for the buffers of the platform samples the video frames of producers in those buffers, and WebGL2 copies the video frames of the page on the GPU.
     if (frameBuffers->isSupported()) {
         capabilities.frameImports = static_cast<std::uint8_t>(1U << static_cast<unsigned>(FrameKind::HardwareBuffer));
-        capabilities.frameFormats = static_cast<std::uint8_t>(1U << static_cast<unsigned>(FrameFormat::Rgba8));
+        const unsigned colors = 1U << static_cast<unsigned>(FrameFormat::Rgba8);
+        const unsigned video = features.externalTextures ? 1U << static_cast<unsigned>(FrameFormat::Nv12) : 0U;
+        capabilities.frameFormats = static_cast<std::uint8_t>(colors | video);
     }
 
     if (gl.texImageVideoFrame != nullptr) {
@@ -766,10 +768,10 @@ Device::Image Device::importImage(const ExternalImage& desc) {
     return {images.add(std::move(record))};
 }
 
-// A video frame in a buffer of the platform becomes a texture over the image of EGL of the buffer, which the GPU reads once the fence of the producer signals, and the release of the frame runs once the GPU finished the last frame that may read it. A video frame of the page fills a texture of its own through one copy on the GPU, after which the page closes it at once.
+// A video frame in a buffer of the platform becomes a texture over the image of EGL of the buffer, a flat texture for colors and an external one for video, whose colors the driver makes as a program samples it, so the device keeps it as a frame of colors. The GPU reads it once the fence of the producer signals, and the release of the frame runs once the GPU finished the last frame that may read it. A video frame of the page fills a texture of its own through one copy on the GPU, after which the page closes it at once.
 Device::Image Device::importFrame(ExternalFrame&& desc) {
     FrameHold hold(std::move(desc.release));
-    const ImageRules::Description description = ImageRules::checkFrame(desc, capabilities);
+    ImageRules::Description description = ImageRules::checkFrame(desc, capabilities);
     if (isLost()) {
         return {};
     }
@@ -778,16 +780,28 @@ Device::Image Device::importFrame(ExternalFrame&& desc) {
         return importPageFrame(desc, description);
     }
 
-    const std::optional<void*> image = frameBuffers->importFrame(desc.handle, desc.width, desc.height, static_cast<int>(desc.fence));
+    const std::optional<void*> image = frameBuffers->importFrame(desc.handle, desc.width, desc.height, desc.format, static_cast<int>(desc.fence));
     if (!image) {
         ImageRules::refuseFrame();
     }
 
-    ImageRecord record{.target = Gl::kTexture2d, .pixel = Conversions::getPixel(PixelFormat::Rgba8, gl.isDesktop()), .description = description, .frameImage = *image, .frameHold = std::move(hold)};
+    const Gl::Enum target = description.isVideo() ? Gl::kTextureExternal : Gl::kTexture2d;
+    description.frameFormat = FrameFormat::Rgba8;
+    ImageRecord record{.target = target, .pixel = Conversions::getPixel(PixelFormat::Rgba8, gl.isDesktop()), .description = std::move(description), .frameImage = *image, .frameHold = std::move(hold)};
     gl.genTextures(1, &record.name);
-    state.bindTexture(0, Gl::kTexture2d, record.name);
-    frameBuffers->bindFrame(record.frameImage);
-    gl.texParameteri(Gl::kTexture2d, Gl::kTextureMaxLevel, 0);
+    state.bindTexture(0, target, record.name);
+    try {
+        frameBuffers->bindFrame(target, record.frameImage);
+    } catch (...) {
+        deleteImage(record);
+        frameBuffers->destroyFrame(record.frameImage);
+        throw;
+    }
+
+    if (target == Gl::kTexture2d) {
+        gl.texParameteri(target, Gl::kTextureMaxLevel, 0);
+    }
+
     debug.label(Gl::kTexture, record.name, desc.label);
 
     // The releases of every frame that the device holds fit in the room of the ended frames, so a destroy, which allocates nothing, never grows it.
@@ -1666,9 +1680,10 @@ void Device::applyPipeline(Pipeline pipeline) {
     }
 
     applied = &record;
+    appliedShader = applied->shader.get();
     appliedUnits = 0;
-    state.useProgram(applied->shader->getName());
-    applied->shader->setFlipped(!pass.upright);
+    state.useProgram(appliedShader->getName());
+    appliedShader->setFlipped(!pass.upright);
     state.bindVertexArray(applied->vertexArray->getName());
     state.applyRaster(applied->raster);
 }
@@ -1698,6 +1713,7 @@ void Device::applyBindings(const Bindings& bindings) {
         indexOffset = bindings.indexOffset;
     }
 
+    selectShader(bindings.textures);
     bindUniformBuffers(bindings.uniformBuffers);
     bindConversions(bindings.textures);
     bindStorageBuffers(bindings.storageBuffers);
@@ -1716,9 +1732,24 @@ const SamplerRules::Description* Device::findSampler(Sampler sampler) const noex
     return record == nullptr ? nullptr : &record->description;
 }
 
+// A sampler of GLSL reads one kind of texture, so the frames of video among the textures, which lie in external textures, pick the program of the pipeline that reads them.
+void Device::selectShader(std::span<const Image> textures) {
+    std::uint32_t externalFrames = 0;
+    const std::span<const std::size_t> frames = applied->shader->getFrames();
+    for (std::size_t index = 0; index < frames.size(); ++index) {
+        if (images.get(textures[frames[index]].id).target == Gl::kTextureExternal) {
+            externalFrames |= 1U << index;
+        }
+    }
+
+    appliedShader = &applied->shader->select(externalFrames);
+    state.useProgram(appliedShader->getName());
+    appliedShader->setFlipped(!pass.upright);
+}
+
 // Making an object of the device binds the program, the vertex array or the texture units it sets up, so the uniforms, the draws and the dispatches of the pipeline that the pass applied bind its state again, which the state cache makes free when nothing else bound since.
 void Device::bindApplied() {
-    state.useProgram(applied->shader->getName());
+    state.useProgram(appliedShader->getName());
     if (applied->vertexArray) {
         state.bindVertexArray(applied->vertexArray->getName());
     }
@@ -1730,12 +1761,13 @@ void Device::bindApplied() {
     }
 }
 
-// Each texture unit of the applied program reads the texture and the sampler of its pair.
+// Each texture unit of the applied program reads the texture and the sampler of its pair, while an external texture reads through its own state, linear and clamped to its edges, which is what every driver samples it with.
 void Device::bindUnits(std::span<const Image> textures, std::span<const Sampler> bound) {
-    const std::span<const ShaderProgram::Unit> units = applied->shader->getUnits();
+    const std::span<const ShaderProgram::Unit> units = appliedShader->getUnits();
     for (std::size_t unit = 0; unit < units.size(); ++unit) {
         const ImageRecord& image = images.get(textures[units[unit].texture].id);
-        drawUnits[unit] = {.target = image.target, .texture = image.name, .sampler = samplers.get(bound[units[unit].sampler].id).name};
+        const Gl::Uint sampler = image.target == Gl::kTextureExternal ? 0 : samplers.get(bound[units[unit].sampler].id).name;
+        drawUnits[unit] = {.target = image.target, .texture = image.name, .sampler = sampler};
     }
 
     appliedUnits = units.size();
@@ -1743,7 +1775,7 @@ void Device::bindUnits(std::span<const Image> textures, std::span<const Sampler>
 
 // A uniform block whose slot the bindings name a uniform buffer for reads the range of that buffer from the offset, and the other blocks read what `applyUniforms` gives them.
 void Device::bindUniformBuffers(std::span<const BufferRange> ranges) {
-    for (const ShaderProgram::Block& block : applied->shader->getBlocks()) {
+    for (const ShaderProgram::Block& block : appliedShader->getBlocks()) {
         const BufferRange& range = ranges[static_cast<std::size_t>(block.slot)];
         if (!range.buffer.isValid() || !block.active) {
             continue;
@@ -1756,7 +1788,7 @@ void Device::bindUniformBuffers(std::span<const BufferRange> ranges) {
 
 // The conversion block of each stream frame reads the conversion of the image at the slot of the frame, which samples it in colors.
 void Device::bindConversions(std::span<const Image> textures) {
-    for (const ShaderProgram::Block& block : applied->shader->getBlocks()) {
+    for (const ShaderProgram::Block& block : appliedShader->getBlocks()) {
         if (!block.frame || !block.active) {
             continue;
         }
@@ -1770,7 +1802,7 @@ void Device::bindConversions(std::span<const Image> textures) {
 
 // Each storage buffer of the program reads, or writes, the whole buffer at its slot through the binding point that its code names.
 void Device::bindStorageBuffers(std::span<const Buffer> bound) {
-    for (const StorageBinding& storage : applied->shader->getStorageBuffers()) {
+    for (const StorageBinding& storage : appliedShader->getStorageBuffers()) {
         const BufferRecord& record = buffers.get(bound[static_cast<std::size_t>(storage.slot)].id);
         state.bindStorageBuffer(static_cast<std::size_t>(storage.binding), record.name);
     }
@@ -1778,7 +1810,7 @@ void Device::bindStorageBuffers(std::span<const Buffer> bound) {
 
 // Each storage image of the program writes the mip level at its slot through the image unit that its code names, every layer of an array or a volume at once, and reads it too when the slot is readable.
 void Device::bindStorageImages(std::span<const StorageImage> bound) {
-    for (const StorageImageBinding& binding : applied->shader->getStorageImages()) {
+    for (const StorageImageBinding& binding : appliedShader->getStorageImages()) {
         const StorageImage& storage = bound[static_cast<std::size_t>(binding.slot)];
         const ImageRecord& record = images.get(storage.image.id);
         const bool layered = binding.type != TextureType::Flat;
@@ -1797,7 +1829,7 @@ void Device::applyUniforms(int slot, std::span<const std::byte> data) {
         return;
     }
 
-    const ShaderProgram::Block* block = applied->shader->findBlock(slot);
+    const ShaderProgram::Block* block = appliedShader->findBlock(slot);
     if (block->active) {
         const auto point = static_cast<std::size_t>(slot);
         state.bindUniformRange(point, uniformRing.write(point, data));
@@ -2047,8 +2079,9 @@ void Device::applyComputePipeline(Pipeline pipeline) {
     PipelineRecord& record = pipelines.get(pipeline.id);
     rules.applyComputePipeline(pipeline, record.description);
     applied = &record;
+    appliedShader = applied->shader.get();
     appliedUnits = 0;
-    state.useProgram(applied->shader->getName());
+    state.useProgram(appliedShader->getName());
 }
 
 void Device::applyComputeBindings(const ComputeBindings& bindings) {

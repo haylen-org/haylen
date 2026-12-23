@@ -71,8 +71,10 @@ YcbcrConversions::Conversion YcbcrConversions::get(const Settings& settings, con
     return made;
 }
 
-VkSamplerYcbcrModelConversion YcbcrConversions::toModel(gpu::ColorMatrix matrix) noexcept {
+VkSamplerYcbcrModelConversion YcbcrConversions::toModel(gpu::ColorMatrix matrix, VkSamplerYcbcrModelConversion suggested) noexcept {
     switch (matrix) {
+    case gpu::ColorMatrix::Unknown:
+        return suggested;
     case gpu::ColorMatrix::Bt601:
         return VK_SAMPLER_YCBCR_MODEL_CONVERSION_YCBCR_601;
     case gpu::ColorMatrix::Bt709:
@@ -81,11 +83,20 @@ VkSamplerYcbcrModelConversion YcbcrConversions::toModel(gpu::ColorMatrix matrix)
         return VK_SAMPLER_YCBCR_MODEL_CONVERSION_YCBCR_2020;
     }
 
-    return VK_SAMPLER_YCBCR_MODEL_CONVERSION_YCBCR_709;
+    return suggested;
 }
 
-VkSamplerYcbcrRange YcbcrConversions::toRange(gpu::ColorRange range) noexcept {
-    return range == gpu::ColorRange::Full ? VK_SAMPLER_YCBCR_RANGE_ITU_FULL : VK_SAMPLER_YCBCR_RANGE_ITU_NARROW;
+VkSamplerYcbcrRange YcbcrConversions::toRange(gpu::ColorRange range, VkSamplerYcbcrRange suggested) noexcept {
+    switch (range) {
+    case gpu::ColorRange::Unknown:
+        return suggested;
+    case gpu::ColorRange::Video:
+        return VK_SAMPLER_YCBCR_RANGE_ITU_NARROW;
+    case gpu::ColorRange::Full:
+        return VK_SAMPLER_YCBCR_RANGE_ITU_FULL;
+    }
+
+    return suggested;
 }
 
 } // namespace haylen::gpu::vulkan

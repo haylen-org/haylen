@@ -284,6 +284,7 @@ class Device final : public gpu::Device {
     void applySizes();
     void waitForFrame(std::size_t slot);
     void bindApplied();
+    void selectShader(std::span<const Image> textures);
     void bindUniformBuffers(std::span<const BufferRange> ranges);
     void bindConversions(std::span<const Image> textures);
     void bindStorageBuffers(std::span<const Buffer> bound);
@@ -411,6 +412,8 @@ class Device final : public gpu::Device {
 #endif
     // The pipeline that the open pass or compute pass applied.
     PipelineRecord* applied = nullptr;
+    // The program of the applied pipeline that reads the frames of the bindings, whose video lies in external textures.
+    ShaderProgram* appliedShader = nullptr;
     int indexOffset = 0;
 
     // The texture and the sampler of each unit that the bindings of the applied pipeline name.

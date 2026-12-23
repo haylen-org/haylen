@@ -9,6 +9,7 @@
 #include <format>
 #include <stdexcept>
 
+#include "gpu/android/FrameBuffers.hpp"
 #include "gpu/vulkan/Context.hpp"
 
 namespace haylen::gpu::vulkan {
@@ -90,21 +91,12 @@ std::optional<HardwareBuffers::Image> HardwareBuffers::make(const Context& conte
     return made;
 }
 
-// The buffer of a producer, such as a frame that a plugin drew or a frame of the camera, is read as it is, so its size and its format must be those of the frame: colors that Vulkan reads as `R8G8B8A8_UNORM`, or the 8-bit and 10-bit video in planes of YCbCr of Android, through the format of the driver where Vulkan names none. Its conversion takes the matrix and the range that the producer names for the frame, and the ones that the driver suggests for the buffer where the producer names none, with the places of chroma and the order of the components that the driver suggests.
+// The buffer of a producer, such as a frame that a plugin drew or a frame of the camera, is read as it is, so its size and its format must be those of the frame: colors that Vulkan reads as `R8G8B8A8_UNORM`, or the 8-bit and 10-bit video in planes of YCbCr of Android or in a layout of the driver, through the external format of the driver where Vulkan names none. Its conversion takes the matrix and the range that the producer names for the frame, and the ones that the driver suggests for the buffer where the producer names none, with the places of chroma and the order of the components that the driver suggests.
 std::optional<HardwareBuffers::Image> HardwareBuffers::importFrame(const Context& context, const gpu::Device::ExternalFrame& frame, YcbcrConversions& conversions) {
     auto* buffer = reinterpret_cast<AHardwareBuffer*>(static_cast<std::uintptr_t>(frame.handle));
     const VkExtent2D extent{static_cast<std::uint32_t>(frame.width), static_cast<std::uint32_t>(frame.height)};
-    AHardwareBuffer_Desc held{};
-    AHardwareBuffer_describe(buffer, &held);
-    if (held.width != extent.width || held.height != extent.height || held.layers != 1 || (held.usage & AHARDWAREBUFFER_USAGE_GPU_SAMPLED_IMAGE) == 0) {
-        return std::nullopt;
-    }
-
-    const bool video = frame.format == gpu::FrameFormat::Nv12 || frame.format == gpu::FrameFormat::P010;
-    const std::uint32_t videoFormat = frame.format == gpu::FrameFormat::P010 ? AHARDWAREBUFFER_FORMAT_YCbCr_P010 : AHARDWAREBUFFER_FORMAT_Y8Cb8Cr8_420;
-    if (video && held.format != videoFormat) {
-        return std::nullopt;
-    }
+    const bool video = gpu::Device::ExternalFrame::isVideo(frame.format);
+    FrameBuffers::check(buffer, frame.width, frame.height, frame.format);
 
     const VolkDeviceTable& vk = context.getFunctions();
     const VkDevice device = context.getDevice();
@@ -113,7 +105,7 @@ std::optional<HardwareBuffers::Image> HardwareBuffers::importFrame(const Context
     Context::check(vk.vkGetAndroidHardwareBufferPropertiesANDROID(device, buffer, &properties), "read a buffer of a video frame");
     const bool sampled = (formatProperties.formatFeatures & VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT) != 0;
     if (!sampled || (!video && formatProperties.format != VK_FORMAT_R8G8B8A8_UNORM)) {
-        return std::nullopt;
+        throw std::runtime_error("The driver of Vulkan does not sample the hardware buffer of a video frame, so it cannot show the frame without a copy. Push the pixels of the frame instead.");
     }
 
     Image made{.buffer = buffer, .format = formatProperties.format};
@@ -125,8 +117,8 @@ std::optional<HardwareBuffers::Image> HardwareBuffers::importFrame(const Context
         const YcbcrConversions::Settings settings{
             .format = formatProperties.format,
             .externalFormat = driverFormat,
-            .model = frame.matrix ? YcbcrConversions::toModel(*frame.matrix) : formatProperties.suggestedYcbcrModel,
-            .range = frame.range ? YcbcrConversions::toRange(*frame.range) : formatProperties.suggestedYcbcrRange,
+            .model = YcbcrConversions::toModel(frame.matrix, formatProperties.suggestedYcbcrModel),
+            .range = YcbcrConversions::toRange(frame.range, formatProperties.suggestedYcbcrRange),
             .components = {components.r, components.g, components.b, components.a},
             .xChromaOffset = formatProperties.suggestedXChromaOffset,
             .yChromaOffset = formatProperties.suggestedYChromaOffset,

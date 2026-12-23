@@ -14,14 +14,14 @@ FrameConversion::Block FrameConversion::make(const ImageRules::Description& imag
         const double codes = deep ? 65535.0 / 64.0 : 255.0;
         const double steps = deep ? 4.0 : 1.0;
         const double largest = deep ? 1023.0 : 255.0;
-        const bool full = image.frameRange.value() == ColorRange::Full;
+        const bool full = image.frameRange == ColorRange::Full;
         const double lumaScale = full ? codes / largest : codes / (219.0 * steps);
         const double lumaOffset = full ? 0.0 : -16.0 / 219.0;
         const double chromaScale = full ? codes / largest : codes / (224.0 * steps);
         const double chromaOffset = full ? -(largest + 1.0) / 2.0 / largest : -128.0 / 224.0;
 
         // The colors follow from the luma and the two differences of blue and red, which the weights of the matrix give.
-        const Weights weights = getWeights(image.frameMatrix.value());
+        const Weights weights = getWeights(image.frameMatrix);
         const double green = 1.0 - weights.red - weights.blue;
         const double redFromRed = 2.0 * (1.0 - weights.red);
         const double blueFromBlue = 2.0 * (1.0 - weights.blue);
@@ -50,6 +50,7 @@ FrameConversion::Weights FrameConversion::getWeights(ColorMatrix matrix) noexcep
     switch (matrix) {
     case ColorMatrix::Bt601:
         return {.red = 0.299, .blue = 0.114};
+    case ColorMatrix::Unknown:
     case ColorMatrix::Bt709:
         return {.red = 0.2126, .blue = 0.0722};
     case ColorMatrix::Bt2020:

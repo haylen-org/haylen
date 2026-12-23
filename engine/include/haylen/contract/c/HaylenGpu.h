@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `62dbd55a11b5b57b4a9fc68b496f7b833e858e4269a4e101069bae6b4484ad85`.
+// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `5381d2153394bad505e673bef067bd2b54612e20451c50be49a05acb0f8f27d9`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -32,10 +32,10 @@ enum HaylenGpuFrameKind { HAYLEN_GPU_FRAME_KIND_PIXEL_BUFFER = 0, HAYLEN_GPU_FRA
 enum HaylenGpuFrameFormat { HAYLEN_GPU_FRAME_FORMAT_RGBA8 = 0, HAYLEN_GPU_FRAME_FORMAT_BGRA8 = 1, HAYLEN_GPU_FRAME_FORMAT_NV12 = 2, HAYLEN_GPU_FRAME_FORMAT_P010 = 3 };
 
 // The colors of the primaries that the luma and chroma of a frame of video encode.
-enum HaylenGpuColorMatrix { HAYLEN_GPU_COLOR_MATRIX_BT601 = 0, HAYLEN_GPU_COLOR_MATRIX_BT709 = 1, HAYLEN_GPU_COLOR_MATRIX_BT2020 = 2 };
+enum HaylenGpuColorMatrix { HAYLEN_GPU_COLOR_MATRIX_UNKNOWN = 0, HAYLEN_GPU_COLOR_MATRIX_BT601 = 1, HAYLEN_GPU_COLOR_MATRIX_BT709 = 2, HAYLEN_GPU_COLOR_MATRIX_BT2020 = 3 };
 
 // The span of the values of the luma and chroma of a frame of video.
-enum HaylenGpuColorRange { HAYLEN_GPU_COLOR_RANGE_VIDEO = 0, HAYLEN_GPU_COLOR_RANGE_FULL = 1 };
+enum HaylenGpuColorRange { HAYLEN_GPU_COLOR_RANGE_UNKNOWN = 0, HAYLEN_GPU_COLOR_RANGE_VIDEO = 1, HAYLEN_GPU_COLOR_RANGE_FULL = 2 };
 
 // A frame in a buffer of the platform on the GPU, which the device samples without a copy of its pixels. The producer keeps the buffer as it is, and its fence open, until the engine tells that it let go of the frame.
 typedef struct HaylenGpuPlatformFrame {

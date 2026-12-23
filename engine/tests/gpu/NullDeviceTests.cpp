@@ -197,8 +197,8 @@ TEST_F(NullDeviceTest, ImportsFramesOfBuffersWithinTheContract) {
     NullDevice device;
     int releases = 0;
     Device::ExternalFrame driverColors = makeFrame(FrameKind::HardwareBuffer, FrameFormat::Nv12, 3, releases);
-    driverColors.matrix.reset();
-    driverColors.range.reset();
+    driverColors.matrix = gpu::ColorMatrix::Unknown;
+    driverColors.range = gpu::ColorRange::Unknown;
     const Device::Image image = device.importFrame(std::move(driverColors));
     EXPECT_EQ(device.getFrameImageCount(), 1U);
     EXPECT_EQ(releases, 0);
@@ -217,7 +217,7 @@ TEST_F(NullDeviceTest, ImportsFramesOfBuffersWithinTheContract) {
     chroma.chromaHandle = 4;
     EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.importFrame(std::move(chroma))); }), gpu::ContractError::Rule::Image);
     Device::ExternalFrame unnamed = makeFrame(FrameKind::PixelBuffer, FrameFormat::Nv12, -1, releases);
-    unnamed.range.reset();
+    unnamed.range = gpu::ColorRange::Unknown;
     EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.importFrame(std::move(unnamed))); }), gpu::ContractError::Rule::Image);
     Device::ExternalFrame planes = makeFrame(FrameKind::DmaBuf, FrameFormat::Nv12, -1, releases);
     planes.stride = 8;

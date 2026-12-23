@@ -73,7 +73,7 @@ void ImageRules::refuseFrame() {
     throw ContractError(ContractError::Rule::Image);
 }
 
-// The planes of video hold their chroma at half the width and height of their luma, so a frame of video has an even size. Only a buffer of Android, whose device converts it with the colors that the driver suggests where its producer names none, leaves the matrix or the range of its video empty.
+// The planes of video hold their chroma at half the width and height of their luma, so a frame of video has an even size. Only a buffer of Android, whose device converts it with the colors that the driver picks where its producer names none, leaves the matrix or the range of its video unknown.
 ImageRules::Description ImageRules::checkFrame(const Device::ExternalFrame& frame, const Device::Capabilities& capabilities) {
     using Frame = Device::ExternalFrame;
     const bool dmaBuf = frame.kind == FrameKind::DmaBuf;
@@ -90,7 +90,7 @@ ImageRules::Description ImageRules::checkFrame(const Device::ExternalFrame& fram
         throw ContractError(ContractError::Rule::Image);
     }
 
-    if (video && frame.kind != FrameKind::HardwareBuffer && (!frame.matrix || !frame.range)) {
+    if (video && frame.kind != FrameKind::HardwareBuffer && (frame.matrix == ColorMatrix::Unknown || frame.range == ColorRange::Unknown)) {
         throw ContractError(ContractError::Rule::Image);
     }
 

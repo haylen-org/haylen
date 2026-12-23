@@ -178,8 +178,12 @@ elseif(ANDROID)
     "${haylen_tests_dir}/gpu/android/GpuTestFiles.cpp"
     "${haylen_tests_dir}/gpu/android/GpuTestMain.cpp"
     "${haylen_tests_dir}/gpu/android/TestShaders.cpp"
+    "${haylen_tests_dir}/gpu/android/VideoBufferTests.cpp"
+    "${haylen_tests_dir}/gpu/support/android/VideoBuffer.cpp"
     "${haylen_tests_dir}/gpu/support/GpuTestProgram.cpp"
   )
+  # The tests write the planes of video through a call that newer systems than the oldest one of the engine have, which links weakly behind its check.
+  set_source_files_properties("${haylen_tests_dir}/gpu/support/android/VideoBuffer.cpp" PROPERTIES COMPILE_DEFINITIONS "__ANDROID_UNAVAILABLE_SYMBOLS_ARE_WEAK__")
   target_link_libraries(haylen-gpu-tests PRIVATE GTest::gtest android log)
   # The APK carries the library without its debug information, which would not fit the storage of small devices and emulators, while the tree keeps the whole library for the symbols of crashes.
   add_custom_command(TARGET haylen-gpu-tests POST_BUILD

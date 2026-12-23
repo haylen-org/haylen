@@ -185,6 +185,7 @@ void Gl::readFeatures() {
     features.robustness = version >= 32 || hasExtension("GL_KHR_robustness") || hasExtension("GL_EXT_robustness");
     features.parallelShaderCompile = features.completionStatus;
     features.eglImage = hasExtension("GL_OES_EGL_image");
+    features.externalTextures = features.eglImage && hasExtension("GL_OES_EGL_image_external_essl3");
 
     // The loader of Android answers every name of OpenGL ES 3.2 even on older contexts, with functions that do nothing there, so an older context takes the names of the extension it has.
     suffixes.bufferStorage = "EXT";

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <format>
 #include <limits>
 #include <utility>
 
@@ -22,6 +23,13 @@ gpu::Device::ExternalFrame PlatformFrames::make(const gpu::PlatformFrame& frame,
     if (frame.width == 0 || frame.height == 0) {
         release();
         throw core::ContractError(HAYLEN_RESULT_INVALID, "A frame in a buffer of the platform needs a size of at least one pixel.");
+    }
+
+    const bool video = gpu::Device::ExternalFrame::isVideo(frame.format);
+    const bool colorless = frame.matrix == gpu::ColorMatrix::Unknown || frame.range == gpu::ColorRange::Unknown;
+    if (video && colorless && frame.kind != gpu::FrameKind::HardwareBuffer) {
+        release();
+        throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("A frame of video in a buffer of the kind \"{}\" needs the matrix and the range of its colors. Only a hardware buffer of Android may leave them unknown, whose driver picks them.", core::EnumNames<gpu::FrameKind>::name(frame.kind)));
     }
 
     // clang-format off

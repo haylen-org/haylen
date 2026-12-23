@@ -1,6 +1,5 @@
 #pragma once
 
-#include <optional>
 #include <span>
 #include <string>
 
@@ -28,8 +27,8 @@ class ImageRules final {
         bool framebuffer = false;
         bool frame = false;
         FrameFormat frameFormat = FrameFormat::Rgba8;
-        std::optional<ColorMatrix> frameMatrix{};
-        std::optional<ColorRange> frameRange{};
+        ColorMatrix frameMatrix = ColorMatrix::Unknown;
+        ColorRange frameRange = ColorRange::Unknown;
         Device::Image viewed{};
         int baseMipLevel = 0;
         int baseLayer = 0;

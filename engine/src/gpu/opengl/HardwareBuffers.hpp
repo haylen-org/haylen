@@ -5,6 +5,7 @@
 #include <optional>
 
 #include "gpu/opengl/Context.hpp"
+#include "haylen/gpu/FrameFormat.hpp"
 
 namespace haylen::gpu::opengl {
 
@@ -39,11 +40,11 @@ class HardwareBuffers final {
     // Makes the GPU wait for the fence before it runs the commands after it, and takes the file descriptor of the fence. Throws `std::runtime_error` when the driver refuses the fence.
     void waitFence(int fence);
 
-    // Makes an image of EGL over a buffer of the platform that a producer outside the device made, of the size and of 8-bit RGBA colors, which holds a reference of the buffer until it is destroyed, and makes the GPU wait for a copy of the fence of the producer, unless it is -1, before it runs the commands after it. Returns nothing for a buffer of another size or format. Throws `std::runtime_error` when the driver refuses the buffer or the fence.
-    [[nodiscard]] std::optional<void*> importFrame(std::uint64_t handle, int width, int height, int fence);
+    // Makes an image of EGL over a buffer of the platform that a producer outside the device made, of the size and the format of its frame, which holds a reference of the buffer until it is destroyed, and makes the GPU wait for a copy of the fence of the producer, unless it is -1, before it runs the commands after it. Returns nothing on a platform without such buffers. Throws `std::runtime_error` for a buffer that holds no such frame and when the driver refuses the buffer or the fence.
+    [[nodiscard]] std::optional<void*> importFrame(std::uint64_t handle, int width, int height, FrameFormat format, int fence);
 
-    // Gives the texture that the device bound to `Gl::kTexture2d` the pixels of the image of a frame.
-    void bindFrame(void* image);
+    // Gives the texture that the device bound to the target, `Gl::kTexture2d` for colors or `Gl::kTextureExternal` for video, the pixels of the image of a frame. Throws `std::runtime_error` when the driver samples no such image.
+    void bindFrame(Gl::Enum target, void* image);
 
     // Destroys the image of a frame, whose texture the device deletes.
     void destroyFrame(void* image) noexcept;

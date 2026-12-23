@@ -21,6 +21,7 @@ target_sources(haylen-gpu PRIVATE
 )
 # The frames that present with the transactions of the window draw into the hardware buffers of Android, which the other systems lack.
 if(ANDROID)
+  include("${CMAKE_CURRENT_LIST_DIR}/../android/android.cmake")
   target_sources(haylen-gpu PRIVATE "${CMAKE_CURRENT_LIST_DIR}/android/HardwareBuffers.cpp")
 else()
   target_sources(haylen-gpu PRIVATE "${CMAKE_CURRENT_LIST_DIR}/unavailable/HardwareBuffers.cpp")

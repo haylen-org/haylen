@@ -269,6 +269,29 @@ TEST_F(NativePartServicesTest, HandsTheBuffersOfGpuFramesBackToThePlugin) {
     EXPECT_EQ(released, (std::vector<double>{1.0, 3.0, 4.0, 5.0}));
 }
 
+// A camera of Android names no matrix and no range for its video, which its driver then picks, while a frame of video in any other buffer names both.
+TEST_F(NativePartServicesTest, TakesVideoOfUnknownColorsOnlyInHardwareBuffers) {
+    std::vector<double> released;
+    test::EngineFixture fixture;
+    const VideoStreamClient video = fixture.engine().getClient<StreamsClient>().openVideo({.plugin = "camera", .name = "colors", .format = StreamsClient::PixelFormat::Rgba8});
+    const gpu::PlatformFrame camera{.kind = gpu::FrameKind::HardwareBuffer, .handle = 1, .width = 4, .height = 2, .format = gpu::FrameFormat::Nv12, .chromaHandle = -1, .fence = -1};
+    EXPECT_NO_THROW(video.pushGpuFrame(camera, 1.0, hearReleases(released)));
+    EXPECT_TRUE(released.empty());
+
+    gpu::PlatformFrame pixels = camera;
+    pixels.kind = gpu::FrameKind::PixelBuffer;
+    pixels.matrix = gpu::ColorMatrix::Bt709;
+    try {
+        video.pushGpuFrame(pixels, 2.0, hearReleases(released));
+        ADD_FAILURE() << "The stream takes a pixel buffer of video without its range.";
+    } catch (const core::ContractError& error) {
+        EXPECT_EQ(error.getResult(), HAYLEN_RESULT_INVALID);
+        EXPECT_NE(std::string(error.what()).find("matrix and the range"), std::string::npos) << error.what();
+    }
+
+    EXPECT_EQ(released, std::vector<double>{2.0});
+}
+
 TEST_F(NativePartServicesTest, HaltsTheAppWhileACoverLasts) {
     test::EngineFixture fixture;
     const CoversClient covers = fixture.engine().getClient<CoversClient>();

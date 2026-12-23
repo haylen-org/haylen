@@ -12,14 +12,30 @@
 
 namespace haylen::gpu::opengl {
 
-ShaderProgram::ShaderProgram(Context& owner, const Device::ProgramDesc& desc, bool flips) : context(owner), gl(owner.gl), state(owner.state), label(desc.label), storageBuffers(desc.storageBuffers.begin(), desc.storageBuffers.end()), storageImages(desc.storageImages.begin(), desc.storageImages.end()), flipsRows(flips && !desc.isCompute()), key(makeKey(desc, flipsRows)) {
+ShaderProgram::ShaderProgram(Context& owner, const Device::ProgramDesc& desc, bool flips) : ShaderProgram(owner, desc, flips, 0) {
+    if (!gl.getFeatures().externalTextures || desc.frames.empty()) {
+        return;
+    }
+
+    const std::uint32_t variants = 1U << desc.frames.size();
+    externals.reserve(variants - 1);
+    for (std::uint32_t externalFrames = 1; externalFrames < variants; ++externalFrames) {
+        externals.push_back(std::unique_ptr<ShaderProgram>(new ShaderProgram(owner, desc, flips, externalFrames)));
+    }
+}
+
+ShaderProgram::ShaderProgram(Context& owner, const Device::ProgramDesc& desc, bool flips, std::uint32_t externalFrames) : context(owner), gl(owner.gl), state(owner.state), label(desc.label), storageBuffers(desc.storageBuffers.begin(), desc.storageBuffers.end()), storageImages(desc.storageImages.begin(), desc.storageImages.end()), flipsRows(flips && !desc.isCompute()), key(makeKey(desc, flipsRows, externalFrames)) {
     describeBlocks(desc);
-    describeUnits(desc);
+    describeUnits(desc, externalFrames);
+    for (const Device::FrameBinding& frame : desc.frames) {
+        frames.push_back(static_cast<std::size_t>(frame.texture));
+    }
+
     if (restore()) {
         return;
     }
 
-    compileStages(desc);
+    compileStages(desc, externalFrames);
     link(desc);
 }
 
@@ -42,21 +58,25 @@ void ShaderProgram::describeBlocks(const Device::ProgramDesc& desc) {
     }
 }
 
-void ShaderProgram::describeUnits(const Device::ProgramDesc& desc) {
+void ShaderProgram::describeUnits(const Device::ProgramDesc& desc, std::uint32_t externalFrames) {
     namedUnits.reserve(desc.pairs.size());
     for (const Device::TexturePair& pair : desc.pairs) {
         const auto texture = std::ranges::find(desc.textures, pair.texture, &Device::TextureBinding::slot);
         const auto frame = std::ranges::find_if(desc.frames, [&pair](const Device::FrameBinding& read) { return read.planes && read.planes->chroma == pair.texture; });
         const int read = frame != desc.frames.end() ? frame->texture : pair.texture;
-        const Gl::Enum target = texture->multisampled ? Gl::kTexture2dMultisample : Conversions::toTextureTarget(texture->type);
+        const auto luma = std::ranges::find(desc.frames, pair.texture, &Device::FrameBinding::texture);
+        const bool external = luma != desc.frames.end() && (externalFrames & (1U << (luma - desc.frames.begin()))) != 0;
+        const Gl::Enum flat = texture->multisampled ? Gl::kTexture2dMultisample : Conversions::toTextureTarget(texture->type);
+        const Gl::Enum target = external ? Gl::kTextureExternal : flat;
         namedUnits.push_back({.unit = {.texture = static_cast<std::size_t>(read), .sampler = static_cast<std::size_t>(pair.sampler), .target = target}, .glslName = std::string(pair.glslName)});
     }
 }
 
-// The turn of the rows changes the code that the driver compiles, so it is part of the key.
-PipelineKey ShaderProgram::makeKey(const Device::ProgramDesc& desc, bool flips) noexcept {
+// The turn of the rows and the frames of external textures change the code that the driver compiles, so both are part of the key.
+PipelineKey ShaderProgram::makeKey(const Device::ProgramDesc& desc, bool flips, std::uint32_t externalFrames) noexcept {
     PipelineKey made = PipelineKey::ofProgram(desc);
     made.mix(static_cast<std::uint64_t>(flips));
+    made.mix(static_cast<std::uint64_t>(externalFrames));
     return made;
 }
 
@@ -115,25 +135,29 @@ void ShaderProgram::keep() {
     }
 }
 
-void ShaderProgram::compileStages(const Device::ProgramDesc& desc) {
+void ShaderProgram::compileStages(const Device::ProgramDesc& desc, std::uint32_t externalFrames) {
     stages.reserve(2);
     if (desc.isCompute()) {
         compile(Gl::kComputeShader, desc.compute.source);
         return;
     }
 
+    const std::string externalVertex = externalFrames != 0 ? makeExternalStage(desc, Device::Stage::Vertex, externalFrames) : std::string();
+    const std::string externalFragment = externalFrames != 0 ? makeExternalStage(desc, Device::Stage::Fragment, externalFrames) : std::string();
+    const std::string_view vertex = externalFrames != 0 ? std::string_view(externalVertex) : desc.vertex.source;
+    const std::string_view fragment = externalFrames != 0 ? std::string_view(externalFragment) : desc.fragment.source;
     if (!flipsRows) {
-        compile(Gl::kVertexShader, desc.vertex.source);
-        compile(Gl::kFragmentShader, desc.fragment.source);
+        compile(Gl::kVertexShader, vertex);
+        compile(Gl::kFragmentShader, fragment);
         return;
     }
 
-    const bool facing = readsFrontFacing(desc.fragment.source);
-    compile(Gl::kVertexShader, makeFlippingVertex(desc.vertex.source, label, facing));
+    const bool facing = readsFrontFacing(fragment);
+    compile(Gl::kVertexShader, makeFlippingVertex(vertex, label, facing));
     if (facing) {
-        compile(Gl::kFragmentShader, makeFacingFragment(desc.fragment.source, label));
+        compile(Gl::kFragmentShader, makeFacingFragment(fragment, label));
     } else {
-        compile(Gl::kFragmentShader, desc.fragment.source);
+        compile(Gl::kFragmentShader, fragment);
     }
 }
 
@@ -165,13 +189,19 @@ void ShaderProgram::link(const Device::ProgramDesc& desc) {
 }
 
 bool ShaderProgram::isCompiled() const {
-    if (progress != Progress::Compiling || restored || !gl.getFeatures().completionStatus) {
+    if (progress != Progress::Compiling || !gl.getFeatures().completionStatus) {
         return true;
     }
 
-    Gl::Int completed = 0;
-    gl.getProgramiv(name, Gl::kCompletionStatus, &completed);
-    return completed != 0;
+    if (!restored) {
+        Gl::Int completed = 0;
+        gl.getProgramiv(name, Gl::kCompletionStatus, &completed);
+        if (completed == 0) {
+            return false;
+        }
+    }
+
+    return std::ranges::all_of(externals, &ShaderProgram::isCompiled);
 }
 
 void ShaderProgram::finish() {
@@ -192,6 +222,7 @@ void ShaderProgram::finish() {
         readBlocks();
         readUnits();
         readFlip();
+        std::ranges::for_each(externals, &ShaderProgram::finish);
     } catch (const std::exception& error) {
         progress = Progress::Failed;
         failure = error.what();
@@ -308,6 +339,58 @@ std::string ShaderProgram::makeFacingFragment(std::string_view source, std::stri
 
     text.append(source.substr(from));
     return text;
+}
+
+// The shader compiler reads a stream frame only through the function of the frame, whose arguments are the coordinates and the samplers of its first plane and of its chroma. The driver hands the colors of an external texture converted, at its one level, so the function gives them as they are. The extension follows the version line, before any declaration.
+std::string ShaderProgram::makeExternalStage(const Device::ProgramDesc& desc, Device::Stage stage, std::uint32_t externalFrames) {
+    const std::string_view source = stage == Device::Stage::Vertex ? desc.vertex.source : desc.fragment.source;
+    const std::size_t versionEnd = source.find('\n');
+    if (!source.starts_with("#version") || versionEnd == std::string_view::npos) {
+        throw std::runtime_error(std::format("The {} stage of the program \"{}\" does not start with its version line.", stage == Device::Stage::Vertex ? "vertex" : "fragment", desc.label));
+    }
+
+    std::string text;
+    text.reserve(source.size() + 256);
+    text.append(source.substr(0, versionEnd + 1));
+    text.append("#extension GL_OES_EGL_image_external_essl3 : require\n");
+    text.append(source.substr(versionEnd + 1));
+    for (const Device::TexturePair& pair : desc.pairs) {
+        const auto frame = std::ranges::find(desc.frames, pair.texture, &Device::FrameBinding::texture);
+        const bool external = frame != desc.frames.end() && frame->stage == stage && (externalFrames & (1U << (frame - desc.frames.begin()))) != 0;
+        if (external) {
+            replaceFrame(text, pair.glslName, desc.label);
+        }
+    }
+
+    return text;
+}
+
+// The sampler of a frame is named after the frame and the sampler of the source, so the function of the frame is the one with the longest name that the name of the sampler starts with.
+void ShaderProgram::replaceFrame(std::string& text, std::string_view sampler, std::string_view label) {
+    const std::string flat = std::format("sampler2D {};", sampler);
+    const std::size_t declaration = text.find(flat);
+    if (declaration == std::string::npos) {
+        return;
+    }
+
+    text.replace(declaration, flat.size(), std::format("samplerExternalOES {};", sampler));
+    std::size_t function = std::string::npos;
+    std::string frame;
+    for (std::size_t found = text.find(kFrameFunction); found != std::string::npos; found = text.find(kFrameFunction, found + 1)) {
+        const std::size_t start = found + kFrameFunction.size();
+        const std::string named = text.substr(start, text.find('(', start) - start);
+        if (sampler.starts_with(named + "_") && named.size() > frame.size()) {
+            function = found;
+            frame = named;
+        }
+    }
+
+    const std::size_t end = text.find("\n}", function);
+    if (function == std::string::npos || end == std::string::npos) {
+        throw std::runtime_error(std::format("The program \"{}\" reads the stream frame of the sampler \"{}\" in code that this version of Haylen does not know. Run the app with \"haylen app run\", which compiles its shaders again.", label, sampler));
+    }
+
+    text.replace(function, end - function, std::format("{}{}(vec2 haylen_uv, highp samplerExternalOES haylen_colors, highp sampler2D haylen_chroma)\n{{\n    return texture(haylen_colors, haylen_uv);", kFrameFunction, frame));
 }
 
 bool ShaderProgram::readsFrontFacing(std::string_view source) noexcept {

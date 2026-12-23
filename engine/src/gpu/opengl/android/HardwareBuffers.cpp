@@ -15,6 +15,9 @@
 #include <string_view>
 #include <utility>
 
+#include "gpu/android/FrameBuffers.hpp"
+#include "haylen/core/Log.hpp"
+
 namespace haylen::gpu::opengl {
 
 // The context of the device with the functions of the extensions of EGL and OpenGL ES that hand a buffer of Android to a renderbuffer and its fences to the compositor, which the display of the context offers or not.
@@ -149,20 +152,15 @@ void HardwareBuffers::waitFence(int fence) {
     }
 }
 
-// The buffer of a producer, such as a frame that a plugin drew, is read as it is, so its size and its format must be those of the frame, and its image keeps the pixels that the producer wrote.
-std::optional<void*> HardwareBuffers::importFrame(std::uint64_t handle, int width, int height, int fence) {
+// The buffer of a producer, such as a frame that a plugin drew or a frame of the camera, is read as it is, so its size and its format must be those of the frame, and its image keeps the pixels that the producer wrote.
+std::optional<void*> HardwareBuffers::importFrame(std::uint64_t handle, int width, int height, FrameFormat format, int fence) {
     auto* buffer = reinterpret_cast<AHardwareBuffer*>(static_cast<std::uintptr_t>(handle));
-    AHardwareBuffer_Desc held{};
-    AHardwareBuffer_describe(buffer, &held);
-    const bool fits = held.width == static_cast<std::uint32_t>(width) && held.height == static_cast<std::uint32_t>(height) && held.layers == 1 && held.format == AHARDWAREBUFFER_FORMAT_R8G8B8A8_UNORM && (held.usage & AHARDWAREBUFFER_USAGE_GPU_SAMPLED_IMAGE) != 0;
-    if (!fits) {
-        return std::nullopt;
-    }
+    FrameBuffers::check(buffer, width, height, format);
 
     const std::array<EGLint, 3> attributes{EGL_IMAGE_PRESERVED_KHR, EGL_TRUE, EGL_NONE};
     const EGLImageKHR image = functions->createImage(functions->display, EGL_NO_CONTEXT, EGL_NATIVE_BUFFER_ANDROID, functions->getNativeClientBuffer(buffer), attributes.data());
     if (image == EGL_NO_IMAGE_KHR) {
-        throw std::runtime_error("The driver of OpenGL ES refused the buffer of a video frame.");
+        throw std::runtime_error("The driver of OpenGL ES refused the hardware buffer of a video frame, so it cannot show the frame without a copy. Push the pixels of the frame instead.");
     }
 
     if (fence < 0) {
@@ -186,8 +184,17 @@ std::optional<void*> HardwareBuffers::importFrame(std::uint64_t handle, int widt
     return image;
 }
 
-void HardwareBuffers::bindFrame(void* image) {
-    functions->imageTargetTexture(Gl::kTexture2d, image);
+// OpenGL keeps the errors of earlier calls until something reads them, so those reach the log first and the error that is left tells whether the driver took the image.
+void HardwareBuffers::bindFrame(Gl::Enum target, void* image) {
+    Gl& gl = functions->context.gl;
+    for (Gl::Enum error = gl.getError(); error != Gl::kNoError; error = gl.getError()) {
+        core::Log::error("OpenGL reported the error 0x{:04X} before the import of a video frame.", error);
+    }
+
+    functions->imageTargetTexture(target, image);
+    if (gl.getError() != Gl::kNoError) {
+        throw std::runtime_error("The driver of OpenGL ES does not sample the hardware buffer of a video frame, so it cannot show the frame without a copy. Push the pixels of the frame instead.");
+    }
 }
 
 void HardwareBuffers::destroyFrame(void* image) noexcept {

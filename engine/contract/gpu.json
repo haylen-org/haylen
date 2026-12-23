@@ -89,7 +89,7 @@
       "values": [
         {"name": "rgba8", "documentation": "Red, green, blue and alpha, one byte each."},
         {"name": "bgra8", "documentation": "Blue, green, red and alpha, one byte each."},
-        {"name": "nv12", "documentation": "Video of 8 bits, a byte of luma per pixel and the two bytes of the blue and red chroma of each block of two by two pixels."},
+        {"name": "nv12", "documentation": "Video of 8 bits, a byte of luma per pixel and the two bytes of the blue and red chroma of each block of two by two pixels. A buffer of Android of this format may hold its video in a layout of its driver, as the frames of a camera often do."},
         {"name": "p010", "documentation": "Video of 10 bits in the high bits of 16, as `nv12` lays them out with two bytes for each value."}
       ]
     },
@@ -97,6 +97,7 @@
       "name": "ColorMatrix",
       "documentation": "The colors of the primaries that the luma and chroma of a frame of video encode.",
       "values": [
+        {"name": "unknown", "documentation": "The producer does not know the matrix, so the driver of the GPU picks the one of the buffer. Only a buffer of Android takes it for video."},
         {"name": "bt601", "documentation": "The matrix of standard definition video, ITU-R BT.601."},
         {"name": "bt709", "documentation": "The matrix of high definition video, ITU-R BT.709."},
         {"name": "bt2020", "documentation": "The matrix of ultra high definition video, ITU-R BT.2020."}
@@ -106,6 +107,7 @@
       "name": "ColorRange",
       "documentation": "The span of the values of the luma and chroma of a frame of video.",
       "values": [
+        {"name": "unknown", "documentation": "The producer does not know the range, so the driver of the GPU picks the one of the buffer. Only a buffer of Android takes it for video."},
         {"name": "video", "documentation": "Luma from 16 to 235 and chroma from 16 to 240 in 8 bits, as video carries them."},
         {"name": "full", "documentation": "Every value of their bits, as cameras often write them."}
       ]
@@ -121,8 +123,8 @@
         {"name": "width", "type": "u32", "documentation": "The width in pixels."},
         {"name": "height", "type": "u32", "documentation": "The height in pixels."},
         {"name": "format", "type": "enum<FrameFormat>", "documentation": "The pixel format of the buffer."},
-        {"name": "matrix", "type": "enum<ColorMatrix>", "documentation": "The matrix of the colors of a frame of video, and `bt601` for the colors of the other formats, which ignore it."},
-        {"name": "range", "type": "enum<ColorRange>", "documentation": "The range of the values of a frame of video, and `video` for the colors of the other formats, which ignore it."},
+        {"name": "matrix", "type": "enum<ColorMatrix>", "documentation": "The matrix of the colors of a frame of video, which only a buffer of Android may leave `unknown`, while the colors of the other formats ignore it."},
+        {"name": "range", "type": "enum<ColorRange>", "documentation": "The range of the values of a frame of video, which only a buffer of Android may leave `unknown`, while the colors of the other formats ignore it."},
         {"name": "stride", "type": "u32", "documentation": "The bytes from the start of one row of the first plane of a DMA-BUF to the start of the next, and 0 for the other kinds."},
         {"name": "offset", "type": "u32", "documentation": "The bytes before the first pixel of the first plane of a DMA-BUF, and 0 for the other kinds."},
         {"name": "chromaHandle", "type": "i64", "documentation": "The file descriptor of the chroma plane of a DMA-BUF of video, and -1 where it shares the file descriptor of `handle` and for the other kinds."},

@@ -157,6 +157,7 @@ class Gl final {
 
     static constexpr Enum kTexture = 0x1702;
     static constexpr Enum kTexture2d = 0x0DE1;
+    static constexpr Enum kTextureExternal = 0x8D65;
     static constexpr Enum kTextureBinding2d = 0x8069;
     static constexpr Enum kTextureBinding2dArray = 0x8C1D;
     static constexpr Enum kTexture3d = 0x806F;
@@ -340,6 +341,8 @@ class Gl final {
         bool baseInstance = false;
         // Whether renderbuffers take their storage from images of EGL, such as the buffers that the compositor of Android shows.
         bool eglImage = false;
+        // Whether programs of GLSL ES 3.0 sample external textures over images of EGL, whose video the driver converts into colors, which `GL_OES_EGL_image_external_essl3` brings.
+        bool externalTextures = false;
         // Whether framebuffers draw several views at once into layers of an array texture, through `GL_OVR_multiview2` or the extension `OVR_multiview2` of WebGL2.
         bool multiview = false;
     };

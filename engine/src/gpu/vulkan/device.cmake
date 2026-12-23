@@ -23,6 +23,7 @@ target_sources(haylen-gpu PRIVATE
 )
 # The buffers of the platform are the hardware buffers of Android, which the frames that present with the transactions of the window draw into and video frames come in, the shared textures of Direct3D 11 of the video frames of Windows and the DMA-BUFs of the video frames of Linux.
 if(ANDROID)
+  include("${CMAKE_CURRENT_LIST_DIR}/../android/android.cmake")
   target_sources(haylen-gpu PRIVATE "${CMAKE_CURRENT_LIST_DIR}/android/HardwareBuffers.cpp")
 elseif(WIN32)
   target_sources(haylen-gpu PRIVATE "${CMAKE_CURRENT_LIST_DIR}/windows/HardwareBuffers.cpp")
