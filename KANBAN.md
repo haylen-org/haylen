@@ -11926,6 +11926,22 @@ Desenho:
 - Os benchmarks levam a dimensão: `Animation2DBenchmark`, `Physics2DBenchmark`, `Particles2DBenchmark`, `Sprites2DBenchmark`, `Nodes2DBenchmark` e `Nodes3DBenchmark`, com os seus alvos, e o benchmark do Lua vai para `engine/lua/bench/`.
 - O teste do repositório lê cada `Type<T>::kName` e cada tipo das pastas `2d` e `3d` e falha num nome Lua fora dessa regra, num nome que dois tipos públicos dos contextos 2D e 3D ou dois tipos Lua dividem e num tipo de uma dimensão sem ela, com a lista das exceções e o motivo de cada uma.
 
+Nomes dos plugins, pedido do dono: o id de um plugin diz a sua área e o que ele faz, porque o id é também o nome do módulo no `require`, da pasta e dos seus eventos, e um nome vago conflita com um arquivo do app, como o `source/camera.lua` de um jogo. Um plugin de um produto ou de um serviço leva o nome inteiro dele, como `colyseus` e `steam`, e um nome que só diz uma coisa fica simples, como `bluetooth` e `haptics`. No repositório de plugins, com o id, a pasta, o módulo, os tipos, os eventos, os pacotes nativos, os samples, os testes e os docs, e nos apps que os usam:
+
+| Id no repositório | Id do desenho |
+| --- | --- |
+| `rollback` | `network-rollback` |
+| `sofa` | `audio-sofa` |
+| `eos` | `epic-online-services` |
+| `camera` | `device-camera` |
+| `location` | `device-location` |
+| `motion` | `motion-sensors` |
+| `dialogs` | `system-dialogs` |
+| `links` | `external-links` |
+| `share` | `share-sheet` |
+
+Os nomes das permissões, como `camera` e `location`, ficam, porque dizem a permissão do sistema e nenhum outro plugin as declara.
+
 Achados cobertos: D-001, F-002, F-024, A-020, A-021, a parte dos nomes de D-027, P1 (regras) e as linhas 60 e 61 das regras.
 
 Os tipos de cada contexto ganham a dimensão na passada do contexto.
@@ -11937,6 +11953,7 @@ Os tipos de cada contexto ganham a dimensão na passada do contexto.
 - [ ] O código anterior saiu, e uma busca só acha os nomes do desenho nos samples, nos templates, nos testes e nos docs.
 - [ ] Os docs e o `AGENTS.md` descrevem o estado novo, no presente.
 - [ ] O teste do repositório que o `AGENTS.md` cita existe e falha num nome repetido, num nome Lua fora da regra e num tipo de uma dimensão sem ela.
+- [ ] Os plugins do repositório de plugins levam os ids da tabela, os seus testes passam, e uma busca nos repositórios não acha os ids vagos.
 
 #### Attachments
 
