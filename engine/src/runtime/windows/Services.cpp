@@ -67,7 +67,7 @@ void Services::provide(RuntimePlugin& runtime) {
     // clang-format off
     const auto system = std::make_shared<SystemService>("windows", &System::getInfo, [] { return true; }, [] { return true; });
     // clang-format on
-    const auto userData = std::make_shared<UserDataService>(&Services::getUserDataDirectory, nullptr, nullptr);
+    const auto userData = std::make_shared<UserDataService>(UserDataService::Functions{.directory = &Services::getUserDataDirectory, .cacheDirectory = &Services::getCacheDirectory});
     const auto displays = std::make_shared<SystemDisplaysService>(&Desktop::getDisplays, &Desktop::getWindowDisplayId, &Desktop::getFrame);
     const auto window = std::make_shared<sdl::WindowService>(sdl::WindowService::Parts{.applyStyle = &Desktop::setStyle});
     runtime.addCapability(window);
@@ -198,8 +198,8 @@ std::filesystem::path Services::getUserDataDirectory(std::string_view identifier
     return path / std::string(identifier);
 }
 
-// The groups stay on the machine, where every app of the user that names a group finds its folder.
-std::filesystem::path Services::getAppGroupFolder(std::string_view group) {
+// The folder of the data that stays on the machine instead of roaming with the profile.
+std::filesystem::path Services::getLocalData() {
     PWSTR folder = nullptr;
     if (FAILED(SHGetKnownFolderPath(FOLDERID_LocalAppData, 0, nullptr, &folder))) {
         CoTaskMemFree(folder);
@@ -208,20 +208,21 @@ std::filesystem::path Services::getAppGroupFolder(std::string_view group) {
 
     std::filesystem::path path(folder);
     CoTaskMemFree(folder);
-    return path / "AppGroups" / std::string(group);
+    return path;
 }
 
-// Downloaded content is large and comes back with a download, so it stays on the machine instead of roaming with the profile.
-std::filesystem::path Services::getContentStoreDirectory(std::string_view identifier) {
-    PWSTR folder = nullptr;
-    if (FAILED(SHGetKnownFolderPath(FOLDERID_LocalAppData, 0, nullptr, &folder))) {
-        CoTaskMemFree(folder);
-        throw std::runtime_error("The local application data folder could not be found.");
-    }
+std::filesystem::path Services::getCacheDirectory(std::string_view identifier) {
+    return getLocalData() / std::string(identifier) / "Cache";
+}
 
-    std::filesystem::path path(folder);
-    CoTaskMemFree(folder);
-    return path / std::string(identifier) / "Content";
+// Every app of the user that names a group finds its folder there.
+std::filesystem::path Services::getAppGroupFolder(std::string_view group) {
+    return getLocalData() / "AppGroups" / std::string(group);
+}
+
+// Downloaded content is large and comes back with a download, so it stays on the machine too.
+std::filesystem::path Services::getContentStoreDirectory(std::string_view identifier) {
+    return getLocalData() / std::string(identifier) / "Content";
 }
 
 // Windows shows the frames that the app drew, so the window needs no color of its own.

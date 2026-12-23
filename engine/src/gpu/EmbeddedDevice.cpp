@@ -113,6 +113,13 @@ bool EmbeddedDevice::isPipelineCompiling(Pipeline pipeline) const {
     return host.isPipelineCompiling(pipeline);
 }
 
+Device::PipelineCounts EmbeddedDevice::getPipelineCounts() const noexcept {
+    return host.getPipelineCounts();
+}
+
+// The app around the embedded one keeps the pipelines of the device that both draw with.
+void EmbeddedDevice::keepPipelines(core::SerialQueue&) {}
+
 Device::Image EmbeddedDevice::makeView(const ViewDesc& desc) {
     return count(Census::Kind::Image, host.makeView(desc));
 }

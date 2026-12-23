@@ -732,6 +732,7 @@ WGPURenderPipeline Device::createPipeline(const PipelineDesc& desc) {
     PipelineDescriptor described;
     describePipeline(desc, described);
     retired.hold(1).keep();
+    tally.record(false);
     return wgpuDeviceCreateRenderPipeline(device, &described.descriptor);
 }
 
@@ -783,6 +784,8 @@ void Device::landPipelines() {
         record->compile = compiled.compiled ? PipelineRules::Compile::Done : PipelineRules::Compile::Failed;
         if (!compiled.compiled) {
             core::Log::error("WebGPU reported an error: {}", compiled.error);
+        } else {
+            tally.record(false);
         }
     }
 
@@ -797,6 +800,14 @@ bool Device::isPipelineCompiling(Pipeline pipeline) const {
 
     return pipelines.get(pipeline.id).compile == PipelineRules::Compile::Running;
 }
+
+// The browser never tells a pipeline that it compiled in an earlier visit from one that it compiles now, so each one counts as compiled.
+gpu::Device::PipelineCounts Device::getPipelineCounts() const noexcept {
+    return tally.getCounts();
+}
+
+// The browser keeps the compiled pipelines of a page between visits itself and hands none of them over.
+void Device::keepPipelines(core::SerialQueue&) {}
 
 gpu::Device::Pipeline Device::makePipeline(const PipelineDesc& desc) {
     if (isLost()) {
@@ -840,6 +851,7 @@ gpu::Device::Pipeline Device::makeComputePipeline(const ComputePipelineDesc& des
     descriptor.compute.constants = entries.data();
     retired.hold(1).keep();
     record.computePipeline = wgpuDeviceCreateComputePipeline(device, &descriptor);
+    tally.record(false);
     return {pipelines.add(std::move(record))};
 }
 

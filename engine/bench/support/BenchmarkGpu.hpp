@@ -12,6 +12,7 @@
 
 #include "gpu/support/OffscreenSurface.hpp"
 #include "haylen/gpu/Device.hpp"
+#include "haylen/gpu/PipelineFile.hpp"
 #include "support/BenchmarkTable.hpp"
 
 namespace haylen::core {
@@ -59,6 +60,14 @@ class BenchmarkGpu final {
     // Makes the apps that the headless device plays draw through the device of the API, when the arguments named one, and keeps the null device otherwise.
     void install(platform::headless::Device& headless);
 
+    // Whether the frames draw through the device of an API instead of the null device.
+    [[nodiscard]] bool isReal() const noexcept {
+        return api.has_value();
+    }
+
+    // Makes the devices of the apps that start from now on keep their pipelines in the location, as the device of an app does, or keep none.
+    void setPipelineCache(std::optional<gpu::PipelineFile::Location> value);
+
     // Prints the line that names the graphics API and the GPU that the frames of the engine draw through.
     void printDevice(core::Engine& engine) const;
 
@@ -81,6 +90,7 @@ class BenchmarkGpu final {
 
     std::optional<gpu::Api> api;
     std::unique_ptr<test::OffscreenSurface> surface;
+    std::optional<gpu::PipelineFile::Location> pipelineCache;
     gpu::Device* device = nullptr;
     int width = 0;
     int height = 0;

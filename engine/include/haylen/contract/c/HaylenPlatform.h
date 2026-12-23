@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `58d9fc36972c51918f8857330fb67bd39524abbb63919da6bd164853f24414a1`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `4c82a3e0c53e1a19e2533bea0dd00151595b744ea77a9ea1db3a97bc86ee4859`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -1661,6 +1661,8 @@ static const char HAYLEN_PLATFORM_USER_DATA_SERVICE[] = "haylen.platform.UserDat
 typedef struct HaylenPlatformUserDataTable {
     // Answers the folder of the user data of an app.
     HaylenResult (*getDirectory)(void* self, HaylenString identifier, HaylenString* result, HaylenError* error);
+    // Answers the folder of the files of an app that the engine can make again, such as the pipelines that the GPU driver compiled, which the platform keeps out of its backups and may delete while the app does not run.
+    HaylenResult (*getCacheDirectory)(void* self, HaylenString identifier, HaylenString* result, HaylenError* error);
     // Commits the user data where the platform saves it only on request, such as the database of a browser, and does nothing where every write is saved.
     HaylenResult (*persist)(void* self, HaylenError* error);
     // Answers why the apps cannot use their user data now, such as a web page whose user data another tab of the site holds. The storage of an app that starts then refuses every call with it.

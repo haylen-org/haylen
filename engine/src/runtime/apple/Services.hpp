@@ -61,6 +61,7 @@ class Services final {
 #endif
 
     [[nodiscard]] static std::filesystem::path getUserDataDirectory(std::string_view identifier);
+    [[nodiscard]] static std::filesystem::path getCacheDirectory(std::string_view identifier);
     [[nodiscard]] static std::filesystem::path getAppGroupFolder(std::string_view group);
 #if !TARGET_OS_OSX
     [[nodiscard]] static math::Rect2D getWindowFrame();

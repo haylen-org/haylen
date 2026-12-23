@@ -4,22 +4,31 @@
 
 namespace haylen::platform {
 
-UserDataService::UserDataService(Find find, Persist persist, Refuse refuse) : findDirectory(std::move(find)), persistData(std::move(persist)), readRefusal(std::move(refuse)) {}
+UserDataService::UserDataService(Functions value) : functions(std::move(value)) {}
+
+void UserDataService::assign(std::string& text, const std::filesystem::path& path) {
+    const std::u8string written = path.u8string();
+    text.assign(written.begin(), written.end());
+}
 
 std::string_view UserDataService::getDirectory(std::string_view identifier) {
-    const std::u8string path = findDirectory(identifier).u8string();
-    directory.assign(path.begin(), path.end());
+    assign(directory, functions.directory(identifier));
     return directory;
 }
 
+std::string_view UserDataService::getCacheDirectory(std::string_view identifier) {
+    assign(cacheDirectory, functions.cacheDirectory ? functions.cacheDirectory(identifier) : std::filesystem::path());
+    return cacheDirectory;
+}
+
 void UserDataService::persist() {
-    if (persistData) {
-        persistData();
+    if (functions.persist) {
+        functions.persist();
     }
 }
 
 std::string_view UserDataService::getRefusal() {
-    refusal = readRefusal ? readRefusal() : std::string();
+    refusal = functions.refusal ? functions.refusal() : std::string();
     return refusal;
 }
 

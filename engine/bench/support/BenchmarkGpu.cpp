@@ -62,11 +62,15 @@ void BenchmarkGpu::install(platform::headless::Device& headless) {
     headless.setGpuDeviceMaker([this] { return makeDevice(); });
 }
 
+void BenchmarkGpu::setPipelineCache(std::optional<gpu::PipelineFile::Location> value) {
+    pipelineCache = std::move(value);
+}
+
 // The device draws without validation, as an app of the Release configuration does, and the surface of an API that draws through a context of OpenGL outlives it.
 std::unique_ptr<gpu::Device> BenchmarkGpu::makeDevice() {
     try {
         surface = std::make_unique<test::OffscreenSurface>(*api);
-        auto made = std::make_unique<OffscreenSwapchain>(gpu::Devices::create(*api, surface->getSurface(), {}), width, height);
+        auto made = std::make_unique<OffscreenSwapchain>(gpu::Devices::create(*api, surface->getSurface(), {.pipelineCache = pipelineCache}), width, height);
         device = made.get();
         return made;
     } catch (const std::runtime_error& error) {

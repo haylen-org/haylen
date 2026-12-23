@@ -35,7 +35,9 @@
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
 #include "haylen/core/PluginSet.hpp"
+#include "haylen/gpu/DeviceOptions.hpp"
 #include "haylen/gpu/Devices.hpp"
+#include "haylen/gpu/PipelineFile.hpp"
 #include "haylen/gpu/SurfaceKind.hpp"
 #include "haylen/input/Input.hpp"
 #include "haylen/input/Key.hpp"
@@ -109,6 +111,7 @@ class PlayerTest : public ::testing::Test {
         HeldTimeLost = 14,
         SurfaceNotFollowed = 15,
         AppPluginsMissed = 16,
+        PipelinesMisplaced = 17,
     };
 
     // The status that the plugin of the process ends the process with.
@@ -132,28 +135,30 @@ class PlayerTest : public ::testing::Test {
     // The frames that the player plays in the test of its waits for the display.
     static constexpr int kPlayedFrames = 5;
 
+    using DeviceMaker = std::function<std::unique_ptr<gpu::Device>(const gpu::DeviceOptions&)>;
+
     // The GPU devices of the API `port`, which the function makes for each app that the player starts.
     class PortDevices final : public gpu::Devices::Provider {
       public:
-        explicit PortDevices(std::function<std::unique_ptr<gpu::Device>()> make) noexcept : makeDevice(std::move(make)) {}
+        explicit PortDevices(DeviceMaker make) noexcept : makeDevice(std::move(make)) {}
 
         [[nodiscard]] bool prepare(const gpu::DeviceOptions&) override {
             return true;
         }
 
-        [[nodiscard]] std::unique_ptr<gpu::Device> create(const std::optional<gpu::Surface>&, const gpu::DeviceOptions&) override {
-            return makeDevice();
+        [[nodiscard]] std::unique_ptr<gpu::Device> create(const std::optional<gpu::Surface>&, const gpu::DeviceOptions& options) override {
+            return makeDevice(options);
         }
 
       private:
-        std::function<std::unique_ptr<gpu::Device>()> makeDevice;
+        DeviceMaker makeDevice;
     };
 
     // The owner of the GPU devices of the port, which lasts for the process of a test.
     static inline core::LifetimeSource& devices = *new core::LifetimeSource();
 
     // Creates the player for the command line on a port whose GPU devices the function makes.
-    static void create(std::span<char*> arguments, std::function<std::unique_ptr<gpu::Device>()> make) {
+    static void create(std::span<char*> arguments, DeviceMaker make) {
         gpu::Devices::add(gpu::Api::Port, std::make_unique<PortDevices>(std::move(make)), devices.getLifetime());
         Player::create(static_cast<int>(arguments.size()), arguments.data(), {});
     }
@@ -233,7 +238,7 @@ class PlayerTest : public ::testing::Test {
         void provide(RuntimePlugin& runtime) const {
             const std::filesystem::path folder = userData;
             const auto system = std::make_shared<SystemService>("player-test", [] { return SystemInfo{.os = SystemInfo::Os::Port}; }, [] { return false; }, [] { return false; });
-            const auto data = std::make_shared<UserDataService>([folder](std::string_view identifier) { return folder / std::string(identifier); }, nullptr, nullptr);
+            const auto data = std::make_shared<UserDataService>(UserDataService::Functions{.directory = [folder](std::string_view identifier) { return folder / std::string(identifier); }, .cacheDirectory = [folder](std::string_view identifier) { return folder / "cache" / std::string(identifier); }});
             const auto displays = std::make_shared<SystemDisplaysService>([] { return std::vector<Display>{{.id = "screen", .bounds = kScreen, .workArea = kScreen, .scale = 1.0F, .primary = true}}; }, [] { return std::string("screen"); }, [] { return kScreen; });
             runtime.provide(port::Provision::of(system));
             runtime.provide(port::Provision::of(data));
@@ -316,7 +321,7 @@ class PlayerTest : public ::testing::Test {
         std::string program = "haylen";
         std::string package = folder.getPath().string();
         std::array<char*, 2> arguments{program.data(), package.data()};
-        create(arguments, [&made] { return std::move(made); });
+        create(arguments, [&made](const gpu::DeviceOptions&) { return std::move(made); });
         Player::initialize();
 
         for (int frame = 0; frame < kPlayedFrames; ++frame) {
@@ -349,7 +354,7 @@ class PlayerTest : public ::testing::Test {
         });
         // clang-format on
 
-        create(arguments, [] { return std::make_unique<gpu::NullDevice>(); });
+        create(arguments, [](const gpu::DeviceOptions&) { return std::make_unique<gpu::NullDevice>(); });
         Player::initialize();
         Player::frame(1.0 / 60.0);
         const bool failed = startedEngines.size() != 1 || startedEngines.back()->getError() != nullptr;
@@ -422,7 +427,7 @@ class PlayerTest : public ::testing::Test {
         std::string program = "haylen";
         std::string package = folder.getPath().string();
         std::array<char*, 2> arguments{program.data(), package.data()};
-        create(arguments, [] { return std::make_unique<gpu::NullDevice>(); });
+        create(arguments, [](const gpu::DeviceOptions&) { return std::make_unique<gpu::NullDevice>(); });
         core::LifetimeSource car;
         Player::getKernel().getEngineHolds().hold("car", car.getLifetime());
         Player::handleEvent({.type = Event::Type::WindowDetached});
@@ -455,7 +460,7 @@ class PlayerTest : public ::testing::Test {
         std::string program = "haylen";
         std::string package = folder.getPath().string();
         std::array<char*, 2> arguments{program.data(), package.data()};
-        create(arguments, [] { return std::make_unique<gpu::NullDevice>(); });
+        create(arguments, [](const gpu::DeviceOptions&) { return std::make_unique<gpu::NullDevice>(); });
         Player::initialize();
         Player::frame(1.0 / 60.0);
         if (startedEngines.size() != 1) {
@@ -495,7 +500,7 @@ class PlayerTest : public ::testing::Test {
         std::string program = "haylen";
         std::string package = folder.getPath().string();
         std::array<char*, 2> arguments{program.data(), package.data()};
-        create(arguments, [] { return std::make_unique<gpu::NullDevice>(); });
+        create(arguments, [](const gpu::DeviceOptions&) { return std::make_unique<gpu::NullDevice>(); });
         Player::initialize();
         Process::getCurrent().getNativeOverlays().reserveInsets("banner", {.bottom = 50.0F});
         Player::frame(1.0 / 60.0);
@@ -532,7 +537,7 @@ class PlayerTest : public ::testing::Test {
 
         const test::TemporaryDirectory folder;
         folder.write("haylen.json", R"({"name": "Embedded"})");
-        gpu::Devices::add(gpu::Api::Port, std::make_unique<PortDevices>([] { return std::make_unique<gpu::NullDevice>(); }), devices.getLifetime());
+        gpu::Devices::add(gpu::Api::Port, std::make_unique<PortDevices>([](const gpu::DeviceOptions&) { return std::make_unique<gpu::NullDevice>(); }), devices.getLifetime());
         const std::string package = folder.getPath().string();
         const std::array<HaylenString, 2> arguments{core::ContractValues::toC("haylen"), core::ContractValues::toC(package)};
         embedding.create({.arguments = arguments});
@@ -562,7 +567,7 @@ class PlayerTest : public ::testing::Test {
         std::string package = folder.getPath().string();
         std::array<char*, 2> arguments{program.data(), package.data()};
         // clang-format off
-        create(arguments, [&made] {
+        create(arguments, [&made](const gpu::DeviceOptions&) {
             auto device = std::make_unique<gpu::NullDevice>();
             made.push_back(device.get());
             return device;
@@ -586,6 +591,31 @@ class PlayerTest : public ::testing::Test {
         return replaced && ended ? Outcome::Clean : Outcome::DeviceNotReplaced;
     }
 
+    // Plays an app, and tells whether its GPU device keeps its pipelines in the cache folder of the app, under the version of the app.
+    [[nodiscard]] static Outcome placePipelines(const std::filesystem::path& userData) {
+        const auto platform = std::make_shared<Platform>(userData);
+        if (!startProcess(platform)) {
+            return Outcome::TestFailed;
+        }
+
+        const test::TemporaryDirectory folder;
+        folder.write("haylen.json", R"({"identifier": "com.haylen.app.pipelines", "version": "2.5.0", "build": 41})");
+        std::optional<gpu::PipelineFile::Location> location;
+        std::string program = "haylen";
+        std::string package = folder.getPath().string();
+        std::array<char*, 2> arguments{program.data(), package.data()};
+        // clang-format off
+        create(arguments, [&location](const gpu::DeviceOptions& options) {
+            location = options.pipelineCache;
+            return std::make_unique<gpu::NullDevice>();
+        });
+        // clang-format on
+        Player::initialize();
+        Player::cleanup();
+        const bool placed = location && location->folder == userData / "cache" / "com.haylen.app.pipelines" / "pipelines" && location->build.starts_with("2.5.0 41 ");
+        return placed ? Outcome::Clean : Outcome::PipelinesMisplaced;
+    }
+
     // Plays an app while its GPU holds the frames, and tells whether the frames it held played and drew nothing and handed their seconds to the frame that played once the GPU let them go on.
     [[nodiscard]] static Outcome holdFrames(const std::filesystem::path& userData) {
         const auto platform = std::make_shared<Platform>(userData);
@@ -600,7 +630,7 @@ class PlayerTest : public ::testing::Test {
         std::string package = folder.getPath().string();
         std::array<char*, 2> arguments{program.data(), package.data()};
         // clang-format off
-        create(arguments, [&device] {
+        create(arguments, [&device](const gpu::DeviceOptions&) {
             auto made = std::make_unique<gpu::NullDevice>();
             device = made.get();
             return made;
@@ -642,7 +672,7 @@ class PlayerTest : public ::testing::Test {
         std::string package = folder.getPath().string();
         std::array<char*, 2> arguments{program.data(), package.data()};
         // clang-format off
-        create(arguments, [&device] {
+        create(arguments, [&device](const gpu::DeviceOptions&) {
             auto made = std::make_unique<gpu::NullDevice>();
             device = made.get();
             return made;
@@ -684,7 +714,7 @@ class PlayerTest : public ::testing::Test {
         std::string program = "haylen";
         std::string package = launcher.getPath().string();
         std::array<char*, 2> arguments{program.data(), package.data()};
-        create(arguments, [] { return std::make_unique<gpu::NullDevice>(); });
+        create(arguments, [](const gpu::DeviceOptions&) { return std::make_unique<gpu::NullDevice>(); });
         Player::initialize();
         const bool startingKeeps = startedEngines.size() == 1 && !Player::isBackToSystem();
         Player::frame(1.0 / 60.0);
@@ -764,6 +794,12 @@ TEST_F(PlayerTest, PlaysAnAppThatTheEmbedderDrivesThroughTheContract) {
 TEST_F(PlayerTest, ReplacesALostDeviceOnceAtTheStartOfAFrame) {
     GTEST_FLAG_SET(death_test_style, "threadsafe");
     EXPECT_EXIT(std::exit(static_cast<int>(runWithUserData(loseDevices))), ::testing::ExitedWithCode(static_cast<int>(Outcome::Clean)), "");
+}
+
+// The pipelines that a device compiled are data of the app that the system may delete, and an app that was updated never reads those of its earlier build.
+TEST_F(PlayerTest, KeepsThePipelinesOfAnAppInItsCacheFolder) {
+    GTEST_FLAG_SET(death_test_style, "threadsafe");
+    EXPECT_EXIT(std::exit(static_cast<int>(runWithUserData(placePipelines))), ::testing::ExitedWithCode(static_cast<int>(Outcome::Clean)), "");
 }
 
 // A frame that the GPU cannot take yet plays nothing, and the next frame that plays takes its seconds, so the app keeps the time of the refreshes it skipped.

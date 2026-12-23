@@ -37,6 +37,7 @@
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/gpu/Device.hpp"
+#include "haylen/gpu/PipelineFile.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/io/MemoryPackage.hpp"
@@ -48,6 +49,7 @@
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec4.hpp"
 #include "platform/SdkShaders.hpp"
+#include "runtime/Player.hpp"
 #include "support/BenchmarkApp.hpp"
 #include "support/BenchmarkFrames.hpp"
 #include "support/BenchmarkGpu.hpp"
@@ -74,10 +76,17 @@ class Render3DBenchmark final {
         }
 
         const std::shared_ptr<io::Package> package = platform::SdkShaders::mount(std::make_shared<io::MemoryPackage>("render3d-benchmark", std::move(files)), shaders);
-        core::Engine& engine = app.play(package, [] { return std::make_unique<lua::Application>(); });
+        core::Engine& first = app.play(package, [] { return std::make_unique<lua::Application>(); });
 
-        gpu.printDevice(engine);
+        gpu.printDevice(first);
         BenchmarkTable::printTitles("Scene", BenchmarkFrames::kColumns);
+        measureStarts(gpu);
+        core::Engine* started = platform::Player::getEngine();
+        if (started == nullptr) {
+            return 1;
+        }
+
+        core::Engine& engine = *started;
         BenchmarkFrames frames(engine, gpu);
         readShaders3D(engine);
         measureViews3D(engine, frames);
@@ -98,6 +107,9 @@ class Render3DBenchmark final {
     }
 
   private:
+    // The starts that each row of the starts times.
+    static constexpr int kStarts = 5;
+
     // An effect of the screen that draws nothing and declares the channels of the occlusion image it writes, so two views of the same G-buffer differ only in the program of their lit surfaces: the plain one, or the one that reads the light of the screen.
     class ScreenLightProbe final : public graphics3d::ViewEffect3D {
       public:
@@ -125,6 +137,62 @@ class Render3DBenchmark final {
 
     [[nodiscard]] static std::vector<std::uint8_t> bytes(std::string_view text) {
         return {text.begin(), text.end()};
+    }
+
+    // Starts of the app up to its first whole frame of a small scene of 3D, first each with an empty folder of pipelines and then each with the folder that the first start filled, so the difference is what the kept pipelines save, next to what the driver caches by itself. The null device compiles nothing, so it measures no start.
+    static void measureStarts(BenchmarkGpu& gpu) {
+        if (!gpu.isReal()) {
+            return;
+        }
+
+        const std::filesystem::path folder = std::filesystem::temp_directory_path() / "haylen-render3d-benchmark-pipelines";
+        std::filesystem::remove_all(folder);
+        for (const bool kept : {false, true}) {
+            const std::string name = kept ? "Start to the first 3D frame, with the pipelines of an earlier start" : "Start to the first 3D frame, without kept pipelines";
+            std::vector<double> times;
+            for (int start = 0; start < kStarts; ++start) {
+                gpu.setPipelineCache(gpu::PipelineFile::Location{.folder = folder / std::to_string(kept ? 0 : start), .build = "benchmark"});
+                const std::optional<double> milliseconds = BenchmarkFrames::measureStart(&makeStartScene);
+                if (!milliseconds) {
+                    BenchmarkTable::printValue(name, "Failed, the app drew no whole frame.");
+                    return;
+                }
+
+                times.push_back(*milliseconds);
+            }
+
+            const gpu::Device::PipelineCounts counts = platform::Player::getEngine()->getGraphics().getGpu().getPipelineCounts();
+            BenchmarkTable::addRow(name, times);
+            BenchmarkTable::printValue(name, std::format("{} pipelines compiled, {} restored", counts.compiled, counts.restored));
+        }
+
+        gpu.setPipelineCache(std::nullopt);
+        std::filesystem::remove_all(folder);
+    }
+
+    // Surfaces that are opaque, masked and transparent, lit by a sun with shadows, with ambient occlusion.
+    static BenchmarkFrames::Draw makeStartScene(core::Engine& engine) {
+        const auto world = std::make_shared<graphics3d::RenderWorld3D>();
+        const graphics3d::Mesh3D sphere = graphics3d::Mesh3D::create(engine.getGraphics(), graphics3d::Primitives3D::sphere({.radius = 0.9F}));
+        const std::array<graphics3d::Material3D, 3> materials{
+            graphics3d::Material3D::create({.roughness = 0.6F}),
+            graphics3d::Material3D::create({.roughness = 0.6F, .alphaMode = graphics3d::Material3D::AlphaMode::Mask}),
+            graphics3d::Material3D::create({.baseColor = {0.4F, 0.6F, 1.0F, 0.5F}, .alphaMode = graphics3d::Material3D::AlphaMode::Blend}),
+        };
+        for (std::size_t index = 0; index < materials.size(); ++index) {
+            const math::Vec3 place{static_cast<float>(index) * 2.0F - 2.0F, 0.0F, 0.0F};
+            static_cast<void>(world->add({.mesh = sphere, .materials = {materials[index]}, .transform = math::Mat4::compose(place, math::Quat::identity(), {1.0F, 1.0F, 1.0F})}));
+        }
+
+        static_cast<void>(world->addLight({.intensity = 3.0F, .direction = {-1.0F, -2.0F, -1.0F}, .castsShadows = true}));
+        graphics3d::Camera3D camera;
+        camera.position = {0.0F, 0.0F, 8.0F};
+        camera.effects = {"ambientOcclusion"};
+        // clang-format off
+        return [world, camera](core::Engine& current) {
+            current.getService<haylen::graphics3d::Renderer3D>().render(world, camera);
+        };
+        // clang-format on
     }
 
     // The views of 3D draw once the shader packages of 3D read on the I/O pool, so the benchmark reads them before it measures a view.

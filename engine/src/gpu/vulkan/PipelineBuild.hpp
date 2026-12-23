@@ -14,7 +14,7 @@
 
 namespace haylen::gpu::vulkan {
 
-class Context;
+class PipelineCache;
 
 // A graphics pipeline ready to be created: its description and what the device resolved for it on the frame thread, its shader modules, its layout and the attachments it draws into. It holds a copy of all it reads, so any thread creates the pipeline while the device keeps the modules, the layout and the render pass.
 class PipelineBuild final {
@@ -44,7 +44,7 @@ class PipelineBuild final {
     PipelineBuild(std::shared_ptr<const StoredPipeline> description, Stages modules, const Targets& attachments, VkPipelineLayout arguments, bool independent) : source(std::move(description)), stages(std::move(modules)), targets(attachments), layout(arguments), independentBlend(independent) {}
 
     // Creates the pipeline through the cache, which Vulkan guards itself. Throws `std::runtime_error` when the driver refuses it.
-    [[nodiscard]] VkPipeline create(const Context& context, VkPipelineCache cache) const;
+    [[nodiscard]] VkPipeline create(PipelineCache& cache) const;
 
   private:
     std::shared_ptr<const StoredPipeline> source;

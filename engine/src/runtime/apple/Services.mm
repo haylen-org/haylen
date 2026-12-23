@@ -115,7 +115,7 @@ void Services::provide(RuntimePlugin& runtime) {
     // clang-format off
     const auto system = std::make_shared<SystemService>(kName, &System::getInfo, [] { return TARGET_OS_TV == 0; }, [] { return TARGET_OS_OSX != 0; });
     // clang-format on
-    const auto userData = std::make_shared<UserDataService>(&Services::getUserDataDirectory, nullptr, nullptr);
+    const auto userData = std::make_shared<UserDataService>(UserDataService::Functions{.directory = &Services::getUserDataDirectory, .cacheDirectory = &Services::getCacheDirectory});
     const auto bridge = std::make_shared<Bridge>();
     const auto plugins = std::make_shared<Plugins>(bridge);
     runtime.addCapability(plugins);
@@ -328,6 +328,12 @@ std::filesystem::path Services::getUserDataDirectory(std::string_view identifier
 #endif
     NSString* root = NSSearchPathForDirectoriesInDomains(directory, NSUserDomainMask, YES).firstObject;
     return std::filesystem::path(root.UTF8String) / std::string(identifier);
+}
+
+// The user data of tvOS lies among the caches too, so the name of this folder tells them apart.
+std::filesystem::path Services::getCacheDirectory(std::string_view identifier) {
+    NSString* root = NSSearchPathForDirectoriesInDomains(NSCachesDirectory, NSUserDomainMask, YES).firstObject;
+    return std::filesystem::path(root.UTF8String) / (std::string(identifier) + "-cache");
 }
 
 // The container of an application group belongs to the apps and the extensions whose entitlements list the group, and the system answers none for a group that the entitlements of the app leave out.

@@ -199,6 +199,12 @@ void Context::createDevice(DeviceRequestList& requests) {
         extensions.push_back(VK_EXT_MEMORY_BUDGET_EXTENSION_NAME);
     }
 
+    const bool feedbackExtension = apiVersion < VK_API_VERSION_1_3 && has(VK_EXT_PIPELINE_CREATION_FEEDBACK_EXTENSION_NAME);
+    pipelineFeedback = apiVersion >= VK_API_VERSION_1_3 || feedbackExtension;
+    if (feedbackExtension) {
+        extensions.push_back(VK_EXT_PIPELINE_CREATION_FEEDBACK_EXTENSION_NAME);
+    }
+
     // The HDR profile of ASTC is part of Vulkan 1.3, and before it an extension.
     const bool astcHdrExtension = apiVersion < VK_API_VERSION_1_3 && has(VK_EXT_TEXTURE_COMPRESSION_ASTC_HDR_EXTENSION_NAME);
     const bool canAstcHdr = apiVersion >= VK_API_VERSION_1_3 || astcHdrExtension;

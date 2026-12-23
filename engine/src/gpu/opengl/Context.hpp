@@ -1,5 +1,8 @@
 #pragma once
 
+#include <optional>
+
+#include "gpu/CodeCache.hpp"
 #include "gpu/opengl/Gl.hpp"
 #include "gpu/opengl/StateCache.hpp"
 #include "haylen/gpu/GlContext.hpp"
@@ -24,6 +27,8 @@ struct Context {
     // The context of the window while the device lives, and the losses that it counted when the device made its objects.
     GlContext* window = nullptr;
     int losses = 0;
+    // The code of the programs that the driver linked, which a device keeps between the runs of the app.
+    std::optional<CodeCache> code{};
 };
 
 } // namespace haylen::gpu::opengl

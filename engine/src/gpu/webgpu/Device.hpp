@@ -27,6 +27,7 @@
 #include "gpu/ImageRules.hpp"
 #include "gpu/PassRules.hpp"
 #include "gpu/PipelineRules.hpp"
+#include "gpu/PipelineTally.hpp"
 #include "gpu/ProgramSlots.hpp"
 #include "gpu/RecordedBundles.hpp"
 #include "gpu/RetireQueue.hpp"
@@ -87,6 +88,8 @@ class Device final : public gpu::Device {
     [[nodiscard]] Image importFrame(ExternalFrame&& desc) override;
     void prepareProgram(const ProgramDesc& desc, core::SerialQueue& preparations) override;
     [[nodiscard]] bool isPipelineCompiling(Pipeline pipeline) const override;
+    [[nodiscard]] PipelineCounts getPipelineCounts() const noexcept override;
+    void keepPipelines(core::SerialQueue& queue) override;
 
     void destroy(Buffer buffer) noexcept override;
     void destroy(Image image) noexcept override;
@@ -452,6 +455,7 @@ class Device final : public gpu::Device {
     HandleTable<SamplerRecord> samplers{"sampler"};
     HandleTable<ProgramRecord> programs{"program"};
     HandleTable<PipelineRecord> pipelines{"pipeline"};
+    PipelineTally tally;
     // The pipelines that the browser compiled in the background since the last pass, which their callbacks reach only while the device lives.
     std::shared_ptr<std::vector<CompiledPipeline>> compiledPipelines = std::make_shared<std::vector<CompiledPipeline>>();
     std::unordered_map<std::string, ShaderModule> modules;

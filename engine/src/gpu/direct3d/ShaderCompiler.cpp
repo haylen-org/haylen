@@ -1,5 +1,6 @@
 #include "gpu/direct3d/ShaderCompiler.hpp"
 
+#include <cstddef>
 #include <cstring>
 #include <format>
 #include <optional>
@@ -10,7 +11,12 @@ namespace haylen::gpu::direct3d {
 
 using Microsoft::WRL::ComPtr;
 
-ShaderCompiler::ShaderCompiler(bool debug) : library(getLibrary()), flags(debug ? D3DCOMPILE_DEBUG | D3DCOMPILE_SKIP_OPTIMIZATION : D3DCOMPILE_OPTIMIZATION_LEVEL3) {}
+ShaderCompiler::ShaderCompiler(bool debug, const std::optional<PipelineFile::Location>& location, Api api) : library(getLibrary()), flags(debug ? D3DCOMPILE_DEBUG | D3DCOMPILE_SKIP_OPTIMIZATION : D3DCOMPILE_OPTIMIZATION_LEVEL3), cache(location, describe(debug, api)) {}
+
+// The bytecode runs on every GPU and driver, so only what the compiler puts in it tells two files apart.
+PipelineFile::Driver ShaderCompiler::describe(bool debug, Api api) {
+    return {.api = api, .adapter = "d3dcompiler_47", .version = debug ? "debug" : "optimized"};
+}
 
 // A library that fails to load leaves nothing behind, so the next compiler tries again.
 const ShaderCompiler::Library& ShaderCompiler::getLibrary() {
@@ -68,12 +74,34 @@ ComPtr<ID3DBlob> ShaderCompiler::compile(const Device::StageCode& stage, std::st
 
     // A prepared compilation that waits behind others in the queue compiles here, so the frame waits only for its own program.
     const bool waits = prepared.has_value() && !queue.withdraw(prepared->ticket);
-    Result result = waits ? prepared->result.get() : run(library, flags, key);
+    Result result = waits ? prepared->result.get() : obtain(library, flags, key, *cache.getShared());
     if (result.code == nullptr) {
         throw std::runtime_error(std::format("The shader \"{}\" does not compile for Direct3D: {}", label, result.error));
     }
 
     return std::move(result.code);
+}
+
+ShaderCompiler::Result ShaderCompiler::obtain(const Library& functions, UINT options, const std::string& key, CodeCache::Shared& kept) {
+    PipelineKey stage;
+    stage.mix(key);
+    if (const std::optional<CodeStore::Code> code = kept.store.find(stage)) {
+        Result result;
+        if (SUCCEEDED(functions.createBlob(code->bytes.size(), result.code.GetAddressOf()))) {
+            std::memcpy(result.code->GetBufferPointer(), code->bytes.data(), code->bytes.size());
+            kept.tally.record(true);
+            return result;
+        }
+    }
+
+    Result result = run(functions, options, key);
+    if (result.code != nullptr) {
+        const auto* bytes = static_cast<const std::byte*>(result.code->GetBufferPointer());
+        kept.store.add(stage, {.bytes = {bytes, bytes + result.code->GetBufferSize()}});
+        kept.tally.record(false);
+    }
+
+    return result;
 }
 
 ShaderCompiler::Result ShaderCompiler::run(const Library& functions, UINT options, const std::string& key) {
@@ -116,8 +144,8 @@ void ShaderCompiler::start(const Device::StageCode& stage) {
         }
 
         // clang-format off
-        *task = std::packaged_task<Result()>([&functions = library, options = flags, key] {
-            return run(functions, options, key);
+        *task = std::packaged_task<Result()>([&functions = library, options = flags, kept = cache.getShared(), key] {
+            return obtain(functions, options, key, *kept);
         });
         // clang-format on
         const std::uint64_t ticket = queue.post([task] { (*task)(); });

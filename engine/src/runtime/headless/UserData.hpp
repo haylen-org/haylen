@@ -21,6 +21,13 @@ class UserData final : public UserDataProvider {
         return directory;
     }
 
+    // The caches of the apps lie in the folder `cache` of the run.
+    [[nodiscard]] std::string_view getCacheDirectory(std::string_view identifier) override {
+        const std::u8string path = (root / "cache" / std::string(identifier)).u8string();
+        cacheDirectory.assign(path.begin(), path.end());
+        return cacheDirectory;
+    }
+
     void persist() override {
         ++persists;
     }
@@ -41,6 +48,7 @@ class UserData final : public UserDataProvider {
   private:
     std::filesystem::path root;
     std::string directory;
+    std::string cacheDirectory;
     const std::string& refusal;
     std::atomic<int> persists = 0;
 };

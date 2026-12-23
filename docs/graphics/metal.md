@@ -43,6 +43,8 @@ Shader packages carry three Metal languages: `msl-macos` for macOS, `msl-ios` fo
 
 A pipeline state compiles the code of its library for the GPU, its blending and its formats, which a frame would wait for at its first draw. So the device makes a [pipeline of a queue](rhi.md#objects) through `newRenderPipelineStateWithDescriptor:completionHandler:`, whose compiler service compiles the pipelines side by side on threads of its own. Each pipeline reaches its entry at the next pass after Metal called back, and `isPipelineCompiling` answers `false` from then on. A compilation that fails logs the reason that Metal gives.
 
+Metal keeps the compiled pipelines of every app between its runs in a cache of the system, so the device keeps [no file of its own](rhi.md#pipelines-that-outlive-the-run). Metal does not tell a pipeline of that cache from one that it compiles now, so `getPipelineCounts` counts each one as compiled.
+
 Uniform blocks take the buffer indices from 0 of each stage, and vertex buffers take the indices after them. Textures and samplers take the indices that the shader compiler gives them, which count from 0 in each stage.
 
 ## Capabilities

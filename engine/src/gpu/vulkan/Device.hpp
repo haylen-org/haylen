@@ -36,6 +36,7 @@
 #include "gpu/vulkan/HardwareBuffers.hpp"
 #include "gpu/vulkan/LayoutCache.hpp"
 #include "gpu/vulkan/PipelineBuild.hpp"
+#include "gpu/vulkan/PipelineCache.hpp"
 #include "gpu/vulkan/ReadbackQueue.hpp"
 #include "gpu/vulkan/RenderPassCache.hpp"
 #include "gpu/vulkan/Retired.hpp"
@@ -75,6 +76,9 @@ class Device final : public gpu::Device {
         // What the owners that draw with the device ask of it, such as the XR runtime of the system.
         std::vector<std::shared_ptr<const DeviceRequest>> requests;
 
+        // Where the pipelines of the driver stay between the runs of the app.
+        std::optional<PipelineFile::Location> pipelineCache{};
+
         // Draws with dynamic rendering where the GPU has it. Turned off, the device records render passes on every GPU, which tests use to run that path where dynamic rendering exists.
         bool dynamicRendering = true;
     };
@@ -112,6 +116,8 @@ class Device final : public gpu::Device {
     void prepareProgram(const ProgramDesc& desc, core::SerialQueue& preparations) override;
 
     [[nodiscard]] bool isPipelineCompiling(Pipeline pipeline) const override;
+    [[nodiscard]] PipelineCounts getPipelineCounts() const noexcept override;
+    void keepPipelines(core::SerialQueue& queue) override;
 
     void destroy(Buffer buffer) noexcept override;
     void destroy(Image image) noexcept override;
@@ -584,7 +590,8 @@ class Device final : public gpu::Device {
     ReadbackQueue readbacks;
     std::shared_ptr<PreparedModules> prepared;
     const VolkDeviceTable& vk;
-    VkPipelineCache pipelineCache = VK_NULL_HANDLE;
+    // The cache of the pipelines, which a device that failed to start or ended has none of.
+    std::optional<PipelineCache> pipelineCache;
 
     // The sampler of the combined image samplers of stream frames, which read their base level with a linear filter, clamped to their edges.
     VkSampler frameSampler = VK_NULL_HANDLE;

@@ -270,6 +270,9 @@ class Gl final {
     static constexpr Enum kLinkStatus = 0x8B82;
     static constexpr Enum kCompletionStatus = 0x91B1;
     static constexpr Enum kInfoLogLength = 0x8B84;
+    static constexpr Enum kProgramBinaryRetrievableHint = 0x8257;
+    static constexpr Enum kProgramBinaryLength = 0x8741;
+    static constexpr Enum kProgramBinaryFormatCount = 0x87FE;
 
     static constexpr Enum kSyncGpuCommandsComplete = 0x9117;
     static constexpr Bitfield kSyncFlushCommandsBit = 0x0001;
@@ -314,6 +317,8 @@ class Gl final {
         bool parallelShaderCompile = false;
         // Whether the context tells without waiting whether a program still compiles, which a page does without the call that counts the threads of the compiler.
         bool completionStatus = false;
+        // Whether the driver hands over the code of a linked program and takes it back, which every version that the device draws through can say and a driver without a format of its own does not do. Browsers offer none.
+        bool programBinary = false;
         bool clipControl = false;
         bool s3tc = false;
         bool s3tcSrgb = false;
@@ -518,6 +523,10 @@ class Gl final {
     Enum (*getGraphicsResetStatus)() = nullptr;
 
     void (*maxShaderCompilerThreads)(Uint count) = nullptr;
+
+    void (*programParameteri)(Uint program, Enum name, Int value) = nullptr;
+    void (*getProgramBinary)(Uint program, Sizei size, Sizei* length, Enum* format, void* binary) = nullptr;
+    void (*programBinary)(Uint program, Enum format, const void* binary, Sizei length) = nullptr;
 
     void (*clipControl)(Enum origin, Enum depth) = nullptr;
 

@@ -72,6 +72,8 @@ Compiling HLSL takes time, so the engine asks the device to prepare programs as 
 
 Direct3D 12 also compiles the pipeline state for the GPU, in the call that makes it. The device makes a [pipeline of a queue](rhi.md#objects) on that queue, from a copy of the description that keeps its code and its root signature.
 
+Both devices keep the bytecode that `D3DCompile` made [for the next start](rhi.md#pipelines-that-outlive-the-run), so a later start compiles no HLSL again. The Direct3D 12 device also keeps its pipeline states in an `ID3D12PipelineLibrary`, which Direct3D itself refuses when it comes from another GPU or driver. A device whose driver has no such library keeps the bytecode alone.
+
 ## Capabilities
 
 | Capability | Direct3D 11 | Direct3D 12 |

@@ -36,13 +36,12 @@
 namespace haylen::gpu::vulkan {
 
 std::unique_ptr<gpu::Device> Device::create(const std::optional<Surface>& surface, const DeviceOptions& options) {
-    return std::make_unique<Device>(surface, Settings{.validation = options.validation, .adapter = options.adapter, .extendedRange = options.extendedRange, .displayP3 = options.displayP3, .requests = options.requests});
+    return std::make_unique<Device>(surface, Settings{.validation = options.validation, .adapter = options.adapter, .extendedRange = options.extendedRange, .displayP3 = options.displayP3, .requests = options.requests, .pipelineCache = options.pipelineCache});
 }
 
 Device::Device(const std::optional<Surface>& surface, const Settings& settings) : requests(settings.requests), instance(std::make_unique<Instance>(settings.validation, requests)), chains(makeChains(*instance, surface)), context(std::make_unique<Context>(*instance, chains.front()->swapchain ? chains.front()->swapchain->getSurface() : VK_NULL_HANDLE, settings.adapter, requests)), conversions(*context), layouts(*context), descriptors(*context, releases), renderPasses(*context, releases), stagingMemory(*context, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, "haylen-staging"), uniformMemory(*context, VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, "haylen-uniforms"), staging(stagingMemory, kStagingChunkSize, kFramesInFlight), uniforms(uniformMemory, kUniformChunkSize, kFramesInFlight), readbacks(*context), prepared(std::make_shared<PreparedModules>(*context)), vk(context->getFunctions()), dynamicRendering(settings.dynamicRendering && context->hasDynamicRendering()) {
     try {
-        const VkPipelineCacheCreateInfo cacheInfo{.sType = VK_STRUCTURE_TYPE_PIPELINE_CACHE_CREATE_INFO, .pNext = nullptr, .flags = 0, .initialDataSize = 0, .pInitialData = nullptr};
-        Context::check(vk.vkCreatePipelineCache(context->getDevice(), &cacheInfo, nullptr, &pipelineCache), "make its pipeline cache");
+        pipelineCache.emplace(*context, settings.pipelineCache);
         makeFrameSampler();
 
         if (dynamicRendering) {
@@ -360,9 +359,8 @@ void Device::shutdown() noexcept {
     }
 
     frames = {};
-    vk.vkDestroyPipelineCache(device, pipelineCache, nullptr);
+    pipelineCache.reset();
     vk.vkDestroySampler(device, frameSampler, nullptr);
-    pipelineCache = VK_NULL_HANDLE;
     // clang-format off
     releases.clear([this](Retired::Object& object) {
         Retired::destroy(*context, object);
@@ -1794,7 +1792,7 @@ gpu::Device::Pipeline Device::makePipeline(const PipelineDesc& desc) {
         const std::uint64_t id = pipelines.add(std::move(record));
         ++program.pipelines;
         room.keep();
-        compiles.start(*desc.compileQueue, {.pipeline = id, .program = desc.program.id, .label = std::string(desc.label)}, [this, build = std::move(build)] { return build.create(*context, pipelineCache); });
+        compiles.start(*desc.compileQueue, {.pipeline = id, .program = desc.program.id, .label = std::string(desc.label)}, [this, build = std::move(build)] { return build.create(*pipelineCache); });
         return {id};
     }
 
@@ -1831,7 +1829,7 @@ gpu::Device::Pipeline Device::makeComputePipeline(const ComputePipelineDesc& des
         .basePipelineIndex = -1,
     };
     Retired::Queue::Hold room = releases.hold();
-    Context::check(vk.vkCreateComputePipelines(context->getDevice(), pipelineCache, 1, &info, nullptr, &record.pipeline), std::format("make the compute pipeline \"{}\"", desc.label));
+    Context::check(pipelineCache->make(info, record.pipeline), std::format("make the compute pipeline \"{}\"", desc.label));
     context->setName(VK_OBJECT_TYPE_PIPELINE, record.pipeline, desc.label);
     try {
         const std::uint64_t id = pipelines.add(std::move(record));
@@ -1878,7 +1876,7 @@ PipelineBuild Device::prepareBuild(std::shared_ptr<const StoredPipeline> stored,
 }
 
 VkPipeline Device::buildPipeline(const std::shared_ptr<const StoredPipeline>& stored, const ProgramRecord& program, VkPipelineLayout layout, bool foveated) {
-    const VkPipeline pipeline = prepareBuild(stored, program, layout, foveated).create(*context, pipelineCache);
+    const VkPipeline pipeline = prepareBuild(stored, program, layout, foveated).create(*pipelineCache);
     context->setName(VK_OBJECT_TYPE_PIPELINE, pipeline, stored->getDescription().label);
     return pipeline;
 }
@@ -1915,6 +1913,16 @@ bool Device::isPipelineCompiling(Pipeline pipeline) const {
     }
 
     return pipelines.get(pipeline.id).compile == PipelineRules::Compile::Running;
+}
+
+gpu::Device::PipelineCounts Device::getPipelineCounts() const noexcept {
+    return pipelineCache->getCounts();
+}
+
+void Device::keepPipelines(core::SerialQueue& queue) {
+    if (!isLost()) {
+        pipelineCache->keep(queue);
+    }
 }
 
 // The twin is made from the description that the pipeline keeps, the first time a pass that a map of density shades applies the pipeline.

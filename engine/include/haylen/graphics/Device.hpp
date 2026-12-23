@@ -213,6 +213,17 @@ class Device final {
     // Follows the memory that the GPU device holds for later through the seconds of a frame, and trims the device once that memory stopped growing for `kTrimDelay`, so what a burst of loads and releases left behind goes back to the system while a frame that draws what the frame before drew trims nothing.
     void followSpareMemory(double seconds);
 
+    // The seconds of frames without a new pipeline before the device writes the ones that it compiled, and the most seconds that a pipeline waits for the write while others keep compiling.
+    static constexpr double kPipelineWriteDelay = 3.0;
+    static constexpr double kPipelineWriteLimit = 30.0;
+
+    // Follows the pipelines that the GPU device compiles through the seconds of a frame, and writes them into the cache folder of the app once `kPipelineWriteDelay` passed without a new one or `kPipelineWriteLimit` passed since the first, so the next start takes them from there while a frame that compiled nothing writes nothing.
+    void followPipelines(double seconds);
+
+    // Writes the pipelines that compiled since the last write at once on the I/O pool, as the app does when it goes to the background, and `finishPipelines` also waits for the write, as the engine does when it stops.
+    void keepPipelines();
+    void finishPipelines();
+
     // Gives back at once the memory that the GPU device holds for later, after the resources whose last handle was released, as a low memory warning of the system or the app asks.
     void trim();
 

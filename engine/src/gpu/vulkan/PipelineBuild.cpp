@@ -5,11 +5,12 @@
 
 #include "gpu/vulkan/Context.hpp"
 #include "gpu/vulkan/Conversions.hpp"
+#include "gpu/vulkan/PipelineCache.hpp"
 
 namespace haylen::gpu::vulkan {
 
 // A render pass that a map of density shades and one without it are incompatible in Vulkan, and so are the pipelines of dynamic rendering, which say that a map shades them.
-VkPipeline PipelineBuild::create(const Context& context, VkPipelineCache cache) const {
+VkPipeline PipelineBuild::create(PipelineCache& cache) const {
     const Device::PipelineDesc& desc = source->getDescription();
     const VkSpecializationInfo specialization{.mapEntryCount = static_cast<std::uint32_t>(stages.constants.size()), .pMapEntries = stages.constants.data(), .dataSize = stages.constantValues.size() * sizeof(VkBool32), .pData = stages.constantValues.data()};
     const VkSpecializationInfo* specialized = stages.constants.empty() ? nullptr : &specialization;
@@ -87,7 +88,7 @@ VkPipeline PipelineBuild::create(const Context& context, VkPipelineCache cache) 
         .basePipelineIndex = 0,
     };
     VkPipeline pipeline = VK_NULL_HANDLE;
-    Context::check(context.getFunctions().vkCreateGraphicsPipelines(context.getDevice(), cache, 1, &info, nullptr, &pipeline), std::format("make the pipeline \"{}\"", desc.label));
+    Context::check(cache.make(info, pipeline), std::format("make the pipeline \"{}\"", desc.label));
     return pipeline;
 }
 

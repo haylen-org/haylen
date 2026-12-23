@@ -1,7 +1,9 @@
 #pragma once
 
 #include <array>
+#include <chrono>
 #include <functional>
+#include <optional>
 #include <string_view>
 
 namespace haylen::core {
@@ -27,11 +29,15 @@ class BenchmarkFrames final {
     // Draws the frames that warm the subject up and then those that the row times, or says in place of the row that the app stopped with an error.
     void measure(std::string_view name, Draw draw);
 
+    // Starts the app of the benchmark again and returns the milliseconds until its first whole frame, whose scene draws what the function makes for the new engine, or nothing when the app stopped with an error or drew no whole frame in time. The engine of before the call is gone.
+    [[nodiscard]] static std::optional<double> measureStart(const std::function<Draw(core::Engine&)>& make);
+
   private:
     class DrawingScene;
 
     static constexpr int kWarmupFrames = 30;
     static constexpr int kFrames = 300;
+    static constexpr std::chrono::seconds kStartTimeout{120};
 
     core::Engine& engine;
     BenchmarkGpu& gpu;

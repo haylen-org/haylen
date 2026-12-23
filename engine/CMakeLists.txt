@@ -2466,7 +2466,7 @@ if(haylen_benchmarks)
 
   # The benchmarks of the renderer time whole frames through one helper, which counts the allocations of the frame thread with the allocation functions that it replaces in the programs that link it.
   add_library(haylen-benchmark-frames STATIC bench/support/BenchmarkAllocations.cpp bench/support/BenchmarkFrames.cpp)
-  target_link_libraries(haylen-benchmark-frames PUBLIC haylen-benchmark-gpu)
+  target_link_libraries(haylen-benchmark-frames PUBLIC haylen-benchmark-app haylen-benchmark-gpu)
   haylen_enable_warnings(haylen-benchmark-frames)
 
   # Adds a benchmark from its source in `bench`, which defines `bench::BenchmarkProgram::run`, with the libraries it links and every optional plugin of the build, with their Lua modules for a benchmark that runs Lua. It is a program on a machine, on a simulator and for `adb shell`, the library of the test app of Android for a benchmark that DRAWS, since a program that adb starts reaches the Vulkan driver of some devices only from an app, and the test app of an iOS device for every benchmark, since a device starts no plain executable. The app of an iOS device carries the folder that PACKAGE names in its resources, as the package of the Lua benchmark, which a program reads from the folder of this machine. Its program, library or app sits in the folder `bin` of the tree.

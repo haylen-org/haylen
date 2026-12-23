@@ -60,6 +60,8 @@ Shader packages carry SPIR-V modules, the `spirv` language, with the descriptor 
 
 A pipeline compiles in the call that makes it, so the device makes a [pipeline of a queue](rhi.md#objects) on that queue. The frame thread first finds everything that belongs to it, the formats, the layout and the render pass, and the queue then calls `vkCreateGraphicsPipelines` with a copy of the description. The pipeline cache of the device takes the calls of every thread. The twin of a pipeline for passes that a map of density shades, and its pipelines for the frames of video, are made when a pass first needs them.
 
+The device keeps the data of its pipeline cache [for the next start](rhi.md#pipelines-that-outlive-the-run), so a phone whose driver compiles slowly, such as one with an Adreno 610, compiles the pipelines of an app only in its first start. The version of the driver and its `pipelineCacheUUID` name the file, and `VK_EXT_pipeline_creation_feedback`, or Vulkan 1.3, tells which pipelines came from it. Without that feedback, every pipeline counts as compiled.
+
 ## Capabilities
 
 | Capability | Vulkan |

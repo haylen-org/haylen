@@ -1873,6 +1873,16 @@
           "returns": {"type": "string", "documentation": "The path of the folder in UTF-8, which stays valid until the next call."}
         },
         {
+          "name": "getCacheDirectory",
+          "documentation": "Answers the folder of the files of an app that the engine can make again, such as the pipelines that the GPU driver compiled, which the platform keeps out of its backups and may delete while the app does not run.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": [
+            {"name": "identifier", "type": "string", "documentation": "The identifier of the app."}
+          ],
+          "returns": {"type": "string", "documentation": "The path of the folder in UTF-8, which stays valid until the next call, or an empty text where the platform keeps no such files, such as in a browser."}
+        },
+        {
           "name": "persist",
           "documentation": "Commits the user data where the platform saves it only on request, such as the database of a browser, and does nothing where every write is saved.",
           "thread": "any",

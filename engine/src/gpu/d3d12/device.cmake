@@ -11,6 +11,7 @@ target_sources(haylen-gpu PRIVATE
   "${CMAKE_CURRENT_LIST_DIR}/ExtendedRangePass.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/GpuTimer.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/MipmapGenerator.cpp"
+  "${CMAKE_CURRENT_LIST_DIR}/PipelineLibrary.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/PipelineSource.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/RootSignatures.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/Staging.cpp"

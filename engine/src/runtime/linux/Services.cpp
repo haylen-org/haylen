@@ -71,7 +71,7 @@ void Services::provide(RuntimePlugin& runtime, const std::shared_ptr<Accessibili
     // clang-format off
     const auto system = std::make_shared<SystemService>("linux", &System::getInfo, [] { return true; }, [] { return true; });
     // clang-format on
-    const auto userData = std::make_shared<UserDataService>(&Services::getUserDataDirectory, nullptr, nullptr);
+    const auto userData = std::make_shared<UserDataService>(UserDataService::Functions{.directory = &Services::getUserDataDirectory, .cacheDirectory = &Services::getCacheDirectory});
     const auto displays = std::make_shared<SystemDisplaysService>(&platform::sdl::linux::Displays::read, &platform::sdl::linux::Displays::getWindowDisplayId, &platform::sdl::linux::Desktop::getFrame);
     // clang-format off
     const auto window = std::make_shared<sdl::WindowService>(sdl::WindowService::Parts{.applyStyle = [desktop](const WindowStyle& value) { desktop->applyStyle(value); }});
@@ -215,18 +215,22 @@ std::filesystem::path Services::getAppGroupFolder(std::string_view group) {
     return getDataHome() / "app-groups" / std::string(group);
 }
 
-// Downloaded content comes back with a download, so it lives among the caches of the user.
-std::filesystem::path Services::getContentStoreDirectory(std::string_view identifier) {
+std::filesystem::path Services::getCacheDirectory(std::string_view identifier) {
     if (const char* cache = std::getenv("XDG_CACHE_HOME"); cache != nullptr && *cache != '\0') {
-        return std::filesystem::path(cache) / std::string(identifier) / "content";
+        return std::filesystem::path(cache) / std::string(identifier);
     }
 
     const char* home = std::getenv("HOME");
     if (home == nullptr) {
-        throw std::runtime_error("The home folder is unknown, so there is no place for downloaded content.");
+        throw std::runtime_error("The home folder is unknown, so there is no place for the caches of the app.");
     }
 
-    return std::filesystem::path(home) / ".cache" / std::string(identifier) / "content";
+    return std::filesystem::path(home) / ".cache" / std::string(identifier);
+}
+
+// Downloaded content comes back with a download, so it lives among the caches of the user.
+std::filesystem::path Services::getContentStoreDirectory(std::string_view identifier) {
+    return getCacheDirectory(identifier) / "content";
 }
 
 } // namespace haylen::platform::linux

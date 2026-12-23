@@ -87,6 +87,8 @@ class EmbeddedDevice final : public Device {
     [[nodiscard]] Pipeline makePipeline(const PipelineDesc& desc) override;
     [[nodiscard]] Pipeline makeComputePipeline(const ComputePipelineDesc& desc) override;
     [[nodiscard]] bool isPipelineCompiling(Pipeline pipeline) const override;
+    [[nodiscard]] PipelineCounts getPipelineCounts() const noexcept override;
+    void keepPipelines(core::SerialQueue& queue) override;
     [[nodiscard]] Image makeView(const ViewDesc& desc) override;
     [[nodiscard]] Image importImage(const ExternalImage& desc) override;
     [[nodiscard]] Image importFrame(ExternalFrame&& desc) override;

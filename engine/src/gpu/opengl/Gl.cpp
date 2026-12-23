@@ -413,6 +413,15 @@ void Gl::loadOptional(GlContext& context) {
         features.parallelShaderCompile = maxShaderCompilerThreads != nullptr;
     }
 
+    if (!isWeb()) {
+        bindSuffixed(context, programParameteri, "glProgramParameteri", "");
+        bindSuffixed(context, getProgramBinary, "glGetProgramBinary", "");
+        bindSuffixed(context, programBinary, "glProgramBinary", "");
+        Int formats = 0;
+        getIntegerv(kProgramBinaryFormatCount, &formats);
+        features.programBinary = formats > 0 && programParameteri != nullptr && getProgramBinary != nullptr && programBinary != nullptr;
+    }
+
     if (features.clipControl) {
         bindSuffixed(context, clipControl, "glClipControl", suffixes.clipControl);
         features.clipControl = clipControl != nullptr;

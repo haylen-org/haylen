@@ -864,6 +864,14 @@ class Device {
         std::string_view label{};
     };
 
+    // How many pipelines a device made: those that the driver compiled, and those that it took from the pipelines it had, which an earlier run of the app kept. A driver that does not tell the two apart counts every pipeline as compiled.
+    struct PipelineCounts {
+        std::uint64_t compiled = 0;
+        std::uint64_t restored = 0;
+
+        friend bool operator==(const PipelineCounts&, const PipelineCounts&) = default;
+    };
+
     // A compute pipeline runs a compute program, which a device without `Capabilities::compute` never makes.
     struct ComputePipelineDesc {
         Program program{};
@@ -1130,6 +1138,12 @@ class Device {
 
     // Whether the device still compiles a pipeline in the background, which no pass may apply until this answers `false`. A device takes the pipelines that compiled at the start of a pass. A pipeline whose compilation failed answers `false` too, after the device logged why, and applying it throws `ContractError`.
     [[nodiscard]] virtual bool isPipelineCompiling(Pipeline pipeline) const = 0;
+
+    // The pipelines that the device made since it started, by whether the driver compiled them or took them from what it had, so a frame where `compiled` grew paid for the compiler. A graphics API that compiles whole programs, such as OpenGL, counts its programs.
+    [[nodiscard]] virtual PipelineCounts getPipelineCounts() const noexcept = 0;
+
+    // Writes what the driver compiled since the last call into the file of `DeviceOptions::pipelineCache` on the queue, from which the next run of the app takes it. A device does nothing without a file, once nothing new compiled, or where the system keeps the pipelines of an app itself, as Metal and browsers do. The engine calls it on the frame thread between frames, some time after the last pipeline compiled and as the app goes to the background.
+    virtual void keepPipelines(core::SerialQueue& queue) = 0;
 
     // Destroys an object once the frames in flight that use it finished on the GPU.
     virtual void destroy(Buffer buffer) noexcept = 0;

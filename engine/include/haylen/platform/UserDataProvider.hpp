@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `867d41123b2057130c1541277a267976f03107c1b700f73a87e37736e2e05e58`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `2d2fcbc01d083bf7da7908d40fad2ec769bbb9f0ed7f4ed99cb35e8a1bc116ad`.
 #pragma once
 
 #include <cstdint>
@@ -41,6 +41,7 @@ class UserDataProvider {
     }
 
     [[nodiscard]] virtual std::string_view getDirectory(std::string_view identifier) = 0;
+    [[nodiscard]] virtual std::string_view getCacheDirectory(std::string_view identifier) = 0;
     virtual void persist() = 0;
     [[nodiscard]] virtual std::string_view getRefusal() = 0;
 
@@ -52,6 +53,10 @@ class UserDataProvider {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, UserDataClient::kName, "getDirectory", {}}, [&] { *result = haylen::core::ContractValues::toC(static_cast<UserDataProvider*>(self)->getDirectory(haylen::core::ContractValues::fromC(identifier))); });
     }
 
+    static HaylenResult getCacheDirectoryEntry(void* self, HaylenString identifier, HaylenString* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, UserDataClient::kName, "getCacheDirectory", {}}, [&] { *result = haylen::core::ContractValues::toC(static_cast<UserDataProvider*>(self)->getCacheDirectory(haylen::core::ContractValues::fromC(identifier))); });
+    }
+
     static HaylenResult persistEntry(void* self, HaylenError* error) noexcept {
         return haylen::core::ContractGuard::run(error, [&] { static_cast<UserDataProvider*>(self)->persist(); });
     }
@@ -61,7 +66,7 @@ class UserDataProvider {
     }
 
     [[nodiscard]] static const HaylenPlatformUserDataTable& getTable() noexcept {
-        static constexpr HaylenPlatformUserDataTable table{.getDirectory = &UserDataProvider::getDirectoryEntry, .persist = &UserDataProvider::persistEntry, .getRefusal = &UserDataProvider::getRefusalEntry};
+        static constexpr HaylenPlatformUserDataTable table{.getDirectory = &UserDataProvider::getDirectoryEntry, .getCacheDirectory = &UserDataProvider::getCacheDirectoryEntry, .persist = &UserDataProvider::persistEntry, .getRefusal = &UserDataProvider::getRefusalEntry};
         return table;
     }
 };

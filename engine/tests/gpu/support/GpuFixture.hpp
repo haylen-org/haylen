@@ -17,6 +17,7 @@
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/SerialQueue.hpp"
 #include "haylen/gpu/Device.hpp"
+#include "haylen/gpu/DeviceOptions.hpp"
 #include "haylen/gpu/Devices.hpp"
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/math/Color.hpp"
@@ -52,7 +53,7 @@ class GpuFixture : public ::testing::TestWithParam<gpu::Api> {
     [[nodiscard]] static gpu::DeviceOptions getDeviceOptions();
 
     // Makes what the API draws into and the device of the API with its validation on, once the API is ready to make it. The API prepares before the surface opens, since the drivers of a laptop with two GPUs pick the GPU of OpenGL when its first context opens.
-    [[nodiscard]] static std::unique_ptr<gpu::Device> makeDevice(gpu::Api api, std::unique_ptr<OffscreenSurface>& surface);
+    [[nodiscard]] static std::unique_ptr<gpu::Device> makeDevice(gpu::Api api, std::unique_ptr<OffscreenSurface>& surface, const gpu::DeviceOptions& options = getDeviceOptions());
 
     // Whether the channels of a color lie within the tolerance in 255ths of the expected ones.
     [[nodiscard]] static ::testing::AssertionResult isNear(math::Color actual, math::Color expected, int tolerance = 2);

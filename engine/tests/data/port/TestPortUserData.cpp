@@ -4,11 +4,20 @@
 
 namespace haylen::platform {
 
-std::string_view TestPortUserData::getDirectory(std::string_view identifier) {
-    const std::filesystem::path folder = std::filesystem::temp_directory_path() / "haylen-test-port" / std::string(identifier) / "data";
+std::string TestPortUserData::findFolder(std::string_view identifier, std::string_view name) {
+    const std::filesystem::path folder = std::filesystem::temp_directory_path() / "haylen-test-port" / std::string(identifier) / std::string(name);
     const std::u8string path = folder.u8string();
-    directory.assign(path.begin(), path.end());
+    return {path.begin(), path.end()};
+}
+
+std::string_view TestPortUserData::getDirectory(std::string_view identifier) {
+    directory = findFolder(identifier, "data");
     return directory;
+}
+
+std::string_view TestPortUserData::getCacheDirectory(std::string_view identifier) {
+    cacheDirectory = findFolder(identifier, "cache");
+    return cacheDirectory;
 }
 
 void TestPortUserData::persist() {}

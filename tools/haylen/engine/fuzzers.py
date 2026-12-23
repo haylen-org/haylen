@@ -38,6 +38,7 @@ class Fuzzers:
         "haylen-physics-query-fuzzer",
         "haylen-portable-state-fuzzer",
         "haylen-shader-package-fuzzer",
+        "haylen-code-store-fuzzer",
         "haylen-state-graph-fuzzer",
         "haylen-timeline-fuzzer",
         "haylen-vertex-animation-fuzzer",

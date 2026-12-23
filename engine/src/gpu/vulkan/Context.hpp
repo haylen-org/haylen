@@ -101,6 +101,11 @@ class Context final {
         return drawIndirectCount;
     }
 
+    // Whether the driver tells which pipelines it took from the cache instead of compiling them, through Vulkan 1.3 or `VK_EXT_pipeline_creation_feedback`.
+    [[nodiscard]] bool hasPipelineFeedback() const noexcept {
+        return pipelineFeedback;
+    }
+
     [[nodiscard]] bool hasSwapchain() const noexcept {
         return swapchain;
     }
@@ -200,6 +205,7 @@ class Context final {
     bool swapchain = false;
     bool presentWait = false;
     bool displayTiming = false;
+    bool pipelineFeedback = false;
     bool memoryBudget = false;
     bool hardwareBuffers = false;
     bool ycbcrConversions = false;

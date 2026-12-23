@@ -55,7 +55,7 @@ class Device final : public gpu::Device {
     // Makes the device of the flavour on the context of the surface, which must be a `SurfaceKind::Gl` surface, since OpenGL draws nowhere without the context of a window or of an offscreen drawable that the platform or a test made. Throws `std::runtime_error` when the context cannot run the flavour.
     [[nodiscard]] static std::unique_ptr<gpu::Device> create(Api flavour, const std::optional<Surface>& surface, const DeviceOptions& options);
 
-    Device(Api flavour, const Surface& surface, bool validation);
+    Device(Api flavour, const Surface& surface, const DeviceOptions& options);
     ~Device() override;
 
     [[nodiscard]] Language getLanguage() const noexcept override;
@@ -89,6 +89,8 @@ class Device final : public gpu::Device {
     void prepareProgram(const ProgramDesc& desc, core::SerialQueue& preparations) override;
 
     [[nodiscard]] bool isPipelineCompiling(Pipeline pipeline) const override;
+    [[nodiscard]] PipelineCounts getPipelineCounts() const noexcept override;
+    void keepPipelines(core::SerialQueue& queue) override;
 
     void destroy(Buffer buffer) noexcept override;
     void destroy(Image image) noexcept override;
@@ -243,7 +245,7 @@ class Device final : public gpu::Device {
         bool presented = false;
     };
 
-    [[nodiscard]] static std::shared_ptr<Context> makeContext(Api flavour, const Surface& surface);
+    [[nodiscard]] static std::shared_ptr<Context> makeContext(Api flavour, const Surface& surface, const DeviceOptions& options);
     void checkVersion(Api flavour, DeviceRequestList& requests) const;
     [[nodiscard]] static std::uintptr_t toAddress(const void* pointer) noexcept;
     [[nodiscard]] static std::size_t readUniformAlignment(const Gl& functions);

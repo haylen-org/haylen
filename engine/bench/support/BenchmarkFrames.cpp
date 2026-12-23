@@ -12,6 +12,7 @@
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/debug/Counters.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
+#include "runtime/Player.hpp"
 #include "support/BenchmarkAllocations.hpp"
 #include "support/BenchmarkGpu.hpp"
 #include "support/BenchmarkTable.hpp"
@@ -77,6 +78,29 @@ void BenchmarkFrames::measure(std::string_view name, Draw draw) {
         {kColumns[8], std::format("{:.2f}", static_cast<double>(BenchmarkAllocations::getBytes()) / kFrames / 1024.0)},
     }};
     BenchmarkTable::addRow(name, gpu.getFrameTimes(), columns);
+}
+
+std::optional<double> BenchmarkFrames::measureStart(const std::function<Draw(core::Engine&)>& make) {
+    const auto started = std::chrono::steady_clock::now();
+    platform::Player::restart();
+    core::Engine* current = platform::Player::getEngine();
+    if (current == nullptr) {
+        return std::nullopt;
+    }
+
+    current->getService<core::SceneManager>().replace(std::make_shared<DrawingScene>(make(*current)));
+    while (std::chrono::steady_clock::now() - started < kStartTimeout) {
+        current->frame(kFrameSeconds);
+        if (current->getError() != nullptr) {
+            return std::nullopt;
+        }
+
+        if (current->isFrameComplete()) {
+            return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count();
+        }
+    }
+
+    return std::nullopt;
 }
 
 } // namespace haylen::bench

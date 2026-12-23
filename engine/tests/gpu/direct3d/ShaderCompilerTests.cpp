@@ -3,10 +3,13 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <array>
 #include <chrono>
+#include <cstddef>
 #include <cstdint>
 #include <format>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -14,6 +17,10 @@
 #include <vector>
 
 #include "gpu/direct3d/ShaderCompiler.hpp"
+#include "haylen/core/JobSystem.hpp"
+#include "haylen/core/SerialQueue.hpp"
+#include "haylen/gpu/PipelineFile.hpp"
+#include "support/TemporaryDirectory.hpp"
 
 namespace haylen::gpu::direct3d {
 
@@ -25,6 +32,16 @@ class ShaderCompilerTest : public ::testing::Test {
     // A stage that differs from every other index, so each one compiles on its own.
     [[nodiscard]] static std::string makeSlowSource(int index) {
         return std::format("float4 main(float4 position : POSITION) : SV_Position {{ float4 value = position; [unroll] for (int step = 0; step < {}; ++step) {{ value = sin(value * {}.0 + step); }} return value; }}", kUnrolled, index + 1);
+    }
+
+    // A small stage that differs from every other index.
+    [[nodiscard]] static std::string makeSource(int index) {
+        return std::format("float4 main(float4 position : POSITION) : SV_Position {{ return position * {}.0; }}", index + 1);
+    }
+
+    [[nodiscard]] static std::vector<std::byte> toBytes(ID3DBlob& code) {
+        const auto* first = static_cast<const std::byte*>(code.GetBufferPointer());
+        return {first, first + code.GetBufferSize()};
     }
 
     // The processor time of the process, which only the threads of the compiler spend while the test sleeps.
@@ -62,7 +79,7 @@ TEST_F(ShaderCompilerTest, ReleasesTheBytecodeThatNoProgramTookWhileItsLibrarySt
     static constexpr std::string_view kSource = "float4 main() : SV_Position { return float4(0.0, 0.0, 0.0, 1.0); }";
     static constexpr std::chrono::seconds kCompileTime{2};
     for (int round = 0; round < 4; ++round) {
-        auto compiler = std::make_unique<ShaderCompiler>(false);
+        auto compiler = std::make_unique<ShaderCompiler>(false, std::nullopt, Api::Direct3D11);
         compiler->prepare({.vertex = {.source = kSource, .entry = "main", .profile = "vs_5_0"}});
         std::this_thread::sleep_for(kCompileTime);
         compiler.reset();
@@ -71,9 +88,40 @@ TEST_F(ShaderCompilerTest, ReleasesTheBytecodeThatNoProgramTookWhileItsLibrarySt
     SUCCEED();
 }
 
+// The bytecode that a compiler made reaches the compiler of the next run without a compilation, for the stages that a program prepared and those that it asked for at once, and a compiler with other flags takes none of it.
+TEST_F(ShaderCompilerTest, TakesTheBytecodeThatAnEarlierRunKept) {
+    const test::TemporaryDirectory folder;
+    const PipelineFile::Location location{.folder = folder.getPath(), .build = "1"};
+    const std::array<std::string, 2> sources{makeSource(0), makeSource(1)};
+    core::JobSystem jobs{[](const std::string& error) { ADD_FAILURE() << error; }};
+    core::SerialQueue queue{jobs, core::JobSystem::Pool::Io};
+    std::vector<std::byte> made;
+    {
+        ShaderCompiler compiler(false, location, Api::Direct3D11);
+        compiler.prepare({.vertex = {.source = sources[0], .entry = "main", .profile = "vs_5_0"}});
+        for (const std::string& source : sources) {
+            made = toBytes(*compiler.compile({.source = source, .entry = "main", .profile = "vs_5_0"}, "kept").Get());
+        }
+
+        EXPECT_EQ(compiler.getCounts(), (Device::PipelineCounts{.compiled = 2, .restored = 0}));
+        compiler.keep(queue);
+        EXPECT_FALSE(queue.drain());
+    }
+
+    ShaderCompiler next(false, location, Api::Direct3D11);
+    next.prepare({.vertex = {.source = sources[0], .entry = "main", .profile = "vs_5_0"}});
+    ASSERT_NE(next.compile({.source = sources[0], .entry = "main", .profile = "vs_5_0"}, "kept"), nullptr);
+    EXPECT_EQ(toBytes(*next.compile({.source = sources[1], .entry = "main", .profile = "vs_5_0"}, "kept").Get()), made);
+    EXPECT_EQ(next.getCounts(), (Device::PipelineCounts{.compiled = 0, .restored = 2}));
+
+    ShaderCompiler debugging(true, location, Api::Direct3D11);
+    ASSERT_NE(debugging.compile({.source = sources[0], .entry = "main", .profile = "vs_5_0"}, "kept"), nullptr);
+    EXPECT_EQ(debugging.getCounts(), (Device::PipelineCounts{.compiled = 1, .restored = 0}));
+}
+
 // The compiler hands the program of a stage that does not compile the label of the program and the messages that say why.
 TEST_F(ShaderCompilerTest, ReportsTheErrorsOfAShaderThatDoesNotCompile) {
-    ShaderCompiler compiler(false);
+    ShaderCompiler compiler(false, std::nullopt, Api::Direct3D11);
     try {
         static_cast<void>(compiler.compile({.source = "float4 main() : SV_Target0 { return missing; }", .entry = "main", .profile = "ps_5_0"}, "haylen-test-broken"));
         FAIL() << "The broken shader compiled.";
@@ -91,7 +139,7 @@ TEST_F(ShaderCompilerTest, DropsTheCompilationsThatWaitOnceItGoes) {
         sources.push_back(makeSlowSource(index));
     }
 
-    auto compiler = std::make_shared<ShaderCompiler>(false);
+    auto compiler = std::make_shared<ShaderCompiler>(false, std::nullopt, Api::Direct3D11);
     const auto single = std::chrono::steady_clock::now();
     ASSERT_NE(compiler->compile({.source = sources.back(), .entry = "main", .profile = "vs_5_0"}, "slow"), nullptr);
     const auto once = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - single);

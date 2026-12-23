@@ -154,7 +154,7 @@ void Services::provide(RuntimePlugin& runtime, JavaVM& vm) {
         .end = [backgroundTime] { backgroundTime->end(); },
         .post = [backgroundTime](std::function<void()> task) { backgroundTime->post(std::move(task)); }});
     // clang-format on
-    const auto userData = std::make_shared<UserDataService>(&Services::getUserDataDirectory, nullptr, nullptr);
+    const auto userData = std::make_shared<UserDataService>(UserDataService::Functions{.directory = &Services::getUserDataDirectory, .cacheDirectory = &Services::getCacheDirectory});
     const auto textInput = std::make_shared<TextInputService>([androidTextInput]() -> platform::TextInput& { return *androidTextInput; });
     runtime.provide(port::Provision::of(std::make_shared<WindowService>(activity, androidRuntime, std::make_shared<Pointer>(jni))));
     runtime.provide(port::Provision::of(std::make_shared<DeviceScreenService>(describeScreen(activity))));
@@ -222,6 +222,11 @@ std::shared_ptr<io::Package> Services::openBundledPackage() {
 
 std::filesystem::path Services::getUserDataDirectory(std::string_view identifier) {
     return Process::getCurrent().getCapabilities().get<Context>().getFilesFolder() / std::string(identifier);
+}
+
+// The folder of the caches lies next to the files folder, and Android deletes from it when the storage runs low.
+std::filesystem::path Services::getCacheDirectory(std::string_view identifier) {
+    return Process::getCurrent().getCapabilities().get<Context>().getFilesFolder().parent_path() / "cache" / std::string(identifier);
 }
 
 // Android shares the files of an app only with the extensions and services of the same app, such as its widgets, so the groups live in the folder `app_groups` of the app, which `Context.getDir("groups")` of its Java side names too.

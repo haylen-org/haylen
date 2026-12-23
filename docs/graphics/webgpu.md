@@ -36,6 +36,8 @@ Shader packages carry WGSL, the `wgsl` language, with uniform blocks in bind gro
 
 A pipeline that the browser makes at once compiles in its GPU process one after another, and the frame that uses it waits there for it. So the device makes a [pipeline of a queue](rhi.md#objects) through `wgpuDeviceCreateRenderPipelineAsync`, whose browser compiles the pipelines side by side on threads of its GPU process. Each pipeline reaches its record at the next pass after the browser called back, and `isPipelineCompiling` answers `false` from then on. A compilation that fails logs the message of the browser.
 
+The browser keeps the compiled pipelines of a page between its visits and hands none of them over, so the device keeps [no file of its own](rhi.md#pipelines-that-outlive-the-run) and counts every pipeline as compiled.
+
 ## Capabilities
 
 | Capability | WebGPU |

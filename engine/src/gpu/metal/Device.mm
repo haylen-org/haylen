@@ -34,6 +34,7 @@
 #include "gpu/MappedReadback.hpp"
 #include "gpu/PassRules.hpp"
 #include "gpu/PipelineRules.hpp"
+#include "gpu/PipelineTally.hpp"
 #include "gpu/ProgramSlots.hpp"
 #include "gpu/RecordedBundles.hpp"
 #include "gpu/RetireQueue.hpp"
@@ -297,6 +298,7 @@ struct Device::Native {
     std::shared_ptr<Compilations> compilations = std::make_shared<Compilations>();
     // The pipelines that the last landing took, whose storage the next landing reuses.
     std::vector<CompiledPipeline> landing;
+    PipelineTally tally;
     std::unordered_map<std::uint64_t, id<MTLDepthStencilState>> depthStencilStates;
 
     MTLCommandBufferDescriptor* commandsDesc = nil;
@@ -969,6 +971,8 @@ void Device::Native::landPipelines() {
         entry->compile = compiled.state != nil ? PipelineRules::Compile::Done : PipelineRules::Compile::Failed;
         if (compiled.state == nil) {
             core::Log::error("Metal could not make the pipeline \"{}\". {}", compiled.label, compiled.error);
+        } else {
+            tally.record(false);
         }
     }
 
@@ -1564,6 +1568,7 @@ gpu::Device::Pipeline Device::makePipeline(const PipelineDesc& desc) {
     entry.compile = background ? PipelineRules::Compile::Running : PipelineRules::Compile::Done;
     if (!background) {
         entry.state = native->makePipelineState(made, desc.label);
+        native->tally.record(false);
     }
 
     entry.depthStencil = native->getDepthStencilState(desc.depthStencil, depth, stencil);
@@ -1598,6 +1603,7 @@ gpu::Device::Pipeline Device::makeComputePipeline(const ComputePipelineDesc& des
         throw std::runtime_error(std::format("Metal could not make the compute pipeline \"{}\". {}", desc.label, failure));
     }
 
+    native->tally.record(false);
     const NSUInteger invocations = program.workgroup.width * program.workgroup.height * program.workgroup.depth;
     if (invocations > entry.computeState.maxTotalThreadsPerThreadgroup) {
         throw std::runtime_error(std::format("The compute pipeline \"{}\" runs {} invocations in a workgroup, and the GPU \"{}\" runs at most {} of its program. Give its compute stage smaller workgroups.", desc.label, invocations, native->device.name.UTF8String, entry.computeState.maxTotalThreadsPerThreadgroup));
@@ -1617,6 +1623,14 @@ bool Device::isPipelineCompiling(Pipeline pipeline) const {
 
     return native->pipelines.get(pipeline.id).compile == PipelineRules::Compile::Running;
 }
+
+// Metal answers a pipeline that an earlier run compiled from its own cache without telling it from one that it compiles now, so each one counts as compiled.
+gpu::Device::PipelineCounts Device::getPipelineCounts() const noexcept {
+    return native->tally.getCounts();
+}
+
+// Metal keeps the compiled pipelines of every app between its runs in a cache of the system, and Apple advises against writing a `MTLBinaryArchive` while an app runs, so the device keeps none of its own.
+void Device::keepPipelines(core::SerialQueue&) {}
 
 void Device::destroy(Buffer buffer) noexcept {
     if (std::optional<Native::BufferEntry> entry = native->buffers.remove(buffer.id)) {

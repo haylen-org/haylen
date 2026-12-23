@@ -38,6 +38,7 @@
 #include "gpu/d3d12/ExtendedRangePass.hpp"
 #include "gpu/d3d12/GpuTimer.hpp"
 #include "gpu/d3d12/MipmapGenerator.hpp"
+#include "gpu/d3d12/PipelineLibrary.hpp"
 #include "gpu/d3d12/PipelineSource.hpp"
 #include "gpu/d3d12/RootSignatures.hpp"
 #include "gpu/d3d12/UploadMemory.hpp"
@@ -92,6 +93,8 @@ class Device final : public gpu::Device {
     void prepareProgram(const ProgramDesc& desc, core::SerialQueue& preparations) override;
 
     [[nodiscard]] bool isPipelineCompiling(Pipeline pipeline) const override;
+    [[nodiscard]] PipelineCounts getPipelineCounts() const noexcept override;
+    void keepPipelines(core::SerialQueue& queue) override;
 
     void destroy(Buffer buffer) noexcept override;
     void destroy(Image image) noexcept override;
@@ -246,6 +249,7 @@ class Device final : public gpu::Device {
         RootSignatures::Layout layout{};
         std::vector<FrameSlot> frames{};
         ProgramSlots::Description slots{};
+        PipelineKey key{};
         Microsoft::WRL::ComPtr<ID3DBlob> vertexCode{};
         Microsoft::WRL::ComPtr<ID3DBlob> fragmentCode{};
         Microsoft::WRL::ComPtr<ID3DBlob> computeCode{};
@@ -454,6 +458,7 @@ class Device final : public gpu::Device {
     Microsoft::WRL::ComPtr<ID3D12InfoQueue> infoQueue;
     std::unique_ptr<direct3d::DebugMessages> messages;
     std::unique_ptr<direct3d::ShaderCompiler> compiler;
+    std::unique_ptr<PipelineLibrary> library;
     std::string adapterName;
     std::uint64_t adapterLuid = 0;
     Capabilities capabilities;

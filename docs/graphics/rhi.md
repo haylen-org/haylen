@@ -114,6 +114,41 @@ const gpu::Device::Buffer quad = device.makeBuffer({.data = std::as_bytes(std::s
 const gpu::Device::Image target = device.makeImage({.width = 256, .height = 256, .kind = gpu::Device::ImageKind::RenderTarget, .label = "minimap"});
 ```
 
+### Pipelines that outlive the run
+
+The compiler of a driver takes most of the time of a first start, so a device keeps what it compiled for the next one. The option `DeviceOptions::pipelineCache` names a folder and the build of the app, and the player fills it with the folder `pipelines` of the cache folder of the app, which the platform keeps out of its backups and may empty while the app does not run. The next start reads the file and takes its pipelines from there. Each device keeps what its graphics API offers:
+
+| Device | What it keeps |
+| --- | --- |
+| Vulkan | The data of its `VkPipelineCache`. |
+| Direct3D 12 | A library of pipeline states, and the bytecode of the HLSL that it compiled. |
+| Direct3D 11 | The bytecode of the HLSL that it compiled. |
+| OpenGL and OpenGL ES | The binary of each program, where the driver has a format for it. |
+| Metal, WebGPU and WebGL2 | Nothing, since the system or the browser keeps the pipelines of an app itself. |
+
+The files live here, and deleting them only makes the next start compile again:
+
+| Platform | Folder |
+| --- | --- |
+| macOS, iOS, iPadOS, Mac Catalyst, tvOS and visionOS | `Library/Caches/<identifier>-cache/pipelines` of the user or of the container of the app. |
+| Android | `cache/<identifier>/pipelines` of the data folder of the app. |
+| Windows | `%LOCALAPPDATA%\<identifier>\Cache\pipelines`. |
+| Linux | `$XDG_CACHE_HOME/<identifier>/pipelines`, by default `~/.cache/<identifier>/pipelines`. |
+| The web | None. |
+
+The class `gpu::PipelineFile` treats every file as untrusted. A record beside the file names the graphics API, the GPU, the driver, the build of the app and the size and the checksum of the bytes. A file whose record says anything else reads as none, and the device compiles and writes it again. So a new driver, another GPU, an update of the app or a file that a run was writing as it ended never reaches the driver.
+
+The engine decides when to write. The method `graphics::Device::followPipelines` runs in every frame and calls `keepPipelines` of the device once no pipeline compiled for a few seconds, or after a longer bound while others keep compiling. The app also writes when it goes to the background and when it stops. Every write runs on the I/O pool, and a frame that compiled nothing writes nothing.
+
+The method `getPipelineCounts` tells how many pipelines the driver compiled and how many the device took from an earlier run:
+
+```cpp
+const gpu::Device::PipelineCounts pipelines = device.getGpu().getPipelineCounts();
+core::Log::info("This start compiled {} pipelines and took {} from the start before.", pipelines.compiled, pipelines.restored);
+```
+
+A driver that does not tell the two apart counts every pipeline as compiled. The statistics show both as `pipelinesCompiled` and `pipelinesRestored` in [`debug.stats()`](../lua-api/debug.md).
+
 ### Specialization constants
 
 The bits of `constants` of a `ProgramDesc` are the ids of the boolean specialization constants that the program sets to true, which the graphics context takes from the features of `@constant` in the key of each variant, as the [shader guide](shaders.md#constants) describes. The code of Metal, WGSL and SPIR-V declares each constant with the place of its feature as its id, false unless a device sets it, so every variant that differs only in constants runs the same code, and each device specializes it for the program:

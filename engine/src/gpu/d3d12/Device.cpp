@@ -84,7 +84,8 @@ Device::Device(ComPtr<IDXGIFactory6> dxgiFactory, ComPtr<IDXGIAdapter1> card, co
     readCapabilities();
     readShaderModel();
     direct3d::WindowSamples::check(target, direct3d::WindowSamples::getSwapchainCounts(capabilities), "Direct3D 12");
-    compiler = std::make_unique<direct3d::ShaderCompiler>(options.validation);
+    compiler = std::make_unique<direct3d::ShaderCompiler>(options.validation, options.pipelineCache, Api::Direct3D12);
+    library = std::make_unique<PipelineLibrary>(*device.Get(), *adapter.Get(), options.pipelineCache);
 
     textureViews = std::make_unique<DescriptorHeap>(*device.Get(), D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV, 1024);
     samplerViews = std::make_unique<DescriptorHeap>(*device.Get(), D3D12_DESCRIPTOR_HEAP_TYPE_SAMPLER, 256);
@@ -1050,7 +1051,7 @@ gpu::Device::Program Device::makeProgram(const ProgramDesc& desc) {
     }
 
     const ProgramSlots::Description slots = direct3d::ShaderRegisters::check(desc, capabilities, language);
-    ProgramRecord record{.layout = rootSignatures->make(desc), .frames = readFrames(desc), .slots = slots};
+    ProgramRecord record{.layout = rootSignatures->make(desc), .frames = readFrames(desc), .slots = slots, .key = PipelineKey::ofProgram(desc)};
     if (desc.isCompute()) {
         record.computeCode = compiler->compile(desc.compute, desc.label);
         return {programs.add(std::move(record))};
@@ -1095,7 +1096,7 @@ gpu::Device::Pipeline Device::makePipeline(const PipelineDesc& desc) {
         record.strides[index] = static_cast<UINT>(desc.buffers[index].stride);
     }
 
-    const auto source = std::make_shared<PipelineSource>(desc, PipelineSource::Program{.signature = program.layout.signature, .vertexCode = program.vertexCode, .fragmentCode = program.fragmentCode, .views = program.slots.views}, PipelineSource::Swapchain{.color = swapchainColor, .samples = pipelineSampleCount});
+    const auto source = std::make_shared<PipelineSource>(desc, PipelineSource::Program{.key = program.key, .signature = program.layout.signature, .vertexCode = program.vertexCode, .fragmentCode = program.fragmentCode, .views = program.slots.views}, PipelineSource::Swapchain{.color = swapchainColor, .samples = pipelineSampleCount});
     if (desc.swapchain) {
         record.source = source;
     }
@@ -1105,11 +1106,11 @@ gpu::Device::Pipeline Device::makePipeline(const PipelineDesc& desc) {
         record.compile = PipelineRules::Compile::Running;
         const Pipeline compiling{pipelines.add(std::move(record))};
         room.keep();
-        compiles.start(*desc.compileQueue, compiling.id, [this, source] { return source->make(*device.Get()); });
+        compiles.start(*desc.compileQueue, compiling.id, [this, source] { return source->make(*library); });
         return compiling;
     }
 
-    record.state = source->make(*device.Get());
+    record.state = source->make(*library);
     const Pipeline made{pipelines.add(std::move(record))};
     room.keep();
     return made;
@@ -1143,6 +1144,22 @@ bool Device::isPipelineCompiling(Pipeline pipeline) const {
     return pipelines.get(pipeline.id).compile == PipelineRules::Compile::Running;
 }
 
+// The stages that `D3DCompile` makes count beside the pipelines of the driver, since a frame waits for either one.
+gpu::Device::PipelineCounts Device::getPipelineCounts() const noexcept {
+    const PipelineCounts made = library->getCounts();
+    const PipelineCounts stages = compiler->getCounts();
+    return {.compiled = made.compiled + stages.compiled, .restored = made.restored + stages.restored};
+}
+
+void Device::keepPipelines(core::SerialQueue& queue) {
+    if (isLost()) {
+        return;
+    }
+
+    library->keep(queue);
+    compiler->keep(queue);
+}
+
 gpu::Device::Pipeline Device::makeComputePipeline(const ComputePipelineDesc& desc) {
     if (isLost()) {
         return {};
@@ -1154,7 +1171,7 @@ gpu::Device::Pipeline Device::makeComputePipeline(const ComputePipelineDesc& des
     const D3D12_COMPUTE_PIPELINE_STATE_DESC state{.pRootSignature = record.layout.signature.Get(), .CS = code, .NodeMask = 0, .CachedPSO = {}, .Flags = D3D12_PIPELINE_STATE_FLAG_NONE};
 
     RetireQueue<Garbage>::Hold room = garbage.hold();
-    HResult::check(device->CreateComputePipelineState(&state, IID_PPV_ARGS(record.state.GetAddressOf())), std::format("create the compute pipeline \"{}\"", desc.label));
+    record.state = library->make(program.key, state, desc.label);
     setName(*record.state.Get(), desc.label);
     const Pipeline made{pipelines.add(std::move(record))};
     room.keep();
@@ -1169,7 +1186,7 @@ void Device::rebuildSwapchainPipelines() {
         }
 
         record.source->setSampleCount(pipelineSampleCount);
-        ComPtr<ID3D12PipelineState> made = record.source->make(*device.Get());
+        ComPtr<ID3D12PipelineState> made = record.source->make(*library);
         retire(std::move(record.state));
         record.state = std::move(made);
     });

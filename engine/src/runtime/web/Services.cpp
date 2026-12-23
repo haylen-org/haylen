@@ -215,7 +215,7 @@ void Services::provide(RuntimePlugin& runtime, const std::shared_ptr<Page>& page
     // clang-format off
     const auto system = std::make_shared<SystemService>("web", &Services::getSystemInfo, [] { return true; }, [] { return true; });
     // clang-format on
-    const auto userData = std::make_shared<UserDataService>(&Services::getUserDataDirectory, &Services::persistUserData, &Services::getUserDataRefusal);
+    const auto userData = std::make_shared<UserDataService>(UserDataService::Functions{.directory = &Services::getUserDataDirectory, .persist = &Services::persistUserData, .refusal = &Services::getUserDataRefusal});
     const auto nativeCalls = std::make_shared<NativeCallsService>(&Bridge::getNativeParts, &Bridge::dispatch, &Bridge::cancel, &Bridge::deliver, &Bridge::reportError);
     const auto screens = std::make_shared<ScreensService>(&Bridge::openScreen, &Bridge::cancelScreen);
     // clang-format off

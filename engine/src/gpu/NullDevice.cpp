@@ -250,6 +250,7 @@ Device::Pipeline NullDevice::makePipeline(const PipelineDesc& desc) {
     PipelineState state{.description = PipelineRules::check(desc, program.slots, features), .firstMask = desc.colors.empty() ? ColorMask::None : desc.colors.front().writeMask, .background = desc.compileQueue != nullptr};
 
     requireRoom(pipelines.size(), kPipelinePoolSize, "The graphics device has no room for another pipeline. At most {} pipelines can exist at once.");
+    ++pipelineCounts.compiled;
     return {pipelines.add(std::move(state))};
 }
 
@@ -262,6 +263,7 @@ Device::Pipeline NullDevice::makeComputePipeline(const ComputePipelineDesc& desc
     PipelineState state{.description = PipelineRules::checkCompute(program.slots), .firstMask = ColorMask::None, .background = false};
 
     requireRoom(pipelines.size(), kPipelinePoolSize, "The graphics device has no room for another pipeline. At most {} pipelines can exist at once.");
+    ++pipelineCounts.compiled;
     return {pipelines.add(std::move(state))};
 }
 
@@ -279,6 +281,14 @@ bool NullDevice::isPipelineCompiling(Pipeline pipeline) const {
     }
 
     return pipelinesHeld && pipelines.get(pipeline.id).background;
+}
+
+Device::PipelineCounts NullDevice::getPipelineCounts() const noexcept {
+    return pipelineCounts;
+}
+
+void NullDevice::keepPipelines(core::SerialQueue&) {
+    ++pipelineWrites;
 }
 
 void NullDevice::destroy(Buffer buffer) noexcept {

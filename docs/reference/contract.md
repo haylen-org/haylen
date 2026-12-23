@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 256 of the contract.
+The engine follows version 257 of the contract.
 
 ## The context ai
 
@@ -9943,6 +9943,7 @@ In Lua: the module `haylen.storage` reaches it.
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `getDirectory(identifier: string)` | `string` | `frame` | `failed` | Answers the folder of the user data of an app. |
+| `getCacheDirectory(identifier: string)` | `string` | `frame` | `failed` | Answers the folder of the files of an app that the engine can make again, such as the pipelines that the GPU driver compiled, which the platform keeps out of its backups and may delete while the app does not run. |
 | `persist()` | Nothing | `any` | `failed` | Commits the user data where the platform saves it only on request, such as the database of a browser, and does nothing where every write is saved. |
 | `getRefusal()` | `string` | `frame` | `failed` | Answers why the apps cannot use their user data now, such as a web page whose user data another tab of the site holds. The storage of an app that starts then refuses every call with it. |
 

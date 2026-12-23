@@ -37,7 +37,7 @@ std::unique_ptr<gpu::Device> Device::create(Api flavour, const std::optional<Sur
         throw std::runtime_error("The OpenGL device draws through an OpenGL context, and the platform gave it no surface with one.");
     }
 
-    auto device = std::make_unique<Device>(flavour, *surface, options.validation);
+    auto device = std::make_unique<Device>(flavour, *surface, options);
     DeviceRequestList requests(options.requests);
     device->checkVersion(flavour, requests);
 
@@ -58,17 +58,21 @@ void Device::checkVersion(Api flavour, DeviceRequestList& requests) const {
     requests.requireVersion(version, named);
 }
 
-std::shared_ptr<Context> Device::makeContext(Api flavour, const Surface& surface) {
+std::shared_ptr<Context> Device::makeContext(Api flavour, const Surface& surface, const DeviceOptions& options) {
     surface.gl->makeCurrent();
     auto made = std::make_shared<Context>();
     made->gl.load(*surface.gl, flavour);
     made->state.reset();
     made->window = surface.gl;
     made->losses = surface.gl->getLossCount();
+
+    // A driver that hands over no programs, such as every browser, compiles them in every run.
+    const PipelineFile::Driver driver{.api = flavour, .adapter = std::format("{} {}", made->gl.getString(Gl::kVendor), made->gl.getString(Gl::kRenderer)), .version = made->gl.getString(Gl::kVersion)};
+    made->code.emplace(made->gl.getFeatures().programBinary ? options.pipelineCache : std::nullopt, driver);
     return made;
 }
 
-Device::Device(Api flavour, const Surface& surface, bool validation) : context(makeContext(flavour, surface)), gl(context->gl), state(context->state), api(flavour), surfaceContext(surface.gl), surfaceSize(surface.size), surfaceSamples(surface.sampleCount), surfaceAttached(true), surfaceVsync(surface.vsync), surfaceTransparent(surface.transparent), adapterName(gl.getString(Gl::kRenderer)), debug(gl, validation), timer(*context), uniformRing(*context, kFramesInFlight, readUniformAlignment(gl)), framebuffers(*context) {
+Device::Device(Api flavour, const Surface& surface, const DeviceOptions& options) : context(makeContext(flavour, surface, options)), gl(context->gl), state(context->state), api(flavour), surfaceContext(surface.gl), surfaceSize(surface.size), surfaceSamples(surface.sampleCount), surfaceAttached(true), surfaceVsync(surface.vsync), surfaceTransparent(surface.transparent), adapterName(gl.getString(Gl::kRenderer)), debug(gl, options.validation), timer(*context), uniformRing(*context, kFramesInFlight, readUniformAlignment(gl)), framebuffers(*context) {
     gl.pixelStorei(Gl::kPackAlignment, 1);
     gl.pixelStorei(Gl::kUnpackAlignment, 1);
 
@@ -981,6 +985,15 @@ bool Device::isPipelineCompiling(Pipeline pipeline) const {
     }
 
     return pipelines.get(pipeline.id).compile == PipelineRules::Compile::Running;
+}
+
+// OpenGL compiles and links whole programs, so those are what it counts and keeps.
+Device::PipelineCounts Device::getPipelineCounts() const noexcept {
+    return context->code->getCounts();
+}
+
+void Device::keepPipelines(core::SerialQueue& queue) {
+    context->code->keep(queue);
 }
 
 Device::Pipeline Device::makeComputePipeline(const ComputePipelineDesc& desc) {

@@ -69,9 +69,9 @@ bool GpuFixture::isEnabled(const char* variable) {
 }
 
 // The tests wait for an API whose device arrives in a later turn of the event loop, such as WebGPU, before they make its device.
-std::unique_ptr<gpu::Device> GpuFixture::makeDevice(gpu::Api api, std::unique_ptr<OffscreenSurface>& surface) {
+std::unique_ptr<gpu::Device> GpuFixture::makeDevice(gpu::Api api, std::unique_ptr<OffscreenSurface>& surface, const gpu::DeviceOptions& options) {
     const auto deadline = std::chrono::steady_clock::now() + kPrepareTimeout;
-    while (!gpu::Devices::prepare(api, getDeviceOptions())) {
+    while (!gpu::Devices::prepare(api, options)) {
         if (std::chrono::steady_clock::now() > deadline) {
             throw std::runtime_error(std::format("The device was not ready within {} seconds.", kPrepareTimeout.count()));
         }
@@ -80,7 +80,7 @@ std::unique_ptr<gpu::Device> GpuFixture::makeDevice(gpu::Api api, std::unique_pt
     }
 
     surface = std::make_unique<OffscreenSurface>(api);
-    return gpu::Devices::create(api, surface->getSurface(), getDeviceOptions());
+    return gpu::Devices::create(api, surface->getSurface(), options);
 }
 
 void GpuFixture::SetUp() {

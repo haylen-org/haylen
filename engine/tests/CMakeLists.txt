@@ -330,6 +330,7 @@ set(HAYLEN_TEST_SOURCES
   debug/ProfilerTests.cpp
   debug/TraceRecorderTests.cpp
   debug/TypeInspectorTests.cpp
+  gpu/CodeStoreTests.cpp
   gpu/DeviceRequestsTests.cpp
   gpu/DevicesTests.cpp
   gpu/FrameArenaTests.cpp
@@ -341,6 +342,8 @@ set(HAYLEN_TEST_SOURCES
   gpu/HandleTableTests.cpp
   gpu/NullDeviceTests.cpp
   gpu/PipelineCompilesTests.cpp
+  gpu/PipelineFileTests.cpp
+  gpu/PipelineKeyTests.cpp
   gpu/PixelConverterTests.cpp
   gpu/RetireQueueTests.cpp
   gpu/SurfaceTurnTests.cpp
@@ -369,6 +372,7 @@ set(HAYLEN_TEST_SOURCES
   graphics/ImageOutlineTests.cpp
   graphics/ImagePaletteTests.cpp
   graphics/MemoryTrimTests.cpp
+  graphics/PipelineWritesTests.cpp
   graphics/ShaderTests.cpp
   graphics/WebpImageTests.cpp
   input/ActionMapTests.cpp
@@ -995,6 +999,13 @@ if(HAYLEN_BUILD_FUZZERS)
   target_link_libraries(haylen-placeholder-fuzzer PRIVATE haylen::engine)
   target_link_options(haylen-placeholder-fuzzer PRIVATE -fsanitize=fuzzer)
   haylen_enable_warnings(haylen-placeholder-fuzzer)
+
+  add_executable(haylen-code-store-fuzzer fuzz/CodeStoreFuzzer.cpp)
+  set_target_properties(haylen-code-store-fuzzer PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
+  target_include_directories(haylen-code-store-fuzzer PRIVATE "${HAYLEN_ENGINE_DIR}/src")
+  target_link_libraries(haylen-code-store-fuzzer PRIVATE haylen::engine haylen::gpu)
+  target_link_options(haylen-code-store-fuzzer PRIVATE -fsanitize=fuzzer)
+  haylen_enable_warnings(haylen-code-store-fuzzer)
 
   add_executable(haylen-shader-package-fuzzer fuzz/ShaderPackageFuzzer.cpp)
   set_target_properties(haylen-shader-package-fuzzer PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")

@@ -20,6 +20,7 @@ set(haylen_gpu_test_sources
   "${haylen_tests_dir}/gpu/NativeScopeTests.cpp"
   "${haylen_tests_dir}/gpu/NativeSurfaceTests.cpp"
   "${haylen_tests_dir}/gpu/PassTests.cpp"
+  "${haylen_tests_dir}/gpu/PipelineCacheTests.cpp"
   "${haylen_tests_dir}/gpu/Renderer2DImageTests.cpp"
   "${haylen_tests_dir}/gpu/Renderer3DImageTests.cpp"
   "${haylen_tests_dir}/gpu/Renderer3DReferenceTests.cpp"

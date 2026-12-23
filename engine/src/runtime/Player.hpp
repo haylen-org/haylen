@@ -22,6 +22,7 @@
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginSet.hpp"
 #include "haylen/gpu/Device.hpp"
+#include "haylen/gpu/PipelineFile.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/DesktopClient.hpp"
@@ -179,6 +180,7 @@ class Player final {
 
   private:
     static void prepare(int argc, char** argv, const Options& options);
+    [[nodiscard]] static std::optional<gpu::PipelineFile::Location> findPipelineCache(const core::AppConfig& config);
 
     // Keeps the window alive with an empty screen after the page stops the app.
     class StoppedApplication final : public core::Application {

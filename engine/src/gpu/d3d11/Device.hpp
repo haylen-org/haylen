@@ -91,6 +91,9 @@ class Device final : public gpu::Device {
         return false;
     }
 
+    [[nodiscard]] PipelineCounts getPipelineCounts() const noexcept override;
+    void keepPipelines(core::SerialQueue& queue) override;
+
     void destroy(Buffer buffer) noexcept override;
     void destroy(Image image) noexcept override;
     void destroy(Sampler sampler) noexcept override;

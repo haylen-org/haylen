@@ -12,22 +12,14 @@
 
 namespace haylen::gpu::opengl {
 
-// The attributes take the locations of the package by their names before the program links, since GLSL ES 3.0 places only vertex inputs that name a location. Nothing asks the driver for the result here, since the question waits for its compiler.
-ShaderProgram::ShaderProgram(Context& owner, const Device::ProgramDesc& desc, bool flips) : context(owner), gl(owner.gl), state(owner.state), label(desc.label), storageBuffers(desc.storageBuffers.begin(), desc.storageBuffers.end()), storageImages(desc.storageImages.begin(), desc.storageImages.end()), flipsRows(flips && !desc.isCompute()) {
-    const bool facing = flipsRows && readsFrontFacing(desc.fragment.source);
-    const std::string flipping = flipsRows ? makeFlippingVertex(desc.vertex.source, label, facing) : std::string();
-    const std::string facingFragment = facing ? makeFacingFragment(desc.fragment.source, label) : std::string();
+ShaderProgram::ShaderProgram(Context& owner, const Device::ProgramDesc& desc, bool flips) : context(owner), gl(owner.gl), state(owner.state), label(desc.label), storageBuffers(desc.storageBuffers.begin(), desc.storageBuffers.end()), storageImages(desc.storageImages.begin(), desc.storageImages.end()), flipsRows(flips && !desc.isCompute()), key(makeKey(desc, flipsRows)) {
     describeBlocks(desc);
     describeUnits(desc);
-    stages.reserve(2);
-
-    if (desc.isCompute()) {
-        compile(Gl::kComputeShader, desc.compute.source);
-    } else {
-        compile(Gl::kVertexShader, flipsRows ? std::string_view(flipping) : desc.vertex.source);
-        compile(Gl::kFragmentShader, facing ? std::string_view(facingFragment) : desc.fragment.source);
+    if (restore()) {
+        return;
     }
 
+    compileStages(desc);
     link(desc);
 }
 
@@ -61,6 +53,90 @@ void ShaderProgram::describeUnits(const Device::ProgramDesc& desc) {
     }
 }
 
+// The turn of the rows changes the code that the driver compiles, so it is part of the key.
+PipelineKey ShaderProgram::makeKey(const Device::ProgramDesc& desc, bool flips) noexcept {
+    PipelineKey made = PipelineKey::ofProgram(desc);
+    made.mix(static_cast<std::uint64_t>(flips));
+    return made;
+}
+
+// A driver may refuse code that it wrote, such as after an update that kept its version, and the program then compiles from its stages as in the first run.
+bool ShaderProgram::restore() {
+    if (!context.code || !context.code->isEnabled()) {
+        return false;
+    }
+
+    CodeCache::Shared& shared = *context.code->getShared();
+    const std::optional<CodeStore::Code> code = shared.store.find(key);
+    if (!code) {
+        return false;
+    }
+
+    name = gl.createProgram();
+    gl.programBinary(name, code->format, code->bytes.data(), static_cast<Gl::Sizei>(code->bytes.size()));
+    Gl::Int linked = 0;
+    gl.getProgramiv(name, Gl::kLinkStatus, &linked);
+    if (linked == 0) {
+        shared.store.remove(key);
+        gl.deleteProgram(name);
+        name = 0;
+        return false;
+    }
+
+    restored = true;
+    shared.tally.record(true);
+    return true;
+}
+
+// Keeps the code of a program that the driver linked for the next run of the app.
+void ShaderProgram::keep() {
+    if (!context.code) {
+        return;
+    }
+
+    CodeCache::Shared& shared = *context.code->getShared();
+    shared.tally.record(false);
+    if (!context.code->isEnabled()) {
+        return;
+    }
+
+    Gl::Int size = 0;
+    gl.getProgramiv(name, Gl::kProgramBinaryLength, &size);
+    if (size <= 0) {
+        return;
+    }
+
+    CodeStore::Code code{.bytes = std::vector<std::byte>(static_cast<std::size_t>(size))};
+    Gl::Sizei written = 0;
+    gl.getProgramBinary(name, size, &written, &code.format, code.bytes.data());
+    code.bytes.resize(static_cast<std::size_t>(std::clamp(written, 0, size)));
+    if (!code.bytes.empty()) {
+        shared.store.add(key, std::move(code));
+    }
+}
+
+void ShaderProgram::compileStages(const Device::ProgramDesc& desc) {
+    stages.reserve(2);
+    if (desc.isCompute()) {
+        compile(Gl::kComputeShader, desc.compute.source);
+        return;
+    }
+
+    if (!flipsRows) {
+        compile(Gl::kVertexShader, desc.vertex.source);
+        compile(Gl::kFragmentShader, desc.fragment.source);
+        return;
+    }
+
+    const bool facing = readsFrontFacing(desc.fragment.source);
+    compile(Gl::kVertexShader, makeFlippingVertex(desc.vertex.source, label, facing));
+    if (facing) {
+        compile(Gl::kFragmentShader, makeFacingFragment(desc.fragment.source, label));
+    } else {
+        compile(Gl::kFragmentShader, desc.fragment.source);
+    }
+}
+
 void ShaderProgram::compile(Gl::Enum kind, std::string_view source) {
     const Gl::Uint shader = gl.createShader(kind);
     stages.push_back({.shader = shader, .kind = kind});
@@ -70,6 +146,7 @@ void ShaderProgram::compile(Gl::Enum kind, std::string_view source) {
     gl.compileShader(shader);
 }
 
+// The attributes take the locations of the package by their names before the program links, since GLSL ES 3.0 places only vertex inputs that name a location. Nothing asks the driver for the result here, since the question waits for its compiler.
 void ShaderProgram::link(const Device::ProgramDesc& desc) {
     name = gl.createProgram();
     for (const Stage& stage : stages) {
@@ -80,11 +157,15 @@ void ShaderProgram::link(const Device::ProgramDesc& desc) {
         gl.bindAttribLocation(name, static_cast<Gl::Uint>(attribute.location), std::string(attribute.name).c_str());
     }
 
+    if (context.code && context.code->isEnabled()) {
+        gl.programParameteri(name, Gl::kProgramBinaryRetrievableHint, 1);
+    }
+
     gl.linkProgram(name);
 }
 
 bool ShaderProgram::isCompiled() const {
-    if (progress != Progress::Compiling || !gl.getFeatures().completionStatus) {
+    if (progress != Progress::Compiling || restored || !gl.getFeatures().completionStatus) {
         return true;
     }
 
@@ -103,7 +184,11 @@ void ShaderProgram::finish() {
     }
 
     try {
-        checkLink();
+        if (!restored) {
+            checkLink();
+            keep();
+        }
+
         readBlocks();
         readUnits();
         readFlip();

@@ -3,10 +3,12 @@
 #include <array>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <vector>
 
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/gpu/DeviceRequest.hpp"
+#include "haylen/gpu/PipelineFile.hpp"
 
 namespace haylen::gpu {
 
@@ -32,6 +34,9 @@ struct DeviceOptions {
 
     // Whether the device draws the sessions of the XR device of the system. The WebGPU device asks it of the adapter of the browser, so a session of WebXR draws through the binding of WebXR and WebGPU, and on Windows, Linux and Android the OpenXR runtime of the system hands the device its request when the app turns on `xr.openXr`. The devices of Apple platforms draw every session that the runtime of their platform opens.
     bool xrCompatible = false;
+
+    // Where the device keeps the pipelines that its driver compiled for the next run of the app, or nothing for a device that starts without them and keeps none, as on a page, whose browser keeps them itself.
+    std::optional<PipelineFile::Location> pipelineCache{};
 
     // What the owners that draw with the device ask of it before it exists, such as the XR runtime of the system and the plugins of `gpu::DeviceRequests`, in the order the platform gathered them.
     std::vector<std::shared_ptr<const DeviceRequest>> requests{};

@@ -108,6 +108,14 @@ bool OffscreenSwapchain::isPipelineCompiling(Pipeline pipeline) const {
     return device->isPipelineCompiling(pipeline);
 }
 
+gpu::Device::PipelineCounts OffscreenSwapchain::getPipelineCounts() const noexcept {
+    return device->getPipelineCounts();
+}
+
+void OffscreenSwapchain::keepPipelines(core::SerialQueue& queue) {
+    device->keepPipelines(queue);
+}
+
 void OffscreenSwapchain::destroy(Buffer buffer) noexcept {
     device->destroy(buffer);
 }

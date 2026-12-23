@@ -492,6 +492,9 @@ void FrameComposer::reportStats(debug::Counters& counters) const {
     counters.add("passes", "Passes", current.stats.passes);
     counters.add("drawCalls", "Draw calls", current.stats.drawCalls);
     counters.add("uploadedBytes", "Uploaded bytes", current.stats.uploadedBytes);
+    const gpu::Device::PipelineCounts pipelines = current.device.getGpu().getPipelineCounts();
+    counters.add("pipelinesCompiled", "Pipelines compiled", pipelines.compiled);
+    counters.add("pipelinesRestored", "Pipelines restored", pipelines.restored);
     for (const FrameSource* source : current.sources) {
         if (source != nullptr) {
             source->reportStats(counters);

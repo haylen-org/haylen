@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `2a311a8e956bef68251fae827637b4bfab50d625ee4c072cd7daa4031d61dd5e`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `534a7810ac6a413d02d54dffbb1bc40160f1ec636e3fd849c3ad17ff93b22521`.
 #pragma once
 
 #include <functional>
@@ -14,6 +14,7 @@ class FakePlatformUserData final : public haylen::platform::UserDataProvider {
   public:
     struct Answers {
         std::function<std::string_view(std::string_view identifier)> getDirectory;
+        std::function<std::string_view(std::string_view identifier)> getCacheDirectory;
         std::function<void()> persist;
         std::function<std::string_view()> getRefusal;
     };
@@ -25,6 +26,14 @@ class FakePlatformUserData final : public haylen::platform::UserDataProvider {
         calls.emplace_back("getDirectory");
         if (answers.getDirectory) {
             return answers.getDirectory(identifier);
+        }
+        return {};
+    }
+
+    [[nodiscard]] std::string_view getCacheDirectory(std::string_view identifier) override {
+        calls.emplace_back("getCacheDirectory");
+        if (answers.getCacheDirectory) {
+            return answers.getCacheDirectory(identifier);
         }
         return {};
     }

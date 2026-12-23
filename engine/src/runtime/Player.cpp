@@ -18,6 +18,7 @@
 #include "core/FailedApplication.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/content/Bootstrap.hpp"
+#include "haylen/contract/c/HaylenContractVersion.h"
 #include "haylen/core/AppError.hpp"
 #include "haylen/core/Applications.hpp"
 #include "haylen/core/EmbeddingClient.hpp"
@@ -37,6 +38,7 @@
 #include "haylen/platform/LinksClient.hpp"
 #include "haylen/platform/NativeCallsClient.hpp"
 #include "haylen/platform/SystemDisplaysClient.hpp"
+#include "haylen/platform/UserDataClient.hpp"
 #include "haylen/platform/native/NativeLibraries.hpp"
 #include "io/OverlayPackage.hpp"
 #include "platform/ContractDisplays.hpp"
@@ -194,6 +196,21 @@ void Player::stop() {
     runtime.replace(runtime.makeStopped(std::make_shared<io::MemoryPackage>("stopped")));
 }
 
+// The pipelines belong to the app that the process installed, in the folder of its caches, and an app that was updated starts new files, since its build and the version of the plugin contract, which grows with the engine, name them. An app without an identifier keeps no files.
+std::optional<gpu::PipelineFile::Location> Player::findPipelineCache(const core::AppConfig& config) {
+    if (config.identifier.empty()) {
+        return std::nullopt;
+    }
+
+    const std::string_view directory = RuntimeServices::require<UserDataClient>(getKernel()).getCacheDirectory(config.identifier);
+    if (directory.empty()) {
+        return std::nullopt;
+    }
+
+    const std::filesystem::path folder(std::u8string(directory.begin(), directory.end()));
+    return gpu::PipelineFile::Location{.folder = folder / "pipelines", .build = std::format("{} {} {}", config.version, config.build, static_cast<int>(HAYLEN_CONTRACT_VERSION))};
+}
+
 // Debug builds turn on the validation of the graphics API, and an app that keeps the XR plugin asks for a device that draws the XR device of the system.
 bool Player::openGpuDevice() {
     Player& runtime = getCurrent();
@@ -209,7 +226,7 @@ bool Player::openGpuDevice() {
     const core::AppConfig::Window& opening = getOpeningConfig().window;
     const std::vector<std::string>& removed = getOpeningConfig().engine.remove;
     const bool xr = std::ranges::find(removed, std::string_view("haylen.xr")) == removed.end();
-    const gpu::DeviceOptions options{.validation = validation, .adapter = opening.adapter, .extendedRange = opening.dynamicRange == Window::DynamicRange::Extended, .displayP3 = opening.colorSpace == Window::ColorSpace::DisplayP3, .xrCompatible = xr};
+    const gpu::DeviceOptions options{.validation = validation, .adapter = opening.adapter, .extendedRange = opening.dynamicRange == Window::DynamicRange::Extended, .displayP3 = opening.colorSpace == Window::ColorSpace::DisplayP3, .xrCompatible = xr, .pipelineCache = findPipelineCache(getOpeningConfig())};
     runtime.openedDevice = runtime.graphics->open(runtime.window, options);
     return runtime.openedDevice != nullptr;
 }

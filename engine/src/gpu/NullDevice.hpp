@@ -173,6 +173,8 @@ class NullDevice final : public Device {
     [[nodiscard]] Image importFrame(ExternalFrame&& desc) override;
     void prepareProgram(const ProgramDesc& desc, core::SerialQueue& preparations) override;
     [[nodiscard]] bool isPipelineCompiling(Pipeline pipeline) const override;
+    [[nodiscard]] PipelineCounts getPipelineCounts() const noexcept override;
+    void keepPipelines(core::SerialQueue& queue) override;
 
     void destroy(Buffer buffer) noexcept override;
     void destroy(Image image) noexcept override;
@@ -379,6 +381,11 @@ class NullDevice final : public Device {
         pipelinesHeld = value;
     }
 
+    // How often the engine asked the device to keep its pipelines for the next run.
+    [[nodiscard]] int getPipelineWrites() const noexcept {
+        return pipelineWrites;
+    }
+
   private:
     // The capture tool that a test names, which counts the frames between a start and a finish and returns the path with the extension `.capture` without writing it.
     class Recorder final : public FrameCapture::Tool {
@@ -480,6 +487,8 @@ class NullDevice final : public Device {
     bool lost = false;
     bool framesHeld = false;
     bool pipelinesHeld = false;
+    PipelineCounts pipelineCounts;
+    int pipelineWrites = 0;
     std::optional<double> inputAge;
 
     // Whether a frame presented since the last wait for the display, and the waits so far.

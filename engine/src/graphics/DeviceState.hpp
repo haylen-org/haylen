@@ -30,7 +30,7 @@ struct ShaderResource;
 
 // The private state of a graphics device: the GPU device, the queues of the preparations of its programs and of the compilations of its pipelines, the graveyard of its objects, its samplers, the uploads of dynamic textures, the conversions of the frames of streams, the reads with the textures they draw first, the capture, the textures that renderers keep for the frame, the white textures and the memory it holds for later, with the steps that make the images of textures and render targets.
 struct DeviceState {
-    DeviceState(std::unique_ptr<gpu::Device> device, core::JobSystem& jobs) : gpu(std::move(device)), preparations(jobs, core::JobSystem::Pool::Task), pipelineCompiles(jobs, core::JobSystem::Pool::Task), samplers(*gpu) {}
+    DeviceState(std::unique_ptr<gpu::Device> device, core::JobSystem& jobs) : gpu(std::move(device)), preparations(jobs, core::JobSystem::Pool::Task), pipelineCompiles(jobs, core::JobSystem::Pool::Task), pipelineWrites(jobs, core::JobSystem::Pool::Io), samplers(*gpu) {}
 
     std::unique_ptr<gpu::Device> gpu;
 
@@ -39,6 +39,9 @@ struct DeviceState {
 
     // The pipelines that compile in the background take a queue of their own, since the frame thread waits for decodes on the queue of preparations and would otherwise wait behind slow pipelines.
     core::SerialQueue pipelineCompiles;
+
+    // The writes of the compiled pipelines into their file, which wait for the disk.
+    core::SerialQueue pipelineWrites;
 
     // A program whose code decodes on the queue of preparations, for the version of the contents of its shader that asked for it, which the frame thread hands to the GPU device to prepare once it decoded.
     struct Preparation {
@@ -73,6 +76,12 @@ struct DeviceState {
     // The memory that the GPU device held for later at the last frame, and the seconds of frames since it last grew, while a trim waits for it to stop growing.
     std::size_t spare = 0;
     std::optional<double> sinceSpareGrew;
+
+    // How many pipelines the GPU device had compiled at the last frame and at the last write of them, and the seconds of frames since the last one compiled and since the first one that no write holds.
+    std::uint64_t pipelinesCompiled = 0;
+    std::uint64_t pipelinesWritten = 0;
+    double sinceLastPipeline = 0.0;
+    double sinceUnwrittenPipeline = 0.0;
 
     // Creates the image of a texture, with its mipmaps when asked for, and counts the bytes and the mip levels they hold.
     [[nodiscard]] gpu::Device::Image createTextureImage(const Image& image, bool mipmaps, std::size_t& bytes, int& mipLevels);

@@ -4,6 +4,8 @@
 #include <array>
 #include <bit>
 #include <cstddef>
+#include <cstdint>
+#include <exception>
 #include <format>
 #include <memory>
 #include <stdexcept>
@@ -1091,6 +1093,40 @@ void Device::followSpareMemory(double seconds) {
     state->spare = spare;
     if (state->sinceSpareGrew && *state->sinceSpareGrew >= kTrimDelay) {
         trim();
+    }
+}
+
+void Device::followPipelines(double seconds) {
+    const std::uint64_t compiled = state->gpu->getPipelineCounts().compiled;
+    if (compiled == state->pipelinesWritten) {
+        return;
+    }
+
+    state->sinceUnwrittenPipeline += seconds;
+    state->sinceLastPipeline = compiled == state->pipelinesCompiled ? state->sinceLastPipeline + seconds : 0.0;
+    state->pipelinesCompiled = compiled;
+    if (state->sinceLastPipeline >= kPipelineWriteDelay || state->sinceUnwrittenPipeline >= kPipelineWriteLimit) {
+        keepPipelines();
+    }
+}
+
+void Device::keepPipelines() {
+    const std::uint64_t compiled = state->gpu->getPipelineCounts().compiled;
+    if (compiled == state->pipelinesWritten) {
+        return;
+    }
+
+    state->pipelinesCompiled = compiled;
+    state->pipelinesWritten = compiled;
+    state->sinceLastPipeline = 0.0;
+    state->sinceUnwrittenPipeline = 0.0;
+    state->gpu->keepPipelines(state->pipelineWrites);
+}
+
+void Device::finishPipelines() {
+    keepPipelines();
+    if (const std::exception_ptr failure = state->pipelineWrites.drain()) {
+        std::rethrow_exception(failure);
     }
 }
 

@@ -8,6 +8,7 @@
 #include <string_view>
 #include <vector>
 
+#include "gpu/PipelineKey.hpp"
 #include "gpu/opengl/Context.hpp"
 #include "haylen/gpu/Device.hpp"
 
@@ -31,7 +32,7 @@ class ShaderProgram final {
         Gl::Enum target = Gl::kTexture2d;
     };
 
-    // Hands the stages to the driver, which compiles and links them while the frame goes on where it can, and `finish` takes the result. A program that `flipsRows` makes turns clip space upside down in its vertex stage while `setFlipped` says so, which a context without clip control draws render targets with, and its fragment stage sees the faces of the pipeline as they were before the turn.
+    // Takes the code that an earlier run of the app kept, or hands the stages to the driver, which compiles and links them while the frame goes on where it can, and `finish` takes the result. A program that `flipsRows` makes turns clip space upside down in its vertex stage while `setFlipped` says so, which a context without clip control draws render targets with, and its fragment stage sees the faces of the pipeline as they were before the turn.
     ShaderProgram(Context& owner, const Device::ProgramDesc& desc, bool flipsRows);
     ShaderProgram(const ShaderProgram&) = delete;
     ShaderProgram& operator=(const ShaderProgram&) = delete;
@@ -102,6 +103,10 @@ class ShaderProgram final {
 
     void describeBlocks(const Device::ProgramDesc& desc);
     void describeUnits(const Device::ProgramDesc& desc);
+    [[nodiscard]] static PipelineKey makeKey(const Device::ProgramDesc& desc, bool flipsRows) noexcept;
+    [[nodiscard]] bool restore();
+    void keep();
+    void compileStages(const Device::ProgramDesc& desc);
     void compile(Gl::Enum kind, std::string_view source);
     void link(const Device::ProgramDesc& desc);
     void checkStages() const;
@@ -111,12 +116,14 @@ class ShaderProgram final {
     void readFlip();
     void releaseStages() noexcept;
 
-    const Context& context;
+    Context& context;
     Gl& gl;
     StateCache& state;
     Gl::Uint name = 0;
     std::string label;
     Progress progress = Progress::Compiling;
+    // Whether the program came from the code of an earlier run, which the driver already took.
+    bool restored = false;
     std::string failure;
     std::vector<Stage> stages;
     std::vector<NamedBlock> namedBlocks;
@@ -126,6 +133,7 @@ class ShaderProgram final {
     std::vector<Device::StorageImageBinding> storageImages;
     std::vector<Unit> units;
     bool flipsRows = false;
+    PipelineKey key{};
     bool flipped = false;
     Gl::Int flipLocation = -1;
 };

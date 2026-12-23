@@ -59,9 +59,17 @@ void GraphicsPlugin::start(core::Engine& engine) {
     addShaders(assets, device);
     addVectorImages(assets);
     addVideos(assets);
+
+    // The system may end an app in the background without a word, so the pipelines that wait for a write go to the disk as it leaves the screen.
+    // clang-format off
+    engine.getEvents().on<core::Engine::AppBackground>([&device](const core::Engine::AppBackground&, core::EventBus::Event&) {
+        device.keepPipelines();
+    }, {.priority = core::EventBus::kAfterApp, .owner = getLifetime()});
+    // clang-format on
 }
 
-void GraphicsPlugin::stop(core::Engine&) {
+void GraphicsPlugin::stop(core::Engine& engine) {
+    engine.getGraphics().finishPipelines();
     externalTextures.clear();
     outputTaps.stop();
     frameSources.stop();
