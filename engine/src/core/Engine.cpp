@@ -216,8 +216,8 @@ Engine::EntryScope::~EntryScope() {
     }
 }
 
-void Engine::setEntryObserver(EntryObserver* value) noexcept {
-    state->entryObserver = value;
+void Engine::setEntryObserver(std::shared_ptr<EntryObserver> value) noexcept {
+    state->entryObserver = std::move(value);
 }
 
 // The end of the engine counts as the stop of the app, so the code of the app that runs while the plugins let go of it, such as its finalizers, is timed like the rest of the stop.

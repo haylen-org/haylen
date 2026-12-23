@@ -1,6 +1,7 @@
 #include "development/ExecutionBudgetPlugin.hpp"
 
 #include <limits>
+#include <memory>
 
 #include "development/ExecutionBudget.hpp"
 #include "haylen/core/Engine.hpp"
@@ -17,7 +18,7 @@ void ExecutionBudgetPlugin::define(haylen::core::PluginDefinition& definition) {
 
 // The app stops its scenes and autoloads before the plugins stop, so the budget gives the code that stops the app its whole time and room in memory once the stop begins, before every listener of the app hears it.
 void ExecutionBudgetPlugin::start(haylen::core::Engine& engine) {
-    ExecutionBudget* budget = engine.getService<lua::ScriptPlugin>().getBudget();
+    const std::shared_ptr<ExecutionBudget> budget = engine.getService<lua::ScriptPlugin>().getBudget();
     if (budget == nullptr) {
         return;
     }

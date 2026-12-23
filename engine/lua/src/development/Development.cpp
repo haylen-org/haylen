@@ -8,7 +8,7 @@
 namespace haylen::lua::development {
 
 // The debugger talks to its client through the connection of the session, and while it halts the app it pumps the connection itself, since no frame pumps it then.
-Development::Development(haylen::platform::DevelopmentSession& owner) : executionBudget(std::make_unique<lua::development::ExecutionBudget>()) {
+Development::Development(haylen::platform::DevelopmentSession& owner) : executionBudget(std::make_shared<lua::development::ExecutionBudget>()) {
     // clang-format off
     debugger = std::make_unique<lua::development::Debugger>(owner, [&owner](const haylen::core::Json& message) {
         owner.sendDebug(message);

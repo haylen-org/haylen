@@ -31,12 +31,12 @@ class Development final : public haylen::platform::DevelopmentSession::Extension
     }
 
     // The time that the code of the app may run in each call of the host into the engine and the memory of its Lua state.
-    [[nodiscard]] lua::development::ExecutionBudget& getExecutionBudget() const noexcept {
-        return *executionBudget;
+    [[nodiscard]] const std::shared_ptr<lua::development::ExecutionBudget>& getExecutionBudget() const noexcept {
+        return executionBudget;
     }
 
   private:
-    std::unique_ptr<lua::development::ExecutionBudget> executionBudget;
+    std::shared_ptr<lua::development::ExecutionBudget> executionBudget;
     std::unique_ptr<lua::development::Debugger> debugger;
 };
 

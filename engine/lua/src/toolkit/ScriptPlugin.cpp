@@ -79,17 +79,17 @@ ScriptPlugin::~ScriptPlugin() {
     addedModules->detach();
     runtime.reset();
 
-    if (development::ExecutionBudget* budget = getBudget()) {
+    if (const std::shared_ptr<development::ExecutionBudget> budget = getBudget()) {
         budget->detach();
     }
 }
 
-development::ExecutionBudget* ScriptPlugin::getBudget() const noexcept {
+std::shared_ptr<development::ExecutionBudget> ScriptPlugin::getBudget() const noexcept {
     if (session != nullptr) {
-        return &development::Development::of(*session).getExecutionBudget();
+        return development::Development::of(*session).getExecutionBudget();
     }
 
-    return embeddedBudget.get();
+    return embeddedBudget;
 }
 
 // The plugin reads the settings of the `lua` section of `haylen.json` as it starts, which the application validated before the engine started.
@@ -123,9 +123,9 @@ void ScriptPlugin::start(haylen::core::Engine& engine) {
 
     // An embedded app runs with a budget whether or not it runs in development, so a loop that never ends or a leak stops that app alone.
     if (session != nullptr) {
-        attachBudget(engine, L, development::Development::of(*session).getExecutionBudget());
+        attachBudget(engine, L, *development::Development::of(*session).getExecutionBudget());
     } else if (const std::optional<haylen::core::Engine::Budget>& budget = engine.getBudget()) {
-        embeddedBudget = std::make_unique<development::ExecutionBudget>();
+        embeddedBudget = std::make_shared<development::ExecutionBudget>();
         attachBudget(engine, L, *embeddedBudget);
     }
 

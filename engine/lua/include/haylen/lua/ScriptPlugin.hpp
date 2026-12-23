@@ -97,7 +97,7 @@ class ScriptPlugin final : public haylen::core::Plugin {
     [[nodiscard]] HaylenOwner getScripts() const noexcept;
 
     // The execution budget of the Lua state of the app: the budget of the development session, the budget of an app that another app embeds, or none for an app that runs on its own outside development.
-    [[nodiscard]] development::ExecutionBudget* getBudget() const noexcept;
+    [[nodiscard]] std::shared_ptr<development::ExecutionBudget> getBudget() const noexcept;
 
   private:
     // Whether jobs wait for the next frame to go on.
@@ -120,7 +120,7 @@ class ScriptPlugin final : public haylen::core::Plugin {
     std::unique_ptr<const Config> config;
 
     // The budget of an embedded app outlives its Lua state, since it is the allocator of the state until the state closed.
-    std::unique_ptr<development::ExecutionBudget> embeddedBudget;
+    std::shared_ptr<development::ExecutionBudget> embeddedBudget;
 
     // The warnings outlive the Lua state that writes them, and the modules let go of what they hold before the state closes.
     std::unique_ptr<Warnings> warnings;
