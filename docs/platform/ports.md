@@ -46,7 +46,7 @@ The folder holds a `port.cmake`, which describes the port with one call of `hayl
 
 ```cmake
 haylen_port(
-  CONTRACT 64
+  CONTRACT 65
   PLATFORM console
   SYSTEM_API posix
   THREADS ON
