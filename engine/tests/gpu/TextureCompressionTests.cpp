@@ -95,15 +95,15 @@ class GpuTextureCompressionTest : public test::GraphicsFixture {
     }
 
     [[nodiscard]] Texture compress(const Texture& source, const TextureCompression& options) {
-        std::optional<Texture> made;
+        std::optional<Texture> encoded;
         // clang-format off
-        getGraphics().compressTexture(source, options, [&made](std::optional<Texture> texture, const std::string& error) {
+        getGraphics().compressTexture(source, options, [&encoded](std::optional<Texture> texture, const std::string& error) {
             EXPECT_TRUE(texture.has_value()) << error;
-            made = texture.value_or(Texture());
+            encoded = texture.value_or(Texture());
         });
         // clang-format on
-        finish(made);
-        return made.value_or(Texture());
+        finish(encoded);
+        return encoded.value_or(Texture());
     }
 };
 
@@ -118,10 +118,10 @@ TEST_P(GpuTextureCompressionTest, StaysCloseToThePictureInEveryFormat) {
             continue;
         }
 
-        const Texture made = compress(source, options);
-        ASSERT_TRUE(made.isValid());
-        EXPECT_EQ(made.getFormat(), bound.format);
-        const std::vector<float> read = readLight(made);
+        const Texture encoded = compress(source, options);
+        ASSERT_TRUE(encoded.isValid());
+        EXPECT_EQ(encoded.getFormat(), bound.format);
+        const std::vector<float> read = readLight(encoded);
         ASSERT_EQ(read.size(), picture.size());
         double sum = 0.0;
         for (std::size_t texel = 0; texel < read.size(); texel += 4) {
@@ -220,11 +220,11 @@ TEST_P(GpuTextureCompressionTest, PlacesTheBlocksOfEveryLevelAndLayer) {
         GTEST_SKIP() << "This device compresses no texture on its GPU.";
     }
 
-    const Texture made = compress(source, {});
-    ASSERT_EQ(made.getMipLevels(), kLevels);
+    const Texture encoded = compress(source, {});
+    ASSERT_EQ(encoded.getMipLevels(), kLevels);
     for (int level = 0; level < kLevels; ++level) {
         for (int face = 0; face < kFaces; ++face) {
-            const Image image = readPixels(made, {.mipLevel = level, .layer = face});
+            const Image image = readPixels(encoded, {.mipLevel = level, .layer = face});
             const auto red = static_cast<std::uint8_t>(face * 40 + 20);
             const auto green = static_cast<std::uint8_t>(level * 60 + 30);
             EXPECT_TRUE(isNear(image.getPixel(image.getWidth() - 1, 0), math::Color::fromRgba8(red, green, 90, 255), 3)) << "Level " << level << ", face " << face;
@@ -237,7 +237,7 @@ TEST_P(GpuTextureCompressionTest, CompressesALargeTextureOverSeveralFramesIntoIt
     static constexpr int kLargeWidth = 512;
     static constexpr int kLargeHeight = 1280;
     std::vector<std::uint8_t> bytes(static_cast<std::size_t>(kLargeWidth * kLargeHeight) * 4U, 255);
-    Texture made;
+    Texture encoded;
     for (const int start : {0, 130}) {
         for (std::size_t texel = 0; texel < bytes.size() / 4U; ++texel) {
             const int row = static_cast<int>(texel) / kLargeWidth / 4;
@@ -250,11 +250,11 @@ TEST_P(GpuTextureCompressionTest, CompressesALargeTextureOverSeveralFramesIntoIt
             GTEST_SKIP() << "This device compresses no texture on its GPU.";
         }
 
-        const Texture before = made;
-        made = compress(source, {.target = made});
-        ASSERT_TRUE(made.isValid());
-        EXPECT_TRUE(!before.isValid() || made == before);
-        const Image image = readPixels(made);
+        const Texture before = encoded;
+        encoded = compress(source, {.target = encoded});
+        ASSERT_TRUE(encoded.isValid());
+        EXPECT_TRUE(!before.isValid() || encoded == before);
+        const Image image = readPixels(encoded);
         for (int row = 0; row < kLargeHeight / 4; ++row) {
             const auto red = static_cast<std::uint8_t>((start + row) % 256);
             const auto green = static_cast<std::uint8_t>(row * 7 % 256);
