@@ -5256,6 +5256,7 @@ These messages come from the functions and methods of the module, besides the er
 | `The texture "<name>" of the shader "<shader>" is filtered, and this device samples the format "<format>" only without filtering. ...` | `material:set` gives a filtered texture one in a format that the device [does not filter](graphics.md#textures-that-the-device-does-not-filter). |
 | `The texture "<name>" of the shader "<shader>" is read without filtering, so it takes a texture with the filter "nearest", also for "minFilter" and "mipFilter".` | `material:set` gives a texture of the sample type `unfilterable_float` one with a `'linear'` filter. |
 | `A draw cannot sample the render target that its canvas draws into.` | A draw used the texture of its own target. |
+| `The post-processing of a canvas cannot sample the render target that the canvas draws into. ...` | The `colorLut` or a texture of a material of the `postProcess` of a canvas is the texture of its own target, or of the target of the capture that is open. |
 | `The "popClip" call has no matching "pushClip".` | The function `graphics2d.popClip` had no clip to remove. |
 | `The "popFade" call has no matching "pushFade".` | The function `graphics2d.popFade` had no fade to remove. |
 | `A fade needs a length of zero or more and strengths from 0 to 1.` | The `length` of a fade is negative, or one of its strengths is outside `0` to `1`. |

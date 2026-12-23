@@ -330,8 +330,44 @@ void RendererState::retain(const std::shared_ptr<StaticBatchResource>& batch) {
     }
 }
 
+const graphics::RenderTarget* RendererState::findTarget(const Canvas& canvas) const {
+    if (canvas.group) {
+        return nullptr;
+    }
+
+    if (canvas.kind == Canvas::Kind::Target) {
+        return &canvas.target;
+    }
+
+    const std::size_t capture = composer.getCurrentDestination();
+    return capture != 0 ? &composer.getCaptureTarget(capture) : nullptr;
+}
+
+void RendererState::requireReadablePostProcess(const Canvas& canvas, const graphics::RenderTarget& target) {
+    if (!canvas.options.postProcess) {
+        return;
+    }
+
+    const graphics::TextureResource* image = target.getTexture().getResource().get();
+    const PostProcess& post = *canvas.options.postProcess;
+    bool samples = post.colorLut.getResource().get() == image;
+    for (const Material& material : post.materials) {
+        const MaterialResource& resource = *material.getResource();
+        samples = samples || std::ranges::any_of(resource.shader.getTextures(), [&resource, image](const graphics::Shader::TextureSlot& slot) { return resource.getTextureAt(slot.slot).getResource().get() == image; });
+    }
+
+    if (samples) {
+        throw std::invalid_argument("The post-processing of a canvas cannot sample the render target that the canvas draws into. Keep two render targets, and in every frame draw into one of them while the post-processing samples the other.");
+    }
+}
+
 void RendererState::openCanvas(Canvas next) {
     closeCanvas();
+    const graphics::RenderTarget* target = findTarget(next);
+    if (target != nullptr) {
+        requireReadablePostProcess(next, *target);
+    }
+
     next.itemBegin = items.size();
     next.itemEnd = items.size();
     next.lightBegin = lights.size();
@@ -349,13 +385,9 @@ void RendererState::openCanvas(Canvas next) {
         FrameStorage::append(entryCanvases, canvases.size());
     }
 
-    if (!next.isComposited() && next.kind == Canvas::Kind::Target) {
-        next.destination = next.target.getTexture().getResource().get();
-        next.losesSamples = next.target.losesSamples();
-    } else if (!next.isComposited() && next.capture != 0) {
-        const graphics::RenderTarget& captured = composer.getCaptureTarget(next.capture);
-        next.destination = captured.getTexture().getResource().get();
-        next.losesSamples = captured.losesSamples();
+    if (target != nullptr && !next.isComposited()) {
+        next.destination = target->getTexture().getResource().get();
+        next.losesSamples = target->losesSamples();
     }
 
     FrameStorage::append(canvases, std::move(next));

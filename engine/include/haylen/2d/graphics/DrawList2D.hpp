@@ -92,7 +92,7 @@ class DrawList2D final {
         float borderScale = 1.0F;
     };
 
-    // A part of a texture, the source in its pixels, stretched over the area and multiplied by the tint, whose edges stay where the pixels of the texture end.
+    // A part of a texture, the source in its pixels, stretched over the area and multiplied by the tint, whose edges stay where the pixels of the texture end. The tint is straight, also over the texture of a render target, whose premultiplied colors blend as the canvases left them.
     struct Image {
         graphics::Texture texture;
         math::Rect2D area;

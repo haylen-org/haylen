@@ -359,6 +359,12 @@ struct RendererState {
     // Throws when a draw would sample the image its canvas draws into, which no GPU can read and write in one pass.
     void requireReadable(const graphics::TextureResource* texture);
 
+    // Returns the render target that a canvas about to open draws into, its own or the one of the open capture, or nothing for the screen and for a group.
+    [[nodiscard]] const graphics::RenderTarget* findTarget(const Canvas& canvas) const;
+
+    // Throws when the last pass of the post-processing of a canvas, which draws into its render target, would sample that target.
+    static void requireReadablePostProcess(const Canvas& canvas, const graphics::RenderTarget& target);
+
     // Throws for the depth of a render target and for a texture in a format that the device does not filter, which a draw reads only through a texture of a material that asks for it.
     static void requireColors(const graphics::TextureResource& texture);
 

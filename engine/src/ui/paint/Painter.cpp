@@ -4,6 +4,7 @@
 #include <utility>
 
 #include "haylen/2d/graphics/DrawList2D.hpp"
+#include "haylen/graphics/TextureResource.hpp"
 
 namespace haylen::ui {
 
@@ -34,11 +35,16 @@ void Painter::eraseShape(const graphics2d::Shape& shape) {
     recordShape(shape, graphics::BlendMode::Type::Erase);
 }
 
+// The colors of a node are straight, so a shape of premultiplied blending records them multiplied by their alpha.
 void Painter::recordShape(const graphics2d::Shape& shape, graphics::BlendMode::Type blend) {
+    const bool premultiplied = blend == graphics::BlendMode::Type::Premultiplied;
+    const math::Color fill = applyOpacity(shape.color);
+    const math::Color border = applyOpacity(shape.borderColor);
+
     graphics2d::DrawList2D::Shape& recorded = list.getDraws().add<graphics2d::DrawList2D::Shape>();
     recorded.shape = shape;
-    recorded.shape.color = applyOpacity(shape.color);
-    recorded.shape.borderColor = applyOpacity(shape.borderColor);
+    recorded.shape.color = premultiplied ? fill.getPremultiplied() : fill;
+    recorded.shape.borderColor = premultiplied ? border.getPremultiplied() : border;
     recorded.blend = blend;
 }
 
@@ -147,7 +153,7 @@ void Painter::drawRichText(std::shared_ptr<text::RichText> richText, math::Vec2 
     recorded.tint = applyOpacity(tint);
 }
 
-// A picture with rounded corners that shows its whole texture draws as a shape that the texture fills, whose edge fades over one pixel, and one that shows a part of its texture draws inside a clip of the rounded shape.
+// A picture with rounded corners that shows its whole texture draws as a shape that the texture fills, whose edge fades over one pixel, and one that shows a part of its texture draws inside a clip of the rounded shape. The picture of a render target holds colors premultiplied by their alpha, so its soft edges and its glows blend as the canvases drew them.
 void Painter::drawImage(const graphics::Texture& texture, const math::Rect2D& area, math::Color tint, math::Rect2D source, float radius) {
     if (!texture.isValid() || area.width <= 0.0F || area.height <= 0.0F) {
         return;
@@ -160,7 +166,8 @@ void Painter::drawImage(const graphics::Texture& texture, const math::Rect2D& ar
     }
 
     if (radius > 0.0F && shown == whole) {
-        drawShape({.bounds = area, .radii = {radius, radius, radius, radius}, .color = tint, .texture = texture});
+        const bool premultiplied = texture.getResource()->isPremultiplied();
+        recordShape({.bounds = area, .radii = {radius, radius, radius, radius}, .color = tint, .texture = texture}, premultiplied ? graphics::BlendMode::Type::Premultiplied : graphics::BlendMode::Type::Alpha);
         return;
     }
 

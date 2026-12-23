@@ -328,17 +328,23 @@ vec2 haylen_shape_cover() {
     haylen_shape_covered = true;
     return haylen_shape_coverage;
 }
+#endif
 
-// Paints the fill inside the border and the border color in the band along the edge, as one straight color for the whole shape, which `haylen_output` fades by the coverage of the shape.
+@include_block haylen_output
+
+#ifdef HAYLEN_SHAPE
+// Paints the fill inside the border and the border color in the band along the edge, as one color for the whole shape in the form that the blend of the draw takes, which `haylen_output` fades by the coverage of the shape. Premultiplied colors keep the light of a texel without alpha, such as a glow that a render target holds.
 vec4 haylen_shape_paint(vec4 fill) {
     vec2 cover = haylen_shape_cover();
     vec4 border = haylen_shape_border;
+    if (haylen_output_premultiply > 1.5) {
+        return (fill * cover.y + border * (cover.x - cover.y)) / max(cover.x, 0.0001);
+    }
+
     vec4 painted = vec4(fill.rgb * fill.a, fill.a) * cover.y + vec4(border.rgb * border.a, border.a) * (cover.x - cover.y);
     return vec4(painted.rgb / max(painted.a, 0.0001), painted.a / max(cover.x, 0.0001));
 }
 #endif
-
-@include_block haylen_output
 
 #if defined(HAYLEN_SHAPE) || defined(HAYLEN_MESH)
 // What lies behind a glass draw at the pixel of the fragment moved by a shift in units of the canvas, which turns into pixels through how the point of the canvas changes from one pixel to the next. The texture of a glass draw is the image behind it with the size of its destination, so the pixel of the fragment reads it on every graphics API whichever way its rows run.

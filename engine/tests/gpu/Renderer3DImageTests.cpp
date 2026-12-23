@@ -128,6 +128,8 @@
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/Surface.hpp"
 #include "haylen/ui/Ui.hpp"
+#include "haylen/ui/paint/DrawList.hpp"
+#include "haylen/ui/paint/Painter.hpp"
 #include "support/DrawingScene.hpp"
 #include "support/EngineFixture.hpp"
 
@@ -999,6 +1001,65 @@ TEST_P(GpuRenderer3DTest, OrdersTwoDimensionsWithThree) {
         });
         // clang-format on
         expectColor(image, kSize / 2, kSize / 2, order > 0 ? math::Color::white() : math::Color::fromHex(0xFF0000FFU));
+    }
+}
+
+// A view with a translucent surface and a light that adds to what lies behind it looks the same drawn over a 2D background, through a render target that a sprite shows, and through one that an image of the UI shows, with square and with rounded corners.
+TEST_P(GpuRenderer3DTest, BlendsAViewOverTwoDimensionsAsItsRenderTargetDoes) {
+    using Material = graphics3d::Material3D;
+    graphics3d::MeshData3D half;
+    half.positions = {{0.0F, -10.0F, 0.0F}, {10.0F, -10.0F, 0.0F}, {10.0F, 10.0F, 0.0F}, {0.0F, 10.0F, 0.0F}};
+    half.indices = {0, 1, 2, 0, 2, 3};
+    const graphics3d::Mesh3D side = graphics3d::Mesh3D::create(fixture->engine().getGraphics(), half);
+    const Material pane = Material::create({.model = Material::Model::Unlit, .baseColor = {1.0F, 0.2F, 0.0F, 0.5F}, .alphaMode = Material::AlphaMode::Blend});
+    const Material glow = Material::create({.model = Material::Model::Unlit, .baseColor = {0.0F, 0.8F, 0.2F, 0.5F}, .alphaMode = Material::AlphaMode::Blend, .blend = Material::Blend::Additive});
+    static_cast<void>(world->add({.mesh = side, .materials = {pane}, .transform = math::Mat4::compose({-10.0F, 0.0F, 0.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})}));
+    static_cast<void>(world->add({.mesh = side, .materials = {glow}}));
+    camera.clear = graphics3d::Camera3D::Clear::Depth;
+
+    const math::Color background{0.1F, 0.2F, 0.5F, 1.0F};
+    // clang-format off
+    playScene([this, &background](core::Engine& engine) {
+        engine.getFrameComposer().beginCapture(target, background);
+        engine.getService<haylen::graphics3d::Renderer3D>().render(world, camera);
+        engine.getFrameComposer().endCapture();
+    }, 2);
+    // clang-format on
+    const graphics::Image direct = readTarget(target);
+    const math::Color paned = direct.getPixel(kSize / 4, kSize / 2);
+    const math::Color glowing = direct.getPixel(3 * kSize / 4, kSize / 2);
+    ASSERT_GT(paned.r, background.r + 0.2F);
+    ASSERT_GT(glowing.g, background.g + 0.1F);
+
+    const graphics::RenderTarget view = fixture->engine().getGraphics().createRenderTarget(kSize, kSize);
+    const math::Rect2D whole{-kSize / 2.0F, -kSize / 2.0F, kSize, kSize};
+    ui::DrawList square;
+    ui::Painter(square).drawImage(view.getTexture(), whole);
+    ui::DrawList rounded;
+    ui::Painter(rounded).drawImage(view.getTexture(), whole, math::Color::white(), {}, 8.0F);
+
+    // clang-format off
+    const std::array<std::pair<std::string_view, std::function<void(graphics2d::Renderer2D&)>>, 3> shown{{
+        {"sprite", [&view](graphics2d::Renderer2D& renderer) { renderer.draw({.texture = view.getTexture(), .order = {.blend = graphics::BlendMode::Type::Premultiplied}}); }},
+        {"image of the UI", [&square](graphics2d::Renderer2D& renderer) { renderer.drawList(square.getDraws()); }},
+        {"rounded image of the UI", [&rounded](graphics2d::Renderer2D& renderer) { renderer.drawList(rounded.getDraws()); }},
+    }};
+    // clang-format on
+    for (const auto& [name, draw] : shown) {
+        SCOPED_TRACE(name);
+        // clang-format off
+        playScene([this, &background, &view, &draw](core::Engine& engine) {
+            engine.getFrameComposer().beginCapture(view);
+            engine.getService<haylen::graphics3d::Renderer3D>().render(world, camera);
+            engine.getFrameComposer().endCapture();
+            graphics2d::Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
+            renderer.beginTarget(target, {}, {.clear = background});
+            draw(renderer);
+        }, 2);
+        // clang-format on
+        const graphics::Image image = readTarget(target);
+        expectColor(image, kSize / 4, kSize / 2, paned);
+        expectColor(image, 3 * kSize / 4, kSize / 2, glowing);
     }
 }
 

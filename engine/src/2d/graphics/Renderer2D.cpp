@@ -315,7 +315,7 @@ void Renderer2D::drawList(const DrawList2D& list) {
     drawList(list, 0, list.size());
 }
 
-// An image draws as the quad of its area with the texture coordinates of its source, without the fade of the edges of a mesh, so its edges stay where the pixels of the texture end, and an image of an empty texture draws nothing.
+// An image draws as the quad of its area with the texture coordinates of its source, without the fade of the edges of a mesh, so its edges stay where the pixels of the texture end, an image of a render target blends its colors as the canvases left them, premultiplied by their alpha, and an image of an empty texture draws nothing.
 void Renderer2D::drawList(const DrawList2D& list, std::size_t first, std::size_t end) {
     if (first > end || end > list.size()) {
         throw std::out_of_range(std::format("A draw list of {} commands has no commands from {} to {}.", list.size(), first, end));
@@ -345,7 +345,10 @@ void Renderer2D::drawList(const DrawList2D& list, std::size_t first, std::size_t
             } else if constexpr (std::is_same_v<Kind, DrawList2D::Image>) {
                 const math::Vec2 size = drawn.texture.getSize();
                 if (size.x > 0.0F && size.y > 0.0F) {
-                    draw(Sprite{.texture = drawn.texture, .source = drawn.source, .position = drawn.area.getMin(), .size = drawn.area.getSize(), .pivot = {}, .color = drawn.tint});
+                    const bool premultiplied = drawn.texture.getResource()->isPremultiplied();
+                    const math::Color color = premultiplied ? drawn.tint.getPremultiplied() : drawn.tint;
+                    const graphics::BlendMode::Type blend = premultiplied ? graphics::BlendMode::Type::Premultiplied : graphics::BlendMode::Type::Alpha;
+                    draw(Sprite{.texture = drawn.texture, .source = drawn.source, .position = drawn.area.getMin(), .size = drawn.area.getSize(), .pivot = {}, .color = color, .order = {.blend = blend}});
                 }
             } else if constexpr (std::is_same_v<Kind, DrawList2D::PushClip>) {
                 pushClip(drawn.rect, drawn.radius);

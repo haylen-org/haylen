@@ -23,9 +23,11 @@
 #include "gpu/NullDevice.hpp"
 #include "haylen/2d/graphics/Camera.hpp"
 #include "haylen/2d/graphics/LightBuffer2D.hpp"
+#include "haylen/2d/graphics/Material.hpp"
 #include "haylen/2d/graphics/MeshBuffer2D.hpp"
 #include "haylen/2d/graphics/NineSlice.hpp"
 #include "haylen/2d/graphics/Parallax.hpp"
+#include "haylen/2d/graphics/PostProcess.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/graphics/SpriteBatch.hpp"
 #include "haylen/2d/graphics/SpriteBuffer2D.hpp"
@@ -434,6 +436,34 @@ TEST(Renderer2DTest, RefusesWhatARenderTargetCannotHoldForACanvas) {
 
     EXPECT_THROW(fixture.engine().getFrameComposer().beginCapture(unblended), std::invalid_argument);
     fixture.frames(1);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
+// No GPU reads an image while a pass draws into it, so neither a draw nor the last pass of the post-processing samples the target of its canvas, its own or the one of the capture around it, while the draws of a canvas with post-processing, which reach an image of the canvas first, take what the target holds.
+TEST(Renderer2DTest, RefusesToSampleTheRenderTargetThatACanvasDrawsInto) {
+    test::EngineFixture fixture;
+    graphics::Device& device = fixture.engine().getGraphics();
+    const graphics::RenderTarget target = device.createRenderTarget(256, 16);
+    const graphics::Texture& own = target.getTexture();
+    Material material(graphics::Shader::parse(test::MaterialShaders::tint()));
+    material.setTexture("mask_texture", own);
+    const Renderer2D::CanvasOptions graded{.postProcess = PostProcess{.colorLut = own}};
+    const Renderer2D::CanvasOptions finished{.postProcess = PostProcess{.materials = {material}}};
+
+    // clang-format off
+    static_cast<void>(test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
+        Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
+        renderer.beginTarget(target, Camera{});
+        EXPECT_THROW(renderer.draw({.texture = own}), std::invalid_argument);
+        EXPECT_THROW(renderer.beginTarget(target, Camera{}, graded), std::invalid_argument);
+        engine.getFrameComposer().beginCapture(target);
+        EXPECT_THROW(renderer.beginWorld(Camera{}, finished), std::invalid_argument);
+        renderer.beginWorld(Camera{}, {.postProcess = PostProcess{.grain = 0.1F}});
+        renderer.draw({.texture = own});
+        engine.getFrameComposer().endCapture();
+        renderer.beginWorld(Camera{}, finished);
+    }));
+    // clang-format on
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 

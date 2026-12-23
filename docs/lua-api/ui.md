@@ -5070,7 +5070,7 @@ ui.mount(ui.list{
 Gives an image made at run time a name, which every image value of the UI takes, in place of the image that had that name. An image, an icon, an avatar, an image button, the icon of a button or the picture of a list item then shows it like a file of the package. The `source` is one of these:
 
 - A `Texture`.
-- A `RenderTarget`, whose texture shows what the target renders every frame, such as a minimap or a portrait of the player. A render target holds colors premultiplied by their alpha, so its soft edges show darker unless its clear color is opaque.
+- A `RenderTarget`, whose texture shows what the target renders every frame, such as a minimap or a portrait of the player. Its transparent parts, soft edges and glows blend with the GUI behind them as the canvases drew them, so a view of 3D with a transparent clear color shows like a picture without a background.
 - A `VectorImage`, which rasterizes for the pixels it covers, like an SVG file.
 - An `Image`, which becomes a texture with the image filter of the theme.
 
