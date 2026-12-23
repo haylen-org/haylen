@@ -125,6 +125,7 @@ FontFile::FontFile(Blob fileBlob, unsigned int index) : blob(std::move(fileBlob)
 
     font.reset(hb_font_create(face.get()));
     hb_font_set_scale(font.get(), static_cast<int>(unitsPerEm), static_cast<int>(unitsPerEm));
+    freeze();
     measureLines();
 }
 
@@ -140,7 +141,14 @@ FontFile::FontFile(const std::shared_ptr<const Drawn>& drawn) : blob(nullptr, &h
     auto shared = std::make_unique<std::shared_ptr<const FontFace>>(drawnFace);
     hb_font_set_funcs(font.get(), getDrawnFuncs(), shared.release(), &FontFile::releaseFace);
     hb_font_set_scale(font.get(), metrics.unitsPerEm, metrics.unitsPerEm);
+    freeze();
     measureLines();
+}
+
+// HarfBuzz lets every thread read a face and a font that no longer change.
+void FontFile::freeze() noexcept {
+    hb_face_make_immutable(face.get());
+    hb_font_make_immutable(font.get());
 }
 
 void FontFile::measureLines() {

@@ -1,0 +1,80 @@
+#pragma once
+
+#include <cstddef>
+#include <memory>
+#include <mutex>
+#include <span>
+#include <vector>
+
+#include "haylen/graphics/FrameSource.hpp"
+#include "text/CoverageField.hpp"
+#include "text/GlyphAtlas.hpp"
+
+namespace haylen::core {
+class JobSystem;
+}
+
+namespace haylen::text {
+
+// Fills the places of the glyphs that came in a frame before the frame reaches the GPU. The first glyphs take their exact fields, up to a bound of work that is the same on every machine, so a label or the letters that a person types are exact in their first frame. The others show a picture made from the pixels that they cover, at the same place, until a task built their exact fields.
+class GlyphFields final : public graphics::FrameSource {
+  public:
+    explicit GlyphFields(core::JobSystem& jobSystem);
+    ~GlyphFields() override;
+
+    // Every atlas of the engine, each from the start of its life to its end.
+    void add(GlyphAtlas& atlas);
+    void remove(const GlyphAtlas& atlas) noexcept;
+
+    // Fills every glyph of an atlas that has no picture yet.
+    void fill(GlyphAtlas& atlas);
+    // Builds the exact fields of the glyphs of an atlas that are marked urgent, whatever work they take.
+    void finish(GlyphAtlas& atlas);
+
+    // Whether a glyph waits for its exact field.
+    [[nodiscard]] bool isWaiting() const noexcept;
+    // Returns once the tasks that build exact fields ended, whose fields reach their atlases in the next poll of the event loop.
+    void waitForTasks() const;
+
+    void beginFrame(graphics::FrameComposer& composer) override;
+    void closeEntry() override {}
+    void prepare(graphics::FrameComposer& composer) override;
+    void upload(graphics::FrameComposer&) override {}
+    [[nodiscard]] bool readsScreen() const override {
+        return false;
+    }
+    void addOffscreenPasses(graphics::FrameComposer&, std::size_t) override {}
+    void addCompositePasses(graphics::FrameComposer&, std::size_t, graphics::FrameTarget&) override {}
+    void endFrame() noexcept override {}
+    void reportStats(debug::Counters&) const override {}
+
+  private:
+    // The most work that one frame spends on exact fields besides its first glyph, in pixels of the fields times the lines and curves of their outlines. It is about 2 ms of a modest phone, an estimate.
+    static constexpr std::size_t kExactWork = 100'000;
+
+    struct Work {
+        GlyphAtlas* atlas = nullptr;
+        GlyphAtlas::Waiting* glyph = nullptr;
+        bool exact = false;
+    };
+
+    void make(std::span<GlyphAtlas* const> from, bool urgentOnly);
+    [[nodiscard]] bool takeExact(const GlyphAtlas& atlas, const GlyphAtlas::Waiting& glyph);
+    void draw(std::span<const Work> works);
+    // Builds the exact field of a glyph that shows its first picture on the task pool.
+    void schedule(GlyphAtlas& atlas, GlyphAtlas::Waiting& glyph);
+
+    [[nodiscard]] std::unique_ptr<CoverageField> takePainter();
+    void returnPainter(std::unique_ptr<CoverageField> painter);
+
+    core::JobSystem& jobs;
+    std::vector<GlyphAtlas*> atlases;
+    std::vector<Work> pending;
+    std::size_t spent = 0;
+
+    // The painters that no thread uses, each with the buffers that it grew.
+    std::mutex mutex;
+    std::vector<std::unique_ptr<CoverageField>> painters;
+};
+
+} // namespace haylen::text

@@ -382,8 +382,8 @@ TEST_F(FontFileTest, KeepsTheHolesOfLettersInSyntheticBold) {
     // The fonts bake at 48 pixels, so a pixel of the field is a pixel of the text at that size.
     const FontFile file = open(data);
     const float scale = scaleFor(file, 48.0F);
-    const std::optional<DistanceField> dotted = DistanceField::build(file, file.findGlyph('i'), scale, 8, 4096);
-    const std::optional<DistanceField> round = DistanceField::build(file, file.findGlyph('o'), scale, 8, 4096);
+    const std::optional<DistanceField> dotted = DistanceField::build(file, file.findGlyph('i'), scale, 8);
+    const std::optional<DistanceField> round = DistanceField::build(file, file.findGlyph('o'), scale, 8);
     ASSERT_TRUE(dotted && round);
     EXPECT_EQ(countRegions(spread(*dotted, weight), dotted->width, dotted->height, true, false), 2);
     EXPECT_EQ(countRegions(spread(*round, weight), round->width, round->height, false, true), 1);
@@ -467,7 +467,7 @@ TEST_F(FontFileTest, BuildsDistanceFieldsFromWholeOutlines) {
         const float scale = scaleFor(file, 64.0F);
         for (const char32_t character : characters) {
             const std::uint32_t glyph = file.findGlyph(character);
-            const std::optional<DistanceField> field = DistanceField::build(file, glyph, scale, 8, 4096);
+            const std::optional<DistanceField> field = DistanceField::build(file, glyph, scale, 8);
             ASSERT_TRUE(field.has_value()) << name;
 
             // Pixels the edge crosses may go either way, so only clearly covered and clearly empty pixels count.
@@ -490,7 +490,7 @@ TEST_F(FontFileTest, BuildsDistanceFieldsFromWholeOutlines) {
             EXPECT_GE(agreeing, counted * 995 / 1000) << name << " " << static_cast<int>(character);
         }
 
-        EXPECT_FALSE(DistanceField::build(file, file.findGlyph(' '), scale, 8, 4096).has_value());
+        EXPECT_FALSE(DistanceField::build(file, file.findGlyph(' '), scale, 8).has_value());
         EXPECT_TRUE(DistanceField::readOutlines(file, file.findGlyph(' '), scale, 0.05F).empty());
 
         // The outlines fill the area that the rasterizer covers, with a positive area around them whichever way the font winds.
@@ -510,7 +510,7 @@ TEST_F(FontFileTest, BuildsDistanceFieldsFromWholeOutlines) {
         // The other two kana cross themselves, so no single line of theirs is the edge of the glyph there.
         for (const char32_t character : name == "noto-sans-cjk-regular.otf" ? std::u32string_view(U"\u3089") : characters) {
             const std::uint32_t glyph = file.findGlyph(character);
-            const std::optional<DistanceField> field = DistanceField::build(file, glyph, scale, 8, 4096);
+            const std::optional<DistanceField> field = DistanceField::build(file, glyph, scale, 8);
             ASSERT_TRUE(field.has_value()) << name;
             EXPECT_LT(compare(*field, DistanceField::readOutlines(file, glyph, scale, 0.05F), 8.0F).largest, 0.1F) << name << " " << static_cast<int>(character);
         }
@@ -521,7 +521,7 @@ TEST_F(FontFileTest, BuildsDistanceFieldsFromWholeOutlines) {
 TEST_F(FontFileTest, KeepsTheCurvesWhoseControlPointsMeet) {
     const std::optional<FontFile> file = FontFile::read(FontFormat::Decoded{.face = std::make_shared<HillFace>()});
     ASSERT_TRUE(file.has_value());
-    const std::optional<DistanceField> field = DistanceField::build(*file, 1, 1.0F, 8, 4096);
+    const std::optional<DistanceField> field = DistanceField::build(*file, 1, 1.0F, 8);
     ASSERT_TRUE(field.has_value());
 
     // The hill rises to 45 units over its middle.
@@ -536,7 +536,7 @@ TEST_F(FontFileTest, KeepsOverlappingContoursWholeInside) {
     const float scale = scaleFor(file, 64.0F);
     for (const char32_t character : std::u32string_view(U"\u0498\u049A\u04A2\u01FA")) {
         const std::uint32_t glyph = file.findGlyph(character);
-        const std::optional<DistanceField> field = DistanceField::build(file, glyph, scale, 8, 4096);
+        const std::optional<DistanceField> field = DistanceField::build(file, glyph, scale, 8);
         ASSERT_TRUE(field.has_value());
         EXPECT_GT(compare(*field, math::Polygon2D::unite(DistanceField::readOutlines(file, glyph, scale, 0.05F)), 8.0F).leastInside, 1.0F) << static_cast<int>(character);
     }

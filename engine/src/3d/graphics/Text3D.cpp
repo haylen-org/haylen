@@ -91,11 +91,9 @@ bool Text3D::State::fitsMesh() const {
     return mesh.isValid() && mesh.getVertexCount() == mesher.getData().getVertexCount() && std::ranges::equal(batches, mesher.getBatches()) && indices == mesher.getData().indices;
 }
 
+// The material of a text keeps the page of its font, and probes, impostors and captures keep what they saw of it, so its glyphs take their final images at once.
 void Text3D::State::buildMesh(const text::Layout& layout) {
-    for (const text::Layout::Look& look : layout.looks) {
-        look.font->sync();
-    }
-
+    layout.syncFonts(true);
     const TextMesher3D::Placement placement{.pixelSize = getPixelSize(), .anchor = options.anchor, .path = options.path ? &*options.path : nullptr, .contrastOutline = isContrasting() ? kContrastOutline : 0.0F, .tint = isContrasting() ? options.color.withAlpha(1.0F) : math::Color::white()};
     if (options.richText) {
         mesher.buildRichText(layout, placement);

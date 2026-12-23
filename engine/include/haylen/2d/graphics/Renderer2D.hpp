@@ -462,7 +462,6 @@ class Renderer2D final : public graphics::FrameSource {
     static void checkViewport(const Camera& camera);
     void requireBlendedColor(const graphics::RenderTarget& target) const;
     static void requirePathStyle(const text::Style& style);
-    static void syncFonts(const text::Layout& layout);
     [[nodiscard]] static math::Vec2 getPathMiddle(const text::Layout& layout, const TextPath2D& path, math::Vec2 scale) noexcept;
 
     [[nodiscard]] static std::vector<std::uint8_t> radialFalloff(int size);

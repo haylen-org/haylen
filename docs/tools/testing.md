@@ -138,7 +138,7 @@ Only one process runs at a time in a program, and creating a second process whil
 
 ## The engine fixture
 
-The class `haylen::test::EngineFixture` is an app that plays on the headless platform, with a package in memory. The fixture makes a `test::TestDevice`, a `platform::Process` for it and the player, as `haylen-headless` does, so the player starts, restarts and launches its apps the way it does on a device.
+The class `haylen::test::EngineFixture` is an app that plays on the headless platform, with a package in memory. The fixture makes a `test::TestDevice`, a `platform::Process` for it and the player, as `haylen-headless` does, so the player starts, restarts and launches its apps the way it does on a device. Before each frame the fixture waits for the tasks that build the [exact glyphs](../graphics/text.md#new-glyphs) of new text, so a test sees the same frames on every machine.
 
 ```cpp
 explicit EngineFixture(std::map<std::string, std::string> files = {}, std::unique_ptr<core::Application> application = nullptr);

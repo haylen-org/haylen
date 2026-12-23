@@ -32,12 +32,16 @@
 #include "haylen/io/MemoryPackage.hpp"
 #include "haylen/lua/Application.hpp"
 #include "haylen/math/Math.hpp"
+#include "haylen/math/Vec2.hpp"
+#include "haylen/text/FontFace.hpp"
+#include "haylen/text/FontFormat.hpp"
 #include "haylen/text/FontLibrary.hpp"
 #include "haylen/text/KeyframeEffect.hpp"
 #include "haylen/text/RichText.hpp"
 #include "haylen/text/RichTextRegistry.hpp"
 #include "haylen/text/TextPlugin.hpp"
 #include "haylen/text/TrueTypeFont.hpp"
+#include "haylen/text/Typesetter.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/Placement.hpp"
 #include "haylen/ui/Ui.hpp"
@@ -87,6 +91,40 @@ class RenderBenchmark final {
     // The numbers that the algorithms over buffers work on, and the cells that they lie in.
     static constexpr std::size_t kNumbers = std::size_t{1} << 20U;
     static constexpr std::size_t kCells = 65536;
+
+    // A face whose letters are strokes across and down, each a contour of its own, with the lines and the size that a Chinese character has on average.
+    class StrokeFace final : public text::FontFace {
+      public:
+        static constexpr char32_t kFirst = U'\u4E00';
+        static constexpr std::uint32_t kLetters = 500;
+
+        [[nodiscard]] Metrics getMetrics() const override {
+            return {.unitsPerEm = 1000, .glyphCount = kLetters + 1, .ascender = 880, .descender = -120, .lineGap = 0};
+        }
+        [[nodiscard]] std::uint32_t findGlyph(char32_t codePoint) const override {
+            return codePoint >= kFirst && codePoint < kFirst + kLetters ? static_cast<std::uint32_t>(codePoint - kFirst) + 1U : 0U;
+        }
+        [[nodiscard]] Glyph measure(std::uint32_t) const override {
+            return {.advance = 1000, .left = 50, .bottom = -80, .right = 950, .top = 820, .colored = false};
+        }
+        void drawOutline(std::uint32_t glyph, Pen& pen) const override {
+            const auto shift = static_cast<float>(glyph % 7U) * 5.0F;
+            for (int stroke = 0; stroke < 9; ++stroke) {
+                const float place = static_cast<float>(stroke) * 95.0F;
+                drawStroke(pen, {50.0F, place - 80.0F + shift}, {950.0F, place - 30.0F + shift});
+                drawStroke(pen, {50.0F + place + shift, -80.0F}, {100.0F + place + shift, 820.0F});
+            }
+        }
+        void paint(std::uint32_t, int, int, std::span<std::uint8_t>) const override {}
+
+      private:
+        static void drawStroke(Pen& pen, math::Vec2 least, math::Vec2 most) {
+            pen.moveTo(least);
+            pen.lineTo({least.x, most.y});
+            pen.lineTo(most);
+            pen.lineTo({most.x, least.y});
+        }
+    };
 
     [[nodiscard]] static std::vector<std::uint8_t> bytes(std::string_view text) {
         return {text.begin(), text.end()};
@@ -342,7 +380,8 @@ class RenderBenchmark final {
 
         // Every frame draws a character that the font has not drawn before, as text that shows new characters does, so its atlas sends the GPU the region of one glyph.
         const std::span<const std::uint8_t> data = core::EmbeddedFiles::getDefaultFont();
-        text::TrueTypeFont font(engine.getGraphics(), std::vector<std::uint8_t>(data.begin(), data.end()));
+        const std::shared_ptr<text::Typesetter>& typesetter = engine.getService<text::FontLibrary>().getTypesetter();
+        text::TrueTypeFont font(engine.getGraphics(), {.bytes = std::vector<std::uint8_t>(data.begin(), data.end())}, {}, typesetter);
         char32_t next = U'!';
         std::string character;
         frames.measure("Text, a new glyph every frame", [&font, &next, &character](core::Engine& current) {
@@ -355,6 +394,21 @@ class RenderBenchmark final {
             graphics2d::Renderer2D& renderer = current.getService<haylen::graphics2d::Renderer2D>();
             renderer.beginScreen();
             renderer.drawText(font, character, {20.0F, 20.0F}, {.size = 32.0F});
+        });
+
+        // Every frame opens a page of characters that its font has not drawn before, as a chapter of a book in Chinese does, whose glyphs take their first pictures in that frame.
+        std::string page;
+        for (std::uint32_t index = 0; index < StrokeFace::kLetters; ++index) {
+            core::Utf8::append(page, StrokeFace::kFirst + index);
+        }
+
+        const auto face = std::make_shared<const StrokeFace>();
+        std::unique_ptr<text::TrueTypeFont> chapter;
+        frames.measure("Text, 500 new glyphs of many strokes every frame", [&typesetter, &page, &face, &chapter](core::Engine& current) {
+            chapter = std::make_unique<text::TrueTypeFont>(current.getGraphics(), text::FontFormat::Decoded{.bytes = {}, .face = face}, text::TrueTypeFont::Options{}, typesetter);
+            graphics2d::Renderer2D& renderer = current.getService<haylen::graphics2d::Renderer2D>();
+            renderer.beginScreen();
+            renderer.drawText(*chapter, page, {20.0F, 20.0F}, {.size = 48.0F, .maxWidth = 1880.0F});
         });
         // clang-format on
     }

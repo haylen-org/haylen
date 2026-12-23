@@ -57,6 +57,8 @@ std::shared_ptr<const Layout> Font::layout(std::string_view text, const Style& s
     return layouts->layout(text, style);
 }
 
+void Font::finish(const Layout&) {}
+
 math::Vec2 Font::measure(std::string_view text, const Style& style) {
     return layout(text, style)->size * style.scale;
 }

@@ -527,7 +527,7 @@ TEST_F(Graphics2DTest, KeepsGpuPoolsSteadyAcrossFrames) {
                     end
                 end,
                 render = function()
-                    graphics.beginCapture(capture, {clear = '#000000'})
+                    graphics.beginCapture(capture, {clear = '#000000', everyFrame = true})
                     graphics2d.beginWorld(camera, {ambientLight = '#202040', postProcess = {vignetteStrength = 0.4}})
                     graphics2d.draw(hero, 0, 0, {normalMap = hero})
                     graphics2d.drawOccluder(occluder)

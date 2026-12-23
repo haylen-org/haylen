@@ -3,11 +3,9 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
-#include <optional>
 #include <unordered_map>
 #include <vector>
 
-#include "haylen/core/LifetimeSource.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/text/Font.hpp"
@@ -15,6 +13,8 @@
 #include "haylen/text/Shaper.hpp"
 
 namespace haylen::text {
+
+class GlyphAtlas;
 
 // A font of outlines, a TrueType or OpenType font or a face of a font format, shaped by the shapers of its typesetter or by HarfBuzz and rendered through a signed distance field atlas that grows as new glyphs are used, so text stays sharp at any size and takes outlines, weights and soft edges. The glyphs with colors of their own, such as color emoji of the `COLR` table, draw in their own colors as vector images instead.
 class TrueTypeFont final : public Font {
@@ -47,8 +47,9 @@ class TrueTypeFont final : public Font {
     }
     [[nodiscard]] const graphics::Texture& getPage(std::size_t index) const override;
 
-    // Uploads the glyphs added since the last call. An atlas that grew becomes a new texture, so text queued for drawing before keeps the image its coordinates were measured on.
+    // Makes the page hold the glyphs added since the last call. The fonts of the font library fill the places of new glyphs before the frame reaches the GPU, the first ones with their exact fields and the others with a picture made from the pixels they cover until a task built their fields, while a font without the typesetter of the library builds every field in the call. An atlas that grew becomes a new texture, so text queued for drawing before keeps the image its coordinates were measured on.
     void sync() override;
+    void finish(const Layout& layout) override;
     [[nodiscard]] std::vector<std::vector<math::Vec2>> getOutlines(std::uint32_t index, float tolerance) override;
 
     // Reads a changed font file in place of the one the font has, with the same options, such as when hot reload sees the file saved, so text laid out with the font lays out again with the new glyphs. Throws like the constructor and keeps the font as it was.
@@ -78,10 +79,7 @@ class TrueTypeFont final : public Font {
     [[nodiscard]] bool shapeByPlugins(const Run& run, std::vector<ShapedGlyph>& shaped);
     [[nodiscard]] Glyph rasterize(std::uint32_t index);
     [[nodiscard]] Glyph paintColors(Glyph glyph, std::uint32_t index) const;
-    void grow();
-
-    // Uploads the whole atlas again, for a GPU device that replaced a lost one.
-    void refill();
+    [[nodiscard]] std::unique_ptr<GlyphAtlas> makeAtlas() const;
 
     std::unique_ptr<Face> face;
 
@@ -90,19 +88,9 @@ class TrueTypeFont final : public Font {
     std::vector<Shaper::Glyph> plugged;
     graphics::Device& device;
     Options options;
-    graphics::Texture texture;
+    std::unique_ptr<GlyphAtlas> atlas;
     std::unordered_map<std::uint32_t, Glyph> glyphs;
     std::unordered_map<char32_t, Coverage> coverage;
-    std::vector<std::uint16_t> atlas;
-    int atlasWidth = 0;
-    int atlasHeight = 0;
-    int cursorX = 1;
-    int cursorY = 1;
-    int rowHeight = 0;
-
-    // The smallest region of the atlas that holds the glyphs added since the last upload.
-    std::optional<graphics::Device::Region> changed;
-    core::LifetimeSource lifetime;
 };
 
 } // namespace haylen::text

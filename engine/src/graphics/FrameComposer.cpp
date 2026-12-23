@@ -40,6 +40,7 @@ struct FrameComposer::State {
     struct Capture {
         RenderTarget target;
         math::Color clear = math::Color::transparent();
+        bool everyFrame = false;
         std::size_t entryEnd = 0;
     };
 
@@ -295,7 +296,7 @@ std::size_t FrameComposer::getCurrentDestination() const noexcept {
 }
 
 // A capture draws into the first color of its target, where the draws of its entries blend.
-void FrameComposer::beginCapture(const RenderTarget& target, math::Color clear) {
+void FrameComposer::beginCapture(const RenderTarget& target, math::Color clear, bool everyFrame) {
     if (!target.isValid()) {
         throw std::invalid_argument("A capture needs a valid render target.");
     }
@@ -307,7 +308,7 @@ void FrameComposer::beginCapture(const RenderTarget& target, math::Color clear) 
 
     visitSources([](FrameSource& source) { source.closeEntry(); });
     state->openCaptures.push_back(state->captures.size());
-    state->captures.push_back({.target = target, .clear = clear});
+    state->captures.push_back({.target = target, .clear = clear, .everyFrame = everyFrame});
 }
 
 void FrameComposer::endCapture() {
@@ -323,6 +324,11 @@ void FrameComposer::endCapture() {
 
 bool FrameComposer::isCapturing() const noexcept {
     return !state->openCaptures.empty();
+}
+
+// The image of the read of the screen is a capture around the whole frame.
+bool FrameComposer::isKeepingImage() const noexcept {
+    return std::ranges::any_of(state->openCaptures, [this](std::size_t capture) { return !state->captures[capture].everyFrame; });
 }
 
 const RenderTarget& FrameComposer::getCaptureTarget(std::size_t destination) const {

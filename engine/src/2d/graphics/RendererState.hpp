@@ -314,6 +314,9 @@ struct RendererState {
     // Returns the open canvas, and throws when no canvas is active.
     [[nodiscard]] Canvas& getCanvas();
 
+    // Tells whether the open canvas draws into an image that lasts longer than its frame: a render target, a capture that is not drawn again in every frame or the picture that reads the screen back.
+    [[nodiscard]] bool isKeptImage() const;
+
     // Returns the rectangle in pixels of its destination, the screen, a render target or a capture, that a canvas covers.
     [[nodiscard]] math::Rect2D getPassRect(const Canvas& canvas) const;
 

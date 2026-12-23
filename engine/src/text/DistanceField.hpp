@@ -1,7 +1,9 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <vector>
 
 #include <hb.h>
@@ -28,11 +30,17 @@ struct DistanceField {
     int offsetX = 0;
     int offsetY = 0;
 
-    // Builds the field of a glyph at a scale in pixels per font unit, reaching the spread in pixels past the box of the glyph, or nothing for a glyph without an outline, such as a space. A field wider or taller than `largest` pixels throws `std::runtime_error` before its distances are computed, which takes long at such sizes.
-    [[nodiscard]] static std::optional<DistanceField> build(const FontFile& font, std::uint32_t glyph, float scale, int spread, int largest);
-
-    // Returns the size and offset of the field `build` makes, without its pixels, or nothing for a glyph without an outline box. It reads only the box of the glyph, so it tells at once whether a field can fit somewhere.
+    // Returns the size and offset of the field of a glyph at a scale in pixels per font unit, without its pixels, which reaches the spread in pixels past the box of the glyph, or nothing for a glyph without an outline, such as a space. It reads only the box of the glyph, so it tells at once whether a field can fit somewhere.
     [[nodiscard]] static std::optional<DistanceField> measure(const FontFile& font, std::uint32_t glyph, float scale, int spread);
+
+    // Builds the field that `measure` returns, or nothing for a glyph without an outline.
+    [[nodiscard]] static std::optional<DistanceField> build(const FontFile& font, std::uint32_t glyph, float scale, int spread);
+
+    // Writes the distances of the glyph into the rows of an image, whose first pixel is the top left corner of the box that `measure` returned. Threads write glyphs of one font at once.
+    static void write(const FontFile& font, std::uint32_t glyph, float scale, int spread, const DistanceField& box, std::span<std::uint16_t> image, int rowPixels);
+
+    // Returns how many lines and curves the outline of a glyph has, which with the pixels of its field tells how long the field takes.
+    [[nodiscard]] static std::size_t countEdges(const FontFile& font, std::uint32_t glyph);
 
     // Returns twice the distance from the middle of the box of a glyph to its outline in pixels at the scale, the width of the hole that the middle lies in, such as the counter of the letter o, or 0 when the middle lies inside a stroke or the glyph has no outline.
     [[nodiscard]] static float measureHole(const FontFile& font, std::uint32_t glyph, float scale);

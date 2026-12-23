@@ -19,6 +19,7 @@
 #include "haylen/graphics/Device.hpp"
 #include "haylen/io/MemoryPackage.hpp"
 #include "haylen/platform/DevelopmentSession.hpp"
+#include "haylen/text/TextPlugin.hpp"
 #include "platform/SdkShaders.hpp"
 #include "runtime/EmbeddingService.hpp"
 #include "runtime/Player.hpp"
@@ -210,7 +211,14 @@ bool EngineFixture::frameEngineUntil(const std::function<bool()>& condition, std
     return true;
 }
 
+// The exact images of glyphs reach a frame when their tasks end, so the fixture waits for them and a test sees the same frames on every machine.
 void EngineFixture::play(double seconds) {
+    if (core::Engine* playing = platform::Player::getEngine()) {
+        if (const text::TextPlugin* text = playing->findService<text::TextPlugin>()) {
+            text->waitForGlyphs();
+        }
+    }
+
     inputTime += static_cast<std::uint64_t>(seconds * 1e9);
     process->getEmbedding().frame(seconds);
 }

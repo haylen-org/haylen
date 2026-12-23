@@ -1008,6 +1008,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/text/ContractFontFormat.cpp
   src/text/ContractLanguageSegmenter.cpp
   src/text/ContractShaper.cpp
+  src/text/CoverageField.cpp
   src/text/DistanceField.cpp
   src/text/Document.cpp
   src/text/Effect.cpp
@@ -1021,6 +1022,8 @@ set(HAYLEN_ENGINE_SOURCES
   src/text/FontFormats.cpp
   src/text/FontFormatsService.cpp
   src/text/FontLibrary.cpp
+  src/text/GlyphAtlas.cpp
+  src/text/GlyphFields.cpp
   src/text/Gradient.cpp
   src/text/HighlightRules.cpp
   src/text/History.cpp

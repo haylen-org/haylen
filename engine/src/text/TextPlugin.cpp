@@ -24,6 +24,7 @@
 #include "haylen/core/Log.hpp"
 #include "haylen/core/Stages.hpp"
 #include "haylen/graphics/Device.hpp"
+#include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/graphics/TextureAssetOptions.hpp"
@@ -39,6 +40,7 @@
 #include "text/FontFamilyFile.hpp"
 #include "text/FontFile.hpp"
 #include "text/FontFormatsService.hpp"
+#include "text/GlyphFields.hpp"
 #include "text/LanguageSegmentersService.hpp"
 #include "text/ShapersService.hpp"
 
@@ -123,6 +125,10 @@ core::Json TextPlugin::normalizeGrid(const core::Json& options) {
 void TextPlugin::start(core::Engine& engine) {
     assets::Manager& manager = engine.getAssets();
     graphics::Device& device = engine.getGraphics();
+    appShown = false;
+    glyphFields = std::make_shared<GlyphFields>(engine.getJobs());
+    engine.getFrameComposer().addSource(*glyphFields);
+    library.getTypesetter()->setGlyphFields(glyphFields);
     // clang-format off
     library.setBuiltInFonts([&device](FontLibrary::BuiltIn font, std::shared_ptr<Typesetter> typesetter) -> std::shared_ptr<Font> {
         const std::span<const std::uint8_t> file = font == FontLibrary::BuiltIn::Regular ? core::EmbeddedFiles::getDefaultFont() : core::EmbeddedFiles::getMonospaceFont();
@@ -241,10 +247,12 @@ std::string TextPlugin::describeFamily(const assets::Manager::Request& request) 
 }
 
 // Effects registered from Lua hold Lua functions, which must go before the Lua state closes.
-void TextPlugin::stop(core::Engine&) {
+void TextPlugin::stop(core::Engine& engine) {
     drawnTexts.clear();
     registry->clear();
     library.clear();
+    engine.getFrameComposer().removeSource(*glyphFields);
+    glyphFields.reset();
     running.end();
     lookingUp = false;
 }
@@ -362,11 +370,23 @@ void TextPlugin::addSystemFonts(core::Engine& engine, core::JobSystem::Result<Sy
     systemFonts.finish(requested);
 }
 
-void TextPlugin::endFrame(core::Engine&, const core::Plugin::StageContext&) {
+// The splash screen covers the frames whose glyphs still show their first pictures, and the first frame that the app shows is sharp.
+void TextPlugin::endFrame(core::Engine& engine, const core::Plugin::StageContext&) {
+    appShown = appShown || engine.isFrameComplete();
+    if (!appShown && glyphFields->isWaiting()) {
+        engine.getFrames().markIncomplete();
+    }
+
     std::erase_if(drawnTexts, [](const auto& entry) { return !entry.second.used; });
 
     for (auto& [hash, drawn] : drawnTexts) {
         drawn.used = false;
+    }
+}
+
+void TextPlugin::waitForGlyphs() const {
+    if (glyphFields) {
+        glyphFields->waitForTasks();
     }
 }
 

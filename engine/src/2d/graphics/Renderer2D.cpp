@@ -690,7 +690,7 @@ void Renderer2D::drawText(const text::Layout& layout, math::Vec2 position, const
         return;
     }
 
-    syncFonts(layout);
+    layout.syncFonts(state->isKeptImage());
     state->painter.paintText(layout, position, style, colors, state->getTextTarget(), style.pixelSnap ? state->getPixelGrid() : std::nullopt);
     state->addText(order, position.y);
 }
@@ -716,7 +716,7 @@ void Renderer2D::drawTextOnPath(const text::Layout& layout, const TextPath2D& pa
         return;
     }
 
-    syncFonts(layout);
+    layout.syncFonts(state->isKeptImage());
     state->painter.paintTextOnPath(layout, path, style, colors, state->getTextTarget());
     state->addText(order, getPathMiddle(layout, path, style.scale).y);
 }
@@ -728,7 +728,7 @@ void Renderer2D::drawRichTextOnPath(text::RichText& richText, const TextPath2D& 
     }
 
     const text::Layout& frame = richText.getFrame();
-    syncFonts(frame);
+    frame.syncFonts(state->isKeptImage());
     state->painter.paintRichTextOnPath(frame, path, state->getTextTarget(), scale, tint);
     state->addText(order, getPathMiddle(frame, path, scale).y);
 }
@@ -736,12 +736,6 @@ void Renderer2D::drawRichTextOnPath(text::RichText& richText, const TextPath2D& 
 void Renderer2D::requirePathStyle(const text::Style& style) {
     if (style.anchor != math::Vec2{} || style.rotation != 0.0F) {
         throw std::invalid_argument("Text on a path takes no anchor or rotation in its style, since the path places and turns it. Use the alignment, the offset and the distance of the path instead.");
-    }
-}
-
-void Renderer2D::syncFonts(const text::Layout& layout) {
-    for (const text::Layout::Look& look : layout.looks) {
-        look.font->sync();
     }
 }
 
@@ -757,7 +751,7 @@ void Renderer2D::drawRichText(text::RichText& richText, math::Vec2 position, con
     }
 
     const text::Layout& frame = richText.getFrame();
-    syncFonts(frame);
+    frame.syncFonts(state->isKeptImage());
     state->painter.paintRichText(frame, position, state->getTextTarget(), scale, tint);
     state->addText(order, position.y + frame.size.y * scale.y);
 }

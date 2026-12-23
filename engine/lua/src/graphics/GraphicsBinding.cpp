@@ -1053,16 +1053,18 @@ int GraphicsBinding::vectorAreas(lua_State* L) {
     return 1;
 }
 
-// Captures the entries of every renderer that begin next with `beginCapture(target, options)`, whose `clear` color is transparent unless given.
+// Captures the entries of every renderer that begin next with `beginCapture(target, options)`, whose `clear` color is transparent unless given and whose `everyFrame` tells that every frame draws the capture again.
 int GraphicsBinding::beginCapture(lua_State* L) {
     haylen::math::Color clear = haylen::math::Color::transparent();
+    bool everyFrame = false;
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);
         const lua::Options fields(L, 2, {kCaptureFields});
         fields.read("clear", clear);
+        fields.read("everyFrame", everyFrame);
     }
 
-    lua::Runtime::getEngine(L).getFrameComposer().beginCapture(lua::Userdata::check<haylen::graphics::RenderTarget>(L, 1), clear);
+    lua::Runtime::getEngine(L).getFrameComposer().beginCapture(lua::Userdata::check<haylen::graphics::RenderTarget>(L, 1), clear, everyFrame);
     return 0;
 }
 

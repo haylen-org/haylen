@@ -1,6 +1,5 @@
 #include "haylen/text/TrueTypeFont.hpp"
 
-#include <algorithm>
 #include <array>
 #include <optional>
 #include <span>
@@ -10,11 +9,13 @@
 #include <hb.h>
 
 #include "haylen/graphics/Device.hpp"
+#include "haylen/text/Layout.hpp"
 #include "haylen/text/Typesetter.hpp"
 #include "text/ColorGlyphImage.hpp"
 #include "text/DistanceField.hpp"
 #include "text/FaceGlyphImage.hpp"
 #include "text/FontFile.hpp"
+#include "text/GlyphAtlas.hpp"
 
 namespace haylen::text {
 
@@ -27,7 +28,7 @@ struct TrueTypeFont::Face {
         {.tag = HB_TAG('c', 'a', 'l', 't'), .value = 0, .start = HB_FEATURE_GLOBAL_START, .end = HB_FEATURE_GLOBAL_END},
     }};
 
-    FontFile file;
+    std::shared_ptr<const FontFile> file;
     float scale = 1.0F;
     std::unique_ptr<hb_buffer_t, decltype(&hb_buffer_destroy)> buffer{hb_buffer_create(), &hb_buffer_destroy};
 };
@@ -70,12 +71,12 @@ std::unique_ptr<TrueTypeFont::Face> TrueTypeFont::open(FontFormat::Decoded decod
     }
 
     const float scale = fontOptions.bakeSize / static_cast<float>(file->getUnitsPerEm());
-    return std::make_unique<Face>(Face{.file = std::move(*file), .scale = scale});
+    return std::make_unique<Face>(Face{.file = std::make_shared<const FontFile>(std::move(*file)), .scale = scale});
 }
 
 // The capital H reaches the cap height, which is the ascent in a font without one.
 Font::Metrics TrueTypeFont::readMetrics(const Face& opened, const Options& fontOptions) {
-    const FontFile& file = opened.file;
+    const FontFile& file = *opened.file;
     const FontFile::LineMetrics& lines = file.getLineMetrics();
     int top = lines.ascender;
     if (const std::uint32_t capital = file.findGlyph('H'); capital != 0) {
@@ -100,18 +101,18 @@ TrueTypeFont::TrueTypeFont(graphics::Device& graphicsDevice, std::vector<std::ui
 TrueTypeFont::TrueTypeFont(graphics::Device& graphicsDevice, FontFormat::Decoded decoded, const Options& fontOptions, std::shared_ptr<Typesetter> shared) : TrueTypeFont(graphicsDevice, open(std::move(decoded), validate(fontOptions, graphicsDevice)), fontOptions, std::move(shared)) {}
 
 TrueTypeFont::TrueTypeFont(graphics::Device& graphicsDevice, std::unique_ptr<Face> opened, const Options& fontOptions, std::shared_ptr<Typesetter> shared) : Font(readMetrics(*opened, fontOptions), std::move(shared)), face(std::move(opened)), shapingId(getTypesetter()->getShapers().addFont()), device(graphicsDevice), options(fontOptions) {
-    atlasWidth = options.atlasSize;
-    atlasHeight = options.atlasSize;
-    atlas.assign(static_cast<std::size_t>(atlasWidth) * static_cast<std::size_t>(atlasHeight), 0);
-    texture = device.createDynamicDistanceTexture(atlasWidth, atlasHeight, atlas, {.filter = graphics::Texture::Filter::Linear});
-    device.follow({.refill = [this] { refill(); }}, lifetime.getLifetime());
+    atlas = makeAtlas();
 }
 
 TrueTypeFont::~TrueTypeFont() {
     getTypesetter()->getShapers().releaseFont(shapingId);
 }
 
-// The glyphs of the earlier file go with a new atlas, so text queued for drawing before keeps the image it was measured on.
+std::unique_ptr<GlyphAtlas> TrueTypeFont::makeAtlas() const {
+    return std::make_unique<GlyphAtlas>(device, face->file, face->scale, options.spread, options.atlasSize, getTypesetter()->getGlyphFields());
+}
+
+// The glyphs of the earlier file go with a new atlas, so text queued for drawing before keeps the image it was measured on, and the fields that tasks still build for them reach nothing.
 void TrueTypeFont::replace(FontFormat::Decoded decoded) {
     std::unique_ptr<Face> opened = open(std::move(decoded), options);
     const Metrics fresh = readMetrics(*opened, options);
@@ -121,14 +122,7 @@ void TrueTypeFont::replace(FontFormat::Decoded decoded) {
     face = std::move(opened);
     glyphs.clear();
     coverage.clear();
-    atlasWidth = options.atlasSize;
-    atlasHeight = options.atlasSize;
-    atlas.assign(static_cast<std::size_t>(atlasWidth) * static_cast<std::size_t>(atlasHeight), 0);
-    cursorX = 1;
-    cursorY = 1;
-    rowHeight = 0;
-    changed.reset();
-    texture = device.createDynamicDistanceTexture(atlasWidth, atlasHeight, atlas, {.filter = graphics::Texture::Filter::Linear});
+    atlas = makeAtlas();
     change(fresh);
 }
 
@@ -137,7 +131,7 @@ const graphics::Texture& TrueTypeFont::getPage(std::size_t index) const {
         throw std::out_of_range("A TrueType font has a single page.");
     }
 
-    return texture;
+    return atlas->getTexture();
 }
 
 TrueTypeFont::Coverage TrueTypeFont::cover(char32_t codePoint) {
@@ -146,9 +140,9 @@ TrueTypeFont::Coverage TrueTypeFont::cover(char32_t codePoint) {
         return entry->second;
     }
 
-    const std::uint32_t index = face->file.findGlyph(codePoint);
+    const std::uint32_t index = face->file->findGlyph(codePoint);
     if (index != 0) {
-        entry->second = face->file.isColored(index) ? Coverage::Color : Coverage::Outline;
+        entry->second = face->file->isColored(index) ? Coverage::Color : Coverage::Outline;
     }
 
     return entry->second;
@@ -164,7 +158,7 @@ bool TrueTypeFont::hasColorGlyph(char32_t codePoint) {
 
 // A glyph that the font does not hold becomes the glyph of missing characters, as the ones of HarfBuzz do.
 bool TrueTypeFont::shapeByPlugins(const Run& run, std::vector<ShapedGlyph>& shaped) {
-    const FontFile& file = face->file;
+    const FontFile& file = *face->file;
     const Shaper::Source source{.id = shapingId, .file = file.getBytes(), .face = static_cast<unsigned int>(options.face), .unitsPerEm = file.getUnitsPerEm(), .glyphCount = file.getGlyphCount()};
     plugged.clear();
     if (!getTypesetter()->getShapers().shape(source, run, plugged)) {
@@ -201,9 +195,9 @@ void TrueTypeFont::shape(const Run& run, std::vector<ShapedGlyph>& shaped) {
     }
 
     if (run.ligatures) {
-        hb_shape(&face->file.getFont(), buffer, nullptr, 0);
+        hb_shape(&face->file->getFont(), buffer, nullptr, 0);
     } else {
-        hb_shape(&face->file.getFont(), buffer, Face::kWithoutLigatures.data(), static_cast<unsigned int>(Face::kWithoutLigatures.size()));
+        hb_shape(&face->file->getFont(), buffer, Face::kWithoutLigatures.data(), static_cast<unsigned int>(Face::kWithoutLigatures.size()));
     }
 
     unsigned int count = 0;
@@ -213,7 +207,7 @@ void TrueTypeFont::shape(const Run& run, std::vector<ShapedGlyph>& shaped) {
     for (unsigned int index = 0; index < count; ++index) {
         const hb_glyph_position_t& position = positions[index];
         shaped.push_back({
-            .index = face->file.getHeldGlyph(infos[index].codepoint),
+            .index = face->file->getHeldGlyph(infos[index].codepoint),
             .cluster = infos[index].cluster,
             .advance = static_cast<float>(position.x_advance) * face->scale,
             .offset = {static_cast<float>(position.x_offset) * face->scale, static_cast<float>(-position.y_offset) * face->scale},
@@ -233,76 +227,52 @@ const Font::Glyph& TrueTypeFont::getGlyph(std::uint32_t index) {
 
 std::vector<std::vector<math::Vec2>> TrueTypeFont::getOutlines(std::uint32_t index, float tolerance) {
     checkIndex(index);
-    return face->file.isColored(index) ? std::vector<std::vector<math::Vec2>>{} : DistanceField::readOutlines(face->file, index, face->scale, tolerance);
+    return face->file->isColored(index) ? std::vector<std::vector<math::Vec2>>{} : DistanceField::readOutlines(*face->file, index, face->scale, tolerance);
 }
 
 void TrueTypeFont::checkIndex(std::uint32_t index) const {
-    if (index >= face->file.getGlyphCount()) {
+    if (index >= face->file->getGlyphCount()) {
         throw std::out_of_range("The font has no glyph with index " + std::to_string(index) + ".");
     }
 }
 
 // The ink of a glyph is the box of its outline, or of what the layers of a color glyph paint, which HarfBuzz measures with y pointing up.
 Font::Glyph TrueTypeFont::rasterize(std::uint32_t index) {
-    Glyph glyph{.advance = static_cast<float>(face->file.getAdvance(index)) * face->scale};
-    if (const std::optional<hb_glyph_extents_t> extents = face->file.getExtents(index)) {
+    Glyph glyph{.advance = static_cast<float>(face->file->getAdvance(index)) * face->scale};
+    if (const std::optional<hb_glyph_extents_t> extents = face->file->getExtents(index)) {
         const float scale = face->scale;
         glyph.ink = {static_cast<float>(extents->x_bearing) * scale, static_cast<float>(-extents->y_bearing) * scale, static_cast<float>(extents->width) * scale, static_cast<float>(-extents->height) * scale};
     }
 
-    if (face->file.isColored(index)) {
+    if (face->file->isColored(index)) {
         return paintColors(glyph, index);
     }
 
-    // A glyph that no atlas could hold, with its pixel of padding on each side, fails before its field is built.
-    const std::optional<DistanceField> field = DistanceField::build(face->file, index, face->scale, options.spread, device.getMaxTextureSize() - 2);
-    if (!field) {
+    const std::optional<DistanceField> box = DistanceField::measure(*face->file, index, face->scale, options.spread);
+    if (!box) {
         return glyph;
     }
 
-    const int width = field->width;
-    const int height = field->height;
-
-    // Glyphs are packed in shelves. A glyph that fits neither the current shelf nor a new one doubles the atlas.
-    while (cursorX + width + 1 > atlasWidth || cursorY + height + 1 > atlasHeight) {
-        const bool nextShelfFits = cursorX > 1 && width + 2 <= atlasWidth && cursorY + rowHeight + height + 2 <= atlasHeight;
-        if (cursorX + width + 1 > atlasWidth && nextShelfFits) {
-            cursorX = 1;
-            cursorY += rowHeight + 1;
-            rowHeight = 0;
-            continue;
-        }
-
-        grow();
-    }
-
-    for (int row = 0; row < height; ++row) {
-        std::copy_n(field->distances.begin() + static_cast<std::ptrdiff_t>(row * width), width, atlas.begin() + static_cast<std::ptrdiff_t>((cursorY + row) * atlasWidth + cursorX));
-    }
-
-    const graphics::Device::Region placed{cursorX, cursorY, width, height};
-    changed = changed ? changed->merged(placed) : placed;
-    glyph.source = {static_cast<float>(cursorX), static_cast<float>(cursorY), static_cast<float>(width), static_cast<float>(height)};
-    glyph.offset = {static_cast<float>(field->offsetX), static_cast<float>(field->offsetY)};
+    const graphics::Device::Region placed = atlas->add(index, *box);
+    glyph.source = {static_cast<float>(placed.x), static_cast<float>(placed.y), static_cast<float>(placed.width), static_cast<float>(placed.height)};
+    glyph.offset = {static_cast<float>(box->offsetX), static_cast<float>(box->offsetY)};
     glyph.visible = true;
-    cursorX += width + 1;
-    rowHeight = std::max(rowHeight, height);
     return glyph;
 }
 
 // A color glyph draws its own image instead of a distance field, so it takes no room in the atlas. Its box is the extent of what its layers paint, which the bounds of every glyph box apply to.
 Font::Glyph TrueTypeFont::paintColors(Glyph glyph, std::uint32_t index) const {
-    const std::optional<hb_glyph_extents_t> found = face->file.getExtents(index);
+    const std::optional<hb_glyph_extents_t> found = face->file->getExtents(index);
     if (!found || found->width <= 0 || found->height >= 0) {
         return glyph;
     }
 
     const hb_glyph_extents_t& extents = *found;
-    if (const std::shared_ptr<const FontFace>& drawn = face->file.getDrawnFace()) {
+    if (const std::shared_ptr<const FontFace>& drawn = face->file->getDrawnFace()) {
         const math::Vec2 size{static_cast<float>(extents.width) * face->scale, static_cast<float>(-extents.height) * face->scale};
         glyph.image = graphics::VectorImage(std::make_shared<FaceGlyphImage>(drawn, index, size));
     } else {
-        glyph.image = graphics::VectorImage(std::make_shared<ColorGlyphImage>(face->file.getFont(), index, extents, face->scale));
+        glyph.image = graphics::VectorImage(std::make_shared<ColorGlyphImage>(face->file->getFont(), index, extents, face->scale));
     }
 
     glyph.source = {0.0F, 0.0F, glyph.image.getSize().x, glyph.image.getSize().y};
@@ -311,44 +281,22 @@ Font::Glyph TrueTypeFont::paintColors(Glyph glyph, std::uint32_t index) const {
     return glyph;
 }
 
-void TrueTypeFont::grow() {
-    // Doubling the shorter side keeps the atlas square or twice as wide as tall, and existing glyphs keep their pixel positions.
-    const bool wider = atlasWidth <= atlasHeight;
-    const int width = wider ? atlasWidth * 2 : atlasWidth;
-    const int height = wider ? atlasHeight : atlasHeight * 2;
-    if (std::max(width, height) > device.getMaxTextureSize()) {
-        throw std::runtime_error("The font atlas exceeded the maximum texture size.");
-    }
-
-    std::vector<std::uint16_t> grown(static_cast<std::size_t>(width) * static_cast<std::size_t>(height), 0);
-    for (int row = 0; row < atlasHeight; ++row) {
-        std::copy_n(atlas.begin() + static_cast<std::ptrdiff_t>(row * atlasWidth), atlasWidth, grown.begin() + static_cast<std::ptrdiff_t>(row * width));
-    }
-
-    atlas = std::move(grown);
-    atlasWidth = width;
-    atlasHeight = height;
-    changed = graphics::Device::Region{0, 0, width, height};
+void TrueTypeFont::sync() {
+    atlas->sync();
 }
 
-// The atlas changes in place, so the glyphs that the draws of a frame add upload once, as the smallest region that holds them, while a grown atlas becomes a new texture that the draws already made keep.
-void TrueTypeFont::sync() {
-    if (!changed) {
+void TrueTypeFont::finish(const Layout& layout) {
+    if (atlas->getWaiting().empty()) {
         return;
     }
 
-    if (texture.getWidth() == atlasWidth && texture.getHeight() == atlasHeight) {
-        device.updateTexture(texture, std::span(reinterpret_cast<const std::uint8_t*>(atlas.data()), atlas.size() * sizeof(std::uint16_t)), *changed);
-    } else {
-        texture = device.createDynamicDistanceTexture(atlasWidth, atlasHeight, atlas, {.filter = graphics::Texture::Filter::Linear});
+    for (const Layout::Glyph& glyph : layout.glyphs) {
+        if (layout.looks[glyph.look].font == this) {
+            atlas->hurry(glyph.index);
+        }
     }
 
-    changed.reset();
-}
-
-void TrueTypeFont::refill() {
-    changed = graphics::Device::Region{0, 0, atlasWidth, atlasHeight};
-    sync();
+    atlas->finish();
 }
 
 } // namespace haylen::text

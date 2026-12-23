@@ -3,8 +3,6 @@
 #include <algorithm>
 #include <cmath>
 #include <memory>
-#include <stdexcept>
-#include <string>
 #include <utility>
 
 #include <core/Shape.h>
@@ -137,27 +135,34 @@ std::optional<DistanceField> DistanceField::measure(const FontFile& font, std::u
     return DistanceField{.width = right - left + spread * 2, .height = bottom - top + spread * 2, .offsetX = left - spread, .offsetY = top - spread};
 }
 
-std::optional<DistanceField> DistanceField::build(const FontFile& font, std::uint32_t glyph, float scale, int spread, int largest) {
+std::optional<DistanceField> DistanceField::build(const FontFile& font, std::uint32_t glyph, float scale, int spread) {
     std::optional<DistanceField> field = measure(font, glyph, scale, spread);
-    if (!field) {
-        return std::nullopt;
+    if (field) {
+        field->distances.resize(static_cast<std::size_t>(field->width) * static_cast<std::size_t>(field->height));
+        write(font, glyph, scale, spread, *field, field->distances, field->width);
     }
 
-    if (field->width > largest || field->height > largest) {
-        throw std::runtime_error("The glyph is larger than the largest font atlas the device can hold.");
-    }
-
-    const msdfgen::Shape shape = readFilledShape(font, glyph, scale);
-    if (shape.contours.empty()) {
-        return std::nullopt;
-    }
-
-    // Each pixel samples its center, and distances across twice the spread fill the range from 0 to 1.
-    std::vector<float> samples(static_cast<std::size_t>(field->width) * static_cast<std::size_t>(field->height));
-    OutlineDistances(shape, spread).write(samples, field->width, field->height, field->offsetX, field->offsetY);
-    field->distances.resize(samples.size());
-    std::ranges::transform(samples, field->distances.begin(), [](float distance) { return math::HalfFloat::fromFloat(std::clamp(distance, 0.0F, 1.0F)); });
     return field;
+}
+
+// Each pixel samples its center, and distances across twice the spread fill the range from 0 to 1.
+void DistanceField::write(const FontFile& font, std::uint32_t glyph, float scale, int spread, const DistanceField& box, std::span<std::uint16_t> image, int rowPixels) {
+    const msdfgen::Shape shape = readFilledShape(font, glyph, scale);
+    std::vector<float> samples(static_cast<std::size_t>(box.width) * static_cast<std::size_t>(box.height));
+    if (!shape.contours.empty()) {
+        OutlineDistances(shape, spread).write(samples, box.width, box.height, box.offsetX, box.offsetY);
+    }
+
+    const std::span<const float> rows(samples);
+    for (int row = 0; row < box.height; ++row) {
+        const std::span<const float> from = rows.subspan(static_cast<std::size_t>(row) * static_cast<std::size_t>(box.width), static_cast<std::size_t>(box.width));
+        const std::span<std::uint16_t> to = image.subspan(static_cast<std::size_t>(row) * static_cast<std::size_t>(rowPixels), from.size());
+        std::ranges::transform(from, to.begin(), [](float distance) { return math::HalfFloat::fromFloat(std::clamp(distance, 0.0F, 1.0F)); });
+    }
+}
+
+std::size_t DistanceField::countEdges(const FontFile& font, std::uint32_t glyph) {
+    return static_cast<std::size_t>(readShape(font, glyph, 1.0F).edgeCount());
 }
 
 float DistanceField::measureHole(const FontFile& font, std::uint32_t glyph, float scale) {

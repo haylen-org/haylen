@@ -668,6 +668,7 @@ set(HAYLEN_TEST_SOURCES
   text/FontFormatsTests.cpp
   text/FontLibraryTests.cpp
   text/FontTests.cpp
+  text/GlyphFieldsTests.cpp
   text/GlyphTablesTests.cpp
   text/HighlightRulesTests.cpp
   text/LanguageSegmentersTests.cpp

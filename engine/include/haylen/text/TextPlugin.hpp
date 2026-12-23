@@ -30,6 +30,7 @@ namespace haylen::text {
 
 class FontFamiliesService;
 class FontFormatsService;
+class GlyphFields;
 class LanguageSegmentersService;
 class ShapersService;
 
@@ -65,6 +66,9 @@ class TextPlugin final : public core::Plugin {
 
     // Returns the function that rich text asks for the family of the name of a `[font]` tag, which keeps its own copy of the names and asks the font library for a name that the fonts given do not hold.
     [[nodiscard]] std::function<std::shared_ptr<FontFamily>(std::string_view)> makeFontLookup(std::span<const FontName> fonts);
+
+    // Returns once the tasks that build the exact images of the glyphs that show their first picture ended, so the next frame draws every glyph as every frame after it does, such as before a test compares two frames.
+    void waitForGlyphs() const;
 
   private:
     // Whether rich text that the last frame drew moves by itself, through an effect or a reveal that runs.
@@ -118,6 +122,10 @@ class TextPlugin final : public core::Plugin {
     std::unique_ptr<FontFormatsService> formatsService;
     std::unique_ptr<LanguageSegmentersService> segmentersService;
     std::unique_ptr<ShapersService> shapersService;
+    std::shared_ptr<GlyphFields> glyphFields;
+
+    // Whether the app showed a complete frame, after which a glyph that sharpens keeps no frame incomplete.
+    bool appShown = false;
     std::shared_ptr<RichTextRegistry> registry;
     std::vector<char32_t> requested;
     bool lookingUp = false;

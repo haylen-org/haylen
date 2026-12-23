@@ -36,7 +36,7 @@ class GraphicsBinding final {
     static constexpr std::array<std::string_view, 6> kBufferFields{"data", "usage", "update", "label", "keepContent", "announcesLoss"};
     static constexpr std::array<std::string_view, 3> kCopyFields{"sourceOffset", "offset", "size"};
     static constexpr std::array<std::string_view, 7> kTargetFields{"colors", "depthFormat", "samples", "depthTexture", "depthResolve", "memoryless", "announcesLoss"};
-    static constexpr std::array<std::string_view, 1> kCaptureFields{"clear"};
+    static constexpr std::array<std::string_view, 2> kCaptureFields{"clear", "everyFrame"};
     static constexpr std::array<std::string_view, 1> kStreamingFields{"budget"};
     static constexpr std::array<std::string_view, 5> kStorageTextureFields{"format", "kind", "layers", "depth", "announcesLoss"};
 

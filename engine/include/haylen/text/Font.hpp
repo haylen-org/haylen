@@ -77,8 +77,11 @@ class Font {
     [[nodiscard]] virtual std::size_t getPageCount() const noexcept = 0;
     [[nodiscard]] virtual const graphics::Texture& getPage(std::size_t index) const = 0;
 
-    // Uploads glyphs added since the last call. The renderer calls it before drawing.
+    // Makes the pages hold the glyphs added since the last call. The renderer calls it before drawing.
     virtual void sync() = 0;
+
+    // Gives the glyphs of a layout their final images at once, for a draw into an image that lasts longer than its frame, such as a render target or a picture of the screen. A bitmap font has no other images.
+    virtual void finish(const Layout& layout);
 
     // Returns the lines around the ink of a glyph at the native size, from the pen on the baseline with y pointing down, whose curves stray from the font by at most the tolerance in native pixels. The outer lines of every font run clockwise as the eye sees them and the holes the other way. A font without a distance field and a glyph that draws in its own colors have none. Throws like `getGlyph`.
     [[nodiscard]] virtual std::vector<std::vector<math::Vec2>> getOutlines(std::uint32_t index, float tolerance) = 0;

@@ -40,9 +40,51 @@ The class `text::TrueTypeFont` shapes text with HarfBuzz and draws through the d
 - The engine turns the outline into its exact distance field: every pixel holds its distance to the nearest edge, which msdfgen measures. A pixel measures only the edges that can lie nearest to it, so a glyph of many strokes costs little more than a simple one. The field works at the `bakeSize` of the font, 48 by default, which is the size of the em square, with a distance `spread` of 8 pixels.
 - The field comes from the whole outline. The quadratic curves of TrueType fonts and the cubic curves of the `CFF` outlines of many `.otf` files work alike, so both kinds draw cleanly at every size. Contours that overlap, as in the glyphs of many variable fonts, keep their shared inside whole.
 - The fields are packed in shelves into a single-channel atlas of half floats that starts at `atlasSize` pixels square, 512 by default. Half floats keep the distances finer than a byte, which would put steps into the blended distance that the sharp edge of the text shader turns into visible differences between GPUs. The text shader blends the four texels around each point of a glyph itself, from the point in texels of the glyph, instead of the filtering of the GPU, which rounds the weights of the texels by where the point lies in the whole atlas. So one text draws the same pixels wherever its glyphs sit in the atlas, whichever text the font drew before it, and on every GPU. A full atlas doubles its shorter side and keeps every glyph where it was, up to the maximum texture size of the device. Past that, layout raises `The font atlas exceeded the maximum texture size.`. A single glyph whose field could not fit even the largest atlas raises `The glyph is larger than the largest font atlas the device can hold.` before its field is computed.
-- The atlas is a dynamic texture. A draw that added glyphs hands the atlas to `Device::updateTexture` with the region of the glyphs it added, and the renderer sends once per frame before its passes only the smallest region that holds the glyphs of every draw of the frame. An atlas that grew becomes a new texture, so text drawn earlier in the frame keeps the image its coordinates were made for.
+- The atlas is a dynamic texture. The glyphs that the draws of a frame added reach `Device::updateTexture` together, and the renderer sends once per frame before its passes only the smallest region that holds them. An atlas that grew becomes a new texture, so text drawn earlier in the frame keeps the image its coordinates were made for.
 
 The class `text::BitmapFont` draws BMFont files and grids of equal cells from their own RGBA pages, pixel for pixel at their native size, through the sprite program.
+
+### New glyphs
+
+A glyph has its measures and its place in the atlas as soon as a string uses it, so a layout is right at once and nothing moves later. Its field comes in the same frame, before the frame reaches the GPU, so no text ever shows a blank:
+
+1. The first glyphs of the frame take their exact fields at once, on the threads of the task pool, with the frame thread among them. They follow the order of the text, and their work stays under a fixed bound, counted in pixels of the fields times the lines and curves of the outlines. The bound counts work and never time, so one text gives the same frames on every machine. The first glyph of a frame is always exact.
+2. Each glyph past the bound takes a first picture, which the engine makes from the pixels that the outline covers. That costs a tenth of the exact field for a character of many strokes. Its edge lies about a tenth of a pixel of the atlas from the exact one, and it carries outlines, glows, weights and blurs like the exact field.
+3. A task builds the exact field of each of those glyphs, which takes the pixels of the first picture a few frames later. The glyph keeps its place, its size and its advance, and only its corners get sharper.
+
+So a character that a person types is exact in its first frame, and a page of new text shows whole and gets its last sharpness while the person starts to read it.
+
+Some draws never show a first picture:
+
+- The first frames of an app stay incomplete until every glyph they draw is exact, so the splash screen covers them, as [splash screens](../tools/distribution.md#splash-screens) explain.
+- An image that lasts longer than its frame takes the exact fields before it draws. That is a canvas of `graphics2d.beginTarget`, a capture of `graphics.beginCapture` and a read of the screen. A capture that every frame draws again, such as a live minimap, says so with [`everyFrame`](../lua-api/graphics.md#graphicsbegincapturetarget-options) and draws text the way the screen does.
+- Text in the world of 3D takes the exact fields too, since its glyphs are images of their own.
+- A `text::TrueTypeFont` that C++ code makes on its own, without the typesetter of the font library, builds every field in its call of `sync`.
+
+A page runs its tasks on its one thread. The exact fields build there in the share of each frame that the event loop has, and the first pictures of a frame build one after another. A frame that shows 500 new Chinese characters spends about 100 ms on them in the browser of a fast computer, and several times that on a phone. An app that shows such a page of text measures it ahead, in parts, while a loading view shows. A measured text has its glyphs in the atlas:
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+local scene = require('haylen.scene')
+local timer = require('haylen.timer')
+
+local chapter = {
+    paragraphs = {'第一章', '山高月小，水落石出。'},
+    load = function(self, context)
+        for index, paragraph in ipairs(self.paragraphs) do
+            graphics2d.measureText(nil, paragraph, {size = 28, maxWidth = 800})
+            context:progress(index / #self.paragraphs)
+            timer.waitAsync(0):await()
+        end
+    end,
+    render = function(self)
+        graphics2d.beginScreen()
+        graphics2d.drawText(nil, table.concat(self.paragraphs, '\n'), 60, 60, {size = 28, maxWidth = 800})
+    end,
+}
+
+scene.replace(chapter, {duration = 0.4})
+```
 
 ## Fonts from any package
 

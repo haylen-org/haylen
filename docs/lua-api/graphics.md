@@ -225,7 +225,14 @@ A capture sends the entries of every renderer into a render target instead of th
 
 #### graphics.beginCapture(target, options)
 
-Starts a capture: the entries that begin until `graphics.endCapture`, such as the world and screen canvases of 2D, render into the render target `target` instead of the screen. The target is cleared first to the color of the option `clear`, transparent by default, and other keys raise `Unknown option "<key>".`. The visible area covers the whole target, so give it the pixel size of the viewport to keep every pixel.
+Starts a capture: the entries that begin until `graphics.endCapture`, such as the world and screen canvases of 2D, render into the render target `target` instead of the screen. The visible area covers the whole target, so give it the pixel size of the viewport to keep every pixel.
+
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| `clear` | Color | transparent | The color that clears the target first. |
+| `everyFrame` | boolean | `false` | Tells that the app draws the capture again in every frame, such as a live minimap. New text in it then draws the way it does on the screen, where a glyph may get its last sharpness a few frames later, as [new glyphs](../graphics/text.md#new-glyphs) explains. Any other capture may be kept, so its text waits for the exact glyphs, which costs the frame that draws many new ones more time. |
+
+Other keys raise `Unknown option "<key>".`.
 
 - Render target canvases begun during a capture still draw into their own targets.
 - A capture can begin while another one is open, such as in a scene that a transition captures. The entries that begin until it ends go into its own target, and the entries after its end go back into the outer capture.

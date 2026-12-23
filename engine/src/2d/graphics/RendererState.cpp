@@ -236,6 +236,12 @@ Canvas& RendererState::getCanvas() {
     return canvases.back();
 }
 
+// A group draws into an image of the frame, which the canvas under the outermost group takes.
+bool RendererState::isKeptImage() const {
+    const Canvas& canvas = groups.empty() ? canvases.back() : canvases[groups.front().parent];
+    return canvas.kind == Canvas::Kind::Target || composer.isKeepingImage();
+}
+
 math::Rect2D RendererState::getPassRect(const Canvas& canvas) const {
     math::Rect2D destination = pixelRect;
     if (canvas.kind == Canvas::Kind::Target) {

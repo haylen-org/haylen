@@ -14,11 +14,11 @@ std::uint32_t ViewsService::getCount() noexcept {
     return static_cast<std::uint32_t>(manager.getViews().size());
 }
 
-// A view of a scene that leaves through a transition renders into an image of its own, which the view of the effect draws.
+// A view of a scene that leaves through a transition renders into an image of its own, which the view of the effect draws and every frame of the transition draws again.
 ViewsClient::View ViewsService::beginView(std::uint32_t index) {
     const core::SceneView& view = find(index);
     if (view.target.isValid()) {
-        engine->getFrameComposer().beginCapture(view.target, engine->getConfig().clearColor);
+        engine->getFrameComposer().beginCapture(view.target, engine->getConfig().clearColor, true);
     }
 
     return {.index = index, .current = view.current, .effect = view.effect, .next = nullptr};

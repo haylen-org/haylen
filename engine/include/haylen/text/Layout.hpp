@@ -137,6 +137,9 @@ struct Layout {
     // The families of the fonts the looks of rich text point to, which stay alive as long as the layout. A layout of plain text points to the fonts of the font or family that made it, which must outlive it.
     std::vector<std::shared_ptr<FontFamily>> families;
 
+    // Makes the pages of the fonts hold the glyphs of the layout before a draw. A draw into an image that lasts longer than its frame takes their final images at once.
+    void syncFonts(bool kept) const;
+
     // The box of the line that holds the glyph, or the whole block for a glyph outside every line, which the gradients of the text run across.
     [[nodiscard]] math::Rect2D getLineBox(const Glyph& glyph) const noexcept;
 

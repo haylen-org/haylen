@@ -12,7 +12,7 @@
 
 namespace haylen::text {
 
-// A font file read by HarfBuzz, which checks every table, offset and count of a TrueType or OpenType file before it uses them, so a font from any package is safe to read. A file of a font format with faces of its own reads through its `FontFace`, which gives HarfBuzz its characters, measures and outlines, and shapes without the tables of OpenType. Its font measures and draws in font units, the units of the em square of the file.
+// A font file read by HarfBuzz, which checks every table, offset and count of a TrueType or OpenType file before it uses them, so a font from any package is safe to read. A file of a font format with faces of its own reads through its `FontFace`, which gives HarfBuzz its characters, measures and outlines, and shapes without the tables of OpenType. Its font measures and draws in font units, the units of the em square of the file. The file never changes once read, so any thread measures and draws its glyphs.
 class FontFile final {
   public:
     // The heights of a line in font units, with the descender below the baseline negative.
@@ -110,6 +110,7 @@ class FontFile final {
     static hb_bool_t readExtents(hb_font_t* source, void* shared, hb_codepoint_t glyph, hb_glyph_extents_t* extents, void* user);
     static hb_bool_t drawGlyph(hb_font_t* source, void* shared, hb_codepoint_t glyph, hb_draw_funcs_t* funcs, void* data, void* user);
 
+    void freeze() noexcept;
     void measureLines();
 
     [[nodiscard]] bool hasTable(hb_tag_t tag) const;

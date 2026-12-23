@@ -4,7 +4,18 @@
 #include <functional>
 #include <iterator>
 
+#include "haylen/text/Font.hpp"
+
 namespace haylen::text {
+
+void Layout::syncFonts(bool kept) const {
+    for (const Look& look : looks) {
+        look.font->sync();
+        if (kept) {
+            look.font->finish(*this);
+        }
+    }
+}
 
 math::Rect2D Layout::getLineBox(const Glyph& glyph) const noexcept {
     const auto line = std::ranges::upper_bound(lines, glyph.character, {}, &Line::endCharacter);
