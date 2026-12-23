@@ -216,7 +216,7 @@
                     "type": "array",
                     "description": "The features of 3D that the app draws with. Without the key the app keeps every feature, and an empty list leaves 3D out of the app.",
                     "uniqueItems": true,
-                    "items": {"enum": ["alphaMask", "contours", "displayModels", "logarithmicDepth", "materialDisplacement", "materialExtensions", "materialTextures", "morphTargets", "outlines", "screenEffects", "shadows", "simpleModels", "skinning", "softShadows", "stereoViews", "transmission", "transparentViews", "vertexColors", "weightedTransparency", "wireframes"]}
+                    "items": {"enum": ["alphaMask", "contours", "displayModels", "logarithmicDepth", "materialDisplacement", "materialExtensions", "materialTextures", "morphTargets", "outlines", "readyMaterials", "screenEffects", "shadows", "simpleModels", "skinning", "softShadows", "stereoViews", "transmission", "transparentViews", "vertexColors", "weightedTransparency", "wireframes"]}
                 },
                 "quality": {"enum": ["low", "medium", "high"], "description": "The quality that every camera starts from: \"low\" draws three quarters of the pixels without antialiasing, \"medium\" smooths the edges of each frame with \"fxaa\", and \"high\" gathers samples over the frames with \"temporal\"."},
                 "antialiasing": {"type": ["string", "null"], "minLength": 1, "description": "The antialiasing that every camera starts with, such as \"temporal\", \"fxaa\", \"smaa\" or the name that a plugin adds, or null for none."},

@@ -396,7 +396,7 @@ end
 | `'wet'` | A surface in the rain, darker and smoother, with puddles. | The surface `effects` |
 | `'wood'` | Rings and grain around the `y` axis of the mesh. | The surface `effects` |
 
-A preset asks for the features of 3D that its look needs. An app that leaves a feature out of [`graphics3d.features`](rendering.md#features-of-3d) hears the name of the missing one when such a material draws. A [material file](#material-files) names a preset with the key `preset`.
+A preset asks for the features of 3D that its look needs, and the presets of the surfaces `effects` and `energy` need `readyMaterials`. An app that leaves a feature out of [`graphics3d.features`](rendering.md#features-of-3d) hears the name of the missing one when such a material draws. A [material file](#material-files) names a preset with the key `preset`.
 
 ### Patterns and their colors
 

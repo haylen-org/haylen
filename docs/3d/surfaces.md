@@ -674,7 +674,7 @@ grassMesh:setBounds(m.box3d({-1, -0.3, -1}, {1, 0.5, 1}))
 
 ### The surfaces of an old console
 
-The retro surface gives a mesh, skinned or not, the look of the first consoles of 3D. Draw it with a small texture and the filter `'nearest'`, give the grid the resolution of such a console, and set the `samples` of the camera to 1, since the antialiasing would soften the trembling edges. The effects [`'pixelation'` and `'posterize'`](post-processing.md#looks-of-old-screens-and-prints) add the low resolution and the dither of its picture.
+The retro surface gives a mesh, skinned or not, the look of the first consoles of 3D. An app that lists its [features of 3D](rendering.md#features-of-3d) names `readyMaterials` for it. Draw it with a small texture and the filter `'nearest'`, give the grid the resolution of such a console, and set the `samples` of the camera to 1, since the antialiasing would soften the trembling edges. The effects [`'pixelation'` and `'posterize'`](post-processing.md#looks-of-old-screens-and-prints) add the low resolution and the dither of its picture.
 
 ```lua
 local graphics3d = require('haylen.graphics3d')
