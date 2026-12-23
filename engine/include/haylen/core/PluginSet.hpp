@@ -66,7 +66,7 @@ class PluginSet final {
     // Adds a plugin of C++, whose id cannot take the prefix `haylen.` of the plugins of the engine.
     void add(std::unique_ptr<Plugin> plugin);
 
-    // Adds a plugin of the engine, whose id is `haylen.` and its context, such as `haylen.audio`, with the name of a second plugin of the context after it, such as `haylen.platform.returnHold`. Only the engine adds its built-ins and the plugins of its Lua layer this way.
+    // Adds a plugin of the engine, whose id is `haylen.` and its context, such as `haylen.audio`, with the name of a second plugin of the context after it, such as `haylen.platform.return-hold`. Only the engine adds its built-ins and the plugins of its Lua layer this way.
     void addBuiltIn(std::unique_ptr<Plugin> plugin);
 
     // Adds a plugin of the contract through its entry, which fills its definition at once, so a plugin built for another version of the contract or with an id that the set holds already fails here.
