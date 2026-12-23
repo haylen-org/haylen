@@ -1,5 +1,6 @@
 #include "3d/graphics/ScreenShadows3D.hpp"
 
+#include <cmath>
 #include <format>
 #include <span>
 #include <stdexcept>
@@ -13,8 +14,10 @@
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/graphics/Texture.hpp"
+#include "haylen/math/Box3D.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Rect2D.hpp"
+#include "haylen/math/Sphere3D.hpp"
 #include "haylen/math/Vec3.hpp"
 
 namespace haylen::graphics3d {
@@ -44,6 +47,42 @@ math::Mat4 ScreenShadows3D::getFlattening(const math::Plane3D& plane, math::Vec4
     }
 
     return flattening;
+}
+
+// A bent caster answers by the sphere around its pose, a batch whose copies the GPU writes by the sphere around them, and every other one by the corner of the box of its mesh that lies farthest along the normal of the plane.
+bool ScreenShadows3D::reachesOver(const math::Plane3D& plane, const RenderWorld3D::Instances& instances, std::size_t place) noexcept {
+    const math::Sphere3D& bounds = instances.bounds[place];
+    if (plane.getSignedDistance(bounds.center) + bounds.radius <= kPlaneTolerance) {
+        return false;
+    }
+
+    const RenderWorld3D::Batch& batch = instances.batches[place];
+    if (!instances.palettes[place].empty() || !instances.morphWeights[place].empty() || batch.written) {
+        return true;
+    }
+
+    const math::Box3D& box = instances.meshes[place].getBox();
+    const math::Vec3 half = box.getHalfExtents();
+    // clang-format off
+    const auto reaches = [&](const math::Mat4& model) {
+        const auto along = [&](math::Vec3 axis) { return std::abs(math::Vec3::dot(plane.normal, model.applyVector(axis))); };
+        const float reach = along({half.x, 0.0F, 0.0F}) + along({0.0F, half.y, 0.0F}) + along({0.0F, 0.0F, half.z});
+        return plane.getSignedDistance(model.apply(box.getCenter())) + reach > kPlaneTolerance;
+    };
+    // clang-format on
+
+    const math::Mat4& transform = instances.transforms[place];
+    if (!batch.batched) {
+        return reaches(transform);
+    }
+
+    for (std::size_t copy = 0; copy < batch.copies.transforms.size(); ++copy) {
+        if (batch.copies.isVisible(copy) && reaches(transform * batch.copies.transforms[copy])) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 void ScreenShadows3D::prepare(graphics::Device& device, int viewWidth, int viewHeight, gpu::Device::PixelFormat stencilFormat, int eyes) {

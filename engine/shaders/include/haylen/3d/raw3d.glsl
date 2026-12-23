@@ -217,8 +217,8 @@ void haylen_raw_write(vec4 color, vec3 world_position, vec3 object_position, vec
     vec3 shown = haylen_view_light(color.rgb);
     haylen_frag_color = haylen_draw_settings.z > 1.5 && haylen_draw_settings.z < 2.5 ? vec4(shown, alpha) : vec4(shown * alpha, alpha);
 #ifdef HAYLEN_ADDITIVE
-    // A raw surface adds none of its light to what lies behind the view, so it only covers the light that the surfaces behind it add.
-    haylen_frag_additive = vec4(0.0, 0.0, 0.0, haylen_frag_color.a);
+    // A raw surface adds its light to what lies behind the view only where the blend of its material adds, and otherwise covers the light that the surfaces behind it add.
+    haylen_frag_additive = vec4(haylen_frag_color.rgb * haylen_draw_material.w, haylen_frag_color.a);
 #endif
 
     // A surface of weighted transparency weighs its light and its alpha by its distance in meters, as the surfaces of the engine do.

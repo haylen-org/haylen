@@ -7,6 +7,7 @@
 #include <string>
 #include <string_view>
 
+#include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/graphics/ViewEffect3D.hpp"
 #include "haylen/gpu/Device.hpp"
 #include "haylen/graphics/GpuObject.hpp"
@@ -65,6 +66,9 @@ class ScreenShadows3D final {
     // The matrix that flattens every point onto the plane along the line from the light, a position with a w of 1 or, with a w of 0, the direction toward a light that lies infinitely far away.
     [[nodiscard]] static math::Mat4 getFlattening(const math::Plane3D& plane, math::Vec4 light) noexcept;
 
+    // Whether the caster reaches over the plane by more than the plane takes shadows, on the side that faces the light. The ground that lies on the plane or under it does not, so it never covers the whole plane with its own shadow.
+    [[nodiscard]] static bool reachesOver(const math::Plane3D& plane, const RenderWorld3D::Instances& instances, std::size_t place) noexcept;
+
     void prepare(graphics::Device& device, int viewWidth, int viewHeight, gpu::Device::PixelFormat stencilFormat, int eyes);
 
     // Lets go of the image, once the view casts no such shadows.
@@ -119,6 +123,9 @@ class ScreenShadows3D final {
     static constexpr int kDepthSlot = 0;
     static constexpr int kNormalOffset = 12;
     static constexpr std::uint64_t kPipelineKey = 1ULL << 44U;
+
+    // How far a point may lie off the plane and still take its shadow, in meters, as `screenshadows3d.glsl` lets it.
+    static constexpr float kPlaneTolerance = 0.005F;
 
     [[nodiscard]] std::uint64_t getKey(Kind kind, std::uint64_t detail) const noexcept;
     [[nodiscard]] std::string getVariant(const graphics::Shader& shader, std::string_view program, bool logarithmicDepth) const;

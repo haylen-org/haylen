@@ -1771,7 +1771,7 @@ vec3 haylen_light_surface(vec3 n, vec3 v, vec3 p, vec3 surface_normal, vec3 base
 #endif
 
 #ifdef HAYLEN_TRANSMISSION
-// The share of the half size of the view, from its edges inward, over which the light behind a transmissive surface turns from the copy of the light of the view to the light of the sky, so what bends out of the view never ends at a hard line.
+// The share of the half size of the view, from its edges inward, over which the light that a transmissive surface bends turns at most from the copy of the light of the view to the light of the sky, so what bends out of the view never ends at a hard line.
 const float kHaylenTransmissionEdge = 0.1;
 
 // The light of the sky that comes from a direction, the radiance E / pi of the ambient and hemisphere lights of the view with the sharp sky of its environment, which shows behind a transmissive surface where its light comes from outside the view.
@@ -1809,12 +1809,14 @@ vec4 haylen_transmission_hit(vec3 p, vec3 inside, float chord, vec3 exit_point, 
     return vec4(exit_point * along + leaving * (1.0 - exit_depth * scene_inverse), along);
 }
 
-// The point of the copy of the light of the view, from 0 to 1, where a point or a direction of the world shows, with the share of the copy it takes in its third number: 1 inside the view, fading to 0 at its edges and behind the camera.
+// The point of the copy of the light of the view, from 0 to 1, where a point or a direction of the world shows, with the share of the copy it takes in its third number: 1 inside the view, fading to 0 at its edges and behind the camera. The fade is no wider than the light moved on the screen, so light that passes straight shows the copy up to the last pixel.
 vec3 haylen_transmission_place(vec4 hit) {
     vec4 clip = haylen_transmission_view_projection * hit;
     vec2 device = clip.xy / max(clip.w, 1e-6);
     device.y = -device.y;
-    float inside_view = clamp((1.0 - max(abs(device.x), abs(device.y))) / kHaylenTransmissionEdge, 0.0, 1.0);
+    vec2 moved = abs(device - (gl_FragCoord.xy / haylen_transmission_pixels.xy * 2.0 - 1.0));
+    float edge = clamp(max(moved.x, moved.y), 1e-4, kHaylenTransmissionEdge);
+    float inside_view = clamp((1.0 - max(abs(device.x), abs(device.y))) / edge, 0.0, 1.0);
     return vec3(device * 0.5 + 0.5, clip.w > 0.0 ? inside_view : 0.0);
 }
 

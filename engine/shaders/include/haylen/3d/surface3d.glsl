@@ -851,8 +851,8 @@ void main() {
         haylen_frag_color.a *= 1.0 - clamp(s.additive, 0.0, 1.0);
     }
 #ifdef HAYLEN_ADDITIVE
-    // A view whose camera clears only its depth keeps the additive share of the light of its blended surfaces in a second image, which the surfaces in front of it cover with the same blending, and the other surfaces add none.
-    float added = haylen_draw_settings.z > 0.5 && haylen_draw_settings.z < 1.5 ? clamp(s.additive, 0.0, 1.0) : 0.0;
+    // A view whose camera clears only its depth keeps the additive share of the light of its blended surfaces, all of it for a material whose blend adds, in a second image, which the surfaces in front of it cover with the same blending, and the other surfaces add none.
+    float added = haylen_draw_settings.z > 0.5 && haylen_draw_settings.z < 1.5 ? max(clamp(s.additive, 0.0, 1.0), haylen_draw_material.w) : 0.0;
     haylen_frag_additive = vec4(haylen_frag_color.rgb * added, haylen_frag_color.a);
 #endif
 

@@ -1181,7 +1181,7 @@ struct Renderer3D::State {
         std::array<float, 4> pixels{};
     };
 
-    // The block of a draw of the surface program, laid out under the std140 rules: the alpha cutoff of the material, its soft distance, how the surface draws its alpha and the turn of the noise of hashed alpha, the position of the camera and the time of the world, the numbers that turn a depth of the view into a distance along its camera, in the mask of outlines the style of the outline with the share of its distance by which a surface may lie in front of it without hiding it, for a surface shader that writes its depth the rows of the matrix from the world to clip space of the pass that give the depth of the framebuffer and the w of a point, the eye of the pass with 1, or with 0 the direction that a pass of parallel rays looks along, the positions and sides of the eyes, whether the light of the material is already premultiplied, whether it shades flat and whether it dithers, and the lower and the upper 16 of the layers by which the instance takes decals.
+    // The block of a draw of the surface program, laid out under the std140 rules: the alpha cutoff of the material, its soft distance, how the surface draws its alpha and the turn of the noise of hashed alpha, the position of the camera and the time of the world, the numbers that turn a depth of the view into a distance along its camera, in the mask of outlines the style of the outline with the share of its distance by which a surface may lie in front of it without hiding it, for a surface shader that writes its depth the rows of the matrix from the world to clip space of the pass that give the depth of the framebuffer and the w of a point, the eye of the pass with 1, or with 0 the direction that a pass of parallel rays looks along, the positions and sides of the eyes, whether the light of the material is already premultiplied, whether it shades flat, whether it dithers and whether its blend adds, and the lower and the upper 16 of the layers by which the instance takes decals.
     struct DrawBlock {
         std::array<float, 4> settings{};
         std::array<float, 3> eye{};
@@ -3088,8 +3088,10 @@ void Renderer3D::State::applyMaterial(gpu::Device::Pipeline pipeline, const Mate
         const float cutoff = options.alphaMode == Material3D::AlphaMode::Mask ? options.alphaCutoff : 0.0F;
         DrawBlock block{.settings = {cutoff, options.softDistance, static_cast<float>(alpha), noise}, .eye = view.block.eye, .time = view.block.time, .depth = view.depthNumbers, .outline = outline, .clipDepth = clipDepth, .clipW = clipW, .ray = ray ? *ray : getRay(viewProjection)};
         block.eyeSides = {static_cast<float>(view.camera.stereoEye), static_cast<float>(secondEye), 0.0F, 0.0F};
-        const bool premultiplied = options.alphaMode == Material3D::AlphaMode::Blend && options.blend == Material3D::Blend::Premultiplied;
-        block.material = {premultiplied ? 1.0F : 0.0F, options.flatShading ? 1.0F : 0.0F, options.dither ? 1.0F : 0.0F, 0.0F};
+        const bool blends = options.alphaMode == Material3D::AlphaMode::Blend;
+        const bool premultiplied = blends && options.blend == Material3D::Blend::Premultiplied;
+        const bool adds = blends && options.blend == Material3D::Blend::Additive;
+        block.material = {premultiplied ? 1.0F : 0.0F, options.flatShading ? 1.0F : 0.0F, options.dither ? 1.0F : 0.0F, adds ? 1.0F : 0.0F};
         block.receiver = {static_cast<float>(receiver & 0xFFFFU), static_cast<float>(receiver >> 16U), static_cast<float>(fade) / static_cast<float>(LodLevels3D::kSteps), 0.0F};
         if (view.eyeLayer == 0) {
             block.eyes = view.stereoBlock.eye;
@@ -4166,7 +4168,7 @@ math::Mat4 Renderer3D::State::applyJitter(const math::Mat4& projection, math::Ve
     return jittered;
 }
 
-// A view draws a G-buffer when its effects or the volumes and planar shadows of its lights read it, its soft or transmissive surfaces read its depth, its antialiasing follows the motion of its surfaces, an effect of its lens reads their depth it measures the anchors of its camera or it shows a debug view.
+// A view draws a G-buffer when its effects or the volumes and planar shadows of its lights read it, its soft or transmissive surfaces read its depth, its antialiasing follows the motion of its surfaces, an effect of its lens reads their depth, it measures the anchors of its camera or it shows a debug view.
 bool Renderer3D::State::drawsGBuffer(const View& view) noexcept {
     return view.debugView != DebugView3D::None || view.softDraws > 0 || view.transmits || !view.effects.empty() || view.screenShadowCount > 0 || view.antialiasingNeeds.motion || view.antialiasingNeeds.reactive || view.postNeeds.depth || view.postNeeds.normals || view.postNeeds.motion || view.anchorCamera != nullptr || !view.outlineDraws.empty() || view.debugTests;
 }
@@ -8922,7 +8924,7 @@ void Renderer3D::State::drawPlanarCasters(View& view, const lighting3d::Light3D&
         }
     }
     for (std::uint32_t place = 0; place < pass.instances.meshes.size(); ++place) {
-        if (!ShadowPlanner3D::isCasting(pass.instances, place)) {
+        if (!ShadowPlanner3D::isCasting(pass.instances, place) || !ScreenShadows3D::reachesOver(light.shadowPlane, pass.instances, place)) {
             continue;
         }
 
