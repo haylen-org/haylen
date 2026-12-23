@@ -524,6 +524,62 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
 
 A fog draws each pixel once, through the faces that face the camera from outside the box and through the faces behind the camera from within it, and moves the depth of the pixel to the start of its segment, so it covers what lies inside the fog and nothing in front of it. The material graphs of [the shader compiler](../tools/build.md#the-shader-compiler) write these contracts from nodes, with the outputs `particle`, `sky` and `fog`, and the shading models with the outputs `toon` and `hair`.
 
+## The light inside a medium
+
+A medium, such as fog, smoke, a cloud or water, does two things to the light along a ray: it hides a share of what lies behind it, and it scatters light of its own toward the eye. The library `haylen/3d/media3d.glsl` gives a shader the math of both in its block `haylen_media3d`, which binds nothing, so any stage of any program pastes it. Lengths are in meters, densities are the share of the light lost in a meter, and a part of a ray is a `vec4` that holds the light it scatters toward the eye and, in its alpha, the share of the light behind it that comes through.
+
+| Function | What it gives |
+| --- | --- |
+| `vec4 haylen_media_step(vec4 gathered, vec3 light, float scattering, float extinction, float meters)` | The next step of a march from the eye, which starts at `vec4(0.0, 0.0, 0.0, 1.0)`. An even medium gives the same result for any count of steps. |
+| `void haylen_media_step(inout vec3 gathered, inout vec3 through, vec3 source, vec3 extinction, float meters)` | The same step for a medium that takes away a share of its own of each color, whose `source` is already times what it scatters. |
+| `float haylen_media_phase(float cosine, float anisotropy)` | The share of the light scattered toward the eye, by the cosine between the ray and the direction to the light. An anisotropy above 0 glows around the light. |
+| `float haylen_media_phases(float cosine, vec3 lobes)` | The same with two lobes, the anisotropy of each and the share of the second. |
+| `vec4 haylen_media_join(vec4 front, vec4 behind)` | Two parts of one ray as one. |
+| `vec3 haylen_media_cover(vec3 light, vec4 medium)` | The light of an opaque surface seen through a medium. |
+| `vec4 haylen_media_blend(vec4 color, vec4 medium, float covers, bool multiplies)` | The color of a blended surface seen through a medium, over an image whose surfaces already have it. The number `covers` is 1 for a surface that covers what lies behind it and 0 for one that adds its light. |
+| `float haylen_media_density(float height, vec2 fall)` | How dense a medium that thins out with the height is, as a share of its density at the height `fall.x`, where `fall.y` is how fast it thins out in a meter. |
+| `float haylen_media_height(float height, float climb, float meters, vec2 fall)` | The meters of that medium that a ray crosses, as dense as at the height `fall.x`, from a height over a length, where `climb` is how far each meter of the ray rises. |
+| `float haylen_media_endless(float height, float climb, vec2 fall)` | The same for a ray that never ends, such as one to the sky. |
+| `float haylen_media_slice(float depth, vec2 slices)` | The slice of a grid along the depth of a view that holds a depth, whose slices grow with the distance. |
+| `float haylen_media_depth(float slice, vec2 slices)` | The depth where a slice of that grid starts. |
+
+A bank of smoke that glows on the side of the sun marches with them. Its light already carries its alpha, so its material takes the `'premultiplied'` blend.
+
+```glsl
+@include haylen/3d/fog3d.glsl
+@include haylen/3d/media3d.glsl
+
+@block surface_vertex
+@include_block haylen_fog3d_vertex
+
+void haylen_vertex(inout HaylenVertex v) {
+    haylen_fog_volume(v);
+}
+@end
+
+@block surface_fragment
+@include_block haylen_fog3d_fragment
+@include_block haylen_media3d
+
+void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
+    HaylenFogSegment segment = haylen_fog_segment(f);
+    vec3 to_sun = normalize(vec3(0.4, 0.5, -0.7));
+    vec3 light = vec3(9.0, 8.0, 6.5) * haylen_media_phase(dot(-f.view_direction, to_sun), 0.6);
+
+    vec4 smoke = vec4(0.0, 0.0, 0.0, 1.0);
+    for (int index = 0; index < 16; ++index) {
+        vec3 point = mix(segment.start, segment.end, (float(index) + 0.5) / 16.0);
+        float density = clamp(1.5 - point.y, 0.0, 1.0);
+        smoke = haylen_media_step(smoke, light, density * 0.9, density, segment.meters / 16.0);
+    }
+
+    s.base_color = smoke.rgb;
+    s.position = segment.start;
+    s.alpha = 1.0 - smoke.a;
+}
+@end
+```
+
 ## Custom data of instances
 
 Each mesh instance holds four numbers of the app, its `customData`, which its vertex hook reads as `custom_data` and a raw shader as `haylen_raw_custom_data()`, so one material shows each instance its own way without a material for each, such as the damage of a car, the health of a unit or a random seed that varies the color of each rock. The numbers travel in the record of the instance with its matrix and its tint, so a change sends only that record, and the copies of a batch share the numbers of their instance unless the [batch](#batches) gives each copy its own. The fragment stage reads them through `custom0` or `custom1`, which the vertex hook fills, since every number that reaches the fragment stage takes a slot between the stages, and an app passes only the ones it needs.
