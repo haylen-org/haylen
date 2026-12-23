@@ -38,6 +38,7 @@ class DesktopProject:
     native: Path
     plugin_files: Path
     bootstrap: bytes | None
+    signed: bool
 
     @staticmethod
     def prebuilt_kind(platform: str) -> PrebuiltEnginePart.Kind:
@@ -152,6 +153,7 @@ class DesktopProject:
         if platform == "windows":
             debug = product.request.engine_configuration is Configuration.DEBUG
             values["HAYLEN_MSVC_RUNTIME"] = "MultiThreadedDebugDLL" if debug else "MultiThreadedDLL"
+            values["HAYLEN_APP_SIGNED"] = "ON" if self.signed else "OFF"
             values["HAYLEN_APP_MINIMUM_SYSTEM"] = str(product.primary.minimum_system_version.value)
         lines = [
             "# The values of haylen.json and the build of the executable of the app with the installed desktop SDK, which the tooling writes.",

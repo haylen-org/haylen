@@ -139,7 +139,8 @@ class DesktopBackend(PlatformBackend):
                     HostNativeLibraries.copy_into(part.path(part.library(PrebuiltEnginePart.Kind.SHARED).file), native)
         DesktopProductFiles.place(project, DesktopApp.of_product(product), native, files)
         tree = GeneratedTree(folders.project)
-        for warning in DesktopProject(product, content, native, files, bootstrap).write(tree):
+        signed = any(self.context.environment.get(name) for name in (DesktopMsix.CERTIFICATE, DesktopMsix.THUMBPRINT))
+        for warning in DesktopProject(product, content, native, files, bootstrap, signed).write(tree):
             self.context.terminal.warning(warning)
         return preparation.finish(tree, folders.project)
 

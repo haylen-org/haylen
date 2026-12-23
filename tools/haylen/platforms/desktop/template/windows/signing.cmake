@@ -11,7 +11,7 @@
 if(NOT FILE AND NOT FOLDER)
   message(FATAL_ERROR "Name the file to sign with \"-DFILE=<file>\", or the folder with \"-DFOLDER=<folder>\".")
 endif()
-if(NOT DEFINED ENV{HAYLEN_WINDOWS_TIMESTAMP_URL})
+if("$ENV{HAYLEN_WINDOWS_TIMESTAMP_URL}" STREQUAL "")
   message(FATAL_ERROR "Name the time stamp server of the authority that issued the certificate in \"HAYLEN_WINDOWS_TIMESTAMP_URL\", so the signature stays valid after the certificate expires.")
 endif()
 
@@ -30,7 +30,7 @@ else()
   endif()
 endif()
 
-if(DEFINED ENV{HAYLEN_WINDOWS_CERTIFICATE_THUMBPRINT})
+if(NOT "$ENV{HAYLEN_WINDOWS_CERTIFICATE_THUMBPRINT}" STREQUAL "")
   set(certificate /sha1 "$ENV{HAYLEN_WINDOWS_CERTIFICATE_THUMBPRINT}")
 else()
   set(certificate /f "$ENV{HAYLEN_WINDOWS_CERTIFICATE}" /p "$ENV{HAYLEN_WINDOWS_CERTIFICATE_PASSWORD}")

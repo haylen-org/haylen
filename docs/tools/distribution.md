@@ -775,7 +775,7 @@ A Windows app without a signature makes SmartScreen warn the person who installs
 | `HAYLEN_WINDOWS_TIMESTAMP_URL` | The time stamp server of the authority that issued the certificate, which a signature needs. |
 | `HAYLEN_WINDOWS_SIGNTOOL` | Another `signtool` than the one on `PATH` or in the newest Windows SDK. |
 
-The project decides when CMake configures it. With `HAYLEN_WINDOWS_CERTIFICATE` or `HAYLEN_WINDOWS_CERTIFICATE_THUMBPRINT` it signs, and a signature that fails stops the install. Without either, the app stays unsigned, and the install of every Release build says so. A workflow of GitHub Actions keeps the PFX file as Base64 in a secret and writes it to a file before the build:
+Every build decides it from its environment. With `HAYLEN_WINDOWS_CERTIFICATE` or `HAYLEN_WINDOWS_CERTIFICATE_THUMBPRINT` it signs, and a signature that fails stops the install. Without either, the app stays unsigned, and the install of every Release build says so. A workflow of GitHub Actions keeps the PFX file as Base64 in a secret and writes it to a file before the build:
 
 ```yaml
 env:

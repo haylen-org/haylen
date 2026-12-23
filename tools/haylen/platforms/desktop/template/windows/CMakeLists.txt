@@ -15,8 +15,8 @@ install(DIRECTORY "${HAYLEN_APP_CONTENT}/" DESTINATION app)
 install(DIRECTORY "${HAYLEN_APP_NATIVE}/" DESTINATION .)
 install(DIRECTORY "${HAYLEN_APP_FILES}/" DESTINATION . USE_SOURCE_PERMISSIONS)
 
-# Release builds sign every executable and library of the app that carries no valid signature of its own, the installer and its uninstaller when the environment names a certificate, as `signing.cmake` describes, and stay unsigned otherwise.
-if(DEFINED ENV{HAYLEN_WINDOWS_CERTIFICATE} OR DEFINED ENV{HAYLEN_WINDOWS_CERTIFICATE_THUMBPRINT})
+# Release builds sign every executable and library of the app that carries no valid signature of its own, the installer and its uninstaller when the environment of the build names a certificate, which `app.cmake` tells, as `signing.cmake` describes, and stay unsigned otherwise.
+if(HAYLEN_APP_SIGNED)
   install(CODE "
     if(CMAKE_INSTALL_CONFIG_NAME STREQUAL \"Release\")
       execute_process(COMMAND \"${CMAKE_COMMAND}\" \"-DFOLDER=\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}\" -P \"${CMAKE_CURRENT_SOURCE_DIR}/signing.cmake\" COMMAND_ERROR_IS_FATAL ANY)

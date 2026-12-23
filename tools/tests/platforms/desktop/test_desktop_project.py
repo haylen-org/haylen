@@ -68,6 +68,14 @@ class DesktopProjectTest:
         assert "set(HAYLEN_MSVC_RUNTIME [[MultiThreadedDLL]])" in values
         assert 'haylen_add_app(main LUA CONTENT "${HAYLEN_APP_CONTENT}")' in values
 
+    def test_the_certificate_of_each_build_signs_the_windows_app(self, fixture: DesktopFixture):
+        # The project reads the certificate from its values, so a build with one signs in the tree that a build without one configured.
+        unsigned = self.prepare(fixture, fixture.app({}, "unsigned"), "windows")
+        assert "set(HAYLEN_APP_SIGNED [[OFF]])" in (unsigned / "app.cmake").read_text(encoding="utf-8")
+        fixture.context.environment["HAYLEN_WINDOWS_CERTIFICATE_THUMBPRINT"] = "0123456789abcdef"
+        signed = self.prepare(fixture, fixture.app({}, "signed"), "windows")
+        assert "set(HAYLEN_APP_SIGNED [[ON]])" in (signed / "app.cmake").read_text(encoding="utf-8")
+
     @pytest.mark.parametrize("target", ["windows", "linux"])
     def test_the_executable_links_the_engine_parts_of_the_plugins_and_lists_them(self, fixture: DesktopFixture, target: str):
         app = fixture.app({"plugins": {"camera-kit": {}}}, "camera")
