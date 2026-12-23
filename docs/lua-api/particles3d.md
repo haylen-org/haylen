@@ -114,6 +114,7 @@ A curve takes the forms of the `ease` option of [`haylen.tween`](tween.md), exce
 | `renderOrder` | integer | `0` | Draws the particles before or after the other blended surfaces, from -128 to 127. |
 | `layers` | integer | every layer | The bits of the layers that cameras see the particles on. |
 | `castsShadows` | boolean | `false` | Whether the particles cast shadows. |
+| `receivesShadows` | boolean | `true` | Whether the shadows of the lights fall on lit particles. |
 
 #### Collision
 

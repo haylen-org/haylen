@@ -350,6 +350,7 @@ MeshInstance3D RenderWorld3D::add(const InstanceOptions& options) {
     layers.push_back(options.layers);
     stencils.push_back(options.stencil);
     castsShadows.push_back(options.castsShadows ? 1 : 0);
+    receivesShadows.push_back(options.receivesShadows ? 1 : 0);
     shadowOnly.push_back(options.shadowOnly ? 1 : 0);
     culled.push_back(options.culled ? 1 : 0);
     visible.push_back(options.visible ? 1 : 0);
@@ -427,6 +428,7 @@ void RenderWorld3D::remove(MeshInstance3D instance) {
     layers.pop_back();
     stencils.pop_back();
     castsShadows.pop_back();
+    receivesShadows.pop_back();
     shadowOnly.pop_back();
     culled.pop_back();
     visible.pop_back();
@@ -643,6 +645,11 @@ void RenderWorld3D::setCastsShadows(MeshInstance3D instance, bool value) {
     checkThread();
     const std::uint32_t place = placeOf(instance);
     castsShadows[place] = value && !splats[place] ? 1 : 0;
+}
+
+void RenderWorld3D::setReceivesShadows(MeshInstance3D instance, bool value) {
+    checkThread();
+    receivesShadows[placeOf(instance)] = value ? 1 : 0;
 }
 
 void RenderWorld3D::setShadowOnly(MeshInstance3D instance, bool value) {
@@ -1018,6 +1025,10 @@ bool RenderWorld3D::isCastingShadows(MeshInstance3D instance) const {
     return castsShadows[placeOf(instance)] != 0;
 }
 
+bool RenderWorld3D::isReceivingShadows(MeshInstance3D instance) const {
+    return receivesShadows[placeOf(instance)] != 0;
+}
+
 bool RenderWorld3D::isCulled(MeshInstance3D instance) const {
     return culled[placeOf(instance)] != 0;
 }
@@ -1099,7 +1110,7 @@ const math::Sphere3D& RenderWorld3D::getBounds(MeshInstance3D instance) const {
 }
 
 RenderWorld3D::Instances RenderWorld3D::getInstances() const noexcept {
-    return {.meshes = meshes, .materials = materials, .transforms = transforms, .scales = scales, .bounds = bounds, .contours = contours, .tints = tints, .customData = customData, .attributes = attributes, .layers = layers, .stencils = stencils, .castsShadows = castsShadows, .shadowOnly = shadowOnly, .visible = visible, .slots = instanceSlots.slotOfPlace, .generations = instanceSlots.generationOfSlot, .teleported = teleported, .drawDistances = drawDistances, .lodBiases = lodBiases, .culled = culled, .batches = batches, .palettes = palettes, .morphWeights = morphWeights, .deformVersions = deformVersions, .dualQuaternions = dualQuaternions, .outlines = outlines, .splats = splats, .placesOfSlots = instanceSlots.placeOfSlot, .members = lodGroups.getMembers()};
+    return {.meshes = meshes, .materials = materials, .transforms = transforms, .scales = scales, .bounds = bounds, .contours = contours, .tints = tints, .customData = customData, .attributes = attributes, .layers = layers, .stencils = stencils, .castsShadows = castsShadows, .receivesShadows = receivesShadows, .shadowOnly = shadowOnly, .visible = visible, .slots = instanceSlots.slotOfPlace, .generations = instanceSlots.generationOfSlot, .teleported = teleported, .drawDistances = drawDistances, .lodBiases = lodBiases, .culled = culled, .batches = batches, .palettes = palettes, .morphWeights = morphWeights, .deformVersions = deformVersions, .dualQuaternions = dualQuaternions, .outlines = outlines, .splats = splats, .placesOfSlots = instanceSlots.placeOfSlot, .members = lodGroups.getMembers()};
 }
 
 LightInstance3D RenderWorld3D::addLight(const lighting3d::Light3D& options) {
@@ -1528,6 +1539,7 @@ void RenderWorld3D::moveInstance(std::uint32_t from, std::uint32_t to) noexcept 
     layers[to] = layers[from];
     stencils[to] = stencils[from];
     castsShadows[to] = castsShadows[from];
+    receivesShadows[to] = receivesShadows[from];
     shadowOnly[to] = shadowOnly[from];
     culled[to] = culled[from];
     visible[to] = visible[from];

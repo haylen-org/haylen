@@ -53,6 +53,7 @@ void StrokeBody3D::show(RenderWorld3D& world, const DrawOptions3D& draw, std::sp
     options.mesh = mesh;
     options.layers = draw.layers;
     options.castsShadows = draw.castsShadows;
+    options.receivesShadows = draw.receivesShadows;
     options.visible = draw.visible;
     options.culled = !draw.screenSize;
     instance.show(world, materials, std::move(options));

@@ -616,6 +616,10 @@ TEST_F(RenderWorld3DTest, RefusesShadowsThatCannotDraw) {
     EXPECT_THROW(static_cast<void>(world.addLight({.castsShadows = true, .shadowBlur = 9.0F})), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(world.addLight({.castsShadows = true, .shadowBlur = std::numeric_limits<float>::quiet_NaN()})), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(world.addLight({.castsShadows = true, .shadowIntensity = 1.5F})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(world.addLight({.castsShadows = true, .shadowCascadeSplit = 1.5F})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(world.addLight({.castsShadows = true, .shadowCascadeBlend = -0.1F})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(world.addLight({.castsShadows = true, .shadowDistanceFade = std::numeric_limits<float>::quiet_NaN()})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(world.addLight({.castsShadows = true, .shadowLeakReduction = 4.0F})), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(world.addLight({.castsShadows = true, .shadowIntensity = std::numeric_limits<float>::quiet_NaN()})), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(world.addLight({.castsShadows = true, .shadowMethod = lighting3d::Light3D::ShadowMethod::Planar, .shadowPlane = {.normal = {0.0F, 0.0F, 0.0F}, .distance = 1.0F}})), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(world.addLight({.castsShadows = true, .shadowMethod = lighting3d::Light3D::ShadowMethod::Planar, .shadowPlane = {.normal = {0.0F, 1.0F, 0.0F}, .distance = std::numeric_limits<float>::infinity()}})), std::invalid_argument);

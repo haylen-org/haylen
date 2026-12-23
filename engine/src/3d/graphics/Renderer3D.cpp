@@ -343,6 +343,14 @@ struct Renderer3D::State {
         [[nodiscard]] bool operator==(const MaskInk&) const noexcept = default;
     };
 
+    // What an instance takes from the lights and the decals of a view: those of its layers, and the shadows of the lights unless it receives none.
+    struct Receiver {
+        std::uint32_t layers;
+        bool shadows;
+
+        [[nodiscard]] bool operator==(const Receiver&) const noexcept = default;
+    };
+
     // What the draws of a pass applied last, so each draw applies only what changed.
     struct Applied {
         gpu::Device::Pipeline pipeline{};
@@ -350,7 +358,7 @@ struct Renderer3D::State {
         const Material3D* material = nullptr;
         std::uint32_t version = 0;
         MaskInk ink{};
-        std::uint32_t receiver = kEveryLayer;
+        Receiver receiver{kEveryLayer, true};
         std::int8_t fade = 0;
         std::optional<std::uint8_t> stencilReference{};
     };
@@ -1181,7 +1189,7 @@ struct Renderer3D::State {
         std::array<float, 4> pixels{};
     };
 
-    // The block of a draw of the surface program, laid out under the std140 rules: the alpha cutoff of the material, its soft distance, how the surface draws its alpha and the turn of the noise of hashed alpha, the position of the camera and the time of the world, the numbers that turn a depth of the view into a distance along its camera, in the mask of outlines the style of the outline with the share of its distance by which a surface may lie in front of it without hiding it, for a surface shader that writes its depth the rows of the matrix from the world to clip space of the pass that give the depth of the framebuffer and the w of a point, the eye of the pass with 1, or with 0 the direction that a pass of parallel rays looks along, the positions and sides of the eyes, whether the light of the material is already premultiplied, whether it shades flat, whether it dithers and whether its blend adds, and the lower and the upper 16 of the layers by which the instance takes decals.
+    // The block of a draw of the surface program, laid out under the std140 rules: the alpha cutoff of the material, its soft distance, how the surface draws its alpha and the turn of the noise of hashed alpha, the position of the camera and the time of the world, the numbers that turn a depth of the view into a distance along its camera, in the mask of outlines the style of the outline with the share of its distance by which a surface may lie in front of it without hiding it, for a surface shader that writes its depth the rows of the matrix from the world to clip space of the pass that give the depth of the framebuffer and the w of a point, the eye of the pass with 1, or with 0 the direction that a pass of parallel rays looks along, the positions and sides of the eyes, whether the light of the material is already premultiplied, whether it shades flat, whether it dithers and whether its blend adds, and the lower and the upper 16 of the layers by which the instance takes decals, the share of the points that a changing level of detail draws and whether the instance takes the shadows of the lights.
     struct DrawBlock {
         std::array<float, 4> settings{};
         std::array<float, 3> eye{};
@@ -1796,7 +1804,7 @@ struct Renderer3D::State {
     [[nodiscard]] std::array<float, 4> getRay(const std::array<float, 16>& viewProjection) const;
 
     // Applies the draw block and the material blocks that the program of the pipeline declares: the block of the standard surface, or the blocks that a material of a surface shader holds. A pass whose matrix has no inverse names its eye in `ray`.
-    void applyMaterial(gpu::Device::Pipeline pipeline, const Material3D& material, AlphaDraw alpha, float noise, const View& view, const std::array<float, 16>& viewProjection, const std::array<float, 4>& outline = {}, std::uint32_t receiver = kEveryLayer, const std::optional<std::array<float, 4>>& ray = std::nullopt, std::int8_t fade = 0);
+    void applyMaterial(gpu::Device::Pipeline pipeline, const Material3D& material, AlphaDraw alpha, float noise, const View& view, const std::array<float, 16>& viewProjection, const std::array<float, 4>& outline = {}, const Receiver& receiver = {kEveryLayer, true}, const std::optional<std::array<float, 4>>& ray = std::nullopt, std::int8_t fade = 0);
     [[nodiscard]] std::span<const std::byte> packParameters(const graphics::Shader& shader, std::size_t block, const View* view);
     void forgetParameters() noexcept;
     [[nodiscard]] static bool isSoft(const Material3D& material) noexcept;
@@ -1999,7 +2007,7 @@ struct Renderer3D::State {
     [[nodiscard]] static std::uint32_t getMaterialId(const Draw& draw, const RenderWorld3D::Instances& instances);
     void writeArguments(Stream& stream);
     [[nodiscard]] static bool sharesDraw(const Draw& draw, const Draw& run, const RenderWorld3D::Instances& instances, std::uint32_t receiverLayers) noexcept;
-    [[nodiscard]] static std::uint32_t getReceiver(std::uint32_t layers, std::uint32_t receiverLayers) noexcept;
+    [[nodiscard]] static Receiver getReceiver(const RenderWorld3D::Instances& instances, std::uint32_t place, std::uint32_t receiverLayers) noexcept;
     void writeStream(Stream& stream, const WorldBuffer& buffer);
     void writeStreamIndices(Stream& stream);
     static void addShells(Draw& draw, std::span<const Draw> members, Stream& stream, const RenderWorld3D::Instances& instances);
@@ -3069,7 +3077,7 @@ std::string Renderer3D::State::getProgram(const graphics::Shader& shader) {
 }
 
 // The draw block and the blocks of the material go to the slots that the program of the pipeline declares, the blocks of a surface shader of its own in the order of the blocks of the shader, which the bytes of the material follow. The draw block takes the rows of the matrix of the pass that give the w of a point and its depth in the framebuffer, which a device whose clip space runs from -1 to 1 takes to the range from 0 to 1 of the framebuffer, and the eye of the pass, the point that the matrix takes to a w of 0 in the middle of the clip space, which for a pass of parallel rays lies at infinity along the direction in which its depth grows away from it, with the position of each eye of a pass of two views, and the eyes that the cameras of the views of the pass see for. The cutoff of a material that is not masked is 0, so the programs that cut every material by its alpha cut it nowhere.
-void Renderer3D::State::applyMaterial(gpu::Device::Pipeline pipeline, const Material3D& material, AlphaDraw alpha, float noise, const View& view, const std::array<float, 16>& viewProjection, const std::array<float, 4>& outline, std::uint32_t receiver, const std::optional<std::array<float, 4>>& ray, std::int8_t fade) {
+void Renderer3D::State::applyMaterial(gpu::Device::Pipeline pipeline, const Material3D& material, AlphaDraw alpha, float noise, const View& view, const std::array<float, 16>& viewProjection, const std::array<float, 4>& outline, const Receiver& receiver, const std::optional<std::array<float, 4>>& ray, std::int8_t fade) {
     gpu::Device& gpu = device.getGpu();
     const Material3D::Options& options = material.getOptions();
     const auto declared = programBlocks.find(pipeline.id);
@@ -3092,7 +3100,7 @@ void Renderer3D::State::applyMaterial(gpu::Device::Pipeline pipeline, const Mate
         const bool premultiplied = blends && options.blend == Material3D::Blend::Premultiplied;
         const bool adds = blends && options.blend == Material3D::Blend::Additive;
         block.material = {premultiplied ? 1.0F : 0.0F, options.flatShading ? 1.0F : 0.0F, options.dither ? 1.0F : 0.0F, adds ? 1.0F : 0.0F};
-        block.receiver = {static_cast<float>(receiver & 0xFFFFU), static_cast<float>(receiver >> 16U), static_cast<float>(fade) / static_cast<float>(LodLevels3D::kSteps), 0.0F};
+        block.receiver = {static_cast<float>(receiver.layers & 0xFFFFU), static_cast<float>(receiver.layers >> 16U), static_cast<float>(fade) / static_cast<float>(LodLevels3D::kSteps), receiver.shadows ? 1.0F : 0.0F};
         if (view.eyeLayer == 0) {
             block.eyes = view.stereoBlock.eye;
         }
@@ -5879,7 +5887,7 @@ bool Renderer3D::State::sharesPool(const Draw& draw, const Draw& first, const Re
         return false;
     }
 
-    return draw.key >> 62U == first.key >> 62U && (draw.pass != 0 || getMaterialId(draw, instances) == getMaterialId(first, instances)) && getReceiver(instances.layers[draw.place], receiverLayers) == getReceiver(instances.layers[first.place], receiverLayers);
+    return draw.key >> 62U == first.key >> 62U && (draw.pass != 0 || getMaterialId(draw, instances) == getMaterialId(first, instances)) && getReceiver(instances, draw.place, receiverLayers) == getReceiver(instances, first.place, receiverLayers);
 }
 
 std::uint32_t Renderer3D::State::getMaterialId(const Draw& draw, const RenderWorld3D::Instances& instances) {
@@ -5910,7 +5918,7 @@ bool Renderer3D::State::sharesDraw(const Draw& draw, const Draw& run, const Rend
         return false;
     }
 
-    if (getReceiver(instances.layers[draw.place], receiverLayers) != getReceiver(instances.layers[run.place], receiverLayers)) {
+    if (getReceiver(instances, draw.place, receiverLayers) != getReceiver(instances, run.place, receiverLayers)) {
         return false;
     }
 
@@ -5930,9 +5938,9 @@ bool Renderer3D::State::sharesDraw(const Draw& draw, const Draw& run, const Rend
     return draw.pass != 0 || getMaterialId(draw, instances) == getMaterialId(run, instances);
 }
 
-// The layers by which an instance takes the decals and the lights of a view: its own among those that some decals or lights ask for, and every other one, so the instances that take the same ones share one value.
-std::uint32_t Renderer3D::State::getReceiver(std::uint32_t layers, std::uint32_t receiverLayers) noexcept {
-    return layers | ~receiverLayers;
+// The layers by which an instance takes the decals and the lights of a view are its own among those that some decals or lights ask for, and every other one, so the instances that take the same ones share one value.
+Renderer3D::State::Receiver Renderer3D::State::getReceiver(const RenderWorld3D::Instances& instances, std::uint32_t place, std::uint32_t receiverLayers) noexcept {
+    return {.layers = instances.layers[place] | ~receiverLayers, .shadows = instances.receivesShadows[place] != 0};
 }
 
 // A view shows the decals whose boxes it can see within their distance, at most `kMaxViewDecals`: those that cover the most of it by the size of their box over their distance, in the order they lie over each other, and counts the others as cut. Every tile of a capture and every view of a group takes the same decals.
@@ -7711,7 +7719,7 @@ void Renderer3D::State::drawCaster(CasterPass& pass, const Draw& caster) {
 
     if (pass.applied.material != &material || pass.applied.version != material.getVersion()) {
         const AlphaDraw alpha = getCasterAlphaDraw(options, pass.transmittance);
-        applyMaterial(pipeline, material, alpha, pass.alphaNoise, *pass.view, pass.viewBlock.viewProjection, {}, kEveryLayer, pass.ray);
+        applyMaterial(pipeline, material, alpha, pass.alphaNoise, *pass.view, pass.viewBlock.viewProjection, {}, {kEveryLayer, true}, pass.ray);
         pass.applied.material = &material;
         pass.applied.version = material.getVersion();
     }
@@ -7921,7 +7929,7 @@ void Renderer3D::State::drawDepthSurface(const View& view, const Draw& draw, std
 
     // A surface of the G-buffer cuts its alpha as one sample does, against its cutoff or the noise of hashed alpha.
     if (applied.material != &material || applied.version != material.getVersion() || applied.fade != draw.fade) {
-        applyMaterial(pipeline, material, getAlphaDraw(material.getOptions(), 1), view.alphaNoise, view, view.block.viewProjection, {}, kEveryLayer, std::nullopt, draw.fade);
+        applyMaterial(pipeline, material, getAlphaDraw(material.getOptions(), 1), view.alphaNoise, view, view.block.viewProjection, {}, {kEveryLayer, true}, std::nullopt, draw.fade);
         applied.material = &material;
         applied.version = material.getVersion();
         applied.fade = draw.fade;
@@ -10023,7 +10031,7 @@ void Renderer3D::State::drawSurface(const View& view, const Draw& draw, const Ma
         applied.bindings = bindings;
     }
 
-    const std::uint32_t receiver = getReceiver(instances.layers[draw.place], view.receiverLayers);
+    const Receiver receiver = getReceiver(instances, draw.place, view.receiverLayers);
     if (applied.material != &material || applied.version != material.getVersion() || applied.receiver != receiver || applied.fade != draw.fade) {
         applyMaterial(pipeline, material, meshState.alpha, view.alphaNoise, view, meshState.steady ? view.steadyBlock.viewProjection : view.block.viewProjection, {}, receiver, std::nullopt, draw.fade);
         applied.material = &material;

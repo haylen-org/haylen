@@ -57,6 +57,9 @@ struct Light3D {
     static constexpr float kMaxShadowBlur = 8.0F;
     static constexpr float kMaxSourceAngle = 0.5F;
 
+    // The strongest cut of the light that leaks through the shadows of the variance filters.
+    static constexpr float kMaxShadowLeakReduction = 3.0F;
+
     // The coolest and the warmest temperature of a glowing body that a light takes, in kelvin, and the temperature of the white that leaves its color as it is.
     static constexpr float kMinTemperature = 1000.0F;
     static constexpr float kMaxTemperature = 40000.0F;
@@ -82,12 +85,20 @@ struct Light3D {
     math::Plane3D shadowPlane{};
     int shadowCascades = 4;
     float shadowDistance = 50.0F;
+
+    // How the cascades of a directional light share its shadow distance, from 0 for parts of the same length to 1 for parts that each grow by the same factor, the last share of each cascade that blends into the next one, and the last share of the shadow distance over which the shadows fade out, each from 0 to 1.
+    float shadowCascadeSplit = 0.75F;
+    float shadowCascadeBlend = 0.1F;
+    float shadowDistanceFade = 0.1F;
     float shadowBias = 1.0F;
     float shadowNormalBias = 1.0F;
     ShadowFilter shadowFilter = ShadowFilter::Pcf;
     float sourceRadius = 0.05F;
     float sourceAngle = 0.0093F;
     float shadowBlur = 2.0F;
+
+    // How strongly the variance filters cut the thin light that leaks into a shadow where casters lie behind one another, from 0, which leaves it, to `kMaxShadowLeakReduction`, which also darkens the soft edges.
+    float shadowLeakReduction = 1.0F;
     float shadowIntensity = 1.0F;
     bool contactShadows = false;
     bool lensFlare = false;

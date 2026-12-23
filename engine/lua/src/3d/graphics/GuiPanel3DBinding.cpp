@@ -46,6 +46,7 @@ int GuiPanel3DBinding::addGuiPanel(lua_State* L) {
         fields->read("renderOrder", options.renderOrder);
         fields->read("layers", options.layers);
         fields->read("castsShadows", options.castsShadows);
+        fields->read("receivesShadows", options.receivesShadows);
         fields->read("visible", options.visible);
         fields->read("transform", options.transform);
     }
@@ -119,6 +120,7 @@ void GuiPanel3DBinding::install(lua_State* L) {
     Billboard3DBinding::addOption<GuiPanel3D, &Options::renderOrder>(builder, "renderOrder");
     Billboard3DBinding::addOption<GuiPanel3D, &Options::layers>(builder, "layers");
     Billboard3DBinding::addOption<GuiPanel3D, &Options::castsShadows>(builder, "castsShadows");
+    Billboard3DBinding::addOption<GuiPanel3D, &Options::receivesShadows>(builder, "receivesShadows");
     Billboard3DBinding::addOption<GuiPanel3D, &Options::visible>(builder, "visible");
     Billboard3DBinding::addTransform(builder);
     Billboard3DBinding::addValid(builder);

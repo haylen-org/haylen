@@ -88,6 +88,7 @@ void EmitterView3D::showSurfaces(graphics3d::RenderWorld3D& world, const Emitter
 
     options.layers = config.layers;
     options.castsShadows = config.castsShadows;
+    options.receivesShadows = config.receivesShadows;
     options.visible = false;
     particles = world.add(options);
     sorts = config.particleOrder == EmitterConfig3D::ParticleOrder::FarthestFirst && std::ranges::any_of(options.materials, [](const graphics3d::Material3D& entry) { return dependsOnOrder(entry.getOptions()); });

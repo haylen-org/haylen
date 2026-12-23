@@ -45,6 +45,7 @@ class MeshComponent3D final : public nodes::ComponentType, public Renderer3D::Pi
         math::Vec4 customData{};
         std::uint32_t layers = 0xFFFFFFFFU;
         bool castsShadows = true;
+        bool receivesShadows = true;
         bool shadowOnly = false;
         bool visible = true;
         float lodBias = 1.0F;

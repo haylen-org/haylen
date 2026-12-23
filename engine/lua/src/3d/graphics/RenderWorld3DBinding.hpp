@@ -89,7 +89,7 @@ class RenderWorld3DBinding final {
     // The morph weights of calls from Lua, which every call reuses.
     inline static std::vector<float> weights;
 
-    static constexpr std::array<std::string_view, 19> kInstanceFields{"mesh", "materials", "transform", "tint", "customData", "attributes", "layers", "stencil", "castsShadows", "shadowOnly", "visible", "minDistance", "maxDistance", "lodBias", "lodGroup", "lodGroupLevel", "culled", "dualQuaternions", "outline"};
+    static constexpr std::array<std::string_view, 20> kInstanceFields{"mesh", "materials", "transform", "tint", "customData", "attributes", "layers", "stencil", "castsShadows", "receivesShadows", "shadowOnly", "visible", "minDistance", "maxDistance", "lodBias", "lodGroup", "lodGroupLevel", "culled", "dualQuaternions", "outline"};
     static constexpr std::array<std::string_view, 4> kCopyFields{"tints", "customData", "attributes", "visible"};
     static constexpr std::array<std::string_view, 2> kWrittenFields{"count", "bounds"};
     static constexpr std::array<std::string_view, 6> kOutlineFields{"color", "width", "hiddenOpacity", "hiddenColor", "glow", "pulse"};
@@ -98,7 +98,7 @@ class RenderWorld3DBinding final {
     static constexpr std::array<std::string_view, 2> kFrustumFields{"whole", "inverted"};
     static constexpr std::array<std::string_view, 1> kTransformFields{"scale"};
     static constexpr std::array<std::string_view, 4> kOccluderFields{"transform", "size", "mesh", "layers"};
-    static constexpr std::array<std::string_view, 35> kLightFields{"type", "color", "groundColor", "temperature", "intensity", "intensityUnit", "specular", "layers", "position", "direction", "range", "maxDistance", "fadeDistance", "innerConeAngle", "outerConeAngle", "castsShadows", "shadowMethod", "shadowPlane", "shadowCascades", "shadowDistance", "shadowBias", "shadowNormalBias", "shadowFilter", "sourceRadius", "sourceAngle", "shadowBlur", "shadowIntensity", "contactShadows", "lensFlare", "lightShafts", "size", "widthAxis", "profile", "cookie", "visible"};
+    static constexpr std::array<std::string_view, 39> kLightFields{"type", "color", "groundColor", "temperature", "intensity", "intensityUnit", "specular", "layers", "position", "direction", "range", "maxDistance", "fadeDistance", "innerConeAngle", "outerConeAngle", "castsShadows", "shadowMethod", "shadowPlane", "shadowCascades", "shadowDistance", "shadowCascadeSplit", "shadowCascadeBlend", "shadowDistanceFade", "shadowBias", "shadowNormalBias", "shadowFilter", "sourceRadius", "sourceAngle", "shadowBlur", "shadowLeakReduction", "shadowIntensity", "contactShadows", "lensFlare", "lightShafts", "size", "widthAxis", "profile", "cookie", "visible"};
 
     // The handle of the instance, the light or the occluder at `index`, which raises an error when it belongs to another world than the one at `world`.
     template <typename Handle> [[nodiscard]] static Handle checkOwn(lua_State* L, int world, int index);

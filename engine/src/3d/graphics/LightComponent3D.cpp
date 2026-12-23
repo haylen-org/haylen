@@ -39,12 +39,16 @@ void LightComponent3D::Settings::describe(core::TypeBuilder<Settings>& type) {
     type.nested<&Settings::light, &Light::shadowMethod>("shadowMethod", {.flags = saved});
     type.nested<&Settings::light, &Light::shadowCascades>("shadowCascades", {.flags = saved});
     type.nested<&Settings::light, &Light::shadowDistance>("shadowDistance", {.flags = saved, .unit = "meters"});
+    type.nested<&Settings::light, &Light::shadowCascadeSplit>("shadowCascadeSplit", {.flags = saved});
+    type.nested<&Settings::light, &Light::shadowCascadeBlend>("shadowCascadeBlend", {.flags = saved});
+    type.nested<&Settings::light, &Light::shadowDistanceFade>("shadowDistanceFade", {.flags = saved});
     type.nested<&Settings::light, &Light::shadowBias>("shadowBias", {.flags = saved});
     type.nested<&Settings::light, &Light::shadowNormalBias>("shadowNormalBias", {.flags = saved});
     type.nested<&Settings::light, &Light::shadowFilter>("shadowFilter", {.flags = saved});
     type.nested<&Settings::light, &Light::sourceRadius>("sourceRadius", {.flags = saved, .unit = "meters"});
     type.nested<&Settings::light, &Light::sourceAngle>("sourceAngle", {.flags = saved, .unit = "radians"});
     type.nested<&Settings::light, &Light::shadowBlur>("shadowBlur", {.flags = saved});
+    type.nested<&Settings::light, &Light::shadowLeakReduction>("shadowLeakReduction", {.flags = saved});
     type.nested<&Settings::light, &Light::shadowIntensity>("shadowIntensity", {.flags = animated});
     type.nested<&Settings::light, &Light::contactShadows>("contactShadows", {.flags = saved});
     type.nested<&Settings::light, &Light::lensFlare>("lensFlare", {.flags = saved});

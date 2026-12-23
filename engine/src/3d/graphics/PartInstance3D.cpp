@@ -23,6 +23,7 @@ void PartInstance3D::show(RenderWorld3D& world, std::span<const Material3D> mate
     world.setCustomData(*instance, options.customData);
     world.setLayers(*instance, options.layers);
     world.setCastsShadows(*instance, options.castsShadows);
+    world.setReceivesShadows(*instance, options.receivesShadows);
     world.setVisible(*instance, options.visible);
     world.setCulled(*instance, options.culled);
 }

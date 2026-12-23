@@ -67,6 +67,11 @@ Light3D Light3D::check(const Light3D& value) {
         throw std::invalid_argument("The shadow distance of a light must be a finite number of meters above 0.");
     }
 
+    const auto isShare = [](float share) { return share >= 0.0F && share <= 1.0F; };
+    if (!isShare(value.shadowCascadeSplit) || !isShare(value.shadowCascadeBlend) || !isShare(value.shadowDistanceFade)) {
+        throw std::invalid_argument("The cascade split, the cascade blend and the distance fade of the shadows of a light must run from 0 to 1.");
+    }
+
     if (!(std::isfinite(value.shadowBias) && value.shadowBias >= 0.0F && std::isfinite(value.shadowNormalBias) && value.shadowNormalBias >= 0.0F)) {
         throw std::invalid_argument("The shadow biases of a light must be finite numbers of texels of 0 or more.");
     }
@@ -81,6 +86,10 @@ Light3D Light3D::check(const Light3D& value) {
 
     if (!(value.shadowBlur >= 0.0F && value.shadowBlur <= kMaxShadowBlur)) {
         throw std::invalid_argument(std::format("The shadow blur of a light must run from 0 to {} texels.", kMaxShadowBlur));
+    }
+
+    if (!(value.shadowLeakReduction >= 0.0F && value.shadowLeakReduction <= kMaxShadowLeakReduction)) {
+        throw std::invalid_argument(std::format("The shadow leak reduction of a light must run from 0 to {}.", kMaxShadowLeakReduction));
     }
 
     if (!(value.shadowIntensity >= 0.0F && value.shadowIntensity <= 1.0F)) {

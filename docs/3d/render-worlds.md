@@ -30,7 +30,7 @@ world:remove(marker)
 print(marker.valid) -- false
 ```
 
-The `castsShadows` of an instance, `true` by default, says whether it casts the shadows of the lights that cast them. The `shadowOnly` of an instance, `false` by default, keeps it out of every view while it still casts them. The `layers` of an instance pick the cameras that see it: a camera draws the instances whose `layers` share a bit with its own, so an app can keep a view model or a minimap marker out of the main view.
+The `castsShadows` of an instance, `true` by default, says whether it casts the shadows of the lights that cast them, and its `receivesShadows`, `true` by default too, whether shadows fall on it. The `shadowOnly` of an instance, `false` by default, keeps it out of every view while it still casts them. The `layers` of an instance pick the cameras that see it: a camera draws the instances whose `layers` share a bit with its own, so an app can keep a view model or a minimap marker out of the main view.
 
 A light keeps its handle the same way: `world:removeLight` removes it, a removed light reads `valid` as `false`, and a later light never takes the handle of a removed one.
 

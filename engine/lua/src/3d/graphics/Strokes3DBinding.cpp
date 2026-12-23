@@ -23,6 +23,7 @@ void Strokes3DBinding::readDraw(const lua::Options& fields, haylen::graphics3d::
     fields.read("renderOrder", draw.renderOrder);
     fields.read("layers", draw.layers);
     fields.read("castsShadows", draw.castsShadows);
+    fields.read("receivesShadows", draw.receivesShadows);
     fields.read("visible", draw.visible);
     fields.read("pickable", draw.pickable);
 }

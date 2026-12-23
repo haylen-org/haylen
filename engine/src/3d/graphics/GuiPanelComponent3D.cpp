@@ -34,6 +34,7 @@ void GuiPanelComponent3D::Settings::describe(core::TypeBuilder<Settings>& type) 
     type.nested<&Settings::panel, &Options::renderOrder>("renderOrder", {.flags = saved});
     type.nested<&Settings::panel, &Options::layers>("layers", {.flags = saved});
     type.nested<&Settings::panel, &Options::castsShadows>("castsShadows", {.flags = saved});
+    type.nested<&Settings::panel, &Options::receivesShadows>("receivesShadows", {.flags = saved});
     type.nested<&Settings::panel, &Options::visible>("visible", {.flags = saved});
 }
 

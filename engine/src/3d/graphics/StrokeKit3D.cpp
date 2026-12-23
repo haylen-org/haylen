@@ -24,6 +24,7 @@ DrawOptions3D StrokeKit3D::keepSurface(const DrawOptions3D& draw) noexcept {
     DrawOptions3D kept = draw;
     kept.layers = DrawOptions3D{}.layers;
     kept.castsShadows = DrawOptions3D{}.castsShadows;
+    kept.receivesShadows = DrawOptions3D{}.receivesShadows;
     kept.visible = DrawOptions3D{}.visible;
     kept.pickable = DrawOptions3D{}.pickable;
     return kept;

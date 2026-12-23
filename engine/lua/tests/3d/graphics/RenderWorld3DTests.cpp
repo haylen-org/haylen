@@ -126,6 +126,10 @@ TEST_F(RenderWorld3DTest, LightsReadAndWriteTheirWorld) {
     EXPECT_EQ(lua("return lamp.shadowFilter .. ' ' .. sun.shadowFilter .. ' ' .. shade.shadowFilter .. ' ' .. f(lamp.shadowBlur, sun.sourceAngle, shade.sourceRadius, sun.sourceRadius)"), "vsm pcss evsm 4.00 0.02 0.20 0.05");
     fixture.runLua("crate = world:add({mesh = mesh, materials = {material}, castsShadows = false})");
     EXPECT_EQ(lua("local before = crate.castsShadows crate.castsShadows = true return tostring(before) .. ' ' .. tostring(crate.castsShadows)"), "false true");
+    fixture.runLua("sun.shadowCascadeSplit = 0.5 sun.shadowCascadeBlend = 0.3 sun.shadowDistanceFade = 0.2 lamp.shadowLeakReduction = 2");
+    EXPECT_EQ(lua("return f(sun.shadowCascadeSplit, sun.shadowCascadeBlend, sun.shadowDistanceFade, lamp.shadowLeakReduction, sun.shadowLeakReduction)"), "0.50 0.30 0.20 2.00 1.00");
+    fixture.runLua("backdrop = world:add({mesh = mesh, materials = {material}, receivesShadows = false})");
+    EXPECT_EQ(lua("local before = backdrop.receivesShadows backdrop.receivesShadows = true return tostring(before) .. ' ' .. tostring(backdrop.receivesShadows) .. ' ' .. tostring(crate.receivesShadows)"), "false true true");
     fixture.runLua("stand = world:add({mesh = mesh, materials = {material}, shadowOnly = true}) lamp.shadowIntensity = 0.4 shade.shadowIntensity = 0");
     EXPECT_EQ(lua("local before = stand.shadowOnly stand.shadowOnly = false return tostring(before) .. ' ' .. tostring(stand.shadowOnly) .. ' ' .. f(lamp.shadowIntensity, shade.shadowIntensity, sun.shadowIntensity)"), "true false 0.40 0.00 1.00");
 

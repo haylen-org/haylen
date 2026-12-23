@@ -375,6 +375,7 @@ struct EmitterConfig3D {
     int renderOrder = 0;
     std::uint32_t layers = 0xFFFFFFFFU;
     bool castsShadows = false;
+    bool receivesShadows = true;
 };
 
 } // namespace haylen::particles3d

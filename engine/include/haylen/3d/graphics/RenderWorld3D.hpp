@@ -94,6 +94,9 @@ class RenderWorld3D final {
         // The value from 0 to 255 that the masks of the post chain of a camera compare, such as 1 for the parts of a level that an effect of the lens leaves out.
         std::uint8_t stencil = 0;
         bool castsShadows = true;
+
+        // Whether the shadows of the lights fall on the instance. One that takes none reads no shadow map, which suits a glowing sign or a far backdrop.
+        bool receivesShadows = true;
         bool shadowOnly = false;
         bool visible = true;
         float minDistance = 0.0F;
@@ -262,6 +265,7 @@ class RenderWorld3D final {
         std::span<const std::uint32_t> layers;
         std::span<const std::uint8_t> stencils;
         std::span<const std::uint8_t> castsShadows;
+        std::span<const std::uint8_t> receivesShadows;
         std::span<const std::uint8_t> shadowOnly;
         std::span<const std::uint8_t> visible;
         std::span<const std::uint32_t> slots;
@@ -424,6 +428,7 @@ class RenderWorld3D final {
     void setLayers(MeshInstance3D instance, std::uint32_t value);
     void setStencil(MeshInstance3D instance, std::uint8_t value);
     void setCastsShadows(MeshInstance3D instance, bool value);
+    void setReceivesShadows(MeshInstance3D instance, bool value);
     void setShadowOnly(MeshInstance3D instance, bool value);
     void setVisible(MeshInstance3D instance, bool value);
 
@@ -466,6 +471,7 @@ class RenderWorld3D final {
     [[nodiscard]] std::uint32_t getLayers(MeshInstance3D instance) const;
     [[nodiscard]] std::uint8_t getStencil(MeshInstance3D instance) const;
     [[nodiscard]] bool isCastingShadows(MeshInstance3D instance) const;
+    [[nodiscard]] bool isReceivingShadows(MeshInstance3D instance) const;
     [[nodiscard]] bool isShadowOnly(MeshInstance3D instance) const;
     [[nodiscard]] bool isVisible(MeshInstance3D instance) const;
     [[nodiscard]] math::Vec2 getDrawDistance(MeshInstance3D instance) const;
@@ -564,7 +570,7 @@ class RenderWorld3D final {
         return !pointers.empty();
     }
 
-    // Adds a light, whose direction the world keeps at a length of 1. Throws `std::invalid_argument` for a color, an intensity, a position or a range that is not finite, an intensity below 0, a range of 0 or less, a direction of length 0, a cone whose inner angle is below 0 or not below its outer angle, or whose outer angle passes a right angle or reaches it in a spot light that casts shadows, a count of cascades outside 1 to 4, a shadow distance that is not a finite number above 0, biases that are not finite numbers of 0 or more, a source radius that is not a finite number of 0 or more, a source angle outside 0 to `kMaxSourceAngle`, a blur outside 0 to `kMaxShadowBlur`, a shadow intensity outside 0 to 1, a shadow plane whose normal or distance is not finite or whose normal has a length of 0, a profile of a light that is no point light, a width axis of a light with a profile that is not finite or lies along its direction and a profile past the `kMaxLightProfiles` different profiles that the lights of the world shine by, and keeps the normal of the shadow plane at a length of 1 and the width axis of a light with a profile across its direction at a length of 1.
+    // Adds a light as `lighting3d::Light3D::check` keeps it, with its direction, the normal of its shadow plane and its width axis at a length of 1. Throws `std::invalid_argument` for a light that the check refuses and for a profile past the `kMaxLightProfiles` different profiles that the lights of the world shine by.
     LightInstance3D addLight(const lighting3d::Light3D& options);
 
     // Removes a light, and does nothing for a handle that names none.
@@ -846,6 +852,7 @@ class RenderWorld3D final {
     std::vector<std::uint32_t> layers;
     std::vector<std::uint8_t> stencils;
     std::vector<std::uint8_t> castsShadows;
+    std::vector<std::uint8_t> receivesShadows;
     std::vector<std::uint8_t> shadowOnly;
     std::vector<std::uint8_t> culled;
     std::vector<std::uint8_t> visible;

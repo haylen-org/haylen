@@ -26,6 +26,7 @@ Billboard3D BillboardKit3D::keepSurface(const Billboard3D& billboard) noexcept {
     kept.pixelsPerMeter = Billboard3D{}.pixelsPerMeter;
     kept.layers = Billboard3D{}.layers;
     kept.castsShadows = Billboard3D{}.castsShadows;
+    kept.receivesShadows = Billboard3D{}.receivesShadows;
     kept.visible = Billboard3D{}.visible;
     return kept;
 }

@@ -75,7 +75,7 @@ class ShadowPlanner3D final {
         Transmittance,
     };
 
-    // The block of the mesh program that holds the shadows of a view, laid out under the std140 rules as `haylen_surface_shadows` of `haylen/3d/lighting3d.glsl`: the direction the camera looks along with the count of the cascades, the far distance of each cascade, the shadow distance with the scales of its fade and of the blend between cascades, the size of a texel of the atlas with 1 when depth is reversed, and for each tile its lookup, the size of its texels with the biases of its light, the rectangle that its lookups stay inside and its filter.
+    // The block of the mesh program that holds the shadows of a view, laid out under the std140 rules as `haylen_surface_shadows` of `haylen/3d/lighting3d.glsl`: the direction the camera looks along with the count of the cascades, the far distance of each cascade, the shadow distance with the scales of its fade and of the blend between cascades, the size of a texel of the atlas with 1 when depth is reversed, and for each tile its lookup, the size of its texels with 1 over the range of a spot or point light and the biases of the light, the rectangle that its lookups stay inside and its filter.
     struct Block {
         std::array<float, 4> forward{};
         std::array<float, 4> splits{};
@@ -92,7 +92,7 @@ class ShadowPlanner3D final {
     // The block fits the smallest uniform block that every device takes.
     static_assert(sizeof(Block) <= 16384);
 
-    // What the block holds for one tile: its lookup, the size of its texels with the biases of its light, its rectangle and its filter. The filter holds the number of its mode, then for the percentage-closer soft shadows the size of the source of the light and the two numbers that turn a depth of the tile into a distance from the light, and for the variance filters 1 over the range of a spot or point light, which keeps its distance, or 0 for a cascade of the sun, which keeps its depth.
+    // What the block holds for one tile: its lookup, the size of its texels, 1 over the range of a spot or point light or 0 for a cascade of the sun, and the biases of its light, its rectangle and its filter. The filter holds the number of its mode, then for the percentage-closer filters the size of the source of the light and for the variance filters the share of light that they cut, and the two numbers that turn a depth of the tile into a distance from the light.
     struct Slot {
         std::array<float, 16> matrix{};
         std::array<float, 4> info{};
@@ -217,12 +217,12 @@ class ShadowPlanner3D final {
     [[nodiscard]] static bool isCasting(const RenderWorld3D::Instances& instances, std::size_t place) noexcept;
 
   private:
-    // The share of the cascades that follows the growth of the view by distance, against an even split, which keeps near shadows sharp.
-    static constexpr float kSplitLambda = 0.75F;
+    // The least share of a cascade that blends into the next one, and of the shadow distance that fades to full light, which stand for a share of 0 in the scales of the block.
+    static constexpr float kLeastShare = 1e-4F;
 
-    // The last share of each cascade that blends into the next one, and of the shadow distance that fades to full light.
-    static constexpr float kCascadeBlend = 0.1F;
-    static constexpr float kDistanceFade = 0.1F;
+    // The shares of light below which the variance filter and the exponential one cut the light that leaks around stacked casters, at a leak reduction of 1.
+    static constexpr float kVarianceLeak = 0.25F;
+    static constexpr float kExponentialLeak = 0.05F;
 
     // The margin of texels of the lookups inside a tile, which keeps the tent filter of a point, which reaches 2.5 texels and a bilinear texel past them, from reading a neighbor.
     static constexpr float kRectMargin = 3.5F;

@@ -1,7 +1,9 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <span>
@@ -194,6 +196,43 @@ TEST_F(ShadowPlanner3DTest, KeepsTheTexelsOfTheSunInPlaceAsTheOriginMoves) {
     const float up = (after.y - before.y) - std::round(after.y - before.y);
     EXPECT_NEAR(across, 0.0F, 0.05F);
     EXPECT_NEAR(up, 0.0F, 0.05F);
+}
+
+// A camera that turns in place keeps every cascade on the grid of its texels, so a point of the world moves by whole texels and the edges of its shadow never crawl, except where a cascade takes another size to fit what the view holds.
+TEST_F(ShadowPlanner3DTest, KeepsTheTexelsOfTheSunInPlaceAsTheCameraTurns) {
+    constexpr int kTurns = 48;
+    const lighting3d::Light3D sun{.type = lighting3d::Light3D::Type::Directional, .direction = {0.4F, -1.0F, 0.3F}, .castsShadows = true};
+    for (const float x : {-6.0F, 0.0F, 6.0F}) {
+        static_cast<void>(addAt(opaque, x));
+    }
+
+    Camera3D camera;
+    camera.position = {0.0F, 3.0F, 8.0F};
+    std::array<math::Vec2, ShadowPlanner3D::kCascades> before{};
+    std::array<float, ShadowPlanner3D::kCascades> texels{};
+    int compared = 0;
+    for (int turn = 0; turn <= kTurns; ++turn) {
+        camera.rotation = math::Quat::fromAxisAngle(math::Vec3::up(), static_cast<float>(turn) * 0.01F);
+        const math::Mat4 view = camera.getProjectionMatrix({1280.0F, 720.0F}, math::Mat4::DepthRange::ZeroToOne, true) * camera.getViewMatrix();
+        ShadowPlanner3D::Plan plan;
+        planner.begin(plan, camera);
+        ASSERT_GT(planner.addSun(plan, world, camera, view, view.getInverse(), sun), 0.0F);
+        for (std::size_t cascade = 0; cascade < plan.cascadeCount; ++cascade) {
+            const math::Vec4 clip = plan.cascades[cascade].viewProjection * math::Vec4{1.0F, 0.0F, 1.0F, 1.0F};
+            const math::Vec2 place = math::Vec2{clip.x, clip.y} * (static_cast<float>(planner.getAtlasHeight()) * 0.25F);
+            const float texel = plan.block.tiles[cascade][0];
+            if (turn > 0 && std::abs(texel - texels[cascade]) < 1e-4F * texel) {
+                EXPECT_NEAR(place.x - before[cascade].x, std::round(place.x - before[cascade].x), 0.05F) << "Cascade " << cascade << " at turn " << turn;
+                EXPECT_NEAR(place.y - before[cascade].y, std::round(place.y - before[cascade].y), 0.05F) << "Cascade " << cascade << " at turn " << turn;
+                ++compared;
+            }
+
+            before[cascade] = place;
+            texels[cascade] = texel;
+        }
+    }
+
+    EXPECT_GT(compared, kTurns * static_cast<int>(ShadowPlanner3D::kCascades) / 2);
 }
 
 } // namespace haylen::graphics3d

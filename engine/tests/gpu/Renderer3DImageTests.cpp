@@ -1704,6 +1704,81 @@ TEST_P(GpuRenderer3DTest, HoldsBackTheLightOfEachShadowByItsIntensity) {
     }
 }
 
+// A floor that receives no shadows takes the whole light of the sun under a cube that floats over it, whichever way the sun casts its shadows, and turns dark there once it receives them.
+TEST_P(GpuRenderer3DTest, KeepsShadowsOffAnInstanceThatReceivesNone) {
+    if (!castsShadows()) {
+        GTEST_SKIP() << kNoShadows;
+    }
+
+    graphics3d::MeshData3D floorData;
+    floorData.positions = {{-20.0F, 0.0F, 20.0F}, {20.0F, 0.0F, 20.0F}, {20.0F, 0.0F, -20.0F}, {-20.0F, 0.0F, -20.0F}};
+    floorData.normals.assign(4, {0.0F, 1.0F, 0.0F});
+    floorData.indices = {0, 1, 2, 0, 2, 3};
+    const graphics3d::MeshInstance3D floor = world->add({.mesh = graphics3d::Mesh3D::create(fixture->engine().getGraphics(), floorData), .materials = {graphics3d::Material3D::create({.baseColor = kGray, .roughness = 1.0F})}});
+    addLit(graphics3d::Mesh3D::create(fixture->engine().getGraphics(), graphics3d::Primitives3D::box({}), {.shadowVolume = true}), math::Mat4::compose({0.0F, 1.5F, 0.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F}));
+    camera.position = {0.0F, 6.0F, 6.0F};
+    camera.lookAt({0.0F, 0.0F, 0.0F});
+    const math::Vec3 under = camera.project({0.0F, 0.0F, 0.0F}, {0.0F, 0.0F, static_cast<float>(kSize), static_cast<float>(kSize)});
+    const auto readUnder = [&]() { return readLight(readScene(), static_cast<int>(under.x), static_cast<int>(under.y)); };
+
+    lighting3d::Light3D sun{.intensity = math::Math::kPi, .direction = {0.0F, -1.0F, 0.0F}};
+    const graphics3d::LightInstance3D light = world->addLight(sun);
+    const float unshadowed = readUnder();
+    ASSERT_GT(unshadowed, 0.05F);
+    sun.castsShadows = true;
+    for (const lighting3d::Light3D::ShadowMethod method : {lighting3d::Light3D::ShadowMethod::Map, lighting3d::Light3D::ShadowMethod::Volume, lighting3d::Light3D::ShadowMethod::Planar}) {
+        sun.shadowMethod = method;
+        world->setLight(light, sun);
+        const std::string_view name = core::EnumNames<lighting3d::Light3D::ShadowMethod>::name(method);
+        world->setReceivesShadows(floor, false);
+        EXPECT_NEAR(readUnder(), unshadowed, kLightTolerance) << name;
+        world->setReceivesShadows(floor, true);
+        EXPECT_LT(readUnder(), 0.01F) << name;
+    }
+}
+
+// A low plate keeps the whole middle of a floor from the sun straight above, and a high plate covers half of it, so the texels at the edge of the high plate mix two depths, whose spread lets some light leak through the variance filter onto the floor. The leak shrinks as its reduction grows and is gone at the strongest one.
+TEST_P(GpuRenderer3DTest, CutsTheLightThatLeaksBehindStackedCasters) {
+    if (!castsShadows()) {
+        GTEST_SKIP() << kNoShadows;
+    }
+
+    graphics3d::MeshData3D floorData;
+    floorData.positions = {{-20.0F, 0.0F, 20.0F}, {20.0F, 0.0F, 20.0F}, {20.0F, 0.0F, -20.0F}, {-20.0F, 0.0F, -20.0F}};
+    floorData.normals.assign(4, {0.0F, 1.0F, 0.0F});
+    floorData.indices = {0, 1, 2, 0, 2, 3};
+    addLit(graphics3d::Mesh3D::create(fixture->engine().getGraphics(), floorData), math::Mat4::identity());
+    for (const math::Vec3 place : {math::Vec3{0.0F, 0.5F, 0.0F}, math::Vec3{3.0F, 4.0F, 0.0F}}) {
+        static_cast<void>(world->add({.mesh = makeCube(1.0F), .materials = {graphics3d::Material3D::create()}, .transform = math::Mat4::compose(place, math::Quat::identity(), {6.0F, 0.1F, 6.0F}), .shadowOnly = true}));
+    }
+
+    camera.position = {0.0F, 6.0F, 6.0F};
+    camera.lookAt({0.0F, 0.0F, 0.0F});
+    target = fixture->engine().getGraphics().createRenderTarget(kFilterSide, kFilterSide);
+    const math::Rect2D destination{0.0F, 0.0F, static_cast<float>(kFilterSide), static_cast<float>(kFilterSide)};
+    const math::Vec3 left = camera.project({-1.0F, 0.0F, 0.0F}, destination);
+    const math::Vec3 right = camera.project({1.0F, 0.0F, 0.0F}, destination);
+    lighting3d::Light3D sun{.intensity = math::Math::kPi, .direction = {0.0F, -1.0F, 0.0F}, .castsShadows = true, .shadowCascades = 1, .shadowFilter = lighting3d::Light3D::ShadowFilter::Vsm, .shadowBlur = lighting3d::Light3D::kMaxShadowBlur};
+    const graphics3d::LightInstance3D light = world->addLight(sun);
+    // clang-format off
+    const auto findLeak = [&](float reduction) {
+        sun.shadowLeakReduction = reduction;
+        world->setLight(light, sun);
+        const graphics::Image image = readScene();
+        float most = 0.0F;
+        for (int x = static_cast<int>(left.x); x <= static_cast<int>(right.x); ++x) {
+            most = std::max(most, readLight(image, x, static_cast<int>(left.y)));
+        }
+        return most;
+    };
+    // clang-format on
+
+    const float whole = findLeak(0.0F);
+    const float cut = findLeak(1.0F);
+    EXPECT_GT(whole, cut + 0.02F);
+    EXPECT_LT(findLeak(lighting3d::Light3D::kMaxShadowLeakReduction), 0.01F);
+}
+
 // A square that faces down floats over a lit floor under the sun straight above, which sees only its back face: the faces that its material draws and its front faces cast nothing, while its back faces and both faces keep the floor under it dark.
 TEST_P(GpuRenderer3DTest, CastsShadowsFromTheFacesThatTheMaterialNames) {
     if (!castsShadows()) {

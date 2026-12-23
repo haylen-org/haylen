@@ -35,6 +35,7 @@ void PointComponent3D::Settings::describe(core::TypeBuilder<Settings>& type) {
     type.nested<&Settings::draw, &DrawOptions3D::renderOrder>("renderOrder", {.flags = saved});
     type.nested<&Settings::draw, &DrawOptions3D::layers>("layers", {.flags = saved});
     type.nested<&Settings::draw, &DrawOptions3D::castsShadows>("castsShadows", {.flags = saved});
+    type.nested<&Settings::draw, &DrawOptions3D::receivesShadows>("receivesShadows", {.flags = saved});
     type.nested<&Settings::draw, &DrawOptions3D::visible>("visible", {.flags = saved});
     type.nested<&Settings::draw, &DrawOptions3D::pickable>("pickable", {.flags = saved});
 }

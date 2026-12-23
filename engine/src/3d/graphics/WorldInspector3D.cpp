@@ -494,7 +494,7 @@ std::optional<LightInstance3D> WorldInspector3D::findLight(const RenderWorld3D& 
 }
 
 MeshComponent3D::Settings WorldInspector3D::readSettings(const RenderWorld3D& world, MeshInstance3D instance) {
-    return {.tint = world.getTint(instance), .customData = world.getCustomData(instance), .layers = world.getLayers(instance), .castsShadows = world.isCastingShadows(instance), .shadowOnly = world.isShadowOnly(instance), .visible = world.isVisible(instance), .lodBias = world.getLodBias(instance), .dualQuaternions = world.hasDualQuaternions(instance)};
+    return {.tint = world.getTint(instance), .customData = world.getCustomData(instance), .layers = world.getLayers(instance), .castsShadows = world.isCastingShadows(instance), .receivesShadows = world.isReceivingShadows(instance), .shadowOnly = world.isShadowOnly(instance), .visible = world.isVisible(instance), .lodBias = world.getLodBias(instance), .dualQuaternions = world.hasDualQuaternions(instance)};
 }
 
 void WorldInspector3D::applySettings(RenderWorld3D& world, MeshInstance3D instance, const MeshComponent3D::Settings& settings) {
@@ -502,6 +502,7 @@ void WorldInspector3D::applySettings(RenderWorld3D& world, MeshInstance3D instan
     world.setCustomData(instance, settings.customData);
     world.setLayers(instance, settings.layers);
     world.setCastsShadows(instance, settings.castsShadows);
+    world.setReceivesShadows(instance, settings.receivesShadows);
     world.setShadowOnly(instance, settings.shadowOnly);
     world.setVisible(instance, settings.visible);
     world.setLodBias(instance, settings.lodBias);

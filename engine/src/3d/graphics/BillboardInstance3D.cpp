@@ -18,6 +18,7 @@ namespace haylen::graphics3d {
 void BillboardInstance3D::show(RenderWorld3D& world, const Billboard3D& billboard, std::span<const Material3D> materials, RenderWorld3D::InstanceOptions options) {
     options.layers = billboard.layers;
     options.castsShadows = billboard.castsShadows;
+    options.receivesShadows = billboard.receivesShadows;
     options.visible = billboard.visible;
     options.culled = !billboard.screenSize;
     instance.show(world, materials, std::move(options));

@@ -27,6 +27,7 @@ void MeshComponent3D::Settings::describe(core::TypeBuilder<Settings>& type) {
     type.field<&Settings::customData>("customData", {.flags = {.serialize = true, .animate = true, .inspect = true}});
     type.field<&Settings::layers>("layers", {.flags = saved});
     type.field<&Settings::castsShadows>("castsShadows", {.flags = saved});
+    type.field<&Settings::receivesShadows>("receivesShadows", {.flags = saved});
     type.field<&Settings::shadowOnly>("shadowOnly", {.flags = saved});
     type.field<&Settings::visible>("visible", {.flags = saved});
     type.field<&Settings::lodBias>("lodBias", {.flags = saved});
@@ -564,7 +565,7 @@ void MeshComponent3D::Pool::wait(std::size_t index) {
 
 void MeshComponent3D::Pool::build(Entry& entry) {
     const Settings& settings = entry.settings;
-    entry.instance = attached->add({.mesh = entry.mesh, .materials = entry.materials, .transform = entry.node.getWorldMatrix(), .tint = settings.tint, .customData = settings.customData, .attributes = entry.attributes, .layers = settings.layers, .castsShadows = settings.castsShadows, .shadowOnly = settings.shadowOnly, .visible = settings.visible && entry.node.isWorldVisible(), .lodBias = settings.lodBias, .outline = entry.outline, .dualQuaternions = settings.dualQuaternions});
+    entry.instance = attached->add({.mesh = entry.mesh, .materials = entry.materials, .transform = entry.node.getWorldMatrix(), .tint = settings.tint, .customData = settings.customData, .attributes = entry.attributes, .layers = settings.layers, .castsShadows = settings.castsShadows, .receivesShadows = settings.receivesShadows, .shadowOnly = settings.shadowOnly, .visible = settings.visible && entry.node.isWorldVisible(), .lodBias = settings.lodBias, .outline = entry.outline, .dualQuaternions = settings.dualQuaternions});
     nodeOfInstance.insert_or_assign(entry.instance->slot, entry.node.getIndex());
     if (entry.splats) {
         attached->setSplats(*entry.instance, *entry.splats);
@@ -608,6 +609,7 @@ void MeshComponent3D::Pool::show(const Entry& entry) {
     attached->setCustomData(*entry.instance, settings.customData);
     attached->setLayers(*entry.instance, settings.layers);
     attached->setCastsShadows(*entry.instance, settings.castsShadows);
+    attached->setReceivesShadows(*entry.instance, settings.receivesShadows);
     attached->setShadowOnly(*entry.instance, settings.shadowOnly);
     attached->setVisible(*entry.instance, settings.visible && entry.node.isWorldVisible());
     attached->setLodBias(*entry.instance, settings.lodBias);

@@ -164,7 +164,7 @@ float ShadowPlanner3D::addSun(Plan& plan, const RenderWorld3D& world, const Came
         const float share = static_cast<float>(cascade + 1) / static_cast<float>(cascades);
         const float growing = nearDistance * std::pow(farDistance / nearDistance, share);
         const float even = nearDistance + (farDistance - nearDistance) * share;
-        const float end = kSplitLambda * growing + (1.0F - kSplitLambda) * even;
+        const float end = light.shadowCascadeSplit * growing + (1.0F - light.shadowCascadeSplit) * even;
 
         // The eight corners of this part of the view, and the sphere around them.
         std::array<math::Vec3, 8> points{};
@@ -250,7 +250,7 @@ float ShadowPlanner3D::addSun(Plan& plan, const RenderWorld3D& world, const Came
     plan.moments = plan.moments || filter == lighting3d::Light3D::ShadowFilter::Vsm || filter == lighting3d::Light3D::ShadowFilter::Evsm;
     plan.momentsRefused += filter != light.shadowFilter ? 1 : 0;
     plan.block.forward[3] = static_cast<float>(cascades);
-    plan.block.fade = {farDistance, 1.0F / (farDistance * kDistanceFade), 1.0F / kCascadeBlend, 0.0F};
+    plan.block.fade = {farDistance, 1.0F / (farDistance * std::max(light.shadowDistanceFade, kLeastShare)), 1.0F / std::max(light.shadowCascadeBlend, kLeastShare), 0.0F};
     return 1.0F;
 }
 
@@ -359,7 +359,7 @@ std::uint64_t ShadowPlanner3D::prepareLocal(Tile& tile, Slot& slot, const Render
     const math::Mat4 lightView = lookFrom(light.position, direction);
     const math::Mat4 projection = math::Mat4::perspective({.fieldOfView = fieldOfView, .aspect = 1.0F, .nearPlane = light.range * kSpotNear, .farPlane = light.range, .depthRange = depth.depthRange, .reversedDepth = depth.reversedDepth});
     const float texel = 2.0F * std::tan(fieldOfView * 0.5F) / pixels.width;
-    fillTile(tile, slot, light, projection, lightView, pixels, {texel, 1.0F, light.shadowBias, light.shadowNormalBias}, true);
+    fillTile(tile, slot, light, projection, lightView, pixels, {texel, 1.0F / light.range, light.shadowBias, light.shadowNormalBias}, true);
     std::uint64_t digest = collectCasters(tile, world, math::Frustum3D::fromMatrix(tile.viewProjection, depth.depthRange));
     markTransmittance(tile, slot);
     digest = mix(digest ^ (static_cast<std::uint64_t>(tile.filter) << 32U | face));
@@ -399,8 +399,8 @@ std::array<float, 4> ShadowPlanner3D::makeFilter(const lighting3d::Light3D& ligh
 
     const lighting3d::Light3D::ShadowFilter filter = getFilter(light);
     if (filter == lighting3d::Light3D::ShadowFilter::Vsm || filter == lighting3d::Light3D::ShadowFilter::Evsm) {
-        const float mode = filter == lighting3d::Light3D::ShadowFilter::Vsm ? kVsmMode : kEvsmMode;
-        return {mode, perspective ? 1.0F / light.range : 0.0F, a, b};
+        const bool exponential = filter == lighting3d::Light3D::ShadowFilter::Evsm;
+        return {exponential ? kEvsmMode : kVsmMode, light.shadowLeakReduction * (exponential ? kExponentialLeak : kVarianceLeak), a, b};
     }
 
     const float mode = filter == lighting3d::Light3D::ShadowFilter::Pcss ? kPcssMode : kPcfMode;

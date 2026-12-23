@@ -45,6 +45,7 @@ class GuiPanel3D final : public RenderWorld3D::Part {
         int renderOrder = 0;
         std::uint32_t layers = 0xFFFFFFFFU;
         bool castsShadows = false;
+        bool receivesShadows = true;
         bool visible = true;
         math::Mat4 transform = math::Mat4::identity();
 

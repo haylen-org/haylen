@@ -650,6 +650,7 @@ The properties of the `mesh3d` component, which `node:addComponent('mesh3d', opt
 | `customData` | `Vec4` | zero | The four numbers of the app that the shaders of the instance read, which tweens animate. |
 | `layers` | integer | every layer | The layers of the instance, which cameras pick by. |
 | `castsShadows` | boolean | `true` | Whether the instance casts shadows. |
+| `receivesShadows` | boolean | `true` | Whether shadows fall on the instance. |
 | `shadowOnly` | boolean | `false` | Whether the instance draws in no view and only casts its shadows. |
 | `visible` | boolean | `true` | Whether the instance shows while its node is visible. |
 | `lodBias` | number | `1` | How early the instance takes its finer levels of detail. |
@@ -729,6 +730,7 @@ The properties of the `sprite3d` component, which `node:addComponent('sprite3d',
 | `renderOrder` | integer | `0` | Its order among the surfaces that blend, as that of a material. |
 | `layers` | integer | every layer | The layers whose cameras see it. |
 | `castsShadows` | boolean | `false` | Whether it casts shadows. |
+| `receivesShadows` | boolean | `true` | Whether shadows fall on it while it is `lit`. |
 | `visible` | boolean | `true` | Whether it shows while its node is on. |
 
 ### The text component
@@ -778,6 +780,7 @@ The properties of the `text3d` component, which `node:addComponent('text3d', opt
 | `renderOrder` | integer | `0` | Its order among the surfaces that blend, as that of a material. |
 | `layers` | integer | every layer | The layers whose cameras see it. |
 | `castsShadows` | boolean | `false` | Whether it casts shadows. |
+| `receivesShadows` | boolean | `true` | Whether shadows fall on it while it is `lit`. |
 | `visible` | boolean | `true` | Whether it shows while its node is on. |
 | `followsTextScale` | boolean | `true` | Whether a text with `screenSize` grows with the text size of the system. |
 | `followsContrast` | boolean | `true` | Whether its letters take an outline of black or white that stands out from their color while the system asks for more contrast. |
@@ -824,6 +827,7 @@ The properties of the `lines3d` component, which `node:addComponent('lines3d', o
 | `renderOrder` | integer | `0` | Their order among the surfaces that blend, as that of a material. |
 | `layers` | integer | every layer | The layers whose cameras see them. |
 | `castsShadows` | boolean | `false` | Whether they cast shadows. |
+| `receivesShadows` | boolean | `true` | Whether shadows fall on them while they are `lit`. |
 | `visible` | boolean | `true` | Whether they show while their node is on. |
 
 ### The point component
@@ -864,6 +868,7 @@ The properties of the `points3d` component, which `node:addComponent('points3d',
 | `renderOrder` | integer | `0` | Their order among the surfaces that blend, as that of a material. |
 | `layers` | integer | every layer | The layers whose cameras see them. |
 | `castsShadows` | boolean | `false` | Whether they cast shadows. |
+| `receivesShadows` | boolean | `true` | Whether shadows fall on them while they are `lit`. |
 | `visible` | boolean | `true` | Whether they show while their node is on. |
 
 ### The panel component
@@ -881,7 +886,7 @@ Returns the [`GuiPanel3D`](#guipanel3d) of a [`Component`](nodes.md#component) o
 
 #### Panel component properties
 
-The properties of the `guiPanel3d` component are the options of [`GuiPanel3D`](#guipanel3d) without `transform`, which is that of the node, with the same defaults, meanings and errors: `size`, `unitsPerMeter`, `curveRadius`, `resolution`, `maxSide`, `clearColor`, `color`, `interactive`, `focusOnPress`, `decorative`, `depthTest`, `lit`, `toneMapped`, `renderOrder`, `layers`, `castsShadows` and `visible`. Tweens animate `color`.
+The properties of the `guiPanel3d` component are the options of [`GuiPanel3D`](#guipanel3d) without `transform`, which is that of the node, with the same defaults, meanings and errors: `size`, `unitsPerMeter`, `curveRadius`, `resolution`, `maxSide`, `clearColor`, `color`, `interactive`, `focusOnPress`, `decorative`, `depthTest`, `lit`, `toneMapped`, `renderOrder`, `layers`, `castsShadows`, `receivesShadows` and `visible`. Tweens animate `color`.
 
 ### The pointer component
 
@@ -962,12 +967,16 @@ The properties of the `light3d` component, which `node:addComponent('light3d', o
 | `shadowMethod` | string | `'map'` | `'map'`, `'volume'` or `'planar'`. |
 | `shadowCascades` | integer | `4` | The cascades of the shadows of a directional light. |
 | `shadowDistance` | number | `50` | The meters of the view that the shadows of a directional light cover. |
+| `shadowCascadeSplit` | number | `0.75` | How much longer the far cascades are than the near ones, from 0 to 1. |
+| `shadowCascadeBlend` | number | `0.1` | The last share of each cascade that blends into the next one. |
+| `shadowDistanceFade` | number | `0.1` | The last share of the shadow distance over which the shadows fade out. |
 | `shadowBias` | number | `1` | The bias toward the light, in texels of the shadow map. |
 | `shadowNormalBias` | number | `1` | The bias along the normal of a surface. |
 | `shadowFilter` | string | `'pcf'` | The filter that softens the edges of the shadows. |
 | `sourceRadius` | number | `0.05` | The meters of the sphere of a point or spot light that soften its shadows. |
 | `sourceAngle` | number | `0.0093` | The radians of the sky that a directional light covers. |
 | `shadowBlur` | number | `2` | The texels that the variance filters blur. |
+| `shadowLeakReduction` | number | `1` | How strongly the variance filters cut the light that leaks through shadows, from 0 to 3. |
 | `shadowIntensity` | number | `1` | How much light the shadows hold back, from 0 to 1. |
 | `contactShadows` | boolean | `false` | Whether the light takes the contact shadows of a view. |
 | `lensFlare` | boolean | `false` | Whether the light shows the lens flare of a view. |
@@ -4366,6 +4375,7 @@ A mesh placed in a render world, which keeps its world alive. Its properties rea
 | `layers` | integer | every layer | The layers whose cameras see it, those that share a bit with the `layers` of the camera. |
 | `stencil` | integer | `0` | A value from 0 to 255 that the [masks of the post chain](#masks-of-the-post-chain) of a camera compare. |
 | `castsShadows` | boolean | `true` | Whether it casts the shadows of the lights that cast them, lighter and tinted for a blended or transmissive material, as the [lighting guide](../3d/lighting.md#shadows-of-transparent-surfaces) explains. |
+| `receivesShadows` | boolean | `true` | Whether the shadows of the lights fall on it. An instance without them reads no shadow map, as the [lighting guide](../3d/lighting.md#shadow-casting) explains. |
 | `shadowOnly` | boolean | `false` | Whether it draws in no view and still casts its shadows, as a stand-in that casts the shadow of a detailed shape does, which rays reach only as they reach a hidden instance, as the [lighting guide](../3d/lighting.md#shadow-casting) explains. |
 | `visible` | boolean | `true` | Whether it draws. |
 | `minDistance` | number | `0` | The distance from the camera in meters, from the center of its `bounds`, under which it does not draw. |
@@ -4456,6 +4466,7 @@ A picture in the world, a texture or a frame of a sprite sheet on a flat quad, w
 | `renderOrder` | integer | `0` | Its order among the surfaces that blend, as that of a material. |
 | `layers` | integer | every layer | The layers whose cameras see it. |
 | `castsShadows` | boolean | `false` | Whether it casts shadows. |
+| `receivesShadows` | boolean | `true` | Whether shadows fall on it while it is `lit`. |
 | `visible` | boolean | `true` | Whether it shows. |
 | `worldSize` | `Vec2` | | The width and the height of the picture in meters before its transform, or in points of the screen with `screenSize`. |
 | `valid` | boolean | | Whether it is still in its world. |
@@ -4491,6 +4502,7 @@ Text in the world, which [`world:addText`](#worldaddtextoptions) adds to a rende
 | `renderOrder` | integer | `0` | Its order among the surfaces that blend, as that of a material. |
 | `layers` | integer | every layer | The layers whose cameras see it. |
 | `castsShadows` | boolean | `false` | Whether it casts shadows. |
+| `receivesShadows` | boolean | `true` | Whether shadows fall on it while it is `lit`. |
 | `visible` | boolean | `true` | Whether it shows. |
 | `followsTextScale` | boolean | `true` | Whether a text with `screenSize` grows with the text size of the system. |
 | `followsContrast` | boolean | `true` | Whether its letters take an outline of black or white that stands out from their color while the system asks for more contrast. |
@@ -4531,6 +4543,7 @@ Lines in the world that face the camera, which [`world:addLines`](#worldaddlines
 | `renderOrder` | integer | `0` | Their order among the surfaces that blend, as that of a material. |
 | `layers` | integer | every layer | The layers whose cameras see them. |
 | `castsShadows` | boolean | `false` | Whether they cast shadows. |
+| `receivesShadows` | boolean | `true` | Whether shadows fall on them while they are `lit`. |
 | `visible` | boolean | `true` | Whether they show. |
 | `pointCount` | integer | | How many points they hold. |
 | `valid` | boolean | | Whether they are still in their world. |
@@ -4600,6 +4613,7 @@ Points in the world that face the camera, which [`world:addPoints`](#worldaddpoi
 | `renderOrder` | integer | `0` | Their order among the surfaces that blend, as that of a material. |
 | `layers` | integer | every layer | The layers whose cameras see them. |
 | `castsShadows` | boolean | `false` | Whether they cast shadows. |
+| `receivesShadows` | boolean | `true` | Whether shadows fall on them while they are `lit`. |
 | `visible` | boolean | `true` | Whether they show. |
 | `pointCount` | integer | | How many points they hold. |
 | `valid` | boolean | | Whether they are still in their world. |
@@ -4663,6 +4677,7 @@ A flat or curved panel of the world that shows GUIs, with its size in meters, wh
 | `renderOrder` | integer | `0` | Its order among the surfaces that blend, as that of a material. |
 | `layers` | integer | every layer | The layers whose cameras see it. |
 | `castsShadows` | boolean | `false` | Whether it casts shadows. |
+| `receivesShadows` | boolean | `true` | Whether shadows fall on it while it is `lit`. |
 | `visible` | boolean | `true` | Whether it shows. |
 | `transform` | `Mat4` | identity | Its world matrix, whose origin is the middle of the panel, which faces positive `z`. |
 | `surface` | [`Surface`](ui.md#surface) | | Where its GUIs mount, with the option `surface` of [`ui.mount`](ui.md#uimounttree-options). The panel sets its size, its scale and whether it is visible. |
@@ -4844,12 +4859,16 @@ A light of a render world, which keeps its world alive and lights every lit surf
 | `shadowPlane` | `Plane3D` | the plane `y = 0` facing up | The plane that the shadows of the method `'planar'` fall on, whose front side faces the light, as the [lighting guide](../3d/lighting.md#planar-shadows) explains. Its normal keeps a length of 1. A normal of length 0 or a value that is not finite raises `The shadow plane of a light must have a finite normal longer than 0 and a finite distance.` |
 | `shadowCascades` | integer | `4` | The cascades of the shadows of a directional light, from 1 to 4. Another count raises `The shadows of a light take from 1 to 4 cascades.` |
 | `shadowDistance` | number | `50` | The distance from the camera in meters where the shadows of a directional light end, above 0. Another value raises `The shadow distance of a light must be a finite number of meters above 0.` |
+| `shadowCascadeSplit` | number | `0.75` | How the cascades share the shadow distance, from 0 for parts of the same length to 1 for parts that each grow by the same factor. A value outside 0 to 1 of this option, the blend or the fade raises `The cascade split, the cascade blend and the distance fade of the shadows of a light must run from 0 to 1.` |
+| `shadowCascadeBlend` | number | `0.1` | The last share of each cascade that blends into the next one, from 0 to 1. |
+| `shadowDistanceFade` | number | `0.1` | The last share of the shadow distance over which the shadows of a directional light fade out, from 0 to 1. |
 | `shadowBias` | number | `1` | How far a point moves toward the light before it looks up its shadow, in texels, 0 or more. |
 | `shadowNormalBias` | number | `1` | How far a point moves along the normal of its surface before it looks up its shadow, as a share of the reach of the filter of the shadows, which grows as the surface turns away from the light, 0 or more. A bias below 0 raises `The shadow biases of a light must be finite numbers of texels of 0 or more.` |
 | `shadowFilter` | string | `'pcf'` | The filter of the shadows: `'pcf'`, `'pcss'`, `'vsm'` or `'evsm'`, as the [lighting guide](../3d/lighting.md#shadow-filters) explains. The soft filters need the feature `softShadows`. |
 | `sourceRadius` | number | `0.05` | The radius in meters of the source of a spot or point light, which sets how the penumbra of `'pcf'` and `'pcss'` widens away from where a caster meets a surface and how wide its highlight on a smooth surface is, 0 or more, and 0 for hard shadows and the sharpest highlight. Another value raises `The source radius of a light must be a finite number of meters of 0 or more.` |
 | `sourceAngle` | number | `0.0093` | The angle in radians that the source of a directional light covers in the sky, which sets how the penumbra of `'pcf'` and `'pcss'` widens away from where a caster meets a surface and how wide its highlight on a smooth surface is, and 0 for hard shadows and the sharpest highlight. A value outside 0 to 0.5 raises `The source angle of a light must run from 0 to 0.5 radians.` |
 | `shadowBlur` | number | `2` | The radius in texels of the blur of the moments of `'vsm'` and `'evsm'`. A value outside 0 to 8 raises `The shadow blur of a light must run from 0 to 8 texels.` |
+| `shadowLeakReduction` | number | `1` | How strongly `'vsm'` and `'evsm'` cut the light that leaks into a shadow where casters stand over each other, as the [lighting guide](../3d/lighting.md#shadow-filters) explains. A value outside 0 to 3 raises `The shadow leak reduction of a light must run from 0 to 3.` |
 | `shadowIntensity` | number | `1` | How much light the shadows of the light hold back, from 0 for none to 1 for all the light that a caster blocks, as the [lighting guide](../3d/lighting.md#shadow-intensity) shows. A value outside 0 to 1 raises `The shadow intensity of a light must run from 0 to 1.` |
 | `contactShadows` | boolean | `false` | Whether a directional, spot or point light takes the contact shadows of the views whose cameras name `contactShadows`, for the first three such lights of a view, as the [post-processing guide](../3d/post-processing.md#contact-shadows) explains. |
 | `lensFlare` | boolean | `false` | Whether a directional, spot or point light shows the flare of a lens in the views whose cameras name `lensFlares`. |
