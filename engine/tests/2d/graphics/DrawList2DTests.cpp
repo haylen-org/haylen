@@ -45,7 +45,7 @@ class DrawList2DTest : public ::testing::Test {
         return recorded;
     }
 
-    // Records into the list what `drawOneByOne` draws, with a mark between the parts that draws nothing.
+    // Records into the list what `drawOneByOne` draws, whose lines have the round joins and caps of a list, with a mark between the parts that draws nothing.
     void recordList(DrawList2D& list) {
         list.clear();
         list.add<DrawList2D::Shape>().shape = shape;
@@ -85,7 +85,7 @@ class DrawList2DTest : public ::testing::Test {
         renderer.drawPolygon(triangle, math::Color::black());
         renderer.popClip();
         renderer.pushFade(area, edges);
-        renderer.drawStroke(triangle, {.width = 2.0F, .color = math::Color::white()});
+        renderer.drawStroke(triangle, {.width = 2.0F, .color = math::Color::white(), .join = Stroke::Join::Round, .cap = Stroke::Cap::Round});
         renderer.popFade();
         renderer.beginGroup({.filter = {.colors = grade}});
         renderer.draw(Sprite{.texture = texture, .source = {0.0F, 0.0F, 4.0F, 4.0F}, .position = area.getMin(), .size = area.getSize(), .pivot = {}});

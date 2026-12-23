@@ -22,6 +22,9 @@ class NativeInteropTest : public ::testing::Test {
     // A renderer of a plugin that opens a native scope on an image of its own between passes for its offscreen entry and one inside the pass of the composer for its entry, and keeps the last failure.
     class NativeSource final : public FrameSourceProvider {
       public:
+        static constexpr std::uint64_t kScreen = 1;
+        static constexpr std::uint64_t kOffscreen = 2;
+
         void beginFrame(const FrameSourceClient::Frame&) override {}
         void closeEntry() override {}
         void prepare() override {}
@@ -29,7 +32,12 @@ class NativeInteropTest : public ::testing::Test {
         [[nodiscard]] bool readsScreen() noexcept override {
             return false;
         }
-        void renderOffscreen(std::uint64_t) override {
+        // The composer asks for the images of every entry before the passes of the frame, and only the offscreen entry fills one.
+        void renderOffscreen(std::uint64_t entry) override {
+            if (entry != kOffscreen) {
+                return;
+            }
+
             const std::array<HaylenGpuNativeInteropUse, 1> uses{gpu::NativeInteropClient::Use::toC({.image = image})};
             try {
                 static_cast<void>(interop.beginScope(uses));
@@ -85,8 +93,8 @@ TEST_F(NativeInteropTest, RecordsIntoThePassOfTheComposerAndBetweenThePassesOfAF
 
     // clang-format off
     test::FrameRenderer::renderOnce(fixture, [&sources, handle](core::Engine&) {
-        static_cast<void>(sources.addEntry(handle, 1, 0));
-        sources.addOffscreenEntry(handle, 2);
+        static_cast<void>(sources.addEntry(handle, NativeSource::kScreen, 0));
+        sources.addOffscreenEntry(handle, NativeSource::kOffscreen);
     });
     // clang-format on
 

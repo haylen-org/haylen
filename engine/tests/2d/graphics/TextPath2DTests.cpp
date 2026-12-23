@@ -58,7 +58,7 @@ TEST(TextPath2DTest, PlacesTextByItsAlignmentAndOffset) {
     EXPECT_FLOAT_EQ(path.getTextStart(6.0F), 15.0F);
 }
 
-// A closed circle of a path and a closed spline keep their closing, and their lines stay within the tolerance of the curve.
+// A closed circle of a path and a closed spline keep their closing, and lines within a fine tolerance of the curve have nearly its length.
 TEST(TextPath2DTest, FollowsTheCurvesOfPathsAndSplines) {
     Path circle;
     circle.arc({}, 10.0F, 0.0F, 2.0F * std::numbers::pi_v<float>);
@@ -68,9 +68,9 @@ TEST(TextPath2DTest, FollowsTheCurvesOfPathsAndSplines) {
     EXPECT_NEAR(around.getLength(), 20.0F * std::numbers::pi_v<float>, 0.05F);
 
     const math::Spline2D loop({{0.0F, 0.0F}, {10.0F, 0.0F}, {10.0F, 10.0F}, {0.0F, 10.0F}}, math::Spline2D::Kind::CatmullRom, true);
-    const TextPath2D spline = TextPath2D::fromSpline(loop);
+    const TextPath2D spline = TextPath2D::fromSpline(loop, 0.01F);
     EXPECT_TRUE(spline.isClosed());
-    EXPECT_NEAR(spline.getLength(), loop.getLength(), 0.1F);
+    EXPECT_NEAR(spline.getLength(), loop.getLength(), 0.05F);
 }
 
 // Points without length, a value that is not finite and a path of several outlines give text no line to follow.

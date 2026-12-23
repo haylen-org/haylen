@@ -1062,6 +1062,7 @@ TEST_F(NullDeviceTest, ChecksTheUsagesAndTheUpdateOfBuffers) {
     Device::Capabilities capabilities = NullDevice::getDefaultCapabilities();
     capabilities.maxVertexStorageBuffers = 0;
     capabilities.maxFragmentStorageBuffers = 0;
+    capabilities.compute = false;
     capabilities.indirectBuffers = false;
     NullDevice limited(Language::None, capabilities);
     EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(limited.makeBuffer({.size = 64, .usage = {.storage = true}, .update = Device::BufferUpdate::Dynamic, .label = "storage"})); }), gpu::ContractError::Rule::Buffer);

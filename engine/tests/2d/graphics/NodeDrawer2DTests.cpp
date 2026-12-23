@@ -193,7 +193,7 @@ TEST_F(NodeDrawer2DTest, PlaysParticlesAtTheirNode) {
     nodes2d::Node2D node = parent.add({.position = {5.0F, 0.0F}});
     const nodes::Component particles = add(node, "particles2d");
     particles2d::Particles2DPlugin& plugin = fixture.engine().getService<particles2d::Particles2DPlugin>();
-    plugin.setEmitter(particles, {.rate = 600.0F});
+    plugin.setEmitter(particles, {.texture = fixture.engine().getGraphics().createTexture(graphics::Image(4, 4)), .rate = 600.0F});
     fixture.frames(10);
 
     const std::shared_ptr<particles2d::Emitter> emitter = plugin.getEmitter(particles);
