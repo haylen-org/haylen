@@ -83,13 +83,15 @@ void Runtime::openSpace(haylen::xr::RuntimeClient::Mode mode) {
     // clang-format on
 }
 
+// A space takes a moment to show, and the app may have closed its session meanwhile, so a space without a session that draws in it closes at once, since the person would stay in an empty one.
 void Runtime::attach(cp_layer_renderer_t renderer) {
-    if (session == nullptr) {
-        core::Log::error("An immersive space of the app showed without a session of XR that opened it, so it stays empty until the system closes it.");
-        return;
+    if (session != nullptr) {
+        session->attach(renderer);
     }
 
-    session->attach(renderer);
+    if (session == nullptr || session->getState() == haylen::xr::SessionClient::State::Ended) {
+        closeSpace();
+    }
 }
 
 void Runtime::receive(const Session::SpatialEvent& event) {

@@ -95,7 +95,7 @@ void Session::startTracking() {
     ar_session_run(arSession, ar_data_providers_create_with_data_providers(worldTracking, nil));
 }
 
-// The layer pauses while the system hides the space, such as while the person opens the menu of the system, runs again once it shows, and ends once the space closed.
+// The layer pauses while the system hides the space, such as while the person opens the menu of the system, runs again once it shows, and ends once the space closed, until when a session that the app closed stays the stopping one.
 void Session::follow() noexcept {
     if (renderer == nil || state == haylen::xr::SessionClient::State::Ended) {
         return;
@@ -103,10 +103,14 @@ void Session::follow() noexcept {
 
     switch (cp_layer_renderer_get_state(renderer)) {
     case cp_layer_renderer_state_paused:
-        report(haylen::xr::SessionClient::State::Running);
+        if (!closing) {
+            report(haylen::xr::SessionClient::State::Running);
+        }
         break;
     case cp_layer_renderer_state_running:
-        report(haylen::xr::SessionClient::State::Focused);
+        if (!closing) {
+            report(haylen::xr::SessionClient::State::Focused);
+        }
         break;
     case cp_layer_renderer_state_invalidated:
         runtime.setShown(false);
