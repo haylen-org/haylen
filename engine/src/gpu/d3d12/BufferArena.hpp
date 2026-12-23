@@ -9,7 +9,7 @@
 
 namespace haylen::gpu::d3d12 {
 
-// Places the small buffers of the device in ranges of large buffers of the default heap, since a buffer of its own costs a call to the kernel and 64 kilobytes of memory however small it is. Each block keeps its available ranges in the order of their offsets and merges neighbors when a range comes back, and a block that runs out of room is followed by a new one. Buffers live in the common state, so the ranges of one block share the states that each command list promotes them to. A buffer larger than `kLargestRange` takes a resource of its own.
+// Places the small buffers of the device in ranges of large buffers of the default heap, since a buffer of its own costs a call to the kernel and 64 kilobytes of memory however small it is. Each block keeps its available ranges in the order of their offsets and merges neighbors when a range comes back, and a block that runs out of room is followed by a new one. Buffers live in the common state, so the ranges of one block share the states that each command list promotes them to, and the block keeps the state that the transfer list moved it into, since that list uploads into one range and copies out of another. A buffer larger than `kLargestRange` takes a resource of its own.
 class BufferArena final {
   public:
     static constexpr UINT64 kBlockSize = 4ULL << 20U;
@@ -24,6 +24,12 @@ class BufferArena final {
         UINT64 size = 0;
     };
 
+    // The state that the transfer list of the frame gave a resource, which holds only in the frame of the number and returns to the common state as the list ends.
+    struct TransferState {
+        D3D12_RESOURCE_STATES state = D3D12_RESOURCE_STATE_COMMON;
+        std::uint64_t frame = 0;
+    };
+
     struct Allocation {
         Microsoft::WRL::ComPtr<ID3D12Resource> resource{};
         Range range{};
@@ -35,6 +41,11 @@ class BufferArena final {
 
     // Gives the range back, once the GPU finished every frame that used it.
     void free(const Range& range);
+
+    // The state of the block of a range in the transfer list, which every buffer of the block shares.
+    [[nodiscard]] TransferState& getTransferState(const Range& range) noexcept {
+        return blocks[range.block].transfer;
+    }
 
     // Releases the blocks that hold no buffer, whose places a later block takes.
     void trim();
@@ -49,6 +60,7 @@ class BufferArena final {
         Microsoft::WRL::ComPtr<ID3D12Resource> resource{};
         UINT64 size = 0;
         std::vector<Range> available{};
+        TransferState transfer{};
     };
 
     [[nodiscard]] Microsoft::WRL::ComPtr<ID3D12Resource> makeResource(UINT64 size) const;

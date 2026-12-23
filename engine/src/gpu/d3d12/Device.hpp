@@ -174,7 +174,7 @@ class Device final : public gpu::Device {
     // A pass moves each color attachment and the image it resolves into, or the layer of each view, and both planes of a depth stencil image for each view or the one plane of a depth image and the image it resolves into.
     static constexpr std::size_t kMaxPassBarriers = (kMaxColorTargets * 2) + (std::size_t{2} * kMultiviewViews);
 
-    // Buffers rest in the common state, from which each list promotes them to what it does with them, and to which they return when the list ends. A buffer holds a range of a block of the arena at the offset of the range, or a resource of its own when it is large, takes part in copies, is storage or is dynamic. A buffer that the list of the passes writes, a dynamic buffer or the destination of copies, goes from the state that list gave it to the copy and on to the read states of its usages around each write, so the list keeps the state of the buffer for the frame that `stateFrame` numbers.
+    // Buffers rest in the common state, from which each list promotes them to what it does with them, and to which they return when the list ends. A buffer holds a range of a block of the arena at the offset of the range, or a resource of its own when it is large, the destination of copies, storage or dynamic. A buffer that the list of the passes writes, a dynamic buffer or the destination of copies, goes from the state that list gave it to the copy and on to the read states of its usages around each write, so the list keeps the state of the buffer for the frame that `stateFrame` numbers. The transfer list uploads into buffers and copies out of them, so it keeps a state for each resource, in the buffer for a resource of its own and in the arena for a block.
     struct BufferRecord {
         Microsoft::WRL::ComPtr<ID3D12Resource> resource{};
         BufferArena::Range range{};
@@ -183,6 +183,7 @@ class Device final : public gpu::Device {
         D3D12_RESOURCE_STATES readState = D3D12_RESOURCE_STATE_COMMON;
         D3D12_RESOURCE_STATES state = D3D12_RESOURCE_STATE_COMMON;
         std::uint64_t stateFrame = 0;
+        BufferArena::TransferState transfer{};
     };
 
     // The command signature of the indirect draws of a kind and a stride.
@@ -360,6 +361,7 @@ class Device final : public gpu::Device {
     void checkFrame(HRESULT result, std::string_view action);
     void submit(ID3D12GraphicsCommandList& list);
     [[nodiscard]] ID3D12GraphicsCommandList4& getTransferList();
+    void moveInTransfers(ID3D12GraphicsCommandList4& list, BufferRecord& record, D3D12_RESOURCE_STATES state) const noexcept;
     void waitFor(std::uint64_t value);
     void waitIdle();
     void release(std::uint64_t completedValue);

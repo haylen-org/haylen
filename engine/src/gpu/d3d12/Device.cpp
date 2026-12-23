@@ -687,7 +687,19 @@ void Device::setListState(BufferRecord& record, D3D12_RESOURCE_STATES state) con
     record.stateFrame = frameNumber;
 }
 
-// A buffer that copies or the list of the passes write, a copy source, which the readbacks of the transfer list read, and storage, which stages read as shader resources, take resources of their own, whose states no other buffer shares. A dynamic storage buffer also takes the flag of unordered access, through which compute programs write it.
+// The first copy of the list promotes the resource of the buffer from the common state, and a copy the other way moves it on, with every buffer that shares it.
+void Device::moveInTransfers(ID3D12GraphicsCommandList4& list, BufferRecord& record, D3D12_RESOURCE_STATES state) const noexcept {
+    const bool own = record.range.block == BufferArena::Range::kOwnResource;
+    BufferArena::TransferState& transfer = own ? record.transfer : bufferArena->getTransferState(record.range);
+    if (transfer.frame == frameNumber && transfer.state != state) {
+        const D3D12_RESOURCE_BARRIER toCopy = makeTransition(record.resource.Get(), transfer.state, state);
+        list.ResourceBarrier(1, &toCopy);
+    }
+
+    transfer = {.state = state, .frame = frameNumber};
+}
+
+// A buffer that copies or the list of the passes write, and storage, which stages read as shader resources, take resources of their own, whose states no other buffer shares. A dynamic storage buffer also takes the flag of unordered access, through which compute programs write it.
 gpu::Device::Buffer Device::makeBuffer(const BufferDesc& desc) {
     if (isLost()) {
         return {};
@@ -695,7 +707,7 @@ gpu::Device::Buffer Device::makeBuffer(const BufferDesc& desc) {
 
     const BufferRules::Description description = BufferRules::check(desc, capabilities);
     const BufferUsage& usage = description.usage;
-    const bool own = isWrittenBetweenPasses(description) || usage.copySource || usage.storage;
+    const bool own = isWrittenBetweenPasses(description) || usage.storage;
 
     RetireQueue<Garbage>::Hold room = garbage.hold();
     BufferRecord record{.description = description, .readState = getReadState(usage)};
@@ -716,13 +728,8 @@ gpu::Device::Buffer Device::makeBuffer(const BufferDesc& desc) {
     if (!desc.data.empty()) {
         const UploadMemory::Arena::Allocation staged = stageBytes(desc.data);
         ID3D12GraphicsCommandList4& list = getTransferList();
+        moveInTransfers(list, record, D3D12_RESOURCE_STATE_COPY_DEST);
         list.CopyBufferRegion(record.resource.Get(), record.range.offset, staged.memory->resource.Get(), staged.offset, description.size);
-
-        // A copy source leaves the copy in the common state again, so the readbacks that the same list copies out of it promote it.
-        if (usage.copySource) {
-            const D3D12_RESOURCE_BARRIER toCommon = makeTransition(record.resource.Get(), D3D12_RESOURCE_STATE_COPY_DEST, D3D12_RESOURCE_STATE_COMMON);
-            list.ResourceBarrier(1, &toCommon);
-        }
     }
 
     const Buffer made{buffers.add(std::move(record))};
@@ -1259,6 +1266,7 @@ void Device::writeBuffer(Buffer buffer, std::size_t offset, std::span<const std:
     const UploadMemory::Arena::Allocation staged = stageBytes(data);
     if (record.description.update == BufferUpdate::Stream) {
         ID3D12GraphicsCommandList4& list = getTransferList();
+        moveInTransfers(list, record, D3D12_RESOURCE_STATE_COPY_DEST);
         list.CopyBufferRegion(record.resource.Get(), record.range.offset + offset, staged.memory->resource.Get(), staged.offset, data.size());
         return;
     }
@@ -2817,11 +2825,12 @@ std::unique_ptr<gpu::Device::Readback> Device::readBuffer(Buffer buffer, std::si
         return MappedReadback::lostBuffer();
     }
 
-    const BufferRecord& record = buffers.get(buffer.id);
+    BufferRecord& record = buffers.get(buffer.id);
     rules.readBuffer(buffer, record.description);
     BufferRules::checkRead(record.description, offset, size);
     ComPtr<ID3D12Resource> copy = makeBufferResource(D3D12_HEAP_TYPE_READBACK, size, D3D12_RESOURCE_STATE_COPY_DEST, D3D12_RESOURCE_FLAG_NONE, "haylen-readback");
     ID3D12GraphicsCommandList4& list = getTransferList();
+    moveInTransfers(list, record, D3D12_RESOURCE_STATE_COPY_SOURCE);
     list.CopyBufferRegion(copy.Get(), 0, record.resource.Get(), record.range.offset + offset, size);
     retire(copy);
     auto staging = std::make_unique<Staging>(std::move(copy), fence, fenceValue + 1, size, size);

@@ -157,6 +157,30 @@ TEST_P(GpuBufferTest, CopiesRangesBetweenBuffersAndReadsThemBack) {
     EXPECT_EQ(readBytes(from, 0, sizeof(source)), toBytes(std::as_bytes(std::span(source))));
 }
 
+// Small buffers share memory on some graphics APIs, so a frame that reads one back while it uploads into others gives each one its own bytes.
+TEST_P(GpuBufferTest, ReadsASmallBufferBackWhileTheFrameUploadsIntoItsNeighbors) {
+    const std::array<std::uint32_t, 16> older{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16};
+    const std::array<std::uint32_t, 16> newer{101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116};
+    const std::array<Vertex, 6> green = makeSquare({0.0F, 1.0F, 0.0F, 1.0F});
+    const Device::BufferUsage usage{.vertex = true, .copySource = true};
+    const Device::Buffer first = makeBuffer({.data = std::as_bytes(std::span(older)), .usage = usage, .label = "haylen-test-older"});
+    const Device::Buffer stream = makeBuffer({.size = sizeof(green), .usage = {.vertex = true}, .update = Device::BufferUpdate::Stream, .label = "haylen-test-neighbor"});
+    device().commit();
+
+    const Device::Image target = makeTarget(kSize, kSize);
+    const std::unique_ptr<Device::Readback> firstCopy = device().readBuffer(first, 0, sizeof(older));
+    const Device::Buffer second = makeBuffer({.data = std::as_bytes(std::span(newer)), .usage = usage, .label = "haylen-test-newer"});
+    device().writeBuffer(stream, 0, std::as_bytes(std::span(green)));
+    const std::unique_ptr<Device::Readback> firstPart = device().readBuffer(first, 32, 32);
+    drawSquare(target, stream);
+    device().commit();
+
+    EXPECT_EQ(finishCopy(*firstCopy), toBytes(std::as_bytes(std::span(older))));
+    EXPECT_EQ(finishCopy(*firstPart), toBytes(std::as_bytes(std::span(older).subspan(8, 8))));
+    EXPECT_EQ(readBytes(second, 0, sizeof(newer)), toBytes(std::as_bytes(std::span(newer))));
+    EXPECT_TRUE(isNear(read(target, kSize, kSize).at(4, 4), {0.0F, 1.0F, 0.0F, 1.0F}));
+}
+
 // A copy into a vertex buffer between two passes reaches the draws of the second pass alone.
 TEST_P(GpuBufferTest, DrawsTheVerticesThatACopyBroughtBetweenPasses) {
     const Device::Image first = makeTarget(kSize, kSize);
