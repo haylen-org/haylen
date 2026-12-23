@@ -1008,7 +1008,7 @@ if(HAYLEN_BUILD_FUZZERS)
   add_executable(haylen-content-fuzzer fuzz/ContentFuzzer.cpp support/ContentParsers.cpp support/ReleaseFixture.cpp support/TemporaryDirectory.cpp support/TestFiles.cpp)
   set_target_properties(haylen-content-fuzzer PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
   target_include_directories(haylen-content-fuzzer PRIVATE "${CMAKE_CURRENT_LIST_DIR}" "${HAYLEN_ENGINE_DIR}/src")
-  target_link_libraries(haylen-content-fuzzer PRIVATE haylen-content-writer haylen::headless haylen-stb haylen-monocypher GTest::gtest)
+  target_link_libraries(haylen-content-fuzzer PRIVATE haylen-content-writer haylen-built-in-plugins haylen::headless haylen-stb haylen-monocypher GTest::gtest)
   target_link_options(haylen-content-fuzzer PRIVATE -fsanitize=fuzzer)
   haylen_enable_warnings(haylen-content-fuzzer)
 
