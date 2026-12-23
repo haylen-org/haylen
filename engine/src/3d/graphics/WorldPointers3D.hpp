@@ -75,6 +75,9 @@ class WorldPointers3D final {
         math::Rect2D destination{};
         int order = 0;
 
+        // The place of the view among those that the frame drew, which orders the views of one order.
+        std::size_t place = 0;
+
         // The origin of the world that the camera stands at.
         math::DVec3 origin{};
     };

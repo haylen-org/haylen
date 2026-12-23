@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <memory>
+#include <span>
+#include <tuple>
 #include <utility>
 
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
@@ -45,7 +47,8 @@ void WorldPointers3D::noticeView(const RenderWorld3D::View& view) {
         drawing.slots.emplace_back();
     }
 
-    ScreenView& kept = drawing.slots[drawing.count++];
+    ScreenView& kept = drawing.slots[drawing.count];
+    kept.place = drawing.count++;
     kept.world = view.world;
     kept.camera = view.camera;
     kept.destination = view.destination;
@@ -61,7 +64,8 @@ void WorldPointers3D::settle() {
 
     std::swap(drawing, shown);
     drawing.count = 0;
-    std::stable_sort(shown.slots.begin(), shown.slots.begin() + static_cast<std::ptrdiff_t>(shown.count), [](const ScreenView& first, const ScreenView& second) { return first.order < second.order; });
+    const std::span<ScreenView> views(shown.slots.data(), shown.count);
+    std::ranges::sort(views, [](const ScreenView& first, const ScreenView& second) { return std::tie(first.order, first.place) < std::tie(second.order, second.place); });
     followPresses();
     followHover();
 }

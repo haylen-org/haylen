@@ -196,10 +196,11 @@ class ScrollArbiter final {
         std::optional<DragRoom> room{};
     };
 
-    // An area of the chain of the drag, with its room as it will be once it moved by its share of this frame, the speed it flings with as the finger lifts and the fling that an inner area handed it.
+    // An area of the chain of the drag, with its place among the areas that offered, which orders those of one size, its room as it will be once it moved by its share of this frame, the speed it flings with as the finger lifts and the fling that an inner area handed it.
     struct Link {
         ItemStack::Id area = 0;
         float size = 0.0F;
+        std::size_t place = 0;
         DragRoom room;
         bool pulls = false;
         double share = 0.0;

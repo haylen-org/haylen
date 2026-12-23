@@ -8,6 +8,7 @@
 #include <format>
 #include <optional>
 #include <stdexcept>
+#include <tuple>
 #include <utility>
 
 #include "2d/particles/GpuEmitter2D.hpp"
@@ -257,7 +258,8 @@ void Emitter::prepare() {
         }
     }
 
-    std::stable_sort(firings.begin(), firings.end(), [](const Firing& lhs, const Firing& rhs) { return lhs.time < rhs.time; });
+    // Two firings of one burst at one time are the same, so this sort keeps the order of the bursts without the buffer that a stable sort allocates.
+    std::ranges::sort(firings, [](const Firing& lhs, const Firing& rhs) { return std::tie(lhs.time, lhs.burst) < std::tie(rhs.time, rhs.burst); });
     prepareShape();
 
     using Mode = EmitterConfig::FrameMode;

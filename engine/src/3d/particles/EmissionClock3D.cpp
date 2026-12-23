@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <tuple>
 
 namespace haylen::particles3d {
 
@@ -14,7 +15,8 @@ void EmissionClock3D::configure(const EmitterConfig3D& config) {
         }
     }
 
-    std::ranges::stable_sort(firings, {}, &Firing::time);
+    // Two firings of one burst at one time are the same, so this sort keeps the order of the bursts without the buffer that a stable sort allocates.
+    std::ranges::sort(firings, [](const Firing& lhs, const Firing& rhs) { return std::tie(lhs.time, lhs.burst) < std::tie(rhs.time, rhs.burst); });
     next = std::min(next, firings.size());
 }
 

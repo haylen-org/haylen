@@ -2,8 +2,8 @@
 
 #include <algorithm>
 #include <cmath>
-#include <functional>
 #include <iterator>
+#include <tuple>
 #include <utility>
 
 #include "haylen/ui/ItemStack.hpp"
@@ -261,11 +261,11 @@ void ScrollArbiter::linkAreasAround() {
     for (const Offer& offer : dragOffers) {
         const bool along = offer.horizontal == dragHorizontal && offer.room;
         if (along && offer.size >= smallest && findLink(offer.area) == nullptr) {
-            links.push_back({.area = offer.area, .size = offer.size, .room = *offer.room, .pulls = offer.room->pulls});
+            links.push_back({.area = offer.area, .size = offer.size, .place = links.size(), .room = *offer.room, .pulls = offer.room->pulls});
         }
     }
 
-    std::ranges::stable_sort(std::next(links.begin()), links.end(), std::less{}, &Link::size);
+    std::ranges::sort(std::next(links.begin()), links.end(), [](const Link& lhs, const Link& rhs) { return std::tie(lhs.size, lhs.place) < std::tie(rhs.size, rhs.place); });
 }
 
 // Content that lies past the end that the finger moves it away from comes back to that end first, the outer areas first. Then each area moves as far as its range lets it, the innermost first, and what remains stretches one of them past its end. Each area moves by its share at once, so its room counts the share from now on.
