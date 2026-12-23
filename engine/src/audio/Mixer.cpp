@@ -429,8 +429,7 @@ std::optional<Mixer::BusId> Mixer::getVoiceBus(VoiceId id) const noexcept {
         return std::nullopt;
     }
 
-    const auto found = std::ranges::find_if(state->buses, [voice](const std::unique_ptr<MixerState::Bus>& bus) { return bus.get() == voice->bus; });
-    return BusId{static_cast<std::uint32_t>(found - state->buses.begin())};
+    return voice->bus->id;
 }
 
 void Mixer::requireZone(const Zone& zone) const {
@@ -691,26 +690,39 @@ Sound Mixer::getMusic() const {
     return isActive(state->musicVoice) ? state->findVoice(state->musicVoice)->sound : Sound{};
 }
 
-Mixer::BusId Mixer::createBus(const std::string& name, BusId parent) {
-    if (name.empty() || findBus(name)) {
+Mixer::BusId Mixer::addBus(const std::string& name, BusId parent, const core::Lifetime& owner) {
+    const MixerState::Bus* const previous = state->findBus(name);
+    if (name.empty() || (previous != nullptr && !previous->owner.isRetiring())) {
         throw std::invalid_argument("An audio bus needs a non-empty name that no other bus uses, not \"" + name + "\".");
     }
 
-    return state->addBus(name, &state->getBus(parent));
+    if (owner.isEnded()) {
+        throw std::invalid_argument("The owner of the audio bus \"" + name + "\" already ended, so the mixer cannot add it.");
+    }
+
+    MixerState::Bus& bus = state->addBus(name, &state->getBus(parent), previous);
+    const BusId id = bus.id;
+    bus.owner = owner;
+    bus.ending = owner.onEnd([kept = state.get(), id] { kept->removeBus(kept->getBus(id)); });
+    return id;
+}
+
+void Mixer::removeBus(BusId id) {
+    const MixerState::Bus& bus = state->getBus(id);
+    if (id.value <= kAmbience.value) {
+        throw std::invalid_argument("Every mixer keeps the audio bus \"" + bus.name + "\". Remove only a bus that the app added.");
+    }
+
+    state->removeBus(bus);
 }
 
 std::optional<Mixer::BusId> Mixer::findBus(std::string_view name) const {
-    for (std::size_t index = 0; index < state->buses.size(); ++index) {
-        if (state->buses[index]->name == name) {
-            return BusId{static_cast<std::uint32_t>(index)};
-        }
-    }
-
-    return std::nullopt;
+    const MixerState::Bus* const bus = state->findBus(name);
+    return bus != nullptr ? std::optional(bus->id) : std::nullopt;
 }
 
 bool Mixer::hasBus(BusId bus) const noexcept {
-    return bus.index < state->buses.size();
+    return state->findBus(bus) != nullptr;
 }
 
 const std::string& Mixer::getBusName(BusId bus) const {
@@ -833,7 +845,7 @@ const std::shared_ptr<const HrtfSet>& Mixer::getHrtfSet() const noexcept {
 std::vector<Mixer::BusId> Mixer::getBuses() const {
     std::vector<BusId> ids(state->buses.size());
     for (std::size_t index = 0; index < ids.size(); ++index) {
-        ids[index] = {static_cast<std::uint32_t>(index)};
+        ids[index] = state->buses[index]->id;
     }
 
     return ids;
@@ -844,7 +856,7 @@ void Mixer::readBusStats(std::vector<BusStats>& stats) const {
     for (std::size_t index = 0; index < stats.size(); ++index) {
         const std::unique_ptr<MixerState::Bus>& bus = state->buses[index];
         BusStats& entry = stats[index];
-        entry.bus = {static_cast<std::uint32_t>(index)};
+        entry.bus = bus->id;
         entry.name = bus->name;
         entry.voices = 0;
         entry.playing = 0;

@@ -88,7 +88,7 @@ HaylenHandle MixerService::play(SoundClient sound, const MixerClient::PlayOption
 HaylenHandle MixerService::playMusic(SoundClient sound, const MixerClient::MusicOptions& options) {
     const Sound played = toSound(sound);
     const std::optional<float> loopEnd = options.loopEnd > 0.0F ? std::optional(options.loopEnd) : std::nullopt;
-    const Mixer::MusicOptions converted{.bus = MixerValues::toBus(options.bus), .volume = options.volume, .fade = options.fade, .loop = options.loop, .startAt = options.startAt, .loopStart = options.loopStart, .loopEnd = loopEnd};
+    const Mixer::MusicOptions converted{.bus = requireBus(options.bus), .volume = options.volume, .fade = options.fade, .loop = options.loop, .startAt = options.startAt, .loopStart = options.loopStart, .loopEnd = loopEnd};
     return refuseInvalid([&] { return getMixer().playMusic(played, converted); });
 }
 
@@ -292,9 +292,25 @@ bool MixerService::isHoldingPlays() noexcept {
     return getMixer().isHoldingPlays();
 }
 
-HaylenHandle MixerService::createBus(const MixerClient::BusOptions& options) {
-    const Mixer::BusId parent = MixerValues::toBus(options.parent);
-    return MixerValues::fromBus(refuseInvalid([&] { return getMixer().createBus(std::string(options.name), parent); }));
+// Buses may leave, so a handle that named one before answers `stale`.
+Mixer::BusId MixerService::requireBus(HaylenHandle bus) const {
+    const Mixer::BusId target = MixerValues::toBus(bus);
+    if (!getMixer().hasBus(target)) {
+        throw core::ContractError(HAYLEN_RESULT_STALE, std::format("The handle {} names no bus of the mixer.", bus));
+    }
+
+    return target;
+}
+
+HaylenHandle MixerService::addBus(const MixerClient::BusOptions& options, HaylenOwner owner) {
+    const Mixer::BusId parent = requireBus(options.parent);
+    const core::Lifetime lifetime = lifetimes->toLifetime(owner);
+    return MixerValues::fromBus(refuseInvalid([&] { return getMixer().addBus(std::string(options.name), parent, lifetime); }));
+}
+
+void MixerService::removeBus(HaylenHandle bus) {
+    const Mixer::BusId target = requireBus(bus);
+    refuseInvalid([&] { getMixer().removeBus(target); });
 }
 
 HaylenHandle MixerService::findBus(std::string_view name) {
@@ -325,37 +341,37 @@ void MixerService::readEmitters(HaylenSink values) {
 }
 
 void MixerService::setBusVolume(HaylenHandle bus, float volume, float fadeSeconds) {
-    const Mixer::BusId target = MixerValues::toBus(bus);
+    const Mixer::BusId target = requireBus(bus);
     refuseInvalid([&] { getMixer().setBusVolume(target, volume, fadeSeconds); });
 }
 
 float MixerService::getBusVolume(HaylenHandle bus) {
-    const Mixer::BusId target = MixerValues::toBus(bus);
+    const Mixer::BusId target = requireBus(bus);
     return refuseInvalid([&] { return getMixer().getBusVolume(target); });
 }
 
 void MixerService::muteBus(HaylenHandle bus) {
-    const Mixer::BusId target = MixerValues::toBus(bus);
+    const Mixer::BusId target = requireBus(bus);
     refuseInvalid([&] { getMixer().setBusMuted(target, true); });
 }
 
 void MixerService::unmuteBus(HaylenHandle bus) {
-    const Mixer::BusId target = MixerValues::toBus(bus);
+    const Mixer::BusId target = requireBus(bus);
     refuseInvalid([&] { getMixer().setBusMuted(target, false); });
 }
 
 bool MixerService::isBusMuted(HaylenHandle bus) {
-    const Mixer::BusId target = MixerValues::toBus(bus);
+    const Mixer::BusId target = requireBus(bus);
     return refuseInvalid([&] { return getMixer().isBusMuted(target); });
 }
 
 void MixerService::setBusSession(HaylenHandle bus, MixerClient::BusSession session) {
-    const Mixer::BusId target = MixerValues::toBus(bus);
+    const Mixer::BusId target = requireBus(bus);
     refuseInvalid([&] { getMixer().setBusSession(target, session); });
 }
 
 MixerClient::BusSession MixerService::getBusSession(HaylenHandle bus) {
-    const Mixer::BusId target = MixerValues::toBus(bus);
+    const Mixer::BusId target = requireBus(bus);
     return refuseInvalid([&] { return getMixer().getBusSession(target); });
 }
 
@@ -364,52 +380,44 @@ bool MixerService::isHoldingSession() noexcept {
 }
 
 void MixerService::setBusProcessMode(HaylenHandle bus, core::ProcessMode mode) {
-    const Mixer::BusId target = MixerValues::toBus(bus);
+    const Mixer::BusId target = requireBus(bus);
     refuseInvalid([&] { getMixer().setBusProcessMode(target, mode); });
 }
 
 core::ProcessMode MixerService::getBusProcessMode(HaylenHandle bus) {
-    const Mixer::BusId target = MixerValues::toBus(bus);
+    const Mixer::BusId target = requireBus(bus);
     return refuseInvalid([&] { return getMixer().getBusProcessMode(target); });
 }
 
 void MixerService::setBusPanningModel(HaylenHandle bus, MixerClient::PanningModel model) {
-    const Mixer::BusId target = MixerValues::toBus(bus);
+    const Mixer::BusId target = requireBus(bus);
     refuseInvalid([&] { getMixer().setBusPanningModel(target, model); });
 }
 
 MixerClient::PanningModel MixerService::getBusPanningModel(HaylenHandle bus) {
-    const Mixer::BusId target = MixerValues::toBus(bus);
+    const Mixer::BusId target = requireBus(bus);
     return refuseInvalid([&] { return getMixer().getBusPanningModel(target); });
 }
 
 void MixerService::addBusEffect(HaylenHandle bus, EffectClient effect) {
-    const Mixer::BusId target = MixerValues::toBus(bus);
+    const Mixer::BusId target = requireBus(bus);
     std::shared_ptr<Effect> added = takeEffect(effect);
     refuseInvalid([&] { getMixer().addBusEffect(target, std::move(added)); });
 }
 
 void MixerService::removeBusEffect(HaylenHandle bus, EffectClient effect) {
-    const Mixer::BusId target = MixerValues::toBus(bus);
+    const Mixer::BusId target = requireBus(bus);
     const std::shared_ptr<Effect> removed = findEffect(effect);
     refuseInvalid([&] { getMixer().removeBusEffect(target, *removed); });
 }
 
 void MixerService::listBusEffects(HaylenHandle bus, HaylenSink effects) {
-    const Mixer::BusId target = MixerValues::toBus(bus);
-    if (!getMixer().hasBus(target)) {
-        throw core::ContractError(HAYLEN_RESULT_STALE, std::format("The handle {} names no bus of the mixer.", bus));
-    }
-
+    const Mixer::BusId target = requireBus(bus);
     writeEffects(getMixer().getBusEffects(target), effects);
 }
 
 std::string_view MixerService::getBusName(HaylenHandle bus) {
-    const Mixer::BusId target = MixerValues::toBus(bus);
-    if (!getMixer().hasBus(target)) {
-        throw core::ContractError(HAYLEN_RESULT_STALE, std::format("The handle {} names no bus of the mixer.", bus));
-    }
-
+    const Mixer::BusId target = requireBus(bus);
     return getMixer().getBusName(target);
 }
 
@@ -444,17 +452,17 @@ MixerClient::Occlusion MixerService::getOcclusion(HaylenHandle voice) noexcept {
 }
 
 void MixerService::setSend(HaylenHandle voice, HaylenHandle bus, float level) {
-    const Mixer::BusId target = MixerValues::toBus(bus);
+    const Mixer::BusId target = requireBus(bus);
     refuseInvalid([&] { getMixer().setSend(voice, target, level); });
 }
 
 float MixerService::getSend(HaylenHandle voice, HaylenHandle bus) {
-    const Mixer::BusId target = MixerValues::toBus(bus);
+    const Mixer::BusId target = requireBus(bus);
     return refuseInvalid([&] { return getMixer().getSend(voice, target); });
 }
 
 void MixerService::setVoiceBus(HaylenHandle voice, HaylenHandle bus) {
-    const Mixer::BusId target = MixerValues::toBus(bus);
+    const Mixer::BusId target = requireBus(bus);
     refuseInvalid([&] { getMixer().setVoiceBus(voice, target); });
 }
 
@@ -488,6 +496,15 @@ void MixerService::setZone(HaylenHandle zone, const MixerClient::Zone& value) {
 
     const Mixer::Zone converted = MixerValues::toZone(value);
     refuseInvalid([&] { getMixer().setZone(zone, converted); });
+}
+
+MixerClient::Zone MixerService::getZone(HaylenHandle zone) {
+    const std::optional<Mixer::Zone> found = getMixer().getZone(zone);
+    if (!found) {
+        throw core::ContractError(HAYLEN_RESULT_STALE, std::format("The audio zone {} was removed or never added.", zone));
+    }
+
+    return MixerValues::fromZone(*found);
 }
 
 void MixerService::removeZone(HaylenHandle zone) {
@@ -689,7 +706,7 @@ Mixer::PlayOptions MixerService::toPlayOptions(const MixerClient::PlayOptions& o
         throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The priority {} of a voice lies above 255.", options.priority));
     }
 
-    Mixer::PlayOptions converted{.bus = MixerValues::toBus(options.bus), .volume = options.volume, .pitch = options.pitch, .pitchVariation = options.pitchVariation, .pan = options.pan, .lowFrequencySend = options.lowFrequencySend, .loop = options.loop, .fadeIn = options.fadeIn, .startAt = options.startAt, .processMode = options.processMode, .priority = static_cast<std::uint8_t>(options.priority), .loopStart = options.loopStart, .panningModel = options.panningModel};
+    Mixer::PlayOptions converted{.bus = requireBus(options.bus), .volume = options.volume, .pitch = options.pitch, .pitchVariation = options.pitchVariation, .pan = options.pan, .lowFrequencySend = options.lowFrequencySend, .loop = options.loop, .fadeIn = options.fadeIn, .startAt = options.startAt, .processMode = options.processMode, .priority = static_cast<std::uint8_t>(options.priority), .loopStart = options.loopStart, .panningModel = options.panningModel};
     if (options.positional) {
         converted.emitter = MixerValues::toEmitter(options.emitter);
     }

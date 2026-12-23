@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `14738e17492e30c4860e0b1e54e4d61edc69880009649c15e3625c23e9fadefa`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `f70abdb50ea9fed11910ff184ccb698f6713b23494e894a00d8e6050dfc08dd6`.
 #pragma once
 
 #include <functional>
@@ -51,6 +51,7 @@ class FakeAudioMixer final : public haylen::audio::MixerProvider {
         std::function<HaylenHandle(HaylenHandle voice)> getVoiceBus;
         std::function<HaylenHandle(const haylen::audio::MixerClient::Zone& zone, HaylenOwner owner)> addZone;
         std::function<void(HaylenHandle zone, const haylen::audio::MixerClient::Zone& value)> setZone;
+        std::function<haylen::audio::MixerClient::Zone(HaylenHandle zone)> getZone;
         std::function<void(HaylenHandle zone)> removeZone;
         std::function<void(haylen::audio::SoundClient sound, const haylen::audio::MixerClient::Limit& limit)> setLimit;
         std::function<haylen::audio::MixerClient::Limit(haylen::audio::SoundClient sound)> getLimit;
@@ -61,7 +62,8 @@ class FakeAudioMixer final : public haylen::audio::MixerProvider {
         std::function<void()> resumeAll;
         std::function<void(bool holding)> setHoldingPlays;
         std::function<bool()> isHoldingPlays;
-        std::function<HaylenHandle(const haylen::audio::MixerClient::BusOptions& options)> createBus;
+        std::function<HaylenHandle(const haylen::audio::MixerClient::BusOptions& options, HaylenOwner owner)> addBus;
+        std::function<void(HaylenHandle bus)> removeBus;
         std::function<HaylenHandle(std::string_view name)> findBus;
         std::function<std::string_view(HaylenHandle bus)> getBusName;
         std::function<void(HaylenSink buses)> readBuses;
@@ -391,6 +393,14 @@ class FakeAudioMixer final : public haylen::audio::MixerProvider {
         }
     }
 
+    [[nodiscard]] haylen::audio::MixerClient::Zone getZone(HaylenHandle zone) override {
+        calls.emplace_back("getZone");
+        if (answers.getZone) {
+            return answers.getZone(zone);
+        }
+        return {};
+    }
+
     void removeZone(HaylenHandle zone) override {
         calls.emplace_back("removeZone");
         if (answers.removeZone) {
@@ -465,12 +475,19 @@ class FakeAudioMixer final : public haylen::audio::MixerProvider {
         return {};
     }
 
-    [[nodiscard]] HaylenHandle createBus(const haylen::audio::MixerClient::BusOptions& options) override {
-        calls.emplace_back("createBus");
-        if (answers.createBus) {
-            return answers.createBus(options);
+    [[nodiscard]] HaylenHandle addBus(const haylen::audio::MixerClient::BusOptions& options, HaylenOwner owner) override {
+        calls.emplace_back("addBus");
+        if (answers.addBus) {
+            return answers.addBus(options, owner);
         }
         return {};
+    }
+
+    void removeBus(HaylenHandle bus) override {
+        calls.emplace_back("removeBus");
+        if (answers.removeBus) {
+            answers.removeBus(bus);
+        }
     }
 
     [[nodiscard]] HaylenHandle findBus(std::string_view name) override {

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <optional>
 #include <string_view>
 
 #include "haylen/audio/MixerClient.hpp"
@@ -16,10 +17,9 @@ namespace haylen::lua::audio {
 // Installs `audio.addZone` and the `AudioZone` class, an area of the world or the plane that routes the voices inside it to a bus and sends them to a reverb bus.
 class ZoneBinding final {
   public:
-    // A zone of the mixer with what the script gave it, which lives until `remove` or the end of its owner.
+    // A zone of the mixer, which lives until `remove` or the end of its owner.
     struct AudioZone {
         HaylenHandle id = 0;
-        haylen::audio::MixerClient::Zone zone{};
         haylen::core::Connection owner;
     };
 
@@ -39,8 +39,11 @@ class ZoneBinding final {
     [[nodiscard]] static HaylenHandle readBus(const lua::Options& fields, const char* field, HaylenHandle current);
     [[nodiscard]] static haylen::audio::MixerClient getClient(lua_State* L);
 
-    // Returns the zone of a zone that is still active, or null for one that its owner or `remove` ended.
-    [[nodiscard]] static const haylen::audio::MixerClient::Zone* findZone(lua_State* L);
+    // Returns what the mixer holds of a zone that is still active, or nothing for one that its owner or `remove` ended.
+    [[nodiscard]] static std::optional<haylen::audio::MixerClient::Zone> findZone(lua_State* L);
+
+    // Pushes the name of a bus of a zone, or `nil` for the handle 0.
+    static int pushBus(lua_State* L, HaylenHandle bus);
 
     static int set(lua_State* L);
     static int remove(lua_State* L);

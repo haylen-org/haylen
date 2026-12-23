@@ -64,7 +64,7 @@ TEST_F(AudioTest, PlaysSoundsFromLua) {
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return audio.music()"), "nil");
 
-    fixture.runLua("audio.addBus('steps', 'sfx') audio.addBus('voices') audio.setBusVolume('steps', 0.3, 0.5) audio.setBusMuted('voices', true)");
+    fixture.runLua("audio.addBus('steps', {parent = 'sfx'}) audio.addBus('voices') audio.setBusVolume('steps', 0.3, 0.5) audio.setBusMuted('voices', true)");
     EXPECT_EQ(fixture.lua("return audio.busVolume('steps') > 0.29 and audio.busMuted('voices') and #audio.buses() == 7"), "true");
     fixture.runLua("audio.setListener({position = {5, 6, 0}, velocity = {1, 0, 0}}) audio.setSpatialization({minDistance = 10, maxDistance = 20})");
     EXPECT_EQ(fixture.lua("local listener = audio.listener() return listener.position.x .. ',' .. listener.position.y .. ' ' .. listener.velocity.x .. ' ' .. listener.forward.z .. ' ' .. listener.up.y"), "5.0,6.0 1.0 -1.0 1.0");

@@ -395,17 +395,43 @@ end
 
 A bus is a group of voices with one volume, one mute, one process mode and one chain of effects. Buses form a tree under `master`, which starts with the buses `music`, `sfx`, `ui` and `ambience`. The volume of a voice is multiplied by the volume of its bus and of every bus above it. The [audio guide](../audio/audio.md#buses) explains the tree and its pause modes. The functions `preferences.capture()` and `preferences.apply()` of [`haylen.preferences`](preferences.md) save and restore the volume and mute of every bus.
 
-#### audio.addBus(name, parent)
+#### audio.addBus(name, options)
 
-Adds a bus under `parent`, which is `'master'` by default. A name that is empty or that another bus uses raises `An audio bus needs a non-empty name that no other bus uses, not "<name>".`. An unknown parent raises `The audio bus "<parent>" does not exist. Add it with "audio.addBus" first.`.
+Adds a bus. A name that is empty or that another bus uses raises `An audio bus needs a non-empty name that no other bus uses, not "<name>".`. An unknown parent raises `The audio bus "<parent>" does not exist. Add it with "audio.addBus" first.`.
+
+The optional `options` table holds:
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `parent` | `'master'` | The bus that the new bus plays through. |
+| `owner` | | The scene or object whose end removes the bus, the way [`audio.removeBus`](#audioremovebusname) does. A bus without an owner lives as long as the app. |
 
 ```lua
 local assets = require('haylen.assets')
 local audio = require('haylen.audio')
 
-audio.addBus('footsteps', 'sfx')
 audio.addBus('voices')
-audio.play(assets.load('sfx/step.wav'), {bus = 'footsteps'})
+
+local Forest = {}
+
+-- The bus of the footsteps lives as long as the scene.
+function Forest:enter()
+    audio.addBus('footsteps', {parent = 'sfx', owner = self})
+    audio.play(assets.load('sfx/step.wav'), {bus = 'footsteps'})
+end
+```
+
+In development, a bus that a module adds while it loads belongs to the module. When hot reload runs the module again, the new bus of the same name keeps the volume and the mute and takes what played on the one before.
+
+#### audio.removeBus(name)
+
+Removes a bus with its effects. The voices that play on it and the buses under it go on in its parent, and the sends and the zones that used it lose it. So stop first the sounds that should not go on. The buses that every mixer starts with stay, and removing one raises `Every mixer keeps the audio bus "<name>". Remove only a bus that the app added.`.
+
+```lua
+local audio = require('haylen.audio')
+
+audio.addBus('radio', {parent = 'sfx'})
+audio.removeBus('radio')
 ```
 
 #### audio.setBusVolume(bus, volume, fade)
@@ -480,8 +506,8 @@ Sets the panning model that the positional voices of a bus inherit: `'inherit'`,
 local audio = require('haylen.audio')
 
 -- The footsteps of the game always play around the head, with or without headphones.
-local steps = audio.addBus('steps', 'sfx')
-audio.setBusPanningModel(steps, 'hrtf')
+audio.addBus('steps', {parent = 'sfx'})
+audio.setBusPanningModel('steps', 'hrtf')
 ```
 
 #### audio.busPanningModel(bus)
@@ -2075,6 +2101,7 @@ end)
 | `The Ogg Vorbis file holds a packet larger than 1 MiB, the most that a streamed sound reads at once.` | A voice of a streamed Ogg Vorbis sound reached such a packet. The voice ends, and the engine reports the error. |
 | `The audio bus "<name>" does not exist. Add it with "audio.addBus" first.` | A call names a bus that does not exist. |
 | `An audio bus needs a non-empty name that no other bus uses, not "<name>".` | The function `audio.addBus` got an empty name or the name of another bus. |
+| `Every mixer keeps the audio bus "<name>". Remove only a bus that the app added.` | The function `audio.removeBus` got a bus that every mixer starts with. |
 | `The priority of a voice runs from 0 to 255.` | The function `audio.play` got a `priority` out of range. |
 | `A pitch variation must be at least 0 and smaller than the pitch.` | The function `audio.play` got a bad `pitchVariation`. |
 | `Audio needs a finite volume.` | The function `audio.play` or the property `volume` of a voice got a volume that is not finite, such as `0 / 0` or `math.huge`. |

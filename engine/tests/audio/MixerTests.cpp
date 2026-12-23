@@ -17,6 +17,7 @@
 #include "haylen/audio/Filter.hpp"
 #include "haylen/audio/Mixer.hpp"
 #include "haylen/core/Connection.hpp"
+#include "haylen/core/LifetimeSource.hpp"
 
 namespace haylen::audio {
 
@@ -473,7 +474,7 @@ TEST_F(MixerTest, StopsAndPausesWithoutDiscontinuities) {
 }
 
 TEST_F(MixerTest, ManagesBusesAndRejectsInvalidUse) {
-    const Mixer::BusId footsteps = mixer.createBus("footsteps", Mixer::kSfx);
+    const Mixer::BusId footsteps = mixer.addBus("footsteps", Mixer::kSfx);
     EXPECT_EQ(mixer.getBuses().back(), footsteps);
     EXPECT_EQ(mixer.findBus("footsteps"), footsteps);
     EXPECT_FALSE(mixer.findBus("missing"));
@@ -481,9 +482,9 @@ TEST_F(MixerTest, ManagesBusesAndRejectsInvalidUse) {
     mixer.setBusVolume(Mixer::kSfx, 0.5F, 0.0F);
     EXPECT_NEAR(settledPeak(256), 0.25F, 0.01F);
 
-    EXPECT_THROW(mixer.createBus("footsteps"), std::invalid_argument);
-    EXPECT_THROW(mixer.createBus(""), std::invalid_argument);
-    EXPECT_THROW(mixer.createBus("steps", Mixer::BusId{99}), std::invalid_argument);
+    EXPECT_THROW(mixer.addBus("footsteps"), std::invalid_argument);
+    EXPECT_THROW(mixer.addBus(""), std::invalid_argument);
+    EXPECT_THROW(mixer.addBus("steps", Mixer::BusId{99}), std::invalid_argument);
     EXPECT_THROW(mixer.play(makeTone(10), {.bus = Mixer::BusId{99}}), std::invalid_argument);
     EXPECT_THROW(mixer.play(Sound{}), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(mixer.getBusVolume(Mixer::BusId{99})), std::invalid_argument);
@@ -492,6 +493,47 @@ TEST_F(MixerTest, ManagesBusesAndRejectsInvalidUse) {
 
     mixer.suspendOutput();
     mixer.resumeOutput();
+}
+
+TEST_F(MixerTest, ABusLeavesWithItsOwnerWhileItsVoicesAndBusesGoOnInItsParent) {
+    core::LifetimeSource scene;
+    const Mixer::BusId steps = mixer.addBus("steps", Mixer::kSfx, scene.getLifetime());
+    const Mixer::BusId gravel = mixer.addBus("gravel", steps);
+    mixer.setBusVolume(steps, 0.0F);
+    const Mixer::VoiceId walk = mixer.play(makeTone(toFrames(1.0F), 0.2F), {.bus = steps, .loop = true});
+    const Mixer::VoiceId run = mixer.play(makeTone(toFrames(1.0F), 0.3F), {.bus = gravel, .loop = true});
+    mixer.setSend(mixer.play(makeTone(toFrames(1.0F), 0.1F), {.bus = Mixer::kUi, .loop = true}), steps, 1.0F);
+    EXPECT_NEAR(settledPeak(256), 0.1F, 0.01F);
+
+    scene.end();
+    EXPECT_FALSE(mixer.hasBus(steps));
+    EXPECT_EQ(mixer.getVoiceBus(walk), Mixer::kSfx);
+    EXPECT_EQ(mixer.getVoiceBus(run), gravel);
+    EXPECT_NEAR(settledPeak(256), 0.6F, 0.01F);
+
+    // The bus under it plays through the parent now, and no new bus takes the id of the one that left.
+    mixer.setBusVolume(Mixer::kSfx, 0.0F);
+    EXPECT_NEAR(settledPeak(256), 0.1F, 0.01F);
+    EXPECT_NE(mixer.addBus("steps"), steps);
+    EXPECT_THROW(mixer.removeBus(Mixer::kSfx), std::invalid_argument);
+}
+
+TEST_F(MixerTest, ABusOfReloadedCodeTakesWhatPlayedOnTheOneItReplaces) {
+    core::LifetimeSource before;
+    const Mixer::BusId replaced = mixer.addBus("steps", Mixer::kSfx, before.getLifetime());
+    const Mixer::BusId gravel = mixer.addBus("gravel", replaced);
+    mixer.setBusVolume(replaced, 0.5F);
+    const Mixer::VoiceId run = mixer.play(makeTone(toFrames(1.0F), 0.4F), {.bus = gravel, .loop = true});
+    EXPECT_THROW(mixer.addBus("steps"), std::invalid_argument);
+
+    before.setRetiring(true);
+    const Mixer::BusId steps = mixer.addBus("steps", Mixer::kUi);
+    EXPECT_EQ(mixer.findBus("steps"), steps);
+    before.end();
+    EXPECT_EQ(mixer.getVoiceBus(run), gravel);
+    EXPECT_NEAR(settledPeak(256), 0.2F, 0.01F);
+    mixer.setBusVolume(Mixer::kUi, 0.0F);
+    EXPECT_EQ(settledPeak(256), 0.0F);
 }
 
 } // namespace haylen::audio

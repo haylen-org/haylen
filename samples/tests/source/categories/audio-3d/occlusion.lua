@@ -99,13 +99,7 @@ end
 
 -- The bus of the hall with its effects, the music of the speaker, the occlusion that follows it and the zone of the hall.
 function Occlusion:buildSound()
-    local known = false
-    for _, name in ipairs(audio.buses()) do
-        known = known or name == Occlusion.hallBus
-    end
-    if not known then
-        audio.addBus(Occlusion.hallBus)
-    end
+    audio.addBus(Occlusion.hallBus, {owner = self})
     self.reflections = audio.newEffect('earlyReflections', {roomSize = 8, damping = 0.4, wet = 0.6})
     self.room = audio.newEffect('reverb', {roomSize = 0.7, damping = 0.4, wet = 0.35})
     audio.addBusEffect(Occlusion.hallBus, self.reflections)
@@ -210,11 +204,8 @@ function Occlusion:update(dt)
     self:status(string.format('The wall blocks %d percent of the rays. Direct occlusion %.2f, reverb occlusion %.2f, bus "%s".', math.floor(blocked * 100 + 0.5), heard.direct, heard.reverb, self.voice.bus or 'none'))
 end
 
--- The effects of the hall leave its bus, which stays for the next run of the test.
 function Occlusion:exit()
     Occlusion.super.exit(self)
-    audio.removeBusEffect(Occlusion.hallBus, self.reflections)
-    audio.removeBusEffect(Occlusion.hallBus, self.room)
     self.occlusion:destroy()
 end
 

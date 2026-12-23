@@ -54,7 +54,15 @@ TEST_F(AcousticsTest, ZonesRouteVoicesUntilRemovedOrTheirOwnerEnds) {
     fixture->runLua("hallway = audio.addZone({center = {0, 0, -1}, halfExtents = {4, 4, 4}, reverbBus = 'hall', send = 0.5})");
     fixture->frames(1);
     EXPECT_EQ(fixture->lua("return voice.bus .. ' ' .. hallway.reverbBus"), "rooms hall");
-    fixture->runLua("hallway:remove()");
+    fixture->runLua("level = {} audio.addBus('crypt', {parent = 'rooms', owner = level}) hallway:set({bus = 'crypt'})");
+    fixture->frames(1);
+    EXPECT_EQ(fixture->lua("return voice.bus"), "crypt");
+    fixture->runLua("level = nil collectgarbage() collectgarbage()");
+    EXPECT_EQ(fixture->lua("return voice.bus .. ' ' .. tostring(hallway.bus) .. ' ' .. hallway.reverbBus"), "rooms nil hall");
+    fixture->runLua("audio.removeBus('hall') hallway:remove()");
+    EXPECT_NE(fixture->lua("audio.removeBus('hall')").find("The audio bus \"hall\" does not exist."), std::string::npos);
+    EXPECT_NE(fixture->lua("audio.removeBus('sfx')").find("Every mixer keeps the audio bus \"sfx\"."), std::string::npos);
+    fixture->runLua("audio.addBus('hall')");
     EXPECT_EQ(fixture->lua("return tostring(hallway.active) .. ' ' .. tostring(hallway.center)"), "false nil");
 
     EXPECT_NE(fixture->lua("audio.addZone({center = {0, 0, 0}, bus = 'cellar'})").find("The audio bus \"cellar\" does not exist."), std::string::npos);

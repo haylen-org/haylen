@@ -39,7 +39,7 @@ TEST_F(AudioInterruptionTest, InterruptionsStopTheOutputUntilTheyEnd) {
     EXPECT_EQ(peak(256), 0.0F);
     std::vector<Mixer::BusStats> buses;
     mixer.readBusStats(buses);
-    EXPECT_EQ(buses[Mixer::kSfx.index].paused, 2U);
+    EXPECT_EQ(buses[Mixer::kSfx.value].paused, 2U);
 
     // The output stays stopped while the app is in the background, even after the interruption ends.
     mixer.suspendOutput();
@@ -67,12 +67,12 @@ TEST_F(AudioInterruptionTest, VoicesThatStartDuringAnInterruptionWaitForItsEnd) 
     const Mixer::VoiceId voice = mixer.play(makeTone(toFrames(1.0F), 0.25F), {.loop = true});
     std::vector<Mixer::BusStats> buses;
     mixer.readBusStats(buses);
-    EXPECT_EQ(buses[Mixer::kSfx.index].paused, 1U);
+    EXPECT_EQ(buses[Mixer::kSfx.value].paused, 1U);
     EXPECT_EQ(peak(256), 0.0F);
 
     mixer.endInterruption();
     mixer.readBusStats(buses);
-    EXPECT_EQ(buses[Mixer::kSfx.index].paused, 0U);
+    EXPECT_EQ(buses[Mixer::kSfx.value].paused, 0U);
     EXPECT_NEAR(settledPeak(256), 0.25F, 0.01F);
     EXPECT_FALSE(mixer.isPaused(voice));
 }

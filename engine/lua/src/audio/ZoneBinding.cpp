@@ -2,6 +2,7 @@
 
 #include <lua.hpp>
 
+#include <optional>
 #include <stdexcept>
 #include <utility>
 
@@ -24,9 +25,19 @@ haylen::audio::MixerClient ZoneBinding::getClient(lua_State* L) {
     return lua::Runtime::getEngine(L).findClient<haylen::audio::MixerClient>();
 }
 
-const haylen::audio::MixerClient::Zone* ZoneBinding::findZone(lua_State* L) {
+std::optional<haylen::audio::MixerClient::Zone> ZoneBinding::findZone(lua_State* L) {
     const AudioZone& entry = lua::Userdata::check<AudioZone>(L, 1);
-    return entry.owner.isConnected() ? &entry.zone : nullptr;
+    return entry.owner.isConnected() ? std::optional(getClient(L).getZone(entry.id)) : std::nullopt;
+}
+
+int ZoneBinding::pushBus(lua_State* L, HaylenHandle bus) {
+    if (bus == 0) {
+        lua_pushnil(L);
+        return 1;
+    }
+
+    lua::Stack::push(L, AudioBus{.handle = bus});
+    return 1;
 }
 
 // The zone goes through the service of the contract, so a plugin that provides the mixer of the app hears it, and ends with the owner of scripts that the options name.
@@ -47,24 +58,23 @@ int ZoneBinding::addZone(lua_State* L) {
         throw;
     }
 
-    lua::Userdata::emplace<AudioZone>(L, AudioZone{.id = id, .zone = zone, .owner = std::move(connection)});
+    lua::Userdata::emplace<AudioZone>(L, AudioZone{.id = id, .owner = std::move(connection)});
     lua::Owners::hold(L, holder);
     return 1;
 }
 
 // Changes the keys that `set(options)` names and keeps the rest of the zone.
 int ZoneBinding::set(lua_State* L) {
-    AudioZone& entry = lua::Userdata::check<AudioZone>(L, 1);
+    const HaylenHandle id = lua::Userdata::check<AudioZone>(L, 1).id;
     luaL_checktype(L, 2, LUA_TTABLE);
-    if (!entry.owner.isConnected()) {
+    std::optional<haylen::audio::MixerClient::Zone> zone = findZone(L);
+    if (!zone) {
         throw std::invalid_argument("The audio zone was removed. Add a new zone with \"audio.addZone\".");
     }
 
-    haylen::audio::MixerClient::Zone zone = entry.zone;
     const lua::Options fields(L, 2, {kSetFields});
-    readZone(fields, zone);
-    getClient(L).setZone(entry.id, zone);
-    entry.zone = zone;
+    readZone(fields, *zone);
+    getClient(L).setZone(id, *zone);
     return 0;
 }
 
@@ -79,8 +89,8 @@ int ZoneBinding::isActive(lua_State* L) {
 }
 
 int ZoneBinding::getShape(lua_State* L) {
-    const haylen::audio::MixerClient::Zone* zone = findZone(L);
-    if (zone == nullptr) {
+    const std::optional<haylen::audio::MixerClient::Zone> zone = findZone(L);
+    if (!zone) {
         lua_pushnil(L);
         return 1;
     }
@@ -90,8 +100,8 @@ int ZoneBinding::getShape(lua_State* L) {
 }
 
 int ZoneBinding::getCenter(lua_State* L) {
-    const haylen::audio::MixerClient::Zone* zone = findZone(L);
-    if (zone == nullptr) {
+    const std::optional<haylen::audio::MixerClient::Zone> zone = findZone(L);
+    if (!zone) {
         lua_pushnil(L);
         return 1;
     }
@@ -106,25 +116,13 @@ int ZoneBinding::getCenter(lua_State* L) {
 }
 
 int ZoneBinding::getBus(lua_State* L) {
-    const haylen::audio::MixerClient::Zone* zone = findZone(L);
-    if (zone == nullptr || zone->bus == 0) {
-        lua_pushnil(L);
-        return 1;
-    }
-
-    lua::Stack::push(L, AudioBus{.handle = zone->bus});
-    return 1;
+    const std::optional<haylen::audio::MixerClient::Zone> zone = findZone(L);
+    return pushBus(L, zone ? zone->bus : 0);
 }
 
 int ZoneBinding::getReverbBus(lua_State* L) {
-    const haylen::audio::MixerClient::Zone* zone = findZone(L);
-    if (zone == nullptr || zone->reverbBus == 0) {
-        lua_pushnil(L);
-        return 1;
-    }
-
-    lua::Stack::push(L, AudioBus{.handle = zone->reverbBus});
-    return 1;
+    const std::optional<haylen::audio::MixerClient::Zone> zone = findZone(L);
+    return pushBus(L, zone ? zone->reverbBus : 0);
 }
 
 // A zone of the plane takes its center and its half extents as 2D vectors, and its depth stays the one of the plane.

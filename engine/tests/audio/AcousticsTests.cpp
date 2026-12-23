@@ -21,8 +21,8 @@ class AcousticsTest : public MixerFixture {
   protected:
     void SetUp() override {
         mixer.setSpatialization(Emitter::Space::World, {.minDistance = 100.0F, .maxDistance = 200.0F});
-        rooms = mixer.createBus("rooms");
-        hall = mixer.createBus("hall");
+        rooms = mixer.addBus("rooms");
+        hall = mixer.addBus("hall");
     }
 
     // Plays a looping tone at the place in the world on the bus of the rooms, which the tests silence so only what reaches the hall sounds.
@@ -125,7 +125,7 @@ TEST_F(AcousticsTest, ZonesRouteAndSendTheVoicesInsideThem) {
 
 TEST_F(AcousticsTest, TheZoneOfTheHighestPriorityWins) {
     const Mixer::VoiceId voice = playAt({0.0F, 0.0F, -1.0F});
-    const Mixer::BusId cellar = mixer.createBus("cellar");
+    const Mixer::BusId cellar = mixer.addBus("cellar");
     static_cast<void>(mixer.addZone({.halfExtents = {5.0F, 5.0F, 5.0F}, .bus = hall, .priority = 1}));
     static_cast<void>(mixer.addZone({.halfExtents = {5.0F, 5.0F, 5.0F}, .bus = cellar}));
     mixer.update(1.0F / 60.0F);

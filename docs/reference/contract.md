@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 288 of the contract.
+The engine follows version 289 of the contract.
 
 ## The context ai
 
@@ -818,10 +818,10 @@ In Lua: the module `haylen.audio` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `play(sound: object<Sound>, options: struct<PlayOptions>)` | `handle<Voice>` | `frame` | `failed`, `invalid`, `unsupported` | Starts a voice of a sound. When every voice is busy, the voice that is not music with the lowest priority stops to make room, and the limit of the sound may stop one of its own voices or start nothing, which answers a voice that already ended. |
-| `playMusic(sound: object<Sound>, options: struct<MusicOptions>)` | `handle<Voice>` | `frame` | `failed`, `invalid`, `unsupported` | Plays one music track at a time, crossfading from the track before, and returns its voice. Asking for the track that plays keeps its voice and only changes its volume. |
+| `play(sound: object<Sound>, options: struct<PlayOptions>)` | `handle<Voice>` | `frame` | `failed`, `invalid`, `stale`, `unsupported` | Starts a voice of a sound. When every voice is busy, the voice that is not music with the lowest priority stops to make room, and the limit of the sound may stop one of its own voices or start nothing, which answers a voice that already ended. |
+| `playMusic(sound: object<Sound>, options: struct<MusicOptions>)` | `handle<Voice>` | `frame` | `failed`, `invalid`, `stale`, `unsupported` | Plays one music track at a time, crossfading from the track before, and returns its voice. Asking for the track that plays keeps its voice and only changes its volume. |
 | `getMusic()` | `object<Sound>` | `frame` | `notFound` | Returns the music track that plays, failing with `notFound` while none plays. |
-| `playStream(stream: object<SoundStream>, options: struct<PlayOptions>)` | `handle<Voice>` | `frame` | `failed`, `invalid`, `unsupported` | Starts a voice of a live stream, such as the sound of a video or the samples that a script or a plugin pushes, which never ends by itself and plays until it is stopped. A read of the stream that returns fewer frames than the view holds means that the rest has not arrived yet, so the voice plays silence for them and reads again, and the voice never seeks the stream. |
+| `playStream(stream: object<SoundStream>, options: struct<PlayOptions>)` | `handle<Voice>` | `frame` | `failed`, `invalid`, `stale`, `unsupported` | Starts a voice of a live stream, such as the sound of a video or the samples that a script or a plugin pushes, which never ends by itself and plays until it is stopped. A read of the stream that returns fewer frames than the view holds means that the rest has not arrived yet, so the voice plays silence for them and reads again, and the voice never seeks the stream. |
 | `stopMusic(fadeOut: f32)` | Nothing | `frame` | `invalid` | Fades the music track out and stops it. |
 | `stop(voice: handle<Voice>, fadeOut: f32)` | Nothing | `frame` | `invalid` | Fades a voice out and stops it, which ends it at once. |
 | `stopAll(fadeOut: f32)` | Nothing | `frame` | `invalid` | Fades every voice out and stops it. |
@@ -856,6 +856,7 @@ In Lua: the module `haylen.audio` reaches it.
 | `getVoiceBus(voice: handle<Voice>)` | `handle<Bus>` | `frame` | None | Returns the bus that a voice plays on, which a zone may route it to, or 0 for a voice that ended. |
 | `addZone(zone: struct<Zone>, owner: owner)` | `handle<Zone>` | `frame` | `invalid`, `stale`, `unsupported` | Adds a zone that changes the positional voices inside it until its owner ends. |
 | `setZone(zone: handle<Zone>, value: struct<Zone>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Changes a zone. |
+| `getZone(zone: handle<Zone>)` | `struct<Zone>` | `frame` | `stale` | Returns a zone as the mixer holds it, without a bus that left the mixer. |
 | `removeZone(zone: handle<Zone>)` | Nothing | `frame` | `stale` | Removes a zone, whose voices go back to their own bus and sends. |
 | `setLimit(sound: object<Sound>, limit: struct<Limit>)` | Nothing | `frame` | `failed`, `invalid`, `unsupported` | Limits the voices and the plays of a sound. |
 | `getLimit(sound: object<Sound>)` | `struct<Limit>` | `frame` | `failed`, `notFound` | Returns the limit of a sound, failing with `notFound` for a sound without one. |
@@ -866,7 +867,8 @@ In Lua: the module `haylen.audio` reaches it.
 | `resumeAll()` | Nothing | `frame` | None | Resumes the voices that `pauseAll` paused. |
 | `setHoldingPlays(holding: bool)` | Nothing | `frame` | None | Holds the plays of sounds, so a play starts nothing and answers a voice that already ended, while the voices that play go on, such as while the snapshots play steps again. |
 | `isHoldingPlays()` | `bool` | `frame` | None | Returns whether the plays of sounds are held. |
-| `createBus(options: struct<BusOptions>)` | `handle<Bus>` | `frame` | `invalid`, `stale`, `unsupported` | Creates a bus under its parent and returns it, failing with `invalid` for an empty name or a name that another bus has. |
+| `addBus(options: struct<BusOptions>, owner: owner)` | `handle<Bus>` | `frame` | `invalid`, `stale`, `unsupported` | Adds a bus under its parent until its owner ends and returns it, failing with `invalid` for an empty name or a name that another bus has. A bus may take the name of one whose owner is retiring, with its volume and its mute. |
+| `removeBus(bus: handle<Bus>)` | Nothing | `frame` | `invalid`, `stale` | Removes a bus with its effects, failing with `invalid` for a bus that every mixer starts with. Its voices and the buses under it go on in its parent, and the sends and the zones that used it lose it, or all of them go to the bus that took its name. |
 | `findBus(name: string)` | `handle<Bus>` | `frame` | `notFound` | Returns the bus of a name. |
 | `getBusName(bus: handle<Bus>)` | `string` | `frame` | `stale` | Returns the name of a bus. |
 | `readBuses(buses: sink<BusStats>)` | Nothing | `frame` | `failed` | Writes what every bus plays now into the sink, in the order the mixer made them, the buses it starts with first. |

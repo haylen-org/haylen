@@ -87,6 +87,7 @@ class AudioBinding final {
     static constexpr std::array<std::string_view, 6> kEmitterFields{"space", "position", "velocity", "direction", "cone", "falloff"};
     static constexpr std::array<std::string_view, 4> kFalloffFields{"model", "minDistance", "maxDistance", "rolloff"};
     static constexpr std::array<std::string_view, 4> kConeFields{"innerAngle", "outerAngle", "outerGain", "outerHighGain"};
+    static constexpr std::array<std::string_view, 2> kBusFields{"parent", "owner"};
     static constexpr std::array<std::string_view, 1> kStopFields{"fadeOut"};
     static constexpr std::array<std::string_view, 2> kOcclusionFields{"direct", "reverb"};
 
@@ -165,6 +166,7 @@ class AudioBinding final {
     static int stopMusic(lua_State* L);
     static int music(lua_State* L);
     static int addBus(lua_State* L);
+    static int removeBus(lua_State* L);
     static int setBusVolume(lua_State* L);
     static int busVolume(lua_State* L);
     static int setBusMuted(lua_State* L);

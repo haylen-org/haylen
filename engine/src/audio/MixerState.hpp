@@ -9,6 +9,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <vector>
 
@@ -31,6 +32,8 @@
 #include "haylen/audio/Sound.hpp"
 #include "haylen/audio/Spatialization.hpp"
 #include "haylen/audio/Spatializer.hpp"
+#include "haylen/core/Connection.hpp"
+#include "haylen/core/Lifetime.hpp"
 #include "haylen/core/ProcessMode.hpp"
 #include "haylen/math/DVec3.hpp"
 #include "haylen/math/Random.hpp"
@@ -49,6 +52,7 @@ namespace haylen::audio {
 // The miniaudio engine of a mixer with its device, buses and playing voices.
 struct MixerState {
     struct Bus {
+        Mixer::BusId id;
         std::string name;
         Bus* parent = nullptr;
         ma_sound_group group{};
@@ -58,6 +62,10 @@ struct MixerState {
         float volume = 1.0F;
         bool muted = false;
         Mixer::BusSession session = Mixer::BusSession::Hold;
+
+        // The owner of the bus, whose end removes it, and the action that waits for that end.
+        core::Lifetime owner;
+        core::Connection ending;
     };
 
     // One playing sound or audio stream with its own data source, so every voice keeps an independent cursor over shared sound data, and a streamed sound decodes ahead of each of its voices on its own. A voice plays only while nothing holds it: its own pause, a pause of every voice for a reason, or its process mode during the engine pause.
@@ -191,9 +199,25 @@ struct MixerState {
     // Builds the engine, the buses and the voices again in another layout while the output waits, keeping the cursors, settings and effects of every voice and bus, and closes the open taps, whose channels the mix no longer has.
     void relayout(const ChannelLayout& value);
 
+    // Returns the bus of the id, or null for one that the mixer does not have, which `getBus` throws for.
+    [[nodiscard]] Bus* findBus(Mixer::BusId id) const noexcept;
     [[nodiscard]] Bus& getBus(Mixer::BusId id) const;
+
+    // Returns the bus of the name, the one added last while a hot reload holds two of them, or null when no bus has it.
+    [[nodiscard]] Bus* findBus(std::string_view name) const noexcept;
+
+    // Whether the bus plays through the other one, directly or through the buses between them.
+    [[nodiscard]] static bool isUnder(const Bus& bus, const Bus& other) noexcept;
     [[nodiscard]] Voice* findVoice(Mixer::VoiceId id) const noexcept;
-    Mixer::BusId addBus(const std::string& name, Bus* parent);
+
+    // Adds a bus, which keeps the volume and the mute of the bus whose name it takes, if any.
+    Bus& addBus(const std::string& name, Bus* parent, const Bus* previous = nullptr);
+
+    // Removes a bus after everything that plays through it moved to its parent or to the bus that took its name.
+    void removeBus(const Bus& bus);
+
+    // Takes a voice off a bus that leaves, whose place the target takes, and gives its sends to the successor or drops them without one.
+    void leaveBus(Voice& voice, const Bus& bus, Bus& target, Bus* successor);
 
     // Makes the group of the bus under its parent in the engine and chains its effects.
     void connect(Bus& bus);
@@ -296,8 +320,9 @@ struct MixerState {
     bool engineReady = false;
     ChannelLayout layout;
     std::size_t maxVoices = 0;
-    // The buses by their ids, where every bus comes after its parent.
+    // The buses in the order they were added, where every bus comes after its parent.
     std::vector<std::unique_ptr<Bus>> buses;
+    std::uint32_t nextBus = 0;
     std::vector<std::unique_ptr<Voice>> voices;
     std::vector<Tail> tails;
     std::unordered_map<const SoundData*, Limited> limits;

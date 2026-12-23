@@ -55,8 +55,8 @@ TEST_F(AudioPauseTest, BusesFollowTheEnginePauseByProcessMode) {
 }
 
 TEST_F(AudioPauseTest, VoicesOverrideTheModeOfTheirBus) {
-    const Mixer::BusId steps = mixer.createBus("steps", Mixer::kSfx);
-    const Mixer::BusId menu = mixer.createBus("menu", Mixer::kUi);
+    const Mixer::BusId steps = mixer.addBus("steps", Mixer::kSfx);
+    const Mixer::BusId menu = mixer.addBus("menu", Mixer::kUi);
     const Sound tone = makeTone(toFrames(1.0F), 0.1F);
     const Mixer::VoiceId always = mixer.play(tone, {.loop = true, .processMode = core::ProcessMode::Always});
     mixer.play(tone, {.loop = true, .processMode = core::ProcessMode::WhenPaused});

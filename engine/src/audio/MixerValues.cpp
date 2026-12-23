@@ -74,6 +74,10 @@ Mixer::Zone MixerValues::toZone(const MixerClient::Zone& value) {
     return zone;
 }
 
+MixerClient::Zone MixerValues::fromZone(const Mixer::Zone& value) noexcept {
+    return {.space = value.space, .shape = value.shape, .center = value.center, .halfExtents = value.halfExtents, .radius = value.radius, .rotation = value.rotation, .blend = value.blend, .bus = value.bus ? fromBus(*value.bus) : 0, .reverbBus = value.reverbBus ? fromBus(*value.reverbBus) : 0, .send = value.send, .priority = value.priority, .next = nullptr};
+}
+
 MixerClient::PlayOptions MixerValues::makePlayOptions(HaylenHandle bus) noexcept {
     const Mixer::PlayOptions defaults;
     return {.bus = bus, .volume = defaults.volume, .pitch = defaults.pitch, .pitchVariation = defaults.pitchVariation, .pan = defaults.pan, .lowFrequencySend = defaults.lowFrequencySend, .loop = defaults.loop, .fadeIn = defaults.fadeIn, .startAt = defaults.startAt, .positional = false, .emitter = {}, .processMode = defaults.processMode, .effects = {}, .priority = defaults.priority, .loopStart = defaults.loopStart, .loopEnd = 0.0F, .panningModel = defaults.panningModel, .next = nullptr};
@@ -106,7 +110,7 @@ Mixer::BusId MixerValues::toBus(HaylenHandle bus) {
 }
 
 HaylenHandle MixerValues::fromBus(Mixer::BusId bus) noexcept {
-    return HaylenHandle{bus.index} + 1;
+    return HaylenHandle{bus.value} + 1;
 }
 
 Emitter::Cone MixerValues::toCone(const SpatializerClient::Cone& value) noexcept {

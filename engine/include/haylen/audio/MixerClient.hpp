@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `1bfcf9eb617b45fff321423ac3567d9cd6bc26ab30d7b389da2cd5e2754bc6c9`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `c3e71f039002667746496cd45437844d1c58b95739e433d53f11e6d606b27397`.
 #pragma once
 
 #include <array>
@@ -622,6 +622,14 @@ class MixerClient final {
         failure.check(code, kName, "setZone");
     }
 
+    [[nodiscard]] MixerClient::Zone getZone(HaylenHandle zone) const {
+        HaylenAudioMixerZone result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->getZone(self, zone, &result, failure.getError());
+        failure.check(code, kName, "getZone");
+        return MixerClient::Zone::fromC(result);
+    }
+
     void removeZone(HaylenHandle zone) const {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->removeZone(self, zone, failure.getError());
@@ -671,13 +679,19 @@ class MixerClient final {
         return table->isHoldingPlays(self);
     }
 
-    [[nodiscard]] HaylenHandle createBus(const MixerClient::BusOptions& options) const {
+    [[nodiscard]] HaylenHandle addBus(const MixerClient::BusOptions& options, HaylenOwner owner) const {
         const HaylenAudioMixerBusOptions optionsValue = MixerClient::BusOptions::toC(options);
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;
-        const HaylenResult code = table->createBus(self, &optionsValue, &result, failure.getError());
-        failure.check(code, kName, "createBus");
+        const HaylenResult code = table->addBus(self, &optionsValue, owner, &result, failure.getError());
+        failure.check(code, kName, "addBus");
         return result;
+    }
+
+    void removeBus(HaylenHandle bus) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->removeBus(self, bus, failure.getError());
+        failure.check(code, kName, "removeBus");
     }
 
     [[nodiscard]] HaylenHandle findBus(std::string_view name) const {

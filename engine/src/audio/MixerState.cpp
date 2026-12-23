@@ -5,8 +5,10 @@
 #include <cstddef>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "haylen/core/FrameClock.hpp"
@@ -34,6 +36,7 @@ MixerState::~MixerState() {
     tails.clear();
 
     for (auto bus = buses.rbegin(); bus != buses.rend(); ++bus) {
+        (*bus)->ending.disconnect();
         (*bus)->effects.reset();
         ma_sound_group_uninit(&(*bus)->group);
     }
@@ -51,12 +54,33 @@ std::uint8_t MixerState::toHold(Mixer::PauseReason reason) noexcept {
     return reason == Mixer::PauseReason::App ? Voice::kAppHold : Voice::kInterruptionHold;
 }
 
+MixerState::Bus* MixerState::findBus(Mixer::BusId id) const noexcept {
+    const auto found = std::ranges::find_if(buses, [id](const std::unique_ptr<Bus>& bus) { return bus->id == id; });
+    return found == buses.end() ? nullptr : found->get();
+}
+
 MixerState::Bus& MixerState::getBus(Mixer::BusId id) const {
-    if (id.index >= buses.size()) {
-        throw std::invalid_argument("The audio bus " + std::to_string(id.index) + " does not exist in this mixer.");
+    Bus* const bus = findBus(id);
+    if (bus == nullptr) {
+        throw std::invalid_argument("The audio bus " + std::to_string(id.value) + " does not exist in this mixer.");
     }
 
-    return *buses[id.index];
+    return *bus;
+}
+
+MixerState::Bus* MixerState::findBus(std::string_view name) const noexcept {
+    const auto found = std::find_if(buses.rbegin(), buses.rend(), [name](const std::unique_ptr<Bus>& bus) { return bus->name == name; });
+    return found == buses.rend() ? nullptr : found->get();
+}
+
+bool MixerState::isUnder(const Bus& bus, const Bus& other) noexcept {
+    for (const Bus* above = bus.parent; above != nullptr; above = above->parent) {
+        if (above == &other) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 MixerState::Voice* MixerState::findVoice(Mixer::VoiceId id) const noexcept {
@@ -139,13 +163,92 @@ void MixerState::relayout(const ChannelLayout& value) {
     output.start(engine, taps);
 }
 
-Mixer::BusId MixerState::addBus(const std::string& name, Bus* parent) {
+MixerState::Bus& MixerState::addBus(const std::string& name, Bus* parent, const Bus* previous) {
     auto created = std::make_unique<Bus>();
+    created->id = {nextBus};
     created->name = name;
     created->parent = parent;
+    if (previous != nullptr) {
+        created->volume = previous->volume;
+        created->muted = previous->muted;
+    }
+
     connect(*created);
     buses.push_back(std::move(created));
-    return {static_cast<std::uint32_t>(buses.size() - 1)};
+    ++nextBus;
+    return *buses.back();
+}
+
+// The bus leaves the list first, so the name finds its successor, which takes its place unless it plays through the bus itself.
+void MixerState::removeBus(const Bus& bus) {
+    const auto place = std::ranges::find_if(buses, [&bus](const std::unique_ptr<Bus>& entry) { return entry.get() == &bus; });
+    const std::unique_ptr<Bus> leaving = std::move(*place);
+    buses.erase(place);
+    leaving->ending.disconnect();
+
+    Bus* const named = findBus(leaving->name);
+    Bus* const successor = named != nullptr && !isUnder(*named, *leaving) ? named : nullptr;
+    Bus& target = successor != nullptr ? *successor : *leaving->parent;
+    for (const std::unique_ptr<Bus>& other : buses) {
+        if (other->parent == leaving.get()) {
+            other->parent = &target;
+            other->effects->setDestination(&target.group);
+        }
+    }
+
+    // The successor is newer than the buses that it takes, which move behind it.
+    if (successor != nullptr) {
+        static_cast<void>(std::ranges::stable_partition(buses, [successor](const std::unique_ptr<Bus>& other) { return !isUnder(*other, *successor); }));
+    }
+
+    const std::optional<Mixer::BusId> replacement = successor != nullptr ? std::optional(successor->id) : std::nullopt;
+    for (ZoneEntry& entry : zones) {
+        entry.zone.bus = entry.zone.bus == leaving->id ? replacement : entry.zone.bus;
+        entry.zone.reverbBus = entry.zone.reverbBus == leaving->id ? replacement : entry.zone.reverbBus;
+    }
+
+    for (const std::unique_ptr<Voice>& voice : voices) {
+        leaveBus(*voice, *leaving, target, successor);
+    }
+
+    for (Tail& tail : tails) {
+        if (tail.effects->getDestination() == &leaving->group) {
+            tail.effects->setDestination(&target.group);
+        }
+    }
+
+    leaving->effects.reset();
+    ma_sound_group_uninit(&leaving->group);
+}
+
+// A voice that a zone routed to the bus goes back to its home bus, since the zone lost the bus too.
+void MixerState::leaveBus(Voice& voice, const Bus& bus, Bus& target, Bus* successor) {
+    const auto sending = std::ranges::find(voice.sends, &bus, &Voice::Send::bus);
+    if (voice.home != &bus && voice.bus != &bus && voice.zoneSend.bus != &bus && sending == voice.sends.end()) {
+        return;
+    }
+
+    if (voice.home == &bus) {
+        voice.home = &target;
+    }
+
+    if (voice.bus == &bus) {
+        voice.bus = successor != nullptr ? successor : voice.home;
+    }
+
+    if (sending != voice.sends.end()) {
+        const bool sent = std::ranges::find(voice.sends, successor, &Voice::Send::bus) != voice.sends.end();
+        sending->bus = sent ? nullptr : successor;
+    }
+
+    if (voice.zoneSend.bus == &bus) {
+        voice.zoneSend = successor != nullptr ? Voice::Send{successor, voice.zoneSend.level} : Voice::Send{};
+    }
+
+    // A voice never sends to its own bus, so a send to the bus that is its home now goes.
+    std::erase_if(voice.sends, [&voice](const Voice::Send& send) { return send.bus == nullptr || send.bus == voice.home; });
+    route(voice);
+    refresh(voice);
 }
 
 void MixerState::connect(Bus& bus) {

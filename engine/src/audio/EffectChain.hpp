@@ -35,6 +35,10 @@ class EffectChain final {
     // Feeds another node from the end of the chain, such as the bus that a voice moves to or the node of its sends.
     void setDestination(ma_node* value);
 
+    [[nodiscard]] const ma_node* getDestination() const noexcept {
+        return destination;
+    }
+
     [[nodiscard]] const std::vector<std::shared_ptr<Effect>>& getEffects() const noexcept {
         return effects;
     }

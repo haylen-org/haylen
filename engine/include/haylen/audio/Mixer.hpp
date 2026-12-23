@@ -23,6 +23,7 @@
 #include "haylen/audio/Spatialization.hpp"
 #include "haylen/audio/Spatializer.hpp"
 #include "haylen/audio/Tap.hpp"
+#include "haylen/core/Lifetime.hpp"
 #include "haylen/core/ProcessMode.hpp"
 #include "haylen/core/Signal.hpp"
 #include "haylen/core/TypeBuilder.hpp"
@@ -82,9 +83,9 @@ class Mixer final {
         }
     };
 
-    // A bus of the mixer, which `createBus` and `findBus` return and which callers keep, so no call finds a bus by its name. The names of buses belong to scripts and files.
+    // A bus of the mixer, which `addBus` and `findBus` return and which callers keep, so no call finds a bus by its name. The names of buses belong to scripts and files, and no other bus takes the id of one that was removed.
     struct BusId {
-        std::uint32_t index = 0;
+        std::uint32_t value = 0;
 
         friend bool operator==(BusId, BusId) = default;
     };
@@ -334,8 +335,11 @@ class Mixer final {
     // Returns the track that plays or is paused, or an empty sound once its voice stops or finishes.
     [[nodiscard]] Sound getMusic() const;
 
-    // Creates a bus under its parent and returns it. Throws `std::invalid_argument` for an empty name or a name that another bus has. Every call that takes a bus throws `std::invalid_argument` for a bus that the mixer does not have.
-    BusId createBus(const std::string& name, BusId parent = kMaster);
+    // Adds a bus under its parent until its owner ends and returns it. Throws `std::invalid_argument` for an empty name, a name that another bus has or an owner that ended. A bus may take the name of one whose owner is retiring, as during a hot reload, with its volume and its mute. Every call that takes a bus throws `std::invalid_argument` for a bus that the mixer does not have.
+    BusId addBus(const std::string& name, BusId parent = kMaster, const core::Lifetime& owner = {});
+
+    // Removes a bus with its effects. Its voices and the buses under it go on in its parent, and the sends and the zones that used it lose it, or all of them go to the bus that took its name. Throws `std::invalid_argument` for the buses that every mixer starts with.
+    void removeBus(BusId bus);
 
     // Returns the bus of a name, or nothing when no bus has it.
     [[nodiscard]] std::optional<BusId> findBus(std::string_view name) const;

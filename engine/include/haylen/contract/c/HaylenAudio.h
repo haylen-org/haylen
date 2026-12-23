@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `7a5fff01acaeb9081c2b4d4add181ec5d8611f75e2428d9230ddacfe7589959e`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `e79b3a1a79536632f13bf3a29cf1780012bdf97d01bc8ebb1a0903a4b234f92a`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -572,6 +572,8 @@ typedef struct HaylenAudioMixerTable {
     HaylenResult (*addZone)(void* self, const HaylenAudioMixerZone* zone, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
     // Changes a zone.
     HaylenResult (*setZone)(void* self, HaylenHandle zone, const HaylenAudioMixerZone* value, HaylenError* error);
+    // Returns a zone as the mixer holds it, without a bus that left the mixer.
+    HaylenResult (*getZone)(void* self, HaylenHandle zone, HaylenAudioMixerZone* result, HaylenError* error);
     // Removes a zone, whose voices go back to their own bus and sends.
     HaylenResult (*removeZone)(void* self, HaylenHandle zone, HaylenError* error);
     // Limits the voices and the plays of a sound.
@@ -592,8 +594,10 @@ typedef struct HaylenAudioMixerTable {
     void (*setHoldingPlays)(void* self, bool holding);
     // Returns whether the plays of sounds are held.
     bool (*isHoldingPlays)(void* self);
-    // Creates a bus under its parent and returns it, failing with `invalid` for an empty name or a name that another bus has.
-    HaylenResult (*createBus)(void* self, const HaylenAudioMixerBusOptions* options, HaylenHandle* result, HaylenError* error);
+    // Adds a bus under its parent until its owner ends and returns it, failing with `invalid` for an empty name or a name that another bus has. A bus may take the name of one whose owner is retiring, with its volume and its mute.
+    HaylenResult (*addBus)(void* self, const HaylenAudioMixerBusOptions* options, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Removes a bus with its effects, failing with `invalid` for a bus that every mixer starts with. Its voices and the buses under it go on in its parent, and the sends and the zones that used it lose it, or all of them go to the bus that took its name.
+    HaylenResult (*removeBus)(void* self, HaylenHandle bus, HaylenError* error);
     // Returns the bus of a name.
     HaylenResult (*findBus)(void* self, HaylenString name, HaylenHandle* result, HaylenError* error);
     // Returns the name of a bus.

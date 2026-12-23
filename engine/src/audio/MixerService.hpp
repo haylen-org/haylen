@@ -84,6 +84,7 @@ class MixerService final : public MixerProvider {
     [[nodiscard]] HaylenHandle getVoiceBus(HaylenHandle voice) noexcept override;
     [[nodiscard]] HaylenHandle addZone(const MixerClient::Zone& zone, HaylenOwner owner) override;
     void setZone(HaylenHandle zone, const MixerClient::Zone& value) override;
+    [[nodiscard]] MixerClient::Zone getZone(HaylenHandle zone) override;
     void removeZone(HaylenHandle zone) override;
     void addEffect(HaylenHandle voice, EffectClient effect) override;
     void removeEffect(HaylenHandle voice, EffectClient effect) override;
@@ -97,7 +98,8 @@ class MixerService final : public MixerProvider {
     void resumeAll() noexcept override;
     void setHoldingPlays(bool holding) noexcept override;
     [[nodiscard]] bool isHoldingPlays() noexcept override;
-    [[nodiscard]] HaylenHandle createBus(const MixerClient::BusOptions& options) override;
+    [[nodiscard]] HaylenHandle addBus(const MixerClient::BusOptions& options, HaylenOwner owner) override;
+    void removeBus(HaylenHandle bus) override;
     [[nodiscard]] HaylenHandle findBus(std::string_view name) override;
     [[nodiscard]] std::string_view getBusName(HaylenHandle bus) override;
     void readBuses(HaylenSink buses) override;
@@ -167,6 +169,9 @@ class MixerService final : public MixerProvider {
     template <typename Call> static auto refuseInvalid(Call&& call);
 
     [[nodiscard]] Mixer& getMixer() const;
+
+    // Returns the bus of a handle, and throws `core::ContractError` with `stale` for a handle that names no bus of the mixer now.
+    [[nodiscard]] Mixer::BusId requireBus(HaylenHandle bus) const;
     [[nodiscard]] Sound toSound(SoundClient sound);
 
     // Takes an effect that a call hands the mixer to keep, which lets go of the lent object of an effect of the engine at once, since the mixer keeps the effect itself.

@@ -40,6 +40,7 @@ class MixerValues final {
 
     // Throws `core::ContractError` with `stale` for the handle 0, which names no bus.
     [[nodiscard]] static Mixer::Zone toZone(const MixerClient::Zone& value);
+    [[nodiscard]] static MixerClient::Zone fromZone(const Mixer::Zone& value) noexcept;
     [[nodiscard]] static Mixer::BusId toBus(HaylenHandle bus);
     [[nodiscard]] static HaylenHandle fromBus(Mixer::BusId bus) noexcept;
 
