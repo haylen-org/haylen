@@ -11,8 +11,14 @@ Transform3D Transform3D::fromMatrix(const Mat4& matrix) {
     return {parts.translation, parts.rotation, parts.scale};
 }
 
+// Turning after a mirror along some axes equals mirroring after the turn that this returns, whose axis is mirrored and whose angle runs the other way for an odd count of mirrored axes.
+Quat Transform3D::mirror(Quat turn) const noexcept {
+    const Vec3 signs{std::copysign(1.0F, scale.x), std::copysign(1.0F, scale.y), std::copysign(1.0F, scale.z)};
+    return {turn.x * signs.y * signs.z, turn.y * signs.x * signs.z, turn.z * signs.x * signs.y, turn.w};
+}
+
 Transform3D Transform3D::operator*(const Transform3D& child) const noexcept {
-    return {apply(child.position), rotation * child.rotation, scale * child.scale};
+    return {apply(child.position), rotation * mirror(child.rotation), scale * child.scale};
 }
 
 void Transform3D::checkScale() const {
@@ -38,14 +44,14 @@ Vec3 Transform3D::applyInverseVector(Vec3 vector) const {
 
 Transform3D Transform3D::getInverse() const {
     checkScale();
-    const float rounding = kScaleRounding * std::max({std::fabs(scale.x), std::fabs(scale.y), std::fabs(scale.z)});
-    if (std::fabs(scale.x - scale.y) > rounding || std::fabs(scale.y - scale.z) > rounding || std::fabs(scale.x - scale.z) > rounding) {
+    const Vec3 size{std::fabs(scale.x), std::fabs(scale.y), std::fabs(scale.z)};
+    if (std::max({size.x, size.y, size.z}) - std::min({size.x, size.y, size.z}) > kScaleRounding * std::max({size.x, size.y, size.z})) {
         throw std::invalid_argument("A transform whose scale differs between axes has no inverse of the same form. Invert its matrix instead.");
     }
 
     const Quat back{-rotation.x, -rotation.y, -rotation.z, rotation.w};
     const Vec3 inverseScale = Vec3{1.0F, 1.0F, 1.0F} / scale;
-    return {back.rotate(-position) * inverseScale, back, inverseScale};
+    return {back.rotate(-position) * inverseScale, mirror(back), inverseScale};
 }
 
 Transform3D Transform3D::lerp(const Transform3D& from, const Transform3D& to, float t) noexcept {

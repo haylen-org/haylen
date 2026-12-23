@@ -239,7 +239,7 @@ local muzzle = (ship * cannon):apply({0, 0, -1})
 print(muzzle) -- the tip of the cannon in the world
 ```
 
-Parts cannot hold everything a chain of matrices holds. When a parent scales its axes by different amounts and a child turns inside it, the child would be sheared, slanted along an axis, and a position, a rotation and a scale cannot slant. So such a chain multiplies the matrices of `transform:matrix()` instead, which keep the shear. The same holds for undoing a transform: `transform:applyInverse` undoes any scale exactly, while `transform:inverse` needs a scale that is the same on every axis.
+Parts cannot hold everything a chain of matrices holds. When a parent scales its axes by different amounts and a child turns inside it, the child would be sheared, slanted along an axis, and a position, a rotation and a scale cannot slant. So such a chain multiplies the matrices of `transform:matrix()` instead, which keep the shear. The same holds for undoing a transform: `transform:applyInverse` undoes any scale exactly, while `transform:inverse` needs a scale of the same size on every axis, which may mirror some of them.
 
 A skinned mesh, whose vertices follow the joints of a skeleton, blends the placements of several joints for each vertex. Blending matrices pinches the mesh where a joint twists, such as a wrist, so `DualQuat` holds the rotation and translation of a joint in a form that blends without that loss.
 

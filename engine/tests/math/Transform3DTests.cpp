@@ -37,8 +37,8 @@ TEST_F(Transform3DTest, PlacesAChildInTheSpaceOfItsParent) {
 
 TEST_F(Transform3DTest, ChainsADeepHierarchyLikeItsMatrices) {
     const std::array<Transform3D, 6> chain{{
-        {{1.0F, 2.0F, 3.0F}, Quat::fromAxisAngle(Vec3::up(), 0.7F), {2.0F, 2.0F, 2.0F}},
-        {{-3.0F, 0.0F, 1.0F}, Quat::fromAxisAngle({1.0F, 0.5F, 0.0F}, 2.1F), {-1.0F, -1.0F, -1.0F}},
+        {{1.0F, 2.0F, 3.0F}, Quat::fromAxisAngle(Vec3::up(), 0.7F), {-2.0F, 2.0F, 2.0F}},
+        {{-3.0F, 0.0F, 1.0F}, Quat::fromAxisAngle({1.0F, 0.5F, 0.0F}, 2.1F), {1.0F, -1.0F, -1.0F}},
         {{0.5F, 4.0F, 0.0F}, Quat::fromAxisAngle({0.0F, 0.0F, 1.0F}, -1.2F), {0.5F, 0.5F, 0.5F}},
         {{2.0F, -1.0F, -2.0F}, Quat::identity(), {1.0F, -2.0F, 3.0F}},
         {{0.0F, 0.0F, 7.0F}, Quat::identity(), {3.0F, 1.0F, -1.0F}},
@@ -74,6 +74,9 @@ TEST_F(Transform3DTest, InvertsUniformScaleAndRefusesTheRest) {
     const Transform3D placement{{3.0F, -1.0F, 2.0F}, Quat::fromAxisAngle({1.0F, 1.0F, 0.0F}, 0.9F), {2.0F, 2.0F, 2.0F}};
     EXPECT_TRUE(Transform3D::approximately(placement * placement.getInverse(), Transform3D::identity(), 1e-5F));
     EXPECT_TRUE(Vec3::approximately(placement.getInverse().apply(placement.apply({1.0F, 2.0F, 3.0F})), {1.0F, 2.0F, 3.0F}, 1e-5F));
+
+    const Transform3D mirrored{{3.0F, -1.0F, 2.0F}, Quat::fromAxisAngle({1.0F, 1.0F, 0.0F}, 0.9F), {-2.0F, 2.0F, 2.0F}};
+    EXPECT_TRUE(Vec3::approximately(mirrored.getInverse().apply(mirrored.apply({1.0F, 2.0F, 3.0F})), {1.0F, 2.0F, 3.0F}, 1e-5F));
 
     const Transform3D uneven{{}, Quat::identity(), {1.0F, 2.0F, 1.0F}};
     EXPECT_EQ(errorOf([&] { static_cast<void>(uneven.getInverse()); }), "A transform whose scale differs between axes has no inverse of the same form. Invert its matrix instead.");

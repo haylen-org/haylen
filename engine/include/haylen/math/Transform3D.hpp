@@ -21,7 +21,7 @@ struct Transform3D {
 
     [[nodiscard]] constexpr bool operator==(const Transform3D&) const noexcept = default;
 
-    // Returns the transform of a child of this transform, which places the child in the space of this one. The position of the child always lands where this transform puts it. The rotation and scale combine exactly while the scale of this transform is the same on every axis, negative or not, or the child does not turn. A child that turns under a scale that differs between axes would need a shear, which this form cannot hold, so such a chain multiplies the matrices of `toMatrix`.
+    // Returns the transform of a child of this transform, which places the child in the space of this one. The position of the child always lands where this transform puts it. The rotation and scale combine exactly while the scale of this transform has the same size on every axis, whatever axes it mirrors, or the child does not turn. A child that turns under a scale that differs between axes would need a shear, which this form cannot hold, so such a chain multiplies the matrices of `toMatrix`.
     [[nodiscard]] Transform3D operator*(const Transform3D& child) const noexcept;
 
     [[nodiscard]] Vec3 apply(Vec3 point) const noexcept {
@@ -38,7 +38,7 @@ struct Transform3D {
     [[nodiscard]] Vec3 applyInverse(Vec3 point) const;
     [[nodiscard]] Vec3 applyInverseVector(Vec3 vector) const;
 
-    // Returns the transform that undoes this one. Throws `std::invalid_argument` when the scale is zero on an axis or differs between axes by more than the rounding of floats, `kScaleRounding`, since the undoing of such a scale has no exact transform of this form and needs the inverse of `toMatrix`.
+    // Returns the transform that undoes this one. Throws `std::invalid_argument` when the scale is zero on an axis or differs in size between axes by more than the rounding of floats, `kScaleRounding`, since the undoing of such a scale has no exact transform of this form and needs the inverse of `toMatrix`.
     [[nodiscard]] Transform3D getInverse() const;
 
     [[nodiscard]] Mat4 toMatrix() const noexcept {
@@ -55,6 +55,7 @@ struct Transform3D {
     static constexpr float kScaleRounding = 1e-5F;
 
     void checkScale() const;
+    [[nodiscard]] Quat mirror(Quat turn) const noexcept;
 };
 
 } // namespace haylen::math

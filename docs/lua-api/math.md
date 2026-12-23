@@ -3804,7 +3804,7 @@ print(m.transform3d({0, 0, 0}, nil, {2, 2, 2}):applyInverseVector({2, 0, 0})) --
 
 ### transform:inverse()
 
-Returns the transform that undoes this one. Its scale must be the same on every axis, up to the rounding of the numbers, since the undoing of a scale that differs between axes after a rotation is no transform of this form. Such a scale raises `A transform whose scale differs between axes has no inverse of the same form. Invert its matrix instead.`, and a scale of zero raises the error of `transform:applyNormal`.
+Returns the transform that undoes this one. Its scale must have the same size on every axis, up to the rounding of the numbers, and may mirror some of them, since the undoing of a scale that differs between axes after a rotation is no transform of this form. Such a scale raises `A transform whose scale differs between axes has no inverse of the same form. Invert its matrix instead.`, and a scale of zero raises the error of `transform:applyNormal`.
 
 ```lua
 local m = require('haylen.math')
@@ -3847,7 +3847,7 @@ print(m.transform3d({1, 0, 0}):approximately(m.transform3d({1.000001, 0, 0}))) -
 
 ### Transform3D operators
 
-The operator `parent * child` returns the transform of `child` in the space of `parent`, as a hierarchy of objects does. The position of the child always lands where the parent puts it. The rotations and scales combine exactly while the scale of the parent is the same on every axis or the child does not turn, and otherwise multiply their matrices, which keep the shear that a transform cannot hold. The operator `a == b` compares every part, and `tostring(t)` lists the position, the rotation and the scale.
+The operator `parent * child` returns the transform of `child` in the space of `parent`, as a hierarchy of objects does. The position of the child always lands where the parent puts it. The rotations and scales combine exactly while the scale of the parent has the same size on every axis, whatever axes it mirrors, or the child does not turn. Otherwise multiply their matrices, which keep the shear that a transform cannot hold. The operator `a == b` compares every part, and `tostring(t)` lists the position, the rotation and the scale.
 
 ```lua
 local m = require('haylen.math')
