@@ -25,6 +25,18 @@
 
 namespace haylen::lua::ui {
 
+bool ScriptedComponent::Kind::takeOver(Shared& added) {
+    auto* const fresh = dynamic_cast<Kind*>(&added);
+    if (fresh == nullptr) {
+        return false;
+    }
+
+    properties = std::move(fresh->properties);
+    build = std::move(fresh->build);
+    paint = std::move(fresh->paint);
+    return true;
+}
+
 ScriptedComponent::ScriptedComponent(std::shared_ptr<const Kind> value) : kind(std::move(value)) {
     values.reserve(kind->properties.size());
     for (const PropertySlots::Property& property : kind->properties) {
@@ -32,15 +44,18 @@ ScriptedComponent::ScriptedComponent(std::shared_ptr<const Kind> value) : kind(s
     }
 }
 
-// The nodes of a kind whose owner ended, such as by a module that reloads, keep the tree that they made last.
+// The nodes of a kind whose owner ended keep the tree that they made last.
 haylen::core::Json ScriptedComponent::makeChildren() {
+    if (kind->build == nullptr) {
+        return haylen::core::Json::array();
+    }
+
     lua::Runtime::protectedRun(kind->main, [this](lua_State* L) { build(L); });
     return madeChildren;
 }
 
-// A kind that only paints makes no children.
 void ScriptedComponent::build(lua_State* L) {
-    if (kind->build == nullptr || !kind->build->push(L)) {
+    if (!kind->build->push(L)) {
         return;
     }
 
@@ -65,10 +80,13 @@ void ScriptedComponent::pushProperties(lua_State* L) const {
 
 // The node records its drawings only in a frame whose paint changed, and a node of a kind whose owner ended keeps the drawings that it recorded last.
 void ScriptedComponent::paint(haylen::ui::PaintContext& paintContext, haylen::ui::Painter&) {
-    if (kind->paint != nullptr) {
-        const haylen::math::Rect2D& content = paintContext.getContent();
-        lua::Runtime::protectedRun(kind->main, [this, &content](lua_State* L) { record(L, content); });
+    if (kind->paint == nullptr) {
+        drawings.clear();
+        return;
     }
+
+    const haylen::math::Rect2D& content = paintContext.getContent();
+    lua::Runtime::protectedRun(kind->main, [this, &content](lua_State* L) { record(L, content); });
 }
 
 // The list plays with the highlight, which records again after every paint and whenever the boxes of the node and its parts change, so a hover replays the boxes of the parts without calling Lua.

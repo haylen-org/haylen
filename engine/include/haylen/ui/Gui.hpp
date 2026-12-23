@@ -290,6 +290,9 @@ class Gui final {
     void replaceChildren(Component& component, const core::Json& trees);
     void remakeChildren(Component& component);
 
+    // Marks the nodes whose kind a hot reload changed since the last pass, which make their children, their layout and their paint again.
+    void takeKinds();
+
     // Makes again the children of the composite nodes whose properties changed through their types, before the GUI prepares.
     void remakeComposites();
 
@@ -305,6 +308,9 @@ class Gui final {
     NodeStateStore states;
     std::vector<NodeHandle> changedNodes;
     std::vector<NodeHandle> remaking;
+
+    // The `ComponentRegistry::getReload` that the nodes follow.
+    std::uint64_t kindReload = 0;
     std::vector<NodeHandle> relayoutRoots;
     std::vector<Ancestor> ancestors;
     std::optional<Surroundings> laidOut;

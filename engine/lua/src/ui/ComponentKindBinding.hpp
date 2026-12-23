@@ -1,13 +1,21 @@
 #pragma once
 
 #include <array>
+#include <span>
 #include <string>
 #include <string_view>
 
 #include "haylen/lua/Options.hpp"
+#include "haylen/ui/ComponentRegistry.hpp"
+#include "haylen/ui/KindDescriptor.hpp"
 #include "haylen/ui/Theme.hpp"
+#include "runtime/PropertySlots.hpp"
 
 struct lua_State;
+
+namespace haylen::core {
+class Engine;
+}
 
 namespace haylen::lua::ui {
 
@@ -22,6 +30,9 @@ class ComponentKindBinding final {
 
     // The name of the registered type of the properties of a kind, its name with a capital first letter.
     [[nodiscard]] static std::string getTypeName(std::string_view kind);
+
+    // Asks for a restart of the app when a kind that a hot reload adds declares other properties, parts, states or style properties than the held kind of the name, and throws the reason unless `PropertySlots::describe` does.
+    static void requireSameNodes(haylen::core::Engine& engine, const haylen::ui::KindDescriptor* held, const haylen::ui::ComponentRegistry::Kind& description, std::span<const PropertySlots::Property> properties, const std::string& name);
 
     // Reads the style of a kind and the styles of its variants, as the component styles of a theme read them.
     [[nodiscard]] static haylen::ui::Theme::KindStyles readStyles(const lua::Options& fields, std::string_view kind);

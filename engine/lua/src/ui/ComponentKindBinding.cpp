@@ -64,26 +64,40 @@ int ComponentKindBinding::add(lua_State* L) {
 
     // A kind of the name is refused before its type registers, so a taken name leaves no type behind.
     haylen::ui::ComponentRegistry& components = UiBinding::getUi(L).getComponents();
-    if (components.contains(name)) {
-        throw std::invalid_argument("The component kind \"" + name + "\" is already registered.");
+    if (!components.canAdd(name)) {
+        throw std::invalid_argument(haylen::ui::ComponentRegistry::describeTaken(name));
     }
 
     const lua::Owners::Listener listener = lua::Owners::readOwner(L, 3);
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
+    if (components.isReloading()) {
+        requireSameNodes(engine, components.findKind(name), description, properties, name);
+    }
+
     description.type = &PropertySlots::describe(engine.getTypes(), getTypeName(name), properties, owner);
 
-    auto kind = std::make_shared<const ScriptedComponent::Kind>(ScriptedComponent::Kind{
-        .name = name,
-        .properties = std::move(properties),
-        .main = lua::Runtime::getMainThread(L),
-        .build = lua::Owners::readFunction(L, 2, "build", listener.owner),
-        .paint = lua::Owners::readFunction(L, 2, "paint", listener.owner),
-    });
+    auto kind = std::make_shared<ScriptedComponent::Kind>(name, std::move(properties), lua::Runtime::getMainThread(L));
+    kind->build = lua::Owners::readFunction(L, 2, "build", listener.owner);
+    kind->paint = lua::Owners::readFunction(L, 2, "paint", listener.owner);
     description.create = [kind] { return std::make_unique<ScriptedComponent>(kind); };
+    description.shared = kind;
 
     haylen::core::Connection connection = components.add(std::move(name), std::move(description), listener.lifetime);
     lua::Owners::pushConnection(L, listener, std::move(connection));
     return 1;
+}
+
+// The type registry keeps the properties of a kind for the whole run of the app, and the nodes that show keep the styles that name its parts, so a saved module that changes either restarts the app.
+void ComponentKindBinding::requireSameNodes(haylen::core::Engine& engine, const haylen::ui::KindDescriptor* held, const haylen::ui::ComponentRegistry::Kind& description, std::span<const PropertySlots::Property> properties, const std::string& name) {
+    if (PropertySlots::changes(engine.getTypes(), getTypeName(name), properties)) {
+        engine.requestRestart();
+        return;
+    }
+
+    if (held != nullptr && !held->declares(description.parts, description.states, description.styleProperties)) {
+        engine.requestRestart();
+        throw std::invalid_argument("The component kind \"" + name + "\" holds other parts, states or style properties than the nodes that show were made with. Restart the app to change them.");
+    }
 }
 
 // The options `style` and `variants` are the styles of the kind in the form that kinds of plugins give them through the contract.

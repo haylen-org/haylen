@@ -23,6 +23,15 @@ class NodeTable final {
         return find(handle) != nullptr;
     }
 
+    // Calls the visit with every node, which neither adds nor removes one.
+    template <typename Visit> void forEach(Visit visit) const {
+        for (const Slot& slot : slots) {
+            if (slot.node != nullptr) {
+                visit(*slot.node);
+            }
+        }
+    }
+
     // The nodes the table holds now.
     [[nodiscard]] std::size_t size() const noexcept {
         return count;

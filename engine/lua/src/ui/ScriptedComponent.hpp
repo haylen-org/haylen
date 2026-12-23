@@ -13,6 +13,7 @@
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Component.hpp"
+#include "haylen/ui/RegisteredKind.hpp"
 #include "haylen/ui/layout/Constraints.hpp"
 #include "haylen/ui/paint/PaintList.hpp"
 #include "haylen/ui/style/ResolvedStyle.hpp"
@@ -28,7 +29,12 @@ namespace haylen::lua::ui {
 class ScriptedComponent final : public haylen::ui::Component {
   public:
     // What every node of the kind shares: the names and the defaults of its properties, the Lua state and the function that builds the tree of a node.
-    struct Kind {
+    struct Kind final : haylen::ui::RegisteredKind::Shared {
+        Kind(std::string kindName, std::vector<PropertySlots::Property> kindProperties, lua_State* state) : name(std::move(kindName)), properties(std::move(kindProperties)), main(state) {}
+
+        // The properties are those of one type, so the nodes keep their values under the functions of the added kind.
+        bool takeOver(Shared& added) override;
+
         std::string name;
         std::vector<PropertySlots::Property> properties;
         lua_State* main = nullptr;

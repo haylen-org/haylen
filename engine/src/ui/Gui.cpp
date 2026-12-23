@@ -91,6 +91,7 @@ class Gui::PreparingScope final {
 };
 
 Gui::Gui(const ComponentRegistry& componentRegistry, const core::Json& tree, Placement where) : registry(componentRegistry), motions(std::make_unique<MotionSet>()), events(componentRegistry.getTypes()), delivered(componentRegistry.getTypes()), placement(where) {
+    kindReload = registry.getReload();
     std::size_t count = 0;
     Built built = build(tree, 0, count, NodeKey(), 0);
     root = std::move(built.component);
@@ -389,6 +390,7 @@ void Gui::checkNotPreparing() const {
 // Preparing may run Lua, which may change properties but never the structure of the GUI, so the list of nodes stays valid.
 void Gui::prepare(Context& context) {
     checkNotPreparing();
+    takeKinds();
     takeModel();
     remakeComposites();
     const PreparingScope scope(preparing);
@@ -491,6 +493,23 @@ void Gui::takeFields(Component& component, std::uint64_t since) {
             throw std::invalid_argument("The field \"" + field + "\" of the model holds a value that the node that binds it refuses. " + error.what());
         }
     }
+}
+
+void Gui::takeKinds() {
+    const std::uint64_t reload = registry.getReload();
+    if (kindReload == reload) {
+        return;
+    }
+
+    const std::uint64_t since = std::exchange(kindReload, reload);
+    // clang-format off
+    nodes.forEach([since](Component& component) {
+        if (component.getKindDescriptor().getReload() > since) {
+            component.childrenStale = true;
+            component.invalidateLayout();
+        }
+    });
+    // clang-format on
 }
 
 // Making the children may run Lua, which may change the properties of other nodes, so the pass walks a copy of the changed nodes.

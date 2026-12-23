@@ -335,7 +335,7 @@ void Context::changeTheme(const Theme::Changes& changes, ComponentRegistry& comp
         ++layoutRevision;
     }
 
-    components.changeTheme(changes, ++themeRevision);
+    components.changeTheme(changes);
 }
 
 bool Context::isFontBold(Theme::Font role) const noexcept {

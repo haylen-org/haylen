@@ -90,7 +90,7 @@ class KindDescriptor final {
         const void* context;
     };
 
-    // The tokens of the theme that the nodes of the kind read while they are measured, arranged and drawn, and the revision of the last change of theme that changed one of them or the component style of the kind, which a node compares with the revision it resolved its style at.
+    // The tokens of the theme that the nodes of the kind read while they are measured, arranged and drawn, and the number of the changes of the theme that changed one of them or the component style of the kind and of the hot reloads that changed the kind, which a node compares with the revision it resolved its style at.
     struct ThemeUse {
         Theme::Tokens reads;
         std::uint64_t revision = 0;
@@ -128,6 +128,17 @@ class KindDescriptor final {
     // The states that the kind adds to those of every node.
     [[nodiscard]] std::span<const std::string> getStates() const noexcept {
         return states;
+    }
+
+    // The parts that the kind adds to those of the base.
+    [[nodiscard]] std::span<const std::string> getOwnParts() const noexcept;
+
+    // Whether the kind adds these parts, states and style properties, each a color or a number as here, so its nodes keep their styles under a kind that declares them.
+    [[nodiscard]] bool declares(std::span<const std::string> ownParts, std::span<const std::string> ownStates, std::span<const StyleProperty> ownProperties) const noexcept;
+
+    // The number that `ComponentRegistry::getReload` had when a hot reload changed the kind last, or 0 for a kind that none changed.
+    [[nodiscard]] std::uint64_t getReload() const noexcept {
+        return reload;
     }
 
     // The values of the style that the kind declares for itself, such as the color of the needle of a gauge, which its styles set under `properties` for the node and for each part.
@@ -187,6 +198,7 @@ class KindDescriptor final {
     Theme::KindStyles styles;
     std::vector<const core::TypeDescriptor*> events;
     std::unique_ptr<ThemeUse> themeUse = std::make_unique<ThemeUse>();
+    std::uint64_t reload = 0;
 };
 
 } // namespace haylen::ui

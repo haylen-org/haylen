@@ -892,7 +892,6 @@ class Context final {
     float maxTextScale = std::numeric_limits<float>::infinity();
     Theme::Tokens* reading = nullptr;
     std::uint64_t classRevision = 0;
-    std::uint64_t themeRevision = 0;
     bool frameRequested = false;
     std::optional<double> frameWake;
     std::optional<core::Json> revealedNode;

@@ -72,7 +72,7 @@ void NodesPlugin::start(core::Engine& engine) {
     originsService->start(core::TypesClient(typesObject), core::EventsClient(eventsObject));
 
     addPrefabs(engine.getAssets());
-    engine.getEvents().on<core::Engine::PackageChanged>([this](const core::Engine::PackageChanged&, core::EventBus::Event&) { reloading = true; }, {.channel = {}, .priority = core::EventBus::kBeforeApp, .once = false, .owner = getLifetime(), .filter = {}});
+    engine.getEvents().on<core::Engine::PackageChanged>([this](const core::Engine::PackageChanged&, core::EventBus::Event&) { addedTypes.beginReload(); }, {.channel = {}, .priority = core::EventBus::kBeforeApp, .once = false, .owner = getLifetime(), .filter = {}});
 
     // The listeners of 2D and 3D nodes place the listener of whichever mixer the app runs and the sounds of 3D nodes play through it, and an app without audio has none.
     if (const audio::MixerClient mixer(mixerObject); mixer.isPresent()) {
@@ -122,20 +122,7 @@ void NodesPlugin::addPrefabs(assets::Manager& manager) {
 void NodesPlugin::stop(core::Engine&) {
     builds.clear();
     worlds.clear();
-    for (const std::shared_ptr<OwnedType>& waiting : waitingTypes) {
-        waiting->plugin = nullptr;
-        waiting->ownerEnd.disconnect();
-    }
-
-    waitingTypes.clear();
-    reloading = false;
-    for (const std::shared_ptr<OwnedType>& owned : ownedTypes) {
-        owned->plugin = nullptr;
-        owned->ownerEnd.disconnect();
-        types.remove(owned->getType());
-    }
-
-    ownedTypes.clear();
+    addedTypes.clear();
     phaseTypes.clear();
     prefabKinds.setAssets(nullptr);
     assets = nullptr;
@@ -215,93 +202,24 @@ std::shared_ptr<NodeTree> NodesPlugin::createTree(Dimension dimension, std::uint
 }
 
 core::Connection NodesPlugin::addComponentType(std::shared_ptr<ComponentType> type, core::Lifetime owner) {
-    // clang-format off
-    const auto named = [&type](const std::shared_ptr<OwnedType>& owned) {
-        return type != nullptr && owned->type->getName() == type->getName();
-    };
-    // clang-format on
-    const bool waits = reloading && std::ranges::any_of(ownedTypes, named) && std::ranges::none_of(waitingTypes, named);
-    if (!waits) {
-        types.add(type);
-    }
-
-    auto owned = std::make_shared<OwnedType>(*this, std::move(type));
-    if (owner.hasOwner()) {
-        // clang-format off
-        owned->ownerEnd = owner.onEnd([weak = std::weak_ptr<OwnedType>(owned)] {
-            if (const std::shared_ptr<OwnedType> held = weak.lock()) {
-                held->disconnect();
-            }
-        });
-        // clang-format on
-    }
-
-    (waits ? waitingTypes : ownedTypes).push_back(owned);
-    return core::Connection(owned);
+    return addedTypes.add(std::move(type), owner);
 }
 
-void NodesPlugin::OwnedType::disconnect() {
-    NodesPlugin* nodes = std::exchange(plugin, nullptr);
-    if (nodes == nullptr) {
-        return;
-    }
-
-    ownerEnd.disconnect();
-    nodes->removeComponentType(*this);
+void NodesPlugin::addEntry(const std::shared_ptr<ComponentType>& type) {
+    types.add(type);
 }
 
-// The link of the type goes last, since it holds the type that the trees and the registry let go of, and the caller of `OwnedType::disconnect` holds the link until it returns.
-void NodesPlugin::removeComponentType(OwnedType& owned) {
-    // clang-format off
-    const auto isOwned = [&owned](const std::shared_ptr<OwnedType>& held) {
-        return held.get() == &owned;
-    };
-    const auto named = [&owned](const std::shared_ptr<OwnedType>& held) {
-        return held->type->getName() == owned.type->getName();
-    };
-    // clang-format on
-    if (std::erase_if(waitingTypes, isOwned) != 0) {
-        return;
-    }
-
-    std::shared_ptr<OwnedType> successor;
-    if (const auto found = std::ranges::find_if(waitingTypes, named); found != waitingTypes.end()) {
-        successor = *found;
-        waitingTypes.erase(found);
-        ownedTypes.push_back(successor);
-    }
-
-    // The type that goes on stays in the registry and in the trees, and the link of the added type holds it from here on.
-    if (successor && owned.type->takeOver(*successor->type)) {
-        successor->type = owned.type;
-        std::erase_if(ownedTypes, isOwned);
-        return;
-    }
-
-    const ComponentType& type = *owned.type;
+void NodesPlugin::removeEntry(const ComponentType& type) {
     forEachTree(false, [&type](NodeTree& tree) { tree.getComponents().removeType(type); });
     types.remove(type);
-    if (successor && successor->isConnected()) {
-        types.add(successor->type);
-    }
-
-    std::erase_if(ownedTypes, isOwned);
 }
 
-void NodesPlugin::endReload(core::Engine& engine) {
-    reloading = false;
-    for (const std::shared_ptr<OwnedType>& waiting : std::exchange(waitingTypes, {})) {
-        waiting->plugin = nullptr;
-        waiting->ownerEnd.disconnect();
-        engine.reportError(ComponentTypes::describeTaken(waiting->type->getName()));
-    }
+bool NodesPlugin::takeOver(ComponentType& held, ComponentType& added) {
+    return held.takeOver(added);
 }
 
 void NodesPlugin::requestFrames(core::Engine& engine, const core::Plugin::StageContext&) {
-    if (reloading) {
-        endReload(engine);
-    }
-
+    addedTypes.endReload([&engine](const ComponentType& type) { engine.reportError(ComponentTypes::describeTaken(type.getName())); });
     if (!builds.empty() || isMoving()) {
         engine.getFrames().requestFrame(getLifetime());
     }

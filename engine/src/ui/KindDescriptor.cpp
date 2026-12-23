@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <format>
 #include <optional>
+#include <span>
 #include <stdexcept>
 #include <utility>
 
@@ -33,6 +34,19 @@ const KindDescriptor::Property* KindDescriptor::findProperty(std::string_view pr
 std::optional<std::size_t> KindDescriptor::findStyleProperty(std::string_view propertyName) const noexcept {
     const auto found = std::ranges::find(styleProperties, propertyName, &StyleProperty::name);
     return found != styleProperties.end() ? std::optional(static_cast<std::size_t>(found - styleProperties.begin())) : std::nullopt;
+}
+
+std::span<const std::string> KindDescriptor::getOwnParts() const noexcept {
+    return std::span(parts).subspan(base != nullptr ? base->parts.size() : 0);
+}
+
+bool KindDescriptor::declares(std::span<const std::string> ownParts, std::span<const std::string> ownStates, std::span<const StyleProperty> ownProperties) const noexcept {
+    // clang-format off
+    const auto isSame = [](const StyleProperty& held, const StyleProperty& given) {
+        return held.name == given.name && held.isColor() == given.isColor();
+    };
+    // clang-format on
+    return std::ranges::equal(getOwnParts(), ownParts) && std::ranges::equal(states, ownStates) && std::ranges::equal(styleProperties, ownProperties, isSame);
 }
 
 // A style property shares the tables of the parts in what a script paints with, so no part takes its name, and it shares the names of the transitions of a style with the values that every style moves, so it takes none of theirs.

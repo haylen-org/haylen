@@ -13,6 +13,7 @@
 #include "haylen/core/Json.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/LiveObjects.hpp"
+#include "haylen/core/OwnedEntries.hpp"
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
 #include "haylen/nodes/ComponentTypes.hpp"
@@ -35,7 +36,7 @@ class Prefab;
 class PrefabBuild;
 
 // Holds the registry of the component types of the nodes of both dimensions, where built-in types and the types of plugins register, registers the `prefab` asset type for `.prefab` files, which are checked on a worker thread and load the prefabs that they name first, the `listener2d` and `listener3d` component types, which place the listener of the mixer while one runs, and the `sound3d` component type, which plays a sound at a 3D node, and runs the trees of the worlds that it makes: their components in the fixed steps, before the scenes update and after them, by the process mode of each tree while their world is not paused, and then the update of each tree on the job system, so the world state of every node is current before anything draws. Plugins of every language add component types through `haylen.nodes.ComponentTypes`, whose components receive their nodes as objects of the registered types `Node2D` and `Node3D`. The origins of the 3D trees that follow a node move at the start of every fixed step, and `haylen.nodes.Origins3D` publishes every move.
-class NodesPlugin final : public core::Plugin {
+class NodesPlugin final : public core::Plugin, private core::OwnedEntries<ComponentType>::Holder {
   public:
     static constexpr std::string_view kService = "haylen.nodes.Nodes";
 
@@ -102,7 +103,7 @@ class NodesPlugin final : public core::Plugin {
 
     // Whether the frame runs the code of a hot reload, from the moment its files changed until the next frame begins.
     [[nodiscard]] bool isReloading() const noexcept {
-        return reloading;
+        return addedTypes.isReloading();
     }
 
     // Makes a world, whose trees the plugin runs while something else holds the world, such as the scene that owns it.
@@ -133,40 +134,10 @@ class NodesPlugin final : public core::Plugin {
   private:
     friend class World;
 
-    // A type that `addComponentType` registered, which the plugin holds until it leaves. Blocking it changes nothing, since its trees decide when it runs.
-    class OwnedType final : public core::Connection::Link {
-      public:
-        OwnedType(NodesPlugin& nodes, std::shared_ptr<ComponentType> owned) noexcept : plugin(&nodes), type(std::move(owned)) {}
-
-        void disconnect() override;
-        [[nodiscard]] bool isConnected() const noexcept override {
-            return plugin != nullptr;
-        }
-        void setBlocked(bool value) override {
-            blocked = value;
-        }
-        [[nodiscard]] bool isBlocked() const noexcept override {
-            return blocked;
-        }
-
-        [[nodiscard]] const ComponentType& getType() const noexcept {
-            return *type;
-        }
-
-      private:
-        friend class NodesPlugin;
-
-        NodesPlugin* plugin = nullptr;
-        std::shared_ptr<ComponentType> type;
-        core::Connection ownerEnd;
-        bool blocked = false;
-    };
-
-    // Takes the type out of the registry and the trees, unless one that a hot reload added waits for its place and keeps its components.
-    void removeComponentType(OwnedType& owned);
-
-    // Ends the hot reload of the last frame. A type that still waits holds the name of one that did not leave, so it leaves with the error of a taken name.
-    void endReload(core::Engine& engine);
+    // The component types that `addComponentType` registered join and leave the registry and the trees through these.
+    void addEntry(const std::shared_ptr<ComponentType>& type) override;
+    void removeEntry(const ComponentType& type) override;
+    bool takeOver(ComponentType& held, ComponentType& added) override;
 
     // Adds the asset type of the `.prefab` files and the kind of prefab that they are.
     void addPrefabs(assets::Manager& manager);
@@ -196,11 +167,9 @@ class NodesPlugin final : public core::Plugin {
     std::vector<std::shared_ptr<PrefabBuild>> builds;
     double buildBudget = kDefaultBuildBudget;
     assets::Manager* assets = nullptr;
-    std::vector<std::shared_ptr<OwnedType>> ownedTypes;
 
-    // The types that the hot reload of this frame added under the names of types that have yet to leave.
-    std::vector<std::shared_ptr<OwnedType>> waitingTypes;
-    bool reloading = false;
+    // The types that `addComponentType` registered, which hot reload hands over.
+    core::OwnedEntries<ComponentType> addedTypes{*this};
 
     // The types that run a phase, taken before any of them finishes it, so a type that a script adds or removes then changes nothing of the phase.
     std::vector<std::shared_ptr<const ComponentType>> phaseTypes;
