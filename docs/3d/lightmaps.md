@@ -28,12 +28,11 @@ It writes `models/house-lit.glb` beside the model, which the app loads like any 
 
 ```lua
 local assets = require('haylen.assets')
-local graphics3d = require('haylen.graphics3d')
 local nodes3d = require('haylen.nodes3d')
 local scene = require('haylen.scene')
 
 local tree = nodes3d.tree(scene.world(self))
-local house = graphics3d.instantiate(assets.load('model3d', 'models/house-lit.glb'), tree)
+local house = assets.load('models/house-lit.glb'):instantiate(tree)
 ```
 
 The bake takes this light:
@@ -83,7 +82,7 @@ haylen app bake lightmaps samples/my-game --model models/town.glb --mixed Sun
 The lights of a model cast no shadow maps until the app asks. Turn them on for the shadows of what moves:
 
 ```lua
-local town = graphics3d.instantiate(assets.load('model3d', 'models/town-lit.glb'), tree)
+local town = assets.load('models/town-lit.glb'):instantiate(tree)
 town:find('Sun'):component('light3d'):set('castsShadows', true)
 ```
 
@@ -122,7 +121,7 @@ The probes of a grid stand at most `--probe-spacing` meters apart, 1.5 by defaul
 The app loads the file as before. Each room becomes a node of the model, with a `lightProbeGrid3d` or a `reflectionProbe3d` component, so nothing captures the world while the app runs:
 
 ```lua
-local house = graphics3d.instantiate(assets.load('model3d', 'models/house-lit.glb'), tree)
+local house = assets.load('models/house-lit.glb'):instantiate(tree)
 house:find('Light probes of Kitchen'):component('lightProbeGrid3d'):set('intensity', 1.2)
 ```
 
