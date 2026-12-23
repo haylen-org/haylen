@@ -10,6 +10,7 @@
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "runtime/ErrorReader.hpp"
+#include "runtime/Jobs.hpp"
 #include "runtime/Task.hpp"
 #include "varn/async/AsyncModule.h"
 
@@ -184,8 +185,8 @@ haylen::core::AppError Runtime::captureError(lua_State* L, const std::string& te
             continue;
         }
 
-        // The body of an engine task starts its coroutine, so nothing of the app lies below it.
-        if (function == &Task::body) {
+        // The body of a task or a job of the engine starts its coroutine, so nothing of the app lies below it.
+        if (function == &Task::body || function == &Jobs::body) {
             break;
         }
 

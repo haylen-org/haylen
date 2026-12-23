@@ -1,5 +1,7 @@
 #include "runtime/Jobs.hpp"
 
+#include <lua.hpp>
+
 #include <algorithm>
 #include <stdexcept>
 #include <string>
@@ -12,8 +14,11 @@
 
 namespace haylen::lua {
 
+// The variables that close with a job run code of the app, so the jobs leave the line first.
 void Jobs::stop() {
-    jobs.clear();
+    for (const std::shared_ptr<Job>& job : std::exchange(jobs, {})) {
+        job->close();
+    }
 }
 
 Jobs::Job::Job(Reference coroutine, lua_State* coroutineState, Promise result) : thread(std::move(coroutine)), state(coroutineState), promise(std::move(result)) {}
@@ -25,6 +30,7 @@ void Jobs::Job::cancel() {
 
     ended = true;
     promise.rejectHandled(Promise::Failure{.code = "cancelled", .message = "The job was cancelled.", .data = {}});
+    close();
 }
 
 bool Jobs::Job::isActive() const noexcept {
@@ -38,6 +44,15 @@ void Jobs::Job::endWithOwner() {
 
     ended = true;
     promise.rejectHandled(Promise::Failure{.code = "cancelled", .message = "The job ended with its owner.", .data = {}});
+    close();
+}
+
+// A job ends like a cancelled task of Varn, so a promise that it waits for never resumes its code either.
+void Jobs::Job::close() {
+    lua_State* main = thread.getState();
+    thread.push(main);
+    varn::async::Promise::cancelTask(main, -1);
+    lua_pop(main, 1);
 }
 
 std::shared_ptr<Work> Jobs::spawn(lua_State* L, int owner, Promise promise) {
@@ -46,6 +61,7 @@ std::shared_ptr<Work> Jobs::spawn(lua_State* L, int owner, Promise promise) {
     lua_pop(L, 1);
     lua_pushvalue(L, -1);
     lua_xmove(L, thread, 1);
+    lua_pushcclosure(thread, &body, 1);
 
     auto job = std::make_shared<Job>(std::move(reference), thread, std::move(promise));
     if (owner != 0) {
@@ -84,8 +100,9 @@ bool Jobs::isAnimating() const {
 }
 
 void Jobs::update() {
-    // Jobs that the app cancelled or whose owner ended leave the line before the turns.
-    for (const std::shared_ptr<Job>& job : jobs) {
+    // Jobs that the app cancelled or whose owner ended leave the line before the turns. The variables that close with a job may spawn others at the end of the line.
+    for (std::size_t index = 0, count = jobs.size(); index < count; ++index) {
+        const std::shared_ptr<Job> job = jobs[index];
         job->endWithOwner();
     }
 
@@ -105,6 +122,21 @@ void Jobs::update() {
     }
 }
 
+int Jobs::body(lua_State* L) {
+    lua_pushcfunction(L, &Runtime::handleMessage);
+    lua_pushvalue(L, lua_upvalueindex(1));
+    const int status = lua_pcallk(L, 0, LUA_MULTRET, 1, 0, &finishBody);
+    return finishBody(L, status, 0);
+}
+
+int Jobs::finishBody(lua_State* L, int status, lua_KContext) {
+    if (status != LUA_OK && status != LUA_YIELD) {
+        return lua_error(L);
+    }
+
+    return lua_gettop(L) - 1;
+}
+
 bool Jobs::resume(Job& job) {
     lua_State* main = job.thread.getState();
 
@@ -118,18 +150,14 @@ bool Jobs::resume(Job& job) {
     const int status = lua_resume(job.state, main, 0, &results);
     current = nullptr;
 
-    // A job that waits for anything else ends there like a cancelled task of Varn, so a promise it waits for never resumes its code.
     if (status == LUA_YIELD) {
         const bool paused = lua::core::JobsBinding::isCheckpoint(job.state, results);
         lua_pop(job.state, results);
-
-        if (paused) {
-            return !job.ended;
+        if (paused && !job.ended) {
+            return true;
         }
 
-        job.thread.push(main);
-        varn::async::Promise::cancelTask(main, -1);
-        lua_pop(main, 1);
+        job.close();
         if (job.ended) {
             return false;
         }
@@ -138,10 +166,9 @@ bool Jobs::resume(Job& job) {
         return false;
     }
 
-    // The failed coroutine keeps its stack, so the rejection carries the stack of the job without the tab characters of a Lua traceback. A job that the app cancelled while it ran settled its promise then, so its error reaches the error screen instead.
+    // The rejection carries the stack of the job without the tab characters of a Lua traceback. A job that the app cancelled while it ran settled its promise then, so its error reaches the error screen instead.
     if (status != LUA_OK) {
-        const char* message = lua_tostring(job.state, -1);
-        const haylen::core::AppError error = Runtime::captureError(job.state, message != nullptr ? message : "The job failed with an error that is not a string.", 0);
+        const haylen::core::AppError error = Runtime::readError(job.state, -1);
         if (job.ended) {
             Runtime::reportError(main, error);
             return false;

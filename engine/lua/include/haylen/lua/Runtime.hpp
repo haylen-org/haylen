@@ -21,6 +21,7 @@ class Tracer;
 namespace haylen::lua {
 
 class Environment;
+class Jobs;
 class Task;
 
 // Runs Lua code for the engine and reaches the engine that owns a Lua state.
@@ -61,6 +62,7 @@ class Runtime final {
 
   private:
     friend class Environment;
+    friend class Jobs;
     friend class Task;
     friend class lua::development::ModuleGraph;
     friend class lua::development::Tracer;

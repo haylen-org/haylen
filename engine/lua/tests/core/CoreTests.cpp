@@ -731,6 +731,7 @@ TEST(JobsTest, RejectsFailuresAndMisuse) {
         end
         watch('empty', jobs.spawn(function() end).promise)
         watch('broken', jobs.spawn(function() error('job exploded') end).promise)
+        watch('refused', jobs.spawn(function() error(setmetatable({code = 'denied'}, {__tostring = function() return 'the job was refused' end})) end).promise)
         watch('stray', jobs.spawn(function() coroutine.yield('hi') end).promise)
         gate = {}
         watch('awaiting', jobs.spawn(function() gate.promise:await() awaited = true end).promise)
@@ -743,6 +744,7 @@ TEST(JobsTest, RejectsFailuresAndMisuse) {
     EXPECT_NE(outcomes.find("empty nil nil"), std::string::npos) << outcomes;
     EXPECT_NE(outcomes.find("job exploded"), std::string::npos) << outcomes;
     EXPECT_NE(outcomes.find("global 'error'"), std::string::npos) << outcomes;
+    EXPECT_NE(outcomes.find("the job was refused"), std::string::npos) << outcomes;
     EXPECT_EQ(outcomes.find('\t'), std::string::npos) << outcomes;
     EXPECT_NE(outcomes.find("may only pause at \"jobs.checkpoint\""), std::string::npos) << outcomes;
     EXPECT_EQ(fixture.lua("return jobs.runningCount()"), "0");
@@ -832,6 +834,49 @@ TEST(JobsTest, CancelsThroughItsTask) {
     fixture.frames(2);
     EXPECT_EQ(fixture.lua("return steps .. ' ' .. inside .. ' ' .. tostring(running.active) .. ' ' .. jobs.runningCount()"), "0 3 false 0");
     EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
+// The to-be-closed variables of a job run however it ends: when it fails, when the app cancels it, when its owner ends and when the app stops.
+TEST(JobsTest, ClosesTheVariablesOfAJobThatEndsEarly) {
+    std::string closed;
+    test::LuaFixture fixture;
+    lua_State* L = fixture.lua();
+    lua_pushlightuserdata(L, &closed);
+    // clang-format off
+    lua_pushcclosure(L, [](lua_State* state) -> int {
+        static_cast<std::string*>(lua_touserdata(state, lua_upvalueindex(1)))->append(lua_tostring(state, 1)).append(" ");
+        return 0;
+    }, 1);
+    lua_setglobal(L, "note");
+    fixture.runLua(R"(
+        jobs = require('haylen.jobs')
+        jobs.setBudget(0.001)
+        scene = require('haylen.scene')
+        level = {}
+        scene.push(level)
+        local function start(name, options, last)
+            return jobs.spawn(function()
+                local guard <close> = setmetatable({}, {__close = function() note(name) if options then jobs.spawn(function() end) end end})
+                repeat jobs.checkpoint() until last
+                error('the job broke')
+            end, options)
+        end
+        start('failed', nil, true).promise:catch(function() end)
+        cancelled = start('cancelled')
+        start('owned', {owner = level})
+        start('stopped')
+    )");
+    // clang-format on
+    ASSERT_TRUE(fixture.frameUntil([&closed] { return closed == "failed "; }));
+    fixture.frames(4);
+    fixture.runLua("cancelled:cancel()");
+    EXPECT_EQ(closed, "failed cancelled ");
+    fixture.runLua("scene.pop()");
+    fixture.frames(2);
+    EXPECT_EQ(closed, "failed cancelled owned ");
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+    fixture.restart();
+    EXPECT_EQ(closed, "failed cancelled owned stopped ");
 }
 
 TEST(SignalTest, ConnectsEmitsAndDisconnects) {

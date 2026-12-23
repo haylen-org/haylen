@@ -1,5 +1,7 @@
 #pragma once
 
+#include <lua.hpp>
+
 #include <chrono>
 #include <deque>
 #include <memory>
@@ -9,14 +11,12 @@
 #include "haylen/lua/Reference.hpp"
 #include "runtime/Work.hpp"
 
-struct lua_State;
-
 namespace haylen::lua {
 
 // Runs long Lua work as coroutines that share a time budget each frame, since the one Lua state cannot run on worker threads. Jobs pause at `jobs.checkpoint` once the budget is spent and continue on the next frame. The script plugin runs them in its update.
 class Jobs final {
   public:
-    // Ends every job, which lets go of its coroutine.
+    // Ends every job, which closes its coroutine.
     void stop();
     void update();
 
@@ -36,6 +36,8 @@ class Jobs final {
     [[nodiscard]] bool isOutOfTime(lua_State* L) const;
 
   private:
+    friend class Runtime;
+
     // Ends the job of an owner that ended, before its next turn.
     class Ownership final : public haylen::core::Connection::Link {
       public:
@@ -65,6 +67,9 @@ class Jobs final {
         // Ends the job once its owner ended, which rejects its promise.
         void endWithOwner();
 
+        // Closes the coroutine of the job, which runs its to-be-closed variables, unless it runs right now.
+        void close();
+
         Reference thread;
         lua_State* state = nullptr;
         Promise promise;
@@ -73,6 +78,10 @@ class Jobs final {
     };
 
     [[nodiscard]] bool resume(Job& job);
+
+    // The function of the coroutine of a job, which calls the function of the app under a message handler, so an error keeps its stack and closes the variables of the job.
+    static int body(lua_State* L);
+    static int finishBody(lua_State* L, int status, lua_KContext context);
 
     std::deque<std::shared_ptr<Job>> jobs;
     std::chrono::microseconds budget{4000};
