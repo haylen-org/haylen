@@ -52,7 +52,7 @@ void StateMachine::change(std::string_view name) {
         }
 
         previous = std::exchange(current, std::move(next));
-        elapsed = 0.0F;
+        elapsed = 0.0;
 
         if (onChange) {
             onChange(previous, current);
@@ -69,7 +69,7 @@ void StateMachine::update(float deltaSeconds) {
         return;
     }
 
-    elapsed += deltaSeconds;
+    elapsed += static_cast<double>(deltaSeconds);
 
     if (const auto& onUpdate = states.find(current)->second.update) {
         onUpdate(deltaSeconds);

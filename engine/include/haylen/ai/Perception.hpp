@@ -98,7 +98,7 @@ class Perception final {
 
     // The seconds that the updates added up.
     [[nodiscard]] float getTime() const noexcept {
-        return time;
+        return static_cast<float>(time);
     }
 
   private:
@@ -114,7 +114,9 @@ class Perception final {
     std::vector<Record> records;
     std::vector<Event> pending;
     std::vector<Event> events;
-    float time = 0.0F;
+
+    // The time adds up in 64 bits, since a sum of 32 bits stops growing by the length of a frame after a few days of play.
+    double time = 0.0;
     core::Lifetime clock;
 
     // The update that sight last saw the target of each record in, beside the records, and the count of the updates.

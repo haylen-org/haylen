@@ -31,7 +31,7 @@ class StateMachine final {
         return previous;
     }
     [[nodiscard]] float getElapsed() const noexcept {
-        return elapsed;
+        return static_cast<float>(elapsed);
     }
 
     std::function<void(std::string_view from, std::string_view to)> onChange;
@@ -41,7 +41,9 @@ class StateMachine final {
     std::deque<std::string> pending;
     std::string current;
     std::string previous;
-    float elapsed = 0.0F;
+
+    // The time adds up in 64 bits, since a sum of 32 bits stops growing by the length of a frame after a few days in one state.
+    double elapsed = 0.0;
     bool transitioning = false;
 };
 

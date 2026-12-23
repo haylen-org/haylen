@@ -73,7 +73,7 @@ void Perception::report(const Stimulus& stimulus) {
             remove(static_cast<std::size_t>(oldest - records.begin()));
         }
 
-        records.push_back({.target = stimulus.target, .sense = stimulus.sense, .team = stimulus.team, .position = stimulus.position, .strength = stimulus.strength, .time = time, .sensed = sight});
+        records.push_back({.target = stimulus.target, .sense = stimulus.sense, .team = stimulus.team, .position = stimulus.position, .strength = stimulus.strength, .time = getTime(), .sensed = sight});
         seenUpdates.push_back(updateCount);
         pending.push_back({.change = PerceptionChange::Perceived, .record = records.back()});
         return;
@@ -85,7 +85,7 @@ void Perception::report(const Stimulus& stimulus) {
     record->team = stimulus.team;
     record->position = stimulus.position;
     record->strength = stimulus.strength;
-    record->time = time;
+    record->time = getTime();
     if (sight) {
         record->sensed = true;
         seenUpdates[static_cast<std::size_t>(record - records.data())] = updateCount;
@@ -100,7 +100,7 @@ void Perception::update(float deltaSeconds) {
         throw std::invalid_argument("A perception updates by a finite time of at least 0 seconds.");
     }
 
-    time += deltaSeconds;
+    time += static_cast<double>(deltaSeconds);
     for (std::size_t index = 0; index < records.size(); ++index) {
         Record& record = records[index];
         if (record.sensed && seenUpdates[index] != updateCount) {
@@ -111,7 +111,7 @@ void Perception::update(float deltaSeconds) {
 
     std::size_t index = 0;
     while (index < records.size()) {
-        const bool stale = !records[index].sensed && time - records[index].time > options.forgetAfter;
+        const bool stale = !records[index].sensed && time - static_cast<double>(records[index].time) > static_cast<double>(options.forgetAfter);
         if (stale) {
             remove(index);
             continue;
