@@ -77,6 +77,7 @@ TEST_F(NativeSignatureTest, RejectsWhatACallbackCannotReceive) {
     EXPECT_NE(failureOf("void (int value; int other)").find("unexpected character \";\""), std::string::npos);
     EXPECT_NE(failureOf("void (int first int second)").find("unknown type \"int first int\""), std::string::npos);
     EXPECT_NE(failureOf("void (int first[2] int second)").find("\"int\" where a comma or \")\" belongs"), std::string::npos);
+    EXPECT_NE(failureOf("void (const uint8_t data[0x10])").find("the count \"0x10\""), std::string::npos);
     EXPECT_NE(failureOf("void (int value,)").find("a comma without a parameter"), std::string::npos);
     EXPECT_NE(failureOf("void (int value").find("ends before the \")\""), std::string::npos);
     EXPECT_NE(failureOf("void (,)").find("has no type"), std::string::npos);

@@ -3,9 +3,11 @@
 #include <algorithm>
 #include <array>
 #include <cctype>
+#include <charconv>
 #include <cstddef>
 #include <stdexcept>
 #include <string>
+#include <system_error>
 #include <type_traits>
 #include <unordered_map>
 
@@ -244,7 +246,11 @@ NativeSignature::Parameter NativeSignature::parseParameter(std::span<const std::
         if (isIdentifier(bound)) {
             lengthName = bound;
         } else {
-            parameter.count = std::stoul(bound);
+            const char* const end = bound.data() + bound.size();
+            const std::from_chars_result read = std::from_chars(bound.data(), end, parameter.count);
+            if (read.ec != std::errc() || read.ptr != end) {
+                throw std::invalid_argument(label + " of the native callback declaration has the count \"" + bound + "\", which is no whole number that memory holds.");
+            }
         }
 
         return parameter;

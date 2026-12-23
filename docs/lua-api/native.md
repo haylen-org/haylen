@@ -205,6 +205,7 @@ These messages are raised by the functions and methods of the module.
 | `<parameter> of the native callback declaration is not a C number type, and a callback reads other values only through pointers.` | A parameter is a structure or another value passed by value. |
 | `<parameter> of the native callback declaration needs a count or the name of a length parameter between "[" and "]".` | A range has no count. |
 | `<parameter> is a range of elements whose size the native callback declaration does not know. Use "uint8_t" or another C number type.` | A range has elements of `void` or of an opaque type. |
+| `<parameter> of the native callback declaration has the count "<count>", which is no whole number that memory holds.` | The count between `[` and `]` has letters in it or is too large. |
 | `The length "<length>" of the native callback parameter "<name>" must name an integer parameter.` | A range names a length that is not an integer parameter. |
 | `The native callback received the negative length <count> for "<name>".` | Native code passed a negative count for a range. This stops the app with the error screen instead of calling the function. |
 | `This "haylen.NativeCallback" was already released.` | The code read `pointer` of a callback after `free`. |
