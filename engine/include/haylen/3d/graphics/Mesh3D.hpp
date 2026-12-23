@@ -203,6 +203,10 @@ class Mesh3D final {
     [[nodiscard]] std::optional<Hit> raycast(const math::Ray3D& ray) const;
     [[nodiscard]] std::optional<Hit> raycast(const math::Ray3D& ray, const Pose& pose) const;
 
+    // Fills `hits` with every triangle of the first level that the ray meets, from the start of the ray, as `raycast` meets the nearest. Throws as `raycast` does.
+    void raycastAll(const math::Ray3D& ray, std::vector<Hit>& hits) const;
+    void raycastAll(const math::Ray3D& ray, const Pose& pose, std::vector<Hit>& hits) const;
+
     // Whether a frustum of the world reaches a triangle of the first level of the mesh, bent by the pose and placed by the matrix, or holds every one of them for a whole mesh. Throws as `raycast` does.
     [[nodiscard]] bool isReached(const math::Frustum3D& frustum, const math::Mat4& transform, const Pose& pose, bool whole) const;
 

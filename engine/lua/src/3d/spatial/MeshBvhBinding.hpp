@@ -45,6 +45,8 @@ class MeshBvhBinding final {
     static void pushTriangles(lua_State* L, const std::vector<std::uint32_t>& triangles, int results);
 
     static int raycast(lua_State* L);
+    static int raycastAll(lua_State* L);
+    static void pushHit(lua_State* L, const haylen::spatial3d::MeshBvh::Hit& hit);
     static int intersects(lua_State* L);
     static int closestPoint(lua_State* L);
     static int queryBox(lua_State* L);

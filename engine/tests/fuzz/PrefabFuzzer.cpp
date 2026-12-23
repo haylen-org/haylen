@@ -9,6 +9,7 @@
 
 #include "2d/nodes/ListenerComponent2D.hpp"
 #include "3d/graphics/CameraComponent3D.hpp"
+#include "3d/graphics/ClipGroupComponent3D.hpp"
 #include "3d/graphics/LodGroupComponent3D.hpp"
 #include "3d/nodes/ListenerComponent3D.hpp"
 #include "3d/physics/BodyComponent3D.hpp"
@@ -60,6 +61,7 @@ class PrefabFuzzer final {
         components.add(std::make_shared<const nodes3d::ListenerComponent3D>(values, audio::MixerClient()));
         components.add(std::make_shared<const graphics3d::CameraComponent3D>(values, graphics3d::Camera3D()));
         components.add(std::make_shared<const graphics3d::LodGroupComponent3D>(values));
+        components.add(std::make_shared<const graphics3d::ClipGroupComponent3D>(values));
         const auto treeWorlds = std::make_shared<const physics3d::TreeWorlds3D>();
         const auto wheels = std::make_shared<const physics3d::VehicleWheelComponent3D>(values);
         components.add(std::make_shared<const physics3d::BodyComponent3D>(values, treeWorlds, std::make_shared<const physics3d::VehicleComponent3D>(values, treeWorlds, wheels)));

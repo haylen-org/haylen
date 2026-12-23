@@ -12,6 +12,7 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/3d/graphics/ClipGroups3D.hpp"
 #include "haylen/3d/graphics/Copies3D.hpp"
 #include "haylen/3d/graphics/CopyBlocks3D.hpp"
 #include "haylen/3d/graphics/DecalInstance3D.hpp"
@@ -117,6 +118,9 @@ class RenderWorld3D final {
         // The group of levels of detail that the instance is a member of, and the level at which the group shows it.
         LodGroup3D lodGroup{};
         std::uint32_t lodGroupLevel = 0;
+
+        // The group whose clip planes cut the instance, beside those of its materials and of the camera that sees it.
+        ClipGroup3D clipGroup{};
 
         // Whether the cameras skip the instance once its sphere lies out of their sight or behind an occluder. An instance whose shader draws it away from its sphere, such as a sign that keeps its size on the screen at any distance, turns it off.
         bool culled = true;
@@ -313,6 +317,10 @@ class RenderWorld3D final {
         std::span<const std::uint32_t> placesOfSlots;
         std::span<const LodGroups3D::Member> members;
 
+        // The clip group of each instance, which may name a group that the world removed since and that cuts nothing, and the groups of the world.
+        std::span<const ClipGroup3D> clipGroups;
+        const ClipGroups3D* clips = nullptr;
+
         // What the instance is in its group of levels of detail, or null without one.
         [[nodiscard]] const LodGroups3D::Member* getMember(std::size_t place) const noexcept {
             const std::uint32_t slot = slots[place];
@@ -405,6 +413,15 @@ class RenderWorld3D final {
         // Takes its instances out of the world, which lets go of it or ends.
         virtual void leave(RenderWorld3D& world) noexcept = 0;
 
+        // The group whose clip planes cut every instance that `owns` names, from the next view that draws the world. A group of another world and one that its world removed cut nothing.
+        void setClipGroup(ClipGroup3D value) noexcept {
+            regrouped = regrouped || value != clipGroup;
+            clipGroup = value;
+        }
+        [[nodiscard]] ClipGroup3D getClipGroup() const noexcept {
+            return clipGroup;
+        }
+
         [[nodiscard]] bool isInWorld() const noexcept {
             return holder != nullptr;
         }
@@ -419,6 +436,11 @@ class RenderWorld3D final {
         friend class RenderWorld3D;
 
         const RenderWorld3D* holder = nullptr;
+        ClipGroup3D clipGroup{};
+
+        // Whether the group changed since the instances took it, and the arrivals of the world by then, past which the instances have yet to take it.
+        bool regrouped = false;
+        std::uint64_t groupedArrivals = 0;
     };
 
     RenderWorld3D() = default;
@@ -544,13 +566,13 @@ class RenderWorld3D final {
         return lodLevels;
     }
 
-    // Casts the ray against the instances of pickable meshes that the options reach, through the sphere around each and then the tree of its mesh, and against the pickable sprites and texts and what other parts answer, and returns the nearest hit. A batched instance meets the ray with every copy of its batch. A skinned or morphed mesh meets it bent by the palette and the weights of its instance, as the views draw it, while the motion that a vertex animation or a shader gives its vertices stays out, which only `Renderer3D::pick` sees. The instances of meshes that are not pickable stay out.
+    // Casts the ray against the instances of pickable meshes that the options reach, through the sphere around each and then the tree of its mesh, and against the pickable sprites and texts and what other parts answer, and returns the nearest hit. A batched instance meets the ray with every copy of its batch. The ray passes the places that the clip planes of the groups and the material of an instance cut away, and those of the camera of the options. A skinned or morphed mesh meets it bent by the palette and the weights of its instance, as the views draw it, while the motion that a vertex animation or a shader gives its vertices stays out, which only `Renderer3D::pick` sees. The instances of meshes that are not pickable stay out.
     [[nodiscard]] std::optional<Hit> raycast(const math::Ray3D& ray, const RaycastOptions& options) const;
 
     // Casts the ray as `raycast` does and fills `hits` with the nearest hit of every instance that it meets, and of every copy of a batch, from the start of the ray.
     void raycastAll(const math::Ray3D& ray, std::vector<Hit>& hits, const RaycastOptions& options) const;
 
-    // Fills `found` with every instance that a ray could meet and that the frustum reaches, and every copy of a batch, such as what a person selects with the frustum of `Camera3D::getFrustum`. It tells by the triangles of the first level of each mesh, in the pose of its instance, so a frustum that reaches only the empty corners of the bounds of an instance leaves it out.
+    // Fills `found` with every instance that a ray could meet and that the frustum reaches, and every copy of a batch, such as what a person selects with the frustum of `Camera3D::getFrustum`. It tells by the triangles of the first level of each mesh, in the pose of its instance, so a frustum that reaches only the empty corners of the bounds of an instance leaves it out. An instance that its clip planes cut away as a whole stays out too.
     void queryFrustum(const math::Frustum3D& frustum, std::vector<Reached>& found, const FrustumOptions& options) const;
 
     // Draws the mesh of the instance once for each copy that is visible, placed by its matrix in the space of the instance, so the transform of the instance moves the whole batch. The copies take the palette and the morph weights of the instance, so every copy of a skinned or morphed mesh shows the same pose, as a crowd that moves in step does, while the copies of a vertex animation each play their own custom data. The form without the other lists takes the matrices alone. Throws `std::invalid_argument` as `Copies3D::check` does, for a handle that names no instance and for an instance that draws a cloud of splats, and keeps the batch of the instance then.
@@ -761,11 +783,37 @@ class RenderWorld3D final {
         lodGroups.keepLevel(group, level);
     }
 
+    // Adds a clip group, whose planes cut the instances that join it, as `ClipGroups3D` describes. Throws `std::invalid_argument` for options that `ClipGroups3D::add` refuses.
+    ClipGroup3D addClipGroup(const ClipGroups3D::Options& options);
+
+    // Removes a clip group and keeps its instances, which then show as if they had none, and does nothing for a handle that names none.
+    void removeClipGroup(ClipGroup3D group);
+    [[nodiscard]] bool containsClipGroup(ClipGroup3D group) const noexcept;
+    [[nodiscard]] std::size_t getClipGroupCount() const noexcept {
+        return clips.size();
+    }
+
+    // Changes a clip group, such as to move its planes, checked as `addClipGroup` checks it. Throws `std::invalid_argument` for a handle that names no group and for a group inside itself.
+    void setClipGroup(ClipGroup3D group, const ClipGroups3D::Options& value);
+    [[nodiscard]] const ClipGroups3D::Options& getClipGroup(ClipGroup3D group) const;
+
+    // Cuts an instance by the planes of a group, or of none with a handle that is not valid. The instances of a part take the group of the part instead. Throws `std::invalid_argument` for a group that the world does not hold.
+    void joinClipGroup(MeshInstance3D instance, ClipGroup3D group);
+    [[nodiscard]] ClipGroup3D getJoinedClipGroup(MeshInstance3D instance) const;
+
+    // The planes that cut an instance where one of its submeshes draws: those of its clip groups, of the material of the submesh and of the camera that the person looks through, or null. A ray passes what they cut away, so a part leaves out the places that they do not keep. Throws `std::invalid_argument` for a handle that names no instance and for more planes than `ClipPlanes3D::kMaxPlanes`.
+    [[nodiscard]] ClipPlanes3D getClipPlanes(MeshInstance3D instance, std::uint32_t submesh, const Camera3D* camera) const;
+
     // The places of the instances whose transform, tint or count changed since the renderer last took them, each once, which the renderer sends to the GPU and then clears.
     [[nodiscard]] std::span<const std::uint32_t> getChanged() const noexcept {
         return changed.list;
     }
     void clearChanged() noexcept;
+
+    // Whether an instance or a clip group changed since the renderer last cleared the changes.
+    [[nodiscard]] bool hasChanged() const noexcept {
+        return !changed.list.empty() || clips.getVersion() != clearedClips;
+    }
 
     // The time of the world in seconds, which surface shaders read to move their surfaces, such as grass in the wind or waves, and the scale it moves by with the time of each frame that draws the world: 0 holds it still, as a paused game or a capture of many frames does, and 1 follows the real time. Throws `std::invalid_argument` for a time or a scale that is not finite, or a scale below 0.
     void setTime(double value);
@@ -891,11 +939,18 @@ class RenderWorld3D final {
     // Hands the nearest hit of every instance and copy that the options reach to `visit`, which returns how far the rest of the cast reaches.
     void visitHits(const math::Ray3D& ray, const RaycastOptions& options, core::FunctionRef<float(const Hit&)> visit) const;
     [[nodiscard]] static bool missesSphere(const math::Ray3D& ray, const math::Sphere3D& sphere, float reach) noexcept;
-    [[nodiscard]] std::optional<Hit> hitMesh(std::uint32_t place, const math::Mat4& transform, const math::Ray3D& ray, float reach) const;
+    [[nodiscard]] std::optional<Hit> hitMesh(std::uint32_t place, const math::Mat4& transform, const math::Ray3D& ray, float reach, const Camera3D* camera) const;
+
+    // The clip planes of a submesh of the instance at a place, and whether planes cut everything in a sphere around it away for every one of its materials.
+    [[nodiscard]] ClipPlanes3D gatherClip(std::uint32_t place, std::uint32_t submesh, const Camera3D* camera) const;
+    [[nodiscard]] bool isCutAway(std::uint32_t place, const math::Sphere3D& sphere, const Camera3D* camera) const;
     [[nodiscard]] math::Sphere3D getLocalBounds(std::uint32_t place) const noexcept;
     void placeInstance(std::uint32_t place) noexcept;
     void placeBatch(std::uint32_t place);
     void followBounds();
+
+    // Gives the instances of a part the clip group of the part.
+    void spreadClipGroup(Part& part);
     void noteBounds(std::uint32_t place);
     void placeAttributes(std::uint32_t place);
     [[nodiscard]] static math::Sphere3D carrySphere(std::span<const float> rows, const Mesh3D::JointBounds& joint, float reach) noexcept;
@@ -988,6 +1043,11 @@ class RenderWorld3D final {
     std::vector<Occluder> placedOccluders;
     Slots occluderSlots;
     LodGroups3D lodGroups;
+    std::vector<ClipGroup3D> clipGroups;
+    ClipGroups3D clips;
+
+    // The version of the clip groups at the last clearing of the changes.
+    std::uint64_t clearedClips = 0;
 
     // The places that changed.
     Places changed;

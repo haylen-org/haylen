@@ -7,7 +7,9 @@
 
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Plane3D.hpp"
+#include "haylen/math/Ray3D.hpp"
 #include "haylen/math/Sphere3D.hpp"
+#include "haylen/math/Vec3.hpp"
 
 namespace haylen::graphics3d {
 
@@ -50,8 +52,16 @@ class ClipPlanes3D final {
     }
 
     [[nodiscard]] Side classify(const math::Sphere3D& sphere) const noexcept;
+    [[nodiscard]] bool keeps(math::Vec3 point) const noexcept {
+        return classify({point, 0.0F}) != Side::Cut;
+    }
+
+    // The least distance along the ray from `from` on at which the planes keep its point, `from` itself where they keep that one, or infinity for a ray whose rest they cut away.
+    [[nodiscard]] float findKept(const math::Ray3D& ray, float from) const noexcept;
 
   private:
+    [[nodiscard]] static float findFront(const math::Plane3D& plane, const math::Ray3D& ray, float from) noexcept;
+
     std::array<math::Plane3D, kMaxPlanes> planes{};
     std::size_t count = 0;
     std::uint32_t ends = 0;

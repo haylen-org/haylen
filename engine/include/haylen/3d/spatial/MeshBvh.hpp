@@ -9,6 +9,7 @@
 #include "haylen/3d/spatial/BvhNodes.hpp"
 #include "haylen/math/Box3D.hpp"
 #include "haylen/math/Ray3D.hpp"
+#include "haylen/math/RayHit3D.hpp"
 #include "haylen/math/Sphere3D.hpp"
 #include "haylen/math/Triangle3D.hpp"
 #include "haylen/math/Vec3.hpp"
@@ -75,6 +76,9 @@ class MeshBvh final {
     // Returns the nearest hit of the ray on the surface, and of hits at the same distance the one on the triangle that comes first.
     [[nodiscard]] std::optional<Hit> raycast(const math::Ray3D& ray) const;
 
+    // Fills `hits` with every triangle that the ray meets, from the start of the ray, and of hits at the same distance the triangle that comes first before the others, such as the walls of a pipe that a drill passes. A ray through an edge meets both of its triangles.
+    void raycastAll(const math::Ray3D& ray, std::vector<Hit>& hits) const;
+
     // Tells whether the ray hits the surface anywhere, which stops at the first hit, such as for a line of sight.
     [[nodiscard]] bool intersects(const math::Ray3D& ray) const;
 
@@ -93,6 +97,7 @@ class MeshBvh final {
         return {positions[base], positions[base + 1], positions[base + 2]};
     }
     [[nodiscard]] math::Triangle3D getCorners(std::uint32_t triangle) const noexcept;
+    [[nodiscard]] static Hit describe(std::uint32_t triangle, const math::Triangle3D& corners, const math::RayHit3D& hit, const math::Ray3D& ray) noexcept;
 
     void validate() const;
 

@@ -158,6 +158,7 @@ void TileMapComponent3D::Pool::run(nodes::Phase, const Batch& batch) {
         }
 
         entry.batches->setLook({.layers = settings.layers, .castsShadows = settings.castsShadows, .visible = settings.visible && entry.node.isWorldVisible()});
+        entry.batches->setClipGroup(services.graphics.findClipGroup(entry.node));
         if (attached && active && !entry.batches->isInWorld()) {
             attached->addPart(entry.batches);
         }

@@ -10,6 +10,7 @@
 #include <tuple>
 #include <vector>
 
+#include "3d/graphics/ClipOwners3D.hpp"
 #include "3d/graphics/MeshComponent3D.hpp"
 #include "3d/graphics/MeshTopology3D.hpp"
 #include "3d/graphics/ModelPlan3D.hpp"
@@ -83,7 +84,7 @@ class SvgExporter3D final {
 
     [[nodiscard]] static View readView(const MeshComponent3D& meshes, const RenderWorld3D& world, const Camera3D& camera, const SvgExport3D& options);
     [[nodiscard]] static std::optional<Item> readItem(const MeshComponent3D& meshes, const RenderWorld3D& world, const Camera3D& camera, std::size_t place);
-    [[nodiscard]] static Paint readPaint(const Material3D& material, const Camera3D& camera, const math::Color& tint);
+    [[nodiscard]] static Paint readPaint(const ClipOwners3D& owners, const Material3D& material, const Camera3D& camera, const math::Color& tint);
     [[nodiscard]] static math::Plane3D placePlane(const math::Plane3D& plane, const Camera3D& camera) noexcept;
     [[nodiscard]] static std::vector<math::Mat4> readPalette(std::span<const float> rows);
 

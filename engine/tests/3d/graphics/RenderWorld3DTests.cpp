@@ -110,6 +110,10 @@ class RenderWorld3DTest : public ::testing::Test {
             }
         }
 
+        [[nodiscard]] bool owns(MeshInstance3D value) const noexcept override {
+            return instance == value;
+        }
+
         void shiftOrigin(const math::DVec3& offset) override {
             shifted += offset;
         }
@@ -257,6 +261,7 @@ TEST_F(RenderWorld3DTest, KeepsWhatItHoldsInPlaceAsItsOriginMoves) {
     const ReflectionProbeInstance3D hall = world.addReflectionProbe({.position = {4102.0F, 0.0F, 0.0F}});
     const OccluderInstance3D wall = world.addOccluder({.transform = placedAt(4099.0F)});
     const LodGroup3D house = world.addLodGroup({.screenSizes = {0.2F}, .bounds = math::Sphere3D{{4101.0F, 0.0F, 0.0F}, 5.0F}});
+    const ClipGroup3D section = world.addClipGroup({.planes = {{.normal = {1.0F, 0.0F, 0.0F}, .distance = 4090.0F}}});
     const auto beacon = std::make_shared<Beacon>(mesh, material);
     world.addPart(beacon);
     const MeshInstance3D sparks = addAt(0.0F);
@@ -279,6 +284,7 @@ TEST_F(RenderWorld3DTest, KeepsWhatItHoldsInPlaceAsItsOriginMoves) {
     EXPECT_EQ(world.getOccluder(wall).transform, placedAt(3.0F));
     EXPECT_EQ(world.getOccluders()[0].bounds.center, (math::Vec3{3.0F, 0.0F, 0.0F}));
     EXPECT_EQ(world.getLodGroupBounds(house).center, (math::Vec3{5.0F, 0.0F, 0.0F}));
+    EXPECT_FLOAT_EQ(world.getClipGroup(section).planes[0].distance, -6.0F);
     EXPECT_EQ(beacon->shifted, (math::DVec3{4096.0, 0.0, 0.0}));
 
     world.writeTransforms(instances, floats, {});
@@ -765,6 +771,65 @@ TEST_F(RenderWorld3DTest, RaycastMeetsEachCopyOfABatch) {
 
     world.setBatch(batch, std::span<const math::Mat4>{});
     EXPECT_FALSE(world.raycast(ray, {}).has_value());
+}
+
+// A ray and a frustum pass what the planes of the groups, of the material and of the camera cut away, and meet what lies behind it. A group inside another one is cut by both, and what joined a group that leaves shows whole again.
+TEST_F(RenderWorld3DTest, RaysPassWhatClipGroupsCutAway) {
+    const math::Plane3D rightHalf{.normal = {1.0F, 0.0F, 0.0F}};
+    const math::Plane3D upperHalf{.normal = {0.0F, 1.0F, 0.0F}};
+    const Mesh3D shape = makeDeformed(false, false);
+    const ClipGroup3D open = world.addClipGroup({.planes = {rightHalf}});
+    const MeshInstance3D front = world.add({.mesh = shape, .materials = {material}, .transform = movedBy({0.0F, 0.0F, 1.0F}), .clipGroup = open});
+    const MeshInstance3D back = world.add({.mesh = shape, .materials = {material}});
+    // clang-format off
+    const auto meet = [this](float x, const RenderWorld3D::RaycastOptions& options = {}) {
+        const std::optional<RenderWorld3D::Hit> hit = world.raycast({{x, -0.5F, 5.0F}, {0.0F, 0.0F, -1.0F}}, options);
+        return hit ? hit->instance : MeshInstance3D{};
+    };
+    // clang-format on
+    EXPECT_EQ(meet(-0.3F), back);
+    EXPECT_EQ(meet(0.3F), front);
+
+    const ClipGroup3D inner = world.addClipGroup({.planes = {upperHalf}, .parent = open});
+    world.joinClipGroup(front, inner);
+    EXPECT_EQ(meet(0.3F), back);
+    world.setClipGroup(inner, {.planes = {}, .parent = open});
+    EXPECT_EQ(meet(-0.3F), back);
+    EXPECT_EQ(meet(0.3F), front);
+
+    Camera3D camera;
+    camera.position = {0.0F, 0.0F, 5.0F};
+    camera.clipPlanes = {{.normal = {0.0F, 0.0F, -1.0F}, .distance = -0.5F}};
+    EXPECT_EQ(meet(0.3F, {.camera = &camera}), back);
+    world.setMaterials(back, {Material3D::create({.clipPlanes = {upperHalf}})});
+    EXPECT_FALSE(meet(0.3F, {.camera = &camera}).isValid());
+
+    std::vector<RenderWorld3D::Reached> found;
+    world.setClipGroup(open, {.planes = {{.normal = {1.0F, 0.0F, 0.0F}, .distance = 50.0F}}});
+    world.queryFrustum(camera.getFrustum({0.0F, 0.0F, 400.0F, 400.0F}, {0.0F, 0.0F, 400.0F, 400.0F}), found, {});
+    ASSERT_EQ(found.size(), 1U);
+    EXPECT_EQ(found[0].instance, back);
+
+    world.removeClipGroup(open);
+    EXPECT_FALSE(world.getClipGroup(inner).parent.isValid());
+    EXPECT_EQ(meet(-0.3F), front);
+    EXPECT_EQ(world.getClipGroupCount(), 1U);
+}
+
+// A group lies in groups of its own world alone and never in itself, and its planes have a direction and stay below the most that cut a draw.
+TEST_F(RenderWorld3DTest, RefusesClipGroupsThatCannotCut) {
+    RenderWorld3D other;
+    const ClipGroup3D outer = world.addClipGroup({});
+    const ClipGroup3D inner = world.addClipGroup({.parent = outer});
+    EXPECT_THROW(world.setClipGroup(outer, {.parent = inner}), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(other.addClipGroup({.parent = outer})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(world.addClipGroup({.planes = {{.normal = {0.0F, 0.0F, 0.0F}}}})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(world.addClipGroup({.planes = std::vector<math::Plane3D>(ClipPlanes3D::kMaxPlanes + 1)})), std::invalid_argument);
+    EXPECT_THROW(world.joinClipGroup(addAt(0.0F), other.addClipGroup({})), std::invalid_argument);
+
+    world.removeClipGroup(outer);
+    EXPECT_THROW(static_cast<void>(world.getClipGroup(outer)), std::invalid_argument);
+    EXPECT_NE(world.addClipGroup({}), outer);
 }
 
 // A ray over the triangle as it was made meets it once its skin, by matrices or by dual quaternions, or its morph target lifts its top vertex, and a copy of a batch bends with its instance.
@@ -1271,6 +1336,26 @@ TEST_F(RenderWorld3DTest, HoldsPartsThatKeepInstancesOfTheirOwn) {
 
     EXPECT_FALSE(beacon->isInWorld());
     EXPECT_FALSE(beacon->instance.has_value());
+}
+
+// The instances of a part take its clip group as the world prepares it, those that came later too, and let go of it with the part.
+TEST_F(RenderWorld3DTest, GivesTheClipGroupOfAPartToItsInstances) {
+    const ClipGroup3D open = world.addClipGroup({.planes = {{.normal = {1.0F, 0.0F, 0.0F}}}});
+    const MeshInstance3D other = addAt(0.0F);
+    const auto beacon = std::make_shared<Beacon>(mesh, material);
+    beacon->setClipGroup(open);
+    world.addPart(beacon);
+    world.prepareParts();
+    EXPECT_EQ(world.getJoinedClipGroup(*beacon->instance), open);
+    EXPECT_FALSE(world.getJoinedClipGroup(other).isValid());
+
+    world.remove(*std::exchange(beacon->instance, std::nullopt));
+    world.prepareParts();
+    EXPECT_EQ(world.getJoinedClipGroup(*beacon->instance), open);
+
+    beacon->setClipGroup({});
+    world.prepareParts();
+    EXPECT_FALSE(world.getJoinedClipGroup(*beacon->instance).isValid());
 }
 
 // A pointer reaches the part that its ray meets, stays with it from its press to its release wherever the ray goes, and leaves it once it points elsewhere.

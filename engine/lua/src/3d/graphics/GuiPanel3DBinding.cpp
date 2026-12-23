@@ -6,6 +6,7 @@
 
 #include "3d/graphics/Billboard3DBinding.hpp"
 #include "3d/graphics/Camera3DBinding.hpp"
+#include "3d/graphics/ClipGroup3DBinding.hpp"
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/lua/3d/RenderParts3D.hpp"
@@ -123,6 +124,7 @@ void GuiPanel3DBinding::install(lua_State* L) {
     Billboard3DBinding::addOption<GuiPanel3D, &Options::receivesShadows>(builder, "receivesShadows");
     Billboard3DBinding::addOption<GuiPanel3D, &Options::visible>(builder, "visible");
     Billboard3DBinding::addTransform(builder);
+    ClipGroup3DBinding::addProperty(builder);
     Billboard3DBinding::addValid(builder);
     // clang-format off
     builder.property("surface", &lua::Binding::native<&surface>)

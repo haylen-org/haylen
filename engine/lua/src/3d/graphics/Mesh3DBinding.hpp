@@ -132,6 +132,8 @@ class Mesh3DBinding final {
     static int updateVertices(lua_State* L);
     static int updateIndices(lua_State* L);
     static int raycast(lua_State* L);
+    static int raycastAll(lua_State* L);
+    static void pushHit(lua_State* L, const haylen::graphics3d::Mesh3D::Hit& hit);
     static int repeatSize(lua_State* L);
     static int readKeptData(lua_State* L);
 };

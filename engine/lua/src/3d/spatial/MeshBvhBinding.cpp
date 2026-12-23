@@ -116,25 +116,43 @@ void MeshBvhBinding::pushTriangles(lua_State* L, const std::vector<std::uint32_t
 int MeshBvhBinding::raycast(lua_State* L) {
     const ScriptedMesh3D& self = lua::Userdata::check<ScriptedMesh3D>(L, 1);
     const std::optional<haylen::spatial3d::MeshBvh::Hit> hit = self.mesh.raycast(lua::Stack::read<haylen::math::Ray3D>(L, 2));
-    if (!hit) {
+    if (hit) {
+        pushHit(L, *hit);
+    } else {
         lua_pushnil(L);
-        return 1;
     }
 
-    lua_createtable(L, 0, 6);
-    lua::Stack::push(L, static_cast<lua_Integer>(hit->triangle) + 1);
-    lua_setfield(L, -2, "triangle");
-    lua::Stack::push(L, hit->point);
-    lua_setfield(L, -2, "point");
-    lua::Stack::push(L, hit->normal);
-    lua_setfield(L, -2, "normal");
-    lua::Stack::push(L, hit->barycentric);
-    lua_setfield(L, -2, "barycentric");
-    lua::Stack::push(L, hit->distance);
-    lua_setfield(L, -2, "distance");
-    lua::Stack::push(L, hit->front);
-    lua_setfield(L, -2, "front");
     return 1;
+}
+
+// Casts with `raycastAll(ray)` and returns the list of every hit from the start of the ray, each a table as `raycast` returns it.
+int MeshBvhBinding::raycastAll(lua_State* L) {
+    const ScriptedMesh3D& self = lua::Userdata::check<ScriptedMesh3D>(L, 1);
+    std::vector<haylen::spatial3d::MeshBvh::Hit> hits;
+    self.mesh.raycastAll(lua::Stack::read<haylen::math::Ray3D>(L, 2), hits);
+    lua_createtable(L, static_cast<int>(hits.size()), 0);
+    for (std::size_t index = 0; index < hits.size(); ++index) {
+        pushHit(L, hits[index]);
+        lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
+    }
+
+    return 1;
+}
+
+void MeshBvhBinding::pushHit(lua_State* L, const haylen::spatial3d::MeshBvh::Hit& hit) {
+    lua_createtable(L, 0, 6);
+    lua::Stack::push(L, static_cast<lua_Integer>(hit.triangle) + 1);
+    lua_setfield(L, -2, "triangle");
+    lua::Stack::push(L, hit.point);
+    lua_setfield(L, -2, "point");
+    lua::Stack::push(L, hit.normal);
+    lua_setfield(L, -2, "normal");
+    lua::Stack::push(L, hit.barycentric);
+    lua_setfield(L, -2, "barycentric");
+    lua::Stack::push(L, hit.distance);
+    lua_setfield(L, -2, "distance");
+    lua::Stack::push(L, hit.front);
+    lua_setfield(L, -2, "front");
 }
 
 int MeshBvhBinding::intersects(lua_State* L) {
@@ -218,7 +236,7 @@ void MeshBvhBinding::addFunctions(lua_State* L) {
 }
 
 void MeshBvhBinding::install(lua_State* L) {
-    lua::ClassBuilder<ScriptedMesh3D>(L).function("raycast", &lua::Binding::native<&raycast>).function("intersects", &lua::Binding::native<&intersects>).function("closestPoint", &lua::Binding::native<&closestPoint>).function("queryBox", &lua::Binding::native<&queryBox>).function("querySphere", &lua::Binding::native<&querySphere>).function("triangle", &lua::Binding::native<&triangle>).property("vertexCount", &lua::Binding::native<&vertexCount>).property("triangleCount", &lua::Binding::native<&triangleCount>).property("bounds", &lua::Binding::native<&bounds>).property("nodeCount", &lua::Binding::native<&nodeCount>).property("depth", &lua::Binding::native<&depth>).install();
+    lua::ClassBuilder<ScriptedMesh3D>(L).function("raycast", &lua::Binding::native<&raycast>).function("raycastAll", &lua::Binding::native<&raycastAll>).function("intersects", &lua::Binding::native<&intersects>).function("closestPoint", &lua::Binding::native<&closestPoint>).function("queryBox", &lua::Binding::native<&queryBox>).function("querySphere", &lua::Binding::native<&querySphere>).function("triangle", &lua::Binding::native<&triangle>).property("vertexCount", &lua::Binding::native<&vertexCount>).property("triangleCount", &lua::Binding::native<&triangleCount>).property("bounds", &lua::Binding::native<&bounds>).property("nodeCount", &lua::Binding::native<&nodeCount>).property("depth", &lua::Binding::native<&depth>).install();
 }
 
 } // namespace haylen::lua::spatial3d

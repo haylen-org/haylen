@@ -133,7 +133,8 @@ void TraceScene3D::refuse(std::string why) {
 
 bool TraceScene3D::isTraceable(const RenderWorld3D::Instances& instances, std::size_t place) noexcept {
     const bool holdsShape = instances.palettes[place].empty() && instances.morphWeights[place].empty();
-    return instances.visible[place] != 0 && holdsShape && !instances.splats[place] && !instances.batches[place].written;
+    const bool whole = instances.clips->countPlanes(instances.clipGroups[place], false) == 0;
+    return instances.visible[place] != 0 && holdsShape && whole && !instances.splats[place] && !instances.batches[place].written;
 }
 
 void TraceScene3D::listMeshes(const RenderWorld3D& world) {

@@ -7,6 +7,7 @@
 #include <optional>
 #include <string_view>
 
+#include "3d/graphics/ClipGroup3DBinding.hpp"
 #include "3d/particles/HeightField3DBinding.hpp"
 #include "3d/particles/VectorField3DBinding.hpp"
 #include "3d/physics/BodyBinding.hpp"
@@ -29,7 +30,7 @@ namespace haylen::lua::particles3d {
 // The methods and the properties that the emitters, the systems, the trails and the fluids of 3D share in Lua.
 template <typename T> class ParticleMethods3D final {
   public:
-    // Adds what everything that moves and dies has: its place, `clear`, `count` and `alive`.
+    // Adds what everything that moves and dies has: its place, its clip group, `clear`, `count` and `alive`.
     static void addPlace(lua::ClassBuilder<T>& builder) {
         // clang-format off
         builder.template method<&T::clear>("clear")
@@ -40,6 +41,7 @@ template <typename T> class ParticleMethods3D final {
             .property("count", &lua::Binding::method<&T::getCount>)
             .property("alive", &lua::Binding::method<&T::isAlive>);
         // clang-format on
+        lua::graphics3d::ClipGroup3DBinding::addProperty(builder);
     }
 
     // Adds `setCollisionField`, for whatever stops at the surface of a distance field.

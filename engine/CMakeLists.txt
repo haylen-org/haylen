@@ -1717,6 +1717,8 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/Captions3D.cpp
     src/3d/graphics/CameraTransition3D.cpp
     src/3d/graphics/CellShelves3D.cpp
+    src/3d/graphics/ClipGroupComponent3D.cpp
+  src/3d/graphics/ClipGroups3D.cpp
     src/3d/graphics/ClipOwners3D.cpp
     src/3d/graphics/ClipPlanes3D.cpp
     src/3d/graphics/ColorLook3D.cpp

@@ -538,7 +538,42 @@ TEST_F(Renderer3DTest, RefusesMoreClipPlanesThanADrawTakes) {
     material.setOptions(options);
     fixture.frames(1);
     ASSERT_NE(fixture.engine().getError(), nullptr);
-    EXPECT_EQ(std::string(fixture.engine().getError()->what()), "At most 8 clip planes cut a surface, and its camera gives 5 and its material 4. Take planes away from one of them.");
+    EXPECT_EQ(std::string(fixture.engine().getError()->what()), "At most 8 clip planes cut a surface, and its camera gives 5, its clip groups 0 and its material 4. Take planes away from one of them.");
+}
+
+// Copies of one mesh and material share a draw while the same planes cut them, so each clip group that crosses its instances draws them apart, also in the shadows that it cuts, while a group that keeps its instances whole and one that cuts them away cost nothing.
+TEST_F(Renderer3DTest, DrawsTheInstancesOfEachClipGroupApart) {
+    const Material3D material = Material3D::create();
+    const math::Plane3D crossing{.normal = {0.0F, 1.0F, 0.0F}};
+    const ClipGroup3D first = world->addClipGroup({.planes = {crossing}, .shadows = true});
+    const ClipGroup3D second = world->addClipGroup({.planes = {crossing}});
+    for (const ClipGroup3D group : {first, second, ClipGroup3D{}}) {
+        for (const float x : {-1.0F, 1.0F}) {
+            world->joinClipGroup(addAt({x, 0.0F, 0.0F}, material), group);
+        }
+    }
+
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Spot, .position = {0.0F, 0.0F, 5.0F}, .direction = {0.0F, 0.0F, -1.0F}, .range = 20.0F, .castsShadows = true}));
+    renderWorldEachFrame();
+    fixture.frames(1);
+    const Renderer3D::Stats apart = getRenderer().getStats();
+    EXPECT_EQ(apart.instances, 6U);
+    EXPECT_EQ(apart.shadowCasters, 6U);
+
+    world->setClipGroup(second, {.planes = {{.normal = {0.0F, 1.0F, 0.0F}, .distance = -50.0F}}});
+    fixture.frames(1);
+    const Renderer3D::Stats whole = getRenderer().getStats();
+    EXPECT_EQ(whole.instances, 6U);
+    EXPECT_EQ(whole.drawCalls + 1U, apart.drawCalls);
+
+    world->setClipGroup(first, {.planes = {{.normal = {0.0F, 1.0F, 0.0F}, .distance = 50.0F}}, .shadows = true});
+    fixture.frames(1);
+    EXPECT_EQ(getRenderer().getStats().instances, 4U);
+    EXPECT_EQ(getRenderer().getStats().shadowCasters, 4U);
+
+    world->removeClipGroup(first);
+    fixture.frames(1);
+    EXPECT_EQ(getRenderer().getStats().instances, 6U);
 }
 
 // The planes of a material leave its shadows whole unless it clips them too, and those of a camera never cut a shadow.
@@ -2041,7 +2076,7 @@ TEST_F(Renderer3DTest, LightsWithoutShadowsPastTheLastFreeTile) {
     EXPECT_EQ(getRenderer().getStats().shadowTiles, 127U);
 }
 
-// The atlas keeps the tile of a light while neither the light nor a caster in its tile changes what the tile shows: a caster that moves draws only the tile of the light that sees it, a change of the light that the tile does not show draws nothing, and a light that moves or takes another filter draws its own tile again.
+// The atlas keeps the tile of a light while neither the light nor a caster in its tile changes what the tile shows: a caster that moves draws only the tile of the light that sees it, a change of the light that the tile does not show draws nothing, nor does a clip group that cuts no shadow, and a light that moves or takes another filter draws its own tile again.
 TEST_F(Renderer3DTest, KeepsTheTilesOfStillLightsAndDrawsOnlyWhatChanged) {
     const Material3D solid = Material3D::create();
     const MeshInstance3D left = addAt({-5.0F, 0.0F, 0.0F}, solid);
@@ -2079,6 +2114,23 @@ TEST_F(Renderer3DTest, KeepsTheTilesOfStillLightsAndDrawsOnlyWhatChanged) {
     lighting3d::Light3D leftLight = world->getLight(leftSpot);
     leftLight.shadowFilter = lighting3d::Light3D::ShadowFilter::Pcss;
     world->setLight(leftSpot, leftLight);
+    fixture.frames(1);
+    EXPECT_EQ(getRenderer().getStats().shadowTiles, 1U);
+    EXPECT_EQ(getRenderer().getStats().shadowTilesCached, 1U);
+
+    ClipGroups3D::Options section{.planes = {{.normal = {1.0F, 0.0F, 0.0F}, .distance = -5.0F}}};
+    const ClipGroup3D group = world->addClipGroup(section);
+    world->joinClipGroup(left, group);
+    fixture.frames(1);
+    EXPECT_EQ(getRenderer().getStats().shadowTiles, 0U);
+
+    section.planes[0].distance = -5.1F;
+    world->setClipGroup(group, section);
+    fixture.frames(1);
+    EXPECT_EQ(getRenderer().getStats().shadowTiles, 0U);
+
+    section.shadows = true;
+    world->setClipGroup(group, section);
     fixture.frames(1);
     EXPECT_EQ(getRenderer().getStats().shadowTiles, 1U);
     EXPECT_EQ(getRenderer().getStats().shadowTilesCached, 1U);
@@ -3061,6 +3113,7 @@ TEST_F(Renderer3DTest, DrawsAFrameThatRepeatsWithoutAllocating) {
         instances.push_back(addAt({static_cast<float>(index % 10) * 0.3F - 1.5F, static_cast<float>(index / 10) * 0.3F - 0.75F, 0.0F}, material));
     }
 
+    world->joinClipGroup(instances.front(), world->addClipGroup({.planes = {{.normal = {0.0F, 0.0F, 1.0F}}}, .shadows = true}));
     static_cast<void>(world->addLight({.direction = {1.0F, -1.0F, -1.0F}, .castsShadows = true}));
     static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Spot, .position = {0.0F, 2.0F, 2.0F}, .direction = {0.0F, -1.0F, -1.0F}, .castsShadows = true, .lensFlare = true, .lightShafts = true}));
     static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Spot, .position = {-1.0F, 2.0F, 2.0F}, .direction = {0.0F, -1.0F, -1.0F}, .castsShadows = true, .shadowFilter = lighting3d::Light3D::ShadowFilter::Pcss}));

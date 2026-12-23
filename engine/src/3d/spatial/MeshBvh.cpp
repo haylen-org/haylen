@@ -90,13 +90,33 @@ std::optional<MeshBvh::Hit> MeshBvh::raycast(const math::Ray3D& ray) const {
 
             const bool closer = !nearest || hit->distance < nearest->distance || (hit->distance == nearest->distance && triangle < nearest->triangle);
             if (closer) {
-                const bool front = math::Vec3::dot(math::Vec3::cross(corners.b - corners.a, corners.c - corners.a), ray.direction) < 0.0F;
-                nearest = Hit{.triangle = triangle, .point = hit->point, .normal = hit->normal, .barycentric = corners.getBarycentric(hit->point), .distance = hit->distance, .front = front};
+                nearest = describe(triangle, corners, *hit, ray);
             }
         }
     });
     // clang-format on
     return nearest;
+}
+
+void MeshBvh::raycastAll(const math::Ray3D& ray, std::vector<Hit>& hits) const {
+    hits.clear();
+    const auto settled = [](float) { return false; };
+    // clang-format off
+    tree.visitRay(ray, settled, [&](std::uint32_t first, std::uint32_t count) {
+        for (std::uint32_t position = first; position < first + count; ++position) {
+            const math::Triangle3D corners = getCorners(order[position]);
+            if (const std::optional<math::RayHit3D> hit = math::Geometry3D::raycast(ray, corners)) {
+                hits.push_back(describe(order[position], corners, *hit, ray));
+            }
+        }
+    });
+    // clang-format on
+    std::ranges::sort(hits, {}, [](const Hit& hit) { return std::pair(hit.distance, hit.triangle); });
+}
+
+MeshBvh::Hit MeshBvh::describe(std::uint32_t triangle, const math::Triangle3D& corners, const math::RayHit3D& hit, const math::Ray3D& ray) noexcept {
+    const bool front = math::Vec3::dot(math::Vec3::cross(corners.b - corners.a, corners.c - corners.a), ray.direction) < 0.0F;
+    return {.triangle = triangle, .point = hit.point, .normal = hit.normal, .barycentric = corners.getBarycentric(hit.point), .distance = hit.distance, .front = front};
 }
 
 bool MeshBvh::intersects(const math::Ray3D& ray) const {

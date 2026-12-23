@@ -193,7 +193,7 @@ class TraceScene3D final {
     [[nodiscard]] bool followMaterials();
     void pickRoles(const RenderWorld3D& world);
 
-    // Whether paths could meet the instance, whatever its mesh and its materials hold: one that shows, holds its shape and draws a mesh.
+    // Whether paths could meet the instance, whatever its mesh and its materials hold: one that shows, holds its shape, draws a mesh and lies in no clip group that cuts it.
     [[nodiscard]] static bool isTraceable(const RenderWorld3D::Instances& instances, std::size_t place) noexcept;
     [[nodiscard]] static std::uint32_t findOuterGroup(const RenderWorld3D& world, std::uint32_t group) noexcept;
 

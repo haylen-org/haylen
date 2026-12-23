@@ -6,6 +6,7 @@
 #include <optional>
 
 #include "3d/graphics/Billboard3DBinding.hpp"
+#include "3d/graphics/ClipGroup3DBinding.hpp"
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/lua/3d/RenderParts3D.hpp"
@@ -87,6 +88,7 @@ void Captions3DBinding::install(lua_State* L) {
     Billboard3DBinding::addOption<Captions3D, &Options::depthTest>(builder, "depthTest");
     Billboard3DBinding::addOption<Captions3D, &Options::layers>(builder, "layers");
     Billboard3DBinding::addOption<Captions3D, &Options::visible>(builder, "visible");
+    ClipGroup3DBinding::addProperty(builder);
     Billboard3DBinding::addValid(builder);
     // clang-format off
     builder.property("count", &lua::Binding::native<&count>)

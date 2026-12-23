@@ -17,7 +17,7 @@
 
 namespace haylen::graphics3d {
 
-MeshComponent3D::MeshComponent3D(core::TypeRegistry& types, std::shared_ptr<const LodGroupComponent3D> groupType, std::shared_ptr<const nodes::ComponentType> animatorType) : ComponentType(types.add<Settings>()), lodGroups(std::move(groupType)), animators(std::move(animatorType)), attachments(std::make_shared<Attachments>()) {}
+MeshComponent3D::MeshComponent3D(core::TypeRegistry& types, std::shared_ptr<const LodGroupComponent3D> groupType, std::shared_ptr<const ClipGroupComponent3D> clipType, std::shared_ptr<const nodes::ComponentType> animatorType) : ComponentType(types.add<Settings>()), lodGroups(std::move(groupType)), clipGroups(std::move(clipType)), animators(std::move(animatorType)), attachments(std::make_shared<Attachments>()) {}
 
 void MeshComponent3D::Settings::describe(core::TypeBuilder<Settings>& type) {
     const core::TypeDescriptor::Flags saved{.serialize = true, .inspect = true};
@@ -55,10 +55,25 @@ std::shared_ptr<RenderWorld3D> MeshComponent3D::find(const nodes3d::NodeTree3D& 
     return attachments->find(tree);
 }
 
+// The clip groups come first, since the meshes join them.
 void MeshComponent3D::sync() {
+    for (ClipGroupComponent3D::Pool* groups : clipGroups->getPools()) {
+        groups->sync(attachments->find(groups->getTree()));
+    }
+
     for (Pool* pool : attachments->pools) {
         pool->sync();
     }
+}
+
+ClipGroup3D MeshComponent3D::findClipGroup(const nodes3d::Node3D& node) const {
+    ClipGroupComponent3D::Pool* groups = clipGroups->find(node.getTree());
+    if (groups == nullptr) {
+        return {};
+    }
+
+    groups->prepare(attachments->find(node.getTree()));
+    return groups->find(node);
 }
 
 std::optional<nodes3d::Node3D> MeshComponent3D::findNode(const RenderWorld3D& world, MeshInstance3D instance) const {
@@ -219,7 +234,7 @@ std::unique_ptr<nodes::ComponentPool> MeshComponent3D::createPool(nodes::NodeTre
 }
 
 // The pool follows the nodes that move from the moment it exists, which is for as long as its tree lives.
-MeshComponent3D::Pool::Pool(const MeshComponent3D& meshType, nodes3d::NodeTree3D& owner) : ComponentPool(meshType), animators(meshType.animators), lodGroups(meshType.lodGroups), attachments(meshType.attachments), tree(owner) {
+MeshComponent3D::Pool::Pool(const MeshComponent3D& meshType, nodes3d::NodeTree3D& owner) : ComponentPool(meshType), animators(meshType.animators), lodGroups(meshType.lodGroups), clipGroups(meshType.clipGroups), attachments(meshType.attachments), tree(owner) {
     attachments->pools.push_back(this);
     tree.setTrackingMoves(true);
 }
@@ -426,7 +441,11 @@ void MeshComponent3D::Pool::sync() {
     moved.clear();
     tree.takeMoved(moved);
     LodGroupComponent3D::Pool* groups = lodGroups->find(tree);
-    const bool regrouped = groups != nullptr && groups->sync(world, moved);
+    const bool relevelled = groups != nullptr && groups->sync(world, moved);
+    const ClipGroupComponent3D::Pool* clips = clipGroups->find(tree);
+    const std::uint64_t builds = clips != nullptr ? clips->getBuildCount() : 0;
+    const bool regrouped = relevelled || builds != clipBuilds;
+    clipBuilds = builds;
     if (!world) {
         return;
     }
@@ -583,15 +602,23 @@ void MeshComponent3D::Pool::build(Entry& entry) {
 }
 
 void MeshComponent3D::Pool::join(const Entry& entry) {
-    const LodGroupComponent3D::Pool* groups = lodGroups->find(tree);
-    if (groups == nullptr || !entry.instance || !entry.node.isValid()) {
+    if (!entry.instance || !entry.node.isValid()) {
         return;
     }
 
-    const LodGroup3D group = groups->find(entry.node);
-    const LodGroups3D::Membership membership{.group = group, .level = group.isValid() ? entry.settings.lodGroupLevel : 0};
-    if (attached->getMembership(*entry.instance) != membership) {
-        attached->joinLodGroup(*entry.instance, membership);
+    if (const LodGroupComponent3D::Pool* groups = lodGroups->find(tree)) {
+        const LodGroup3D group = groups->find(entry.node);
+        const LodGroups3D::Membership membership{.group = group, .level = group.isValid() ? entry.settings.lodGroupLevel : 0};
+        if (attached->getMembership(*entry.instance) != membership) {
+            attached->joinLodGroup(*entry.instance, membership);
+        }
+    }
+
+    if (const ClipGroupComponent3D::Pool* clips = clipGroups->find(tree)) {
+        const ClipGroup3D group = clips->find(entry.node);
+        if (attached->getJoinedClipGroup(*entry.instance) != group) {
+            attached->joinClipGroup(*entry.instance, group);
+        }
     }
 }
 

@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "3d/graphics/Billboard3DBinding.hpp"
+#include "3d/graphics/ClipGroup3DBinding.hpp"
 #include "haylen/3d/graphics/DrawOptions3D.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
@@ -71,6 +72,7 @@ template <typename Part> void Strokes3DBinding::addProperties(lua::ClassBuilder<
     builder.property("pointCount", &lua::Binding::native<&getPointCount<Part>>);
     Billboard3DBinding::addColor(builder);
     Billboard3DBinding::addTransform(builder);
+    ClipGroup3DBinding::addProperty(builder);
     Billboard3DBinding::addValid(builder);
 }
 

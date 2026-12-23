@@ -1,29 +1,56 @@
 #include "3d/graphics/ClipOwners3D.hpp"
 
-#include <cstddef>
 #include <format>
 #include <stdexcept>
 
 namespace haylen::graphics3d {
 
-bool ClipOwners3D::cuts(const Camera3D* sight, const Material3D& material) noexcept {
-    return (sight != nullptr && !sight->clipPlanes.empty()) || !material.getOptions().clipPlanes.empty();
+ClipOwners3D ClipOwners3D::ofSurface(const Camera3D* camera, const RenderWorld3D::Instances& instances, std::size_t place, const Material3D& surface) noexcept {
+    return {camera, *instances.clips, instances.clipGroups[place], surface};
 }
 
-ClipPlanes3D ClipOwners3D::gather(const Camera3D* sight, const Material3D& material) {
-    const Material3D::Options& options = material.getOptions();
-    const std::size_t seen = sight != nullptr ? sight->clipPlanes.size() : 0;
-    if (seen + options.clipPlanes.size() > ClipPlanes3D::kMaxPlanes) {
-        throw std::invalid_argument(std::format("At most {} clip planes cut a surface, and its camera gives {} and its material {}. Take planes away from one of them.", ClipPlanes3D::kMaxPlanes, seen, options.clipPlanes.size()));
+ClipOwners3D ClipOwners3D::ofShadow(const RenderWorld3D::Instances& instances, std::size_t place, const Material3D& surface) noexcept {
+    ClipOwners3D owners{nullptr, *instances.clips, instances.clipGroups[place], surface};
+    owners.shadow = true;
+    return owners;
+}
+
+bool ClipOwners3D::cuts() const noexcept {
+    return countSight() != 0 || countMaterial() != 0 || groups.countPlanes(group, shadow) != 0;
+}
+
+ClipPlanes3D ClipOwners3D::gather() const {
+    const std::size_t seen = countSight();
+    const std::size_t grouped = groups.countPlanes(group, shadow);
+    const std::size_t worn = countMaterial();
+    if (seen + grouped + worn > ClipPlanes3D::kMaxPlanes) {
+        throw std::invalid_argument(std::format("At most {} clip planes cut a surface, and its camera gives {}, its clip groups {} and its material {}. Take planes away from one of them.", ClipPlanes3D::kMaxPlanes, seen, grouped, worn));
     }
 
-    ClipPlanes3D clip;
+    ClipPlanes3D planes;
     if (seen != 0) {
-        clip.add(sight->clipPlanes, sight->clipMode);
+        planes.add(sight->clipPlanes, sight->clipMode);
     }
 
-    clip.add(options.clipPlanes, options.clipMode);
-    return clip;
+    groups.gather(group, shadow, planes);
+    if (worn != 0) {
+        planes.add(material.getOptions().clipPlanes, material.getOptions().clipMode);
+    }
+
+    return planes;
+}
+
+std::uint32_t ClipOwners3D::getNumber() const noexcept {
+    return groups.countPlanes(group, shadow) != 0 ? group.slot + 2 : 1;
+}
+
+std::size_t ClipOwners3D::countSight() const noexcept {
+    return sight != nullptr ? sight->clipPlanes.size() : 0;
+}
+
+std::size_t ClipOwners3D::countMaterial() const noexcept {
+    const Material3D::Options& options = material.getOptions();
+    return !shadow || options.clipShadows ? options.clipPlanes.size() : 0;
 }
 
 } // namespace haylen::graphics3d

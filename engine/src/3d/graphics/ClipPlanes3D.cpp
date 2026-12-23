@@ -60,4 +60,46 @@ ClipPlanes3D::Side ClipPlanes3D::classify(const math::Sphere3D& sphere) const no
     return kept ? Side::Kept : Side::Crossed;
 }
 
+// The distance at which the ray comes in front of a plane decides alone, so a point on a plane never falls behind it by rounding. Each round moves to such a distance and the last one finds every set satisfied, so the rounds never pass the count of the planes.
+float ClipPlanes3D::findKept(const math::Ray3D& ray, float from) const noexcept {
+    constexpr float kNever = std::numeric_limits<float>::infinity();
+    float kept = from;
+    for (std::size_t round = 0; round <= count; ++round) {
+        float next = kept;
+        float first = kNever;
+        for (std::size_t index = 0; index < count; ++index) {
+            first = std::min(first, findFront(planes[index], ray, kept));
+            if (((ends >> index) & 1U) != 0) {
+                next = std::max(next, first);
+                first = kNever;
+            }
+        }
+
+        if (next == kept || next == kNever) {
+            return next;
+        }
+
+        kept = next;
+    }
+
+    return kNever;
+}
+
+// The least distance from `from` on at which the ray runs in front of one plane.
+float ClipPlanes3D::findFront(const math::Plane3D& plane, const math::Ray3D& ray, float from) noexcept {
+    constexpr float kNever = std::numeric_limits<float>::infinity();
+    const float height = plane.getSignedDistance(ray.origin);
+    const float rate = math::Vec3::dot(plane.normal, ray.direction);
+    if (rate == 0.0F) {
+        return height >= 0.0F ? from : kNever;
+    }
+
+    const float crossing = -height / rate;
+    if (rate > 0.0F) {
+        return std::max(from, crossing);
+    }
+
+    return from <= crossing ? from : kNever;
+}
+
 } // namespace haylen::graphics3d

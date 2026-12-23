@@ -7,6 +7,7 @@
 #include "3d/graphics/FrustumCut3D.hpp"
 #include "3d/graphics/PointScale3D.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
+#include "haylen/3d/graphics/ClipPlanes3D.hpp"
 #include "haylen/math/Geometry3D.hpp"
 #include "haylen/math/Mat3.hpp"
 #include "haylen/math/RayHit3D.hpp"
@@ -52,7 +53,7 @@ std::optional<RenderWorld3D::Hit> BillboardInstance3D::raycast(const RenderWorld
     std::optional<math::RayHit3D> met = math::Geometry3D::raycast(ray, lower);
     const bool below = met.has_value();
     met = below ? met : math::Geometry3D::raycast(ray, upper);
-    if (!met) {
+    if (!met || !world.getClipPlanes(*instance.get(), 0, options.camera).keeps(met->point)) {
         return std::nullopt;
     }
 
@@ -68,11 +69,12 @@ std::optional<RenderWorld3D::Hit> BillboardInstance3D::raycast(const RenderWorld
     }
 
     const math::Mat4& model = world.getTransform(*instance.get());
+    const ClipPlanes3D clip = world.getClipPlanes(*instance.get(), 0, options.camera);
     std::optional<RenderWorld3D::Hit> nearest;
     for (std::size_t corner = 0; corner + 2 < data.indices.size(); corner += 3) {
         const math::Triangle3D triangle{model.apply(data.positions[data.indices[corner]]), model.apply(data.positions[data.indices[corner + 1]]), model.apply(data.positions[data.indices[corner + 2]])};
         const std::optional<math::RayHit3D> met = math::Geometry3D::raycast(ray, triangle);
-        if (!met || (nearest && met->distance >= nearest->distance)) {
+        if (!met || (nearest && met->distance >= nearest->distance) || !clip.keeps(met->point)) {
             continue;
         }
 

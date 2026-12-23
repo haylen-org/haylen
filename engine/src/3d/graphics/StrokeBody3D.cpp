@@ -7,6 +7,7 @@
 
 #include "3d/graphics/FrustumCut3D.hpp"
 #include "3d/graphics/StrokeKit3D.hpp"
+#include "haylen/3d/graphics/ClipPlanes3D.hpp"
 #include "haylen/math/Triangle3D.hpp"
 
 namespace haylen::graphics3d {
@@ -128,6 +129,7 @@ std::optional<RenderWorld3D::Hit> StrokeBody3D::raycast(const RenderWorld3D& wor
     // Without a camera, a width in points of the screen has no size, so only the threshold in meters reaches the middle of the piece.
     const math::Mat4& model = world.getTransform(*instance.get());
     const float scale = (model.getColumn(0).getXyz().getLength() + model.getColumn(1).getXyz().getLength() + model.getColumn(2).getXyz().getLength()) / 3.0F;
+    const ClipPlanes3D clip = world.getClipPlanes(*instance.get(), 0, options.camera);
     const Measure measure{.points = PointScale3D(options), .scale = scale, .screenSize = draw.screenSize, .threshold = options.threshold, .screenThreshold = options.screenThreshold};
     std::optional<RenderWorld3D::Hit> nearest;
     bool direct = false;
@@ -141,6 +143,11 @@ std::optional<RenderWorld3D::Hit> StrokeBody3D::raycast(const RenderWorld3D& wor
             continue;
         }
 
+        const math::Vec3 point = piece.from + (piece.to - piece.from) * pass->share;
+        if (!clip.keeps(point)) {
+            continue;
+        }
+
         const bool under = pass->miss <= pass->drawn;
         const float rank = under ? pass->distance : pass->miss / pass->allowed;
         if (direct != under ? direct : rank >= closest) {
@@ -149,7 +156,7 @@ std::optional<RenderWorld3D::Hit> StrokeBody3D::raycast(const RenderWorld3D& wor
 
         direct = under;
         closest = rank;
-        nearest = RenderWorld3D::Hit{.instance = *instance.get(), .triangle = piece.place, .point = piece.from + (piece.to - piece.from) * pass->share, .normal = -ray.direction, .smoothNormal = -ray.direction, .uv = {pass->share, 0.0F}, .distance = pass->distance};
+        nearest = RenderWorld3D::Hit{.instance = *instance.get(), .triangle = piece.place, .point = point, .normal = -ray.direction, .smoothNormal = -ray.direction, .uv = {pass->share, 0.0F}, .distance = pass->distance};
     }
 
     return nearest;

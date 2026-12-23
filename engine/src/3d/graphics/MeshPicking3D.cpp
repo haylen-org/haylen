@@ -82,24 +82,55 @@ std::optional<Mesh3D::Hit> MeshPicking3D::raycast(const math::Ray3D& ray, const 
 
     bend(pose);
     std::optional<spatial3d::MeshBvh::Hit> nearest;
-    math::Triangle3D nearestCorners{};
     for (std::size_t triangle = 0; triangle < triangleCorners.size(); ++triangle) {
-        const std::array<std::uint32_t, 3> vertices = getVertices(triangle);
-        const math::Triangle3D bent{posed.positions[vertices[0]], posed.positions[vertices[1]], posed.positions[vertices[2]]};
-        const std::optional<math::RayHit3D> hit = math::Geometry3D::raycast(ray, bent);
+        const std::optional<spatial3d::MeshBvh::Hit> hit = meetBent(ray, triangle);
         if (hit && (!nearest || hit->distance < nearest->distance)) {
-            nearest = spatial3d::MeshBvh::Hit{.triangle = static_cast<std::uint32_t>(triangle), .point = hit->point, .normal = hit->normal, .distance = hit->distance};
-            nearestCorners = bent;
+            nearest = hit;
         }
     }
 
-    if (!nearest) {
+    return nearest ? std::optional(describe(*nearest, posed.normals)) : std::nullopt;
+}
+
+void MeshPicking3D::raycastAll(const math::Ray3D& ray, std::vector<Mesh3D::Hit>& hits) {
+    if (!tree) {
+        buildTree();
+    }
+
+    tree->raycastAll(ray, met);
+    hits.clear();
+    for (const spatial3d::MeshBvh::Hit& hit : met) {
+        hits.push_back(describe(hit, normals));
+    }
+}
+
+void MeshPicking3D::raycastAll(const math::Ray3D& ray, const Mesh3D::Pose& pose, std::vector<Mesh3D::Hit>& hits) {
+    if (!skin && !morphs) {
+        raycastAll(ray, hits);
+        return;
+    }
+
+    bend(pose);
+    hits.clear();
+    for (std::size_t triangle = 0; triangle < triangleCorners.size(); ++triangle) {
+        if (const std::optional<spatial3d::MeshBvh::Hit> hit = meetBent(ray, triangle)) {
+            hits.push_back(describe(*hit, posed.normals));
+        }
+    }
+
+    std::ranges::stable_sort(hits, {}, &Mesh3D::Hit::distance);
+}
+
+std::optional<spatial3d::MeshBvh::Hit> MeshPicking3D::meetBent(const math::Ray3D& ray, std::size_t triangle) const {
+    const std::array<std::uint32_t, 3> vertices = getVertices(triangle);
+    const math::Triangle3D bent{posed.positions[vertices[0]], posed.positions[vertices[1]], posed.positions[vertices[2]]};
+    const std::optional<math::RayHit3D> hit = math::Geometry3D::raycast(ray, bent);
+    if (!hit) {
         return std::nullopt;
     }
 
-    nearest->barycentric = nearestCorners.getBarycentric(nearest->point);
-    nearest->front = math::Vec3::dot(math::Vec3::cross(nearestCorners.b - nearestCorners.a, nearestCorners.c - nearestCorners.a), ray.direction) < 0.0F;
-    return describe(*nearest, posed.normals);
+    const bool front = math::Vec3::dot(math::Vec3::cross(bent.b - bent.a, bent.c - bent.a), ray.direction) < 0.0F;
+    return spatial3d::MeshBvh::Hit{.triangle = static_cast<std::uint32_t>(triangle), .point = hit->point, .normal = hit->normal, .barycentric = bent.getBarycentric(hit->point), .distance = hit->distance, .front = front};
 }
 
 bool MeshPicking3D::isReached(const FrustumCut3D& frustum, const Mesh3D::Pose& pose, bool whole) {

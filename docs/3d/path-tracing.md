@@ -118,6 +118,7 @@ Some surfaces have no form that paths can meet. The view draws them as usual, ov
 
 - Materials with a [surface shader](surfaces.md), a [raw shader](raw-shaders.md) or a [material graph](material-graphs.md).
 - The models `shadowOnly`, `normal`, `depth`, `distance` and `matcap`, and materials with an environment mapping, a blend besides `normal`, a stencil, [clip planes](materials.md#cutting-surfaces-with-planes), an overlay or lines alone.
+- Instances that a [clip group](materials.md#clip-groups) with planes cuts.
 - Skinned meshes and meshes with morph targets, which move on the GPU.
 - Sprites, texts, lines, points, particles, splats and decals.
 

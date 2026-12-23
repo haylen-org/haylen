@@ -617,7 +617,7 @@ local pane = graphics3d.newMaterial({
 
 ## Cutting surfaces with planes
 
-Clip planes cut a surface open, so a person sees inside it: the section of an engine, a building without its upper floors or a slice of a scanned bone. A material takes a list of [`Plane3D`](../lua-api/math.md#plane3d) values in `clipPlanes`, and a [camera](cameras.md#clip-planes) takes one that cuts everything it sees. A plane keeps the points on its front side, where `normal:dot(p) >= distance`, and cuts what lies behind it.
+Clip planes cut a surface open, so a person sees inside it: the section of an engine, a building without its upper floors or a slice of a scanned bone. A material takes a list of [`Plane3D`](../lua-api/math.md#plane3d) values in `clipPlanes`, a [clip group](#clip-groups) takes one that cuts the objects that join it, and a [camera](cameras.md#clip-planes) takes one that cuts everything it sees. A plane keeps the points on its front side, where `normal:dot(p) >= distance`, and cuts what lies behind it.
 
 ```lua
 local m = require('haylen.math')
@@ -644,7 +644,7 @@ The `clipMode` says how several planes of one list work together:
 | `'union'` | A point that lies behind any of the planes, so only what lies in front of all of them stays. | A slice between two planes, or a box of six. |
 | `'intersection'` | Only a point that lies behind all of the planes. | A corner or a quarter taken out of a model. |
 
-The planes of the camera and those of the material each cut by their own mode, and a point stays only where both keep it. Together they are at most 8 for a surface. A longer list raises an error when it is set, and a sum above 8 raises one at the first draw, whose sentence gives the count of each.
+The planes of the camera, of each clip group and of the material each cut by their own mode, and a point stays only where all of them keep it. Together they are at most 8 for a surface. A longer list raises an error when it is set, and a sum above 8 raises one at the first draw, whose sentence gives the count of each.
 
 - The planes stand in the world, not in the space of the mesh, so a surface moves through them. A material that many instances share cuts all of them at the same planes. To cut a model that moves in its own space, set planes that moved with it: `m.plane3dFromPoint(normal, point)` makes one from a direction and a point of the world.
 - The world of a material may move its [origin](world-cells.md#what-the-app-moves-itself). A material belongs to no world, so the app moves its planes in a listener of `originShifted`, each one through `event.offset:rebase(plane)`.
@@ -652,7 +652,43 @@ The planes of the camera and those of the material each cut by their own mode, a
 - The shadow of a surface stays whole, as the shadow of the object that the person opened, until `clipShadows` cuts it by the planes of the material too, as the [lighting guide](lighting.md#shadow-casting) explains.
 - An instance that the planes cut away draws nothing, and one that they keep whole draws as if it had no planes. Only the instances that a plane crosses pay for the cut, as [what a view skips](performance.md#what-a-view-skips) explains.
 - The [contour](#contours), the [wireframe](#wireframes) and the outline of a surface are cut with it. The material of a [pass](rendering.md#passes) that draws an instance once more takes planes of its own.
+- A ray of `world:raycast`, of a tree of nodes or of a pointer passes the places that a clip group or a material cuts away, and those that the camera cuts away once the ray names it, as [picking](render-worlds.md#picking) explains.
 - The clouds of splats take no planes.
 - A cut draws through the programs of masked surfaces. An app that lists its [features of 3D](rendering.md#features-of-3d) lists `alphaMask`, and a surface shader that declares its own [variants](surfaces.md#variants) declares `mask`, except in a source with `coverage`, whose programs cut by themselves.
 
-In C++, `Material3D::Options` holds `clipPlanes`, `clipMode` and `clipShadows`, and `ClipPlanes3D` holds the modes and the limit.
+### Clip groups
+
+A clip group cuts many objects together, whatever materials they wear, such as an engine that opens on a stand that stays whole. The function `world:addClipGroup` adds one to a [render world](render-worlds.md), and every instance, sprite, text, line, point, panel, caption, emitter, particle system and trail that names it in `clipGroup` is cut by its planes. Moving the planes of the group moves the cut of all of them at once, and no material changes.
+
+```lua
+local m = require('haylen.math')
+
+-- The engine opens where x is above 0, and its stand stays whole.
+local section = world:addClipGroup({planes = {m.plane3d(m.vec3(-1, 0, 0), 0)}})
+world:add({mesh = block, materials = {steel}, clipGroup = section})
+world:add({mesh = piston, materials = {steel}, clipGroup = section})
+world:add({mesh = stand, materials = {wood}})
+
+function Workbench:setSection(x)
+    section.planes = {m.plane3d(m.vec3(-1, 0, 0), -x)}
+end
+```
+
+- The `mode` of a group cuts as the `clipMode` of a material does, and `shadows` cuts the shadows of its members too, as `clipShadows` does.
+- A group whose `parent` is another group is cut by the planes of both, such as a drawer that opens inside a cabinet that is cut open itself. The planes of all the groups around an object count toward the 8.
+- The planes stand in the world and move with its [origin](world-cells.md#what-the-app-moves-itself), so the app moves nothing.
+- An instance that draws a cloud of [splats](rendering.md#gaussian-splats) stays whole in a group, as it does under the planes of a camera. Water, lights, decals and occluders join no group.
+
+On nodes, the `clipGroup3d` component cuts everything that shows at its node and below it. Its planes stand in the space of the node, so the cut moves, turns and scales with the model. A plane is a `Vec4` with its normal in `x`, `y` and `z` and its distance from the node along the normal in `w`:
+
+```lua
+local model = tree:add({name = 'engine', position = m.vec3(0, 1, -4)})
+local section = model:addComponent('clipGroup3d', {planes = {m.vec4(-1, 0, 0, 0)}, shadows = true})
+
+-- The cut slides along the model, wherever the model stands.
+section:set('planes', {m.vec4(-1, 0, 0, -0.2)})
+```
+
+A component below the node of another one is cut by the planes of both. The function `world:findClipGroup(node)` returns the group that cuts a node, which an object that the app adds to the world by itself can join too.
+
+In C++, `Material3D::Options` holds `clipPlanes`, `clipMode` and `clipShadows`, `RenderWorld3D::addClipGroup` takes the `ClipGroups3D::Options` of a group and returns its `ClipGroup3D` handle, `Graphics3DPlugin::findClipGroup` returns the group of a node, and `ClipPlanes3D` holds the modes and the limit.

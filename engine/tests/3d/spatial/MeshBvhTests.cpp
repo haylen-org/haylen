@@ -173,6 +173,27 @@ TEST_F(MeshBvh3DTest, LetsNoRaySlipThroughTheSharedEdgesOfAGrid) {
     EXPECT_FALSE(mesh.intersects({{3.3F, 2.0F, -4.4F}, math::Vec3::up()}));
 }
 
+// Three floors, the highest first in the mesh, so the order of the hits is not the one of the triangles.
+TEST_F(MeshBvh3DTest, ListsEveryHitFromTheStartOfTheRay) {
+    std::vector<float> positions;
+    for (const float height : {4.0F, 1.0F, 3.0F}) {
+        positions.insert(positions.end(), {0.0F, height, 0.0F, 4.0F, height, 0.0F, 4.0F, height, -4.0F});
+    }
+
+    const MeshBvh floors(std::move(positions));
+    std::vector<MeshBvh::Hit> hits;
+    floors.raycastAll({{3.0F, 0.0F, -1.0F}, math::Vec3::up(), 3.5F}, hits);
+    ASSERT_EQ(hits.size(), 2U);
+    EXPECT_EQ(hits[0].triangle, 1U);
+    EXPECT_EQ(hits[0].distance, 1.0F);
+    EXPECT_FALSE(hits[0].front);
+    EXPECT_EQ(hits[1].triangle, 2U);
+    EXPECT_EQ(hits[1].point, (math::Vec3{3.0F, 3.0F, -1.0F}));
+
+    floors.raycastAll({{-3.0F, 0.0F, -1.0F}, math::Vec3::up()}, hits);
+    EXPECT_TRUE(hits.empty());
+}
+
 TEST_F(MeshBvh3DTest, RefusesMeshesThatDoNotMakeWholeTriangles) {
     EXPECT_EQ(errorOf([] { MeshBvh({0.0F, 1.0F}); }), "The positions of a mesh need three numbers for each vertex.");
     EXPECT_EQ(errorOf([] { MeshBvh({0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F}); }), "A mesh without indices needs three vertices for each triangle.");

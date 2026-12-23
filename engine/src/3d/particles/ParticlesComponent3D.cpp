@@ -238,6 +238,7 @@ void ParticlesComponent3D::Pool::run(nodes::Phase, const Batch& batch) {
             continue;
         }
 
+        part->setClipGroup(services.graphics.findClipGroup(entry.node));
         if (attached && !part->isInWorld()) {
             attached->addPart(part);
         }

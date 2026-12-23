@@ -83,7 +83,7 @@ std::optional<SvgExporter3D::Item> SvgExporter3D::readItem(const MeshComponent3D
 
     Item item{.mesh = {.kept = mesh.getKeptData(), .drawRange = mesh.getDrawRange()}, .weights = instances.morphWeights[place], .palette = readPalette(instances.palettes[place])};
     for (const Material3D& material : materials) {
-        item.paints.push_back(readPaint(material, camera, instances.tints[place]));
+        item.paints.push_back(readPaint(ClipOwners3D::ofSurface(&camera, instances, place, material), material, camera, instances.tints[place]));
     }
 
     const RenderWorld3D::Batch& batch = instances.batches[place];
@@ -103,11 +103,11 @@ std::optional<SvgExporter3D::Item> SvgExporter3D::readItem(const MeshComponent3D
     return item;
 }
 
-SvgExporter3D::Paint SvgExporter3D::readPaint(const Material3D& material, const Camera3D& camera, const math::Color& tint) {
+SvgExporter3D::Paint SvgExporter3D::readPaint(const ClipOwners3D& owners, const Material3D& material, const Camera3D& camera, const math::Color& tint) {
     const Material3D::Options& options = material.getOptions();
     const bool blended = options.alphaMode == Material3D::AlphaMode::Blend || options.alphaMode == Material3D::AlphaMode::Hashed;
     Paint paint{.base = options.baseColor.getLinear() * tint.getLinear(), .emissive = options.emissiveColor.getLinear() * options.emissiveStrength, .drawn = options.model != Material3D::Model::ShadowOnly && material.drawsSurface(), .blended = blended, .doubleSided = options.doubleSided, .shaded = options.model != Material3D::Model::Unlit};
-    const ClipPlanes3D clip = ClipOwners3D::gather(&camera, material);
+    const ClipPlanes3D clip = owners.gather();
     paint.clipSetEnds = clip.getSetEnds();
     for (const math::Plane3D& plane : clip.getPlanes()) {
         paint.clipPlanes.push_back(placePlane(plane, camera));

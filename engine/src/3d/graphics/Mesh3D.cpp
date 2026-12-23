@@ -602,6 +602,16 @@ std::optional<Mesh3D::Hit> Mesh3D::raycast(const math::Ray3D& ray, const Pose& p
     return state->picking->raycast(ray, pose);
 }
 
+void Mesh3D::raycastAll(const math::Ray3D& ray, std::vector<Hit>& hits) const {
+    checkPickable();
+    state->picking->raycastAll(ray, hits);
+}
+
+void Mesh3D::raycastAll(const math::Ray3D& ray, const Pose& pose, std::vector<Hit>& hits) const {
+    checkPose(pose);
+    state->picking->raycastAll(ray, pose, hits);
+}
+
 bool Mesh3D::isReached(const math::Frustum3D& frustum, const math::Mat4& transform, const Pose& pose, bool whole) const {
     checkPose(pose);
     return state->picking->isReached(FrustumCut3D(frustum, transform), pose, whole);

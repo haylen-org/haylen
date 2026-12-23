@@ -10,6 +10,7 @@
 #include <unordered_map>
 #include <vector>
 
+#include "3d/graphics/ClipGroupComponent3D.hpp"
 #include "3d/graphics/LodGroupComponent3D.hpp"
 #include "haylen/3d/animation/Animator3D.hpp"
 #include "haylen/3d/animation/Pose3D.hpp"
@@ -162,7 +163,7 @@ class MeshComponent3D final : public nodes::ComponentType, public Renderer3D::Pi
         void morph(const Entry& entry);
         void batch(const Entry& entry);
 
-        // Makes the instance a member of the nearest group of levels of detail at its node or above it.
+        // Makes the instance a member of the nearest group of levels of detail and of the nearest clip group at its node or above it.
         void join(const Entry& entry);
         void followMorphs(std::size_t index);
         static void checkMorphWeights(const Mesh3D& mesh, std::span<const float> weights);
@@ -172,6 +173,7 @@ class MeshComponent3D final : public nodes::ComponentType, public Renderer3D::Pi
 
         std::shared_ptr<const nodes::ComponentType> animators;
         std::shared_ptr<const LodGroupComponent3D> lodGroups;
+        std::shared_ptr<const ClipGroupComponent3D> clipGroups;
         std::shared_ptr<Attachments> attachments;
         nodes3d::NodeTree3D& tree;
         std::vector<Entry> entries;
@@ -187,16 +189,22 @@ class MeshComponent3D final : public nodes::ComponentType, public Renderer3D::Pi
         std::vector<std::size_t> skinned;
         std::vector<std::size_t> morphed;
         std::vector<std::uint32_t> moved;
+
+        // How often the clip groups of the tree were made as the meshes last joined them.
+        std::uint64_t clipBuilds = 0;
     };
 
-    // Registers the values of a mesh in the types of the engine. The meshes join the groups of the type of groups, and the skinned ones follow the animators of the type of animators, which is null when the app leaves out the plugin of 3D animation.
-    MeshComponent3D(core::TypeRegistry& types, std::shared_ptr<const LodGroupComponent3D> groupType, std::shared_ptr<const nodes::ComponentType> animatorType);
+    // Registers the values of a mesh in the types of the engine. The meshes join the groups of the types of groups, and the skinned ones follow the animators of the type of animators, which is null when the app leaves out the plugin of 3D animation.
+    MeshComponent3D(core::TypeRegistry& types, std::shared_ptr<const LodGroupComponent3D> groupType, std::shared_ptr<const ClipGroupComponent3D> clipType, std::shared_ptr<const nodes::ComponentType> animatorType);
 
     // Attaches a tree to a render world, in place of the world it had, so the meshes of the tree show in that world. The attachment ends with the tree or with the world.
     void attach(const std::shared_ptr<nodes3d::NodeTree3D>& tree, const std::shared_ptr<RenderWorld3D>& world);
     [[nodiscard]] std::shared_ptr<RenderWorld3D> find(const nodes3d::NodeTree3D& tree) const;
 
-    // Places the instances of every tree, which the 3D graphics plugin runs before each frame draws.
+    // The clip group of the nearest `clipGroup3d` component at the node or above it, in the render world of its tree, or no valid group.
+    [[nodiscard]] ClipGroup3D findClipGroup(const nodes3d::Node3D& node) const;
+
+    // Places the instances and the clip groups of every tree, which the 3D graphics plugin runs before each frame draws.
     void sync();
 
     // Notes the node whose component shows a part, such as a sprite, and forgets it as the component lets go of the part.
@@ -262,6 +270,7 @@ class MeshComponent3D final : public nodes::ComponentType, public Renderer3D::Pi
     [[nodiscard]] std::vector<nodes::ComponentStore::Place> collect(const nodes3d::Node3D& root) const;
 
     std::shared_ptr<const LodGroupComponent3D> lodGroups;
+    std::shared_ptr<const ClipGroupComponent3D> clipGroups;
     std::shared_ptr<const nodes::ComponentType> animators;
     std::shared_ptr<Attachments> attachments;
 };

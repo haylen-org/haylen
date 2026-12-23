@@ -133,6 +133,7 @@ template <typename Settings, typename Source, typename Drawn> class BillboardPoo
             entry.placed = transform;
         }
 
+        entry.drawn->setClipGroup(meshes->findClipGroup(entry.node));
         if (!entry.drawn->isInWorld()) {
             attached->addPart(entry.drawn);
             meshes->keepPart(*entry.drawn, entry.node);

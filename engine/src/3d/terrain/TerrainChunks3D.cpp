@@ -2,11 +2,13 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstddef>
 #include <limits>
 #include <stdexcept>
 #include <utility>
 
+#include "haylen/3d/graphics/ClipPlanes3D.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Frames.hpp"
 #include "haylen/core/JobSystem.hpp"
@@ -283,36 +285,54 @@ bool TerrainChunks3D::owns(graphics3d::MeshInstance3D instance) const noexcept {
     return std::ranges::find(shown, instance, &Piece::instance) != shown.end();
 }
 
-std::optional<graphics3d::RenderWorld3D::Hit> TerrainChunks3D::raycast(const graphics3d::RenderWorld3D&, const math::Ray3D& ray, const graphics3d::RenderWorld3D::RaycastOptions& options) const {
+std::optional<graphics3d::RenderWorld3D::Hit> TerrainChunks3D::raycast(const graphics3d::RenderWorld3D& world, const math::Ray3D& ray, const graphics3d::RenderWorld3D::RaycastOptions& options) const {
     if ((look.layers & options.layers) == 0 || (!look.visible && !options.hidden)) {
         return std::nullopt;
     }
 
-    const std::optional<math::RayHit3D> hit = source.raycast(ray);
-    if (!hit) {
-        return std::nullopt;
+    // The ray goes on past a place that the clip planes cut away, from where they keep its points again.
+    math::Ray3D rest = ray;
+    float passed = 0.0F;
+    while (const std::optional<math::RayHit3D> hit = source.raycast(rest)) {
+        const Piece* piece = findPiece(hit->point);
+        if (piece == nullptr || !piece->instance.isValid()) {
+            return std::nullopt;
+        }
+
+        const float distance = passed + hit->distance;
+        const float kept = world.getClipPlanes(piece->instance, 0, options.camera).findKept(ray, distance);
+        if (kept == distance) {
+            const bool front = math::Vec3::dot(hit->normal, ray.direction) <= 0.0F;
+            return graphics3d::RenderWorld3D::Hit{.instance = piece->instance, .point = hit->point, .normal = front ? hit->normal : -hit->normal, .smoothNormal = hit->normal, .front = front, .distance = distance};
+        }
+
+        if (kept > ray.length || !std::isfinite(kept)) {
+            return std::nullopt;
+        }
+
+        passed = kept;
+        rest = {ray.at(kept), ray.direction, ray.length - kept};
     }
 
-    // The point lies on the edge of a chunk or inside one, so the chunk nearest to it on x and z holds it.
+    return std::nullopt;
+}
+
+// A point on the ground lies on the edge of a chunk or inside one, so the chunk nearest to it on x and z holds it.
+const TerrainChunks3D::Piece* TerrainChunks3D::findPiece(math::Vec3 point) const {
     const Piece* nearest = nullptr;
     float least = std::numeric_limits<float>::max();
     for (const Piece& piece : shown) {
         const math::Vec3 corner = TerrainLod3D::getOrigin(*piece.terrain, piece.chunk);
         const float side = static_cast<float>(piece.terrain->getOptions().chunkCells << piece.chunk.level) * piece.terrain->getSpacing();
-        const math::Vec3 inside{std::clamp(hit->point.x, corner.x, corner.x + side), hit->point.y, std::clamp(hit->point.z, corner.z, corner.z + side)};
-        const float distance = math::Vec3::distance(inside, hit->point);
+        const math::Vec3 inside{std::clamp(point.x, corner.x, corner.x + side), point.y, std::clamp(point.z, corner.z, corner.z + side)};
+        const float distance = math::Vec3::distance(inside, point);
         if (distance < least) {
             least = distance;
             nearest = &piece;
         }
     }
 
-    if (nearest == nullptr || !nearest->instance.isValid()) {
-        return std::nullopt;
-    }
-
-    const bool front = math::Vec3::dot(hit->normal, ray.direction) <= 0.0F;
-    return graphics3d::RenderWorld3D::Hit{.instance = nearest->instance, .point = hit->point, .normal = front ? hit->normal : -hit->normal, .smoothNormal = hit->normal, .front = front, .distance = hit->distance};
+    return nearest;
 }
 
 void TerrainChunks3D::leave(graphics3d::RenderWorld3D& world) noexcept {

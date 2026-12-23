@@ -3,7 +3,7 @@
     "name": "yard",
     "position": [0, 1, -2],
     "children": [
-        {"name": "crane", "rotation": [0, 0.7071, 0, 0.7071], "scale": [1, 2, 1], "visible": false, "components": {"lodGroup3d": {"screenSizes": [0.5, 0.1], "lodBias": 2, "minLodLevel": 1}}},
+        {"name": "crane", "rotation": [0, 0.7071, 0, 0.7071], "scale": [1, 2, 1], "visible": false, "components": {"lodGroup3d": {"screenSizes": [0.5, 0.1], "lodBias": 2, "minLodLevel": 1}, "clipGroup3d": {"planes": [[0, -1, 0, -2], [1, 0, 0, 0]], "mode": "intersection", "shadows": true}}},
         {"name": "hook", "position": [0, 4, 0], "tags": ["metal"], "components": {"body3d": {"type": "dynamic", "shape": "capsule", "size": [0.5, 2, 0.5], "mass": 40, "friction": 0.8}}},
         {"name": "view", "position": [0, 2, 9], "components": {"listener3d": {"doppler": false}, "camera3d": {"projection": "perspective", "fieldOfView": 0.9, "fovAxis": "vertical", "nearPlane": 0.1, "farPlane": 500}}}
     ]

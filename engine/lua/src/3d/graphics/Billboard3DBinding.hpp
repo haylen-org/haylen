@@ -8,6 +8,7 @@
 #include <type_traits>
 #include <utility>
 
+#include "3d/graphics/ClipGroup3DBinding.hpp"
 #include "3d/graphics/RenderWorld3DBinding.hpp"
 #include "haylen/3d/graphics/Billboard3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
@@ -152,6 +153,7 @@ template <typename Part> void Billboard3DBinding::addProperties(lua::ClassBuilde
     addColor(builder);
     builder.property("worldSize", &lua::Binding::native<&getWorldSize<Part>>);
     addTransform(builder);
+    ClipGroup3DBinding::addProperty(builder);
     addValid(builder);
 }
 

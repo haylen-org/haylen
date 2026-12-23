@@ -8,6 +8,7 @@
 
 #include "haylen/3d/graphics/ClipPlanes3D.hpp"
 #include "haylen/math/Plane3D.hpp"
+#include "haylen/math/Ray3D.hpp"
 #include "haylen/math/Sphere3D.hpp"
 #include "haylen/math/Vec3.hpp"
 
@@ -60,6 +61,29 @@ TEST_F(ClipPlanes3DTest, KeepsOnlyWhatEveryOwnerKeeps) {
     EXPECT_EQ(clip.classify({.center = {2.0F, -2.0F, -2.0F}, .radius = 1.0F}), Side::Cut);
     EXPECT_EQ(clip.classify({.center = {-2.0F, -2.0F, 2.0F}, .radius = 1.0F}), Side::Cut);
     EXPECT_EQ(clip.classify({.center = {2.0F, -2.0F, 0.0F}, .radius = 1.0F}), Side::Crossed);
+}
+
+// A ray goes on from the first place that every owner keeps, which is where it stands when the planes keep it there.
+TEST_F(ClipPlanes3DTest, FindsWhereARayComesBackIntoWhatStays) {
+    constexpr float kNever = std::numeric_limits<float>::infinity();
+    struct Case {
+        math::Ray3D ray;
+        float from;
+        float joined;
+        float common;
+    };
+
+    const std::array<Case, 5> cases{{
+        {{{-2.0F, 1.0F, 0.0F}, {1.0F, 0.0F, 0.0F}}, 0.0F, 2.0F, 0.0F},
+        {{{-2.0F, -1.0F, 0.0F}, {1.0F, 0.0F, 0.0F}}, 0.0F, kNever, 2.0F},
+        {{{2.0F, 1.0F, 0.0F}, {-1.0F, 0.0F, 0.0F}}, 1.0F, 1.0F, 1.0F},
+        {{{2.0F, 1.0F, 0.0F}, {-1.0F, 0.0F, 0.0F}}, 3.0F, kNever, 3.0F},
+        {{{2.0F, -1.0F, 0.0F}, {-1.0F, 0.0F, 0.0F}}, 3.0F, kNever, kNever},
+    }};
+    for (const Case& cast : cases) {
+        EXPECT_FLOAT_EQ(make(Mode::Union).findKept(cast.ray, cast.from), cast.joined) << cast.ray.origin.x << ", " << cast.ray.origin.y << " from " << cast.from;
+        EXPECT_FLOAT_EQ(make(Mode::Intersection).findKept(cast.ray, cast.from), cast.common) << cast.ray.origin.x << ", " << cast.ray.origin.y << " from " << cast.from;
+    }
 }
 
 TEST_F(ClipPlanes3DTest, RefusesPlanesThatCannotCut) {

@@ -140,6 +140,7 @@ TEST_F(Spatial3DTest, CastsAgainstTheTrianglesOfAMesh) {
     EXPECT_EQ(lua("local hit = floor:raycast(m.ray3d({3, 5, -1}, -m.up())) return hit.triangle .. ' ' .. hit.distance .. ' ' .. tostring(hit.normal) .. ' ' .. tostring(hit.front)"), "1 5.0 Vec3(0.0, 1.0, 0.0) true");
     EXPECT_EQ(lua("local hit = floor:raycast(m.ray3d({1, 5, -8}, -m.up())) return hit.triangle .. ' ' .. tostring(hit.barycentric:approximately({0.2, 0.1, 0.7}))"), "2 true");
     EXPECT_EQ(lua("return tostring(floor:raycast(m.ray3d({3, 5, -1}, m.up()))) .. ' ' .. tostring(floor:intersects(m.ray3d({3, 5, -1}, -m.up())))"), "nil true");
+    EXPECT_EQ(lua("local hits = floor:raycastAll(m.ray3d({3, 5, -1}, -m.up())) return #hits .. ' ' .. hits[1].triangle .. ' ' .. hits[1].distance .. ' ' .. #floor:raycastAll(m.ray3d({3, 5, -1}, m.up()))"), "1 1 5.0 0");
     EXPECT_EQ(lua("local closest = floor:closestPoint({3, 4, -1}) return closest.distance .. ' ' .. tostring(closest.point:approximately({3, 0, -1})) .. ' ' .. tostring(floor:closestPoint({3, 4, -1}, 1))"), "4.0 true nil");
     EXPECT_EQ(lua("local list = floor:queryBox(m.box3d({8, -1, -1}, {9, 1, 0})) return #list .. ' ' .. list[1] .. ' ' .. #floor:querySphere(m.sphere3d({5, 0, -5}, 0.1))"), "1 1 2");
     EXPECT_EQ(lua("return floor.triangleCount .. ' ' .. floor.vertexCount .. ' ' .. tostring(floor.bounds.min) .. ' ' .. tostring(floor:triangle(2).c) .. ' ' .. wall.triangleCount"), "2 4 Vec3(0.0, 0.0, -10.0) Vec3(0.0, 0.0, -10.0) 1");

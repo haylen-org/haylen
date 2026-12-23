@@ -66,6 +66,7 @@ class GuiPanelComponent3D;
 class GuiPanels3D;
 class LightComponent3D;
 class LineComponent3D;
+class ClipGroupComponent3D;
 class LodGroupComponent3D;
 class MeshComponent3D;
 class PointComponent3D;
@@ -197,6 +198,12 @@ class Graphics3DPlugin final : public core::Plugin {
 
     // The `lodGroup3d` component type, a group of levels of detail of the meshes at its node and below it, each at the level that the `lodGroupLevel` of its component names.
     [[nodiscard]] std::shared_ptr<const nodes::ComponentType> getLodGroupType() const noexcept;
+
+    // The `clipGroup3d` component type, a clip group of everything that shows at its node and below it, whose planes lie in the space of the node.
+    [[nodiscard]] std::shared_ptr<const nodes::ComponentType> getClipGroupType() const noexcept;
+
+    // The clip group of the nearest `clipGroup3d` component at the node or above it, in the render world of its tree, or no valid group, such as for a part of the world that follows a node without being a component of it.
+    [[nodiscard]] ClipGroup3D findClipGroup(const nodes3d::Node3D& node) const;
 
     // The cloud of gaussian splats that a mesh component draws from the next frame in place of a mesh, as `RenderWorld3D::setSplats` draws it, or none. Throws `std::invalid_argument` for a component of another type, an invalid cloud and a component with copies.
     void setSplats(const nodes::Component& component, Splats3D splats) const;
@@ -450,6 +457,7 @@ class Graphics3DPlugin final : public core::Plugin {
     std::unique_ptr<core::NamedRegistry<CameraControls3DProvider, CameraControl3DClient>> cameraControls;
     std::vector<core::Connection> transitions;
     std::shared_ptr<LodGroupComponent3D> lodGroups;
+    std::shared_ptr<ClipGroupComponent3D> clipGroups;
     std::shared_ptr<MeshComponent3D> mesh;
     std::shared_ptr<EnvironmentComponent3D> environment;
     std::shared_ptr<LightComponent3D> light;

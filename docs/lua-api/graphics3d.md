@@ -694,6 +694,27 @@ The properties of the `lodGroup3d` component, which `node:addComponent('lodGroup
 | `lodGroupLevel` | integer | `0` | The level of the group above it that shows this one, which means nothing without one. |
 | `lodLevel` | integer, read-only | `0` | The level that the views drew last, which is never below `minLodLevel`. |
 
+### The clip group component
+
+The `clipGroup3d` component of a [3D node](nodes.md#component) is a [clip group](#clipgroup3d) in the render world of the [world](nodes.md#world) of its tree, as [clip groups](../3d/materials.md#clip-groups) explains. Its planes stand in the space of its node and cut every mesh, sprite, text, line, point, panel, particle effect, terrain and tile map that shows at the node and below it. A component below the node of another one is cut by the planes of both. A clone of the node has a group of its own.
+
+```lua
+local tree = nodes3d.tree(scene.world(self))
+local model = tree:add({name = 'engine', position = m.vec3(0, 1, -4)})
+local section = model:addComponent('clipGroup3d', {planes = {m.vec4(-1, 0, 0, 0)}})
+section:set('planes', {m.vec4(-1, 0, 0, -0.2)})
+```
+
+#### Clip group component properties
+
+The properties of the `clipGroup3d` component, which `node:addComponent('clipGroup3d', options)` takes and `component:set` changes:
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `planes` | list of `Vec4` | empty | The planes in the space of the node, at most 8, each with the normal that points at the side that stays in `x`, `y` and `z` and the distance of the plane from the node along that normal in `w`. The normal takes any length above 0. A longer list raises `At most 8 clip planes cut a surface, not <count>.`, and a plane without a direction raises `A plane of a clip group takes four finite numbers, the x, y and z of a normal that is not zero and the distance of the plane along it.` |
+| `mode` | string | `'union'` | How the planes cut: `'union'` cuts a point behind any of them, `'intersection'` only a point behind all of them. |
+| `shadows` | boolean | `false` | Whether the planes cut the shadows too. |
+
 ### The sprite component
 
 The `sprite3d` component of a [3D node](nodes.md#component) shows a [`Sprite3D`](#sprite3d) at the world transform of its node in the render world of the [world](nodes.md#world) of its tree, as the [billboards guide](../3d/billboards.md#on-nodes) explains. The sprite leaves the render world while its node is off, and a component without a texture shows nothing. A clone of its node shows the same picture.
@@ -2899,6 +2920,19 @@ local hit = ball:raycast(m.ray3d({0, 0, 5}, {0, 0, -1}))
 print(hit.front, hit.distance) -- true, about 4 meters
 ```
 
+### mesh:raycastAll(ray)
+
+Casts the ray as [`mesh:raycast`](#meshraycastray) does, with the same errors, and returns the list of every triangle that it meets, from the start of the ray, each a table with the same fields. The list is empty where the ray meets nothing. A ray through the edge of two triangles meets both.
+
+```lua
+local m = require('haylen.math')
+local graphics3d = require('haylen.graphics3d')
+
+local box = graphics3d.newMesh(graphics3d.primitives.box(), {pickable = true})
+local hits = box:raycastAll(m.ray3d({0.1, 0.2, 5}, {0, 0, -1}))
+print(#hits, hits[1].front, hits[2].front) -- 2 true false
+```
+
 ### mesh:repeatSize(material, set)
 
 Returns how many meters one repeat of the texture coordinates covers on the triangles of the material slot `material`, counted from 1, within which nine tenths of their area stay. The `set` is the set of texture coordinates, `0` by default or `1`. The renderer picks the levels of a [streamed texture](../graphics/rendering.md#streaming-the-levels-of-a-texture) by it, and a script multiplies it by the pixels that a meter covers on the screen to ask for them ahead with [`texture:requestLevels`](graphics.md#texturerequestlevelspixels). It is `math.huge` where the triangles show one point of a texture, for a slot or a set that the mesh lacks and for a dynamic mesh. Another set raises `A mesh has the sets of texture coordinates 0 and 1.`
@@ -4170,7 +4204,7 @@ A path outside `shaders/` or without the extension raises `A material graph save
 
 ## RenderWorld3D
 
-What the 3D renderer draws: mesh instances placed in the world in meters, the lights that light them, the decals that lie on them and the reflection probes that they mirror. The renderer keeps the data of each instance on the GPU and sends only what changed since the frame before. Its properties `size`, the count of its instances, `lightCount`, the count of its lights, `decalCount`, the count of its decals, `reflectionProbeCount`, the count of its reflection probes, `occluderCount`, the count of its occluders, and `lodGroupCount`, the count of its groups of levels of detail, read. The property `origin`, a [`DVec3`](math.md#dvec3), reads the place in the world that the zero of its positions stands for, which is the [origin](nodes3d.md#treeorigin) of the tree of 3D nodes of its scene. Everything in the render world moves with it. These properties read and write:
+What the 3D renderer draws: mesh instances placed in the world in meters, the lights that light them, the decals that lie on them and the reflection probes that they mirror. The renderer keeps the data of each instance on the GPU and sends only what changed since the frame before. Its properties `size`, the count of its instances, `lightCount`, the count of its lights, `decalCount`, the count of its decals, `reflectionProbeCount`, the count of its reflection probes, `occluderCount`, the count of its occluders, `lodGroupCount`, the count of its groups of levels of detail, and `clipGroupCount`, the count of its clip groups, read. The property `origin`, a [`DVec3`](math.md#dvec3), reads the place in the world that the zero of its positions stands for, which is the [origin](nodes3d.md#treeorigin) of the tree of 3D nodes of its scene. Everything in the render world moves with it. These properties read and write:
 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -4300,13 +4334,13 @@ world:teleport(player, m.compose({0, 0, 40}))
 
 ### world:raycast(ray, options)
 
-Casts the [`Ray3D`](math.md#ray3d) `ray`, in the world, against the instances whose meshes are `pickable`, and returns a table of the nearest hit within the length of the ray, or `nil`. The ray first meets the sphere around each instance, which turns most of them away, and then the triangles of the first level of its mesh, in each copy of the batch of a batched instance, as [picking](../3d/render-worlds.md#picking) explains. A skinned or morphed instance meets the ray in its pose. The sprites and texts whose `pickable` is `true` meet it on their rectangle, and such lines and points within their width and the thresholds past it. The instances of meshes that are not pickable stay out.
+Casts the [`Ray3D`](math.md#ray3d) `ray`, in the world, against the instances whose meshes are `pickable`, and returns a table of the nearest hit within the length of the ray, or `nil`. The ray first meets the sphere around each instance, which turns most of them away, and then the triangles of the first level of its mesh, in each copy of the batch of a batched instance, as [picking](../3d/render-worlds.md#picking) explains. A skinned or morphed instance meets the ray in its pose. The ray passes what the [clip planes](../3d/materials.md#cutting-surfaces-with-planes) of the materials and of the clip groups cut away. The sprites and texts whose `pickable` is `true` meet it on their rectangle, and such lines and points within their width and the thresholds past it. The instances of meshes that are not pickable stay out.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `layers` | integer | `0xFFFFFFFF` | The layers whose instances the ray reaches, those that share a bit with the `layers` of the instance. |
 | `hidden` | boolean | `false` | Whether the ray reaches the instances whose `visible` is `false`, those that are `shadowOnly` and the hidden copies of a batch. |
-| `camera` | `Camera3D` | none | The camera that the person looks through, by which the sprites and texts that face the camera turn and those with `screenSize` take their size. Without it they face the start of the ray, and the ray passes those with `screenSize`. |
+| `camera` | `Camera3D` | none | The camera that the person looks through, by which the sprites and texts that face the camera turn and those with `screenSize` take their size. Without it they face the start of the ray, and the ray passes those with `screenSize`. The ray also passes what the `clipPlanes` of the camera cut away. |
 | `viewSize` | `Vec2` | the view of `camera` over the visible part of the screen | The size in points of the screen of the view that `camera` draws, for a view that covers another place, such as an image of a GUI. |
 | `threshold` | number | `0` | The meters past the edge of a line of [`Lines3D`](#lines3d) or a point of [`Points3D`](#points3d) within which the ray still meets it. |
 | `screenThreshold` | number | `0` | The same distance in points of the screen, which stays the same at any distance and density, for a tap or a click. It needs `camera`. |
@@ -4669,6 +4703,43 @@ Returns whether the group is in this world.
 print(world:containsLodGroup(block))
 ```
 
+### world:addClipGroup(options)
+
+Adds a [`ClipGroup3D`](#clipgroup3d), whose planes cut everything that joins it, as [clip groups](../3d/materials.md#clip-groups) explains, and returns it. The table `options` takes `planes`, `mode`, `shadows` and `parent`, the properties of a group with their checks. An unknown key raises `Unknown option "<key>".`
+
+```lua
+local m = require('haylen.math')
+
+local section = world:addClipGroup({planes = {m.plane3d(m.vec3(-1, 0, 0), 0)}, shadows = true})
+world:add({mesh = blockMesh, materials = {steel}, clipGroup = section})
+```
+
+### world:removeClipGroup(group)
+
+Removes a clip group of the world. What it cut shows whole again, besides the planes of its material and of the camera, and a group inside it stays without a `parent`. The group then reads `valid` as `false`, and its other properties raise `The render world holds no such clip group.` A group of another world raises `This clip group belongs to another render world.`
+
+```lua
+world:removeClipGroup(section)
+print(section.valid) -- false
+```
+
+### world:containsClipGroup(group)
+
+Returns whether the clip group is in this world.
+
+```lua
+print(world:containsClipGroup(section))
+```
+
+### world:findClipGroup(node)
+
+Returns the [`ClipGroup3D`](#clipgroup3d) of the nearest [`clipGroup3d` component](#the-clip-group-component) at a [`Node3D`](nodes3d.md#node3d) or above it, or `nil` for a node without one and for a node of a tree that shows in another world. The component writes the properties of its group, so an app changes them through the component.
+
+```lua
+-- The spark that the app adds by itself is cut with the model that it flies out of.
+world:add({mesh = spark, materials = {glow}, clipGroup = world:findClipGroup(model)})
+```
+
 ### world:requestSceneDepth()
 
 Asks for the depth of what the world shows and returns the one that the last frame drew, or `nil` when there is none yet. The compute programs of an app read it to simulate with what the person sees, as the [particles that collide with the depth of the view](../3d/particles.md#the-depth-of-the-view) do. The first view on the screen that draws the world draws the depth, or its first view when none shows on the screen. A call asks for one frame, so call it in every frame that needs the depth.
@@ -4744,6 +4815,7 @@ A mesh placed in a render world, which keeps its world alive. Its properties rea
 | `lodLevel` | integer | | The level of detail that it drew with last, `0` for the mesh itself and `n` for the item `n` of the `lods` of its mesh. A [batch](../3d/performance.md#levels-of-a-batch) reads the finest level of its copies. |
 | `lodGroup` | [`LodGroup3D`](#lodgroup3d) or `nil` | `nil` | The group that it is a member of, which draws it only while the group shows its level. A group of another world raises `This group of levels of detail belongs to another render world.` |
 | `lodGroupLevel` | integer | `0` | The level of its group that it shows at, `0` for the closest one. It keeps its level when it goes to another group, and `nil` as its `lodGroup` puts it back to `0`. A level that its group lacks raises `The group of levels of detail has the levels 0 to <last>, one after the first for each of its screen sizes, but the level <level> was asked for.`, and a level without a group raises `A level in a group of levels of detail needs the group that holds it.` |
+| `clipGroup` | [`ClipGroup3D`](#clipgroup3d) or `nil` | `nil` | The [clip group](../3d/materials.md#clip-groups) whose planes cut it. A group of another world raises `This clip group belongs to another render world.` |
 | `bounds` | `Sphere3D` | | The sphere around it in the world, which culling reads, around every copy of its batch, and which follows the pose of a skinned or morphed mesh. |
 | `batched` | boolean | | Whether it draws the copies of a batch of [`world:setBatch`](#worldsetbatchinstance-copies-lists). |
 | `splats` | [`Splats3D`](#splats3d) or `nil` | `nil` | The cloud of gaussian splats that it draws in place of its mesh, which takes the mesh and the material of the cloud, while the renderer orders the splats for each view that draws it. It casts no shadow, whatever `castsShadows` says, and a new `mesh` ends the cloud. An instance with a batch raises `A mesh instance with a batch draws no cloud of splats. Draw the cloud with an instance of its own.`, and one with an outline `A mesh instance with an outline draws no cloud of splats, since its splats cover no surface whose edge the outline follows. Take the outline away first.`. An instance that draws a cloud takes no `materials`, which raise `A mesh instance that draws a cloud of splats takes no materials, since the cloud colors its splats itself. Give the instance a mesh first.`. |
@@ -4822,6 +4894,7 @@ A picture in the world, a texture or a frame of a sprite sheet on a flat quad, w
 | `pickable` | boolean | `false` | Whether the rays of [`world:raycast`](#worldraycastray-options) meet its rectangle. |
 | `renderOrder` | integer | `0` | Its order among the surfaces that blend, as that of a material. |
 | `layers` | integer | every layer | The layers whose cameras see it. |
+| `clipGroup` | [`ClipGroup3D`](#clipgroup3d) or `nil` | `nil` | The [clip group](../3d/materials.md#clip-groups) whose planes cut it. |
 | `castsShadows` | boolean | `false` | Whether it casts shadows. |
 | `receivesShadows` | boolean | `true` | Whether shadows fall on it while it is `lit`. |
 | `visible` | boolean | `true` | Whether it shows. |
@@ -4858,6 +4931,7 @@ Text in the world, which [`world:addText`](#worldaddtextoptions) adds to a rende
 | `pickable` | boolean | `false` | Whether the rays of [`world:raycast`](#worldraycastray-options) meet its block, or its letters along a `path`. |
 | `renderOrder` | integer | `0` | Its order among the surfaces that blend, as that of a material. |
 | `layers` | integer | every layer | The layers whose cameras see it. |
+| `clipGroup` | [`ClipGroup3D`](#clipgroup3d) or `nil` | `nil` | The [clip group](../3d/materials.md#clip-groups) whose planes cut it. |
 | `castsShadows` | boolean | `false` | Whether it casts shadows. |
 | `receivesShadows` | boolean | `true` | Whether shadows fall on it while it is `lit`. |
 | `visible` | boolean | `true` | Whether it shows. |
@@ -4899,6 +4973,7 @@ Lines in the world that face the camera, which [`world:addLines`](#worldaddlines
 | `pickable` | boolean | `false` | Whether the rays of [`world:raycast`](#worldraycastray-options) meet them. |
 | `renderOrder` | integer | `0` | Their order among the surfaces that blend, as that of a material. |
 | `layers` | integer | every layer | The layers whose cameras see them. |
+| `clipGroup` | [`ClipGroup3D`](#clipgroup3d) or `nil` | `nil` | The [clip group](../3d/materials.md#clip-groups) whose planes cut them. |
 | `castsShadows` | boolean | `false` | Whether they cast shadows. |
 | `receivesShadows` | boolean | `true` | Whether shadows fall on them while they are `lit`. |
 | `visible` | boolean | `true` | Whether they show. |
@@ -4969,6 +5044,7 @@ Points in the world that face the camera, which [`world:addPoints`](#worldaddpoi
 | `pickable` | boolean | `false` | Whether the rays of [`world:raycast`](#worldraycastray-options) meet them. |
 | `renderOrder` | integer | `0` | Their order among the surfaces that blend, as that of a material. |
 | `layers` | integer | every layer | The layers whose cameras see them. |
+| `clipGroup` | [`ClipGroup3D`](#clipgroup3d) or `nil` | `nil` | The [clip group](../3d/materials.md#clip-groups) whose planes cut them. |
 | `castsShadows` | boolean | `false` | Whether they cast shadows. |
 | `receivesShadows` | boolean | `true` | Whether shadows fall on them while they are `lit`. |
 | `visible` | boolean | `true` | Whether they show. |
@@ -5123,6 +5199,7 @@ A flat or curved panel of the world that shows GUIs, with its size in meters, wh
 | `toneMapped` | boolean | `false` | Whether the exposure and the tone mapping of the view reach its colors, which otherwise show as the theme gives them. |
 | `renderOrder` | integer | `0` | Its order among the surfaces that blend, as that of a material. |
 | `layers` | integer | every layer | The layers whose cameras see it. |
+| `clipGroup` | [`ClipGroup3D`](#clipgroup3d) or `nil` | `nil` | The [clip group](../3d/materials.md#clip-groups) whose planes cut it. |
 | `castsShadows` | boolean | `false` | Whether it casts shadows. |
 | `receivesShadows` | boolean | `true` | Whether shadows fall on it while it is `lit`. |
 | `visible` | boolean | `true` | Whether it shows. |
@@ -5195,6 +5272,7 @@ The captions of what is heard in a world, which [`world:addCaptions`](#worldaddc
 | `followTime` | number | `0.4` | About how long they take to follow, in seconds. They follow at once for 0 and while the system asks for reduced motion. |
 | `depthTest` | boolean | `false` | Whether things of the world in front of them hide them. |
 | `layers` | integer | every layer | The layers whose cameras see them. |
+| `clipGroup` | [`ClipGroup3D`](#clipgroup3d) or `nil` | `nil` | The [clip group](../3d/materials.md#clip-groups) whose planes cut them. |
 | `visible` | boolean | `true` | Whether they show. |
 | `count` | integer | | The captions whose time did not end. |
 | `valid` | boolean | | Whether they are still in their world. |
@@ -5497,6 +5575,25 @@ Two handles of one group of one world are `==`.
 ```lua
 block.lodBias = 1.5
 print(#block.screenSizes, block.lodLevel) -- 1 0
+```
+
+## ClipGroup3D
+
+A clip group of a render world, which keeps its world alive and cuts everything that names it in `clipGroup` by its planes, as [clip groups](../3d/materials.md#clip-groups) explains. The function [`world:addClipGroup`](#worldaddclipgroupoptions) makes one, and a [`clipGroup3d` component](#the-clip-group-component) makes one for a node. Its properties read and write the world, and `valid` only reads:
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `planes` | list of [`Plane3D`](math.md#plane3d) | `{}` | The planes of the world that cut the members, at most 8 with those of the groups around the group, of the material and of the camera. A group without any cuts nothing. A list that the property gives is a copy, so a change takes effect once the list is set again. A longer list raises `At most 8 clip planes cut a surface, not <count>.`, and a plane without a direction raises `A clip plane needs a normal with a length of 1 and a finite distance.` |
+| `mode` | string | `'union'` | How the planes of the list cut: `'union'` cuts a point behind any of them, `'intersection'` only a point behind all of them. |
+| `shadows` | boolean | `false` | Whether the planes cut the shadows of the members too. |
+| `parent` | `ClipGroup3D` or `nil` | `nil` | The group that this one lies in, whose planes cut its members too. A group inside itself raises `A clip group cannot lie inside itself.`, and a group of another world raises `This clip group belongs to another render world.` |
+| `valid` | boolean | | Whether it is still in its world. |
+
+Two handles of one group of one world are `==`.
+
+```lua
+local drawer = world:addClipGroup({parent = section, planes = {m.plane3d(m.vec3(0, -1, 0), -0.8)}})
+print(drawer.parent == section, #drawer.planes) -- true 1
 ```
 
 ## Anchor3D
@@ -7019,7 +7116,12 @@ Returns the value of a uniform of the shader, zero until it is set, or the textu
 | `A camera with logarithmic depth needs a near plane above 0 meters and a finite far plane past it, where its view ends.` | Raised by [Camera3D](#camera3d), as its section explains. |
 | `At most 8 clip planes cut a surface, not <count>.` | Raised by the `clipPlanes` of a [Camera3D](#camera3d) and of a [Material3D](#material3d), as their sections explain. |
 | `A clip plane needs a normal with a length of 1 and a finite distance.` | Raised by the `clipPlanes` of a [Camera3D](#camera3d) and of a [Material3D](#material3d). |
-| `At most 8 clip planes cut a surface, and its camera gives <count> and its material <count>. Take planes away from one of them.` | Raised when a view draws a surface whose camera and material hold more than 8 planes together. |
+| `At most 8 clip planes cut a surface, and its camera gives <count>, its clip groups <count> and its material <count>. Take planes away from one of them.` | Raised when a view draws a surface, or a ray meets one, whose camera, clip groups and material hold more than 8 planes together. |
+| `The render world holds no such clip group.` | Raised by a [ClipGroup3D](#clipgroup3d) that was removed, and by whatever names it in `clipGroup` or `parent`. |
+| `This clip group belongs to another render world.` | Raised by the `clipGroup` of an instance or a part, by the `parent` of a [ClipGroup3D](#clipgroup3d) and by [world:removeClipGroup](#worldremoveclipgroupgroup). |
+| `A clip group cannot lie inside itself.` | Raised by the `parent` of a [ClipGroup3D](#clipgroup3d). |
+| `A component of a node gives this part its clip group. Read the group with "world:findClipGroup(node)".` | Raised when the `clipGroup` of a sprite, a text, lines, points, a panel or a particle effect that a component shows is read. |
+| `A plane of a clip group takes four finite numbers, the x, y and z of a normal that is not zero and the distance of the plane along it.` | Raised by the `planes` of a [`clipGroup3d` component](#the-clip-group-component). |
 | `A camera with logarithmic depth cannot take an oblique plane, since logarithmic depth replaces the depth that the oblique plane clips with.` | Raised by [Camera3D](#camera3d), as its section explains. |
 | `A camera that clears to an image needs a background image. Set the image of its background, or clear to a color.` | Raised by [Camera3D](#camera3d), as its section explains. |
 | `The background image of a camera must be a flat texture, not one of the kind "<kind>".` | Raised by [Camera3D](#camera3d), as its section explains. |

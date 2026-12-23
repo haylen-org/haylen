@@ -8,6 +8,7 @@
 #include <stdexcept>
 #include <utility>
 
+#include "3d/graphics/ClipOwners3D.hpp"
 #include "haylen/3d/animation/Pose3D.hpp"
 #include "haylen/3d/animation/Skin3D.hpp"
 #include "haylen/graphics/TextureResource.hpp"
@@ -35,8 +36,9 @@ void RenderWorld3D::addPart(std::shared_ptr<Part> part) {
         throw std::invalid_argument("A render world already holds this part. Remove it there before another world takes it.");
     }
 
+    part->holder = this;
+    part->regrouped = part->clipGroup.isValid();
     parts.push_back(std::move(part));
-    parts.back()->holder = this;
 }
 
 void RenderWorld3D::removePart(const Part& part) noexcept {
@@ -100,6 +102,7 @@ void RenderWorld3D::setOrigin(const math::DVec3& value) {
     }
 
     lodGroups.shiftOrigin(offset);
+    clips.shiftOrigin(offset);
     if (sceneDepth) {
         sceneDepth->shiftOrigin(offset);
     }
@@ -136,6 +139,7 @@ void RenderWorld3D::prepareParts() {
     for (std::size_t index = 0; index < parts.size(); ++index) {
         const std::shared_ptr<Part> part = parts[index];
         part->prepare(*this);
+        spreadClipGroup(*part);
     }
 
     // A material changes without its world, so the lines of the instances are measured again once any contour changed.
@@ -155,6 +159,25 @@ void RenderWorld3D::prepareParts() {
     }
 
     followBounds();
+}
+
+// A part without a group never had one to spread, and one that holds its group walks through the instances only once the world took new ones.
+void RenderWorld3D::spreadClipGroup(Part& part) {
+    if (!part.regrouped && (!part.clipGroup.isValid() || part.groupedArrivals == nextArrival)) {
+        return;
+    }
+
+    const std::uint64_t first = part.regrouped ? 0 : part.groupedArrivals;
+    const ClipGroup3D group = clips.contains(part.clipGroup) ? part.clipGroup : ClipGroup3D{};
+    part.regrouped = false;
+    part.groupedArrivals = nextArrival;
+    for (std::uint32_t place = 0; place < clipGroups.size(); ++place) {
+        const std::uint32_t slot = instanceSlots.slotOfPlace[place];
+        if (arrivals[place] >= first && clipGroups[place] != group && part.owns({.slot = slot, .generation = instanceSlots.generationOfSlot[slot]})) {
+            clipGroups[place] = group;
+            changed.add(place);
+        }
+    }
 }
 
 // A mesh takes new bounds without its world, so its instances take their spheres again. The world walks through every instance only once a mesh that already stands in a world changed its bounds for the first time, and through the instances of such meshes alone from then on.
@@ -413,6 +436,7 @@ MeshInstance3D RenderWorld3D::add(const InstanceOptions& options) {
     checkSortPoint(options.sortPoint);
     checkOutline(options.outline);
     lodGroups.checkMembership({.group = options.lodGroup, .level = options.lodGroupLevel});
+    clips.checkMember(options.clipGroup);
 
     const auto place = static_cast<std::uint32_t>(meshes.size());
     meshes.push_back(options.mesh);
@@ -447,6 +471,7 @@ MeshInstance3D RenderWorld3D::add(const InstanceOptions& options) {
     outlines.push_back(options.outline);
     outlinedCount += options.outline ? 1U : 0U;
     splats.emplace_back();
+    clipGroups.push_back(options.clipGroup);
     changed.entryOfPlace.push_back(Places::kAbsent);
     deformed.entryOfPlace.push_back(Places::kAbsent);
     rebounded.entryOfPlace.push_back(Places::kAbsent);
@@ -540,6 +565,7 @@ void RenderWorld3D::remove(MeshInstance3D instance) {
     dualQuaternions.pop_back();
     outlines.pop_back();
     splats.pop_back();
+    clipGroups.pop_back();
     changed.entryOfPlace.pop_back();
     deformed.entryOfPlace.pop_back();
     rebounded.entryOfPlace.pop_back();
@@ -1001,7 +1027,7 @@ void RenderWorld3D::visitHits(const math::Ray3D& ray, const RaycastOptions& opti
                 continue;
             }
 
-            std::optional<Hit> hit = hitMesh(place, transform, ray, reach);
+            std::optional<Hit> hit = hitMesh(place, transform, ray, reach, options.camera);
             if (!hit) {
                 continue;
             }
@@ -1042,6 +1068,10 @@ void RenderWorld3D::queryFrustum(const math::Frustum3D& frustum, std::vector<Rea
             continue;
         }
 
+        if (!batch.batched && isCutAway(place, bounds[place], options.reach.camera)) {
+            continue;
+        }
+
         const Mesh3D::Pose pose{.palette = palettes[place], .morphWeights = morphWeights[place], .dualQuaternions = dualQuaternions[place] != 0};
         const std::uint32_t slot = instanceSlots.slotOfPlace[place];
         const std::size_t copies = batch.batched ? batch.copies.transforms.size() : 1;
@@ -1052,7 +1082,12 @@ void RenderWorld3D::queryFrustum(const math::Frustum3D& frustum, std::vector<Rea
             }
 
             const math::Mat4 transform = batch.batched ? transforms[place] * batch.copies.transforms[copy] : transforms[place];
-            const Containment sphere = frustum.classify(batch.batched ? placeBounds(posed, transform) : bounds[place]);
+            const math::Sphere3D around = batch.batched ? placeBounds(posed, transform) : bounds[place];
+            if (batch.batched && isCutAway(place, around, options.reach.camera)) {
+                continue;
+            }
+
+            const Containment sphere = frustum.classify(around);
             const bool reached = sphere == Containment::Inside || (sphere == Containment::Intersecting && meshes[place].isReached(frustum, transform, pose, options.whole));
             if (reached == options.inverted) {
                 continue;
@@ -1063,7 +1098,8 @@ void RenderWorld3D::queryFrustum(const math::Frustum3D& frustum, std::vector<Rea
     }
 
     for (const std::shared_ptr<Part>& part : parts) {
-        if (const std::optional<MeshInstance3D> instance = part->findInside(*this, frustum, options)) {
+        const std::optional<MeshInstance3D> instance = part->findInside(*this, frustum, options);
+        if (instance && !isCutAway(placeOf(*instance), getBounds(*instance), options.reach.camera)) {
             found.push_back({.instance = *instance});
         }
     }
@@ -1076,7 +1112,7 @@ bool RenderWorld3D::missesSphere(const math::Ray3D& ray, const math::Sphere3D& s
     return apart > sphere.radius * sphere.radius || along + sphere.radius < 0.0F || along - sphere.radius > reach;
 }
 
-std::optional<RenderWorld3D::Hit> RenderWorld3D::hitMesh(std::uint32_t place, const math::Mat4& transform, const math::Ray3D& ray, float reach) const {
+std::optional<RenderWorld3D::Hit> RenderWorld3D::hitMesh(std::uint32_t place, const math::Mat4& transform, const math::Ray3D& ray, float reach, const Camera3D* camera) const {
     const math::Mat4 inverse = transform.getAffineInverse();
     const math::Vec3 start = inverse.apply(ray.origin);
     const math::Vec3 end = inverse.apply(std::isfinite(reach) ? ray.at(reach) : ray.origin + ray.direction);
@@ -1086,7 +1122,22 @@ std::optional<RenderWorld3D::Hit> RenderWorld3D::hitMesh(std::uint32_t place, co
     }
 
     const math::Ray3D local{start, span.getNormalized(), std::isfinite(reach) ? span.getLength() : std::numeric_limits<float>::infinity()};
-    const std::optional<Mesh3D::Hit> found = meshes[place].raycast(local, {.palette = palettes[place], .morphWeights = morphWeights[place], .dualQuaternions = dualQuaternions[place] != 0});
+    const Mesh3D::Pose pose{.palette = palettes[place], .morphWeights = morphWeights[place], .dualQuaternions = dualQuaternions[place] != 0};
+    std::optional<Mesh3D::Hit> found = meshes[place].raycast(local, pose);
+
+    // Most rays end here, and only one whose nearest hit the clip planes cut away looks at every other triangle that it meets.
+    // clang-format off
+    const auto isKept = [this, place, camera, &transform](const Mesh3D::Hit& hit) {
+        return gatherClip(place, hit.submesh, camera).keeps(transform.apply(hit.point));
+    };
+    // clang-format on
+    if (found && !isKept(*found)) {
+        std::vector<Mesh3D::Hit> hits;
+        meshes[place].raycastAll(local, pose, hits);
+        const auto kept = std::ranges::find_if(hits, isKept);
+        found = kept != hits.end() ? std::optional(*kept) : std::nullopt;
+    }
+
     if (!found) {
         return std::nullopt;
     }
@@ -1101,6 +1152,28 @@ std::optional<RenderWorld3D::Hit> RenderWorld3D::hitMesh(std::uint32_t place, co
     const math::Vec3 normal = normalMatrix * found->normal;
     const math::Vec3 smooth = normalMatrix * found->smoothNormal;
     return Hit{.submesh = found->submesh, .triangle = found->triangle, .point = point, .normal = normal.getNormalized(), .smoothNormal = smooth.getLengthSquared() > 0.0F ? smooth.getNormalized() : smooth, .uv = found->uv, .front = found->front, .distance = distance};
+}
+
+ClipPlanes3D RenderWorld3D::getClipPlanes(MeshInstance3D instance, std::uint32_t submesh, const Camera3D* camera) const {
+    return gatherClip(placeOf(instance), submesh, camera);
+}
+
+// The slots past the list of materials take its last one, as the renderer draws them.
+ClipPlanes3D RenderWorld3D::gatherClip(std::uint32_t place, std::uint32_t submesh, const Camera3D* camera) const {
+    const std::span<const MeshData3D::Submesh> submeshes = meshes[place].getSubmeshes();
+    const std::size_t slot = submesh < submeshes.size() ? submeshes[submesh].material : 0;
+    const std::vector<Material3D>& worn = materials[place];
+    return ClipOwners3D(camera, clips, clipGroups[place], worn[std::min(slot, worn.size() - 1)]).gather();
+}
+
+// An instance whose shader draws it away from its sphere is never cut away by it.
+bool RenderWorld3D::isCutAway(std::uint32_t place, const math::Sphere3D& sphere, const Camera3D* camera) const {
+    // clang-format off
+    return culled[place] != 0 && std::ranges::all_of(materials[place], [this, place, camera, &sphere](const Material3D& material) {
+        const ClipOwners3D owners(camera, clips, clipGroups[place], material);
+        return owners.cuts() && owners.gather().classify(sphere) == ClipPlanes3D::Side::Cut;
+    });
+    // clang-format on
 }
 
 const Mesh3D& RenderWorld3D::getMesh(MeshInstance3D instance) const {
@@ -1225,7 +1298,7 @@ const math::Sphere3D& RenderWorld3D::getBounds(MeshInstance3D instance) const {
 }
 
 RenderWorld3D::Instances RenderWorld3D::getInstances() const noexcept {
-    return {.meshes = meshes, .materials = materials, .transforms = transforms, .scales = scales, .bounds = bounds, .contours = contours, .tints = tints, .customData = customData, .attributes = attributes, .layers = layers, .stencils = stencils, .castsShadows = castsShadows, .receivesShadows = receivesShadows, .shadowOnly = shadowOnly, .visible = visible, .slots = instanceSlots.slotOfPlace, .generations = instanceSlots.generationOfSlot, .teleported = teleported, .drawDistances = drawDistances, .arrivals = arrivals, .lodBiases = lodBiases, .sortPoints = sortPoints, .culled = culled, .batches = batches, .palettes = palettes, .morphWeights = morphWeights, .deformVersions = deformVersions, .dualQuaternions = dualQuaternions, .outlines = outlines, .splats = splats, .placesOfSlots = instanceSlots.placeOfSlot, .members = lodGroups.getMembers()};
+    return {.meshes = meshes, .materials = materials, .transforms = transforms, .scales = scales, .bounds = bounds, .contours = contours, .tints = tints, .customData = customData, .attributes = attributes, .layers = layers, .stencils = stencils, .castsShadows = castsShadows, .receivesShadows = receivesShadows, .shadowOnly = shadowOnly, .visible = visible, .slots = instanceSlots.slotOfPlace, .generations = instanceSlots.generationOfSlot, .teleported = teleported, .drawDistances = drawDistances, .arrivals = arrivals, .lodBiases = lodBiases, .sortPoints = sortPoints, .culled = culled, .batches = batches, .palettes = palettes, .morphWeights = morphWeights, .deformVersions = deformVersions, .dualQuaternions = dualQuaternions, .outlines = outlines, .splats = splats, .placesOfSlots = instanceSlots.placeOfSlot, .members = lodGroups.getMembers(), .clipGroups = clipGroups, .clips = &clips};
 }
 
 LightInstance3D RenderWorld3D::addLight(const lighting3d::Light3D& options) {
@@ -1554,6 +1627,46 @@ std::uint32_t RenderWorld3D::Instances::getFirstRecord(std::size_t place, const 
     return before + block.first - (flips ? straight : 0U);
 }
 
+ClipGroup3D RenderWorld3D::addClipGroup(const ClipGroups3D::Options& options) {
+    checkThread();
+    return clips.add(options);
+}
+
+void RenderWorld3D::removeClipGroup(ClipGroup3D group) {
+    checkThread();
+    clips.remove(group);
+}
+
+bool RenderWorld3D::containsClipGroup(ClipGroup3D group) const noexcept {
+    return clips.contains(group);
+}
+
+void RenderWorld3D::setClipGroup(ClipGroup3D group, const ClipGroups3D::Options& value) {
+    checkThread();
+    clips.set(group, value);
+}
+
+const ClipGroups3D::Options& RenderWorld3D::getClipGroup(ClipGroup3D group) const {
+    return clips.get(group);
+}
+
+void RenderWorld3D::joinClipGroup(MeshInstance3D instance, ClipGroup3D group) {
+    checkThread();
+    const std::uint32_t place = placeOf(instance);
+    clips.checkMember(group);
+    if (clipGroups[place] == group) {
+        return;
+    }
+
+    clipGroups[place] = group;
+    changed.add(place);
+}
+
+ClipGroup3D RenderWorld3D::getJoinedClipGroup(MeshInstance3D instance) const {
+    const ClipGroup3D group = clipGroups[placeOf(instance)];
+    return clips.contains(group) ? group : ClipGroup3D{};
+}
+
 void RenderWorld3D::clearChanged() noexcept {
     for (const std::uint32_t place : changed.list) {
         changed.entryOfPlace[place] = Places::kAbsent;
@@ -1561,6 +1674,7 @@ void RenderWorld3D::clearChanged() noexcept {
     }
 
     changed.list.clear();
+    clearedClips = clips.getVersion();
 }
 
 void RenderWorld3D::setTime(double value) {
@@ -1769,6 +1883,7 @@ void RenderWorld3D::moveInstance(std::uint32_t from, std::uint32_t to) noexcept 
     dualQuaternions[to] = dualQuaternions[from];
     outlines[to] = outlines[from];
     splats[to] = std::move(splats[from]);
+    clipGroups[to] = clipGroups[from];
     instanceSlots.move(from, to);
 }
 

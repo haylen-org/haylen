@@ -192,6 +192,35 @@ TEST_F(RenderWorld3DTest, GroupsOfLevelsReadAndWriteTheirWorld) {
     EXPECT_EQ(lua("world:removeLodGroup(house) return tostring(house.valid) .. ' ' .. tostring(wall.lodGroup) .. ' ' .. joined.lodGroupLevel"), "false nil 0");
 }
 
+// A clip group reads and writes its world, the instances and the parts name their group, and rays pass what it cuts away.
+TEST_F(RenderWorld3DTest, ClipGroupsReadAndWriteTheirWorld) {
+    // clang-format off
+    fixture.runLua(R"(
+        room = world:addClipGroup({planes = {m.plane3d(m.vec3(0, 1, 0), -50)}})
+        open = world:addClipGroup({planes = {m.plane3d(m.vec3(1, 0, 0), 0)}, mode = 'intersection', parent = room})
+        local mesh = graphics3d.newMesh(graphics3d.primitives.box(), {pickable = true})
+        engine = world:add({mesh = mesh, materials = {graphics3d.newMaterial()}, clipGroup = open})
+        wire = world:addLines({points = {{0, 0, 0}, {0, 1, 0}}})
+        wire.clipGroup = open
+        node = require('haylen.nodes3d').tree(nodesWorld):add({y = 2})
+        part = node:addComponent('clipGroup3d', {planes = {m.vec4(0, 1, 0, 1)}, shadows = true})
+        function meets(x) return tostring(world:raycast(m.ray3d(m.vec3(x, 0.1, 5), m.vec3(0, 0, -1))) ~= nil) end
+    )");
+    // clang-format on
+    EXPECT_EQ(lua("return world.clipGroupCount .. ' ' .. open.mode .. ' ' .. #open.planes .. ' ' .. tostring(open.shadows) .. ' ' .. tostring(open.parent == room) .. ' ' .. tostring(room.parent)"), "2 intersection 1 false true nil");
+    EXPECT_EQ(lua("return tostring(engine.clipGroup == open) .. ' ' .. tostring(wire.clipGroup == open)"), "true true");
+    EXPECT_EQ(lua("return meets(-0.2) .. ' ' .. meets(0.2)"), "false true");
+    EXPECT_EQ(lua("open.planes = {m.plane3d(m.vec3(-1, 0, 0), 0)} return meets(-0.2) .. ' ' .. meets(0.2)"), "true false");
+
+    EXPECT_EQ(lua("local group = world:findClipGroup(node) return f(group.planes[1].distance) .. ' ' .. tostring(group.shadows) .. ' ' .. part:get('mode')"), "3.00 true union");
+    EXPECT_EQ(lua("part:remove() return tostring(world:findClipGroup(node))"), "nil");
+
+    EXPECT_NE(lua("room.parent = open").find("A clip group cannot lie inside itself."), std::string::npos);
+    EXPECT_NE(lua("graphics3d.renderWorld(nodes.newWorld()):addClipGroup({parent = room})").find("This clip group belongs to another render world."), std::string::npos);
+    EXPECT_NE(lua("wire.clipGroup = graphics3d.renderWorld(nodes.newWorld()):addClipGroup({})").find("This clip group belongs to another render world."), std::string::npos);
+    EXPECT_EQ(lua("world:removeClipGroup(open) wire.clipGroup = nil return tostring(open.valid) .. ' ' .. tostring(engine.clipGroup) .. ' ' .. tostring(wire.clipGroup) .. ' ' .. meets(0.2)"), "false nil nil true");
+}
+
 // A rectangle light takes its size and its width axis, which turns across its direction, and refuses shadows.
 TEST_F(RenderWorld3DTest, RectangleLightsTakeTheirSizeAndWidthAxis) {
     fixture.runLua("panel = world:addLight({type = 'rectangle', intensity = 40, position = m.vec3(0, 3, 0), direction = m.vec3(0, -1, 0), size = m.vec2(2, 0.5), widthAxis = m.vec3(1, 1, 0)})");

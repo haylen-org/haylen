@@ -229,6 +229,7 @@ void TerrainComponent3D::Pool::run(nodes::Phase, const Batch& batch) {
         entry.source.setPosition(entry.node.getWorldPosition());
         entry.chunks->beginFrame();
         entry.chunks->setVisible(entry.settings.visible && entry.node.isWorldVisible());
+        entry.chunks->setClipGroup(services.graphics.findClipGroup(entry.node));
         if (attached && active && !entry.chunks->isInWorld()) {
             attached->addPart(entry.chunks);
         }

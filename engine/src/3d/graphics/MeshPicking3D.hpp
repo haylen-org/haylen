@@ -36,6 +36,8 @@ class MeshPicking3D final {
 
     [[nodiscard]] std::optional<Mesh3D::Hit> raycast(const math::Ray3D& ray);
     [[nodiscard]] std::optional<Mesh3D::Hit> raycast(const math::Ray3D& ray, const Mesh3D::Pose& pose);
+    void raycastAll(const math::Ray3D& ray, std::vector<Mesh3D::Hit>& hits);
+    void raycastAll(const math::Ray3D& ray, const Mesh3D::Pose& pose, std::vector<Mesh3D::Hit>& hits);
 
     // Whether the frustum reaches a triangle of the mesh in the pose, or holds every one of them for a whole mesh.
     [[nodiscard]] bool isReached(const FrustumCut3D& frustum, const Mesh3D::Pose& pose, bool whole);
@@ -61,6 +63,9 @@ class MeshPicking3D final {
     void bendByMatrices(std::size_t vertex);
     void bendByDualQuaternions(std::size_t vertex);
 
+    // Where the ray meets a triangle of the pose, or nothing.
+    [[nodiscard]] std::optional<spatial3d::MeshBvh::Hit> meetBent(const math::Ray3D& ray, std::size_t triangle) const;
+
     // Completes a hit of a triangle with the submesh and what the normals and the texture coordinates give at the weights of its corners.
     [[nodiscard]] Mesh3D::Hit describe(const spatial3d::MeshBvh::Hit& found, std::span<const math::Vec3> shownNormals) const;
 
@@ -73,6 +78,9 @@ class MeshPicking3D final {
     std::vector<std::uint32_t> triangleSubmeshes;
     std::vector<std::uint32_t> triangleCorners;
     std::unique_ptr<spatial3d::MeshBvh> tree;
+
+    // The hits of the last ray that asked for all of them, whose storage the next one reuses.
+    std::vector<spatial3d::MeshBvh::Hit> met;
     std::optional<animation3d::SkinWeights3D> skin;
     std::optional<animation3d::MorphTargets3D> morphs;
     Posed posed;

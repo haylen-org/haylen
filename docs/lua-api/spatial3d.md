@@ -516,6 +516,20 @@ local hit = floor:raycast(m.ray3d({3, 5, -1}, -m.up()))
 print(hit.triangle, hit.distance, hit.front) -- 1 5.0 true
 ```
 
+### mesh:raycastAll(ray)
+
+Returns the list of every hit of the `Ray3D` `ray` on the surface from the start of the ray, each a table as [`mesh:raycast`](#meshraycastray) returns it, such as the walls that a drill passes. The list is empty where the ray meets nothing. A ray through the edge of two triangles meets both.
+
+```lua
+local m = require('haylen.math')
+local spatial3d = require('haylen.spatial3d')
+
+local floors = spatial3d.newMeshBvh({{0, 0, 0}, {10, 0, 0}, {10, 0, -10}, {0, 3, 0}, {10, 3, 0}, {10, 3, -10}})
+for _, hit in ipairs(floors:raycastAll(m.ray3d({8, 5, -1}, -m.up()))) do
+    print(hit.triangle, hit.distance) -- 2 2.0, then 1 5.0
+end
+```
+
 ### mesh:intersects(ray)
 
 Returns `true` when the `Ray3D` `ray` hits the surface anywhere, which stops at the first hit, such as for a line of sight.

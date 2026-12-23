@@ -263,8 +263,8 @@ struct Renderer3D::State {
         // The copies of its batch that the draw covers.
         CopyRange range{};
 
-        // Whether clip planes cross the instance, so the draw takes a program that cuts, with the planes of its camera and its material.
-        bool clips = false;
+        // The number of what cuts the instance as `ClipOwners3D::getNumber` gives it, which draws of one run share, where clip planes cross the instance, so the draw takes a program that cuts, and 0 for a draw that no plane crosses.
+        std::uint32_t clips = 0;
     };
 
     // What a view does with an instance of its world: it draws the visible ones and counts the ones that its frustum, their draw distance or its occluders cull, while it never asks for a hidden one.
@@ -431,7 +431,7 @@ struct Renderer3D::State {
         MaskInk ink{};
         Receiver receiver{kEveryLayer, true};
         std::int8_t fade = 0;
-        bool clips = false;
+        std::uint32_t clips = 0;
         std::optional<std::uint8_t> stencilReference{};
     };
 
@@ -2194,7 +2194,7 @@ struct Renderer3D::State {
     [[nodiscard]] static const Camera3D& getSightCamera(const View& view) noexcept;
 
     // The planes that cut a draw of a view, and what they do to an instance in its views and in its shadows.
-    [[nodiscard]] static ClipPlanes3D getDrawClip(const View& view, const Draw& draw, const Material3D& material);
+    [[nodiscard]] static ClipPlanes3D getDrawClip(const View& view, const RenderWorld3D::Instances& instances, const Draw& draw, const Material3D& material);
     [[nodiscard]] static ClipPlanes3D::Side getClipSide(const ClipPlanes3D& clip, const RenderWorld3D::Instances& instances, std::uint32_t place) noexcept;
     [[nodiscard]] static ClipPlanes3D::Side getCasterSide(const RenderWorld3D::Instances& instances, std::uint32_t place, const Material3D& material);
     [[nodiscard]] const Stream& getStream(const View& view) const noexcept;
@@ -3027,7 +3027,7 @@ std::uint64_t Renderer3D::State::getDrawBits(const Draw& draw, const Mesh3D& mes
 
 // A surface that fades between two levels of detail or that clip planes cross leaves points out as a masked one does.
 std::uint64_t Renderer3D::State::getCutBits(const Draw& draw) noexcept {
-    return draw.fade != 0 || draw.clips ? kMaskBit : 0U;
+    return draw.fade != 0 || draw.clips != 0 ? kMaskBit : 0U;
 }
 
 // An instance that takes no culling may reach past its bounds, so its planes count as crossing it.
@@ -3035,13 +3035,10 @@ ClipPlanes3D::Side Renderer3D::State::getClipSide(const ClipPlanes3D& clip, cons
     return instances.culled[place] != 0 ? clip.classify(instances.bounds[place]) : ClipPlanes3D::Side::Crossed;
 }
 
-// The shadow of an instance stays whole unless its material clips its shadows too, and the planes of a camera cut no shadow.
+// The shadow of an instance stays whole unless its material or its clip group cuts its shadows too, and the planes of a camera cut no shadow.
 ClipPlanes3D::Side Renderer3D::State::getCasterSide(const RenderWorld3D::Instances& instances, std::uint32_t place, const Material3D& material) {
-    if (!material.getOptions().clipShadows || !ClipOwners3D::cuts(nullptr, material)) {
-        return ClipPlanes3D::Side::Kept;
-    }
-
-    return getClipSide(ClipOwners3D::gather(nullptr, material), instances, place);
+    const ClipOwners3D owners = ClipOwners3D::ofShadow(instances, place, material);
+    return owners.cuts() ? getClipSide(owners.gather(), instances, place) : ClipPlanes3D::Side::Kept;
 }
 
 // The lit surfaces of a view read the light of the screen that its effects write and the shadows of its volumes and planes.
@@ -5059,7 +5056,8 @@ void Renderer3D::State::listDraw(View& view, const Draw& draw, const RenderWorld
         view.draws.back().range = range;
     }
 
-    view.digest = fold(fold(fold(fold(fold(view.digest, draw.place), draw.submesh), draw.level), draw.pass), static_cast<std::uint8_t>(draw.fade) | (draw.clips ? 256U : 0U));
+    view.digest = fold(fold(fold(fold(fold(view.digest, draw.place), draw.submesh), draw.level), draw.pass), static_cast<std::uint8_t>(draw.fade) | (draw.clips != 0 ? 256U : 0U));
+    view.digest = fold(view.digest, draw.clips != 0 ? instances.clips->getVersion(instances.clipGroups[draw.place]) : 0U);
     if (foldSurface(view.digest, instances.meshes[draw.place], material)) {
         askLevels(view, draw, instances, material);
     }
@@ -5740,20 +5738,20 @@ void Renderer3D::State::listInstance(View& view, const RenderWorld3D::Instances&
 
 // An instance that the clip planes cut away draws nothing, and one that they keep whole draws as if it had none. A preparation draws both what the planes keep and what they cross, since a plane may reach the instance later. The splats of a cloud take no planes.
 void Renderer3D::State::listSubmesh(View& view, const Draw& draw, const RenderWorld3D::Instances& instances, const Material3D& material, const Listed& listed) const {
-    const Camera3D& sight = getSightCamera(view);
-    if (instances.splats[draw.place] || !ClipOwners3D::cuts(&sight, material)) {
+    const ClipOwners3D owners = ClipOwners3D::ofSurface(&getSightCamera(view), instances, draw.place, material);
+    if (instances.splats[draw.place] || !owners.cuts()) {
         listParts(view, draw, instances, material, listed);
         return;
     }
 
-    const ClipPlanes3D::Side side = getClipSide(ClipOwners3D::gather(&sight, material), instances, draw.place);
+    const ClipPlanes3D::Side side = getClipSide(owners.gather(), instances, draw.place);
     if (side == ClipPlanes3D::Side::Kept || view.prepares) {
         listParts(view, draw, instances, material, listed);
     }
 
     if (side == ClipPlanes3D::Side::Crossed || view.prepares) {
         Draw clipped = draw;
-        clipped.clips = true;
+        clipped.clips = owners.getNumber();
         listParts(view, clipped, instances, material, listed);
     }
 }
@@ -5762,8 +5760,8 @@ void Renderer3D::State::listSubmesh(View& view, const Draw& draw, const RenderWo
 void Renderer3D::State::listParts(View& view, Draw draw, const RenderWorld3D::Instances& instances, const Material3D& material, const Listed& listed) const {
     const Mesh3D& mesh = instances.meshes[draw.place];
     const bool cloud = instances.splats[draw.place].has_value();
-    const Queue queue = draw.clips && listed.queue == Queue::Opaque ? Queue::Mask : listed.queue;
-    draw.key = makeKey(queue, getPipelineBits(mesh, material, listed.shadowed, false) | (draw.clips ? kMaskBit : 0U), mesh, material, listed.distance);
+    const Queue queue = draw.clips != 0 && listed.queue == Queue::Opaque ? Queue::Mask : listed.queue;
+    draw.key = makeKey(queue, getPipelineBits(mesh, material, listed.shadowed, false) | (draw.clips != 0 ? kMaskBit : 0U), mesh, material, listed.distance);
     if (material.drawsSurface() || cloud) {
         listSurface(view, draw, instances, material, listed.listing, listed.ranges);
     }
@@ -6057,7 +6055,7 @@ void Renderer3D::State::addCaster(std::vector<Draw>& casters, Stream& stream, co
         return;
     }
 
-    const Draw draw{.key = caster.key, .place = caster.place, .submesh = caster.submesh, .level = caster.level, .shells = static_cast<std::uint32_t>(material.getShells()), .clips = side == ClipPlanes3D::Side::Crossed};
+    const Draw draw{.key = caster.key, .place = caster.place, .submesh = caster.submesh, .level = caster.level, .shells = static_cast<std::uint32_t>(material.getShells()), .clips = side == ClipPlanes3D::Side::Crossed ? ClipOwners3D::ofShadow(instances, caster.place, material).getNumber() : 0U};
     if (!instances.drawsBlocks(caster.place)) {
         casters.push_back(draw);
         return;
@@ -6139,7 +6137,7 @@ void Renderer3D::State::sortDraws(std::vector<Draw>& draws) {
         }
 
         if (lhs.submesh == rhs.submesh && lhs.clips != rhs.clips) {
-            return rhs.clips;
+            return lhs.clips < rhs.clips;
         }
 
         return lhs.submesh != rhs.submesh ? lhs.submesh < rhs.submesh : lhs.order < rhs.order;
@@ -6208,9 +6206,9 @@ const Camera3D& Renderer3D::State::getSightCamera(const View& view) noexcept {
     return view.grouped ? view.group : view.camera;
 }
 
-// The planes that cut a draw of a view, those of its sight and its material, or none for a draw that no plane crosses.
-ClipPlanes3D Renderer3D::State::getDrawClip(const View& view, const Draw& draw, const Material3D& material) {
-    return draw.clips ? ClipOwners3D::gather(&getSightCamera(view), material) : ClipPlanes3D{};
+// The planes that cut a draw of a view, those of its sight, its clip groups and its material, or none for a draw that no plane crosses.
+ClipPlanes3D Renderer3D::State::getDrawClip(const View& view, const RenderWorld3D::Instances& instances, const Draw& draw, const Material3D& material) {
+    return draw.clips != 0 ? ClipOwners3D::ofSurface(&getSightCamera(view), instances, draw.place, material).gather() : ClipPlanes3D{};
 }
 
 // The draws of a view of a group camera are those of the view leading it, so they draw the runs of its stream.
@@ -7479,7 +7477,8 @@ void Renderer3D::State::prepareShadowSampler() {
 
 // A buffer without room for the world, or new to it, takes the record of every instance, and the others take the instances that changed, whose world matrix of the frame before is the one their record held. The instances that moved in the frame before take their own matrix as that of the frame before, so they show no motion while they hold still. The batches of the places that changed or moved write their copies the same way. The records of the deformed instances and of those with attributes take their links again when the images of the world laid their blocks out again.
 void Renderer3D::State::writeInstances(WorldBuffer& buffer, RenderWorld3D& world) {
-    buffer.changed = !world.getChanged().empty();
+    const bool placesChanged = !world.getChanged().empty();
+    buffer.changed = world.hasChanged();
     buffer.batches.resize(world.size());
     if (!buffer.buffer.isValid() || buffer.capacity < world.size()) {
         buffer.capacity = std::max({kInitialCapacity, world.size(), buffer.capacity * 2});
@@ -7500,7 +7499,7 @@ void Renderer3D::State::writeInstances(WorldBuffer& buffer, RenderWorld3D& world
     buffer.moving.clear();
     const bool linksMoved = buffer.deformations.hasMoved() || buffer.attributes.hasMoved();
     const std::vector<std::uint32_t> reordered = findReordered(buffer, world);
-    if (!buffer.moved.empty() || buffer.changed || linksMoved || !reordered.empty()) {
+    if (!buffer.moved.empty() || placesChanged || linksMoved || !reordered.empty()) {
         ++recordRevision;
         buffer.revision = recordRevision;
     }
@@ -8359,7 +8358,7 @@ std::uint32_t Renderer3D::State::getCasterBits(const CasterPass& pass, const Mes
     return pass.shadows && preskinProgram && takesPreskinned(bits) ? bits | ShadowPlanner3D::kPreskinnedBit : bits;
 }
 
-// Starts the pipelines of a caster, whole and clipped where its material clips its shadows, and counts each one while it compiles, without a draw, so a preparation touches no shadow that the views show.
+// Starts the pipelines of a caster, whole and clipped where its material or its clip group cuts its shadows, and counts each one while it compiles, without a draw, so a preparation touches no shadow that the views show.
 void Renderer3D::State::prepareCaster(const CasterPass& pass, const Draw& caster) {
     const Mesh3D& mesh = pass.instances.meshes[caster.place];
     const MeshData3D::Submesh& submesh = mesh.getSubmeshes(caster.level)[caster.submesh];
@@ -8368,7 +8367,7 @@ void Renderer3D::State::prepareCaster(const CasterPass& pass, const Draw& caster
     }
 
     const Material3D& material = getMaterial(pass.instances.materials[caster.place], submesh.material);
-    const bool clipped = pass.shadows && material.getOptions().clipShadows && ClipOwners3D::cuts(nullptr, material);
+    const bool clipped = pass.shadows && ClipOwners3D::ofShadow(pass.instances, caster.place, material).cuts();
     for (const bool clips : {false, true}) {
         if (clips && !clipped) {
             continue;
@@ -8452,7 +8451,7 @@ void Renderer3D::State::drawCaster(CasterPass& pass, const Draw& caster) {
     const Mesh3D& mesh = pass.instances.meshes[caster.place];
     const MeshData3D::Submesh& submesh = mesh.getSubmeshes(caster.level)[caster.submesh];
     const Material3D& material = getMaterial(pass.instances.materials[caster.place], submesh.material);
-    const std::uint32_t bits = getCasterBits(pass, mesh, material, caster.clips);
+    const std::uint32_t bits = getCasterBits(pass, mesh, material, caster.clips != 0);
     const bool focuses = (bits & ShadowPlanner3D::kCausticsBit) != 0;
     const bool bent = (bits & ShadowPlanner3D::kPreskinnedBit) != 0;
     const std::optional<IndexRange> range = getIndexRange(mesh, submesh);
@@ -8514,7 +8513,8 @@ void Renderer3D::State::drawCaster(CasterPass& pass, const Draw& caster) {
 
     if (pass.applied.material != &material || pass.applied.version != material.getVersion() || pass.applied.clips != caster.clips) {
         const AlphaDraw alpha = getCasterAlphaDraw(options, pass.transmittance);
-        const ClipPlanes3D clip = caster.clips ? ClipOwners3D::gather(pass.shadows ? nullptr : &getSightCamera(*pass.view), material) : ClipPlanes3D{};
+        const ClipOwners3D owners = pass.shadows ? ClipOwners3D::ofShadow(pass.instances, caster.place, material) : ClipOwners3D::ofSurface(&getSightCamera(*pass.view), pass.instances, caster.place, material);
+        const ClipPlanes3D clip = caster.clips != 0 ? owners.gather() : ClipPlanes3D{};
         applyMaterial(pipeline, material, alpha, pass.alphaNoise, *pass.view, pass.viewBlock.viewProjection, clip, {}, {kEveryLayer, true}, pass.ray);
         pass.applied.material = &material;
         pass.applied.version = material.getVersion();
@@ -8730,7 +8730,7 @@ void Renderer3D::State::drawDepthSurface(const View& view, const Draw& draw, std
 
     // A surface of the G-buffer cuts its alpha as one sample does, against its cutoff or the noise of hashed alpha.
     if (applied.material != &material || applied.version != material.getVersion() || applied.fade != draw.fade || applied.clips != draw.clips) {
-        applyMaterial(pipeline, material, getAlphaDraw(material.getOptions(), 1), view.alphaNoise, view, view.block.viewProjection, getDrawClip(view, draw, material), {}, {kEveryLayer, true}, std::nullopt, draw.fade);
+        applyMaterial(pipeline, material, getAlphaDraw(material.getOptions(), 1), view.alphaNoise, view, view.block.viewProjection, getDrawClip(view, instances, draw, material), {}, {kEveryLayer, true}, std::nullopt, draw.fade);
         applied.material = &material;
         applied.version = material.getVersion();
         applied.fade = draw.fade;
@@ -8880,7 +8880,7 @@ Renderer3D::State::Draw Renderer3D::State::takeCopy(const Draw& draw, const Rend
 std::uint64_t Renderer3D::State::getMaskBits(const View& view, const Draw& draw, const Mesh3D& mesh, const Material3D& material, const MaskInk& ink) noexcept {
     const bool cuts = ink.texel != MaskInk::Texel::None && material.getOptions().alphaMode == Material3D::AlphaMode::Blend && !material.hasShader();
     const std::uint64_t pipelineBits = getPipelineBits(mesh, material, false, false);
-    return getSurfaceBits(mesh, material, cuts && (pipelineBits & (kTextureBit | kProjectedBit | kColorBit)) != 0 ? pipelineBits | kMaskBit : pipelineBits) | getDrawBits(draw, mesh) | (draw.clips ? kMaskBit : 0U) | getViewBits(view);
+    return getSurfaceBits(mesh, material, cuts && (pipelineBits & (kTextureBit | kProjectedBit | kColorBit)) != 0 ? pipelineBits | kMaskBit : pipelineBits) | getDrawBits(draw, mesh) | (draw.clips != 0 ? kMaskBit : 0U) | getViewBits(view);
 }
 
 gpu::Device::Pipeline Renderer3D::State::getMaskPipeline(const View& view, const Draw& draw, const MaskInk& ink, int samples) {
@@ -8961,7 +8961,7 @@ void Renderer3D::State::drawMaskSurface(const View& view, const MaskView& mask, 
         const bool numbered = ink.texel != MaskInk::Texel::None;
         const float tolerance = options.overlay ? 1.0F : Outline3D::kDepthTolerance;
         const float cut = options.alphaMode == Material3D::AlphaMode::Blend ? ink.minAlpha : 0.0F;
-        applyMaterial(pipeline, material, getAlphaDraw(options, 1), view.alphaNoise, view, mask.block.viewProjection, getDrawClip(view, draw, material), {ink.value, numbered ? cut : tolerance, static_cast<float>(ink.texel), 0.0F});
+        applyMaterial(pipeline, material, getAlphaDraw(options, 1), view.alphaNoise, view, mask.block.viewProjection, getDrawClip(view, instances, draw, material), {ink.value, numbered ? cut : tolerance, static_cast<float>(ink.texel), 0.0F});
         applied.material = &material;
         applied.version = material.getVersion();
         applied.ink = ink;
@@ -9230,7 +9230,7 @@ void Renderer3D::State::drawDebugValues(View& view) {
         // The depth of a surface that fades between two levels of detail or that clip planes cross already leaves its points out, which only the base color reads the mask of.
         Draw shown = draw;
         shown.fade = colors ? draw.fade : std::int8_t{0};
-        shown.clips = colors && draw.clips;
+        shown.clips = colors ? draw.clips : 0U;
         MeshState meshState = getMeshState(view, shown, *substitute, false);
         meshState.writesDepth = false;
         if (covers) {
@@ -9766,7 +9766,7 @@ void Renderer3D::State::drawPlanarCasters(View& view, const lighting3d::Light3D&
                 const ClipPlanes3D::Side side = getCasterSide(pass.instances, place, material);
                 for (const bool mirrored : {false, true}) {
                     if (side != ClipPlanes3D::Side::Cut && pass.instances.getCopyCount(place, mirrored) != 0) {
-                        drawCaster(pass, {.key = mirrored ? ShadowPlanner3D::kMirroredKey : 0U, .place = place, .submesh = submesh, .clips = side == ClipPlanes3D::Side::Crossed});
+                        drawCaster(pass, {.key = mirrored ? ShadowPlanner3D::kMirroredKey : 0U, .place = place, .submesh = submesh, .clips = side == ClipPlanes3D::Side::Crossed ? ClipOwners3D::ofShadow(pass.instances, place, material).getNumber() : 0U});
                     }
                 }
             }
@@ -10081,7 +10081,7 @@ void Renderer3D::State::drawUntoned(View& view) {
         }
 
         const Material3D::Options& options = material.getOptions();
-        MeshState meshState{.faces = options.doubleSided ? Faces::Both : Faces::Front, .writesDepth = writesDepth(options), .alpha = getAlphaDraw(options, view.samples, draw.clips), .render = RenderState::of(options), .steady = true};
+        MeshState meshState{.faces = options.doubleSided ? Faces::Both : Faces::Front, .writesDepth = writesDepth(options), .alpha = getAlphaDraw(options, view.samples, draw.clips != 0), .render = RenderState::of(options), .steady = true};
         if (getDrawQueue(draw) == Queue::Overlay) {
             meshState.depthTest = DepthTest::Always;
             meshState.writesDepth = false;
@@ -10260,7 +10260,7 @@ void Renderer3D::State::layOverlays(const View& view, std::size_t overlays, bool
             overlaid = {};
         }
 
-        const MeshState meshState{.faces = options.doubleSided ? Faces::Both : Faces::Front, .writesDepth = false, .depthTest = DepthTest::Always, .alpha = getAlphaDraw(options, view.samples, draw.clips && pass != DrawPass::Added), .adds = pass == DrawPass::Added, .render = RenderState::of(options)};
+        const MeshState meshState{.faces = options.doubleSided ? Faces::Both : Faces::Front, .writesDepth = false, .depthTest = DepthTest::Always, .alpha = getAlphaDraw(options, view.samples, draw.clips != 0 && pass != DrawPass::Added), .adds = pass == DrawPass::Added, .render = RenderState::of(options)};
         drawSurface(view, draw, meshState, overlaid);
     }
 
@@ -10595,7 +10595,7 @@ void Renderer3D::State::drawRevealage(const View& view, const Draw& draw, Applie
     }
 
     if (applied.material != &material || applied.version != material.getVersion() || applied.clips != draw.clips) {
-        applyMaterial(pipeline, material, getAlphaDraw(material.getOptions(), 1), view.alphaNoise, view, view.block.viewProjection, getDrawClip(view, draw, material));
+        applyMaterial(pipeline, material, getAlphaDraw(material.getOptions(), 1), view.alphaNoise, view, view.block.viewProjection, getDrawClip(view, instances, draw, material));
         applied.material = &material;
         applied.version = material.getVersion();
         applied.clips = draw.clips;
@@ -10703,7 +10703,7 @@ void Renderer3D::State::layWeighted(const View& view) {
 Renderer3D::State::MeshState Renderer3D::State::getMeshState(const View& view, const Draw& draw, const Material3D& material, bool adds) noexcept {
     const Material3D::Options& options = material.getOptions();
     const Queue queue = getDrawQueue(draw);
-    MeshState meshState{.faces = options.doubleSided ? Faces::Both : Faces::Front, .writesDepth = writesDepth(options), .alpha = getAlphaDraw(options, view.samples, draw.clips && !adds), .adds = adds, .render = RenderState::of(options)};
+    MeshState meshState{.faces = options.doubleSided ? Faces::Both : Faces::Front, .writesDepth = writesDepth(options), .alpha = getAlphaDraw(options, view.samples, draw.clips != 0 && !adds), .adds = adds, .render = RenderState::of(options)};
     if (queue == Queue::Overlay) {
         meshState.depthTest = DepthTest::Always;
         meshState.writesDepth = false;
@@ -10891,7 +10891,7 @@ void Renderer3D::State::drawSurface(const View& view, const Draw& draw, const Ma
 
     const Receiver receiver = getReceiver(instances, draw.place, view.receiverLayers);
     if (applied.material != &material || applied.version != material.getVersion() || applied.receiver != receiver || applied.fade != draw.fade || applied.clips != draw.clips) {
-        applyMaterial(pipeline, material, meshState.alpha, view.alphaNoise, view, meshState.steady ? view.steadyBlock.viewProjection : view.block.viewProjection, getDrawClip(view, draw, material), {}, receiver, std::nullopt, draw.fade);
+        applyMaterial(pipeline, material, meshState.alpha, view.alphaNoise, view, meshState.steady ? view.steadyBlock.viewProjection : view.block.viewProjection, getDrawClip(view, instances, draw, material), {}, receiver, std::nullopt, draw.fade);
         applied.material = &material;
         applied.version = material.getVersion();
         applied.receiver = receiver;
@@ -11919,7 +11919,7 @@ std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& wor
     }
     findEffects(view);
     findPostEffects(view);
-    const bool measures = sight.capture == 0 && !sight.probeFace && anchors.plan({.camera = given, .viewProjection = view.steadyProjection * view.viewMatrix, .worldChanged = !world->getChanged().empty(), .frame = frame});
+    const bool measures = sight.capture == 0 && !sight.probeFace && anchors.plan({.camera = given, .viewProjection = view.steadyProjection * view.viewMatrix, .worldChanged = world->hasChanged(), .frame = frame});
     view.anchorCamera = measures ? &given : nullptr;
     view.sceneDepth.reset();
     view.weighs = camera.transparency == Camera3D::Transparency::Weighted && deviceSupport.weighsTransparency(samples);
@@ -13469,7 +13469,7 @@ bool Renderer3D::State::foldInstance(std::uint64_t& digest, const RenderWorld3D:
 
     const std::uint64_t flags = (std::uint64_t{instances.stencils[place]} << 8U) | (instances.shadowOnly[place] != 0 ? 1U : 0U) | (instances.castsShadows[place] != 0 ? 2U : 0U) | (instances.receivesShadows[place] != 0 ? 4U : 0U);
     digest = fold(fold(fold(digest, flags), instances.layers[place]), instances.deformVersions[place]);
-    digest = fold(fold(digest, batch.revision), batch.shown);
+    digest = fold(fold(fold(digest, batch.revision), batch.shown), instances.clips->getVersion(instances.clipGroups[place]));
     bool moves = false;
     for (const Material3D& material : instances.materials[place]) {
         moves = foldSurface(digest, instances.meshes[place], material) || readsTime(material) || moves;

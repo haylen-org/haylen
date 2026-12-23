@@ -358,6 +358,7 @@ print(snow.simulation)
 | `alive` | boolean | read | The value is `true` while the emitter emits, waits for its delay, or while it or its sub-emitters have particles. |
 | `cycleTime` | number | read | The seconds into the emission cycle. |
 | `config` | table | read | The options of the emitter as a table that `particles3d.newEmitter` takes. |
+| `clipGroup` | [ClipGroup3D](graphics3d.md#clipgroup3d) or nil | read and write | The [clip group](../3d/materials.md#clip-groups) of its render world whose planes cut the particles. |
 | `world` | RenderWorld3D or nil | read | The render world that shows the emitter. |
 
 ### emitter:update(dt)
@@ -534,6 +535,7 @@ scene.push({
 | `emitting` | boolean | read and write | Whether any emitter emits. Setting it starts or stops them all. |
 | `count` | integer | read | The live particles of every emitter. |
 | `alive` | boolean | read | The value is `true` while any emitter is alive. |
+| `clipGroup` | [ClipGroup3D](graphics3d.md#clipgroup3d) or nil | read and write | The [clip group](../3d/materials.md#clip-groups) of its render world whose planes cut the particles of every emitter. |
 | `world` | RenderWorld3D or nil | read | The render world that shows the system. |
 
 ### system:emitter(name)
@@ -601,6 +603,7 @@ scene.push({
 | `count` | integer | read | The points the trail keeps. |
 | `alive` | boolean | read | The value is `true` while the trail emits or keeps points. |
 | `config` | table | read | The options of the trail as a table that `particles3d.newTrail` takes. |
+| `clipGroup` | [ClipGroup3D](graphics3d.md#clipgroup3d) or nil | read and write | The [clip group](../3d/materials.md#clip-groups) of its render world whose planes cut the ribbon. |
 | `world` | RenderWorld3D or nil | read | The render world that shows the trail. |
 
 ### trail:update(dt)

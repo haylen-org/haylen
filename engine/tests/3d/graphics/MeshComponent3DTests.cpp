@@ -14,7 +14,9 @@
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/core/Variant.hpp"
 #include "haylen/math/Color.hpp"
+#include "haylen/math/Plane3D.hpp"
 #include "haylen/math/Vec3.hpp"
+#include "haylen/math/Vec4.hpp"
 #include "haylen/nodes/Component.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
 #include "support/AllocationTracker.hpp"
@@ -116,6 +118,49 @@ TEST_F(MeshComponent3DTest, JoinsTheNearestGroupOfLevelsAboveIt) {
     EXPECT_EQ(world->getInstances().getMember(0), nullptr);
     EXPECT_NE(world->getInstances().getMember(1), nullptr);
     EXPECT_FALSE(inner.isValid());
+}
+
+// A clip group cuts the meshes and the other parts at its node and below it by planes of the space of its node, so it follows its node and leaves what stands beside it whole.
+TEST_F(MeshComponent3DTest, CutsWhatStandsBelowAClipGroup) {
+    nodes3d::Node3D machine = tree->add({.position = {0.0F, 2.0F, 0.0F}});
+    nodes3d::Node3D cover = machine.add({});
+    nodes::Component section = machine.addComponent(graphics().getClipGroupType(), {{"planes", {{0, 1, 0, 1}}}});
+    nodes::Component inner = cover.addComponent(graphics().getClipGroupType(), {{"planes", {{2, 0, 0, 2}}}, {"shadows", true}});
+    const nodes::Component wall = addMesh({});
+    addMesh({});
+    nodes3d::Node3D::from(wall.getNode()).setParent(cover, false);
+    static_cast<void>(machine.addComponent(graphics().getLinesType(), {{"points", {{0, 0, 0}, {1, 0, 0}}}}));
+    app.frames(1);
+    world->prepareParts();
+    ASSERT_EQ(world->getClipGroupCount(), 2U);
+    ASSERT_EQ(world->size(), 3U);
+    const ClipGroup3D outerGroup = graphics().findClipGroup(machine);
+    const ClipGroup3D innerGroup = graphics().findClipGroup(cover);
+    const RenderWorld3D::Instances instances = world->getInstances();
+    EXPECT_EQ(instances.clipGroups[0], innerGroup);
+    EXPECT_FALSE(instances.clipGroups[1].isValid());
+    EXPECT_EQ(instances.clipGroups[2], outerGroup);
+    EXPECT_EQ(world->getClipGroup(innerGroup).parent, outerGroup);
+    EXPECT_TRUE(world->getClipGroup(innerGroup).shadows);
+    EXPECT_EQ(world->getClipGroup(innerGroup).planes[0], (math::Plane3D{.normal = {1.0F, 0.0F, 0.0F}, .distance = 1.0F}));
+    EXPECT_FLOAT_EQ(world->getClipGroup(outerGroup).planes[0].distance, 3.0F);
+
+    // A scale of the node moves the plane with the surfaces, and a plane without a normal is refused where it is written.
+    machine.setPosition({0.0F, 5.0F, 0.0F});
+    machine.setScale({1.0F, 2.0F, 1.0F});
+    app.frames(1);
+    EXPECT_EQ(world->getClipGroup(outerGroup).planes[0], (math::Plane3D{.normal = {0.0F, 1.0F, 0.0F}, .distance = 7.0F}));
+    EXPECT_THROW(section.set("planes", core::Variant::fromList({core::Variant::fromVec4({0.0F, 0.0F, 0.0F, 1.0F})})), std::invalid_argument);
+    EXPECT_EQ(section.get("planes").getList().size(), 1U);
+
+    // A mesh that leaves the subtree shows whole, and one whose group leaves is cut by the group around it.
+    inner.remove();
+    app.frames(1);
+    EXPECT_EQ(world->getInstances().clipGroups[0], outerGroup);
+    nodes3d::Node3D::from(wall.getNode()).setParent({}, false);
+    app.frames(1);
+    EXPECT_FALSE(world->getInstances().clipGroups[0].isValid());
+    EXPECT_EQ(world->getClipGroupCount(), 1U);
 }
 
 // The outline of a node goes around every mesh at it and below it, before and after they show, stays with a mesh that changes and with a clone, and leaves the other nodes alone.

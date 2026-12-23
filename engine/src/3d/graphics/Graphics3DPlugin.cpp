@@ -16,6 +16,7 @@
 #include "3d/graphics/BehaviorOperations3DService.hpp"
 #include "3d/graphics/BillboardKit3D.hpp"
 #include "3d/graphics/CameraComponent3D.hpp"
+#include "3d/graphics/ClipGroupComponent3D.hpp"
 #include "3d/graphics/DecalComponent3D.hpp"
 #include "3d/graphics/EnvironmentComponent3D.hpp"
 #include "3d/graphics/GuiPanelComponent3D.hpp"
@@ -197,7 +198,8 @@ void Graphics3DPlugin::start(core::Engine& engine) {
     }
 
     lodGroups = std::make_shared<LodGroupComponent3D>(engine.getTypes());
-    mesh = std::make_shared<MeshComponent3D>(engine.getTypes(), lodGroups, animators);
+    clipGroups = std::make_shared<ClipGroupComponent3D>(engine.getTypes());
+    mesh = std::make_shared<MeshComponent3D>(engine.getTypes(), lodGroups, clipGroups, animators);
     environment = std::make_shared<EnvironmentComponent3D>(engine.getTypes(), mesh);
     light = std::make_shared<LightComponent3D>(engine.getTypes(), mesh, engine.getAssets());
     decal = std::make_shared<DecalComponent3D>(engine.getTypes(), mesh, engine.getAssets());
@@ -227,6 +229,7 @@ void Graphics3DPlugin::start(core::Engine& engine) {
     if (nodes::NodesPlugin* plugin = engine.findService<nodes::NodesPlugin>()) {
         plugin->getComponentTypes().add(mesh);
         plugin->getComponentTypes().add(lodGroups);
+        plugin->getComponentTypes().add(clipGroups);
         plugin->getComponentTypes().add(environment);
         plugin->getComponentTypes().add(light);
         plugin->getComponentTypes().add(decal);
@@ -896,6 +899,14 @@ std::span<const math::Mat4> Graphics3DPlugin::getBatch(const nodes::Component& c
 
 std::shared_ptr<const nodes::ComponentType> Graphics3DPlugin::getLodGroupType() const noexcept {
     return lodGroups;
+}
+
+std::shared_ptr<const nodes::ComponentType> Graphics3DPlugin::getClipGroupType() const noexcept {
+    return clipGroups;
+}
+
+ClipGroup3D Graphics3DPlugin::findClipGroup(const nodes3d::Node3D& node) const {
+    return mesh->findClipGroup(node);
 }
 
 void Graphics3DPlugin::checkMeshComponent(const nodes::Component& component) const {

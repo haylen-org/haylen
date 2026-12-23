@@ -118,6 +118,7 @@ class TerrainChunks3D final : public graphics3d::RenderWorld3D::Part {
     void upload();
     void swap(graphics3d::RenderWorld3D& world);
     void show(graphics3d::RenderWorld3D& world, Piece& piece);
+    [[nodiscard]] const Piece* findPiece(math::Vec3 point) const;
     [[nodiscard]] static math::Mat4 getTransform(const Piece& piece) noexcept;
     [[nodiscard]] TerrainSurface3D::Options getSurface(const Terrain3D& terrain) const;
     [[nodiscard]] Paint& getPaint(const std::shared_ptr<Terrain3D>& terrain);

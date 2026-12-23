@@ -640,29 +640,47 @@ int Mesh3DBinding::raycast(lua_State* L) {
     const Mesh3D& mesh = lua::Userdata::check<Mesh3D>(L, 1);
     const auto ray = lua::Stack::read<haylen::math::Ray3D>(L, 2);
     const std::optional<Mesh3D::Hit> hit = mesh.raycast(ray);
-    if (!hit) {
+    if (hit) {
+        pushHit(L, *hit);
+    } else {
         lua_pushnil(L);
-        return 1;
     }
 
-    lua_createtable(L, 0, 8);
-    lua::Stack::push(L, hit->submesh + 1);
-    lua_setfield(L, -2, "submesh");
-    lua::Stack::push(L, hit->triangle + 1);
-    lua_setfield(L, -2, "triangle");
-    lua::Stack::push(L, hit->point);
-    lua_setfield(L, -2, "point");
-    lua::Stack::push(L, hit->normal);
-    lua_setfield(L, -2, "normal");
-    lua::Stack::push(L, hit->smoothNormal);
-    lua_setfield(L, -2, "smoothNormal");
-    lua::Stack::push(L, hit->uv);
-    lua_setfield(L, -2, "uv");
-    lua::Stack::push(L, hit->front);
-    lua_setfield(L, -2, "front");
-    lua::Stack::push(L, hit->distance);
-    lua_setfield(L, -2, "distance");
     return 1;
+}
+
+// Returns the list of every hit from the start of the ray, each a table as `raycast` returns it.
+int Mesh3DBinding::raycastAll(lua_State* L) {
+    const Mesh3D& mesh = lua::Userdata::check<Mesh3D>(L, 1);
+    std::vector<Mesh3D::Hit> hits;
+    mesh.raycastAll(lua::Stack::read<haylen::math::Ray3D>(L, 2), hits);
+    lua_createtable(L, static_cast<int>(hits.size()), 0);
+    for (std::size_t index = 0; index < hits.size(); ++index) {
+        pushHit(L, hits[index]);
+        lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
+    }
+
+    return 1;
+}
+
+void Mesh3DBinding::pushHit(lua_State* L, const Mesh3D::Hit& hit) {
+    lua_createtable(L, 0, 8);
+    lua::Stack::push(L, hit.submesh + 1);
+    lua_setfield(L, -2, "submesh");
+    lua::Stack::push(L, hit.triangle + 1);
+    lua_setfield(L, -2, "triangle");
+    lua::Stack::push(L, hit.point);
+    lua_setfield(L, -2, "point");
+    lua::Stack::push(L, hit.normal);
+    lua_setfield(L, -2, "normal");
+    lua::Stack::push(L, hit.smoothNormal);
+    lua_setfield(L, -2, "smoothNormal");
+    lua::Stack::push(L, hit.uv);
+    lua_setfield(L, -2, "uv");
+    lua::Stack::push(L, hit.front);
+    lua_setfield(L, -2, "front");
+    lua::Stack::push(L, hit.distance);
+    lua_setfield(L, -2, "distance");
 }
 
 int Mesh3DBinding::getJointCount(lua_State* L) {
@@ -681,7 +699,7 @@ int Mesh3DBinding::getMorphTargetCount(lua_State* L) {
 }
 
 void Mesh3DBinding::install(lua_State* L) {
-    lua::ClassBuilder<Mesh3D>(L).property("vertexCount", &lua::Binding::method<&Mesh3D::getVertexCount>).property("indexCount", &lua::Binding::method<&Mesh3D::getIndexCount>).property("indexType", &lua::Binding::method<&Mesh3D::getIndexType>).property("layout", &lua::Binding::method<&Mesh3D::getLayout>).property("dynamic", &lua::Binding::method<&Mesh3D::isDynamic>).property("written", &lua::Binding::method<&Mesh3D::isWritten>).property("vertexBuffers", &lua::Binding::native<&getVertexBuffers>).property("drawArguments", &lua::Binding::native<&getDrawArguments>).property("pickable", &lua::Binding::method<&Mesh3D::isPickable>).property("keepData", &lua::Binding::method<&Mesh3D::hasKeptData>).property("shadowVolume", &lua::Binding::native<&getShadowVolume>).property("attributes", &lua::Binding::native<&getAttributes>).property("pool", &lua::Binding::native<&getPool>).property("submeshes", &lua::Binding::native<&getSubmeshes>).property("lods", &lua::Binding::native<&getLods>).property("box", &lua::Binding::method<&Mesh3D::getBox>).property("sphere", &lua::Binding::method<&Mesh3D::getSphere>).property("jointCount", &lua::Binding::native<&getJointCount>).property("influenceCount", &lua::Binding::native<&getInfluenceCount>).property("morphTargetCount", &lua::Binding::native<&getMorphTargetCount>).property("streamed", &lua::Binding::method<&Mesh3D::isStreamed>).property("loadedLevel", &lua::Binding::method<&Mesh3D::getLoadedLevel>).property("drawRange", &lua::Binding::native<&getDrawRange>, &lua::Binding::native<&setDrawRange>).method<&Mesh3D::setBounds>("setBounds").method<&Mesh3D::requestLevel>("requestLevel").method<&Mesh3D::markWritten>("markWritten").function("updateVertices", &lua::Binding::native<&updateVertices>).function("updateIndices", &lua::Binding::native<&updateIndices>).function("raycast", &lua::Binding::native<&raycast>).function("repeatSize", &lua::Binding::native<&repeatSize>).function("data", &lua::Binding::native<&readKeptData>).install();
+    lua::ClassBuilder<Mesh3D>(L).property("vertexCount", &lua::Binding::method<&Mesh3D::getVertexCount>).property("indexCount", &lua::Binding::method<&Mesh3D::getIndexCount>).property("indexType", &lua::Binding::method<&Mesh3D::getIndexType>).property("layout", &lua::Binding::method<&Mesh3D::getLayout>).property("dynamic", &lua::Binding::method<&Mesh3D::isDynamic>).property("written", &lua::Binding::method<&Mesh3D::isWritten>).property("vertexBuffers", &lua::Binding::native<&getVertexBuffers>).property("drawArguments", &lua::Binding::native<&getDrawArguments>).property("pickable", &lua::Binding::method<&Mesh3D::isPickable>).property("keepData", &lua::Binding::method<&Mesh3D::hasKeptData>).property("shadowVolume", &lua::Binding::native<&getShadowVolume>).property("attributes", &lua::Binding::native<&getAttributes>).property("pool", &lua::Binding::native<&getPool>).property("submeshes", &lua::Binding::native<&getSubmeshes>).property("lods", &lua::Binding::native<&getLods>).property("box", &lua::Binding::method<&Mesh3D::getBox>).property("sphere", &lua::Binding::method<&Mesh3D::getSphere>).property("jointCount", &lua::Binding::native<&getJointCount>).property("influenceCount", &lua::Binding::native<&getInfluenceCount>).property("morphTargetCount", &lua::Binding::native<&getMorphTargetCount>).property("streamed", &lua::Binding::method<&Mesh3D::isStreamed>).property("loadedLevel", &lua::Binding::method<&Mesh3D::getLoadedLevel>).property("drawRange", &lua::Binding::native<&getDrawRange>, &lua::Binding::native<&setDrawRange>).method<&Mesh3D::setBounds>("setBounds").method<&Mesh3D::requestLevel>("requestLevel").method<&Mesh3D::markWritten>("markWritten").function("updateVertices", &lua::Binding::native<&updateVertices>).function("updateIndices", &lua::Binding::native<&updateIndices>).function("raycast", &lua::Binding::native<&raycast>).function("raycastAll", &lua::Binding::native<&raycastAll>).function("repeatSize", &lua::Binding::native<&repeatSize>).function("data", &lua::Binding::native<&readKeptData>).install();
 }
 
 } // namespace haylen::lua::graphics3d
