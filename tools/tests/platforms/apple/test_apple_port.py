@@ -76,14 +76,10 @@ class ApplePortTest:
     def request(self, tmp_path: Path, targets: tuple[str, ...], folder: str = "sdk") -> SdkRequest:
         return SdkRequest(targets, Configuration.RELEASE, ("arm64",), ToolingFixture.REVISION, tmp_path / folder)
 
-    def test_every_built_slice_checks_the_system_frameworks_of_its_platform(self, port, tmp_path):
+    def test_every_built_slice_checks_its_system_frameworks_and_that_openssl_and_poco_stay_hidden(self, port, tmp_path):
         engine_port, recorded = port
         engine_port.build_sdk(self.request(tmp_path, ("macos", "ios-simulator")))
         assert [command for command in recorded.commands if command[0] == "check"] == [["check", "macosx", "macOSKit.framework"], ["check", "iphonesimulator", "iOSKit.framework"]]
-
-    def test_every_built_slice_checks_that_its_library_keeps_the_symbols_of_openssl_and_poco_hidden(self, port, tmp_path):
-        engine_port, recorded = port
-        engine_port.build_sdk(self.request(tmp_path, ("macos", "ios-simulator")))
         assert [command for command in recorded.commands if command[0] == "symbols"] == [["symbols", "macosx", "libhaylen.a"], ["symbols", "iphonesimulator", "libhaylen.a"]]
 
     def test_the_sdk_holds_both_frameworks_and_a_slice_per_system_and_environment(self, port, tmp_path):

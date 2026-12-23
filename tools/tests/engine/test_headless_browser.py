@@ -122,8 +122,8 @@ class HeadlessBrowserTest:
         assert failure.value.details == "Missing X server or $DISPLAY"
 
     @pytest.mark.skipif(sys.platform == "win32", reason="The browser of the test is a shell script.")
-    def test_starts_chrome_without_the_work_it_downloads_in_the_background(self, tmp_path):
-        # A fresh profile downloads the models of the optimization guide within minutes and runs them on the processor, which slowed the GPU tests of the web on SwiftShader.
+    def test_starts_chrome_without_background_downloads_and_with_the_webgl_of_swiftshader(self, tmp_path):
+        # A fresh profile downloads the models of the optimization guide within minutes and runs them on the processor, which slowed the GPU tests of the web on SwiftShader. Chrome draws WebGL2 through SwiftShader only with a flag, so a page of a check whose browser takes no flags of its own finds no graphics API on a runner of continuous integration without it.
         chrome = tmp_path / "chrome"
         seen = tmp_path / "arguments"
         chrome.write_text(f'#!/bin/sh\nprintf \'%s\\n\' "$@" > "{seen}"\nexit 1\n', encoding="utf-8")
@@ -133,20 +133,8 @@ class HeadlessBrowserTest:
         with pytest.raises(BuildError), HeadlessBrowser(context, [], "the test"):
             pass
         arguments = seen.read_text(encoding="utf-8").splitlines()
-        assert {"--disable-background-networking", "--disable-component-update", "--disable-features=OptimizationHints,OptimizationGuideModelDownloading"} <= set(arguments)
-
-    @pytest.mark.skipif(sys.platform == "win32", reason="The browser of the test is a shell script.")
-    def test_opts_every_browser_into_the_webgl_of_swiftshader(self, tmp_path):
-        # Chrome draws WebGL2 through SwiftShader only with the flag, so a page of a check whose browser takes no flags of its own finds no graphics API on a runner of continuous integration.
-        chrome = tmp_path / "chrome"
-        seen = tmp_path / "arguments"
-        chrome.write_text(f'#!/bin/sh\nprintf \'%s\\n\' "$@" > "{seen}"\nexit 1\n', encoding="utf-8")
-        chrome.chmod(0o755)
-        context = RecordedCommands(tmp_path, {**os.environ, "HAYLEN_CHROME": str(chrome)}).context
-
-        with pytest.raises(BuildError), HeadlessBrowser(context, [], "the test"):
-            pass
-        assert "--enable-unsafe-swiftshader" in seen.read_text(encoding="utf-8").splitlines()
+        flags = {"--disable-background-networking", "--disable-component-update", "--disable-features=OptimizationHints,OptimizationGuideModelDownloading", "--enable-unsafe-swiftshader"}
+        assert flags <= set(arguments)
 
     def test_composites_through_the_vulkan_of_swiftshader_only_on_linux(self, monkeypatch):
         # Chrome on Linux has no shared image for the swapchain of a WebGPU canvas while ANGLE runs on SwiftShader, so it takes the device of a page that presents WebGPU away.

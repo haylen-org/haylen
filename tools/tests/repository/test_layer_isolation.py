@@ -1,5 +1,8 @@
 import re
 from pathlib import PurePosixPath
+from typing import ClassVar
+
+import pytest
 
 from haylen.core.repository import Repository
 from tests.support.engine_sources import EngineSources
@@ -9,15 +12,6 @@ from tests.support.tracked_files import TrackedFiles
 class LayerIsolationTest:
     """The engine reaches SDL only through its platform layer and each graphics API only through its GPU device, so the Lua API never changes with the platform or the graphics API that draws, Recast and Detour stay behind the navigation of 3D, the 3D node tree reaches the other contexts of 3D only through component types, and 2D, 3D and the GPU layers under them stay apart, in their shaders as in their code, so each dimension builds on the GPU layers alone and never on the other, while the folders without a dimension reach none but through the plugins and Lua modules that wire a dimension in and the UI that draws through 2D graphics, and the storage includes no other subsystem, whose settings reach it as sections of the settings store, while the library of the engine compiles no code of a platform and includes no header of the runtime of the platforms, which reaches the engine only through the setup of each engine and the services of the contract. Only the QUIC of the engine reaches the headers of ngtcp2, which the engine builds only where Varn builds its TLS."""
 
-    BACKEND = re.compile(r"engine/(src|tests)/3d/physics/jolt/")
-    JOLT = re.compile(r"#\s*include\s*<Jolt/")
-    BACKEND_HEADER = re.compile(r'#\s*include\s*"(3d/physics/jolt/\w+\.hpp)"')
-    QUIC = re.compile(r"engine/(src|tests)/net/quic/")
-    NGTCP2 = re.compile(r"#\s*include\s*<ngtcp2/")
-    QUIC_HEADER = re.compile(r'#\s*include\s*"(net/quic/\w+\.hpp)"')
-    BOX2D_BACKEND = re.compile(r"engine/(src|tests)/2d/physics/box2d/")
-    BOX2D = re.compile(r"#\s*include\s*<box2d/|\bb2[A-Z]\w*")
-    BOX2D_BACKEND_HEADER = re.compile(r'#\s*include\s*"(2d/physics/box2d/\w+\.hpp)"')
     ENGINE_SOURCES = re.compile(r"set\(HAYLEN_ENGINE_SOURCES\n(.*?)\n\)|list\(APPEND HAYLEN_ENGINE_SOURCES ([^)]*)\)", re.DOTALL)
     SYSTEM_APIS = ("posix", "windows", "web")
     QUOTED_INCLUDE = re.compile(r'^\s*#\s*(?:include|import)\s*"([^"]+)"', re.MULTILINE)
@@ -25,23 +19,52 @@ class LayerIsolationTest:
     PLATFORM_FOLDERS = frozenset({"android", "apple", "headless", "linux", "sdl", "worker"})
     SHADER_INCLUDE = re.compile(r"^\s*@include\s+(\S+)", re.MULTILINE)
 
-    def test_only_the_platform_layer_of_sdl_reaches_sdl(self):
-        library = re.compile(r'#\s*(include|import)\s*[<"]SDL3/|\bSDL_\w+\s*\(')
-        reaching = [name for name, text in EngineSources.read().items() if not re.match(r"engine/(src|tests)/runtime/sdl/", name) and library.search(text)]
-        assert reaching == []
+    # What a file never includes or names, each rule with the files that it covers, all of them for the ones that a library stays behind, and the pattern of what stays out.
+    RULES: ClassVar[dict[str, tuple[str, str]]] = {
+        "only the platform layer of SDL reaches SDL": (r"(?!engine/(?:src|tests)/runtime/sdl/)", r'#\s*(?:include|import)\s*[<"]SDL3/|\bSDL_\w+\s*\('),
+        "only the GPU devices include the headers of their graphics APIs": (
+            r"(?!engine/(?:src|tests)/gpu/)",
+            r'#\s*(?:include|import)\s*[<"](?:Metal/|QuartzCore/CAMetalLayer|d3d1[12]|dxgi|vulkan/|volk\.h|GLES\d?/|GL/|webgpu/)',
+        ),
+        "the Lua bindings know no host": (
+            r"engine/lua/(?:include|src)/",
+            r'#\s*include\s*"(?:gpu/NullDevice|runtime/(?:ServiceWindow|NativeWindow|Player|Process|RuntimePlugin)|runtime/(?:sdl|worker|apple|android|web|windows|linux|posix|headless|native)/)',
+        ),
+        "the GPU devices and graphics depend on no dimension": (r"engine/(?:include/haylen|src)/(?:gpu|graphics)/", r'#\s*include\s*"(?:haylen/)?[23]d/'),
+        # A renderer of a plugin sees only the public headers of graphics, so the built-in renderers take nothing more.
+        "2D and 3D reach graphics through its public headers": (r"engine/(?:src|tests)/[23]d/", r'#\s*include\s*"graphics/'),
+        "the 3D renderer depends on no physics or navigation": (r"engine/(?:include/haylen|src)/3d/graphics/", r'#\s*include\s*"(?:haylen/)?3d/(?:physics|navigation)/'),
+        # The contexts of 3D reach the node tree through its component types, so the tree itself never includes one of them.
+        "the 3D node tree includes no other context of 3D": (r"engine/(?:include/haylen|src)/3d/nodes/", r'#\s*include\s*"(?:haylen/)?3d/(?!nodes/)'),
+        "only the private parts of 3D navigation reach Recast and Detour": (r"(?!engine/src/3d/navigation/)", r'#\s*include\s*[<"](?:Recast|Detour)\w*\.h[>"]'),
+        "the public headers of XR include no framework of a platform": (
+            r"engine/include/haylen/xr/",
+            r'#\s*(?:include|import)\s*[<"](?:SwiftUI/|ARKit/|RealityKit/|CompositorServices/|jni\.h|openxr/)',
+        ),
+    }
+    # The libraries that one private folder of `engine/src` keeps for itself and its tests, each with the pattern of its headers and types. The headers of Jolt hold inline SIMD code, Box2D is one backend of 2D physics among others, and the engine builds ngtcp2 only where Varn builds its TLS.
+    KEPT_LIBRARIES: ClassVar[dict[str, tuple[str, str]]] = {
+        "Jolt": ("3d/physics/jolt", r"#\s*include\s*<Jolt/"),
+        "Box2D": ("2d/physics/box2d", r"#\s*include\s*<box2d/|\bb2[A-Z]\w*"),
+        "ngtcp2": ("net/quic", r"#\s*include\s*<ngtcp2/"),
+    }
 
-    def test_only_the_gpu_devices_include_the_headers_of_their_graphics_apis(self):
-        api = re.compile(r'#\s*(include|import)\s*[<"](Metal/|QuartzCore/CAMetalLayer|d3d1[12]|dxgi|vulkan/|volk\.h|GLES\d?/|GL/|webgpu/)')
-        including = [name for name, text in EngineSources.read().items() if not re.match(r"engine/(src|tests)/gpu/", name) and api.search(text)]
-        assert including == []
+    @pytest.mark.parametrize("rule", RULES)
+    def test_each_layer_includes_only_what_its_rule_allows(self, rule):
+        files, kept_out = (re.compile(pattern) for pattern in LayerIsolationTest.RULES[rule])
+        breaking = sorted(name for name, text in EngineSources.read().items() if files.match(name) and kept_out.search(text))
+        assert breaking == [], f"These files break the rule that {rule}: {breaking}."
 
-    def test_the_lua_bindings_know_no_host(self):
-        binding = re.compile(r"engine/lua/(include|src)/")
-        host = re.compile(
-            r'#\s*include\s*"(gpu/NullDevice|runtime/(ServiceWindow|NativeWindow|Player|Process|RuntimePlugin)|runtime/(sdl|worker|apple|android|web|windows|linux|posix|headless|native)/)'
-        )
-        knowing = [name for name, text in EngineSources.read().items() if binding.match(name) and host.search(text)]
-        assert knowing == []
+    @pytest.mark.parametrize("library", KEPT_LIBRARIES)
+    def test_one_folder_alone_reaches_the_library_that_it_keeps(self, library):
+        """No file outside the folder includes a header of the library or names its types, and the headers of the folder that the rest of the engine includes, such as the backend that a plugin adds, reach nothing of it either."""
+        path, uses = LayerIsolationTest.KEPT_LIBRARIES[library]
+        sources = EngineSources.read()
+        outside = {name: text for name, text in sources.items() if not re.match(rf"engine/(?:src|tests)/{path}/", name)}
+        header = re.compile(rf'#\s*include\s*"({path}/\w+\.hpp)"')
+        reached = LayerIsolationTest.reach_headers(sources, list(outside.values()), header)
+        reaching = sorted(name for name in reached.union(outside) if re.search(uses, sources[name]))
+        assert reaching == [], f"These files outside `engine/src/{path}`, or headers of it that the rest of the engine includes, reach {library}: {reaching}."
 
     def test_2d_and_3d_never_depend_on_each_other(self):
         folder = re.compile(r"engine/(?:include/haylen|src|tests|lua/include/haylen/lua|lua/src|lua/tests)/([23]d)/")
@@ -108,70 +131,6 @@ class LayerIsolationTest:
         assert LayerIsolationTest.reaches_a_dimension("engine/lua/src/2d/graphics/SpriteBinding.cpp", '#include "haylen/2d/graphics/Sprite.hpp"') == []
         assert LayerIsolationTest.reaches_a_dimension("engine/lua/include/haylen/lua/ScriptedProviders.hpp", '#include "haylen/lua/2d/tiled/ScriptedMaps2DProvider.hpp"') == []
 
-    def test_gpu_and_graphics_depend_on_no_dimension(self):
-        folder = re.compile(r"engine/(?:include/haylen|src)/(?:gpu|graphics)/")
-        dimension = re.compile(r'#\s*include\s*"(?:haylen/)?[23]d/')
-        depending = sorted(name for name, text in EngineSources.read().items() if folder.match(name) and dimension.search(text))
-        assert depending == [], f"These files of the GPU devices or of graphics include a header of 2D or 3D: {depending}."
-
-    def test_2d_and_3d_reach_graphics_through_its_public_headers(self):
-        # A renderer of a plugin sees only the public headers of graphics, so the built-in renderers take nothing more.
-        folder = re.compile(r"engine/(?:src|tests)/[23]d/")
-        private = re.compile(r'#\s*include\s*"graphics/')
-        reaching = sorted(name for name, text in EngineSources.read().items() if folder.match(name) and private.search(text))
-        assert reaching == [], f"These files of 2D or 3D include a private header of graphics: {reaching}."
-
-    def test_the_3d_renderer_depends_on_no_physics_or_navigation(self):
-        folder = re.compile(r"engine/(?:include/haylen|src)/3d/graphics/")
-        simulation = re.compile(r'#\s*include\s*"(?:haylen/)?3d/(?:physics|navigation)/')
-        depending = sorted(name for name, text in EngineSources.read().items() if folder.match(name) and simulation.search(text))
-        assert depending == [], f"These files of the 3D renderer include a header of physics or navigation: {depending}."
-
-    def test_the_3d_node_tree_names_no_other_3d_context(self):
-        # The contexts of 3D reach the node tree through its component types, so the tree itself never includes one of them.
-        folder = re.compile(r"engine/(?:include/haylen|src)/3d/nodes/")
-        other = re.compile(r'#\s*include\s*"(?:haylen/)?3d/(?!nodes/)')
-        depending = sorted(name for name, text in EngineSources.read().items() if folder.match(name) and other.search(text))
-        assert depending == [], f"These files of the 3D node tree include a header of another 3D context: {depending}."
-
-    def test_only_the_private_parts_of_3d_navigation_reach_recast_and_detour(self):
-        library = re.compile(r'#\s*include\s*[<"](?:Recast|Detour)\w*\.h[>"]')
-        reaching = sorted(name for name, text in EngineSources.read().items() if not name.startswith("engine/src/3d/navigation/") and library.search(text))
-        assert reaching == [], f"These files outside the private parts of 3D navigation include a header of Recast or Detour: {reaching}."
-
-    def test_only_the_jolt_backend_reaches_the_headers_of_jolt(self):
-        """The headers of Jolt hold inline SIMD code, so only the backend of Jolt and its tests include them, and the headers of the backend that the rest of the engine includes reach nothing of Jolt."""
-        sources = EngineSources.read()
-        including = sorted(name for name, text in sources.items() if not LayerIsolationTest.BACKEND.match(name) and LayerIsolationTest.JOLT.search(text))
-        assert including == [], f"These files outside the backend of Jolt include a header of Jolt: {including}."
-
-        outside = [text for name, text in sources.items() if not LayerIsolationTest.BACKEND.match(name)]
-        reached = LayerIsolationTest.reach_headers(sources, outside, LayerIsolationTest.BACKEND_HEADER)
-        reaching = sorted(name for name in reached if LayerIsolationTest.JOLT.search(sources[name]))
-        assert reaching == [], f"These headers of the backend of Jolt, which the rest of the engine includes, include a header of Jolt: {reaching}."
-
-    def test_only_the_box2d_backend_reaches_box2d(self):
-        """Box2D is the built-in backend of 2D physics behind `Backend2D`, so only that backend and its tests include the headers of Box2D or name its types, and the headers of the backend that the rest of the engine includes, such as the one that the plugin of 2D physics adds, reach nothing of Box2D."""
-        sources = EngineSources.read()
-        including = sorted(name for name, text in sources.items() if not LayerIsolationTest.BOX2D_BACKEND.match(name) and LayerIsolationTest.BOX2D.search(text))
-        assert including == [], f"These files outside the backend of Box2D include a header of Box2D or name its types: {including}."
-
-        outside = [text for name, text in sources.items() if not LayerIsolationTest.BOX2D_BACKEND.match(name)]
-        reached = LayerIsolationTest.reach_headers(sources, outside, LayerIsolationTest.BOX2D_BACKEND_HEADER)
-        reaching = sorted(name for name in reached if LayerIsolationTest.BOX2D.search(sources[name]))
-        assert reaching == [], f"These headers of the backend of Box2D, which the rest of the engine includes, include a header of Box2D or name its types: {reaching}."
-
-    def test_only_quic_reaches_the_headers_of_ngtcp2(self):
-        """The engine builds ngtcp2 only where Varn builds its TLS, so only its QUIC and the tests of QUIC include the headers of ngtcp2, and the headers of QUIC that the rest of the engine includes, such as the codecs of HTTP/3, reach nothing of ngtcp2."""
-        sources = EngineSources.read()
-        including = sorted(name for name, text in sources.items() if not LayerIsolationTest.QUIC.match(name) and LayerIsolationTest.NGTCP2.search(text))
-        assert including == [], f"These files outside the QUIC of the engine include a header of ngtcp2: {including}."
-
-        outside = [text for name, text in sources.items() if not LayerIsolationTest.QUIC.match(name)]
-        reached = LayerIsolationTest.reach_headers(sources, outside, LayerIsolationTest.QUIC_HEADER)
-        reaching = sorted(name for name in reached if LayerIsolationTest.NGTCP2.search(sources[name]))
-        assert reaching == [], f"These headers of QUIC, which the rest of the engine includes, include a header of ngtcp2: {reaching}."
-
     @staticmethod
     def reach_headers(sources: dict[str, str], texts: list[str], header: re.Pattern[str]) -> set[str]:
         """The private headers of a folder that the texts include, directly or through other headers of the folder, which the pattern finds."""
@@ -185,12 +144,6 @@ class LayerIsolationTest:
             pending.extend(header.findall(sources[name]))
         return reached
 
-    def test_the_public_headers_of_xr_include_no_platform_framework(self):
-        framework = re.compile(r'#\s*(?:include|import)\s*[<"](?:SwiftUI/|ARKit/|RealityKit/|CompositorServices/|jni\.h|openxr/)')
-        including = sorted(name for name, text in EngineSources.read().items() if name.startswith("engine/include/haylen/xr/") and framework.search(text))
-        assert including == [], f"These public headers of XR include a framework of a platform: {including}."
-
-    # Each subsystem adds the section of its settings to the settings store, so the storage reaches only the core, the paths of files, the store files of the content that its files live in and the services of other contexts through the clients of the contract.
     STORAGE = re.compile(r"engine/(?:include/haylen|src)/storage/")
     STORAGE_HEADER = re.compile(r'#\s*include\s*"((?:haylen/)?[\w/]+\.hpp)"')
     STORAGE_REACH = re.compile(r"(?:haylen/)?(?:(?:core|io|storage|content)/|\w+/\w+Client\.hpp$)")

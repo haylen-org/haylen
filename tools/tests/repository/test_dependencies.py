@@ -3,6 +3,8 @@ import re
 import tomllib
 from pathlib import PurePosixPath
 
+import pytest
+
 from haylen.core.repository import Repository
 from tests.support.tracked_files import TrackedFiles
 
@@ -102,29 +104,21 @@ class DependenciesTest:
                 unkeyed.append(name)
         assert unkeyed == []
 
-    def test_convex_decomposition_stays_in_the_model_tool(self):
-        """V-HACD splits meshes for the model tool alone, so only its sources include it and only its library links it, and no app carries it."""
-        including = [name for name in TrackedFiles.names("engine") if PurePosixPath(name).suffix in (".cpp", ".hpp") and "VHACD.h" in (Repository.ROOT / name).read_text(encoding="utf-8")]
-        assert including
-        assert [name for name in including if not name.startswith("engine/tools/model/")] == []
-        linking = [name for name in TrackedFiles.names("*CMakeLists.txt", "*.cmake") if "haylen-vhacd" in (Repository.ROOT / name).read_text(encoding="utf-8")]
+    @pytest.mark.parametrize(
+        ("header", "target", "sources"),
+        [
+            ("VHACD.h", "haylen-vhacd", ["CollisionBaker.cpp", "VhacdImplementation.cpp"]),
+            ("<exr.h>", "haylen-tinyexr", ["ExrConverter.cpp"]),
+            ("<basisu_comp.h>", "haylen-basis-encoder", ["BasisEncoder.cpp"]),
+            ("<astcenc.h>", "haylen-astc-encoder", ["AstcEncoder.cpp"]),
+        ],
+    )
+    def test_the_libraries_that_prepare_assets_stay_in_the_model_tool(self, header, target, sources):
+        """V-HACD, TinyEXR and the encoders of Basis Universal and of ASTC prepare the models and textures of apps for the model tool alone, so only its sources include them, only its library links them and no app carries them."""
+        including = [name for name in TrackedFiles.names("engine") if PurePosixPath(name).suffix in (".cpp", ".hpp") and header in (Repository.ROOT / name).read_text(encoding="utf-8")]
+        assert including == [f"engine/tools/model/{source}" for source in sources]
+        linking = [name for name in TrackedFiles.names("*CMakeLists.txt", "*.cmake") if target in (Repository.ROOT / name).read_text(encoding="utf-8")]
         assert linking == ["engine/tools/model/CMakeLists.txt"]
-
-    def test_openexr_stays_in_the_model_tool(self):
-        """TinyEXR reads OpenEXR images for the model tool alone, which converts them into KTX2 textures while an app builds, so only its sources include it, only its library links it and no device reads an OpenEXR file."""
-        including = [name for name in TrackedFiles.names("engine") if PurePosixPath(name).suffix in (".cpp", ".hpp") and "<exr.h>" in (Repository.ROOT / name).read_text(encoding="utf-8")]
-        assert including == ["engine/tools/model/ExrConverter.cpp"]
-        linking = [name for name in TrackedFiles.names("*CMakeLists.txt", "*.cmake") if "haylen-tinyexr" in (Repository.ROOT / name).read_text(encoding="utf-8")]
-        assert linking == ["engine/tools/model/CMakeLists.txt"]
-
-    def test_the_encoders_of_textures_stay_in_the_model_tool(self):
-        """The encoders of Basis Universal and of ASTC write the textures of apps for the model tool alone, so only its sources include them, only its library links them and no app carries an encoder."""
-        for header, target in (("<basisu_comp.h>", "haylen-basis-encoder"), ("<astcenc.h>", "haylen-astc-encoder")):
-            including = [name for name in TrackedFiles.names("engine") if PurePosixPath(name).suffix in (".cpp", ".hpp") and header in (Repository.ROOT / name).read_text(encoding="utf-8")]
-            assert including
-            assert [name for name in including if not name.startswith("engine/tools/model/")] == []
-            linking = [name for name in TrackedFiles.names("*CMakeLists.txt", "*.cmake") if target in (Repository.ROOT / name).read_text(encoding="utf-8")]
-            assert linking == ["engine/tools/model/CMakeLists.txt"]
 
     def test_no_file_of_the_engine_names_a_library_of_immediate_guis(self):
         naming = [name for name in TrackedFiles.names("engine") if DependenciesTest.IMMEDIATE_GUI.search((Repository.ROOT / name).read_bytes())]
