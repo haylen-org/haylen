@@ -301,6 +301,7 @@ TEST_F(DisplaysTest, HandsTheImageOfEveryOutputToTheTapsOfPlugins) {
     fixture.frames(1);
     ASSERT_NE(provider, nullptr);
     provider->client().add(describe());
+    fixture.frames(1);
     const std::shared_ptr<Output> output = fixture.engine().getOutputs().open("test.car.dash", {});
     fixture.frames(2);
     ASSERT_EQ(output->getState(), Output::State::Shown);

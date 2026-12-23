@@ -275,9 +275,11 @@ TEST(WindowTest, LetsExternalDisplaysConnectAsHaylenJsonAsks) {
 
 // The GPU device makes the swapchains of the range that haylen.json asks for, which a script reads, and a window of standard range gives no reason where the device could make extended range.
 TEST(WindowTest, ShowsTheDynamicRangeThatHaylenJsonAsksFor) {
-    test::LuaFixture extended({{"haylen.json", R"({"window": {"dynamicRange": "extended"}})"}});
-    extended.runLua("window = require('haylen.window')");
-    EXPECT_EQ(extended.lua("local range, missing = window.dynamicRange() return range .. ' ' .. tostring(missing)"), "extended nil");
+    {
+        test::LuaFixture extended({{"haylen.json", R"({"window": {"dynamicRange": "extended"}})"}});
+        extended.runLua("window = require('haylen.window')");
+        EXPECT_EQ(extended.lua("local range, missing = window.dynamicRange() return range .. ' ' .. tostring(missing)"), "extended nil");
+    }
 
     test::LuaFixture standard;
     standard.runLua("window = require('haylen.window')");
@@ -286,9 +288,11 @@ TEST(WindowTest, ShowsTheDynamicRangeThatHaylenJsonAsksFor) {
 
 // The GPU device makes the swapchains of the colors that haylen.json asks for, which a script reads, and a window of sRGB gives no reason where the app asked for no other colors.
 TEST(WindowTest, ShowsTheColorSpaceThatHaylenJsonAsksFor) {
-    test::LuaFixture wide({{"haylen.json", R"({"window": {"colorSpace": "displayP3"}})"}});
-    wide.runLua("window = require('haylen.window')");
-    EXPECT_EQ(wide.lua("local space, missing = window.colorSpace() return space .. ' ' .. tostring(missing)"), "displayP3 nil");
+    {
+        test::LuaFixture wide({{"haylen.json", R"({"window": {"colorSpace": "displayP3"}})"}});
+        wide.runLua("window = require('haylen.window')");
+        EXPECT_EQ(wide.lua("local space, missing = window.colorSpace() return space .. ' ' .. tostring(missing)"), "displayP3 nil");
+    }
 
     test::LuaFixture standard;
     standard.runLua("window = require('haylen.window')");

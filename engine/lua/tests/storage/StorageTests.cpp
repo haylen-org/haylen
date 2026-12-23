@@ -472,7 +472,7 @@ TEST(StoragePluginTest, LogsPreferencesThatCannotBeSaved) {
     // clang-format on
     listener.stop();
 
-    EXPECT_TRUE(std::ranges::any_of(errors, [](const std::string& line) { return line.find("The storage could not write the preferences: The storage file \"preferences.json\" could not be written.") != std::string::npos; }));
+    EXPECT_TRUE(std::ranges::any_of(errors, [](const std::string& line) { return line.find("The storage could not write what the app keeps in the background: The storage file \"preferences.json\" could not be written.") != std::string::npos; }));
     EXPECT_TRUE(fixture.engine().getService<haylen::storage::StoragePlugin>().getPreferences().isDirty());
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }

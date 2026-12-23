@@ -256,27 +256,25 @@ TEST_F(NativeTest, ReachesTheSymbolsOfLinkedLibrariesThroughFfiC) {
 }
 
 TEST_F(NativeTest, DropsCallsThatArriveAfterTheAppStopped) {
-    Reporter queued = nullptr;
-    Reporter immediate = nullptr;
+    test::LuaFixture fixture;
+    prepare(fixture);
+    // clang-format off
+    fixture.runLua(R"(
+        received = 0
+        queued = native.callback('void (int32_t value, const uint8_t data[size], size_t size)', function() received = received + 1 end)
+        immediate = native.callback('void (int32_t value, const uint8_t data[size], size_t size)', function() received = received + 1 end, {thread = 'frame'})
+    )");
+    // clang-format on
+    const Reporter queued = pointerOf(fixture, "queued");
+    const Reporter immediate = pointerOf(fixture, "immediate");
     const std::array<std::uint8_t, 2> data{1, 2};
-    {
-        test::LuaFixture fixture;
-        prepare(fixture);
-        // clang-format off
-        fixture.runLua(R"(
-            received = 0
-            queued = native.callback('void (int32_t value, const uint8_t data[size], size_t size)', function() received = received + 1 end)
-            immediate = native.callback('void (int32_t value, const uint8_t data[size], size_t size)', function() received = received + 1 end, {thread = 'frame'})
-        )");
-        // clang-format on
-        queued = pointerOf(fixture, "queued");
-        immediate = pointerOf(fixture, "immediate");
-        immediate(1, data.data(), data.size());
-        queued(2, data.data(), data.size());
-        EXPECT_EQ(fixture.lua("return received"), "1");
-    }
+    immediate(1, data.data(), data.size());
+    queued(2, data.data(), data.size());
+    EXPECT_EQ(fixture.lua("return received"), "1");
 
-    // The app that created the callbacks is gone, so calls from any thread do nothing, and a new app never sees them.
+    // The process keeps the callbacks of the app that stopped, so calls from any thread do nothing, and the app that starts after it never sees them.
+    fixture.restart();
+    fixture.runLua("received = 0");
     queued(3, data.data(), data.size());
     immediate(4, data.data(), data.size());
     // clang-format off
@@ -286,11 +284,9 @@ TEST_F(NativeTest, DropsCallsThatArriveAfterTheAppStopped) {
     }).join();
     // clang-format on
 
-    test::LuaFixture restarted;
-    restarted.runLua("received = 0");
-    restarted.frames(2);
-    EXPECT_EQ(restarted.lua("return received"), "0");
-    EXPECT_EQ(restarted.engine().getError(), nullptr);
+    fixture.frames(2);
+    EXPECT_EQ(fixture.lua("return received"), "0");
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
 TEST_F(NativeTest, AnswersCallsWithTheHandlersOfAnEnginePart) {

@@ -13,6 +13,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/LifetimesClient.hpp"
+#include "haylen/core/ScopedConnection.hpp"
 #include "haylen/io/PackageWatcher.hpp"
 #include "haylen/platform/DevelopmentSession.hpp"
 #include "haylen/platform/HotReloadPlugin.hpp"
@@ -55,7 +56,7 @@ class ReloadHandlersTest : public ::testing::Test {
     // Hands the paths to hot reload as a scan of the session does and returns the report of the batch.
     core::Json apply(const std::vector<std::string>& paths) {
         core::Json report;
-        const core::Connection connection = fixture.engine().getService<HotReloadPlugin>().reloaded.connect([&report](const HotReloadPlugin::Report& value) { report = value.toJson(); });
+        const core::ScopedConnection connection(fixture.engine().getService<HotReloadPlugin>().reloaded.connect([&report](const HotReloadPlugin::Report& value) { report = value.toJson(); }));
         fixture.developmentSession().addChanges(paths, ++revision);
         fixture.engine().frame(1.0 / 60.0);
         return report;

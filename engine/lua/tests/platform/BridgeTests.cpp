@@ -348,18 +348,25 @@ TEST(BridgeTest, HandsPluginModulesTheHandlesOfTheirPlugins) {
     EXPECT_NE(fixture.lua("ads.id = 'other'").find("error: "), std::string::npos);
 }
 
+// An app does not load with a manifest that the engine cannot read, and one that breaks while the app plays, such as a file that a developer saves half written, fails the calls that read it.
 TEST(BridgeTest, ExplainsPluginManifestsItCannotRead) {
-    // clang-format off
-    test::LuaFixture fixture({
-        {"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "plugins": {"broken": {}, "unversioned": {}}})"},
-        {"plugins/broken/plugin.json", "{"},
-        {"plugins/unversioned/plugin.json", R"({"contract": 1, "id": "unversioned", "platforms": ["ios"]})"},
-    });
-    // clang-format on
+    const std::string app = R"({"name": "Test App", "identifier": "com.haylen.app.tests", "plugins": {"broken": {}, "unversioned": {}}})";
+    const std::string broken = R"({"contract": 1, "id": "broken", "version": "1", "platforms": ["ios"]})";
+    const std::string unversioned = R"({"contract": 1, "id": "unversioned", "version": "1", "platforms": ["ios"]})";
+    {
+        test::LuaFixture refused({{"haylen.json", app}, {"plugins/broken/plugin.json", "{"}, {"plugins/unversioned/plugin.json", unversioned}});
+        refused.frames(1);
+        ASSERT_NE(refused.engine().getError(), nullptr);
+        EXPECT_NE(std::string(refused.engine().getError()->what()).find("The app could not be loaded. The file \"plugins/broken/plugin.json\" is not valid JSON, since it ends before its last value is complete."), std::string::npos) << refused.engine().getError()->what();
+    }
+
+    test::LuaFixture fixture({{"haylen.json", app}, {"plugins/broken/plugin.json", broken}, {"plugins/unversioned/plugin.json", unversioned}});
     fixture.runLua("bridge = require('haylen.bridge')");
+    fixture.package().setFile("plugins/broken/plugin.json", test::TestFiles::bytes("{"));
+    fixture.package().setFile("plugins/unversioned/plugin.json", test::TestFiles::bytes(R"({"contract": 1, "id": "unversioned", "platforms": ["ios"]})"));
     EXPECT_NE(fixture.lua("bridge.plugin('broken')").find("The file \"plugins/broken/plugin.json\" is not valid JSON, since it ends before its last value is complete."), std::string::npos);
     EXPECT_NE(fixture.lua("bridge.plugins()").find("The file \"plugins/broken/plugin.json\" is not valid JSON, since it ends before its last value is complete."), std::string::npos);
-    fixture.package().setFile("plugins/broken/plugin.json", test::TestFiles::bytes(R"({"contract": 1, "id": "broken", "version": "1", "platforms": ["ios"]})"));
+    fixture.package().setFile("plugins/broken/plugin.json", test::TestFiles::bytes(broken));
     EXPECT_NE(fixture.lua("bridge.plugin('unversioned')").find("The file \"plugins/unversioned/plugin.json\" of the package has no version."), std::string::npos);
 }
 

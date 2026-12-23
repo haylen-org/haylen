@@ -23,6 +23,7 @@
 #include "haylen/platform/TextCurve.hpp"
 #include "platform/SystemService.hpp"
 #include "platform/SystemStateService.hpp"
+#include "runtime/Process.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/EventLog.hpp"
 
@@ -273,8 +274,7 @@ TEST_F(SystemTest, RefusesTheActionsOfAScreenReaderThatTheInterfaceDoesNotTake) 
 // A screen reader that selects or replaces the text of a field hands the engine the selection in characters and the new text.
 TEST_F(SystemTest, CarriesTheSelectionAndTheTextOfAnActionOfAScreenReader) {
     test::EngineFixture fixture;
-    SystemStateService state;
-    const SystemStateClient reports = state.getClient();
+    const SystemStateClient reports = Process::getCurrent().getSystemState().getClient();
     reports.performAccessibility({.element = 7, .action = AccessibilityClient::Action::SetSelection, .selectionStart = 2, .selectionEnd = 5});
     reports.performAccessibility({.element = 7, .action = AccessibilityClient::Action::ReplaceText, .selectionStart = 1, .selectionEnd = 1, .text = "Island"});
 
