@@ -254,9 +254,6 @@ class MeshTools3D final {
     [[nodiscard]] static ByteSize getByteSize(const MeshData3D& mesh);
 
   private:
-    // The triangles of a mesh over its positions, where the vertices of one position share it, with the triangles around each edge and the neighbors of each position, which subdivision and sculpting build on.
-    class Topology;
-
     static void checkCount(std::size_t vertices, const char* what);
     [[nodiscard]] static bool anyHas(std::span<const MeshData3D> meshes, MeshData3D::Semantic semantic) noexcept;
     [[nodiscard]] static std::vector<std::uint32_t> getIndices(const MeshData3D& mesh);

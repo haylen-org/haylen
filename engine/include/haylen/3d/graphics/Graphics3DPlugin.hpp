@@ -26,6 +26,7 @@
 #include "haylen/3d/graphics/Shaders3D.hpp"
 #include "haylen/3d/graphics/Splats3D.hpp"
 #include "haylen/3d/graphics/Sprite3D.hpp"
+#include "haylen/3d/graphics/SvgExport3D.hpp"
 #include "haylen/3d/graphics/Text3D.hpp"
 #include "haylen/3d/lighting/Environment3D.hpp"
 #include "haylen/3d/nodes/BehaviorOperations3D.hpp"
@@ -225,6 +226,9 @@ class Graphics3DPlugin final : public core::Plugin {
 
     // Writes the nodes with everything below them into the bytes of a GLB file, as `docs/3d/models.md` describes, and hands them to the callback on the frame thread in a later frame, which a call whose owner ended never does. The file holds the nodes as they are in this frame, each of the given ones with the transform it has under its parent: their meshes with their levels, morph targets and skins, the copies of batches, the materials with their images, the lights, the cameras and the clips of their animators, with the data of each node as its `extras`. It warns once of each kind of thing that glTF does not hold. Throws `std::invalid_argument` for no nodes, a node that is gone, invalid options and a mesh without its triangles in memory, which `Mesh3D` keeps with `keepData`.
     void encodeModel(core::Engine& engine, std::span<const nodes3d::Node3D> nodes, const ModelExport3D& options, ModelExport3D::Callback done, core::Lifetime owner = {});
+
+    // Draws the world as the camera sees it now into the text of an SVG image, as `docs/3d/rendering.md` describes, and hands it to the callback on the frame thread in a later frame, which a call whose owner ended never does. The image holds the triangles of the meshes that the camera sees, in flat colors with their lines, and leaves out textures, shadows, sprites, texts and splats. Throws `std::invalid_argument` for invalid options, a stereo camera, a camera that cannot draw and a mesh without its triangles in memory, which `Mesh3D` keeps with `keepData`.
+    void encodeSvg(core::Engine& engine, const RenderWorld3D& world, const Camera3D& viewer, const SvgExport3D& options, SvgExport3D::Callback done, core::Lifetime owner = {});
 
     // Shows a copy of a model that `instantiate` placed with the materials of one of its `Model3D::getMaterialVariants`, such as a color that a product comes in, or with the materials of the file for an empty name, while a material that the app gave a mesh of the copy stays, and the variant that the copy shows, empty for the materials of the file. The copy keeps its variant when hot reload reads the file again and the file still has it. Throws `std::invalid_argument` for a node that is no root of a copy of a model that lives and for a variant that the file lacks.
     void setMaterialVariant(const nodes3d::Node3D& root, std::string_view variant);

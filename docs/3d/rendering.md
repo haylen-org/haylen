@@ -465,6 +465,34 @@ end)
 
 Each view of a panorama draws 32 pixels past its part, so the effects that read around a pixel find what lies there, and the answer lists what the panorama draws differently from the screen, such as the automatic exposure of a camera, which the panorama leaves out so every direction shows the same light. A camera with an oblique plane or a background image raises a sentence, since a panorama looks in every direction.
 
+### Vector images
+
+A diagram, a manual or a printed page needs a picture that stays sharp at every size. The function `graphics3d.encodeSvgAsync(world, camera, options)` draws a view into an SVG image, made of shapes instead of pixels, and `graphics3d.writeSvgAsync(world, camera, path, options)` writes it into the storage of the app. Each triangle that the camera sees becomes a flat shape in the image, and the edges of the objects become lines.
+
+```lua
+local async = require('async')
+local graphics3d = require('haylen.graphics3d')
+local m = require('haylen.math')
+
+async.spawn(function()
+    graphics3d.writeSvgAsync(world, camera, 'manual/step-3.svg', {
+        width = 1200,
+        height = 800,
+        background = m.color('#FFFFFFFF'),
+        edgeWidth = 1.5,
+        edgeAngle = math.rad(25),
+    }):await()
+end)
+```
+
+The faces draw from the farthest to the nearest, and a face that passes through another one is cut where they meet, so what stands nearer always covers what stands farther. An edge has a line where two faces meet at `edgeAngle` or more, along the outline of an object and along the border of an open surface. An `edgeWidth` of `0` leaves the lines out.
+
+A face takes the base color of its material, the tint of its instance, the colors of its vertices and the light that it gives off. It darkens as it turns away from a light behind the camera, above it and to its left, by the share that `shading` names, so the shape of an object reads on paper whatever lights the world holds. An unlit material keeps its color. A mesh shows with its first level of detail, in the pose of its skin and with its morph targets, and a skin that bends by dual quaternions bends by matrices.
+
+The image leaves out what flat shapes do not hold: textures, shadows, reflections, the effects of the camera, the sky, sprites, texts and clouds of splats. A material that blends shows with its alpha, and glass that lets light through shows as an opaque surface.
+
+The meshes need their triangles in memory, so make them with the option `keepData` or load their models with it. A world with many triangles makes a large file, since each one that shows is a shape: a hundred thousand faces take many megabytes, so a drawing works best with simple meshes. One image holds up to 250,000 faces, counting the parts of the faces that others cut, and a view with more fails with a sentence that says so.
+
 ## Gaussian splats
 
 A gaussian splat is a small soft ellipsoid of color, and a cloud of many of them draws a captured place or object as a photograph seen from any side, such as a room that a phone scanned or a statue that a capture rig photographed. A cloud is a `Splats3D`, which [`graphics3d.newSplats`](../lua-api/graphics3d.md#graphics3dnewsplatssplats-options) makes from the center, the rotation, the scale, the opacity and the spherical harmonics of each splat, which the asset type `splats3d` loads from a [file of splats](#files-of-splats), or which a [model](models.md#gaussian-splats-of-gltf) makes from the primitives of `KHR_gaussian_splatting` of a glTF file. The property `splats` of a mesh instance draws the cloud in its place, and [`graphics3d.setSplats`](../lua-api/graphics3d.md#graphics3dsetsplatscomponent-splats) gives it to the mesh component of a node.

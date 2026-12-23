@@ -33,6 +33,7 @@
 #include "3d/graphics/PostEffects3DService.hpp"
 #include "3d/graphics/RenderWorldPart3D.hpp"
 #include "3d/graphics/SpriteComponent3D.hpp"
+#include "3d/graphics/SvgExporter3D.hpp"
 #include "3d/graphics/TextComponent3D.hpp"
 #include "3d/graphics/ToneMappings3DService.hpp"
 #include "3d/graphics/VideoTrack3D.hpp"
@@ -420,6 +421,13 @@ void Graphics3DPlugin::encodeModel(core::Engine& engine, std::span<const nodes3d
     const math::Vec2 size = engine.getWindow().getFramebufferSize();
     const float aspect = size.x > 0.0F && size.y > 0.0F ? size.x / size.y : 1.0F;
     ModelExporter3D::encode({.device = engine.getGraphics(), .jobs = engine.getJobs(), .copies = *copies, .types = copies->getTypes(), .aspect = aspect}, nodes, options, std::move(done), std::move(owner));
+}
+
+// The nodes hand their meshes and places to the world first, so the image shows what the script changed in this frame.
+void Graphics3DPlugin::encodeSvg(core::Engine& engine, const RenderWorld3D& world, const Camera3D& viewer, const SvgExport3D& options, SvgExport3D::Callback done, core::Lifetime owner) {
+    checkRunning();
+    mesh->sync();
+    SvgExporter3D::encode(engine.getJobs(), *mesh, world, viewer, options, std::move(done), std::move(owner));
 }
 
 void Graphics3DPlugin::setMaterialVariant(const nodes3d::Node3D& root, std::string_view variant) {

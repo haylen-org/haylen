@@ -1614,6 +1614,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/DepthPyramid3D.cpp
     src/3d/graphics/EnvironmentBaker3D.cpp
     src/3d/graphics/EnvironmentComponent3D.cpp
+    src/3d/graphics/FaceSorter3D.cpp
     src/3d/graphics/Features3D.cpp
     src/3d/graphics/FlashReduction3D.cpp
     src/3d/graphics/FlyControl3D.cpp
@@ -1723,6 +1724,9 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/Sprite3D.cpp
     src/3d/graphics/SpriteComponent3D.cpp
     src/3d/graphics/SurfaceMask3D.cpp
+    src/3d/graphics/SvgExport3D.cpp
+    src/3d/graphics/SvgExporter3D.cpp
+    src/3d/graphics/SvgWriter3D.cpp
     src/3d/graphics/TangentSpace3D.cpp
     src/3d/graphics/TemporalAntialiasing3D.cpp
     src/3d/graphics/Text3D.cpp
@@ -1733,6 +1737,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/ToneMappings3DService.cpp
     src/3d/graphics/VertexLayout3D.cpp
     src/3d/graphics/VideoTrack3D.cpp
+    src/3d/graphics/ViewFace3D.cpp
     src/3d/graphics/ViewGizmo3D.cpp
     src/3d/graphics/VertexAnimation3D.cpp
     src/3d/graphics/VertexAnimationBaker3D.cpp

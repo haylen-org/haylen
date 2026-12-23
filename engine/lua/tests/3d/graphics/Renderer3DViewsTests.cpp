@@ -5,6 +5,7 @@
 
 #include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/core/Engine.hpp"
+#include "support/GiveUpCheck.hpp"
 #include "support/LuaFixture.hpp"
 
 namespace haylen::lua::graphics3d {
@@ -160,6 +161,44 @@ TEST_F(Renderer3DViewsTest, PreparesAWorldAheadOfItsViews) {
     ASSERT_TRUE(fixture.frameUntil([this] { return lua("return code") != "nil"; }, std::chrono::seconds(60)));
     EXPECT_EQ(lua("return code"), "cancelled");
     EXPECT_NE(lua("graphics3d.prepareAsync(world, camera, {frames = 4})").find("Unknown option \"frames\"."), std::string::npos);
+}
+
+// A view writes into an SVG image of the storage, names the node whose mesh has no triangles to draw and gives up with its owner or its cancellation.
+TEST_F(Renderer3DViewsTest, WritesAViewIntoAnSvgImage) {
+    // clang-format off
+    fixture.runLua(R"(
+        async, storage = require('async'), require('haylen.storage')
+        drawing = require('haylen.nodes').newWorld()
+        crate = require('haylen.nodes3d').tree(drawing):add({name = 'Crate', position = m.vec3(0, 0, -2)})
+        shape = function(keepData) return graphics3d.newMesh({positions = {m.vec3(-1, -1, 0), m.vec3(1, -1, 0), m.vec3(0, 1, 0)}, indices = {1, 2, 3}, keepData = keepData}) end
+        part = crate:addComponent('mesh3d')
+        graphics3d.setMesh(part, shape(true), {graphics3d.newMaterial()})
+        view = graphics3d.renderWorld(drawing)
+        async.spawn(function()
+            graphics3d.writeSvgAsync(view, camera, 'drawings/crate.svg', {width = 320, height = 200, background = m.color('#FFFFFFFF')}):await()
+            local image = graphics3d.encodeSvgAsync(view, camera, {width = 320, height = 200, background = m.color('#FFFFFFFF')}):await()
+            done = tostring(image == storage.readText('drawings/crate.svg')) .. ' ' .. select(2, image:gsub('<path', ''))
+        end)
+    )");
+    // clang-format on
+    ASSERT_TRUE(fixture.frameUntil([this] { return lua("return done") != "nil" || fixture.engine().getError() != nullptr; }));
+    ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
+    EXPECT_EQ(lua("return done"), "true 2");
+    EXPECT_NE(lua("graphics3d.encodeSvgAsync(view, camera, {width = 0, height = 200})").find("takes a \"width\" and a \"height\" from 1 to"), std::string::npos);
+    EXPECT_NE(lua("graphics3d.setMesh(part, shape(false), {graphics3d.newMaterial()}) graphics3d.encodeSvgAsync(view, camera, {width = 320, height = 200})").find("Crate\" keeps no triangles in memory, which an SVG image of the view draws."), std::string::npos);
+
+    test::GiveUpCheck check(fixture);
+    // clang-format off
+    fixture.runLua(R"(
+        graphics3d.setMesh(part, shape(true), {graphics3d.newMaterial()})
+        giveUp('graphics3d.encodeSvgAsync', 'owner', graphics3d.encodeSvgAsync(view, camera, {width = 320, height = 200, owner = owner}))
+        giveUp('graphics3d.writeSvgAsync', 'cancel', graphics3d.writeSvgAsync(view, camera, 'drawings/cancelled.svg', {width = 320, height = 200, cancel = cancellation}))
+        owner = nil
+        collectgarbage()
+        cancellation:cancel()
+    )");
+    // clang-format on
+    EXPECT_EQ(check.settle(), "");
 }
 
 } // namespace haylen::lua::graphics3d

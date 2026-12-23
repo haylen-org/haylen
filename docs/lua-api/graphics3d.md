@@ -94,6 +94,8 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics3d.maxViewLights()`](#graphics3dmaxviewlights) | A whole number | [Views](#views) |
 | [`graphics3d.captureAsync(world, camera, options)`](#graphics3dcaptureasyncworld-camera-options) | A promise of a table | [Views](#views) |
 | [`graphics3d.capturePanoramaAsync(world, camera, options)`](#graphics3dcapturepanoramaasyncworld-camera-options) | A promise of a table | [Views](#views) |
+| [`graphics3d.encodeSvgAsync(world, camera, options)`](#graphics3dencodesvgasyncworld-camera-options) | A promise of the text of an SVG image | [Views](#views) |
+| [`graphics3d.writeSvgAsync(world, camera, path, options)`](#graphics3dwritesvgasyncworld-camera-path-options) | A promise of `true` | [Views](#views) |
 | [`graphics3d.captureSkyAsync(world, camera, environment, options)`](#graphics3dcaptureskyasyncworld-camera-environment-options) | A promise of the `Environment3D` | [Views](#views) |
 | [`graphics3d.prepareAsync(world, camera, options)`](#graphics3dprepareasyncworld-camera-options) | A promise | [Views](#views) |
 | [`graphics3d.newAnchor(camera, target, options)`](#graphics3dnewanchorcamera-target-options) | A new anchor | [Anchor3D](#anchor3d) |
@@ -1249,6 +1251,52 @@ async.spawn(function()
     local photo = graphics3d.capturePanoramaAsync(world, camera, {size = 2048}):await()
     storage.writeTextAsync('photos/room.png', photo.image:encodePngAsync():await()):await()
 end)
+```
+
+#### graphics3d.encodeSvgAsync(world, camera, options)
+
+Draws the `RenderWorld3D` through the `Camera3D` into an SVG image, whose faces and lines stay sharp at every size, and returns a promise of its text, as the [rendering guide](../3d/rendering.md#vector-images) explains. The image shows the world and the camera as they are when the call is made, the whole view without the `viewport` and the `scissor` of the camera. The workers draw it over the frames that follow.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `width` | integer | | The width of the image in its own units, pixels at its natural size, from 1 to 16384. |
+| `height` | integer | | The height of the image in the same units, from 1 to 16384. |
+| `background` | `Color` | none | The color behind the world. Without one the image shows what lies under it. |
+| `shading` | number | `0.6` | How much a face darkens as it turns away from the light behind the camera, from `0` for flat colors to `1` for black. |
+| `edgeWidth` | number | `1` | The width of the lines in the units of the image, `0` for no lines. |
+| `edgeColor` | `Color` | black | The color of the lines. |
+| `edgeAngle` | number | `math.pi / 6` | The angle in radians between two faces from which their edge has a line, from `0` to `math.pi`. An outline and the border of an open surface have one at every angle. |
+| `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
+| `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
+
+An unknown option raises `Unknown option "<key>".`, and a camera whose fields cannot draw raises the sentence that `graphics3d.render` raises. These raise their sentences:
+
+- `An SVG image shows one view, so it takes a camera without stereo.`
+- `An SVG image of a 3D view takes a "width" and a "height" from 1 to 16384.`
+- `The option "shading" of an SVG image of a 3D view must be a number from 0 to 1.`
+- `The option "edgeWidth" of an SVG image of a 3D view must be a finite number that is not negative.`
+- `The option "edgeAngle" of an SVG image of a 3D view must be an angle from 0 to pi radians.`
+- `The mesh of the node "<path>" keeps no triangles in memory, which an SVG image of the view draws. Make the mesh with the option "keepData", load its model with it, or hide the mesh from the layers of the camera.`
+
+A view with too many faces rejects the promise with `The view shows more than 250000 faces, the most that an SVG image of a 3D view holds, counting the parts of faces that pass through each other. Hide meshes from the layers of the camera, or give them fewer triangles.`.
+
+```lua
+local async = require('async')
+local graphics3d = require('haylen.graphics3d')
+local m = require('haylen.math')
+
+async.spawn(function()
+    local image = graphics3d.encodeSvgAsync(world, camera, {width = 800, height = 600, background = m.color('#FFFFFFFF')}):await()
+    print('The drawing has ' .. #image .. ' bytes.')
+end)
+```
+
+#### graphics3d.writeSvgAsync(world, camera, path, options)
+
+Writes the image of [`graphics3d.encodeSvgAsync`](#graphics3dencodesvgasyncworld-camera-options) into the [user storage](storage.md) under `path`, such as `manual/step-3.svg`, and returns a promise of `true` once it is on the disk. It takes the same options and raises the same errors, and a write that fails rejects the promise.
+
+```lua
+graphics3d.writeSvgAsync(world, camera, 'manual/step-3.svg', {width = 1200, height = 800, shading = 0})
 ```
 
 #### graphics3d.captureSkyAsync(world, camera, environment, options)
