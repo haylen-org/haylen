@@ -74,13 +74,14 @@ Node NodeTree::clone(const Node& source, const Node& parent) {
         components.copyNode(original, copied);
     }
 
-    const Node result = made.front().second;
-    if (target != kNone) {
-        notify(parent.getKey(), NodeEvent::ChildAdded, result);
-    }
-
+    // What follows the nodes copies its state before the listeners of the parent hear of the copy, since one of them may take it away.
     for (const auto& [original, copied] : made) {
         cloned.emit(original, copied);
+    }
+
+    const Node result = made.front().second;
+    if (target != kNone) {
+        announceChild(parent, result);
     }
 
     return result;

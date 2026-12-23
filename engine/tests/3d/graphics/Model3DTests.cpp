@@ -549,7 +549,7 @@ TEST_F(Model3DTest, BuildsThePrefabsThatNameIt) {
     EXPECT_TRUE(build().find("sky/Comet").isValid());
 }
 
-// A listener hears of a model once its instance stands with its changes, so it may add to the model or take it away.
+// A listener hears of a model once its instance, its copy or its clone stands whole, so it may add to the model or take it away.
 TEST_F(Model3DTest, StandsWholeBeforeAListenerHearsOfIt) {
     auto& nodes = app.engine().getService<nodes::NodesPlugin>();
     const nodes3d::Node3D level = tree->add({.name = "level"});
@@ -572,8 +572,9 @@ TEST_F(Model3DTest, StandsWholeBeforeAListenerHearsOfIt) {
     EXPECT_TRUE(crate.find("flag").isValid());
     EXPECT_FALSE(build().isValid());
     EXPECT_FALSE(graphics().instantiate(load("cube.glb"), *tree, level, {.name = "cube"}).isValid());
+    EXPECT_FALSE(tree->clone(nodes3d::Node3D::from(crate), level).isValid());
     EXPECT_EQ(level.getChildCount(), 1U);
-    EXPECT_EQ(heard, (std::vector<std::string>{"crate", "crate", "cube"}));
+    EXPECT_EQ(heard, (std::vector<std::string>{"crate", "crate", "cube", "crate"}));
 }
 
 // The nodes of each copy match the nodes of the reloaded file by their paths of names, so a node that stays keeps the transform and the children that the app gave it, a node that the file lost goes and a node that the file gained joins the copy.
