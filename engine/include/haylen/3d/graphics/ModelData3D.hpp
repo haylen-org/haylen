@@ -28,6 +28,7 @@
 #include "haylen/gpu/Device.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/ImageDecoders.hpp"
+#include "haylen/graphics/Shader.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/graphics/TextureImage.hpp"
 #include "haylen/graphics/VideoFile.hpp"
@@ -94,7 +95,19 @@ class ModelData3D final {
         std::optional<std::size_t> normalDepthTexture{};
     };
 
-    // A material of the file: its options without their textures, the texture of each slot by its place among the textures, the layers of its map texture, one for each image that its maps read, and the sets of texture coordinates of the file that the first and the second set of the meshes that draw with it hold, which are the sets 0 and 1 unless a texture reads a set past them.
+    // The surface shader that the build compiled from the procedural graphs of a material, as `gltf::Material::Shader` describes it, with the place among the textures and the transform of what it reads under each name.
+    struct Surface {
+        struct Texture {
+            std::string name{};
+            std::optional<std::size_t> texture{};
+            Material3D::TextureTransform transform{};
+        };
+
+        graphics::Shader shader{};
+        std::vector<Texture> textures{};
+    };
+
+    // A material of the file: its options without their textures, which leave out what a surface shader draws in their place, the texture of each slot by its place among the textures, the layers of its map texture, one for each image that its maps read, and the sets of texture coordinates of the file that the first and the second set of the meshes that draw with it hold, which are the sets 0 and 1 unless a texture reads a set past them.
     struct Material {
         Material3D::Options options{};
         std::optional<std::size_t> baseColorTexture{};
@@ -105,6 +118,7 @@ class ModelData3D final {
         std::optional<MapTexture3D::Layers> maps{};
         std::array<std::uint32_t, 2> coordinateSets{0, 1};
         std::optional<Impostor> impostor{};
+        std::optional<Surface> surface{};
     };
 
     // A mesh of the file, every primitive of triangles a submesh of it with the material of its slot by its place among the materials, or none for the default material of glTF, and the material of each slot in each variant of the materials of the file, the joints and weights of its skin in its vertices, or in `skinWeights` with 8 influences for a mesh whose file gives its vertices more than one set of joints, the morph weights that its nodes start from and its name, with the gaussian splats of its primitives of `KHR_gaussian_splatting` in one cloud, as `GltfSplats3D` reads them. A mesh without triangles holds no submeshes.

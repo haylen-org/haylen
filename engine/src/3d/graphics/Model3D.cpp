@@ -102,6 +102,10 @@ bool Model3D::Upload::step(graphics::Device& device, const Shaders3D& shaders) {
 }
 
 Material3D Model3D::Upload::makeMaterial(graphics::Device& device, const Shaders3D& shaders, const ModelData3D::Material& material) const {
+    if (material.surface) {
+        return makeSurface(device, material.options, *material.surface);
+    }
+
     const auto texture = [this](const std::optional<std::size_t>& index) { return index ? made->textures[*index] : graphics::Texture{}; };
     Material3D::Options options = material.options;
     options.baseColorTexture = texture(material.baseColorTexture);
@@ -118,6 +122,31 @@ Material3D Model3D::Upload::makeMaterial(graphics::Device& device, const Shaders
     }
 
     return Material3D::create(options);
+}
+
+// The two rows of the transform place the coordinates of a texture, and the last number of the first tells whether its texels still hold the curve of sRGB. The compiler leaves out the names that no surface reads.
+Material3D Model3D::Upload::makeSurface(graphics::Device& device, const Material3D::Options& look, const ModelData3D::Surface& surface) const {
+    surface.shader.prepare(device);
+    Material3D::Options options = look;
+    options.shader = surface.shader;
+    Material3D material = Material3D::create(options);
+    for (const ModelData3D::Surface::Texture& read : surface.textures) {
+        const graphics::Texture texture = read.texture ? made->textures[*read.texture] : graphics::Texture{};
+        auto [across, down] = read.transform.getRows();
+        across[3] = texture.isValid() && texture.isSampledEncoded() ? 1.0F : 0.0F;
+        for (const auto& [end, row] : {std::pair{gltf::Material::Shader::kAcross, across}, std::pair{gltf::Material::Shader::kDown, down}}) {
+            const std::string name = read.name + std::string(end);
+            if (surface.shader.findUniform(name) != nullptr) {
+                material.set(name, row);
+            }
+        }
+
+        if (texture.isValid() && surface.shader.findTexture(read.name) != nullptr) {
+            material.setTexture(read.name, texture);
+        }
+    }
+
+    return material;
 }
 
 Material3D Model3D::Upload::makeImpostor(const Shaders3D& shaders, const Material3D::Options& look, const ModelData3D::Impostor& impostor, const graphics::Texture& normalDepth) {

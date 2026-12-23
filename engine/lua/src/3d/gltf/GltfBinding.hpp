@@ -58,7 +58,7 @@ class GltfBinding final {
     static constexpr std::array<const char*, 21> kLists{"accessors", "animations", "audioClips", "audioEmitters", "audioGraphs", "audioSources", "buffers", "bufferViews", "cameras", "images", "imageLights", "lightProfiles", "lights", "materials", "meshes", "nodes", "samplers", "scenes", "skins", "textures", "videos"};
     static constexpr std::array<const char*, 9> kFields{"file", "asset", "scene", "variants", "xmpPackets", "extensionsUsed", "extensionsRequired", "extras", "extensions"};
     static constexpr std::array<std::string_view, 2> kExtensionFields{"owner", "read"};
-    static constexpr std::array<std::string_view, 8> kLimitFields{"maxJsonBytes", "maxJsonDepth", "maxBufferBytes", "maxDataUriBytes", "maxImageBytes", "maxAudioBytes", "maxLightProfileBytes", "maxObjects"};
+    static constexpr std::array<std::string_view, 9> kLimitFields{"maxJsonBytes", "maxJsonDepth", "maxBufferBytes", "maxDataUriBytes", "maxImageBytes", "maxAudioBytes", "maxLightProfileBytes", "maxShaderBytes", "maxObjects"};
 
     // The readers of the extensions of the state by their names, and the fields of the graph that a reader visits: the tables of extensions of an object, the objects inside one, such as the texture of a material, and the lists of objects inside one, such as the primitives of a mesh.
     static constexpr const char* kReaders = "haylen.gltfExtensionReaders";
@@ -102,7 +102,7 @@ class GltfBinding final {
     // Tells the property that a JSON pointer of `KHR_animation_pointer` names with `gltf.parsePointer(pointer)`, as a table of its object, the index of the object, the property, the texture of a property of a texture and the audio graph of a node of one, or nil for a pointer that names no property the reader knows.
     static int parsePointer(lua_State* L);
 
-    // Reads the limits of a read, `maxJsonBytes`, `maxJsonDepth`, `maxBufferBytes`, `maxDataUriBytes`, `maxImageBytes`, `maxAudioBytes`, `maxLightProfileBytes` and `maxObjects`, from the options at the index, which may also hold the names of the extra list, such as the owner and the cancellation of a read in the background.
+    // Reads the limits of a read, `maxJsonBytes`, `maxJsonDepth`, `maxBufferBytes`, `maxDataUriBytes`, `maxImageBytes`, `maxAudioBytes`, `maxLightProfileBytes`, `maxShaderBytes` and `maxObjects`, from the options at the index, which may also hold the names of the extra list, such as the owner and the cancellation of a read in the background.
     [[nodiscard]] static haylen::gltf::Limits readLimits(lua_State* L, int index, Table::FieldNames extra);
 
     // The steps of `readAsync` after the file is on the device: opening it on the I/O pool, bringing the files beside it and loading them on the I/O pool, and checking the data on the task pool.

@@ -9,6 +9,9 @@ from haylen.content.gltf_references import GltfReferences
 from haylen.content.prepared_assets import PreparedAssets
 from haylen.core.errors.build_error import BuildError
 from haylen.model.app_manifest import AppManifest
+from haylen.model.shader_features import ShaderFeatures
+from haylen.shaders.app_shaders import AppShaders
+from haylen.toolchains.shader_compiler import ShaderCompiler
 from tests.content.prepared_assets_fixture import PreparedAssetsFixture
 
 
@@ -138,6 +141,29 @@ class AppModelsTest:
             fixture.assets.update(fixture.layout())
         assert raised.value.message == 'The file "models/ship.glb" is damaged.'
         assert "Kept the image 0 as it is, since the engine reads its pixels." in fixture.tooling.output.getvalue()
+
+    def test_the_procedural_graphs_of_a_model_compile_beside_it_with_the_features_of_the_app(self, tmp_path, monkeypatch):
+        compiled = []
+        monkeypatch.setattr(ShaderCompiler, "identity", lambda context: b"compiler")
+        monkeypatch.setattr(AppShaders, "compile", lambda shaders, graph, output, *rest: compiled.append(shaders.features.left_out) or output.write_bytes(graph.read_bytes()))
+        models = {"profiles": {"rocks": {"proceduralShaders": True}}, "rules": [{"match": "models/**", "profile": "rocks"}]}
+        fixture = PreparedAssetsFixture(tmp_path, monkeypatch, {"models": models})
+        fixture.file("models/rock.gltf", json.dumps({"asset": {"version": "2.0"}, "materials": [{}, {}]}).encode())
+        layout = fixture.layout()
+
+        assert fixture.assets.update(layout) == ["content/models/rock.gltf"]
+        assert fixture.taken() == [["models/rock.gltf", "--procedural-shaders", "--compress", "none"]]
+        assert layout.files()["content/models/rock.gltf.material-0.shader"].read_text(encoding="utf-8") == "graph"
+        assert not list(layout.prepared.rglob("*.materialgraph"))
+        assert fixture.assets.update(layout) == []
+
+        assert fixture.assets_with(ShaderFeatures(True, ("fog",))).update(layout) == ["content/models/rock.gltf"]
+        assert compiled == [(), ("fog",)]
+        assert fixture.taken()
+
+        assert fixture.assets_with(ShaderFeatures(False, ())).update(layout) == ["content/models/rock.gltf"]
+        assert fixture.taken() == [["models/rock.gltf", "--compress", "none"]]
+        assert "content/models/rock.gltf.material-0.shader" not in layout.files()
 
     def test_reads_the_files_that_a_model_names_beside_it(self, tmp_path: Path):
         document = json.loads(AppModelsTest.gltf("data:application/octet-stream;base64,AAAA", "a.bin", "a.bin", "../b%20c.bin"))

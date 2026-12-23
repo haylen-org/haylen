@@ -134,6 +134,26 @@ struct Material {
         TextureInfo normalDepthTexture{};
     };
 
+    // The surface shader of `HAYLEN_material_shader`, which the build of an app compiles from the procedural graphs of the material: the package in a file beside the document, its bytes once the reader loaded it, and the textures that the shader reads by the names of its parameters. The slots of the material keep what the file gave them, for a program without the extension.
+    struct Shader {
+        // The ends of the names of the two parameters beside a texture, the rows of its transform, whose first ends with 1 for a texture whose texels still hold the curve of sRGB and with 0 for any other.
+        static constexpr std::string_view kAcross = "_across";
+        static constexpr std::string_view kDown = "_down";
+
+        // A texture and whether it holds colors, which are sRGB, or plain values.
+        struct Texture {
+            std::string name{};
+            bool isColor = false;
+            TextureInfo info{};
+        };
+
+        // The URI as the file writes it and the path of the package in the content folder.
+        std::string uri{};
+        std::string path{};
+        std::vector<std::uint8_t> data{};
+        std::vector<Texture> textures{};
+    };
+
     std::string name;
     math::Vec4 baseColorFactor{1.0F, 1.0F, 1.0F, 1.0F};
     std::optional<TextureInfo> baseColorTexture;
@@ -167,12 +187,13 @@ struct Material {
     std::optional<Retroreflection> retroreflection;
     std::optional<float> dispersion;
 
-    // The strength that multiplies the emission of `KHR_materials_emissive_strength`, the index of refraction of `KHR_materials_ior`, the transmission and the volume, the views of an impostor, and whether the surface shows its base color without light by `KHR_materials_unlit`.
+    // The strength that multiplies the emission of `KHR_materials_emissive_strength`, the index of refraction of `KHR_materials_ior`, the transmission and the volume, the views of an impostor, the surface shader of its graphs, and whether the surface shows its base color without light by `KHR_materials_unlit`.
     std::optional<float> emissiveStrength;
     std::optional<float> ior;
     std::optional<Transmission> transmission;
     std::optional<Volume> volume;
     std::optional<Impostor> impostor;
+    std::optional<Shader> shader;
     bool unlit = false;
 
     // The materials of the lower levels of detail of `MSFT_lod`, each simpler than the one before it, which the levels of detail of a node take, or none.

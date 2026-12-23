@@ -1,0 +1,202 @@
+{
+  "functions": {
+    "checkerboard_3": {
+      "code": [
+        "vec2 tile = floor(a * b - c);",
+        "return mix(e, d, mod(tile.x + tile.y, 2.0));"
+      ],
+      "inputs": {
+        "a": "vec2",
+        "b": "vec2",
+        "c": "vec2",
+        "d": "vec3",
+        "e": "vec3"
+      },
+      "returns": "vec3"
+    },
+    "hold_3": {
+      "code": [
+        "return vec3(a.x > 0.0 ? min(a.x, 1.0) : 0.0, a.y > 0.0 ? min(a.y, 1.0) : 0.0, a.z > 0.0 ? min(a.z, 1.0) : 0.0);"
+      ],
+      "inputs": {
+        "a": "vec3"
+      },
+      "returns": "vec3"
+    },
+    "multiply_4": {
+      "code": [
+        "return a * b;"
+      ],
+      "inputs": {
+        "a": "vec4",
+        "b": "vec4"
+      },
+      "returns": "vec4"
+    },
+    "texture_light_3": {
+      "code": [
+        "vec3 low = a / 12.92;",
+        "vec3 high = pow((max(a, vec3(0.0)) + 0.055) / 1.055, vec3(2.4));",
+        "return b > 0.5 ? mix(high, low, vec3(lessThanEqual(a, vec3(0.04045)))) : a;"
+      ],
+      "inputs": {
+        "a": "vec3",
+        "b": "float"
+      },
+      "returns": "vec3"
+    }
+  },
+  "nodes": {
+    "checkerboard_37": {
+      "inputs": {
+        "a": {
+          "channels": "xy",
+          "node": "uv3"
+        },
+        "b": [
+          4.0,
+          4.0
+        ],
+        "c": [
+          0.0,
+          0.0
+        ],
+        "d": {
+          "channels": "xyz",
+          "node": "vec46"
+        },
+        "e": [
+          0.0,
+          0.0,
+          1.0
+        ]
+      },
+      "type": "checkerboard_3"
+    },
+    "hold_38": {
+      "inputs": {
+        "a": {
+          "channels": "xyz",
+          "node": "checkerboard_37"
+        }
+      },
+      "type": "hold_3"
+    },
+    "multiply_410": {
+      "inputs": {
+        "a": {
+          "channels": "xyzw",
+          "node": "multiply_42"
+        },
+        "b": {
+          "channels": "xyzw",
+          "node": "vec49"
+        }
+      },
+      "type": "multiply_4"
+    },
+    "multiply_42": {
+      "inputs": {
+        "a": {
+          "channels": "xyzw",
+          "node": "vertexColor1"
+        },
+        "b": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "type": "multiply_4"
+    },
+    "texture4": {
+      "inputs": {
+        "uv": {
+          "channels": "xy",
+          "node": "uv3"
+        }
+      },
+      "texture": "image0",
+      "type": "texture"
+    },
+    "texture_light_35": {
+      "inputs": {
+        "a": {
+          "channels": "xyz",
+          "node": "texture4"
+        },
+        "b": {
+          "channels": "w",
+          "parameter": "image0_across"
+        }
+      },
+      "type": "texture_light_3"
+    },
+    "unlit11": {
+      "inputs": {
+        "color": {
+          "channels": "xyz",
+          "node": "multiply_410"
+        }
+      },
+      "type": "unlit"
+    },
+    "uv3": {
+      "type": "uv"
+    },
+    "vec46": {
+      "inputs": {
+        "w": {
+          "channels": "w",
+          "node": "texture4"
+        },
+        "x": {
+          "channels": "x",
+          "node": "texture_light_35"
+        },
+        "y": {
+          "channels": "y",
+          "node": "texture_light_35"
+        },
+        "z": {
+          "channels": "z",
+          "node": "texture_light_35"
+        }
+      },
+      "type": "vec4"
+    },
+    "vec49": {
+      "inputs": {
+        "w": 1.0,
+        "x": {
+          "channels": "x",
+          "node": "hold_38"
+        },
+        "y": {
+          "channels": "y",
+          "node": "hold_38"
+        },
+        "z": {
+          "channels": "z",
+          "node": "hold_38"
+        }
+      },
+      "type": "vec4"
+    },
+    "vertexColor1": {
+      "type": "vertexColor"
+    }
+  },
+  "parameters": {
+    "image0": {
+      "type": "texture"
+    },
+    "image0_across": {
+      "type": "vec4"
+    },
+    "image0_down": {
+      "type": "vec4"
+    }
+  }
+}

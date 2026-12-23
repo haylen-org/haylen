@@ -12,6 +12,7 @@
 
 #include "graphics/KtxTexture.hpp"
 #include "haylen/3d/gltf/AccessorReader.hpp"
+#include "haylen/3d/gltf/Material.hpp"
 #include "haylen/3d/gltf/Reader.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/graphics/Image.hpp"
@@ -20,6 +21,7 @@
 #include "support/GltfFiles.hpp"
 #include "support/TemporaryDirectory.hpp"
 #include "support/TestFiles.hpp"
+#include "support/TestPaths.hpp"
 
 namespace haylen::tools::model {
 
@@ -247,6 +249,34 @@ TEST_F(ModelPreparerTest, KeepsTheVideosOfTexturesAndTheImageThatEachOneStartsFr
     for (std::size_t video = 0; video < screen.videos.size(); ++video) {
         EXPECT_TRUE(std::ranges::equal(prepared.getVideoBytes(video), screen.getVideoBytes(video))) << video;
     }
+}
+
+// The graph of the wall is the one that the GPU tests compile and compare with its painted texture, and the file reads its package by a relative path beside the slot that still holds the graph.
+TEST_F(ModelPreparerTest, TurnsTheProceduralGraphsOfAMaterialIntoAMaterialGraph) {
+    take("texture-procedural-wall.gltf", "models/wall.gltf");
+    ASSERT_EQ(run({"--output", getPath("models/out.gltf"), "--procedural-shaders"}, "models/wall.gltf"), 0) << errors.str();
+    const auto written = core::Json::parse(test::TestFiles::readText(getPath("models/out.gltf.material-0.materialgraph")));
+    EXPECT_EQ(written, core::Json::parse(test::TestFiles::readText(test::TestPaths::getData() / "shaders" / "texture-procedural-wall.materialgraph"))) << written.dump(2);
+
+    app.write("content/models/out.gltf.material-0.shader", "package");
+    const gltf::Document document = read("models/out.gltf");
+    const gltf::Material& tiles = document.materials.at(0);
+    ASSERT_TRUE(tiles.shader.has_value());
+    EXPECT_EQ(tiles.shader->path, "models/out.gltf.material-0.shader");
+    EXPECT_EQ(tiles.shader->data.size(), 7U);
+    ASSERT_EQ(tiles.shader->textures.size(), 1U);
+    EXPECT_TRUE(tiles.shader->textures[0].isColor);
+    EXPECT_TRUE(tiles.baseColorTexture.has_value());
+}
+
+// A material with a layer that no material graph draws, and a graph that reads the position of the surface, stay with the textures that the engine paints, each with its reason.
+TEST_F(ModelPreparerTest, KeepsTheProceduralTexturesThatNoShaderDraws) {
+    take("texture-procedural.glb", "models/cubes.glb");
+    ASSERT_EQ(run({"--output", getPath("models/out.glb"), "--procedural-shaders"}, "models/cubes.glb"), 0) << errors.str();
+    EXPECT_NE(output.str().find("Turned the material 0 into a material graph."), std::string::npos) << output.str();
+    EXPECT_NE(output.str().find("Kept the procedural textures of the material 1 as they are, since "), std::string::npos) << output.str();
+    EXPECT_NE(output.str().find("Kept the base color texture of the material 2 as it is, since "), std::string::npos) << output.str();
+    EXPECT_FALSE(std::filesystem::exists(getPath("models/out.glb.material-1.materialgraph")));
 }
 
 TEST_F(ModelPreparerTest, KeepsTheOriginAndTheLicenseOfTheFileInItsMetadata) {

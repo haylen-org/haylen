@@ -17,6 +17,7 @@
 #include "haylen/3d/graphics/ModelData3D.hpp"
 #include "haylen/gpu/Device.hpp"
 #include "haylen/graphics/ImageDecoders.hpp"
+#include "haylen/graphics/Shader.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/graphics/TextureImage.hpp"
 #include "haylen/math/Color.hpp"
@@ -74,6 +75,7 @@ class GltfMaterial3D final {
 
     [[nodiscard]] Result readMaterials();
     [[nodiscard]] ModelData3D::Material readMaterial(std::size_t material);
+    [[nodiscard]] ModelData3D::Surface readShader(const gltf::Material::Shader& source, const std::string& owner);
     void readSurface(const gltf::Material& source, ModelData3D::Material& result, const std::string& owner);
     void readLayers(const gltf::Material& source, ModelData3D::Material& result, const std::string& owner);
 
@@ -98,6 +100,7 @@ class GltfMaterial3D final {
 
     // The set of the meshes, the first or the second, that holds a set of texture coordinates of the file for the material being read, which keeps its place while no other set of the material took it.
     [[nodiscard]] int placeCoordinates(std::uint32_t set, const std::string& owner);
+    void placeSets(ModelData3D::Material& made) const;
     [[nodiscard]] graphics::Texture::Options readSampling(std::optional<std::size_t> sampler) const;
     [[nodiscard]] static graphics::Texture::Wrap readWrap(gltf::Sampler::Wrap wrap) noexcept;
     [[nodiscard]] static math::Color readColor(math::Vec3 linear) noexcept;
@@ -107,6 +110,9 @@ class GltfMaterial3D final {
     Result result;
     std::map<TextureKey, std::size_t> textures;
     std::map<const GltfProcedurals3D::Painting*, std::size_t> paintings{};
+
+    // The surface shaders of the materials, by the paths of their packages.
+    std::map<std::string, graphics::Shader> shaders{};
 
     // The textures that play a video, by their place in the file and the color space of their slot.
     std::map<std::pair<std::size_t, graphics::Texture::ColorSpace>, std::size_t> videoTextures;

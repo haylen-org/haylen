@@ -197,6 +197,12 @@ std::vector<std::string> Reader::getExternalFiles() const {
         add(clip.storage, clip.path);
     }
 
+    for (const Material& material : document.materials) {
+        if (material.shader) {
+            add(Buffer::Storage::File, material.shader->path);
+        }
+    }
+
     return files;
 }
 
@@ -241,6 +247,12 @@ void Reader::loadResources(InPlace left) {
 
     for (std::size_t index = 0; index < document.audioClips.size(); ++index) {
         loadAudioClip(document.audioClips[index], index);
+    }
+
+    for (std::size_t index = 0; index < document.materials.size(); ++index) {
+        if (document.materials[index].shader) {
+            loadShader(*document.materials[index].shader, index);
+        }
     }
 
     file.reset();
@@ -427,6 +439,10 @@ void Reader::loadLightProfile(LightProfile& profile, std::size_t index) {
     } else if (profile.storage == Buffer::Storage::File) {
         profile.data = readFile(profile.path, owner, limits.maxLightProfileBytes, 0);
     }
+}
+
+void Reader::loadShader(Material::Shader& shader, std::size_t material) {
+    shader.data = readFile(shader.path, "the shader of " + Diagnostics::item("material", material), limits.maxShaderBytes, 0);
 }
 
 void Reader::loadAudioClip(AudioClip& clip, std::size_t index) {

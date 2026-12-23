@@ -130,6 +130,21 @@ void ModelTool::runPrepare(common::CommandLine& arguments) {
         output << std::format("Encoded the image {} of {} by {} pixels in {}.\n", image.image, image.width, image.height, image.encoding);
     }
 
+    for (const MaterialShaderWriter::Material& material : result.materials) {
+        if (!material.kept.empty()) {
+            output << std::format("Kept the procedural textures of the material {} as they are, since {}.\n", material.material, material.kept);
+            continue;
+        }
+
+        if (material.isCompiled) {
+            output << std::format("Turned the material {} into a material graph.\n", material.material);
+        }
+
+        for (const MaterialShaderWriter::Material::Painted& painted : material.painted) {
+            output << std::format("Kept the {} texture of the material {} as it is, since {} in the procedural graph {}.\n", painted.slot, material.material, painted.reason, painted.graph);
+        }
+    }
+
     output << std::format("Wrote \"{}\" in {} bytes, which were {}.\n", target.value_or(request.model), result.bytes, result.bytesBefore);
 }
 

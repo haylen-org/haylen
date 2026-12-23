@@ -4889,6 +4889,47 @@ TEST_P(GpuRenderer3DTest, DrawsAGltfNodeOfANegativeScaleAsAMirrorImage) {
     }
 }
 
+// The surface shader that the build compiles from a procedural graph shows the colors of the texture that the engine paints from the same graph, those of the image that the graph reads among them, and keeps the edge between two squares sharp up close, where the painted texture blurs.
+TEST_P(GpuRenderer3DTest, KeepsTheEdgesOfACompiledProceduralGraphSharpUpClose) {
+    const std::span<const std::uint8_t> file = core::EmbeddedFiles::getProceduralWallModel();
+    core::Json document = core::Json::parse(file.begin(), file.end());
+    document["extensionsUsed"].push_back("HAYLEN_material_shader");
+    document["materials"][0]["extensions"]["HAYLEN_material_shader"] = core::Json::parse(R"({"uri": "wall.shader", "textures": [{"name": "image0", "color": true, "texture": {"index": 0}}]})");
+    const std::string compiled = document.dump();
+    const std::span<const std::uint8_t> shader = core::EmbeddedFiles::getProceduralWallShader();
+    fixture->package().setFile("content/painted.gltf", std::vector<std::uint8_t>(file.begin(), file.end()));
+    fixture->package().setFile("content/compiled.gltf", std::vector<std::uint8_t>(compiled.begin(), compiled.end()));
+    fixture->package().setFile("content/wall.shader", std::vector<std::uint8_t>(shader.begin(), shader.end()));
+
+    // The view shows 6 centimeters of the wall around the edge between a blue square and an orange one, where a texel of the painted texture covers a quarter of its width.
+    camera.position = {-0.25F, 0.375F, 1.0F};
+    camera.fieldOfView = 0.06F;
+    const std::array<std::pair<const char*, bool>, 2> kModels{{{"painted.gltf", false}, {"compiled.gltf", true}}};
+    for (const auto& [name, isSharp] : kModels) {
+        SCOPED_TRACE(name);
+        auto& graphics = fixture->engine().getService<graphics3d::Graphics3DPlugin>();
+        const std::shared_ptr<nodes::World> nodes = fixture->engine().getService<nodes::NodesPlugin>().createWorld();
+        const auto model = fixture->engine().getAssets().load<graphics3d::Model3D>("model3d", name, core::Json{{"proceduralSize", 64}});
+        static_cast<void>(graphics.instantiate(model, *nodes->getTree<nodes3d::NodeTree3D>(), {}, {}));
+        world = graphics.getRenderWorld(*nodes);
+
+        const graphics::Image image = readScene();
+        expectColor(image, 2, kSize / 2, math::Color::fromRgba8(0, 0, 255));
+        expectColor(image, kSize - 3, kSize / 2, math::Color::fromRgba8(255, 128, 0));
+        int blended = 0;
+        for (int x = 0; x < kSize; ++x) {
+            const float blue = image.getPixel(x, kSize / 2).b;
+            blended += blue > 0.1F && blue < 0.9F ? 1 : 0;
+        }
+
+        if (isSharp) {
+            EXPECT_LE(blended, 1);
+        } else {
+            EXPECT_GE(blended, 8);
+        }
+    }
+}
+
 // A hundred thousand copies in two batches tile a region of the view without a gap, in a handful of draw calls instead of one for each copy.
 TEST_P(GpuRenderer3DTest, DrawsAHundredThousandCopiesInTwoBatchesWithoutADrawForEach) {
     constexpr int kColumns = 400;

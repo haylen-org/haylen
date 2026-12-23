@@ -16,6 +16,9 @@ core::Json MaterialWriter::write(const Material& material, ObjectWriter& objects
     writer.writeValues();
     writer.writeTransmissionLayers();
     writer.writeImpostor();
+
+    // The shader is a file of the build beside the document, which a document written elsewhere would miss, while the slots of the material hold the graphs that it came from.
+    static_cast<void>(ObjectWriter::open(writer.extensions, FormatNames::kMaterialShader, false));
     if (core::Json* lod = ObjectWriter::open(writer.extensions, FormatNames::kLod, !material.lods.empty())) {
         (*lod)["ids"] = material.lods;
     }

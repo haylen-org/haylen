@@ -20,7 +20,8 @@ class PackageAssets:
 
     def update(self, layout: PackageLayout) -> None:
         """Brings the assets of the package up to date, each one only when what it is made from changed."""
-        AppShaders(self.context, self.content_tool.shader_features(layout.folder), self.sdk).update(layout)
+        shaders = AppShaders(self.context, self.content_tool.shader_features(layout.folder), self.sdk)
+        shaders.update(layout)
         ImportedModels(self.context).update(layout)
-        PreparedAssets(self.context, self.model_tool).update(layout)
+        PreparedAssets(self.context, self.model_tool, shaders).update(layout)
         AssetIds.update(layout)

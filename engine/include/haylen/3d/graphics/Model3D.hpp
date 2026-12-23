@@ -51,6 +51,9 @@ class Model3D final {
       private:
         [[nodiscard]] Material3D makeMaterial(graphics::Device& device, const Shaders3D& shaders, const ModelData3D::Material& material) const;
 
+        // The material that draws the surface shader of a material of the file, with the textures that it reads.
+        [[nodiscard]] Material3D makeSurface(graphics::Device& device, const Material3D::Options& look, const ModelData3D::Surface& surface) const;
+
         // The material that draws the views of an impostor with the surface shader `octahedral3d`, from the material that holds its images.
         [[nodiscard]] static Material3D makeImpostor(const Shaders3D& shaders, const Material3D::Options& look, const ModelData3D::Impostor& impostor, const graphics::Texture& normalDepth);
         void addMesh(graphics::Device& device, const ModelData3D::Mesh& mesh);

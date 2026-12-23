@@ -350,10 +350,14 @@ class DevelopmentServer:
         if recovered:
             self.send_all(json.dumps({"type": "shadersCompiled"}).encode())
 
+    def shaders(self) -> AppShaders:
+        """The compilation of the shaders with the features of 3D that `haylen.json` holds now."""
+        return AppShaders(self.context, self.content_tool.shader_features(self.folder), self.sdk)
+
     def compile_shaders(self) -> bool:
         """Compiles the shaders and material graphs whose sources changed, shows the apps the file and line of one that does not compile, and returns whether every shader compiled after a compilation that failed."""
         try:
-            AppShaders(self.context, self.content_tool.shader_features(self.folder), self.sdk).update(self.layout)
+            self.shaders().update(self.layout)
         except ShaderError as error:
             self.fail_shaders(error, {"path": error.path, "line": error.line, "message": error.problem})
             return False
@@ -415,7 +419,7 @@ class DevelopmentServer:
 
     def prepare_assets(self) -> None:
         try:
-            PreparedAssets(self.context, self.model_tool).update(self.layout)
+            PreparedAssets(self.context, self.model_tool, self.shaders()).update(self.layout)
         except HaylenError as error:
             self.terminal.error(error.message, error.details)
 

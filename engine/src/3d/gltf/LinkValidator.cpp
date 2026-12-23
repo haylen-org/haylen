@@ -178,9 +178,22 @@ void LinkValidator::validatePrimitive(const Mesh::Primitive& primitive, const st
 
     // Every set of texture coordinates that the material reads must be an attribute of the primitive.
     const Material& material = document.materials[*primitive.material];
+    // clang-format off
+    const auto check = [&](const Material::TextureInfo& texture) {
+        if (!primitive.findAttribute("TEXCOORD_" + std::to_string(texture.texCoord))) {
+            diagnostics.invalid(Problem::InvalidAttribute, owner + " lacks the attribute \"TEXCOORD_" + std::to_string(texture.texCoord) + "\" that material " + std::to_string(*primitive.material) + " reads a texture at");
+        }
+    };
+    // clang-format on
     for (const std::optional<Material::TextureInfo>* texture : {&material.baseColorTexture, &material.metallicRoughnessTexture, &material.normalTexture, &material.occlusionTexture, &material.emissiveTexture}) {
-        if (texture->has_value() && !primitive.findAttribute("TEXCOORD_" + std::to_string((*texture)->texCoord))) {
-            diagnostics.invalid(Problem::InvalidAttribute, owner + " lacks the attribute \"TEXCOORD_" + std::to_string((*texture)->texCoord) + "\" that material " + std::to_string(*primitive.material) + " reads a texture at");
+        if (texture->has_value()) {
+            check(**texture);
+        }
+    }
+
+    if (material.shader) {
+        for (const Material::Shader::Texture& texture : material.shader->textures) {
+            check(texture.info);
         }
     }
 }

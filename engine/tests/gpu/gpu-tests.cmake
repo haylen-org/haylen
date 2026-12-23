@@ -121,6 +121,8 @@ haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/data/shaders/
 haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/gpu/shaders/timed-surface.glsl" SYMBOL getTimedSurfaceShader)
 # A material graph declares no variants of its own, so the features that its test never draws with stay out of its package.
 haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/gpu/shaders/graph-surface.materialgraph" SYMBOL getGraphSurfaceShader WITHOUT additive caster caustics color coverage extensions gbuffer logdepth mask moments morph motion occlusion outline pcss preskinned reveal shadows shells skin soft stereo tangent transmission transmittance)
+# The graph that the model tool writes for the wall of the glTF file beside it, as `ModelPreparerTest` checks, compiles as the build of an app compiles it.
+haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/data/shaders/texture-procedural-wall.materialgraph" SYMBOL getProceduralWallShader WITHOUT additive caster caustics color coverage extensions gbuffer logdepth mask moments morph motion occlusion outline pcss preskinned reveal shadows shells skin soft stereo tangent transmission transmittance)
 # The raw shaders of the image tests of 3D compile into the variants that the raw library declares, or that their sources declare, the way the tooling compiles the raw shaders of apps.
 haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/data/shaders/raw-pattern.glsl" SYMBOL getRawPatternShader)
 haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/gpu/shaders/raw-sphere.glsl" SYMBOL getRawSphereShader)
@@ -138,6 +140,8 @@ haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/data/shaders/
 # The reference cases of the 3D renderer read the glTF files of the grid of materials and of the textured cube from the program itself, so every platform reads them without files beside the tests.
 haylen_embed_file(haylen-gpu-tests "${haylen_tests_dir}/data/gltf/content/material-grid.glb" getMaterialGridModel)
 haylen_embed_file(haylen-gpu-tests "${haylen_tests_dir}/data/gltf/content/textured-materials.glb" getTexturedMaterialsModel)
+# The wall whose procedural graph a texture paints or a surface shader draws.
+haylen_embed_file(haylen-gpu-tests "${haylen_tests_dir}/data/gltf/content/texture-procedural-wall.gltf" getProceduralWallModel)
 # The textures of Basis Universal reach every device from the program itself, which transcodes them to the formats that the device samples.
 haylen_embed_file(haylen-gpu-tests "${haylen_tests_dir}/data/images/basis-opaque-etc1s.ktx2" getBasisOpaqueTexture)
 haylen_embed_file(haylen-gpu-tests "${haylen_tests_dir}/data/images/basis-alpha-uastc.ktx2" getBasisAlphaTexture)

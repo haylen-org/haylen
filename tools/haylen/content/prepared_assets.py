@@ -18,6 +18,7 @@ from haylen.core.tooling_context import ToolingContext
 from haylen.model.app_manifest import AppManifest
 from haylen.model.package_layout import PackageLayout
 from haylen.model.prepared_record import PreparedRecord
+from haylen.shaders.app_shaders import AppShaders
 
 
 class PreparedAssets:
@@ -26,11 +27,11 @@ class PreparedAssets:
     # The inputs that the record names for a result whose sources changed while it was made, which no asset has.
     UNKNOWN = ""
 
-    def __init__(self, context: ToolingContext, tool: ModelTool) -> None:
+    def __init__(self, context: ToolingContext, tool: ModelTool, shaders: AppShaders) -> None:
         self.context = context
         self.tool = tool
         self.textures = AppTextures(tool)
-        self.models = AppModels(tool)
+        self.models = AppModels(tool, shaders)
 
     @staticmethod
     def source_stamp(layout: PackageLayout) -> str:

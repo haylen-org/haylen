@@ -457,6 +457,7 @@
                 "levels": {"type": "array", "uniqueItems": true, "items": {"type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1}, "description": "The shares of the triangles of each coarser level of detail, such as [0.5, 0.25]."},
                 "stream": {"type": "boolean", "description": "Whether each level of \"levels\" gets vertices of its own, so a model loaded with the option \"stream\" reads its coarse levels alone. The file grows by the vertices of those levels."},
                 "lightmapUvs": {"type": "boolean", "description": "Whether the meshes gain a second set of coordinates for lightmaps."},
+                "proceduralShaders": {"type": "boolean", "default": false, "description": "Whether the procedural graphs of the materials compile into surface shaders, one shader package for each material, in place of the textures that the engine paints as the model loads."},
                 "textures": {"$ref": "#/$defs/profileName", "description": "The profile of \"textures\" that the images inside the file of the model take, which gives its formats, its quality and its largest size, while what the materials read decides the color space, the normal maps and the levels. The rules of \"textures\" give the images beside the model their profiles."},
                 "animation": {
                     "type": "object",

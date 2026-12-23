@@ -2,6 +2,7 @@ import contextlib
 import hashlib
 import json
 import re
+from collections.abc import Mapping
 from pathlib import Path
 from typing import ClassVar
 
@@ -81,8 +82,12 @@ class AppShaders:
     def source_files(package: PackageLayout) -> dict[str, Path]:
         """Every source of the shaders of the app, of its plugins and of the shader library, which any source may include, by a name that tells them apart."""
         folders = [(f"app:{prefix}", folder) for prefix, folder in AppShaders.folders(package)]
-        folders.append(("library:", AppShaders.LIBRARY))
-        return {f"{name}{path.relative_to(folder).as_posix()}": path for name, folder in folders for path in AppShaders.files(folder)}
+        return {**{f"{name}{path.relative_to(folder).as_posix()}": path for name, folder in folders for path in AppShaders.files(folder)}, **AppShaders.library_files()}
+
+    @staticmethod
+    def library_files() -> dict[str, Path]:
+        """Every source of the shader library, which is all that a material graph includes."""
+        return {f"library:{path.relative_to(AppShaders.LIBRARY).as_posix()}": path for path in AppShaders.files(AppShaders.LIBRARY)}
 
     @staticmethod
     def files(folder: Path) -> list[Path]:
@@ -95,10 +100,10 @@ class AppShaders:
         return FileStamps.digest({PackageLayout.MANIFEST: package.folder / PackageLayout.MANIFEST, **AppShaders.source_files(package)})
 
     @staticmethod
-    def source_digest(package: PackageLayout) -> str:
-        """Hashes the name and the content of every source of the shader language, which any source may include, so a digest changes exactly when one of them changes. No source includes a material graph, so a graph that changes compiles alone."""
+    def source_digest(files: Mapping[str, Path]) -> str:
+        """Hashes the name and the content of sources of the shader language, which any source may include, so a digest changes exactly when one of them changes. No source includes a material graph, so a graph that changes compiles alone."""
         hashed = hashlib.sha256()
-        for name, path in AppShaders.source_files(package).items():
+        for name, path in files.items():
             if path.suffix == AppShaders.GRAPH:
                 continue
             with contextlib.suppress(FileNotFoundError):
@@ -120,10 +125,10 @@ class AppShaders:
                 return self.sdk.manifest.path(tool.path)
         return None
 
-    def inputs_digest(self, package: PackageLayout, port_tool: Path | None) -> str:
-        """Hashes every input that the packages of the app share: the sources of the app, of its plugins and of the shader library, the compiler and the shader tool of a port with the language it reads."""
+    def inputs_digest(self, files: Mapping[str, Path], port_tool: Path | None) -> str:
+        """Hashes every input that packages share: the sources that they may include, the compiler and the shader tool of a port with the language it reads."""
         hashed = hashlib.sha256()
-        hashed.update(AppShaders.source_digest(package).encode())
+        hashed.update(AppShaders.source_digest(files).encode())
         hashed.update(ShaderCompiler.identity(self.context))
         if port_tool is not None:
             hashed.update(json.dumps(self.port_arguments(port_tool)).encode())
@@ -139,7 +144,7 @@ class AppShaders:
         record = AppShaders.read_record(record_file)
         port_tool = self.port_tool()
         saved = AppShaders.source_stamp(package)
-        shared = self.inputs_digest(package, port_tool)
+        shared = self.inputs_digest(AppShaders.source_files(package), port_tool)
         kept = {}
         compiled = []
         fresh = []
@@ -267,6 +272,16 @@ class AppShaders:
             kind = "material graph" if source.suffix == AppShaders.GRAPH else "shader"
             message = f"The {kind} `{Repository.shown(source)}`{owner} does not compile, and the Haylen shader compiler names the lines below."
             raise ShaderError(message, path=path, line=line, problem=problem, details=output_text)
+
+    def graph_digest(self) -> str:
+        """Hashes everything besides the text of a material graph that decides its package, for a graph that the tooling makes from another asset, such as the material of a model."""
+        inputs = self.inputs_digest(AppShaders.library_files(), self.port_tool())
+        return hashlib.sha256(f"{inputs}:{','.join(self.features.left_out)}".encode()).hexdigest()
+
+    def compile_graph(self, graph: Path, owner: str, path: str) -> None:
+        """Puts the package of a material graph that the tooling made in the place of the graph, whose owner and package path name it in a failure."""
+        self.compile(graph, graph.with_suffix(".shader"), self.port_tool(), owner, path)
+        graph.unlink()
 
     def port_arguments(self, tool: Path) -> list[str]:
         """The arguments that run the shader tool of a port through the compiler, on the code of the first shader language of the port, as the build of the engine runs it: a CMake script through `cmake -P`, and any other tool as it is."""

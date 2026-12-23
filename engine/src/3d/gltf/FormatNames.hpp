@@ -193,6 +193,7 @@ class FormatNames final {
     static constexpr std::string_view kMeshManifold = "EXT_mesh_manifold";
     static constexpr std::string_view kImageLights = "EXT_lights_image_based";
     static constexpr std::string_view kLightProfiles = "EXT_lights_ies";
+    static constexpr std::string_view kMaterialShader = "HAYLEN_material_shader";
     static constexpr std::string_view kTextureVideo = "KHR_texture_video";
     static constexpr std::string_view kAudioEmitter = "KHR_audio_emitter";
     static constexpr std::string_view kAudioGraph = "KHR_audio_graph";

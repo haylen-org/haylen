@@ -1070,6 +1070,10 @@ void DocumentParser::readMaterialLayers(Material& material, const std::string& o
         material.impostor = std::move(impostor);
     }
 
+    if (const core::Json* object = findObject(extensions, FormatNames::kMaterialShader, owner)) {
+        material.shader = readMaterialShader(*object, Diagnostics::key(FormatNames::kMaterialShader, owner));
+    }
+
     material.unlit = findObject(extensions, "KHR_materials_unlit", owner) != nullptr;
 
     // The scatter takes the place of the diffuse transmission and changes the light of a lit surface, so a material uses neither beside it.
@@ -1077,6 +1081,25 @@ void DocumentParser::readMaterialLayers(Material& material, const std::string& o
         const std::string_view other = material.unlit ? "KHR_materials_unlit" : "KHR_materials_diffuse_transmission";
         diagnostics.invalid(Problem::InvalidValue, owner + " uses \"KHR_materials_scatter\" together with \"" + std::string(other) + "\", which it excludes");
     }
+}
+
+Material::Shader DocumentParser::readMaterialShader(const core::Json& object, const std::string& owner) {
+    Material::Shader shader;
+    shader.uri = readString(object, "uri", owner);
+    shader.path = UriResolver::resolve(shader.uri, source.directory, owner, diagnostics);
+    if (!source.filesAllowed) {
+        diagnostics.refuse(Problem::FileOutsideDocument, "names the file \"" + shader.uri + "\" for " + owner + ", while bytes in memory read no file beside them", "Load the model from the content folder of the app, which holds the file.");
+    }
+
+    const std::vector<const core::Json*> items = readList(object, "textures", "texture", owner, false);
+    for (std::size_t index = 0; index < items.size(); ++index) {
+        const core::Json& item = *items[index];
+        const std::string itemOwner = Diagnostics::item("texture", index) + " of " + owner;
+        static_cast<void>(require(item, "texture", itemOwner));
+        shader.textures.push_back({.name = readString(item, "name", itemOwner), .isColor = find(item, "color") != nullptr && readBool(item, "color", itemOwner), .info = readTextureInfo(item, "texture", itemOwner).value()});
+    }
+
+    return shader;
 }
 
 float DocumentParser::readShare(const core::Json& object, std::string_view key, const std::string& owner, float fallback) const {

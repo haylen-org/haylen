@@ -67,6 +67,12 @@ ModelData3D::Material GltfMaterial3D::readMaterial(std::size_t material) {
         break;
     }
 
+    if (source.shader && decoding != nullptr) {
+        made.surface = readShader(*source.shader, owner);
+        placeSets(made);
+        return made;
+    }
+
     if (source.baseColorTexture) {
         const Slot slot = readSlot(*source.baseColorTexture, graphics::Texture::ColorSpace::Srgb, owner, math::Color::black());
         made.baseColorTexture = slot.texture;
@@ -85,11 +91,30 @@ ModelData3D::Material GltfMaterial3D::readMaterial(std::size_t material) {
         made.impostor = {.views = impostor.views, .hemisphere = impostor.hemisphere, .center = impostor.center, .radius = impostor.radius, .normalDepthTexture = slot.texture};
     }
 
-    for (std::uint32_t place = 0; place < coordinates.size(); ++place) {
-        made.coordinateSets[place] = coordinates[place].value_or(place);
+    placeSets(made);
+    return made;
+}
+
+// The shader draws the whole surface, so the graphs of the slots that it came from paint nothing.
+ModelData3D::Surface GltfMaterial3D::readShader(const gltf::Material::Shader& source, const std::string& owner) {
+    const auto [place, fresh] = shaders.try_emplace(source.path);
+    if (fresh) {
+        place->second = graphics::Shader::parse(source.data, source.path);
+    }
+
+    ModelData3D::Surface made{.shader = place->second};
+    for (const gltf::Material::Shader::Texture& texture : source.textures) {
+        const Slot slot = readSlot(texture.info, texture.isColor ? graphics::Texture::ColorSpace::Srgb : graphics::Texture::ColorSpace::Linear, owner);
+        made.textures.push_back({.name = texture.name, .texture = slot.texture, .transform = slot.transform});
     }
 
     return made;
+}
+
+void GltfMaterial3D::placeSets(ModelData3D::Material& made) const {
+    for (std::uint32_t place = 0; place < coordinates.size(); ++place) {
+        made.coordinateSets[place] = coordinates[place].value_or(place);
+    }
 }
 
 void GltfMaterial3D::readSurface(const gltf::Material& source, ModelData3D::Material& made, const std::string& owner) {

@@ -34,6 +34,7 @@ void ModelPreparer::Options::describe(core::TypeBuilder<Options>& type) {
     type.field<&Options::tangents>("tangents", {.flags = {.serialize = true, .inspect = true}, .hint = "Gives the meshes that lack tangents the tangents of their normal maps."});
     type.field<&Options::lightmapUvs>("lightmapUvs", {.flags = {.serialize = true, .inspect = true}, .hint = "Gives the meshes that lack a second set of texture coordinates the coordinates of a lightmap."});
     type.field<&Options::stream>("stream", {.flags = {.serialize = true, .inspect = true}, .hint = "Gives each level of detail that the preparation adds vertices of its own, so a model that streams reads a coarse level alone."});
+    type.field<&Options::proceduralShaders>("proceduralShaders", {.flags = {.serialize = true, .inspect = true}, .hint = "Turns the procedural graphs of the materials into surface shaders in place of painted textures."});
     type.defaults();
 }
 
@@ -48,7 +49,7 @@ ModelPreparer::Result ModelPreparer::prepare(const Request& request) {
     const gltf::Document document = gltf::Reader::read(*package, request.model);
     GltfFileWriter original(*package, request.model);
     GltfRepacker repacker(document, original.getJson());
-    Result result{.meshes = {}, .images = {}, .animations = 0, .bytesBefore = original.getSize(), .bytes = 0};
+    Result result{.meshes = {}, .images = {}, .materials = {}, .animations = 0, .bytesBefore = original.getSize(), .bytes = 0};
     for (const gltf::Buffer& buffer : document.buffers) {
         result.bytesBefore += buffer.storage == gltf::Buffer::Storage::File ? buffer.data.size() : 0;
     }
@@ -59,6 +60,9 @@ ModelPreparer::Result ModelPreparer::prepare(const Request& request) {
     }
     if (request.images) {
         result.images = ImagePreparer::prepare(repacker, document, *request.images);
+    }
+    if (request.options.proceduralShaders) {
+        result.materials = MaterialShaderWriter::write(repacker.getJson(), document, request.output);
     }
     ModelMetadata::write(repacker.getJson(), request.source);
 

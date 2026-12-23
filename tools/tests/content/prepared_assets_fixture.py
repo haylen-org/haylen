@@ -9,11 +9,13 @@ from haylen.content.prepared_assets import PreparedAssets
 from haylen.core.repository import Repository
 from haylen.model.app_manifest import AppManifest
 from haylen.model.package_layout import PackageLayout
+from haylen.model.shader_features import ShaderFeatures
+from haylen.shaders.app_shaders import AppShaders
 from tests.support.tooling_fixture import ToolingFixture
 
 
 class PreparedAssetsFixture:
-    """An app in a folder of its own with a model tool of the tests, which writes the options it received and the bytes of the image or the model as its result, records each run and refuses a file that holds "bad" as the real tool refuses a damaged one. A `.gltf` file that names buffers takes one beside it with their bytes, and a model that holds "layers" keeps its first image."""
+    """An app in a folder of its own with a model tool of the tests, which writes the options it received and the bytes of the image or the model as its result, records each run and refuses a file that holds "bad" as the real tool refuses a damaged one. A `.gltf` file that names buffers takes one beside it with their bytes, a model that holds "layers" keeps its first image and a model with the option of the shaders gets the material graph of its first material."""
 
     TOOL = """
 import json, pathlib, sys, urllib.parse
@@ -38,6 +40,8 @@ if output.suffix == ".gltf":
     buffers = [(source.parent / urllib.parse.unquote(buffer["uri"])).read_bytes() for buffer in json.loads(data).get("buffers", [])]
     if buffers:
         output.with_name(output.name + ".bin").write_bytes(b"".join(buffers))
+if "--procedural-shaders" in options:
+    output.with_name(output.name + ".material-0.materialgraph").write_text("graph")
 if b"layers" in data:
     print("Kept the image 0 as it is, since the engine reads its pixels.")
 """
@@ -49,7 +53,11 @@ if b"layers" in data:
         self.executable = self.tooling.folder / "haylen-model"
         self.write_tool("")
         self.app = self.tooling.app(manifest)
-        self.assets = PreparedAssets(self.tooling.context, ModelTool(self.tooling.context, self.executable))
+        self.assets = self.assets_with(ShaderFeatures(True, ()))
+
+    def assets_with(self, features: ShaderFeatures) -> PreparedAssets:
+        """Returns the preparation of the assets of the app with these features of 3D."""
+        return PreparedAssets(self.tooling.context, ModelTool(self.tooling.context, self.executable), AppShaders(self.tooling.context, features))
 
     def write_tool(self, note: str) -> None:
         """Writes the model tool, whose note makes it another build of the same tool."""

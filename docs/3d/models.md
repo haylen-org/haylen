@@ -255,6 +255,44 @@ An image in a file beside the model takes the profile that a rule of `textures` 
 
 The materials name the encoded images through `KHR_texture_basisu`. Haylen reads every format of a texture profile there, while other programs expect only the formats of Basis Universal, `uastc` and `etc1s`. Give a model those formats when it leaves the app for another program.
 
+### Procedural graphs
+
+The key `proceduralShaders` compiles the [procedural graphs](#procedural-textures-of-gltf) of the materials into surface shaders. A painted texture has a fixed number of texels, so it blurs once the camera comes close enough. A shader computes the graph again for every pixel, so its edges stay sharp at any distance, with the same colors that the texture would show:
+
+```json
+{
+  "models": {
+    "profiles": {
+      "walls": {"optimize": true, "proceduralShaders": true}
+    },
+    "rules": [{"match": "models/walls/**", "profile": "walls"}]
+  }
+}
+```
+
+The build turns each material with procedural graphs into one [material graph](material-graphs.md), which reads the graphs, the images, the factors and the vertex colors of the material, and compiles it into a package beside the model, such as `ship.glb.material-0.shader` for the first material of `ship.glb`. The material names its package through the extension `HAYLEN_material_shader`. The app loads the model as before, the device compiles no graph, and `proceduralSize` has no effect on what a shader draws. The slots of the material keep their graphs and images, so another program that reads the file shows them.
+
+A shader costs more than a texture, so ask for it only where the camera comes close:
+
+- **Build.** Each material becomes a package of its own, with a variant for each mix of the [features of 3D](rendering.md#features-of-3d) that the app draws with. A lit material of an app that leaves out no feature compiles thousands of variants for every shader language, so its first build takes minutes. List in `graphics3d.features` what the app draws with, and the package holds those variants alone. A material that did not change compiles nothing again.
+- **Size.** The package of every such material ships with the app, while a painted texture ships as a few kilobytes of the graph.
+- **Drawing.** The GPU computes the graph for every pixel in every frame. A checker costs little, while a noise of many octaves or scattered cells costs far more than reading a texture.
+
+Some graphs stay textures that the engine paints as the model loads, and the build names each one with the reason:
+
+| What stays painted | Why |
+| --- | --- |
+| The graph of a normal map | A shader reads the slopes of a normal map from the texels of a texture. |
+| A graph with an image that shows one color past its edges, the address mode `constant` | No sampler of a shader does that on every device. |
+| A graph whose octaves, stops of a ramp, kind of noise, style of cells, channel to extract or `staggered` come from other nodes | A shader needs one value of them for the whole surface. |
+| A graph that computes with a constant that is no number, such as a division by zero | A shader has no way to write it. |
+| A graph that needs more than the five textures that a material graph reads | The other graphs of the material still compile. |
+| A graph that reads another set of texture coordinates than the first | A material graph reads the first set alone. |
+| Every graph of a material with a clear coat, a specular layer, a sheen, an iridescence, an anisotropy, a transmission, a volume, a diffuse transmission, a scatter, a retroreflection or the views of an impostor | No material graph draws those layers. |
+| Every graph of a material that an animation or a behavior graph changes | They move the values of the material, which its shader holds as constants. |
+
+A graph that the engine cannot paint either, such as one that reads the position of the surface or the time, keeps its image.
+
 ### Clips
 
 The object `animation` prepares the animations of the file, in the order of this table:
@@ -303,7 +341,7 @@ haylen-model prepare --app . --model models/rock.glb --output build/rock.glb --w
 haylen-model prepare --app . --model models/people/guide.glb --output build/guide.glb --clips walk:0:1.2,wave:1.2:3 --in-place --max-error 0.001 --quantize-clips
 ```
 
-The option `--model` takes an asset path, and `--output` a path on the disk, or the model itself without it. The other options carry the keys of a profile: `--weld`, `--optimize`, `--quantize`, `--compress`, `--tangents`, `--lightmap-uvs`, `--levels` and `--stream` for the meshes, `--texture-formats`, `--texture-quality` and `--texture-max-size` for the images, and `--clips`, `--tracks`, `--in-place`, `--sample-rate`, `--max-error` and `--quantize-clips` for the animations. The option `--source` names the origin of a model that a conversion made. The tool prints the vertices and triangles of each mesh before and after, and what became of each image.
+The option `--model` takes an asset path, and `--output` a path on the disk, or the model itself without it. The other options carry the keys of a profile: `--weld`, `--optimize`, `--quantize`, `--compress`, `--tangents`, `--lightmap-uvs`, `--levels` and `--stream` for the meshes, `--procedural-shaders` for the materials, `--texture-formats`, `--texture-quality` and `--texture-max-size` for the images, and `--clips`, `--tracks`, `--in-place`, `--sample-rate`, `--max-error` and `--quantize-clips` for the animations. The option `--source` names the origin of a model that a conversion made. The tool prints the vertices and triangles of each mesh before and after, and what became of each image and of each material with procedural graphs. With `--procedural-shaders` it writes the material graphs beside the model, such as `rock.glb.material-0.materialgraph`, and leaves their compilation to the build of the app.
 
 An extension that the reader of Haylen does not know stops the tool, since it could name data that the preparation moves.
 
@@ -486,6 +524,8 @@ local assets = require('haylen.assets')
 local wall = assets.loadAsync('models/brick-wall.glb', nil, {proceduralSize = 2048}):await()
 wall:instantiate(tree)
 ```
+
+A texture that the camera comes very close to blurs, whatever its size. The key [`proceduralShaders`](#procedural-graphs) of the profile of a model compiles its graphs into shaders, which stay sharp at any distance.
 
 A texture is painted once and knows nothing of the surface or of the moment it shows. So a graph that reads the position, the normal or another property of the surface, or the time, paints nothing, and neither does an animation of an input of a graph change what was painted. The textures of such a graph show the image that the file gives them besides, which tools write as a baked copy or as one plain color, and the log says which graph it is and why. The values of a texture lie between 0 and 1, so an emissive graph shines past 1 through `KHR_materials_emissive_strength`.
 

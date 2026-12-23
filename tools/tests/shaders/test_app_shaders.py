@@ -126,11 +126,11 @@ class AppShadersTest:
         monkeypatch.setattr(fixture.context.process, "attempt", AppShadersTest.compiler)
 
         assert AppShaders.sources(PackageLayout.of(app, {}, True)) == [shaders / "glow.glsl"]
-        digest = AppShaders.source_digest(PackageLayout.of(app, {}, True))
+        digest = AppShaders.source_digest(AppShaders.source_files(PackageLayout.of(app, {}, True)))
         AppShaders(fixture.context, AppShadersTest.EVERY_FEATURE).compile(gone, gone.with_suffix(".shader"), None, "", "content/shaders/gone.glsl")
         assert not gone.with_suffix(".shader").exists()
         monkeypatch.undo()
-        assert AppShaders.source_digest(PackageLayout.of(app, {}, True)) == digest, "A source that goes away adds nothing to the digest of the sources."
+        assert AppShaders.source_digest(AppShaders.source_files(PackageLayout.of(app, {}, True))) == digest, "A source that goes away adds nothing to the digest of the sources."
 
     @staticmethod
     def compile_passing(shaders: AppShaders, source: Path, output: Path, port_tool: Path | None, owner: str, path: str) -> None:

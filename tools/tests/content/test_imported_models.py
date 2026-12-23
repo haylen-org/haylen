@@ -17,6 +17,8 @@ from haylen.core.repository import Repository
 from haylen.model.app_manifest import AppManifest
 from haylen.model.package_layout import PackageLayout
 from haylen.model.prepared_record import PreparedRecord
+from haylen.model.shader_features import ShaderFeatures
+from haylen.shaders.app_shaders import AppShaders
 from haylen.toolchains.blender import Blender
 from tests.support.fake_blender import FakeBlender
 from tests.support.tooling_fixture import ToolingFixture
@@ -218,9 +220,10 @@ class ImportedModelsTest:
         layout = self.layout()
         tool = self.tooling.folder / "haylen-model"
         tool.write_bytes(b"tool")
+        shaders = AppShaders(self.tooling.context, ShaderFeatures(True, ()))
 
         self.update(layout)
-        assert PreparedAssets(self.tooling.context, ModelTool(self.tooling.context, tool)).update(layout) == ["content/props/crate.glb"]
+        assert PreparedAssets(self.tooling.context, ModelTool(self.tooling.context, tool), shaders).update(layout) == ["content/props/crate.glb"]
         assert taken == [("props/crate.glb", {"weld": True})]
         assert layout.files()["content/props/crate.glb"].read_bytes() == b"prepared"
         assert AssetIds.update(layout)

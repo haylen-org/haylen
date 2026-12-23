@@ -260,6 +260,7 @@ haylen::gltf::Limits GltfBinding::readLimits(lua_State* L, int index, Table::Fie
     fields->read("maxImageBytes", limits.maxImageBytes);
     fields->read("maxAudioBytes", limits.maxAudioBytes);
     fields->read("maxLightProfileBytes", limits.maxLightProfileBytes);
+    fields->read("maxShaderBytes", limits.maxShaderBytes);
     fields->read("maxObjects", limits.maxObjects);
     return limits;
 }
@@ -1250,6 +1251,24 @@ void GltfBinding::fillMaterialLayers(lua_State* L, int graph, const haylen::gltf
         set(L, "radius", material.impostor->radius);
         setTextureInfo(L, graph, "normalDepthTexture", material.impostor->normalDepthTexture);
         lua_setfield(L, -2, "impostor");
+    }
+
+    if (material.shader) {
+        const std::vector<haylen::gltf::Material::Shader::Texture>& textures = material.shader->textures;
+        lua_createtable(L, 0, 3);
+        set(L, "uri", material.shader->uri);
+        set(L, "path", material.shader->path);
+        lua_createtable(L, static_cast<int>(textures.size()), 0);
+        for (std::size_t index = 0; index < textures.size(); ++index) {
+            lua_createtable(L, 0, 3);
+            set(L, "name", textures[index].name);
+            set(L, "color", textures[index].isColor);
+            setTextureInfo(L, graph, "texture", textures[index].info);
+            lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
+        }
+
+        lua_setfield(L, -2, "textures");
+        lua_setfield(L, -2, "shader");
     }
 
     set(L, "unlit", material.unlit);

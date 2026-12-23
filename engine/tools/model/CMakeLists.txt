@@ -66,10 +66,14 @@ add_library(haylen-model-tool STATIC
   ImpostorModel.cpp
   ImpostorRasterizer.cpp
   ImpostorViews.cpp
+  MaterialShaderWriter.cpp
   ModelMetadata.cpp
   ModelPreparer.cpp
   ModelTool.cpp
   OutputFile.cpp
+  ProceduralFunctions.cpp
+  ProceduralGraphWriter.cpp
+  ShaderGraphBuilder.cpp
   TextureEncoder.cpp
   TextureLevels.cpp
   VertexAnimationBaker.cpp
