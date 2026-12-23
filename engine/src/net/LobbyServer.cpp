@@ -7,6 +7,7 @@
 #include <functional>
 #include <stdexcept>
 
+#include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractError.hpp"
 #include "net/HostLimits.hpp"
 #include "net/LobbyProtocol.hpp"
@@ -527,7 +528,18 @@ void LobbyServer::removeEnded() {
         const bool connected = !found->second.left;
         clients.erase(found);
         if (connected) {
-            peers[key.first].disconnect(key.second);
+            disconnect(key);
+        }
+    }
+}
+
+// The connection of a player may have ended before the server read that it left, and then nothing is left to end.
+void LobbyServer::disconnect(ClientKey key) const {
+    try {
+        peers[key.first].disconnect(key.second);
+    } catch (const core::ContractError& error) {
+        if (error.getResult() != HAYLEN_RESULT_NOT_FOUND) {
+            throw;
         }
     }
 }

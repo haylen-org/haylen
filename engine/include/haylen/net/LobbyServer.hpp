@@ -138,6 +138,7 @@ class LobbyServer final {
     void refuse(ClientKey key, std::uint32_t place, LobbyRefusal refusal);
     void closeStation(Lobby& lobby, Member& member);
     void removeEnded();
+    void disconnect(ClientKey key) const;
 
     [[nodiscard]] static bool reaches(const Station& from, const Station& to) noexcept;
     [[nodiscard]] static Member& getMember(Lobby& lobby, ClientKey key);
