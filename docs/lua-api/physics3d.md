@@ -2328,7 +2328,7 @@ Takes every body and joint that the physics made out of the world. Destroying a 
 
 ## Sight3D
 
-A `Sight3D`, named `haylen.Sight3D` in messages, is an eye on a body that sees the bodies within a cone after every step: within `range` meters of the eye, within `angle` radians around the direction it looks and with a clear line from the eye to the middle of their bounds. It sees the bodies whose category shares a bit with its `mask`, and a body in view stays in view until it passes `loseRange`, so a target at the edge does not flicker. Each body in view is a stimulus of sight in its perception, with the category of the body as its team. Every member but `valid` and `destroy` raises `The 3D sense was destroyed.` once it is destroyed.
+A `Sight3D`, named `haylen.Sight3D` in messages, is an eye on a body that sees the bodies within a cone after every step: within `range` meters of the eye, within `angle` radians around the direction it looks and with a clear line from the eye to the middle of their bounds. It sees the bodies whose category shares a bit with its `mask`, and a body in view stays in view until it passes `loseRange`, so a target at the edge does not flicker. Each body in view is a stimulus of sight in its perception, with the category of the body as its team. It works while Lua holds it, so keep it in a field of its agent, since one that nothing holds ends with the next garbage collection. Every member but `valid` and `destroy` raises `The 3D sense was destroyed.` once it is destroyed.
 
 ### physics3d.newSight(body, options)
 
@@ -2388,7 +2388,7 @@ Stops the sight at once. Destroying a destroyed sight does nothing.
 
 ## Hearing3D
 
-A `Hearing3D`, named `haylen.Hearing3D` in messages, is an ear on a body that hears the noises of [`world:reportNoise`](#worldreportnoiseposition-options) after every step: the noises within `range` meters of the ear and within their own range, whose team shares a bit with its `mask`. A noise is as strong as its loudness, fading to nothing at its range. With `occlusion` above zero, a noise whose line to the ear crosses a body of `occluders`, other than the bodies of the noise and of the ear, loses that share of its strength, so an occlusion of 1 blocks it. Every member but `valid` and `destroy` raises `The 3D sense was destroyed.` once it is destroyed.
+A `Hearing3D`, named `haylen.Hearing3D` in messages, is an ear on a body that hears the noises of [`world:reportNoise`](#worldreportnoiseposition-options) after every step: the noises within `range` meters of the ear and within their own range, whose team shares a bit with its `mask`. A noise is as strong as its loudness, fading to nothing at its range. With `occlusion` above zero, a noise whose line to the ear crosses a body of `occluders`, other than the bodies of the noise and of the ear, loses that share of its strength, so an occlusion of 1 blocks it. It works while Lua holds it, so keep it in a field of its agent, since one that nothing holds ends with the next garbage collection. Every member but `valid` and `destroy` raises `The 3D sense was destroyed.` once it is destroyed.
 
 ### physics3d.newHearing(body, options)
 

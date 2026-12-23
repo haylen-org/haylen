@@ -12,8 +12,8 @@ local Senses = haylen.class('Senses', AlgorithmTest)
 
 Senses.code = [[
 local memory = ai.newPerception({forgetAfter = 4})
-physics2d.newSight(guard, {perception = memory, angle = math.rad(80), range = 320, mask = kThief})
-physics2d.newHearing(guard, {perception = memory, range = 420, occlusion = 0.6})
+local sight = physics2d.newSight(guard, {perception = memory, angle = math.rad(80), range = 320, mask = kThief})
+local hearing = physics2d.newHearing(guard, {perception = memory, range = 420, occlusion = 0.6})
 memory:on('perceived', function(record) chase(record.position) end, {owner = scene})
 memory:on('lost', function(record) search(record.position) end, {owner = scene})
 world:reportNoise(thief.position, {range = 260, source = thief})]]

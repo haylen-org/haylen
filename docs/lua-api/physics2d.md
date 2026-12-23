@@ -4293,7 +4293,7 @@ print(field.kind, field.bounds.width, field.bodyCount, field.enabled)
 
 ## Sight2D
 
-A `Sight2D`, named `haylen.Sight2D` in messages, is an eye on a body that sees the bodies within a cone after every step: within `range` world units of the eye, within `angle` radians around the direction it looks and with a clear line from the eye to the middle of their bounds. It sees the bodies with a shape whose category shares a bit with its `mask`, and a body in view stays in view until it passes `loseRange`. Each body in view is a stimulus of sight in its perception, with the category of its shape as its team. Every member but `valid` and `destroy` raises `The 2D sense was destroyed.` once it is destroyed.
+A `Sight2D`, named `haylen.Sight2D` in messages, is an eye on a body that sees the bodies within a cone after every step: within `range` world units of the eye, within `angle` radians around the direction it looks and with a clear line from the eye to the middle of their bounds. It sees the bodies with a shape whose category shares a bit with its `mask`, and a body in view stays in view until it passes `loseRange`. Each body in view is a stimulus of sight in its perception, with the category of its shape as its team. It works while Lua holds it, so keep it in a field of its agent, since one that nothing holds ends with the next garbage collection. Every member but `valid` and `destroy` raises `The 2D sense was destroyed.` once it is destroyed.
 
 ### physics2d.newSight(body, options)
 
@@ -4355,7 +4355,7 @@ Stops the sight at once. Destroying a destroyed sight does nothing.
 
 ## Hearing2D
 
-A `Hearing2D`, named `haylen.Hearing2D` in messages, is an ear on a body that hears the noises of [`world:reportNoise`](#worldreportnoiseposition-options) after every step: the noises within `range` world units of the ear and within their own range, whose team shares a bit with its `mask`. With `occlusion` above zero, a noise whose line to the ear crosses a shape of `occluders`, other than the shapes of the bodies of the noise and of the ear, loses that share of its strength. Every member but `valid` and `destroy` raises `The 2D sense was destroyed.` once it is destroyed.
+A `Hearing2D`, named `haylen.Hearing2D` in messages, is an ear on a body that hears the noises of [`world:reportNoise`](#worldreportnoiseposition-options) after every step: the noises within `range` world units of the ear and within their own range, whose team shares a bit with its `mask`. With `occlusion` above zero, a noise whose line to the ear crosses a shape of `occluders`, other than the shapes of the bodies of the noise and of the ear, loses that share of its strength. It works while Lua holds it, so keep it in a field of its agent, since one that nothing holds ends with the next garbage collection. Every member but `valid` and `destroy` raises `The 2D sense was destroyed.` once it is destroyed.
 
 ### physics2d.newHearing(body, options)
 
