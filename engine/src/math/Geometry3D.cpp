@@ -66,7 +66,13 @@ std::optional<RayHit3D> Geometry3D::raycast(const Ray3D& ray, const Triangle3D& 
         return std::nullopt;
     }
 
-    const Vec3 normal = Vec3::cross(triangle.b - triangle.a, triangle.c - triangle.a).getNormalized();
+    // A sliver so thin that its cross product rounds to zero has no side to hit.
+    const Vec3 across = Vec3::cross(triangle.b - triangle.a, triangle.c - triangle.a);
+    if (across.isZero() || !across.isFinite()) {
+        return std::nullopt;
+    }
+
+    const Vec3 normal = across.getNormalized();
     return makeHit(ray, distance, Vec3::dot(normal, ray.direction) > 0.0F ? -normal : normal);
 }
 

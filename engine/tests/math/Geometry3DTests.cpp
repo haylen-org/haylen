@@ -59,6 +59,10 @@ TEST_F(Geometry3DTest, HitsTrianglesFromBothSidesWithTheirNormal) {
     EXPECT_FALSE(Geometry3D::raycast(Ray3D{{0.0F, 1.0F, 0.0F}, {1.0F, 0.0F, 0.0F}}, floor).has_value());
     EXPECT_EQ(floor.getNormal(), Vec3::up());
     EXPECT_THROW(static_cast<void>(Triangle3D{}.getNormal()), std::invalid_argument);
+
+    // The corners of this sliver lie on one line up to the rounding of floats, so it has no normal, though rounding opens a gap between its edges as the ray sees them.
+    const Triangle3D sliver{{-0.0428708977997303F, 0.27548089623451233F, 0.20063097774982452F}, {0.29697489738464355F, -0.0696989893913269F, 0.22017177939414978F}, {0.4782504737377167F, -0.2538197934627533F, 0.2305949479341507F}};
+    EXPECT_FALSE(Geometry3D::raycast(Ray3D{{0.12705200910568237F, 0.10289095342159271F, 5.0F}, {0.0F, 0.0F, -1.0F}}, sliver).has_value());
 }
 
 TEST_F(Geometry3DTest, LetsNoRaySlipBetweenTrianglesThatShareAnEdge) {
