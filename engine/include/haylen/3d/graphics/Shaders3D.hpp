@@ -28,7 +28,8 @@ namespace haylen::graphics3d {
 class Shaders3D final {
   public:
     // The surface shaders of the engine that apps give their materials, by the name that `getSurface` takes, with the package of each.
-    static constexpr std::array<std::pair<std::string_view, std::string_view>, 7> kSurfaces{{
+    static constexpr std::array<std::pair<std::string_view, std::string_view>, 8> kSurfaces{{
+        {"bend", "bend3d"},
         {"foliage", "foliage3d"},
         {"fur", "fur3d"},
         {"impostor", "impostor3d"},

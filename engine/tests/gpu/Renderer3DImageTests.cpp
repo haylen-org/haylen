@@ -35,6 +35,7 @@
 #include "haylen/3d/animation/Skinning3D.hpp"
 #include "haylen/3d/graphics/AmbientOcclusion3D.hpp"
 #include "haylen/3d/graphics/Anchor3D.hpp"
+#include "haylen/3d/graphics/Bend3D.hpp"
 #include "haylen/3d/graphics/Bloom3D.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/3d/graphics/Fur3D.hpp"
@@ -4507,6 +4508,39 @@ TEST_P(GpuRenderer3DTest, BendsTheTipOfABladeOfFoliageAlongItsWind) {
         EXPECT_EQ(readLight(image, static_cast<int>(besideTip.x), static_cast<int>(besideTip.y)) > 0.5F, bent) << "with a strength of " << strength;
         EXPECT_LT(readLight(image, static_cast<int>(besideRoot.x), static_cast<int>(besideRoot.y)), 0.01F) << "with a strength of " << strength;
     }
+}
+
+// A beam that the bend surface of the engine lays along a curve in the vertex stage covers the pixels of the beam that the mesh tools bend on the CPU.
+TEST_P(GpuRenderer3DTest, BendsAMeshAlongACurveAsTheMeshToolsDo) {
+    const math::Spline3D curve({{-1.0F, -0.8F, 0.0F}, {-0.3F, 0.7F, -0.3F}, {0.4F, -0.5F, 0.2F}, {1.0F, 0.6F, 0.0F}});
+    const graphics3d::MeshData3D beam = graphics3d::MeshTools3D::tessellate(graphics3d::Primitives3D::box({.size = {0.15F, 0.15F, 1.0F}, .tangents = false}), 0.03F);
+    const graphics3d::MeshTools3D::BendOptions bend{.stretch = true};
+    graphics3d::Material3D::Options options{.model = graphics3d::Material3D::Model::Unlit};
+    options.shader = fixture->engine().getService<haylen::graphics3d::Graphics3DPlugin>().getShaders().getSurface("bend");
+    graphics3d::Material3D bending = graphics3d::Material3D::create(options);
+    bending.set("bend_color", math::Color::white());
+    graphics::Device& device = fixture->engine().getGraphics();
+    graphics3d::Mesh3D straight = graphics3d::Mesh3D::create(device, beam);
+    straight.setBounds(graphics3d::Bend3D::write(bending, beam.box, curve, bend));
+    camera.position = {0.0F, 0.0F, 3.0F};
+
+    const graphics3d::MeshInstance3D onGpu = world->add({.mesh = straight, .materials = {bending}});
+    const graphics::Image shaderImage = readScene();
+    world->remove(onGpu);
+    const graphics3d::Material3D plain = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit});
+    static_cast<void>(world->add({.mesh = graphics3d::Mesh3D::create(device, graphics3d::MeshTools3D::bend(beam, curve, bend)), .materials = {plain}}));
+    const graphics::Image toolImage = readScene();
+
+    // The two curves differ by less than a pixel, so only pixels on the outline may differ.
+    int covered = 0;
+    for (int y = 0; y < kSize; ++y) {
+        for (int x = 0; x < kSize; ++x) {
+            covered += readLight(toolImage, x, y) > 0.5F ? 1 : 0;
+        }
+    }
+
+    ASSERT_GT(covered, 20);
+    EXPECT_LE(countDifferences(shaderImage, toolImage), covered / 5);
 }
 
 // The shells of the fur surface of the engine grow a coat out of the skin of its mesh, for the instances that share a draw and for the copies of a batch alike, while one shell shows the skin alone.

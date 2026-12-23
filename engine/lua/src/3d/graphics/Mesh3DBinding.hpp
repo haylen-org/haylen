@@ -43,6 +43,10 @@ class Mesh3DBinding final {
     // Reads the attributes, the indices, the submeshes and the levels of detail of the table at the index, and runs the steps it asks for.
     [[nodiscard]] static haylen::graphics3d::MeshData3D readData(lua_State* L, int index, const lua::Options& fields);
     [[nodiscard]] static haylen::graphics3d::MeshData3D readSource(lua_State* L, int index, const lua::Options& fields);
+
+    // Reads one attribute from a list with a vector or a color for each vertex, or from bytes that hold the numbers of every vertex one after another, and the indices from a list that counts the vertices from 1 or bytes that count them from 0.
+    static void readAttribute(lua_State* L, int value, haylen::graphics3d::MeshData3D::Semantic semantic, haylen::graphics3d::MeshData3D& data);
+    [[nodiscard]] static std::vector<std::uint32_t> readIndices(lua_State* L, int value, gpu::Device::IndexType type);
     static void pushSubmeshes(lua_State* L, std::span<const haylen::graphics3d::MeshData3D::Submesh> submeshes);
 
     // The keys of the attributes, in the order of `kSemantics`, and of the rest of the data of a mesh.
@@ -90,6 +94,7 @@ class Mesh3DBinding final {
     template <typename T> [[nodiscard]] static const T* readOption(lua_State* L, int options, const char* field, std::string_view kind);
     static constexpr std::array<std::string_view, 2> kUpdateFields{"vertices", "first"};
     static constexpr std::array<std::string_view, 3> kVerticesFields{"data", "stride", "attributes"};
+    static constexpr std::array<std::string_view, 2> kStreamFields{"offset", "format"};
     static constexpr std::array<std::string_view, 3> kSubmeshFields{"firstIndex", "indexCount", "material"};
     static constexpr std::array<std::string_view, 2> kLodFields{"screenSize", "submeshes"};
     static constexpr std::array<std::string_view, 2> kDrawRangeFields{"firstIndex", "indexCount"};
@@ -97,12 +102,11 @@ class Mesh3DBinding final {
     // Reads the attributes and the interleaved vertices of the table at the index into the data.
     static void readVertices(lua_State* L, int index, haylen::graphics3d::MeshData3D& data);
     static void readAttributes(lua_State* L, int index, std::span<const std::string_view> fields, std::span<const haylen::graphics3d::MeshData3D::Semantic> semantics, haylen::graphics3d::MeshData3D& data);
-    static void readAttribute(lua_State* L, int value, haylen::graphics3d::MeshData3D::Semantic semantic, haylen::graphics3d::MeshData3D& data);
     static void readInterleaved(lua_State* L, int value, haylen::graphics3d::MeshData3D& data);
+    [[nodiscard]] static haylen::graphics3d::MeshData3D::VertexStream readStream(lua_State* L, int value, haylen::graphics3d::MeshData3D::Semantic semantic);
     static void readJoints(lua_State* L, int value, haylen::graphics3d::MeshData3D& data);
 
     // Reads indices from a list that counts the vertices from 1 or from bytes of the type.
-    [[nodiscard]] static std::vector<std::uint32_t> readIndices(lua_State* L, int value, gpu::Device::IndexType type);
     [[nodiscard]] static std::vector<haylen::graphics3d::MeshData3D::Submesh> readSubmeshes(lua_State* L, int value);
     [[nodiscard]] static haylen::graphics3d::Mesh3D::DrawRange readDrawRange(lua_State* L, int value);
 

@@ -4,33 +4,42 @@
 #include <cmath>
 #include <cstring>
 #include <format>
+#include <optional>
 #include <stdexcept>
+#include <string>
 #include <tuple>
 #include <unordered_map>
 
 #include "3d/graphics/CornerKey3D.hpp"
 #include "3d/graphics/TangentSpace3D.hpp"
+#include "3d/graphics/VertexCodec3D.hpp"
 #include "haylen/math/Math.hpp"
 
 namespace haylen::graphics3d {
 
-std::size_t MeshData3D::getValueSize(Semantic semantic) noexcept {
-    switch (semantic) {
-    case Semantic::Position:
-    case Semantic::Normal:
-        return 3 * sizeof(float);
-    case Semantic::Uv0:
-    case Semantic::Uv1:
-        return 2 * sizeof(float);
-    case Semantic::Joints:
-        return 4 * sizeof(std::uint16_t);
-    case Semantic::Tangent:
-    case Semantic::Color:
-    case Semantic::Weights:
-        break;
+gpu::Device::VertexFormat MeshData3D::getVertexFormat(Semantic semantic, Format format) {
+    const std::array<std::optional<gpu::Device::VertexFormat>, 6>& row = kVertexFormats[static_cast<std::size_t>(semantic)];
+    if (const std::optional<gpu::Device::VertexFormat> found = row[static_cast<std::size_t>(format)]) {
+        return *found;
     }
 
-    return 4 * sizeof(float);
+    std::vector<std::string> taken;
+    for (const auto& [name, value] : core::EnumNames<Format>::kNames) {
+        if (row[static_cast<std::size_t>(value)]) {
+            taken.push_back(std::format("\"{}\"", name));
+        }
+    }
+
+    std::string list = taken.front();
+    for (std::size_t place = 1; place < taken.size(); ++place) {
+        list += (place + 1 == taken.size() ? " and " : ", ") + taken[place];
+    }
+
+    throw std::invalid_argument(std::format("The attribute \"{}\" of a mesh takes the formats {}, not \"{}\".", core::EnumNames<Semantic>::name(semantic), list, core::EnumNames<Format>::name(format)));
+}
+
+std::size_t MeshData3D::getValueSize(Semantic semantic, Format format) {
+    return static_cast<std::size_t>(gpu::Device::getSize(getVertexFormat(semantic, format)));
 }
 
 bool MeshData3D::has(Semantic semantic) const noexcept {
@@ -51,7 +60,7 @@ void MeshData3D::readVertices(std::span<const std::byte> bytes, std::size_t stri
     }
 
     for (const VertexStream& stream : streams) {
-        if (stream.offset + getValueSize(stream.semantic) > stride) {
+        if (stream.offset + getValueSize(stream.semantic, stream.format) > stride) {
             throw std::invalid_argument(std::format("The attribute \"{}\" of a mesh lies past the end of each vertex of {} bytes.", core::EnumNames<Semantic>::name(stream.semantic), stride));
         }
     }
@@ -60,7 +69,7 @@ void MeshData3D::readVertices(std::span<const std::byte> bytes, std::size_t stri
     for (const VertexStream& stream : streams) {
         resizeAttribute(stream.semantic, count);
         for (std::size_t vertex = 0; vertex < count; ++vertex) {
-            readValue(stream.semantic, vertex, bytes.data() + vertex * stride + stream.offset);
+            setValue(stream.semantic, vertex, VertexCodec3D::read(stream.semantic, stream.format, bytes.data() + vertex * stride + stream.offset));
         }
     }
 }
@@ -378,39 +387,94 @@ std::size_t MeshData3D::getCount(Semantic semantic) const noexcept {
     return weights.size();
 }
 
-void MeshData3D::readValue(Semantic semantic, std::size_t vertex, const std::byte* source) {
-    std::array<float, 4> numbers{};
-    if (semantic == Semantic::Joints) {
-        std::memcpy(joints[vertex].data(), source, getValueSize(semantic));
-        return;
-    }
-
-    std::memcpy(numbers.data(), source, getValueSize(semantic));
+std::size_t MeshData3D::getComponentCount(Semantic semantic) noexcept {
     switch (semantic) {
     case Semantic::Position:
-        positions[vertex] = {numbers[0], numbers[1], numbers[2]};
-        return;
     case Semantic::Normal:
-        normals[vertex] = {numbers[0], numbers[1], numbers[2]};
-        return;
-    case Semantic::Tangent:
-        tangents[vertex] = {numbers[0], numbers[1], numbers[2], numbers[3]};
-        return;
+        return 3;
     case Semantic::Uv0:
-        uv0[vertex] = {numbers[0], numbers[1]};
-        return;
     case Semantic::Uv1:
-        uv1[vertex] = {numbers[0], numbers[1]};
-        return;
+        return 2;
+    case Semantic::Tangent:
     case Semantic::Color:
-        colors[vertex] = {numbers[0], numbers[1], numbers[2], numbers[3]};
-        return;
     case Semantic::Joints:
     case Semantic::Weights:
         break;
     }
 
-    weights[vertex] = {numbers[0], numbers[1], numbers[2], numbers[3]};
+    return 4;
+}
+
+void MeshData3D::setValues(Semantic semantic, std::span<const float> numbers) {
+    const std::size_t components = getComponentCount(semantic);
+    if (numbers.size() % components != 0) {
+        throw std::invalid_argument(std::format("The attribute \"{}\" of a mesh takes {} numbers for each vertex, but {} numbers make no whole vertices.", core::EnumNames<Semantic>::name(semantic), components, numbers.size()));
+    }
+
+    // The joints of a skin are whole numbers of 16 bits.
+    if (semantic == Semantic::Joints && std::ranges::any_of(numbers, [](float joint) { return !(joint >= 0.0F && joint <= 65535.0F); })) {
+        throw std::invalid_argument("The joints of a mesh go from 0 to 65535.");
+    }
+
+    resizeAttribute(semantic, numbers.size() / components);
+    for (std::size_t vertex = 0; vertex < numbers.size() / components; ++vertex) {
+        std::array<float, 4> value{};
+        std::ranges::copy(numbers.subspan(vertex * components, components), value.begin());
+        setValue(semantic, vertex, value);
+    }
+}
+
+std::array<float, 4> MeshData3D::getValue(Semantic semantic, std::size_t vertex) const noexcept {
+    switch (semantic) {
+    case Semantic::Position:
+        return {positions[vertex].x, positions[vertex].y, positions[vertex].z};
+    case Semantic::Normal:
+        return {normals[vertex].x, normals[vertex].y, normals[vertex].z};
+    case Semantic::Tangent:
+        return {tangents[vertex].x, tangents[vertex].y, tangents[vertex].z, tangents[vertex].w};
+    case Semantic::Uv0:
+        return {uv0[vertex].x, uv0[vertex].y};
+    case Semantic::Uv1:
+        return {uv1[vertex].x, uv1[vertex].y};
+    case Semantic::Color:
+        return {colors[vertex].r, colors[vertex].g, colors[vertex].b, colors[vertex].a};
+    case Semantic::Joints:
+        return {static_cast<float>(joints[vertex][0]), static_cast<float>(joints[vertex][1]), static_cast<float>(joints[vertex][2]), static_cast<float>(joints[vertex][3])};
+    case Semantic::Weights:
+        break;
+    }
+
+    return {weights[vertex].x, weights[vertex].y, weights[vertex].z, weights[vertex].w};
+}
+
+void MeshData3D::setValue(Semantic semantic, std::size_t vertex, const std::array<float, 4>& value) noexcept {
+    switch (semantic) {
+    case Semantic::Position:
+        positions[vertex] = {value[0], value[1], value[2]};
+        return;
+    case Semantic::Normal:
+        normals[vertex] = {value[0], value[1], value[2]};
+        return;
+    case Semantic::Tangent:
+        tangents[vertex] = {value[0], value[1], value[2], value[3]};
+        return;
+    case Semantic::Uv0:
+        uv0[vertex] = {value[0], value[1]};
+        return;
+    case Semantic::Uv1:
+        uv1[vertex] = {value[0], value[1]};
+        return;
+    case Semantic::Color:
+        colors[vertex] = {value[0], value[1], value[2], value[3]};
+        return;
+    case Semantic::Joints:
+        joints[vertex] = {static_cast<std::uint16_t>(value[0]), static_cast<std::uint16_t>(value[1]), static_cast<std::uint16_t>(value[2]), static_cast<std::uint16_t>(value[3])};
+        return;
+    case Semantic::Weights:
+        break;
+    }
+
+    weights[vertex] = {value[0], value[1], value[2], value[3]};
 }
 
 void MeshData3D::resizeAttribute(Semantic semantic, std::size_t count) {

@@ -38,6 +38,16 @@ class MeshData3D final {
         Weights,
     };
 
+    // How the bytes of vertices hold the values of an attribute, each a size that the GPU reads. `Full` keeps them as the mesh does, floats of 32 bits and joints of 16 bits. `Half` holds floats of 16 bits, for positions, texture coordinates and colors. `Short` and `Byte` hold integers of 16 and 8 bits that stand for -1 to 1 in normals and tangents and for 0 to 1 in texture coordinates, colors and weights, where joints of `Byte` count up to 255. `Packed` holds a normal or a tangent in 10 bits for each axis and 2 bits for the handedness, from 0 for -1 to the most for 1. `Octahedral` folds a normal onto an octahedron, two integers of 16 bits.
+    enum class Format : std::uint8_t {
+        Full,
+        Half,
+        Short,
+        Byte,
+        Packed,
+        Octahedral,
+    };
+
     // The indices of a range of triangles and the material slot that draws them.
     struct Submesh {
         std::uint32_t firstIndex = 0;
@@ -68,10 +78,11 @@ class MeshData3D final {
         int texCoord = 0;
     };
 
-    // Where one attribute lies in each vertex of interleaved bytes, at its offset in bytes from the start of the vertex.
+    // Where one attribute lies in each vertex of interleaved bytes, at its offset in bytes from the start of the vertex, and the format of its values.
     struct VertexStream {
         Semantic semantic = Semantic::Position;
         std::size_t offset = 0;
+        Format format = Format::Full;
     };
 
     std::vector<math::Vec3> positions{};
@@ -91,8 +102,11 @@ class MeshData3D final {
     math::Box3D box{};
     math::Sphere3D sphere{};
 
-    // The bytes that one value of an attribute takes in bytes that the mesh reads: floats of 32 bits, and the joints as integers of 16 bits.
-    [[nodiscard]] static std::size_t getValueSize(Semantic semantic) noexcept;
+    // The format of the vertex buffers of the GPU that reads an attribute in a format, such as the program of a renderer of a plugin that draws the bytes that `MeshTools3D::interleave` returns. Throws `std::invalid_argument` with the formats that the attribute takes for another one.
+    [[nodiscard]] static gpu::Device::VertexFormat getVertexFormat(Semantic semantic, Format format = Format::Full);
+
+    // The bytes that one value of an attribute takes in a format. Throws `std::invalid_argument` as `getVertexFormat` does.
+    [[nodiscard]] static std::size_t getValueSize(Semantic semantic, Format format = Format::Full);
 
     [[nodiscard]] std::size_t getVertexCount() const noexcept {
         return positions.size();
@@ -110,10 +124,20 @@ class MeshData3D final {
 
     [[nodiscard]] bool has(Semantic semantic) const noexcept;
 
+    // How many numbers a value of an attribute holds, from 2 for texture coordinates to 4.
+    [[nodiscard]] static std::size_t getComponentCount(Semantic semantic) noexcept;
+
+    // The value of an attribute of a vertex as four numbers, of which the attribute takes as many as it has. The vertex and the attribute exist in the mesh.
+    [[nodiscard]] std::array<float, 4> getValue(Semantic semantic, std::size_t vertex) const noexcept;
+    void setValue(Semantic semantic, std::size_t vertex, const std::array<float, 4>& value) noexcept;
+
+    // Replaces the values of an attribute with numbers that hold the numbers of each vertex one after another, and none take the attribute out. Throws `std::invalid_argument` for numbers that hold no whole values.
+    void setValues(Semantic semantic, std::span<const float> numbers);
+
     // The submeshes of the first level, one over every index when the mesh names none.
     [[nodiscard]] std::vector<Submesh> getSubmeshes() const;
 
-    // Reads the attributes of the streams from interleaved bytes of vertices that lie `stride` bytes apart, as many vertices as the bytes hold, replacing the values that the mesh held for them. Throws `std::invalid_argument` for a stream that reaches past the stride or bytes that hold no whole vertices.
+    // Reads the attributes of the streams from interleaved bytes of vertices that lie `stride` bytes apart, as many vertices as the bytes hold, replacing the values that the mesh held for them. Throws `std::invalid_argument` for a stream that reaches past the stride, a format that its attribute does not take or bytes that hold no whole vertices.
     void readVertices(std::span<const std::byte> bytes, std::size_t stride, std::span<const VertexStream> streams);
 
     // Reads the indices from bytes of integers of 16 or 32 bits, which count the vertices from 0. Throws `std::invalid_argument` for bytes that hold no whole indices.
@@ -143,6 +167,18 @@ class MeshData3D final {
     [[nodiscard]] static std::pair<math::Box3D, math::Sphere3D> computeBounds(std::span<const math::Vec3> points);
 
   private:
+    // The vertex format of each attribute, in the order of `Semantic`, in each format, in the order of `Format`.
+    static constexpr std::array<std::array<std::optional<gpu::Device::VertexFormat>, 6>, 8> kVertexFormats{{
+        {gpu::Device::VertexFormat::Float3, gpu::Device::VertexFormat::Half4},
+        {gpu::Device::VertexFormat::Float3, std::nullopt, gpu::Device::VertexFormat::Short4Normalized, gpu::Device::VertexFormat::Byte4Normalized, gpu::Device::VertexFormat::UInt1010102Normalized, gpu::Device::VertexFormat::Short2Normalized},
+        {gpu::Device::VertexFormat::Float4, std::nullopt, gpu::Device::VertexFormat::Short4Normalized, gpu::Device::VertexFormat::Byte4Normalized, gpu::Device::VertexFormat::UInt1010102Normalized},
+        {gpu::Device::VertexFormat::Float2, gpu::Device::VertexFormat::Half2, gpu::Device::VertexFormat::UShort2Normalized},
+        {gpu::Device::VertexFormat::Float2, gpu::Device::VertexFormat::Half2, gpu::Device::VertexFormat::UShort2Normalized},
+        {gpu::Device::VertexFormat::Float4, gpu::Device::VertexFormat::Half4, gpu::Device::VertexFormat::UShort4Normalized, gpu::Device::VertexFormat::UByte4Normalized},
+        {gpu::Device::VertexFormat::UShort4, std::nullopt, std::nullopt, gpu::Device::VertexFormat::UByte4},
+        {gpu::Device::VertexFormat::Float4, std::nullopt, gpu::Device::VertexFormat::UShort4Normalized, gpu::Device::VertexFormat::UByte4Normalized},
+    }};
+
     // The sum of the normals and heights of the vertices at one position, which a displacement moves together.
     struct DisplacedPosition {
         math::Vec3 normal;
@@ -159,7 +195,6 @@ class MeshData3D final {
     [[nodiscard]] std::size_t getCount(Semantic semantic) const noexcept;
     [[nodiscard]] static float readHeight(const graphics::Image& heights, math::Vec2 coordinates) noexcept;
     [[nodiscard]] static int wrapPixel(float value, int size) noexcept;
-    void readValue(Semantic semantic, std::size_t vertex, const std::byte* source);
     void resizeAttribute(Semantic semantic, std::size_t count);
     void checkFinite() const;
     [[nodiscard]] static bool isFinite(math::Vec2 value) noexcept;
@@ -178,6 +213,10 @@ namespace haylen::core {
 
 template <> struct EnumNames<haylen::graphics3d::MeshData3D::Semantic> : EnumTable<haylen::graphics3d::MeshData3D::Semantic> {
     static constexpr std::array<Entry, 8> kNames{{{"position", Value::Position}, {"normal", Value::Normal}, {"tangent", Value::Tangent}, {"uv0", Value::Uv0}, {"uv1", Value::Uv1}, {"color", Value::Color}, {"joints", Value::Joints}, {"weights", Value::Weights}}};
+};
+
+template <> struct EnumNames<haylen::graphics3d::MeshData3D::Format> : EnumTable<haylen::graphics3d::MeshData3D::Format> {
+    static constexpr std::array<Entry, 6> kNames{{{"full", Value::Full}, {"half", Value::Half}, {"short", Value::Short}, {"byte", Value::Byte}, {"packed", Value::Packed}, {"octahedral", Value::Octahedral}}};
 };
 
 } // namespace haylen::core

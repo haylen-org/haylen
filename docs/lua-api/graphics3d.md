@@ -36,6 +36,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics3d.newMaterial(options)`](#graphics3dnewmaterialoptions) | A new material | [Material3D](#material3d) |
 | [`graphics3d.newMapTexture(images)`](#graphics3dnewmaptextureimages) | The texture array of the maps of a material | [Material3D](#material3d) |
 | [`graphics3d.surfaceShader(name)`](#graphics3dsurfaceshadername) | A surface shader of the engine | [Surface shaders](#surface-shaders) |
+| [`graphics3d.setBend(material, box, curve, options)`](#graphics3dsetbendmaterial-box-curve-options) | A `Box3D` | [Surface shaders](#surface-shaders) |
 | [`graphics3d.setFur(material, fur)`](#graphics3dsetfurmaterial-fur) | Nothing | [Surface shaders](#surface-shaders) |
 | [`graphics3d.setSceneWind(wind)`](#graphics3dsetscenewindwind) | Nothing | [Surface shaders](#surface-shaders) |
 | [`graphics3d.setWaterExclusions(material, boxes)`](#graphics3dsetwaterexclusionsmaterial-boxes) | Nothing | [Surface shaders](#surface-shaders) |
@@ -339,7 +340,7 @@ The table `graphics3d.meshTools` holds the tools that work on meshes of the CPU,
 | `meshTools.reindex(data)` | `MeshData3D` | Shares one vertex among the corners whose attributes are the same, in the order the corners first name them. |
 | `meshTools.splitSubmeshes(data)` | list of `MeshData3D` | A mesh of each submesh, with the vertices it names and its material slot. |
 | `meshTools.stripToList(indices)` | list of integers | Turns the indices of a strip of triangles, counted from 1, into a list of triangles that all face the way the first one does, without the triangles that repeat a vertex. |
-| `meshTools.interleave(data, attributes)` | table | The values of the list of attribute names, such as `{'position', 'normal', 'uv0'}`, interleaved in their order: `data`, the bytes, `stride`, the bytes from one vertex to the next, and `attributes`, the offset of each attribute, as the key `vertices` of `graphics3d.newMesh` takes them. |
+| `meshTools.interleave(data, attributes)` | table | The values of a list of attributes interleaved in their order, each its name, such as `'position'`, or a table of its name in `attribute` and its `format`, such as `{attribute = 'normal', format = 'octahedral'}`, one of the [formats of quantized vertices](../3d/meshes.md#quantized-vertices). The table holds `data`, the bytes, `stride`, the bytes from one vertex to the next, and `attributes`, the offset of each attribute, or a table of its `offset` and `format`, as the key `vertices` of `graphics3d.newMesh` takes them. |
 | `meshTools.simplify(data, options)` | `MeshData3D` and a number | Takes out triangles down to the share `ratio` of them, `0.5`, unless that moves the surface farther than `maxError`, `0.01`, a share of the size of the mesh, or meters with `absoluteError`, `false`, and keeps the edges that only one triangle holds in place with `lockBorder`, `false`. The number is the error it reached. |
 | `meshTools.generateLods(data, options)` | `MeshData3D` | The mesh with `levels` levels of detail, `3`, from 1 to 8, over its own indices, each with the share `ratio`, `0.5`, of the triangles of the level before within `maxError`, `0.05`, the first drawing below the share `screenSize`, `0.5`, of the narrower side of the view and each next one below half the share of the one before, with `lockBorder`, `false`. It stops at the first level that cannot get simpler, so a mesh whose triangles keep corners of their own, such as an icosphere, joins them with `weld` first. |
 | `meshTools.optimize(data)` | `MeshData3D` | Orders the triangles of each submesh for the cache of vertices of the GPU and against overdraw, and the vertices in the order the triangles first name them. |
@@ -353,6 +354,9 @@ The table `graphics3d.meshTools` holds the tools that work on meshes of the CPU,
 | `meshTools.undo(data, undo)` | nothing | Puts back what the `SculptUndo3D` `undo` of the data changed. |
 | `meshTools.pose(data, morphWeights, palette)` | `MeshData3D` | The mesh in the pose of the optional list of the weights of its morph targets, one for each target, and of the optional list of the `Mat4` of the palette of its skin, one for each joint, without morph targets and skin, as picking, bakes and exports need. |
 | `meshTools.unwrap(data, options)` | `MeshData3D` | The mesh with the texture coordinates of a lightmap in `uv1`: charts of its triangles packed into one square image of `resolution` texels on a side, `1024`, from 64 to 8192, with `padding` texels around each, `2`, from 0 to 64. |
+| `meshTools.dilateLightmap(data, light, distance)` | nothing | Spreads the light of each chart of the mesh over the empty texels around it, up to `distance` texels, `4`, from 1 to 64, in place. The table `light` holds `width`, `height` and `light`, a [`FloatBuffer`](collections.md#floatbuffer) of four numbers for each texel, as [`graphics.readTargetLightAsync`](graphics.md#graphicsreadtargetlightasynctarget-options) gives it. |
+| `meshTools.stitchLightmap(data, light, options)` | nothing | Changes the texels of `light` along the seams of the charts so both sides sample the same light, in place, in `iterations` passes, `32`, from 1 to 1024. It leaves the edges whose faces meet at more than `smoothingAngle` radians, `0.35`, as they are, since the light of a hard edge differs on purpose. |
+| `meshTools.encodeLightmap(light, range)` | `Image` | The light as RGBM, its color times its alpha times `range`, `8`, the brightest light it holds, which [`graphics3d.newMapTexture`](#graphics3dnewmaptextureimages) takes for the option `lightMap` of a material with the same `lightMapRange`. |
 | `meshTools.byteSize(data)` | table | `cpu`, the bytes that the data holds on the CPU, and `gpu`, the bytes that its buffers take on the GPU, with indices of 16 bits where every vertex fits in them. |
 
 The tools `mergeAsync`, `weldAsync`, `simplifyAsync`, `generateLodsAsync`, `optimizeAsync`, `subdivideAsync`, `tessellateAsync`, `convexHullAsync`, `bendAsync` and `unwrapAsync` take the arguments of the tool of the same name, work on a copy of the data on the job system and return a promise of the new `MeshData3D`, which rejects with the sentence of the error. The promise of `simplifyAsync` resolves with the data alone. Their options also take two keys of the call, which the tools without `Async` do not take. The tools `mergeAsync`, `optimizeAsync`, `tessellateAsync` and `convexHullAsync` take them in a table of options after their other arguments, such as `meshTools.optimizeAsync(data, {owner = level})`. The two keys are:
@@ -376,6 +380,9 @@ A value that a check refuses raises its sentence:
 - `Interleaving needs one attribute or more.`
 - `The mesh has no attribute "<name>" to interleave.`
 - `The attribute "<name>" is named twice to interleave.`
+- `A table of the attributes to interleave needs the name of its attribute in "attribute".`
+- `The attribute "<name>" of a mesh takes the formats <formats>, not "<format>".`
+- `The attribute "<name>" of the mesh holds <number> at vertex <vertex>, but the format "<format>" holds only numbers from <lowest> to <highest>.`
 - `The ratio of a simplification must be from 0 to 1.`
 - `The error of a simplification must be a finite number of 0 or more.`
 - `The simplification left no triangles. Ask for a larger ratio.`
@@ -400,6 +407,13 @@ A value that a check refuses raises its sentence:
 - `The padding of a lightmap must be from 0 to 64, but it is <padding>.`
 - `The mesh cannot be unwrapped, since its triangles or indices are damaged.`
 - `The charts of the mesh do not fit one lightmap of <resolution> texels. Ask for a larger resolution or less padding.`
+- `The sides of a lightmap must be from 1 to 8192 texels, but they are <width> and <height>.`
+- `A lightmap of <width> by <height> texels holds <count> numbers, four for each texel, not <count>.`
+- `A lightmap lies on the second texture coordinates of its mesh, which this mesh lacks. Unwrap the mesh first.`
+- `The dilation of a lightmap reaches from 1 to 64 texels, but it is <distance>.`
+- `The stitch of a lightmap takes from 1 to 1024 iterations, but it is <iterations>.`
+- `The smoothing angle of the stitch of a lightmap must be from 0 to pi radians.`
+- `The range of a lightmap must be a finite number above 0.`
 
 ```lua
 local async = require('async')
@@ -649,17 +663,40 @@ Gives a [`Component`](nodes.md#component) of the type `camera3d` the [`Camera3D`
 
 ### Surface shaders
 
-A surface shader gives a material its own look, as the [surface shaders guide](../3d/surfaces.md) explains. The engine brings surfaces for water, foliage, fur, impostors, terrains, particles and trails, and these functions write their uniforms from the types of the engine.
+A surface shader gives a material its own look, as the [surface shaders guide](../3d/surfaces.md) explains. The engine brings surfaces for water, foliage, fur, meshes that bend along a curve, impostors, terrains, particles and trails, and these functions write their uniforms from the types of the engine.
 
 #### graphics3d.surfaceShader(name)
 
-Returns the surface shader of the engine of the name: `'foliage'`, `'fur'`, `'impostor'`, `'particle'`, `'terrain'`, `'trail'` or `'water'`, which a material takes in its `shader` option. Another name raises `The engine has no surface shader "<name>". The surface shaders are "foliage", "fur", "impostor", "particle", "terrain", "trail" and "water".`
+Returns the surface shader of the engine of the name: `'bend'`, `'foliage'`, `'fur'`, `'impostor'`, `'particle'`, `'terrain'`, `'trail'` or `'water'`, which a material takes in its `shader` option. Another name raises `The engine has no surface shader "<name>". The surface shaders are "bend", "foliage", "fur", "impostor", "particle", "terrain", "trail" and "water".`
 
 ```lua
 local graphics3d = require('haylen.graphics3d')
 
 local sea = graphics3d.newMaterial({shader = graphics3d.surfaceShader('water'), alphaMode = 'blend'})
 sea:set('water_color', {0.02, 0.12, 0.16, 0.85})
+```
+
+#### graphics3d.setBend(material, box, curve, options)
+
+Writes the [`Spline3D`](math.md#spline3d) `curve` into a material of the bend surface, or of a surface shader that bends with `haylen/3d/bend3d.glsl`, for a mesh whose straight vertices lie in the [`Box3D`](math.md#box3d) `box`, such as the `box` of its [`MeshData3D`](#meshdata3d), and returns the `Box3D` around the bent mesh, which [`mesh:setBounds`](#meshsetboundsbox) takes. The [surface shaders guide](../3d/surfaces.md#bending-along-a-curve) explains how the mesh follows the curve. The material keeps the place it had before, so the motion of the mesh reaches the effects of the screen, and a mesh that stops takes one more call. The table `options` is optional:
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `offset` | number | `0` | The distance along the curve in meters where the front of the mesh lies with `stretch`, or its height `0` along `z` without it. |
+| `stretch` | boolean | `false` | Whether the mesh takes the whole curve from the offset to its end. |
+
+A closed curve goes around again past its end, and a mesh goes on straight past the ends of an open one. A material of another shader raises `Only a material whose surface shader bends along a curve takes a bend, such as the surface shader "bend" of "graphics3d.surfaceShader".`, a box or an offset that is not finite raises `A bend needs a mesh whose box is finite and a finite offset along the curve.`, and an unknown option raises `Unknown option "<key>".`
+
+```lua
+local m = require('haylen.math')
+local graphics3d = require('haylen.graphics3d')
+
+local pipe = graphics3d.meshTools.tessellate(graphics3d.primitives.box({size = m.vec3(0.3, 0.3, 4), tangents = false}), 0.2)
+local steel = graphics3d.newMaterial({shader = graphics3d.surfaceShader('bend')})
+steel:set('bend_color', {0.6, 0.62, 0.65, 1})
+steel:set('bend_settings', {0.3, 1, 0, 0})
+local mesh = graphics3d.newMesh(pipe)
+mesh:setBounds(graphics3d.setBend(steel, pipe.box, m.spline3d({{0, 0, 0}, {2, 1, -3}, {5, 0, -4}}), {stretch = true}))
 ```
 
 #### graphics3d.setFur(material, fur)
@@ -1875,7 +1912,7 @@ Returns a new [`Mesh3D`](#mesh3d) on the GPU from the table `options`, or from a
 | `colors` | list of `Color` or bytes | none | The linear colors of the vertices, four 32-bit floats each in bytes. |
 | `joints` | list of lists | none | The four joints of the skin that bend each vertex, whole numbers from 0 to 65535 counted from 0 as model files count them, which `weights` must come with. |
 | `weights` | list of `Vec4` | none | The weights of the four joints of each vertex, which the mesh scales to add up to one. |
-| `vertices` | table | none | Interleaved bytes of vertices: `data`, the bytes, `stride`, the bytes from one vertex to the next, and `attributes`, the offset in bytes of each attribute in a vertex by its name, `position`, `normal`, `tangent`, `uv0`, `uv1` or `color`. |
+| `vertices` | table | none | Interleaved bytes of vertices: `data`, the bytes, `stride`, the bytes from one vertex to the next, and `attributes`, the offset in bytes of each attribute in a vertex by its name, `position`, `normal`, `tangent`, `uv0`, `uv1`, `color`, `joints` or `weights`, or a table of its `offset`, `0`, and its `format`, `'full'`, for [quantized vertices](../3d/meshes.md#quantized-vertices), such as `{offset = 12, format = 'octahedral'}`. |
 | `indices` | list of integers or bytes | none | The three vertices of each triangle. A list counts the vertices from 1, and bytes count them from 0 in integers of the size of `indexType`, 32 bits when it is not set. Without indices the triangles take the vertices three by three. |
 | `indexType` | string | by the vertex count | `'uint16'` or `'uint32'`, the size of the indices on the GPU and of bytes of indices. Without it, the GPU takes 16 bits for up to 65536 vertices and 32 bits for more. |
 | `submeshes` | list of tables | one over every index | Ranges of triangles, each with `firstIndex`, counted from 1, `indexCount` and `material`, the material slot counted from 1. |
@@ -2039,6 +2076,34 @@ for _, normal in ipairs(ball:attribute('normal')) do
 end
 ```
 
+### data:values(name)
+
+Returns the numbers of the attribute `name` as a new [`FloatBuffer`](collections.md#floatbuffer), one vertex after another, or `nil` for an attribute the data does not have. A vertex takes 3 numbers for a position and a normal, 2 for texture coordinates and 4 for a tangent, a color, the joints and the weights. It is the fast way to read a large mesh, and [`data:setAttribute`](#datasetattributename-values) takes the buffer back.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local heights = graphics3d.primitives.plane():values('position')
+print(#heights) -- 12
+```
+
+### data:setAttribute(name, values)
+
+Gives the data the values of the attribute `name`, a list as [`data:attribute`](#dataattributename) returns it, a [`FloatBuffer`](collections.md#floatbuffer) as [`data:values`](#datavaluesname) returns it or bytes of 32-bit floats, or removes the attribute with `nil`. The box and the sphere of the data stay as they were, so call [`data:recomputeBounds`](#datarecomputebounds) after new positions. A buffer whose numbers do not fill whole vertices raises `The attribute "<name>" of a mesh takes <count> numbers for each vertex, but <count> numbers make no whole vertices.`, joints past the range of a skin raise `The joints of a mesh go from 0 to 65535.`, and [`graphics3d.newMesh`](#graphics3dnewmeshoptions) checks that every attribute has a value for each vertex.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local hill = graphics3d.primitives.plane({widthSegments = 64, depthSegments = 64, tangents = false})
+local numbers = hill:values('position')
+for place = 1, #numbers, 3 do
+    numbers[place + 1] = math.sin(numbers[place] * 6) * 0.1
+end
+hill:setAttribute('position', numbers)
+hill:generateNormals()
+hill:recomputeBounds()
+```
+
 ### data:has(name)
 
 Returns whether the data has the attribute `name`, one of the names of [`data:attribute`](#dataattributename).
@@ -2057,6 +2122,28 @@ Returns the corners of the triangles as a list of vertices counted from 1, the v
 local graphics3d = require('haylen.graphics3d')
 
 print(#graphics3d.primitives.quad():indices()) -- 6
+```
+
+### data:indexView()
+
+Returns the corners of the triangles as a new [data view](bridge.md#data-views) of integers of 32 bits that count the vertices from 0, as native code and files write them, the vertices in order when the data has no indices.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+print(graphics3d.primitives.quad():indexView().size) -- 24
+```
+
+### data:setIndices(indices, indexType)
+
+Gives the data its triangles, as the option `indices` of [`graphics3d.newMesh`](#graphics3dnewmeshoptions) takes them: a list that counts the vertices from 1, or bytes that count them from 0 in integers of the size of `indexType`, `'uint32'` by default or `'uint16'`. A list with a 0 raises `A list of the indices of a mesh counts its vertices from 1.`
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local quad = graphics3d.primitives.quad()
+quad:setIndices({1, 2, 3})
+print(quad.indexCount) -- 3
 ```
 
 ### data:copy()
@@ -3941,7 +4028,9 @@ camera.effects = {'ambientOcclusion', 'wideBounce'}
 | `The trauma that a camera shake takes must be finite.` | Raised by `shake:addTrauma`, as its section explains. |
 | `The duration of a camera transition must be a finite number above 0.` | Raised by `graphics3d.newCameraTransition`, as its section explains. |
 | `The draw range of a mesh must take whole triangles within its <count> indices.` | Raised by [Mesh3D](#mesh3d), as its section explains. |
-| `A list of the indices of a mesh counts its vertices from 1.` | Raised by `graphics3d.newMesh`, as its section explains. |
+| `A list of the indices of a mesh counts its vertices from 1.` | Raised by `graphics3d.newMesh` and `data:setIndices`, as their sections explain. |
+| `The attribute "<name>" of a mesh takes <count> numbers for each vertex, but <count> numbers make no whole vertices.` | Raised by `data:setAttribute`, as its section explains. |
+| `The joints of a mesh go from 0 to 65535.` | Raised by `data:setAttribute`, as its section explains. |
 | `Only a dynamic mesh takes new vertices. Make the mesh with "dynamic" set to true.` | Raised by `mesh:updateVertices`, as its section explains. |
 | `An update of <count> vertices from the vertex <first> reaches past the <count> vertices of the mesh.` | Raised by `mesh:updateVertices`, as its section explains. |
 | `The index at place <place> of an update of a mesh names a vertex past the last of its <count> vertices.` | Raised by `mesh:updateIndices`, as its section explains. |
@@ -4091,7 +4180,7 @@ camera.effects = {'ambientOcclusion', 'wideBounce'}
 | `The colors of a light must hold finite numbers.` | Raised by [LightInstance3D](#lightinstance3d), as its section explains. |
 | `The transform of an occluder must hold finite numbers.` | Raised by [OccluderInstance3D](#occluderinstance3d), as its section explains. |
 | `The size of an occluder must have finite sides above 0.` | Raised by [OccluderInstance3D](#occluderinstance3d), as its section explains. |
-| `The engine has no surface shader "<name>". The surface shaders are "foliage", "fur", "impostor", "particle", "terrain", "trail" and "water".` | Raised by `graphics3d.surfaceShader`, as its section explains. |
+| `The engine has no surface shader "<name>". The surface shaders are "bend", "foliage", "fur", "impostor", "particle", "terrain", "trail" and "water".` | Raised by `graphics3d.surfaceShader`, as its section explains. |
 | `Only a material with the fur surface shader of "graphics3d.surfaceShader" takes a coat of fur.` | Raised by `graphics3d.setFur`, as its section explains. |
 | `The shells of fur show its strands by what their alpha cuts away, so a material of fur takes the alpha mode "mask" or "hashed".` | Raised by `graphics3d.setFur`, as its section explains. |
 | `A coat of fur needs finite numbers, a length, a droop and a wind influence of 0 or more and a density of 1 strand or more along each texture coordinate.` | Raised by `graphics3d.setFur`, as its section explains. |

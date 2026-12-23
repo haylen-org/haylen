@@ -1,20 +1,28 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <format>
 #include <set>
+#include <span>
+#include <stdexcept>
 #include <vector>
 
 #include "haylen/3d/graphics/MeshTools3D.hpp"
 #include "haylen/3d/graphics/Primitives3D.hpp"
 #include "haylen/math/Mat4.hpp"
+#include "haylen/math/Math.hpp"
 #include "haylen/math/Quat.hpp"
+#include "haylen/math/Random.hpp"
+#include "haylen/math/Spline3D.hpp"
 #include "support/MeshChecks3D.hpp"
 
 namespace haylen::graphics3d {
 
-// Checks the tools that change meshes on the CPU: welding, simplification, levels of detail, subdivision, hulls, sculpting, sampling, meshlets and lightmap coordinates.
+// Checks the tools that change meshes on the CPU: welding, simplification, levels of detail, subdivision, hulls, bends, sculpting, sampling, meshlets, quantized vertices and lightmaps.
 class MeshTools3DTest : public ::testing::Test {
   protected:
     [[nodiscard]] static MeshData3D cube() {
@@ -30,6 +38,45 @@ class MeshTools3DTest : public ::testing::Test {
         part.indices.assign(mesh.indices.begin() + range.firstIndex, mesh.indices.begin() + range.firstIndex + range.indexCount);
         return part;
     }
+
+    // Two triangles apart from each other on the ground, the second with three times the area of the first.
+    [[nodiscard]] static MeshData3D twoTriangles() {
+        MeshData3D mesh;
+        mesh.positions = {{0.0F, 0.0F, 0.0F}, {1.0F, 0.0F, 0.0F}, {0.0F, 0.0F, -1.0F}, {5.0F, 0.0F, 0.0F}, {8.0F, 0.0F, 0.0F}, {5.0F, 0.0F, -1.0F}};
+        mesh.recomputeBounds();
+        return mesh;
+    }
+
+    // One vertex with every attribute, whose numbers lie between the steps of the integers of 8 bits.
+    [[nodiscard]] static MeshData3D fullVertex() {
+        MeshData3D mesh;
+        mesh.positions = {{1.25F, -2.5F, 0.375F}};
+        mesh.normals = {math::Vec3{0.3F, -0.5F, -0.8F}.getNormalized()};
+        mesh.tangents = {math::Vec4::fromVec3(math::Vec3{0.7F, 0.2F, 0.1F}.getNormalized(), -1.0F)};
+        mesh.uv0 = {{0.123F, 0.987F}};
+        mesh.uv1 = {{0.5F, 0.25F}};
+        mesh.colors = {{0.1F, 0.6F, 0.9F, 0.4F}};
+        mesh.joints = {{3, 200, 7, 0}};
+        mesh.weights = {{0.41F, 0.33F, 0.16F, 0.1F}};
+        return mesh;
+    }
+
+    // The red light that a bilinear sampler reads from the lightmap at the texture coordinates.
+    [[nodiscard]] static float sampleLight(const MeshTools3D::Lightmap& lightmap, math::Vec2 coordinates) {
+        const float x = std::clamp(coordinates.x * static_cast<float>(lightmap.width) - 0.5F, 0.0F, static_cast<float>(lightmap.width - 1));
+        const float y = std::clamp(coordinates.y * static_cast<float>(lightmap.height) - 0.5F, 0.0F, static_cast<float>(lightmap.height - 1));
+        const int left = static_cast<int>(x);
+        const int top = static_cast<int>(y);
+        // clang-format off
+        const auto read = [&lightmap](int column, int row) {
+            return lightmap.texels[static_cast<std::size_t>(std::min(row, lightmap.height - 1) * lightmap.width + std::min(column, lightmap.width - 1)) * 4];
+        };
+        // clang-format on
+
+        const float upper = std::lerp(read(left, top), read(left + 1, top), x - static_cast<float>(left));
+        const float lower = std::lerp(read(left, top + 1), read(left + 1, top + 1), x - static_cast<float>(left));
+        return std::lerp(upper, lower, y - static_cast<float>(top));
+    }
 };
 
 TEST_F(MeshTools3DTest, WeldJoinsTheCornersOfABoxOnlyWhenTheirAttributesMayDiffer) {
@@ -38,6 +85,19 @@ TEST_F(MeshTools3DTest, WeldJoinsTheCornersOfABoxOnlyWhenTheirAttributesMayDiffe
     EXPECT_EQ(box.positions.size(), 24U);
     EXPECT_EQ(MeshTools3D::weld(box, {}).positions.size(), 24U);
     EXPECT_EQ(MeshTools3D::weld(box, {.attributeTolerance = 10.0F}).positions.size(), 8U);
+}
+
+// A weld wider than the small triangles at the poles of a sphere pulls their corners together, and the triangles that lost their area go.
+TEST_F(MeshTools3DTest, WeldLeavesNoTriangleWithoutArea) {
+    const MeshData3D sphere = Primitives3D::sphere({.radius = 1.0F, .widthSegments = 48, .heightSegments = 24, .tangents = false});
+    const MeshData3D welded = MeshTools3D::weld(sphere, {.tolerance = 0.05F, .attributeTolerance = 10.0F});
+
+    ASSERT_LT(test::MeshChecks3D::getTriangleCount(welded), test::MeshChecks3D::getTriangleCount(sphere));
+    for (std::size_t corner = 0; corner < welded.getIndexCount(); corner += 3) {
+        const math::Vec3 a = welded.positions[welded.getCorner(corner)];
+        const math::Vec3 face = math::Vec3::cross(welded.positions[welded.getCorner(corner + 1)] - a, welded.positions[welded.getCorner(corner + 2)] - a);
+        EXPECT_GT(face.getLength(), 0.0F) << "at the triangle " << corner / 3;
+    }
 }
 
 TEST_F(MeshTools3DTest, MergePlacesEachMeshAndKeepsItsSubmeshes) {
@@ -56,6 +116,19 @@ TEST_F(MeshTools3DTest, SimplifyKeepsTheShareOfTheTriangles) {
 
     EXPECT_LE(test::MeshChecks3D::getTriangleCount(simplified.mesh), test::MeshChecks3D::getTriangleCount(sphere) / 4 + 16);
     EXPECT_GE(simplified.error, 0.0F);
+}
+
+// The points of a simplified sphere stay near the sphere when the error allows little, however few triangles the ratio asks for.
+TEST_F(MeshTools3DTest, SimplifyStopsAtItsError) {
+    static constexpr float kMaxError = 0.02F;
+    const MeshData3D sphere = Primitives3D::sphere({.radius = 1.0F, .widthSegments = 64, .heightSegments = 32, .tangents = false});
+    const MeshTools3D::Simplified simplified = MeshTools3D::simplify(sphere, {.ratio = 0.0F, .maxError = kMaxError, .absoluteError = true});
+
+    EXPECT_LE(simplified.error, kMaxError);
+    ASSERT_LT(test::MeshChecks3D::getTriangleCount(simplified.mesh), test::MeshChecks3D::getTriangleCount(sphere) / 2);
+    for (const MeshTools3D::Sample& sample : MeshTools3D::samplePoints(simplified.mesh, {.count = 2000})) {
+        EXPECT_NEAR(sample.position.getLength(), 1.0F, kMaxError * 4.0F);
+    }
 }
 
 TEST_F(MeshTools3DTest, LevelsOfDetailHalveTheirScreenSizes) {
@@ -139,6 +212,38 @@ TEST_F(MeshTools3DTest, TheSameSeedSamplesTheSamePoints) {
     }
 }
 
+TEST_F(MeshTools3DTest, SamplesSpreadByTheAreaAndTheWeights) {
+    const MeshData3D mesh = twoTriangles();
+    static constexpr std::size_t kCount = 8000;
+    const std::vector<MeshTools3D::Sample> even = MeshTools3D::samplePoints(mesh, {.count = kCount});
+    const auto onFirst = std::ranges::count(even, 0U, &MeshTools3D::Sample::triangle);
+    EXPECT_NEAR(static_cast<double>(onFirst) / static_cast<double>(kCount), 0.25, 0.03);
+
+    // A weight three times as large on the first triangle makes up for its area, and a weight of 0 keeps every point away.
+    const std::vector<MeshTools3D::Sample> weighted = MeshTools3D::samplePoints(mesh, {.count = kCount, .weights = {3.0F, 3.0F, 3.0F, 1.0F, 1.0F, 1.0F}});
+    EXPECT_NEAR(static_cast<double>(std::ranges::count(weighted, 0U, &MeshTools3D::Sample::triangle)) / static_cast<double>(kCount), 0.5, 0.03);
+    const std::vector<MeshTools3D::Sample> bare = MeshTools3D::samplePoints(mesh, {.count = 200, .weights = {1.0F, 1.0F, 1.0F, 0.0F, 0.0F, 0.0F}});
+    EXPECT_EQ(std::ranges::count(bare, 1U, &MeshTools3D::Sample::triangle), 0);
+}
+
+// A beam bent along a quarter of a flat circle keeps its heights and its distances to the middle of the circle, so it neither twists nor narrows.
+TEST_F(MeshTools3DTest, BendFollowsAFlatCurveWithoutTwist) {
+    static constexpr float kRadius = 4.0F;
+    const math::Spline3D curve = math::Spline3D::arc({kRadius, 0.0F, 0.0F}, {0.0F, 0.0F, 0.0F}, {0.0F, -1.0F, 0.0F}, math::Math::kHalfPi);
+    MeshData3D beam = MeshTools3D::tessellate(Primitives3D::box({.size = {0.5F, 0.25F, 1.0F}, .tangents = false}), 0.2F);
+    const MeshData3D bent = MeshTools3D::bend(beam, curve, {.stretch = true});
+
+    ASSERT_EQ(bent.positions.size(), beam.positions.size());
+    for (std::size_t vertex = 0; vertex < beam.positions.size(); ++vertex) {
+        const math::Vec3 before = beam.positions[vertex];
+        const math::Vec3 after = bent.positions[vertex];
+        EXPECT_NEAR(after.y, before.y, 1e-3F);
+        EXPECT_NEAR(std::hypot(after.x - kRadius, after.z), kRadius - before.x, 1e-2F);
+        EXPECT_NEAR(bent.normals[vertex].getLength(), 1.0F, 1e-4F);
+        EXPECT_NEAR(bent.normals[vertex].y, beam.normals[vertex].y, 1e-3F);
+    }
+}
+
 TEST_F(MeshTools3DTest, MeshletsHoldEveryTriangle) {
     const MeshData3D sphere = Primitives3D::sphere({.tangents = false});
     const MeshTools3D::Meshlets meshlets = MeshTools3D::buildMeshlets(sphere);
@@ -162,6 +267,133 @@ TEST_F(MeshTools3DTest, UnwrapPlacesTheLightmapCoordinatesInsideTheImage) {
         EXPECT_GE(uv.y, 0.0F);
         EXPECT_LE(uv.y, 1.0F);
     }
+}
+
+// Every attribute reads back from the bytes of each format it takes within the steps of that format, and the bytes of every value fill whole words.
+TEST_F(MeshTools3DTest, InterleavedValuesReadBackFromEveryFormat) {
+    using Format = MeshData3D::Format;
+    const MeshData3D mesh = fullVertex();
+    int formats = 0;
+    for (const auto& [semanticName, semantic] : core::EnumNames<MeshData3D::Semantic>::kNames) {
+        for (const auto& [formatName, format] : core::EnumNames<Format>::kNames) {
+            SCOPED_TRACE(std::format("The attribute \"{}\" in the format \"{}\".", semanticName, formatName));
+            const std::array attributes{MeshTools3D::InterleavedAttribute{.semantic = semantic, .format = format}};
+            try {
+                static_cast<void>(MeshData3D::getVertexFormat(semantic, format));
+            } catch (const std::invalid_argument&) {
+                EXPECT_THROW(static_cast<void>(MeshTools3D::interleave(mesh, attributes)), std::invalid_argument);
+                continue;
+            }
+
+            const MeshTools3D::Interleaved interleaved = MeshTools3D::interleave(mesh, attributes);
+            EXPECT_EQ(interleaved.stride % 4, 0U);
+            EXPECT_EQ(interleaved.bytes.size(), interleaved.stride);
+            MeshData3D read;
+            read.readVertices(interleaved.bytes, interleaved.stride, interleaved.streams);
+
+            const float step = format == Format::Byte ? 1.0F / 127.0F : format == Format::Packed ? 1.0F / 511.0F : format == Format::Full ? 0.0F : 1.0F / 1024.0F;
+            const std::array<float, 4> expected = mesh.getValue(semantic, 0);
+            const std::array<float, 4> actual = read.getValue(semantic, 0);
+            for (std::size_t place = 0; place < MeshData3D::getComponentCount(semantic); ++place) {
+                EXPECT_NEAR(actual[place], expected[place], semantic == MeshData3D::Semantic::Joints ? 0.0F : step);
+            }
+
+            ++formats;
+        }
+    }
+
+    EXPECT_EQ(formats, 26);
+}
+
+TEST_F(MeshTools3DTest, QuantizedWeightsAddUpToOne) {
+    const MeshData3D mesh = fullVertex();
+    const std::array attributes{MeshTools3D::InterleavedAttribute{.semantic = MeshData3D::Semantic::Weights, .format = MeshData3D::Format::Byte}};
+    const MeshTools3D::Interleaved interleaved = MeshTools3D::interleave(mesh, attributes);
+
+    int sum = 0;
+    for (const std::byte weight : interleaved.bytes) {
+        sum += std::to_integer<int>(weight);
+    }
+    EXPECT_EQ(sum, 255);
+}
+
+TEST_F(MeshTools3DTest, InterleavingRefusesAValuePastItsFormat) {
+    MeshData3D mesh = fullVertex();
+    mesh.uv0[0].x = 1.5F;
+    const std::array attributes{MeshTools3D::InterleavedAttribute{.semantic = MeshData3D::Semantic::Uv0, .format = MeshData3D::Format::Short}};
+    try {
+        static_cast<void>(MeshTools3D::interleave(mesh, attributes));
+        FAIL() << "The value was not refused.";
+    } catch (const std::invalid_argument& error) {
+        EXPECT_STREQ(error.what(), "The attribute \"uv0\" of the mesh holds 1.5 at vertex 1, but the format \"short\" holds only numbers from 0 to 1.");
+    }
+}
+
+// A quad in the middle of a small lightmap spreads its light over the texels around it, as far as the distance, and leaves the ones past it.
+TEST_F(MeshTools3DTest, DilationFillsTheTexelsAroundAChart) {
+    MeshData3D quad;
+    quad.positions = {{0.0F, 0.0F, 0.0F}, {1.0F, 0.0F, 0.0F}, {1.0F, 1.0F, 0.0F}, {0.0F, 1.0F, 0.0F}};
+    quad.uv1 = {{0.375F, 0.625F}, {0.625F, 0.625F}, {0.625F, 0.375F}, {0.375F, 0.375F}};
+    quad.indices = {0, 1, 2, 0, 2, 3};
+    std::vector<float> texels(16 * 16 * 4, 0.0F);
+    const MeshTools3D::Lightmap lightmap{.width = 16, .height = 16, .texels = texels};
+    for (std::size_t row = 6; row < 10; ++row) {
+        for (std::size_t column = 6; column < 10; ++column) {
+            std::fill_n(texels.begin() + static_cast<std::ptrdiff_t>((row * 16 + column) * 4), 4, 2.0F);
+        }
+    }
+
+    MeshTools3D::dilateLightmap(quad, lightmap, 2);
+    for (std::size_t texel = 0; texel < 256; ++texel) {
+        const std::size_t row = texel / 16;
+        const std::size_t column = texel % 16;
+        const bool reached = row >= 4 && row < 12 && column >= 4 && column < 12;
+        EXPECT_FLOAT_EQ(texels[texel * 4], reached ? 2.0F : 0.0F) << "at the column " << column << " of the row " << row;
+    }
+
+    quad.uv1.clear();
+    EXPECT_THROW(MeshTools3D::dilateLightmap(quad, lightmap, 2), std::invalid_argument);
+}
+
+// The charts of a smooth sphere take light of their own, so its seams show until the stitch makes both sides of each seam sample the same light.
+TEST_F(MeshTools3DTest, StitchMakesBothSidesOfASeamSampleTheSameLight) {
+    const MeshData3D sphere = MeshTools3D::unwrap(Primitives3D::icosphere({.radius = 1.0F, .subdivisions = 2, .tangents = false}), {.resolution = 128});
+    std::vector<float> texels(128 * 128 * 4);
+    math::Random random(5);
+    std::ranges::generate(texels, [&random] { return random.nextFloat(); });
+    const MeshTools3D::Lightmap lightmap{.width = 128, .height = 128, .texels = texels};
+
+    // The vertices that a chart split share a position, and their places in the lightmap lie on both sides of a seam.
+    // clang-format off
+    const auto measure = [&sphere, &lightmap] {
+        float widest = 0.0F;
+        for (std::size_t first = 0; first < sphere.positions.size(); ++first) {
+            for (std::size_t second = first + 1; second < sphere.positions.size(); ++second) {
+                if (sphere.positions[first] == sphere.positions[second]) {
+                    widest = std::max(widest, std::abs(sampleLight(lightmap, sphere.uv1[first]) - sampleLight(lightmap, sphere.uv1[second])));
+                }
+            }
+        }
+        return widest;
+    };
+    // clang-format on
+
+    EXPECT_GT(measure(), 0.3F);
+    MeshTools3D::stitchLightmap(sphere, lightmap, {.iterations = 256});
+    EXPECT_LT(measure(), 0.05F);
+    EXPECT_THROW(MeshTools3D::stitchLightmap(sphere, lightmap, {.iterations = 0}), std::invalid_argument);
+}
+
+TEST_F(MeshTools3DTest, AnEncodedLightmapGivesItsLightBack) {
+    std::vector<float> texels{4.0F, 1.0F, 0.25F, 1.0F, 0.0F, 0.0F, 0.0F, 1.0F};
+    const graphics::Image image = MeshTools3D::encodeLightmap({.width = 2, .height = 1, .texels = texels}, 8.0F);
+    const math::Color bright = image.getPixel(0, 0);
+
+    EXPECT_NEAR(bright.r * bright.a * 8.0F, 4.0F, 0.03F);
+    EXPECT_NEAR(bright.g * bright.a * 8.0F, 1.0F, 0.03F);
+    EXPECT_NEAR(bright.b * bright.a * 8.0F, 0.25F, 0.03F);
+    EXPECT_FLOAT_EQ(image.getPixel(1, 0).a, 0.0F);
+    EXPECT_THROW(static_cast<void>(MeshTools3D::encodeLightmap({.width = 2, .height = 1, .texels = texels}, 0.0F)), std::invalid_argument);
 }
 
 } // namespace haylen::graphics3d

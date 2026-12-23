@@ -158,7 +158,7 @@ A dynamic mesh takes no skin and no morph targets, since its updates would move 
 
 ## Meshes on the CPU
 
-A [`MeshData3D`](../lua-api/graphics3d.md#meshdata3d) is a mesh that lives only on the CPU. The function `graphics3d.newMeshData` makes one from the same keys that `graphics3d.newMesh` takes, the primitives and the mesh tools return one, and `graphics3d.newMesh(data, options)` takes it to the GPU. Work on the CPU while a shape still changes, such as while the app generates it, joins pieces of it or simplifies it, and take it to the GPU once it is ready, so the GPU receives one finished mesh instead of every step. The data reads the values of each attribute with `data:attribute`, the corners of its triangles with `data:indices`, and generates its normals and tangents in place.
+A [`MeshData3D`](../lua-api/graphics3d.md#meshdata3d) is a mesh that lives only on the CPU. The function `graphics3d.newMeshData` makes one from the same keys that `graphics3d.newMesh` takes, the primitives and the mesh tools return one, and `graphics3d.newMesh(data, options)` takes it to the GPU. Work on the CPU while a shape still changes, such as while the app generates it, joins pieces of it or simplifies it, and take it to the GPU once it is ready, so the GPU receives one finished mesh instead of every step. The data reads the values of each attribute with `data:attribute`, the corners of its triangles with `data:indices`, and generates its normals and tangents in place. A list with a value for each vertex is easy to read but slow for a large mesh, so `data:values` gives an attribute as the numbers of a [`FloatBuffer`](../lua-api/collections.md#floatbuffer), `data:setAttribute` takes them back, and `data:indexView` and `data:setIndices` do the same for the indices with a data view.
 
 ```lua
 local m = require('haylen.math')
@@ -167,6 +167,13 @@ local graphics3d = require('haylen.graphics3d')
 local data = graphics3d.primitives.box({size = m.vec3(2, 1, 1)})
 print(data.vertexCount, #data:indices())
 local mesh = graphics3d.newMesh(data, {pickable = true})
+
+local numbers = data:values('position')
+for place = 2, #numbers, 3 do
+    numbers[place] = numbers[place] * 1.5
+end
+data:setAttribute('position', numbers)
+data:recomputeBounds()
 ```
 
 ## Primitives
@@ -223,8 +230,8 @@ The table [`graphics3d.meshTools`](../lua-api/graphics3d.md#mesh-tools) changes 
 | Make a mesh rounder or finer. | `subdivide`, `tessellate` |
 | Place things on a surface, such as grass on a hill or rocks on a beach. | `samplePoints` |
 | Wrap points in a solid, such as the collider of a rock. | `convexHull` |
-| Shape a mesh: bend it along a curve, such as a pipe or a road, or sculpt it with brushes. | `bend`, `sculpt`, `undo` |
-| Bake: freeze the pose of a skin and its morph targets, unwrap a lightmap, lay the vertices out for native code and measure the memory. | `pose`, `unwrap`, `interleave`, `byteSize` |
+| Shape a mesh: bend it along a curve, such as a pipe or a road, or sculpt it with brushes. A mesh that moves along its curve bends on the GPU instead, with the [bend surface](surfaces.md#bending-along-a-curve). | `bend`, `sculpt`, `undo` |
+| Bake: freeze the pose of a skin and its morph targets, unwrap a lightmap and finish its light, quantize the vertices or lay them out for native code and measure the memory. | `pose`, `unwrap`, `dilateLightmap`, `stitchLightmap`, `encodeLightmap`, `interleave`, `byteSize` |
 
 A tool takes time that grows with the triangles of the mesh. The versions whose names end in `Async`, such as `simplifyAsync` and `generateLodsAsync`, run on a copy of the data on the job system and answer a promise, so the frame never waits for them, which suits the levels of detail of a large model or a mesh that the app builds while it loads.
 
@@ -258,6 +265,60 @@ local function press(point)
 end
 ```
 
+### Quantized vertices
+
+A vertex of full floats with a normal and texture coordinates takes 32 bytes. The tool `interleave` writes smaller vertices when an attribute names a format, a way to store its numbers in fewer bits, so a mesh takes less room in a file, in a message of the network or in the buffers of a renderer of a plugin. This table lists the formats:
+
+| Format | What it stores | Attributes that take it |
+| --- | --- | --- |
+| `'full'` | Floats of 32 bits, and the joints in 16 bits. | Every one |
+| `'half'` | Floats of 16 bits, with about three digits of precision. | `position`, `uv0`, `uv1`, `color` |
+| `'short'` | Integers of 16 bits over the range from 0 to 1, or from -1 to 1 for a normal and a tangent. | `normal`, `tangent`, `uv0`, `uv1`, `color`, `weights` |
+| `'byte'` | Integers of 8 bits over the same ranges, and joints up to 255. | `normal`, `tangent`, `color`, `joints`, `weights` |
+| `'packed'` | Three numbers of 10 bits and one of 2 bits in 4 bytes. | `normal`, `tangent` |
+| `'octahedral'` | A direction folded onto a square, two integers of 16 bits in 4 bytes, the most precise normal of this size. | `normal` |
+
+The function `graphics3d.newMesh` reads the same formats back in its option `vertices`, and the mesh keeps full floats on the GPU, since every surface shader reads them. A renderer of a plugin that uploads quantized bytes as they are reads the integers through the vertex formats of its GPU device, and its shader takes a `'packed'` value back from 0 to 1 to -1 to 1 and unfolds an `'octahedral'` normal.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local rock = graphics3d.primitives.icosphere({radius = 2, subdivisions = 4, tangents = false})
+local vertices = graphics3d.meshTools.interleave(rock, {
+    {attribute = 'position', format = 'half'},
+    {attribute = 'normal', format = 'octahedral'},
+    {attribute = 'uv0', format = 'half'},
+})
+print(vertices.stride) -- 16
+local mesh = graphics3d.newMesh({vertices = vertices, indices = rock:indices()})
+```
+
+### Baking a lightmap
+
+A lightmap is an image of the light that reaches a mesh that never moves, which the app computes once, such as while it loads or in a tool of its own. The tool `unwrap` gives the mesh the texture coordinates `uv1`, where every triangle has a place of its own in the image. The app then computes the light of each texel that a triangle covers. Three tools finish that light:
+
+1. The tool `dilateLightmap` spreads the light of each chart, a piece of the mesh in the image, over the empty texels around it. A sampler blends neighbors, so without this step black lines show at the borders of the charts.
+2. The tool `stitchLightmap` makes both sides of a seam sample the same light. A seam is an edge of the mesh whose two sides lie in different charts, and their texels never match by themselves.
+3. The tool `encodeLightmap` packs the light, which may be brighter than white, into the image that the [light map of a material](rendering.md#relief-details-and-baked-light) takes.
+
+The light is a table of `width`, `height` and `light`, a [`FloatBuffer`](../lua-api/collections.md#floatbuffer) of four numbers for each texel, the same table that [`graphics.readTargetLightAsync`](../lua-api/graphics.md#graphicsreadtargetlightasynctarget-options) reads from a render target. The first two tools change it in place.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+local tools = graphics3d.meshTools
+
+local function finishRoom(room, bake)
+    local data = tools.unwrap(room, {resolution = 512, padding = 4})
+    local light = bake(data, 512, 512)
+    tools.dilateLightmap(data, light, 4)
+    tools.stitchLightmap(data, light)
+
+    local maps = graphics3d.newMapTexture({tools.encodeLightmap(light, 8)})
+    local material = graphics3d.newMaterial({mapTexture = maps, lightMap = {layer = 1, texCoord = 1}, lightMapRange = 8})
+    return graphics3d.newMesh(data), material
+end
+```
+
 ## From C++
 
 The mesh of the CPU is `haylen::graphics3d::MeshData3D` in `haylen/3d/graphics/MeshData3D.hpp`, a struct of arrays with `validate`, `removeDegenerateTriangles`, `generateNormals`, `generateTangents`, `recomputeBounds`, and `readVertices` and `readIndices` for bytes. `haylen::graphics3d::Mesh3D` of `haylen/3d/graphics/Mesh3D.hpp` takes it to the GPU with `Mesh3D::create` on the `graphics::Device` of the engine, and its accessors give the vertex buffers, their strides, the attributes with their offsets and formats and the index buffer, which renderers bind. The `joints` and `weights` of the data, or the `skinWeights` and `morphTargets` of `Mesh3D::Options`, pointers to the `animation3d::SkinWeights3D` and `animation3d::MorphTargets3D` that the mesh reads while it is made, give it a skin and morph targets, and `isSkinned`, `hasMorphTargets` and `getDeformation` tell what it holds.
@@ -284,7 +345,7 @@ class Terrain final {
 };
 ```
 
-The primitives are the static functions of `haylen::graphics3d::Primitives3D` in `haylen/3d/graphics/Primitives3D.hpp`, each with a struct of options, such as `Primitives3D::sphere({.radius = 1.0F})`, and the tools are the static functions of `haylen::graphics3d::MeshTools3D` in `haylen/3d/graphics/MeshTools3D.hpp`. Both throw `std::invalid_argument` with the sentence of a mistake, keep no state and touch no GPU, so a job of `core::JobSystem` runs them on any thread while the frame thread draws.
+The primitives are the static functions of `haylen::graphics3d::Primitives3D` in `haylen/3d/graphics/Primitives3D.hpp`, each with a struct of options, such as `Primitives3D::sphere({.radius = 1.0F})`, and the tools are the static functions of `haylen::graphics3d::MeshTools3D` in `haylen/3d/graphics/MeshTools3D.hpp`. Both throw `std::invalid_argument` with the sentence of a mistake, keep no state and touch no GPU, so a job of `core::JobSystem` runs them on any thread while the frame thread draws. The function `MeshTools3D::interleave` takes the attributes with their `MeshData3D::Format`, `MeshData3D::getVertexFormat` names the `gpu::Device::VertexFormat` of each one, and `dilateLightmap`, `stitchLightmap` and `encodeLightmap` work on a `MeshTools3D::Lightmap` over floats that the caller owns.
 
 ```cpp
 #include "haylen/3d/graphics/Mesh3D.hpp"

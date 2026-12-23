@@ -1,6 +1,6 @@
 # 🖌️ Surface shaders
 
-This page explains surface shaders, the shaders that give a material of 3D its own look: the surface contract that they follow, the two hooks they write, the uniforms and textures of their materials, the variants they compile into, soft and additive surfaces, the time of a world, the batches that draw many copies in one call and the surfaces that the engine brings for water, foliage, impostors, terrains, particles and trails.
+This page explains surface shaders, the shaders that give a material of 3D its own look: the surface contract that they follow, the two hooks they write, the uniforms and textures of their materials, the variants they compile into, soft and additive surfaces, the time of a world, the batches that draw many copies in one call and the surfaces that the engine brings for water, foliage, meshes that bend along a curve, impostors, terrains, particles and trails.
 
 ## What a surface shader is
 
@@ -506,6 +506,7 @@ The function `graphics3d.surfaceShader(name)` returns a surface shader of the en
 
 | Name | What it draws | Helpers |
 | --- | --- | --- |
+| `'bend'` | A mesh that lies along a curve, such as a pipe, a rope, a road or the wagons of a train, and that moves along it without a new mesh. Its color is `bend_color` in linear light times the texture `bend_texture` and the colors of the vertices, and `bend_settings` holds its roughness, its metallic share and 1 when the texture holds sRGB values. | [`graphics3d.setBend`](../lua-api/graphics3d.md#graphics3dsetbendmaterial-box-curve-options) |
 | `'foliage'` | Grass, bushes and trees that bend in the wind, with gusts that roll across the world, a flutter of the leaves and up to 4 benders that push the stems away, such as characters that walk through the grass. Its color is `foliage_color` in linear light times the texture `foliage_texture` and the colors of the vertices, and a mask cuts its leaves. | [`graphics3d.setWind`](../lua-api/graphics3d.md#graphics3dsetwindmaterial-wind) |
 | `'fur'` | The fur of an animal, a carpet, plush or moss, in the [shells](#shells) of its material, with strands that hang, lean in the wind of the scene and reflect the light as hair does. | [`graphics3d.setFur`](../lua-api/graphics3d.md#graphics3dsetfurmaterial-fur), [`graphics3d.setSceneWind`](../lua-api/graphics3d.md#graphics3dsetscenewindwind) |
 | `'impostor'` | A far model as a quad that stands upright and turns around its vertical axis toward the camera, showing the frame of the atlas `impostor_atlas` that faces the camera most, so a far tree costs two triangles. The first number of the uniform `impostor_frames` holds the count of the frames, which lie in one row, the first seen from the positive `z` axis of the model and the next ones turning counter-clockwise seen from above. | [`graphics3d.newImpostorMesh`](../lua-api/graphics3d.md#graphics3dnewimpostormesh) |
@@ -514,7 +515,7 @@ The function `graphics3d.surfaceShader(name)` returns a surface shader of the en
 | `'trail'` | Trails and ribbons, a strip that turns toward the camera or lies across its alignment, as the [particles guide](particles.md#trails) explains. | [`haylen.particles3d`](../lua-api/particles3d.md) |
 | `'water'` | Water, a flat grid that Gerstner waves move, with ripples, foam on the sharp crests and the light that passes through it. | [`graphics3d.setWaves`](../lua-api/graphics3d.md#graphics3dsetwavesmaterial-waves-time) |
 
-An unknown name raises `The engine has no surface shader "<name>". The surface shaders are "foliage", "fur", "impostor", "particle", "terrain", "trail" and "water".`
+An unknown name raises an error that lists the names of these surfaces.
 
 ### Water
 
@@ -569,6 +570,54 @@ grassMaterial:set('foliage_color', {0.35, 0.6, 0.2, 1})
 graphics3d.setWind(grassMaterial, {direction = m.vec3(1, 0, 0.3), strength = 0.15, gustLength = 15, benders = {{center = player.position, radius = 0.8}}})
 ```
 
+### Bending along a curve
+
+The bend surface lays a mesh along a [`Spline3D`](../lua-api/math.md#spline3d) in the vertex stage. The length of the mesh along `-z` follows the curve, `x` goes along the binormal of the curve and `y` along its normal, as the tool [`meshTools.bend`](meshes.md#mesh-tools) does on the CPU. The function `graphics3d.setBend(material, box, curve, options)` writes the curve and the place of the mesh on it into the material, a few hundred numbers and no vertex, so an app calls it every frame to move a mesh along its curve. Split a long mesh across its length first, such as with `meshTools.tessellate`, since only its vertices follow the curve.
+
+```lua
+local m = require('haylen.math')
+local graphics3d = require('haylen.graphics3d')
+
+local track = m.spline3d({{0, 0, 0}, {10, 1, -8}, {20, 0, 0}, {10, 0, 8}}, {closed = true})
+local wagon = graphics3d.meshTools.tessellate(graphics3d.primitives.box({size = m.vec3(1.2, 1, 6), tangents = false}), 0.25)
+local mesh = graphics3d.newMesh(wagon)
+local paint = graphics3d.newMaterial({shader = graphics3d.surfaceShader('bend')})
+paint:set('bend_color', {0.8, 0.2, 0.1, 1})
+paint:set('bend_settings', {0.4, 0, 0, 0})
+world:add({mesh = mesh, materials = {paint}})
+
+function scene:update(dt)
+    self.distance = (self.distance or 0) + 5 * dt
+    mesh:setBounds(graphics3d.setBend(paint, wagon.box, track, {offset = self.distance}))
+end
+```
+
+The function returns the box around the bent mesh, which `mesh:setBounds` takes, so the view and the shadows never drop a mesh that left its own box. The matrix of the instance places the curve in the world. The copies of a batch share the curve of their material, and the first number of the [custom data](#custom-data-of-instances) of each instance moves it that many meters along the curve, such as the wagons of one train. The surface reads the vertices as the mesh was made, so a skin and morph targets do not move a bent mesh, and picking meets the straight one.
+
+A surface shader of an app bends its vertices the same way through the library `haylen/3d/bend3d.glsl`. It pastes the block `haylen_bend3d` into its vertex block and calls `haylen_bend`. The uniforms of the bend take the binding 1, and `graphics3d.setBend` writes them.
+
+```glsl
+@include haylen/3d/surface3d.glsl
+@include haylen/3d/bend3d.glsl
+
+@block surface_vertex
+@include_block haylen_bend3d
+
+void haylen_vertex(inout HaylenVertex v) {
+    haylen_bend(v);
+}
+@end
+
+@block surface_fragment
+void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
+    s.base_color = vec3(0.9, 0.6, 0.1);
+}
+@end
+
+@variants surface3d (lit) [normal] [uv] [shadows|shadows pcss] [occlusion]
+@variants surface3d (caster) [uv]
+```
+
 ### Fur
 
 The fur surface grows a coat out of a mesh with normals and texture coordinates. Its material draws the mesh in shells, and each shell shows one slice of the strands, so 24 to 48 shells read as hairs. The function `graphics3d.setFur(material, fur)` writes the coat: the length of its strands in meters, how many grow along each texture coordinate, how thick they are, how far they hang, their color and a texture. The material takes the alpha mode `'mask'`, or `'hashed'` for the softest edges, since the shells show the strands by what they cut away.
@@ -603,7 +652,7 @@ An impostor stands in for a far model, such as a tree of a forest, with an atlas
 
 ## From C++
 
-A surface shader is a `graphics::Shader` in `graphics3d::Material3D::Options::shader`, and `Material3D::set`, `setTexture`, `get` and `getTexture` take the values. `graphics3d::Shaders3D::getSurface` returns the surfaces of the engine, `graphics3d::WaterWaves3D::write`, `graphics3d::WaterExclusions3D::write` and `graphics3d::Wind3D::writeTo` write the waves of water, the boxes that keep it out and the wind, of a material of foliage or of the scene for a renderer, `graphics3d::Fur3D::writeTo` writes a coat of fur, `graphics3d::Impostor3D::makeQuad` makes the quad of impostors and `graphics3d::RenderWorld3D::setBatch`, `setTime` and `setTimeScale` draw batches and move the time.
+A surface shader is a `graphics::Shader` in `graphics3d::Material3D::Options::shader`, and `Material3D::set`, `setTexture`, `get` and `getTexture` take the values. `graphics3d::Shaders3D::getSurface` returns the surfaces of the engine, `graphics3d::WaterWaves3D::write`, `graphics3d::WaterExclusions3D::write` and `graphics3d::Wind3D::writeTo` write the waves of water, the boxes that keep it out and the wind, of a material of foliage or of the scene for a renderer, `graphics3d::Fur3D::writeTo` writes a coat of fur, `graphics3d::Bend3D::write` writes the curve of a bend and returns the box of the bent mesh, `graphics3d::Impostor3D::makeQuad` makes the quad of impostors and `graphics3d::RenderWorld3D::setBatch`, `setTime` and `setTimeScale` draw batches and move the time.
 
 ```cpp
 #include "haylen/3d/graphics/Material3D.hpp"

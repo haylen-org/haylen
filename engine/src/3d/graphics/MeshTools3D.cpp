@@ -14,6 +14,8 @@
 #include <meshoptimizer.h>
 #include <xatlas.h>
 
+#include "3d/graphics/LightmapSeams3D.hpp"
+#include "3d/graphics/VertexCodec3D.hpp"
 #include "haylen/3d/animation/SkinWeights3D.hpp"
 #include "haylen/3d/animation/Skinning3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
@@ -77,6 +79,30 @@ class MeshTools3D::Topology final {
 
     [[nodiscard]] const Edge& getEdge(std::uint32_t from, std::uint32_t to) const {
         return edges.at(getEdgeKey(from, to));
+    }
+
+    // The corners of the other triangle of an edge that two triangles hold, at the positions of the two corners of the triangle, once for each edge, or nothing for the second of the two triangles and for an edge that is not between two.
+    [[nodiscard]] std::optional<std::array<std::uint32_t, 2>> findOtherSide(std::uint32_t triangle, const std::array<std::uint32_t, 2>& corners) const {
+        const std::uint32_t from = positionIds[corners[0]];
+        const std::uint32_t to = positionIds[corners[1]];
+        if (from == to) {
+            return std::nullopt;
+        }
+
+        const Edge& edge = getEdge(from, to);
+        if (edge.count != 2 || edge.triangles[0] != triangle || edge.triangles[1] == triangle) {
+            return std::nullopt;
+        }
+
+        std::array<std::uint32_t, 2> other{};
+        for (const std::uint32_t vertex : triangles[edge.triangles[1]]) {
+            if (positionIds[vertex] == from) {
+                other[0] = vertex;
+            } else if (positionIds[vertex] == to) {
+                other[1] = vertex;
+            }
+        }
+        return other;
     }
 
     // The position of the triangle that lies across the edge from the triangle.
@@ -571,14 +597,14 @@ std::vector<std::uint32_t> MeshTools3D::stripToList(std::span<const std::uint32_
     return list;
 }
 
-MeshTools3D::Interleaved MeshTools3D::interleave(const MeshData3D& mesh, std::span<const MeshData3D::Semantic> semantics) {
+MeshTools3D::Interleaved MeshTools3D::interleave(const MeshData3D& mesh, std::span<const InterleavedAttribute> attributes) {
     mesh.validateVertices();
-    if (semantics.empty()) {
+    if (attributes.empty()) {
         throw std::invalid_argument("Interleaving needs one attribute or more.");
     }
 
     Interleaved result{};
-    for (const MeshData3D::Semantic semantic : semantics) {
+    for (const auto& [semantic, format] : attributes) {
         const std::string_view name = core::EnumNames<MeshData3D::Semantic>::name(semantic);
         if (!mesh.has(semantic)) {
             throw std::invalid_argument(std::format("The mesh has no attribute \"{}\" to interleave.", name));
@@ -586,45 +612,23 @@ MeshTools3D::Interleaved MeshTools3D::interleave(const MeshData3D& mesh, std::sp
         if (std::ranges::any_of(result.streams, [semantic](const MeshData3D::VertexStream& stream) { return stream.semantic == semantic; })) {
             throw std::invalid_argument(std::format("The attribute \"{}\" is named twice to interleave.", name));
         }
-        result.streams.push_back({semantic, result.stride});
-        result.stride += MeshData3D::getValueSize(semantic);
+        result.streams.push_back({.semantic = semantic, .offset = result.stride, .format = format});
+        result.stride += MeshData3D::getValueSize(semantic, format);
     }
 
     const std::size_t count = mesh.getVertexCount();
     result.bytes.resize(result.stride * count);
-    for (std::size_t vertex = 0; vertex < count; ++vertex) {
-        std::byte* target = result.bytes.data() + vertex * result.stride;
-        for (const MeshData3D::VertexStream& stream : result.streams) {
-            std::byte* place = target + stream.offset;
-            switch (stream.semantic) {
-            case MeshData3D::Semantic::Position:
-                std::memcpy(place, &mesh.positions[vertex], sizeof(math::Vec3));
-                break;
-            case MeshData3D::Semantic::Normal:
-                std::memcpy(place, &mesh.normals[vertex], sizeof(math::Vec3));
-                break;
-            case MeshData3D::Semantic::Tangent:
-                std::memcpy(place, &mesh.tangents[vertex], sizeof(math::Vec4));
-                break;
-            case MeshData3D::Semantic::Uv0:
-                std::memcpy(place, &mesh.uv0[vertex], sizeof(math::Vec2));
-                break;
-            case MeshData3D::Semantic::Uv1:
-                std::memcpy(place, &mesh.uv1[vertex], sizeof(math::Vec2));
-                break;
-            case MeshData3D::Semantic::Color: {
-                const math::Color color = mesh.colors[vertex];
-                const std::array<float, 4> channels{color.r, color.g, color.b, color.a};
-                std::memcpy(place, channels.data(), sizeof(channels));
-                break;
+    for (const MeshData3D::VertexStream& stream : result.streams) {
+        const VertexCodec3D::Range range = VertexCodec3D::getRange(stream.semantic, stream.format);
+        for (std::size_t vertex = 0; vertex < count; ++vertex) {
+            const std::array<float, 4> value = mesh.getValue(stream.semantic, vertex);
+            for (std::size_t place = 0; place < MeshData3D::getComponentCount(stream.semantic); ++place) {
+                if (value[place] < range.least || value[place] > range.most) {
+                    throw std::invalid_argument(std::format("The attribute \"{}\" of the mesh holds {} at vertex {}, but the format \"{}\" holds only numbers from {} to {}.", core::EnumNames<MeshData3D::Semantic>::name(stream.semantic), value[place], vertex + 1, core::EnumNames<MeshData3D::Format>::name(stream.format), range.least, range.most));
+                }
             }
-            case MeshData3D::Semantic::Joints:
-                std::memcpy(place, mesh.joints[vertex].data(), sizeof(mesh.joints[vertex]));
-                break;
-            case MeshData3D::Semantic::Weights:
-                std::memcpy(place, &mesh.weights[vertex], sizeof(math::Vec4));
-                break;
-            }
+
+            VertexCodec3D::write(stream.semantic, stream.format, value, result.bytes.data() + vertex * result.stride + stream.offset);
         }
     }
     return result;
@@ -1572,6 +1576,110 @@ MeshData3D MeshTools3D::unwrap(const MeshData3D& mesh, const UnwrapOptions& opti
     result.lods = mesh.lods;
     result.recomputeBounds();
     return result;
+}
+
+void MeshTools3D::checkLightmap(const Lightmap& lightmap) {
+    if (lightmap.width < 1 || lightmap.width > 8192 || lightmap.height < 1 || lightmap.height > 8192) {
+        throw std::invalid_argument(std::format("The sides of a lightmap must be from 1 to 8192 texels, but they are {} and {}.", lightmap.width, lightmap.height));
+    }
+
+    const std::size_t needed = static_cast<std::size_t>(lightmap.width) * static_cast<std::size_t>(lightmap.height) * 4;
+    if (lightmap.texels.size() != needed) {
+        throw std::invalid_argument(std::format("A lightmap of {} by {} texels holds {} numbers, four for each texel, not {}.", lightmap.width, lightmap.height, needed, lightmap.texels.size()));
+    }
+}
+
+void MeshTools3D::checkLightmap(const MeshData3D& mesh, const Lightmap& lightmap) {
+    mesh.validate();
+    if (mesh.uv1.empty()) {
+        throw std::invalid_argument("A lightmap lies on the second texture coordinates of its mesh, which this mesh lacks. Unwrap the mesh first.");
+    }
+
+    checkLightmap(lightmap);
+}
+
+void MeshTools3D::dilateLightmap(const MeshData3D& mesh, const Lightmap& lightmap, int distance) {
+    checkLightmap(mesh, lightmap);
+    if (distance < 1 || distance > 64) {
+        throw std::invalid_argument(std::format("The dilation of a lightmap reaches from 1 to 64 texels, but it is {}.", distance));
+    }
+
+    LightmapSeams3D::dilate(mesh, getIndices(mesh), lightmap, distance);
+}
+
+void MeshTools3D::stitchLightmap(const MeshData3D& mesh, const Lightmap& lightmap, const StitchOptions& options) {
+    checkLightmap(mesh, lightmap);
+    if (options.iterations < 1 || options.iterations > 1024) {
+        throw std::invalid_argument(std::format("The stitch of a lightmap takes from 1 to 1024 iterations, but it is {}.", options.iterations));
+    }
+    if (!(options.smoothingAngle >= 0.0F && options.smoothingAngle <= math::Math::kPi)) {
+        throw std::invalid_argument("The smoothing angle of the stitch of a lightmap must be from 0 to pi radians.");
+    }
+
+    // Each level of detail has charts of its own, so its seams lie among its own triangles.
+    std::vector<std::vector<MeshData3D::Submesh>> levels{mesh.getSubmeshes()};
+    for (const MeshData3D::Lod& lod : mesh.lods) {
+        levels.push_back(lod.submeshes);
+    }
+
+    std::vector<LightmapSeams3D::Seam> seams;
+    for (const std::vector<MeshData3D::Submesh>& ranges : levels) {
+        std::vector<std::uint32_t> corners;
+        for (const MeshData3D::Submesh& range : ranges) {
+            for (std::uint32_t corner = 0; corner < range.indexCount; ++corner) {
+                corners.push_back(mesh.getCorner(range.firstIndex + corner));
+            }
+        }
+
+        const Topology topology(mesh, corners);
+        for (std::uint32_t triangle = 0; triangle < topology.triangles.size(); ++triangle) {
+            for (std::size_t side = 0; side < 3; ++side) {
+                const std::array<std::uint32_t, 2> first{topology.triangles[triangle][side], topology.triangles[triangle][(side + 1) % 3]};
+                const std::optional<std::array<std::uint32_t, 2>> second = topology.findOtherSide(triangle, first);
+                if (second && isLightmapSeam(mesh, first, *second, std::cos(options.smoothingAngle))) {
+                    seams.push_back({.first = {mesh.uv1[first[0]], mesh.uv1[first[1]]}, .second = {mesh.uv1[(*second)[0]], mesh.uv1[(*second)[1]]}});
+                }
+            }
+        }
+    }
+
+    LightmapSeams3D::stitch(seams, lightmap, options.iterations);
+}
+
+// Whether the two sides of an edge lie apart in the lightmap while their normals say that the surface goes on smoothly over it.
+bool MeshTools3D::isLightmapSeam(const MeshData3D& mesh, const std::array<std::uint32_t, 2>& first, const std::array<std::uint32_t, 2>& second, float leastCosine) noexcept {
+    bool apart = false;
+    for (std::size_t end = 0; end < 2; ++end) {
+        apart = apart || mesh.uv1[first[end]] != mesh.uv1[second[end]];
+        if (!mesh.normals.empty() && math::Vec3::dot(mesh.normals[first[end]], mesh.normals[second[end]]) < leastCosine) {
+            return false;
+        }
+    }
+    return apart;
+}
+
+graphics::Image MeshTools3D::encodeLightmap(const Lightmap& lightmap, float range) {
+    checkLightmap(lightmap);
+    if (!(std::isfinite(range) && range > 0.0F)) {
+        throw std::invalid_argument("The range of a lightmap must be a finite number above 0.");
+    }
+
+    // The alpha rounds up, so the colors that it scales never pass 1.
+    std::vector<std::uint8_t> pixels(lightmap.texels.size());
+    for (std::size_t texel = 0; texel < pixels.size(); texel += 4) {
+        std::array<float, 3> light{};
+        for (std::size_t channel = 0; channel < light.size(); ++channel) {
+            light[channel] = std::clamp(lightmap.texels[texel + channel] / range, 0.0F, 1.0F);
+        }
+
+        const float scale = std::ceil(std::max({light[0], light[1], light[2]}) * 255.0F);
+        pixels[texel + 3] = static_cast<std::uint8_t>(scale);
+        for (std::size_t channel = 0; channel < light.size() && scale > 0.0F; ++channel) {
+            pixels[texel + channel] = static_cast<std::uint8_t>(std::lround(light[channel] * 255.0F / scale * 255.0F));
+        }
+    }
+
+    return {lightmap.width, lightmap.height, std::move(pixels)};
 }
 
 MeshTools3D::ByteSize MeshTools3D::getByteSize(const MeshData3D& mesh) {

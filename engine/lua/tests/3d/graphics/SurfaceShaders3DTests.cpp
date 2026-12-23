@@ -38,7 +38,7 @@ TEST_F(SurfaceShaders3DTest, GivesMaterialsTheSurfacesOfTheEngineAndTheirUniform
         return tostring(water.shader ~= nil) .. ' ' .. string.format('%.1f %.1f', color.b, color.a)
     )"), "true 0.4 0.8");
     // clang-format on
-    EXPECT_EQ(lua("local ok, message = pcall(graphics3d.surfaceShader, 'lava') return message"), "The engine has no surface shader \"lava\". The surface shaders are \"foliage\", \"fur\", \"impostor\", \"particle\", \"terrain\", \"trail\" and \"water\".");
+    EXPECT_EQ(lua("local ok, message = pcall(graphics3d.surfaceShader, 'lava') return message"), "The engine has no surface shader \"lava\". The surface shaders are \"bend\", \"foliage\", \"fur\", \"impostor\", \"particle\", \"terrain\", \"trail\" and \"water\".");
 }
 
 TEST_F(SurfaceShaders3DTest, WritesWavesOfWaterAndTheWindOfFoliage) {
@@ -55,6 +55,19 @@ TEST_F(SurfaceShaders3DTest, WritesWavesOfWaterAndTheWindOfFoliage) {
     )"), "1 4 3 1 0.3");
     // clang-format on
     EXPECT_NE(lua("local foliage = graphics3d.newMaterial({shader = graphics3d.surfaceShader('foliage')}) local ok, message = pcall(graphics3d.setWind, foliage, {gusts = 1}) return message").find("Unknown option \"gusts\"."), std::string::npos);
+}
+
+// The bend writes the place of its material along the curve and returns the box that holds the bent mesh.
+TEST_F(SurfaceShaders3DTest, BendsAMaterialAlongACurve) {
+    // clang-format off
+    EXPECT_EQ(lua(R"(
+        local pipe = graphics3d.newMaterial({shader = graphics3d.surfaceShader('bend')})
+        local curve = m.spline3d({{0, 0, 0}, {4, 0, 0}})
+        local box = graphics3d.setBend(pipe, m.box3d({-0.5, -0.5, -1}, {0.5, 0.5, 1}), curve, {offset = 1})
+        return string.format('%g %s', pipe:get('bend_place').b, tostring(box.max.x >= 2 and box.max.y >= 0.5 and box.max.z >= 0.5))
+    )"), "1 true");
+    // clang-format on
+    EXPECT_NE(lua("graphics3d.setBend(graphics3d.newMaterial({shader = graphics3d.surfaceShader('foliage')}), m.box3d({0, 0, 0}, {1, 1, 1}), m.spline3d({{0, 0, 0}, {4, 0, 0}}))").find("Only a material whose surface shader bends along a curve takes a bend"), std::string::npos);
 }
 
 TEST_F(SurfaceShaders3DTest, WritesACoatOfFurAndTheWindOfTheScene) {

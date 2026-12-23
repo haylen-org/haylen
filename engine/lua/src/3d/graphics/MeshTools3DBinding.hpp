@@ -30,6 +30,9 @@ class MeshTools3DBinding final {
     // Pushes the table of the functions.
     static void push(lua_State* L);
 
+    // Reads the options of a bend, which `graphics3d.setBend` takes too.
+    [[nodiscard]] static haylen::graphics3d::MeshTools3D::BendOptions readBend(lua_State* L, int index, std::span<const std::string_view> extra);
+
   private:
     static constexpr std::array<std::string_view, 2> kWeldFields{"tolerance", "attributeTolerance"};
     static constexpr std::array<std::string_view, 4> kSimplifyFields{"ratio", "maxError", "absoluteError", "lockBorder"};
@@ -41,6 +44,10 @@ class MeshTools3DBinding final {
     static constexpr std::array<std::string_view, 5> kStrokeFields{"brush", "center", "radius", "strength", "direction"};
     static constexpr std::array<std::string_view, 2> kUnwrapFields{"resolution", "padding"};
 
+    static constexpr std::array<std::string_view, 2> kInterleaveFields{"attribute", "format"};
+    static constexpr std::array<std::string_view, 3> kLightmapFields{"width", "height", "light"};
+    static constexpr std::array<std::string_view, 2> kStitchFields{"iterations", "smoothingAngle"};
+
     struct Subdivide {
         haylen::graphics3d::MeshTools3D::Subdivision scheme = haylen::graphics3d::MeshTools3D::Subdivision::Loop;
         int iterations = 1;
@@ -51,7 +58,6 @@ class MeshTools3DBinding final {
     [[nodiscard]] static haylen::graphics3d::MeshTools3D::SimplifyOptions readSimplify(lua_State* L, int index, std::span<const std::string_view> extra);
     [[nodiscard]] static haylen::graphics3d::MeshTools3D::LodOptions readLods(lua_State* L, int index, std::span<const std::string_view> extra);
     [[nodiscard]] static Subdivide readSubdivide(lua_State* L, int index, std::span<const std::string_view> extra);
-    [[nodiscard]] static haylen::graphics3d::MeshTools3D::BendOptions readBend(lua_State* L, int index, std::span<const std::string_view> extra);
     [[nodiscard]] static haylen::graphics3d::MeshTools3D::UnwrapOptions readUnwrap(lua_State* L, int index, std::span<const std::string_view> extra);
     static int pushData(lua_State* L, haylen::graphics3d::MeshData3D data);
     static void pushResult(lua_State* L, const haylen::graphics3d::MeshData3D& data);
@@ -83,6 +89,10 @@ class MeshTools3DBinding final {
     static int pose(lua_State* L);
     static int unwrap(lua_State* L);
     static int byteSize(lua_State* L);
+    [[nodiscard]] static haylen::graphics3d::MeshTools3D::Lightmap readLightmap(lua_State* L, int index);
+    static int dilateLightmap(lua_State* L);
+    static int stitchLightmap(lua_State* L);
+    static int encodeLightmap(lua_State* L);
 
     static int mergeAsync(lua_State* L);
     static int weldAsync(lua_State* L);

@@ -13,6 +13,7 @@
 
 #include "haylen/3d/graphics/MeshData3D.hpp"
 #include "haylen/core/EnumTable.hpp"
+#include "haylen/graphics/Image.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Sphere3D.hpp"
 #include "haylen/math/Spline3D.hpp"
@@ -21,7 +22,7 @@
 
 namespace haylen::graphics3d {
 
-// Works on meshes of the CPU: joins, welds, reindexes, splits, simplifies, subdivides and optimizes them, poses them, samples points on them, wraps points in a convex hull, bends them along curves, sculpts them and measures them. Every tool reads its inputs and returns new data, except `sculpt` and `undo`, which change the mesh they take, so tools run on the job system on copies while the frame thread draws. Every tool checks the meshes it takes as `MeshData3D::validate` does and throws `std::invalid_argument` with a sentence for what is wrong.
+// Works on meshes of the CPU: joins, welds, reindexes, splits, interleaves, simplifies, subdivides and optimizes them, poses them, samples points on them, wraps points in a convex hull, bends them along curves, sculpts them, unwraps and finishes their lightmaps and measures them. Every tool reads its inputs and returns new data, except `sculpt` and `undo`, which change the mesh they take, and `dilateLightmap` and `stitchLightmap`, which change the texels they take, so tools run on the job system on copies while the frame thread draws. Every tool checks the meshes it takes as `MeshData3D::validate` does and throws `std::invalid_argument` with a sentence for what is wrong.
 class MeshTools3D final {
   public:
     // The most vertices that a tool makes, which bounds the memory that a count asks for.
@@ -140,10 +141,29 @@ class MeshTools3D final {
         std::vector<MeshData3D::VertexStream> streams{};
     };
 
+    // An attribute to interleave, in the format of its values.
+    struct InterleavedAttribute {
+        MeshData3D::Semantic semantic = MeshData3D::Semantic::Position;
+        MeshData3D::Format format = MeshData3D::Format::Full;
+    };
+
     // The texture coordinates of a lightmap: the size of its square image in texels and the texels between the charts.
     struct UnwrapOptions {
         int resolution = 1024;
         int padding = 2;
+    };
+
+    // The light that a bake wrote for the texture coordinates of `uv1`: its size in texels and four floats for each texel, the top row first.
+    struct Lightmap {
+        int width = 0;
+        int height = 0;
+        std::span<float> texels{};
+    };
+
+    // How many times the stitch of a lightmap goes over the seams, and the angle in radians between the normals of both sides past which an edge is a corner of the surface, whose light may differ.
+    struct StitchOptions {
+        int iterations = 32;
+        float smoothingAngle = 0.35F;
     };
 
     // Joins the meshes, each placed by the transform at its place, or as it is past the transforms. The joined mesh has every attribute that one of them has, with a normal along `+y`, a tangent along `+x`, texture coordinates of 0 and a white color for the vertices of the meshes that lack one, and keeps the submeshes of each mesh, whose material slots follow the slots of the meshes before it, so the materials of the joined mesh are those of each mesh one after another. Throws `std::invalid_argument` for no meshes, more transforms than meshes, a mesh with joints next to one without, or more vertices than `kMaxVertices`. The levels of detail and the morph targets stay behind.
@@ -164,8 +184,8 @@ class MeshTools3D final {
     // Turns the indices of a strip of triangles into a list of triangles that all face the way the first one does, without the triangles that repeat a vertex. Throws `std::invalid_argument` for fewer than 3 indices.
     [[nodiscard]] static std::vector<std::uint32_t> stripToList(std::span<const std::uint32_t> strip);
 
-    // Throws `std::invalid_argument` also for no attributes, one that repeats or one the mesh does not have.
-    [[nodiscard]] static Interleaved interleave(const MeshData3D& mesh, std::span<const MeshData3D::Semantic> semantics);
+    // Lays the attributes out side by side in each vertex in their order, each in its format, so quantized vertices take less memory in files, in the network and in the buffers of a renderer that reads them. A normal or a tangent keeps its direction alone in the formats without floats, and the weights of a skin add up to one in them. `MeshData3D::readVertices` reads the bytes back by their streams. Throws `std::invalid_argument` also for no attributes, one that repeats, one the mesh does not have, a format that an attribute does not take or a value past the range of its format.
+    [[nodiscard]] static Interleaved interleave(const MeshData3D& mesh, std::span<const InterleavedAttribute> attributes);
 
     // Throws `std::invalid_argument` also for a ratio outside 0 to 1 or an error that is not a finite number of 0 or more.
     [[nodiscard]] static Simplified simplify(const MeshData3D& mesh, const SimplifyOptions& options);
@@ -204,6 +224,15 @@ class MeshTools3D final {
     // Gives the mesh texture coordinates of a lightmap in `uv1`, charts of its triangles packed into one square without overlap with the padding around each, splitting the vertices on the edges of the charts, where the triangles of the levels of detail take charts of their own. Throws `std::invalid_argument` also for a resolution outside 64 to 8192, padding outside 0 to 64, or charts that do not fit one square of the resolution.
     [[nodiscard]] static MeshData3D unwrap(const MeshData3D& mesh, const UnwrapOptions& options);
 
+    // Fills the texels of a lightmap around the charts of `uv1`, as many texels out as the distance, from the texels that the charts cover, so the samples at the edge of a chart and the mipmaps never mix in texels that no bake wrote. Throws `std::invalid_argument` also for a mesh without second texture coordinates, a size outside 1 to 8192, texels of another count or a distance outside 1 to 64.
+    static void dilateLightmap(const MeshData3D& mesh, const Lightmap& lightmap, int distance = 4);
+
+    // Moves the texels around the edges of the surface that two charts share, as little as it takes, until both sides of each edge sample the same light, so no line shows where a smooth surface goes from one chart to the next. A lightmap takes its dilation first, since the samples along an edge read the texels around the charts too. Throws `std::invalid_argument` as `dilateLightmap` does, and for iterations outside 1 to 1024 or an angle outside 0 to pi.
+    static void stitchLightmap(const MeshData3D& mesh, const Lightmap& lightmap, const StitchOptions& options);
+
+    // Encodes a lightmap as the image that the option `lightMap` of a material reads, its light over the range as RGBM: the colors times the alpha times the range give the light back, and light above the range stays at the range. A texture takes the image as linear values. Throws `std::invalid_argument` for a size or texels as `dilateLightmap` does, and for a range that is not a finite number above 0.
+    [[nodiscard]] static graphics::Image encodeLightmap(const Lightmap& lightmap, float range = 8.0F);
+
     [[nodiscard]] static ByteSize getByteSize(const MeshData3D& mesh);
 
   private:
@@ -218,6 +247,9 @@ class MeshTools3D final {
     static void blendVertex(MeshData3D& mesh, std::span<const std::pair<std::uint32_t, float>> parts, math::Vec3 position);
     [[nodiscard]] static std::vector<MeshData3D::Submesh> getRanges(const MeshData3D& mesh);
     [[nodiscard]] static std::vector<std::byte> packVertices(const MeshData3D& mesh, std::size_t& stride);
+    [[nodiscard]] static bool isLightmapSeam(const MeshData3D& mesh, const std::array<std::uint32_t, 2>& first, const std::array<std::uint32_t, 2>& second, float leastCosine) noexcept;
+    static void checkLightmap(const Lightmap& lightmap);
+    static void checkLightmap(const MeshData3D& mesh, const Lightmap& lightmap);
     static void refreshNormals(MeshData3D& mesh, bool tangents);
     [[nodiscard]] static MeshData3D subdivideOnce(const MeshData3D& mesh, Subdivision scheme);
     [[nodiscard]] static bool attributesMatch(const MeshData3D& mesh, std::uint32_t lhs, std::uint32_t rhs, float tolerance) noexcept;

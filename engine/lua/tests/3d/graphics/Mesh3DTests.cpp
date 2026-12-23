@@ -118,6 +118,16 @@ TEST_F(Mesh3DTest, EditsTheDataOfAMeshAndTheBoundsOfAMesh) {
     EXPECT_NE(lua("strip:setBounds(m.box3d({1, 1, 1}, {0, 0, 0}))").find("The bounds of a mesh must be a finite box whose largest corner lies on no axis below its smallest corner."), std::string::npos);
 }
 
+// A script reads and writes a whole attribute as the numbers of a float buffer and the indices as a data view, and `nil` removes an attribute.
+TEST_F(Mesh3DTest, SharesTheAttributesOfItsDataAsBuffersAndViews) {
+    fixture.runLua("data = graphics3d.newMeshData(square) heights = data:values('position')");
+    EXPECT_EQ(lua("return #heights .. ' ' .. tostring(data:values('normal')) .. ' ' .. data:indexView().size"), "12 nil 24");
+    EXPECT_EQ(lua("heights:set(3, 0.5) data:setAttribute('position', heights) data:recomputeBounds() return data:attribute('position')[1].z .. ' ' .. data.box.max.z"), "0.5 0.5");
+    EXPECT_EQ(lua("data:setIndices(data:indexView()) data:setIndices({1, 3, 4}) return table.concat(data:indices(), ' ')"), "1 3 4");
+    EXPECT_EQ(lua("data:setAttribute('normal', {{0, 0, 1}, {0, 0, 1}, {0, 0, 1}, {0, 0, 1}}) local had = data:has('normal') data:setAttribute('normal', nil) return tostring(had) .. ' ' .. tostring(data:has('normal'))"), "true false");
+    EXPECT_NE(lua("data:setAttribute('position', require('haylen.collections').newFloatBuffer(10))").find("The attribute \"position\" of a mesh takes 3 numbers for each vertex, but 10 numbers make no whole vertices."), std::string::npos);
+}
+
 // A height image moves the vertices of mesh data along their normals, which go since the faces turn.
 TEST_F(Mesh3DTest, DisplacesItsDataByAHeightImage) {
     fixture.runLua("graphics = require('haylen.graphics') up = m.vec3(0, 0, 1) data = graphics3d.newMeshData({positions = square.positions, normals = {up, up, up, up}, uv0 = square.uv0, indices = square.indices}) data:displace(graphics.newImage(2, 2, '#FFFFFFFF'), {scale = 0.5})");

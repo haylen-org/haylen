@@ -1514,6 +1514,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/Anchor3D.cpp
     src/3d/graphics/AnchorProbes3D.cpp
     src/3d/graphics/Antialiasings3DService.cpp
+    src/3d/graphics/Bend3D.cpp
     src/3d/graphics/Bloom3D.cpp
     src/3d/graphics/Camera3D.cpp
     src/3d/graphics/CameraControl3D.cpp
@@ -1551,6 +1552,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/LightCulling3D.cpp
     src/3d/graphics/LightProfile3D.cpp
     src/3d/graphics/LightShafts3D.cpp
+    src/3d/graphics/LightmapSeams3D.cpp
     src/3d/graphics/MapTexture3D.cpp
     src/3d/graphics/Material3D.cpp
     src/3d/graphics/MaterialFile3D.cpp
@@ -1611,6 +1613,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/TilePlace3D.cpp
     src/3d/graphics/ToneMappings3DService.cpp
     src/3d/graphics/ViewGizmo3D.cpp
+    src/3d/graphics/VertexCodec3D.cpp
     src/3d/graphics/ViewLight3D.cpp
     src/3d/graphics/WaterExclusions3D.cpp
     src/3d/graphics/WaterWaves3D.cpp
@@ -1826,7 +1829,7 @@ haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/2d/particles2d.glsl" S
 if(HAYLEN_PLUGIN_GRAPHICS3D)
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/mesh3d.glsl")
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/weighted3d.glsl")
-  foreach(surface terrain3d water3d foliage3d fur3d impostor3d particle3d trail3d)
+  foreach(surface bend3d terrain3d water3d foliage3d fur3d impostor3d particle3d trail3d)
     haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/${surface}.glsl")
   endforeach()
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/splat3d.glsl")

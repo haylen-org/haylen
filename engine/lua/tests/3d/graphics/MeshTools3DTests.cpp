@@ -46,6 +46,35 @@ TEST_F(MeshTools3DTest, ReturnsListsAndUndoesStrokes) {
     EXPECT_EQ(lua("return tostring(top(sphere) == before)"), "true");
 }
 
+// Vertices that a script quantizes make a mesh with the same attributes, and an attribute refuses a format that it does not take.
+TEST_F(MeshTools3DTest, InterleavesQuantizedVerticesThatAMeshTakes) {
+    fixture.runLua("box = graphics3d.primitives.box({tangents = false}) vertices = tools.interleave(box, {'position', {attribute = 'normal', format = 'octahedral'}, {attribute = 'uv0', format = 'short'}})");
+
+    EXPECT_EQ(lua("return vertices.stride .. ' ' .. vertices.attributes.position .. ' ' .. vertices.attributes.normal.offset .. ' ' .. vertices.attributes.normal.format .. ' ' .. #vertices.data"), "20 0 12 octahedral 480");
+    EXPECT_EQ(lua("local mesh = graphics3d.newMesh({vertices = vertices, indices = box:indices()}) return table.concat(mesh.attributes, ' ')"), "position normal uv0");
+    EXPECT_NE(lua("tools.interleave(box, {{attribute = 'uv0', format = 'byte'}})").find("The attribute \"uv0\" of a mesh takes the formats \"full\", \"half\" and \"short\", not \"byte\"."), std::string::npos);
+    EXPECT_NE(lua("tools.interleave(box, {{format = 'half'}})").find("A table of the attributes to interleave needs the name of its attribute in \"attribute\"."), std::string::npos);
+    EXPECT_NE(lua("graphics3d.newMesh({vertices = {data = vertices.data, stride = 20, attributes = {position = 0, bitangent = 12}}})").find("Unknown option \"bitangent\"."), std::string::npos);
+}
+
+// The light of a target goes through the dilation and the stitch in its own buffer and becomes the image of a light map.
+TEST_F(MeshTools3DTest, FinishesALightmapForAMaterial) {
+    // clang-format off
+    fixture.runLua(R"(
+        local collections = require('haylen.collections')
+        plane = tools.unwrap(graphics3d.primitives.plane({tangents = false}), {resolution = 32})
+        light = {width = 32, height = 32, light = collections.newFloatBuffer(32 * 32 * 4, 1)}
+        tools.dilateLightmap(plane, light, 2)
+        tools.stitchLightmap(plane, light, {iterations = 4})
+        material = graphics3d.newMaterial({mapTexture = graphics3d.newMapTexture({tools.encodeLightmap(light)}), lightMap = {layer = 1, texCoord = 1}, lightMapRange = 8})
+    )");
+    // clang-format on
+
+    EXPECT_EQ(lua("return light.light[1]"), "1.0");
+    EXPECT_NE(lua("tools.stitchLightmap(plane, light, {passes = 4})").find("Unknown option \"passes\"."), std::string::npos);
+    EXPECT_NE(lua("light.width = 16 tools.dilateLightmap(plane, light)").find("A lightmap of 16 by 32 texels holds 2048 numbers, four for each texel, not 4096."), std::string::npos);
+}
+
 TEST_F(MeshTools3DTest, RunsTheSlowToolsOnTheWorkers) {
     // clang-format off
     fixture.runLua(R"(

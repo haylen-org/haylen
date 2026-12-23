@@ -333,23 +333,25 @@ void Mesh3DBinding::readJoints(lua_State* L, int value, MeshData3D& data) {
     }
 }
 
-// Reads `{data = bytes, stride = bytes, attributes = {position = offset, ...}}`, whose attributes name the offsets in bytes of the attributes in each vertex.
+// Reads `{data = bytes, stride = bytes, attributes = {position = offset, normal = {offset = offset, format = format}, ...}}`, whose attributes name the offset in bytes of each attribute in a vertex, with its format where it is not the full one.
 void Mesh3DBinding::readInterleaved(lua_State* L, int value, MeshData3D& data) {
     luaL_checktype(L, value, LUA_TTABLE);
     const lua::Options fields(L, value, {kVerticesFields});
     std::size_t stride = 0;
     fields.read("stride", stride);
 
+    const auto& names = haylen::core::EnumNames<MeshData3D::Semantic>::kNames;
+    std::array<std::string_view, names.size()> known{};
+    std::ranges::transform(names, known.begin(), [](const auto& entry) { return entry.first; });
+
     std::vector<MeshData3D::VertexStream> streams;
     lua_getfield(L, value, "attributes");
     luaL_checktype(L, -1, LUA_TTABLE);
-    const lua::Options attributes = lua::Options::unchecked(L, -1);
-    for (std::size_t attribute = 0; attribute < kSemantics.size(); ++attribute) {
-        const std::string_view name = haylen::core::EnumNames<MeshData3D::Semantic>::name(kSemantics[attribute]);
-        std::optional<std::size_t> offset;
-        attributes.read(name.data(), offset);
-        if (offset) {
-            streams.push_back({.semantic = kSemantics[attribute], .offset = *offset});
+    const lua::Options attributes(L, lua_gettop(L), {known});
+    for (const auto& [name, semantic] : names) {
+        if (attributes.push(name.data())) {
+            streams.push_back(readStream(L, lua_gettop(L), semantic));
+            lua_pop(L, 1);
         }
     }
 
@@ -358,6 +360,19 @@ void Mesh3DBinding::readInterleaved(lua_State* L, int value, MeshData3D& data) {
     const std::string_view bytes = lua::TypeConverter::readBytes(L, -1);
     data.readVertices(std::as_bytes(std::span(bytes.data(), bytes.size())), stride, streams);
     lua_pop(L, 1);
+}
+
+MeshData3D::VertexStream Mesh3DBinding::readStream(lua_State* L, int value, MeshData3D::Semantic semantic) {
+    MeshData3D::VertexStream stream{.semantic = semantic};
+    if (lua_istable(L, value)) {
+        const lua::Options fields(L, value, {kStreamFields});
+        fields.read("offset", stream.offset);
+        fields.read("format", stream.format);
+    } else {
+        stream.offset = lua::Stack::read<std::size_t>(L, value);
+    }
+
+    return stream;
 }
 
 std::vector<std::uint32_t> Mesh3DBinding::readIndices(lua_State* L, int value, gpu::Device::IndexType type) {

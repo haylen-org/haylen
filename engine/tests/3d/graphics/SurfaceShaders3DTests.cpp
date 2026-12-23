@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "gpu/NullDevice.hpp"
+#include "haylen/3d/graphics/Bend3D.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/3d/graphics/Fur3D.hpp"
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
@@ -22,7 +23,9 @@
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
+#include "haylen/3d/graphics/MeshTools3D.hpp"
 #include "haylen/3d/graphics/Parameters3D.hpp"
+#include "haylen/3d/graphics/Primitives3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/3d/graphics/Shaders3D.hpp"
@@ -38,6 +41,7 @@
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Obb3D.hpp"
 #include "haylen/math/Quat.hpp"
+#include "haylen/math/Spline3D.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "support/DrawingScene.hpp"
 #include "support/EngineFixture.hpp"
@@ -46,7 +50,7 @@
 
 namespace haylen::graphics3d {
 
-// The surface shaders of the engine, which apps give their materials through `Shaders3D::getSurface`: each one draws through every pass of a view on the surface contract, the water takes the waves of the physics and the foliage takes a wind.
+// The surface shaders of the engine, which apps give their materials through `Shaders3D::getSurface`: each one draws through every pass of a view on the surface contract, the water takes the waves of the physics, the foliage takes a wind and the bend takes a curve.
 class SurfaceShaders3DTest : public ::testing::Test {
   protected:
     void SetUp() override {
@@ -239,7 +243,7 @@ TEST_F(SurfaceShaders3DTest, RefusesASurfaceThatTheEngineDoesNotHaveAndNamesTheO
         static_cast<void>(getShaders().getSurface("lava"));
         FAIL() << "The surface was not refused.";
     } catch (const std::invalid_argument& error) {
-        EXPECT_STREQ(error.what(), "The engine has no surface shader \"lava\". The surface shaders are \"foliage\", \"fur\", \"impostor\", \"particle\", \"terrain\", \"trail\" and \"water\".");
+        EXPECT_STREQ(error.what(), "The engine has no surface shader \"lava\". The surface shaders are \"bend\", \"foliage\", \"fur\", \"impostor\", \"particle\", \"terrain\", \"trail\" and \"water\".");
     }
 }
 
@@ -348,6 +352,35 @@ TEST_F(SurfaceShaders3DTest, FoliageTakesTheWindOnTheGroundAndItsBenders) {
 
     wind.flutter = 2.0F;
     EXPECT_THROW(wind.writeTo(foliage), std::invalid_argument);
+}
+
+// The bend writes the frames of its curve and its place, keeps the place before for its motion, and its box holds the mesh that the tools bend the same way.
+TEST_F(SurfaceShaders3DTest, BendTakesTheFramesOfACurveAndBoundsTheBentMesh) {
+    Material3D pipe = makeMaterial("bend");
+    const math::Spline3D curve({{0.0F, 0.0F, 0.0F}, {2.0F, 1.0F, -3.0F}, {6.0F, 0.0F, -5.0F}});
+    const MeshData3D beam = MeshTools3D::tessellate(Primitives3D::box({.size = {0.4F, 0.4F, 2.0F}, .tangents = false}), 0.25F);
+    static_cast<void>(Bend3D::write(pipe, beam.box, curve, {.offset = 1.0F}));
+    const MeshTools3D::BendOptions moved{.offset = 1.5F};
+    const math::Box3D box = Bend3D::write(pipe, beam.box, curve, moved);
+
+    const std::vector<float> place = pipe.get("bend_place");
+    EXPECT_FLOAT_EQ(place[2], 1.5F);
+    EXPECT_FLOAT_EQ(place[3], curve.getLength());
+    EXPECT_FLOAT_EQ(pipe.get("bend_before")[2], 1.0F);
+    const std::vector<float> points = pipe.get("bend_points");
+    ASSERT_EQ(points.size(), Bend3D::kFrames * 4);
+    EXPECT_NEAR(points[(Bend3D::kFrames - 1) * 4], 6.0F, 1e-3F);
+
+    const math::Box3D bent = MeshTools3D::bend(beam, curve, moved).box;
+    EXPECT_LE(box.min.x, bent.min.x);
+    EXPECT_LE(box.min.y, bent.min.y);
+    EXPECT_LE(box.min.z, bent.min.z);
+    EXPECT_GE(box.max.x, bent.max.x);
+    EXPECT_GE(box.max.y, bent.max.y);
+    EXPECT_GE(box.max.z, bent.max.z);
+
+    Material3D foliage = makeMaterial("foliage");
+    EXPECT_THROW(static_cast<void>(Bend3D::write(foliage, beam.box, curve, moved)), std::invalid_argument);
 }
 
 // The wind of the scene reaches the parameters of the renderer, which the fur reads, with the numbers that a material of foliage takes, and a wind that a material refuses leaves them as they are.

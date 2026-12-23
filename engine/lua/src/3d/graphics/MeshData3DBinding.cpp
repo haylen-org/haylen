@@ -2,14 +2,26 @@
 
 #include <lua.hpp>
 
+#include <algorithm>
+#include <array>
+#include <cstring>
+#include <memory>
+#include <span>
+#include <utility>
+
 #include "3d/graphics/Mesh3DBinding.hpp"
+#include "core/FloatBufferBinding.hpp"
 #include "graphics/ImageBinding.hpp"
+#include "haylen/core/FloatBuffer.hpp"
+#include "haylen/gpu/Device.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/math/Math.hpp"
+#include "varn/dataview/DataView.h"
+#include "varn/dataview/DataViewModule.h"
 
 namespace haylen::lua::graphics3d {
 
@@ -73,6 +85,59 @@ int MeshData3DBinding::attribute(lua_State* L) {
         break;
     }
     return 1;
+}
+
+int MeshData3DBinding::values(lua_State* L) {
+    const MeshData3D& data = lua::Userdata::check<MeshData3D>(L, 1);
+    const auto semantic = lua::Stack::read<MeshData3D::Semantic>(L, 2);
+    if (!data.has(semantic)) {
+        lua_pushnil(L);
+        return 1;
+    }
+
+    const std::size_t components = MeshData3D::getComponentCount(semantic);
+    const auto buffer = std::make_shared<haylen::core::FloatBuffer>(data.getVertexCount() * components);
+    const std::span<float> numbers = buffer->getValues();
+    for (std::size_t vertex = 0; vertex < data.getVertexCount(); ++vertex) {
+        const std::array<float, 4> value = data.getValue(semantic, vertex);
+        std::copy_n(value.begin(), components, numbers.begin() + static_cast<std::ptrdiff_t>(vertex * components));
+    }
+
+    lua::Userdata::emplace<haylen::core::FloatBuffer>(L, buffer);
+    return 1;
+}
+
+int MeshData3DBinding::setAttribute(lua_State* L) {
+    MeshData3D& data = lua::Userdata::check<MeshData3D>(L, 1);
+    const auto semantic = lua::Stack::read<MeshData3D::Semantic>(L, 2);
+    if (lua_isnoneornil(L, 3)) {
+        data.setValues(semantic, {});
+    } else if (const haylen::core::FloatBuffer* buffer = lua::Userdata::test<haylen::core::FloatBuffer>(L, 3)) {
+        data.setValues(semantic, buffer->getValues());
+    } else {
+        Mesh3DBinding::readAttribute(L, 3, semantic, data);
+    }
+    return 0;
+}
+
+int MeshData3DBinding::indexView(lua_State* L) {
+    const MeshData3D& data = lua::Userdata::check<MeshData3D>(L, 1);
+    const std::size_t count = data.getIndexCount();
+    varn::dataview::DataView view = varn::dataview::DataView::allocate(count * sizeof(std::uint32_t));
+    for (std::size_t corner = 0; corner < count; ++corner) {
+        const std::uint32_t vertex = data.getCorner(corner);
+        std::memcpy(view.data() + corner * sizeof(vertex), &vertex, sizeof(vertex));
+    }
+
+    varn::dataview::DataViewModule::push(L, std::move(view));
+    return 1;
+}
+
+int MeshData3DBinding::setIndices(lua_State* L) {
+    MeshData3D& data = lua::Userdata::check<MeshData3D>(L, 1);
+    const auto type = lua_isnoneornil(L, 3) ? haylen::gpu::Device::IndexType::Uint32 : lua::Stack::read<haylen::gpu::Device::IndexType>(L, 3);
+    data.indices = Mesh3DBinding::readIndices(L, 2, type);
+    return 0;
 }
 
 // The corners of the triangles, counting the vertices from 1.
@@ -163,7 +228,7 @@ int MeshData3DBinding::recomputeBounds(lua_State* L) {
 }
 
 void MeshData3DBinding::install(lua_State* L) {
-    lua::ClassBuilder<MeshData3D>(L).property("vertexCount", &lua::Binding::method<&MeshData3D::getVertexCount>).property("indexCount", &lua::Binding::method<&MeshData3D::getIndexCount>).property("morphTargetCount", &lua::Binding::native<&morphTargetCount>).property("submeshes", &lua::Binding::native<&submeshes>).property("lods", &lua::Binding::native<&lods>).property("box", &lua::Binding::native<&box>).property("sphere", &lua::Binding::native<&sphere>).function("copy", &lua::Binding::native<&copy>).function("attribute", &lua::Binding::native<&attribute>).function("indices", &lua::Binding::native<&indices>).function("has", &lua::Binding::native<&has>).function("generateNormals", &lua::Binding::native<&generateNormals>).function("generateTangents", &lua::Binding::native<&generateTangents>).function("displace", &lua::Binding::native<&displace>).function("removeDegenerateTriangles", &lua::Binding::native<&removeDegenerateTriangles>).function("recomputeBounds", &lua::Binding::native<&recomputeBounds>).install();
+    lua::ClassBuilder<MeshData3D>(L).property("vertexCount", &lua::Binding::method<&MeshData3D::getVertexCount>).property("indexCount", &lua::Binding::method<&MeshData3D::getIndexCount>).property("morphTargetCount", &lua::Binding::native<&morphTargetCount>).property("submeshes", &lua::Binding::native<&submeshes>).property("lods", &lua::Binding::native<&lods>).property("box", &lua::Binding::native<&box>).property("sphere", &lua::Binding::native<&sphere>).function("copy", &lua::Binding::native<&copy>).function("attribute", &lua::Binding::native<&attribute>).function("values", &lua::Binding::native<&values>).function("setAttribute", &lua::Binding::native<&setAttribute>).function("indices", &lua::Binding::native<&indices>).function("indexView", &lua::Binding::native<&indexView>).function("setIndices", &lua::Binding::native<&setIndices>).function("has", &lua::Binding::native<&has>).function("generateNormals", &lua::Binding::native<&generateNormals>).function("generateTangents", &lua::Binding::native<&generateTangents>).function("displace", &lua::Binding::native<&displace>).function("removeDegenerateTriangles", &lua::Binding::native<&removeDegenerateTriangles>).function("recomputeBounds", &lua::Binding::native<&recomputeBounds>).install();
 }
 
 } // namespace haylen::lua::graphics3d

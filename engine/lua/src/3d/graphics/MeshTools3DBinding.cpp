@@ -4,13 +4,18 @@
 
 #include <array>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <stdexcept>
 #include <utility>
 #include <vector>
 
 #include "3d/graphics/MeshData3DBinding.hpp"
+#include "core/FloatBufferBinding.hpp"
+#include "graphics/ImageBinding.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/FloatBuffer.hpp"
+#include "haylen/graphics/Image.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Options.hpp"
@@ -175,12 +180,30 @@ int MeshTools3DBinding::stripToList(lua_State* L) {
     return 1;
 }
 
-// Returns `{data = bytes, stride = bytes, attributes = {position = offset, ...}}`, the interleaved vertices that `newMesh` takes in `vertices`.
+// Takes a list of attributes, each its name or `{attribute = name, format = format}`, and returns `{data = bytes, stride = bytes, attributes = {position = offset, normal = {offset = offset, format = format}, ...}}`, the interleaved vertices that `newMesh` takes in `vertices`.
 int MeshTools3DBinding::interleave(lua_State* L) {
     const MeshData3D& data = lua::Userdata::check<MeshData3D>(L, 1);
-    const auto semantics = lua::Stack::read<std::vector<MeshData3D::Semantic>>(L, 2);
-    const MeshTools3D::Interleaved interleaved = MeshTools3D::interleave(data, semantics);
+    luaL_checktype(L, 2, LUA_TTABLE);
+    std::vector<MeshTools3D::InterleavedAttribute> attributes;
+    for (lua_Integer place = 1; place <= static_cast<lua_Integer>(lua_rawlen(L, 2)); ++place) {
+        lua_rawgeti(L, 2, place);
+        MeshTools3D::InterleavedAttribute& attribute = attributes.emplace_back();
+        if (lua_istable(L, -1)) {
+            const lua::Options fields(L, -1, {kInterleaveFields});
+            if (!fields.push("attribute")) {
+                throw std::invalid_argument("A table of the attributes to interleave needs the name of its attribute in \"attribute\".");
+            }
 
+            attribute.semantic = lua::Stack::read<MeshData3D::Semantic>(L, -1);
+            lua_pop(L, 1);
+            fields.read("format", attribute.format);
+        } else {
+            attribute.semantic = lua::Stack::read<MeshData3D::Semantic>(L, -1);
+        }
+        lua_pop(L, 1);
+    }
+
+    const MeshTools3D::Interleaved interleaved = MeshTools3D::interleave(data, attributes);
     lua_createtable(L, 0, 3);
     lua_pushlstring(L, reinterpret_cast<const char*>(interleaved.bytes.data()), interleaved.bytes.size());
     lua_setfield(L, -2, "data");
@@ -188,7 +211,14 @@ int MeshTools3DBinding::interleave(lua_State* L) {
     lua_setfield(L, -2, "stride");
     lua_createtable(L, 0, static_cast<int>(interleaved.streams.size()));
     for (const MeshData3D::VertexStream& stream : interleaved.streams) {
-        lua_pushinteger(L, static_cast<lua_Integer>(stream.offset));
+        const auto offset = static_cast<lua_Integer>(stream.offset);
+        if (stream.format == MeshData3D::Format::Full) {
+            lua_pushinteger(L, offset);
+        } else {
+            lua_createtable(L, 0, 2);
+            setField(L, "offset", offset);
+            setField(L, "format", stream.format);
+        }
         lua_setfield(L, -2, haylen::core::EnumNames<MeshData3D::Semantic>::name(stream.semantic).data());
     }
     lua_setfield(L, -2, "attributes");
@@ -329,6 +359,43 @@ int MeshTools3DBinding::byteSize(lua_State* L) {
     return 1;
 }
 
+// Reads `{width, height, light}`, the light that `graphics.readTargetLightAsync` reads or that a script bakes, whose floats the tools change in place.
+MeshTools3D::Lightmap MeshTools3DBinding::readLightmap(lua_State* L, int index) {
+    luaL_checktype(L, index, LUA_TTABLE);
+    const lua::Options fields(L, index, {kLightmapFields});
+    MeshTools3D::Lightmap lightmap;
+    fields.read("width", lightmap.width);
+    fields.read("height", lightmap.height);
+    lua_getfield(L, index, "light");
+    lightmap.texels = lua::Userdata::check<haylen::core::FloatBuffer>(L, -1).getValues();
+    lua_pop(L, 1);
+    return lightmap;
+}
+
+int MeshTools3DBinding::dilateLightmap(lua_State* L) {
+    const MeshData3D& data = lua::Userdata::check<MeshData3D>(L, 1);
+    MeshTools3D::dilateLightmap(data, readLightmap(L, 2), static_cast<int>(luaL_optinteger(L, 3, 4)));
+    return 0;
+}
+
+int MeshTools3DBinding::stitchLightmap(lua_State* L) {
+    const MeshData3D& data = lua::Userdata::check<MeshData3D>(L, 1);
+    MeshTools3D::StitchOptions options;
+    if (const std::optional<lua::Options> fields = lua::Options::find(L, 3, {kStitchFields})) {
+        fields->read("iterations", options.iterations);
+        fields->read("smoothingAngle", options.smoothingAngle);
+    }
+
+    MeshTools3D::stitchLightmap(data, readLightmap(L, 2), options);
+    return 0;
+}
+
+// Returns the `Image` that the option `lightMap` of a material takes once it is a texture of linear values.
+int MeshTools3DBinding::encodeLightmap(lua_State* L) {
+    lua::Userdata::emplace<haylen::graphics::Image>(L, std::make_shared<haylen::graphics::Image>(MeshTools3D::encodeLightmap(readLightmap(L, 1), static_cast<float>(luaL_optnumber(L, 2, 8.0)))));
+    return 1;
+}
+
 int MeshTools3DBinding::mergeAsync(lua_State* L) {
     std::vector<MeshData3D> meshes = readMeshes(L, 1);
     auto transforms = lua_isnoneornil(L, 2) ? std::vector<haylen::math::Mat4>{} : lua::Stack::read<std::vector<haylen::math::Mat4>>(L, 2);
@@ -394,7 +461,7 @@ void MeshTools3DBinding::install(lua_State* L) {
 
 void MeshTools3DBinding::push(lua_State* L) {
     const auto functions = std::to_array<luaL_Reg>({
-        {"merge", &lua::Binding::native<&merge>}, {"weld", &lua::Binding::native<&weld>}, {"deindex", &lua::Binding::native<&deindex>}, {"reindex", &lua::Binding::native<&reindex>}, {"splitSubmeshes", &lua::Binding::native<&splitSubmeshes>}, {"stripToList", &lua::Binding::native<&stripToList>}, {"interleave", &lua::Binding::native<&interleave>}, {"simplify", &lua::Binding::native<&simplify>}, {"generateLods", &lua::Binding::native<&generateLods>}, {"optimize", &lua::Binding::native<&optimize>}, {"buildMeshlets", &lua::Binding::native<&buildMeshlets>}, {"subdivide", &lua::Binding::native<&subdivide>}, {"tessellate", &lua::Binding::native<&tessellate>}, {"samplePoints", &lua::Binding::native<&samplePoints>}, {"convexHull", &lua::Binding::native<&convexHull>}, {"bend", &lua::Binding::native<&bend>}, {"sculpt", &lua::Binding::native<&sculpt>}, {"undo", &lua::Binding::native<&undo>}, {"pose", &lua::Binding::native<&pose>}, {"unwrap", &lua::Binding::native<&unwrap>}, {"byteSize", &lua::Binding::native<&byteSize>}, {"mergeAsync", &lua::Binding::native<&mergeAsync>}, {"weldAsync", &lua::Binding::native<&weldAsync>}, {"simplifyAsync", &lua::Binding::native<&simplifyAsync>}, {"generateLodsAsync", &lua::Binding::native<&generateLodsAsync>}, {"optimizeAsync", &lua::Binding::native<&optimizeAsync>}, {"subdivideAsync", &lua::Binding::native<&subdivideAsync>}, {"tessellateAsync", &lua::Binding::native<&tessellateAsync>}, {"convexHullAsync", &lua::Binding::native<&convexHullAsync>}, {"bendAsync", &lua::Binding::native<&bendAsync>}, {"unwrapAsync", &lua::Binding::native<&unwrapAsync>}, {nullptr, nullptr},
+        {"merge", &lua::Binding::native<&merge>}, {"weld", &lua::Binding::native<&weld>}, {"deindex", &lua::Binding::native<&deindex>}, {"reindex", &lua::Binding::native<&reindex>}, {"splitSubmeshes", &lua::Binding::native<&splitSubmeshes>}, {"stripToList", &lua::Binding::native<&stripToList>}, {"interleave", &lua::Binding::native<&interleave>}, {"simplify", &lua::Binding::native<&simplify>}, {"generateLods", &lua::Binding::native<&generateLods>}, {"optimize", &lua::Binding::native<&optimize>}, {"buildMeshlets", &lua::Binding::native<&buildMeshlets>}, {"subdivide", &lua::Binding::native<&subdivide>}, {"tessellate", &lua::Binding::native<&tessellate>}, {"samplePoints", &lua::Binding::native<&samplePoints>}, {"convexHull", &lua::Binding::native<&convexHull>}, {"bend", &lua::Binding::native<&bend>}, {"sculpt", &lua::Binding::native<&sculpt>}, {"undo", &lua::Binding::native<&undo>}, {"pose", &lua::Binding::native<&pose>}, {"unwrap", &lua::Binding::native<&unwrap>}, {"byteSize", &lua::Binding::native<&byteSize>}, {"dilateLightmap", &lua::Binding::native<&dilateLightmap>}, {"stitchLightmap", &lua::Binding::native<&stitchLightmap>}, {"encodeLightmap", &lua::Binding::native<&encodeLightmap>}, {"mergeAsync", &lua::Binding::native<&mergeAsync>}, {"weldAsync", &lua::Binding::native<&weldAsync>}, {"simplifyAsync", &lua::Binding::native<&simplifyAsync>}, {"generateLodsAsync", &lua::Binding::native<&generateLodsAsync>}, {"optimizeAsync", &lua::Binding::native<&optimizeAsync>}, {"subdivideAsync", &lua::Binding::native<&subdivideAsync>}, {"tessellateAsync", &lua::Binding::native<&tessellateAsync>}, {"convexHullAsync", &lua::Binding::native<&convexHullAsync>}, {"bendAsync", &lua::Binding::native<&bendAsync>}, {"unwrapAsync", &lua::Binding::native<&unwrapAsync>}, {nullptr, nullptr},
     });
     lua::Binding::newModule(L, functions.data());
 }

@@ -32,7 +32,15 @@ class MeshData3DBinding final {
 
     static int copy(lua_State* L);
     static int attribute(lua_State* L);
+
+    // Returns the numbers of an attribute as a new float buffer with `values(attribute)`, or nil for an attribute the data does not have, and replaces them with `setAttribute(attribute, values)`, a list, bytes, a data view or a float buffer, where nil takes the attribute out.
+    static int values(lua_State* L);
+    static int setAttribute(lua_State* L);
     static int indices(lua_State* L);
+
+    // Returns the corners of the triangles as a data view of integers of 32 bits that count the vertices from 0 with `indexView()`, and replaces them with `setIndices(indices[, indexType])`, a list that counts from 1 or bytes that count from 0.
+    static int indexView(lua_State* L);
+    static int setIndices(lua_State* L);
     static int has(lua_State* L);
     static int submeshes(lua_State* L);
     static int lods(lua_State* L);

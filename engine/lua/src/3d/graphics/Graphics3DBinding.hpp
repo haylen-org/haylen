@@ -77,7 +77,7 @@ class Graphics3DBinding final {
     [[nodiscard]] static haylen::core::Lifetime getLifetime(lua_State* L, int owner);
     static void pushConnection(lua_State* L, int owner, haylen::core::Connection connection);
 
-    // Returns the surface shader of the engine of the name with `surfaceShader(name)`, `'foliage'`, `'fur'`, `'impostor'`, `'particle'`, `'terrain'`, `'trail'` or `'water'`, which a material takes as its `shader`.
+    // Returns the surface shader of the engine of the name with `surfaceShader(name)`, `'bend'`, `'foliage'`, `'fur'`, `'impostor'`, `'particle'`, `'terrain'`, `'trail'` or `'water'`, which a material takes as its `shader`.
     static int surfaceShader(lua_State* L);
 
     // Writes Gerstner waves into a material of the water surface shader with `setWaves(material, waves, time)`, the waves of `math.newGerstnerWaves3D` or a list of their tables, at the time in seconds of the waves of the physics.
@@ -93,6 +93,9 @@ class Graphics3DBinding final {
     // Writes the wind of the scene, which surfaces such as fur share, into the renderer with `setSceneWind(wind)`, a table as `setWind` takes it.
     static int setSceneWind(lua_State* L);
     static void readBenders(lua_State* L, haylen::graphics3d::Wind3D& wind);
+
+    // Bends the meshes of a material of the bend surface shader along a curve with `setBend(material, box, curve, {offset, stretch})`, whose box is the box of the mesh, and returns the box around the bent mesh.
+    static int setBend(lua_State* L);
 
     // Writes a coat into a material of the fur surface shader with `setFur(material, {length, lengthVariation, density, thickness, droop, windInfluence, color, texture, rootShade, roughness, shadeVariation})`.
     static int setFur(lua_State* L);
