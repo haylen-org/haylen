@@ -52,6 +52,7 @@ The state is a table with two parts:
 | Request | The watch app sends the request with `sendMessage`, which wakes the app of the phone. The native part holds the engine with the reason `'watch'`, which starts the app without a window when none runs, and sends the retained event `request`. |
 | Answer | Lua changes the home and returns its state, which the native part sends to the watch. The watch confirms that it took it, and the hold ends. |
 | Bound | A request that Lua leaves unanswered for 20 seconds gets the sentence `The app of the phone did not answer within 20 seconds.`, which the watch app shows, and the hold ends. |
+| Lost answer | A request whose answer never reaches the watch, such as when the system ends the app of the phone in between, ends on the watch after 30 seconds with the sentence `The phone did not answer. Try again.`, so its switch works again. A device takes one request at a time. |
 | Changes on the phone | The function `watch.share` updates the application context, of which the system keeps the newest one until the watch reads it. A new glance also goes out as complication data while the complication is on the face, which wakes the watch app to draw it again. |
 
 ## The watch app

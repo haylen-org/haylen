@@ -4,19 +4,27 @@ import Observation
 import WatchConnectivity
 import WidgetKit
 
-// The link of the watch app to the app of the phone. A request goes out as a message of WatchConnectivity, which wakes the app of the phone in the background, and its answer comes back as a message, which the watch confirms. The phone also shares the state after its own changes. The watch keeps the last state, so it shows the home while the phone is out of reach, and hands the glance to the complication.
+// The link of the watch app to the app of the phone. A request goes out as a message of WatchConnectivity, which wakes the app of the phone in the background, and its answer comes back as a message, which the watch confirms. The phone also shares the state after its own changes. The watch keeps the last state, so it shows the home while the phone is out of reach, and hands the glance to the complication. A request that the phone took without an answer ends after `answerSeconds`, such as when the system ended the app of the phone in between, so no switch waits for good.
 @MainActor
 @Observable
 final class HomeWatchLink: NSObject, WCSessionDelegate {
     static let homeKey = "home"
     static let glanceKey = "glance"
     static let group = "group.com.haylen.app.home"
+    // Longer than the bound of the phone, whose sentence says more.
+    static let answerSeconds = 30.0
+
+    // A request that waits for its answer, with the device that it turns on or off, if any.
+    private struct Request {
+        let device: String?
+        let bound: Task<Void, Never>
+    }
 
     private(set) var home: HomeState?
     // What went wrong with the last request, until the next one gets its answer.
     private(set) var problem: String?
-    // The devices whose request waits for its answer, by the id of the request.
-    private var waiting: [String: String] = [:]
+    // The requests that wait for their answer, by their ids.
+    private var waiting: [String: Request] = [:]
 
     override init() {
         super.init()
@@ -28,39 +36,56 @@ final class HomeWatchLink: NSObject, WCSessionDelegate {
     }
 
     func isWaiting(for device: HomeState.Device) -> Bool {
-        waiting.values.contains(device.id)
+        waiting.values.contains { $0.device == device.id }
     }
 
     // Asks the phone for the state of the home.
     func refresh() {
         if WCSession.default.activationState == .activated {
-            send(["id": UUID().uuidString])
+            send(device: nil, [:])
         }
     }
 
-    // Asks the phone to turn the device on or off. The switch follows the state that comes back, so it never shows what the home did not do.
+    // Asks the phone to turn the device on or off. The switch follows the state that comes back, so it never shows what the home did not do, and a device takes one request at a time.
     func turn(_ device: HomeState.Device, on: Bool) {
-        let id = UUID().uuidString
-        waiting[id] = device.id
-        send(["id": id, "device": device.id, "on": on])
+        if !isWaiting(for: device) {
+            send(device: device.id, ["device": device.id, "on": on])
+        }
     }
 
-    private func send(_ request: [String: Any]) {
-        let id = request["id"] as? String ?? ""
-        WCSession.default.sendMessage(request, replyHandler: nil) { error in
+    private func send(device: String?, _ fields: [String: Any]) {
+        let id = UUID().uuidString
+        waiting[id] = Request(device: device, bound: bound(of: id))
+        WCSession.default.sendMessage(fields.merging(["id": id]) { $1 }, replyHandler: nil) { error in
             let reason = error.localizedDescription
             Task { @MainActor in
-                self.waiting.removeValue(forKey: id)
-                self.problem = reason
+                self.end(id, problem: reason)
             }
         }
     }
 
-    // Takes what the phone sent: the state of the home, the glance or the sentence of a request that failed.
+    private func bound(of id: String) -> Task<Void, Never> {
+        Task {
+            do {
+                try await Task.sleep(for: .seconds(HomeWatchLink.answerSeconds))
+            } catch {
+                // The answer or an error arrived first, which cancelled the bound.
+                return
+            }
+            end(id, problem: "The phone did not answer. Try again.")
+        }
+    }
+
+    // Ends the wait of a request with what went wrong, or with nil once its answer arrived.
+    private func end(_ id: String, problem: String?) {
+        waiting.removeValue(forKey: id)?.bound.cancel()
+        self.problem = problem
+    }
+
+    // Takes what the phone sent: the state of the home, the glance or the sentence of a request that failed. An answer that comes after the bound of its request still brings the state.
     func take(id: String?, home text: String?, glance: String?, problem: String?) {
         if let id {
-            waiting.removeValue(forKey: id)
-            self.problem = problem
+            end(id, problem: problem)
         }
         if let text {
             do {
