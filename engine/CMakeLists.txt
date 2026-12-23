@@ -1688,6 +1688,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/Copies3D.cpp
     src/3d/graphics/Crt3D.cpp
     src/3d/graphics/DebugDraw3D.cpp
+    src/3d/graphics/DebugShapes3D.cpp
     src/3d/graphics/DebugLines3D.cpp
     src/3d/graphics/DecalAtlas3D.cpp
     src/3d/graphics/DecalComponent3D.cpp
@@ -1732,7 +1733,6 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/LightComponent3D.cpp
     src/3d/graphics/LightClusters3D.cpp
     src/3d/graphics/LightCulling3D.cpp
-    src/3d/graphics/LightDrawing3D.cpp
     src/3d/graphics/LightProfile3D.cpp
     src/3d/graphics/LightShafts3D.cpp
     src/3d/graphics/LinearTints3D.cpp

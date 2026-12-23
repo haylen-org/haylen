@@ -8,9 +8,11 @@
 #include <vector>
 
 #include "haylen/3d/graphics/Camera3D.hpp"
+#include "haylen/3d/graphics/DebugDraw3D.hpp"
 #include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/core/TypeRegistry.hpp"
+#include "haylen/math/Color.hpp"
 #include "haylen/nodes/Component.hpp"
 #include "haylen/nodes/ComponentPool.hpp"
 #include "haylen/nodes/ComponentType.hpp"
@@ -66,6 +68,9 @@ class CameraComponent3D final : public nodes::ComponentType {
     [[nodiscard]] static Camera3D getCamera(const nodes::Component& component);
     static void setCamera(const nodes::Component& component, Camera3D camera);
 
+    // Draws the view of every camera of a tree with the name of its node, the space that it sees up to its far plane or its reach in debug drawings.
+    void drawCameras(nodes::NodeTree& tree, DebugDraw3D& draw, math::Color color) const;
+
     [[nodiscard]] std::string_view getName() const noexcept override {
         return "camera3d";
     }
@@ -82,6 +87,9 @@ class CameraComponent3D final : public nodes::ComponentType {
 
     // The place of a component in the pool of its tree.
     [[nodiscard]] static Entry& locate(const nodes::Component& component);
+
+    // The camera of a component at the place of its node.
+    [[nodiscard]] static Camera3D place(const Entry& entry);
 
     Camera3D defaults;
 };

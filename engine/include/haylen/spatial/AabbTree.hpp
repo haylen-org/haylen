@@ -48,6 +48,13 @@ template <typename Bounds, typename Hit> class AabbTree {
         return root < 0 ? 0 : at(root).height;
     }
 
+    // Calls `visit(box, depth)` with the box that the tree keeps for every node of the tree and its level below the root, a node before its children, and goes below the nodes for which it returns true, such as to draw the tree.
+    template <typename Visit> void forEachNode(const Visit& visit) const {
+        if (root >= 0) {
+            visitNode(root, 0, visit);
+        }
+    }
+
     // Queries fill `ids` with each matching id once, in ascending order, so results never depend on insertion history.
     void query(const Bounds& area, std::vector<std::uint64_t>& ids) const;
     void queryPoint(Point point, std::vector<std::uint64_t>& ids) const;
@@ -114,6 +121,14 @@ template <typename Bounds, typename Hit> class AabbTree {
     void rotate(std::int32_t a);
     void consider(Rotation& best, std::int32_t child, std::int32_t grandChild, std::int32_t kept, std::int32_t parent, float area) const noexcept;
     void replaceChild(std::int32_t parent, std::int32_t from, std::int32_t to) noexcept;
+
+    template <typename Visit> void visitNode(std::int32_t index, int depth, const Visit& visit) const {
+        const Node& node = at(index);
+        if (visit(node.box, depth) && !node.isLeaf()) {
+            visitNode(node.left, depth + 1, visit);
+            visitNode(node.right, depth + 1, visit);
+        }
+    }
 
     // Visits the leaves under the nodes that `reaches(box)` accepts and keeps the ids whose bounds `accepts(bounds)` takes.
     template <typename Reaches, typename Accepts> void collect(std::int32_t node, const Reaches& reaches, const Accepts& accepts, std::vector<std::uint64_t>& ids) const;

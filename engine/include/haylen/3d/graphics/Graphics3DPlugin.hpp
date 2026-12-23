@@ -38,6 +38,7 @@
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
 #include "haylen/graphics/Texture.hpp"
+#include "haylen/math/Box3D.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Ray3D.hpp"
@@ -77,6 +78,7 @@ class Video;
 namespace haylen::nodes {
 class Component;
 class ComponentType;
+class NodesPlugin;
 class World;
 } // namespace haylen::nodes
 
@@ -163,6 +165,9 @@ class Graphics3DPlugin final : public core::Plugin {
     // The `mesh3d` component type, and the mesh and materials that a component of it shows from the next frame. Throws `std::invalid_argument` for a component of another type, an invalid mesh, no material or an invalid material, and as `nodes::Component` does once its node is gone.
     [[nodiscard]] std::shared_ptr<const nodes::ComponentType> getMeshType() const noexcept;
     void setMesh(const nodes::Component& component, Mesh3D mesh, std::vector<Material3D> materials) const;
+
+    // The box in the world that holds the meshes and the clouds of splats at a node and below it, such as a model that a camera frames, or nothing without one. A skinned or morphed mesh, a cloud and a batch of copies count with the sphere around them as of the last frame. Throws `std::invalid_argument` for a node that is gone.
+    [[nodiscard]] std::optional<math::Box3D> getBounds(const nodes3d::Node3D& node) const;
 
     // The `lodGroup3d` component type, a group of levels of detail of the meshes at its node and below it, each at the level that the `lodGroupLevel` of its component names.
     [[nodiscard]] std::shared_ptr<const nodes::ComponentType> getLodGroupType() const noexcept;
@@ -345,11 +350,17 @@ class Graphics3DPlugin final : public core::Plugin {
     void addMaterialType(core::Engine& engine, core::Lifetime owner);
     void addSplatsType(core::Engine& engine);
     void addModelViews(core::Engine& engine);
+
+    // Adds the debug drawings `skeletons3d` and `cameras3d` of what the nodes of the worlds hold.
+    void addNodeDrawers(nodes::NodesPlugin& plugin);
+
     void checkEnvironmentComponent(const nodes::Component& component) const;
     void checkLightComponent(const nodes::Component& component) const;
     void checkDecalComponent(const nodes::Component& component) const;
     void checkCameraComponent(const nodes::Component& component) const;
     void checkRunning() const;
+
+    static constexpr math::Color kDrawnNodesColor{1.0F, 0.82F, 0.36F, 1.0F};
 
     // The first node of a copy of a model along the ray that takes the action, with its behavior, or nothing.
     struct Reached;

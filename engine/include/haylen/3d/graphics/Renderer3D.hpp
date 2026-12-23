@@ -359,10 +359,15 @@ class Renderer3D final : public graphics::FrameSource {
     // Adds a drawer to the debug drawing of its name, such as `navigation3d`, which several drawers may share and which the debug plugin turns on and off with the drawings of 2D, and returns the connection that removes it, which also ends with its owner, while a blocked connection keeps it from drawing. The drawer draws in the frames whose views the renderer draws while the drawings of the debug plugin hold its drawing on, and never without the debug plugin. Throws `std::invalid_argument` for an empty name or no drawer.
     core::Connection addDebugDrawer(std::string name, DebugDrawer drawer, core::Lifetime owner = {});
 
+    // The debug drawing that code fills at any moment of the update or the drawing of the app, whose lines and labels show in every view of 3D but those of captures, for one frame or for the seconds of their duration, whichever debug drawings are on. Its circles that name no plane face the axis `z`. Its labels show only while the app has the debug plugin, which draws them.
+    [[nodiscard]] DebugDraw3D& getDebugDraw() noexcept {
+        return debugDraw;
+    }
+
     // The debug drawings of the debug plugin, which the 3D plugin hands the renderer as it starts, or none without the plugin. The renderer adds its drawers there and removes them before it ends.
     void setDrawings(debug::DrawingsClient value);
 
-    // Hands the debug drawing of every view of the frame to the drawers of the debug drawings that are on, through `haylen.debug.Drawings`, so the drawers of the renderer and of plugins fill it in meters, and then to `mark`, which marks what the person selected in the inspector whichever drawings are on, unless it is empty. The 3D plugin calls it once in every frame after the app drew, in the stage `overlay`. A view that has lines draws them over its image, and while a line tests its depth, the view keeps the depth of its surfaces in a G-buffer, where the device samples it and the app keeps the feature `screenEffects` or `transmission`, and otherwise draws its lines over every surface and the log says once why. Throws `std::logic_error` outside the drawing of a frame.
+    // Adds the drawing of `getDebugDraw` to the debug drawing of every view of the frame and hands it to the drawers of the debug drawings that are on, through `haylen.debug.Drawings`, so the drawers of the renderer and of plugins fill it in meters, and then to `mark`, which marks what the person selected in the inspector whichever drawings are on, unless it is empty. The 3D plugin calls it once in every frame after the app drew, in the stage `overlay`. A view that has lines draws them over its image, and while a line tests its depth, the view keeps the depth of its surfaces in a G-buffer, where the device samples it and the app keeps the feature `screenEffects` or `transmission`, and otherwise draws its lines over every surface and the log says once why. Throws `std::logic_error` outside the drawing of a frame.
     void drawDebug(const DebugDrawer& mark);
 
     // The camera of the first view of the world that the last frame drew on the screen or into the eyes of an XR session, or null for a world that no such view showed.
@@ -396,6 +401,7 @@ class Renderer3D final : public graphics::FrameSource {
     void pairEyes(std::size_t first, std::size_t second);
 
     std::unique_ptr<State> state;
+    DebugDraw3D debugDraw;
 };
 
 } // namespace haylen::graphics3d

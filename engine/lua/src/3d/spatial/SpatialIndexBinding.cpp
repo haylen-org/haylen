@@ -9,50 +9,15 @@
 #include <utility>
 
 #include "core/FloatBufferBinding.hpp"
-#include "haylen/3d/spatial/AabbTree3D.hpp"
-#include "haylen/3d/spatial/Bvh.hpp"
-#include "haylen/3d/spatial/HashGrid3D.hpp"
-#include "haylen/3d/spatial/KdTree3D.hpp"
-#include "haylen/3d/spatial/Octree.hpp"
 #include "haylen/core/FloatBuffer.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
-#include "haylen/lua/Type.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "haylen/math/RayHit3D.hpp"
 #include "math/Geometry3DBinding.hpp"
-
-namespace haylen::lua {
-
-template <> struct Type<lua::spatial3d::ScriptedIndex3D<haylen::spatial3d::HashGrid3D>> {
-    static constexpr const char* kName = "haylen.HashGrid3D";
-    using Storage = lua::spatial3d::ScriptedIndex3D<haylen::spatial3d::HashGrid3D>;
-};
-
-template <> struct Type<lua::spatial3d::ScriptedIndex3D<haylen::spatial3d::Octree>> {
-    static constexpr const char* kName = "haylen.Octree";
-    using Storage = lua::spatial3d::ScriptedIndex3D<haylen::spatial3d::Octree>;
-};
-
-template <> struct Type<lua::spatial3d::ScriptedIndex3D<haylen::spatial3d::AabbTree3D>> {
-    static constexpr const char* kName = "haylen.AabbTree3D";
-    using Storage = lua::spatial3d::ScriptedIndex3D<haylen::spatial3d::AabbTree3D>;
-};
-
-template <> struct Type<lua::spatial3d::ScriptedIndex3D<haylen::spatial3d::Bvh>> {
-    static constexpr const char* kName = "haylen.Bvh";
-    using Storage = lua::spatial3d::ScriptedIndex3D<haylen::spatial3d::Bvh>;
-};
-
-template <> struct Type<lua::spatial3d::ScriptedIndex3D<haylen::spatial3d::KdTree3D>> {
-    static constexpr const char* kName = "haylen.KdTree3D";
-    using Storage = lua::spatial3d::ScriptedIndex3D<haylen::spatial3d::KdTree3D>;
-};
-
-} // namespace haylen::lua
 
 namespace haylen::lua::spatial3d {
 

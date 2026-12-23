@@ -64,6 +64,11 @@ class MeshBvh final {
         return tree.getBounds();
     }
 
+    // Calls `visit(box, depth)` with the box of every node of the tree and its level below the root, a node before its children, and goes below the nodes for which it returns true, such as to draw the tree.
+    template <typename Visit> void forEachNode(const Visit& visit) const {
+        tree.forEachNode(visit);
+    }
+
     // Throws `std::invalid_argument` for a triangle past the last one.
     [[nodiscard]] math::Triangle3D getTriangle(std::uint32_t triangle) const;
 

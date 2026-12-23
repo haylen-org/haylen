@@ -81,6 +81,9 @@ class Graphics3DBinding final {
     static int addPass(lua_State* L);
     static constexpr std::array<std::string_view, 4> kPassFields{"material", "point", "layers", "tags"};
 
+    // Returns the box in the world of the meshes at a node and below it with `bounds(node)`, such as a model that a camera frames, or nil without one.
+    static int bounds(lua_State* L);
+
     // Adds a drawer to the debug drawing of a name for every 3D view with `addDebugDrawer(name, function(draw) ... end, {owner})`, which calls the function with the `DebugDraw3D` of each view while the drawing is on and returns the connection that removes it. The drawer ends with its owner, and without one it takes the default owner.
     static int addDebugDrawer(lua_State* L);
     [[nodiscard]] static int pushOwner(lua_State* L, int index);

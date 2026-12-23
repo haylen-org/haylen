@@ -53,6 +53,12 @@ class Bvh final {
         return tree.getDepth();
     }
 
+    // Calls `visit(box, depth)` with the box of every node of the last build or refit and its level below the root, a node before its children, and goes below the nodes for which it returns true, such as to draw the tree. Throws `std::logic_error` as a query does.
+    template <typename Visit> void forEachNode(const Visit& visit) const {
+        requireBuilt();
+        tree.forEachNode(visit);
+    }
+
     void query(const math::Box3D& area, std::vector<std::uint64_t>& ids) const;
     void querySphere(const math::Sphere3D& sphere, std::vector<std::uint64_t>& ids) const;
     void queryPoint(math::Vec3 point, std::vector<std::uint64_t>& ids) const;

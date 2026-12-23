@@ -6,7 +6,7 @@
 #include <stdexcept>
 #include <utility>
 
-#include "3d/graphics/LightDrawing3D.hpp"
+#include "haylen/3d/graphics/DebugShapes3D.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/nodes/ComponentStore.hpp"
 #include "haylen/nodes/Dimension.hpp"
@@ -108,9 +108,9 @@ void WorldInspector3D::mark(DebugDraw3D& draw) const {
     if (selection.node.isValid()) {
         markNode(draw, selection.node);
     } else if (world->contains(selection.instance)) {
-        markInstance(draw, *world, selection.instance);
+        DebugShapes3D::drawBounds(draw, *world, selection.instance, kAccent, kMarkStyle);
     } else if (world->containsLight(selection.light)) {
-        LightDrawing3D::draw(draw, world->getLight(selection.light), kAccent, kMarkStyle);
+        DebugShapes3D::drawLight(draw, world->getLight(selection.light), kAccent, kMarkStyle);
     }
 }
 
@@ -522,39 +522,23 @@ math::Vec3 WorldInspector3D::readVector(std::string_view key, std::string_view t
 
 // A node shows its axes in the colors of the axes everywhere in the tools, with the mesh and the light that it holds.
 void WorldInspector3D::markNode(DebugDraw3D& draw, const nodes3d::Node3D& node) const {
-    const math::Vec3 origin = node.getWorldPosition();
-    const math::Quat rotation = node.getWorldRotation();
-    draw.drawArrow(origin, origin + rotation.rotate(math::Vec3::right()) * kAxis, kAxisX, kMarkStyle);
-    draw.drawArrow(origin, origin + rotation.rotate(math::Vec3::up()) * kAxis, kAxisY, kMarkStyle);
-    draw.drawArrow(origin, origin - rotation.rotate(math::Vec3::forward()) * kAxis, kAxisZ, kMarkStyle);
+    draw.drawAxes(math::Mat4::compose(node.getWorldPosition(), node.getWorldRotation(), {1.0F, 1.0F, 1.0F}), kAxis, kMarkStyle);
 
     const nodes::ComponentStore& components = node.getTree().getComponents();
     const std::shared_ptr<const RenderWorld3D> world = draw.getWorld();
     if (components.has(node, *meshes)) {
         const std::optional<MeshInstance3D>& instance = MeshComponent3D::getEntry({node, meshes}).instance;
         if (instance && world->contains(*instance)) {
-            markInstance(draw, *world, *instance);
+            DebugShapes3D::drawBounds(draw, *world, *instance, kAccent, kMarkStyle);
         }
     }
 
     if (components.has(node, *lights)) {
         const std::optional<LightInstance3D> light = LightComponent3D::getInstance({node, lights});
         if (light && world->containsLight(*light)) {
-            LightDrawing3D::draw(draw, world->getLight(*light), kAccent, kMarkStyle);
+            DebugShapes3D::drawLight(draw, world->getLight(*light), kAccent, kMarkStyle);
         }
     }
-}
-
-// The box of a mesh turns with its instance, while a batch and a mesh that a pose or morph targets bend show the sphere that holds all they draw.
-void WorldInspector3D::markInstance(DebugDraw3D& draw, const RenderWorld3D& world, MeshInstance3D instance) {
-    const Mesh3D& mesh = world.getMesh(instance);
-    if (world.isBatched(instance) || mesh.isSkinned() || mesh.hasMorphTargets()) {
-        const math::Sphere3D& bounds = world.getBounds(instance);
-        draw.drawSphere(bounds.center, bounds.radius, kAccent, kMarkStyle);
-        return;
-    }
-
-    draw.drawBox(mesh.getBox(), world.getTransform(instance), kAccent, kMarkStyle);
 }
 
 } // namespace haylen::graphics3d

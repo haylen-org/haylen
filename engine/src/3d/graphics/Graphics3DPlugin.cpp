@@ -219,6 +219,7 @@ void Graphics3DPlugin::start(core::Engine& engine) {
         }
 
         if (debug::DebugPlugin* debug = engine.findService<debug::DebugPlugin>()) {
+            addNodeDrawers(*plugin);
             worldInspector = std::make_shared<WorldInspector3D>(*plugin, engine.getTypes(), mesh, light);
             debug->getInspector().addRoot(std::string(WorldInspector3D::kName), worldInspector, getLifetime());
         }
@@ -249,6 +250,20 @@ void Graphics3DPlugin::start(core::Engine& engine) {
     addMaterialType(engine, getLifetime());
     addSplatsType(engine);
     addModelViews(engine);
+}
+
+void Graphics3DPlugin::addNodeDrawers(nodes::NodesPlugin& plugin) {
+    static_cast<void>(renderer.addDebugDrawer("skeletons3d", [this](DebugDraw3D& draw) { mesh->drawSkeletons(draw, kDrawnNodesColor); }, getLifetime()));
+    // clang-format off
+    static_cast<void>(renderer.addDebugDrawer("cameras3d", [this, &plugin](DebugDraw3D& draw) {
+        plugin.forEachTree(false, [this, &draw](nodes::NodeTree& tree) {
+            const std::shared_ptr<RenderWorld3D> world = tree.getDimension() == nodes::Dimension::ThreeD ? mesh->find(static_cast<nodes3d::NodeTree3D&>(tree)) : nullptr;
+            if (world && world == draw.getWorld()) {
+                camera->drawCameras(tree, draw, kDrawnNodesColor);
+            }
+        });
+    }, getLifetime()));
+    // clang-format on
 }
 
 // The model views join the UI of an app that keeps the UI and the nodes, whose worlds hold the model of each view.
@@ -870,6 +885,11 @@ void Graphics3DPlugin::setFamily(const nodes::Component& component, std::shared_
 
 std::optional<nodes3d::Node3D> Graphics3DPlugin::findNode(const RenderWorld3D& world, MeshInstance3D instance) const {
     return mesh ? mesh->findNode(world, instance) : std::nullopt;
+}
+
+std::optional<math::Box3D> Graphics3DPlugin::getBounds(const nodes3d::Node3D& node) const {
+    checkRunning();
+    return mesh->measure(node);
 }
 
 // Most rays meet a node of the tree first, so only a ray that meets something else first asks for what lies behind it.

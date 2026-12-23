@@ -1,8 +1,10 @@
 #include "3d/graphics/CameraComponent3D.hpp"
 
+#include <cstddef>
 #include <memory>
 #include <utility>
 
+#include "haylen/3d/graphics/DebugShapes3D.hpp"
 #include "haylen/nodes/ComponentStore.hpp"
 #include "haylen/nodes/NodeTree.hpp"
 
@@ -30,7 +32,10 @@ CameraComponent3D::Entry& CameraComponent3D::locate(const nodes::Component& comp
 }
 
 Camera3D CameraComponent3D::getCamera(const nodes::Component& component) {
-    const Entry& entry = locate(component);
+    return place(locate(component));
+}
+
+Camera3D CameraComponent3D::place(const Entry& entry) {
     Camera3D camera = entry.settings.camera;
     camera.position = entry.node.getWorldPosition();
     camera.rotation = entry.node.getWorldRotation();
@@ -39,6 +44,26 @@ Camera3D CameraComponent3D::getCamera(const nodes::Component& component) {
 
 void CameraComponent3D::setCamera(const nodes::Component& component, Camera3D camera) {
     locate(component).settings.camera = std::move(camera);
+}
+
+void CameraComponent3D::drawCameras(nodes::NodeTree& tree, DebugDraw3D& draw, math::Color color) const {
+    nodes::ComponentStore& components = tree.getComponents();
+    for (std::size_t column = 0; column < components.getColumnCount(); ++column) {
+        nodes::ComponentPool& components3d = components.getColumn(column).pool;
+        if (&components3d.getType() != this) {
+            continue;
+        }
+
+        Pool& cameras = static_cast<Pool&>(components3d);
+        for (std::size_t index = 0; index < cameras.size(); ++index) {
+            const Entry& entry = cameras.at(index);
+            if (entry.node.isWorldEnabled()) {
+                const Camera3D camera = place(entry);
+                DebugShapes3D::drawCamera(draw, camera, {}, color, {});
+                draw.drawText(camera.position, entry.node.getName(), color, {});
+            }
+        }
+    }
 }
 
 // The store makes pools only for the trees of the dimensions that the type supports, which is 3D alone.

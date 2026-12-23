@@ -55,11 +55,8 @@ class WorldInspector3D final : public debug::Inspector::Root {
     static constexpr std::string_view kDirection = "direction";
     static constexpr std::string_view kProfile = "profile";
 
-    // The accent of the selection of the debug tools, the colors of the three axes, how thick the lines of a mark are in points and how long the axes of a node are in meters.
+    // The accent of the selection of the debug tools, how thick the lines of a mark are in points and how long the axes of a node are in meters.
     static constexpr math::Color kAccent{0.48F, 0.74F, 1.0F, 1.0F};
-    static constexpr math::Color kAxisX{0.93F, 0.27F, 0.27F, 1.0F};
-    static constexpr math::Color kAxisY{0.35F, 0.80F, 0.35F, 1.0F};
-    static constexpr math::Color kAxisZ{0.30F, 0.50F, 1.0F, 1.0F};
     static constexpr DebugDraw3D::Style kMarkStyle{.thickness = 2.0F, .depthTest = false};
     static constexpr float kAxis = 0.5F;
 
@@ -120,7 +117,6 @@ class WorldInspector3D final : public debug::Inspector::Root {
     [[nodiscard]] static math::Vec3 readVector(std::string_view key, std::string_view text);
 
     void markNode(DebugDraw3D& draw, const nodes3d::Node3D& node) const;
-    static void markInstance(DebugDraw3D& draw, const RenderWorld3D& world, MeshInstance3D instance);
 
     nodes::NodesPlugin& plugin;
     std::shared_ptr<const MeshComponent3D> meshes;

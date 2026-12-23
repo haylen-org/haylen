@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <format>
+#include <iterator>
 #include <memory>
 #include <optional>
 #include <span>
@@ -10,7 +11,8 @@
 #include <utility>
 #include <vector>
 
-#include "haylen/3d/animation/Pose3D.hpp"
+#include "haylen/3d/graphics/DebugShapes3D.hpp"
+#include "haylen/math/Sphere3D.hpp"
 #include "haylen/nodes/ComponentStore.hpp"
 
 namespace haylen::graphics3d {
@@ -95,6 +97,39 @@ bool MeshComponent3D::place(const RenderWorld3D& world, MeshInstance3D instance,
     placement.parent = node->getWorldMatrix() * own.getInverse();
     placement.form = debug::Picking::Placement3D::Form::Parts;
     return true;
+}
+
+std::optional<math::Box3D> MeshComponent3D::measure(const nodes3d::Node3D& root) const {
+    std::optional<math::Box3D> box;
+    nodes::ComponentStore& components = root.getTree().getComponents();
+    std::vector<nodes3d::Node3D> waiting{root};
+    while (!waiting.empty()) {
+        const nodes3d::Node3D node = waiting.back();
+        waiting.pop_back();
+        std::ranges::copy(node.getChildren(), std::back_inserter(waiting));
+        if (!components.has(node, *this)) {
+            continue;
+        }
+
+        const nodes::ComponentStore::Place place = components.locate(node, *this);
+        const Pool& pool = static_cast<const Pool&>(place.pool);
+        if (const std::optional<math::Box3D> part = pool.measure(pool.at(place.index))) {
+            box = box ? box->merged(*part) : *part;
+        }
+    }
+
+    return box;
+}
+
+void MeshComponent3D::drawSkeletons(DebugDraw3D& draw, math::Color color) const {
+    const std::shared_ptr<const RenderWorld3D> world = draw.getWorld();
+    if (!world) {
+        return;
+    }
+
+    for (const Pool* pool : attachments->pools) {
+        pool->drawSkeletons(draw, *world, color);
+    }
 }
 
 const MeshComponent3D::Entry& MeshComponent3D::getEntry(const nodes::Component& component) {
@@ -399,14 +434,39 @@ void MeshComponent3D::Pool::pose(const Entry& entry) {
         return;
     }
 
+    if (const animation3d::Pose3D* current = findPose(entry)) {
+        attached->setPose(*entry.instance, *entry.skin, *current);
+    }
+}
+
+const animation3d::Pose3D* MeshComponent3D::Pool::findPose(const Entry& entry) const {
     const std::optional<animation3d::Animator3D> animator = findAnimator(entry.node);
-    if (!animator) {
+    const animation3d::Pose3D* current = animator ? animator->getPose() : nullptr;
+    return current != nullptr && current->getSkeletonPointer() == entry.skin->getSkeletonPointer() ? current : nullptr;
+}
+
+std::optional<math::Box3D> MeshComponent3D::Pool::measure(const Entry& entry) const {
+    if (entry.splats || entry.copies || (entry.mesh.isValid() && (entry.mesh.isSkinned() || entry.mesh.hasMorphTargets()))) {
+        return entry.instance ? std::optional(attached->getBounds(*entry.instance).getBounds()) : std::nullopt;
+    }
+
+    return entry.mesh.isValid() ? std::optional(entry.mesh.getBox().transformed(entry.node.getWorldMatrix())) : std::nullopt;
+}
+
+// The skins of one model, such as a body and its clothes, bend by one pose and join the pool in a row, so a pose equal to the one before draws no second time.
+void MeshComponent3D::Pool::drawSkeletons(DebugDraw3D& draw, const RenderWorld3D& world, math::Color color) const {
+    if (attached.get() != &world) {
         return;
     }
 
-    const animation3d::Pose3D* current = animator->getPose();
-    if (current != nullptr && current->getSkeletonPointer() == entry.skin->getSkeletonPointer()) {
-        attached->setPose(*entry.instance, *entry.skin, *current);
+    const animation3d::Pose3D* last = nullptr;
+    for (const std::size_t index : skinned) {
+        const Entry& entry = entries[index];
+        const animation3d::Pose3D* current = entry.instance && entry.node.isValid() ? findPose(entry) : nullptr;
+        if (current != nullptr && current != last && world.isVisible(*entry.instance)) {
+            DebugShapes3D::drawSkeleton(draw, *current, world.getTransform(*entry.instance), color, {.depthTest = false});
+            last = current;
+        }
     }
 }
 

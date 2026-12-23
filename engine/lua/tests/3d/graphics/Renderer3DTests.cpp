@@ -398,6 +398,7 @@ TEST_F(Renderer3DTest, DrawsTheShapesOfTheDebugDrawers) {
             draw:cylinder(m.vec3(0, 0, 0), m.vec3(0, 2, 0), 0.5, m.color(1, 1, 1, 1))
             draw:arrow(m.vec3(0, 0, 0), m.vec3(0, 0, -2), m.color(1, 1, 1, 1))
             draw:text(m.vec3(0, 1, 0), 'Spawn', m.color(1, 1, 1, 1), {size = 12})
+            _, duration = pcall(draw.line, draw, m.vec3(0, 0, 0), m.vec3(1, 0, 0), m.color(1, 0, 0, 1), {duration = 1})
         end, {owner = owner})
     )");
     // clang-format on
@@ -407,10 +408,11 @@ TEST_F(Renderer3DTest, DrawsTheShapesOfTheDebugDrawers) {
     fixture.runLua("debugging.setDrawing('shapes', true)");
     EXPECT_EQ(render("graphics3d.render(world, camera)"), "nil");
     EXPECT_EQ(lua("return calls .. ' ' .. tostring(sameWorld)"), "1 true");
+    EXPECT_NE(lua("return duration").find("The option \"duration\" belongs to \"graphics3d.debugDraw\"."), std::string::npos);
 
     // The lines draw at once, and those that test their depth draw the surface into a G-buffer too.
     EXPECT_EQ(getStats().drawCalls, plain + 2);
-    EXPECT_NE(lua("kept:line(m.vec3(0, 0, 0), m.vec3(1, 0, 0), m.color(1, 1, 1, 1))").find("A debug drawing of 3D draws only during the call of its drawer."), std::string::npos);
+    EXPECT_NE(lua("kept:line(m.vec3(0, 0, 0), m.vec3(1, 0, 0), m.color(1, 1, 1, 1))").find("The debug drawing of a view draws only during the call of its drawer."), std::string::npos);
 
     fixture.runLua("owner = nil collectgarbage() collectgarbage()");
     EXPECT_EQ(render("graphics3d.render(world, camera)"), "nil");
@@ -435,6 +437,46 @@ TEST_F(Renderer3DTest, DrawsTheShapesOfTheDebugDrawers) {
     EXPECT_NE(errors.find("The option \"thickness\" of a debug drawing of 3D must be a number of points above 0."), std::string::npos);
     EXPECT_NE(errors.find("The option \"size\" of a label of a debug drawing of 3D must be a number of points above 0."), std::string::npos);
     EXPECT_NE(errors.find("A box of a debug drawing of 3D takes the option \"rotation\" or the option \"transform\", not both."), std::string::npos);
+}
+
+// The drawing that the renderer keeps takes every shape and object at any moment, and shows it in the views until its duration is over, with no debug drawing on.
+TEST_F(Renderer3DTest, DrawsTheObjectsOfADrawingThatCodeFills) {
+    // clang-format off
+    fixture.runLua(R"(
+        animation3d = require('haylen.animation3d')
+        spatial3d = require('haylen.spatial3d')
+        draw = graphics3d.debugDraw
+        white = m.color(1, 1, 1, 1)
+        origin = m.vec3(0, 0, 0)
+        up = m.vec3(0, 1, 0)
+        kept = graphics3d.newMesh({positions = {m.vec3(-1, -1, 0), m.vec3(1, -1, 0), m.vec3(0, 1, 0)}, normals = {m.vec3(0, 0, 1), m.vec3(0, 0, 1), m.vec3(0, 0, 1)}, indices = {1, 2, 3}}, {keepData = true})
+        skeleton = animation3d.newSkeleton({{name = 'root'}, {name = 'arm', parent = 1, position = m.vec3(0, 1, 0)}})
+        pose = animation3d.newPose(skeleton)
+        pose:computeModelMatrices()
+        clip = animation3d.newClip({name = 'lift', tracks = {animation3d.newTrack({target = 'crate', property = 'position', type = 'vec3', times = {0, 1}, values = {0, 0, 0, 0, 2, 0}})}})
+        tree = spatial3d.newOctree(m.box3d(m.vec3(-4, -4, -4), m.vec3(4, 4, 4)))
+        crate = require('haylen.nodes3d').tree(nodesWorld):add({position = m.vec3(0, 3, 0)})
+        empty = tostring(graphics3d.bounds(crate))
+        graphics3d.setMesh(crate:addComponent('mesh3d'), mesh, {graphics3d.newMaterial()})
+    )");
+    // clang-format on
+    const std::vector<std::string> shapes{"draw:axes(m.mat4(), 1)", "draw:grid(origin, up, 10, white, {divisions = 4})", "draw:polarGrid(origin, up, 5, white, {rings = 3, sectors = 8})", "draw:plane(origin, up, 2, white)", "draw:cone(origin, up, 0.5, 2, white)", "draw:polyline({origin, up, m.vec3(1, 1, 0)}, white, {closed = true})", "draw:light(world:addLight({type = 'point', range = 3}), white)", "draw:camera(camera, white, {aspect = 2, distance = 10})", "draw:bounds(near, white)", "draw:bounds(crate, white)", "draw:skeleton(pose, m.mat4(), white, {names = true})", "draw:path(clip, 'crate', white, {points = 8})", "draw:normals(kept, m.mat4(), 0.2, white)", "draw:tree(tree, white, {maxDepth = 2})"};
+    for (const std::string& shape : shapes) {
+        EXPECT_EQ(render("graphics3d.render(world, camera)"), "nil");
+        const std::size_t plain = getStats().drawCalls;
+        EXPECT_EQ(lua(shape + " return 'drawn'"), "drawn") << shape;
+        EXPECT_EQ(render("graphics3d.render(world, camera)"), "nil");
+        EXPECT_GT(getStats().drawCalls, plain) << shape;
+    }
+
+    EXPECT_EQ(render("graphics3d.render(world, camera)"), "nil");
+    const std::size_t plain = getStats().drawCalls;
+    fixture.runLua("draw:line(origin, up, white, {duration = 10})");
+    fixture.frames(5);
+    EXPECT_GT(getStats().drawCalls, plain);
+    EXPECT_EQ(lua("local box = graphics3d.bounds(crate) return empty .. ' ' .. box.min.y .. ' ' .. box.max.y"), "nil 2.0 4.0");
+    EXPECT_NE(lua("draw:tangents(kept, m.mat4(), 0.2, white)").find("The mesh has no tangents to draw."), std::string::npos);
+    EXPECT_NE(lua("draw:grid(origin, up, 10, white, {divisions = 0})").find("The option \"divisions\" of a debug drawing of 3D must be a whole number from 1 to 10000."), std::string::npos);
 }
 
 // A camera names its tone mapping, which a shader of the app adds under a name of its own and which leaves with its owner, reads the settings of its tone mapping and writes its colors in its output color space, and a shader that is no tone mapping or a name that one holds are refused.

@@ -90,6 +90,26 @@ class BvhNodes final {
         }
     }
 
+    // Calls `visit(box, depth)` with the box of every node and its level below the root, a node before its children, and goes below the nodes for which it returns true.
+    template <typename Visit> void forEachNode(const Visit& visit) const {
+        std::array<Level, kStackSize> stack;
+        std::size_t top = 0;
+        if (!nodes.empty()) {
+            stack[top++] = {};
+        }
+
+        while (top > 0) {
+            const Level level = stack[--top];
+            const Node& node = nodes[level.node];
+            if (!visit(node.box, level.depth) || node.isLeaf()) {
+                continue;
+            }
+
+            stack[top++] = {.node = node.second, .depth = level.depth + 1};
+            stack[top++] = {.node = level.node + 1, .depth = level.depth + 1};
+        }
+    }
+
     // Calls `inside(first, count)` for the boxes of every node that lies wholly inside the frustum and `leaf(first, count)` for every leaf that crosses it, skipping what lies outside.
     template <typename Inside, typename Leaf> void visitFrustum(const math::Frustum3D& frustum, const Inside& inside, const Leaf& leaf) const {
         Stack stack;
@@ -192,6 +212,12 @@ class BvhNodes final {
     struct Pending {
         std::uint32_t node = 0;
         float distance = 0.0F;
+    };
+
+    // A node that a walk of the whole tree still has to visit, with its level below the root.
+    struct Level {
+        std::uint32_t node = 0;
+        int depth = 0;
     };
 
     static constexpr std::size_t kBins = 12;

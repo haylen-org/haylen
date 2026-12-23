@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <limits>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -12,17 +13,24 @@
 #include "gpu/NullDevice.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/3d/graphics/DebugDraw3D.hpp"
+#include "haylen/3d/graphics/DebugShapes3D.hpp"
+#include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/Primitives3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
+#include "haylen/3d/nodes/NodeTree3D.hpp"
+#include "haylen/3d/spatial/Octree.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/debug/DebugPlugin.hpp"
+#include "haylen/math/Box3D.hpp"
+#include "haylen/math/Mat4.hpp"
 #include "haylen/math/Quat.hpp"
+#include "haylen/nodes/NodesPlugin.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/DrawingScene.hpp"
 #include "support/EngineFixture.hpp"
@@ -62,6 +70,22 @@ class DebugDraw3DTest : public ::testing::Test {
         }
 
         return instances;
+    }
+
+    // The box that holds the ends of every line of a drawing.
+    [[nodiscard]] static math::Box3D measure(const DebugDraw3D& draw) {
+        const math::Vec3 first = draw.getLines().front().from;
+        math::Box3D box{first, first};
+        for (const DebugDraw3D::Line& line : draw.getLines()) {
+            box = box.merged({line.from, line.from}).merged({line.to, line.to});
+        }
+
+        return box;
+    }
+
+    static void expectBox(const math::Box3D& box, math::Vec3 low, math::Vec3 high) {
+        EXPECT_TRUE(math::Vec3::approximately(box.min, low, 0.001F)) << box.min.x << ' ' << box.min.y << ' ' << box.min.z;
+        EXPECT_TRUE(math::Vec3::approximately(box.max, high, 0.001F)) << box.max.x << ' ' << box.max.y << ' ' << box.max.z;
     }
 
     test::EngineFixture fixture;
@@ -157,6 +181,68 @@ TEST_F(DebugDraw3DTest, DrawsTheLabelsThatTheCameraSeesOverTheScreen) {
     fixture.frames(1);
     EXPECT_EQ(countInstances(), plain);
     ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
+}
+
+// The lines that code draws between frames show with no debug drawing on, those without a duration in one frame and the others until their seconds are over.
+TEST_F(DebugDraw3DTest, KeepsTheLinesOfCodeForTheirDuration) {
+    fixture.frames(1);
+    const int plain = countInstances();
+
+    DebugDraw3D& draw = getRenderer().getDebugDraw();
+    draw.drawLine({}, {1.0F, 0.0F, 0.0F}, math::Color::white(), {});
+    draw.drawLine({}, {0.0F, 1.0F, 0.0F}, math::Color::white(), {.duration = 0.25F});
+    fixture.frames(1, 0.1);
+    EXPECT_EQ(countInstances(), plain + 2);
+
+    fixture.frames(1, 0.1);
+    EXPECT_EQ(countInstances(), plain + 1);
+
+    fixture.frames(2, 0.1);
+    EXPECT_EQ(countInstances(), plain);
+    ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
+}
+
+// The lines of an object lie where the object is: the space of a camera up to its reach, the box of an instance through its transform and the cells of a tree down to the deepest level that it asks for.
+TEST_F(DebugDraw3DTest, DrawsTheObjectsOfTheSceneWhereTheyAre) {
+    DebugDraw3D draw;
+    Camera3D viewer;
+    viewer.position = {10.0F, 0.0F, 0.0F};
+    viewer.fieldOfView = math::Math::kPi / 2.0F;
+    DebugShapes3D::drawCamera(draw, viewer, {.aspect = 2.0F, .distance = 5.0F}, math::Color::white(), {});
+    expectBox(measure(draw), {0.0F, -5.0F, -5.0F}, {20.0F, 5.0F, -viewer.nearPlane});
+
+    const MeshInstance3D crate = world->add({.mesh = Mesh3D::create(fixture.engine().getGraphics(), Primitives3D::box({})), .materials = {Material3D::create()}, .transform = math::Mat4::compose({4.0F, 0.0F, 0.0F}, math::Quat::identity(), {2.0F, 2.0F, 2.0F})});
+    draw.begin(math::Vec3::right(), math::Vec3::up());
+    DebugShapes3D::drawBounds(draw, *world, crate, math::Color::white(), {});
+    expectBox(measure(draw), {3.0F, -1.0F, -1.0F}, {5.0F, 1.0F, 1.0F});
+
+    spatial3d::Octree tree({{-8.0F, -8.0F, -8.0F}, {8.0F, 8.0F, 8.0F}}, {.maxEntries = 1});
+    tree.set(1, {{1.0F, 1.0F, 1.0F}, {2.0F, 2.0F, 2.0F}});
+    tree.set(2, {{-2.0F, -2.0F, -2.0F}, {-1.0F, -1.0F, -1.0F}});
+    draw.begin(math::Vec3::right(), math::Vec3::up());
+    DebugShapes3D::drawTree(draw, tree, {.maxDepth = 0}, math::Color::white(), {});
+    EXPECT_EQ(draw.getLines().size(), 12U);
+    DebugShapes3D::drawTree(draw, tree, {}, math::Color::white(), {});
+    EXPECT_GT(draw.getLines().size(), 24U);
+}
+
+// The bounds of a node hold the meshes at it and below it, wherever the nodes above place them, and a node without a mesh has none.
+TEST_F(DebugDraw3DTest, MeasuresTheMeshesOfANodeAndBelowIt) {
+    Graphics3DPlugin& graphics = fixture.engine().getService<Graphics3DPlugin>();
+    const std::shared_ptr<nodes::World> nodesWorld = fixture.engine().getService<nodes::NodesPlugin>().createWorld();
+    const std::shared_ptr<nodes3d::NodeTree3D> tree = nodesWorld->getTree<nodes3d::NodeTree3D>();
+    const Mesh3D box = Mesh3D::create(fixture.engine().getGraphics(), Primitives3D::box({}));
+    nodes3d::Node3D root = tree->add({.position = {0.0F, 10.0F, 0.0F}});
+    EXPECT_FALSE(graphics.getBounds(root));
+
+    for (const float side : {-3.0F, 3.0F}) {
+        nodes3d::Node3D child = root.add({.position = {side, 0.0F, 0.0F}});
+        graphics.setMesh(child.addComponent(graphics.getMeshType()), box, {Material3D::create()});
+    }
+
+    const std::optional<math::Box3D> bounds = graphics.getBounds(root);
+    ASSERT_TRUE(bounds);
+    expectBox(*bounds, {-3.5F, 9.5F, -0.5F}, {3.5F, 10.5F, 0.5F});
 }
 
 // The debug plugin knows the drawing of a drawer of 3D by its name, so its key turns it on with the drawings of 2D.

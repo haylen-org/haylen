@@ -714,7 +714,7 @@ end
 
 ## Debug drawings
 
-A debug drawing shows what a system knows over the views of 3D while it is on, such as the navigation mesh and the paths of `navigation3d`, the bodies and contacts of `physics3d`, the [lights and shadows](lighting.md#seeing-lights-and-shadows) of `lights3d` and `shadows3d` or the targets that an app tracks. Each drawing has a name and drawers, and the renderer calls every drawer of a drawing that is on once for each view of the frame with the `DebugDraw3D` of that view. A drawer draws lines, boxes, spheres, circles, capsules, cylinders and arrows in meters, and each line keeps its thickness in points of the screen at every distance, so a far box reads as clearly as a near one. It also draws labels of text at points of the world, such as the name of a unit or the state of a door. The drawings of 3D join the drawings of the debug plugin, so the key of the drawings, the console and [`debug.setDrawing`](../lua-api/debug.md#drawings) turn the drawings of 2D and 3D on together, by name. The function [`graphics3d.addDebugDrawer`](../lua-api/graphics3d.md#graphics3dadddebugdrawername-fn-options) adds a drawer in Lua, and `Renderer3D::addDebugDrawer` adds one in C++.
+A debug drawing shows what a system knows over the views of 3D while it is on, such as the navigation mesh and the paths of `navigation3d`, the bodies and contacts of `physics3d`, the [lights and shadows](lighting.md#seeing-lights-and-shadows) of `lights3d` and `shadows3d` or the targets that an app tracks. Each drawing has a name and drawers, and the renderer calls every drawer of a drawing that is on once for each view of the frame with the `DebugDraw3D` of that view. A drawer draws lines, boxes, spheres, circles, capsules, cylinders, cones, grids, axes and arrows in meters, and each line keeps its thickness in points of the screen at every distance, so a far box reads as clearly as a near one. It also draws labels of text at points of the world, such as the name of a unit or the state of a door. The drawings of 3D join the drawings of the debug plugin, so the key of the drawings, the console and [`debug.setDrawing`](../lua-api/debug.md#drawings) turn the drawings of 2D and 3D on together, by name. The function [`graphics3d.addDebugDrawer`](../lua-api/graphics3d.md#graphics3dadddebugdrawername-fn-options) adds a drawer in Lua, and `Renderer3D::addDebugDrawer` adds one in C++.
 
 ```lua
 local graphics3d = require('haylen.graphics3d')
@@ -727,6 +727,19 @@ graphics3d.addDebugDrawer('sensors', function(draw)
     end
 end, {owner = self})
 ```
+
+Code that knows what to show only at one moment, such as a ray that hit or a jump that failed, draws into [`graphics3d.debugDraw`](../lua-api/graphics3d.md#graphics3ddebugdraw), or `Renderer3D::getDebugDraw` in C++, from any update or callback and without a drawing to turn on. Its lines show in every view of the next frame, or for the seconds of the option `duration`.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+local m = require('haylen.math')
+
+local red = m.color(1, 0.3, 0.2, 1)
+graphics3d.debugDraw:line(m.vec3(0, 1, 0), m.vec3(4, 1, 0), red, {duration = 3})
+graphics3d.debugDraw:axes(m.compose({4, 1, 0}), 0.5, {duration = 3})
+```
+
+Besides lines and shapes, a debug drawing draws the objects of 3D: the reach of a light, what a camera sees, the bounds of an instance or of a node with everything below it, the bones of a pose with their names, the path of an animation, the normals and tangents of a mesh, and the boxes of an octree, a BVH or an AABB tree. In C++ the class `DebugShapes3D` draws them into any `DebugDraw3D`. The renderer brings the drawings `bounds3d`, `skeletons3d` and `cameras3d`, which draw the bounds of every mesh, the bones of every skinned mesh and the space of every camera component of the world of each view, besides those of the lights and shadows.
 
 The lines draw unlit in one draw for each view, after the outlines and over the image of the view, through the camera without the jitter of its antialiasing, so they hold still. A line that tests its depth hides behind the surfaces in front of it, which needs the depth of the surfaces, so a line tests its depth only where the app keeps `screenEffects` or `transmission` in `graphics3d.features` and the device samples depth images, and otherwise draws over every surface, which the log says once. A line with `depthTest = false` always draws over every surface, as a marker that must stay in sight does. The renderer projects the point of each label of a view on the screen through its camera and hands the label to the debug plugin, which draws it centered above that point in the dark panel and the font of its windows, over every canvas and every surface. A label behind the camera or outside its view shows nothing, and a view into a render target shows no labels. Captures draw no debug drawing. A frame that draws as many lines as the frame before it allocates nothing.
 

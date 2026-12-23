@@ -83,6 +83,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics3d.selectNode(world, ray, options)`](#graphics3dselectnodeworld-ray-options) | A table or `nil` | [Behavior3D](#behavior3d) |
 | [`graphics3d.hoverNode(world, ray, options)`](#graphics3dhovernodeworld-ray-options) | A table or `nil` | [Behavior3D](#behavior3d) |
 | [`graphics3d.addBehaviorOperation(extension, name, definition, options)`](#graphics3daddbehavioroperationextension-name-definition-options) | A `Connection` | [BehaviorCall3D](#behaviorcall3d) |
+| [`graphics3d.bounds(node)`](#graphics3dboundsnode) | A `Box3D` or `nil` | [The mesh component](#the-mesh-component) |
 | [`graphics3d.camera(component, into)`](#graphics3dcameracomponent-into) | A [`Camera3D`](#camera3d) | [The camera component](#the-camera-component) |
 | [`graphics3d.setCamera(component, camera)`](#graphics3dsetcameracomponent-camera) | Nothing | [The camera component](#the-camera-component) |
 | [`graphics3d.render(world, camera, options)`](#graphics3drenderworld-camera-options) | Nothing | [Views](#views) |
@@ -117,6 +118,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics3d.newEffectMaterial(shader, options)`](#graphics3dneweffectmaterialshader-options) | A new effect material | [EffectMaterial3D](#effectmaterial3d) |
 | [`graphics3d.addPass(name, pass, options)`](#graphics3daddpassname-pass-options) | A `Connection` | [Passes](#passes) |
 | [`graphics3d.addDebugDrawer(name, fn, options)`](#graphics3dadddebugdrawername-fn-options) | A `Connection` | [Debug drawings](#debug-drawings) |
+| [`graphics3d.debugDraw`](#graphics3ddebugdraw) | A [`DebugDraw3D`](#debugdraw3d) | [Debug drawings](#debug-drawings) |
 | [`graphics3d.addToneMapping(name, shader, options)`](#graphics3daddtonemappingname-shader-options) | A `Connection` | [Tone mappings](#tone-mappings) |
 | [`graphics3d.addAntialiasing(name, antialiasing, options)`](#graphics3daddantialiasingname-antialiasing-options) | A `Connection` | [Antialiasing](#antialiasing) |
 | [`graphics3d.newAntialiasingMaterial(shader, options)`](#graphics3dnewantialiasingmaterialshader-options) | A new antialiasing material | [AntialiasingMaterial3D](#antialiasingmaterial3d) |
@@ -606,6 +608,15 @@ graphics3d.setSplats(wall:addComponent('mesh3d'), room.splats[1])
 #### graphics3d.splats(component)
 
 Returns the [`Splats3D`](#splats3d) that a [`Component`](nodes.md#component) of the type `mesh3d` draws, or `nil` for a component that draws a mesh. A component of another type raises `A mesh of a node needs a component of the type "mesh3d".`.
+
+#### graphics3d.bounds(node)
+
+Returns the box in the world, a [`Box3D`](math.md), that holds the meshes and the clouds of splats at a node and below it, such as a model that a camera frames, or `nil` for a node without one. A skinned or morphed mesh, a cloud and a batch of copies count with the sphere that holds them as of the last frame.
+
+```lua
+local box = graphics3d.bounds(ship)
+print(box.min, box.max)
+```
 
 #### Mesh component properties
 
@@ -1561,6 +1572,18 @@ graphics3d.addDebugDrawer('targets', function(draw)
     end
 end, {owner = self})
 debugging.setDrawing('targets', true)
+```
+
+#### graphics3d.debugDraw
+
+The [`DebugDraw3D`](#debugdraw3d) that code fills at any moment, in an update, a callback or the drawing of a scene, instead of in a drawer. Its lines and labels show in every 3D view of the next frame that ends, whichever drawings are on, and leave after that frame or once the seconds of their option `duration` are over, which count real time and also run while the app is paused.
+
+```lua
+local hit = world:raycast(m.ray3d(muzzle, aim))
+if hit then
+    graphics3d.debugDraw:arrow(muzzle, hit.point, m.color(1, 0.3, 0.2, 1), {duration = 2})
+    graphics3d.debugDraw:text(hit.point, string.format('%.1f m', hit.distance), m.color(1, 1, 1, 1), {duration = 2})
+end
 ```
 
 ### Tone mappings
@@ -4857,7 +4880,7 @@ end
 
 ## DebugDraw3D
 
-The drawing of one 3D view, which a drawer receives and which draws only during the call of its drawer. Every position is in meters in the world, and every shape draws as lines that keep their thickness in points of the screen at every distance. A drawing outside the call of its drawer raises `A debug drawing of 3D draws only during the call of its drawer. Draw in the function that "graphics3d.addDebugDrawer" calls.`
+A debug drawing of 3D: the drawing of one view, which a drawer receives and which draws only during the call of its drawer, or [`graphics3d.debugDraw`](#graphics3ddebugdraw), which draws at any moment into every view. Every position is in meters in the world, and every shape draws as lines that keep their thickness in points of the screen at every distance. The drawing of a view outside the call of its drawer raises `The debug drawing of a view draws only during the call of its drawer. Draw in the function that "graphics3d.addDebugDrawer" calls, or into "graphics3d.debugDraw" anywhere else.`
 
 Every method takes a last table of options, which every shape reads:
 
@@ -4865,8 +4888,9 @@ Every method takes a last table of options, which every shape reads:
 | --- | --- | --- | --- |
 | `thickness` | number | `2` | The thickness of the lines in points of the screen, above 0. |
 | `depthTest` | boolean | `true` | Whether the surfaces in front of a line hide it. A line that tests its depth needs the depth of the surfaces, which the features `screenEffects` or `transmission` of `graphics3d.features` keep, and without them the lines draw over every surface, which the log says once. |
+| `duration` | number | `0` | The seconds that the lines stay in `graphics3d.debugDraw`, where `0` shows them in one frame. The drawing of a view fills again in every frame and takes none. |
 
-A thickness that is not above 0 raises `The option "thickness" of a debug drawing of 3D must be a number of points above 0.`, and an unknown option raises `Unknown option "<key>".`
+A duration in the drawing of a view raises `The option "duration" belongs to "graphics3d.debugDraw". A drawer draws its view again in every frame.`, and one below 0 raises `The option "duration" of a debug drawing of 3D must be a number of seconds from 0.` A thickness that is not above 0 raises `The option "thickness" of a debug drawing of 3D must be a number of points above 0.`, and an unknown option raises `Unknown option "<key>".`
 
 | Method | Draws |
 | --- | --- |
@@ -4877,9 +4901,30 @@ A thickness that is not above 0 raises `The option "thickness" of a debug drawin
 | `draw:capsule(from, to, radius, color, options)` | A capsule between the centers of its caps, with a circle at each cap, four sides and the half circles of the caps. |
 | `draw:cylinder(from, to, radius, color, options)` | A cylinder between the centers of its ends, with a circle at each end and four sides. |
 | `draw:arrow(from, to, color, options)` | A line with a head at its end. |
-| `draw:text(position, text, color, options)` | A label of the text centered above the point, in a dark panel over every surface, which takes the option `size`, the size of the text in points of the screen, `14` by default and above 0, in place of `thickness` and `depthTest`. |
+| `draw:cone(tip, direction, halfAngle, length, color, options)` | The cone of the directions within the half angle in radians around the direction, which the sphere of the length around the tip ends. |
+| `draw:polyline(points, color, options)` | The lines from each point of a list to the next, and from the last to the first with the option `closed`. |
+| `draw:axes(transform, length, options)` | The axes of a placement as three arrows of the length in meters: `x` red, `y` green and `z` blue. |
+| `draw:grid(center, normal, size, color, options)` | A square grid of `size` meters on each side in the plane that the normal faces, whose option `divisions` counts the cells along each side, `10` by default. |
+| `draw:polarGrid(center, normal, radius, color, options)` | Rings around the center split into sectors, whose options `rings` and `sectors` count them, `5` and `12` by default. |
+| `draw:plane(center, normal, size, color, options)` | A part of a plane around a point of it: a square with its diagonals and an arrow along the normal. |
+| `draw:text(position, text, color, options)` | A label of the text centered above the point, in a dark panel over every surface, which takes the option `size`, the size of the text in points of the screen, `14` by default and above 0, and `duration`, in place of `thickness` and `depthTest`. |
 
-The read-only property `draw.world` is the `RenderWorld3D` that the view shows, so a drawer draws only what belongs to it when an app shows several worlds, or `nil` once the world is gone.
+These methods draw the objects of 3D:
+
+| Method | Draws |
+| --- | --- |
+| `draw:light(light, color, options)` | The reach of a [`LightInstance3D`](#lightinstance3d), as the drawing `lights3d` shows it. |
+| `draw:camera(camera, color, options)` | The space that a [`Camera3D`](#camera3d) sees from its near plane to its far plane, or to the meters of the option `distance`, `100` by default, when that is nearer. The option `aspect` is the width of its view divided by its height, `16 / 9` by default. |
+| `draw:bounds(target, color, options)` | The box of the mesh of a [`MeshInstance3D`](#meshinstance3d), or the sphere that holds a skinned or morphed mesh, a cloud of splats or a batch of copies, and for a [node](nodes.md) the box of [`graphics3d.bounds`](#graphics3dboundsnode). |
+| `draw:skeleton(pose, transform, color, options)` | A line from each bone of a [`Pose3D`](animation3d.md#pose3d) to its parent with the axes of each bone, where the `Mat4` takes the skeleton into the world. The pose shows as of its last `computeModelMatrices`. The option `names` labels each bone. |
+| `draw:path(clip, name, color, options)` | The way that a target of a [`Clip3D`](animation3d.md#clip3d) travels from its start to its end: the node of a track of the property `position`, or the bone of the skeleton in the option `skeleton`. The option `transform` takes the path into the world, and `points` counts its points, `64` by default. |
+| `draw:normals(mesh, transform, length, color, options)` | A line along the normal of each vertex of a [`Mesh3D`](#mesh3d) made with `keepData`, of the length in meters. |
+| `draw:tangents(mesh, transform, length, color, options)` | The same lines along the tangents of the mesh. |
+| `draw:tree(structure, color, options)` | The boxes of the nodes of an octree, a BVH, an AABB tree or the BVH of a mesh of [`haylen.spatial3d`](spatial3d.md), fainter with each level. The option `maxDepth` ends it at a level below the root, which is `0`, and `transform` takes the boxes into the world, such as those of the BVH of a mesh. |
+
+The counts of a grid, a polar grid and a path are whole numbers from 1, or from 2 for a path, to 10000, and another count raises `The option "<name>" of a debug drawing of 3D must be a whole number from <least> to 10000.` A mesh without the lines raises `The normals of a mesh draw from the data that it was made with. Make the mesh with the option "keepData".`, or `The mesh has no normals to draw. Give its data normals, such as with "generateNormals".`, and the tangents raise the same with their name.
+
+The read-only property `draw.world` is the `RenderWorld3D` that the view shows, so a drawer draws only what belongs to it when an app shows several worlds, or `nil` once the world is gone and for `graphics3d.debugDraw`.
 
 A label shows only in a view on the screen, where the renderer projects its point through the camera of the view, and a label behind the camera or outside the view shows nothing. Labels always draw over every surface, so a drawer that labels only what the camera sees tests it itself, such as with `world:raycast`. A size that is not above 0 raises `The option "size" of a label of a debug drawing of 3D must be a number of points above 0.`
 
@@ -6384,7 +6429,8 @@ Returns the value of a uniform of the shader, zero until it is set, or the textu
 | `The pass of 3D views "<name>" needs at least one layer of the mesh instances it draws.` | Raised by `graphics3d.addPass`, as its section explains. |
 | `Another pass of 3D views already has the name "<name>". Give the pass another name.` | Raised by `graphics3d.addPass`, as its section explains. |
 | `A debug drawing of 3D views needs a name, such as "navigation3d".` | Raised by `graphics3d.addDebugDrawer`, as its section explains. |
-| `A debug drawing of 3D draws only during the call of its drawer. Draw in the function that "graphics3d.addDebugDrawer" calls.` | Raised by [DebugDraw3D](#debugdraw3d), as its section explains. |
+| `The debug drawing of a view draws only during the call of its drawer. Draw in the function that "graphics3d.addDebugDrawer" calls, or into "graphics3d.debugDraw" anywhere else.` | Raised by [DebugDraw3D](#debugdraw3d), as its section explains. |
+| `The option "duration" belongs to "graphics3d.debugDraw". A drawer draws its view again in every frame.` | Raised by [DebugDraw3D](#debugdraw3d), as its section explains. |
 | `The option "thickness" of a debug drawing of 3D must be a number of points above 0.` | Raised by [DebugDraw3D](#debugdraw3d), as its section explains. |
 | `The option "size" of a label of a debug drawing of 3D must be a number of points above 0.` | Raised by [DebugDraw3D](#debugdraw3d), as its section explains. |
 | `A tone mapping of 3D views needs a name.` | Raised by `graphics3d.addToneMapping`, as its section explains. |

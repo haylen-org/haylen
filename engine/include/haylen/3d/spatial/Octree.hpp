@@ -57,6 +57,11 @@ class Octree final {
     // Returns the number of nodes in use, including the root.
     [[nodiscard]] std::size_t getNodeCount() const noexcept;
 
+    // Calls `visit(cell, depth)` with the cell of every node of the tree and its level below the root, a node before its children, and goes below the nodes for which it returns true, such as to draw the tree.
+    template <typename Visit> void forEachNode(const Visit& visit) const {
+        visitNode(0, visit);
+    }
+
     void query(const math::Box3D& area, std::vector<std::uint64_t>& ids) const;
     void querySphere(const math::Sphere3D& sphere, std::vector<std::uint64_t>& ids) const;
     void queryPoint(math::Vec3 point, std::vector<std::uint64_t>& ids) const;
@@ -127,6 +132,17 @@ class Octree final {
 
     // Frees the blocks of children below a node, which becomes a leaf.
     void release(std::int32_t node);
+
+    template <typename Visit> void visitNode(std::int32_t index, const Visit& visit) const {
+        const Node& node = at(index);
+        if (!visit(node.cell, node.depth) || node.firstChild < 0) {
+            return;
+        }
+
+        for (std::int32_t child = 0; child < kChildren; ++child) {
+            visitNode(node.firstChild + child, visit);
+        }
+    }
 
     // Visits the nodes whose content `reaches(box)` accepts and keeps the ids whose bounds `accepts(bounds)` takes.
     template <typename Reaches, typename Accepts> void collect(std::int32_t node, const Reaches& reaches, const Accepts& accepts, std::vector<std::uint64_t>& ids) const;

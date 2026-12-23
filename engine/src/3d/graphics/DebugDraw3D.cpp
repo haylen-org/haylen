@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <utility>
 
 #include "haylen/core/ContractValues.hpp"
@@ -21,6 +22,41 @@ void DebugDraw3D::begin(math::Vec3 cameraRight, math::Vec3 cameraUp, std::weak_p
     full = false;
 }
 
+void DebugDraw3D::append(const DebugDraw3D& other) {
+    const std::size_t taken = std::min(other.lines.size(), kMaxLines - lines.size());
+    lines.insert(lines.end(), other.lines.begin(), other.lines.begin() + static_cast<std::ptrdiff_t>(taken));
+    full = full || other.full || taken < other.lines.size();
+    for (const Label& label : other.labels) {
+        drawText(label.position, other.getText(label), label.color, label.style);
+    }
+}
+
+// The labels lie in the order of their texts, so the texts that stay move to the front in place.
+void DebugDraw3D::advance(float seconds) noexcept {
+    for (Line& line : lines) {
+        line.style.duration -= seconds;
+    }
+
+    std::erase_if(lines, [](const Line& line) { return !(line.style.duration > 0.0F); });
+    for (Label& label : labels) {
+        label.style.duration -= seconds;
+    }
+
+    std::erase_if(labels, [](const Label& label) { return !(label.style.duration > 0.0F); });
+    std::size_t end = 0;
+    for (Label& label : labels) {
+        if (label.first != end) {
+            std::copy_n(text.begin() + static_cast<std::ptrdiff_t>(label.first), label.length, text.begin() + static_cast<std::ptrdiff_t>(end));
+            label.first = end;
+        }
+
+        end += label.length;
+    }
+
+    text.resize(end);
+    full = false;
+}
+
 // A line with an end that is not a finite number has no place in the view, so it draws nothing.
 void DebugDraw3D::drawLine(math::Vec3 from, math::Vec3 to, math::Color color, const Style& style) noexcept {
     if (!from.isFinite() || !to.isFinite() || !std::isfinite(style.thickness) || style.thickness <= 0.0F) {
@@ -36,8 +72,8 @@ void DebugDraw3D::drawLine(math::Vec3 from, math::Vec3 to, math::Color color, co
 }
 
 // A label at a point that is not a finite number, of a size that is not above 0 or without text draws nothing.
-void DebugDraw3D::drawText(math::Vec3 position, std::string_view content, float size, math::Color color) noexcept {
-    if (!position.isFinite() || !std::isfinite(size) || size <= 0.0F || content.empty()) {
+void DebugDraw3D::drawText(math::Vec3 position, std::string_view content, math::Color color, const LabelStyle& style) noexcept {
+    if (!position.isFinite() || !std::isfinite(style.size) || style.size <= 0.0F || content.empty()) {
         return;
     }
 
@@ -46,7 +82,7 @@ void DebugDraw3D::drawText(math::Vec3 position, std::string_view content, float 
         return;
     }
 
-    labels.push_back({.position = position, .color = color, .size = size, .first = text.size(), .length = content.size()});
+    labels.push_back({.position = position, .color = color, .style = style, .first = text.size(), .length = content.size()});
     text.append(content);
 }
 
@@ -126,6 +162,21 @@ void DebugDraw3D::drawRound(math::Vec3 from, math::Vec3 to, float radius, bool c
     drawArcLines(from, second, along * -1.0F, radius, 0.0F, math::Math::kPi, color, style);
 }
 
+void DebugDraw3D::drawCone(math::Vec3 tip, math::Vec3 direction, float halfAngle, float length, math::Color color, const Style& style) noexcept {
+    const float size = direction.getLength();
+    if (!(size > 0.0F) || !(length > 0.0F)) {
+        return;
+    }
+
+    const math::Vec3 middle = tip + direction * (length * math::Math::cos(halfAngle) / size);
+    const float radius = length * math::Math::sin(halfAngle);
+    const auto [first, second] = getAcross(direction);
+    drawArcLines(middle, first, second, radius, 0.0F, math::Math::kTau, color, style);
+    for (const math::Vec3 side : {first, second, first * -1.0F, second * -1.0F}) {
+        drawLine(tip, middle + side * radius, color, style);
+    }
+}
+
 void DebugDraw3D::drawArrow(math::Vec3 from, math::Vec3 to, math::Color color, const Style& style) noexcept {
     drawLine(from, to, color, style);
     const math::Vec3 axis = to - from;
@@ -140,6 +191,74 @@ void DebugDraw3D::drawArrow(math::Vec3 from, math::Vec3 to, math::Color color, c
     for (const math::Vec3 side : {first, second, first * -1.0F, second * -1.0F}) {
         drawLine(to, back + side * (head * 0.5F), color, style);
     }
+}
+
+void DebugDraw3D::drawPolyline(std::span<const math::Vec3> points, bool closed, math::Color color, const Style& style) noexcept {
+    for (std::size_t index = 1; index < points.size(); ++index) {
+        drawLine(points[index - 1], points[index], color, style);
+    }
+
+    if (closed && points.size() > 2) {
+        drawLine(points.back(), points.front(), color, style);
+    }
+}
+
+void DebugDraw3D::drawAxes(const math::Mat4& transform, float length, const Style& style) noexcept {
+    const math::Vec3 origin = transform.getTranslation();
+    const std::array<math::Color, 3> colors{kAxisX, kAxisY, kAxisZ};
+    for (std::size_t axis = 0; axis < colors.size(); ++axis) {
+        const math::Vec3 direction = transform.getColumn(axis).getXyz();
+        const float scale = direction.getLength();
+        if (scale > 0.0F) {
+            drawArrow(origin, origin + direction * (length / scale), colors[axis], style);
+        }
+    }
+}
+
+// A grid whose lines the drawing has no room for stops there, whatever its count of cells.
+void DebugDraw3D::drawGrid(math::Vec3 center, math::Vec3 normal, float size, int divisions, math::Color color, const Style& style) noexcept {
+    if (!(size > 0.0F) || divisions < 1) {
+        return;
+    }
+
+    const auto [first, second] = getAcross(normal);
+    const float half = size * 0.5F;
+    for (int step = 0; step <= divisions && !full; ++step) {
+        const float offset = size * (static_cast<float>(step) / static_cast<float>(divisions)) - half;
+        drawLine(center + first * offset - second * half, center + first * offset + second * half, color, style);
+        drawLine(center + second * offset - first * half, center + second * offset + first * half, color, style);
+    }
+}
+
+void DebugDraw3D::drawPolarGrid(math::Vec3 center, math::Vec3 normal, float radius, int rings, int sectors, math::Color color, const Style& style) noexcept {
+    if (!(radius > 0.0F)) {
+        return;
+    }
+
+    const auto [first, second] = getAcross(normal);
+    for (int ring = 1; ring <= rings && !full; ++ring) {
+        drawArcLines(center, first, second, radius * (static_cast<float>(ring) / static_cast<float>(rings)), 0.0F, math::Math::kTau, color, style);
+    }
+
+    for (int sector = 0; sector < sectors && !full; ++sector) {
+        const float angle = math::Math::kTau * (static_cast<float>(sector) / static_cast<float>(sectors));
+        drawLine(center, center + (first * math::Math::cos(angle) + second * math::Math::sin(angle)) * radius, color, style);
+    }
+}
+
+void DebugDraw3D::drawPlane(math::Vec3 center, math::Vec3 normal, float size, math::Color color, const Style& style) noexcept {
+    if (!(size > 0.0F)) {
+        return;
+    }
+
+    const auto [first, second] = getAcross(normal);
+    const math::Vec3 wide = first * (size * 0.5F);
+    const math::Vec3 tall = second * (size * 0.5F);
+    const std::array<math::Vec3, 4> corners{center - wide - tall, center + wide - tall, center + wide + tall, center - wide + tall};
+    drawPolyline(corners, true, color, style);
+    drawLine(corners[0], corners[2], color, style);
+    drawLine(corners[1], corners[3], color, style);
+    drawArrow(center, center + math::Vec3::cross(first, second) * (size * 0.25F), color, style);
 }
 
 void DebugDraw3D::drawArcLines(math::Vec3 center, math::Vec3 first, math::Vec3 second, float radius, float startAngle, float endAngle, math::Color color, const Style& style) noexcept {
@@ -210,6 +329,10 @@ void DebugDraw3D::drawRing(math::Vec3 center, float radius, float thickness, mat
 
 void DebugDraw3D::drawArc(math::Vec3 center, float radius, float thickness, float startAngle, float endAngle, math::Color color) noexcept {
     drawArcLines(center, right, up, radius, startAngle, endAngle, color, {.thickness = thickness, .depthTest = depthTest});
+}
+
+void DebugDraw3D::drawText(math::Vec3 position, std::string_view content, float size, math::Color color) noexcept {
+    drawText(position, content, color, {.size = size});
 }
 
 void DebugDraw3D::setDepthTest(bool enabled) noexcept {

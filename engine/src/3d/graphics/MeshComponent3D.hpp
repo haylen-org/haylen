@@ -12,7 +12,9 @@
 
 #include "3d/graphics/LodGroupComponent3D.hpp"
 #include "haylen/3d/animation/Animator3D.hpp"
+#include "haylen/3d/animation/Pose3D.hpp"
 #include "haylen/3d/animation/Skin3D.hpp"
+#include "haylen/3d/graphics/DebugDraw3D.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/MeshInstance3D.hpp"
@@ -23,6 +25,7 @@
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/core/TypeRegistry.hpp"
+#include "haylen/math/Box3D.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Vec4.hpp"
@@ -133,6 +136,12 @@ class MeshComponent3D final : public nodes::ComponentType, public Renderer3D::Pi
         // The node whose mesh shows as the instance of the world, or nothing when no node of the tree holds it.
         [[nodiscard]] std::optional<nodes3d::Node3D> findNode(const RenderWorld3D& world, MeshInstance3D instance) const;
 
+        // The box in the world of the mesh of an entry, or nothing for an entry that shows none yet.
+        [[nodiscard]] std::optional<math::Box3D> measure(const Entry& entry) const;
+
+        // Draws the skeletons that bend the meshes of the pool, each pose once, while the pool shows in the world.
+        void drawSkeletons(DebugDraw3D& draw, const RenderWorld3D& world, math::Color color) const;
+
         [[nodiscard]] const Entry& at(std::size_t index) const noexcept {
             return entries[index];
         }
@@ -162,6 +171,9 @@ class MeshComponent3D final : public nodes::ComponentType, public Renderer3D::Pi
         std::vector<Entry> entries;
         std::shared_ptr<RenderWorld3D> attached;
         std::unordered_map<std::uint32_t, std::size_t> bySlot;
+
+        // The pose of the animator that bends an entry, or null while none holds a pose of its skeleton.
+        [[nodiscard]] const animation3d::Pose3D* findPose(const Entry& entry) const;
 
         // The index of the node of each instance in the world by the slot of the instance.
         std::unordered_map<std::uint32_t, std::uint32_t> nodeOfInstance;
@@ -193,6 +205,12 @@ class MeshComponent3D final : public nodes::ComponentType, public Renderer3D::Pi
 
     // What a component of this type holds, until a component of its pool goes. Throws as `nodes::ComponentStore::locate` does.
     [[nodiscard]] static const Entry& getEntry(const nodes::Component& component);
+
+    // The box in the world that holds the meshes and the clouds of splats at a node and below it, or nothing without one. A skinned or morphed mesh, a cloud and a batch of copies count with the sphere of their instance as of the last `sync`.
+    [[nodiscard]] std::optional<math::Box3D> measure(const nodes3d::Node3D& root) const;
+
+    // Draws the skeleton of each animator whose pose bends a mesh of the world that the view shows, where that mesh stands.
+    void drawSkeletons(DebugDraw3D& draw, math::Color color) const;
 
     // Gives a component of this type its mesh and materials, as `Pool::setMesh` does. Throws as `nodes::ComponentStore::locate` does.
     static void setMesh(const nodes::Component& component, Mesh3D mesh, std::vector<Material3D> materials);

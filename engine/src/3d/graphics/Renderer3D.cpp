@@ -36,7 +36,6 @@
 #include "3d/graphics/InstanceRecord3D.hpp"
 #include "3d/graphics/LightClusters3D.hpp"
 #include "3d/graphics/LightCulling3D.hpp"
-#include "3d/graphics/LightDrawing3D.hpp"
 #include "3d/graphics/LinearTints3D.hpp"
 #include "3d/graphics/LodLevels3D.hpp"
 #include "3d/graphics/LodPrograms3D.hpp"
@@ -63,6 +62,7 @@
 #include "haylen/3d/graphics/ColorVision3D.hpp"
 #include "haylen/3d/graphics/ContactShadows3D.hpp"
 #include "haylen/3d/graphics/Crt3D.hpp"
+#include "haylen/3d/graphics/DebugShapes3D.hpp"
 #include "haylen/3d/graphics/DepthOfField3D.hpp"
 #include "haylen/3d/graphics/EdgeLines3D.hpp"
 #include "haylen/3d/graphics/FlashReduction3D.hpp"
@@ -1980,8 +1980,9 @@ struct Renderer3D::State {
     [[nodiscard]] float getViewPixelsPerPoint(const View& view) const noexcept;
     void prepareDebug(View& view);
 
-    // The drawers of the drawings `lights3d` and `shadows3d`. The shadows of a view are planned after its drawing filled, so the drawer only marks the view, and `gatherDebugLines` shows the volumes of its tiles of spot and point lights and tints its surfaces by the cascade of the sun that shades them.
+    // The drawers of the drawings `lights3d`, `bounds3d` and `shadows3d`. The shadows of a view are planned after its drawing filled, so the drawer only marks the view, and `gatherDebugLines` shows the volumes of its tiles of spot and point lights and tints its surfaces by the cascade of the sun that shades them.
     static void drawLights(DebugDraw3D& draw);
+    static void drawBounds(DebugDraw3D& draw);
     void markShadows(const DebugDraw3D& draw);
     void gatherDebugLines(View& view);
     void drawOutlineEdge(const View& view, const graphics::FramePass& pass, const math::Rect2D& clip);
@@ -2222,6 +2223,9 @@ struct Renderer3D::State {
     debug::DrawingsClient drawings;
     DebugDraw3D* filling = nullptr;
     DebugLines3D debugLines;
+
+    // The color of the drawing `bounds3d`.
+    static constexpr math::Color kBoundsColor{0.48F, 0.74F, 1.0F, 1.0F};
 
     // The colors of the drawing of the shadows: the volume of a tile of a spot or point light, and the tint of each cascade of the sun from the nearest one.
     static constexpr math::Color kShadowVolumeColor{0.98F, 0.75F, 0.18F, 1.0F};
@@ -10672,6 +10676,7 @@ void Renderer3D::start(graphics::Device& device, core::JobSystem& jobs, graphics
     static_cast<void>(addPostEffect("flashReduction", std::make_shared<FlashReduction3D>(device)));
     static_cast<void>(addPostEffect("colorVision", std::make_shared<ColorVision3D>(device)));
     static_cast<void>(addDebugDrawer("lights3d", [](DebugDraw3D& draw) { State::drawLights(draw); }));
+    static_cast<void>(addDebugDrawer("bounds3d", [](DebugDraw3D& draw) { State::drawBounds(draw); }));
     static_cast<void>(addDebugDrawer("shadows3d", [this](DebugDraw3D& draw) { state->markShadows(draw); }));
     for (const std::string_view name : State::kBuiltInToneMappings) {
         static_cast<void>(State::connect<graphics::Shader>(state->toneMappings, std::string(name), graphics::Shader(), {}, "tone mapping"));
@@ -12465,7 +12470,21 @@ void Renderer3D::State::drawLights(DebugDraw3D& draw) {
 
     for (const RenderWorld3D::LightOptions& light : world->getLights()) {
         if (light.visible) {
-            LightDrawing3D::draw(draw, light, {light.color.r, light.color.g, light.color.b, 1.0F}, {});
+            DebugShapes3D::drawLight(draw, light, {light.color.r, light.color.g, light.color.b, 1.0F}, {});
+        }
+    }
+}
+
+void Renderer3D::State::drawBounds(DebugDraw3D& draw) {
+    const std::shared_ptr<const RenderWorld3D> world = draw.getWorld();
+    if (!world) {
+        return;
+    }
+
+    const RenderWorld3D::Instances instances = world->getInstances();
+    for (std::size_t place = 0; place < instances.meshes.size(); ++place) {
+        if (instances.visible[place] != 0) {
+            DebugShapes3D::drawBounds(draw, *world, {.slot = instances.slots[place], .generation = instances.generations[instances.slots[place]]}, kBoundsColor, {});
         }
     }
 }
@@ -12648,13 +12667,14 @@ void Renderer3D::drawDebug(const DebugDrawer& mark) {
     });
     // clang-format on
 
-    if (!current.drawings.isPresent()) {
-        return;
-    }
-
     for (std::size_t index = 0; index < current.viewCount; ++index) {
         State::View& view = current.views[index];
         if (view.capture != 0) {
+            continue;
+        }
+
+        view.debug->append(debugDraw);
+        if (!current.drawings.isPresent()) {
             continue;
         }
 
@@ -12696,7 +12716,7 @@ void Renderer3D::State::postDebugLabels(const View& view) {
         }
 
         const math::Vec2 pixel{view.area.x + (x * 0.5F + 0.5F) * view.area.width, view.area.y + (0.5F - y * 0.5F) * view.area.height};
-        drawings.drawLabel(viewport.toDesign(pixel), view.debug->getText(label), label.size, label.color);
+        drawings.drawLabel(viewport.toDesign(pixel), view.debug->getText(label), label.style.size, label.color);
     }
 }
 
@@ -12738,6 +12758,8 @@ void Renderer3D::endFrame() noexcept {
         view.depthTarget = {};
     }
 
+    debugDraw.advance(current.frameSeconds);
+    current.settling = current.settling || !debugDraw.isEmpty();
     current.viewCount = 0;
     current.eyePairs.clear();
     current.depthTargets.clear();
