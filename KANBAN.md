@@ -3058,7 +3058,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** medium
 - **Complexity:** 7
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** A forma está aprovada, com as regras escritas abaixo. Falta escrever as linhas do benchmark e medir no M4 e no notebook. A linha das consultas de raio espera a árvore do KB-086.
+- **Progress:** As linhas do benchmark dos triângulos pequenos e dos meshlets estão na `main` e foram lidas. Falta rodá-las no M4 e no notebook. Uma contagem feita fora do benchmark, em uma cena só, diz que os meshlets pulariam 84% dos triângulos que sobram, ou 59% sem contar os que olham para trás, o que passa da regra de 40%. A linha das consultas de raio espera a árvore do KB-086.
 
 #### Description
 
@@ -3271,7 +3271,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** medium
 - **Complexity:** 5
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** Na `main` e lidas por inteiro: os filtros de ampliação com a altura de pixel art, a ampliação temporal, a resolução dinâmica pelo tempo de GPU e a taxa de sombreamento variável no Direct3D 12 e no Vulkan, que nas outras APIs responde `unsupported` com o motivo. Falta colocar o shader da taxa na lista de pacotes de 3D, sem a qual a opção dá erro nos aparelhos que a suportam, e a página `G3D-065`. A taxa variável ainda não rodou em nenhuma placa. O MetalFX fica para um plugin do repositório `haylen-plugins`, porque o motor não liga um framework que só alguns apps usam.
+- **Progress:** Na `main` e lidas por inteiro: os filtros de ampliação com a altura de pixel art, a ampliação temporal, a resolução dinâmica pelo tempo de GPU e a taxa de sombreamento variável no Direct3D 12 e no Vulkan, que nas outras APIs responde `unsupported` com o motivo. A página `G3D-065` está escrita e espera as capturas para entrar. A taxa variável ainda não rodou em nenhuma placa. O MetalFX fica para um plugin do repositório `haylen-plugins`, porque o motor não liga um framework que só alguns apps usam.
 
 #### Description
 
