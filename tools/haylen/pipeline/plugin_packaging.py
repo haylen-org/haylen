@@ -21,7 +21,7 @@ from haylen.sdk.release_sdks import ReleaseSdks
 
 @dataclass(frozen=True)
 class PluginPackaging:
-    """Writes the distributable copy of a plugin whose engine part ships as prebuilt binaries instead of its source: the files of the plugin without the folder of the CMake project of its engine part, whose place the binaries take with `haylen-engine-part.json`, and a `plugin.json` whose engine part names them. The backend of each target builds the binaries with the SDK of the current engine sources in its Release configuration, which `ReleaseSdks` builds first where no installed SDK holds it, and a later run for another target into the same folder adds its slices to the ones of the same plugin version and contract version."""
+    """Writes the distributable copy of a plugin whose engine part ships as prebuilt binaries instead of its source: the files of the plugin without the folder of the CMake project of its engine part, whose place the binaries take with `haylen-engine-part.json`, and a `plugin.json` whose engine part names them. The backend of each target builds the binaries with the SDK of the current engine sources in its Release configuration, which `ReleaseSdks` builds first where no installed SDK holds it, and a later run for another target into the same folder adds its slices to the ones of the same plugin version, contract version and entries."""
 
     context: ToolingContext
     registry: BackendRegistry
@@ -72,11 +72,11 @@ class PluginPackaging:
         return binaries
 
     def binaries(self, manifest: PluginManifest, folder: Path) -> PrebuiltEnginePart:
-        """The binaries already in the output that this run adds to, or a new empty set when the folder holds none or the binaries of another plugin version or contract version, whose files it removes."""
+        """The binaries already in the output that this run adds to, or a new empty set when the folder holds none or the binaries of another plugin version, contract version or set of entries, whose files it removes."""
         contract = ContractDescription.recorded_version(Repository.ENGINE / "contract")
         if (folder / PrebuiltEnginePart.FILE).is_file():
             known = PrebuiltEnginePart.load(folder)
-            if (known.id, known.version, known.contract) == (manifest.id, manifest.version, contract):
+            if (known.id, known.version, known.contract, known.entries) == (manifest.id, manifest.version, contract, manifest.engine_entries):
                 return known
             self.context.terminal.note(
                 f"The folder `{Repository.shown(folder)}` holds the binaries of version {known.version.text} of the plugin for version {known.contract} of the plugin contract, which this run replaces."

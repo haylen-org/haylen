@@ -87,6 +87,21 @@ class PluginPackagingTest:
         files = [part.path(library.file).read_bytes() for project in both.projects for part in project.engine_parts for library in part.slices]
         assert files == [b"arm64", b"x86_64"]
 
+    def test_an_entry_that_the_plugin_gains_replaces_the_binaries_that_lack_it(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+        fixture = ToolingFixture(tmp_path)
+        packaging = PluginPackagingTest.packaging(fixture, PluginPackagingTest.PrebuildBackend, monkeypatch)
+        plugin = PluginPackagingTest.plugin(fixture)
+        output = tmp_path / "maps-prebuilt"
+        packaging.package(plugin, ("fake",), None, output)
+
+        document = json.loads((plugin / "plugin.json").read_text(encoding="utf-8"))
+        document["parts"]["engine"]["processEntry"] = "haylen_plugin_maps_process"
+        (plugin / "plugin.json").write_text(json.dumps(document), encoding="utf-8")
+        packaging.package(plugin, ("fake",), None, output)
+
+        (part,) = fixture.resolve(fixture.app({"plugins": {"maps": {"path": str(output)}}})).primary.engine_parts
+        assert part.process_entry == "haylen_plugin_maps_process"
+
     def test_refuses_an_output_inside_the_plugin_and_a_backend_that_builds_no_binaries(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         fixture = ToolingFixture(tmp_path)
         plugin = PluginPackagingTest.plugin(fixture)
