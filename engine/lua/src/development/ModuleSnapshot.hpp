@@ -6,7 +6,7 @@
 
 namespace haylen::lua::development {
 
-// What a module produced when it last loaded, which the next reload compares with the live state to tell the values the app changed from the literals the developer edited: its value, the variables its functions capture by name and the globals it wrote. Mergeable tables are copied, within a bound on their depth and entries, and every other value is kept as it is.
+// What a module produced when it last loaded, which the next reload compares with the live state to tell the values the app changed from the literals the developer edited: its value, the variables its functions capture by name and the globals it wrote. Mergeable tables are copied, within a bound on their depth and on the entries of other modules, and every other value is kept as it is.
 class ModuleSnapshot final {
   public:
     // Tells whether a reload merges the fields of the table at index into the live table: a table without a metatable, a table that Varn marked as a JSON array or object, such as a decoded array, or a prototype whose `__index` is the table itself, such as a class of `haylen.class`. Any other table, such as an instance of a class, is an object whose identity a reload keeps.
@@ -28,8 +28,20 @@ class ModuleSnapshot final {
     // Tells whether the metatable at index is one of the marks of the `json` module of Varn.
     [[nodiscard]] static bool isJsonMarker(lua_State* L, int metatable);
 
-    // Pushes a copy of the value at index, reusing the copies that the table at `copies` already holds for shared and cyclic tables.
-    static void copy(lua_State* L, int value, int copies, int keys, int depth, int& budget);
+    // What a snapshot reads as it copies: the stack indices of the copies made so far, of the creators of the tables and of the live keys, or 0 without them, the module and the entries of tables of other modules that it still copies.
+    struct Copying {
+        int copies;
+        int creators;
+        int keys;
+        std::string_view path;
+        int budget = kMaxEntries;
+    };
+
+    // Pushes a copy of the value at index, reusing the copies made so far for shared and cyclic tables.
+    static void copy(lua_State* L, int value, int depth, Copying& copying);
+
+    // Tells whether another module made the table at index.
+    [[nodiscard]] static bool isForeign(lua_State* L, int index, const Copying& copying);
     static void claim(lua_State* L, int copies, int creators, std::string_view path);
     [[nodiscard]] static bool compare(lua_State* L, int live, int base, int visited, int depth, int& budget);
 };

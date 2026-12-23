@@ -54,12 +54,12 @@ void ModuleSnapshot::push(lua_State* L, int value, int upvalues, int globals, in
     const int snapshot = lua_gettop(L);
     lua_newtable(L);
     const int copies = lua_gettop(L);
-    int budget = kMaxEntries;
-    copy(L, valueIndex, copies, keysIndex, 0, budget);
+    Copying copying{.copies = copies, .creators = creatorsIndex, .keys = keysIndex, .path = path};
+    copy(L, valueIndex, 0, copying);
     lua_setfield(L, snapshot, "value");
-    copy(L, upvaluesIndex, copies, keysIndex, 0, budget);
+    copy(L, upvaluesIndex, 0, copying);
     lua_setfield(L, snapshot, "upvalues");
-    copy(L, globalsIndex, copies, keysIndex, 0, budget);
+    copy(L, globalsIndex, 0, copying);
     lua_setfield(L, snapshot, "globals");
     claim(L, copies, creatorsIndex, path);
     lua_pop(L, 1);
@@ -81,34 +81,50 @@ void ModuleSnapshot::claim(lua_State* L, int copies, int creators, std::string_v
     }
 }
 
-// Keys keep their identity, or become the live table that replaces them, because the live tables a snapshot is compared with use the same keys.
-void ModuleSnapshot::copy(lua_State* L, int value, int copies, int keys, int depth, int& budget) {
+bool ModuleSnapshot::isForeign(lua_State* L, int index, const Copying& copying) {
+    lua_pushvalue(L, index);
+    const bool foreign = lua_rawget(L, copying.creators) == LUA_TSTRING && copying.path != lua_tostring(L, -1);
+    lua_pop(L, 1);
+    return foreign;
+}
+
+// Keys keep their identity, or become the live table that replaces them, because the live tables a snapshot is compared with use the same keys. Every table of the module itself is copied, however many it made, so a reload tells which ones the app changed.
+void ModuleSnapshot::copy(lua_State* L, int value, int depth, Copying& copying) {
     luaL_checkstack(L, 6, "The snapshot of a module is too deep.");
-    if (!isMergeable(L, value) || depth > kMaxDepth || budget <= 0) {
+    if (!isMergeable(L, value)) {
         lua_pushvalue(L, value);
         return;
     }
 
     lua_pushvalue(L, value);
-    if (lua_rawget(L, copies) != LUA_TNIL) {
+    if (lua_rawget(L, copying.copies) != LUA_TNIL) {
         return;
     }
 
     lua_pop(L, 1);
 
+    const bool foreign = isForeign(L, value, copying);
+    if (depth > kMaxDepth || (foreign && copying.budget <= 0)) {
+        lua_pushvalue(L, value);
+        return;
+    }
+
     lua_newtable(L);
     const int result = lua_gettop(L);
     lua_pushvalue(L, value);
     lua_pushvalue(L, result);
-    lua_rawset(L, copies);
+    lua_rawset(L, copying.copies);
     lua_pushnil(L);
     while (lua_next(L, value) != 0) {
-        --budget;
-        copy(L, lua_gettop(L), copies, keys, depth + 1, budget);
+        if (foreign) {
+            --copying.budget;
+        }
+
+        copy(L, lua_gettop(L), depth + 1, copying);
         lua_pushvalue(L, -3);
-        if (keys != 0 && lua_istable(L, -1)) {
+        if (copying.keys != 0 && lua_istable(L, -1)) {
             lua_pushvalue(L, -1);
-            if (lua_rawget(L, keys) == LUA_TTABLE) {
+            if (lua_rawget(L, copying.keys) == LUA_TTABLE) {
                 lua_replace(L, -2);
             } else {
                 lua_pop(L, 1);

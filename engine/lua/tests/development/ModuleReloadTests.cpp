@@ -1178,6 +1178,16 @@ TEST_F(ModuleReloadTest, MergesDeeplyNestedTables) {
     EXPECT_EQ(lua("local level = deep for depth = 1, 70 do level = level.next end return level.leaf"), "2");
 }
 
+// The module makes more values as it loads than a snapshot copies of another module.
+TEST_F(ModuleReloadTest, KeepsTheStateOfModulesThatMakeManyValues) {
+    const std::string grid = "local M = {rows = {}} local state = {visits = 0} for y = 1, 160 do local row = {} for x = 1, 160 do row[x] = 0 end M.rows[y] = row end function M.visit() state.visits = state.visits + 1 return state.visits end ";
+    start({{"source/grid.lua", grid + "return M"}, {"source/main.lua", "grid = require('grid') for _, row in ipairs(grid.rows) do row[1] = 7 end last = grid.rows[160] grid.visit()"}});
+    edit({{"source/grid.lua", grid + "function M.label() return 'edited' end return M"}});
+    EXPECT_EQ(lua("return grid.label()"), "edited");
+    EXPECT_EQ(lua("local kept = 0 for _, row in ipairs(grid.rows) do if row[1] == 7 then kept = kept + 1 end end return kept"), "160");
+    EXPECT_EQ(lua("return tostring(rawequal(grid.rows[160], last)) .. ' ' .. grid.visit()"), "true 2");
+}
+
 TEST_F(ModuleReloadTest, ReloadsASaveMadeWhileTheModuleFirstLoads) {
     start({{"source/slow.lua", "save() return {version = 1}"}});
     lua_State* L = fixture->lua();
