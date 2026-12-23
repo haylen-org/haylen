@@ -160,20 +160,21 @@ float ShadowPlanner3D::addSun(Plan& plan, const RenderWorld3D& world, const Came
     }
 
     float start = nearDistance;
+    float from = nearDistance;
     for (std::size_t cascade = 0; cascade < cascades; ++cascade) {
         const float share = static_cast<float>(cascade + 1) / static_cast<float>(cascades);
         const float growing = nearDistance * std::pow(farDistance / nearDistance, share);
         const float even = nearDistance + (farDistance - nearDistance) * share;
         const float end = light.shadowCascadeSplit * growing + (1.0F - light.shadowCascadeSplit) * even;
 
-        // The eight corners of this part of the view, and the sphere around them.
+        // The eight corners of this part of the view, which starts where the cascade before it blends into it, and the sphere around them.
         std::array<math::Vec3, 8> points{};
         math::Vec3 center{};
         for (std::size_t corner = 0; corner < corners.size(); ++corner) {
             const math::Vec3 way = ways[corner];
             const float along = math::Vec3::dot(way, forward);
             const float offset = math::Vec3::dot(starts[corner] - eye, forward);
-            points[corner] = starts[corner] + way * ((start - offset) / along);
+            points[corner] = starts[corner] + way * ((from - offset) / along);
             points[corner + 4] = starts[corner] + way * ((end - offset) / along);
             center += points[corner] + points[corner + 4];
         }
@@ -194,7 +195,7 @@ float ShadowPlanner3D::addSun(Plan& plan, const RenderWorld3D& world, const Came
 
         Footprint held{.left = part.right, .right = part.left, .bottom = part.top, .top = part.bottom, .nearest = 0.0F, .farthest = 0.0F};
         for (const Footprint& footprint : plan.footprints) {
-            if (footprint.farthest >= start && footprint.nearest <= end) {
+            if (footprint.farthest >= from && footprint.nearest <= end) {
                 held = {.left = std::min(held.left, footprint.left), .right = std::max(held.right, footprint.right), .bottom = std::min(held.bottom, footprint.bottom), .top = std::max(held.top, footprint.top), .nearest = 0.0F, .farthest = 0.0F};
             }
         }
@@ -240,6 +241,7 @@ float ShadowPlanner3D::addSun(Plan& plan, const RenderWorld3D& world, const Came
         markTransmittance(tile, slot);
         setSlot(plan.block, cascade, slot);
         plan.block.splits[cascade] = end;
+        from = end - (end - (cascade == 0 ? 0.0F : start)) * light.shadowCascadeBlend;
         start = end;
     }
 

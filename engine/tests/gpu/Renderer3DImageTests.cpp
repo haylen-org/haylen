@@ -1737,6 +1737,37 @@ TEST_P(GpuRenderer3DTest, KeepsShadowsOffAnInstanceThatReceivesNone) {
     }
 }
 
+// The sun straight above throws the shadow of a long beam along the view, through the three cascades of its shadows. The ground under the beam stays dark and the ground beside it lit at every distance, in the middle of each cascade and where it blends into the next one, whether a small share of it blends or half of it.
+TEST_P(GpuRenderer3DTest, BlendsThreeCascadesWithoutAGapInAShadow) {
+    if (!castsShadows()) {
+        GTEST_SKIP() << kNoShadows;
+    }
+
+    constexpr int kSide = 256;
+    target = fixture->engine().getGraphics().createRenderTarget(kSide, kSide);
+    graphics3d::MeshData3D floorData;
+    floorData.positions = {{-60.0F, 0.0F, 60.0F}, {60.0F, 0.0F, 60.0F}, {60.0F, 0.0F, -60.0F}, {-60.0F, 0.0F, -60.0F}};
+    floorData.normals.assign(4, {0.0F, 1.0F, 0.0F});
+    floorData.indices = {0, 1, 2, 0, 2, 3};
+    addLit(graphics3d::Mesh3D::create(fixture->engine().getGraphics(), floorData), math::Mat4::identity());
+    static_cast<void>(world->add({.mesh = makeCube(1.0F), .materials = {graphics3d::Material3D::create()}, .transform = math::Mat4::compose({0.0F, 1.0F, -20.0F}, math::Quat::identity(), {2.0F, 0.2F, 60.0F}), .shadowOnly = true}));
+    camera.position = {0.0F, 6.0F, 8.0F};
+    camera.lookAt({0.0F, 0.0F, -12.0F});
+    const math::Rect2D destination{0.0F, 0.0F, static_cast<float>(kSide), static_cast<float>(kSide)};
+    const graphics3d::LightInstance3D light = world->addLight({.intensity = math::Math::kPi, .direction = {0.0F, -1.0F, 0.0F}});
+    const graphics::Image plain = readScene();
+    for (const float blend : {0.0F, 0.1F, 0.5F}) {
+        world->setLight(light, {.intensity = math::Math::kPi, .direction = {0.0F, -1.0F, 0.0F}, .castsShadows = true, .shadowCascades = 3, .shadowDistance = 45.0F, .shadowCascadeSplit = 0.25F, .shadowCascadeBlend = blend});
+        const graphics::Image image = readScene();
+        for (float ahead = 0.0F; ahead > -26.0F; ahead -= 0.5F) {
+            const math::Vec3 under = camera.project({0.0F, 0.0F, ahead}, destination);
+            const math::Vec3 beside = camera.project({2.5F, 0.0F, ahead}, destination);
+            EXPECT_LT(readLight(image, static_cast<int>(under.x), static_cast<int>(under.y)), 0.02F) << "under the beam at " << ahead << " with a blend of " << blend;
+            EXPECT_NEAR(readLight(image, static_cast<int>(beside.x), static_cast<int>(beside.y)), readLight(plain, static_cast<int>(beside.x), static_cast<int>(beside.y)), kLightTolerance) << "beside the beam at " << ahead << " with a blend of " << blend;
+        }
+    }
+}
+
 // A low plate keeps the whole middle of a floor from the sun straight above, and a high plate covers half of it, so the texels at the edge of the high plate mix two depths, whose spread lets some light leak through the variance filter onto the floor. The leak shrinks as its reduction grows and is gone at the strongest one.
 TEST_P(GpuRenderer3DTest, CutsTheLightThatLeaksBehindStackedCasters) {
     if (!castsShadows()) {

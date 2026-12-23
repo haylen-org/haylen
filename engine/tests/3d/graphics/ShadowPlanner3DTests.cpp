@@ -235,4 +235,26 @@ TEST_F(ShadowPlanner3DTest, KeepsTheTexelsOfTheSunInPlaceAsTheCameraTurns) {
     EXPECT_GT(compared, kTurns * static_cast<int>(ShadowPlanner3D::kCascades) / 2);
 }
 
+// The part of a cascade that blends into the next one lies inside the tile of the next one too, at every edge of the view, so the blend mixes two shadows of the same place.
+TEST_F(ShadowPlanner3DTest, CoversWhereACascadeBlendsWithTheNextOne) {
+    const lighting3d::Light3D sun{.type = lighting3d::Light3D::Type::Directional, .direction = {0.0F, -1.0F, 0.0F}, .castsShadows = true, .shadowCascades = 3, .shadowCascadeBlend = 0.5F};
+    Camera3D camera;
+    camera.position = {0.0F, 3.0F, 0.0F};
+    for (const float turn : {0.0F, 1.5F, 3.0F, 4.5F}) {
+        camera.rotation = math::Quat::fromAxisAngle(math::Vec3::up(), turn);
+        const math::Mat4 view = camera.getProjectionMatrix({1280.0F, 720.0F}, math::Mat4::DepthRange::ZeroToOne, true) * camera.getViewMatrix();
+        ShadowPlanner3D::Plan plan;
+        planner.begin(plan, camera);
+        ASSERT_GT(planner.addSun(plan, world, camera, view, view.getInverse(), sun), 0.0F);
+        float start = camera.nearPlane;
+        for (std::size_t cascade = 0; cascade + 1 < plan.cascadeCount; ++cascade) {
+            const float end = plan.block.splits[cascade];
+            const math::Vec3 middle = camera.position + camera.getForward() * (end - (end - start) * sun.shadowCascadeBlend);
+            const math::Vec4 clip = plan.cascades[cascade + 1].viewProjection * math::Vec4{middle.x, middle.y, middle.z, 1.0F};
+            EXPECT_LE(std::max(std::abs(clip.x), std::abs(clip.y)), 1.0F) << "Cascade " << cascade << " at a turn of " << turn;
+            start = end;
+        }
+    }
+}
+
 } // namespace haylen::graphics3d
