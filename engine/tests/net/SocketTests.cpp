@@ -159,6 +159,29 @@ TEST_F(SocketTest, ReportsNothingOnceDetached) {
     EXPECT_EQ(received, "");
 }
 
+// A script may send after the event loop saw the connection end and before the frame delivers the closed event.
+TEST_F(SocketTest, TakesASendAfterTheConnectionEndedAndBeforeItSaysSo) {
+    // clang-format off
+    test::LoopbackServer server([](test::LoopbackPeer& peer) {
+        std::ignore = peer.read(1);
+        peer.close();
+    });
+    // clang-format on
+    Socket socket(jobs, "127.0.0.1", server.getPort());
+    record(socket);
+    ASSERT_TRUE(pumpUntil(socket, [&] { return socket.getState() == Socket::State::Open; }));
+
+    socket.send(bytesOf("two bytes"));
+    for (int poll = 0; poll < kSettlePolls; ++poll) {
+        std::ignore = jobs.poll(kPollBudget);
+        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    }
+
+    EXPECT_NO_THROW(socket.send(bytesOf("late")));
+    EXPECT_NO_THROW(socket.shutdownSend());
+    ASSERT_TRUE(pumpUntil(socket, [&] { return socket.getState() == Socket::State::Closed; }));
+}
+
 TEST_F(SocketTest, RefusesAHostAPortOrATimeoutThatItCannotUse) {
     // clang-format off
     const auto refusal = [this](const std::string& host, int port, Socket::Options options) {

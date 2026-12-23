@@ -82,7 +82,12 @@ void NativeSocket::receive(const std::shared_ptr<Link>& target) {
     // clang-format on
 }
 
+// A connection that ended in this turn of the event loop has no socket left, and its closed event is on its way to the owner, which still counts the socket as open.
 void NativeSocket::send(std::string bytes) {
+    if (link->finished) {
+        return;
+    }
+
     const std::size_t size = bytes.size();
     link->waiting += size;
     // clang-format off
@@ -96,6 +101,10 @@ void NativeSocket::send(std::string bytes) {
 }
 
 void NativeSocket::shutdownSend() {
+    if (link->finished) {
+        return;
+    }
+
     link->localEnded = true;
     // clang-format off
     link->socket->shutdownSendAsync([target = link](bool ok, const std::string& error) {
