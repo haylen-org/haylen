@@ -451,6 +451,7 @@ TEST_F(RenderWorld3DTest, KeepsTheDrawDistancesAndTheBiasOfTheLevelsOfDetail) {
     EXPECT_EQ(lua("return f(instance.minDistance, instance.maxDistance, instance.lodBias) .. ' ' .. instance.lodLevel"), "1.00 50.00 2.00 0");
     EXPECT_EQ(lua("instance.maxDistance = math.huge return tostring(instance.maxDistance == math.huge)"), "true");
     EXPECT_NE(lua("instance.lodBias = 0").find("bias"), std::string::npos);
+    EXPECT_EQ(lua("instance.sortPoint = m.vec3(1, 2, 3) local y = instance.sortPoint.y instance.sortPoint = nil return f(y) .. ' ' .. tostring(instance.sortPoint)"), "2.00 nil");
 }
 
 // A mesh takes the skin weights of the character and morph targets as options, and its instance takes the palette of a pose of the skin, the rows of a palette from a float buffer and the weights of its targets.

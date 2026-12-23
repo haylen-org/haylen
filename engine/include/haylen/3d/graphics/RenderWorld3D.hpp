@@ -110,6 +110,9 @@ class RenderWorld3D final {
         float maxDistance = std::numeric_limits<float>::infinity();
         float lodBias = 1.0F;
 
+        // The place, in the space of the instance, whose distance from the camera orders its blended surfaces among those of other instances, and the center of its bounds without one. Instances that share a place always draw in the order they joined the world, such as a trail over the particles that leave it.
+        std::optional<math::Vec3> sortPoint{};
+
         // The group of levels of detail that the instance is a member of, and the level at which the group shows it.
         LodGroup3D lodGroup{};
         std::uint32_t lodGroupLevel = 0;
@@ -295,6 +298,7 @@ class RenderWorld3D final {
         // A number that grows with every instance the world takes, so the instances keep the order they joined in whatever slots and places they hold.
         std::span<const std::uint64_t> arrivals;
         std::span<const float> lodBiases;
+        std::span<const std::optional<math::Vec3>> sortPoints;
         std::span<const std::uint8_t> culled;
         std::span<const Batch> batches;
         std::span<const std::vector<float>> palettes;
@@ -466,6 +470,9 @@ class RenderWorld3D final {
 
     // Throws also for a bias that is not a finite number above 0.
     void setLodBias(MeshInstance3D instance, float value);
+
+    // Throws also for a place that is not finite.
+    void setSortPoint(MeshInstance3D instance, std::optional<math::Vec3> value);
     void setCulled(MeshInstance3D instance, bool value);
 
     // Bends an instance of a skinned mesh by a palette: one affine matrix for each joint of the skin of its mesh, from the space of the mesh before the skin bends it into the space of the mesh in the pose, as `animation3d::Skin3D::computePalette` writes them, or 12 floats for each joint that hold the first three rows of its matrix, as `animation3d::Skin3D::writeRows` writes them and a float buffer shared with Lua holds them. The mesh takes the first matrices, one for each of its joints, so a palette of a whole skin bends a mesh whose vertices name only its first joints. An instance takes the identity for each joint when it is added or takes another mesh, which shows the mesh as it was made. Allocates nothing. Throws also for a mesh without a skin, fewer matrices than the joints of its skin, and values that are not finite.
@@ -505,6 +512,7 @@ class RenderWorld3D final {
     [[nodiscard]] bool isVisible(MeshInstance3D instance) const;
     [[nodiscard]] math::Vec2 getDrawDistance(MeshInstance3D instance) const;
     [[nodiscard]] float getLodBias(MeshInstance3D instance) const;
+    [[nodiscard]] std::optional<math::Vec3> getSortPoint(MeshInstance3D instance) const;
     [[nodiscard]] bool isCulled(MeshInstance3D instance) const;
     [[nodiscard]] bool hasDualQuaternions(MeshInstance3D instance) const;
     [[nodiscard]] const std::optional<Outline>& getOutline(MeshInstance3D instance) const;
@@ -901,6 +909,7 @@ class RenderWorld3D final {
     static void checkRows(std::span<const float> rows);
     static void checkDrawDistance(float minDistance, float maxDistance);
     static void checkLodBias(float value);
+    static void checkSortPoint(const std::optional<math::Vec3>& value);
     void checkBatchable(std::uint32_t place) const;
     static void checkMaterials(const std::vector<Material3D>& value);
     [[nodiscard]] static ContourReach measureContours(std::span<const Material3D> value) noexcept;
@@ -935,6 +944,7 @@ class RenderWorld3D final {
     std::vector<std::uint64_t> arrivals;
     std::uint64_t nextArrival = 0;
     std::vector<float> lodBiases;
+    std::vector<std::optional<math::Vec3>> sortPoints;
     std::vector<std::uint8_t> lodLevels;
     std::vector<Batch> batches;
     std::vector<std::vector<float>> palettes;

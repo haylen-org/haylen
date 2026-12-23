@@ -283,6 +283,9 @@ void EmitterView3D::writeTrails(graphics3d::RenderWorld3D& world, const EmitterS
 
     world.teleport(trails, math::Mat4::identity());
     world.setVisible(trails, !ribbons.isEmpty());
+
+    // The trails sort with the particles, so they never change sides with them from one frame to the next.
+    world.setSortPoint(trails, world.getBounds(particles).center);
 }
 
 void EmitterView3D::fillRibbons(const EmitterSimulation3D& simulation, ParticleKit3D& kit) {

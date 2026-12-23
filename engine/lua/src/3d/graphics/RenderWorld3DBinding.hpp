@@ -96,7 +96,7 @@ class RenderWorld3DBinding final {
     // The morph weights of calls from Lua, which every call reuses.
     inline static std::vector<float> weights;
 
-    static constexpr std::array<std::string_view, 20> kInstanceFields{"mesh", "materials", "transform", "tint", "customData", "attributes", "layers", "stencil", "castsShadows", "receivesShadows", "shadowOnly", "visible", "minDistance", "maxDistance", "lodBias", "lodGroup", "lodGroupLevel", "culled", "dualQuaternions", "outline"};
+    static constexpr std::array<std::string_view, 21> kInstanceFields{"mesh", "materials", "transform", "tint", "customData", "attributes", "layers", "stencil", "castsShadows", "receivesShadows", "shadowOnly", "visible", "minDistance", "maxDistance", "lodBias", "sortPoint", "lodGroup", "lodGroupLevel", "culled", "dualQuaternions", "outline"};
     static constexpr std::array<std::string_view, 4> kCopyFields{"tints", "customData", "attributes", "visible"};
     static constexpr std::array<std::string_view, 2> kWrittenFields{"count", "bounds"};
     static constexpr std::array<std::string_view, 6> kOutlineFields{"color", "width", "hiddenOpacity", "hiddenColor", "glow", "pulse"};

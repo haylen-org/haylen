@@ -5648,7 +5648,9 @@ void Renderer3D::State::listInstance(View& view, const RenderWorld3D::Instances&
     const std::vector<Material3D>& materials = instances.materials[place];
     const std::span<const MeshData3D::Submesh> submeshes = mesh.getSubmeshes(level);
     const Camera3D& sight = getSightCamera(view);
-    const float distance = math::Vec3::dot(instances.bounds[place].center - sight.position, sight.getForward());
+    const std::optional<math::Vec3>& sortPoint = instances.sortPoints[place];
+    const math::Vec3 sorted = sortPoint ? (instances.transforms[place] * math::Vec4::fromVec3(*sortPoint, 1.0F)).getXyz() : instances.bounds[place].center;
+    const float distance = math::Vec3::dot(sorted - sight.position, sight.getForward());
     const bool shows = listing == Listing::Shown;
     const auto fade = static_cast<std::int8_t>(shows ? step : -step);
     for (std::uint32_t submesh = 0; submesh < submeshes.size(); ++submesh) {

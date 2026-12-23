@@ -401,6 +401,7 @@ MeshInstance3D RenderWorld3D::add(const InstanceOptions& options) {
     Copies3D::checkAttributes(options.attributes);
     checkDrawDistance(options.minDistance, options.maxDistance);
     checkLodBias(options.lodBias);
+    checkSortPoint(options.sortPoint);
     checkOutline(options.outline);
     lodGroups.checkMembership({.group = options.lodGroup, .level = options.lodGroupLevel});
 
@@ -427,6 +428,7 @@ MeshInstance3D RenderWorld3D::add(const InstanceOptions& options) {
     drawDistances.push_back({options.minDistance, options.maxDistance});
     arrivals.push_back(nextArrival++);
     lodBiases.push_back(options.lodBias);
+    sortPoints.push_back(options.sortPoint);
     lodLevels.push_back(0);
     batches.emplace_back();
     palettes.emplace_back();
@@ -520,6 +522,7 @@ void RenderWorld3D::remove(MeshInstance3D instance) {
     drawDistances.pop_back();
     arrivals.pop_back();
     lodBiases.pop_back();
+    sortPoints.pop_back();
     lodLevels.pop_back();
     batches.pop_back();
     palettes.pop_back();
@@ -772,6 +775,13 @@ void RenderWorld3D::setLodBias(MeshInstance3D instance, float value) {
     lodBiases[place] = value;
 }
 
+void RenderWorld3D::setSortPoint(MeshInstance3D instance, std::optional<math::Vec3> value) {
+    checkThread();
+    const std::uint32_t place = placeOf(instance);
+    checkSortPoint(value);
+    sortPoints[place] = value;
+}
+
 // The way the skin bends takes a new version, so the renderer sends the palette again in the form that the skin reads.
 void RenderWorld3D::setDualQuaternions(MeshInstance3D instance, bool value) {
     checkThread();
@@ -875,6 +885,10 @@ math::Vec2 RenderWorld3D::getDrawDistance(MeshInstance3D instance) const {
 
 float RenderWorld3D::getLodBias(MeshInstance3D instance) const {
     return lodBiases[placeOf(instance)];
+}
+
+std::optional<math::Vec3> RenderWorld3D::getSortPoint(MeshInstance3D instance) const {
+    return sortPoints[placeOf(instance)];
 }
 
 bool RenderWorld3D::hasDualQuaternions(MeshInstance3D instance) const {
@@ -1202,7 +1216,7 @@ const math::Sphere3D& RenderWorld3D::getBounds(MeshInstance3D instance) const {
 }
 
 RenderWorld3D::Instances RenderWorld3D::getInstances() const noexcept {
-    return {.meshes = meshes, .materials = materials, .transforms = transforms, .scales = scales, .bounds = bounds, .contours = contours, .tints = tints, .customData = customData, .attributes = attributes, .layers = layers, .stencils = stencils, .castsShadows = castsShadows, .receivesShadows = receivesShadows, .shadowOnly = shadowOnly, .visible = visible, .slots = instanceSlots.slotOfPlace, .generations = instanceSlots.generationOfSlot, .teleported = teleported, .drawDistances = drawDistances, .arrivals = arrivals, .lodBiases = lodBiases, .culled = culled, .batches = batches, .palettes = palettes, .morphWeights = morphWeights, .deformVersions = deformVersions, .dualQuaternions = dualQuaternions, .outlines = outlines, .splats = splats, .placesOfSlots = instanceSlots.placeOfSlot, .members = lodGroups.getMembers()};
+    return {.meshes = meshes, .materials = materials, .transforms = transforms, .scales = scales, .bounds = bounds, .contours = contours, .tints = tints, .customData = customData, .attributes = attributes, .layers = layers, .stencils = stencils, .castsShadows = castsShadows, .receivesShadows = receivesShadows, .shadowOnly = shadowOnly, .visible = visible, .slots = instanceSlots.slotOfPlace, .generations = instanceSlots.generationOfSlot, .teleported = teleported, .drawDistances = drawDistances, .arrivals = arrivals, .lodBiases = lodBiases, .sortPoints = sortPoints, .culled = culled, .batches = batches, .palettes = palettes, .morphWeights = morphWeights, .deformVersions = deformVersions, .dualQuaternions = dualQuaternions, .outlines = outlines, .splats = splats, .placesOfSlots = instanceSlots.placeOfSlot, .members = lodGroups.getMembers()};
 }
 
 LightInstance3D RenderWorld3D::addLight(const lighting3d::Light3D& options) {
@@ -1737,6 +1751,7 @@ void RenderWorld3D::moveInstance(std::uint32_t from, std::uint32_t to) noexcept 
     drawDistances[to] = drawDistances[from];
     arrivals[to] = arrivals[from];
     lodBiases[to] = lodBiases[from];
+    sortPoints[to] = sortPoints[from];
     lodLevels[to] = lodLevels[from];
     batches[to] = std::move(batches[from]);
     palettes[to] = std::move(palettes[from]);
@@ -1757,6 +1772,12 @@ void RenderWorld3D::checkDrawDistance(float minDistance, float maxDistance) {
 void RenderWorld3D::checkLodBias(float value) {
     if (!(std::isfinite(value) && value > 0.0F)) {
         throw std::invalid_argument("The bias of the levels of detail of a mesh instance must be a finite number above 0.");
+    }
+}
+
+void RenderWorld3D::checkSortPoint(const std::optional<math::Vec3>& value) {
+    if (value && !value->isFinite()) {
+        throw std::invalid_argument("The sort point of a mesh instance needs finite numbers.");
     }
 }
 
