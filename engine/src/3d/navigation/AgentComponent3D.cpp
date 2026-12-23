@@ -39,6 +39,7 @@ void AgentComponent3D::Settings::describe(core::TypeBuilder<Settings>& type) {
 
 Crowd3D::AgentOptions AgentComponent3D::Settings::toOptions() const noexcept {
     return {
+        .position = {},
         .radius = radius,
         .height = height,
         .maxSpeed = maxSpeed,
