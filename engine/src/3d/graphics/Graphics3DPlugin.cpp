@@ -221,10 +221,12 @@ void Graphics3DPlugin::addModelType(core::Engine& engine) {
     engine.getAssets().addType<Model3D, ModelLoad, Model3D>({
         .name = "model3d",
         .extensions = {".glb", ".gltf"},
-        .normalize = [](const core::Json&) { return core::Json::object(); },
+        .options = {"keepData"},
+        .normalize = [](const core::Json& options) { return core::Json{{"keepData", readKeepData(options)}}; },
         .decode = [capabilities = device.getGpu().getCapabilities(), &decoders, contours = settings.features.has(Features3D::kContours)](assets::Manager::Request& request) {
             const gltf::Document document = gltf::Reader::read(*request.package, request.path, request.bytes);
-            auto data = std::make_shared<const ModelData3D>(ModelData3D::fromGltf(document, capabilities, decoders, contours));
+            auto data = std::make_shared<ModelData3D>(ModelData3D::fromGltf(document, capabilities, decoders, contours));
+            data->keepData = readKeepData(request.options);
             Model3D::Upload upload(*data, capabilities);
             return ModelLoad{.data = std::move(data), .upload = std::move(upload)};
         },
@@ -235,7 +237,8 @@ void Graphics3DPlugin::addModelType(core::Engine& engine) {
         .view = [](std::shared_ptr<Model3D> model) { return Model3D::share(std::move(model)); },
         .reload = [this, &engine, &device, &decoders](const std::shared_ptr<Model3D>& model, assets::Manager::Request& request) {
             const gltf::Document document = gltf::Reader::read(*request.package, request.path, request.bytes);
-            const ModelData3D data = ModelData3D::fromGltf(document, device.getGpu().getCapabilities(), decoders, settings.features.has(Features3D::kContours));
+            ModelData3D data = ModelData3D::fromGltf(document, device.getGpu().getCapabilities(), decoders, settings.features.has(Features3D::kContours));
+            data.keepData = readKeepData(request.options);
             copies->reload(*model, createModel(device, data), engine.findService<nodes::NodesPlugin>());
         },
         .upload = [&device](ModelLoad& load, const assets::Manager::Request&) { return load.upload.step(device); },
@@ -321,6 +324,13 @@ void Graphics3DPlugin::addSplatsType(core::Engine& engine) {
         .upload = [&device](Splats3D::Upload& upload, const assets::Manager::Request&) { return upload.step(device); },
     }, getLifetime());
     // clang-format on
+}
+
+bool Graphics3DPlugin::readKeepData(const core::Json& options) {
+    const core::JsonReader reader = core::JsonReader::fromSubject(options, "options of the asset type \"model3d\"");
+    bool keepData = false;
+    reader.readInto("keepData", keepData);
+    return keepData;
 }
 
 Graphics3DPlugin::SplatOptions Graphics3DPlugin::readSplatOptions(const core::Json& options) {

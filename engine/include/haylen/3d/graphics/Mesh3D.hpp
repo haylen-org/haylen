@@ -11,6 +11,7 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/3d/animation/SkinWeights3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/gpu/Device.hpp"
@@ -22,7 +23,6 @@
 
 namespace haylen::animation3d {
 class MorphTargets3D;
-class SkinWeights3D;
 } // namespace haylen::animation3d
 
 namespace haylen::graphics {
@@ -47,6 +47,9 @@ class Mesh3D final {
         bool dynamic = false;
         bool pickable = false;
 
+        // Whether the mesh keeps its data on the CPU, which costs about as much memory as it takes on the GPU, for code that reads the mesh later, such as an export of it to a file. An update of a dynamic mesh changes that data too.
+        bool keepData = false;
+
         // Whether the mesh keeps the shadow volume that the lights whose shadow method is `Volume` extrude from it, built from its first level of detail, which a closed mesh that neither bends nor changes holds.
         bool shadowVolume = false;
 
@@ -70,6 +73,12 @@ class Mesh3D final {
         graphics::Buffer vertices;
         graphics::Buffer indices;
         std::uint32_t indexCount = 0;
+    };
+
+    // What a mesh made with the option `keepData` keeps: its vertices, triangles, submeshes, levels of detail and morph targets, with the morph targets of its options among them, and the skin weights of its options.
+    struct KeptData {
+        MeshData3D data{};
+        std::optional<animation3d::SkinWeights3D> skinWeights{};
     };
 
     // The bytes of a vertex of a shadow volume.
@@ -142,6 +151,11 @@ class Mesh3D final {
     }
     [[nodiscard]] bool isDynamic() const noexcept;
     [[nodiscard]] bool isPickable() const noexcept;
+
+    [[nodiscard]] bool hasKeptData() const noexcept;
+
+    // The data of a mesh made with the option `keepData`, which any thread may read, or null. It stays as it is when an update changes the mesh, which then keeps new data.
+    [[nodiscard]] std::shared_ptr<const KeptData> getKeptData() const noexcept;
 
     // The shadow volume of a mesh made with the option `shadowVolume`, or nothing.
     [[nodiscard]] const std::optional<ShadowVolume>& getShadowVolume() const noexcept;
@@ -228,6 +242,10 @@ class Mesh3D final {
     static void writeValue(const MeshData3D& data, MeshData3D::Semantic semantic, std::size_t vertex, std::byte* target);
     void checkUpdate(const char* what) const;
     void buildPicking() const;
+    void keepData(const MeshData3D& data, const Options& options) const;
+
+    // The data of a mesh that keeps it, for an update to change. What `getKeptData` handed out stays as it is.
+    [[nodiscard]] KeptData& changeKeptData() const;
     void buildDeformation(graphics::Device& device, const MeshData3D& data, const Options& options) const;
     void buildContourNormals(graphics::Device& device, const MeshData3D& data, const Options& options) const;
     void buildShadowVolume(graphics::Device& device, const MeshData3D& data, const Options& options) const;

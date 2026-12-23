@@ -240,6 +240,8 @@ class Graphics3DPlugin final : public core::Plugin {
         SplatData3D::Axes axes = SplatData3D::Axes::RightUpBack;
     };
 
+    // Whether a load of a model asks its meshes to keep their data on the CPU.
+    [[nodiscard]] static bool readKeepData(const core::Json& options);
     [[nodiscard]] static SplatOptions readSplatOptions(const core::Json& options);
     static void warnOfSkippedParts(const ModelData3D& data);
     void checkMeshComponent(const nodes::Component& component) const;

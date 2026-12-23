@@ -151,6 +151,50 @@ TEST_F(Mesh3DTest, PickableMeshReportsWhereARayMeetsIt) {
     EXPECT_NEAR(back->normal.z, -1.0F, 1e-5F);
 }
 
+TEST_F(Mesh3DTest, KeepsItsDataOnTheCpuWithTheChangesOfItsUpdates) {
+    EXPECT_EQ(Mesh3D::create(device, triangle()).getKeptData(), nullptr);
+
+    MeshData3D data = triangle();
+    data.indices.clear();
+    Mesh3D mesh = Mesh3D::create(device, data, {.dynamic = true, .keepData = true});
+    ASSERT_TRUE(mesh.hasKeptData());
+    const std::shared_ptr<const Mesh3D::KeptData> before = mesh.getKeptData();
+    EXPECT_EQ(before->data.positions, data.positions);
+    EXPECT_EQ(before->data.normals, data.normals);
+
+    // What the mesh handed out stays as it was, and the mesh keeps what each update writes.
+    MeshData3D moved;
+    moved.positions = {{5.0F, 6.0F, 7.0F}};
+    moved.normals = {data.normals.back()};
+    moved.uv0 = {data.uv0.back()};
+    moved.colors = {data.colors.back()};
+    mesh.updateVertices(device, moved, 2);
+    mesh.updateIndices(device, std::array<std::uint32_t, 3>{0, 2, 1}, 0);
+    EXPECT_EQ(before->data.positions, data.positions);
+    EXPECT_TRUE(before->data.indices.empty());
+    EXPECT_EQ(mesh.getKeptData()->data.positions[2], (math::Vec3{5.0F, 6.0F, 7.0F}));
+    EXPECT_EQ(mesh.getKeptData()->data.positions[1], data.positions[1]);
+    EXPECT_EQ(mesh.getKeptData()->data.indices, (std::vector<std::uint32_t>{0, 2, 1}));
+}
+
+// The morph targets of the options, which name only the vertices they move, join the data with an offset for every vertex, and the skin weights stay beside it.
+TEST_F(Mesh3DTest, KeepsTheSkinAndTheMorphTargetsOfItsOptions) {
+    const animation3d::MorphTargets3D targets(3, {{.name = "smile", .vertices = {1}, .positions = {{0.0F, 0.5F, 0.0F}}}});
+    std::vector<float> weights(24, 0.0F);
+    weights[0] = 1.0F;
+    weights[8] = 1.0F;
+    weights[16] = 1.0F;
+    const animation3d::SkinWeights3D skin(8, std::vector<std::uint16_t>(24, 0), weights, 1);
+    const Mesh3D mesh = Mesh3D::create(device, triangle(), {.keepData = true, .skinWeights = &skin, .morphTargets = &targets});
+    const std::shared_ptr<const Mesh3D::KeptData> kept = mesh.getKeptData();
+    ASSERT_EQ(kept->data.morphTargets.size(), 1U);
+    EXPECT_EQ(kept->data.morphTargets[0].name, "smile");
+    EXPECT_EQ(kept->data.morphTargets[0].positions, (std::vector<math::Vec3>{{}, {0.0F, 0.5F, 0.0F}, {}}));
+    EXPECT_TRUE(kept->data.morphTargets[0].normals.empty());
+    ASSERT_TRUE(kept->skinWeights.has_value());
+    EXPECT_EQ(kept->skinWeights->getInfluenceCount(), 8U);
+}
+
 TEST_F(Mesh3DTest, MeshThatIsNotPickableRefusesRays) {
     const Mesh3D plain = Mesh3D::create(device, triangle());
 

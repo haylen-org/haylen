@@ -9,6 +9,7 @@
 #include <cstring>
 #include <format>
 #include <limits>
+#include <numeric>
 #include <optional>
 #include <span>
 #include <stdexcept>
@@ -18,7 +19,6 @@
 #include "3d/graphics/ShadowVolume3D.hpp"
 #include "3d/graphics/VertexLayout3D.hpp"
 #include "haylen/3d/animation/MorphTargets3D.hpp"
-#include "haylen/3d/animation/SkinWeights3D.hpp"
 #include "haylen/3d/graphics/Features3D.hpp"
 #include "haylen/3d/graphics/MeshPool3D.hpp"
 #include "haylen/3d/spatial/MeshBvh.hpp"
@@ -59,6 +59,10 @@ struct Mesh3D::State {
     math::Sphere3D sphere;
     std::optional<DrawRange> drawRange;
     std::unique_ptr<Picking> picking;
+
+    // The data of a mesh that keeps it, and whether another holder may read it, so the next update changes a copy.
+    std::shared_ptr<KeptData> kept;
+    bool keptShared = false;
     std::optional<ShadowVolume> shadowVolume;
     graphics::Buffer contourNormals;
 
@@ -149,6 +153,10 @@ Mesh3D Mesh3D::create(graphics::Device& device, const MeshData3D& data, const Op
         mesh.buildShadowVolume(device, data, options);
     }
 
+    if (options.keepData) {
+        mesh.keepData(data, options);
+    }
+
     if (options.pickable) {
         state->picking = std::make_unique<Picking>();
         state->picking->positions = data.positions;
@@ -158,6 +166,51 @@ Mesh3D Mesh3D::create(graphics::Device& device, const MeshData3D& data, const Op
     }
 
     return mesh;
+}
+
+// The morph targets of the options hold only the vertices they move, which the data spreads over every vertex as its own targets do.
+void Mesh3D::keepData(const MeshData3D& data, const Options& options) const {
+    state->kept = std::make_shared<KeptData>(KeptData{.data = data});
+    if (options.skinWeights != nullptr) {
+        state->kept->skinWeights = *options.skinWeights;
+    }
+
+    if (options.morphTargets == nullptr) {
+        return;
+    }
+
+    const std::size_t count = data.getVertexCount();
+    // clang-format off
+    const auto spread = [count](std::span<const std::uint32_t> vertices, std::span<const math::Vec3> offsets) {
+        std::vector<math::Vec3> values(offsets.empty() ? 0 : count);
+        for (std::size_t place = 0; place < offsets.size(); ++place) {
+            values[vertices[place]] = offsets[place];
+        }
+
+        return values;
+    };
+    // clang-format on
+    for (const animation3d::MorphTargets3D::Target& target : options.morphTargets->getTargets()) {
+        state->kept->data.morphTargets.push_back({.name = target.name, .positions = spread(target.vertices, target.positions), .normals = spread(target.vertices, target.normals), .tangents = spread(target.vertices, target.tangents)});
+    }
+}
+
+bool Mesh3D::hasKeptData() const noexcept {
+    return state->kept != nullptr;
+}
+
+std::shared_ptr<const Mesh3D::KeptData> Mesh3D::getKeptData() const noexcept {
+    state->keptShared = true;
+    return state->kept;
+}
+
+Mesh3D::KeptData& Mesh3D::changeKeptData() const {
+    if (state->keptShared) {
+        state->kept = std::make_shared<KeptData>(*state->kept);
+        state->keptShared = false;
+    }
+
+    return *state->kept;
 }
 
 // The draws of a pool read every mesh through the same vertex buffers, so each of its meshes holds the attributes of the pool.
@@ -529,6 +582,17 @@ void Mesh3D::updateVertices(graphics::Device& device, const MeshData3D& data, st
         picking.tree.reset();
     }
 
+    if (state->kept) {
+        MeshData3D& kept = changeKeptData().data;
+        const auto first = static_cast<std::ptrdiff_t>(firstVertex);
+        std::ranges::copy(data.positions, kept.positions.begin() + first);
+        std::ranges::copy(data.normals, kept.normals.begin() + first);
+        std::ranges::copy(data.tangents, kept.tangents.begin() + first);
+        std::ranges::copy(data.uv0, kept.uv0.begin() + first);
+        std::ranges::copy(data.uv1, kept.uv1.begin() + first);
+        std::ranges::copy(data.colors, kept.colors.begin() + first);
+    }
+
     packVertices(data, state->staged);
     const std::span<const graphics::Buffer> written = getVertexBuffers();
     const std::size_t first = static_cast<std::size_t>(state->block ? state->block->getFirstVertex() : 0U) + firstVertex;
@@ -555,6 +619,17 @@ void Mesh3D::updateIndices(graphics::Device& device, std::span<const std::uint32
     if (state->picking) {
         std::ranges::copy(values, state->picking->corners.begin() + static_cast<std::ptrdiff_t>(firstIndex));
         state->picking->tree.reset();
+    }
+
+    // The mesh of data without indices takes its vertices in order until an update names others.
+    if (state->kept) {
+        MeshData3D& kept = changeKeptData().data;
+        if (kept.indices.empty()) {
+            kept.indices.resize(state->indexCount);
+            std::iota(kept.indices.begin(), kept.indices.end(), 0U);
+        }
+
+        std::ranges::copy(values, kept.indices.begin() + static_cast<std::ptrdiff_t>(firstIndex));
     }
 
     ++state->version;

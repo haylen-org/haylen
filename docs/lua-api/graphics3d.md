@@ -1988,6 +1988,7 @@ A mesh on the GPU. Its properties read, and `drawRange` also writes:
 | `layout` | string | `'interleaved'` or `'separatePositions'`. |
 | `dynamic` | boolean | Whether it takes new vertices and indices. |
 | `pickable` | boolean | Whether it keeps its triangles on the CPU for [`mesh:raycast`](#meshraycastray) and [`world:raycast`](#worldraycastray-options). |
+| `keepData` | boolean | Whether it keeps its data on the CPU for [`mesh:data`](#meshdata). |
 | `shadowVolume` | boolean | Whether it keeps the shadow volume that lights of the shadow method `'volume'` extrude. |
 | `pool` | [`MeshPool3D`](#meshpool3d) or `nil` | The pool whose buffers hold it. |
 | `attributes` | list of strings | The attributes it has on the GPU, such as `{'position', 'normal', 'uv0'}`. |
@@ -2010,7 +2011,7 @@ strip.drawRange = {firstIndex = 1, indexCount = 3}
 
 ### graphics3d.newMesh(options)
 
-Returns a new [`Mesh3D`](#mesh3d) on the GPU from the table `options`, or from a [`MeshData3D`](#meshdata3d) followed by an optional table of the keys `dynamic`, `pickable`, `shadowVolume`, `contour`, `layout`, `indexType`, `pool`, `label`, `drawRange`, `skinWeights` and `morphTargets`, such as `graphics3d.newMesh(graphics3d.primitives.sphere(), {pickable = true})`. An unknown key raises `Unknown option "<key>".`
+Returns a new [`Mesh3D`](#mesh3d) on the GPU from the table `options`, or from a [`MeshData3D`](#meshdata3d) followed by an optional table of the keys `dynamic`, `pickable`, `keepData`, `shadowVolume`, `contour`, `layout`, `indexType`, `pool`, `label`, `drawRange`, `skinWeights` and `morphTargets`, such as `graphics3d.newMesh(graphics3d.primitives.sphere(), {pickable = true})`. An unknown key raises `Unknown option "<key>".`
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -2032,6 +2033,7 @@ Returns a new [`Mesh3D`](#mesh3d) on the GPU from the table `options`, or from a
 | `generateTangents` | boolean | `false` | Generates the tangents in the MikkTSpace convention, from the normals and `uv0`. |
 | `dynamic` | boolean | `false` | Whether the mesh takes new vertices and indices after it is made. |
 | `pickable` | boolean | `false` | Whether the mesh keeps its positions, normals, first texture coordinates and indices on the CPU with a tree of the triangles of its first level, which picking casts rays against. A dynamic mesh builds the tree again at the first pick after an update. |
+| `keepData` | boolean | `false` | Whether the mesh keeps its data on the CPU for [`mesh:data`](#meshdata) and for the export of its nodes, which costs about as much memory as the mesh takes on the GPU. The updates of a dynamic mesh change that data too. |
 | `shadowVolume` | boolean | `false` | Whether the mesh keeps the shadow volume that the lights of the shadow method `'volume'` extrude from its first level, as the [lighting guide](../3d/lighting.md#shadow-volumes) explains. A dynamic, skinned or morphed mesh raises `A dynamic, skinned or morphed mesh keeps no shadow volume, since its vertices move after it is made. Make it without the option "shadowVolume".`, and a mesh that is not closed raises a sentence that starts with `A mesh that keeps a shadow volume must`. |
 | `contour` | boolean | `true` | Whether a mesh with hard edges or without normals keeps joined normals for the [contours](../3d/materials.md#contours) of its materials, 8 bytes for each vertex. `false` spares them for a mesh that shows no contour, and an app that leaves `contours` out of its [features of 3D](../3d/rendering.md#features-of-3d) keeps them for no mesh. A dynamic mesh keeps none. A pool holds those of its meshes beside their vertices. |
 | `layout` | string | `'interleaved'` | `'interleaved'` or `'separatePositions'`, how the vertex buffers hold the attributes. |
@@ -2123,6 +2125,18 @@ local graphics3d = require('haylen.graphics3d')
 
 local mesh = graphics3d.newMesh({positions = {m.vec3(0, 0, 0), m.vec3(1, 0, 0), m.vec3(0, 1, 0)}, dynamic = true})
 mesh:setBounds(m.box3d({-1, -1, -1}, {2, 2, 1}))
+```
+
+### mesh:data()
+
+Returns a new [`MeshData3D`](#meshdata3d) with the vertices, triangles, submeshes, levels of detail and morph targets of the mesh as they are now, which the app may change without changing the mesh, and the [`SkinWeights3D`](animation3d.md#skinweights3d) that the mesh took beside its data, or `nil`. A mesh made without `keepData` raises `The mesh keeps no data on the CPU. Make it, or load its model, with the option "keepData" to read its data.`
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local ball = graphics3d.newMesh(graphics3d.primitives.sphere({radius = 1}), {keepData = true})
+local copy = graphics3d.newMesh(ball:data(), {dynamic = true})
+print(copy.vertexCount == ball.vertexCount)
 ```
 
 ### mesh:raycast(ray)
@@ -2430,6 +2444,7 @@ Returns a promise of a new `Model3D` of the bytes of a GLB file, or of a `.gltf`
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `name` | string | `'model.glb'` | The name of the file that messages and the property `file` give the model. |
+| `keepData` | boolean | `false` | Whether the meshes of the model keep their data on the CPU, as the option of [`graphics3d.newMesh`](#graphics3dnewmeshoptions) does. |
 | `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. |
 | `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
 
@@ -4715,6 +4730,7 @@ camera.effects = {'ambientOcclusion', 'wideBounce'}
 | `An update of <count> vertices from the vertex <first> reaches past the <count> vertices of the mesh.` | Raised by `mesh:updateVertices`, as its section explains. |
 | `The index at place <place> of an update of a mesh names a vertex past the last of its <count> vertices.` | Raised by `mesh:updateIndices`, as its section explains. |
 | `The bounds of a mesh must be a finite box whose largest corner lies on no axis below its smallest corner.` | Raised by `mesh:setBounds`, as its section explains. |
+| `The mesh keeps no data on the CPU. Make it, or load its model, with the option "keepData" to read its data.` | Raised by `mesh:data`, as its section explains. |
 | `The mesh is not pickable. Make it with the option "pickable" to cast rays against it.` | Raised by `mesh:raycast`, as its section explains. |
 | `The threshold angle of the edges of a mesh must be an angle from 0 to pi radians.` | Raised by `graphics3d.primitives.edges`, as its section explains. |
 | `A meshlet takes 4 to 256 vertices and 1 to 512 triangles, but <count> vertices and <count> triangles were asked for.` | Raised by `graphics3d.meshTools.buildMeshlets`, as its section explains. |

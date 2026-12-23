@@ -146,4 +146,27 @@ TEST_F(Model3DTest, MakesAModelFromBytesOnTheWorkers) {
     EXPECT_NE(lua("graphics3d.newModelAsync('', {file = 'x.glb'})").find("Unknown option \"file\"."), std::string::npos);
 }
 
+// A script reads the vertices of a model that it loaded with the option, on either way of loading it, and a copy that it changes leaves the mesh as it was.
+TEST_F(Model3DTest, ReadsTheDataOfTheMeshesOfAModelThatKeepsIt) {
+    // clang-format off
+    fixture.runLua(R"(
+        assets.addType({name = 'raw', load = function(bytes) return bytes end})
+        kept = assets.load('character.glb', nil, {keepData = true}).meshes[1]
+        plain = assets.load('character.glb').meshes[1]
+        done = false
+        async.spawn(function()
+            local bytes = assets.load('character.glb', 'raw').value
+            fromBytes = graphics3d.newModelAsync(bytes, {keepData = true}):await().meshes[1]
+            done = true
+        end)
+    )");
+    // clang-format on
+
+    ASSERT_TRUE(fixture.frameUntil([this] { return lua("return done") == "true"; }));
+    EXPECT_EQ(lua("return kept:data().vertexCount == plain.vertexCount and fromBytes:data().vertexCount == plain.vertexCount"), "true");
+    EXPECT_EQ(lua("return tostring(kept.keepData) .. ' ' .. tostring(plain.keepData)"), "true false");
+    EXPECT_NE(lua("plain:data()").find("The mesh keeps no data on the CPU. Make it, or load its model, with the option \"keepData\" to read its data."), std::string::npos);
+    EXPECT_NE(lua("assets.load('character.glb', nil, {keepDatas = true})").find("keepDatas"), std::string::npos);
+}
+
 } // namespace haylen::lua::graphics3d

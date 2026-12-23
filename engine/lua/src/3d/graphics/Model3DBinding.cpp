@@ -59,19 +59,23 @@ int Model3DBinding::createAsync(lua_State* L) {
     const std::string_view given = lua::TypeConverter::readBytes(L, 1);
     auto bytes = std::make_shared<const std::vector<std::uint8_t>>(given.begin(), given.end());
     std::string name = "model.glb";
+    bool keepData = false;
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);
         const lua::Options fields(L, 2, {kAsyncFields, lua::Promise::kTieOptions});
         fields.read("name", name);
+        fields.read("keepData", keepData);
     }
 
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     const lua::Promise promise(engine);
     // clang-format off
-    engine.getJobs().run([bytes, name, capabilities = engine.getGraphics().getGpu().getCapabilities(), &decoders = engine.getService<haylen::graphics::ImageDecoders>(), contours = !engine.getGraphics().leavesOut(haylen::graphics3d::Features3D::kContours)] {
+    engine.getJobs().run([bytes, name, keepData, capabilities = engine.getGraphics().getGpu().getCapabilities(), &decoders = engine.getService<haylen::graphics::ImageDecoders>(), contours = !engine.getGraphics().leavesOut(haylen::graphics3d::Features3D::kContours)] {
         const haylen::gltf::Document document = haylen::gltf::Reader::read(*bytes, name);
-        return std::make_shared<const ModelData3D>(ModelData3D::fromGltf(document, capabilities, decoders, contours));
-    }, [promise, &engine](haylen::core::JobSystem::Result<std::shared_ptr<const ModelData3D>> result) {
+        auto data = std::make_shared<ModelData3D>(ModelData3D::fromGltf(document, capabilities, decoders, contours));
+        data->keepData = keepData;
+        return data;
+    }, [promise, &engine](haylen::core::JobSystem::Result<std::shared_ptr<ModelData3D>> result) {
         if (!result.isOk()) {
             promise.reject(std::move(result.error));
             return;

@@ -120,6 +120,9 @@ class ModelData3D final {
     // The file that the model came from, which messages name, and the packet of metadata of `KHR_xmp_json_ld` that its asset names, such as its title, author and license, or null.
     std::string file{};
     core::Json metadata{};
+
+    // Whether the meshes that `Model3D` makes of the data keep it on the CPU, as the option `keepData` of `Mesh3D` does.
+    bool keepData = false;
     std::vector<Texture> textures{};
     std::vector<Material> materials{};
     std::vector<Mesh> meshes{};

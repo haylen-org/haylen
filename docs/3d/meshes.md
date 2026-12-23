@@ -93,7 +93,7 @@ local mesh = graphics3d.newMesh(ground)
 
 `graphics3d.newMesh` takes the mesh to the GPU. The vertex buffers hold the positions, normals, tangents, texture coordinates and colors as 32-bit floats. With `layout` set to `'interleaved'`, the default, one buffer holds every attribute of each vertex in turn. With `'separatePositions'`, the positions live in a buffer of their own, which a pass that reads only positions, such as a pass of depth or of shadows, reads alone. A skin and morph targets reach the GPU too, as [skinned and morphed meshes](#skinned-and-morphed-meshes) explains. `graphics3d.newMeshAsync` takes the same arguments and runs the steps and the checks of the data on the workers, so a large mesh that generates its normals and tangents holds no frame, and its promise resolves with the mesh once its buffers reached the GPU.
 
-A mesh keeps a box and a sphere around its vertices, `mesh.box` and `mesh.sphere`, which culling reads. A `drawRange` draws only part of the indices, such as a trail that grows. A mesh made with `pickable = true` also keeps its triangles on the CPU, so rays find the exact point under the pointer, as [picking](render-worlds.md#picking) explains.
+A mesh keeps a box and a sphere around its vertices, `mesh.box` and `mesh.sphere`, which culling reads. A `drawRange` draws only part of the indices, such as a trail that grows. A mesh made with `pickable = true` also keeps its triangles on the CPU, so rays find the exact point under the pointer, as [picking](render-worlds.md#picking) explains, and one made with `keepData = true` keeps everything it was made of, which `mesh:data()` gives back.
 
 ## Many different meshes
 

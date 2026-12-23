@@ -81,7 +81,7 @@ class Mesh3DBinding final {
 
     static constexpr std::array<haylen::graphics3d::MeshData3D::Semantic, 2> kSkinSemantics{haylen::graphics3d::MeshData3D::Semantic::Joints, haylen::graphics3d::MeshData3D::Semantic::Weights};
     static constexpr std::array<haylen::graphics3d::MeshData3D::Semantic, 6> kSemantics{haylen::graphics3d::MeshData3D::Semantic::Position, haylen::graphics3d::MeshData3D::Semantic::Normal, haylen::graphics3d::MeshData3D::Semantic::Tangent, haylen::graphics3d::MeshData3D::Semantic::Uv0, haylen::graphics3d::MeshData3D::Semantic::Uv1, haylen::graphics3d::MeshData3D::Semantic::Color};
-    static constexpr std::array<std::string_view, 11> kOptionFields{"dynamic", "pickable", "shadowVolume", "contour", "layout", "indexType", "label", "drawRange", "skinWeights", "morphTargets", "pool"};
+    static constexpr std::array<std::string_view, 12> kOptionFields{"dynamic", "pickable", "keepData", "shadowVolume", "contour", "layout", "indexType", "label", "drawRange", "skinWeights", "morphTargets", "pool"};
 
     // Makes the mesh of the data with the options of the table at the index and pushes it.
     static int push(lua_State* L, const haylen::graphics3d::MeshData3D& data, int options, const lua::Options& fields);
@@ -130,6 +130,7 @@ class Mesh3DBinding final {
     static int updateVertices(lua_State* L);
     static int updateIndices(lua_State* L);
     static int raycast(lua_State* L);
+    static int readKeptData(lua_State* L);
 };
 
 } // namespace haylen::lua::graphics3d
