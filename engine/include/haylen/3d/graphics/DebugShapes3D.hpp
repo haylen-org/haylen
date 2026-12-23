@@ -94,6 +94,9 @@ class DebugShapes3D final {
     // The data that a mesh keeps for the lines of its vertices, whose name the message of a mesh without it takes.
     [[nodiscard]] static std::shared_ptr<const Mesh3D::KeptData> getData(const Mesh3D& mesh, std::string_view lines);
 
+    // A line along a direction of any length, or none for a vertex of a degenerate triangle, whose direction has no length.
+    static void drawDirection(DebugDraw3D& target, math::Vec3 from, math::Vec3 direction, float length, math::Color color, const DebugDraw3D::Style& style);
+
     template <typename Tree> static void drawNodes(DebugDraw3D& target, const Tree& tree, const TreeOptions& options, math::Color color, const DebugDraw3D::Style& style);
 };
 

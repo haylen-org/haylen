@@ -603,9 +603,12 @@ void Graphics3DPlugin::finishFrame(core::Engine& engine, const core::Plugin::Sta
     }
 }
 
+// The lines that code keeps on the views take their time in every frame, also in those that an app that redraws on change skips, and ask for a frame alone once one of them ends.
 void Graphics3DPlugin::requestFrames(core::Engine& engine, const core::Plugin::StageContext&) {
     const bool settled = panels && panels->settle();
-    if (settled || isMoving()) {
+    const double time = engine.getFrames().getTime();
+    const bool ended = renderer.getDebugDraw().advance(static_cast<float>(time - std::exchange(linesTime, time)));
+    if (settled || ended || isMoving()) {
         engine.getFrames().requestFrame(getLifetime());
     }
 }

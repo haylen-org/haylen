@@ -72,12 +72,11 @@ class DebugDraw3D final : public debug::DebugDrawProvider {
     // Adds the lines and the labels of another drawing, such as those of `Renderer3D::getDebugDraw` to the drawing of each view.
     void append(const DebugDraw3D& other);
 
-    // Takes the seconds from the duration of every line and label and forgets those whose time is over, which include every one that shows in one frame.
-    void advance(float seconds) noexcept;
+    // Forgets the lines and labels that show in one frame, once a frame drew them, and starts the time of the others that it drew first.
+    void finishFrame() noexcept;
 
-    [[nodiscard]] bool isEmpty() const noexcept {
-        return lines.empty() && labels.empty();
-    }
+    // Takes the seconds from the duration of every line and label that a frame drew, forgets those whose time is over and returns whether there were any, so what the next frame draws changed.
+    bool advance(float seconds) noexcept;
 
     // The world that the view shows, so a drawer draws only what lies in it, or null once the world is gone and for the drawing of every view.
     [[nodiscard]] std::shared_ptr<RenderWorld3D> getWorld() const noexcept {
@@ -170,9 +169,16 @@ class DebugDraw3D final : public debug::DebugDrawProvider {
     void drawPoints(std::span<const HaylenVec3> points, bool closed, float thickness, math::Color color) noexcept;
     void drawRound(math::Vec3 from, math::Vec3 to, float radius, bool caps, math::Color color, const Style& style) noexcept;
 
+    // Forgets those of the first lines and labels that have no time left, keeping the texts of the others, and returns whether there were any.
+    bool removeEnded(std::size_t lineCount, std::size_t labelCount) noexcept;
+
     std::vector<Line> lines;
     std::vector<Label> labels;
     std::string text;
+
+    // The lines and labels that a frame drew, which come first and whose time passes.
+    std::size_t shownLines = 0;
+    std::size_t shownLabels = 0;
     math::Vec3 right = math::Vec3::right();
     math::Vec3 up = math::Vec3::up();
     std::weak_ptr<RenderWorld3D> world;

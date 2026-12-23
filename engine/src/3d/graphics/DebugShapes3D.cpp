@@ -172,6 +172,12 @@ std::shared_ptr<const Mesh3D::KeptData> DebugShapes3D::getData(const Mesh3D& mes
     return data;
 }
 
+void DebugShapes3D::drawDirection(DebugDraw3D& target, math::Vec3 from, math::Vec3 direction, float length, math::Color color, const DebugDraw3D::Style& style) {
+    if (const float size = direction.getLength(); size > 0.0F) {
+        target.drawLine(from, from + direction * (length / size), color, style);
+    }
+}
+
 void DebugShapes3D::drawNormals(DebugDraw3D& target, const Mesh3D& mesh, const math::Mat4& transform, float length, math::Color color, const DebugDraw3D::Style& style) {
     const std::shared_ptr<const Mesh3D::KeptData> kept = getData(mesh, "normals");
     const MeshData3D& data = kept->data;
@@ -183,7 +189,7 @@ void DebugShapes3D::drawNormals(DebugDraw3D& target, const Mesh3D& mesh, const m
     for (std::size_t vertex = 0; vertex < data.positions.size(); ++vertex) {
         const math::Vec3 from = transform.apply(data.positions[vertex]);
         const math::Vec3 normal = normalMatrix * data.normals[vertex];
-        target.drawLine(from, from + normal.getNormalized() * length, color, style);
+        drawDirection(target, from, normal, length, color, style);
     }
 }
 
@@ -197,7 +203,7 @@ void DebugShapes3D::drawTangents(DebugDraw3D& target, const Mesh3D& mesh, const 
     for (std::size_t vertex = 0; vertex < data.positions.size(); ++vertex) {
         const math::Vec3 from = transform.apply(data.positions[vertex]);
         const math::Vec3 tangent = transform.applyVector(data.tangents[vertex].getXyz());
-        target.drawLine(from, from + tangent.getNormalized() * length, color, style);
+        drawDirection(target, from, tangent, length, color, style);
     }
 }
 

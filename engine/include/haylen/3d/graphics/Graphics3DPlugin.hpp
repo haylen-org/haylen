@@ -424,6 +424,9 @@ class Graphics3DPlugin final : public core::Plugin {
 
     // Whether the swapchains of the GPU device hold extended range, which the device settles when it is made.
     bool extendedRange = false;
+
+    // The time of the frames up to which the kept lines of the debug drawing of code advanced.
+    double linesTime = 0.0;
 };
 
 } // namespace haylen::graphics3d

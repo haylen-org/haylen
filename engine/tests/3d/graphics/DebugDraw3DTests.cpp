@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
 #include <limits>
 #include <memory>
 #include <optional>
@@ -24,6 +25,7 @@
 #include "haylen/3d/spatial/Octree.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/Frames.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/debug/DebugPlugin.hpp"
@@ -31,6 +33,7 @@
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
+#include "haylen/platform/Window.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/DrawingScene.hpp"
 #include "support/EngineFixture.hpp"
@@ -200,6 +203,24 @@ TEST_F(DebugDraw3DTest, KeepsTheLinesOfCodeForTheirDuration) {
     fixture.frames(2, 0.1);
     EXPECT_EQ(countInstances(), plain);
     ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
+}
+
+// A line that stays draws no frame of an app that redraws on change until it ends, whose frame draws without it, and leaves the views settled.
+TEST_F(DebugDraw3DTest, AsksForAFrameOnlyWhenAKeptLineEnds) {
+    core::Engine& engine = fixture.engine();
+    engine.setRedraw(platform::Window::Redraw::OnChange);
+    DebugDraw3D& draw = getRenderer().getDebugDraw();
+    draw.drawLine({}, {1.0F, 0.0F, 0.0F}, math::Color::white(), {.duration = 2.0F});
+    fixture.frames(10, 0.1);
+    const std::uint64_t drawn = engine.getFrames().getMarker().drawn;
+    fixture.frames(5, 0.1);
+    EXPECT_FALSE(getRenderer().isSettling());
+    EXPECT_EQ(engine.getFrames().getMarker().drawn, drawn);
+    EXPECT_EQ(draw.getLines().size(), 1U);
+
+    fixture.frames(10, 0.1);
+    EXPECT_GT(engine.getFrames().getMarker().drawn, drawn);
+    EXPECT_TRUE(draw.getLines().empty());
 }
 
 // The lines of an object lie where the object is: the space of a camera up to its reach, the box of an instance through its transform and the cells of a tree down to the deepest level that it asks for.

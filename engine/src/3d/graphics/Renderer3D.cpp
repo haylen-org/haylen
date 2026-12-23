@@ -12766,8 +12766,7 @@ void Renderer3D::endFrame() noexcept {
         view.depthTarget = {};
     }
 
-    debugDraw.advance(current.frameSeconds);
-    current.settling = current.settling || !debugDraw.isEmpty();
+    debugDraw.finishFrame();
     current.viewCount = 0;
     current.eyePairs.clear();
     current.depthTargets.clear();

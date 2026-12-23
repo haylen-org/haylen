@@ -4,6 +4,7 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <span>
 #include <utility>
 
 #include "haylen/core/ContractValues.hpp"
@@ -15,6 +16,8 @@ void DebugDraw3D::begin(math::Vec3 cameraRight, math::Vec3 cameraUp, std::weak_p
     lines.clear();
     labels.clear();
     text.clear();
+    shownLines = 0;
+    shownLabels = 0;
     right = cameraRight;
     up = cameraUp;
     world = std::move(viewWorld);
@@ -31,18 +34,36 @@ void DebugDraw3D::append(const DebugDraw3D& other) {
     }
 }
 
-// The labels lie in the order of their texts, so the texts that stay move to the front in place.
-void DebugDraw3D::advance(float seconds) noexcept {
-    for (Line& line : lines) {
+void DebugDraw3D::finishFrame() noexcept {
+    static_cast<void>(removeEnded(lines.size(), labels.size()));
+    full = false;
+}
+
+// What code added since the last frame that drew keeps its whole duration, so a line of a short one always shows once.
+bool DebugDraw3D::advance(float seconds) noexcept {
+    for (Line& line : std::span(lines).first(shownLines)) {
         line.style.duration -= seconds;
     }
 
-    std::erase_if(lines, [](const Line& line) { return !(line.style.duration > 0.0F); });
-    for (Label& label : labels) {
+    for (Label& label : std::span(labels).first(shownLabels)) {
         label.style.duration -= seconds;
     }
 
-    std::erase_if(labels, [](const Label& label) { return !(label.style.duration > 0.0F); });
+    return removeEnded(shownLines, shownLabels);
+}
+
+// The labels lie in the order of their texts, so the texts that stay move to the front in place.
+bool DebugDraw3D::removeEnded(std::size_t lineCount, std::size_t labelCount) noexcept {
+    const auto lastLine = lines.begin() + static_cast<std::ptrdiff_t>(lineCount);
+    const auto endedLine = std::remove_if(lines.begin(), lastLine, [](const Line& line) { return !(line.style.duration > 0.0F); });
+    shownLines = static_cast<std::size_t>(endedLine - lines.begin());
+    lines.erase(endedLine, lastLine);
+
+    const auto lastLabel = labels.begin() + static_cast<std::ptrdiff_t>(labelCount);
+    const auto endedLabel = std::remove_if(labels.begin(), lastLabel, [](const Label& label) { return !(label.style.duration > 0.0F); });
+    shownLabels = static_cast<std::size_t>(endedLabel - labels.begin());
+    labels.erase(endedLabel, lastLabel);
+
     std::size_t end = 0;
     for (Label& label : labels) {
         if (label.first != end) {
@@ -54,7 +75,7 @@ void DebugDraw3D::advance(float seconds) noexcept {
     }
 
     text.resize(end);
-    full = false;
+    return shownLines < lineCount || shownLabels < labelCount;
 }
 
 // A line with an end that is not a finite number has no place in the view, so it draws nothing.
