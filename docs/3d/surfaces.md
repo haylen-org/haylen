@@ -74,7 +74,7 @@ The vertex hook takes a `HaylenVertex` and changes the fields it wants to change
 | `model` | `mat4` | The world matrix of the instance, or of the copy of a batch. |
 | `normal_matrix` | `mat3` | The matrix that takes a normal of the space of the mesh into the world, not of unit length, which reaches the surface hook of a lit surface in the variants of `extensions`. It holds the turn and the scale of the instance alone, and `haylen_deform_turn(v.previous)` gives the turn of the skin of the vertex. |
 | `tint` | `vec4` | The tint of the instance in linear light. |
-| `custom_data` | `vec4` | The [custom data](#custom-data-of-instances) of the instance, which the copies of a batch share. |
+| `custom_data` | `vec4` | The [custom data](#custom-data-of-instances) of the instance, or of the copy of a batch that gives each one its own. |
 | `shell` | `float` | The place of the copy among the [shells](#shells) of its material, from 0 on the skin to 1 on the outermost shell, in the variants of `shells`, and 0 elsewhere. |
 | `time` | `float` | The time of the world in seconds, or its time in the frame before. |
 | `eye`, `right`, `up` | `vec3` | The position of the camera and its right and up axes in the world. |
@@ -453,7 +453,7 @@ A fog draws each pixel once, through the faces that face the camera from outside
 
 ## Custom data of instances
 
-Each mesh instance holds four numbers of the app, its `customData`, which its vertex hook reads as `custom_data` and a raw shader as `haylen_raw_custom_data()`, so one material shows each instance its own way without a material for each, such as the damage of a car, the health of a unit or a random seed that varies the color of each rock. The numbers travel in the record of the instance with its matrix and its tint, so a change sends only that record, and the copies of a batch share the numbers of their instance. The fragment stage reads them through `custom0` or `custom1`, which the vertex hook fills, since every number that reaches the fragment stage takes a slot between the stages, and an app passes only the ones it needs.
+Each mesh instance holds four numbers of the app, its `customData`, which its vertex hook reads as `custom_data` and a raw shader as `haylen_raw_custom_data()`, so one material shows each instance its own way without a material for each, such as the damage of a car, the health of a unit or a random seed that varies the color of each rock. The numbers travel in the record of the instance with its matrix and its tint, so a change sends only that record, and the copies of a batch share the numbers of their instance unless the [batch](#batches) gives each copy its own. The fragment stage reads them through `custom0` or `custom1`, which the vertex hook fills, since every number that reaches the fragment stage takes a slot between the stages, and an app passes only the ones it needs.
 
 ```glsl
 @block surface_vertex
@@ -478,13 +478,46 @@ car.customData = m.vec4(0.6, 0, 0, 0)
 
 The `mesh3d` component of a node takes the same `customData`, which tweens animate.
 
+## Attributes of instances
+
+A shader that needs more than those four numbers reads the attributes of the instance, up to 8 vectors of four numbers that the app gives each instance or each copy of a batch, such as two colors, a place in an atlas and a bend. The surface shader includes `haylen/3d/attributes3d.glsl` after the surface contract and pastes its block `haylen_attributes3d` into `surface_vertex`, and the function `haylen_instance_attribute(place)` returns an attribute by its place from 0 on, or zeros past the last one of the instance. The vertex hook passes what the fragments need through `custom0` and `custom1`, as it passes the custom data. A raw shader pastes the block after `haylen_raw3d_vertex` and calls `haylen_raw_model()` before it reads an attribute.
+
+```glsl
+@include haylen/3d/surface3d.glsl
+@include haylen/3d/attributes3d.glsl
+
+@block surface_vertex
+@include_block haylen_attributes3d
+
+void haylen_vertex(inout HaylenVertex v) {
+    v.world_position += haylen_instance_attribute(1).xyz * v.uv0.y;
+    v.custom0 = haylen_instance_attribute(0);
+}
+@end
+
+@block surface_fragment
+void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
+    s.base_color = f.custom0.rgb;
+    s.roughness = f.custom0.a;
+}
+@end
+```
+
+```lua
+-- The first attribute is a color with a roughness, and the second leans the top of the banner by meters.
+local banner = world:add({mesh = cloth, materials = {paint}, attributes = {m.vec4(0.8, 0.1, 0.1, 0.6), m.vec4(0.2, 0, 0, 0)}})
+banner.attributes = {m.vec4(0.1, 0.4, 0.8, 0.6), m.vec4(-0.2, 0, 0, 0)}
+```
+
+The attributes of a world travel in one image of floats that the vertex stage reads on every graphics API, so they take no vertex attribute of the mesh, a frame sends only the rows of the image that changed, and a shader that reads none pays nothing for them. The renderer culls an instance by the bounds of its mesh, so a shader that moves vertices far keeps `culled` off, as with every vertex hook.
+
 ## The time of a world
 
 Every render world keeps its own time in seconds, which the hooks read as `time`. The renderer moves it once for each frame that draws the world, by the time of the frame times the `timeScale` of the world, so a scale of 0 holds grass and waves still, as a paused game or a capture of many frames needs, and 1 follows the real time. A shader that reads the time keeps its view moving: the view draws again in every frame while the time goes on, so its ambient occlusion, its other effects that gather the noise of many frames and its temporal antialiasing never settle on one image. A shader that never reads the time, which the compiler tells by the code that reaches the output of each program, lets its view hold still once nothing else moves, and the effects of a still view keep the image they gathered, so a still view shows a still image. An app sets `world.time` to start it anywhere, and a time or a scale that is not finite, or a scale below 0, raises `The time of a render world must be a finite number of seconds.` or `The time scale of a render world must be a finite number of 0 or more.`
 
 ## Batches
 
-A batch draws the mesh of one instance many times in one draw call, as grass, rocks, trees, crowds and particles do. The method `world:setBatch(instance, copies, tints)` takes the matrices of the copies, 16 floats each by columns in a float buffer, in the space of the instance, so moving the instance moves the whole batch, and optionally a tint of 4 floats for each copy, which multiplies the tint of the instance. The renderer culls a batch as one sphere around every copy, and [on the GPU](performance.md#culling-on-the-gpu) each copy of a large batch by the sphere of the mesh around it, draws the batch once in every pass and hands each copy to the hooks as `model` and `tint`. The copies of a skinned or morphed mesh take the palette and the morph weights of their instance, so they move in step as a crowd that dances together, and the sphere of the batch grows with the pose. A copy whose scale is negative on one axis, or on three, is a mirror image of the mesh and shows its outside like the others, and a batch that mixes both draws in two draw calls, one for each side. A batch holds at most 65536 copies, and an empty batch draws nothing. The method `world:clearBatch(instance)` draws the instance once again at its own transform.
+A batch draws the mesh of one instance many times in one draw call, as grass, rocks, trees, crowds and particles do. The method `world:setBatch(instance, copies, lists)` takes the matrices of the copies, 16 floats each by columns in a float buffer, in the space of the instance, so moving the instance moves the whole batch. The optional table `lists` gives each copy a tint, custom data, attributes and whether it shows, each in a float buffer of its own that a script fills in one pass and hands over without a call for each copy, and a hidden copy leaves the draws, the shadows and the bounds of the batch without moving the others. The renderer culls a batch as one sphere around every copy, and [on the GPU](performance.md#culling-on-the-gpu) each copy of a large batch by the sphere of the mesh around it, draws the batch once in every pass and hands each copy to the hooks as `model` and `tint`. The copies of a skinned or morphed mesh take the palette and the morph weights of their instance, so they move in step as a crowd that dances together, and the sphere of the batch grows with the pose. A copy whose scale is negative on one axis, or on three, is a mirror image of the mesh and shows its outside like the others, and a batch that mixes both draws in two draw calls, one for each side. A batch holds at most 65536 copies, and an empty batch draws nothing. The method `world:clearBatch(instance)` draws the instance once again at its own transform.
 
 ```lua
 local collections = require('haylen.collections')
@@ -500,6 +533,31 @@ for copy = 0, 999 do
     copies[first + 15] = (copy // 40) * 0.5
 end
 world:setBatch(grass, copies)
+
+-- Every tuft in its own green with a random phase for the wind, and those of the first row cut away.
+local tints = collections.newFloatBuffer(4 * 1000, 1)
+local customData = collections.newFloatBuffer(4 * 1000)
+local visible = collections.newFloatBuffer(1000, 1)
+for copy = 0, 999 do
+    tints[copy * 4 + 1] = 0.6 + math.random() * 0.4
+    customData[copy * 4 + 1] = math.random() * 6.28
+    visible[copy + 1] = copy < 40 and 0 or 1
+end
+world:setBatch(grass, copies, {tints = tints, customData = customData, visible = visible})
+```
+
+In C++ the same lists come in a `Copies3D`, which holds the matrices with them:
+
+```cpp
+#include "haylen/3d/graphics/Copies3D.hpp"
+#include "haylen/3d/graphics/RenderWorld3D.hpp"
+
+void placeLamps(haylen::graphics3d::RenderWorld3D& world, haylen::graphics3d::MeshInstance3D lamps, std::vector<haylen::math::Mat4> places, std::size_t broken) {
+    haylen::graphics3d::Copies3D copies{.transforms = std::move(places)};
+    copies.visible.assign(copies.transforms.size(), 1);
+    copies.visible.at(broken) = 0;
+    world.setBatch(lamps, copies);
+}
 ```
 
 ## Surfaces of the engine

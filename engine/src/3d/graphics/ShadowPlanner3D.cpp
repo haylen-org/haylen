@@ -504,7 +504,7 @@ std::uint64_t ShadowPlanner3D::collectCasters(Tile& tile, const RenderWorld3D& w
 // A batched instance draws only its copies, so one without copies casts nothing.
 bool ShadowPlanner3D::isCasting(const RenderWorld3D::Instances& instances, std::size_t place) noexcept {
     const RenderWorld3D::Batch& batch = instances.batches[place];
-    return instances.visible[place] != 0 && instances.castsShadows[place] != 0 && !(batch.batched && batch.transforms.empty());
+    return instances.visible[place] != 0 && instances.castsShadows[place] != 0 && !(batch.batched && batch.shown == 0);
 }
 
 // The casters of equal keys go by level of detail and submesh first, so the instances that share a submesh at one level, a mesh and a material lie next to each other and draw as one run.
@@ -524,7 +524,7 @@ void ShadowPlanner3D::sortCasters(std::vector<Caster>& casters) {
     // clang-format on
 }
 
-// A caster casts differently when its instance, its world matrix, its mesh or the contents of the mesh, its material or the settings of the material, its level of detail, the alpha of its tint, which a masked caster reads, the color of its tint, which a transparent caster reads, or the joint palette and the morph weights that bend it change. The palette and the weights count by their values, so an animation that sets the same pose again keeps the tile.
+// A caster casts differently when its instance, its world matrix, its mesh or the contents of the mesh, its material or the settings of the material, its level of detail, the alpha of its tint, which a masked caster reads, the color of its tint, which a transparent caster reads, the copies of its batch, which count by the revision of the batch, or the joint palette and the morph weights that bend it change. The palette and the weights count by their values, so an animation that sets the same pose again keeps the tile.
 std::uint64_t ShadowPlanner3D::digestCaster(const RenderWorld3D::Instances& instances, std::uint32_t place, std::uint32_t submesh, std::uint32_t level, std::uint64_t key, bool transparent) noexcept {
     const Mesh3D& mesh = instances.meshes[place];
     const std::vector<Material3D>& materials = instances.materials[place];
@@ -532,7 +532,7 @@ std::uint64_t ShadowPlanner3D::digestCaster(const RenderWorld3D::Instances& inst
     std::uint64_t digest = mix(key ^ (static_cast<std::uint64_t>(instances.slots[place]) << 32U | instances.generations[place]));
     digest = mix(digest ^ (static_cast<std::uint64_t>(mesh.getVersion()) << 32U | material.getVersion()));
     digest = mix(digest ^ (static_cast<std::uint64_t>(submesh) << 32U | level));
-    digest = mix(digest ^ std::bit_cast<std::uint32_t>(instances.tints[place].a));
+    digest = mix(digest ^ (static_cast<std::uint64_t>(instances.batches[place].revision) << 32U | std::bit_cast<std::uint32_t>(instances.tints[place].a)));
     if (transparent) {
         const math::Color tint = instances.tints[place];
         for (const float value : std::array{tint.r, tint.g, tint.b}) {

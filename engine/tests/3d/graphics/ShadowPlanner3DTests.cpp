@@ -140,4 +140,25 @@ TEST_F(ShadowPlanner3DTest, DrawsATileAgainWhenTheTintOfATransparentCasterChange
     EXPECT_NE(prepare(planner, tile, slot), first);
 }
 
+// The copies of a batch cast the shadow of their instance, so new copies change the digest of its tile, and a batch whose copies are all hidden casts nothing.
+TEST_F(ShadowPlanner3DTest, DrawsATileAgainWhenTheCopiesOfABatchChange) {
+    const MeshInstance3D crowd = addAt(opaque, 0.0F);
+    Copies3D copies{.transforms = {math::Mat4::identity(), math::Mat4::identity()}};
+    world.setBatch(crowd, copies);
+    ShadowPlanner3D::Tile tile;
+    ShadowPlanner3D::Slot slot;
+    const std::uint64_t first = prepare(planner, tile, slot);
+    EXPECT_EQ(prepare(planner, tile, slot), first);
+
+    copies.visible = {1, 0};
+    world.setBatch(crowd, copies);
+    EXPECT_NE(prepare(planner, tile, slot), first);
+    EXPECT_EQ(tile.casters.size(), 1U);
+
+    copies.visible = {0, 0};
+    world.setBatch(crowd, copies);
+    static_cast<void>(prepare(planner, tile, slot));
+    EXPECT_TRUE(tile.casters.empty());
+}
+
 } // namespace haylen::graphics3d

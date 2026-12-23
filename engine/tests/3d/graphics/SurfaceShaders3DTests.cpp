@@ -426,7 +426,7 @@ TEST_F(SurfaceShaders3DTest, DrawsTheShellsOfFurInOneDrawForEveryCopyOfItsMesh) 
         static_cast<void>(fluffy->add({.mesh = mesh, .materials = {coat}}));
         static_cast<void>(fluffy->add({.mesh = mesh, .materials = {coat}}));
         const std::array<math::Mat4, 3> copies{math::Mat4::identity(), math::Mat4::identity(), math::Mat4::identity()};
-        fluffy->setBatch(fluffy->add({.mesh = mesh, .materials = {coat}}), copies, {});
+        fluffy->setBatch(fluffy->add({.mesh = mesh, .materials = {coat}}), copies);
         static_cast<void>(fluffy->addLight({.direction = math::Vec3{0.0F, -1.0F, -1.0F}.getNormalized(), .castsShadows = true}));
 
         // clang-format off

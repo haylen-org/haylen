@@ -340,6 +340,32 @@ TEST_F(RenderWorld3DTest, CastsRaysAgainstPickableMeshes) {
     // clang-format on
 }
 
+// The lists of the copies of a batch come as float buffers beside their matrices, and an instance takes a list of attributes for its surface shader.
+TEST_F(RenderWorld3DTest, GivesEachCopyItsOwnDataAndVisibility) {
+    // clang-format off
+    fixture.runLua(R"(
+        local collections = require('haylen.collections')
+        instance = world:add({mesh = mesh, materials = {material}, attributes = {m.vec4(1, 2, 3, 4)}})
+        copies = collections.newFloatBuffer(32)
+        for copy = 0, 1 do
+            for axis = 0, 3 do copies[copy * 16 + axis * 5 + 1] = 1 end
+        end
+        lists = {tints = collections.newFloatBuffer(8), customData = collections.newFloatBuffer(8), attributes = collections.newFloatBuffer(16), visible = collections.newFloatBuffer(2)}
+        lists.visible[2] = 1
+        short = collections.newFloatBuffer(3)
+    )");
+    // clang-format on
+
+    EXPECT_EQ(lua("return #instance.attributes .. ' ' .. f(instance.attributes[1].y)"), "1 2.00");
+    EXPECT_EQ(lua("instance.attributes = {m.vec4(), m.vec4(5, 0, 0, 0)} return #instance.attributes .. ' ' .. f(instance.attributes[2].x)"), "2 5.00");
+    EXPECT_EQ(lua("world:setBatch(instance, copies, lists) return tostring(instance.batched) .. ' ' .. instance.batchSize"), "true 2");
+    EXPECT_EQ(lua("instance.attributes = {} return #instance.attributes"), "0");
+    EXPECT_NE(lua("world:setBatch(instance, copies, {tint = short})").find("Unknown option \"tint\"."), std::string::npos);
+    EXPECT_NE(lua("world:setBatch(instance, copies, {visible = short})").find("A batch takes the visibility of every copy or of none, 3 against 2 copies."), std::string::npos);
+    EXPECT_NE(lua("world:setBatch(instance, copies, {attributes = short})").find("An attribute of a copy takes 4 floats, and 3 floats are no whole number of attributes."), std::string::npos);
+    EXPECT_NE(lua("local many = {} for place = 1, 9 do many[place] = m.vec4() end instance.attributes = many").find("A mesh instance takes at most 8 attributes, not 9."), std::string::npos);
+}
+
 TEST_F(RenderWorld3DTest, KeepsTheDrawDistancesAndTheBiasOfTheLevelsOfDetail) {
     fixture.runLua("instance = world:add({mesh = mesh, materials = {material}, minDistance = 1, maxDistance = 50, lodBias = 2})");
 

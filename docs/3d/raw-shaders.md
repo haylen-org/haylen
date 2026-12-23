@@ -91,6 +91,7 @@ The block `haylen_raw3d_vertex` declares the block of the view, the data of the 
 | `haylen_normal_matrix(model)` | `mat3` | The matrix that turns a normal by a world matrix, which keeps the normals of a mirrored instance facing out. |
 | `haylen_raw_tint()` | `vec4` | The tint of the instance in linear light, which a raw shader multiplies where it wants it. |
 | `haylen_raw_custom_data()` | `vec4` | The [custom data](surfaces.md#custom-data-of-instances) of the instance, four numbers of the app. |
+| `haylen_instance_attribute(int place)` | `vec4` | An [attribute](surfaces.md#attributes-of-instances) of the instance or of the copy, for a source that includes `haylen/3d/attributes3d.glsl` and pastes its block `haylen_attributes3d` after `haylen_raw3d_vertex`. |
 | `haylen_raw_time()` | `float` | The time of the world in seconds, which the [time of a world](surfaces.md#the-time-of-a-world) moves. A shader that reads it keeps its view moving in every frame. |
 | `haylen_raw_eye()` | `vec3` | The position of the camera of the view. |
 | `haylen_raw_clip(world_position, previous_world_position)` | `vec4` | The position in clip space of a point of the world, which the stage writes into `gl_Position`. It takes the point of the frame before for the motion of the G-buffer, so a vertex that does not move passes its point twice. |

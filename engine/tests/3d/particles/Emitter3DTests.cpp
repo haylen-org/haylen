@@ -98,7 +98,7 @@ TEST_F(Emitter3DTest, WritesEachParticleAsACopyOfTheBatch) {
     emitter.update(1.0F);
     emitter.writeTo(world, instance);
 
-    const graphics3d::RenderWorld3D::Batch& batch = world.getBatch(instance);
+    const graphics3d::Copies3D& batch = world.getBatch(instance).copies;
     ASSERT_EQ(batch.transforms.size(), 1U);
     const math::Mat4& copy = batch.transforms[0];
     EXPECT_NEAR(copy.get(0, 0), std::cos(0.5F) * 2.0F, 1e-5F);
@@ -117,7 +117,7 @@ TEST_F(Emitter3DTest, SortsTheCopiesFromTheFarthestWhenGivenTheEye) {
     const math::Vec3 eye{0.0F, 0.0F, 20.0F};
     emitter.writeTo(world, instance, eye);
 
-    const std::vector<math::Mat4>& copies = world.getBatch(instance).transforms;
+    const std::vector<math::Mat4>& copies = world.getBatch(instance).copies.transforms;
     for (std::size_t index = 1; index < copies.size(); ++index) {
         EXPECT_GE((copies[index - 1].getTranslation() - eye).getLength(), (copies[index].getTranslation() - eye).getLength() - 1e-4F);
     }
@@ -131,7 +131,7 @@ TEST_F(Emitter3DTest, MovesTheInstanceWithItInLocalSpace) {
     emitter.position = {4.0F, 0.0F, 0.0F};
     emitter.writeTo(world, instance);
     EXPECT_EQ(world.getTransform(instance).getTranslation(), (math::Vec3{4.0F, 0.0F, 0.0F}));
-    EXPECT_EQ(world.getBatch(instance).transforms[0].getTranslation(), (math::Vec3{0.0F, 0.0F, 0.0F}));
+    EXPECT_EQ(world.getBatch(instance).copies.transforms[0].getTranslation(), (math::Vec3{0.0F, 0.0F, 0.0F}));
 }
 
 // The arrays of an emitter hold room for its most particles, so its updates and writes allocate nothing once its batch took its first copies.

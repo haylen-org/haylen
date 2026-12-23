@@ -116,13 +116,25 @@ void MeshComponent3D::setMorphWeights(const nodes::Component& component, std::ve
     static_cast<Pool&>(place.pool).setMorphWeights(place.index, std::move(weights));
 }
 
-void MeshComponent3D::setCopies(const nodes::Component& component, std::optional<Copies> copies) {
+void MeshComponent3D::setAttributes(const nodes::Component& component, std::vector<math::Vec4> attributes) {
+    const nodes::Node& node = component.getNode();
+    const nodes::ComponentStore::Place place = node.getTree().getComponents().locate(node, *component.getType());
+    static_cast<Pool&>(place.pool).setAttributes(place.index, std::move(attributes));
+}
+
+std::span<const math::Vec4> MeshComponent3D::getAttributes(const nodes::Component& component) {
+    const nodes::Node& node = component.getNode();
+    const nodes::ComponentStore::Place place = node.getTree().getComponents().locate(node, *component.getType());
+    return static_cast<const Pool&>(place.pool).at(place.index).attributes;
+}
+
+void MeshComponent3D::setCopies(const nodes::Component& component, std::optional<Copies3D> copies) {
     const nodes::Node& node = component.getNode();
     const nodes::ComponentStore::Place place = node.getTree().getComponents().locate(node, *component.getType());
     static_cast<Pool&>(place.pool).setCopies(place.index, std::move(copies));
 }
 
-const std::optional<MeshComponent3D::Copies>& MeshComponent3D::getCopies(const nodes::Component& component) {
+const std::optional<Copies3D>& MeshComponent3D::getCopies(const nodes::Component& component) {
     const nodes::Node& node = component.getNode();
     const nodes::ComponentStore::Place place = node.getTree().getComponents().locate(node, *component.getType());
     return static_cast<const Pool&>(place.pool).at(place.index).copies;
@@ -183,19 +195,21 @@ void MeshComponent3D::Pool::apply(std::size_t index) {
     }
 }
 
-// A clone shows the mesh, the materials, the skin, the morph weights and the copies of its source too, which are no properties of the component, and its skin follows the animator above the clone.
+// A clone shows the mesh, the materials, the skin, the morph weights, the attributes and the copies of its source too, which are no properties of the component, and its skin follows the animator above the clone.
 void MeshComponent3D::Pool::copy(std::size_t index, const nodes::Node& node) {
     Mesh3D mesh = entries[index].mesh;
     std::vector<Material3D> materials = entries[index].materials;
     std::shared_ptr<const animation3d::Skin3D> skin = entries[index].skin;
     std::vector<float> weights = entries[index].weights;
-    std::optional<Copies> copies = entries[index].copies;
+    std::vector<math::Vec4> attributes = entries[index].attributes;
+    std::optional<Copies3D> copies = entries[index].copies;
     std::optional<Splats3D> splats = entries[index].splats;
     ComponentPool::copy(index, node);
     const std::size_t made = entries.size() - 1;
     entries[made].mesh = std::move(mesh);
     entries[made].materials = std::move(materials);
     entries[made].weights = std::move(weights);
+    entries[made].attributes = std::move(attributes);
     entries[made].copies = std::move(copies);
     entries[made].splats = std::move(splats);
     if (skin) {
@@ -279,9 +293,18 @@ void MeshComponent3D::Pool::setMorphWeights(std::size_t index, std::vector<float
     }
 }
 
-void MeshComponent3D::Pool::setCopies(std::size_t index, std::optional<Copies> copies) {
+void MeshComponent3D::Pool::setAttributes(std::size_t index, std::vector<math::Vec4> attributes) {
+    Copies3D::checkAttributes(attributes);
+    Entry& entry = entries[index];
+    entry.attributes = std::move(attributes);
+    if (entry.instance && attached) {
+        attached->setAttributes(*entry.instance, entry.attributes);
+    }
+}
+
+void MeshComponent3D::Pool::setCopies(std::size_t index, std::optional<Copies3D> copies) {
     if (copies) {
-        RenderWorld3D::checkBatch(copies->transforms, copies->tints);
+        copies->check();
     }
 
     Entry& entry = entries[index];
@@ -425,7 +448,7 @@ void MeshComponent3D::Pool::wait(std::size_t index) {
 
 void MeshComponent3D::Pool::build(Entry& entry) {
     const Settings& settings = entry.settings;
-    entry.instance = attached->add({.mesh = entry.mesh, .materials = entry.materials, .transform = entry.node.getWorldMatrix(), .tint = settings.tint, .customData = settings.customData, .layers = settings.layers, .castsShadows = settings.castsShadows, .shadowOnly = settings.shadowOnly, .visible = settings.visible && entry.node.isWorldVisible(), .lodBias = settings.lodBias, .dualQuaternions = settings.dualQuaternions});
+    entry.instance = attached->add({.mesh = entry.mesh, .materials = entry.materials, .transform = entry.node.getWorldMatrix(), .tint = settings.tint, .customData = settings.customData, .attributes = entry.attributes, .layers = settings.layers, .castsShadows = settings.castsShadows, .shadowOnly = settings.shadowOnly, .visible = settings.visible && entry.node.isWorldVisible(), .lodBias = settings.lodBias, .dualQuaternions = settings.dualQuaternions});
     if (entry.splats) {
         attached->setSplats(*entry.instance, *entry.splats);
     }
@@ -441,7 +464,7 @@ void MeshComponent3D::Pool::build(Entry& entry) {
 
 void MeshComponent3D::Pool::batch(const Entry& entry) {
     if (entry.copies) {
-        attached->setBatch(*entry.instance, std::span<const math::Mat4>(entry.copies->transforms), std::span<const math::Color>(entry.copies->tints));
+        attached->setBatch(*entry.instance, *entry.copies);
     } else {
         attached->clearBatch(*entry.instance);
     }

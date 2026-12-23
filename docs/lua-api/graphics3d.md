@@ -61,7 +61,9 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics3d.setMesh(component, mesh, materials)`](#graphics3dsetmeshcomponent-mesh-materials) | Nothing | [The mesh component](#the-mesh-component) |
 | [`graphics3d.setMorphWeights(component, weights)`](#graphics3dsetmorphweightscomponent-weights) | Nothing | [The mesh component](#the-mesh-component) |
 | [`graphics3d.morphWeights(component)`](#graphics3dmorphweightscomponent) | A list of numbers | [The mesh component](#the-mesh-component) |
-| [`graphics3d.setBatch(component, copies, tints)`](#graphics3dsetbatchcomponent-copies-tints) | Nothing | [The mesh component](#the-mesh-component) |
+| [`graphics3d.setBatch(component, copies, lists)`](#graphics3dsetbatchcomponent-copies-lists) | Nothing | [The mesh component](#the-mesh-component) |
+| [`graphics3d.setAttributes(component, attributes)`](#graphics3dsetattributescomponent-attributes) | Nothing | [The mesh component](#the-mesh-component) |
+| [`graphics3d.attributes(component)`](#graphics3dattributescomponent) | A list of `Vec4` | [The mesh component](#the-mesh-component) |
 | [`graphics3d.clearBatch(component)`](#graphics3dclearbatchcomponent) | Nothing | [The mesh component](#the-mesh-component) |
 | [`graphics3d.batch(component)`](#graphics3dbatchcomponent) | A `FloatBuffer` or nil | [The mesh component](#the-mesh-component) |
 | [`graphics3d.setSplats(component, splats)`](#graphics3dsetsplatscomponent-splats) | Nothing | [The mesh component](#the-mesh-component) |
@@ -520,9 +522,22 @@ graphics3d.setMorphWeights(face, {0.8, 0, 0.3})
 
 Returns the list of the weights of the morph targets that a [`Component`](nodes.md#component) of the type `mesh3d` starts from, the weights of its node in the file for a model, and an empty list for a mesh that holds none. A component of another type raises `A mesh of a node needs a component of the type "mesh3d".`.
 
-#### graphics3d.setBatch(component, copies, tints)
+#### graphics3d.setAttributes(component, attributes)
 
-Draws the mesh of a [`Component`](nodes.md#component) of the type `mesh3d` once for each copy in one draw call, as [`world:setBatch`](#worldsetbatchinstance-copies-tints) draws an instance, with the `FloatBuffer` `copies` of 16 floats by columns for the matrix of each copy in the space of its node and the optional `FloatBuffer` `tints` of 4 floats in sRGB for each copy. The copies of a node of a glTF file that uses `EXT_mesh_gpu_instancing` come this way, and a model keeps the batch that the app gives a copy when the file reloads. A component of another type raises `A mesh of a node needs a component of the type "mesh3d".`, and copies and tints that no batch takes raise the errors of `world:setBatch`.
+Gives a [`Component`](nodes.md#component) of the type `mesh3d` the list `attributes` of up to 8 `Vec4` that its surface shader reads, as the `attributes` of a [mesh instance](#meshinstance3d) are, and an empty list takes them away. A component of another type raises `A mesh of a node needs a component of the type "mesh3d".`, and a longer list and numbers that are not finite raise the errors of `instance.attributes`.
+
+```lua
+local sign = tree:find('Sign'):component('mesh3d')
+graphics3d.setAttributes(sign, {m.vec4(1, 0.8, 0.2, 1), m.vec4(0, 0, 0.5, 0.25)})
+```
+
+#### graphics3d.attributes(component)
+
+Returns the list of the attributes of a [`Component`](nodes.md#component) of the type `mesh3d`, empty for one without any. A component of another type raises `A mesh of a node needs a component of the type "mesh3d".`.
+
+#### graphics3d.setBatch(component, copies, lists)
+
+Draws the mesh of a [`Component`](nodes.md#component) of the type `mesh3d` once for each copy in one draw call, as [`world:setBatch`](#worldsetbatchinstance-copies-lists) draws an instance, with the `FloatBuffer` `copies` of 16 floats by columns for the matrix of each copy in the space of its node and the optional table `lists` of what each copy holds besides. The copies of a node of a glTF file that uses `EXT_mesh_gpu_instancing` come this way, and a model keeps the batch that the app gives a copy when the file reloads. A component of another type raises `A mesh of a node needs a component of the type "mesh3d".`, and copies and lists that no batch takes raise the errors of `world:setBatch`.
 
 ```lua
 local collections = require('haylen.collections')
@@ -3155,7 +3170,7 @@ Casts the [`Ray3D`](math.md#ray3d) `ray`, in the world, against the instances wh
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `layers` | integer | `0xFFFFFFFF` | The layers whose instances the ray reaches, those that share a bit with the `layers` of the instance. |
-| `hidden` | boolean | `false` | Whether the ray reaches the instances whose `visible` is `false` and those that are `shadowOnly`. |
+| `hidden` | boolean | `false` | Whether the ray reaches the instances whose `visible` is `false`, those that are `shadowOnly` and the hidden copies of a batch. |
 
 The table holds `instance`, the [`MeshInstance3D`](#meshinstance3d) that the ray hits, `copy`, the copy of its batch that the ray hits, counted from 1, and 1 for an instance without a batch, and the fields of [`mesh:raycast`](#meshraycastray) in the world: `submesh`, `triangle`, `point`, `normal`, `smoothNormal`, `uv`, `front` and `distance`, the meters along the ray. An unknown option raises `Unknown option "<key>".`
 
@@ -3279,9 +3294,20 @@ physics:readTransforms(crates, places, 1, true)
 world:writeTransforms(meshes, places)
 ```
 
-### world:setBatch(instance, copies, tints)
+### world:setBatch(instance, copies, lists)
 
-Draws the mesh of the instance once for each copy in one draw call, as grass, trees, crowds and particles do, as the [surface shaders guide](../3d/surfaces.md#batches) explains. The `FloatBuffer` `copies` holds the matrix of each copy, 16 floats by columns, in the space of the instance, so its `transform` moves the whole batch, and the optional `FloatBuffer` `tints` holds a color of 4 floats in sRGB for each copy, which multiplies the `tint` of the instance. The copies of a skinned or morphed mesh take the palette and the `morphWeights` of the instance, so they all show its pose. An empty buffer draws nothing until the next batch. A buffer of matrices that is no whole number of copies raises `A batch takes 16 floats for each copy, and <count> floats are no whole number of copies.`, more than 65536 copies raise `A batch holds at most 65536 copies, not <count>.`, tints of another count raise `A batch takes 4 floats of tint for each copy or none, <count> floats against <count> copies.`, and numbers that are not finite raise `The matrices and tints of a batch must hold finite numbers.`
+Draws the mesh of the instance once for each copy in one draw call, as grass, trees, crowds and particles do, as the [surface shaders guide](../3d/surfaces.md#batches) explains. The `FloatBuffer` `copies` holds the matrix of each copy, 16 floats by columns, in the space of the instance, so its `transform` moves the whole batch. The copies of a skinned or morphed mesh take the palette and the `morphWeights` of the instance, so they all show its pose. An empty buffer draws nothing until the next batch. A buffer of matrices that is no whole number of copies raises `A batch takes 16 floats for each copy, and <count> floats are no whole number of copies.`, more than 65536 copies raise `A batch holds at most 65536 copies, not <count>.`, and numbers that are not finite raise `The copies of a batch must hold finite numbers.` A batch that raises an error leaves the instance as it was.
+
+The optional table `lists` gives each copy more than its matrix, each list a `FloatBuffer` with the numbers of every copy one after another. An unknown name raises `Unknown option "<key>".`
+
+| List | Floats of a copy | Meaning |
+| --- | --- | --- |
+| `tints` | 4 | A color in sRGB, which multiplies the `tint` of the instance. |
+| `customData` | 4 | The [custom data](../3d/surfaces.md#custom-data-of-instances) of the copy, in place of that of the instance. |
+| `attributes` | 4 for each attribute | Up to 8 [attributes](../3d/surfaces.md#attributes-of-instances), the same count for every copy, in place of those of the instance. |
+| `visible` | 1 | `0` for a copy that draws nothing, casts no shadow and stops no ray, and any other number for one that shows. |
+
+Tints and custom data of another count raise `A batch takes 4 floats of <list> for each copy or none, <count> floats against <count> copies.`, and a list `visible` of another count raises `A batch takes the visibility of every copy or of none, <count> against <count> copies.` Attributes that are no whole number of vectors raise `An attribute of a copy takes 4 floats, and <count> floats are no whole number of attributes.`, those that do not divide among the copies raise `A batch takes the same count of attributes for every copy, and <count> attributes do not divide among <count> copies.`, and too many raise `A copy of a batch takes at most 8 attributes, not <count>.`
 
 ```lua
 local collections = require('haylen.collections')
@@ -3293,7 +3319,10 @@ for copy = 0, 2 do
     end
     copies[copy * 16 + 13] = copy * 2
 end
-world:setBatch(rocks, copies)
+local tints = collections.newFloatBuffer(4 * 3, 1)
+local visible = collections.newFloatBuffer(3, 1)
+visible[2] = 0
+world:setBatch(rocks, copies, {tints = tints, visible = visible})
 print(rocks.batchSize) -- 3
 ```
 
@@ -3444,7 +3473,8 @@ A mesh placed in a render world, which keeps its world alive. Its properties rea
 | `materials` | list of `Material3D` | required | The material of each submesh slot of the mesh, and the last one for the slots past the list. |
 | `transform` | `Mat4` | identity | Its world matrix. |
 | `tint` | `Color` | white | The color that multiplies its materials. |
-| `customData` | `Vec4` | zero | Four numbers of the app that the vertex stage of its surface and raw shaders reads, such as a random seed or the damage of a part, which the copies of its batch share, as [custom data of instances](../3d/surfaces.md#custom-data-of-instances) explains. |
+| `customData` | `Vec4` | zero | Four numbers of the app that the vertex stage of its surface and raw shaders reads, such as a random seed or the damage of a part, which the copies of its batch share unless the batch gives each one its own, as [custom data of instances](../3d/surfaces.md#custom-data-of-instances) explains. |
+| `attributes` | list of `Vec4` | empty | Up to 8 more vectors that its surface and raw shaders read with `haylen_instance_attribute`, as [attributes of instances](../3d/surfaces.md#attributes-of-instances) explains. A longer list raises `A mesh instance takes at most 8 attributes, not <count>.`, and numbers that are not finite raise `The attributes of a mesh instance must hold finite numbers.` The property returns a new list, so a changed one is set again. |
 | `layers` | integer | every layer | The layers whose cameras see it, those that share a bit with the `layers` of the camera. |
 | `stencil` | integer | `0` | A value from 0 to 255 that the [masks of the post chain](#masks-of-the-post-chain) of a camera compare. |
 | `castsShadows` | boolean | `true` | Whether it casts the shadows of the lights that cast them, lighter and tinted for a blended or transmissive material, as the [lighting guide](../3d/lighting.md#shadows-of-transparent-surfaces) explains. |
@@ -3458,9 +3488,9 @@ A mesh placed in a render world, which keeps its world alive. Its properties rea
 | `outline` | table or `nil` | `nil` | The [outline](../3d/rendering.md#outlines) around its silhouette in every view that sees it: `true` for the defaults, or a table of `color`, white by default, `width` in points of the screen, `2` by default, above 0 and at most 32, and `hiddenOpacity`, the share of its alpha where the instance lies behind other surfaces, `0.35` by default. It reads as that table or `nil`, and `false` or `nil` removes it. |
 | `lodLevel` | integer | | The level of detail that it drew with last, `0` for the mesh itself and `n` for the item `n` of the `lods` of its mesh. |
 | `bounds` | `Sphere3D` | | The sphere around it in the world, which culling reads, around every copy of its batch, and which follows the pose of a skinned or morphed mesh. |
-| `batched` | boolean | | Whether it draws the copies of a batch of [`world:setBatch`](#worldsetbatchinstance-copies-tints). |
+| `batched` | boolean | | Whether it draws the copies of a batch of [`world:setBatch`](#worldsetbatchinstance-copies-lists). |
 | `splats` | [`Splats3D`](#splats3d) or `nil` | `nil` | The cloud of gaussian splats that it draws in place of its mesh, which takes the mesh and the material of the cloud, while the renderer orders the splats for each view that draws it. It casts no shadow, whatever `castsShadows` says, and a new `mesh` ends the cloud. An instance with a batch raises `A mesh instance with a batch draws no cloud of splats. Draw the cloud with an instance of its own.`, and one with an outline `A mesh instance with an outline draws no cloud of splats, since its splats cover no surface whose edge the outline follows. Take the outline away first.`. An instance that draws a cloud takes no `materials`, which raise `A mesh instance that draws a cloud of splats takes no materials, since the cloud colors its splats itself. Give the instance a mesh first.`. |
-| `batchSize` | integer | | The copies of its batch. |
+| `batchSize` | integer | | The copies of its batch, the hidden ones too. |
 | `morphWeights` | list of numbers | every weight `0` | The weight of each morph target of its mesh, which may lie below 0 or above 1, as [`instance:writeMorphWeights`](#instancewritemorphweightsbuffer-first) takes them from a buffer. |
 | `valid` | boolean | | Whether it is still in its world. |
 
@@ -5174,8 +5204,14 @@ camera.effects = {'ambientOcclusion', 'wideBounce'}
 | `The scale of placed mesh instances must be a finite number above 0.` | Raised by `world:writeTransforms`, as its section explains. |
 | `A batch takes 16 floats for each copy, and <count> floats are no whole number of copies.` | Raised by `world:setBatch` and `graphics3d.setBatch`, as their sections explain. |
 | `A batch holds at most 65536 copies, not <count>.` | Raised by `world:setBatch` and `graphics3d.setBatch`, as their sections explain. |
-| `A batch takes 4 floats of tint for each copy or none, <count> floats against <count> copies.` | Raised by `world:setBatch` and `graphics3d.setBatch`, as their sections explain. |
-| `The matrices and tints of a batch must hold finite numbers.` | Raised by `world:setBatch` and `graphics3d.setBatch`, as their sections explain. |
+| `A batch takes 4 floats of <list> for each copy or none, <count> floats against <count> copies.` | Raised by `world:setBatch` and `graphics3d.setBatch` for the lists `tints` and `customData`, as their sections explain. |
+| `A batch takes the visibility of every copy or of none, <count> against <count> copies.` | Raised by `world:setBatch` and `graphics3d.setBatch`, as their sections explain. |
+| `An attribute of a copy takes 4 floats, and <count> floats are no whole number of attributes.` | Raised by `world:setBatch` and `graphics3d.setBatch`, as their sections explain. |
+| `A batch takes the same count of attributes for every copy, and <count> attributes do not divide among <count> copies.` | Raised by `world:setBatch` and `graphics3d.setBatch`, as their sections explain. |
+| `A copy of a batch takes at most 8 attributes, not <count>.` | Raised by `world:setBatch` and `graphics3d.setBatch`, as their sections explain. |
+| `A mesh instance takes at most 8 attributes, not <count>.` | Raised by `instance.attributes`, `world:add` and `graphics3d.setAttributes`, as [MeshInstance3D](#meshinstance3d) explains. |
+| `The attributes of a mesh instance must hold finite numbers.` | Raised by `instance.attributes`, `world:add` and `graphics3d.setAttributes`, as [MeshInstance3D](#meshinstance3d) explains. |
+| `The copies of a batch must hold finite numbers.` | Raised by `world:setBatch` and `graphics3d.setBatch`, as their sections explain. |
 | `The light is not in this render world, since it was removed or belongs to another world.` | Raised by `world:removeLight`, as its section explains. |
 | `This light belongs to another render world.` | Raised by `world:removeLight`, as its section explains. |
 | `The decal is not in this render world, since it was removed or belongs to another world.` | Raised by the properties of a [DecalInstance3D](#decalinstance3d) that left its world. |
@@ -5196,7 +5232,7 @@ camera.effects = {'ambientOcclusion', 'wideBounce'}
 | `The decals around the cameras of a frame draw more than 255 different textures. Share the textures of the decals, or put several pictures in one image and name the part of each decal with its region.` | Raised by a frame whose decals use more textures than their texture array holds, as [DecalInstance3D](#decalinstance3d) explains. |
 | `The occluder is not in this render world, since it was removed or belongs to another world.` | Raised by `world:removeOccluder`, as its section explains. |
 | `This occluder belongs to another render world.` | Raised by `world:removeOccluder`, as its section explains. |
-| `A mesh of a node needs a component of the type "mesh3d".` | Raised by `graphics3d.setMesh`, `graphics3d.setMorphWeights`, `graphics3d.morphWeights`, `graphics3d.setBatch`, `graphics3d.clearBatch` and `graphics3d.batch`, as their sections explain. |
+| `A mesh of a node needs a component of the type "mesh3d".` | Raised by `graphics3d.setMesh`, `graphics3d.setMorphWeights`, `graphics3d.morphWeights`, `graphics3d.setAttributes`, `graphics3d.attributes`, `graphics3d.setBatch`, `graphics3d.clearBatch` and `graphics3d.batch`, as their sections explain. |
 | `The mesh of the component has no morph targets, so it takes no morph weights.` | Raised by `graphics3d.setMorphWeights` for a mesh without morph targets. |
 | `The mesh of the component takes one morph weight for each of its <count> targets, while <count> were given.` | Raised by `graphics3d.setMorphWeights` for another count of weights. |
 | `The morph weights of a mesh component must be finite numbers.` | Raised by `graphics3d.setMorphWeights` for weights that are not finite. |

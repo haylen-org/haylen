@@ -110,6 +110,7 @@ haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/gpu/shaders/p
 haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/data/shaders/surface-hooked.glsl" SYMBOL getHookedSurfaceShader)
 haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/gpu/shaders/marched-sphere.glsl" SYMBOL getMarchedSphereShader)
 haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/data/shaders/surface-parameters.glsl" SYMBOL getParametersSurfaceShader)
+haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/data/shaders/surface-attributes.glsl" SYMBOL getAttributesSurfaceShader)
 haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/gpu/shaders/timed-surface.glsl" SYMBOL getTimedSurfaceShader)
 # The raw shaders of the image tests of 3D compile into the variants that the raw library declares, or that their sources declare, the way the tooling compiles the raw shaders of apps.
 haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/data/shaders/raw-pattern.glsl" SYMBOL getRawPatternShader)

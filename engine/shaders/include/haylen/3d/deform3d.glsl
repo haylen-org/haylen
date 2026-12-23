@@ -124,7 +124,7 @@ layout(binding=4) readonly buffer haylen_preskinned_positions {
 void haylen_deform(bool previous, inout vec3 position, inout vec3 normal, inout vec3 tangent) {
 #if defined(HAYLEN_SKIN) || defined(HAYLEN_MORPH)
     vec4 header = haylen_mesh_texel(0);
-    vec4 directory = haylen_world_texel(int(haylen_instance_deform));
+    vec4 directory = haylen_world_texel(int(haylen_instance_links.x));
 #endif
 #ifdef HAYLEN_MORPH
     haylen_morph(header, int(previous ? directory.w : directory.z), gl_VertexIndex, position, normal, tangent);
@@ -138,7 +138,7 @@ void haylen_deform(bool previous, inout vec3 position, inout vec3 normal, inout 
     }
 #endif
 #if defined(HAYLEN_PRESKINNED) && defined(HAYLEN_STORAGE_BUFFERS)
-    int first = (int(haylen_world_texel(int(haylen_instance_deform) + 1).x) + gl_VertexIndex) * 3;
+    int first = (int(haylen_world_texel(int(haylen_instance_links.x) + 1).x) + gl_VertexIndex) * 3;
     position = vec3(haylen_preskinned_floats[first], haylen_preskinned_floats[first + 1], haylen_preskinned_floats[first + 2]);
 #endif
 }
@@ -150,7 +150,7 @@ mat3 haylen_deform_turn(bool previous) {
     vec3 z = vec3(0.0, 0.0, 1.0);
 #ifdef HAYLEN_SKIN
     vec4 header = haylen_mesh_texel(0);
-    vec4 directory = haylen_world_texel(int(haylen_instance_deform));
+    vec4 directory = haylen_world_texel(int(haylen_instance_links.x));
     int palette = int(previous ? directory.y : directory.x);
     vec3 origin = vec3(0.0);
     vec3 unread = vec3(0.0);

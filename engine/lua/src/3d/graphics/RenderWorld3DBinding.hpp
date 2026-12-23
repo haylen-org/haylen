@@ -63,11 +63,15 @@ class RenderWorld3DBinding final {
     // Reads the list of materials of the option or the property named `field` at the index.
     [[nodiscard]] static std::vector<haylen::graphics3d::Material3D> readMaterials(lua_State* L, int index, const char* field);
 
+    // Reads the table of the lists of a batch at the index, or no lists without one, as `Copies3D::Floats` over the float buffers that the table holds.
+    [[nodiscard]] static haylen::graphics3d::Copies3D::Floats readCopyFloats(lua_State* L, int index);
+
   private:
     // The morph weights of calls from Lua, which every call reuses.
     inline static std::vector<float> weights;
 
-    static constexpr std::array<std::string_view, 16> kInstanceFields{"mesh", "materials", "transform", "tint", "customData", "layers", "stencil", "castsShadows", "shadowOnly", "visible", "minDistance", "maxDistance", "lodBias", "culled", "dualQuaternions", "outline"};
+    static constexpr std::array<std::string_view, 17> kInstanceFields{"mesh", "materials", "transform", "tint", "customData", "attributes", "layers", "stencil", "castsShadows", "shadowOnly", "visible", "minDistance", "maxDistance", "lodBias", "culled", "dualQuaternions", "outline"};
+    static constexpr std::array<std::string_view, 4> kCopyFields{"tints", "customData", "attributes", "visible"};
     static constexpr std::array<std::string_view, 3> kOutlineFields{"color", "width", "hiddenOpacity"};
     static constexpr std::array<std::string_view, 2> kRaycastFields{"layers", "hidden"};
     static constexpr std::array<std::string_view, 1> kTransformFields{"scale"};
@@ -98,7 +102,10 @@ class RenderWorld3DBinding final {
     static int setTransforms(lua_State* L);
     static int writeTransforms(lua_State* L);
 
-    // Gives an instance copies with `world:setBatch(instance, transforms[, tints])`, a float buffer of 16 floats for each copy and one of 4 floats for each tint, and draws it at its own transform again with `world:clearBatch(instance)`.
+    static int getAttributes(lua_State* L);
+    static int setAttributes(lua_State* L);
+
+    // Gives an instance copies with `world:setBatch(instance, copies[, {tints, customData, attributes, visible}])`, a float buffer of 16 floats for each copy and one for each list of `Copies3D::Floats`, and draws it at its own transform again with `world:clearBatch(instance)`.
     static int setBatch(lua_State* L);
     static int clearBatch(lua_State* L);
     static int getBatched(lua_State* L);

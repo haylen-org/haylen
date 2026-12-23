@@ -548,16 +548,26 @@ std::span<const float> Graphics3DPlugin::getMorphWeights(const nodes::Component&
     return MeshComponent3D::getMorphWeights(component);
 }
 
-void Graphics3DPlugin::setBatch(const nodes::Component& component, std::span<const math::Mat4> copyTransforms, std::span<const math::Color> copyTints) const {
+void Graphics3DPlugin::setAttributes(const nodes::Component& component, std::vector<math::Vec4> attributes) const {
     checkMeshComponent(component);
-    MeshComponent3D::setCopies(component, MeshComponent3D::Copies{.transforms = {copyTransforms.begin(), copyTransforms.end()}, .tints = {copyTints.begin(), copyTints.end()}});
+    MeshComponent3D::setAttributes(component, std::move(attributes));
 }
 
-void Graphics3DPlugin::setBatch(const nodes::Component& component, std::span<const float> copyTransforms, std::span<const float> copyTints) const {
+std::span<const math::Vec4> Graphics3DPlugin::getAttributes(const nodes::Component& component) const {
     checkMeshComponent(component);
-    MeshComponent3D::Copies read;
-    RenderWorld3D::readBatch(copyTransforms, copyTints, read.transforms, read.tints);
-    MeshComponent3D::setCopies(component, std::move(read));
+    return MeshComponent3D::getAttributes(component);
+}
+
+void Graphics3DPlugin::setBatch(const nodes::Component& component, Copies3D batch) const {
+    checkMeshComponent(component);
+    MeshComponent3D::setCopies(component, std::move(batch));
+}
+
+void Graphics3DPlugin::setBatch(const nodes::Component& component, std::span<const float> matrices, const Copies3D::Floats& floats) const {
+    checkMeshComponent(component);
+    Copies3D batch;
+    batch.read(matrices, floats);
+    MeshComponent3D::setCopies(component, std::move(batch));
 }
 
 void Graphics3DPlugin::clearBatch(const nodes::Component& component) const {
@@ -572,7 +582,7 @@ bool Graphics3DPlugin::isBatched(const nodes::Component& component) const {
 
 std::span<const math::Mat4> Graphics3DPlugin::getBatch(const nodes::Component& component) const {
     checkMeshComponent(component);
-    const std::optional<MeshComponent3D::Copies>& batch = MeshComponent3D::getCopies(component);
+    const std::optional<Copies3D>& batch = MeshComponent3D::getCopies(component);
     return batch ? std::span<const math::Mat4>(batch->transforms) : std::span<const math::Mat4>();
 }
 

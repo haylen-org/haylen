@@ -720,7 +720,7 @@ TEST_F(RenderWorld3DTest, BoundsEveryCopyOfABatchAndCountsItsChanges) {
     }
 
     world.setBatch(instance, std::span<const float>(placed));
-    EXPECT_EQ(world.getBatch(instance).transforms.size(), 3U);
+    EXPECT_EQ(world.getBatch(instance).copies.transforms.size(), 3U);
     EXPECT_GT(world.getBatch(instance).revision, revision);
 
     world.clearBatch(instance);
@@ -728,11 +728,99 @@ TEST_F(RenderWorld3DTest, BoundsEveryCopyOfABatchAndCountsItsChanges) {
     EXPECT_NEAR(world.getBounds(instance).center.x, 10.0F, 1e-4F);
 }
 
+// A batch counts and bounds only its visible copies.
+TEST_F(RenderWorld3DTest, LeavesTheHiddenCopiesOfABatchOut) {
+    const MeshInstance3D instance = addAt(0.0F);
+    world.setBatch(instance, Copies3D{.transforms = {placedAt(-5.0F), placedAt(5.0F), placedAt(50.0F)}, .visible = {1, 1, 0}});
+    EXPECT_EQ(world.getBatch(instance).shown, 2U);
+    EXPECT_EQ(world.getInstances().getCopyCount(0, false), 2U);
+    EXPECT_NEAR(world.getBounds(instance).center.x, 0.0F, 1e-4F);
+
+    world.setBatch(instance, Copies3D{.transforms = {placedAt(-5.0F)}, .visible = {0}});
+    EXPECT_EQ(world.getBatch(instance).shown, 0U);
+    EXPECT_EQ(world.getInstances().getCopyCount(0, false), 0U);
+    EXPECT_TRUE(world.isBatched(instance));
+}
+
+// A ray passes a hidden copy of a batch and reaches it only when it asks for the hidden ones, also where the bounds of the visible copies end far from it.
+TEST_F(RenderWorld3DTest, RaycastReachesHiddenCopiesOnlyWhenAsked) {
+    MeshData3D data;
+    data.positions = {{-1.0F, -1.0F, 0.0F}, {1.0F, -1.0F, 0.0F}, {0.0F, 1.0F, 0.0F}};
+    data.indices = {0, 1, 2};
+    const MeshInstance3D crowd = world.add({.mesh = Mesh3D::create(device, data, {.pickable = true}), .materials = {material}});
+    world.setBatch(crowd, Copies3D{.transforms = {placedAt(0.0F), placedAt(50.0F)}, .visible = {1, 0}});
+
+    const math::Ray3D ray{{50.0F, 0.0F, 1.0F}, {0.0F, 0.0F, -1.0F}};
+    EXPECT_FALSE(world.raycast(ray, {}).has_value());
+    const std::optional<RenderWorld3D::Hit> hit = world.raycast(ray, {.hidden = true});
+    ASSERT_TRUE(hit.has_value());
+    EXPECT_EQ(hit->copy, 1U);
+}
+
+// The lists of a batch come from floats too, and a list that does not fit leaves the batch as it was.
+TEST_F(RenderWorld3DTest, ReadsTheListsOfABatchFromFloats) {
+    const MeshInstance3D instance = addAt(0.0F);
+    std::vector<float> matrices;
+    for (const float x : {-1.0F, 1.0F}) {
+        const math::Mat4 matrix = placedAt(x);
+        matrices.insert(matrices.end(), matrix.values.begin(), matrix.values.end());
+    }
+
+    const std::array tints{1.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 1.0F, 0.5F};
+    const std::array customData{1.0F, 2.0F, 3.0F, 4.0F, 5.0F, 6.0F, 7.0F, 8.0F};
+    const std::array attributes{1.0F, 0.0F, 0.0F, 0.0F, 2.0F, 0.0F, 0.0F, 0.0F, 3.0F, 0.0F, 0.0F, 0.0F, 4.0F, 0.0F, 0.0F, 0.0F};
+    const std::array visible{0.0F, 1.0F};
+    world.setBatch(instance, matrices, {.tints = tints, .customData = customData, .attributes = attributes, .visible = visible});
+    const Copies3D copies = world.getBatch(instance).copies;
+    EXPECT_EQ(copies.transforms, (std::vector<math::Mat4>{placedAt(-1.0F), placedAt(1.0F)}));
+    EXPECT_EQ(copies.tints[1], (math::Color{0.0F, 0.0F, 1.0F, 0.5F}));
+    EXPECT_EQ(copies.customData[1], (math::Vec4{5.0F, 6.0F, 7.0F, 8.0F}));
+    EXPECT_EQ(copies.getAttributeCount(), 2U);
+    EXPECT_EQ(copies.attributes[2].x, 3.0F);
+    EXPECT_FALSE(copies.isVisible(0));
+    EXPECT_TRUE(copies.isVisible(1));
+
+    const std::span<const float> matrix(matrices.data(), 16);
+    EXPECT_THROW(world.setBatch(instance, matrix, {.customData = customData}), std::invalid_argument);
+    EXPECT_THROW(world.setBatch(instance, matrices, {.attributes = std::span<const float>(attributes).first(12)}), std::invalid_argument);
+    EXPECT_THROW(world.setBatch(instance, matrices, {.attributes = std::span<const float>(attributes).first(3)}), std::invalid_argument);
+    EXPECT_THROW(world.setBatch(instance, matrix, {.visible = visible}), std::invalid_argument);
+    EXPECT_EQ(world.getBatch(instance).copies, copies);
+}
+
+// An instance holds a few attributes of its own, and the world lists the instances whose own or whose copies hold some, whatever place they move to.
+TEST_F(RenderWorld3DTest, ListsTheInstancesThatHoldAttributes) {
+    const MeshInstance3D plain = addAt(0.0F);
+    const MeshInstance3D painted = addAt(1.0F);
+    const MeshInstance3D crowd = addAt(2.0F);
+    EXPECT_TRUE(world.getAttributed().empty());
+
+    const std::array<math::Vec4, 2> values{math::Vec4{1.0F, 2.0F, 3.0F, 4.0F}, math::Vec4{5.0F, 6.0F, 7.0F, 8.0F}};
+    world.setAttributes(painted, values);
+    world.setBatch(crowd, Copies3D{.transforms = {placedAt(0.0F)}, .attributes = {values[0]}});
+    EXPECT_EQ(world.getAttributed().size(), 2U);
+    EXPECT_TRUE(std::ranges::equal(world.getAttributes(painted), values));
+
+    const std::uint64_t version = world.getAttributesVersion();
+    world.setAttributes(painted, values);
+    EXPECT_EQ(world.getAttributesVersion(), version);
+
+    world.remove(plain);
+    EXPECT_GT(world.getAttributesVersion(), version);
+    ASSERT_EQ(world.getAttributed().size(), 2U);
+    for (const std::uint32_t place : world.getAttributed()) {
+        EXPECT_LT(place, world.size());
+    }
+
+    world.clearBatch(crowd);
+    world.setAttributes(painted, {});
+    EXPECT_TRUE(world.getAttributed().empty());
+    EXPECT_THROW(world.setAttributes(painted, std::vector<math::Vec4>(Copies3D::kMaxAttributes + 1)), std::invalid_argument);
+}
+
 TEST_F(RenderWorld3DTest, RefusesABatchWhoseTintsOrNumbersDoNotFit) {
     const MeshInstance3D instance = addAt(0.0F);
-    const std::vector<math::Mat4> copies{placedAt(0.0F), placedAt(1.0F)};
-    const std::vector<math::Color> tints{kRed};
-    EXPECT_THROW(world.setBatch(instance, copies, tints), std::invalid_argument);
+    EXPECT_THROW(world.setBatch(instance, Copies3D{.transforms = {placedAt(0.0F), placedAt(1.0F)}, .tints = {kRed}}), std::invalid_argument);
 
     const std::vector<float> partial(20, 0.0F);
     EXPECT_THROW(world.setBatch(instance, std::span<const float>(partial)), std::invalid_argument);

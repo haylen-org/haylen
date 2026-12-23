@@ -172,8 +172,8 @@ std::vector<math::Mat4> ModelData3D::readCopies(const gltf::Document& document, 
     }
 
     const std::size_t count = static_cast<std::size_t>(document.accessors[source.instanceAttributes.front().accessor].count);
-    if (count > RenderWorld3D::kMaxBatchSize) {
-        throw gltf::ReadError(gltf::ReadError::Problem::LimitExceeded, std::format("The node {} of the glTF file \"{}\" places {} copies of its mesh, more than the {} that one batch draws. Split the copies over several nodes.", node, document.file, count, RenderWorld3D::kMaxBatchSize));
+    if (count > Copies3D::kMaxCount) {
+        throw gltf::ReadError(gltf::ReadError::Problem::LimitExceeded, std::format("The node {} of the glTF file \"{}\" places {} copies of its mesh, more than the {} that one batch draws. Split the copies over several nodes.", node, document.file, count, Copies3D::kMaxCount));
     }
 
     const std::optional<std::size_t> translationAccessor = source.findInstanceAttribute("TRANSLATION");

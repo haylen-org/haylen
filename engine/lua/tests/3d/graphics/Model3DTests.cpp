@@ -123,6 +123,8 @@ TEST_F(Model3DTest, ChangesTheCopiesOfAMesh) {
     EXPECT_EQ(lua("local one = collections.newFloatBuffer(16) one[1] = 1 one[6] = 1 one[11] = 1 one[16] = 1 graphics3d.setBatch(fence, one) return #graphics3d.batch(fence)"), "16");
     EXPECT_EQ(lua("graphics3d.clearBatch(fence) return tostring(graphics3d.batch(fence))"), "nil");
     EXPECT_NE(lua("graphics3d.setBatch(fence, collections.newFloatBuffer(15))").find("A batch takes 16 floats for each copy, and 15 floats are no whole number of copies."), std::string::npos);
+    EXPECT_NE(lua("graphics3d.setBatch(fence, collections.newFloatBuffer(16), {customData = collections.newFloatBuffer(3)})").find("A batch takes 4 floats of custom data for each copy or none, 3 floats against 1 copies."), std::string::npos);
+    EXPECT_EQ(lua("graphics3d.setAttributes(fence, {require('haylen.math').vec4(7, 0, 0, 0)}) return #graphics3d.attributes(fence) .. ' ' .. graphics3d.attributes(fence)[1].x"), "1 7.0");
 }
 
 // A model made from the bytes of a file reads them on the workers and makes its meshes on the frame thread, and a file that is no glTF rejects the promise.

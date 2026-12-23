@@ -12,6 +12,7 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/3d/graphics/Copies3D.hpp"
 #include "haylen/3d/graphics/DecalInstance3D.hpp"
 #include "haylen/3d/graphics/LightInstance3D.hpp"
 #include "haylen/3d/graphics/LightProfile3D.hpp"
@@ -138,8 +139,11 @@ class RenderWorld3D final {
         math::Mat4 transform = math::Mat4::identity();
         math::Color tint = math::Color::white();
 
-        // Four numbers of the app that the surface shaders and raw shaders of the instance read in their vertex stage, such as a random seed, the health of a unit or the damage of a part, which the copies of its batch share.
+        // Four numbers of the app that the surface shaders and raw shaders of the instance read in their vertex stage, such as a random seed, the health of a unit or the damage of a part, which the copies of its batch share unless they hold their own.
         math::Vec4 customData{};
+
+        // Up to `Copies3D::kMaxAttributes` more vectors that a surface shader reads with `haylen_instance_attribute` of `haylen/3d/attributes3d.glsl`, for the instance or for every copy of a batch whose copies hold none.
+        std::vector<math::Vec4> attributes{};
         std::uint32_t layers = 0xFFFFFFFFU;
 
         // The value from 0 to 255 that the masks of the post chain of a camera compare, such as 1 for the parts of a level that an effect of the lens leaves out.
@@ -249,19 +253,16 @@ class RenderWorld3D final {
         float distance = 0.0F;
     };
 
-    // The copies of a batched instance: the matrix of each copy in the space of its instance, the tint of each copy in sRGB, which multiplies the tint of the instance, or no tints for copies that take the tint of the instance alone, the sphere around every copy in the space of the instance, the longest axis that a matrix of a copy scales, by which the sphere grows as the palette and the morph weights of the instance move its mesh, how many copies a matrix mirrors, the revision of the copies, which grows with every change, and whether the instance is batched, which draws nothing while its batch is empty.
+    // The batch of an instance: its copies, the sphere around the copies that draw in the space of the instance, the longest axis that a matrix of one of them scales, by which the sphere grows as the palette and the morph weights of the instance move its mesh, how many copies draw and how many of those a matrix mirrors, the revision of the copies, which grows with every change, and whether the instance is batched, which draws nothing while no copy draws.
     struct Batch {
-        std::vector<math::Mat4> transforms{};
-        std::vector<math::Color> tints{};
+        Copies3D copies{};
         math::Sphere3D bounds{};
         float scale = 0.0F;
+        std::uint32_t shown = 0;
         std::uint32_t mirrored = 0;
         std::uint32_t revision = 0;
         bool batched = false;
     };
-
-    // The most copies of one batch.
-    static constexpr std::size_t kMaxBatchSize = 65536;
 
     // How `writeTransforms` reads the transforms it takes: a uniform scale for transforms of a world built at another scale than meters, which multiplies their positions and the scale that each instance keeps.
     struct TransformOptions {
@@ -290,6 +291,7 @@ class RenderWorld3D final {
         std::span<const ContourReach> contours;
         std::span<const math::Color> tints;
         std::span<const math::Vec4> customData;
+        std::span<const std::vector<math::Vec4>> attributes;
         std::span<const std::uint32_t> layers;
         std::span<const std::uint8_t> stencils;
         std::span<const std::uint8_t> castsShadows;
@@ -317,7 +319,7 @@ class RenderWorld3D final {
         // How many copies of the instance draw mirrored, or as their mesh was made: the copies of its batch, or the instance itself.
         [[nodiscard]] std::uint32_t getCopyCount(std::size_t place, bool mirrored) const noexcept {
             const Batch& batch = batches[place];
-            const std::uint32_t count = batch.batched ? static_cast<std::uint32_t>(batch.transforms.size()) : 1U;
+            const std::uint32_t count = batch.batched ? batch.shown : 1U;
             const std::uint32_t turned = isMirrored(place) ? count - batch.mirrored : batch.mirrored;
             return mirrored ? turned : count - turned;
         }
@@ -405,6 +407,9 @@ class RenderWorld3D final {
 
     // Throws also for numbers that are not finite.
     void setCustomData(MeshInstance3D instance, math::Vec4 value);
+
+    // Throws also for more than `Copies3D::kMaxAttributes` attributes and for numbers that are not finite.
+    void setAttributes(MeshInstance3D instance, std::span<const math::Vec4> values);
     void setLayers(MeshInstance3D instance, std::uint32_t value);
     void setStencil(MeshInstance3D instance, std::uint8_t value);
     void setCastsShadows(MeshInstance3D instance, bool value);
@@ -443,6 +448,7 @@ class RenderWorld3D final {
     [[nodiscard]] const math::Mat4& getTransform(MeshInstance3D instance) const;
     [[nodiscard]] math::Color getTint(MeshInstance3D instance) const;
     [[nodiscard]] math::Vec4 getCustomData(MeshInstance3D instance) const;
+    [[nodiscard]] std::span<const math::Vec4> getAttributes(MeshInstance3D instance) const;
     [[nodiscard]] std::uint32_t getLayers(MeshInstance3D instance) const;
     [[nodiscard]] std::uint8_t getStencil(MeshInstance3D instance) const;
     [[nodiscard]] bool isCastingShadows(MeshInstance3D instance) const;
@@ -482,15 +488,12 @@ class RenderWorld3D final {
     // Casts the ray as `raycast` does and fills `hits` with the nearest hit of every instance that it meets, and of every copy of a batch, from the start of the ray.
     void raycastAll(const math::Ray3D& ray, std::vector<Hit>& hits, const RaycastOptions& options) const;
 
-    // Draws the mesh of the instance once for each matrix, placed by the matrix in the space of the instance, so the transform of the instance moves the whole batch, and tinted by the tint of each copy times the tint of the instance, or by the tint of the instance alone without tints. The copies take the palette and the morph weights of the instance, so every copy of a skinned or morphed mesh shows the same pose, as a crowd that moves in step does. The float forms take 16 floats for each matrix by columns and 4 floats for each tint, as float buffers shared with Lua hold them. Throws `std::invalid_argument` for a handle that names no instance, more than `kMaxBatchSize` copies, a count of tints that is neither 0 nor the count of matrices, numbers that are not finite, or an instance that draws a cloud of splats.
-    void setBatch(MeshInstance3D instance, std::span<const math::Mat4> copies, std::span<const math::Color> copyTints = {});
-    void setBatch(MeshInstance3D instance, std::span<const float> copies, std::span<const float> copyTints = {});
+    // Draws the mesh of the instance once for each copy that is visible, placed by its matrix in the space of the instance, so the transform of the instance moves the whole batch. The copies take the palette and the morph weights of the instance, so every copy of a skinned or morphed mesh shows the same pose, as a crowd that moves in step does, while the copies of a vertex animation each play their own custom data. The form without the other lists takes the matrices alone. Throws `std::invalid_argument` as `Copies3D::check` does, for a handle that names no instance and for an instance that draws a cloud of splats, and keeps the batch of the instance then.
+    void setBatch(MeshInstance3D instance, const Copies3D& copies);
+    void setBatch(MeshInstance3D instance, std::span<const math::Mat4> matrices);
 
-    // Throws as `setBatch` does for copies and tints that no batch takes, so an owner that keeps them before it has an instance refuses them at once.
-    static void checkBatch(std::span<const math::Mat4> copies, std::span<const math::Color> copyTints);
-
-    // Reads the float form of copies and tints into matrices and colors, whose storage it reuses, and throws as the float form of `setBatch` does.
-    static void readBatch(std::span<const float> copies, std::span<const float> copyTints, std::vector<math::Mat4>& transforms, std::vector<math::Color>& tints);
+    // Draws the copies that floats hold, as `Copies3D::read` reads them.
+    void setBatch(MeshInstance3D instance, std::span<const float> matrices, const Copies3D::Floats& floats = {});
 
     // Draws the instance once again at its own transform.
     void clearBatch(MeshInstance3D instance);
@@ -641,6 +644,14 @@ class RenderWorld3D final {
         return deformed.list;
     }
 
+    // The places of the instances that hold attributes or whose batch does, each once, and the version of those attributes, which grows with every change of one and with every place that moves.
+    [[nodiscard]] std::span<const std::uint32_t> getAttributed() const noexcept {
+        return attributed.list;
+    }
+    [[nodiscard]] std::uint64_t getAttributesVersion() const noexcept {
+        return attributesVersion;
+    }
+
   private:
     // The seven floats and the scale of the options of the last `writeTransforms` that placed an instance, so a later call that hands the same values over, such as for a body at rest, skips the instance without composing its matrix. A factor of 0 marks an instance that a matrix placed since.
     struct Placement {
@@ -718,7 +729,8 @@ class RenderWorld3D final {
     [[nodiscard]] static std::optional<Hit> hitMesh(const Mesh3D& mesh, const math::Mat4& transform, const math::Ray3D& ray, float reach);
     [[nodiscard]] static math::Sphere3D placeBounds(const math::Sphere3D& local, const math::Mat4& transform) noexcept;
     [[nodiscard]] math::Sphere3D getLocalBounds(std::uint32_t place) const noexcept;
-    void placeBatch(std::uint32_t place, std::vector<math::Mat4> copies, std::vector<math::Color> copyTints);
+    void placeBatch(std::uint32_t place);
+    void placeAttributes(std::uint32_t place);
     [[nodiscard]] math::Sphere3D getMeshSphere(std::uint32_t place) const noexcept;
     [[nodiscard]] static math::Sphere3D carrySphere(std::span<const float> rows, const Mesh3D::JointBounds& joint, float reach) noexcept;
     void resetDeformation(std::uint32_t place);
@@ -749,6 +761,9 @@ class RenderWorld3D final {
     std::uint32_t contourChanges = 0;
     std::vector<math::Color> tints;
     std::vector<math::Vec4> customData;
+    std::vector<std::vector<math::Vec4>> attributes;
+    Places attributed;
+    std::uint64_t attributesVersion = 0;
     std::vector<std::uint32_t> layers;
     std::vector<std::uint8_t> stencils;
     std::vector<std::uint8_t> castsShadows;

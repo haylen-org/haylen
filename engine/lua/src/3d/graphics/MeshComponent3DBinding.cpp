@@ -18,6 +18,7 @@
 #include "haylen/core/FloatBuffer.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Table.hpp"
+#include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/nodes/Component.hpp"
@@ -65,16 +66,27 @@ int MeshComponent3DBinding::getMorphWeights(lua_State* L) {
     return 1;
 }
 
-// Draws the mesh of a mesh component once for each copy with `setBatch(component, copies, tints)`, from float buffers of 16 floats for each matrix and 4 floats for each tint.
+// Gives a mesh component the attributes that its surface shaders read with `setAttributes(component, attributes)`, a list of vectors, or an empty list for none.
+int MeshComponent3DBinding::setAttributes(lua_State* L) {
+    const haylen::nodes::Component& component = lua::Userdata::check<haylen::nodes::Component>(L, 1);
+    auto attributes = lua::Stack::read<std::vector<haylen::math::Vec4>>(L, 2);
+    lua::Runtime::getEngine(L).getService<haylen::graphics3d::Graphics3DPlugin>().setAttributes(component, std::move(attributes));
+    return 0;
+}
+
+// Returns the list of the attributes of a mesh component with `attributes(component)`.
+int MeshComponent3DBinding::getAttributes(lua_State* L) {
+    const haylen::nodes::Component& component = lua::Userdata::check<haylen::nodes::Component>(L, 1);
+    const std::span<const haylen::math::Vec4> attributes = lua::Runtime::getEngine(L).getService<haylen::graphics3d::Graphics3DPlugin>().getAttributes(component);
+    lua::Stack::push(L, std::vector<haylen::math::Vec4>(attributes.begin(), attributes.end()));
+    return 1;
+}
+
+// Draws the mesh of a mesh component once for each copy with `setBatch(component, copies[, {tints, customData, attributes, visible}])`, as `world:setBatch` draws an instance.
 int MeshComponent3DBinding::setBatch(lua_State* L) {
     const haylen::nodes::Component& component = lua::Userdata::check<haylen::nodes::Component>(L, 1);
     const std::span<const float> copies = lua::Userdata::check<haylen::core::FloatBuffer>(L, 2).getValues();
-    std::span<const float> tints;
-    if (!lua_isnoneornil(L, 3)) {
-        tints = lua::Userdata::check<haylen::core::FloatBuffer>(L, 3).getValues();
-    }
-
-    lua::Runtime::getEngine(L).getService<haylen::graphics3d::Graphics3DPlugin>().setBatch(component, copies, tints);
+    lua::Runtime::getEngine(L).getService<haylen::graphics3d::Graphics3DPlugin>().setBatch(component, copies, RenderWorld3DBinding::readCopyFloats(L, 3));
     return 0;
 }
 

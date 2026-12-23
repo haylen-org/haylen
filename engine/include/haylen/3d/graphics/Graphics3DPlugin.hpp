@@ -151,9 +151,13 @@ class Graphics3DPlugin final : public core::Plugin {
     void setMorphWeights(const nodes::Component& component, std::vector<float> weights) const;
     [[nodiscard]] std::span<const float> getMorphWeights(const nodes::Component& component) const;
 
-    // Draws the mesh of a mesh component once for each copy, as `RenderWorld3D::setBatch` draws an instance, with each matrix in the space of its node, until `clearBatch` draws it once at its node again. The copies of a glTF file of `EXT_mesh_gpu_instancing` come this way. The float form takes 16 floats for each matrix by columns and 4 floats for each tint. Throws `std::invalid_argument` for a component of another type, and as `RenderWorld3D::setBatch` does.
-    void setBatch(const nodes::Component& component, std::span<const math::Mat4> copyTransforms, std::span<const math::Color> copyTints = {}) const;
-    void setBatch(const nodes::Component& component, std::span<const float> copyTransforms, std::span<const float> copyTints = {}) const;
+    // The attributes that the surface shaders of a mesh component read with `haylen_instance_attribute`, as `RenderWorld3D::setAttributes` gives them to an instance. Throws `std::invalid_argument` for a component of another type, and as `RenderWorld3D::setAttributes` does.
+    void setAttributes(const nodes::Component& component, std::vector<math::Vec4> attributes) const;
+    [[nodiscard]] std::span<const math::Vec4> getAttributes(const nodes::Component& component) const;
+
+    // Draws the mesh of a mesh component once for each copy, as `RenderWorld3D::setBatch` draws an instance, with each matrix in the space of its node, until `clearBatch` draws it once at its node again. The copies of a glTF file of `EXT_mesh_gpu_instancing` come this way. The float form reads the copies as `Copies3D::read` does. Throws `std::invalid_argument` for a component of another type, and as `RenderWorld3D::setBatch` does.
+    void setBatch(const nodes::Component& component, Copies3D batch) const;
+    void setBatch(const nodes::Component& component, std::span<const float> matrices, const Copies3D::Floats& floats = {}) const;
     void clearBatch(const nodes::Component& component) const;
     [[nodiscard]] bool isBatched(const nodes::Component& component) const;
 

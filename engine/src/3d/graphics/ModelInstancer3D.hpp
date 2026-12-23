@@ -39,7 +39,7 @@ class ModelInstancer3D final {
     static void addMesh(const Model3D& model, std::size_t node, const nodes3d::Node3D& holder, const Types& types);
 
     // The copies of `EXT_mesh_gpu_instancing` that draw the mesh of a node of a file, or none.
-    [[nodiscard]] static std::optional<MeshComponent3D::Copies> getCopies(const ModelData3D::Node& node);
+    [[nodiscard]] static std::optional<Copies3D> getCopies(const ModelData3D::Node& node);
     static void addCamera(const Model3D& model, std::size_t node, const nodes3d::Node3D& holder, const Types& types);
     static void addLight(const Model3D& model, std::size_t node, const nodes3d::Node3D& holder, const Types& types);
 

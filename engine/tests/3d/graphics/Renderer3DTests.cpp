@@ -78,6 +78,8 @@ class Renderer3DTest : public ::testing::Test {
     // The floats of an instance record that hold its custom data and that name the directory of its palette and morph weights in the deformation image of its world.
     static constexpr std::size_t kCustomDataFloat = 28;
     static constexpr std::size_t kDirectoryFloat = 32;
+    static constexpr std::size_t kFirstAttributeFloat = 33;
+    static constexpr std::size_t kAttributeCountFloat = 34;
 
     // The draws that clear the four cascades of a sun in a pass of the atlas that keeps the tiles of spot and point lights.
     static constexpr int kCascadeClears = 4;
@@ -3785,6 +3787,35 @@ TEST_F(Renderer3DTest, DrawsSkinnedAndMorphedMeshesWithThePaletteAndWeightsOfEac
     ASSERT_GE(texels.size(), 9U);
     EXPECT_EQ(texels[0], (std::array<float, 4>{2.0F, 2.0F, 8.0F, 8.0F}));
     EXPECT_FLOAT_EQ(texels[8][0], 1.0F);
+}
+
+// The records of a batch leave the hidden copies out, each with the custom data of its copy and the place of its attributes, and copies without attributes of their own share those of their instance.
+TEST_F(Renderer3DTest, WritesTheListsOfTheCopiesIntoTheirRecords) {
+    const Material3D material = Material3D::create();
+    const MeshInstance3D painted = addAt({0.0F, -2.0F, 0.0F}, material);
+    const MeshInstance3D crowd = addAt({0.0F, 0.0F, 0.0F}, material);
+    const math::Mat4 place = placedAt({0.0F, 0.0F, 0.0F});
+    world->setBatch(crowd, Copies3D{.transforms = {place, place, place, place}, .customData = {{1.0F, 0.0F, 0.0F, 0.0F}, {2.0F, 0.0F, 0.0F, 0.0F}, {3.0F, 0.0F, 0.0F, 0.0F}, {4.0F, 0.0F, 0.0F, 0.0F}}, .attributes = std::vector<math::Vec4>(8, math::Vec4{1.0F, 1.0F, 1.0F, 1.0F}), .visible = {1, 0, 1, 1}});
+    renderWorldEachFrame();
+    getGpu().setRecordingWrites(true);
+    fixture.frames(1);
+    EXPECT_EQ(getRecordFloats(3, kCustomDataFloat), (std::vector<float>{1.0F, 3.0F, 4.0F}));
+    EXPECT_EQ(getRecordFloats(3, kFirstAttributeFloat), (std::vector<float>{0.0F, 4.0F, 6.0F}));
+    EXPECT_EQ(getRecordFloats(3, kAttributeCountFloat), (std::vector<float>{2.0F, 2.0F, 2.0F}));
+
+    world->setBatch(crowd, Copies3D{.transforms = {place, place, place}, .visible = {0, 0, 0}});
+    fixture.frames(1);
+    EXPECT_EQ(getGpu().getLastFrame().passes[0].draws, 1);
+
+    world->setAttributes(painted, std::array{math::Vec4{1.0F, 0.0F, 0.0F, 0.0F}});
+    world->setAttributes(crowd, std::array{math::Vec4{2.0F, 0.0F, 0.0F, 0.0F}, math::Vec4{3.0F, 0.0F, 0.0F, 0.0F}});
+    world->setBatch(crowd, Copies3D{.transforms = {place, place, place}});
+    fixture.frames(1);
+    const std::vector<float> shared = getRecordFloats(3, kFirstAttributeFloat);
+    ASSERT_EQ(shared.size(), 3U);
+    EXPECT_EQ(shared[0], shared[1]);
+    EXPECT_EQ(shared[1], shared[2]);
+    EXPECT_EQ(getRecordFloats(3, kAttributeCountFloat), (std::vector<float>{2.0F, 2.0F, 2.0F}));
 }
 
 // A figure whose skin bends by dual quaternions takes the real and the dual part of the dual quaternion of each joint in its block, which its directory names as a negative texel, while the block of the frame before keeps the matrices it showed for the motion.

@@ -1596,6 +1596,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/ContactShadows3D.cpp
     src/3d/graphics/ContractAntialiasing3D.cpp
     src/3d/graphics/ContractShader3D.cpp
+    src/3d/graphics/Copies3D.cpp
     src/3d/graphics/DebugDraw3D.cpp
     src/3d/graphics/DebugLines3D.cpp
     src/3d/graphics/DecalAtlas3D.cpp
@@ -1620,6 +1621,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/Graphics3DPlugin.cpp
     src/3d/graphics/IesReader3D.cpp
     src/3d/graphics/Impostor3D.cpp
+    src/3d/graphics/InstanceAttributes3D.cpp
     src/3d/graphics/InstanceCulling3D.cpp
     src/3d/graphics/Lens3D.cpp
     src/3d/graphics/GuiPanel3D.cpp

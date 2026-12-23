@@ -326,7 +326,7 @@ void Emitter3D::writeTo(graphics3d::RenderWorld3D& world, graphics3d::MeshInstan
     }
 
     world.setTransform(instance, place);
-    world.setBatch(instance, std::span<const float>(matrices), std::span<const float>(tints));
+    world.setBatch(instance, std::span<const float>(matrices), {.tints = tints});
 }
 
 graphics3d::MeshData3D Emitter3D::makeQuad() {

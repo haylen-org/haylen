@@ -90,6 +90,7 @@ class EmbeddedFiles final {
     [[nodiscard]] static std::span<const std::uint8_t> getPushedSurfaceShader();
     [[nodiscard]] static std::span<const std::uint8_t> getHookedSurfaceShader();
     [[nodiscard]] static std::span<const std::uint8_t> getParametersSurfaceShader();
+    [[nodiscard]] static std::span<const std::uint8_t> getAttributesSurfaceShader();
     [[nodiscard]] static std::span<const std::uint8_t> getMarchedSphereShader();
     [[nodiscard]] static std::span<const std::uint8_t> getTimedSurfaceShader();
     [[nodiscard]] static std::span<const std::uint8_t> getRawSphereShader();

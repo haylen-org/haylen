@@ -4263,9 +4263,8 @@ TEST_P(GpuRenderer3DTest, DrawsEveryCopyOfABatchAtItsPlaceInItsTint) {
     const graphics3d::Mesh3D wall = makeWall(false);
     const graphics3d::Material3D white = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = math::Color::white()});
     const graphics3d::MeshInstance3D squares = world->add({.mesh = wall, .materials = {white}});
-    const std::array copies{math::Mat4::compose({-1.0F, 0.0F, 0.0F}, math::Quat::identity(), {0.05F, 0.05F, 1.0F}), math::Mat4::compose({1.0F, 0.0F, 0.0F}, math::Quat::identity(), {0.05F, 0.05F, 1.0F})};
-    const std::array tints{math::Color{1.0F, 0.0F, 0.0F, 1.0F}, math::Color{0.0F, 0.0F, 1.0F, 1.0F}};
-    world->setBatch(squares, copies, tints);
+    const std::vector<math::Mat4> copies{math::Mat4::compose({-1.0F, 0.0F, 0.0F}, math::Quat::identity(), {0.05F, 0.05F, 1.0F}), math::Mat4::compose({1.0F, 0.0F, 0.0F}, math::Quat::identity(), {0.05F, 0.05F, 1.0F})};
+    world->setBatch(squares, graphics3d::Copies3D{.transforms = copies, .tints = {math::Color{1.0F, 0.0F, 0.0F, 1.0F}, math::Color{0.0F, 0.0F, 1.0F, 1.0F}}});
     const graphics::Image image = readScene();
 
     expectColor(image, 18, kSize / 2, {1.0F, 0.0F, 0.0F, 1.0F});
@@ -4386,9 +4385,8 @@ TEST_P(GpuRenderer3DTest, DrawsEveryPrimitiveWithItsFacesOut) {
 TEST_P(GpuRenderer3DTest, DrawsMirroredCopiesBesideTheOthersOfABatch) {
     const graphics3d::Material3D white = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = math::Color::white()});
     const graphics3d::MeshInstance3D squares = world->add({.mesh = makeWall(false), .materials = {white}});
-    const std::array copies{math::Mat4::compose({-1.0F, 0.0F, 0.0F}, math::Quat::identity(), {-0.05F, 0.05F, 1.0F}), math::Mat4::compose({1.0F, 0.0F, 0.0F}, math::Quat::identity(), {0.05F, 0.05F, 1.0F})};
-    const std::array tints{math::Color{1.0F, 0.0F, 0.0F, 1.0F}, math::Color{0.0F, 0.0F, 1.0F, 1.0F}};
-    world->setBatch(squares, copies, tints);
+    const std::vector<math::Mat4> copies{math::Mat4::compose({-1.0F, 0.0F, 0.0F}, math::Quat::identity(), {-0.05F, 0.05F, 1.0F}), math::Mat4::compose({1.0F, 0.0F, 0.0F}, math::Quat::identity(), {0.05F, 0.05F, 1.0F})};
+    world->setBatch(squares, graphics3d::Copies3D{.transforms = copies, .tints = {math::Color{1.0F, 0.0F, 0.0F, 1.0F}, math::Color{0.0F, 0.0F, 1.0F, 1.0F}}});
     const graphics::Image image = readScene();
     expectColor(image, 18, kSize / 2, {1.0F, 0.0F, 0.0F, 1.0F});
     expectColor(image, 45, kSize / 2, {0.0F, 0.0F, 1.0F, 1.0F});
@@ -4606,6 +4604,31 @@ TEST_P(GpuRenderer3DTest, DrawsASurfaceShaderWithTheValuesOfItsUniformAndTexture
     const math::Color plain = readScene().getPixel(kSize / 2, kSize / 2).getLinear();
     EXPECT_NEAR(plain.r, 1.0F, kLightTolerance);
     EXPECT_NEAR(plain.g, 0.5F, kLightTolerance);
+}
+
+// The surface shader reads the attributes of each copy, whose first moves it and whose second paints it, and an instance without a batch reads its own, while the hidden copy between the others draws nothing.
+TEST_P(GpuRenderer3DTest, DrawsEachCopyWithItsOwnAttributes) {
+    graphics3d::Material3D::Options options{.model = graphics3d::Material3D::Model::Unlit};
+    options.shader = graphics::Shader::parse(core::EmbeddedFiles::getAttributesSurfaceShader());
+    const graphics3d::Material3D material = graphics3d::Material3D::create(options);
+    const math::Mat4 square = math::Mat4::compose({}, math::Quat::identity(), {0.05F, 0.05F, 1.0F});
+    const math::Vec4 left{-1.0F, 0.0F, 0.0F, 0.0F};
+    const math::Vec4 right{1.0F, 0.0F, 0.0F, 0.0F};
+    const math::Vec4 red{1.0F, 0.0F, 0.0F, 1.0F};
+    const math::Vec4 blue{0.0F, 0.0F, 1.0F, 1.0F};
+    const graphics3d::MeshInstance3D squares = world->add({.mesh = makeWall(false), .materials = {material}});
+    world->setBatch(squares, graphics3d::Copies3D{.transforms = {square, square, square}, .attributes = {left, red, {}, red, right, blue}, .visible = {1, 0, 1}});
+    const graphics::Image batched = readScene();
+    expectColor(batched, 18, kSize / 2, {1.0F, 0.0F, 0.0F, 1.0F});
+    expectColor(batched, 45, kSize / 2, {0.0F, 0.0F, 1.0F, 1.0F});
+    expectColor(batched, kSize / 2, kSize / 2, math::Color::black());
+
+    world->clearBatch(squares);
+    world->setTransform(squares, square);
+    world->setAttributes(squares, std::array{right, red});
+    const graphics::Image alone = readScene();
+    expectColor(alone, 18, kSize / 2, math::Color::black());
+    expectColor(alone, 45, kSize / 2, {1.0F, 0.0F, 0.0F, 1.0F});
 }
 
 // The blocks of a surface shader take the parameters of the scene and of the camera of each view, so one change paints every surface, and a camera that reveals the middle of the wall shows the light of its steps there alone.
@@ -4962,7 +4985,7 @@ TEST_P(GpuRenderer3DTest, GrowsACoatOfFurOutOfEveryCopyOfItsMesh) {
     static_cast<void>(world->add({.mesh = ball, .materials = {coat}, .transform = place(1.0F, -1.0F)}));
     const graphics3d::MeshInstance3D batch = world->add({.mesh = ball, .materials = {coat}});
     const std::array copies{place(-1.0F, 1.0F), place(1.0F, 1.0F)};
-    world->setBatch(batch, copies, {});
+    world->setBatch(batch, copies);
 
     const math::Rect2D destination{0.0F, 0.0F, static_cast<float>(kSize), static_cast<float>(kSize)};
     for (const int shells : {1, 16}) {
