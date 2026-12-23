@@ -383,7 +383,7 @@ core::Json ActionMap::Action::toJson() const {
         json["buffer"] = core::JsonNumber::fromFloat(buffer);
     }
 
-    if (trigger.type != Trigger::Type::Press) {
+    if (trigger.type != Trigger::Type::Press || !trigger.name.empty()) {
         json["trigger"] = trigger.toJson();
     }
 
