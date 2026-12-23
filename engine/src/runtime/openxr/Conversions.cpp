@@ -44,7 +44,7 @@ XrDuration Conversions::toDuration(float seconds) noexcept {
         return XR_MIN_HAPTIC_DURATION;
     }
 
-    return static_cast<XrDuration>(std::llround(static_cast<double>(seconds) * 1e9));
+    return static_cast<XrDuration>(std::llround(std::min(static_cast<double>(seconds) * 1e9, kLongestPulse)));
 }
 
 XrReferenceSpaceType Conversions::toReferenceSpace(haylen::xr::SessionClient::Space space) noexcept {

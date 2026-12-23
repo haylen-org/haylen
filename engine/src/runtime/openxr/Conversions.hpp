@@ -47,6 +47,10 @@ class Conversions final {
 
     // How much a hand pinches, from 0 for apart to 1 for touching, by the gap between the tips of the thumb and of the index finger past their radii.
     [[nodiscard]] static float getPinch(const XrHandJointLocationEXT& thumbTip, const XrHandJointLocationEXT& indexTip) noexcept;
+
+  private:
+    // The nanoseconds that a duration of OpenXR holds with room to spare, which no pulse outlasts.
+    static constexpr double kLongestPulse = 1e18;
 };
 
 } // namespace haylen::platform::openxr

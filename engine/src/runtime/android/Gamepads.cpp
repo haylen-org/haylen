@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 #include <initializer_list>
+#include <limits>
 #include <optional>
 #include <utility>
 
@@ -55,7 +56,7 @@ void Gamepads::rumble(std::size_t slot, float low, float high, float seconds) {
     }
 
     if (device) {
-        const auto milliseconds = static_cast<jlong>(std::lround(seconds * 1000.0F));
+        const auto milliseconds = static_cast<jlong>(std::llround(std::min(static_cast<double>(seconds) * 1000.0, static_cast<double>(std::numeric_limits<jint>::max()))));
         jni->call(rumbleMethod, {{.i = *device}, {.f = low}, {.f = high}, {.j = milliseconds}});
     }
 }
