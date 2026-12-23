@@ -1,0 +1,27 @@
+{
+  "parameters": {
+    "ink_color": {"type": "vec3", "color": true, "group": "Print"},
+    "paper_color": {"type": "vec3", "color": true, "group": "Print"},
+    "line_count": {"type": "float", "range": [20, 140], "group": "Lines"},
+    "strength": {"type": "float", "range": [0, 1], "group": "Print"}
+  },
+  "nodes": {
+    "image": {"type": "postColor"},
+    "place": {"type": "uv"},
+    "luminance": {"type": "dot", "inputs": {"a": {"node": "image", "channels": "rgb"}, "b": [0.2126, 0.7152, 0.0722]}},
+    "across": {"type": "dot", "inputs": {"a": {"node": "place"}, "b": [0.35, 1]}},
+    "turns": {"type": "multiply", "inputs": {"a": {"node": "across"}, "b": {"parameter": "line_count"}}},
+    "angle": {"type": "multiply", "inputs": {"a": {"node": "turns"}, "b": 6.2831853}},
+    "wave": {"type": "sin", "inputs": {"x": {"node": "angle"}}},
+    "half_wave": {"type": "multiply", "inputs": {"a": {"node": "wave"}, "b": 0.5}},
+    "groove": {"type": "add", "inputs": {"a": {"node": "half_wave"}, "b": 0.5}},
+    "cut": {"type": "mix", "inputs": {"a": 1, "b": -0.3, "t": {"node": "luminance"}}},
+    "cut_top": {"type": "add", "inputs": {"a": {"node": "cut"}, "b": 0.3}},
+    "bare": {"type": "smoothstep", "inputs": {"edge0": {"node": "cut"}, "edge1": {"node": "cut_top"}, "x": {"node": "groove"}}},
+    "print": {"type": "mix", "inputs": {"a": {"parameter": "ink_color"}, "b": {"parameter": "paper_color"}, "t": {"node": "bare"}}},
+    "covered": {"type": "multiply", "inputs": {"a": {"node": "print"}, "b": {"node": "image", "channels": "a"}}},
+    "shown": {"type": "mix", "inputs": {"a": {"node": "image", "channels": "rgb"}, "b": {"node": "covered"}, "t": {"parameter": "strength"}}},
+    "pixel": {"type": "vec4", "inputs": {"x": {"node": "shown", "channels": "x"}, "y": {"node": "shown", "channels": "y"}, "z": {"node": "shown", "channels": "z"}, "w": {"node": "image", "channels": "a"}}},
+    "out": {"type": "post", "inputs": {"color": {"node": "pixel"}}}
+  }
+}

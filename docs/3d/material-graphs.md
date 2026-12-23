@@ -59,6 +59,8 @@ Every graph has exactly one output, which decides what the graph is:
 
 The tooling compiles every graph with the shaders of the app, as [compiling](../graphics/shaders.md#compiling) explains, and leaves out the variants of the features that `graphics3d.features` of `haylen.json` leaves out. The package takes the name of the graph, so a graph and a `.glsl` source of one folder never share a name, and the tooling stops with a sentence that names both when they do. A graph compiles alone, so a change to one graph compiles only that graph.
 
+The output decides how long the first build of a graph takes. The outputs `particle`, `sky`, `fog` and `post` compile in a few variants, which takes seconds. The outputs `surface`, `toon`, `hair` and `unlit` compile in every variant that the features of the app keep, which takes many minutes for an app that keeps them all, so an app lists the features that it draws with in [`graphics3d.features`](../reference/haylen-json.md). Later builds read what did not change from the cache.
+
 A mistake names the file, the line and the node:
 
 ```text

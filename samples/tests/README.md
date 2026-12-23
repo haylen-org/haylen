@@ -526,6 +526,7 @@ Render worlds of meshes and lights drawn through 3D cameras into views among the
 | `G3D-052` | Old console | A tiled floor, a crate that turns and a knot with plain surfaces on the left of a line that the person drags and as an old console drew them on the right, where the vertices land on a coarse grid and tremble and the tiles bend without perspective, with the grid, the perspective of the textures and the coarse pixels with their dither to set. |  |
 | `G3D-053` | Selection outlines | Three pawns before and behind a stone wall, one of which walks, whose outlines take one color in sight and another behind the wall, with the width, the glow and the pulse of the line to set and a tap that marks one pawn alone. |  |
 | `G3D-054` | Pick what shows | A stalk that bends, three balls that one batch draws, a grille whose holes show a red ball and a coin that faces the camera, under a pointer that sweeps over them or stands where the person taps, with outlines that tell what a ray finds at once, what the GPU finds a few frames later and where both agree. |  |
+| `G3D-055` | Engraving from a graph | A teapot, a ball and a ring on the plinth, as the camera sees them on the left of a line that the person drags and as an old engraving on the right, whose lines of ink grow wider in the shadows, drawn by a post material that the build compiles from the nodes of a material graph, with the colors of the print, the count of the lines and the strength to set. |  |
 
 #### 3D materials (M3D)
 
