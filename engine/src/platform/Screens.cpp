@@ -96,7 +96,7 @@ void Screens::openWaiting() {
     pending.erase(found);
 }
 
-// The openers that the engine parts of plugins add open the screens they added, and the platform opens every other screen.
+// The openers that the engine parts of plugins add open the screens they added, and the platform opens every other screen. A screen whose opener fails ends with that failure, so it never leaves the app covered.
 void Screens::present() {
     if (!requested) {
         return;
@@ -111,17 +111,22 @@ void Screens::present() {
     const std::vector<varn_dataview*> views = ContractBuffers::toC(request.params.views);
     const ScreensClient::Request opened{.id = request.id, .plugin = request.plugin, .screen = request.screen, .params = params, .buffers = buffers, .views = views, .state = state, .opaque = request.opaque};
     const ScreenOpenerClient opener = engine.findClient<ScreenOpenersClient>().find(request.plugin, request.screen);
-    if (opener.isPresent()) {
-        opener.open(opened);
+    try {
+        if (opener.isPresent()) {
+            opener.open(opened);
+            return;
+        }
+
+        if (platformScreens.isPresent()) {
+            platformScreens.open(opened);
+            return;
+        }
+    } catch (const std::exception& error) {
+        relay.finish(request.id, false, core::Json{{"message", std::format("The screen \"{}\" of \"{}\" did not open. {}", request.screen, request.plugin, error.what())}, {"code", "exception"}}.dump(-1, ' ', false, core::Json::error_handler_t::replace));
         return;
     }
 
-    if (!platformScreens.isPresent()) {
-        relay.finish(request.id, false, core::Json{{"message", std::format("No native screen is registered for \"{}.{}\".", request.plugin, request.screen)}, {"code", "noHandler"}}.dump());
-        return;
-    }
-
-    platformScreens.open(opened);
+    relay.finish(request.id, false, core::Json{{"message", std::format("No native screen is registered for \"{}.{}\".", request.plugin, request.screen)}, {"code", "noHandler"}}.dump());
 }
 
 bool Screens::cancel(std::uint64_t id) {

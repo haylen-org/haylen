@@ -65,12 +65,16 @@ class NativePartServicesTest : public ::testing::Test {
       public:
         void open(const ScreensClient::Request& request) override {
             opened.push_back(request.id);
+            if (fails) {
+                throw std::runtime_error("The shop is closed.");
+            }
         }
 
         void cancel(std::uint64_t id) noexcept override {
             cancelled.push_back(id);
         }
 
+        bool fails = false;
         std::vector<std::uint64_t> opened;
         std::vector<std::uint64_t> cancelled;
     };
@@ -217,6 +221,23 @@ TEST_F(NativePartServicesTest, OpensAScreenWithAnOpenerOfTheContract) {
     EXPECT_FALSE(openers.find("shop", "receipt").isPresent());
     openers.remove(added);
     EXPECT_FALSE(openers.find("shop", "paywall").isPresent());
+}
+
+// A screen whose opener fails covers nothing, so the app goes on with the failure and opens the next screen.
+TEST_F(NativePartServicesTest, EndsAScreenWhoseOpenerFails) {
+    test::EngineFixture fixture;
+    Opener opener;
+    opener.fails = true;
+    static_cast<void>(fixture.engine().getClient<ScreenOpenersClient>().add("shop", "paywall", opener.getClient(), 0));
+    std::optional<Bridge::Result> result;
+
+    static_cast<void>(fixture.engine().getScreens().open("shop", "paywall", {.json = core::Json::object()}, {}, [&result](Bridge::Result value) { result = std::move(value); }));
+    fixture.frames(3);
+
+    ASSERT_TRUE(result);
+    EXPECT_FALSE(result->ok);
+    EXPECT_NE(result->error.message.find("The shop is closed."), std::string::npos) << result->error.message;
+    EXPECT_FALSE(fixture.engine().getScreens().isShowing());
 }
 
 TEST_F(NativePartServicesTest, PushesTheFramesAndSamplesOfAPluginIntoItsStreams) {
