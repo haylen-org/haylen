@@ -138,6 +138,7 @@ class EngineTestCommandTest:
             "native_views",
             "audio_route",
             "calendar",
+            "xr",
         ):
             monkeypatch.setattr(WebChecks, name, lambda self, api, name=name: ran.append(name) or {})
         for index in (1, 2):
@@ -152,6 +153,7 @@ class EngineTestCommandTest:
             "gamepads",
             "context_loss",
             "audio_route",
+            "xr",
             "wake_lock",
             "orientation",
             "editor",
