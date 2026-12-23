@@ -584,12 +584,12 @@ Returns a promise of a string with the bytes of an image file of the texture, in
 | --- | --- | --- | --- |
 | `mipLevel` | integer | `0` | The mip level of a `'png'`, a `'jpeg'` or an `'exr'` file, counted from the largest. |
 | `layer` | integer | `0` | The layer, face or slice of a `'png'`, a `'jpeg'` or an `'exr'` file, counted from 0. |
-| `compression` | integer | `3` | How hard Zstandard compresses a `'ktx2'` file, from 1, the fastest, to 19, the smallest file. |
-| `quality` | integer | `90` | The quality of a `'jpeg'` file, from 1, the smallest file, to 100, the best one. |
+| `compression` | integer | `3` | How hard Zstandard compresses a `'ktx2'` file, from 1, the fastest, to 19, the smallest file. No other format takes it. |
+| `quality` | integer | `90` | The quality of a `'jpeg'` file, from 1, the smallest file, to 100, the best one. No other format takes it. |
 | `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
 | `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
 
-It raises the errors of [`texture:readAsync`](#texturereadasyncoptions). A `'ktx2'` file with a mip level or a layer raises `A KTX2 file holds every mip level and every layer of its texture, so it takes no mip level and no layer.`, and a compression out of its range raises `The compression of a KTX2 file goes from 1 to 19, and <n> is outside it.`. A quality out of its range raises `The quality of a JPEG file goes from 1 to 100, and <n> is outside it.`. A large `'ktx2'` file reads its layers over several frames, and a texture that takes another size meanwhile rejects the promise with `The texture took another size while its KTX2 file was written. Write it again.`. A call that its owner or its cancellation gives up rejects with the message `The call "texture:encodeAsync" was cancelled.`.
+It raises the errors of [`texture:readAsync`](#texturereadasyncoptions). A `'ktx2'` file with a mip level or a layer raises `A KTX2 file holds every mip level and every layer of its texture, so it takes no mip level and no layer.`, and a compression out of its range raises `The compression of a KTX2 file goes from 1 to 19, and <n> is outside it.`. A quality out of its range raises `The quality of a JPEG file goes from 1 to 100, and <n> is outside it.`. An option of another format raises an error that names both, such as `The option "quality" belongs to a "jpeg" file, and a "png" file does not take it.`. A large `'ktx2'` file reads its layers over several frames, and a texture that takes another size meanwhile rejects the promise with `The texture took another size while its KTX2 file was written. Write it again.`. A call that its owner or its cancellation gives up rejects with the message `The call "texture:encodeAsync" was cancelled.`.
 
 ```lua
 local async = require('async')
@@ -2235,6 +2235,7 @@ These messages come from the functions and methods of the module.
 | `An empty image has no PNG file.` | The image of `image:encodePng` has no pixels. |
 | `An empty image has no JPEG file.` | The image of `image:encodeJpeg` has no pixels. |
 | `The quality of a JPEG file goes from 1 to 100, and <n> is outside it.` | The `quality` of `image:encodeJpeg`, `image:encodeJpegAsync`, `texture:encodeAsync` or `texture:writeAsync` is out of range. |
+| `The option "<name>" belongs to a "<format>" file, and a "<format>" file does not take it.` | The `compression` or the `quality` of `texture:encodeAsync` or `texture:writeAsync` goes with a file of another format. |
 | `A blur has a radius from 0 to 64 pixels.` | The radius of `image:blur` is out of range. |
 | `A sharpening has an amount of 0 or more.` | The amount of `image:sharpen` is negative or not finite. |
 | `An adjustment of the colors has a finite brightness, contrast, saturation and hue.` | An option of `image:adjust` is not finite. |

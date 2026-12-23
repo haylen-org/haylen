@@ -518,6 +518,8 @@ TEST(GraphicsTest, WritesTheFilesOfTextures) {
     EXPECT_NE(fixture.lua("cube:writeAsync('shots/cube.gif')").find("The path \"shots/cube.gif\" does not end with \".png\", \".jpg\", \".jpeg\", \".exr\" or \".ktx2\". Name the format of the file with the option \"format\"."), std::string::npos);
     EXPECT_NE(fixture.lua("cube:encodeAsync('ktx2', {layer = 1})").find("A KTX2 file holds every mip level and every layer of its texture, so it takes no mip level and no layer."), std::string::npos);
     EXPECT_NE(fixture.lua("cube:encodeAsync('ktx2', {compression = 20})").find("The compression of a KTX2 file goes from 1 to 19, and 20 is outside it."), std::string::npos);
+    EXPECT_NE(fixture.lua("cube:encodeAsync('jpeg', {compression = 3})").find("The option \"compression\" belongs to a \"ktx2\" file, and a \"jpeg\" file does not take it."), std::string::npos);
+    EXPECT_NE(fixture.lua("cube:writeAsync('shots/face.png', {quality = 80})").find("The option \"quality\" belongs to a \"jpeg\" file, and a \"png\" file does not take it."), std::string::npos);
     EXPECT_NE(fixture.lua("cube:encodeAsync('png', {format = 'exr'})").find("Unknown option \"format\"."), std::string::npos);
 
     test::GiveUpCheck check(fixture);

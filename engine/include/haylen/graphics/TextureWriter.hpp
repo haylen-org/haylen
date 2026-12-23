@@ -36,12 +36,14 @@ class TextureWriter final {
         // The layer of the mip level that a PNG, a JPEG or an OpenEXR file holds.
         Device::TextureLayer place{};
 
-        // How hard Zstandard compresses the levels of a KTX2 file, from 1, the fastest, to 19, the smallest file.
-        int compression = 3;
+        // How hard Zstandard compresses the levels of a KTX2 file, from 1, the fastest, to 19, the smallest file, and `kDefaultCompression` without a value. No other format takes it.
+        std::optional<int> compression = std::nullopt;
 
-        // The quality of a JPEG file, from 1, the smallest file, to `Image::kBestJpegQuality`.
-        int quality = Image::kDefaultJpegQuality;
+        // The quality of a JPEG file, from 1, the smallest file, to `Image::kBestJpegQuality`, and `Image::kDefaultJpegQuality` without a value. No other format takes it.
+        std::optional<int> quality = std::nullopt;
     };
+
+    static constexpr int kDefaultCompression = 3;
 
     // Receives the bytes of the file, or the reason it could not be written.
     using Callback = std::function<void(std::optional<std::vector<std::uint8_t>> file, const std::string& error)>;
@@ -51,7 +53,7 @@ class TextureWriter final {
     // The format that the extension of a path names, `.png`, `.jpg`, `.jpeg`, `.exr` or `.ktx2`, or nothing for any other one.
     [[nodiscard]] static std::optional<Format> findFormat(std::string_view path) noexcept;
 
-    // Encodes the texture as the frame that asks leaves it and hands the file to the callback on the frame thread in a later frame, which a call whose owner ended never does. The layers of a KTX2 file larger than what one frame reads follow in the next frames, so a texture that changes meanwhile gives them as they are then. Throws `std::invalid_argument` as `Device::readTexture` does, for a compression or a quality out of its range, and for a place that is not the first one in a KTX2 file, which holds them all.
+    // Encodes the texture as the frame that asks leaves it and hands the file to the callback on the frame thread in a later frame, which a call whose owner ended never does. The layers of a KTX2 file larger than what one frame reads follow in the next frames, so a texture that changes meanwhile gives them as they are then. Throws `std::invalid_argument` as `Device::readTexture` does, for a compression or a quality out of its range or of another format, and for a place that is not the first one in a KTX2 file, which holds them all.
     static void encode(Device& device, core::JobSystem& jobs, const Texture& texture, Format format, const Options& options, Callback done, core::Lifetime owner = {});
 
   private:
@@ -67,6 +69,7 @@ class TextureWriter final {
     // The bytes that the reads of a KTX2 file hold at once, on the GPU and on the way to the task pool.
     static constexpr std::size_t kMaxReadBytes = std::size_t{64} * 1024U * 1024U;
 
+    static void checkOptions(Format format, const Options& options);
     [[nodiscard]] static Colors getColors(const Texture& texture) noexcept;
     [[nodiscard]] static bool holdsWholeFloats(gpu::Device::PixelFormat format) noexcept;
     static void encodeImage(Device& device, core::JobSystem& jobs, const Texture& texture, Format format, const Options& options, Callback done, const core::Lifetime& owner);

@@ -74,7 +74,7 @@ TEST_F(TextureWriterTest, FindsTheFormatThatAPathNames) {
     EXPECT_EQ(TextureWriter::findFormat("view."), std::nullopt);
 }
 
-// A texture that no read takes, a place that the texture lacks and an option out of its range fail at once, and an owner that ends hears nothing.
+// A texture that no read takes, a place that the texture lacks, an option out of its range and an option of another format fail at once, and an owner that ends hears nothing.
 TEST_F(TextureWriterTest, RefusesWhatItCannotWrite) {
     const Texture texture = getDevice().createTexture(4, 4, math::Color::white());
     const auto refuse = [](std::optional<std::vector<std::uint8_t>>, const std::string&) { FAIL() << "A refused file reached its callback."; };
@@ -82,10 +82,19 @@ TEST_F(TextureWriterTest, RefusesWhatItCannotWrite) {
     for (const TextureWriter::Format format : {TextureWriter::Format::Png, TextureWriter::Format::Jpeg, TextureWriter::Format::Exr, TextureWriter::Format::Ktx2}) {
         EXPECT_THROW(write({}, format, {}), std::invalid_argument);
         EXPECT_THROW(write(texture, format, {.place = {.layer = 1}}), std::invalid_argument);
-        EXPECT_THROW(write(texture, format, {.compression = 0}), std::invalid_argument);
-        EXPECT_THROW(write(texture, format, {.quality = 101}), std::invalid_argument);
         write(texture, format, {});
+
+        if (format != TextureWriter::Format::Ktx2) {
+            EXPECT_THROW(write(texture, format, {.compression = 3}), std::invalid_argument);
+        }
+
+        if (format != TextureWriter::Format::Jpeg) {
+            EXPECT_THROW(write(texture, format, {.quality = 90}), std::invalid_argument);
+        }
     }
+
+    EXPECT_THROW(write(texture, TextureWriter::Format::Ktx2, {.compression = 0}), std::invalid_argument);
+    EXPECT_THROW(write(texture, TextureWriter::Format::Jpeg, {.quality = 101}), std::invalid_argument);
 
     source.end();
     fixture.frames(5);

@@ -69,11 +69,8 @@ std::optional<TextureWriter::Format> TextureWriter::findFormat(std::string_view 
 }
 
 void TextureWriter::encode(Device& device, core::JobSystem& jobs, const Texture& texture, Format format, const Options& options, Callback done, core::Lifetime owner) {
-    if (options.compression < KtxWriter::kFastestCompression || options.compression > KtxWriter::kSmallestCompression) {
-        throw std::invalid_argument(std::format("The compression of a KTX2 file goes from {} to {}, and {} is outside it.", KtxWriter::kFastestCompression, KtxWriter::kSmallestCompression, options.compression));
-    }
+    checkOptions(format, options);
 
-    Image::checkJpegQuality(options.quality);
     switch (format) {
     case Format::Png:
     case Format::Jpeg:
@@ -83,12 +80,31 @@ void TextureWriter::encode(Device& device, core::JobSystem& jobs, const Texture&
         encodeExr(device, jobs, texture, options.place, std::move(done), owner);
         return;
     case Format::Ktx2:
-        if (options.place.mipLevel != 0 || options.place.layer != 0) {
-            throw std::invalid_argument("A KTX2 file holds every mip level and every layer of its texture, so it takes no mip level and no layer.");
-        }
-
-        encodeKtx2(device, jobs, texture, options.compression, std::move(done), owner);
+        encodeKtx2(device, jobs, texture, options.compression.value_or(kDefaultCompression), std::move(done), owner);
         return;
+    }
+}
+
+void TextureWriter::checkOptions(Format format, const Options& options) {
+    const std::string_view name = core::EnumNames<Format>::name(format);
+    if (options.compression && format != Format::Ktx2) {
+        throw std::invalid_argument(std::format("The option \"compression\" belongs to a \"ktx2\" file, and a \"{}\" file does not take it.", name));
+    }
+
+    if (options.quality && format != Format::Jpeg) {
+        throw std::invalid_argument(std::format("The option \"quality\" belongs to a \"jpeg\" file, and a \"{}\" file does not take it.", name));
+    }
+
+    if (options.compression && (*options.compression < KtxWriter::kFastestCompression || *options.compression > KtxWriter::kSmallestCompression)) {
+        throw std::invalid_argument(std::format("The compression of a KTX2 file goes from {} to {}, and {} is outside it.", KtxWriter::kFastestCompression, KtxWriter::kSmallestCompression, *options.compression));
+    }
+
+    if (options.quality) {
+        Image::checkJpegQuality(*options.quality);
+    }
+
+    if (format == Format::Ktx2 && (options.place.mipLevel != 0 || options.place.layer != 0)) {
+        throw std::invalid_argument("A KTX2 file holds every mip level and every layer of its texture, so it takes no mip level and no layer.");
     }
 }
 
@@ -102,7 +118,7 @@ bool TextureWriter::holdsWholeFloats(gpu::Device::PixelFormat format) noexcept {
 
 void TextureWriter::encodeImage(Device& device, core::JobSystem& jobs, const Texture& texture, Format format, const Options& options, Callback done, const core::Lifetime& owner) {
     // clang-format off
-    device.readTexture(texture, options.place, [&jobs, done = std::move(done), owner, format, quality = options.quality](std::optional<Image> image, const std::string& error) {
+    device.readTexture(texture, options.place, [&jobs, done = std::move(done), owner, format, quality = options.quality.value_or(Image::kDefaultJpegQuality)](std::optional<Image> image, const std::string& error) {
         if (!image) {
             done(std::nullopt, error);
             return;
