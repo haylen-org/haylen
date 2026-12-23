@@ -40,6 +40,7 @@ void AnimationPlugin::addStateGraphType(core::Engine& engine) {
     engine.getAssets().addType<std::shared_ptr<animation::StateGraph>, core::Json, animation::StateGraph>({
         .name = "stateGraph",
         .extensions = {".animgraph"},
+        .normalize = [](const core::Json&) { return core::Json::object(); },
         .decode = [](assets::Manager::Request& request) { return readDocument(request.bytes, request.path); },
         .finalize = [](core::Json document, const assets::Manager::Request& request) {
             return std::make_shared<StateGraph>(StateGraph::parse(core::JsonReader(document, request.path)));

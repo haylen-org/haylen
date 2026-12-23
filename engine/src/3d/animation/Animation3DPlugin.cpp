@@ -67,6 +67,7 @@ void Animation3DPlugin::addTimelineType(core::Engine& engine) {
     engine.getAssets().addType<std::shared_ptr<animation3d::Timeline3D>, core::Json, animation3d::Timeline3D>({
         .name = "timeline3d",
         .extensions = {".timeline"},
+        .normalize = [](const core::Json&) { return core::Json::object(); },
         .decode = [](assets::Manager::Request& request) { return animation::AnimationPlugin::readDocument(request.bytes, request.path); },
         .finalize = [](core::Json document, const assets::Manager::Request& request) {
             return std::make_shared<Timeline3D>(Timeline3D::read(core::JsonReader(document, request.path)));
