@@ -116,6 +116,37 @@ TEST_F(GpuSimulation3DTest, DispatchesTheStepsOfAnEmitterAndNothingOnceItRests) 
     EXPECT_EQ(show(*world), 0);
 }
 
+// The ribbons of the trails draw as many segments as their particles may have, in a box that holds the way of the particles, and none of them shows before the first points or after a clear.
+TEST_F(GpuSimulation3DTest, DrawsTheTrailsOfTheParticlesInsideTheWayTheyCame) {
+    start();
+    const auto world = std::make_shared<graphics3d::RenderWorld3D>();
+    const std::shared_ptr<Emitter3D> emitter = plugin().makeEmitter({.rate = 0.0F, .maxParticles = 16, .simulation = Simulation::Gpu, .lifetime = {4.0F, 4.0F}, .speed = {0.0F, 0.0F}, .gravity = {0.0F, -8.0F, 0.0F}, .trail = {.length = 8, .lifetime = 8.0F * kStep, .widthStart = 0.2F}});
+    world->addPart(emitter);
+    emitter->burst(1);
+    for (int step = 0; step < 32; ++step) {
+        emitter->update(kStep);
+    }
+
+    static_cast<void>(show(*world));
+    const graphics3d::RenderWorld3D::Instances instances = world->getInstances();
+    ASSERT_EQ(instances.meshes.size(), 2U);
+    const std::size_t ribbons = instances.meshes[0].isWritten() ? 0 : 1;
+    ASSERT_TRUE(instances.meshes[ribbons].isWritten());
+    EXPECT_EQ(instances.visible[ribbons], 1);
+    const math::Box3D& box = instances.meshes[ribbons].getBox();
+
+    // The particle fell for a second to about 4 meters under the emitter, and its oldest point is about 2.5 meters under it.
+    EXPECT_LE(box.min.y, -4.1F);
+    EXPECT_GE(box.max.y, -2.4F);
+    ASSERT_TRUE(instances.meshes[ribbons].getDrawRange().has_value());
+    EXPECT_EQ(instances.meshes[ribbons].getDrawRange()->indexCount, 8U * 6U);
+
+    emitter->clear();
+    emitter->burst(1);
+    static_cast<void>(show(*world));
+    EXPECT_EQ(world->getInstances().visible[ribbons], 0);
+}
+
 // A device without compute programs simulates the emitters that ask for the GPU on the CPU, with the particles that the CPU draws, which the emitter and the plugin tell.
 TEST_F(GpuSimulation3DTest, SimulatesOnTheCpuWhereTheDeviceRunsNoComputePrograms) {
     // clang-format off
@@ -167,7 +198,10 @@ TEST_F(GpuSimulation3DTest, RefusesWhatOnlyTheCpuSimulates) {
     start();
     const auto world = std::make_shared<EmitterConfig3D>(EmitterConfig3D{.collision = {.type = EmitterConfig3D::Collision::Type::World}});
     const std::vector<std::pair<std::string_view, EmitterConfig3D>> cases{
-        {"bodies of a physics world", *world}, {"bodies of a physics world", {.subEmitters = {{.config = world}}}}, {"leave no trails", {.trail = {.length = 4}}}, {"watch its \"count\"", {.observers = {{.name = "old", .condition = Observer::Condition::Age, .above = 1.0F, .action = Observer::Action::Event}}}}, {"from 1 to 65536 particles on the CPU and to 4194304 on the GPU", {.maxParticles = 5000000}},
+        {"bodies of a physics world", *world},
+        {"bodies of a physics world", {.subEmitters = {{.config = world}}}},
+        {"watch its \"count\"", {.observers = {{.name = "old", .condition = Observer::Condition::Age, .above = 1.0F, .action = Observer::Action::Event}}}},
+        {"from 1 to 65536 particles on the CPU and to 4194304 on the GPU", {.maxParticles = 5000000}},
     };
     for (auto [sentence, config] : cases) {
         config.simulation = Simulation::Gpu;

@@ -5732,7 +5732,7 @@ TEST_P(GpuRenderer3DTest, TurnsParticlesByTheirFacing) {
     }
 }
 
-// An emitter that simulates on the GPU draws the same particles as one on the CPU while nothing about them is random: they fall, bounce off the floor, follow an attractor of the world, leave others behind as they die and stay in place as the origin of the world moves. They also bounce off the ball of a distance field while the wind of a vector field carries them.
+// An emitter that simulates on the GPU draws the same particles as one on the CPU while nothing about them is random: they fall, bounce off the floor, follow an attractor of the world, draw trails, leave others behind as they die and stay in place with their trails as the origin of the world moves. They also bounce off the ball of a distance field while the wind of a vector field carries them.
 TEST_P(GpuRenderer3DTest, SimulatesParticlesOnTheGpuAsTheCpuDoes) {
     using Config = particles3d::EmitterConfig3D;
     particles3d::Particles3DPlugin& plugin = fixture->engine().getService<particles3d::Particles3DPlugin>();
@@ -5748,7 +5748,7 @@ TEST_P(GpuRenderer3DTest, SimulatesParticlesOnTheGpuAsTheCpuDoes) {
     static constexpr float kStep = 1.0F / 60.0F;
     const math::DVec3 far{100.0, 0.0, 0.0};
     const auto ember = std::make_shared<Config>(Config{.rate = 0.0F, .maxParticles = 64, .lifetime = {1.0F, 1.0F}, .speed = {0.5F, 0.5F}, .spread = 0.0F, .startSize = {0.3F, 0.3F}, .endSize = {0.3F, 0.3F}, .colors = {math::Color{.r = 0.0F, .g = 0.0F, .b = 1.0F, .a = 1.0F}}});
-    Config config{.rate = 0.0F, .maxParticles = 64, .lifetime = {0.41F, 0.41F}, .speed = {4.0F, 4.0F}, .direction = {1.0F, 0.0F, 0.0F}, .spread = 0.0F, .gravity = {0.0F, -9.81F, 0.0F}, .attractors = {{.position = {100.0F, 1.0F, 0.0F}, .strength = 4.0F, .radius = 20.0F, .space = Config::Attractor::Space::World}}, .collision = {.type = Config::Collision::Type::Floor, .y = -0.5F, .bounce = 0.8F}, .startSize = {0.2F, 0.2F}, .endSize = {0.4F, 0.4F}, .colors = {math::Color::white(), math::Color{.r = 1.0F, .g = 0.0F, .b = 0.0F, .a = 1.0F}}, .subEmitters = {{.config = ember, .trigger = Config::SubEmitter::Trigger::Death, .count = {1, 1}}}};
+    Config config{.rate = 0.0F, .maxParticles = 64, .lifetime = {0.41F, 0.41F}, .speed = {4.0F, 4.0F}, .direction = {1.0F, 0.0F, 0.0F}, .spread = 0.0F, .gravity = {0.0F, -9.81F, 0.0F}, .attractors = {{.position = {100.0F, 1.0F, 0.0F}, .strength = 4.0F, .radius = 20.0F, .space = Config::Attractor::Space::World}}, .collision = {.type = Config::Collision::Type::Floor, .y = -0.5F, .bounce = 0.8F}, .startSize = {0.2F, 0.2F}, .endSize = {0.4F, 0.4F}, .colors = {math::Color::white(), math::Color{.r = 1.0F, .g = 0.0F, .b = 0.0F, .a = 1.0F}}, .subEmitters = {{.config = ember, .trigger = Config::SubEmitter::Trigger::Death, .count = {1, 1}}}, .trail = {.length = 8, .lifetime = 0.2F, .widthStart = 0.2F, .widthEnd = 0.1F, .colors = {math::Color::white(), math::Color{.r = 0.0F, .g = 1.0F, .b = 0.0F, .a = 1.0F}}}};
 
     const auto ball = std::make_shared<procedural3d::DistanceField3D>(procedural3d::DistanceField3D::Options{.width = 21, .height = 21, .depth = 21, .spacing = 0.1F, .origin = {-1.0F, -1.0F, -1.0F}});
     ball->apply({.shape = {.radius = 0.6F}});

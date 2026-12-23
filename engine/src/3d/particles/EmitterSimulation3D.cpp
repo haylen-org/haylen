@@ -487,6 +487,7 @@ void EmitterSimulation3D::stepOnGpu(float deltaSeconds) {
         {.count = emission.spread, .from = previousPosition, .to = place.position, .inherited = inherited, .span = emission.span, .rest = emission.rest},
     }};
     gpu->step(deltaSeconds, requests, getMoment());
+    sampleTrails(deltaSeconds);
     spawnChildrenOnGpu();
 }
 
@@ -756,17 +757,30 @@ void EmitterSimulation3D::runDeathTriggers() {
 
 // Every particle records its position at the same moments, so each point of a trail is as old as the same point of every other trail.
 void EmitterSimulation3D::sampleTrails(float deltaSeconds) {
-    const std::size_t length = store.features.trailLength;
-    if (length == 0) {
+    if (!takesTrailPoint(deltaSeconds)) {
         return;
     }
 
-    const float interval = config.trail.lifetime / static_cast<float>(length);
-    trailClock += deltaSeconds;
-    if (trailClock >= interval) {
-        trailClock = std::fmod(trailClock, interval);
+    if (gpu) {
+        gpu->sampleTrails();
+    } else {
         store.sampleTrails();
     }
+}
+
+bool EmitterSimulation3D::takesTrailPoint(float deltaSeconds) noexcept {
+    if (config.trail.length == 0) {
+        return false;
+    }
+
+    const float interval = config.trail.lifetime / static_cast<float>(config.trail.length);
+    trailClock += deltaSeconds;
+    if (trailClock < interval) {
+        return false;
+    }
+
+    trailClock = std::fmod(trailClock, interval);
+    return true;
 }
 
 float EmitterSimulation3D::getObserved(EmitterConfig3D::Observer::Condition condition, std::size_t index) const noexcept {

@@ -101,7 +101,8 @@ void EmitterView3D::showSurfaces(graphics3d::RenderWorld3D& world, const Emitter
     if (config.trail.length > 0) {
         look.surface = ParticleKit3D::Surface::Ribbon;
         trailMaterial = kit.getMaterial(look, config.trail.texture);
-        ribbons.reserve(kit.getDevice(), config.maxParticles, config.trail.length + 1);
+        const RibbonMesh3D::Writer writer = simulation.getGpu() != nullptr ? RibbonMesh3D::Writer::Gpu : RibbonMesh3D::Writer::Cpu;
+        ribbons.reserve(kit.getDevice(), config.maxParticles, config.trail.length + 1, writer);
         options.mesh = ribbons.getMesh();
         options.materials = {*trailMaterial};
         trails = world.add(options);
@@ -264,11 +265,23 @@ void EmitterView3D::writeGpuCopies(graphics3d::RenderWorld3D& world, const Emitt
 }
 
 void EmitterView3D::writeTrails(graphics3d::RenderWorld3D& world, const EmitterSimulation3D& simulation, ParticleKit3D& kit) {
-    const EmitterConfig3D::ParticleTrail& trail = simulation.getConfig().trail;
-    if (trail.length == 0) {
+    if (simulation.getConfig().trail.length == 0) {
         return;
     }
 
+    if (GpuEmitter3D* gpu = simulation.getGpu(); gpu != nullptr) {
+        const GpuEmitter3D::WrittenTrails written = gpu->writeTrails(simulation.place, ribbons.getMesh().getVertexBuffers().front()).value_or(GpuEmitter3D::WrittenTrails{});
+        ribbons.showWritten(written.count, written.bounds);
+    } else {
+        fillRibbons(simulation, kit);
+    }
+
+    world.teleport(trails, math::Mat4::identity());
+    world.setVisible(trails, !ribbons.isEmpty());
+}
+
+void EmitterView3D::fillRibbons(const EmitterSimulation3D& simulation, ParticleKit3D& kit) {
+    const EmitterConfig3D::ParticleTrail& trail = simulation.getConfig().trail;
     const ParticleStore3D& store = simulation.getStore();
     const EmitterPlace3D& place = simulation.place;
     ribbons.clear();
@@ -288,8 +301,6 @@ void EmitterView3D::writeTrails(graphics3d::RenderWorld3D& world, const EmitterS
     }
 
     ribbons.upload(kit.getDevice());
-    world.teleport(trails, math::Mat4::identity());
-    world.setVisible(trails, !ribbons.isEmpty());
 }
 
 void EmitterView3D::addLight(const lighting3d::Light3D& light) {

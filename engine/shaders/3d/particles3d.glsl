@@ -1,11 +1,11 @@
-// The kernels of the particles of 3D that simulate on the GPU, which `particles3d::GpuEmitter3D` runs in the dispatches of the frame, step by step as the emitter updates, and which keep every particle in the order it was born, as the simulation on the CPU does. A step plans its dispatches, moves the particles, marks the ones that live and fires the sub-emitters of the hits, the lives and the deaths, scans the marks, compacts the particles that live into the other buffer of particles and gives birth to the particles of the emission after them, and the births of a sub-emitter follow the step of its parent. A view then writes the particles as the copies of a batch, sorted for the viewer where their blending depends on the order. The words of `particles3d_inputs` hold the settings of the emitter from the places that `particles3d_settings` names, and the words of `particles3d_state` hold the counts of the emitter, the sums of the scan, the particles that the emitter asks its sub-emitters to spawn and the lights that the CPU reads back. A move of the origin of the world shifts the particles that live in the world before anything else reads them.
+// The kernels of the particles of 3D that simulate on the GPU, which `particles3d::GpuEmitter3D` runs in the dispatches of the frame, step by step as the emitter updates, and which keep every particle in the order it was born, as the simulation on the CPU does. A step plans its dispatches, moves the particles, marks the ones that live and fires the sub-emitters of the hits, the lives and the deaths, scans the marks, compacts the particles that live into the other buffer of particles gives birth to the particles of the emission after them and samples the trails, and the births of a sub-emitter follow the step of its parent. A view then writes the particles as the copies of a batch, sorted for the viewer where their blending depends on the order, and the trails as the vertices of ribbons. The words of `particles3d_inputs` hold the settings of the emitter from the places that `particles3d_settings` names, and the words of `particles3d_state` hold the counts of the emitter, the sums of the scan, the particles that the emitter asks its sub-emitters to spawn and the lights that the CPU reads back. A move of the origin of the world shifts the particles that live in the world before anything else reads them.
 @include haylen/particles.glsl
 @include haylen/3d/particlekernel3d.glsl
 @include haylen/3d/copies3d.glsl
 @include haylen/3d/view3d.glsl
 
 @block particles3d_params
-// A step of an emitter: its clock in `step_update.y` after the seconds, where the emitter stands in the world with its scale and its turn, the same of the frame before, the gravity in the world with the damping, the turbulence, and the viewer that the copies sort for, in the space of the particles, with the seconds since the frame before. The words hold the seed of the step in their second place, then the words of its parent where the records of its births wait with their room and the pass of a dispatch that runs twice. Each request of the emission has the way it spawns along with the seconds of the step that its births spread over and the seconds after them, the velocity of the world it passes on with the share of the emission cycle, its tint and its count, and the third count is the copies that a view writes. A move of the origin takes its offset from the two places, the nearest floats of it and what they leave out. The distance field that the particles hit stands at its place, and the vector field that pushes them starts at its lowest corner, with what multiplies its vectors at the scale of the emitter, and spans its size with its grip, from a place in the world, with 1 after it, or in the space of the emitter, with 2, and with 0 when there is none. The view whose depth the particles hit has its eye in the world with how thick its surfaces count, 0 without a view, the axes of its camera, to the right, up and backwards, and the scales and offsets of its projection.
+// A step of an emitter: its clock in `step_update.y` after the seconds, where the emitter stands in the world with its scale and its turn, the same of the frame before, the gravity in the world with the damping, the turbulence, and the viewer that the copies sort for, in the space of the particles, with the seconds since the frame before. The words hold the seed of the step in their second place, the slot of the newest point in the rings of the trails and the length of the trails, then the words of its parent where the records of its births wait with their room and the pass of a dispatch that runs twice. Each request of the emission has the way it spawns along with the seconds of the step that its births spread over and the seconds after them, the velocity of the world it passes on with the share of the emission cycle, its tint and its count, and the third count is the copies that a view writes. A move of the origin takes its offset from the two places, the nearest floats of it and what they leave out. The distance field that the particles hit stands at its place, and the vector field that pushes them starts at its lowest corner, with what multiplies its vectors at the scale of the emitter, and spans its size with its grip, from a place in the world, with 1 after it, or in the space of the emitter, with 2, and with 0 when there is none. The view whose depth the particles hit has its eye in the world with how thick its surfaces count, 0 without a view, the axes of its camera, to the right, up and backwards, and the scales and offsets of its projection.
 layout(binding=0) uniform particles3d_params {
     vec4 step_update;
     vec4 step_place;
@@ -100,6 +100,8 @@ const int kSubEmitters = 78;
 const int kLights = 80;
 const int kReports = 81;
 const int kMaxParticles = 82;
+const int kTrailWidths = 83;
+const int kTrailColors = 85;
 
 // The flags of the first word.
 const uint kLocalSpace = 1u;
@@ -200,6 +202,12 @@ vec3 from_emitter(vec3 point) {
 
 vec3 from_emitter_direction(vec3 direction) {
     return has_flag(kLocalSpace) ? direction : turn_by(step_turn, direction);
+}
+
+vec4 linear_color(vec4 color) {
+    vec3 low = color.rgb / 12.92;
+    vec3 high = pow(max((color.rgb + 0.055) / 1.055, vec3(0.0)), vec3(2.4));
+    return vec4(mix(high, low, vec3(lessThanEqual(color.rgb, vec3(0.04045)))), color.a);
 }
 
 float life_of(Particle3D particle) {
@@ -956,6 +964,15 @@ void store_particle(uint index, Particle3D particle) {
 }
 @end
 
+// The points of the trails, three floats each, where the ring of each particle takes the room of the longest trail.
+@block particles3d_trail_points
+@include_block particles_trails
+
+uint trail_word(uint particle, uint slot) {
+    return (particle * step_counts().w + slot) * 3u;
+}
+@end
+
 @block particles3d_state_buffer
 layout(binding=1) buffer particles3d_state {
     uint state_words[];
@@ -1003,6 +1020,39 @@ void main() {
     vec3 position = uintBitsToFloat(particles_list[index * 5u].xyz);
     vec3 moved = (position - step_place.xyz) - before_place.xyz;
     particles_list[index * 5u].xyz = floatBitsToUint(moved);
+}
+@end
+
+@cs particles3d_shift_trails_cs
+@include_block particles3d_params
+@include_block particles3d_settings
+layout(local_size_x=128) in;
+
+layout(binding=0) buffer particles3d_trails {
+    float trail_values[];
+};
+
+layout(binding=1) readonly buffer particles3d_state {
+    uint state_words[];
+};
+
+@include_block particles3d_trail_points
+
+// Moves the points of the trails to an origin of the world that moved, as the particles move.
+void main() {
+    uint index = gl_GlobalInvocationID.x;
+    if (index >= state_words[kCount]) {
+        return;
+    }
+
+    for (uint slot = 0u; slot < step_counts().w; ++slot) {
+        uint word = trail_word(index, slot);
+        vec3 position = vec3(trail_values[word], trail_values[word + 1u], trail_values[word + 2u]);
+        vec3 moved = (position - step_place.xyz) - before_place.xyz;
+        trail_values[word] = moved.x;
+        trail_values[word + 1u] = moved.y;
+        trail_values[word + 2u] = moved.z;
+    }
 }
 @end
 
@@ -1164,6 +1214,52 @@ void main() {
         if (count > 0u) {
             fire(sub, particle, index, kPhaseStep, first, true, count);
         }
+    }
+}
+@end
+
+@cs particles3d_compact_trails_cs
+@include_block particles3d_params
+@include_block particles3d_settings
+layout(local_size_x=128) in;
+
+layout(binding=0) readonly buffer particles3d_particles {
+    uvec4 particles_list[];
+};
+
+layout(binding=1) readonly buffer particles3d_state {
+    uint state_words[];
+};
+
+layout(binding=2) readonly buffer particles3d_trails_from {
+    float trail_values[];
+};
+
+layout(binding=3) writeonly buffer particles3d_trails_to {
+    float compacted_values[];
+};
+
+@include_block particles_scan
+@include_block particles3d_trail_points
+
+// Moves the trails of the particles that live with them into the other buffer of trails, from the buffer of particles before the compaction.
+void main() {
+    uint index = gl_GlobalInvocationID.x;
+    bool valid = index < state_words[kPrevious];
+    uint first = (valid ? index : 0u) * 5u;
+    float age = uintBitsToFloat(particles_list[first].w);
+    float lifetime = uintBitsToFloat(particles_list[first + 1u].w);
+    bool lives = valid && age < lifetime;
+    uint total;
+    uint place = scan_workgroup(lives ? 1u : 0u, total);
+    if (!lives) {
+        return;
+    }
+
+    uint to = trail_word(state_words[block_of(0, gl_WorkGroupID.x)] + place, 0u);
+    uint from = trail_word(index, 0u);
+    for (uint word = 0u; word < step_counts().w * 3u; ++word) {
+        compacted_values[to + word] = trail_values[from + word];
     }
 }
 @end
@@ -1339,6 +1435,41 @@ void main() {
 }
 @end
 
+@cs particles3d_sample_cs
+@include_block particles3d_params
+@include_block particles3d_settings
+layout(local_size_x=128) in;
+
+layout(binding=0) buffer particles3d_particles {
+    uvec4 particles_list[];
+};
+
+layout(binding=1) readonly buffer particles3d_state {
+    uint state_words[];
+};
+
+layout(binding=2) writeonly buffer particles3d_trails {
+    float trail_values[];
+};
+
+@include_block particles3d_trail_points
+
+// Writes where each particle is at the newest slot of its trail and counts the point, as `ParticleStore3D::sampleTrails` does once the clock of the trails passes the time between two points.
+void main() {
+    uint index = gl_GlobalInvocationID.x;
+    if (index >= state_words[kCount]) {
+        return;
+    }
+
+    vec3 position = uintBitsToFloat(particles_list[index * 5u].xyz);
+    uint word = trail_word(index, step_counts().z);
+    trail_values[word] = position.x;
+    trail_values[word + 1u] = position.y;
+    trail_values[word + 2u] = position.z;
+    particles_list[index * 5u + 4u].w = count_trail_point(particles_list[index * 5u + 4u].w);
+}
+@end
+
 @cs particles3d_keys_cs
 @include_block particles3d_params
 @include_block particles3d_settings
@@ -1487,12 +1618,6 @@ mat3 mesh_axes(Particle3D particle, vec2 extent) {
     return mat3(right * extent.x, up * extent.y, cross(right, up) * extent.y);
 }
 
-vec4 linear_color(vec4 color) {
-    vec3 low = color.rgb / 12.92;
-    vec3 high = pow(max((color.rgb + 0.055) / 1.055, vec3(0.0)), vec3(2.4));
-    return vec4(mix(high, low, vec3(lessThanEqual(color.rgb, vec3(0.04045)))), color.a);
-}
-
 mat4 placed(mat3 axes, vec3 at) {
     return mat4(vec4(axes[0], 0.0), vec4(axes[1], 0.0), vec4(axes[2], 0.0), vec4(at, 1.0));
 }
@@ -1522,6 +1647,99 @@ void main() {
     vec4 custom_data = particle_frame(particle);
     custom_data.x += has_flag(kDrawsMesh) ? 0.0 : float(setting_word(kFacing));
     haylen_write_copy(drawn, placed(axes, to_world(particle.position)), placed(axes, before), linear_color(particle_color(particle)), custom_data, float(drawn % 255u + 1u) / 255.0);
+}
+@end
+
+@cs particles3d_ribbons_cs
+@include_block particles3d_record
+@include_block particles3d_params
+@include_block particles3d_settings
+layout(local_size_x=128) in;
+
+layout(binding=0) readonly buffer particles3d_particles {
+    uvec4 particles_list[];
+};
+
+layout(binding=1) readonly buffer particles3d_state {
+    uint state_words[];
+};
+
+@include_block particles3d_inputs_buffer
+
+layout(binding=3) readonly buffer particles3d_trails {
+    float trail_values[];
+};
+
+layout(binding=4) writeonly buffer particles3d_vertices {
+    float vertex_values[];
+};
+
+@include_block particles3d_reading
+@include_block particles3d_load
+@include_block particles3d_trail_points
+@include_block particles_trail_color
+
+// The point of the ribbon of a particle in the space of the particles, from the particle at 0 through the points of its trail, the newest first.
+vec3 ribbon_point(uint index, vec3 head, uint point) {
+    if (point == 0u) {
+        return head;
+    }
+
+    uint word = trail_word(index, trail_slot(point - 1u));
+    return vec3(trail_values[word], trail_values[word + 1u], trail_values[word + 2u]);
+}
+
+// The way from the point behind to the point ahead, which skips the points that lie on this one, as `RibbonMesh3D::getDirection` does.
+vec3 ribbon_way(uint index, vec3 head, uint points, uint point) {
+    vec3 here = ribbon_point(index, head, point);
+    vec3 before = here;
+    for (uint other = point; other > 0u && before == here; --other) {
+        before = ribbon_point(index, head, other - 1u);
+    }
+
+    vec3 after = here;
+    for (uint other = point + 1u; other <= points && after == here; ++other) {
+        after = ribbon_point(index, head, other);
+    }
+
+    vec3 way = to_world_direction(before - after);
+    float size = length(way);
+    return size > 0.0 ? way / size : vec3(0.0, 0.0, -1.0);
+}
+
+// A vertex as an interleaved mesh of positions, normals, tangents, texture coordinates and colors holds it.
+void write_vertex(uint vertex, vec3 position, vec4 tangent, vec2 uv, vec4 color) {
+    float values[16] = float[16](position.x, position.y, position.z, 0.0, 1.0, 0.0, tangent.x, tangent.y, tangent.z, tangent.w, uv.x, uv.y, color.r, color.g, color.b, color.a);
+    for (uint value = 0u; value < 16u; ++value) {
+        vertex_values[vertex * 16u + value] = values[value];
+    }
+}
+
+// Writes the pair of vertices of one point of the ribbon of a particle on the line of its trail, as `RibbonMesh3D` writes them, where the surface of the trails turns the ribbon toward the camera. The points past a trail lie on its last one and the ribbons past the live particles on the origin, so their triangles cover nothing.
+void main() {
+    uint id = gl_GlobalInvocationID.x;
+    uint row = step_counts().w + 1u;
+    uint index = id / row;
+    if (index >= spawn_counts().z) {
+        return;
+    }
+
+    if (index >= state_words[kCount]) {
+        write_vertex(id * 2u, vec3(0.0), vec4(0.0), vec2(0.0), vec4(0.0));
+        write_vertex(id * 2u + 1u, vec3(0.0), vec4(0.0), vec2(0.0), vec4(0.0));
+        return;
+    }
+
+    Particle3D particle = load_particle(index);
+    uint points = trail_points(particle.flags);
+    uint point = min(id % row, points);
+    vec3 at = to_world(ribbon_point(index, particle.position, point));
+    float place = float(point) / float(step_counts().w);
+    float half_width = mix(setting(kTrailWidths), setting(kTrailWidths + 1), place) * step_place.w * 0.5;
+    vec4 tangent = vec4(ribbon_way(index, particle.position, points, point), half_width);
+    vec4 color = linear_color(trail_color(place) * particle_color(particle));
+    write_vertex(id * 2u, at, tangent, vec2(place, 0.0), color);
+    write_vertex(id * 2u + 1u, at, tangent, vec2(place, 1.0), color);
 }
 @end
 
@@ -1570,16 +1788,20 @@ void main() {
 
 @program particles3d_clear particles3d_clear_cs
 @program particles3d_shift particles3d_shift_cs
+@program particles3d_shift_trails particles3d_shift_trails_cs
 @program particles3d_plan particles3d_plan_cs
 @program particles3d_simulate particles3d_simulate_cs
 @program particles3d_mark particles3d_mark_cs
 @program particles3d_scan particles3d_scan_cs
 @program particles3d_compact particles3d_compact_cs
+@program particles3d_compact_trails particles3d_compact_trails_cs
 @program particles3d_spawn particles3d_spawn_cs
 @program particles3d_burst_plan particles3d_burst_plan_cs
 @program particles3d_births_plan particles3d_births_plan_cs
 @program particles3d_births particles3d_births_cs
+@program particles3d_sample particles3d_sample_cs
 @program particles3d_keys particles3d_keys_cs
 @program particles3d_gather particles3d_gather_cs
 @program particles3d_copies particles3d_copies_cs
+@program particles3d_ribbons particles3d_ribbons_cs
 @program particles3d_lights particles3d_lights_cs

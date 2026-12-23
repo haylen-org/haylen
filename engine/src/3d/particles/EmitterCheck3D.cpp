@@ -92,10 +92,6 @@ void EmitterCheck3D::checkGpu(const EmitterConfig3D& config) {
         graphics::ParticleKernels::require({.module = module.name, .package = module.client.getKernel(), .program = module.client.getKernelProgram()});
     }
 
-    if (config.trail.length > 0) {
-        throw std::invalid_argument("The particles of an emitter that simulates on the GPU leave no trails. Simulate the emitter on the CPU for them.");
-    }
-
     // clang-format off
     const bool watches = std::ranges::any_of(config.observers, [](const EmitterConfig3D::Observer& observer) {
         return observer.condition != Condition::Count && observer.condition != Condition::Time;

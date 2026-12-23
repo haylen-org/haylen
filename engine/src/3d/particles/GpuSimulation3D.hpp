@@ -39,25 +39,29 @@ namespace haylen::particles3d {
 class HeightField3D;
 class VectorField3D;
 
-// The simulation of the particles of 3D on the GPU, which the kit of the particles plugin keeps for every emitter whose `simulation` is `gpu`: the compute programs of the shader package `particles3d`, which move, spawn and draw the particles of an emitter in the dispatches of the frame, and the grounds, the solids and the vectors that move the particles, which emitters share. A device without what the programs need has no simulation, and its emitters simulate on the CPU, which the first of them logs once.
+// The simulation of the particles of 3D on the GPU, which the kit of the particles plugin keeps for every emitter whose `simulation` is `gpu`: the compute programs of the shader package `particles3d`, which move, spawn and draw the particles of an emitter and their trails in the dispatches of the frame, and the grounds, the solids and the vectors that move the particles, which emitters share. A device without what the programs need has no simulation, and its emitters simulate on the CPU, which the first of them logs once.
 class GpuSimulation3D final {
   public:
     // The compute programs of the simulation, in the order that `docs/3d/particles.md` describes.
     enum class Program : std::uint8_t {
         Clear,
         Shift,
+        ShiftTrails,
         Plan,
         Simulate,
         Mark,
         Scan,
         Compact,
+        CompactTrails,
         Spawn,
         BurstPlan,
         BirthsPlan,
         Births,
+        Sample,
         Keys,
         Gather,
         Copies,
+        Ribbons,
         Lights,
     };
 
@@ -65,7 +69,7 @@ class GpuSimulation3D final {
     static constexpr int kWorkgroupSize = graphics::ParticleKernels::kWorkgroupSize;
     static constexpr int kLightWorkgroupSize = 64;
 
-    // The sort of the particles for the viewer binds the most storage buffers of its programs.
+    // The sort of the particles for the viewer and the ribbons of the trails bind the most storage buffers.
     static constexpr graphics::ComputePrograms::Needs kNeeds{.storageBuffers = 5, .invocations = kWorkgroupSize};
 
     GpuSimulation3D(graphics::Device& device, graphics::FrameComposer& composer, const graphics3d::Shaders3D& shaders);
@@ -173,7 +177,7 @@ class GpuSimulation3D final {
 namespace haylen::core {
 
 template <> struct EnumNames<haylen::particles3d::GpuSimulation3D::Program> : EnumTable<haylen::particles3d::GpuSimulation3D::Program> {
-    static constexpr std::array<Entry, 15> kNames{{{"clear", Value::Clear}, {"shift", Value::Shift}, {"plan", Value::Plan}, {"simulate", Value::Simulate}, {"mark", Value::Mark}, {"scan", Value::Scan}, {"compact", Value::Compact}, {"spawn", Value::Spawn}, {"burstPlan", Value::BurstPlan}, {"birthsPlan", Value::BirthsPlan}, {"births", Value::Births}, {"keys", Value::Keys}, {"gather", Value::Gather}, {"copies", Value::Copies}, {"lights", Value::Lights}}};
+    static constexpr std::array<Entry, 19> kNames{{{"clear", Value::Clear}, {"shift", Value::Shift}, {"shiftTrails", Value::ShiftTrails}, {"plan", Value::Plan}, {"simulate", Value::Simulate}, {"mark", Value::Mark}, {"scan", Value::Scan}, {"compact", Value::Compact}, {"compactTrails", Value::CompactTrails}, {"spawn", Value::Spawn}, {"burstPlan", Value::BurstPlan}, {"birthsPlan", Value::BirthsPlan}, {"births", Value::Births}, {"sample", Value::Sample}, {"keys", Value::Keys}, {"gather", Value::Gather}, {"copies", Value::Copies}, {"ribbons", Value::Ribbons}, {"lights", Value::Lights}}};
 };
 
 } // namespace haylen::core

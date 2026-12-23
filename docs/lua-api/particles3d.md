@@ -377,7 +377,7 @@ hit:burst(16)
 
 ### emitter:configure(options)
 
-Changes the configuration. Only the keys present in `options` change, with the same keys, checks and errors as `particles3d.newEmitter`, except `seed`. Live particles stay, except when `simulation` changes and when an emitter on the GPU gets another room, such as another `maxParticles`. What the observers of the action `'change'` replaced goes back to the values of the configuration.
+Changes the configuration. Only the keys present in `options` change, with the same keys, checks and errors as `particles3d.newEmitter`, except `seed`. Live particles stay, except when `simulation` changes and when an emitter on the GPU gets another room, such as another `maxParticles` or another length of its trails. What the observers of the action `'change'` replaced goes back to the values of the configuration.
 
 ```lua
 local particles3d = require('haylen.particles3d')
@@ -748,7 +748,6 @@ An unknown key raises `Unknown option "<key>".`, a name that is not in its list 
 | `The <name> of a particle emitter must be at least 0.` | Raised by the [emitter options](#emitter-options), which the sentence names. |
 | `A particle emitter of 3D holds from 1 to 65536 particles on the CPU and to 4194304 on the GPU.` | Raised by the [emitter options](#emitter-options), which the sentence names. |
 | `The particles of an emitter that simulates on the GPU collide with the floor, with bounds, with heights, with a distance field or with the depth of the view, and not with the bodies of a physics world. Simulate the emitter on the CPU for them.` | Raised by the collision type `'world'` with the simulation `'gpu'`, on every device. |
-| `The particles of an emitter that simulates on the GPU leave no trails. Simulate the emitter on the CPU for them.` | Raised by a `trail` with the simulation `'gpu'`, on every device. |
 | `The particle module "<name>" of the plugin "<plugin>" gives no compute program, so an emitter that simulates on the GPU cannot run it. Give the module a compute program, or simulate the emitter on the CPU.` | Raised by `modules` with the simulation `'gpu'`, on every device. |
 | `The observers of an emitter that simulates on the GPU watch its "count" and its "time", since the CPU reads none of its particles. Simulate the emitter on the CPU for the other conditions.` | Raised by an observer of another condition with the simulation `'gpu'`, on every device. |
 | `Particles need a finite, non-negative rate and a positive lifetime range.` | Raised by the [emitter options](#emitter-options), which the sentence names. |

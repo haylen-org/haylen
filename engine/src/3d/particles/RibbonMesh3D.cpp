@@ -7,13 +7,14 @@
 
 namespace haylen::particles3d {
 
-void RibbonMesh3D::reserve(graphics::Device& device, std::size_t ribbons, std::size_t points) {
-    if (mesh.isValid() && ribbons == ribbonCount && points == pointCount) {
+void RibbonMesh3D::reserve(graphics::Device& device, std::size_t ribbons, std::size_t points, Writer writer) {
+    if (mesh.isValid() && ribbons == ribbonCount && points == pointCount && writer == madeFor) {
         return;
     }
 
     ribbonCount = ribbons;
     pointCount = points;
+    madeFor = writer;
     resize(ribbons * points * 2);
     data.indices.clear();
     data.indices.reserve(ribbons * (points - 1) * 6);
@@ -24,8 +25,13 @@ void RibbonMesh3D::reserve(graphics::Device& device, std::size_t ribbons, std::s
         }
     }
 
-    mesh = graphics3d::Mesh3D::create(device, data, {.dynamic = true, .label = "ribbons"});
+    const bool computed = writer == Writer::Gpu;
+    mesh = graphics3d::Mesh3D::create(device, data, {.dynamic = true, .written = computed, .bounds = computed ? std::optional(math::Box3D{}) : std::nullopt, .label = "ribbons"});
     data.indices = {};
+    if (computed) {
+        data = {};
+    }
+
     clear();
 }
 
@@ -141,6 +147,15 @@ void RibbonMesh3D::fill() {
     }
 
     written = end;
+}
+
+void RibbonMesh3D::showWritten(std::size_t ribbons, const math::Box3D& bounds) {
+    empty = ribbons == 0;
+    mesh.setDrawRange(graphics3d::Mesh3D::DrawRange{.firstIndex = 0, .indexCount = static_cast<std::uint32_t>(ribbons * (pointCount - 1) * 6)});
+    if (!empty) {
+        mesh.markWritten();
+        mesh.setBounds(bounds);
+    }
 }
 
 void RibbonMesh3D::upload(graphics::Device& device) {

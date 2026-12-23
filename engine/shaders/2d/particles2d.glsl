@@ -907,6 +907,8 @@ layout(binding=1) buffer particles2d_state {
 @end
 
 @block particles2d_trails
+@include_block particles_trails
+
 // The point of the trail of a particle in a region of the trails, where the trail of each particle holds a ring of points that every sample writes at its slot.
 int trail_word(uint region, uint particle, uint point) {
     uint length_value = step_counts().w;
@@ -1351,8 +1353,7 @@ void main() {
     int word = trail_word(step_counts().x, index, step_counts().z);
     state_words[word] = floatBitsToUint(particle.position.x);
     state_words[word + 1] = floatBitsToUint(particle.position.y);
-    uint points = min(((particle.flags >> kTrailShift) & 0xFFu) + 1u, step_counts().w);
-    particles_list[index * 4u + 3u].w = (particle.flags & ~(0xFFu << kTrailShift)) | (points << kTrailShift);
+    particles_list[index * 4u + 3u].w = count_trail_point(particle.flags);
 }
 @end
 
@@ -1577,22 +1578,11 @@ layout(binding=3) writeonly buffer particles2d_vertices {
 @include_block particles2d_reading
 @include_block particles2d_load
 @include_block particles2d_trails
+@include_block particles_trail_color
 
-// The width and the color of a trail at a place from its head at 0 to its tail at 1, as `Ribbon::draw` gives them.
+// The width of a trail at a place from its head at 0 to its tail at 1.
 float trail_width(float place) {
     return mix(setting(kTrailWidths), setting(kTrailWidths + 1), place) * step_place.z;
-}
-
-vec4 trail_color(float place) {
-    int count = int(setting_word(kTrailColors));
-    int first = int(setting_word(kTrailColors + 1));
-    if (count == 1) {
-        return color_of(first);
-    }
-
-    float scaled = clamp(place, 0.0, 1.0) * float(count - 1);
-    int index = min(int(scaled), count - 2);
-    return mix(color_of(first + 4 * index), color_of(first + 4 * index + 4), scaled - float(index));
 }
 
 void write_vertex(int vertex, vec2 position, vec2 uv, vec4 color) {
@@ -1611,9 +1601,7 @@ vec2 ribbon_point(uint index, vec2 head, uint points, bool crowded, uint point) 
         return head;
     }
 
-    uint length_value = step_counts().w;
-    uint slot = (step_counts().z + length_value - (kept - 1u)) % length_value;
-    return place_on_plane(step_origin.xy + trail_point(step_counts().x, index, slot));
+    return place_on_plane(step_origin.xy + trail_point(step_counts().x, index, trail_slot(kept - 1u)));
 }
 
 // Writes the ribbon of the trail of each particle as four vertices for each point across the ribbon, which turns across the direction from the point after to the point before, and whose outer two fade the edges over one pixel of the canvas.
@@ -1625,7 +1613,7 @@ void main() {
 
     Particle2D particle = load_particle(index);
     uint length_value = step_counts().w;
-    uint points = (particle.flags >> kTrailShift) & 0xFFu;
+    uint points = trail_points(particle.flags);
     vec4 tint = particle_color(particle);
     float pixel = step_origin.z;
     vec2 head = place_on_plane(step_origin.xy + particle.position);

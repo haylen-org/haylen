@@ -363,28 +363,30 @@ scene.push({
 
 The GPU simulation needs a device that runs compute programs with indirect arguments, at least five storage buffers in a compute program and workgroups of 128 invocations, which the devices of Metal, Direct3D, Vulkan and WebGPU give, as do those of OpenGL 4.3 and the drivers of OpenGL ES 3.1 that bind five such buffers. On another device, such as one of WebGL2 or OpenGL ES 3.0, an emitter that asks for `gpu` simulates on the CPU with at most 65536 particles, its property `simulation` says `cpu`, and `particles3d.support()` answers `fallback` with what the device lacks, which the log tells once. The options that the GPU refuses raise their error on every device, so an effect that plays on one plays on all.
 
-Each particle of `maxParticles` takes 304 bytes on the GPU, two records of 80 bytes and the 144 bytes of its copy, so a million particles take 304 MB, before the buffers of a sort. A storage buffer holds all the copies, and some devices bind only 128 MiB in one, which is room for 932067 particles. There an emitter that asks for more holds what fits, its `config.maxParticles` shows the number, the log tells it once with both numbers, and `particles3d.support().maxParticles` answers it before you make the emitter. The births that the sub-emitters of one emitter take from one update share a buffer of the same size.
+Each particle of `maxParticles` takes 304 bytes on the GPU, two records of 80 bytes and the 144 bytes of its copy, so a million particles take 304 MB, before the buffers of a sort. A storage buffer holds all the copies, and some devices bind only 128 MiB in one, which is room for 932067 particles. There an emitter that asks for more holds what fits, its `config.maxParticles` shows the number, the log tells it once with both numbers, and `particles3d.support().maxParticles` answers it before you make the emitter. The births that the sub-emitters of one emitter take from one update share a buffer of the same size. A particle with a trail takes 128 bytes more, and up to 176 for each point of `trail.length`, and the trails of an emitter hold as many points together as on the CPU, 131072 with the particles themselves.
 
 The compute programs of the simulation compile in the background when the first emitter needs them. Until they are ready, the emitters hold their time: no particle spawns, the bursts wait, and the effect then plays from its start. A frame that waits this way is not complete, so the splash screen stays until the effects of the first scene can play.
 
-These run on the GPU as they run on the CPU: the emission with its bursts and cycles, every shape, the shapes of meshes among them, every force, the curves, the collision with a floor, with bounds, with a ground of heights and with a distance field, which the GPU alone joins with the depth of the view, the push of a vector field, the sub-emitters of every trigger, the lights of particles, the frames, facings, meshes and materials of the look, and the order of the particles. An update runs these dispatches, in the order of the steps of the CPU:
+These run on the GPU as they run on the CPU: the emission with its bursts and cycles, every shape, the shapes of meshes among them, every force, the curves, the collision with a floor, with bounds, with a ground of heights and with a distance field, which the GPU alone joins with the depth of the view, the push of a vector field, the sub-emitters of every trigger, the lights of particles, the trails, the frames, facings, meshes and materials of the look, and the order of the particles. An update runs these dispatches, in the order of the steps of the CPU:
 
 1. A plan writes the workgroups of the next dispatches into the arguments of the emitter.
 2. The particles move and collide, and the compute programs of the modules of plugins change them.
-3. The particles that live are marked with the records of the sub-emitters they fire, a scan sums the marks, and the live particles move into the other buffer of the emitter in the order they were born.
-4. New particles spawn, and the sub-emitters spawn from the records their parent fired.
+3. The particles that live are marked with the records of the sub-emitters they fire, a scan sums the marks, and the live particles move into the other buffer of the emitter in the order they were born, with their trails.
+4. New particles spawn.
+5. The trails take the places of the particles as their next points, once the time between two points passed.
+6. The sub-emitters spawn from the records their parent fired.
 
-The first view that draws an emitter in a frame writes the copies of its particles for the material, with the place each one had in the frame before for the motion vectors, sorted by the distance to the camera where the blend depends on the order. An emitter without particles dispatches nothing. When the [origin of the world moves](world-cells.md#what-the-app-moves-itself), the particles on the GPU move with it, their places in the frame before included, so a shift shows in no motion vector.
+The first view that draws an emitter in a frame writes the copies of its particles for the material, with the place each one had in the frame before for the motion vectors, sorted by the distance to the camera where the blend depends on the order, and the ribbons of their trails into the vertices of one mesh. An emitter without particles dispatches nothing. When the [origin of the world moves](world-cells.md#what-the-app-moves-itself), the particles on the GPU move with it, their trails and their places in the frame before included, so a shift shows in no motion vector.
 
 Since the particles never come back to the CPU, an emitter on the GPU differs in a few ways:
 
-- It takes no `trail`, no module without a compute program, no collision of the type `world` and only the observers of `count` and `time`, and each one raises an error that says so.
+- It takes no module without a compute program, no collision of the type `world` and only the observers of `count` and `time`, and each one raises an error that says so.
 - The methods `particle`, `positions` and `readPositions` raise an error, and `count` reads the number back from the GPU, so it shows the particles of a few frames ago.
 - The curves of size, speed and spin are sampled at 64 points along the life of a particle.
 - The box that the renderer culls the emitter by holds every place that a particle can reach by its options, so it is larger than the box of the same emitter on the CPU, and a `bounce` above 1 and the modules of plugins have no such limit, so there the `bounds` of the emitter alone make the box, and an emitter without them draws in every view.
 - Every write that an update makes, such as an attractor or the pose of a shape, reaches the GPU before every dispatch of the frame, so several updates in one frame all see the last values.
 - The prewarm runs all its steps in the first frame, at most 120 of them.
-- A change of the room of the emitter, such as `maxParticles` or the sub-emitters, and a change of the simulation between `cpu` and `gpu` drop the live particles.
+- A change of the room of the emitter, such as `maxParticles`, the length of the trails or the sub-emitters, and a change of the simulation between `cpu` and `gpu` drop the live particles.
 
 ## Costs
 

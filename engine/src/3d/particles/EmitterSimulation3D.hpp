@@ -236,6 +236,9 @@ class EmitterSimulation3D final {
     void trigger(std::size_t subEmitter, std::size_t index, float lived);
     void sampleTrails(float deltaSeconds);
 
+    // Moves the clock of the trails and tells whether they take their next point.
+    [[nodiscard]] bool takesTrailPoint(float deltaSeconds) noexcept;
+
     // Runs the observers of particles over the ones from `begin` on, and the observers of the emitter.
     void observeParticles(std::size_t begin, Sink* sink);
     void observeEmitter(Sink* sink);

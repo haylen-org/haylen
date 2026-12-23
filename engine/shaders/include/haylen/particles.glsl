@@ -1,4 +1,4 @@
-// What the kernels of the particles of 2D and of 3D share, whatever the dimension: the words of the state of an emitter, the reading of its settings, the random numbers, the curves and the colors over the life, the firings of the sub-emitters, the scan of a workgroup and the programs that count and plan. A package declares its buffers as `state_words`, `argument_words`, `inputs_words` and `parent_words`, names the places of its settings, of its flags and of its arguments with the names that these blocks read, gives the words of a step through `step_counts`, `step_births` and `spawn_counts`, with the seconds of the step in `step_update.x`, and then pastes the blocks in.
+// What the kernels of the particles of 2D and of 3D share, whatever the dimension: the words of the state of an emitter, the reading of its settings, the random numbers, the curves and the colors over the life, the rings and the colors of the trails, the firings of the sub-emitters, the scan of a workgroup and the programs that count and plan. A package declares its buffers as `state_words`, `argument_words`, `inputs_words` and `parent_words`, names the places of its settings, of its flags and of its arguments with the names that these blocks read, gives the words of a step through `step_counts`, `step_births` and `spawn_counts`, with the seconds of the step in `step_update.x`, and then pastes the blocks in.
 @block particles_words
 // The words of the state: the count of the live particles, the ones the last compaction kept, the ones the last spawn made and how many of them the first request made, every particle the emitter spawned and the count before the last spawn, the count before the step, where the two regions of the trails, the sums of the workgroups, the records of the sub-emitters and the counts of the records lie, with the most workgroups and the count of the sub-emitters, which the emitter writes once, and for each sub-emitter the records that the step fires and the records that the births fire after them.
 const int kCount = 0;
@@ -141,6 +141,39 @@ vec4 color_at(float life) {
 
     float span = setting(times + index + 1) - setting(times + index);
     return span > 0.0 ? mix(color_of(first + 4 * index), color_of(first + 4 * index + 4), (progress - setting(times + index)) / span) : color_of(first + 4 * index + 4);
+}
+@end
+
+@block particles_trails
+// The trail of a particle holds a ring of as many points as the fourth word of the step counts. Every sample writes the points of all the particles at the slot in the third word, so that slot holds the newest point, and the flags of a particle count its points.
+uint trail_points(uint flags) {
+    return (flags >> kTrailShift) & 0xFFu;
+}
+
+uint count_trail_point(uint flags) {
+    uint points = min(trail_points(flags) + 1u, step_counts().w);
+    return (flags & ~(0xFFu << kTrailShift)) | (points << kTrailShift);
+}
+
+// The slot of a point, from the newest one at 0.
+uint trail_slot(uint point) {
+    uint length_value = step_counts().w;
+    return (step_counts().z + length_value - point) % length_value;
+}
+@end
+
+@block particles_trail_color
+// The color of a trail at a place from its head at 0 to its tail at 1.
+vec4 trail_color(float place) {
+    int count = int(setting_word(kTrailColors));
+    int first = int(setting_word(kTrailColors + 1));
+    if (count == 1) {
+        return color_of(first);
+    }
+
+    float scaled = clamp(place, 0.0, 1.0) * float(count - 1);
+    int index = min(int(scaled), count - 2);
+    return mix(color_of(first + 4 * index), color_of(first + 4 * index + 4), scaled - float(index));
 }
 @end
 

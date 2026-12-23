@@ -68,6 +68,12 @@ class GpuEmitter3D final {
         math::Color color{};
     };
 
+    // The ribbons that a frame draws from the first one on, and the box in the world that holds them.
+    struct WrittenTrails {
+        std::size_t count = 0;
+        math::Box3D bounds{};
+    };
+
     // Reads the configuration and the frames of the emitter that owns it.
     GpuEmitter3D(GpuSimulation3D& simulation, const EmitterConfig3D& settings, const std::vector<math::Vec4>& frameRegions, std::uint64_t noiseSeed);
     ~GpuEmitter3D();
@@ -78,7 +84,7 @@ class GpuEmitter3D final {
     // Whether every program that the steps and the draws of the emitter run compiled, the ones of the modules too, which the first call starts in the background.
     [[nodiscard]] bool isReady();
 
-    // Takes the configuration again after a change, which keeps the live particles while it keeps the room of the particles, of the lights and of the sub-emitters. Throws `std::invalid_argument` for a module whose compute program does not read or runs other workgroups.
+    // Takes the configuration again after a change, which keeps the live particles while it keeps the room of the particles, of their trails, of the lights and of the sub-emitters. Throws `std::invalid_argument` for a module whose compute program does not read or runs other workgroups.
     void configure();
 
     // Hands the attractors to the kernels again with the next particles that move or are born, since the dispatches that the frame already holds read the places from before.
@@ -106,11 +112,17 @@ class GpuEmitter3D final {
     // Spawns the particles that the records of the sub-emitter at the index of the parent ask for, after the parent wrote them. The particles of the parent may still live.
     void spawnFrom(const GpuEmitter3D& parent, std::size_t subEmitter, const Moment& moment);
 
+    // Adds where every particle is now to its trail as the newest point.
+    void sampleTrails();
+
     // Ends every particle, or also numbers the next particle as the first one for a restart, in the next dispatches that the emitter makes.
     void clear(bool restart) noexcept;
 
     // Writes the particles as the copies of a batch where they stand now and where they stood as they were written before, sorted for the viewer when there is one, and returns them, or nothing when no particle may live.
     [[nodiscard]] std::optional<graphics3d::WrittenCopies3D> writeCopies(const EmitterPlace3D& place, const std::optional<math::Vec3>& viewer);
+
+    // Writes the trails of the particles as ribbons into the vertices of a mesh that `RibbonMesh3D` made for them, or nothing while no particle may have a trail.
+    [[nodiscard]] std::optional<WrittenTrails> writeTrails(const EmitterPlace3D& place, const graphics::Buffer& vertices);
 
     // Whether the last copies stood somewhere else before, so a frame that changes nothing writes them once more, at rest.
     [[nodiscard]] bool hasMovingCopies() const noexcept {
@@ -164,6 +176,7 @@ class GpuEmitter3D final {
     // The room that a configuration takes on the GPU and where the parts of the state lie, in words.
     struct Layout {
         std::size_t capacity = 0;
+        std::size_t trailLength = 0;
         std::size_t lights = 0;
         std::vector<std::size_t> subCapacities;
         std::size_t groups = 0;
@@ -195,10 +208,12 @@ class GpuEmitter3D final {
     static constexpr std::size_t kTriggerCounts = 12;
     static constexpr std::size_t kParticleGroups = 0;
     static constexpr std::size_t kBirthGroups = 3;
+    static constexpr std::size_t kLiveGroups = 6;
     static constexpr std::size_t kArgumentWords = 9;
-    static constexpr std::size_t kFixedInputs = 83;
+    static constexpr std::size_t kFixedInputs = 87;
 
     static constexpr std::size_t kParticleBytes = 80;
+    static constexpr std::size_t kTrailPointBytes = 12;
     static constexpr std::size_t kRecordWords = 9;
     static constexpr std::size_t kReportWords = 7;
     static constexpr std::size_t kCurveSamples = 64;
@@ -262,7 +277,7 @@ class GpuEmitter3D final {
     // Joins a box of the space of the particles with where the surfaces and the bounds of the emitter at the place set down what it holds.
     [[nodiscard]] math::Box3D addSurfaces(const math::Box3D& box, const EmitterPlace3D& place) const;
 
-    // The boxes in the world of the particles that may live and of their copies, with the emitter at the place.
+    // The boxes in the world of the particles that may live, with their whole way from their birth on, and of their copies, with the emitter at the place.
     [[nodiscard]] math::Box3D getPlaces(const EmitterPlace3D& place) const;
     [[nodiscard]] math::Box3D getBounds(const EmitterPlace3D& place) const;
     [[nodiscard]] bool isBoundless() const noexcept;
@@ -293,6 +308,7 @@ class GpuEmitter3D final {
     bool hasBirthSubs = false;
     std::array<graphics::Buffer, 2> particles;
     std::size_t current = 0;
+    std::array<graphics::Buffer, 2> trails;
     graphics::Buffer state;
     graphics::Buffer inputs;
     graphics::Buffer arguments;
@@ -309,6 +325,10 @@ class GpuEmitter3D final {
     PlacedVectorField3D vectorField;
     std::shared_ptr<const graphics3d::SceneDepth3D> sceneDepth;
     float highestSample = 0.0F;
+
+    // The slot of the newest point of every trail, and whether a particle may have a trail since the last clear.
+    std::size_t trailSlot = 0;
+    bool sampled = false;
 
     // What the next dispatches do first: a clear, which tells whether it restarts the numbers of the particles, or a move of the origin.
     std::optional<bool> pendingClear;

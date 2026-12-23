@@ -30,6 +30,7 @@ GpuEmitter3D::Layout GpuEmitter3D::plan() const {
     const std::size_t subs = config.subEmitters.size();
     Layout planned;
     planned.capacity = config.maxParticles;
+    planned.trailLength = config.trail.length;
     planned.lights = config.particleLights ? config.particleLights->max : 0;
     planned.groups = (planned.capacity + GpuSimulation3D::kWorkgroupSize - 1) / GpuSimulation3D::kWorkgroupSize;
     planned.reports = kTriggerCounts + subs * 2;
@@ -84,10 +85,15 @@ void GpuEmitter3D::build(const Layout& planned) {
     state = device.createBuffer(std::as_bytes(std::span(header)), {.usage = {.storage = true, .copySource = true}, .update = Update::Dynamic, .label = "haylen-particles3d-state", .announcesLoss = false});
     arguments = device.createBuffer(kArgumentWords * sizeof(std::uint32_t), {.usage = {.storage = true, .indirect = true}, .update = Update::Dynamic, .label = "haylen-particles3d-arguments", .announcesLoss = false});
     copies = device.createBuffer(planned.capacity * graphics3d::WrittenCopies3D::kRecordSize, {.usage = {.vertex = true, .storage = true}, .update = Update::Dynamic, .label = "haylen-particles3d-copies", .announcesLoss = false});
+    for (graphics::Buffer& buffer : trails) {
+        buffer = planned.trailLength > 0 ? device.createBuffer(planned.capacity * planned.trailLength * kTrailPointBytes, {.usage = {.storage = true}, .update = Update::Dynamic, .label = "haylen-particles3d-trails", .announcesLoss = false}) : graphics::Buffer{};
+    }
+
     keys = {};
     order = {};
 
     layout = planned;
+    trailSlot = 0;
     current = 0;
     simulated = false;
     clear(true);
@@ -280,6 +286,10 @@ void GpuEmitter3D::writeInputs() {
     inputWords[80] = static_cast<std::uint32_t>(layout.lights);
     inputWords[81] = static_cast<std::uint32_t>(layout.reports);
     inputWords[82] = static_cast<std::uint32_t>(layout.capacity);
+    setFloat(83, config.trail.widthStart);
+    setFloat(84, config.trail.widthEnd);
+    startList(85, config.trail.colors.size());
+    appendColors(config.trail.colors);
     measure();
     attractorsMoved = false;
 
@@ -423,7 +433,7 @@ GpuEmitter3D::Block GpuEmitter3D::makeBlock(const Moment& moment) const {
     block.beforeTurn = block.turn;
     block.gravity = pack(moment.forces.gravity, moment.forces.damping);
     block.turbulence = {moment.forces.turbulence.strength, moment.forces.turbulence.frequency, moment.forces.turbulence.speed, 0.0F};
-    block.words[1] = static_cast<std::int32_t>(moment.seed);
+    block.words = {0, static_cast<std::int32_t>(moment.seed), static_cast<std::int32_t>(trailSlot), static_cast<std::int32_t>(layout.trailLength)};
     block.births[2] = static_cast<std::int32_t>(layout.capacity);
     block.spawnMotion[0][3] = moment.cycle;
     block.fieldPlace = pack(collisionField.position, 0.0F);
@@ -494,6 +504,7 @@ void GpuEmitter3D::clear(bool restart) noexcept {
 
     pendingShift = {};
     births.clear();
+    sampled = false;
     count = 0;
     shining.clear();
     drawnPlace.reset();
@@ -538,8 +549,14 @@ void GpuEmitter3D::runPending() {
     Block block;
     block.place = pack(nearest, 1.0F);
     block.beforePlace = pack((pendingShift - math::DVec3::fromVec3(nearest)).toVec3(), 1.0F);
+    block.words[3] = static_cast<std::int32_t>(layout.trailLength);
     pendingShift = {};
-    dispatch(Program::Shift, {{"particles3d_params", writeBlock(block)}, {"particles3d_particles", bound(particles[current])}, {"particles3d_state", bound(state)}}, getGroups(births.getCount(layout.capacity)));
+    const Resource uniforms = writeBlock(block);
+    const int groups = getGroups(births.getCount(layout.capacity));
+    dispatch(Program::Shift, {{"particles3d_params", uniforms}, {"particles3d_particles", bound(particles[current])}, {"particles3d_state", bound(state)}}, groups);
+    if (layout.trailLength > 0) {
+        dispatch(Program::ShiftTrails, {{"particles3d_params", uniforms}, {"particles3d_trails", bound(trails[current])}, {"particles3d_state", bound(state)}}, groups);
+    }
 }
 
 BirthLog3D::Motion GpuEmitter3D::getMotion(const Moment& moment) const noexcept {
@@ -713,6 +730,10 @@ void GpuEmitter3D::step(float deltaSeconds, const std::array<Request, 2>& reques
     dispatch(Program::Mark, {{"particles3d_params", uniforms}, {"particles3d_particles", live}, {"particles3d_state", stateBound}, {"particles3d_inputs", inputsBound}}, kParticleGroups);
     dispatch(Program::Scan, {{"particles3d_params", uniforms}, {"particles3d_state", stateBound}, {"particles3d_arguments", argumentsBound}, {"particles3d_inputs", inputsBound}}, 1);
     dispatch(Program::Compact, {{"particles3d_params", uniforms}, {"particles3d_from", live}, {"particles3d_to", bound(particles[1 - current])}, {"particles3d_state", stateBound}, {"particles3d_inputs", inputsBound}}, kParticleGroups);
+    if (layout.trailLength > 0) {
+        dispatch(Program::CompactTrails, {{"particles3d_params", uniforms}, {"particles3d_particles", live}, {"particles3d_state", stateBound}, {"particles3d_trails_from", bound(trails[current])}, {"particles3d_trails_to", bound(trails[1 - current])}}, kParticleGroups);
+    }
+
     current = 1 - current;
     spawnPlanned(block, nullptr);
 
@@ -723,6 +744,16 @@ void GpuEmitter3D::step(float deltaSeconds, const std::array<Request, 2>& reques
 
     sinceDrawn += deltaSeconds;
     readBack(block);
+}
+
+void GpuEmitter3D::sampleTrails() {
+    if (layout.trailLength == 0 || births.isEmpty()) {
+        return;
+    }
+
+    trailSlot = (trailSlot + 1) % layout.trailLength;
+    sampled = true;
+    dispatch(GpuSimulation3D::Program::Sample, {{"particles3d_params", writeBlock(makeBlock({}))}, {"particles3d_particles", bound(particles[current])}, {"particles3d_state", bound(state)}, {"particles3d_trails", bound(trails[current])}}, kLiveGroups);
 }
 
 // A burst spawns after the particles that live as the emission of a step does, without moving them.
@@ -855,6 +886,20 @@ std::optional<graphics3d::WrittenCopies3D> GpuEmitter3D::writeCopies(const Emitt
     sinceDrawn = 0.0F;
     drawnPlace = place;
     return graphics3d::WrittenCopies3D{.records = copies, .count = drawn, .bounds = getBounds(place)};
+}
+
+std::optional<GpuEmitter3D::WrittenTrails> GpuEmitter3D::writeTrails(const EmitterPlace3D& place, const graphics::Buffer& vertices) {
+    if (births.isEmpty() || !sampled) {
+        return std::nullopt;
+    }
+
+    runPending();
+    const std::size_t drawn = births.getCount(layout.capacity);
+    Block block = makeBlock({.place = place});
+    block.spawnWords[2] = static_cast<std::int32_t>(drawn);
+    dispatch(GpuSimulation3D::Program::Ribbons, {{"particles3d_params", writeBlock(block)}, {"particles3d_particles", bound(particles[current])}, {"particles3d_state", bound(state)}, {"particles3d_inputs", bound(inputs)}, {"particles3d_trails", bound(trails[current])}, {"particles3d_vertices", bound(vertices)}}, getGroups(drawn * (layout.trailLength + 1)));
+    const float extent = std::max(config.trail.widthStart, config.trail.widthEnd) * 0.5F * place.scale;
+    return WrittenTrails{.count = drawn, .bounds = getPlaces(place).expanded(extent)};
 }
 
 } // namespace haylen::particles3d
