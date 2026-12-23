@@ -426,12 +426,15 @@ void GridCollection::drawFilters(Context& context, const math::Rect2D& band) {
     for (const bool pinned : {true, false}) {
         DrawList& list = context.getFrameDrawList();
         Painter painter(list);
+        std::optional<graphics2d::Renderer2D::Fade> fade;
         if (!pinned) {
             context.pushClip(body);
             const double shown = std::clamp(sideways.getOffset(), 0.0, sideways.getMaximum());
-            if (const std::optional<graphics2d::Renderer2D::Fade> fade = ScrollFade::getEdges(context, body, true, columns.getPinnedWidth() > 0.0F ? 0.0 : shown, sideways.getMaximum() - shown)) {
-                painter.pushFade(body, *fade);
-            }
+            fade = ScrollFade::getEdges(context, body, true, columns.getPinnedWidth() > 0.0F ? 0.0 : shown, sideways.getMaximum() - shown);
+        }
+
+        if (fade) {
+            painter.pushFade(body, *fade);
         }
 
         for (const std::size_t column : columns.getOrder()) {
@@ -454,6 +457,10 @@ void GridCollection::drawFilters(Context& context, const math::Rect2D& band) {
                 filterTexts[entry.key] = filter.text;
                 context.emit(*this, Filtered{.column = entry.key, .text = filter.text});
             }
+        }
+
+        if (fade) {
+            painter.popFade();
         }
 
         context.play(list);
