@@ -185,8 +185,12 @@ bool JsonReader::readBool() const {
     return value->get<bool>();
 }
 
+bool JsonReader::isText() const noexcept {
+    return value->is_string();
+}
+
 std::string JsonReader::readText() const {
-    if (!value->is_string()) {
+    if (!isText()) {
         fail("a text");
     }
 

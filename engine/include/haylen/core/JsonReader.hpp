@@ -152,10 +152,10 @@ class JsonReader final {
         }
     }
 
-    // A name of the enum, which `EnumNames` lists with the names it takes in the message of a wrong one.
+    // A name of the enum, which `EnumNames` lists. The message of any other value lists the names that the enum takes.
     template <typename Enum> [[nodiscard]] Enum readName() const {
-        const std::string name = readText();
-        if (const std::optional<Enum> found = EnumNames<Enum>::fromName(name)) {
+        const std::optional<Enum> found = isText() ? EnumNames<Enum>::fromName(readText()) : std::nullopt;
+        if (found) {
             return *found;
         }
 
@@ -182,6 +182,8 @@ class JsonReader final {
     static constexpr std::size_t kListedKeys = 8;
 
     JsonReader(const Json& item, std::string documentName, std::string itemPath, bool fromFile);
+
+    [[nodiscard]] bool isText() const noexcept;
 
     // The word that joins the item at index of a list of choices to the ones before it: nothing, a comma or `or`.
     [[nodiscard]] static std::string joiner(std::size_t index, std::size_t count);
