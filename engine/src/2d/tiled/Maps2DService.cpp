@@ -82,8 +82,8 @@ void Maps2DService::getObjects(HaylenHandle map, std::string_view layer, HaylenS
     // clang-format off
     found.forEachObject(layer, [&objects](const Object& object, math::Vec2 position) {
         core::Json values = core::Json::object();
-        for (const Property& property : object.properties.getItems()) {
-            values[property.name] = property.value;
+        for (const Property& entry : object.properties.getItems()) {
+            values[entry.name] = entry.value;
         }
 
         const Maps2DClient::Object item{
