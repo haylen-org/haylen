@@ -416,7 +416,7 @@ TEST_F(AppConfigTest, TakesTheSectionsOfTheToolingAndChecksTheirTypes) {
     // clang-format on
     const std::string categories = "\"game\", \"entertainment\", \"education\", \"productivity\", \"utility\", \"graphics\", \"music\", \"video\", \"social\" or \"developer\"";
     EXPECT_EQ(failure(R"({"category": "racing"})"), "The key \"category\" of \"haylen.json\" needs " + categories + ", not \"racing\".");
-    EXPECT_EQ(failure(R"({"category": 1})"), "The key \"category\" of \"haylen.json\" needs a text, not 1.");
+    EXPECT_EQ(failure(R"({"category": 1})"), "The key \"category\" of \"haylen.json\" needs " + categories + ", not 1.");
     const std::string kinds = "\"lua\", \"cpp\" or the kind of a language runtime, a name of lowercase letters and digits that starts with a letter";
     EXPECT_EQ(failure(R"({"kind": "C#"})"), "The key \"kind\" of \"haylen.json\" needs " + kinds + ", not \"C#\".");
     EXPECT_EQ(failure(R"({"kind": 1})"), "The key \"kind\" of \"haylen.json\" needs a text, not 1.");
