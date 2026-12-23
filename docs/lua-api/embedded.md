@@ -23,6 +23,7 @@ Makes an [`EmbeddedRuntime`](#embeddedruntime) for the app package at a path of 
 | `memoryBudget` | number | `256` | The megabytes that the Lua state of the app may hold, from 16 to 4096, before the app stops with an error. |
 | `bus` | string | `'master'` | The bus of the mixer of [`haylen.audio`](audio.md) that the sound of the app plays through. |
 | `developmentServer` | string | `''` | The address of a development server, starting with `ws://` or `wss://`, which gives the app a development session of its own with hot reload and the Lua debugger, as the [embedded apps guide](../platform/embedded-apps.md#development-and-plugins) explains. |
+| `console` | boolean | the console of the app around it | Whether the [developer console](debug.md#console) of the app runs the lines of [`runtime:runCommandAsync`](#runtimeruncommandasyncline-options). Without the option it does while the console of the app around it takes lines, in development runs and with `debug.console` of its `haylen.json`. |
 | `owner` | table or userdata | the default owner | The owner that destroys the app when it ends. |
 
 ```lua
@@ -31,6 +32,18 @@ local storage = require('haylen.storage')
 
 local preview = embedded.newRuntime(storage.root() .. '/projects/racer', {width = 360, height = 640, density = 2, owner = self})
 preview:start()
+```
+
+### embedded.loadRecording(bytes)
+
+Reads the bytes that [`recording:bytes()`](#recordingbytes) wrote and returns an [`EmbeddedRecording`](#embeddedrecording), which [`runtime:playAsync`](#runtimeplayasyncrecording-options) plays.
+
+```lua
+local assets = require('haylen.assets')
+local embedded = require('haylen.embedded')
+
+local recording = embedded.loadRecording(assets.bytes('recordings/first-level.json'))
+print(recording.frames .. ' frames of ' .. recording.duration .. ' seconds')
 ```
 
 ### embedded.hosted()
@@ -92,6 +105,10 @@ An `EmbeddedRuntime` is an app that runs inside the app, which [`embedded.newRun
 | `cursor` | string | read | The cursor that the app shows over its surface, with the names of [`window.setCursor`](window.md#windowsetcursorname). |
 | `mouseMode` | string | read | `'normal'` or `'hidden'`, as the app asked for the pointer over its surface. |
 | `orientation` | string | read | The orientation that the app locked with [`window.lockOrientationAsync`](window.md#windowlockorientationasyncorientation-options), `'landscape'` or `'portrait'`, which the app around it turns the surface to, or `'any'` without a lock. |
+
+| `recording` | boolean | read | Whether [`runtime:startRecording()`](#runtimestartrecording) records the input of the app. |
+| `playing` | boolean | read | Whether the app plays a recording. |
+| `leaks` | list of tables | read | What the last run of the app left behind once its engine closed, as `{name, count, bytes}` for each kind of object, such as `Texture`, `Sound`, `Gui`, `Owner` or `GpuBuffer`. Something outside the app still holds these objects, such as a plugin of the process. The list is empty while the app runs and after a run that let go of everything. |
 
 ```lua
 local embedded = require('haylen.embedded')
@@ -198,6 +215,76 @@ async.spawn(function()
 end)
 ```
 
+### runtime:startRecording()
+
+Records the input that the app hears from its next frame on, with the seconds of each frame, until [`runtime:stopRecording()`](#runtimestoprecording): its keys, characters, presses, fingers, pens, wheels and edits of text fields, the focus that it gains and loses, and its gamepads. A recording that starts right after `runtime:start()` or `runtime:restart()` plays back from the same place. Raises an error while the app does not run, records already or plays a recording.
+
+```lua
+runtime:restart()
+runtime:startRecording()
+```
+
+### runtime:stopRecording()
+
+Ends the recording and returns it as an [`EmbeddedRecording`](#embeddedrecording). The positions of a recording count in the pixels of the surface, so an app whose surface took another size since the recording started ends the recording with an error. A capture that starts in the same frame shows the last recorded frame.
+
+```lua
+local async = require('async')
+local storage = require('haylen.storage')
+
+local recording = runtime:stopRecording()
+async.spawn(function()
+    storage.writeTextAsync('recordings/first-level.json', recording:bytes()):await()
+    local reference = runtime:captureAsync({owner = self}):await()
+    storage.writeTextAsync('recordings/first-level.png', reference:encodePng()):await()
+end)
+```
+
+### runtime:playAsync(recording, options)
+
+Plays a recording in the next frames of the app, one recorded frame in each. A frame advances the app by the seconds that it recorded and hands it the input that it heard then, while the input of the player and the gamepads of the app around it reach the app no more. A paused app holds the recording. The function returns a promise that resolves once the last frame played, and rejects with the code `cancelled` when `runtime:stopPlaying()`, a resize or the end of the app stopped it before. The table `options` is optional:
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `capture` | boolean | `false` | Resolves the promise with an `Image` of the last recorded frame instead of `true`, before the app goes on with its live input. |
+| `owner` | table or userdata | the default owner | The owner that stops the recording when it ends. |
+| `cancel` | Cancellation | none | The cancellation that stops the recording. |
+
+Raises an error while the app does not run, records or plays already, and for a recording of a surface of another size.
+
+```lua
+local async = require('async')
+local graphics = require('haylen.graphics')
+
+async.spawn(function()
+    runtime:restart()
+    local image = runtime:playAsync(recording, {capture = true, owner = self}):await()
+    local result = image:compare(reference, {tolerance = 4, share = 0.001})
+    print(result.matches and 'The app draws the same picture.' or result.differing .. ' pixels differ.')
+end)
+```
+
+### runtime:stopPlaying()
+
+Stops the recording that plays, which rejects the promise of `runtime:playAsync` with the code `cancelled`. The app lets go of every key, button and finger that the recording left down and hears the player again. It does nothing while no recording plays.
+
+```lua
+runtime:stopPlaying()
+```
+
+### runtime:runCommandAsync(line, options)
+
+Runs a line on the [developer console](debug.md#console) of the app at the start of its next frame, such as `guiTree`, which lists the nodes of its GUIs. Returns a promise that resolves with a table `{ok, output}`, whether the line worked and what it printed. A line that the app stops before it ran resolves with `ok` as `false`. The options take an `owner` and a `cancel`. Raises an error while the app does not run.
+
+```lua
+local async = require('async')
+
+async.spawn(function()
+    local answer = runtime:runCommandAsync('guiTree', {owner = self}):await()
+    print(answer.output)
+end)
+```
+
 ### runtime:on(event, fn, options)
 
 Listens to an event of the app, which the [events](#events) list. A listener with an `owner` ends with it. Returns a `Connection`.
@@ -206,6 +293,32 @@ Listens to an event of the app, which the [events](#events) list. A listener wit
 runtime:on('error', function(report)
     print(report.file .. ':' .. report.line .. ': ' .. report.message)
 end, {owner = self})
+```
+
+## EmbeddedRecording
+
+An `EmbeddedRecording` holds the input that an embedded app heard in every frame of a run with the seconds of each frame. An app that starts the same way and reads nothing else that changes from run to run, such as the time of the day, an answer of the network or random numbers without a seed, plays the same frames from it again.
+
+### Properties of a recording
+
+| Property | Type | Access | Meaning |
+| --- | --- | --- | --- |
+| `width`, `height` | integer | read | The size in pixels of the surface of the app that was recorded, which the app that plays the recording has too. |
+| `frames` | integer | read | The number of frames, up to 2097152. |
+| `duration` | number | read | The seconds that all the frames advance. |
+
+```lua
+print(string.format('%d frames of %.1f seconds at %dx%d', recording.frames, recording.duration, recording.width, recording.height))
+```
+
+### recording:bytes()
+
+Returns the recording as a string that holds a JSON document, for a file of a test or of a report of a defect, which [`embedded.loadRecording`](#embeddedloadrecordingbytes) reads.
+
+```lua
+local storage = require('haylen.storage')
+
+storage.writeText('recordings/first-level.json', recording:bytes())
 ```
 
 ## Events
@@ -237,7 +350,7 @@ runtime:start()
 
 | Message | Cause |
 | --- | --- |
-| `Unknown option "<key>".` | The options of `embedded.newRuntime`, `embedded.on`, `runtime:resize`, `runtime:captureAsync` or `runtime:on` hold another key. |
+| `Unknown option "<key>".` | The options of `embedded.newRuntime`, `embedded.on`, `runtime:resize`, `runtime:captureAsync`, `runtime:playAsync`, `runtime:runCommandAsync` or `runtime:on` hold another key. |
 | `No app package is at "<path>". Name a folder or a zip file that holds "haylen.json".` | The path of `embedded.newRuntime` names nothing. |
 | `The development server "<address>" is not an address that starts with "ws://" or "wss://".` | The option `developmentServer` of `embedded.newRuntime` names another kind of address. |
 | `An embedded app needs a size and a density that are positive numbers.` | A size or a density of `embedded.newRuntime` or `runtime:resize` is zero, negative or not finite. |
@@ -247,6 +360,17 @@ runtime:start()
 | `The mixer of the app has no bus "<bus>" for the sound of the embedded app. Name a bus that the app made, such as "master".` | The option `bus` names a bus that the mixer does not have. |
 | `The embedded app runs already. Stop it before starting it again.` | The method `runtime:start` ran while the app runs. |
 | `The embedded app does not run, so no message reaches it. Start it first.` | The method `runtime:send` ran while the app does not run. |
+| `The embedded app does not run, so no input of it can be recorded. Start it first.` | The method `runtime:startRecording` ran while the app does not run. |
+| `The embedded app records its input already. End that recording before starting another one.` | The method `runtime:startRecording` ran twice. |
+| `The embedded app plays a recording, so its input cannot be recorded. Wait until the recording ends or stop it.` | The method `runtime:startRecording` ran while a recording plays. |
+| `The embedded app records no input. Start a recording first.` | The method `runtime:stopRecording` ran without a recording. |
+| `The surface of the embedded app took another size during the recording, whose positions count in the pixels of one size. Keep the size of the app while it records.` | The app resized between `runtime:startRecording` and `runtime:stopRecording`. |
+| `The embedded app does not run, so it plays no recording. Start it first.` | The method `runtime:playAsync` ran while the app does not run. |
+| `The embedded app plays a recording already. Stop it before playing another one.` | The method `runtime:playAsync` ran while a recording plays. |
+| `The embedded app records its input, so it plays no recording. End the recording first.` | The method `runtime:playAsync` ran while the app records. |
+| `The recording was made on a surface of <width> by <height> pixels, and the surface of the embedded app is <width> by <height>. Give the app the size and the density of the recording.` | The recording of `runtime:playAsync` comes from another size. |
+| `The recording of an embedded app was made by another version of Haylen. Record the run again.` | The bytes of `embedded.loadRecording` hold another format. |
+| `The embedded app does not run, so its console runs no line. Start it first.` | The method `runtime:runCommandAsync` ran while the app does not run. |
 | `The embedded app was destroyed, so it runs no more. Make another one.` | A method ran after `runtime:destroy`. |
 | `The embedded app has no event "<event>". Its events are "log", "error", "status", "message", "window" and "quit".` | The method `runtime:on` names another event. |
 | `The module "haylen.embedded" has no event "<event>". Its event is "message".` | The function `embedded.on` names another event. |

@@ -470,6 +470,8 @@ ui.mount(ui.row{gap = 8,
 })
 ```
 
+An app that runs [other apps inside it](../platform/embedded-apps.md) reaches their consoles too: the command `runtimes` lists them, and `runtime 1 stats` runs the line `stats` in the embedded app with the number 1.
+
 ## GPU captures
 
 A GPU capture records every command that the GPU device of the app ran during a few frames into a file of the capture tool of its graphics API. The debugger of that tool opens the file on a computer and replays each draw with its pipeline, its bindings and its textures, step by step. So a frame that draws wrong on one phone, such as a texture that turns black or a blend that looks wrong, is captured there and studied at a desk.

@@ -480,9 +480,11 @@ set(HAYLEN_ENGINE_SOURCES
   src/debug/InspectorWindow.cpp
   src/debug/Monitor.cpp
   src/debug/MonitorsService.cpp
+  src/debug/ObjectAccount.cpp
   src/debug/ObjectCounter.cpp
   src/debug/Picking.cpp
   src/debug/Profiler.cpp
+  src/debug/RuntimeCommands.cpp
   src/debug/SelectionOverlay.cpp
   src/debug/SelectionSurface.cpp
   src/debug/Stats.cpp
@@ -828,6 +830,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/platform/EmbeddedAudio.cpp
   src/platform/EmbeddedGamepads.cpp
   src/platform/EmbeddedHostPlugin.cpp
+  src/platform/EmbeddedRecording.cpp
   src/platform/EmbeddedRuntime.cpp
   src/platform/EmbeddedRuntimesPlugin.cpp
   src/platform/EmbeddedScope.cpp

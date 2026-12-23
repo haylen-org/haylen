@@ -99,6 +99,52 @@ TEST_F(EmbeddedTest, ShowsTheAppInAView) {
     EXPECT_EQ(fixture.lua("return select(2, pcall(runtime.on, runtime, 'resize', function() end))"), "The embedded app has no event \"resize\". Its events are \"log\", \"error\", \"status\", \"message\", \"window\" and \"quit\".");
 }
 
+// The app moves by the seconds of its frames and by its input, so a recording that plays on the app that started again takes it to the same place.
+TEST_F(EmbeddedTest, PlaysARecordingOfTheAppBack) {
+    runApp("local embedded = require('haylen.embedded') local events = require('haylen.events') "
+           "local input = require('haylen.input') local place, frames = 0, 0 "
+           "function update(dt) frames = frames + 1 place = place + dt * (input.keyDown('a') and 100 or 1) embedded.send('place', {count = string.format('%d %.6f', frames, place)}) end",
+           "{width = 64, height = 32}");
+    fixture.runLua("runtime:startRecording()");
+    fixture.frames(4);
+    fixture.runLua("recording = runtime:stopRecording() count, recorded = #heard, heard[#heard]");
+    EXPECT_EQ(fixture.lua("return recording.width .. 'x' .. recording.height .. ' ' .. recording.frames .. ' ' .. tostring(recording.duration > 0) .. ' ' .. tostring(runtime.recording)"), "64x32 4 true false");
+
+    fixture.runLua("runtime:restart() heard = {} recording = embedded.loadRecording(recording:bytes()) "
+                   "require('async').spawn(function() image = runtime:playAsync(recording, {capture = true}):await() end)");
+    EXPECT_EQ(fixture.lua("return tostring(runtime.playing)"), "true");
+    ASSERT_TRUE(fixture.frameUntil([this] { return fixture.lua("return tostring(image ~= nil)") == "true"; }));
+    EXPECT_EQ(fixture.lua("return tostring(count > 0 and heard[count] == recorded) .. ' ' .. image.width .. 'x' .. image.height .. ' ' .. tostring(runtime.playing)"), "true 64x32 false");
+    EXPECT_EQ(fixture.lua("return select(2, pcall(embedded.loadRecording, 'nothing'))").find("The recording of an embedded app"), 0U);
+}
+
+TEST_F(EmbeddedTest, RejectsAPlaybackThatStops) {
+    runApp("");
+    fixture.runLua("runtime:startRecording()");
+    fixture.frames(5);
+    fixture.runLua("recording = runtime:stopRecording() "
+                   "require('async').spawn(function() local ok, message, failure = runtime:playAsync(recording):await() code = failure.code end)");
+    fixture.frames(1);
+    fixture.runLua("runtime:stopPlaying()");
+    ASSERT_TRUE(fixture.frameUntil([this] { return fixture.lua("return tostring(code)") != "nil"; }));
+    EXPECT_EQ(fixture.lua("return code"), "cancelled");
+}
+
+TEST_F(EmbeddedTest, RunsALineOnTheConsoleOfTheApp) {
+    runApp("require('haylen.debug').addCommand('double', function(value) return 'Twice is ' .. value * 2 .. '.' end, {args = {'integer'}})", "{console = true}");
+    fixture.runLua("require('async').spawn(function() answer = runtime:runCommandAsync('double 21'):await() end)");
+    ASSERT_TRUE(fixture.frameUntil([this] { return fixture.lua("return tostring(answer ~= nil)") == "true"; }));
+    EXPECT_EQ(fixture.lua("return tostring(answer.ok) .. ' ' .. answer.output"), "true Twice is 42.");
+}
+
+TEST_F(EmbeddedTest, TellsWhatTheAppLeftBehind) {
+    runApp("local ui = require('haylen.ui') App = {gui = ui.mount(ui.label{text = 'Here'})}");
+    fixture.frames(3);
+    EXPECT_EQ(fixture.lua("return #runtime.leaks"), "0");
+    fixture.runLua("runtime:stop()");
+    EXPECT_EQ(fixture.lua("local left = runtime.leaks return #left == 0 and 'none' or left[1].name"), "none");
+}
+
 TEST_F(EmbeddedTest, RefusesWhatItCannotRun) {
     EXPECT_EQ(fixture.lua("return select(2, pcall(require('haylen.embedded').newRuntime, 'missing-folder'))"), "No app package is at \"missing-folder\". Name a folder or a zip file that holds \"haylen.json\".");
     EXPECT_EQ(fixture.lua("return select(2, pcall(require('haylen.embedded').send, 'ping', {}))"), "No other app runs this app inside it, so \"embedded.send\" has no app to send to. Check \"embedded.hosted()\" first.");

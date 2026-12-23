@@ -194,6 +194,10 @@ template <> struct EnumNames<haylen::platform::Event::Type> : EnumTable<haylen::
     }};
 };
 
+template <> struct EnumNames<haylen::platform::Event::ScrollPhase> : EnumTable<haylen::platform::Event::ScrollPhase> {
+    static constexpr std::array<Entry, 5> kNames{{{"none", Value::None}, {"began", Value::Began}, {"changed", Value::Changed}, {"ended", Value::Ended}, {"momentum", Value::Momentum}}};
+};
+
 template <> struct EnumNames<haylen::platform::Event::MemoryLevel> : EnumTable<haylen::platform::Event::MemoryLevel> {
     static constexpr std::array<Entry, 2> kNames{{{"warning", Value::Warning}, {"critical", Value::Critical}}};
 };

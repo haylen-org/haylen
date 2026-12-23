@@ -1,5 +1,7 @@
 #pragma once
 
+#include <array>
+#include <cstddef>
 #include <filesystem>
 #include <functional>
 #include <memory>
@@ -25,9 +27,39 @@ class EmbeddedDevice final : public Device {
         int height = 0;
     };
 
+    // The objects that the embedded app made on the device of the host and did not destroy yet, which outlives the device, so what is left once the engine of the app closed is what it leaked.
+    class Census final {
+      public:
+        enum class Kind : std::uint8_t {
+            Buffer,
+            Image,
+            Sampler,
+            Program,
+            Pipeline,
+            Bundle,
+        };
+
+        static constexpr std::array<std::string_view, 6> kKinds{"GpuBuffer", "GpuImage", "GpuSampler", "GpuProgram", "GpuPipeline", "GpuBundle"};
+
+        void add(Kind kind) noexcept {
+            ++counts[static_cast<std::size_t>(kind)];
+        }
+        void remove(Kind kind) noexcept {
+            --counts[static_cast<std::size_t>(kind)];
+        }
+
+        // The objects of each kind, in the order of `kKinds`.
+        [[nodiscard]] const std::array<int, kKinds.size()>& getCounts() const noexcept {
+            return counts;
+        }
+
+      private:
+        std::array<int, kKinds.size()> counts{};
+    };
+
     static constexpr PixelFormat kColorFormat = PixelFormat::Rgba8;
 
-    explicit EmbeddedDevice(Device& device);
+    EmbeddedDevice(Device& device, Census& objects);
 
     // The depth stencil format that the swapchain of an embedded app takes on the device.
     [[nodiscard]] static PixelFormat getDepthFormat(const Device& device) noexcept;
@@ -114,7 +146,22 @@ class EmbeddedDevice final : public Device {
     [[nodiscard]] std::filesystem::path endCapture() override;
 
   private:
+    // Counts an object that the host made, or one that goes, besides the empty handle, which names none.
+    template <typename Handle> [[nodiscard]] Handle count(Census::Kind kind, Handle handle) noexcept {
+        if (handle.isValid()) {
+            census.add(kind);
+        }
+
+        return handle;
+    }
+    template <typename Handle> void discount(Census::Kind kind, Handle handle) noexcept {
+        if (handle.isValid()) {
+            census.remove(kind);
+        }
+    }
+
     Device& host;
+    Census& census;
     Images images;
     PixelFormat depthFormat;
     std::vector<ColorTarget> swapchainColors;

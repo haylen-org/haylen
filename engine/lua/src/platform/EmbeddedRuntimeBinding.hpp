@@ -47,8 +47,9 @@ class EmbeddedRuntimeBinding final {
         std::weak_ptr<haylen::platform::EmbeddedRuntime> runtime;
     };
 
-    static constexpr std::array<std::string_view, 11> kRuntimeOptions{"width", "height", "density", "safeArea", "arguments", "nativeAccess", "executionBudget", "memoryBudget", "bus", "developmentServer", "owner"};
+    static constexpr std::array<std::string_view, 12> kRuntimeOptions{"width", "height", "density", "safeArea", "arguments", "nativeAccess", "executionBudget", "memoryBudget", "bus", "developmentServer", "console", "owner"};
     static constexpr std::array<std::string_view, 2> kResizeOptions{"density", "safeArea"};
+    static constexpr std::array<std::string_view, 1> kPlayOptions{"capture"};
     static constexpr std::array<std::string_view, 1> kListenerOptions{"owner"};
 
     static int open(lua_State* L);
@@ -66,6 +67,11 @@ class EmbeddedRuntimeBinding final {
     static int resize(lua_State* L);
     static int send(lua_State* L);
     static int capture(lua_State* L);
+    static int startRecording(lua_State* L);
+    static int stopRecording(lua_State* L);
+    static int playAsync(lua_State* L);
+    static int stopPlaying(lua_State* L);
+    static int runCommandAsync(lua_State* L);
     static int on(lua_State* L);
 
     static int id(lua_State* L);
@@ -83,6 +89,9 @@ class EmbeddedRuntimeBinding final {
     static int cursor(lua_State* L);
     static int mouseMode(lua_State* L);
     static int orientation(lua_State* L);
+    static int recording(lua_State* L);
+    static int playing(lua_State* L);
+    static int leaks(lua_State* L);
 
     static void pushLine(lua_State* L, const haylen::platform::EmbeddedRuntime::LogLine& line);
     static void pushError(lua_State* L, const haylen::core::AppError& error, std::string_view phase);

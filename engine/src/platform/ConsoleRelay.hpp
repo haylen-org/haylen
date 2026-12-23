@@ -1,5 +1,6 @@
 #pragma once
 
+#include <atomic>
 #include <functional>
 #include <mutex>
 #include <string>
@@ -36,6 +37,14 @@ class ConsoleRelay final {
     void requestCommands(ListReply reply, const void* owner = nullptr);
     void requestInspection(std::vector<std::string> path, InspectionReply reply);
 
+    // Whether the app runs the lines outside a development run too, such as an embedded app while the console of the app around it is on, which the debug plugin reads as the app starts.
+    void setOpen(bool value) noexcept {
+        open.store(value, std::memory_order_relaxed);
+    }
+    [[nodiscard]] bool isOpen() const noexcept {
+        return open.load(std::memory_order_relaxed);
+    }
+
     // Drops the requests of the owner that no frame took yet, so their answers never reach it.
     void withdraw(const void* owner);
 
@@ -54,6 +63,7 @@ class ConsoleRelay final {
         const void* owner = nullptr;
     };
 
+    std::atomic<bool> open = false;
     std::mutex mutex;
     std::vector<PendingLine> pending;
     std::vector<PendingListing> listings;

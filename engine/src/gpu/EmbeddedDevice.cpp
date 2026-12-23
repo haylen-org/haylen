@@ -5,7 +5,7 @@
 
 namespace haylen::gpu {
 
-EmbeddedDevice::EmbeddedDevice(Device& device) : host(device), depthFormat(getDepthFormat(device)) {}
+EmbeddedDevice::EmbeddedDevice(Device& device, Census& objects) : host(device), census(objects), depthFormat(getDepthFormat(device)) {}
 
 // The depth stencil of a swapchain keeps a float depth where the device draws into one, as reversed depth needs, with the stencil that masks take.
 Device::PixelFormat EmbeddedDevice::getDepthFormat(const Device& device) noexcept {
@@ -74,25 +74,25 @@ void EmbeddedDevice::endNativeScope(std::span<const NativeUse> left) {
 }
 
 Device::Buffer EmbeddedDevice::makeBuffer(const BufferDesc& desc) {
-    return host.makeBuffer(desc);
+    return count(Census::Kind::Buffer, host.makeBuffer(desc));
 }
 
 Device::Image EmbeddedDevice::makeImage(const ImageDesc& desc) {
-    return host.makeImage(desc);
+    return count(Census::Kind::Image, host.makeImage(desc));
 }
 
 Device::Sampler EmbeddedDevice::makeSampler(const SamplerDesc& desc) {
-    return host.makeSampler(desc);
+    return count(Census::Kind::Sampler, host.makeSampler(desc));
 }
 
 Device::Program EmbeddedDevice::makeProgram(const ProgramDesc& desc) {
-    return host.makeProgram(desc);
+    return count(Census::Kind::Program, host.makeProgram(desc));
 }
 
 // A pipeline of the swapchain draws into the images of the embedded app, one sample each, with the blends and masks that it names.
 Device::Pipeline EmbeddedDevice::makePipeline(const PipelineDesc& desc) {
     if (!desc.swapchain) {
-        return host.makePipeline(desc);
+        return count(Census::Kind::Pipeline, host.makePipeline(desc));
     }
 
     swapchainColors.assign(desc.colors.begin(), desc.colors.end());
@@ -106,7 +106,7 @@ Device::Pipeline EmbeddedDevice::makePipeline(const PipelineDesc& desc) {
     offscreen.sampleCount = 1;
     offscreen.alphaToCoverage = false;
     offscreen.swapchain = false;
-    return host.makePipeline(offscreen);
+    return count(Census::Kind::Pipeline, host.makePipeline(offscreen));
 }
 
 bool EmbeddedDevice::isPipelineCompiling(Pipeline pipeline) const {
@@ -114,15 +114,15 @@ bool EmbeddedDevice::isPipelineCompiling(Pipeline pipeline) const {
 }
 
 Device::Image EmbeddedDevice::makeView(const ViewDesc& desc) {
-    return host.makeView(desc);
+    return count(Census::Kind::Image, host.makeView(desc));
 }
 
 Device::Image EmbeddedDevice::importImage(const ExternalImage& desc) {
-    return host.importImage(desc);
+    return count(Census::Kind::Image, host.importImage(desc));
 }
 
 Device::Image EmbeddedDevice::importFrame(ExternalFrame&& desc) {
-    return host.importFrame(std::move(desc));
+    return count(Census::Kind::Image, host.importFrame(std::move(desc)));
 }
 
 void EmbeddedDevice::prepareProgram(const ProgramDesc& desc, core::SerialQueue& preparations) {
@@ -130,26 +130,32 @@ void EmbeddedDevice::prepareProgram(const ProgramDesc& desc, core::SerialQueue& 
 }
 
 void EmbeddedDevice::destroy(Buffer buffer) noexcept {
+    discount(Census::Kind::Buffer, buffer);
     host.destroy(buffer);
 }
 
 void EmbeddedDevice::destroy(Image image) noexcept {
+    discount(Census::Kind::Image, image);
     host.destroy(image);
 }
 
 void EmbeddedDevice::destroy(Sampler sampler) noexcept {
+    discount(Census::Kind::Sampler, sampler);
     host.destroy(sampler);
 }
 
 void EmbeddedDevice::destroy(Program program) noexcept {
+    discount(Census::Kind::Program, program);
     host.destroy(program);
 }
 
 void EmbeddedDevice::destroy(Pipeline pipeline) noexcept {
+    discount(Census::Kind::Pipeline, pipeline);
     host.destroy(pipeline);
 }
 
 void EmbeddedDevice::destroy(Bundle bundle) noexcept {
+    discount(Census::Kind::Bundle, bundle);
     host.destroy(bundle);
 }
 
@@ -234,7 +240,7 @@ void EmbeddedDevice::beginBundle(const BundleDesc& desc) {
 }
 
 Device::Bundle EmbeddedDevice::endBundle() {
-    return host.endBundle();
+    return count(Census::Kind::Bundle, host.endBundle());
 }
 
 void EmbeddedDevice::runBundle(Bundle bundle) {
@@ -242,7 +248,7 @@ void EmbeddedDevice::runBundle(Bundle bundle) {
 }
 
 Device::Pipeline EmbeddedDevice::makeComputePipeline(const ComputePipelineDesc& desc) {
-    return host.makeComputePipeline(desc);
+    return count(Census::Kind::Pipeline, host.makeComputePipeline(desc));
 }
 
 void EmbeddedDevice::beginComputePass(std::string_view label) {

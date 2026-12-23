@@ -70,6 +70,17 @@ std::shared_ptr<EmbeddedRuntime> EmbeddedRuntimesPlugin::find(std::uint64_t id) 
     return nullptr;
 }
 
+std::vector<std::shared_ptr<EmbeddedRuntime>> EmbeddedRuntimesPlugin::getRuntimes() const {
+    std::vector<std::shared_ptr<EmbeddedRuntime>> found;
+    for (const std::weak_ptr<EmbeddedRuntime>& entry : runtimes) {
+        if (std::shared_ptr<EmbeddedRuntime> runtime = entry.lock(); runtime != nullptr && !runtime->isDestroyed()) {
+            found.push_back(std::move(runtime));
+        }
+    }
+
+    return found;
+}
+
 // A listener of one embedded app may make, stop or destroy others, so the frame runs the apps that lived as it began. A stopped app runs no frame and keeps the connection of its development session going, and only the apps that run ask for the frames of the app around them.
 void EmbeddedRuntimesPlugin::run(core::Engine& engine, const core::Plugin::StageContext&) {
     running.clear();

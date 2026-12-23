@@ -17,6 +17,8 @@
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/LifetimesProvider.hpp"
 #include "haylen/core/ScopedConnection.hpp"
+#include "haylen/debug/ObjectCounter.hpp"
+#include "haylen/debug/TrackedObject.hpp"
 
 namespace haylen::core {
 
@@ -60,6 +62,7 @@ class LifetimesService final : public LifetimesProvider {
     struct Slot {
         std::uint32_t generation = 0;
         std::unique_ptr<LifetimeSource> source;
+        std::optional<debug::TrackedObject> counted{};
         ScopedConnection parent{};
     };
 
@@ -75,6 +78,8 @@ class LifetimesService final : public LifetimesProvider {
     [[nodiscard]] std::optional<std::size_t> locate(HaylenOwner owner) const noexcept;
     [[nodiscard]] std::optional<std::size_t> locateAction(HaylenHandle action) const noexcept;
     [[nodiscard]] static ContractError stale();
+
+    static debug::ObjectCounter& counter;
 
     Reporter report;
     mutable std::mutex mutex;

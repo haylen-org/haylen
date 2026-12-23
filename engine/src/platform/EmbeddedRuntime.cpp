@@ -1,8 +1,12 @@
 #include "haylen/platform/EmbeddedRuntime.hpp"
 
+#include <algorithm>
+#include <array>
 #include <cmath>
+#include <cstddef>
 #include <exception>
 #include <format>
+#include <iterator>
 #include <map>
 #include <optional>
 #include <stdexcept>
@@ -21,11 +25,14 @@
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/PluginSet.hpp"
+#include "haylen/core/ScopedConnection.hpp"
+#include "haylen/debug/DebugPlugin.hpp"
 #include "haylen/debug/TraceRecorder.hpp"
 #include "haylen/graphics/RenderTarget.hpp"
 #include "haylen/input/VirtualGamepadsClient.hpp"
 #include "haylen/platform/DevelopmentSession.hpp"
 #include "haylen/platform/EmbeddedHostPlugin.hpp"
+#include "haylen/platform/InputClock.hpp"
 #include "haylen/platform/PluginStreams.hpp"
 #include "haylen/platform/native/NativeLibraries.hpp"
 #include "haylen/ui/TextInputSessionsClient.hpp"
@@ -53,10 +60,33 @@ struct EmbeddedRuntime::State {
         std::string phase;
     };
 
-    // Names the lines of the log after the embedded app and gives the frame thread the trace recorder of its engine while the app runs on it, so a trace of either app records the spans of the frame thread of that app alone.
+    // The recording that the runtime makes, the moment it started, whether the surface took another size since and the gamepads that its last frame kept.
+    struct Recorder {
+        std::shared_ptr<EmbeddedRecording> recording;
+        std::uint64_t start = 0;
+        bool resized = false;
+        std::array<EmbeddedRecording::Gamepad, input::Input::kMaxGamepads> gamepads{};
+    };
+
+    // The recording that the app plays, the frame that plays next, the moment the first one played and the end of the owner, which stops it.
+    struct Playback {
+        std::shared_ptr<const EmbeddedRecording> recording;
+        std::size_t next = 0;
+        std::uint64_t start = 0;
+        std::function<void(bool completed)> done;
+        core::ScopedConnection ending;
+    };
+
+    // A line for the console of the app, which its debug plugin answers in a frame of the app and whose answer the app around it hears once that frame ended.
+    struct Command {
+        std::function<void(const debug::Console::Result& result)> done;
+        std::optional<debug::Console::Result> result;
+    };
+
+    // Names the lines of the log after the embedded app, counts the objects that the app makes into its account and gives the frame thread the trace recorder of its engine while the app runs on it, so a trace of either app records the spans of the frame thread of that app alone.
     class Scope final {
       public:
-        explicit Scope(State& value) : state(value), source(&value), outer(debug::TraceRecorder::getThreadRecorder()) {
+        explicit Scope(State& value) : state(value), source(&value), counted(value.account), outer(debug::TraceRecorder::getThreadRecorder()) {
             debug::TraceRecorder::setThreadRecorder(state.traceRecorder);
         }
         ~Scope() {
@@ -70,6 +100,7 @@ struct EmbeddedRuntime::State {
       private:
         State& state;
         core::Log::Source source;
+        debug::ObjectAccount::Scope counted;
         debug::TraceRecorder* outer;
     };
 
@@ -80,9 +111,9 @@ struct EmbeddedRuntime::State {
         return 1.0F;
     }
 
-    // Whether the app has the input of the player, which an app in the background never has.
+    // Whether the app has the input of the player, which neither an app in the background nor one that plays a recording has.
     [[nodiscard]] bool hasInput() const noexcept {
-        return focused && !paused;
+        return focused && !paused && !playback;
     }
 
     // The session of an app in development reaches the development server through the services of the process, and halts the frames of the app, and with them those of the app around it, only where the program lets frames halt.
@@ -137,6 +168,9 @@ struct EmbeddedRuntime::State {
     EmbeddedWindow window{textInput};
     EmbeddedChannel channel;
     graphics::RenderTarget target;
+    std::shared_ptr<debug::ObjectAccount> account;
+    gpu::EmbeddedDevice::Census gpuObjects;
+    std::vector<debug::ObjectAccount::Entry> leaks;
     gpu::EmbeddedDevice* device = nullptr;
     std::unique_ptr<core::Engine> engine;
     audio::MixerClient mixer;
@@ -158,6 +192,10 @@ struct EmbeddedRuntime::State {
     std::vector<Failure> failures;
     std::vector<Failure> failing;
     std::vector<EmbeddedChannel::Message> received;
+    std::optional<Recorder> recorder;
+    std::optional<Playback> playback;
+    std::vector<std::shared_ptr<Command>> commands;
+    std::vector<std::function<void()>> settled;
     std::uint64_t logListener = 0;
     debug::TraceRecorder* traceRecorder = nullptr;
 };
@@ -247,6 +285,7 @@ void EmbeddedRuntime::destroy() {
     state->target = {};
     state->destroyed = true;
     setStatus(Status::Stopped);
+    settle();
 }
 
 bool EmbeddedRuntime::isDestroyed() const noexcept {
@@ -332,6 +371,10 @@ void EmbeddedRuntime::resize(math::Vec2 size, float density, const math::Insets&
     }
 
     State& current = *state;
+    if (width != current.target.getWidth() || height != current.target.getHeight()) {
+        leaveRecordings();
+    }
+
     graphics::Device& graphics = current.host.getGraphics();
     const gpu::Device::PixelFormat depth = gpu::EmbeddedDevice::getDepthFormat(graphics.getGpu());
     current.target = graphics.createRenderTarget(width, height, {}, {.colors = {gpu::EmbeddedDevice::kColorFormat}, .depthFormat = depth});
@@ -348,17 +391,24 @@ void EmbeddedRuntime::resize(math::Vec2 size, float density, const math::Insets&
     }
 }
 
-void EmbeddedRuntime::send(std::string_view name, const core::Json& data) {
-    State& current = *state;
-    if (current.engine == nullptr) {
-        throw std::logic_error("The embedded app does not run, so no message reaches it. Start it first.");
+// The positions of a recording count in the pixels of one size, so neither a recording nor its playback goes on in a surface of another one.
+void EmbeddedRuntime::leaveRecordings() {
+    if (state->recorder) {
+        state->recorder->resized = true;
     }
 
+    stopPlaying();
+}
+
+void EmbeddedRuntime::send(std::string_view name, const core::Json& data) {
+    requireRunning("no message reaches it");
+    State& current = *state;
     current.channel.toApp.push_back({.name = std::string(name), .data = data});
 }
 
+// An app that plays a recording hears the input of the recording alone.
 void EmbeddedRuntime::handleEvent(const Event& event) {
-    if (state->engine != nullptr) {
+    if (state->engine != nullptr && !(state->playback && EmbeddedRecording::keeps(event))) {
         state->events.push_back(event);
     }
 }
@@ -381,7 +431,18 @@ void EmbeddedRuntime::frame(double seconds) {
         return;
     }
 
-    current.gamepads.update(current.host, current.virtualGamepads, current.contributions, current.hasInput());
+    const bool playing = current.playback && !current.paused;
+    if (playing) {
+        seconds = takeRecordedFrame();
+    } else if (!current.playback) {
+        current.gamepads.follow(current.host, current.hasInput());
+    }
+
+    if (current.recorder && !current.paused) {
+        recordFrame(seconds);
+    }
+
+    current.gamepads.write(current.host, current.virtualGamepads, current.contributions, current.hasInput());
     {
         const State::Scope scope(current);
         current.handing.clear();
@@ -391,6 +452,10 @@ void EmbeddedRuntime::frame(double seconds) {
         }
 
         current.engine->frame(seconds);
+    }
+
+    if (playing && current.playback->next == current.playback->recording->getFrames().size()) {
+        finishPlaying(true);
     }
 
     if (!current.engine->isRunning()) {
@@ -444,7 +509,12 @@ core::Engine* EmbeddedRuntime::getEngine() noexcept {
 // A package that cannot open or a `haylen.json` that is invalid starts the error screen of the app instead, and an engine that cannot start leaves the app stopped with the reason.
 void EmbeddedRuntime::open(std::shared_ptr<io::Package> source) {
     State& current = *state;
+    current.account = std::make_shared<debug::ObjectAccount>();
+    current.gpuObjects = {};
+    current.leaks.clear();
     const State::Scope scope(current);
+    const debug::DebugPlugin* tools = current.host.findService<debug::DebugPlugin>();
+    current.console.setOpen(current.options.console.value_or(tools != nullptr && tools->isConsoleEnabled()));
     current.package = current.withOverlay(std::move(source));
     if (DevelopmentSession* session = current.launches.getDevelopmentSession()) {
         session->setOverlay(std::dynamic_pointer_cast<io::OverlayPackage>(current.package));
@@ -473,7 +543,7 @@ void EmbeddedRuntime::open(std::shared_ptr<io::Package> source) {
         config = {};
     }
 
-    auto device = std::make_unique<gpu::EmbeddedDevice>(current.host.getGraphics().getGpu());
+    auto device = std::make_unique<gpu::EmbeddedDevice>(current.host.getGraphics().getGpu(), current.gpuObjects);
     device->setImages({.color = current.target.getColorAttachment(0), .depth = current.target.getDepthAttachment(), .width = current.target.getWidth(), .height = current.target.getHeight()});
     gpu::EmbeddedDevice* opened = device.get();
     try {
@@ -543,6 +613,208 @@ void EmbeddedRuntime::close() {
     current.device = nullptr;
     current.events.clear();
     current.channel.toApp.clear();
+    failCommands();
+    findLeaks();
+}
+
+// The engine, its jobs and its Lua are gone, so whatever the account and the device still count is held from outside the app.
+void EmbeddedRuntime::findLeaks() {
+    State& current = *state;
+    current.leaks = current.account->getEntries();
+    const auto& counts = current.gpuObjects.getCounts();
+    for (std::size_t kind = 0; kind < counts.size(); ++kind) {
+        if (counts[kind] > 0) {
+            current.leaks.push_back({.name = std::string(gpu::EmbeddedDevice::Census::kKinds[kind]), .count = static_cast<std::uint64_t>(counts[kind])});
+        }
+    }
+
+    if (current.leaks.empty()) {
+        return;
+    }
+
+    std::string list;
+    for (const debug::ObjectAccount::Entry& leak : current.leaks) {
+        list += std::format("{}{} \"{}\"", list.empty() ? "" : ", ", leak.count, leak.name);
+    }
+
+    core::Log::warning("The embedded app {} ended and left objects that something outside it still holds: {}.", current.id, list);
+}
+
+void EmbeddedRuntime::requireRunning(std::string_view purpose) const {
+    requireAlive();
+    if (state->engine == nullptr) {
+        throw std::logic_error(std::format("The embedded app does not run, so {}. Start it first.", purpose));
+    }
+}
+
+void EmbeddedRuntime::startRecording() {
+    requireRunning("no input of it can be recorded");
+    State& current = *state;
+    if (current.recorder) {
+        throw std::logic_error("The embedded app records its input already. End that recording before starting another one.");
+    }
+
+    if (current.playback) {
+        throw std::logic_error("The embedded app plays a recording, so its input cannot be recorded. Wait until the recording ends or stop it.");
+    }
+
+    State::Recorder& recorder = current.recorder.emplace(State::Recorder{.recording = std::make_shared<EmbeddedRecording>(current.target.getWidth(), current.target.getHeight()), .start = InputClock::now()});
+    for (std::size_t slot = 0; slot < recorder.gamepads.size(); ++slot) {
+        recorder.gamepads[slot].slot = slot;
+    }
+
+    // The app that has the input of the player gains it again as the recording plays, which starts without it.
+    if (current.hasInput()) {
+        current.events.insert(current.events.begin(), Event{.type = Event::Type::FocusGained});
+    }
+}
+
+std::shared_ptr<EmbeddedRecording> EmbeddedRuntime::stopRecording() {
+    if (!state->recorder) {
+        throw std::logic_error("The embedded app records no input. Start a recording first.");
+    }
+
+    State::Recorder recorder = std::move(*state->recorder);
+    state->recorder.reset();
+    if (recorder.resized) {
+        throw std::logic_error("The surface of the embedded app took another size during the recording, whose positions count in the pixels of one size. Keep the size of the app while it records.");
+    }
+
+    return std::move(recorder.recording);
+}
+
+bool EmbeddedRuntime::isRecording() const noexcept {
+    return state->recorder.has_value();
+}
+
+// Keeps the input that the frame hands the app, whose times count from the start of the recording, and the gamepads that changed since the frame before.
+void EmbeddedRuntime::recordFrame(double seconds) {
+    State& current = *state;
+    State::Recorder& recorder = *current.recorder;
+    EmbeddedRecording::Frame frame{.seconds = seconds};
+    for (const Event& event : current.events) {
+        if (EmbeddedRecording::keeps(event)) {
+            Event& kept = frame.events.emplace_back(event);
+            kept.time = event.time == 0 ? 0 : event.time - recorder.start + EmbeddedRecording::kStart;
+        }
+    }
+
+    for (const EmbeddedRecording::Gamepad& gamepad : current.gamepads.getStates()) {
+        EmbeddedRecording::Gamepad& last = recorder.gamepads[gamepad.slot];
+        if (gamepad != last) {
+            last = gamepad;
+            frame.gamepads.push_back(gamepad);
+        }
+    }
+
+    recorder.recording->add(std::move(frame));
+}
+
+void EmbeddedRuntime::play(std::shared_ptr<const EmbeddedRecording> recording, std::function<void(bool completed)> done, const core::Lifetime& owner) {
+    requireRunning("it plays no recording");
+    State& current = *state;
+    if (current.playback) {
+        throw std::logic_error("The embedded app plays a recording already. Stop it before playing another one.");
+    }
+
+    if (current.recorder) {
+        throw std::logic_error("The embedded app records its input, so it plays no recording. End the recording first.");
+    }
+
+    if (recording->getWidth() != current.target.getWidth() || recording->getHeight() != current.target.getHeight()) {
+        throw std::invalid_argument(std::format("The recording was made on a surface of {} by {} pixels, and the surface of the embedded app is {} by {}. Give the app the size and the density of the recording.", recording->getWidth(), recording->getHeight(), current.target.getWidth(), current.target.getHeight()));
+    }
+
+    // The app lets go of the input of the player and of its gamepads before the first frame of the recording.
+    const bool before = current.hasInput();
+    current.playback.emplace(State::Playback{.recording = std::move(recording), .start = InputClock::now()});
+    current.playback->done = owner.guard(std::move(done));
+    current.playback->ending = core::ScopedConnection(owner.onEnd([this] { stopPlaying(); }));
+    followFocus(before);
+    current.gamepads.reset();
+    if (current.playback->recording->getFrames().empty()) {
+        finishPlaying(true);
+    }
+}
+
+void EmbeddedRuntime::stopPlaying() {
+    if (state->playback) {
+        finishPlaying(false);
+    }
+}
+
+bool EmbeddedRuntime::isPlaying() const noexcept {
+    return state->playback.has_value();
+}
+
+// Hands the app the input of the next frame of the recording, with its times moved to the moment the recording started to play, and returns the seconds that the frame advances.
+double EmbeddedRuntime::takeRecordedFrame() {
+    State& current = *state;
+    State::Playback& playback = *current.playback;
+    const EmbeddedRecording::Frame& frame = playback.recording->getFrames()[playback.next];
+    ++playback.next;
+    for (const Event& event : frame.events) {
+        Event& played = current.events.emplace_back(event);
+        played.time = event.time == 0 ? 0 : event.time - EmbeddedRecording::kStart + playback.start;
+    }
+
+    current.gamepads.play(frame.gamepads);
+    return frame.seconds;
+}
+
+// The app lets go of what the recording left down, and gains the input of the player back when it has it.
+void EmbeddedRuntime::finishPlaying(bool completed) {
+    State& current = *state;
+    std::function<void(bool completed)> done = std::move(current.playback->done);
+    const bool before = current.hasInput();
+    current.playback.reset();
+    if (current.engine != nullptr) {
+        current.events.push_back({.type = Event::Type::FocusLost});
+    }
+
+    followFocus(before);
+    if (done) {
+        current.settled.emplace_back([done = std::move(done), completed] { done(completed); });
+    }
+}
+
+void EmbeddedRuntime::runCommand(std::string line, std::function<void(const debug::Console::Result& result)> done, const core::Lifetime& owner) {
+    requireRunning("its console runs no line");
+    State& current = *state;
+    const auto command = std::make_shared<State::Command>();
+    command->done = owner.guard(std::move(done));
+    current.commands.push_back(command);
+    current.console.submit(std::move(line), [command](const debug::Console::Result& result) { command->result = result; }, this);
+}
+
+// The lines that the app that ended did not run fail, and never reach the app that runs next.
+void EmbeddedRuntime::failCommands() {
+    State& current = *state;
+    current.console.withdraw(this);
+    for (const std::shared_ptr<State::Command>& command : current.commands) {
+        if (!command->result) {
+            command->result = debug::Console::Result{.ok = false, .output = "The embedded app ended before its console ran the line."};
+        }
+    }
+}
+
+const std::vector<debug::ObjectAccount::Entry>& EmbeddedRuntime::getLeaks() const noexcept {
+    return state->leaks;
+}
+
+// Hands the answers of the console and the ends of the recordings to those who asked for them, from storage of their own, since an answer may ask for more.
+void EmbeddedRuntime::settle() {
+    State& current = *state;
+    std::vector<std::shared_ptr<State::Command>> answered;
+    std::ranges::copy_if(current.commands, std::back_inserter(answered), [](const std::shared_ptr<State::Command>& command) { return command->result.has_value(); });
+    std::erase_if(current.commands, [](const std::shared_ptr<State::Command>& command) { return command->result.has_value(); });
+    for (const std::shared_ptr<State::Command>& command : answered) {
+        command->done(*command->result);
+    }
+
+    for (const std::function<void()>& ending : std::exchange(current.settled, {})) {
+        ending();
+    }
 }
 
 void EmbeddedRuntime::requireAlive() const {
@@ -580,7 +852,12 @@ void EmbeddedRuntime::end() {
     quit.emit(current.exitStatus);
 }
 
+// A recording that plays outlives a restart of the app, which the recorded run did too, and ends with the app.
 void EmbeddedRuntime::setStatus(Status value) {
+    if (value == Status::Stopped && state->playback) {
+        finishPlaying(false);
+    }
+
     if (state->status == value) {
         return;
     }
@@ -614,6 +891,8 @@ void EmbeddedRuntime::report() {
         current.reportedRequests = current.window.getRequests();
         windowRequested.emit(current.reportedRequests);
     }
+
+    settle();
 }
 
 } // namespace haylen::platform

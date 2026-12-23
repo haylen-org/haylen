@@ -18,6 +18,8 @@
 #include "haylen/core/AppError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/debug/Console.hpp"
+#include "haylen/debug/ObjectAccount.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
@@ -29,7 +31,9 @@
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "haylen/platform/EmbeddedHostPlugin.hpp"
+#include "haylen/platform/EmbeddedRecording.hpp"
 #include "haylen/platform/EmbeddedRuntimesPlugin.hpp"
+#include "platform/EmbeddedRecordingBinding.hpp"
 #include "runtime/Owners.hpp"
 
 namespace haylen::lua::platform {
@@ -44,7 +48,7 @@ void EmbeddedRuntimeBinding::Release::disconnect() {
     runtime.reset();
 }
 
-// Makes an embedded app with `embedded.newRuntime(path, {width, height, density, safeArea, arguments, nativeAccess, executionBudget, memoryBudget, bus, developmentServer, owner})` from the folder or zip file at a path of the file system, which it opens at once and starts with `start`. The app reaches native code only when the option `nativeAccess` asks for it and the app that runs it reaches native code itself, plays in development with a session of its own when `developmentServer` names the address of a development server, and its owner destroys it when it ends.
+// Makes an embedded app with `embedded.newRuntime(path, {width, height, density, safeArea, arguments, nativeAccess, executionBudget, memoryBudget, bus, developmentServer, console, owner})` from the folder or zip file at a path of the file system, which it opens at once and starts with `start`. The app reaches native code only when the option `nativeAccess` asks for it and the app that runs it reaches native code itself, plays in development with a session of its own when `developmentServer` names the address of a development server, and its owner destroys it when it ends.
 int EmbeddedRuntimeBinding::newRuntime(lua_State* L) {
     const std::filesystem::path path(lua::Stack::read<std::string_view>(L, 1));
     EmbeddedRuntime::Options options;
@@ -62,6 +66,7 @@ int EmbeddedRuntimeBinding::newRuntime(lua_State* L) {
         fields->read("memoryBudget", megabytes);
         fields->read("bus", options.bus);
         fields->read("developmentServer", options.developmentServer);
+        fields->read("console", options.console);
     }
 
     if (seconds) {
@@ -198,6 +203,67 @@ int EmbeddedRuntimeBinding::capture(lua_State* L) {
     const auto cancellation = std::make_shared<haylen::core::LifetimeSource>();
     runtime.capture(lua::graphics::ImageBinding::settle(promise), cancellation->getLifetime());
     promise.tie(L, 2, "runtime:captureAsync", [cancellation] { cancellation->end(); });
+    promise.push(L);
+    return 1;
+}
+
+int EmbeddedRuntimeBinding::startRecording(lua_State* L) {
+    lua::Userdata::check<EmbeddedRuntime>(L, 1).startRecording();
+    return 0;
+}
+
+int EmbeddedRuntimeBinding::stopRecording(lua_State* L) {
+    lua::Userdata::emplace<haylen::platform::EmbeddedRecording>(L, lua::Userdata::check<EmbeddedRuntime>(L, 1).stopRecording());
+    return 1;
+}
+
+// Plays a recording with `runtime:playAsync(recording, {capture, owner, cancel})`, which returns a promise that resolves once its last frame played, with an image of that frame when `capture` asks for it, and rejects with `cancelled` when anything stopped it before. The playback keeps the embedded app alive, so its promise always settles.
+int EmbeddedRuntimeBinding::playAsync(lua_State* L) {
+    const std::shared_ptr<EmbeddedRuntime> runtime = lua::Userdata::checkShared<EmbeddedRuntime>(L, 1);
+    const std::shared_ptr<haylen::platform::EmbeddedRecording> recording = lua::Userdata::checkShared<haylen::platform::EmbeddedRecording>(L, 2);
+    bool capture = false;
+    if (const std::optional<lua::Options> fields = lua::Options::find(L, 3, {kPlayOptions, lua::Promise::kTieOptions})) {
+        fields->read("capture", capture);
+    }
+
+    const lua::Promise promise(lua::Runtime::getEngine(L));
+    const auto cancellation = std::make_shared<haylen::core::LifetimeSource>();
+    // The callback runs in the frame of the app that played the last one, before the app goes on, so the image shows exactly that frame.
+    // clang-format off
+    runtime->play(recording, [promise, runtime, capture, owner = cancellation->getLifetime()](bool completed) {
+        if (completed && capture) {
+            runtime->capture(lua::graphics::ImageBinding::settle(promise), owner);
+        } else if (completed) {
+            promise.resolve(true);
+        } else {
+            promise.rejectHandled(lua::Promise::Failure{.code = "cancelled", .message = "The embedded app stopped playing the recording before its last frame.", .data = nullptr});
+        }
+    }, cancellation->getLifetime());
+    // clang-format on
+    promise.tie(L, 3, "runtime:playAsync", [cancellation] { cancellation->end(); });
+    promise.push(L);
+    return 1;
+}
+
+int EmbeddedRuntimeBinding::stopPlaying(lua_State* L) {
+    lua::Userdata::check<EmbeddedRuntime>(L, 1).stopPlaying();
+    return 0;
+}
+
+// Runs a line on the console of the app with `runtime:runCommandAsync(line, {owner, cancel})`, which returns a promise of a table with `ok` and the `output`.
+int EmbeddedRuntimeBinding::runCommandAsync(lua_State* L) {
+    const std::shared_ptr<EmbeddedRuntime> runtime = lua::Userdata::checkShared<EmbeddedRuntime>(L, 1);
+    auto line = lua::Stack::read<std::string>(L, 2);
+    lua::Promise::checkOptions(L, 3);
+
+    const lua::Promise promise(lua::Runtime::getEngine(L));
+    const auto cancellation = std::make_shared<haylen::core::LifetimeSource>();
+    // clang-format off
+    runtime->runCommand(std::move(line), [promise, runtime](const haylen::debug::Console::Result& result) {
+        promise.resolve({{"ok", result.ok}, {"output", result.output}});
+    }, cancellation->getLifetime());
+    // clang-format on
+    promise.tie(L, 3, "runtime:runCommandAsync", [cancellation] { cancellation->end(); });
     promise.push(L);
     return 1;
 }
@@ -358,6 +424,34 @@ int EmbeddedRuntimeBinding::orientation(lua_State* L) {
     return 1;
 }
 
+int EmbeddedRuntimeBinding::recording(lua_State* L) {
+    lua::Stack::push(L, lua::Userdata::check<EmbeddedRuntime>(L, 1).isRecording());
+    return 1;
+}
+
+int EmbeddedRuntimeBinding::playing(lua_State* L) {
+    lua::Stack::push(L, lua::Userdata::check<EmbeddedRuntime>(L, 1).isPlaying());
+    return 1;
+}
+
+// The objects that the last run left behind as a list of `{name, count, bytes}`.
+int EmbeddedRuntimeBinding::leaks(lua_State* L) {
+    const std::vector<haylen::debug::ObjectAccount::Entry>& left = lua::Userdata::check<EmbeddedRuntime>(L, 1).getLeaks();
+    lua_createtable(L, static_cast<int>(left.size()), 0);
+    for (std::size_t index = 0; index < left.size(); ++index) {
+        lua_createtable(L, 0, 3);
+        lua::Stack::push(L, left[index].name);
+        lua_setfield(L, -2, "name");
+        lua_pushinteger(L, static_cast<lua_Integer>(left[index].count));
+        lua_setfield(L, -2, "count");
+        lua_pushinteger(L, left[index].bytes);
+        lua_setfield(L, -2, "bytes");
+        lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
+    }
+
+    return 1;
+}
+
 void EmbeddedRuntimeBinding::pushLine(lua_State* L, const EmbeddedRuntime::LogLine& line) {
     lua_createtable(L, 0, 2);
     lua::Stack::push(L, line.level);
@@ -422,14 +516,15 @@ void EmbeddedRuntimeBinding::pushRequests(lua_State* L, const EmbeddedRuntime::W
 
 int EmbeddedRuntimeBinding::open(lua_State* L) {
     const luaL_Reg functions[] = {
-        {"newRuntime", &lua::Binding::native<&newRuntime>}, {"hosted", &lua::Binding::native<&hosted>}, {"send", &lua::Binding::native<&sendToHost>}, {"on", &lua::Binding::native<&onHost>}, {nullptr, nullptr},
+        {"newRuntime", &lua::Binding::native<&newRuntime>}, {"hosted", &lua::Binding::native<&hosted>}, {"send", &lua::Binding::native<&sendToHost>}, {"on", &lua::Binding::native<&onHost>}, {"loadRecording", &lua::Binding::native<&EmbeddedRecordingBinding::load>}, {nullptr, nullptr},
     };
     lua::Binding::newModule(L, functions);
     return 1;
 }
 
 void EmbeddedRuntimeBinding::install(lua_State* L) {
-    lua::ClassBuilder<EmbeddedRuntime>(L).property("id", &id).property("focused", &focused).property("status", &status).property("destroyed", &destroyed).property("texture", &texture).property("width", &width).property("height", &height).property("density", &density).property("safeArea", &safeArea).property("exitStatus", &exitStatus).property("title", &title).property("fullscreen", &fullscreen).property("cursor", &cursor).property("mouseMode", &mouseMode).property("orientation", &orientation).function("start", &lua::Binding::native<&start>).function("stop", &lua::Binding::native<&stop>).function("restart", &lua::Binding::native<&restart>).function("pause", &lua::Binding::native<&pause>).function("resume", &lua::Binding::native<&resume>).function("destroy", &lua::Binding::native<&destroy>).function("resize", &lua::Binding::native<&resize>).function("send", &lua::Binding::native<&send>).function("captureAsync", &lua::Binding::native<&capture>).function("on", &lua::Binding::native<&on>).meta("__eq", &lua::Userdata::equal<EmbeddedRuntime>).install();
+    EmbeddedRecordingBinding::install(L);
+    lua::ClassBuilder<EmbeddedRuntime>(L).property("id", &id).property("focused", &focused).property("status", &status).property("destroyed", &destroyed).property("texture", &texture).property("width", &width).property("height", &height).property("density", &density).property("safeArea", &safeArea).property("exitStatus", &exitStatus).property("title", &title).property("fullscreen", &fullscreen).property("cursor", &cursor).property("mouseMode", &mouseMode).property("orientation", &orientation).property("recording", &recording).property("playing", &playing).property("leaks", &leaks).function("start", &lua::Binding::native<&start>).function("stop", &lua::Binding::native<&stop>).function("restart", &lua::Binding::native<&restart>).function("pause", &lua::Binding::native<&pause>).function("resume", &lua::Binding::native<&resume>).function("destroy", &lua::Binding::native<&destroy>).function("resize", &lua::Binding::native<&resize>).function("send", &lua::Binding::native<&send>).function("captureAsync", &lua::Binding::native<&capture>).function("startRecording", &lua::Binding::native<&startRecording>).function("stopRecording", &lua::Binding::native<&stopRecording>).function("playAsync", &lua::Binding::native<&playAsync>).function("stopPlaying", &lua::Binding::native<&stopPlaying>).function("runCommandAsync", &lua::Binding::native<&runCommandAsync>).function("on", &lua::Binding::native<&on>).meta("__eq", &lua::Userdata::equal<EmbeddedRuntime>).install();
     lua::Binding::preload(L, "haylen.embedded", &open);
 }
 

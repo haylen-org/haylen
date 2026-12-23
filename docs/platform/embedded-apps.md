@@ -130,13 +130,48 @@ The Lua of an embedded app always runs with an execution budget, whether or not 
 
 The lines that the embedded app writes to the log on its frame thread reach the host as the event `log`, and the log of the process shows them too.
 
+## Recording and replaying its input
+
+A runtime records what its app hears and plays it back later, so a test repeats the same run of an app and a report of a defect carries the steps that lead to it. The method `runtime:startRecording()` keeps the input of every frame with the seconds that the frame advanced, and `runtime:stopRecording()` returns the recording, whose `recording:bytes()` is a JSON document for a file. The method `runtime:playAsync(recording)` hands the app the same input in the same frames, one recorded frame in each frame of the host, while the input of the player stays outside.
+
+An app plays the same frames again when it starts from the same place, so start the recording and the replay right after `runtime:start()` or `runtime:restart()`, and when nothing else that it reads changes: give its random numbers a seed, and let the time of the day, the storage and the network be the same in both runs. The positions of the input count in the pixels of the surface, so the app keeps its size while it records, and a recording plays only on a surface of the same size. Show such an app in a `runtimeView` with a `fit` other than `'resize'`.
+
+A test compares the last frame of the replay with a picture that it keeps. The option `capture` resolves the promise with exactly that frame, and `image:compare` tells whether it matches within a tolerance and where it does not:
+
+```lua
+local async = require('async')
+local assets = require('haylen.assets')
+local embedded = require('haylen.embedded')
+local graphics = require('haylen.graphics')
+
+async.spawn(function()
+    local app = embedded.newRuntime('/projects/racer', {width = 480, height = 320, density = 2, owner = self})
+    app:start()
+    local recording = embedded.loadRecording(assets.bytes('recordings/first-level.json'))
+    local image = app:playAsync(recording, {capture = true, owner = self}):await()
+    local reference = graphics.decodeImage(assets.bytes('recordings/first-level.png'))
+    local result = image:compare(reference, {tolerance = 4, share = 0.001})
+    if not result.matches then
+        print(result.differing .. ' pixels differ.')
+    end
+end)
+```
+
+## Looking inside it
+
+The [developer console](../tools/developer-tools.md#the-developer-console) of an embedded app takes lines from the host through `runtime:runCommandAsync(line)`, while the console of the host takes lines or the option `console` turns it on. In the terminal of `haylen app run`, the command `runtimes` of the host lists its embedded apps, and `runtime 1 guiTree` runs the line `guiTree` in the embedded app with the number 1 and writes the answer to the log, so every command, such as those of the [GUI inspector](../tools/developer-tools.md#the-gui-inspector), reaches an embedded app on every platform.
+
+## What a run leaves behind
+
+An embedded app counts the objects that it makes: the textures, sounds, fonts, GUIs, tweens, bodies and owners of its engine, the values that its Lua binds and the buffers, images and programs of the GPU. Once its engine closed, whatever still lives is a leak, which something outside the app holds, such as a plugin of the process that keeps a texture of an app that ended. The property `runtime.leaks` lists these objects by kind, and the log names them in a warning. The list is empty after a run that let go of everything, which a test of a plugin or of an editor checks after `runtime:stop()`.
+
 ## Lifetime
 
 A runtime starts stopped. The method `runtime:start()` reads the package again and starts the app, `runtime:stop()` closes its engine, `runtime:pause()` sends it to the background and `runtime:resume()` brings it back. When the host goes to the background, every embedded app goes with it. The method `runtime:destroy()` ends the app and its texture, which the owner of the runtime also does when it ends, and the host destroys every embedded app it runs when it stops or restarts.
 
 ## C++
 
-A C++ app makes an embedded app through the plugin `platform::EmbeddedRuntimesPlugin`, which returns a `platform::EmbeddedRuntime`. Its options also take the application that plays the package, so a C++ host runs a C++ app of its program. The method `handleEvent` hands the app input in the pixels of its surface, `setFocused` gives it the input of the player or takes it away, which releases what went down in it, and `setPlacement` tells it where its picture lies on the screen in framebuffer pixels, which places the text field that it edits for the input methods of the system. The `runtimeView` does all three, and the number of `getId` finds the app through `EmbeddedRuntimesPlugin::find`. Its signals tell of its lines, its errors, its status, its requests of the window, its messages and its quit. The embedded app finds `platform::EmbeddedHostPlugin`, which sends messages to the host and hears its messages.
+A C++ app makes an embedded app through the plugin `platform::EmbeddedRuntimesPlugin`, which returns a `platform::EmbeddedRuntime`. Its options also take the application that plays the package, so a C++ host runs a C++ app of its program. The method `handleEvent` hands the app input in the pixels of its surface, `setFocused` gives it the input of the player or takes it away, which releases what went down in it, and `setPlacement` tells it where its picture lies on the screen in framebuffer pixels, which places the text field that it edits for the input methods of the system. The `runtimeView` does all three, and the number of `getId` finds the app through `EmbeddedRuntimesPlugin::find`. Its signals tell of its lines, its errors, its status, its requests of the window, its messages and its quit. The methods `startRecording`, `stopRecording` and `play` record and replay its input as a `platform::EmbeddedRecording`, whose callback runs right after the last recorded frame, so a `capture` that starts there shows that frame, `graphics::ImageComparison` compares it with a reference, `runCommand` runs a line on its console, and `getLeaks` lists what its last run left behind. The embedded app finds `platform::EmbeddedHostPlugin`, which sends messages to the host and hears its messages.
 
 ```cpp
 void PreviewPlugin::start(haylen::core::Engine& engine) {

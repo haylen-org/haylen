@@ -289,6 +289,7 @@ set(HAYLEN_TEST_SOURCES
   debug/CountersTests.cpp
   debug/DebugServicesTests.cpp
   debug/GuiCommandsTests.cpp
+  debug/ObjectAccountTests.cpp
   debug/PickingTests.cpp
   debug/ProfilerTests.cpp
   debug/TraceRecorderTests.cpp
@@ -508,6 +509,7 @@ set(HAYLEN_TEST_SOURCES
   platform/WindowPlacementTests.cpp
   platform/DisplayTests.cpp
   platform/DisplaysTests.cpp
+  platform/EmbeddedRecordingTests.cpp
   platform/EmbeddedRuntimeTests.cpp
   runtime/windows/PowerStatusTests.cpp
   runtime/worker/EventsTests.cpp

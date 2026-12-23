@@ -11,6 +11,7 @@
 #include "core/TaskStore.hpp"
 #include "haylen/core/ExecutorClient.hpp"
 #include "haylen/core/JobsClient.hpp"
+#include "haylen/debug/ObjectAccount.hpp"
 #include "haylen/debug/TraceRecorder.hpp"
 #include "haylen/port/Contract.hpp"
 #include "varn/runtime/Scheduler.h"
@@ -44,7 +45,7 @@ struct JobSystem::ParallelRange {
 };
 
 // The task pool starts all its workers with the job system and keeps them for its life, so a frame never starts a thread, not even one that finds every worker busy or comes after a quiet time, while the I/O pool, whose work belongs to loading, starts its workers as its jobs need them and retires the ones that stay idle. A platform without threads keeps no worker. With an executor, the jobs run on its threads, and the pools of the scheduler keep only the work of the scheduler itself, such as the lookups of host names, with workers that start as that work needs them.
-JobSystem::JobSystem(ErrorHandler errorHandler, Workers workers, ExecutorClient threads) : onError(std::move(errorHandler)), executor(threads), workerCount(countWorkers(workers, threads)), store(std::make_shared<TaskStore>()), taskQueue(std::make_unique<ReadyQueue>(*this, Pool::Task)), ioQueue(std::make_unique<ReadyQueue>(*this, Pool::Io)), scheduler(makeScheduler(workers, workerCount, threads)) {
+JobSystem::JobSystem(ErrorHandler errorHandler, Workers workers, ExecutorClient threads) : onError(std::move(errorHandler)), executor(threads), workerCount(countWorkers(workers, threads)), store(std::make_shared<TaskStore>()), taskQueue(std::make_unique<ReadyQueue>(*this, Pool::Task)), ioQueue(std::make_unique<ReadyQueue>(*this, Pool::Io)), account(debug::ObjectAccount::getCurrent()), scheduler(makeScheduler(workers, workerCount, threads)) {
     if (workers == Workers::Processors && !executor.isPresent()) {
         scheduler->taskPool().startThreads();
     }
@@ -129,6 +130,7 @@ bool JobSystem::execute(InplaceFunction<void()>& work, Pool pool) {
     const std::size_t span = recorder ? recorder->begin(pool == Pool::Io ? "ioJob" : "job") : debug::TraceRecorder::kNoSpan;
     debug::TraceRecorder* const previous = debug::TraceRecorder::getThreadRecorder();
     debug::TraceRecorder::setThreadRecorder(recorder.get());
+    const debug::ObjectAccount::Scope counted(account);
 
     bool succeeded = true;
     try {

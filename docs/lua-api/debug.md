@@ -305,7 +305,7 @@ scene.push(level)
 The statistics count the objects of every type that were created, are alive and were destroyed:
 
 - Every userdata type that is exported to Lua counts under its type name, such as `haylen.Sprite` or `haylen.Tween`, from the moment Lua creates the value until the garbage collector frees it.
-- Engine resources count under their own names: `Texture` and `RenderTarget` with the bytes of their pixels, `Font`, `FontFamily`, `RichText`, `Sound` with the bytes of its samples or its encoded file, `PhysicsBody2D`, `PhysicsContact2D`, `PhysicsBody3D`, `ParticleEmitter`, `Particle`, `Gui`, `UiCell`, `VectorImage` and `Tween`.
+- Engine resources count under their own names: `Texture` and `RenderTarget` with the bytes of their pixels, `Font`, `FontFamily`, `RichText`, `Sound` with the bytes of its samples or its encoded file, `PhysicsBody2D`, `PhysicsContact2D`, `PhysicsBody3D`, `ParticleEmitter`, `Particle`, `Gui`, `UiCell`, `VectorImage`, `Tween` and `Owner`, an owner of the plugin contract.
 - A C++ project counts its own types with `haylen::debug::ObjectCounter` and `TrackedObject`.
 
 [`debug.stats`](#debugstats) returns the counts in `objects`. The events `objectCreated` and `objectDestroyed` report each object as it comes and goes, as [events](#events) describe. They cost time in an app that creates many objects every frame, so they start off.
@@ -807,6 +807,8 @@ The engine registers these commands:
 | `guiEvents [boolean]` | Lists the events that the nodes reported in the last frames, or turns the log of the events on or off. |
 | `guiCounters` | Shows how many nodes measured, arranged, resolved their style and painted again in the last frame, with the reasons that laid subtrees out again, as [`ui.counters`](ui.md#uicounters) returns them. |
 | `layoutBounds [boolean]` | Draws the bounds, the margins, the paddings and the clips of the nodes of every GUI, or switches them when the line leaves the state out. |
+| `runtimes` | Lists the [embedded apps](embedded.md) that the app runs inside it with their number, status, size, density and title, and the objects that the last run of each one left behind. |
+| `runtime <integer> <text>` | Runs a line on the console of the embedded app with the number, such as `runtime 1 guiTree`, and writes its answer to the log. A number that no embedded app has fails with `No embedded app has the number <number>. The command "runtimes" lists them.`. |
 | `gpuCapture [integer]` | Captures the next frames of the GPU, 1 unless the line names more, with the capture tool of the graphics API, as [GPU captures](#gpu-captures) describes, and prints the path of the file once it ends. |
 | `lua <text>` | Runs Lua code in the app and prints what it returns, such as `lua player.speed`. Only development runs have it. |
 

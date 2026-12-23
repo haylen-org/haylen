@@ -27,6 +27,9 @@ class EmbeddedRuntimesPlugin final : public core::Plugin {
     // Returns the embedded app of a number of `EmbeddedRuntime::getId`, or null once its caller let it go or for a number that names none.
     [[nodiscard]] std::shared_ptr<EmbeddedRuntime> find(std::uint64_t id) const;
 
+    // The embedded apps that were not destroyed, in the order they were made.
+    [[nodiscard]] std::vector<std::shared_ptr<EmbeddedRuntime>> getRuntimes() const;
+
   private:
     void run(core::Engine& engine, const core::Plugin::StageContext& context);
     void setBackground(bool value);

@@ -6,15 +6,44 @@
 
 namespace haylen::platform {
 
+void EmbeddedGamepads::follow(core::Engine& host, bool forwarded) {
+    const input::Input& devices = host.getService<input::Input>();
+    for (std::size_t slot = 0; slot < states.size(); ++slot) {
+        const input::GamepadState& device = devices.getGamepad(slot);
+        EmbeddedRecording::Gamepad& state = states[slot];
+        state.slot = slot;
+        state.connected = device.connected;
+        if (!device.connected) {
+            continue;
+        }
+
+        state.name = device.name;
+        state.labels = device.labels;
+        state.buttons = forwarded ? device.buttons : decltype(state.buttons){};
+        state.axes = forwarded ? device.axes : decltype(state.axes){};
+    }
+}
+
+void EmbeddedGamepads::play(std::span<const EmbeddedRecording::Gamepad> changes) {
+    for (const EmbeddedRecording::Gamepad& change : changes) {
+        states[change.slot] = change;
+    }
+}
+
+void EmbeddedGamepads::reset() noexcept {
+    for (EmbeddedRecording::Gamepad& state : states) {
+        state.connected = false;
+    }
+}
+
 // A gamepad that leaves the app around it leaves the embedded app, and one that arrives joins it with the name and the labels that the app around it reads.
-void EmbeddedGamepads::update(core::Engine& host, input::VirtualGamepadsClient gamepads, HaylenOwner owner, bool forwarded) {
+void EmbeddedGamepads::write(core::Engine& host, input::VirtualGamepadsClient gamepads, HaylenOwner owner, bool forwarded) {
     if (!gamepads.isPresent()) {
         return;
     }
 
-    const input::Input& devices = host.getService<input::Input>();
     for (std::size_t slot = 0; slot < pads.size(); ++slot) {
-        const input::GamepadState& state = devices.getGamepad(slot);
+        const EmbeddedRecording::Gamepad& state = states[slot];
         std::unique_ptr<Pad>& pad = pads[slot];
         if (!state.connected) {
             if (pad) {
@@ -31,8 +60,7 @@ void EmbeddedGamepads::update(core::Engine& host, input::VirtualGamepadsClient g
         }
 
         pad->forwarded = forwarded;
-        const input::VirtualGamepadsClient::State written = forwarded ? input::VirtualGamepadsClient::State{.buttons = state.buttons, .axes = state.axes} : input::VirtualGamepadsClient::State{.buttons = restButtons, .axes = restAxes};
-        gamepads.write(pad->handle, written);
+        gamepads.write(pad->handle, {.buttons = state.buttons, .axes = state.axes});
     }
 }
 

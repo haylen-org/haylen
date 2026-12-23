@@ -18,6 +18,7 @@
 #include "debug/InspectorService.hpp"
 #include "debug/InspectorWindow.hpp"
 #include "debug/MonitorsService.hpp"
+#include "debug/RuntimeCommands.hpp"
 #include "debug/SelectionOverlay.hpp"
 #include "debug/StatsWindow.hpp"
 #include "debug/WindowFrame.hpp"
@@ -86,7 +87,7 @@ void DebugPlugin::start(core::Engine& engine) {
     inspectorRootsService->start(engine);
     windowsService->start(engine);
     consoleCommandsService->start(engine);
-    consoleEnabled = development || engine.getConfig().debug.console;
+    consoleEnabled = development || engine.getConfig().debug.console || relay.isOpen();
     addBuiltInCommands(engine);
 
     // A crash report lives in the user data, so an app whose platform keeps the user data from it neither reads nor writes one, and only a platform that catches native crashes writes one.
@@ -822,6 +823,13 @@ void DebugPlugin::addBuiltInCommands(core::Engine& engine) {
         ui::GuiInspector& inspector = engine.getService<ui::Ui>().getContext().getInspector();
         inspector.setLayoutBoundsVisible(arguments.empty() ? !inspector.isLayoutBoundsVisible() : arguments[0].get<bool>());
         return std::string(inspector.isLayoutBoundsVisible() ? "The layout bounds show." : "The layout bounds are hidden.");
+    }}));
+    builtInCommands.push_back(console.addCommand({.name = "runtimes", .help = "Lists the apps that the app runs inside it with their number, their status, their size, their title and what their last run left behind.", .parameters = {}, .handler = [&engine](const core::Json&) {
+        return debug::RuntimeCommands::describe(engine);
+    }}));
+    builtInCommands.push_back(console.addCommand({.name = "runtime", .help = "Runs a line on the console of the embedded app with the number, such as \"runtime 1 guiTree\", and logs its answer.", .parameters = {{.kind = Kind::Integer}, {.kind = Kind::Text}}, .handler = [this, &engine](const core::Json& arguments) {
+        debug::RuntimeCommands::run(engine, arguments[0].get<std::int64_t>(), arguments[1].get<std::string>(), getLifetime());
+        return std::string("The embedded app runs the line in its next frame, and its answer goes to the log.");
     }}));
     builtInCommands.push_back(console.addCommand({.name = "gpuCapture", .help = "Captures the next frames of the GPU, 1 unless the line names more, with the capture tool of the graphics API, and prints the path of the file once it ends.", .parameters = {{.kind = Kind::Integer, .optional = true}}, .handler = [this, &engine](const core::Json& arguments) {
         const int frames = arguments.empty() ? 1 : arguments[0].get<int>();

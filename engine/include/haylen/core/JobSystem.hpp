@@ -27,8 +27,9 @@ class Scheduler;
 }
 
 namespace haylen::debug {
+class ObjectAccount;
 class TraceRecorder;
-}
+} // namespace haylen::debug
 
 namespace haylen::core {
 
@@ -197,6 +198,9 @@ class JobSystem final {
     std::atomic<bool> stopped = false;
     std::mutex tracing;
     std::shared_ptr<debug::TraceRecorder> tracer;
+
+    // The account of the thread that made the job system, which the objects that its tasks make count into.
+    std::shared_ptr<debug::ObjectAccount> account;
 
     // Declared last, so the scheduler and the runners it still holds go first, which only name their ready queues.
     std::unique_ptr<varn::runtime::Scheduler> scheduler;

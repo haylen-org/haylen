@@ -248,6 +248,7 @@ set(HAYLEN_LUA_SOURCES
   src/platform/AccessibilityBinding.cpp
   src/platform/BridgeBinding.cpp
   src/platform/DisplayBinding.cpp
+  src/platform/EmbeddedRecordingBinding.cpp
   src/platform/EmbeddedRuntimeBinding.cpp
   src/platform/native/NativeBinding.cpp
   src/platform/native/NativeCallbacks.cpp

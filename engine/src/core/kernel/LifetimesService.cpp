@@ -8,6 +8,8 @@
 
 namespace haylen::core {
 
+debug::ObjectCounter& LifetimesService::counter = *new debug::ObjectCounter("Owner", debug::ObjectCounter::Kind::Native);
+
 // An owner or an action holds the place of its slot plus one in its low half, so 0 names nothing, and the generation of the slot in its high half, so one that left never names the one that takes its slot next.
 std::uint64_t LifetimesService::encode(std::size_t index, std::uint32_t generation) noexcept {
     return (static_cast<std::uint64_t>(generation) << 32U) | static_cast<std::uint64_t>(index + 1);
@@ -84,6 +86,7 @@ HaylenOwner LifetimesService::create(const LifetimesClient::Options& options) {
 
     Slot& slot = slots[index];
     slot.source = std::make_unique<LifetimeSource>();
+    slot.counted.emplace(counter);
     const HaylenOwner owner = encode(index, slot.generation);
     if (parent) {
         const Lifetime above = slots[*parent].source->getLifetime();
@@ -106,6 +109,7 @@ void LifetimesService::end(HaylenOwner target) noexcept {
 
         Slot& slot = slots[*index];
         source = std::move(slot.source);
+        slot.counted.reset();
         parent = std::move(slot.parent);
         ++slot.generation;
         vacant.push_back(*index);

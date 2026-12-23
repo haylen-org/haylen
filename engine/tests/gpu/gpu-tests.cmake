@@ -11,6 +11,7 @@ set(haylen_gpu_test_sources
   "${haylen_tests_dir}/gpu/DepthStencilTests.cpp"
   "${haylen_tests_dir}/gpu/DrawTests.cpp"
   "${haylen_tests_dir}/gpu/DriverIssuesTests.cpp"
+  "${haylen_tests_dir}/gpu/EmbeddedReplayTests.cpp"
   "${haylen_tests_dir}/gpu/ExternalImageTests.cpp"
   "${haylen_tests_dir}/gpu/LifetimeTests.cpp"
   "${haylen_tests_dir}/gpu/MemoryTrimTests.cpp"

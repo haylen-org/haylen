@@ -18,22 +18,32 @@
 #include "haylen/core/AppPlugins.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
+#include "haylen/core/FrameClock.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/Kernel.hpp"
+#include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/core/Names.hpp"
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
 #include "haylen/core/PluginSet.hpp"
 #include "haylen/core/Stages.hpp"
+#include "haylen/debug/Console.hpp"
+#include "haylen/debug/DebugPlugin.hpp"
+#include "haylen/debug/ObjectAccount.hpp"
+#include "haylen/debug/ObjectCounter.hpp"
+#include "haylen/debug/TrackedObject.hpp"
 #include "haylen/input/GamepadButton.hpp"
 #include "haylen/input/GamepadState.hpp"
 #include "haylen/input/Input.hpp"
 #include "haylen/input/Key.hpp"
 #include "haylen/io/MemoryPackage.hpp"
+#include "haylen/math/Vec2.hpp"
 #include "haylen/platform/EmbeddedHostPlugin.hpp"
+#include "haylen/platform/EmbeddedRecording.hpp"
 #include "haylen/platform/EmbeddedRuntime.hpp"
 #include "haylen/platform/EmbeddedRuntimesPlugin.hpp"
+#include "haylen/platform/Event.hpp"
 #include "haylen/platform/WindowClient.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/TestApplication.hpp"
@@ -349,6 +359,209 @@ TEST_F(EmbeddedRuntimeTest, AddsTheEnginePartsOfThePluginsThatTheAppLists) {
     ASSERT_NE(plain->getEngine(), nullptr);
     EXPECT_NE(listing->getEngine()->findObject(core::Names::intern(TEST_COUNTER_SERVICE)).table, nullptr);
     EXPECT_EQ(plain->getEngine()->findObject(core::Names::intern(TEST_COUNTER_SERVICE)).table, nullptr);
+}
+
+// A recording plays the same frames again on the app that started again: the same seconds and the same input at the same moments, while the live input of the player waits outside.
+TEST_F(EmbeddedRuntimeTest, PlaysARecordingOfItsInputBack) {
+    struct Step {
+        double seconds = 0.0;
+        bool down = false;
+        math::Vec2 mouse{};
+
+        [[nodiscard]] bool operator==(const Step&) const = default;
+    };
+
+    std::vector<Step> steps;
+    // clang-format off
+    onUpdate = [&steps](core::Engine& engine) {
+        const input::Input& input = engine.getService<input::Input>();
+        steps.push_back({.seconds = engine.getClock().getUnscaledDelta(), .down = input.isKeyDown(input::Key::A), .mouse = input.getMouseFramebufferPosition()});
+    };
+    // clang-format on
+    const std::shared_ptr<EmbeddedRuntime> runtime = create();
+    runtime->start();
+    runtime->setFocused(true);
+    runtime->startRecording();
+    EXPECT_TRUE(runtime->isRecording());
+    app.frames(2);
+    runtime->handleEvent({.type = Event::Type::KeyDown, .key = input::Key::A});
+    runtime->handleEvent({.type = Event::Type::MouseMove, .position = {30.0F, 20.0F}});
+    app.frames(3);
+    runtime->handleEvent({.type = Event::Type::KeyUp, .key = input::Key::A});
+    app.frames(2);
+    const std::shared_ptr<EmbeddedRecording> recording = runtime->stopRecording();
+    EXPECT_FALSE(runtime->isRecording());
+    EXPECT_EQ(recording->getFrames().size(), 7U);
+    const std::vector<Step> recorded = std::exchange(steps, {});
+
+    runtime->restart();
+    std::optional<bool> completed;
+    runtime->play(recording, [&completed](bool value) { completed = value; });
+    EXPECT_TRUE(runtime->isPlaying());
+    runtime->handleEvent({.type = Event::Type::KeyDown, .key = input::Key::B});
+    app.frames(6);
+    ASSERT_NE(runtime->getEngine(), nullptr);
+    EXPECT_FALSE(runtime->getEngine()->getService<input::Input>().isKeyDown(input::Key::B));
+    EXPECT_FALSE(completed.has_value());
+
+    app.frames(1);
+    EXPECT_EQ(completed, true);
+    EXPECT_FALSE(runtime->isPlaying());
+    EXPECT_EQ(steps, recorded);
+}
+
+TEST_F(EmbeddedRuntimeTest, StopsPlayingWithItsOwnerWithItsSizeAndWithTheApp) {
+    const std::shared_ptr<EmbeddedRuntime> runtime = create();
+    const auto recording = std::make_shared<EmbeddedRecording>(640, 360);
+    for (int frame = 0; frame < 100; ++frame) {
+        recording->add({.seconds = 1.0 / 60.0});
+    }
+
+    std::vector<bool> ends;
+    const auto listener = [&ends](bool completed) { ends.push_back(completed); };
+    runtime->start();
+    {
+        const core::LifetimeSource owner;
+        runtime->play(recording, listener, owner.getLifetime());
+        app.frames(1);
+    }
+
+    EXPECT_FALSE(runtime->isPlaying());
+    app.frames(1);
+    EXPECT_TRUE(ends.empty());
+
+    runtime->play(recording, listener);
+    runtime->resize({320.0F, 180.0F}, 1.0F, {});
+    app.frames(1);
+    EXPECT_EQ(ends, std::vector<bool>{false});
+    EXPECT_THROW(runtime->play(recording), std::invalid_argument);
+
+    runtime->resize({320.0F, 180.0F}, 2.0F, {});
+    runtime->play(recording, listener);
+    runtime->stop();
+    EXPECT_EQ(ends, (std::vector<bool>{false, false}));
+    EXPECT_THROW(runtime->play(recording), std::logic_error);
+}
+
+TEST_F(EmbeddedRuntimeTest, RefusesARecordingThatChangedItsSize) {
+    const std::shared_ptr<EmbeddedRuntime> runtime = create();
+    EXPECT_THROW(runtime->startRecording(), std::logic_error);
+    runtime->start();
+    EXPECT_THROW((void)runtime->stopRecording(), std::logic_error);
+
+    runtime->startRecording();
+    EXPECT_THROW(runtime->startRecording(), std::logic_error);
+    EXPECT_THROW(runtime->play(std::make_shared<EmbeddedRecording>(640, 360)), std::logic_error);
+    runtime->resize({100.0F, 100.0F}, 1.0F, {});
+    EXPECT_THROW((void)runtime->stopRecording(), std::logic_error);
+    EXPECT_FALSE(runtime->isRecording());
+}
+
+// The gamepads play from the recording too, whatever gamepads the app around it has by then.
+TEST_F(EmbeddedRuntimeTest, PlaysTheGamepadsOfARecording) {
+    EmbeddedRecording::Gamepad pad{.slot = 0, .connected = true, .name = "Recorded pad"};
+    pad.buttons[static_cast<std::size_t>(input::GamepadButton::South)] = true;
+    const auto recording = std::make_shared<EmbeddedRecording>(640, 360);
+    recording->add({.seconds = 0.01, .events = {{.type = Event::Type::FocusGained}}, .gamepads = {pad}});
+    for (int frame = 0; frame < 9; ++frame) {
+        recording->add({.seconds = 0.01});
+    }
+
+    const std::shared_ptr<EmbeddedRuntime> runtime = create();
+    runtime->start();
+    runtime->play(recording);
+    app.frames(4);
+    ASSERT_NE(runtime->getEngine(), nullptr);
+    const input::Input& gamepads = runtime->getEngine()->getService<input::Input>();
+    EXPECT_EQ(gamepads.getGamepad(0).name, "Recorded pad");
+    EXPECT_TRUE(gamepads.isGamepadDown(0, input::GamepadButton::South));
+
+    app.frames(9);
+    EXPECT_FALSE(runtime->isPlaying());
+    EXPECT_FALSE(gamepads.getGamepad(0).connected);
+}
+
+TEST_F(EmbeddedRuntimeTest, RunsLinesOnTheConsoleOfTheApp) {
+    EmbeddedRuntime::Options options;
+    const std::string manifest = R"({"name": "Test Child", "identifier": "com.haylen.app.child"})";
+    options.package = std::make_shared<io::MemoryPackage>("child", std::map<std::string, std::vector<std::uint8_t>>{{"haylen.json", std::vector<std::uint8_t>(manifest.begin(), manifest.end())}});
+    options.console = true;
+    options.createApplication = [] { return std::make_unique<test::TestApplication>(nullptr); };
+    const std::shared_ptr<EmbeddedRuntime> runtime = app.engine().getService<EmbeddedRuntimesPlugin>().create(std::move(options));
+    EXPECT_THROW(runtime->runCommand("timeScale", [](const debug::Console::Result&) {}), std::logic_error);
+    runtime->start();
+
+    std::optional<debug::Console::Result> answer;
+    runtime->runCommand("timeScale 0.5", [&answer](const debug::Console::Result& result) { answer = result; });
+    app.frames(2);
+    ASSERT_TRUE(answer.has_value());
+    EXPECT_TRUE(answer->ok) << answer->output;
+    ASSERT_NE(runtime->getEngine(), nullptr);
+    EXPECT_DOUBLE_EQ(runtime->getEngine()->getClock().getTimeScale(), 0.5);
+    EXPECT_DOUBLE_EQ(app.engine().getClock().getTimeScale(), 1.0);
+
+    answer.reset();
+    runtime->runCommand("timeScale", [&answer](const debug::Console::Result& result) { answer = result; });
+    runtime->stop();
+    ASSERT_TRUE(answer.has_value());
+    EXPECT_FALSE(answer->ok);
+}
+
+// The commands of the app around it list its embedded apps and hand one of them a line.
+TEST_F(EmbeddedRuntimeTest, AnswersTheCommandsOfTheAppAroundIt) {
+    debug::Console& console = app.engine().getService<debug::DebugPlugin>().getConsole();
+    EXPECT_EQ(console.run("runtimes").output, "The app runs no other app inside it.");
+
+    const std::shared_ptr<EmbeddedRuntime> runtime = create();
+    runtime->start();
+    app.frames(1);
+    EXPECT_NE(console.run("runtimes").output.find("running, 320 by 180 at 2"), std::string::npos) << console.run("runtimes").output;
+    EXPECT_TRUE(console.run("runtime " + std::to_string(runtime->getId()) + " timeScale").ok);
+    EXPECT_FALSE(console.run("runtime 9000 timeScale").ok);
+}
+
+// An app that ends lets go of every object that it made, and one that something outside it still holds is named.
+TEST_F(EmbeddedRuntimeTest, NamesTheObjectsThatTheAppLeftBehind) {
+    const std::shared_ptr<EmbeddedRuntime> runtime = create();
+    runtime->start();
+    app.frames(3);
+    runtime->stop();
+    EXPECT_TRUE(runtime->getLeaks().empty()) << runtime->getLeaks().front().name;
+
+    std::vector<debug::TrackedObject> held;
+    debug::ObjectCounter& counter = *new debug::ObjectCounter("HeldByTheTest", debug::ObjectCounter::Kind::Native);
+    onStart = [&held, &counter](core::Engine&) { held.emplace_back(counter); };
+    runtime->start();
+    EXPECT_TRUE(runtime->getLeaks().empty());
+    runtime->stop();
+    ASSERT_EQ(runtime->getLeaks().size(), 1U);
+    EXPECT_EQ(runtime->getLeaks().front().name, "HeldByTheTest");
+    EXPECT_EQ(runtime->getLeaks().front().count, 1U);
+}
+
+// Many apps start, play and end next to each other, and none of them leaves an object behind.
+TEST_F(EmbeddedRuntimeTest, RunsManyAppsAgainAndAgain) {
+    constexpr int kApps = 8;
+    constexpr int kRounds = 3;
+    std::vector<std::shared_ptr<EmbeddedRuntime>> runtimes;
+    for (int index = 0; index < kApps; ++index) {
+        runtimes.push_back(create());
+    }
+
+    for (int round = 0; round < kRounds; ++round) {
+        updates = 0;
+        for (const std::shared_ptr<EmbeddedRuntime>& runtime : runtimes) {
+            runtime->start();
+        }
+
+        app.frames(4);
+        EXPECT_GE(updates, kApps * 3);
+        for (const std::shared_ptr<EmbeddedRuntime>& runtime : runtimes) {
+            EXPECT_EQ(runtime->getStatus(), EmbeddedRuntime::Status::Running);
+            runtime->stop();
+            EXPECT_TRUE(runtime->getLeaks().empty()) << runtime->getLeaks().front().name;
+        }
+    }
 }
 
 TEST_F(EmbeddedRuntimeTest, EndsWithTheEngineOfTheAppAroundIt) {
