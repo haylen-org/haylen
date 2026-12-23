@@ -41,7 +41,7 @@ void SkeletonComponent2D::Pool::copy(std::size_t index, const nodes::Node& node)
 
 void SkeletonComponent2D::Pool::run(nodes::Phase, const Batch&) {}
 
-std::optional<math::Rect2D> SkeletonComponent2D::Pool::getBounds(std::size_t index) const {
+std::optional<math::Rect2D> SkeletonComponent2D::Pool::getBounds(std::size_t index, const nodes2d::WorldState2D&) const {
     const animation2d::Pose2D* pose = animation2d::Animator2D::findPose(entries[index].node);
     if (pose == nullptr) {
         return std::nullopt;

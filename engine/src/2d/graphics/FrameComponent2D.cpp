@@ -120,7 +120,7 @@ void FrameComponent2D::Pool::setTexture(std::size_t index, const graphics::Textu
     cut(entry);
 }
 
-std::optional<math::Rect2D> FrameComponent2D::Pool::getBounds(std::size_t index) const {
+std::optional<math::Rect2D> FrameComponent2D::Pool::getBounds(std::size_t index, const nodes2d::WorldState2D&) const {
     const Entry& entry = entries[index];
     if (!entry.slice.isValid()) {
         return std::nullopt;

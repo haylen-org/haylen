@@ -48,7 +48,7 @@ NodeDrawer2D::Result NodeDrawer2D::draw(Renderer2D& renderer, nodes2d::NodeTree2
             continue;
         }
 
-        const std::optional<math::Rect2D> local = pool->getBounds(component);
+        const std::optional<math::Rect2D> local = pool->getBounds(component, world);
         if (local) {
             const math::Rect2D& area = *local;
             const std::array<math::Vec2, 4> corners{world.transform.apply(area.getMin()), world.transform.apply({area.getRight(), area.y}), world.transform.apply(area.getMax()), world.transform.apply({area.x, area.getBottom()})};

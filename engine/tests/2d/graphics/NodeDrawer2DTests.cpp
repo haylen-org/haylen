@@ -93,7 +93,7 @@ TEST_F(NodeDrawer2DTest, DrawsVisibleNodesInOneBatchAndCullsTheOthers) {
     EXPECT_EQ(stats.drawCalls, 1U);
 }
 
-// A node just outside the view still draws while the glow of its sprite or the shadow of its text reaches into the view.
+// A node just outside the view still draws while the glow of its sprite or the shadow of its text reaches into the view. The offset of a shadow keeps its length on the canvas when the node scales.
 TEST_F(NodeDrawer2DTest, KeepsTheNodesWhoseGlowOrShadowReachesIntoTheView) {
     const std::shared_ptr<nodes::World> world = getNodes().createWorld();
     const std::shared_ptr<nodes2d::NodeTree2D> tree = world->getTree<nodes2d::NodeTree2D>();
@@ -104,6 +104,7 @@ TEST_F(NodeDrawer2DTest, KeepsTheNodesWhoseGlowOrShadowReachesIntoTheView) {
     getGraphics().setSprite(glowing, lit);
     static_cast<void>(add(tree->add({.position = {100.0F, -80.0F}}), "text2d", {{"text", "Tank"}}));
     static_cast<void>(add(tree->add({.position = {300.0F, -80.0F}}), "text2d", {{"text", "Tank"}, {"shadowOffset", {0.0F, 80.0F}}, {"shadowColor", "#FF000000"}}));
+    static_cast<void>(add(tree->add({.position = {500.0F, -80.0F}, .scale = {0.25F, 0.25F}}), "text2d", {{"text", "Tank"}, {"shadowOffset", {0.0F, 80.0F}}, {"shadowColor", "#FF000000"}}));
 
     Camera camera;
     camera.anchor = Camera::Anchor::TopLeft;
@@ -114,7 +115,7 @@ TEST_F(NodeDrawer2DTest, KeepsTheNodesWhoseGlowOrShadowReachesIntoTheView) {
         result = getGraphics().drawTree(*tree);
     }));
     // clang-format on
-    EXPECT_EQ(result.drawn, 2U);
+    EXPECT_EQ(result.drawn, 3U);
     EXPECT_EQ(result.culled, 2U);
 }
 

@@ -130,7 +130,7 @@ void SpriteComponent2D::Pool::describeSprite(const Sprite& sprite, Settings& set
 }
 
 // A sprite without a texture draws nothing, so nothing of it is left out either. The outline and the glow of an effect reach past the pixels of the source by their size in texels.
-std::optional<math::Rect2D> SpriteComponent2D::Pool::getBounds(std::size_t index) const {
+std::optional<math::Rect2D> SpriteComponent2D::Pool::getBounds(std::size_t index, const nodes2d::WorldState2D&) const {
     const Sprite& sprite = entries[index].sprite;
     if (!sprite.texture.isValid()) {
         return std::nullopt;

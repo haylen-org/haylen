@@ -523,7 +523,7 @@ The same tree is `haylen::nodes2d::NodeTree2D` in `haylen/2d/nodes/NodeTree2D.hp
 - The method `graphics2d::Graphics2DPlugin::drawTree` draws a tree into the open canvas through `graphics2d::NodeDrawer2D`, and its methods `setTexture`, `setFont`, `getSprite` and `setSprite` hand a component what code made.
 - The class `animation2d::Animator2D` of `haylen/2d/animation/Animator2D.hpp` is the handle of an `animator2d` component, and its static `findPose` gives the pose that the animator of a node plays, which the `skeleton2d` component draws.
 - The classes `nodes::NodeSerializer` and `nodes::Prefab` of `haylen/nodes/` read and write descriptions of both dimensions, and `nodes::NodesPlugin::instantiateAsync` builds a prefab over frames.
-- A component type that a 2D node draws names the group `graphics2d::DrawablePool2D::kGroup`, and its pool derives from `graphics2d::DrawablePool2D`, which gives the drawer the bounds of each component and draws it at its world state. The drawer calls `flush` when the next node draws through another pool, so a pool joins neighbouring components into one batch.
+- A component type that a 2D node draws names the group `graphics2d::DrawablePool2D::kGroup`, and its pool derives from `graphics2d::DrawablePool2D`, which gives the drawer the bounds of each component at the world state of its node and draws it there. The drawer calls `flush` when the next node draws through another pool, so a pool joins neighbouring components into one batch.
 
 ```cpp
 #include <memory>
