@@ -378,6 +378,8 @@ class Device final : public gpu::Device {
     void releaseSwapchainTargets(SurfaceChain& chain);
     void releaseChain(SurfaceChain& chain);
     void unbindTextures();
+    void unbindComputeResources();
+    void unbindVertexInputs();
     void setViewportAndScissor(int width, int height);
     [[nodiscard]] NativeScope describeNativePass() const;
     [[nodiscard]] const ImageRules::Description* findImage(Image image) const noexcept;

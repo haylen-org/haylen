@@ -1404,6 +1404,28 @@ void Device::unbindTextures() {
     bound.textureEnds = {};
 }
 
+// The context binds no resource as an input and an unordered access view at once and silently empties the registers of the older one, so each dispatch binds its resources to empty registers and sees what the dispatches before it wrote.
+void Device::unbindComputeResources() {
+    static constexpr std::array<ID3D11ShaderResourceView*, direct3d::ShaderRegisters::kShaderResources> kNone{};
+    unbindUnorderedViews();
+    if (bound.textureEnds[2] > 0) {
+        context->CSSetShaderResources(0, bound.textureEnds[2], kNone.data());
+    }
+
+    bound.textures[2] = {};
+    bound.textureEnds[2] = 0;
+}
+
+// The dispatches may write the vertices and the indices that an earlier draw read, whose bindings the context would empty.
+void Device::unbindVertexInputs() {
+    static constexpr std::array<ID3D11Buffer*, kMaxVertexBuffers> kNone{};
+    static constexpr std::array<UINT, kMaxVertexBuffers> kZeros{};
+    context->IASetVertexBuffers(0, static_cast<UINT>(kNone.size()), kNone.data(), kZeros.data(), kZeros.data());
+    context->IASetIndexBuffer(nullptr, DXGI_FORMAT_UNKNOWN, 0);
+    bound.vertexBuffers = {};
+    bound.indexBuffer = nullptr;
+}
+
 void Device::setViewportAndScissor(int width, int height) {
     const D3D11_VIEWPORT viewport{.TopLeftX = 0.0F, .TopLeftY = 0.0F, .Width = static_cast<float>(width), .Height = static_cast<float>(height), .MinDepth = 0.0F, .MaxDepth = 1.0F};
     const D3D11_RECT scissor{.left = 0, .top = 0, .right = width, .bottom = height};
@@ -2058,6 +2080,7 @@ void Device::beginComputePass(std::string_view label) try {
     pass = {};
     skipping = false;
     unbindTextures();
+    unbindVertexInputs();
     context->OMSetRenderTargets(0, nullptr, nullptr);
     timer->beginPass(*context.Get(), label, true);
     if (annotation != nullptr && !label.empty()) {
@@ -2089,6 +2112,7 @@ void Device::applyComputeBindings(const ComputeBindings& bindings) try {
 
     rules.applyComputeBindings(bindings, capabilities, [this](Buffer buffer) { return findBuffer(buffer); }, [this](Image image) { return findImage(image); }, [this](Sampler sampler) { return findSampler(sampler); });
     const PipelineRecord& pipeline = pipelines.get(bound.pipeline);
+    unbindComputeResources();
     bindUniformBuffers(pipeline, bindings.uniformBuffers);
     applyStorageBuffers(pipeline, bindings.storageBuffers);
     applyTextures(pipeline, bindings.textures);
@@ -2113,8 +2137,10 @@ void Device::bindUnorderedViews(const PipelineRecord& pipeline, const ComputeBin
         end = std::max(end, image.number + 1);
     }
 
-    const UINT count = std::max(end, bound.unorderedEnd);
-    context->CSSetUnorderedAccessViews(0, count, views.data(), nullptr);
+    if (end > 0) {
+        context->CSSetUnorderedAccessViews(0, end, views.data(), nullptr);
+    }
+
     bound.unorderedEnd = end;
 }
 
