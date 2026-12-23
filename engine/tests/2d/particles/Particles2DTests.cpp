@@ -893,6 +893,12 @@ TEST_F(Particles2DTest, SubEmittersSpawnOnEveryTrigger) {
     hitting.update(0.1F);
     hitting.update(0.1F);
     EXPECT_EQ(drawFrame({&hitting}).sprites, 6U);
+
+    // A particle that lands in the step of its birth hits too, all but the one that the end of the step gives birth to.
+    Emitter falling({.texture = texture(), .rate = 10.0F, .lifetime = {10.0F, 10.0F}, .speed = {200.0F, 200.0F}, .direction = 1.5707964F, .spread = 0.0F, .collision = {.type = EmitterConfig::Collision::Type::Floor, .y = 5.0F, .result = EmitterConfig::Collision::Result::Stick}, .subEmitters = {{.config = spark, .trigger = Trigger::Collision}}});
+    falling.update(1.0F);
+    EXPECT_GE(drawFrame({&falling}).sprites, falling.getCount() + 8U);
+
     Emitter living({.texture = texture(), .rate = 0.0F, .lifetime = {10.0F, 10.0F}, .subEmitters = {{.config = spark, .trigger = Trigger::Alive, .rate = 20.0F}}}, 2);
     living.burst(1);
 
@@ -930,9 +936,21 @@ TEST_F(Particles2DTest, LivingParticlesFireNoMoreThanTheirSubEmitterHolds) {
     EXPECT_EQ(drawFrame({&living}).sprites, 5U);
 }
 
+// The particle of the sub-emitter is born outside the bounds that the child has without the scale of its parent.
+TEST_F(Particles2DTest, SubEmittersTakeTheScaleOfTheirParent) {
+    const auto spark = std::make_shared<EmitterConfig>(EmitterConfig{.texture = texture(), .rate = 0.0F, .lifetime = {10.0F, 10.0F}, .speed = {0.0F, 0.0F}, .bounds = math::Rect2D{-1.0F, -1.0F, 30.0F, 30.0F}});
+    Emitter emitter({.texture = texture(), .rate = 0.0F, .lifetime = {10.0F, 10.0F}, .speed = {0.0F, 0.0F}, .subEmitters = {{.config = spark, .trigger = EmitterConfig::SubEmitter::Trigger::Birth}}});
+    emitter.position = {40.0F, 0.0F};
+    emitter.scale = 2.0F;
+    emitter.burst(1);
+    emitter.update(0.1F);
+    EXPECT_EQ(drawFrame({&emitter}).sprites, 2U);
+}
+
 TEST_F(Particles2DTest, BoundsTheCyclesOfABurstAndTheCellsOfAFrameGrid) {
     EXPECT_THROW(Emitter({.texture = texture(), .bursts = {{.time = 0.0F, .count = {1, 1}, .cycles = 65537}}}), std::invalid_argument);
     EXPECT_NO_THROW(Emitter({.texture = texture(), .bursts = {{.time = 0.0F, .count = {1, 1}, .cycles = 65536}}}));
+    EXPECT_THROW(Emitter({.texture = texture(), .bursts = {{.count = {1, 1}, .cycles = 40000}, {.count = {1, 1}, .cycles = 40000}}}), std::invalid_argument);
     EXPECT_THROW(Emitter({.texture = texture(), .frameGrid = {.columns = 65536, .rows = 2}}), std::invalid_argument);
     EXPECT_THROW(Emitter({.texture = texture(), .frameGrid = {.columns = 65536, .rows = 65536, .count = 1}}), std::invalid_argument);
 }

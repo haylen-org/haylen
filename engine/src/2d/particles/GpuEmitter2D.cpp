@@ -58,7 +58,11 @@ void GpuEmitter2D::configure(const EmitterConfig& config, const Derived& derived
         build(planned);
     }
 
-    hasBirthSubs = std::any_of(config.subEmitters.begin(), config.subEmitters.end(), [](const EmitterConfig::SubEmitter& sub) { return sub.trigger == EmitterConfig::SubEmitter::Trigger::Birth; });
+    // clang-format off
+    hasBirthSubs = std::ranges::any_of(config.subEmitters, [](const EmitterConfig::SubEmitter& sub) {
+        return sub.trigger == EmitterConfig::SubEmitter::Trigger::Birth || sub.trigger == EmitterConfig::SubEmitter::Trigger::Collision;
+    });
+    // clang-format on
     usesWorld = config.collision.type == EmitterConfig::Collision::Type::World;
     usesField = config.collision.type == EmitterConfig::Collision::Type::Field;
     if (config.particleLights) {

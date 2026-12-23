@@ -71,15 +71,22 @@ void Emitter::validateModules(const EmitterConfig& settings) {
 }
 
 void Emitter::validateBursts(const EmitterConfig& settings) {
+    std::int64_t fired = 0;
     for (const EmitterConfig::Burst& planned : settings.bursts) {
-        if (planned.cycles < 1 || planned.cycles > kMaxBurstCycles || !(planned.interval >= 0.0F && std::isfinite(planned.interval)) || planned.count.min > planned.count.max || !(planned.probability >= 0.0F && planned.probability <= 1.0F)) {
-            throw std::invalid_argument("A particle burst needs from 1 to 65536 cycles, an interval of at least 0, a count range whose minimum is at most its maximum and a probability from 0 to 1.");
+        if (planned.cycles < 1 || !(planned.interval >= 0.0F && std::isfinite(planned.interval)) || planned.count.min > planned.count.max || !(planned.probability >= 0.0F && planned.probability <= 1.0F)) {
+            throw std::invalid_argument("A particle burst needs at least one cycle, an interval of at least 0, a count range whose minimum is at most its maximum and a probability from 0 to 1.");
         }
 
         const float last = planned.time + planned.interval * static_cast<float>(planned.cycles - 1);
         if (!(planned.time >= 0.0F && std::isfinite(last)) || (settings.cycle != EmitterConfig::Cycle::Endless && last > settings.duration)) {
             throw std::invalid_argument("Particle bursts need a time inside the emission cycle.");
         }
+
+        fired += planned.cycles;
+    }
+
+    if (fired > kMaxFirings) {
+        throw std::invalid_argument(std::format("The bursts of a particle emitter fire at most {} times together.", kMaxFirings));
     }
 }
 
@@ -534,11 +541,14 @@ void Emitter::setCollisionField(std::shared_ptr<const graphics2d::DistanceField2
     }
 }
 
-// World collision casts each new particle from where it was born, so the rays of its step start there.
+// World collision casts each new particle from where it was born, over the seconds it lived since then. A particle that already hit a surface on that way fires the sub-emitters of its hit, since its next step forgets the hit.
 void Emitter::spawn(std::size_t count, math::Vec2 from, math::Vec2 to, math::Vec2 inherited, math::Color tint, float span, float rest) {
     const std::size_t room = config.maxParticles - std::min(getCount(), config.maxParticles);
     const std::size_t made = std::min(count, room);
-    const bool casts = castsRays();
+    const std::size_t firstBorn = getCount();
+    const bool moves = span + rest > 0.0F;
+    const bool casts = moves && castsRays();
+    previousPositions.clear();
     for (std::size_t index = 0; index < made; ++index) {
         const float share = static_cast<float>(index + 1) / static_cast<float>(made);
         spawnParticle(math::Vec2::lerp(from, to, share), inherited, tint);
@@ -557,6 +567,14 @@ void Emitter::spawn(std::size_t count, math::Vec2 from, math::Vec2 to, math::Vec
                 trigger(sub, born, lived);
             }
         }
+    }
+
+    if (casts && getCount() > firstBorn) {
+        collideWithWorld(firstBorn);
+    }
+
+    if (moves) {
+        runHitTriggers(firstBorn);
     }
 }
 
@@ -738,6 +756,7 @@ void Emitter::spawnParticle(math::Vec2 origin, math::Vec2 inherited, math::Color
 }
 
 void Emitter::burst(std::size_t count) {
+    scaleChildren();
     if (gpuParticles) {
         placeOnGpu();
         gpuParticles->burst({.count = count, .from = position, .to = position, .inherited = velocity * config.inheritVelocity}, getCycleProgress(), static_cast<std::uint32_t>(random.nextU64()));
@@ -768,12 +787,22 @@ void Emitter::trigger(std::size_t subEmitter, std::size_t index, float lived) {
     child.spawn(count, at, at, inherited, tint, 0.0F, lived);
 }
 
+// The sizes, speeds and forces of the sub-emitters scale with this emitter.
+void Emitter::scaleChildren() noexcept {
+    for (const std::unique_ptr<Emitter>& child : children) {
+        child->scale = scale;
+        child->scaleChildren();
+    }
+}
+
 void Emitter::update(float deltaSeconds) {
+    scaleChildren();
     prewarm();
     step(deltaSeconds, nullptr);
 }
 
 void Emitter::update(float deltaSeconds, core::JobSystem& jobs) {
+    scaleChildren();
     prewarm();
     step(deltaSeconds, &jobs);
 }
@@ -811,18 +840,11 @@ void Emitter::step(float deltaSeconds, core::JobSystem* jobs) {
     }
 
     runModules(deltaSeconds);
-    runTriggers(deltaSeconds);
+    runHitTriggers(0);
+    runAliveTriggers(deltaSeconds);
     removeExpired();
 
-    // The particles born in this step cast the part of the step they lived from where they were born.
-    const std::size_t firstBorn = getCount();
-    previousPositions.clear();
     emit(deltaSeconds);
-
-    if (casts && getCount() > firstBorn) {
-        collideWithWorld(firstBorn);
-    }
-
     sampleTrails(deltaSeconds);
     previousPosition = position;
     peakCount = std::max(peakCount, getCount());
@@ -1015,27 +1037,38 @@ void Emitter::collideWithWorld(std::size_t begin) {
     }
 }
 
-// Fires the sub-emitters of the hits of this step and the ones that spawn while their particles live.
-void Emitter::runTriggers(float deltaSeconds) {
-    using Trigger = EmitterConfig::SubEmitter::Trigger;
+void Emitter::runHitTriggers(std::size_t begin) {
+    if (!usesHits) {
+        return;
+    }
+
+    for (std::size_t sub = 0; sub < config.subEmitters.size(); ++sub) {
+        if (config.subEmitters[sub].trigger != EmitterConfig::SubEmitter::Trigger::Collision) {
+            continue;
+        }
+
+        for (std::size_t index = begin; index < getCount(); ++index) {
+            if ((particles.flags[index] & kHit) != 0) {
+                trigger(sub, index, 0.0F);
+            }
+        }
+    }
+}
+
+// The firings of a step spread over it along the way each particle went, so a fast particle leaves a stream instead of a clump every frame. A child holds at most its own particles, so the firings of a step never go beyond them.
+void Emitter::runAliveTriggers(float deltaSeconds) {
     for (std::size_t sub = 0; sub < config.subEmitters.size(); ++sub) {
         const EmitterConfig::SubEmitter& entry = config.subEmitters[sub];
-        if (entry.trigger == Trigger::Collision && usesHits) {
-            for (std::size_t index = 0; index < getCount(); ++index) {
-                if ((particles.flags[index] & kHit) != 0) {
-                    trigger(sub, index, 0.0F);
-                }
-            }
-        } else if (entry.trigger == Trigger::Alive) {
-            // The firings of a step spread over it along the way each particle went, so a fast particle leaves a stream instead of a clump every frame.
-            // A child holds at most its own particles, so the firings of a step never go beyond them, as the emission of the rate does not.
-            const std::size_t capacity = children[sub]->config.maxParticles;
-            for (std::size_t index = 0; index < getCount(); ++index) {
-                const double due = static_cast<double>(entry.rate) * deltaSeconds + random.nextFloat();
-                const std::size_t times = due < static_cast<double>(capacity) ? static_cast<std::size_t>(due) : capacity;
-                for (std::size_t repeat = 0; repeat < times; ++repeat) {
-                    trigger(sub, index, deltaSeconds * static_cast<float>(times - 1 - repeat) / static_cast<float>(times));
-                }
+        if (entry.trigger != EmitterConfig::SubEmitter::Trigger::Alive) {
+            continue;
+        }
+
+        const std::size_t capacity = children[sub]->config.maxParticles;
+        for (std::size_t index = 0; index < getCount(); ++index) {
+            const double due = static_cast<double>(entry.rate) * deltaSeconds + random.nextFloat();
+            const std::size_t times = due < static_cast<double>(capacity) ? static_cast<std::size_t>(due) : capacity;
+            for (std::size_t repeat = 0; repeat < times; ++repeat) {
+                trigger(sub, index, deltaSeconds * static_cast<float>(times - 1 - repeat) / static_cast<float>(times));
             }
         }
     }

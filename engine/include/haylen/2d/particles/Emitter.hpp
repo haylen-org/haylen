@@ -107,7 +107,7 @@ class Emitter final {
     // Gives field collision the shapes of a distance field in world coordinates, or none, and keeps the field alive while it uses it. The particles read the field on the threads of the step, so it builds again only between steps.
     void setCollisionField(std::shared_ptr<const graphics2d::DistanceField2D> field);
 
-    // The position, scale and rotation apply to particles as they are born: the scale multiplies the spawn area, speeds, sizes, gravity and accelerations, and the rotation turns the direction, the spawn area and the particles.
+    // The position, scale and rotation apply to particles as they are born: the scale multiplies the spawn area, speeds, sizes, gravity and accelerations, and the rotation turns the direction, the spawn area and the particles. The scale reaches the sub-emitters too.
     math::Vec2 position{};
     float scale = 1.0F;
     float rotation = 0.0F;
@@ -162,7 +162,7 @@ class Emitter final {
     static constexpr float kMaxPrewarm = 60.0F;
     static constexpr float kMinimumCycle = 0.001F;
     static constexpr std::size_t kMaxParticles = 1000000;
-    static constexpr int kMaxBurstCycles = 65536;
+    static constexpr std::int64_t kMaxFirings = 65536;
     static constexpr std::int64_t kMaxFrames = 65536;
     static constexpr std::size_t kMaxTrailLength = 64;
     static constexpr std::size_t kMaxTrailPoints = 1000000;
@@ -202,6 +202,7 @@ class Emitter final {
 
     void prewarm();
     void step(float deltaSeconds, core::JobSystem* jobs);
+    void scaleChildren() noexcept;
 
     // Makes the views of the arrays that the modules change, over the memory that the arrays keep for `maxParticles`, so an update makes none.
     void prepareModuleViews();
@@ -233,7 +234,10 @@ class Emitter final {
     // Casts the moves of the particles from `begin` on, from the positions of `previousPositions`, which line up with them.
     void collideWithWorld(std::size_t begin);
     void removeExpired();
-    void runTriggers(float deltaSeconds);
+
+    // Fires the sub-emitters of the hits of the particles from `begin` on, and the ones that spawn while their particles live.
+    void runHitTriggers(std::size_t begin);
+    void runAliveTriggers(float deltaSeconds);
     void trigger(std::size_t subEmitter, std::size_t index, float lived);
     void sampleTrails(float deltaSeconds);
 

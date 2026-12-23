@@ -31,7 +31,7 @@ The function `particles2d.newEmitter`, its overrides table and `emitter:configur
 | --- | --- | --- | --- |
 | `rate` | number | `20` | Particles spawned per second while emitting, a finite number of at least 0. Fractions carry over between frames. |
 | `rateOverDistance` | number | `0` | Particles spawned per unit the emitter moves, added to the rate, so fast trails leave no gaps. The particles of the rate and of the distance spread along the path the emitter moved in the frame. |
-| `bursts` | table | none | A list of `{time = seconds, count = n or {min, max}, cycles = 1, interval = 0, probability = 1}`. A burst fires when the emission cycle reaches its time and repeats `cycles` times, from `1` to `65536`, `interval` seconds apart. Each time it picks a count in its range and fires with its probability. |
+| `bursts` | table | none | A list of `{time = seconds, count = n or {min, max}, cycles = 1, interval = 0, probability = 1}`. A burst fires when the emission cycle reaches its time and repeats `cycles` times, `interval` seconds apart. The bursts of an emitter fire at most 65536 times together. Each time it picks a count in its range and fires with its probability. |
 | `delay` | number | `0` | Seconds before the emission cycle starts, so the parts of a group start in sequence. |
 | `cycle` | string | `'endless'` | How long the emitter emits after its delay. With `'endless'` it emits until the app stops it, and each burst fires once. With `'once'` it emits for one cycle of `duration` and stops, and with `'loop'` it starts the cycle again when it ends. A frame longer than the cycle of a loop runs every loop it spans and fires the average count of the bursts of each. |
 | `duration` | number | `1` | The length of the cycle of `'once'` and `'loop'` in seconds, a finite number of at least 0.001 for them. An endless emitter has no cycle. |
@@ -125,7 +125,7 @@ Hits slower than 30 units per second only stop a particle against the surface, s
 
 #### Sub-emitters
 
-The `subEmitters` key takes a list of sub-emitters. Each spawns the particles of another effect where the particles of this emitter are born, die, hit something or, at a rate, while they live. Every sub-emitter keeps one emitter for all its particles, which updates and draws with its parent. It ignores the rate, bursts, delay, prewarm, light and local space of its effect.
+The `subEmitters` key takes a list of sub-emitters. Each spawns the particles of another effect where the particles of this emitter are born, die, hit something or, at a rate, while they live. Every sub-emitter keeps one emitter for all its particles, which updates, scales and draws with its parent. It ignores the rate, bursts, delay, prewarm, light and local space of its effect.
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -179,8 +179,9 @@ Unknown keys raise `Unknown option "<key>".`, and an unknown name raises an erro
 - `Particle durations must be finite and not negative, and prewarm times must be from 0 to 60 seconds.`
 - `A particle emitter that plays once or loops needs a duration of at least 0.001 seconds.`
 - `A particle delay and a rate over distance must be finite and not negative.`
-- `A particle burst needs from 1 to 65536 cycles, an interval of at least 0, a count range whose minimum is at most its maximum and a probability from 0 to 1.`
+- `A particle burst needs at least one cycle, an interval of at least 0, a count range whose minimum is at most its maximum and a probability from 0 to 1.`
 - `Particle bursts need a time inside the emission cycle.`, for every firing of the cycles of a burst.
+- `The bursts of a particle emitter fire at most 65536 times together.`
 - `Particle turbulence needs a finite strength and speed and a positive frequency.`
 - `A particle attractor needs a finite strength and a radius and a kill radius of at least 0.`
 - `Particle collision needs a bounce of at least 0, and a friction and a life loss from 0 to 1.`

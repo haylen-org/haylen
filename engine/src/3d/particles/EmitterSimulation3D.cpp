@@ -279,15 +279,8 @@ void EmitterSimulation3D::step(float deltaSeconds, core::JobSystem* jobs, Sink* 
     runDeathTriggers();
     store.removeExpired();
 
-    // The particles born in this step cast the part of the step they lived from where they were born.
     const std::size_t firstBorn = store.size();
-    motion.clearStarts();
     emit(deltaSeconds);
-    if (casts) {
-        motion.collideWithWorld(firstBorn);
-    }
-
-    runHitTriggers(firstBorn);
     observeParticles(firstBorn, sink);
     sampleTrails(deltaSeconds);
     previousPosition = place.position;
@@ -398,11 +391,14 @@ bool EmitterSimulation3D::spawnParticle(math::Vec3 origin, const Birth& birth) {
     return true;
 }
 
-// World collision casts each new particle from where it was born, so the rays of its step start there.
+// World collision casts each new particle from where it was born, over the seconds it lived since then. A particle that already hit a surface on that way fires the sub-emitters of its hit, since its next step forgets the hit.
 void EmitterSimulation3D::spawn(std::size_t count, const Birth& birth) {
     const std::size_t room = config.maxParticles - std::min(store.size(), config.maxParticles);
     const std::size_t made = std::min(count, room);
-    const bool casts = motion.castsRays();
+    const std::size_t firstBorn = store.size();
+    const bool moves = birth.span + birth.rest > 0.0F;
+    const bool casts = moves && motion.castsRays();
+    motion.clearStarts();
     for (std::size_t index = 0; index < made; ++index) {
         const float share = static_cast<float>(index + 1) / static_cast<float>(made);
         if (!spawnParticle(math::Vec3::lerp(birth.from, birth.to, share), birth)) {
@@ -425,11 +421,18 @@ void EmitterSimulation3D::spawn(std::size_t count, const Birth& birth) {
             }
         }
     }
+
+    if (casts) {
+        motion.collideWithWorld(firstBorn);
+    }
+
+    if (moves) {
+        runHitTriggers(firstBorn);
+    }
 }
 
 void EmitterSimulation3D::burst(std::size_t count) {
     placeChildren();
-    motion.clearStarts();
     spawn(count, {.from = place.position, .to = place.position, .inherited = velocity * config.inheritVelocity});
     liveParticles.set(store.size());
     ++revision;

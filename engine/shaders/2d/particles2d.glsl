@@ -1000,8 +1000,10 @@ void fire(int sub, Particle2D particle, uint index, uint phase, uint first, bool
     float lived = 0.0;
     float spread = 0.0;
     if (phase == kPhaseBirth) {
-        times = kind == kTriggerBirth ? 1u : 0u;
-        lived = particle.age;
+        // A newborn particle that hit a surface since it was born fires its hit too, since the next step forgets it.
+        bool hit = kind == kTriggerCollision && (particle.flags & kHit) != 0u;
+        times = kind == kTriggerBirth || hit ? 1u : 0u;
+        lived = hit ? 0.0 : particle.age;
     } else if (kind == kTriggerCollision) {
         times = (particle.flags & kHit) != 0u ? 1u : 0u;
     } else if (kind == kTriggerDeath) {
@@ -1476,26 +1478,29 @@ void main() {
         simulate(particle, lived);
     }
 
+    Particle2D placed = particle;
+    if (setting_word(kCollisionType) == kCollisionWorld && collision_words[kWorldColumns] > 0u) {
+        collide_with_world(placed, start);
+    }
+
     uint born = state_words[kKept] + index;
     bool records = step_births().w != 0u;
     if (valid && !records) {
-        Particle2D placed = particle;
-        if (setting_word(kCollisionType) == kCollisionWorld && collision_words[kWorldColumns] > 0u) {
-            collide_with_world(placed, start);
-        }
-
         store_particle(born, placed);
     }
 
+    // The births leave from the way of the particle and the hits from where it met the surface.
     int subs = int(setting_word(kSubEmitters));
     for (int sub = 0; sub < subs; ++sub) {
-        uint fired = fire_count(valid, sub, particle, index, kPhaseBirth);
+        bool hits = setting_word(int(setting_word(kSubEmitters + 1)) + sub * kSubEmitterWords) == kTriggerCollision;
+        Particle2D source = hits ? placed : particle;
+        uint fired = fire_count(valid, sub, source, index, kPhaseBirth);
         uint total;
         uint first = scan_workgroup(fired, total);
         if (!records && gl_LocalInvocationID.x == 0u) {
             state_words[block_of(sub + 1, group)] = total;
         } else if (records && fired > 0u) {
-            fire(sub, particle, index, kPhaseBirth, first + state_words[block_of(sub + 1, group)], true, fired);
+            fire(sub, source, index, kPhaseBirth, first + state_words[block_of(sub + 1, group)], true, fired);
         }
     }
 }
