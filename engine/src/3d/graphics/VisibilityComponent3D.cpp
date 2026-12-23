@@ -85,7 +85,7 @@ void VisibilityComponent3D::Sight::leave(RenderWorld3D&) noexcept {}
 // A box near a corner of the view may count as seen though it lies outside, as in the culling of the meshes.
 void VisibilityComponent3D::Sight::see(const RenderWorld3D::View& view) {
     const math::Rect2D area = view.camera.getViewArea(view.destination);
-    if (watches.empty() || !(area.width > 0.0F && area.height > 0.0F)) {
+    if (view.hidden || watches.empty() || !(area.width > 0.0F && area.height > 0.0F)) {
         return;
     }
 

@@ -13,6 +13,7 @@
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/SceneManager.hpp"
+#include "haylen/core/Variant.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "haylen/nodes/Component.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
@@ -83,6 +84,16 @@ TEST_F(Visibility3DTest, TellsWhenABoxComesOnTheScreenAndLeavesIt) {
     EXPECT_EQ(play(), (Lines{"enter"}));
     drawing = false;
     EXPECT_EQ(play(), (Lines{"exit"}));
+
+    // A reflection probe captures the node behind the camera, whose component counts the views into render targets, but nobody sees the faces of the capture.
+    guard.setPosition({0.0F, 0.0F, 9.0F});
+    nodes::Component watched = visibility.getComponent();
+    watched.set("renderTargets", core::Variant::fromBool(true));
+    static_cast<void>(world->addReflectionProbe({.resolution = 16}));
+    drawing = true;
+    ASSERT_TRUE(app.frameUntil([this] { return app.engine().getService<Renderer3D>().getStats().reflectionProbeFaces > 0; }));
+    EXPECT_EQ(play(), (Lines{}));
+    EXPECT_FALSE(visibility.isOnScreen());
 }
 
 } // namespace haylen::graphics3d

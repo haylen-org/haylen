@@ -319,7 +319,7 @@ class RenderWorld3D final {
         }
     };
 
-    // How a view that draws the world in the frame sees it: the world, its camera, the whole area of its destination, in whose units the camera places points and casts rays, such as the design units of the screen, the pixels of the view and the point that the viewer sees from, the middle of the eyes for a view of a headset. A view that shows one picture of the world on the screen has its order among the views and canvases there, and the view of an eye, of a capture or of a render target has none.
+    // How a view that draws the world in the frame sees it: the world, its camera, the whole area of its destination, in whose units the camera places points and casts rays, such as the design units of the screen, the pixels of the view and the point that the viewer sees from, the middle of the eyes for a view of a headset. A view that shows one picture of the world on the screen has its order among the views and canvases there, and the view of an eye, of a capture or of a render target has none. Nobody sees a hidden view, which only draws an image that the world reads, such as a face of a sky or of a reflection probe, or compiles what the world needs.
     struct View {
         const std::shared_ptr<RenderWorld3D>& world;
         const Camera3D& camera;
@@ -327,6 +327,7 @@ class RenderWorld3D final {
         math::Vec2 pixels{};
         math::Vec3 viewer{};
         std::optional<int> screenOrder{};
+        bool hidden = false;
     };
 
     // A thing that keeps instances of its own in a world, such as a `Sprite3D`, a `Text3D` or an effect of a plugin, which one world holds at a time. The world asks it to bring its instances up to date before the views of a frame draw it, so its setters only note what changed and a part that holds still costs one call.

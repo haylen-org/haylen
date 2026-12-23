@@ -932,7 +932,7 @@ graphics3d.visibility(component):on('exit', function() self:rest() end, {owner =
 | --- | --- | --- | --- |
 | `center` | `Vec3` | `(0, 0, 0)` | The middle of the box in meters in the space of the node. |
 | `size` | `Vec3` | `(1, 1, 1)` | The size of the box in meters along each axis of the node. |
-| `renderTargets` | boolean | `false` | Whether the views into render targets count beside those on the screen. |
+| `renderTargets` | boolean | `false` | Whether the views into render targets count beside those on the screen. The faces that a reflection probe captures never count, since nobody sees them. |
 | `onScreen` | boolean | `false` | Whether the last frame that drew saw the box. Read-only. |
 
 A box that is not finite or that has a size below 0 raises `The box of a "visibility3d" component takes a finite "center" and a finite "size" of at least 0.`.
