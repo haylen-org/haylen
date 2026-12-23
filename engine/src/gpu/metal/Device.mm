@@ -242,7 +242,7 @@ struct Device::Native {
     static void receivePipeline(Compilations& landing, CompiledPipeline compiled, NSError* error);
 
     [[nodiscard]] static NSArray<id<MTLTexture>>* makeLevels(id<MTLTexture> texture);
-    [[nodiscard]] static id<MTLTexture> getLayeredView(ImageEntry& image, int mipLevel, int layer);
+    [[nodiscard]] id<MTLTexture> getLayeredView(ImageEntry& image, int mipLevel, int layer);
 
     [[nodiscard]] BufferEntry& requireBuffer(Buffer buffer);
     [[nodiscard]] const BufferRules::Description* findBuffer(Buffer buffer) const noexcept;
@@ -612,7 +612,9 @@ id<MTLTexture> Device::Native::getLayeredView(ImageEntry& image, int mipLevel, i
         throw std::runtime_error(std::format("The GPU has no memory for a view of the layers {} to {} of an image.", layer, layer + kMultiviewViews - 1));
     }
 
+    RetireQueue<id>::Hold room = retired.hold();
     image.layered.push_back({.mipLevel = mipLevel, .layer = layer, .texture = view});
+    room.keep();
     return view;
 }
 
@@ -731,14 +733,15 @@ NSUInteger Device::Native::getRegionOffset(const BufferEntry& entry) const noexc
     return entry.description.update == BufferUpdate::Stream ? frameSlot * entry.region : 0;
 }
 
-// The bytes go into a staging buffer of their own, which the transfer command buffer retains until it copied them before the frame.
+// The bytes go into a staging buffer of their own, which the transfer command buffer retains until it copied them before the frame, in whole words, as long as the buffer they fill.
 void Device::Native::upload(id<MTLBuffer> target, std::span<const std::byte> data) {
-    id<MTLBuffer> staging = [device newBufferWithBytes:data.data() length:data.size() options:MTLResourceStorageModeShared];
+    id<MTLBuffer> staging = [device newBufferWithLength:target.length options:MTLResourceStorageModeShared];
     if (staging == nil) {
         throw std::runtime_error(std::format("The GPU has no memory to stage the {} bytes of a buffer.", data.size()));
     }
 
-    [getTransferBlit() copyFromBuffer:staging sourceOffset:0 toBuffer:target destinationOffset:0 size:data.size()];
+    std::memcpy(staging.contents, data.data(), data.size());
+    [getTransferBlit() copyFromBuffer:staging sourceOffset:0 toBuffer:target destinationOffset:0 size:target.length];
 }
 
 // A uniform block reads the uniform buffer that the bindings name at its slot, from the region of the frame for a stream buffer.
@@ -1116,10 +1119,14 @@ std::unique_ptr<gpu::Device> Device::create(const std::optional<Surface>& surfac
 
 Device::Device(std::unique_ptr<Native> state) : native(std::move(state)) {}
 
-// The frames that the GPU still runs signal the semaphore as they finish, and it goes back to its first count before it goes, as libdispatch requires.
+// A pass that the loss of the GPU cut short still ends its encoder, which Metal asks of every encoder before it goes. The frames that the GPU still runs signal the semaphore as they finish, and it goes back to its first count before it goes, as libdispatch requires.
 Device::~Device() {
     if (native->encoder.get() != nil) {
         native->encoder.end();
+    }
+
+    if (native->computeEncoder != nil) {
+        [native->computeEncoder endEncoding];
     }
 
     if (native->transferBlit != nil) {
@@ -1248,7 +1255,7 @@ bool Device::isLost() const noexcept {
     return native->signals->lost.load(std::memory_order_relaxed);
 }
 
-// Stream buffers hold a region for each frame in flight in shared memory, which the CPU writes while the GPU reads the regions of the frames before. Dynamic buffers live in the memory of the GPU, where the blits of the frames write them. Immutable buffers live in shared memory on GPUs that share the memory of the CPU, and in the memory of the GPU elsewhere. A Metal buffer serves every usage, so the usages only decide what the contract lets the buffer do.
+// Stream buffers hold a region for each frame in flight in shared memory, which the CPU writes while the GPU reads the regions of the frames before. Dynamic buffers live in the memory of the GPU, where the blits of the frames write them, and a buffer that a blit writes is as long as whole words, since macOS copies no part of one. Immutable buffers live in shared memory on GPUs that share the memory of the CPU, and in the memory of the GPU elsewhere. A Metal buffer serves every usage, so the usages only decide what the contract lets the buffer do.
 gpu::Device::Buffer Device::makeBuffer(const BufferDesc& desc) {
     if (isLost()) {
         return {native->buffers.reserve()};
@@ -1269,7 +1276,7 @@ gpu::Device::Buffer Device::makeBuffer(const BufferDesc& desc) {
         } else if (description.update == BufferUpdate::Immutable && native->unifiedMemory) {
             entry.buffer = [native->device newBufferWithBytes:desc.data.data() length:size options:MTLResourceStorageModeShared];
         } else {
-            entry.buffer = [native->device newBufferWithLength:size options:MTLResourceStorageModePrivate];
+            entry.buffer = [native->device newBufferWithLength:(size + Native::kCopyAlignment - 1U) & ~(Native::kCopyAlignment - 1U) options:MTLResourceStorageModePrivate];
             if (entry.buffer != nil && !desc.data.empty()) {
                 native->upload(entry.buffer, desc.data);
             }
@@ -1377,7 +1384,10 @@ gpu::Device::Image Device::importImage(const ExternalImage& desc) {
         entry.texture.label = Native::toText(desc.label);
     }
 
-    return Image{native->images.add(std::move(entry), desc.kept.id)};
+    RetireQueue<id>::Hold room = native->retired.hold();
+    const Image image{native->images.add(std::move(entry), desc.kept.id)};
+    room.keep();
+    return image;
 }
 
 // Core Video makes a texture over each plane of the IOSurface of the pixel buffer, which holds the buffer while the device keeps the textures, so the GPU samples the pixels of the producer without a copy. An IOSurface of a producer reaches Core Video through a pixel buffer over it, which the frame keeps with its textures. Video keeps its luma and its chroma in two textures, which the programs that sample a frame convert.
@@ -1802,6 +1812,10 @@ void Device::destroy(Image image) noexcept {
         native->retired.retire(entry->levels, native->frameNumber);
     }
 
+    for (const Native::LayeredView& view : entry->layered) {
+        native->retired.retire(view.texture, native->frameNumber);
+    }
+
     if (entry->frame != nil) {
         native->retired.retire(entry->frame, native->frameNumber);
     }
@@ -1869,6 +1883,10 @@ void Device::writeBuffer(Buffer buffer, std::size_t offset, std::span<const std:
     if (entry.description.update == BufferUpdate::Stream) {
         openFrame();
         std::memcpy(entry.contents + native->getRegionOffset(entry) + offset, data.data(), data.size());
+        return;
+    }
+
+    if (data.empty()) {
         return;
     }
 
@@ -1987,7 +2005,7 @@ void Device::generateMipmaps(Image image) {
     }
 }
 
-// The pass passes its rules before the swapchain pass that waits ends, so a refused pass leaves the device as it was.
+// The pass passes its rules before the swapchain pass that waits ends, so a refused pass leaves the device as it was, and a pass whose recording fails closes again, so it leaves no pass open.
 void Device::beginPass(const PassDesc& desc) {
     if (isLost()) {
         return;
@@ -2003,10 +2021,15 @@ void Device::beginPass(const PassDesc& desc) {
     native->applied = {};
     native->bindingsApplied = false;
 
-    if (desc.colors.empty() && !desc.depthStencil) {
-        beginSwapchainPass(desc);
-    } else {
-        beginOffscreenPass(desc, extent);
+    try {
+        if (desc.colors.empty() && !desc.depthStencil) {
+            beginSwapchainPass(desc);
+        } else {
+            beginOffscreenPass(desc, extent);
+        }
+    } catch (...) {
+        native->rules.abandonPass();
+        throw;
     }
 }
 
@@ -2097,7 +2120,7 @@ void Device::beginOffscreenPass(const PassDesc& desc, const PassRules::Extent& e
         const ColorAttachment& attachment = desc.colors[index];
         Native::ImageEntry& image = native->requireImage(attachment.image);
         const bool volume = image.description.type == TextureType::Volume;
-        color.texture = layered ? Native::getLayeredView(image, attachment.mipLevel, attachment.layer) : image.texture;
+        color.texture = layered ? native->getLayeredView(image, attachment.mipLevel, attachment.layer) : image.texture;
         color.level = layered ? 0 : static_cast<NSUInteger>(attachment.mipLevel);
         color.slice = volume || layered ? 0 : static_cast<NSUInteger>(image.layer + attachment.layer);
         color.depthPlane = volume ? static_cast<NSUInteger>(attachment.layer) : 0;
@@ -2121,7 +2144,7 @@ void Device::beginOffscreenPass(const PassDesc& desc, const PassRules::Extent& e
         Native::ImageEntry& image = native->requireImage(attachment.image);
         const auto level = layered ? NSUInteger{0} : static_cast<NSUInteger>(attachment.mipLevel);
         const auto slice = layered ? NSUInteger{0} : static_cast<NSUInteger>(image.layer + attachment.layer);
-        const id<MTLTexture> texture = layered ? Native::getLayeredView(image, attachment.mipLevel, attachment.layer) : image.texture;
+        const id<MTLTexture> texture = layered ? native->getLayeredView(image, attachment.mipLevel, attachment.layer) : image.texture;
         pass.depthAttachment.texture = texture;
         pass.depthAttachment.level = level;
         pass.depthAttachment.slice = slice;
@@ -2881,7 +2904,7 @@ std::unique_ptr<gpu::Device::Readback> Device::readImage(Image image, int width,
     return std::make_unique<MappedReadback>(std::move(staging), MappedReadback::Pixels{.format = format, .layout = layout, .width = width, .height = height});
 }
 
-// A stream buffer is never a copy source, so the buffer holds its bytes from its start.
+// A stream buffer is never a copy source, so the buffer holds its bytes from its start. The bytes that a buffer was made with reach it before the copy reads them.
 std::unique_ptr<gpu::Device::Readback> Device::readBuffer(Buffer buffer, std::size_t offset, std::size_t size) {
     if (isLost()) {
         return MappedReadback::lostBuffer();
@@ -2890,6 +2913,7 @@ std::unique_ptr<gpu::Device::Readback> Device::readBuffer(Buffer buffer, std::si
     const Native::BufferEntry& entry = native->requireBuffer(buffer);
     native->rules.readBuffer(buffer, entry.description);
     BufferRules::checkRead(entry.description, offset, size);
+    submitTransfers();
     auto staging = std::make_unique<Staging>(native->queue, size, size);
     [staging->getBlit() copyFromBuffer:entry.buffer sourceOffset:offset toBuffer:staging->getBuffer() destinationOffset:0 size:size];
     staging->submit();
