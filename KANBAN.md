@@ -6542,7 +6542,7 @@ Os módulos de partículas 3D formam um registro do contrato de plugins, como os
 - **Priority:** medium
 - **Complexity:** 5
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** Está na `main` a primeira parte: um lote de cópias 3D que um programa de compute escreve, sem os números passarem pela CPU, com o bloco `haylen_copies3d`, o guia e a referência, revisada por leitura. Falta a caixa do lote seguir a origem do mundo e o guia dizer o que um aparelho sem compute faz. A simulação dos emissores 3D em compute está sendo escrita. Depois vêm os fluidos, o tecido visual e o teste de carga `STR-013`. Nada disso rodou ainda.
+- **Progress:** Estão na `main`, revisadas por leitura, a primeira parte, um lote de cópias 3D que um programa de compute escreve, e a segunda, o emissor 3D que simula na GPU com `simulation = 'gpu'`, até 4194304 partículas, com a CPU no lugar onde o aparelho não tem compute e `particles3d.support()` que diz qual dos dois roda. Falta nele: a caixa de uma curva de tamanho que passa abaixo de zero, o limite de partículas pelo tamanho de buffer do aparelho em vez de um erro, a memória no guia e a espera enquanto os programas compilam (KB-781). Depois vêm os campos de distância, os campos vetoriais, a profundidade da cena, os módulos de plugins, os rastros, os fluidos, o tecido visual e o teste de carga `STR-013`. Nenhum programa das partículas 3D rodou em uma GPU ainda.
 
 #### Description
 
