@@ -489,6 +489,9 @@ class Graphics3DPlugin final : public core::Plugin {
 
     // The time of the frames up to which the kept lines of the debug drawing of code advanced.
     double linesTime = 0.0;
+
+    // Whether a frame of the app was complete, so the splash screen gave way to it.
+    bool appShown = false;
 };
 
 } // namespace haylen::graphics3d

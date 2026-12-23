@@ -53,7 +53,7 @@ struct ReflectionProbe3D {
     // The seconds from the start of a capture to the next one for a probe that updates by an interval, where 0 starts the next one as soon as the last one shows.
     float updateInterval = 0.0F;
 
-    // The faces of a capture that the renderer draws in one frame, from 1 to 6, so the cost of a capture spreads over frames.
+    // The faces of a capture that the renderer draws in one frame, from 1 to 6, so the cost of a capture spreads over frames. Until the app shows its first complete frame, a frame draws all six.
     int facesPerFrame = 1;
 
     // The instances that take the light of the probe, those whose layers share a bit with its own, and the instances that its captures draw.

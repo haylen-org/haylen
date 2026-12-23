@@ -1088,7 +1088,7 @@ The properties of the `reflectionProbe3d` component, which `node:addComponent('r
 | `resolution` | integer | `128` | The side in pixels of the faces of the capture. |
 | `update` | string | `'once'` | `'once'`, `'interval'` or `'move'`. |
 | `updateInterval` | number | `0` | The seconds between the captures of `'interval'`. |
-| `facesPerFrame` | integer | `1` | The faces of a capture that one frame draws. |
+| `facesPerFrame` | integer | `1` | The faces of a capture that one frame draws. Until the app shows its first complete frame, a frame draws all six. |
 | `layers` | integer | every layer | The layers of the instances that take the light of the probe. |
 | `captureLayers` | integer | every layer | The layers of the instances that its captures draw. |
 | `nearPlane` | number | `0.1` | The nearest distance in meters that a capture draws. |
@@ -5278,7 +5278,7 @@ A reflection probe of a render world, which keeps its world alive and lets the s
 | `resolution` | integer | `128` | The side in pixels of the faces of the capture, a power of 2 from 16 to 512. Another value raises `The resolution of a reflection probe must be a power of 2 from 16 to 512.` |
 | `update` | string | `'once'` | When the probe captures the world again: `'once'`, never by itself, `'interval'`, every `updateInterval` seconds while a view sees its box, or `'move'`, whenever the place of its capture changed. |
 | `updateInterval` | number | `0` | The seconds from the start of a capture to the next one with `'interval'`, 0 or more, where 0 starts the next one as soon as the last one shows. Another value raises `The update interval of a reflection probe must be a finite number of seconds of 0 or more.` |
-| `facesPerFrame` | integer | `1` | The faces of a capture that one frame draws. A count outside 1 to 6 raises `A reflection probe draws from 1 to 6 faces of its capture in a frame.` |
+| `facesPerFrame` | integer | `1` | The faces of a capture that one frame draws. Until the app shows its first complete frame, a frame draws all six. A count outside 1 to 6 raises `A reflection probe draws from 1 to 6 faces of its capture in a frame.` |
 | `layers` | integer | every layer | The layers of the instances that take the light of the probe, as bits. |
 | `captureLayers` | integer | every layer | The layers of the instances that its captures draw, as bits. |
 | `nearPlane` | number | `0.1` | The nearest distance in meters that a capture draws, above 0. |

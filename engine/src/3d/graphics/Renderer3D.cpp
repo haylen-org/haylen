@@ -2113,7 +2113,7 @@ struct Renderer3D::State {
     void chooseReflectionProbes(View& view) const;
     static void writeReflectionProbe(const lighting3d::ReflectionProbe3D& probe, const ReflectionProbes3D::Light& light, std::span<LightRecord, kReflectionProbeRecords> records) noexcept;
     void requestReflectionProbes(View& view);
-    void drawReflectionProbes(graphics::FrameSource& source);
+    void drawReflectionProbes(graphics::FrameSource& source, bool whole);
     void drawReflectionProbe(const ReflectionProbes3D::Face& face, graphics::FrameSource& source);
     void renderProbeFace(View& view);
     void requestCookieLayers(View& view);
@@ -11759,9 +11759,9 @@ void Renderer3D::State::drawSky(SkyJob& job, graphics::FrameSource& source) {
 }
 
 // A reflection probe that cannot draw ends with the sentence that says why, and the others go on.
-void Renderer3D::State::drawReflectionProbes(graphics::FrameSource& source) {
+void Renderer3D::State::drawReflectionProbes(graphics::FrameSource& source, bool whole) {
     try {
-        for (const ReflectionProbes3D::Face& face : reflectionProbes.takeFaces()) {
+        for (const ReflectionProbes3D::Face& face : reflectionProbes.takeFaces(whole)) {
             drawReflectionProbe(face, source);
         }
     } catch (const std::invalid_argument& error) {
@@ -12282,7 +12282,7 @@ void Renderer3D::State::answerPick(std::uint64_t number, const std::optional<gra
 }
 
 // A capture, a sky, a preparation or a pick whose owner ended leaves without a word, a sky draws in the frame after it was asked for, and a capture or a sky that cannot draw its step, such as one whose camera names an effect that left since, ends with the sentence that says why.
-void Renderer3D::drawCaptures() {
+void Renderer3D::drawCaptures(bool appShown) {
     State& current = *state;
     if (!current.drawing) {
         throw std::logic_error("The captures of 3D views draw only while the frame draws.");
@@ -12303,7 +12303,7 @@ void Renderer3D::drawCaptures() {
     current.drawPicks(*this);
 
     // The faces of probes keep nothing between frames, so they take the slots after every other view and move none of them.
-    current.drawReflectionProbes(*this);
+    current.drawReflectionProbes(*this, !appShown);
 }
 
 void Renderer3D::State::drawNextSky(graphics::FrameSource& source) {

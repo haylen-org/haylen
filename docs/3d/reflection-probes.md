@@ -54,7 +54,7 @@ function MyScene:openDoor()
 end
 ```
 
-A capture spreads over frames. The renderer draws `facesPerFrame` of the six faces in a frame, 1 by default, blurs them once the last one drew and then changes the light of the probe at once, so a surface never mirrors half of a capture. One probe captures at a time: those without light go first, and then the one whose light is the oldest. While a probe that a view sees has no light yet, its surfaces mirror the environment and the frame counts as incomplete, so the splash screen and a screen of the navigation wait for it.
+A capture spreads over frames. The renderer draws `facesPerFrame` of the six faces in a frame, 1 by default, blurs them once the last one drew and then changes the light of the probe at once, so a surface never mirrors half of a capture. One probe captures at a time: those without light go first, and then the one whose light is the oldest. While a probe that a view sees has no light yet, its surfaces mirror the environment and the frame counts as incomplete, so the splash screen and a screen of the navigation wait for it. Until the app shows its first complete frame, a capture draws all six faces in one frame, whatever `facesPerFrame` says, so the probes in sight hold the splash screen only briefly.
 
 The light inside a capture comes from the lights and the environment of the world, without the probes, so a mirror in a mirror shows the sky.
 

@@ -1461,7 +1461,7 @@ TEST_F(Renderer3DTest, StartsItsStillFramesOverWhenADecalChanges) {
     EXPECT_EQ(effect->stillFrames, 0U);
 }
 
-// A reflection probe captures its six faces over as many frames as it asks for, which stay incomplete until its first light shows, and captures again after a refresh, once it moved or once its interval passed, as its update mode says, and never while no view sees it.
+// A reflection probe captures its six faces over as many frames as it asks for, which stay incomplete until its first light shows, and captures again after a refresh, once it moved or once its interval passed, as its update mode says, and never while no view sees it. Before the first complete frame of the app, a capture draws in one frame.
 TEST_F(Renderer3DTest, CapturesAReflectionProbeWhenItsUpdateModeSays) {
     using Update = lighting3d::ReflectionProbe3D::Update;
     static_cast<void>(addAt({}, Material3D::create()));
@@ -1520,6 +1520,36 @@ TEST_F(Renderer3DTest, CapturesAReflectionProbeWhenItsUpdateModeSays) {
     EXPECT_EQ(countFaces(90), 0U);
     EXPECT_FALSE(getRenderer().isCapturingReflectionProbes());
     EXPECT_EQ(fixture.engine().getError(), nullptr);
+
+    // An app that starts with probes in sight draws whole captures until its first complete frame, so the splash screen waits as little as it can.
+    test::EngineFixture opening;
+    MeshData3D data;
+    data.positions = {{-0.5F, -0.5F, 0.0F}, {0.5F, -0.5F, 0.0F}, {0.0F, 0.5F, 0.0F}};
+    const auto rooms = std::make_shared<RenderWorld3D>();
+    static_cast<void>(rooms->add({.mesh = Mesh3D::create(opening.engine().getGraphics(), data), .materials = {Material3D::create()}}));
+    const ReflectionProbeInstance3D first = rooms->addReflectionProbe({.resolution = 16});
+    static_cast<void>(rooms->addReflectionProbe({.resolution = 16}));
+    const Camera3D eye{.position = {0.0F, 0.0F, 10.0F}};
+    // clang-format off
+    opening.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&rooms, &eye](core::Engine& engine) {
+        engine.getService<Renderer3D>().render(rooms, eye);
+    }));
+    // clang-format on
+    const auto& renderer = opening.engine().getService<Renderer3D>();
+    std::size_t most = 0;
+    // clang-format off
+    ASSERT_TRUE(opening.frameUntil([&] {
+        most = std::max(most, renderer.getStats().reflectionProbeFaces);
+        return opening.engine().isFrameComplete();
+    }));
+    // clang-format on
+    EXPECT_EQ(most, 6U);
+    EXPECT_FALSE(renderer.isAwaitingReflectionProbes());
+
+    rooms->refreshReflectionProbe(first);
+    opening.frames(2);
+    EXPECT_EQ(renderer.getStats().reflectionProbeFaces, 1U);
+    EXPECT_EQ(opening.engine().getError(), nullptr);
 }
 
 // The new light of a probe starts the still frames of a view over once it lands, so what a view gathered over its frames never keeps the old one.

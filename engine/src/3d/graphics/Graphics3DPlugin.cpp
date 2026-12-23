@@ -711,7 +711,8 @@ void Graphics3DPlugin::renderOverlay(core::Engine& engine, const core::Plugin::S
     }
 
     renderer.drawDebug(worldInspector ? Renderer3D::DebugDrawer([this](DebugDraw3D& draw) { worldInspector->mark(draw); }) : nullptr);
-    renderer.drawCaptures();
+    appShown = appShown || engine.isFrameComplete();
+    renderer.drawCaptures(appShown);
     if (engine.isDrawing()) {
         visibility->endViews();
     }

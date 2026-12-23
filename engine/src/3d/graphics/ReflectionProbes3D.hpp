@@ -57,8 +57,8 @@ class ReflectionProbes3D final {
     // Starts a frame, which lets go of the probes that left their worlds and of the images of captures that none used for a while.
     void beginFrame(std::uint64_t value);
 
-    // The faces that the frame draws of the capture that runs, or of the next one of the probes that the frame before saw: those without light first, and then the one whose last capture is the oldest.
-    [[nodiscard]] std::vector<Face> takeFaces();
+    // The faces that the frame draws of the capture that runs, or of the next one of the probes that the frame before saw: those without light first, and then the one whose last capture is the oldest. A whole capture draws every face that is left in the frame, whatever its probe asks for.
+    [[nodiscard]] std::vector<Face> takeFaces(bool whole);
 
     // Hears how a face that the frame drew ended, which draws again when it waited for a pipeline.
     void finishFace(std::size_t index, bool waited) noexcept;
