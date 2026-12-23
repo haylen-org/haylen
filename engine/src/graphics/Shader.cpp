@@ -194,6 +194,18 @@ std::vector<std::string_view> Shader::getProgramFeatures(std::string_view progra
     return shader.package->getFeatureNames(shader.getInfo(program).key);
 }
 
+std::vector<std::vector<std::string_view>> Shader::getVariants(std::string_view program) const {
+    const ShaderResource& shader = getChecked();
+    std::vector<std::vector<std::string_view>> variants;
+    for (const auto& [name, info] : shader.programs) {
+        if (info.program == program) {
+            variants.push_back(shader.package->getFeatureNames(info.key));
+        }
+    }
+
+    return variants;
+}
+
 std::uint32_t Shader::getVersion() const {
     return getChecked().version;
 }

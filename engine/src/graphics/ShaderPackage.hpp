@@ -255,7 +255,7 @@ class ShaderPackage final {
     [[nodiscard]] const std::vector<Property>& getProperties() const noexcept {
         return properties;
     }
-    // The bits of the features that the variants of the source take by its own lines, also of those that the build left out, or 0 for a source whose variants the shader library declares.
+    // The bits of the features that the variants of the source take by its own lines, also of those that the build left out, with the attributes that its code reads while no variant takes them.
     [[nodiscard]] std::uint64_t getTaken() const noexcept {
         return taken;
     }

@@ -134,11 +134,14 @@ class Shader final {
     // The features that the variants of the package take, in the order the source declares them, as views that live as long as the contents of the shader, which `replace` changes.
     [[nodiscard]] std::vector<std::string_view> getFeatures() const;
 
-    // The features that the variants of the source take by its own `@variants` lines, also those whose variants the build left out, or none for a source whose variants the shader library declares, as views that live as long as the contents of the shader.
+    // The features that the variants of the source take by its own `@variants` lines, also those whose variants the build left out, with the attributes that the library marks with `@attributes` and that the code of the source reads while no variant takes them, as views that live as long as the contents of the shader.
     [[nodiscard]] std::vector<std::string_view> getTakenFeatures() const;
 
     // The features of 3D that the material graph of the package names in its `features`, or nothing for a graph without the list and for any other source, as views that live as long as the contents of the shader.
     [[nodiscard]] std::optional<std::vector<std::string_view>> getGraphFeatures() const;
+
+    // The features of each variant of a program of the source, in the order the source declares them, as views that live as long as the contents of the shader.
+    [[nodiscard]] std::vector<std::vector<std::string_view>> getVariants(std::string_view program) const;
 
     // The features of a program of the package, in the order the source declares them, as views that live as long as the contents of the shader.
     [[nodiscard]] std::vector<std::string_view> getProgramFeatures(std::string_view program) const;

@@ -31,6 +31,7 @@
 @feature coverage HAYLEN_COVERAGE
 @feature shells HAYLEN_SHELLS
 @feature barycentric HAYLEN_BARYCENTRIC
+@attributes color tangent
 @include haylen/3d/draw3d.glsl
 @include haylen/3d/view3d.glsl
 @include haylen/3d/tone3d.glsl

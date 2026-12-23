@@ -77,6 +77,7 @@
 #include "3d/graphics/SplatOrders3D.hpp"
 #include "3d/graphics/Substitutes3D.hpp"
 #include "3d/graphics/SurfaceMask3D.hpp"
+#include "3d/graphics/SurfaceNeeds3D.hpp"
 #include "3d/graphics/WorldPattern3D.hpp"
 #include "core/EmbeddedFiles.hpp"
 #include "core/NameSuccession.hpp"
@@ -2141,6 +2142,9 @@ struct Renderer3D::State {
     static constexpr std::string_view kExtensionsFeature = "extensions";
     static constexpr std::string_view kPreskinnedFeature = "preskinned";
 
+    // The attributes that the package of a surface tells of when its code reads them, also when no variant takes them, by their features and by their names for people.
+    static constexpr std::array<std::pair<std::string_view, std::string_view>, 2> kReadAttributes{{{"color", "vertex colors"}, {"tangent", "tangents"}}};
+
     // The features of the surface program that the bits of a draw ask for, in no order, since a variant takes the features in the order that its shader declares them.
     static constexpr std::array<std::pair<std::uint64_t, std::string_view>, 27> kFeatureBits{{{kDisplacedBit, "displaced"}, {kSimpleBit, "simple"}, {kDisplayBit, "display"}, {kSoftBit, "soft"}, {kProjectedBit, "projected"}, {kLitBit, "lit"}, {kExtensionsBit, kExtensionsFeature}, {kNormalBit, "normal"}, {kTangentBit, "tangent"}, {kMapsBit, "maps"}, {kTextureBit, "uv"}, {kColorBit, "color"}, {kMaskBit, "mask"}, {kShadowBit, "shadows"}, {kPcssBit, "pcss"}, {kMomentsBit, "moments"}, {kOcclusionBit, "occlusion"}, {kTransmissionBit, "transmission"}, {kMotionBit, "motion"}, {kLogDepthBit, "logdepth"}, {kSkinBit, "skin"}, {kMorphBit, "morph"}, {kTransmittanceBit, "transmittance"}, {kCausticsBit, "caustics"}, {kStereoBit, "stereo"}, {kPreskinnedBit, kPreskinnedFeature}, {kDepthMomentsBit, "depthmoments"}}};
     // The feature of a source whose hook moves the points it shows and writes their depth, which every draw of such a source asks for, of a source whose coverage hook cuts its points, which every draw asks for too, and of a source whose light hook reflects each light, which its lit draws ask for.
@@ -2237,7 +2241,7 @@ struct Renderer3D::State {
     [[nodiscard]] bool foldInstance(std::uint64_t& digest, const RenderWorld3D::Instances& instances, std::uint32_t place) const;
     [[nodiscard]] int bindInstanceIndices(gpu::Device::Bindings& bindings, std::size_t slot, const WorldBuffer& buffer, const Stream& stream, const Draw& draw, const RenderWorld3D::Instances& instances) const;
 
-    // The name of the variant of the surface program of the shader for the bits of a draw in the pass. Throws the sentence that says to compile the shader again when it was compiled with another version of the shader library, the sentence that names the feature of 3D to declare when the variant needs one that the app did not declare in `graphics3d.features` of `haylen.json`, and the sentence that names the features when the shader has no such variant.
+    // The name of the variant of the surface program of the shader for the bits of a draw in the pass. Throws the sentence that says to compile the shader again when it was compiled with another version of the shader library, the sentence that names the feature of 3D to declare when the variant needs one that the app did not declare in `graphics3d.features` of `haylen.json`, and, when the shader has no such variant, the sentence that names what the draw lacks for a surface of the engine, or the features to add to the lines of any other shader.
     [[nodiscard]] std::string getVariant(const graphics::Shader& shader, std::uint64_t bits, Pass pass) const;
     [[nodiscard]] std::optional<std::string> findNearestVariant(const graphics::Shader& shader, std::uint64_t bits, Pass pass, std::vector<std::string_view>& asked) const;
     [[nodiscard]] std::optional<std::string> findVariant(const graphics::Shader& shader, std::uint64_t bits, Pass pass, std::vector<std::string_view>& asked) const;
@@ -3777,6 +3781,18 @@ std::string Renderer3D::State::getVariant(const graphics::Shader& shader, std::u
         throw std::invalid_argument(Features3D::describeMissing(*missing));
     }
 
+    // Every app keeps the lit variants of a surface, so a surface whose lines name them and whose package lacks them reads the extensions of the material in each one, which the app left out.
+    const std::vector<std::string_view> declared = shader.getFeatures();
+    const std::vector<std::string_view> taken = shader.getTakenFeatures();
+    const bool losesLight = std::ranges::find(features, "lit") != features.end() && std::ranges::find(declared, "lit") == declared.end() && std::ranges::find(taken, "lit") != taken.end();
+    if (losesLight) {
+        checkTakenFeatures(shader, {kExtensionsFeature});
+    }
+
+    if (const std::optional<std::string_view> package = shaders.findName(shader)) {
+        throw std::invalid_argument(SurfaceNeeds3D::describe(*package, shader, features));
+    }
+
     if (names.empty()) {
         names = "\"none\"";
     }
@@ -3784,7 +3800,6 @@ std::string Renderer3D::State::getVariant(const graphics::Shader& shader, std::u
     const std::string program = getProgram(shader);
 
     // Only the shadows draw a surface whose shader has no caster at all, and most such surfaces, such as a sky, cast none.
-    const std::vector<std::string_view> declared = shader.getFeatures();
     const bool casts = pass != Pass::Caster || std::ranges::find(declared, Material3D::kCasterFeature) != declared.end();
     const std::string_view advice = casts ? "Add them" : "If the surface should cast no shadow, such as a sky, set \"castsShadows\" to \"false\" on its instance. Otherwise add them";
     throw std::invalid_argument(std::format("The shader \"{}\" has no variant with the features {}, which a draw of its material needs. {} to its \"@variants {}\" lines, or leave those lines out to take the variants of \"haylen/3d/{}.glsl\".", shader.getName(), names, advice, program, program));
@@ -3814,6 +3829,14 @@ void Renderer3D::State::checkTakenFeatures(const graphics::Shader& shader, const
 
     if (const std::optional<std::string_view> missing = kept.findMissing(needed)) {
         throw std::invalid_argument(Features3D::describeMissing(*missing, shader.getName()));
+    }
+
+    // The code of a surface that reads an attribute which none of its own variants takes would draw as if the mesh had none.
+    const std::vector<std::string_view> declared = shader.getFeatures();
+    for (const auto& [feature, attribute] : kReadAttributes) {
+        if (std::ranges::find(needed, feature) != needed.end() && std::ranges::find(declared, feature) == declared.end()) {
+            throw std::invalid_argument(std::format("The shader \"{}\" reads the {} of its mesh, which none of its variants takes, so the surface would draw without them. Add \"[{}]\" to its \"@variants {}\" lines.", shader.getName(), attribute, feature, getProgram(shader)));
+        }
     }
 }
 

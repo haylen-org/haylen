@@ -5,6 +5,7 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -61,6 +62,9 @@ class Shaders3D final {
 
     // The surface shader of the engine of the name, such as `water` or `terrain`, which a material takes as its shader. Throws `std::invalid_argument` for a name that `kSurfaces` does not hold, and as `get` does.
     [[nodiscard]] const graphics::Shader& getSurface(std::string_view name) const;
+
+    // The name of the package that the shader is, such as `fur3d`, or nothing for a shader of the app or of a plugin.
+    [[nodiscard]] std::optional<std::string_view> findName(const graphics::Shader& shader) const;
 
   private:
     // A package that reads on the I/O pool, with the read or the sentence of its failure once it finished.
