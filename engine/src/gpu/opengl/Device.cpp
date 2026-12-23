@@ -489,7 +489,7 @@ Device::NativeBuffer Device::getNativeBuffer(Buffer buffer) const {
 }
 
 // The scope records through the context, which holds the framebuffer of the pass that is open. Native code may change any state of the context, so the scope ends with the state cache sending every state again and with a barrier over every kind of access, which orders the writes of image units and storage blocks of the scope before what reads them later.
-Device::NativeScope Device::beginNativeScope(std::span<const NativeUse> uses) {
+Device::NativeScope Device::beginNativeScope(std::span<const NativeUse> uses) try {
     if (isLost()) {
         return {};
     }
@@ -505,6 +505,9 @@ Device::NativeScope Device::beginNativeScope(std::span<const NativeUse> uses) {
     }
 
     return describeNativePass();
+} catch (const std::runtime_error&) {
+    takeFailure();
+    return {};
 }
 
 void Device::endNativeScope(std::span<const NativeUse> left) {
@@ -783,7 +786,7 @@ Device::Image Device::importImage(const ExternalImage& desc) {
 }
 
 // A video frame in a buffer of the platform becomes a texture over the image of EGL of the buffer, a flat texture for colors and an external one for video, whose colors the driver makes as a program samples it, so the device keeps it as a frame of colors. The GPU reads it once the fence of the producer signals, and the release of the frame runs once the GPU finished the last frame that may read it. A video frame of the page fills a texture of its own through one copy on the GPU, after which the page closes it at once.
-Device::Image Device::importFrame(ExternalFrame&& desc) {
+Device::Image Device::importFrame(ExternalFrame&& desc) try {
     FrameHold hold(std::move(desc.release));
     ImageRules::Description description = ImageRules::checkFrame(desc, capabilities);
     if (isLost()) {
@@ -823,6 +826,9 @@ Device::Image Device::importFrame(ExternalFrame&& desc) {
     const Image made{images.add(std::move(record), desc.kept.id)};
     ++heldFrames;
     return made;
+} catch (const std::runtime_error&) {
+    takeFailure();
+    return {images.reserve()};
 }
 
 Device::Image Device::importPageFrame(const ExternalFrame& desc, const ImageRules::Description& description) {
@@ -905,7 +911,7 @@ Device::Sampler Device::makeSampler(const SamplerDesc& desc) {
     return {samplers.add({.name = name, .description = description}, desc.kept.id)};
 }
 
-Device::Program Device::makeProgram(const ProgramDesc& desc) {
+Device::Program Device::makeProgram(const ProgramDesc& desc) try {
     if (isLost()) {
         return {programs.reserve()};
     }
@@ -918,6 +924,9 @@ Device::Program Device::makeProgram(const ProgramDesc& desc) {
     auto program = std::make_shared<ShaderProgram>(*context, desc, !gl.getFeatures().clipControl);
     debug.label(Gl::kProgram, program->getName(), desc.label);
     return {programs.add({.shader = std::move(program), .slots = slots}, desc.kept.id)};
+} catch (const std::runtime_error&) {
+    takeFailure();
+    return {programs.reserve()};
 }
 
 // OpenGL compiles and links a program only in its context, which belongs to the frame thread, so a program goes to the driver when it is made, and nothing starts earlier.
@@ -960,7 +969,7 @@ StateCache::Raster Device::toRaster(const PipelineDesc& desc) const {
     return raster;
 }
 
-Device::Pipeline Device::makePipeline(const PipelineDesc& desc) {
+Device::Pipeline Device::makePipeline(const PipelineDesc& desc) try {
     if (isLost()) {
         return {pipelines.reserve()};
     }
@@ -971,6 +980,9 @@ Device::Pipeline Device::makePipeline(const PipelineDesc& desc) {
     record.vertexArray = std::make_unique<VertexArray>(*context, desc.buffers, desc.attributes);
     debug.label(Gl::kVertexArray, record.vertexArray->getName(), desc.label);
     return addPipeline(std::move(record), desc.compileQueue != nullptr, desc.kept);
+} catch (const std::runtime_error&) {
+    takeFailure();
+    return {pipelines.reserve()};
 }
 
 // A pipeline that may compile in the background waits for the driver only while it still compiles the program.
@@ -986,7 +998,7 @@ Device::Pipeline Device::addPipeline(PipelineRecord record, bool background, Pip
     return pipeline;
 }
 
-// OpenGL compiles a program for every pipeline that draws with it, so a pipeline is ready once the driver finished its program. The end of a program sets its units, which a pass that records never does.
+// OpenGL compiles a program for every pipeline that draws with it, so a pipeline is ready once the driver finished its program, and a context that went away answers for none. The end of a program sets its units, which a pass that records never does.
 void Device::landPipelines() {
     // clang-format off
     std::erase_if(compilingPipelines, [this](std::uint64_t id) {
@@ -1003,6 +1015,11 @@ void Device::landPipelines() {
             record->shader->finish();
             record->progress = PipelineState::Ready;
         } catch (const std::exception& error) {
+            checkLost();
+            if (isLost()) {
+                return true;
+            }
+
             record->progress = PipelineState::Failed;
             core::Log::error("{}", error.what());
         }
@@ -1030,7 +1047,7 @@ void Device::keepPipelines(core::SerialQueue& queue) {
     context->code->keep(queue);
 }
 
-Device::Pipeline Device::makeComputePipeline(const ComputePipelineDesc& desc) {
+Device::Pipeline Device::makeComputePipeline(const ComputePipelineDesc& desc) try {
     if (isLost()) {
         return {pipelines.reserve()};
     }
@@ -1040,6 +1057,9 @@ Device::Pipeline Device::makeComputePipeline(const ComputePipelineDesc& desc) {
     record.shader = program.shader;
     record.description = PipelineRules::checkCompute(program.slots);
     return addPipeline(std::move(record), desc.compileQueue != nullptr, desc.kept);
+} catch (const std::runtime_error&) {
+    takeFailure();
+    return {pipelines.reserve()};
 }
 
 // Each frame in flight runs the queries of a set in names of its own, so the answers of a frame stay readable while the next one runs the same queries.
@@ -1265,7 +1285,7 @@ void Device::waitForFrame(std::size_t slot) {
 }
 
 // The bytes of a dynamic or a stream buffer reach it through a copy from the upload ring, or straight on WebGL2, whose browser stages them. OpenGL orders the write with the draws around it, so the passes before it read the old bytes and the passes after it the new ones.
-void Device::writeBuffer(Buffer buffer, std::size_t offset, std::span<const std::byte> data) {
+void Device::writeBuffer(Buffer buffer, std::size_t offset, std::span<const std::byte> data) try {
     if (isLost()) {
         return;
     }
@@ -1292,6 +1312,8 @@ void Device::writeBuffer(Buffer buffer, std::size_t offset, std::span<const std:
     state.bindBuffer(Gl::kCopyReadBuffer, ring->getBuffer());
     state.bindBuffer(Gl::kCopyWriteBuffer, record.name);
     gl.copyBufferSubData(Gl::kCopyReadBuffer, Gl::kCopyWriteBuffer, static_cast<Gl::IntPtr>(slice.offset), static_cast<Gl::IntPtr>(offset), static_cast<Gl::SizeiPtr>(data.size()));
+} catch (const std::runtime_error&) {
+    takeFailure();
 }
 
 // The targets of copies take a buffer of any kind, even a buffer of indices on WebGL2, and OpenGL orders the copy with the draws around it.
@@ -1395,7 +1417,7 @@ void Device::uploadImagesThroughRing(std::span<const ImageWrite> writes, std::si
 }
 
 // The pixels of every image go into the upload ring in one mapping, and the mip levels and layers of the textures copy them from it as a pixel unpack buffer. WebGL2 takes them from memory, which the browser stages itself.
-void Device::writeImages(std::span<const ImageWrite> writes) {
+void Device::writeImages(std::span<const ImageWrite> writes) try {
     if (isLost()) {
         return;
     }
@@ -1413,6 +1435,8 @@ void Device::writeImages(std::span<const ImageWrite> writes) {
     } else {
         uploadImagesFromMemory(writes);
     }
+} catch (const std::runtime_error&) {
+    takeFailure();
 }
 
 // OpenGL fills every smaller level of every layer of the texture from its first level, and of a volume the slices too, in its place among the draws, copies and writes of the frame.
@@ -1460,7 +1484,7 @@ Gl::Uint Device::getSingleFramebuffer(Image image, int mipLevel, int layer, std:
 }
 
 // The rules check the pass before the device records anything, and a pass whose recording fails closes again, so it leaves no pass open. The surfaces beyond the window draw with the samples of the window.
-void Device::beginPass(const PassDesc& desc) {
+void Device::beginPass(const PassDesc& desc) try {
     if (isLost()) {
         return;
     }
@@ -1475,6 +1499,8 @@ void Device::beginPass(const PassDesc& desc) {
         rules.abandonPass();
         throw;
     }
+} catch (const std::runtime_error&) {
+    takeFailure();
 }
 
 const ImageRules::Description* Device::findImage(Image image) const noexcept {
@@ -1809,7 +1835,7 @@ void Device::applyPipeline(Pipeline pipeline) {
     state.applyRaster(applied->raster);
 }
 
-void Device::applyBindings(const Bindings& bindings) {
+void Device::applyBindings(const Bindings& bindings) try {
     if (isLost()) {
         return;
     }
@@ -1841,6 +1867,8 @@ void Device::applyBindings(const Bindings& bindings) {
     applied->vertexArray->bind(vertexBuffers, bindings.vertexOffsets, indexBuffer);
     bindUnits(bindings.textures, bindings.samplers);
     bindApplied();
+} catch (const std::runtime_error&) {
+    takeFailure();
 }
 
 const BufferRules::Description* Device::findBuffer(Buffer buffer) const noexcept {
@@ -1940,7 +1968,7 @@ void Device::bindStorageImages(std::span<const StorageImage> bound) {
     }
 }
 
-void Device::applyUniforms(int slot, std::span<const std::byte> data) {
+void Device::applyUniforms(int slot, std::span<const std::byte> data) try {
     if (isLost()) {
         return;
     }
@@ -1955,6 +1983,8 @@ void Device::applyUniforms(int slot, std::span<const std::byte> data) {
         const auto point = static_cast<std::size_t>(slot);
         state.bindUniformRange(point, uniformRing.write(point, data));
     }
+} catch (const std::runtime_error&) {
+    takeFailure();
 }
 
 void Device::applyStencilReference(std::uint8_t value) {
@@ -2111,7 +2141,7 @@ void Device::discardAttachments() {
     }
 }
 
-void Device::endPass() {
+void Device::endPass() try {
     if (isLost()) {
         return;
     }
@@ -2145,6 +2175,8 @@ void Device::endPass() {
 
     debug.checkErrors("a pass");
     applied = nullptr;
+} catch (const std::runtime_error&) {
+    takeFailure();
 }
 
 void Device::beginOcclusionQuery(int index) {
@@ -2201,7 +2233,7 @@ void Device::runBundle(Bundle bundle) {
 }
 
 // A compute pass binds no framebuffer, and each dispatch ends with a barrier over every kind of access, since OpenGL orders the writes of image units and storage blocks before nothing that reads them later otherwise, whether a dispatch, a draw, a copy or an indirect argument reads them.
-void Device::beginComputePass(std::string_view label) {
+void Device::beginComputePass(std::string_view label) try {
     if (isLost()) {
         return;
     }
@@ -2216,6 +2248,8 @@ void Device::beginComputePass(std::string_view label) {
     }
 
     timer.beginPass(label, true);
+} catch (const std::runtime_error&) {
+    takeFailure();
 }
 
 void Device::applyComputePipeline(Pipeline pipeline) {
@@ -2232,7 +2266,7 @@ void Device::applyComputePipeline(Pipeline pipeline) {
     state.useProgram(appliedShader->getName());
 }
 
-void Device::applyComputeBindings(const ComputeBindings& bindings) {
+void Device::applyComputeBindings(const ComputeBindings& bindings) try {
     if (isLost()) {
         return;
     }
@@ -2243,6 +2277,8 @@ void Device::applyComputeBindings(const ComputeBindings& bindings) {
     bindStorageImages(bindings.storageImages);
     bindUnits(bindings.textures, bindings.samplers);
     bindApplied();
+} catch (const std::runtime_error&) {
+    takeFailure();
 }
 
 void Device::dispatch(int x, int y, int z) {
@@ -2306,7 +2342,7 @@ void Device::popDebugGroup() {
     debug.popGroup();
 }
 
-void Device::trim() {
+void Device::trim() try {
     rules.requireNoPass();
 
     if (context->isLost()) {
@@ -2318,6 +2354,8 @@ void Device::trim() {
     }
 
     uniformRing.trim();
+} catch (const std::runtime_error&) {
+    takeFailure();
 }
 
 std::size_t Device::getSpareBytes() const noexcept {
@@ -2326,7 +2364,7 @@ std::size_t Device::getSpareBytes() const noexcept {
 
 // The depth and stencil of the window are never kept past the frame, so they are invalidated before the swap, and the fence of the frame tells a later frame when its regions of the upload ring and of the uniform ring are free, and on WebGL2 when the GPU can take another frame.
 // A lost device ends its frame wherever it stood and records nothing.
-void Device::commit() {
+void Device::commit() try {
     if (isLost()) {
         rules.abandonFrame();
         endWindowFrame();
@@ -2368,6 +2406,10 @@ void Device::commit() {
 
     ++frameIndex;
     frameStarted = false;
+} catch (const std::runtime_error&) {
+    takeFailure();
+    rules.abandonFrame();
+    endWindowFrame();
 }
 
 // The swap of the context joins no transaction of the window, so a frame of OpenGL ES draws into a buffer that the transactions of the window show, where the platform offers them and the driver draws into its buffers, and presents through the swap elsewhere. A page shows the frame of WebGL2 with the changes of the document that the same task made, so the frame presents as always there.
@@ -2418,6 +2460,14 @@ void Device::checkLost() {
     }
 }
 
+// A call that failed because the context went away ends as every call of a lost device does, and any other failure goes on to the caller.
+void Device::takeFailure() {
+    checkLost();
+    if (!isLost()) {
+        throw;
+    }
+}
+
 bool Device::queryContextLoss() const noexcept {
 #if defined(__EMSCRIPTEN__)
     return emscripten_is_webgl_context_lost(emscripten_webgl_get_current_context()) != 0;
@@ -2464,7 +2514,7 @@ void Device::attachSurface(const Surface& surface) {
     configureWindowFrames();
 }
 
-std::unique_ptr<Device::Readback> Device::readImage(Image image, int width, int height, ReadbackLayout layout) {
+std::unique_ptr<Device::Readback> Device::readImage(Image image, int width, int height, ReadbackLayout layout) try {
     if (isLost()) {
         return MappedReadback::lostImage();
     }
@@ -2484,10 +2534,13 @@ std::unique_ptr<Device::Readback> Device::readImage(Image image, int width, int 
     context->state.bindBuffer(Gl::kPixelPackBuffer, 0);
     copy->fence(*context);
     return std::make_unique<MappedReadback>(std::move(copy), MappedReadback::Pixels{.format = readFormat, .layout = layout, .width = width, .height = height});
+} catch (const std::runtime_error&) {
+    takeFailure();
+    return MappedReadback::lostImage();
 }
 
 // The copy takes its place in the command stream after the frames that the device committed, so it reads what they left in the buffer.
-std::unique_ptr<Device::Readback> Device::readBuffer(Buffer buffer, std::size_t offset, std::size_t size) {
+std::unique_ptr<Device::Readback> Device::readBuffer(Buffer buffer, std::size_t offset, std::size_t size) try {
     if (isLost()) {
         return MappedReadback::lostBuffer();
     }
@@ -2495,9 +2548,6 @@ std::unique_ptr<Device::Readback> Device::readBuffer(Buffer buffer, std::size_t 
     const BufferRecord& record = buffers.get(buffer.id);
     rules.readBuffer(buffer, record.description);
     BufferRules::checkRead(record.description, offset, size);
-    if (context->isLost()) {
-        throw std::runtime_error("The OpenGL device stopped working, so it reads back no buffer.");
-    }
 
     // The targets of copies take a buffer of any kind, even a buffer of indices on WebGL2, so the copy reads the source through them.
     auto copy = std::make_unique<Staging>(context, Gl::kCopyWriteBuffer, size, size);
@@ -2505,6 +2555,9 @@ std::unique_ptr<Device::Readback> Device::readBuffer(Buffer buffer, std::size_t 
     gl.copyBufferSubData(Gl::kCopyReadBuffer, Gl::kCopyWriteBuffer, static_cast<Gl::IntPtr>(offset), 0, static_cast<Gl::SizeiPtr>(size));
     copy->fence(*context);
     return std::make_unique<MappedReadback>(std::move(copy), size);
+} catch (const std::runtime_error&) {
+    takeFailure();
+    return MappedReadback::lostBuffer();
 }
 
 // The drawable takes the swap interval of its surface while it is current, and the window takes its own back, since some platforms keep the interval with the context rather than with the drawable.
@@ -2592,7 +2645,7 @@ Device::Drawable& Device::requireDrawable(int number) {
 }
 
 // A surface whose window shows its drawable larger draws into a framebuffer of the size of the drawable, with the samples of the window, and the others draw into their default framebuffer.
-void Device::scaleDrawable(std::unique_ptr<ScaledDrawable>& scaled, const Surface::Size& size) {
+void Device::scaleDrawable(std::unique_ptr<ScaledDrawable>& scaled, const Surface::Size& size) try {
     if (!size.isScaled() || size.width <= 0 || size.height <= 0) {
         scaled.reset();
         return;
@@ -2604,6 +2657,9 @@ void Device::scaleDrawable(std::unique_ptr<ScaledDrawable>& scaled, const Surfac
     }
 
     scaled->resize(size);
+} catch (const std::runtime_error&) {
+    takeFailure();
+    scaled.reset();
 }
 
 void Device::makeDrawableCurrent(int number, GlContext& drawable) {
