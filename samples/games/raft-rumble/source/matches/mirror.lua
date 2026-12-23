@@ -37,20 +37,41 @@ function Mirror:receive()
         elseif event.kind == 'left' then
             self.host, self.ended = nil, self.ended or 'left'
         else
-            self:read(event.player, event.data)
+            self:take(event.player, event.data)
         end
     end
 end
 
+-- Ends the match of a host that sends anything else than the messages of the match, since the host is another player, whose app may be damaged or changed.
+function Mirror:take(player, data)
+    if not self.ended and not self:read(player, data) then
+        self.ended = 'damaged'
+        self.peer:disconnect(player)
+    end
+end
+
+-- Reads a message of the host, and returns whether it was one of this match. A state that overtook the welcome comes again, so it counts for nothing.
 function Mirror:read(player, data)
     local kind = data:sub(1, 1)
-    if kind == 'W' then
-        self:begin(string.unpack('<I8', data, 2))
-    elseif kind == 'F' then
+    if data == 'F' then
         self.ended = 'full'
-    elseif self.state and not self.time:hear(player, data) and kind == 'S' then
-        self.state:read(player, data:sub(2))
+        return true
+    elseif kind == 'W' then
+        return self:welcome(data)
+    elseif kind == 'S' then
+        return not self.state or (pcall(self.state.read, self.state, player, data:sub(2)))
     end
+    return self.state ~= nil and self.time:hear(player, data)
+end
+
+function Mirror:welcome(data)
+    local player = #data == 9 and string.unpack('<i8', data, 2) or 0
+    if self.state or player <= 0 then
+        return false
+    end
+
+    self:begin(player)
+    return true
 end
 
 -- Starts once the host told the ID that this player has in the match.

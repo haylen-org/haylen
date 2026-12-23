@@ -1,4 +1,5 @@
 -- The objects that a host shares with the players of its match, with the bits of each field.
+local Profile = require('matches.profile')
 local Rider = require('rules.rider')
 
 local Replica = {phases = {'ready', 'play', 'point', 'over'}}
@@ -6,7 +7,7 @@ local Replica = {phases = {'ready', 'play', 'point', 'over'}}
 Replica.rider = {
     {name = 'slot', kind = 'integer', min = 1, max = 16},
     {name = 'name', kind = 'string', maxSize = 24},
-    {name = 'skin', kind = 'integer', min = 1, max = 16},
+    {name = 'skin', kind = 'integer', min = 1, max = Profile.skins},
     {name = 'x', min = -1000, max = 1000, precision = 0.05, interpolate = true, snapDistance = 150},
     {name = 'y', min = -1000, max = 1000, precision = 0.05, interpolate = true, snapDistance = 150},
     {name = 'direction', kind = 'integer', min = 0, max = 16},

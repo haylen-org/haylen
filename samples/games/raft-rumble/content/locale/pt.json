@@ -46,6 +46,7 @@
         "code": "Nenhuma jangada com lugar livre atende por este código. Confira e tente de novo.",
         "full": "A jangada está cheia agora. Tente de novo daqui a pouco.",
         "left": "A conexão com o outro lado terminou.",
-        "differ": "Os dois lados não mostram mais a mesma partida. Comece uma nova."
+        "differ": "Os dois lados não mostram mais a mesma partida. Comece uma nova.",
+        "damaged": "O outro lado enviou algo que não faz parte deste jogo. O app dele pode ser de outra versão."
     }
 }

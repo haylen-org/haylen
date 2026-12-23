@@ -1,7 +1,7 @@
 local net = require('haylen.net')
 
 -- Keeps every player of a match at the step of its authority.
-local MatchTime = {}
+local MatchTime = {lastStep = 0x7FFFFFFF}
 MatchTime.__index = MatchTime
 
 function MatchTime.new(peer, authority, options)
@@ -22,7 +22,7 @@ function MatchTime:advance(dt)
     end
 end
 
--- Takes a ping or its answer, and returns whether the message was one of them.
+-- Takes a ping or its answer, and returns whether the message was one of them. An answer that no clock gives is none.
 function MatchTime:hear(player, data)
     local kind = data:sub(1, 1)
     if kind == 'P' and #data == 9 then
@@ -31,8 +31,7 @@ function MatchTime:hear(player, data)
         return true
     elseif kind == 'A' and #data == 17 and player == self.authority then
         local _, sentTime, step = string.unpack('<c1dd', data)
-        self.clock:addSample(sentTime, step)
-        return true
+        return step <= MatchTime.lastStep and (pcall(self.clock.addSample, self.clock, sentTime, step))
     end
 
     return false

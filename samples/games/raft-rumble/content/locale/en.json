@@ -46,6 +46,7 @@
         "code": "No raft with a free place answers to this code. Check it and try again.",
         "full": "The raft is full right now. Try again in a moment.",
         "left": "The connection to the other side ended.",
-        "differ": "The two sides no longer show the same match. Start a new one."
+        "differ": "The two sides no longer show the same match. Start a new one.",
+        "damaged": "The other side sent something that is no part of this game. Its app may be another version."
     }
 }
