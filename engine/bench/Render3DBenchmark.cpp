@@ -1146,6 +1146,23 @@ class Render3DBenchmark final {
             current.getService<haylen::graphics3d::Renderer3D>().render(world, camera);
         });
         // clang-format on
+
+        // A turned pane of glass covers the whole screen in front of the spheres, first as a thin wall, which bends nothing, and then as a slab two meters thick, so the difference is the search for what lies behind each pixel.
+        graphics3d::MeshData3D paneData;
+        paneData.positions = {{-60.0F, -60.0F, 0.0F}, {60.0F, -60.0F, 0.0F}, {60.0F, 60.0F, 0.0F}, {-60.0F, 60.0F, 0.0F}};
+        paneData.normals.assign(4, {0.0F, 0.0F, 1.0F});
+        paneData.indices = {0, 1, 2, 0, 2, 3};
+        graphics3d::Material3D::Options glass{.roughness = 0.0F, .transmission = 1.0F, .thickness = 2.0F};
+        const graphics3d::MeshInstance3D pane = world->add({.mesh = graphics3d::Mesh3D::create(engine.getGraphics(), paneData), .materials = {graphics3d::Material3D::create(glass)}, .transform = math::Mat4::compose({0.0F, 0.0F, 12.0F}, math::Quat::fromAxisAngle(math::Vec3::up(), 0.6F), {1.0F, 1.0F, 1.0F})});
+        for (const auto& [refraction, name] : {std::pair{graphics3d::Material3D::Refraction::Thin, "3D view, 500 materials behind thin glass"}, std::pair{graphics3d::Material3D::Refraction::Planar, "3D view, 500 materials behind thick glass"}}) {
+            glass.refraction = refraction;
+            world->setMaterials(pane, {graphics3d::Material3D::create(glass)});
+            // clang-format off
+            frames.measure(name, [world, camera](core::Engine& current) {
+                current.getService<haylen::graphics3d::Renderer3D>().render(world, camera);
+            });
+            // clang-format on
+        }
     }
 };
 
