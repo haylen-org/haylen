@@ -117,11 +117,10 @@ TEST_F(PipelineFileTest, KeepsNothingWithoutALocationOrPastTheLimit) {
     EXPECT_TRUE(list().empty());
 }
 
-// A device closes its file before it goes away, so a write that runs ends first and one that waits in the queue never reaches the device.
-TEST_F(PipelineFileTest, FinishesTheWriteThatRunsAndStartsNoOtherOnceItCloses) {
+// A device closes its file before it goes away, so the close returns only once the write that runs ended.
+TEST_F(PipelineFileTest, FinishesTheWriteThatRunsAsItCloses) {
     std::promise<void> started;
     std::promise<void> release;
-    bool reached = false;
     PipelineFile file = open();
     // clang-format off
     file.write(queue, [&] {
@@ -129,18 +128,32 @@ TEST_F(PipelineFileTest, FinishesTheWriteThatRunsAndStartsNoOtherOnceItCloses) {
         release.get_future().wait();
         return pipelines;
     });
-    file.write(queue, [&] {
-        reached = true;
-        return Bytes{};
-    });
     // clang-format on
     EXPECT_EQ(started.get_future().wait_for(std::chrono::seconds(30)), std::future_status::ready);
     std::future<void> closed = std::async(std::launch::async, [&file] { file.close(); });
     release.set_value();
     closed.get();
-    EXPECT_FALSE(queue.drain());
     EXPECT_EQ(open().read(), pipelines);
+    EXPECT_FALSE(queue.drain());
+}
+
+// A write that still waits in the queue as the device goes away never asks it for its pipelines.
+TEST_F(PipelineFileTest, StartsNoWriteOnceItClosed) {
+    std::promise<void> release;
+    bool reached = false;
+    PipelineFile file = open();
+    queue.post([&release] { release.get_future().wait(); });
+    // clang-format off
+    file.write(queue, [&] {
+        reached = true;
+        return pipelines;
+    });
+    // clang-format on
+    file.close();
+    release.set_value();
+    EXPECT_FALSE(queue.drain());
     EXPECT_FALSE(reached);
+    EXPECT_FALSE(std::filesystem::exists(location.folder));
 }
 
 } // namespace haylen::gpu
