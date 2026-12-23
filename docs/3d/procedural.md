@@ -172,6 +172,8 @@ function Blocks.build(world, renderWorld, pieces, materials)
 end
 ```
 
+A world that grows while the game runs fills in the background with `world:fillGroundAsync` and `world:fillVeinsAsync`, whose promises resolve once the blocks are in the world. The player goes on building meanwhile, and a voxel that the player changed keeps its block.
+
 Voxels and chunks are vectors of whole numbers. A ray finds the block that a player points at, and the voxel plus the `normal` of the face is the free voxel in front of it, where a new block goes:
 
 ```lua
@@ -335,6 +337,7 @@ The generators have their own costs:
 | Work | What it costs |
 | --- | --- |
 | A voxel volume | 2 bytes for each voxel of a chunk with a block, so 8 KB for a chunk of 16. |
+| Caves and veins of ore | One noise for each voxel of the box, so a world of 256 by 60 by 256 voxels belongs in `fillVeinsAsync`. The frame that takes the result only moves the chunks that changed. |
 | The mesh of a chunk | Its voxels, and triangles only for the outside of the world. |
 | Rain | The drops times their steps, whatever the size of the grid, in one job. |
 | Slides | The heights of the grid times the passes. |

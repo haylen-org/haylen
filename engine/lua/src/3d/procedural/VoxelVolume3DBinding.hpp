@@ -3,6 +3,7 @@
 #include <lua.hpp>
 
 #include <array>
+#include <memory>
 #include <span>
 #include <string_view>
 #include <vector>
@@ -15,7 +16,7 @@ namespace haylen::lua {
 
 template <> struct Type<haylen::procedural3d::VoxelVolume3D> {
     static constexpr const char* kName = "haylen.VoxelVolume3D";
-    using Storage = haylen::procedural3d::VoxelVolume3D;
+    using Storage = std::shared_ptr<haylen::procedural3d::VoxelVolume3D>;
 };
 
 } // namespace haylen::lua
@@ -51,6 +52,19 @@ class VoxelVolume3DBinding final {
     [[nodiscard]] static haylen::procedural3d::VoxelMesher3D::Kind readKind(lua_State* L, int index);
     [[nodiscard]] static Look readLook(lua_State* L, int index, std::span<const std::string_view> extra);
 
+    // The ground of a table with the lists that its values refer to, which a job keeps for itself.
+    struct GroundTable {
+        haylen::procedural3d::VoxelVolume3D::Ground ground{};
+        std::vector<float> heights{};
+        std::vector<haylen::procedural3d::VoxelVolume3D::Layer> layers{};
+
+        [[nodiscard]] haylen::procedural3d::VoxelVolume3D::Ground getValues() const;
+    };
+
+    [[nodiscard]] static GroundTable readGround(lua_State* L, int index, std::span<const std::string_view> extra);
+    [[nodiscard]] static haylen::procedural3d::VoxelVolume3D::Veins readVeins(lua_State* L, int index, std::span<const std::string_view> extra);
+    template <typename Fill> static int fillAsync(lua_State* L, std::string_view function, haylen::procedural3d::VoxelVolume3D copy, Fill fill);
+
     static int newVoxelVolume(lua_State* L);
     static int voxelMesh(lua_State* L);
     static int voxelMeshAsync(lua_State* L);
@@ -59,7 +73,9 @@ class VoxelVolume3DBinding final {
     static int setBlock(lua_State* L);
     static int fill(lua_State* L);
     static int fillGround(lua_State* L);
+    static int fillGroundAsync(lua_State* L);
     static int fillVeins(lua_State* L);
+    static int fillVeinsAsync(lua_State* L);
     static int chunks(lua_State* L);
     static int takeChanges(lua_State* L);
     static int chunkBlocks(lua_State* L);

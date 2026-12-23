@@ -55,9 +55,13 @@ class Erosion3D final {
     static constexpr double kMaxSteps = 4294967296.0;
     static constexpr int kMaxRadius = 16;
 
+    // The farthest height from 0, in meters and in spacings, and the most capacity and gravity of the rain.
+    static constexpr double kMaxHeight = 1e9;
+    static constexpr float kMaxStrength = 1e6F;
+
     Erosion3D() = delete;
 
-    // Changes the heights in place. Throws `std::invalid_argument` for a grid smaller than 2 by 2 samples or larger than `kMaxSamples`, another count of heights, a height that is not finite, or a value out of its range, before it changes anything.
+    // Changes the heights in place. Throws `std::invalid_argument` for a grid smaller than 2 by 2 samples or larger than `kMaxSamples`, another count of heights, a height farther from 0 than `kMaxHeight`, or a value out of its range, before it changes anything.
     static Marks erode(std::span<float> heights, const Grid& grid, const Options& options);
 
   private:

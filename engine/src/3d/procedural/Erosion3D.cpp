@@ -184,8 +184,10 @@ void Erosion3D::check(std::span<const float> heights, const Grid& grid) {
         throw std::invalid_argument("The spacing of the erosion must be above 0 and finite.");
     }
 
-    if (!std::ranges::all_of(heights, [](float height) { return std::isfinite(height); })) {
-        throw std::invalid_argument("The heights of the erosion must be finite.");
+    // The drops measure heights in spacings and the slides in meters, so both stay far from the end of the range of a float.
+    const double highest = kMaxHeight * std::min(static_cast<double>(grid.spacing), 1.0);
+    if (!std::ranges::all_of(heights, [highest](float height) { return std::fabs(static_cast<double>(height)) <= highest; })) {
+        throw std::invalid_argument(std::format("The heights of the erosion must stay within {0:.0f} meters and within {0:.0f} spacings from 0.", kMaxHeight));
     }
 }
 
@@ -195,8 +197,8 @@ void Erosion3D::check(const Grid& grid, const Rain& rain) {
         throw std::invalid_argument("The inertia, the erosion and the deposition of the rain are shares from 0 to 1.");
     }
 
-    if (!(rain.capacity >= 0.0F) || !std::isfinite(rain.capacity) || !(rain.gravity >= 0.0F) || !std::isfinite(rain.gravity)) {
-        throw std::invalid_argument("The capacity and the gravity of the rain must be finite numbers from 0 on.");
+    if (!(rain.capacity >= 0.0F && rain.capacity <= kMaxStrength) || !(rain.gravity >= 0.0F && rain.gravity <= kMaxStrength)) {
+        throw std::invalid_argument(std::format("The capacity and the gravity of the rain run from 0 to {:.0f}.", kMaxStrength));
     }
 
     if (rain.radius < 1 || rain.radius > kMaxRadius) {

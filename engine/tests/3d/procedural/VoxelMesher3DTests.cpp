@@ -92,4 +92,38 @@ TEST_F(VoxelMesher3DTest, DiggingTellsWhichChunksToBuildAgain) {
     EXPECT_EQ(volume.takeChanges(), (std::vector<spatial3d::Cell>{{0, 2, 0}}));
 }
 
+// A camera far out in space still points at a block at once, and the ray stops once it left the world.
+TEST_F(VoxelMesher3DTest, ARayFromFarAwayHitsTheWorld) {
+    VoxelVolume3D volume({.voxelSize = 0.5F, .origin = {0.0F, 10.0F, 0.0F}});
+    volume.fill({0, 0, 0}, {40, 0, 40}, kStone);
+    volume.setBlock({3, 60, 3}, kGrass);
+    volume.setBlock({3, 60, 3}, VoxelVolume3D::kAir);
+    const std::optional<VoxelVolume3D::Hit> hit = volume.raycast({{1.6F, 1e12F, 1.6F}, {0.0F, -1.0F, 0.0F}});
+    ASSERT_TRUE(hit.has_value());
+    EXPECT_EQ(hit->cell, (spatial3d::Cell{3, 0, 3}));
+    EXPECT_EQ(hit->normal, (math::Vec3{0.0F, 1.0F, 0.0F}));
+    EXPECT_FLOAT_EQ(hit->point.y, 10.5F);
+    EXPECT_FLOAT_EQ(hit->distance, 1e12F);
+    EXPECT_FALSE(volume.raycast({{1.6F, 1e12F, 1.6F}, {0.0F, 1.0F, 0.0F}}).has_value());
+    EXPECT_FALSE(volume.raycast({{1.6F, 20.0F, 1.6F}, {0.0F, -1.0F, 0.0F}, 9.0F}).has_value());
+}
+
+// The player builds while a job grows the world, and keeps what was built.
+TEST_F(VoxelMesher3DTest, AJobFillsTheWorldAroundWhatThePlayerBuilt) {
+    VoxelVolume3D volume({});
+    volume.fill({0, 0, 0}, {20, 3, 20}, kStone);
+    const VoxelVolume3D::Veins veins{.low = {0, 0, 0}, .high = {20, 3, 20}, .block = kGrass, .level = -1.5F};
+    const VoxelVolume3D copy = volume.copyFor(veins);
+    VoxelVolume3D filled = copy;
+    filled.fillVeins(veins);
+    volume.setBlock({2, 3, 2}, VoxelVolume3D::kAir);
+    static_cast<void>(volume.takeChanges());
+
+    volume.merge(copy, std::move(filled));
+    EXPECT_EQ(volume.getBlock({2, 3, 2}), VoxelVolume3D::kAir);
+    EXPECT_EQ(volume.getBlock({3, 3, 2}), kGrass);
+    EXPECT_EQ(volume.getBlock({20, 0, 20}), kGrass);
+    EXPECT_EQ(volume.takeChanges().size(), 4U);
+}
+
 } // namespace haylen::procedural3d

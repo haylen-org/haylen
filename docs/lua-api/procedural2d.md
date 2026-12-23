@@ -50,7 +50,7 @@ Every generator draws its random numbers from a generator. Give it a `Random` of
 
 The maps that generators return are `CellGrid` values of [`haylen.spatial2d`](spatial2d.md#cellgrid). A `CellGrid` holds one integer per cell, and cells count from 0. Generators write `1` for a wall and `0` for a floor.
 
-Functions whose names end in `Async` take the same options and return a promise at once. The work runs on the worker threads of the engine, and the promise resolves on a later frame. Wait for it with `:await()` inside a coroutine that `async.spawn` of Varn starts. An unknown option or a value of the wrong type raises at once, in the call. A failure of the generator itself, such as a map that is too small, rejects the promise with the same message that the other version raises. An asynchronous generator works on a copy of the `random` field, so the generator that the app passed does not advance.
+Functions whose names end in `Async` take the same options and return a promise at once. The work runs on the worker threads of the engine, and the promise resolves on a later frame. Wait for it with `:await()` inside a coroutine that `async.spawn` of Varn starts. An unknown option or a value of the wrong type raises at once, in the call. A failure of the generator itself, such as a map that is too small, rejects the promise with the same message that the other version raises. An asynchronous generator works on a copy of the `random` field, so the generator that the app passed does not advance, and several calls that run at once each take a `seed` or a `Random` of their own.
 
 ```lua
 local async = require('async')
@@ -94,7 +94,7 @@ Places points over a region and gives each one a type. It keeps the points out o
 | `densityMap` | function or noise table | none | A value from 0 to 1 at each point. With `'random'` and `'grid'`, each point stays with that chance. With `'poisson'`, the distance between points goes from `spacing` where the map is 1 to `maximumSpacing` where it is 0. |
 | `exclude` | list of regions | `{}` | Regions that get no points. |
 | `weights` | list of numbers | `{}` | The weight of each type. The type of a point is drawn in proportion to the weights. Without weights, every point has type 1. |
-| `biome` | function or noise table | none | A value at each point that picks the layer. |
+| `biome` | function or noise table | none | A value at each point that picks the layer. It needs `layers`. |
 | `layers` | list | `{}` | A list of `{minimum, maximum, weights}` tables. A point takes the weights of the first layer whose range holds its biome value. A point outside every layer is dropped. Layers need a `biome`. |
 | `seed`, `random` | | | The generator, as [seeds, maps and promises](#seeds-maps-and-promises) describes. |
 
@@ -126,6 +126,7 @@ These errors come from wrong options:
 - A density below 0 or not finite, or a spacing that is not positive and finite, raises `Scattering needs a finite density of at least zero and a finite positive spacing.`
 - A `'poisson'` scatter with a density map and without a finite `maximumSpacing` of at least `spacing` raises `Poisson scattering with a density map needs a finite "maximumSpacing" of at least the spacing.`
 - Layers without a `biome` raise `Scatter layers need a biome function.`
+- A `biome` without `layers` raises `The biome of a scatter picks a layer, so it needs "layers".`
 - A region that would take more than 16777216 points raises `Scattering over this region would need more than 16777216 points, so the density must be lower or the spacing larger.`. A Poisson scatter whose sampling grid would need more cells than that raises `The minimum distance is too small for the area, whose sampling grid would need more than 16777216 cells.`
 
 #### procedural2d.scatterAsync(options)
@@ -973,6 +974,7 @@ These messages come from the functions and methods of the module. Messages that 
 | `Poisson scattering with a density map needs a finite "maximumSpacing" of at least the spacing.` | A Poisson scatter with a density map has no valid `maximumSpacing`. |
 | `Poisson sampling needs between 1 and 1000 attempts.` | The `attempts` of a scatter are out of range. |
 | `Scatter layers need a biome function.` | A scatter has `layers` but no `biome`. |
+| `The biome of a scatter picks a layer, so it needs "layers".` | A scatter has a `biome` but no `layers`. |
 | `Scattering over this region would need more than 16777216 points, so the density must be lower or the spacing larger.` | A scatter would place too many points. |
 | `The minimum distance is too small for the area, whose sampling grid would need more than 16777216 cells.` | A Poisson scatter would need too many cells. |
 | `A drunkard walk needs a map of at least 3 by 3 cells and at least one walker.` | A side of a drunkard walk is below 3, or `walkers` is below 1. |

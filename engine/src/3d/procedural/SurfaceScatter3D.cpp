@@ -264,6 +264,9 @@ void SurfaceScatter3D::check(const Surface& surface, const Options& options) {
     if (options.maximumSpacing != 0.0F && (!(options.maximumSpacing >= options.spacing) || !std::isfinite(options.maximumSpacing))) {
         throw std::invalid_argument("The \"maximumSpacing\" of a scatter must be finite and at least its spacing.");
     }
+    if (options.biome && options.layers.empty()) {
+        throw std::invalid_argument("The biome of a scatter picks a layer, so it needs \"layers\".");
+    }
     if (options.attempts < 1 || options.attempts > kMaxAttempts) {
         throw std::invalid_argument(std::format("Poisson sampling needs between 1 and {} attempts.", kMaxAttempts));
     }

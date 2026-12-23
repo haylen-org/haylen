@@ -35,6 +35,7 @@ void SurfaceScatter3DBinding::readSurface(lua_State* L, const lua::Options& fiel
     const bool hasMesh = fields.push("mesh");
     if (hasMesh) {
         const MeshData3D& mesh = lua::Userdata::check<MeshData3D>(L, -1);
+        mesh.validate();
         work.positions = mesh.positions;
         work.normals = mesh.normals;
         for (const MeshData3D::Submesh& submesh : mesh.getSubmeshes()) {

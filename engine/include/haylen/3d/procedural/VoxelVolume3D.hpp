@@ -6,6 +6,7 @@
 #include <span>
 #include <unordered_map>
 #include <unordered_set>
+#include <utility>
 #include <vector>
 
 #include "haylen/3d/spatial/Cell.hpp"
@@ -128,6 +129,13 @@ class VoxelVolume3D final {
     // Also throws `std::invalid_argument` for a frequency that is not above zero, a level that is not finite or a fractal whose octaves leave the range of a float.
     void fillVeins(const Veins& veins);
 
+    // The chunks that `fillGround` or `fillVeins` works on with these values, as a volume of its own that a job fills while this one goes on changing. Throws as the fill does.
+    [[nodiscard]] VoxelVolume3D copyFor(const Ground& ground) const;
+    [[nodiscard]] VoxelVolume3D copyFor(const Veins& veins) const;
+
+    // Takes what a job changed between a copy of `copyFor` and the filled one, whose chunks move here whole where nothing changed since the copy. A voxel that changed here meanwhile keeps its block. Throws `std::invalid_argument` for volumes whose chunks have another size.
+    void merge(const VoxelVolume3D& copy, VoxelVolume3D&& filled);
+
     // The chunks with a block, by their layer, row and column.
     [[nodiscard]] std::vector<spatial3d::Cell> getChunks() const;
 
@@ -148,7 +156,7 @@ class VoxelVolume3D final {
     [[nodiscard]] spatial3d::Cell getCellAt(math::Vec3 point) const noexcept;
     [[nodiscard]] math::Vec3 getCenter(const spatial3d::Cell& cell) const noexcept;
 
-    // The first voxel along the ray that holds a block, besides the skipped ones, such as water that a player digs through. A ray that starts inside such a voxel hits it at once with a normal of zero.
+    // The first voxel along the ray that holds a block, besides the skipped ones, such as water that a player digs through. A ray that starts inside such a voxel hits it at once with a normal of zero. The walk crosses only the box of the chunks with a block, however far away the ray starts.
     [[nodiscard]] std::optional<Hit> raycast(const math::Ray3D& ray, std::span<const Block> skipped = {}) const;
 
   private:
@@ -177,6 +185,25 @@ class VoxelVolume3D final {
     }
 
     static void check(const spatial3d::Cell& low, const spatial3d::Cell& high);
+    void check(const Veins& veins) const;
+
+    // Counts the voxels under the height of each column of the ground, as the highest one, from below its bottom for a column without any. Throws as `fillGround` does.
+    [[nodiscard]] std::vector<int> findTops(const Ground& ground) const;
+
+    // The box of voxels from the lowest one of the ground to its highest top, or nothing for a ground without a voxel.
+    [[nodiscard]] static std::optional<Part> getBox(const Ground& ground, std::span<const int> tops);
+    [[nodiscard]] VoxelVolume3D copyChunks(const Part& box) const;
+
+    // The part of a chunk that reaches each side where the two lists of its blocks differ, which tells the chunks beside it that change with it.
+    [[nodiscard]] Part findSides(std::span<const Block> before, std::span<const Block> after) const;
+
+    // Grows the box of the chunks with a block by one of them, and finds it again once a chunk at its side went.
+    void growReach(const spatial3d::Cell& chunk) noexcept;
+    void refitReach() noexcept;
+    void removeChunk(const spatial3d::Cell& chunk);
+
+    // Where the ray enters and leaves the box of the chunks with a block, grown by one voxel of air, as distances from its origin, or nothing for one that passes it by.
+    [[nodiscard]] std::optional<std::pair<double, double>> clip(const math::Ray3D& ray) const noexcept;
     [[nodiscard]] std::size_t getIndex(int x, int y, int z) const noexcept {
         const auto side = static_cast<std::size_t>(options.chunkSize);
         return (static_cast<std::size_t>(z) * side + static_cast<std::size_t>(y)) * side + static_cast<std::size_t>(x);
@@ -190,6 +217,8 @@ class VoxelVolume3D final {
     Options options;
     std::unordered_map<std::uint64_t, Chunk> chunks{};
     std::unordered_set<std::uint64_t> changes{};
+    Part reach{};
+    bool isReachStale = false;
 };
 
 } // namespace haylen::procedural3d

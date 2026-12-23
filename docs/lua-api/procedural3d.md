@@ -37,7 +37,7 @@ Functions whose names end in `Async` take the same options and return a promise 
 | `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. |
 | `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
 
-A promise that is given up rejects with the code `cancelled`, which never stops the app. An unknown option or a value of the wrong type raises at once, in the call, and a failure of the generator itself rejects the promise with the message that the other version raises.
+A promise that is given up rejects with the code `cancelled`, which never stops the app. An unknown option or a value of the wrong type raises at once, in the call, and a failure of the generator itself rejects the promise with the message that the other version raises. An asynchronous generator works on a copy of the `random` field, so the generator that the app passed does not advance, and several calls that run at once each take a `seed` or a `Random` of their own.
 
 ## DistanceField3D
 
@@ -314,9 +314,32 @@ world:fillVeins({low = {0, 1, 0}, high = {63, 31, 63}, level = 0.45, seed = 3, f
 world:fillVeins({low = {0, 0, 0}, high = {63, 12, 63}, block = 4, replaces = 1, level = 0.6, seed = 4, frequency = 0.2})
 ```
 
+### volume:fillGroundAsync(ground) and volume:fillVeinsAsync(veins)
+
+Do the same work on the worker threads and return a promise of `nil`, so a world grows while the game runs. Their tables take the keys above and `owner` and `cancel` of every [promise](#promises). A value out of its range raises at once, in the call.
+
+The work reads the blocks as they are at the call. The game goes on building and digging meanwhile, and a voxel that changed since the call keeps its new block. The world takes the whole result of a call in one frame, the one in which its promise resolves, so a game with a large world splits the filling into several calls, such as one for each region of 64 by 64 columns. A call that is given up changes nothing. Wait for a call before the next one that builds on its blocks, such as the caves in a ground.
+
+```lua
+local async = require('async')
+local procedural3d = require('haylen.procedural3d')
+
+async.spawn(function()
+    local heights = {}
+    for column = 1, 64 * 64 do
+        heights[column] = 24
+    end
+
+    local world = procedural3d.newVoxelVolume()
+    world:fillGroundAsync({width = 64, depth = 64, heights = heights, layers = {{block = 2}, {block = 1}}}):await()
+    world:fillVeinsAsync({low = {0, 1, 0}, high = {63, 23, 63}, level = 0.45, seed = 3}):await()
+    print(#world:chunks()) -- 32
+end)
+```
+
 ### volume:raycast(ray, options)
 
-Returns the first block that the `Ray3D` `ray` enters, or `nil`. The result is a table with the `cell`, its `block`, the `point` and the `normal` of the face, the `distance` from the origin of the ray and its `fraction` of the length of the ray. The voxel in front of the face is `hit.cell + hit.normal`. A ray that starts inside a block hits it at once with a normal of zero. The table `options` takes `ignore`, a list of blocks that the ray passes through, such as water.
+Returns the first block that the `Ray3D` `ray` enters, or `nil`. The result is a table with the `cell`, its `block`, the `point` and the `normal` of the face, the `distance` from the origin of the ray and its `fraction` of the length of the ray. The voxel in front of the face is `hit.cell + hit.normal`. A ray that starts inside a block hits it at once with a normal of zero. The ray may start as far away as it likes, since only the way through the chunks with a block takes time. The table `options` takes `ignore`, a list of blocks that the ray passes through, such as water.
 
 ```lua
 local m = require('haylen.math')
@@ -486,7 +509,7 @@ Spreads things such as trees, stones and grass over a surface, evenly by its are
 | `exclude` | list | `{}` | The `Box3D` and `Sphere3D` zones that stay empty. |
 | `weights` | list of numbers | `{}` | The weight of each type. Without weights, everything has type 1. |
 | `layers` | list | `{}` | A list of `{minimum, maximum, weights}` tables. A thing takes the weights of the first layer that holds its height, and nothing stands outside every layer. A layer without a `minimum` or a `maximum` has no end there. |
-| `biome` | function or noise table | none | A value at each place that picks the layer, in place of the height. |
+| `biome` | function or noise table | none | A value at each place that picks the layer, in place of the height. It needs `layers`. |
 | `maxSlope` | number | `math.pi / 2` | The steepest ground that carries something, in radians from the level ground. The value `math.pi` also takes ceilings. |
 | `minScale`, `maxScale` | number | `1` | The range of the scale of each thing. |
 | `alignToNormal` | boolean | `false` | Leans things with the surface instead of standing them up. |
@@ -672,6 +695,8 @@ print(rules:allowed(0, 1, 'right'), rules:allowed(0, 1, 'forward', 0, 1), rules:
 
 ## Errors
 
+A `MeshData3D` whose attributes, indices or submeshes do not fit together raises the sentence that names the problem, as the [errors of a mesh](graphics3d.md#errors) list it.
+
 | Message | When |
 | --- | --- |
 | `A distance field needs at least 2 samples along each axis.` | A `width`, `height` or `depth` below 2. |
@@ -712,9 +737,9 @@ print(rules:allowed(0, 1, 'right'), rules:allowed(0, 1, 'forward', 0, 1), rules:
 | `Erosion works on a grid of at least 2 by 2 heights and of up to 16777216 together.` | A `width` and `depth` out of their range. |
 | `The grid of the erosion has <width> by <depth> heights, but the list holds <count>.` | A list of `heights` of another length. |
 | `The spacing of the erosion must be above 0 and finite.` | A `spacing` that is not above 0. |
-| `The heights of the erosion must be finite.` | A height that is not finite. |
+| `The heights of the erosion must stay within 1000000000 meters and within 1000000000 spacings from 0.` | A height that is not finite or too large, or a `spacing` too small for it. |
 | `The inertia, the erosion and the deposition of the rain are shares from 0 to 1.` | One of them out of its range. |
-| `The capacity and the gravity of the rain must be finite numbers from 0 on.` | A `capacity` or a `gravity` below 0. |
+| `The capacity and the gravity of the rain run from 0 to 1000000.` | A `capacity` or a `gravity` out of its range. |
 | `The radius of the rain runs from 1 to 16 samples.` | A `radius` out of its range. |
 | `The rain needs a grid whose sides are longer than two of its radii.` | A grid too small for the `radius`. |
 | `The drops of the rain take at least one step each and up to 4294967296 together.` | Too many `drops` times `steps`. |
@@ -735,6 +760,7 @@ print(rules:allowed(0, 1, 'right'), rules:allowed(0, 1, 'forward', 0, 1), rules:
 | `The mask of a scatter holds shares from 0 to 1.` | A share out of its range. |
 | `The steepest slope of a scatter runs from 0 to half a turn.` | A `maxSlope` out of its range. |
 | `The scales of a scatter must be above 0 and finite, the largest at least the smallest, and its offset finite.` | A `minScale`, a `maxScale` or an `offset` out of its range. |
+| `The biome of a scatter picks a layer, so it needs "layers".` | A `biome` without `layers`. |
 | `The size of the regions of a scatter must be 0 or a finite number above it.` | A `regionSize` below 0. |
 | `The generator placed more copies than a float buffer holds. Fill a smaller space.` | A tile with too many copies for `grid:matrices`. |
 | `A grid of tiles needs at least one cell on each side and at most 4194304 cells.` | A `width`, `height` or `depth` below 1, or too many cells together. |

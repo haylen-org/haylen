@@ -7,6 +7,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -98,12 +99,26 @@ class WaveFunctionCollapse3D final {
         [[nodiscard]] std::size_t requirePlaced(TileGrid3D::Tile tile) const;
         [[nodiscard]] TileGrid3D::Tile getPlaced(std::size_t placed) const noexcept;
 
-        // Tells whether two sides may touch by their names, which only rules from sides know.
-        [[nodiscard]] bool connects(const std::string& first, const std::string& second) const;
+        // The names on the sides of the tiles as numbers, so pairs of tiles compare numbers. Each name lists the ones that it fits, itself among them unless it is one-sided. Only rules from sides know them.
+        struct Names {
+            std::unordered_map<std::string, std::size_t> numbers{};
+            std::vector<std::vector<std::size_t>> partners{};
+            std::vector<bool> aligned{};
+            std::vector<std::array<std::size_t, kSides>> sides{};
+
+            Names() = default;
+            explicit Names(const SidedSet& set);
+
+            [[nodiscard]] std::size_t add(const std::string& name);
+            [[nodiscard]] bool fits(std::size_t first, std::size_t second) const;
+
+            // The number of the name that a tile shows on a side with its turns.
+            [[nodiscard]] std::size_t getSide(TileGrid3D::Tile tile, Direction direction) const;
+        };
 
         std::vector<std::size_t> firsts;
         procedural::TileRules rules;
-        SidedSet named{};
+        Names names{};
     };
 
     // Fixed cells hold the tile a cell must take, and empty ones leave it free. A name in `border` is the side that everything outside the box shows on that side of it, such as `ground` below, so only tiles that connect with it touch that border, and an empty name leaves it free.

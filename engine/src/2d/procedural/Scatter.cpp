@@ -107,6 +107,9 @@ std::vector<Scatter::Point> Scatter::generate(const Region& region, const Option
     if (!options.layers.empty() && !options.biome) {
         throw std::invalid_argument("Scatter layers need a biome function.");
     }
+    if (options.biome && options.layers.empty()) {
+        throw std::invalid_argument("The biome of a scatter picks a layer, so it needs \"layers\".");
+    }
 
     const procedural::ScatterTypes types(options.weights, options.layers);
     std::vector<Point> result;

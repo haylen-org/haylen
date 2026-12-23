@@ -9,11 +9,15 @@
 
 #include "3d/procedural/Procedural3DBinding.hpp"
 #include "core/FloatBufferBinding.hpp"
+#include "haylen/core/Engine.hpp"
+#include "haylen/core/JobSystem.hpp"
+#include "haylen/core/LifetimeSource.hpp"
 #include "haylen/lua/AsyncJob.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Promise.hpp"
+#include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
@@ -69,7 +73,7 @@ int VoxelVolume3DBinding::newVoxelVolume(lua_State* L) {
         fields->read("origin", options.origin);
     }
 
-    lua::Userdata::emplace<VoxelVolume3D>(L, options);
+    lua::Userdata::emplace<VoxelVolume3D>(L, std::make_shared<VoxelVolume3D>(options));
     return 1;
 }
 
@@ -103,41 +107,40 @@ int VoxelVolume3DBinding::fill(lua_State* L) {
     return 0;
 }
 
-int VoxelVolume3DBinding::fillGround(lua_State* L) {
-    VoxelVolume3D& volume = lua::Userdata::check<VoxelVolume3D>(L, 1);
-    luaL_checktype(L, 2, LUA_TTABLE);
-    const lua::Options fields(L, 2, {kGroundFields});
-    VoxelVolume3D::Ground ground;
-    fields.read("x", ground.x);
-    fields.read("z", ground.z);
-    fields.read("width", ground.width);
-    fields.read("depth", ground.depth);
-    fields.read("bottom", ground.bottom);
+VoxelVolume3D::Ground VoxelVolume3DBinding::GroundTable::getValues() const {
+    VoxelVolume3D::Ground values = ground;
+    values.heights = heights;
+    values.layers = layers;
+    return values;
+}
 
-    std::vector<float> heights;
+VoxelVolume3DBinding::GroundTable VoxelVolume3DBinding::readGround(lua_State* L, int index, std::span<const std::string_view> extra) {
+    luaL_checktype(L, index, LUA_TTABLE);
+    const lua::Options fields(L, index, {kGroundFields, extra});
+    GroundTable table;
+    fields.read("x", table.ground.x);
+    fields.read("z", table.ground.z);
+    fields.read("width", table.ground.width);
+    fields.read("depth", table.ground.depth);
+    fields.read("bottom", table.ground.bottom);
     if (fields.push("heights")) {
-        lua::core::FloatBufferBinding::readNumbers(L, lua_gettop(L), "heights", heights);
+        lua::core::FloatBufferBinding::readNumbers(L, lua_gettop(L), "heights", table.heights);
         lua_pop(L, 1);
     }
 
-    std::vector<VoxelVolume3D::Layer> layers;
     // clang-format off
-    Procedural3DBinding::readTables(L, fields, "layers", [L, &layers](int index) {
-        const lua::Options layer(L, index, {kLayerFields});
-        layer.read("block", layers.emplace_back().block);
-        layer.read("thickness", layers.back().thickness);
+    Procedural3DBinding::readTables(L, fields, "layers", [L, &table](int item) {
+        const lua::Options layer(L, item, {kLayerFields});
+        layer.read("block", table.layers.emplace_back().block);
+        layer.read("thickness", table.layers.back().thickness);
     });
     // clang-format on
-    ground.heights = heights;
-    ground.layers = layers;
-    volume.fillGround(ground);
-    return 0;
+    return table;
 }
 
-int VoxelVolume3DBinding::fillVeins(lua_State* L) {
-    VoxelVolume3D& volume = lua::Userdata::check<VoxelVolume3D>(L, 1);
-    luaL_checktype(L, 2, LUA_TTABLE);
-    const lua::Options fields(L, 2, {kVeinFields, lua::math::Noise3DBinding::kFractalFields});
+VoxelVolume3D::Veins VoxelVolume3DBinding::readVeins(lua_State* L, int index, std::span<const std::string_view> extra) {
+    luaL_checktype(L, index, LUA_TTABLE);
+    const lua::Options fields(L, index, {kVeinFields, lua::math::Noise3DBinding::kFractalFields, extra});
     haylen::math::Vec3 low;
     haylen::math::Vec3 high;
     lua_Integer seed = 0;
@@ -153,8 +156,55 @@ int VoxelVolume3DBinding::fillVeins(lua_State* L) {
     veins.low = Procedural3DBinding::toCell(low);
     veins.high = Procedural3DBinding::toCell(high);
     veins.seed = static_cast<std::uint64_t>(seed);
-    volume.fillVeins(veins);
+    return veins;
+}
+
+// Fills a copy of the chunks in a job and takes what changed on the frame thread, unless the call was given up, so the app builds and digs in the volume meanwhile.
+template <typename Fill> int VoxelVolume3DBinding::fillAsync(lua_State* L, std::string_view function, VoxelVolume3D copy, Fill fill) {
+    haylen::core::Engine& engine = lua::Runtime::getEngine(L);
+    const lua::Promise promise(engine);
+    const auto cancellation = std::make_shared<haylen::core::LifetimeSource>();
+
+    // clang-format off
+    engine.getJobs().run([copy = std::move(copy), fill = std::move(fill)]() mutable {
+        VoxelVolume3D filled = copy;
+        fill(filled);
+        return std::pair(std::move(copy), std::move(filled));
+    }, [promise, volume = lua::Userdata::checkShared<VoxelVolume3D>(L, 1)](haylen::core::JobSystem::Result<std::pair<VoxelVolume3D, VoxelVolume3D>> result) {
+        if (!result.isOk()) {
+            promise.reject(std::move(result.error));
+            return;
+        }
+
+        auto& [before, filled] = *result.value;
+        volume->merge(before, std::move(filled));
+        promise.resolveWith([](lua_State* state) { lua_pushnil(state); });
+    }, {.owner = cancellation->getLifetime()});
+    // clang-format on
+    promise.tie(L, 2, function, [cancellation] { cancellation->end(); });
+    promise.push(L);
+    return 1;
+}
+
+int VoxelVolume3DBinding::fillGround(lua_State* L) {
+    lua::Userdata::check<VoxelVolume3D>(L, 1).fillGround(readGround(L, 2, {}).getValues());
     return 0;
+}
+
+int VoxelVolume3DBinding::fillGroundAsync(lua_State* L) {
+    GroundTable table = readGround(L, 2, lua::Promise::kTieOptions);
+    VoxelVolume3D copy = lua::Userdata::check<VoxelVolume3D>(L, 1).copyFor(table.getValues());
+    return fillAsync(L, "volume:fillGroundAsync", std::move(copy), [table = std::move(table)](VoxelVolume3D& volume) { volume.fillGround(table.getValues()); });
+}
+
+int VoxelVolume3DBinding::fillVeins(lua_State* L) {
+    lua::Userdata::check<VoxelVolume3D>(L, 1).fillVeins(readVeins(L, 2, {}));
+    return 0;
+}
+
+int VoxelVolume3DBinding::fillVeinsAsync(lua_State* L) {
+    const VoxelVolume3D::Veins veins = readVeins(L, 2, lua::Promise::kTieOptions);
+    return fillAsync(L, "volume:fillVeinsAsync", lua::Userdata::check<VoxelVolume3D>(L, 1).copyFor(veins), [veins](VoxelVolume3D& volume) { volume.fillVeins(veins); });
 }
 
 int VoxelVolume3DBinding::chunks(lua_State* L) {
@@ -281,7 +331,7 @@ void VoxelVolume3DBinding::addFunctions(lua_State* L) {
 }
 
 void VoxelVolume3DBinding::install(lua_State* L) {
-    lua::ClassBuilder<VoxelVolume3D>(L).function("blockAt", &lua::Binding::native<&blockAt>).function("setBlock", &lua::Binding::native<&setBlock>).function("fill", &lua::Binding::native<&fill>).function("fillGround", &lua::Binding::native<&fillGround>).function("fillVeins", &lua::Binding::native<&fillVeins>).function("chunks", &lua::Binding::native<&chunks>).function("takeChanges", &lua::Binding::native<&takeChanges>).function("chunkBlocks", &lua::Binding::native<&chunkBlocks>).function("setChunkBlocks", &lua::Binding::native<&setChunkBlocks>).function("chunkOf", &lua::Binding::native<&chunkOf>).function("chunkBounds", &lua::Binding::native<&chunkBounds>).function("cellAt", &lua::Binding::native<&cellAt>).function("centerOf", &lua::Binding::native<&centerOf>).function("raycast", &lua::Binding::native<&raycast>).property("voxelSize", &lua::Binding::native<&voxelSize>).property("chunkSize", &lua::Binding::native<&chunkSize>).property("origin", &lua::Binding::native<&origin>).install();
+    lua::ClassBuilder<VoxelVolume3D>(L).function("blockAt", &lua::Binding::native<&blockAt>).function("setBlock", &lua::Binding::native<&setBlock>).function("fill", &lua::Binding::native<&fill>).function("fillGround", &lua::Binding::native<&fillGround>).function("fillGroundAsync", &lua::Binding::native<&fillGroundAsync>).function("fillVeins", &lua::Binding::native<&fillVeins>).function("fillVeinsAsync", &lua::Binding::native<&fillVeinsAsync>).function("chunks", &lua::Binding::native<&chunks>).function("takeChanges", &lua::Binding::native<&takeChanges>).function("chunkBlocks", &lua::Binding::native<&chunkBlocks>).function("setChunkBlocks", &lua::Binding::native<&setChunkBlocks>).function("chunkOf", &lua::Binding::native<&chunkOf>).function("chunkBounds", &lua::Binding::native<&chunkBounds>).function("cellAt", &lua::Binding::native<&cellAt>).function("centerOf", &lua::Binding::native<&centerOf>).function("raycast", &lua::Binding::native<&raycast>).property("voxelSize", &lua::Binding::native<&voxelSize>).property("chunkSize", &lua::Binding::native<&chunkSize>).property("origin", &lua::Binding::native<&origin>).install();
 }
 
 } // namespace haylen::lua::procedural3d

@@ -88,14 +88,45 @@ float WaveFunctionCollapse3D::Rules::getWeight(std::size_t tile) const noexcept 
     return weight;
 }
 
-bool WaveFunctionCollapse3D::Rules::connects(const std::string& first, const std::string& second) const {
-    // clang-format off
-    const auto joins = [&](const std::pair<std::string, std::string>& pair) {
-        return (pair.first == first && pair.second == second) || (pair.first == second && pair.second == first);
-    };
-    // clang-format on
-    const bool isSame = first == second && std::ranges::find(named.oneSided, first) == named.oneSided.end();
-    return isSame || std::ranges::any_of(named.connections, joins);
+WaveFunctionCollapse3D::Rules::Names::Names(const SidedSet& set) {
+    for (const SidedTile& tile : set.tiles) {
+        std::array<std::size_t, kSides>& numbered = sides.emplace_back();
+        std::ranges::transform(tile.sides, numbered.begin(), [this](const std::string& name) { return add(name); });
+    }
+
+    for (const std::string& name : set.oneSided) {
+        const std::size_t number = add(name);
+        std::erase(partners[number], number);
+    }
+
+    for (const auto& [first, second] : set.connections) {
+        const std::size_t one = add(first);
+        const std::size_t other = add(second);
+        partners[one].push_back(other);
+        partners[other].push_back(one);
+    }
+
+    for (const std::string& name : set.aligned) {
+        aligned[add(name)] = true;
+    }
+}
+
+std::size_t WaveFunctionCollapse3D::Rules::Names::add(const std::string& name) {
+    const auto [found, isNew] = numbers.try_emplace(name, numbers.size());
+    if (isNew) {
+        partners.push_back({found->second});
+        aligned.push_back(false);
+    }
+
+    return found->second;
+}
+
+bool WaveFunctionCollapse3D::Rules::Names::fits(std::size_t first, std::size_t second) const {
+    return std::ranges::find(partners[first], second) != partners[first].end();
+}
+
+std::size_t WaveFunctionCollapse3D::Rules::Names::getSide(TileGrid3D::Tile tile, Direction direction) const {
+    return sides[static_cast<std::size_t>(tile.tile)][static_cast<std::size_t>(turn(direction, -tile.turns))];
 }
 
 WaveFunctionCollapse3D::Rules WaveFunctionCollapse3D::Rules::fromSides(const SidedSet& set) {
@@ -112,17 +143,12 @@ WaveFunctionCollapse3D::Rules WaveFunctionCollapse3D::Rules::fromSides(const Sid
     }
 
     Rules rules(turns);
-    rules.named = set;
+    rules.names = Names(set);
     for (std::size_t tile = 0; tile < set.tiles.size(); ++tile) {
         rules.setWeight(tile, set.tiles[tile].weight);
     }
 
     // Each pair of tiles meets once along each axis, since `allow` also lets the first sit on the opposite side of the second.
-    // clang-format off
-    const auto getSide = [&](TileGrid3D::Tile tile, Direction direction) -> const std::string& {
-        return set.tiles[static_cast<std::size_t>(tile.tile)].sides[static_cast<std::size_t>(turn(direction, -tile.turns))];
-    };
-    // clang-format on
     const std::size_t count = rules.rules.getTileCount();
     for (std::size_t one = 0; one < count; ++one) {
         const TileGrid3D::Tile first = rules.getPlaced(one);
@@ -130,10 +156,10 @@ WaveFunctionCollapse3D::Rules WaveFunctionCollapse3D::Rules::fromSides(const Sid
             const TileGrid3D::Tile second = rules.getPlaced(other);
             for (const Direction direction : {Direction::Right, Direction::Up, Direction::Back}) {
                 const auto side = static_cast<std::size_t>(direction);
-                const std::string& near = getSide(first, direction);
-                const std::string& far = getSide(second, static_cast<Direction>(rules.rules.getOpposite(side)));
-                const bool isAligned = direction != Direction::Up || first.turns == second.turns || (std::ranges::find(set.aligned, near) == set.aligned.end() && std::ranges::find(set.aligned, far) == set.aligned.end());
-                if (isAligned && rules.connects(near, far)) {
+                const std::size_t near = rules.names.getSide(first, direction);
+                const std::size_t far = rules.names.getSide(second, static_cast<Direction>(rules.rules.getOpposite(side)));
+                const bool isAligned = direction != Direction::Up || first.turns == second.turns || (!rules.names.aligned[near] && !rules.names.aligned[far]);
+                if (isAligned && rules.names.fits(near, far)) {
                     rules.rules.allow(one, other, side);
                 }
             }
@@ -210,10 +236,10 @@ WaveFunctionCollapse3D::Edges WaveFunctionCollapse3D::findEdges(const Rules& rul
                 edges.open[placed * kSides + side] = rules.rules.isAllowed(placed, other, side);
             }
 
-            const std::string& border = options.border[side];
-            if (!border.empty()) {
-                const Direction facing = turn(static_cast<Direction>(side), -tile.turns);
-                edges.closed[placed * kSides + side] = !rules.connects(rules.named.tiles[static_cast<std::size_t>(tile.tile)].sides[static_cast<std::size_t>(facing)], border);
+            // A name that no tile and no connection holds fits nothing.
+            if (!options.border[side].empty()) {
+                const auto border = rules.names.numbers.find(options.border[side]);
+                edges.closed[placed * kSides + side] = border == rules.names.numbers.end() || !rules.names.fits(rules.names.getSide(tile, static_cast<Direction>(side)), border->second);
             }
         }
     }
@@ -231,7 +257,7 @@ std::optional<TileGrid3D> WaveFunctionCollapse3D::generate(const Rules& rules, c
         if (options.border[side].empty()) {
             continue;
         }
-        if (rules.named.tiles.empty()) {
+        if (rules.names.sides.empty()) {
             throw std::invalid_argument("A border needs rules made from the names on the sides of tiles.");
         }
         if (options.periodic[side % 3]) {
