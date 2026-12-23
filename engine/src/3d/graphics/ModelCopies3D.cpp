@@ -22,17 +22,71 @@
 
 namespace haylen::graphics3d {
 
-// The copies that went leave the list as copies join it, so it never holds more than twice the copies that live.
 nodes3d::Node3D ModelCopies3D::instantiate(const Model3D& model, nodes3d::NodeTree3D& tree, const nodes3d::Node3D& parent, nodes3d::NodeProperties3D properties, std::optional<std::size_t> scene) {
     std::vector<nodes3d::Node3D> placed;
     const nodes3d::Node3D root = ModelInstancer3D::instantiate(model, tree, parent, std::move(properties), scene.value_or(model.getScene()), types, placed);
+    add({.state = model.state.get(), .alive = model.state, .root = root, .nodes = std::move(placed), .scene = scene ? std::optional(model.getScenes()[*scene].name) : std::nullopt});
+    follow(tree);
+    return root;
+}
+
+// The copies that went leave the list as copies join it, so it never holds more than twice the copies that live.
+void ModelCopies3D::add(Copy copy) {
     if (copies.size() == copies.capacity()) {
-        std::erase_if(copies, [](const Copy& copy) { return copy.alive.expired() || !copy.root.isValid(); });
+        std::erase_if(copies, [](const Copy& held) { return held.alive.expired() || !held.root.isValid(); });
+        rootsCurrent = false;
     }
 
-    copies.push_back({.state = model.state.get(), .alive = model.state, .root = root, .nodes = std::move(placed), .scene = scene ? std::optional(model.getScenes()[*scene].name) : std::nullopt});
-    rootsCurrent = false;
-    return root;
+    roots.insert_or_assign(copy.root.getKey(), copies.size());
+    copies.push_back(std::move(copy));
+}
+
+// A tree that went leaves a connection without a signal, whose place a new tree at the same address takes.
+void ModelCopies3D::follow(nodes3d::NodeTree3D& tree) {
+    core::Connection& clones = trees[&tree];
+    if (clones.isConnected()) {
+        return;
+    }
+
+    clones = tree.cloned.connect([this](const nodes::Node& from, const nodes::Node& clone) { addClone(from, clone); }, {.owner = lifetime.getLifetime()});
+    std::erase_if(trees, [](const auto& entry) { return !entry.second.isConnected(); });
+}
+
+// The clone holds the nodes that the copy had when the tree copied it, so a clone placed inside its own source stands after the children that both share.
+void ModelCopies3D::addClone(const nodes::Node& from, const nodes::Node& clone) {
+    const Copy* source = findByKey(from.getKey());
+    if (source == nullptr || !(source->root == from)) {
+        return;
+    }
+
+    std::unordered_map<std::uint64_t, nodes::Node> matches;
+    std::vector<std::pair<nodes::Node, nodes::Node>> pairs{{from, clone}};
+    while (!pairs.empty()) {
+        const auto [original, copied] = pairs.back();
+        pairs.pop_back();
+        matches.emplace(original.getKey(), copied);
+        const std::vector<nodes::Node> originals = original.getChildren();
+        const std::vector<nodes::Node> made = copied.getChildren();
+        for (std::size_t child = 0; child < originals.size() && child < made.size(); ++child) {
+            pairs.emplace_back(originals[child], made[child]);
+        }
+    }
+
+    Copy copy{.state = source->state, .alive = source->alive, .root = nodes3d::Node3D::from(clone), .nodes = std::vector<nodes3d::Node3D>(source->nodes.size()), .variant = source->variant, .scene = source->scene, .animated = source->animated};
+    for (std::size_t node = 0; node < copy.nodes.size(); ++node) {
+        const auto match = source->nodes[node].isValid() ? matches.find(source->nodes[node].getKey()) : matches.end();
+        if (match != matches.end()) {
+            copy.nodes[node] = nodes3d::Node3D::from(match->second);
+        }
+    }
+
+    for (auto& [material, own] : copy.animated) {
+        const Material3D separate = Material3D::create(own.getOptions());
+        replaceMaterial(copy, own, separate);
+        own = separate;
+    }
+
+    add(std::move(copy));
 }
 
 // The content that the model had stays only in `previous` while its copies and the trees move to the new one, and the copies show the materials of the file again before they do.
@@ -82,9 +136,15 @@ void ModelCopies3D::setVariant(const nodes3d::Node3D& root, std::string_view var
         }
     }
 
+    std::vector<std::pair<std::size_t, Material3D>> animated = copy.animated;
     restoreMaterials(copy);
     showVariant(copy, model, found);
     copy.variant = variant;
+    for (const auto& [material, own] : animated) {
+        replaceMaterial(copy, model.getMaterials()[material], own);
+    }
+
+    copy.animated = std::move(animated);
 }
 
 const std::string& ModelCopies3D::getVariant(const nodes3d::Node3D& root) const {
@@ -146,7 +206,22 @@ Material3D ModelCopies3D::getFileMaterial(std::uint64_t root, std::size_t materi
     return getFileMaterial(findAnimatedCopy(root), material);
 }
 
-ModelCopies3D::Copy& ModelCopies3D::findAnimatedCopy(std::uint64_t root) {
+Material3D ModelCopies3D::getShownMaterial(std::uint64_t root, std::size_t material) {
+    const Copy& copy = findAnimatedCopy(root);
+    const auto animated = std::ranges::find(copy.animated, material, &std::pair<std::size_t, Material3D>::first);
+    return animated != copy.animated.end() ? animated->second : getFileMaterial(copy, material);
+}
+
+std::optional<ModelCopies3D::Placed> ModelCopies3D::findPlaced(const nodes3d::Node3D& root) {
+    const Copy* copy = findByKey(root.getKey());
+    if (copy == nullptr || copy->root != root) {
+        return std::nullopt;
+    }
+
+    return Placed{.model = Model3D(copy->alive.lock()), .nodes = copy->nodes};
+}
+
+ModelCopies3D::Copy* ModelCopies3D::findByKey(std::uint64_t root) {
     if (!rootsCurrent) {
         roots.clear();
         for (std::size_t index = 0; index < copies.size(); ++index) {
@@ -157,11 +232,17 @@ ModelCopies3D::Copy& ModelCopies3D::findAnimatedCopy(std::uint64_t root) {
     }
 
     const auto found = roots.find(root);
-    if (found == roots.end() || !copies[found->second].root.isValid() || copies[found->second].alive.expired()) {
+    const bool lives = found != roots.end() && copies[found->second].root.isValid() && !copies[found->second].alive.expired();
+    return lives ? &copies[found->second] : nullptr;
+}
+
+ModelCopies3D::Copy& ModelCopies3D::findAnimatedCopy(std::uint64_t root) {
+    Copy* copy = findByKey(root);
+    if (copy == nullptr) {
         throw std::invalid_argument("A clip animates a material of a model on a node that is no root of a copy of a model that lives. Play the clips of a model on the animator of the copy that \"instantiate\" places.");
     }
 
-    return copies[found->second];
+    return *copy;
 }
 
 Material3D ModelCopies3D::getFileMaterial(const Copy& copy, std::size_t material) {
@@ -249,6 +330,8 @@ void ModelCopies3D::Change::refreshCopy(Copy& copy) const {
     if (types.animator && (after.getSkeleton() || !after.getClips().empty()) && !copy.root.findComponent(types.animator).isValid()) {
         addAnimator(copy.root);
     }
+
+    refreshBehavior(copy.root);
 }
 
 // A node that turned into a bone or stopped being one keeps what it was, since its place in the copy changes with it.
@@ -458,6 +541,20 @@ void ModelCopies3D::Change::addAnimator(const nodes3d::Node3D& root) const {
 
     for (const std::shared_ptr<const animation3d::Clip3D>& clip : after.getClips()) {
         animator.addClip(clip);
+    }
+}
+
+// A file that gained its first behavior graph runs it in the copies that stand, and one that lost its last stops them.
+void ModelCopies3D::Change::refreshBehavior(const nodes3d::Node3D& root) const {
+    if (before.getBehaviors().empty() == after.getBehaviors().empty()) {
+        return;
+    }
+
+    nodes::Component behavior = root.findComponent(types.behavior);
+    if (after.getBehaviors().empty() && behavior.isValid()) {
+        behavior.remove();
+    } else if (!after.getBehaviors().empty() && !behavior.isValid()) {
+        static_cast<void>(root.addComponent(types.behavior));
     }
 }
 

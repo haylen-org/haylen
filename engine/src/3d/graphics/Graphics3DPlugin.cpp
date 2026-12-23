@@ -9,6 +9,8 @@
 #include <vector>
 
 #include "3d/graphics/Antialiasings3DService.hpp"
+#include "3d/graphics/BehaviorComponent3D.hpp"
+#include "3d/graphics/BehaviorOperations3DService.hpp"
 #include "3d/graphics/BillboardKit3D.hpp"
 #include "3d/graphics/CameraComponent3D.hpp"
 #include "3d/graphics/EnvironmentComponent3D.hpp"
@@ -19,6 +21,7 @@
 #include "3d/graphics/MeshComponent3D.hpp"
 #include "3d/graphics/ModelCopies3D.hpp"
 #include "3d/graphics/ModelInstancer3D.hpp"
+#include "3d/graphics/ModelNodes3D.hpp"
 #include "3d/graphics/ModelView3D.hpp"
 #include "3d/graphics/Parameters3DService.hpp"
 #include "3d/graphics/Passes3DService.hpp"
@@ -37,6 +40,7 @@
 #include "haylen/3d/graphics/SceneTransition3D.hpp"
 #include "haylen/3d/graphics/VertexAnimation3D.hpp"
 #include "haylen/3d/graphics/VertexAnimationData3D.hpp"
+#include "haylen/3d/nodes/BehaviorPlayer3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/animation/TracksClient.hpp"
 #include "haylen/assets/Manager.hpp"
@@ -71,7 +75,7 @@
 
 namespace haylen::graphics3d {
 
-Graphics3DPlugin::Graphics3DPlugin() : materialsService(std::make_unique<Materials3DService>()), parametersService(std::make_unique<Parameters3DService>(renderer)), passesService(std::make_unique<Passes3DService>(renderer, *materialsService)), postEffectsService(std::make_unique<PostEffects3DService>(renderer)), toneMappingsService(std::make_unique<ToneMappings3DService>(renderer)), antialiasingsService(std::make_unique<Antialiasings3DService>(renderer)), cameraControls(std::make_unique<core::NamedRegistry<CameraControls3DProvider, CameraControl3DClient>>("camera control", "film-set.Dolly", CameraControls3DClient::kName)) {}
+Graphics3DPlugin::Graphics3DPlugin() : materialsService(std::make_unique<Materials3DService>()), parametersService(std::make_unique<Parameters3DService>(renderer)), passesService(std::make_unique<Passes3DService>(renderer, *materialsService)), postEffectsService(std::make_unique<PostEffects3DService>(renderer)), toneMappingsService(std::make_unique<ToneMappings3DService>(renderer)), antialiasingsService(std::make_unique<Antialiasings3DService>(renderer)), behaviorOperationsService(std::make_unique<BehaviorOperations3DService>(behaviorOperations)), cameraControls(std::make_unique<core::NamedRegistry<CameraControls3DProvider, CameraControl3DClient>>("camera control", "film-set.Dolly", CameraControls3DClient::kName)) {}
 
 Graphics3DPlugin::~Graphics3DPlugin() = default;
 
@@ -86,6 +90,7 @@ void Graphics3DPlugin::define(core::PluginDefinition& definition) {
     definition.provide(PostEffects3DClient::kName, postEffectsService->getObject());
     definition.provide(ToneMappings3DClient::kName, toneMappingsService->getObject());
     definition.provide(Antialiasings3DClient::kName, antialiasingsService->getObject());
+    definition.provide(BehaviorOperations3DClient::kName, behaviorOperationsService->getObject());
     definition.provide(CameraControls3DClient::kName, cameraControls->getObject());
     definition.require(core::LifetimesClient::kName, lifetimesObject);
     definition.readSection(kSection);
@@ -97,6 +102,7 @@ void Graphics3DPlugin::define(core::PluginDefinition& definition) {
     definition.require(text::FontLibrary::kService, fontsObject, core::PluginDefinition::Need::Optional);
     definition.hook<&Graphics3DPlugin::requestFrames>(core::Stages::kPlatform);
     definition.hook<&Graphics3DPlugin::beginFrame>(core::Stages::kPreUpdate, {.before = {"haylen.text", "haylen.video"}, .after = {}});
+    definition.hook<&Graphics3DPlugin::runBehaviors>(core::Stages::kUpdate, {.before = {"haylen.animation3d"}, .after = {"haylen.nodes"}});
     definition.hook<&Graphics3DPlugin::syncMeshes>(core::Stages::kPrepareRender);
     definition.hook<&Graphics3DPlugin::renderOverlay>(core::Stages::kOverlay, {.before = {"haylen.content", "haylen.debug"}, .after = {}});
     definition.hook<&Graphics3DPlugin::finishFrame>(core::Stages::kEndFrame);
@@ -123,6 +129,7 @@ void Graphics3DPlugin::start(core::Engine& engine) {
     postEffectsService->start(engine);
     toneMappingsService->start(engine);
     antialiasingsService->start(engine);
+    behaviorOperationsService->start(engine);
     cameraControls->start(core::LifetimesClient(lifetimesObject));
     renderer.setDrawings(debug::DrawingsClient(drawingsObject));
     // The views of 3D offer their draws to the picking of the debug plugin only in development, as the 2D renderer does, and the debug plugin starts first, since it provides the drawings.
@@ -155,6 +162,7 @@ void Graphics3DPlugin::start(core::Engine& engine) {
     environment = std::make_shared<EnvironmentComponent3D>(engine.getTypes(), mesh);
     light = std::make_shared<LightComponent3D>(engine.getTypes(), mesh, engine.getAssets());
     camera = std::make_shared<CameraComponent3D>(engine.getTypes(), settings.camera);
+    behavior = std::make_shared<BehaviorComponent3D>(engine.getTypes(), renderer, behaviorOperations);
     billboards = std::make_shared<BillboardKit3D>(engine.getGraphics(), *shaders);
     sprites = std::make_shared<SpriteComponent3D>(engine.getTypes(), mesh, billboards, engine.getAssets());
     fonts = engine.findService<text::FontLibrary>();
@@ -168,13 +176,16 @@ void Graphics3DPlugin::start(core::Engine& engine) {
         plugin->getComponentTypes().add(environment);
         plugin->getComponentTypes().add(light);
         plugin->getComponentTypes().add(camera);
+        plugin->getComponentTypes().add(behavior);
         plugin->getComponentTypes().add(sprites);
         if (texts) {
             plugin->getComponentTypes().add(texts);
         }
     }
 
-    copies = std::make_unique<ModelCopies3D>(ModelInstancer3D::Types{.mesh = mesh, .animator = animators, .boneAttachment = boneAttachments, .camera = camera, .light = light});
+    const ModelInstancer3D::Types types{.mesh = mesh, .animator = animators, .boneAttachment = boneAttachments, .camera = camera, .light = light, .behavior = behavior};
+    copies = std::make_unique<ModelCopies3D>(types);
+    behavior->setCopies(copies.get(), types);
     const animation::TracksClient tracks(tracksObject);
     if (tracks.isPresent()) {
         materialTrack = std::make_unique<MaterialTrack3D>(*copies);
@@ -331,7 +342,7 @@ void Graphics3DPlugin::warnOfSkippedParts(const ModelData3D& data) {
     }
 
     if (data.skippedChannels > 0) {
-        core::Log::warning("The animations of the model \"{}\" hold {} channels that its clips do not play, which animate what Haylen does not read, such as the selectability of a node or a property of an extension of another vendor.", data.file, data.skippedChannels);
+        core::Log::warning("The animations of the model \"{}\" hold {} channels that its clips do not play, which animate what Haylen does not read, such as the aspect ratio of a camera or a property of an extension of another vendor.", data.file, data.skippedChannels);
     }
 }
 
@@ -372,12 +383,18 @@ void Graphics3DPlugin::stop(core::Engine& engine) {
     }
 
     materialTrack.reset();
+    if (behavior) {
+        behavior->setCopies(nullptr, {});
+    }
+
     copies.reset();
     meshPicks.disconnect();
     passesService->stop();
     postEffectsService->stop();
     toneMappingsService->stop();
     antialiasingsService->stop();
+    behaviorOperationsService->stop();
+    behaviorOperations.removeAdded();
     cameraControls->stop();
     materialsService->stop();
     if (renderer.isRunning()) {
@@ -436,6 +453,10 @@ void Graphics3DPlugin::checkRunning() const {
     if (!shaders) {
         throw std::logic_error("The 3D graphics run only between the start and the stop of their plugin.");
     }
+}
+
+void Graphics3DPlugin::runBehaviors(core::Engine&, const core::Plugin::StageContext&) {
+    behavior->runGraphs();
 }
 
 void Graphics3DPlugin::syncMeshes(core::Engine&, const core::Plugin::StageContext&) {
@@ -626,6 +647,70 @@ void Graphics3DPlugin::setFamily(const nodes::Component& component, std::shared_
 
 std::optional<nodes3d::Node3D> Graphics3DPlugin::findNode(const RenderWorld3D& world, MeshInstance3D instance) const {
     return mesh ? mesh->findNode(world, instance) : std::nullopt;
+}
+
+std::shared_ptr<const nodes::ComponentType> Graphics3DPlugin::getBehaviorType() const noexcept {
+    return behavior;
+}
+
+struct Graphics3DPlugin::Reached {
+    nodes::Component component{};
+    PickedNode picked{};
+};
+
+std::optional<Behavior3D> Graphics3DPlugin::findBehavior(const nodes3d::BehaviorPlayer3D& player) const {
+    const auto* target = dynamic_cast<const ModelBehaviorTarget3D*>(&player.getTarget());
+    if (target == nullptr || !target->getNodes().getRoot().isValid()) {
+        return std::nullopt;
+    }
+
+    const nodes::Component component = target->getNodes().getRoot().findComponent(behavior);
+    return component.isValid() ? std::optional<Behavior3D>(component) : std::nullopt;
+}
+
+std::optional<Graphics3DPlugin::PickedNode> Graphics3DPlugin::selectNode(const RenderWorld3D& world, const math::Ray3D& ray, std::int32_t controller, std::uint32_t layers) {
+    const std::optional<Reached> reached = findReached(world, ray, layers, false);
+    if (!reached || !Behavior3D(reached->component).select(reached->picked.node, {.controller = controller, .point = reached->picked.point, .origin = ray.origin})) {
+        return std::nullopt;
+    }
+
+    return reached->picked;
+}
+
+std::optional<Graphics3DPlugin::PickedNode> Graphics3DPlugin::hoverNode(const RenderWorld3D& world, const std::optional<math::Ray3D>& ray, std::int32_t controller, std::uint32_t layers) {
+    const std::optional<Reached> reached = ray ? findReached(world, *ray, layers, true) : std::nullopt;
+    behavior->moveHover(controller, reached ? BehaviorComponent3D::find(reached->component) : nullptr);
+    if (!reached || !Behavior3D(reached->component).hover(reached->picked.node, {.controller = controller})) {
+        return std::nullopt;
+    }
+
+    return reached->picked;
+}
+
+// The extensions let a pointer reach a node that shows nothing, such as a button of the size of a finger around a small picture, while the copy itself shows. Whatever belongs to no graph covers what lies behind it only while it shows.
+std::optional<Graphics3DPlugin::Reached> Graphics3DPlugin::findReached(const RenderWorld3D& world, const math::Ray3D& ray, std::uint32_t layers, bool hovering) {
+    checkRunning();
+    hits.clear();
+    world.raycastAll(ray, hits, {.layers = layers, .hidden = true});
+    const ModelNodes3D::Action action = hovering ? ModelNodes3D::Action::Hover : ModelNodes3D::Action::Select;
+    for (const RenderWorld3D::Hit& hit : hits) {
+        const std::optional<nodes3d::Node3D> node = findNode(world, hit.instance);
+        const std::optional<BehaviorComponent3D::Owner> owner = node ? BehaviorComponent3D::findOwner(behavior, *node) : std::nullopt;
+        if (!owner) {
+            if (world.isVisible(hit.instance)) {
+                return std::nullopt;
+            }
+
+            continue;
+        }
+
+        const nodes3d::Node3D& root = owner->behavior->node;
+        if (root.isWorldVisible() && owner->behavior->target->getNodes().canReceive(owner->node, action)) {
+            return Reached{.component = root.findComponent(behavior), .picked = {.root = root, .node = *node, .point = hit.point, .distance = hit.distance}};
+        }
+    }
+
+    return std::nullopt;
 }
 
 } // namespace haylen::graphics3d

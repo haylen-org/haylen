@@ -48,6 +48,9 @@ class RenderWorld3DBinding final {
     // Returns the render world of a world with `renderWorld(world)`, which the world makes the first time it is asked for, whose 3D tree shows its meshes in it and which ends with the world.
     static int renderWorld(lua_State* L);
 
+    // The render world at the index, or an error for any other value.
+    [[nodiscard]] static haylen::graphics3d::RenderWorld3D& checkWorld(lua_State* L, int index);
+
     // The world of the instance at the index, which stays on the stack while the reference is in use.
     [[nodiscard]] static haylen::graphics3d::RenderWorld3D& pushWorldOf(lua_State* L, int index);
 
@@ -70,8 +73,6 @@ class RenderWorld3DBinding final {
     static constexpr std::array<std::string_view, 1> kTransformFields{"scale"};
     static constexpr std::array<std::string_view, 4> kOccluderFields{"transform", "size", "mesh", "layers"};
     static constexpr std::array<std::string_view, 28> kLightFields{"type", "color", "groundColor", "intensity", "position", "direction", "range", "innerConeAngle", "outerConeAngle", "castsShadows", "shadowMethod", "shadowPlane", "shadowCascades", "shadowDistance", "shadowBias", "shadowNormalBias", "shadowFilter", "sourceRadius", "sourceAngle", "shadowBlur", "shadowIntensity", "contactShadows", "lensFlare", "lightShafts", "size", "widthAxis", "profile", "visible"};
-
-    [[nodiscard]] static haylen::graphics3d::RenderWorld3D& checkWorld(lua_State* L, int index);
 
     // The handle of the instance, the light or the occluder at `index`, which raises an error when it belongs to another world than the one at `world`.
     template <typename Handle> [[nodiscard]] static Handle checkOwn(lua_State* L, int world, int index);

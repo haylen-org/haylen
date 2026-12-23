@@ -11,6 +11,7 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/3d/gltf/Document.hpp"
 #include "haylen/3d/graphics/MapTexture3D.hpp"
 #include "haylen/graphics/Device.hpp"
 
@@ -36,6 +37,8 @@ struct Model3D::State {
     std::size_t skippedPrimitives = 0;
     std::size_t skippedChannels = 0;
     std::optional<lighting3d::Environment3D> environment;
+    std::shared_ptr<const gltf::Document> objects;
+    std::vector<std::string> behaviors;
 };
 
 Model3D Model3D::create(graphics::Device& device, const ModelData3D& data) {
@@ -100,8 +103,9 @@ Material3D Model3D::Upload::makeMaterial(graphics::Device& device, const ModelDa
 }
 
 // A mesh of splats alone holds no triangles, so it has no mesh on the GPU, and only its cloud draws.
+// The meshes of a file with behavior graphs are pickable, so the presses that its graphs hear find them.
 void Model3D::Upload::addMesh(graphics::Device& device, const ModelData3D::Mesh& mesh) {
-    const Mesh3D::Options options{.contourNormals = mesh.contourNormals ? &*mesh.contourNormals : nullptr, .skinWeights = mesh.skinWeights ? &*mesh.skinWeights : nullptr};
+    const Mesh3D::Options options{.pickable = data->objects != nullptr, .contourNormals = mesh.contourNormals ? &*mesh.contourNormals : nullptr, .skinWeights = mesh.skinWeights ? &*mesh.skinWeights : nullptr};
     made->meshes.push_back(mesh.data.submeshes.empty() ? Mesh3D{} : Mesh3D::create(device, mesh.data, options));
     std::optional<Splats3D>& splats = made->meshSplats.emplace_back();
     if (std::optional<Splats3D::Upload>& cloud = clouds[meshes]) {
@@ -151,6 +155,8 @@ Model3D Model3D::Upload::finish() {
     made->clips = data->clips;
     made->skippedPrimitives = data->skippedPrimitives;
     made->skippedChannels = data->skippedChannels;
+    made->objects = data->objects;
+    made->behaviors = data->behaviors;
     if (data->environment) {
         made->environment = makeEnvironment(*data->environment);
     }
@@ -278,6 +284,19 @@ std::size_t Model3D::getSkippedChannels() const {
 
 const std::optional<lighting3d::Environment3D>& Model3D::getEnvironment() const {
     return getState().environment;
+}
+
+std::span<const std::string> Model3D::getBehaviors() const {
+    return getState().behaviors;
+}
+
+std::size_t Model3D::getBehavior() const {
+    const State& held = getState();
+    return held.objects ? held.objects->behavior : 0;
+}
+
+const std::shared_ptr<const gltf::Document>& Model3D::getObjects() const {
+    return getState().objects;
 }
 
 const Model3D::State& Model3D::getState() const {

@@ -6,6 +6,7 @@
 #include <set>
 #include <utility>
 
+#include "3d/gltf/BehaviorParser.hpp"
 #include "3d/gltf/FormatNames.hpp"
 #include "3d/gltf/UriResolver.hpp"
 #include "haylen/3d/gltf/Reader.hpp"
@@ -88,6 +89,7 @@ Document DocumentParser::parse(const core::Json& root, const Source& source, con
     parser.readImageLights();
     parser.readLightProfiles();
     parser.readVariants();
+    parser.readBehaviors();
     parser.readAnimations();
     parser.readScenes();
     parser.document.scene = parser.readOptionalIndex(root, "scene", "the document", parser.counts.scenes, "scene");
@@ -1592,6 +1594,23 @@ void DocumentParser::readVariants() {
         document.variants.push_back(readString(*items[index], "name", owner));
         static_cast<void>(readExtensions(*items[index], owner));
     }
+}
+
+// A graph that breaks a rule of the extension keeps the sentence that says which one, since the model shows without its behavior.
+void DocumentParser::readBehaviors() {
+    const core::Json* interactivity = findDocumentExtension(FormatNames::kInteractivity);
+    if (interactivity == nullptr) {
+        return;
+    }
+
+    const std::string holder = Diagnostics::key(FormatNames::kInteractivity, "the document");
+    for (const core::Json* graph : readList(*interactivity, "graphs", "behavior graph", holder, true)) {
+        const auto nodes = graph->find("nodes");
+        countObjects(nodes != graph->end() && nodes->is_array() ? nodes->size() : 0);
+        document.behaviors.push_back(BehaviorParser::parse(*graph));
+    }
+
+    document.behavior = readOptionalIndex(*interactivity, "graph", holder, document.behaviors.size(), "behavior graph").value_or(0);
 }
 
 // The packets come last, once every object that names one is read, and the asset takes its extensions here, since the asset is read before the list of the extensions that the file uses.

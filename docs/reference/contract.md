@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 253 of the contract.
+The engine follows version 254 of the contract.
 
 ## The context ai
 
@@ -3662,6 +3662,126 @@ What the method made of the frame.
 | `additive` | `u64` | The image that holds the smooth added light in a view that has it, and 0 in every other view. |
 | `settling` | `bool` | Whether the light still changes in a view that holds still, such as while samples gather over frames, so an app that redraws on change keeps drawing. |
 
+### `haylen.graphics3d.BehaviorCall3D`
+
+An interface. One run of a node of a behavior graph, through which its operation reads the inputs, writes the outputs and activates the flows, each by its place among the sockets of its kind that the operation declared. It stays valid for the call alone. The C++ layer calls it through `graphics3d::BehaviorCall3DClient` and implements it through `graphics3d::BehaviorCall3DProvider`.
+
+In Lua: the module `haylen.graphics3d` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `getInput(input: u32)` | `struct<Value>` | `frame` | `invalid` | Returns the value of an input. |
+| `setOutput(output: u32, value: struct<Value>)` | Nothing | `frame` | `invalid`, `unsupported` | Writes an output, which the nodes that take it read from then on. |
+| `follow(flow: u32)` | Nothing | `frame` | `invalid` | Activates an output flow once the call returns. Several flows run in the order of their calls, each to its end before the next one. |
+| `resume(step: u32)` | Nothing | `frame` | `invalid` | Runs the node again with a step once every flow that the call activated ended, such as for the next round of a loop. |
+| `delay(flow: u32, seconds: f64)` | `bool` | `frame` | `invalid` | Activates an output flow after a time. |
+| `cancelDelays()` | Nothing | `frame` | None | Forgets the flows of the node that wait for their time. |
+| `getState(index: u32)` | `i64` | `frame` | `invalid` | Returns a number that the graph keeps for the node between its runs. |
+| `setState(index: u32, value: i64)` | Nothing | `frame` | `invalid` | Sets a number that the graph keeps for the node. |
+| `getProperty(pointer: string)` | `struct<Value>` | `frame` | `notFound` | Reads a property of the model by its pointer in the object model of the file. |
+| `setProperty(pointer: string, value: struct<Value>)` | Nothing | `frame` | `notFound`, `invalid`, `unsupported` | Sets a property of the model and ends the motion that the graph gives it. Fails with `invalid` for a property that only the engine sets and for a value of another type. |
+| `getTime()` | `f64` | `frame` | None | Returns the seconds that the graph ran. |
+
+#### The enum `BehaviorCall3D.ValueType` of graphics3d
+
+The type of a value of a behavior graph.
+
+| Value | Description |
+| --- | --- |
+| `bool` | One number that is 0 for false and 1 for true. |
+| `float` | One number. |
+| `float2` | A vector of two numbers. |
+| `float3` | A vector of three numbers. |
+| `float4` | A vector of four numbers, such as a color or a rotation. |
+| `float2x2` | A matrix of four numbers, one column after another. |
+| `float3x3` | A matrix of nine numbers, one column after another. |
+| `float4x4` | A matrix of sixteen numbers, one column after another. |
+| `int` | One whole number of 32 bits with a sign. |
+| `ref` | A reference to an object of the file, which `reference` names. |
+| `custom` | A type that an extension defines, whose values hold nothing that the graph reads. |
+
+#### The struct `BehaviorCall3D.Value` of graphics3d
+
+A value of a behavior graph.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `type` | `enum<ValueType>` | The type of the value. |
+| `numbers` | `list<f64>` | The numbers of the value, as many as its type holds, and none for a reference. The numbers of a value that a call returns stay valid until the next call. |
+| `reference` | `string` | The pointer of the object that a reference names in the object model of the file, such as `/nodes/3`, or empty for a reference to nothing. The text of a value that a call returns stays valid until the next call. |
+
+### `haylen.graphics3d.BehaviorOperation3D`
+
+An interface. An operation of the nodes of behavior graphs that a glTF extension defines, such as one that spawns an enemy. The engine asks it once for each node of a graph that names it, and every copy of the model that runs the graph shares the answer, so what a node remembers lives in the numbers that the graph keeps for it. The C++ layer calls it through `graphics3d::BehaviorOperation3DClient` and implements it through `graphics3d::BehaviorOperation3DProvider`.
+
+In Lua: the module `haylen.graphics3d` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `create(sockets: sink<Socket>, options: struct<Options>)` | `struct<Node>` | `frame` | `invalid`, `failed`, `unsupported` | Declares the sockets of a node, in the order that the operation names them by when it runs. A node whose file declares other sockets for the operation does nothing. Fails with `invalid` for a configuration that breaks the rules of the operation, which stops the graph with the sentence, and with `unsupported` for one that the operation does not know, whose node does nothing. |
+| `evaluate(node: u64, call: object<BehaviorCall3D>)` | Nothing | `frame` | `failed` | Writes the outputs of a node without entries and without a trigger from its inputs, whenever the graph reads them after something changed. |
+| `activate(node: u64, call: object<BehaviorCall3D>, activation: struct<Activation>)` | Nothing | `frame` | `failed`, `unsupported` | Runs a node that a flow or its trigger activates. |
+| `destroy(node: u64)` | Nothing | `frame` | None | Lets go of a node once no graph runs it. |
+
+#### The enum `BehaviorOperation3D.SocketKind` of graphics3d
+
+What a socket of a node carries.
+
+| Value | Description |
+| --- | --- |
+| `input` | A value that the node takes. |
+| `output` | A value that the node gives. |
+| `entry` | A flow that activates the node. |
+| `flow` | A flow that the node activates. |
+
+#### The enum `BehaviorOperation3D.Trigger` of graphics3d
+
+What activates a node besides the flows that lead to it.
+
+| Value | Description |
+| --- | --- |
+| `none` | Nothing else activates the node. |
+| `start` | The start of the graph activates the node once. |
+| `tick` | Every update of the graph activates the node, such as a node that waits for something of the app. |
+
+#### The struct `BehaviorOperation3D.Socket` of graphics3d
+
+A socket of a node.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `kind` | `enum<SocketKind>` | What the socket carries. |
+| `id` | `string` | The name of the socket in the file. |
+| `type` | `enum<BehaviorCall3D.ValueType>` | The type of the value of an input or an output, which counts for no flow. |
+
+#### The struct `BehaviorOperation3D.Options` of graphics3d
+
+A node of a graph that names the operation.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `configuration` | `string` | The configuration of the node, a JSON object that holds the list of the values of each of its keys. |
+| `inputs` | `list<struct<Socket>>` | The inputs of the node with the types of the values that the graph gives them. |
+
+#### The struct `BehaviorOperation3D.Node` of graphics3d
+
+What the operation keeps for a node.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `id` | `u64` | A number that names the node in the other functions. |
+| `trigger` | `enum<Trigger>` | What activates the node besides the flows that lead to it. |
+| `stateCount` | `u32` | How many numbers each graph that runs keeps for the node between its runs. |
+
+#### The struct `BehaviorOperation3D.Activation` of graphics3d
+
+Why a node runs.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `entry` | `u32` | The place of the flow that activated the node among the entries that the operation declared, from 0. It is 0 for a trigger. |
+| `step` | `u32` | The step that `resume` named, or 0 for a run that a flow or a trigger began. |
+
 ### `haylen.graphics3d.CameraControl3D`
 
 An interface. A kind of camera control of a plugin, which makes one control for each camera that an app moves with it. Every function runs on the frame thread, and a function that fails reaches the caller of the control as an error. The C++ layer calls it through `graphics3d::CameraControl3DClient` and implements it through `graphics3d::CameraControl3DProvider`.
@@ -3722,6 +3842,17 @@ In Lua: An antialiasing of a plugin records the commands of the graphics API thr
 | --- | --- | --- | --- | --- |
 | `add(name: string, method: object<Antialiasing3D>, owner: owner)` | `handle<Antialiasing3D>` | `frame` | `invalid`, `stale` | Adds a method under a name that the `antialiasing` of a camera names, until its owner ends or it is removed. Fails with `invalid` for an empty name or a name that another method has. |
 | `remove(method: handle<Antialiasing3D>)` | Nothing | `frame` | `stale` | Removes a method. |
+
+### `haylen.graphics3d.BehaviorOperations3D`
+
+A registry service. The operations that the nodes of the behavior graphs of models run for the glTF extensions that plugins implement, beside those of `KHR_interactivity`, `KHR_node_selectability` and `KHR_node_hoverability` that the engine runs itself. The C++ layer calls it through `graphics3d::BehaviorOperations3DClient` and implements it through `graphics3d::BehaviorOperations3DProvider`.
+
+In Lua: the module `haylen.graphics3d` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(extension: string, name: string, operation: object<BehaviorOperation3D>, owner: owner)` | `handle<BehaviorOperation3D>` | `frame` | `invalid`, `stale` | Adds an operation of a glTF extension until its owner ends or it is removed. The graphs that start later run it, and a graph that runs keeps the operations it started with. |
+| `remove(operation: handle<BehaviorOperation3D>)` | Nothing | `frame` | `stale` | Removes an operation, whose nodes then do nothing in the graphs that still run them. |
 
 ### `haylen.graphics3d.CameraControls3D`
 

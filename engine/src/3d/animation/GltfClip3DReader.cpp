@@ -34,7 +34,7 @@ bool GltfClip3DReader::keys(const gltf::Animation::Channel& channel) {
 
     using Property = gltf::AnimationPointer::Property;
     const std::optional<gltf::AnimationPointer> pointer = gltf::AnimationPointer::parse(channel.pointer);
-    return pointer && pointer->property != Property::Selectable && pointer->property != Property::Hoverable && pointer->property != Property::OrthographicXmag && pointer->property != Property::PerspectiveAspectRatio;
+    return pointer && pointer->property != Property::OrthographicXmag && pointer->property != Property::PerspectiveAspectRatio;
 }
 
 // The morph weights that a node keys itself win over those that a pointer gives its mesh, so the nodes that key their own are known before the tracks of the meshes.
@@ -118,6 +118,12 @@ void GltfClip3DReader::addPointer(std::size_t channel, const gltf::AnimationPoin
             return;
         case Property::Weights:
             tracks.push_back(readChannel(channel, {.target = target, .property = "weights", .type = Track3D::Type::Weights, .morphTargets = getMorphTargets(channel, pointer.index)}));
+            return;
+        case Property::Selectable:
+            tracks.push_back(readChannel(channel, {.target = target, .property = "selectable", .type = Track3D::Type::Boolean}));
+            return;
+        case Property::Hoverable:
+            tracks.push_back(readChannel(channel, {.target = target, .property = "hoverable", .type = Track3D::Type::Boolean}));
             return;
         default:
             tracks.push_back(readChannel(channel, {.target = target, .property = "visible", .type = Track3D::Type::Boolean}));

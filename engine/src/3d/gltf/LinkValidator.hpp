@@ -74,8 +74,6 @@ class LinkValidator final {
     void requireIndex(std::size_t index, std::size_t count, std::string_view kind, const std::string& owner) const;
     void requireValues(const AnimationPointer& pointer, const Animation::Sampler& sampler, const std::string& owner) const;
     [[nodiscard]] static AnimationPointer::Property getNodeProperty(Animation::Path path) noexcept;
-    [[nodiscard]] static bool hasMaterialProperty(const Material& material, const AnimationPointer& pointer);
-    [[nodiscard]] static const std::optional<Material::TextureInfo>* findTexture(const Material& material, AnimationPointer::Texture texture) noexcept;
     void validateTextures();
     void validateImageLights();
 

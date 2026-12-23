@@ -1,8 +1,9 @@
 """Writes the glTF files of the tests of 3D models into `content/models-3d/`, made for the project in the chunky toy style of the samples.
 
-The files are a cottage as a GLB file and as a `.gltf` file with its buffer and its roof texture beside it, a grid of spheres from smooth to rough and from plastic to metal, blocks that show the samplers of their textures and a WebP texture, a campsite with the cameras and the lights of its file, a crane whose parts hang from each other, a windmill and a sheep with the animations of their file, and the broken files that the reader refuses. The tool encodes the WebP image itself as lossless WebP, whose channels each take at most two values, so each one is a simple prefix code of WebP. Run it from the repository with `uv run samples/tests/tools/models-3d/write-models.py`. The same run always writes the same files.
+The files are a cottage as a GLB file and as a `.gltf` file with its buffer and its roof texture beside it, a grid of spheres from smooth to rough and from plastic to metal, blocks that show the samplers of their textures and a WebP texture, a campsite with the cameras and the lights of its file, a crane whose parts hang from each other, a windmill and a sheep with the animations of their file, a cottage whose behavior graph opens its door, lights its lamp and turns its weather vane, and the broken files that the reader refuses. The tool encodes the WebP image itself as lossless WebP, whose channels each take at most two values, so each one is a simple prefix code of WebP. Run it from the repository with `uv run samples/tests/tools/models-3d/write-models.py`. The same run always writes the same files.
 """
 
+import itertools
 import json
 import math
 import struct
@@ -24,6 +25,13 @@ class ModelFiles:
     CLAMP = 33071
     MIRROR = 33648
     REPEAT = 10497
+    # The types of the values of a behavior graph, in the order of the list of types that the graph writes, and the outputs of the operations that hear a press and a pointer.
+    BEHAVIOR_TYPES = ("bool", "int", "float", "float2", "float3", "float4", "ref")
+    BEHAVIOR_OUTPUTS: ClassVar[dict[str, dict[str, str]]] = {
+        "event/onSelect": {"selectedNode": "ref", "controllerIndex": "int", "selectionPoint": "float3", "selectionRayOrigin": "float3", "event": "ref"},
+        "event/onHoverIn": {"hoveredNode": "ref", "controllerIndex": "int", "event": "ref"},
+        "event/onHoverOut": {"hoveredNode": "ref", "controllerIndex": "int", "event": "ref"},
+    }
     # The two values that each channel of the WebP image takes, and its colors by letter.
     WEBP_COLORS: ClassVar[dict[str, tuple[int, int, int]]] = {
         "s": (60, 200, 230),
@@ -660,6 +668,165 @@ class ModelFiles:
         files["windmill.glb"] = builder.glb()
 
     @staticmethod
+    def behavior_value(kind: str, *values: object) -> dict:
+        """Returns a value of a behavior graph, or only its type when it has no first value."""
+        value: dict = {"type": ModelFiles.BEHAVIOR_TYPES.index(kind)}
+        if values:
+            value["value"] = list(values)
+        return value
+
+    @staticmethod
+    def behavior_node(graph: dict, operation: str, configuration: dict | None = None, **values: object) -> int:
+        """Adds a node of an operation to a behavior graph and returns its index. Each value is the index of the node whose result `value` it reads, a pair of a node and the name of its result, or a value of `behavior_value`."""
+        declaration: dict = {"op": operation}
+        if operation in ModelFiles.BEHAVIOR_OUTPUTS:
+            declaration["extension"] = "KHR_node_selectability" if operation == "event/onSelect" else "KHR_node_hoverability"
+            declaration["outputValueSockets"] = {name: ModelFiles.behavior_value(kind) for name, kind in ModelFiles.BEHAVIOR_OUTPUTS[operation].items()}
+        if declaration not in graph["declarations"]:
+            graph["declarations"].append(declaration)
+        node: dict = {"declaration": graph["declarations"].index(declaration)}
+        if configuration:
+            node["configuration"] = {name: {"value": value if isinstance(value, list) else [value]} for name, value in configuration.items()}
+        for name, value in values.items():
+            source = {"node": value} if isinstance(value, int) else {"node": value[0], "socket": value[1]} if isinstance(value, tuple) else value
+            # The sockets that the extension names by numbers take an underscore in front, since a keyword starts with no digit.
+            node.setdefault("values", {})[name.lstrip("_")] = source
+        graph["nodes"].append(node)
+        return len(graph["nodes"]) - 1
+
+    @staticmethod
+    def behavior_flow(graph: dict, *steps: int, socket: str = "out") -> None:
+        """Runs the nodes of the steps one after another, the first link from the flow `socket` of the first node."""
+        for source, target in itertools.pairwise(steps):
+            graph["nodes"][source].setdefault("flows", {})[socket] = {"node": target}
+            socket = "out"
+
+    @staticmethod
+    def signal_graph(door: int, lamp: int, vane: int, paint: int, glow: int) -> dict:
+        """Returns the behavior graph of the signal cottage. A press on the door swings it on its hinge and reports it once it stops, a press on the lamp or the event `lamp:set` lights it, a pointer over the door brightens its paint, and the vane turns at the speed of the variable `wind`."""
+        value, node = ModelFiles.behavior_value, ModelFiles.behavior_node
+        graph: dict = {
+            "name": "signals",
+            "types": [{"signature": kind} for kind in ModelFiles.BEHAVIOR_TYPES],
+            "variables": [
+                {"name": "open", **value("bool", False)},
+                {"name": "lit", **value("bool", False)},
+                {"name": "wind", **value("float", 0.8)},
+                {"name": "angle", **value("float", 0)},
+            ],
+            "events": [
+                {"id": "lamp:set", "values": {"on": value("bool", False)}},
+                {"id": "lamp:changed", "values": {"lit": value("bool")}},
+                {"id": "door:moved", "values": {"open": value("bool")}},
+                {"id": "door:hover", "values": {"over": value("bool")}},
+            ],
+            "declarations": [],
+            "nodes": [],
+        }
+        is_open, is_lit, wind, angle = range(4)
+        lamp_set, lamp_changed, door_moved, door_hover = range(4)
+        kind = ModelFiles.BEHAVIOR_TYPES.index
+
+        # The door turns to the other side of its hinge from wherever it stands, so a press while it still swings turns it back.
+        press = node(graph, "event/onSelect", {"nodeIndex": door})
+        opened = node(graph, "variable/get", {"variable": is_open})
+        store = node(graph, "variable/set", {"variables": [is_open]}, _0=node(graph, "math/not", a=opened))
+        hinge = node(graph, "math/select", condition=opened, a=value("float4", *ModelFiles.axis_angle((0, 1, 0), -1.9)), b=value("float4", 0, 0, 0, 1))
+        eased = {"p1": value("float2", 0.35, 0), "p2": value("float2", 0.25, 1)}
+        swing = node(graph, "pointer/interpolate", {"pointer": f"/nodes/{door}/rotation", "type": kind("float4")}, value=hinge, duration=value("float", 0.7), **eased)
+        report = node(graph, "event/send", {"event": door_moved}, open=opened)
+        ModelFiles.behavior_flow(graph, press, store, swing)
+        ModelFiles.behavior_flow(graph, swing, report, socket="done")
+
+        # The press turns the lamp over and the event of the app sets it, and both go on to the glow of the glass and the light around it.
+        touch = node(graph, "event/onSelect", {"nodeIndex": lamp})
+        order = node(graph, "event/receive", {"event": lamp_set})
+        lit = node(graph, "variable/get", {"variable": is_lit})
+        flip = node(graph, "variable/set", {"variables": [is_lit]}, _0=node(graph, "math/not", a=lit))
+        obey = node(graph, "variable/set", {"variables": [is_lit]}, _0=(order, "on"))
+        strength = node(graph, "math/select", condition=lit, a=value("float", 6), b=value("float", 0))
+        shine = node(graph, "pointer/set", {"pointer": f"/materials/{glow}/extensions/KHR_materials_emissive_strength/emissiveStrength", "type": kind("float")}, value=strength)
+        power = node(graph, "math/select", condition=lit, a=value("float", 9), b=value("float", 0))
+        light = node(graph, "pointer/set", {"pointer": "/extensions/KHR_lights_punctual/lights/0/intensity", "type": kind("float")}, value=power)
+        tell = node(graph, "event/send", {"event": lamp_changed}, lit=lit)
+        ModelFiles.behavior_flow(graph, touch, flip, shine, light, tell)
+        ModelFiles.behavior_flow(graph, order, obey, shine)
+
+        for operation, over, color in (("event/onHoverIn", True, "#F7A145"), ("event/onHoverOut", False, "#C7502F")):
+            pointer = node(graph, operation, {"nodeIndex": door})
+            tint = node(
+                graph,
+                "pointer/set",
+                {"pointer": f"/materials/{paint}/pbrMetallicRoughness/baseColorFactor", "type": kind("float4")},
+                value=value("float4", *ModelFiles.linear(color), 1),
+            )
+            note = node(graph, "event/send", {"event": door_hover}, over=value("bool", over))
+            ModelFiles.behavior_flow(graph, pointer, tint, note)
+
+        # The first tick has no tick before it and gives no number, so it adds no time.
+        tick = node(graph, "event/onTick")
+        first = node(graph, "math/isNaN", a=(tick, "timeSinceLastTick"))
+        passed = node(graph, "math/select", condition=first, a=value("float", 0), b=(tick, "timeSinceLastTick"))
+        step = node(graph, "math/mul", a=node(graph, "variable/get", {"variable": wind}), b=passed)
+        turned = node(graph, "variable/get", {"variable": angle})
+        keep = node(graph, "variable/set", {"variables": [angle]}, _0=node(graph, "math/add", a=turned, b=step))
+        around = node(graph, "math/quatFromAxisAngle", axis=value("float3", 0, 1, 0), angle=turned)
+        spin = node(graph, "pointer/set", {"pointer": f"/nodes/{vane}/rotation", "type": kind("float4")}, value=around)
+        ModelFiles.behavior_flow(graph, tick, keep, spin)
+        return graph
+
+    @staticmethod
+    def signal_cottage_file(files: dict) -> None:
+        """Adds the signal cottage, whose door hangs on its hinge in front of a warm room, with a lamp on a post beside it and a weather vane on its roof, which the behavior graph of the file moves and lights."""
+        builder = GltfBuilder()
+        builder.document["extensionsUsed"] = ["KHR_interactivity", "KHR_lights_punctual", "KHR_node_hoverability", "KHR_node_selectability"]
+        grass = ModelFiles.material(builder, "Grass", "#7CC56B", 1.0)
+        walls = ModelFiles.material(builder, "Walls", "#F6E7C8", 0.85)
+        roof = ModelFiles.material(builder, "Roof", "#4F7FA8", 0.7)
+        paint = ModelFiles.material(builder, "Door Paint", "#C7502F", 0.6)
+        room = ModelFiles.material(builder, "Room", "#FFC873", 0.9, emissive="#FFB347", strength=1.5)
+        brass = ModelFiles.material(builder, "Brass", "#D9A441", 0.35, 0.9)
+        iron = ModelFiles.material(builder, "Iron", "#3B4152", 0.5, 0.6)
+        glow = ModelFiles.material(builder, "Lamp Glass", "#FFF1CC", 0.4, emissive="#FFD27A", strength=0)
+        glass = ModelFiles.material(builder, "Window", "#9ED8FF", 0.15, emissive="#3C5A70")
+        stone = ModelFiles.material(builder, "Stone", "#9C8F88", 0.9)
+        leaves = ModelFiles.material(builder, "Leaves", "#5CB85C", 0.9)
+
+        house = [
+            (ModelFiles.cylinder(1.35, 0.1, 40), grass),
+            (ModelFiles.place(ModelFiles.box((1.6, 1.0, 1.3)), (0, 0.6, 0)), walls),
+            (ModelFiles.place(ModelFiles.prism(1.9, 0.75, 1.6), (0, 1.1, 0)), roof),
+            (ModelFiles.place(ModelFiles.box((0.34, 0.52, 0.02)), (0, 0.43, 0.65)), room),
+            (ModelFiles.merge(*[ModelFiles.place(ModelFiles.box((0.3, 0.3, 0.05)), (x, 0.75, 0.66)) for x in (-0.52, 0.52)]), glass),
+            (ModelFiles.merge(ModelFiles.place(ModelFiles.box((0.22, 0.6, 0.22)), (0.5, 1.6, -0.3)), ModelFiles.place(ModelFiles.box((0.5, 0.06, 0.26)), (0, 0.13, 0.82))), stone),
+            (ModelFiles.place(ModelFiles.sphere(0.24, 10, 16), (-0.9, 0.28, 0.66)), leaves),
+        ]
+        leaf = ModelFiles.place(ModelFiles.box((0.38, 0.56, 0.06)), (0.19, 0.28, 0))
+        knob = ModelFiles.place(ModelFiles.sphere(0.03, 8, 12), (0.32, 0.3, 0.05))
+        post = ModelFiles.merge(ModelFiles.cylinder(0.09, 0.05, 16), ModelFiles.cylinder(0.03, 0.8, 12), ModelFiles.place(ModelFiles.cone(0.13, 0.12, 16), (0, 0.99, 0)))
+        lantern = ModelFiles.place(ModelFiles.cylinder(0.08, 0.2, 16, 0.1), (0, 0.8, 0))
+        arrow = ModelFiles.merge(
+            ModelFiles.place(ModelFiles.box((0.42, 0.025, 0.025)), (0, 0.3, 0)),
+            ModelFiles.place(ModelFiles.box((0.12, 0.13, 0.02)), (-0.2, 0.3, 0)),
+            ModelFiles.place(ModelFiles.roll(ModelFiles.cone(0.06, 0.14, 12), -math.pi / 2), (0.2, 0.3, 0)),
+        )
+        children = [
+            ModelFiles.node(builder, "House", mesh=ModelFiles.add_mesh(builder, "House", house)),
+            ModelFiles.node(builder, "Door", mesh=ModelFiles.add_mesh(builder, "Door", [(leaf, paint), (knob, brass)]), translation=[-0.19, 0.165, 0.69]),
+            ModelFiles.node(builder, "Lamp", mesh=ModelFiles.add_mesh(builder, "Lamp", [(post, iron), (lantern, glow)]), translation=[0.92, 0.1, 0.68]),
+            ModelFiles.node(builder, "Vane", mesh=ModelFiles.add_mesh(builder, "Vane", [(ModelFiles.cylinder(0.015, 0.36, 8), iron), (arrow, brass)]), translation=[-0.45, 1.84, 0]),
+            ModelFiles.node(builder, "Lamp Light", translation=[0.92, 1.0, 0.68], extensions={"KHR_lights_punctual": {"light": 0}}),
+        ]
+        builder.document["extensions"] = {
+            "KHR_lights_punctual": {"lights": [{"name": "Lamp", "type": "point", "color": ModelFiles.linear("#FFD27A"), "intensity": 0, "range": 4}]},
+            "KHR_interactivity": {"graphs": [ModelFiles.signal_graph(children[1], children[2], children[3], paint, glow)], "graph": 0},
+        }
+        root = ModelFiles.node(builder, "Signal Cottage")
+        ModelFiles.adopt(builder, root, children)
+        ModelFiles.scene(builder, "Signal Cottage", [root])
+        files["signal-cottage.glb"] = builder.glb()
+
+    @staticmethod
     def avif_texture(document: dict) -> None:
         """Gives the block a texture whose only image is an AVIF image, which the file requires."""
         document["extensionsUsed"] = ["EXT_texture_avif"]
@@ -704,6 +871,7 @@ class ModelFiles:
         ModelFiles.campsite_file(files)
         ModelFiles.crane_file(files)
         ModelFiles.windmill_file(files)
+        ModelFiles.signal_cottage_file(files)
         ModelFiles.broken_files(files)
         return files
 

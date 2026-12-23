@@ -58,6 +58,66 @@
       ]
     },
     {
+      "name": "BehaviorOperations3D",
+      "kind": "registry",
+      "documentation": "The operations that the nodes of the behavior graphs of models run for the glTF extensions that plugins implement, beside those of `KHR_interactivity`, `KHR_node_selectability` and `KHR_node_hoverability` that the engine runs itself.",
+      "lua": {
+        "module": "haylen.graphics3d"
+      },
+      "functions": [
+        {
+          "name": "add",
+          "documentation": "Adds an operation of a glTF extension until its owner ends or it is removed. The graphs that start later run it, and a graph that runs keeps the operations it started with.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "extension",
+              "type": "string",
+              "documentation": "The name of the extension that defines the operation, such as `EXT_spawner`, as the declarations of the graphs name it."
+            },
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name of the operation with its domain and a slash, such as `spawner/spawn`, which no other operation of the extension holds."
+            },
+            {
+              "name": "operation",
+              "type": "object<BehaviorOperation3D>",
+              "documentation": "The operation, which stays valid while it is added."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner of the operation, or 0 for an operation that stays until it is removed."
+            }
+          ],
+          "returns": {
+            "type": "handle<BehaviorOperation3D>",
+            "documentation": "The handle of the operation, which `remove` takes."
+          }
+        },
+        {
+          "name": "remove",
+          "documentation": "Removes an operation, whose nodes then do nothing in the graphs that still run them.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "operation",
+              "type": "handle<BehaviorOperation3D>",
+              "documentation": "The handle of the operation."
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "CameraControls3D",
       "kind": "registry",
       "documentation": "The kinds of camera control that plugins add by name, such as the dolly of a film set or the camera of a kind of vehicle, which an app makes beside the orbit, the fly, the follow and the rail of the engine.",
@@ -1213,6 +1273,494 @@
             "type": "struct<Result>",
             "documentation": "The images of the result."
           }
+        }
+      ]
+    },
+    {
+      "name": "BehaviorCall3D",
+      "documentation": "One run of a node of a behavior graph, through which its operation reads the inputs, writes the outputs and activates the flows, each by its place among the sockets of its kind that the operation declared. It stays valid for the call alone.",
+      "lua": {
+        "module": "haylen.graphics3d"
+      },
+      "enums": [
+        {
+          "name": "ValueType",
+          "documentation": "The type of a value of a behavior graph.",
+          "values": [
+            {
+              "name": "bool",
+              "documentation": "One number that is 0 for false and 1 for true."
+            },
+            {
+              "name": "float",
+              "documentation": "One number."
+            },
+            {
+              "name": "float2",
+              "documentation": "A vector of two numbers."
+            },
+            {
+              "name": "float3",
+              "documentation": "A vector of three numbers."
+            },
+            {
+              "name": "float4",
+              "documentation": "A vector of four numbers, such as a color or a rotation."
+            },
+            {
+              "name": "float2x2",
+              "documentation": "A matrix of four numbers, one column after another."
+            },
+            {
+              "name": "float3x3",
+              "documentation": "A matrix of nine numbers, one column after another."
+            },
+            {
+              "name": "float4x4",
+              "documentation": "A matrix of sixteen numbers, one column after another."
+            },
+            {
+              "name": "int",
+              "documentation": "One whole number of 32 bits with a sign."
+            },
+            {
+              "name": "ref",
+              "documentation": "A reference to an object of the file, which `reference` names."
+            },
+            {
+              "name": "custom",
+              "documentation": "A type that an extension defines, whose values hold nothing that the graph reads."
+            }
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "Value",
+          "documentation": "A value of a behavior graph.",
+          "fields": [
+            {
+              "name": "type",
+              "type": "enum<ValueType>",
+              "documentation": "The type of the value."
+            },
+            {
+              "name": "numbers",
+              "type": "list<f64>",
+              "documentation": "The numbers of the value, as many as its type holds, and none for a reference. The numbers of a value that a call returns stay valid until the next call."
+            },
+            {
+              "name": "reference",
+              "type": "string",
+              "documentation": "The pointer of the object that a reference names in the object model of the file, such as `/nodes/3`, or empty for a reference to nothing. The text of a value that a call returns stays valid until the next call."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "getInput",
+          "documentation": "Returns the value of an input.",
+          "thread": "frame",
+          "errors": [
+            "invalid"
+          ],
+          "parameters": [
+            {
+              "name": "input",
+              "type": "u32",
+              "documentation": "The place of the input among the inputs that the operation declared, from 0."
+            }
+          ],
+          "returns": {
+            "type": "struct<Value>",
+            "documentation": "The value, of the type that the operation declared."
+          }
+        },
+        {
+          "name": "setOutput",
+          "documentation": "Writes an output, which the nodes that take it read from then on.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "output",
+              "type": "u32",
+              "documentation": "The place of the output, from 0."
+            },
+            {
+              "name": "value",
+              "type": "struct<Value>",
+              "documentation": "The value, of the type that the operation declared."
+            }
+          ]
+        },
+        {
+          "name": "follow",
+          "documentation": "Activates an output flow once the call returns. Several flows run in the order of their calls, each to its end before the next one.",
+          "thread": "frame",
+          "errors": [
+            "invalid"
+          ],
+          "parameters": [
+            {
+              "name": "flow",
+              "type": "u32",
+              "documentation": "The place of the output flow, from 0."
+            }
+          ]
+        },
+        {
+          "name": "resume",
+          "documentation": "Runs the node again with a step once every flow that the call activated ended, such as for the next round of a loop.",
+          "thread": "frame",
+          "errors": [
+            "invalid"
+          ],
+          "parameters": [
+            {
+              "name": "step",
+              "type": "u32",
+              "documentation": "The step that the next run gets, which is 1 or more."
+            }
+          ]
+        },
+        {
+          "name": "delay",
+          "documentation": "Activates an output flow after a time.",
+          "thread": "frame",
+          "errors": [
+            "invalid"
+          ],
+          "parameters": [
+            {
+              "name": "flow",
+              "type": "u32",
+              "documentation": "The place of the output flow, from 0."
+            },
+            {
+              "name": "seconds",
+              "type": "f64",
+              "documentation": "The seconds to wait, 0 or more."
+            }
+          ],
+          "returns": {
+            "type": "bool",
+            "documentation": "Whether the flow waits, which it does not for a time that is negative or not finite and past the delays that a graph holds at once."
+          }
+        },
+        {
+          "name": "cancelDelays",
+          "documentation": "Forgets the flows of the node that wait for their time.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": []
+        },
+        {
+          "name": "getState",
+          "documentation": "Returns a number that the graph keeps for the node between its runs.",
+          "thread": "frame",
+          "errors": [
+            "invalid"
+          ],
+          "parameters": [
+            {
+              "name": "index",
+              "type": "u32",
+              "documentation": "The place of the number, from 0 to below the count that `create` answered."
+            }
+          ],
+          "returns": {
+            "type": "i64",
+            "documentation": "The number, which is 0 when the graph starts."
+          }
+        },
+        {
+          "name": "setState",
+          "documentation": "Sets a number that the graph keeps for the node.",
+          "thread": "frame",
+          "errors": [
+            "invalid"
+          ],
+          "parameters": [
+            {
+              "name": "index",
+              "type": "u32",
+              "documentation": "The place of the number."
+            },
+            {
+              "name": "value",
+              "type": "i64",
+              "documentation": "The number."
+            }
+          ]
+        },
+        {
+          "name": "getProperty",
+          "documentation": "Reads a property of the model by its pointer in the object model of the file.",
+          "thread": "frame",
+          "errors": [
+            "notFound"
+          ],
+          "parameters": [
+            {
+              "name": "pointer",
+              "type": "string",
+              "documentation": "The pointer, such as `/nodes/3/translation`."
+            }
+          ],
+          "returns": {
+            "type": "struct<Value>",
+            "documentation": "The value."
+          }
+        },
+        {
+          "name": "setProperty",
+          "documentation": "Sets a property of the model and ends the motion that the graph gives it. Fails with `invalid` for a property that only the engine sets and for a value of another type.",
+          "thread": "frame",
+          "errors": [
+            "notFound",
+            "invalid",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "pointer",
+              "type": "string",
+              "documentation": "The pointer."
+            },
+            {
+              "name": "value",
+              "type": "struct<Value>",
+              "documentation": "The value, of the type of the property."
+            }
+          ]
+        },
+        {
+          "name": "getTime",
+          "documentation": "Returns the seconds that the graph ran.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {
+            "type": "f64",
+            "documentation": "The seconds."
+          }
+        }
+      ]
+    },
+    {
+      "name": "BehaviorOperation3D",
+      "documentation": "An operation of the nodes of behavior graphs that a glTF extension defines, such as one that spawns an enemy. The engine asks it once for each node of a graph that names it, and every copy of the model that runs the graph shares the answer, so what a node remembers lives in the numbers that the graph keeps for it.",
+      "lua": {
+        "module": "haylen.graphics3d"
+      },
+      "enums": [
+        {
+          "name": "SocketKind",
+          "documentation": "What a socket of a node carries.",
+          "values": [
+            {
+              "name": "input",
+              "documentation": "A value that the node takes."
+            },
+            {
+              "name": "output",
+              "documentation": "A value that the node gives."
+            },
+            {
+              "name": "entry",
+              "documentation": "A flow that activates the node."
+            },
+            {
+              "name": "flow",
+              "documentation": "A flow that the node activates."
+            }
+          ]
+        },
+        {
+          "name": "Trigger",
+          "documentation": "What activates a node besides the flows that lead to it.",
+          "values": [
+            {
+              "name": "none",
+              "documentation": "Nothing else activates the node."
+            },
+            {
+              "name": "start",
+              "documentation": "The start of the graph activates the node once."
+            },
+            {
+              "name": "tick",
+              "documentation": "Every update of the graph activates the node, such as a node that waits for something of the app."
+            }
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "Socket",
+          "documentation": "A socket of a node.",
+          "fields": [
+            {
+              "name": "kind",
+              "type": "enum<SocketKind>",
+              "documentation": "What the socket carries."
+            },
+            {
+              "name": "id",
+              "type": "string",
+              "documentation": "The name of the socket in the file."
+            },
+            {
+              "name": "type",
+              "type": "enum<BehaviorCall3D.ValueType>",
+              "documentation": "The type of the value of an input or an output, which counts for no flow."
+            }
+          ]
+        },
+        {
+          "name": "Options",
+          "documentation": "A node of a graph that names the operation.",
+          "fields": [
+            {
+              "name": "configuration",
+              "type": "string",
+              "documentation": "The configuration of the node, a JSON object that holds the list of the values of each of its keys."
+            },
+            {
+              "name": "inputs",
+              "type": "list<struct<Socket>>",
+              "documentation": "The inputs of the node with the types of the values that the graph gives them."
+            }
+          ]
+        },
+        {
+          "name": "Node",
+          "documentation": "What the operation keeps for a node.",
+          "fields": [
+            {
+              "name": "id",
+              "type": "u64",
+              "documentation": "A number that names the node in the other functions."
+            },
+            {
+              "name": "trigger",
+              "type": "enum<Trigger>",
+              "documentation": "What activates the node besides the flows that lead to it."
+            },
+            {
+              "name": "stateCount",
+              "type": "u32",
+              "documentation": "How many numbers each graph that runs keeps for the node between its runs."
+            }
+          ]
+        },
+        {
+          "name": "Activation",
+          "documentation": "Why a node runs.",
+          "fields": [
+            {
+              "name": "entry",
+              "type": "u32",
+              "documentation": "The place of the flow that activated the node among the entries that the operation declared, from 0. It is 0 for a trigger."
+            },
+            {
+              "name": "step",
+              "type": "u32",
+              "documentation": "The step that `resume` named, or 0 for a run that a flow or a trigger began."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "create",
+          "documentation": "Declares the sockets of a node, in the order that the operation names them by when it runs. A node whose file declares other sockets for the operation does nothing. Fails with `invalid` for a configuration that breaks the rules of the operation, which stops the graph with the sentence, and with `unsupported` for one that the operation does not know, whose node does nothing.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "failed",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "sockets",
+              "type": "sink<Socket>",
+              "documentation": "Receives each socket."
+            },
+            {
+              "name": "options",
+              "type": "struct<Options>",
+              "documentation": "The node."
+            }
+          ],
+          "returns": {
+            "type": "struct<Node>",
+            "documentation": "What the operation keeps for the node."
+          }
+        },
+        {
+          "name": "evaluate",
+          "documentation": "Writes the outputs of a node without entries and without a trigger from its inputs, whenever the graph reads them after something changed.",
+          "thread": "frame",
+          "errors": [
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "node",
+              "type": "u64",
+              "documentation": "The node."
+            },
+            {
+              "name": "call",
+              "type": "object<BehaviorCall3D>",
+              "documentation": "The run, which is valid for the call alone."
+            }
+          ]
+        },
+        {
+          "name": "activate",
+          "documentation": "Runs a node that a flow or its trigger activates.",
+          "thread": "frame",
+          "errors": [
+            "failed",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "node",
+              "type": "u64",
+              "documentation": "The node."
+            },
+            {
+              "name": "call",
+              "type": "object<BehaviorCall3D>",
+              "documentation": "The run, which is valid for the call alone."
+            },
+            {
+              "name": "activation",
+              "type": "struct<Activation>",
+              "documentation": "Why the node runs."
+            }
+          ]
+        },
+        {
+          "name": "destroy",
+          "documentation": "Lets go of a node once no graph runs it.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {
+              "name": "node",
+              "type": "u64",
+              "documentation": "The node."
+            }
+          ]
         }
       ]
     },

@@ -33,6 +33,7 @@ ModelData3D ModelData3D::fromGltf(const gltf::Document& document, const gpu::Dev
     data.materials = std::move(materials.materials);
     data.environment = GltfEnvironment3D::read(document, decoders, data.textures);
     data.readShapes(document, contours);
+    data.readBehaviors(document);
     return data;
 }
 
@@ -342,6 +343,42 @@ void ModelData3D::readScenes(const gltf::Document& document) {
             whole.roots.push_back(node);
         }
     }
+}
+
+// The graphs read the hierarchy, the materials and the parts of the file while a copy of the model lives, and never its bytes, which are in the textures, the meshes and the clips by then.
+void ModelData3D::readBehaviors(const gltf::Document& document) {
+    if (document.behaviors.empty()) {
+        return;
+    }
+
+    for (std::size_t index = 0; index < document.behaviors.size(); ++index) {
+        const std::string& name = document.behaviors[index].name;
+        const bool taken = std::ranges::find(behaviors, name) != behaviors.end();
+        behaviors.push_back(name.empty() || taken ? std::format("graph {}", index) : name);
+    }
+
+    auto held = std::make_shared<gltf::Document>();
+    held->file = document.file;
+    held->asset = document.asset;
+    held->scene = document.scene;
+    held->scenes = document.scenes;
+    held->nodes = document.nodes;
+    held->meshes = document.meshes;
+    held->materials = document.materials;
+    held->cameras = document.cameras;
+    held->lights = document.lights;
+    held->imageLights = document.imageLights;
+    held->skins = document.skins;
+    held->animations = document.animations;
+    held->behaviors = document.behaviors;
+    held->behavior = document.behavior;
+    held->extensionsUsed = document.extensionsUsed;
+    held->lightProfiles.reserve(document.lightProfiles.size());
+    for (const gltf::LightProfile& profile : document.lightProfiles) {
+        held->lightProfiles.push_back({.name = profile.name});
+    }
+
+    objects = std::move(held);
 }
 
 } // namespace haylen::graphics3d

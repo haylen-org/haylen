@@ -47,7 +47,7 @@ using haylen::graphics3d::Model3D;
 using haylen::graphics3d::ModelData3D;
 
 void Model3DBinding::install(lua_State* L) {
-    lua::ClassBuilder<Model3D>(L).property("file", &lua::Binding::native<&getFile>).property("meshes", &lua::Binding::native<&getMeshes>).property("splats", &lua::Binding::native<&getSplats>).property("materials", &lua::Binding::native<&getMaterials>).property("clips", &lua::Binding::native<&getClips>).property("skeleton", &lua::Binding::native<&getSkeleton>).property("skippedPrimitives", &lua::Binding::native<&getSkippedPrimitives>).property("skippedChannels", &lua::Binding::native<&getSkippedChannels>).property("materialVariants", &lua::Binding::native<&getMaterialVariants>).property("scenes", &lua::Binding::native<&getScenes>).property("scene", &lua::Binding::native<&getScene>).property("metadata", &lua::Binding::native<&getMetadata>).property("environment", &lua::Binding::native<&getEnvironment>).function("instantiate", &lua::Binding::native<&instantiate>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<Model3D>>).install();
+    lua::ClassBuilder<Model3D>(L).property("file", &lua::Binding::native<&getFile>).property("meshes", &lua::Binding::native<&getMeshes>).property("splats", &lua::Binding::native<&getSplats>).property("materials", &lua::Binding::native<&getMaterials>).property("clips", &lua::Binding::native<&getClips>).property("skeleton", &lua::Binding::native<&getSkeleton>).property("skippedPrimitives", &lua::Binding::native<&getSkippedPrimitives>).property("skippedChannels", &lua::Binding::native<&getSkippedChannels>).property("materialVariants", &lua::Binding::native<&getMaterialVariants>).property("behaviors", &lua::Binding::native<&getBehaviors>).property("behavior", &lua::Binding::native<&getBehavior>).property("scenes", &lua::Binding::native<&getScenes>).property("scene", &lua::Binding::native<&getScene>).property("metadata", &lua::Binding::native<&getMetadata>).property("environment", &lua::Binding::native<&getEnvironment>).function("instantiate", &lua::Binding::native<&instantiate>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<Model3D>>).install();
 }
 
 void Model3DBinding::push(lua_State* L, const Model3D& model) {
@@ -204,6 +204,30 @@ int Model3DBinding::getMaterialVariants(lua_State* L) {
     for (std::size_t index = 0; index < variants.size(); ++index) {
         lua::Stack::push(L, variants[index]);
         lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
+    }
+
+    return 1;
+}
+
+int Model3DBinding::getBehaviors(lua_State* L) {
+    const std::span<const std::string> behaviors = lua::Userdata::check<Model3D>(L, 1).getBehaviors();
+    lua_createtable(L, static_cast<int>(behaviors.size()), 0);
+    for (std::size_t index = 0; index < behaviors.size(); ++index) {
+        lua::Stack::push(L, behaviors[index]);
+        lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
+    }
+
+    return 1;
+}
+
+// The name of the graph that runs in a copy unless the app picks another, or nil for a file without graphs.
+int Model3DBinding::getBehavior(lua_State* L) {
+    const Model3D& model = lua::Userdata::check<Model3D>(L, 1);
+    const std::span<const std::string> behaviors = model.getBehaviors();
+    if (behaviors.empty()) {
+        lua_pushnil(L);
+    } else {
+        lua::Stack::push(L, behaviors[model.getBehavior()]);
     }
 
     return 1;

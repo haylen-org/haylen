@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <functional>
+#include <limits>
 #include <map>
 #include <memory>
 #include <span>
@@ -20,6 +21,8 @@
 #include "haylen/core/Json.hpp"
 #include "haylen/io/MemoryPackage.hpp"
 #include "haylen/io/Package.hpp"
+#include "support/BehaviorGraphBuilder.hpp"
+#include "support/BehaviorModel.hpp"
 #include "support/GltfFiles.hpp"
 
 namespace haylen::gltf {
@@ -254,6 +257,59 @@ TEST_F(WriterTest, WritesWhatTheAppChanged) {
     const core::Json dark = write(document);
     EXPECT_FALSE(dark.contains("extensions"));
     EXPECT_FALSE(dark.contains("extensionsUsed"));
+}
+
+// The graphs of a file keep every part, a graph that breaks a rule and the values of a custom type included, and a graph that an app changed or built reads back as the app left it.
+TEST_F(WriterTest, KeepsBehaviorGraphs) {
+    test::GltfFiles::File file = test::BehaviorModel::file();
+    // clang-format off
+    file.document["extensions"]["KHR_interactivity"]["graphs"].push_back(core::Json::parse(R"({
+        "name": "vendor",
+        "types": [{"signature": "custom", "extensions": {"VENDOR_test": {"kind": "a"}}}, {"signature": "custom", "extensions": {"VENDOR_test": {"kind": "b"}}}],
+        "variables": [{"type": 1, "value": [{"text": "kept"}], "extras": {"note": 1}}]
+    })"));
+    // clang-format on
+    file.document["extensions"]["KHR_interactivity"]["graphs"].push_back(core::Json::parse(R"({"name": "damaged", "types": [{"signature": "text"}]})"));
+    const Document document = read(file);
+    const core::Json written = write(document);
+    EXPECT_EQ(written["extensions"]["KHR_interactivity"], file.document["extensions"]["KHR_interactivity"]);
+
+    Document changed = document;
+    changed.behavior = 1;
+    changed.behaviors[0].variables[1].value.value = nodes3d::BehaviorValue3D::fromFloat(4.25);
+    changed.behaviors[0].variables.push_back({.name = "place", .value = {.value = nodes3d::BehaviorValue3D::fromVec4({1.0F, 2.0F, 3.0F, 4.0F})}});
+    test::BehaviorGraphBuilder builder;
+    const std::size_t start = builder.add("event/onStart");
+    const std::size_t log = builder.add("debug/log");
+    builder.configure(log, "message", "Hello {name}");
+    builder.refer(log, "name", "/nodes/1");
+    builder.set(log, "count", nodes3d::BehaviorValue3D::fromInt(-7));
+    builder.set(log, "open", nodes3d::BehaviorValue3D::fromBool(true));
+    builder.flow(start, "out", log, "in");
+    changed.behaviors.push_back(builder.getData());
+
+    const Document again = Reader::read(Writer::write(changed), "changed.glb");
+    EXPECT_EQ(again.behavior, 1U);
+    ASSERT_EQ(again.behaviors.size(), 6U);
+    EXPECT_EQ(again.behaviors[0].variables.at(1).value.value.getFloat(), 4.25);
+    EXPECT_EQ(again.behaviors[0].variables.at(2).value.value.getVec4(), (math::Vec4{1.0F, 2.0F, 3.0F, 4.0F}));
+    EXPECT_EQ(again.behaviors[0].nodes.size(), document.behaviors[0].nodes.size());
+    EXPECT_NE(again.behaviors[4].problem, "");
+    EXPECT_EQ(again.behaviors[4].name, "damaged");
+
+    const nodes3d::BehaviorGraphData3D& built = again.behaviors[5];
+    EXPECT_EQ(built.problem, "");
+    ASSERT_EQ(built.nodes.size(), 2U);
+    EXPECT_EQ(built.nodes[0].flows.at(0).node, 1U);
+    ASSERT_EQ(built.nodes[1].inputs.size(), 3U);
+    EXPECT_EQ(built.nodes[1].inputs[0].value.value.getInt(), -7);
+    EXPECT_EQ(built.nodes[1].inputs[1].value.pointer, "/nodes/1");
+    EXPECT_TRUE(built.nodes[1].inputs[2].value.value.getBool());
+
+    changed.behaviors[5].variables.push_back({.name = "far", .value = {.value = nodes3d::BehaviorValue3D::fromFloat(std::numeric_limits<double>::infinity())}});
+    EXPECT_THROW(static_cast<void>(Writer::write(changed)), std::invalid_argument);
+    changed.behaviors.clear();
+    EXPECT_FALSE(write(changed)["extensions"].contains("KHR_interactivity"));
 }
 
 // A primitive that no longer names its Draco data, and a buffer view that no longer names its stream, write the elements that the reader decoded, and the file no longer needs the extension.

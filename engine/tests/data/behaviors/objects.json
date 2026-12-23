@@ -1,0 +1,55 @@
+{
+    "name": "objects",
+    "types": [{"signature": "float"}, {"signature": "bool"}, {"signature": "float3"}, {"signature": "ref"}, {"signature": "int"}, {"signature": "float2"}, {"signature": "float4"}, {"signature": "float2x2"}, {"signature": "float3x3"}, {"signature": "float4x4"}],
+    "variables": [
+        {"type": 2, "name": "place", "value": [0, 1, 0]},
+        {"type": 6, "name": "turn", "value": [0, 0, 0, 1]}
+    ],
+    "events": [
+        {"id": "done"}
+    ],
+    "declarations": [
+        {"op": "event/onStart"},
+        {"op": "flow/sequence"},
+        {"op": "variable/interpolate"},
+        {"op": "flow/for"},
+        {"op": "pointer/get"},
+        {"op": "math/add"},
+        {"op": "pointer/set"},
+        {"op": "pointer/interpolate"},
+        {"op": "animation/start"},
+        {"op": "animation/stopAt"},
+        {"op": "animation/stop"},
+        {"op": "event/send"},
+        {"op": "event/onTick"},
+        {"op": "debug/log"},
+        {"op": "event/onSelect", "extension": "KHR_node_selectability", "outputValueSockets": {"selectedNode": {"type": 3}, "controllerIndex": {"type": 4}, "selectionPoint": {"type": 2}, "selectionRayOrigin": {"type": 2}, "event": {"type": 3}}},
+        {"op": "event/stopPropagation"},
+        {"op": "event/onHoverIn", "extension": "KHR_node_hoverability", "outputValueSockets": {"hoveredNode": {"type": 3}, "controllerIndex": {"type": 4}, "event": {"type": 3}}},
+        {"op": "event/onHoverOut", "extension": "KHR_node_hoverability", "outputValueSockets": {"hoveredNode": {"type": 3}, "controllerIndex": {"type": 4}, "event": {"type": 3}}}
+    ],
+    "nodes": [
+        {"declaration": 0, "flows": {"out": {"node": 1}}},
+        {"declaration": 1, "flows": {"0": {"node": 2}, "1": {"node": 3}, "2": {"node": 4}, "3": {"node": 8}, "4": {"node": 10}, "5": {"node": 11}, "6": {"node": 12}}},
+        {"declaration": 2, "configuration": {"variable": {"value": [0]}, "useSlerp": {"value": [false]}}, "values": {"value": {"type": 2, "value": [4, 5, 6]}, "duration": {"type": 0, "value": [0.2]}, "p1": {"type": 5, "value": [0.3, 0]}, "p2": {"type": 5, "value": [0.7, 1]}}, "flows": {"done": {"node": 13}, "err": {"node": 13}}},
+        {"declaration": 2, "configuration": {"variable": {"value": [1]}, "useSlerp": {"value": [true]}}, "values": {"value": {"type": 6, "value": [0, 1, 0, 0]}, "duration": {"type": 0, "value": [0.2]}, "p1": {"type": 5, "value": [0, 0]}, "p2": {"type": 5, "value": [1, 1]}}, "flows": {"done": {"node": 13}}},
+        {"declaration": 3, "values": {"startIndex": {"type": 4, "value": [0]}, "endIndex": {"type": 4, "value": [5]}}, "flows": {"loopBody": {"node": 7}}},
+        {"declaration": 4, "configuration": {"pointer": {"value": ["/nodes/1/translation"]}, "type": {"value": [2]}}},
+        {"declaration": 5, "values": {"a": {"node": 5, "socket": "value"}, "b": {"type": 2, "value": [1, 0, 0]}}},
+        {"declaration": 6, "configuration": {"pointer": {"value": ["/nodes/[index]/translation"]}, "type": {"value": [2]}}, "values": {"index": {"node": 4, "socket": "index"}, "value": {"node": 6}}, "flows": {"err": {"node": 13}}},
+        {"declaration": 7, "configuration": {"pointer": {"value": ["/{node}/rotation"]}, "type": {"value": [6]}}, "values": {"node": {"type": 3, "value": ["/nodes/2"]}, "value": {"type": 6, "value": [0, 1, 0, 0]}, "duration": {"type": 0, "value": [0.2]}, "p1": {"type": 5, "value": [0, 0]}, "p2": {"type": 5, "value": [1, 1]}}, "flows": {"done": {"node": 13}, "err": {"node": 13}}},
+        {"declaration": 4, "configuration": {"pointer": {"value": ["/animations/0/extensions/KHR_interactivity/playhead"]}, "type": {"value": [0]}}},
+        {"declaration": 8, "values": {"animation": {"type": 3, "value": ["/animations/0"]}, "startTime": {"type": 0, "value": [0]}, "endTime": {"type": 0, "value": [3]}, "speed": {"type": 0, "value": [2]}}, "flows": {"done": {"node": 13}, "err": {"node": 13}}},
+        {"declaration": 9, "values": {"animation": {"type": 3, "value": ["/animations/0"]}, "stopTime": {"type": 0, "value": [1.5]}}, "flows": {"done": {"node": 13}, "err": {"node": 13}}},
+        {"declaration": 10, "values": {"animation": {"type": 3, "value": ["/animations/1"]}}, "flows": {"err": {"node": 13}}},
+        {"declaration": 11, "configuration": {"event": {"value": [0]}}},
+        {"declaration": 12, "flows": {"out": {"node": 15}}},
+        {"declaration": 13, "configuration": {"severity": {"value": [0]}, "message": {"value": ["{time} {last}"]}}, "values": {"time": {"node": 14, "socket": "timeSinceStart"}, "last": {"node": 14, "socket": "timeSinceLastTick"}}},
+        {"declaration": 14, "configuration": {"nodeIndex": {"value": [1]}}, "flows": {"out": {"node": 17}}},
+        {"declaration": 15, "values": {"event": {"node": 16, "socket": "event"}, "stopImmediate": {"type": 1, "value": [false]}}, "flows": {"out": {"node": 18}}},
+        {"declaration": 6, "configuration": {"pointer": {"value": ["/{node}/translation"]}, "type": {"value": [2]}}, "values": {"node": {"node": 16, "socket": "selectedNode"}, "value": {"node": 16, "socket": "selectionPoint"}}},
+        {"declaration": 16, "configuration": {"nodeIndex": {"value": [2]}}, "flows": {"out": {"node": 21}}},
+        {"declaration": 17, "configuration": {"nodeIndex": {"value": [2]}}, "flows": {"out": {"node": 21}}},
+        {"declaration": 11, "configuration": {"event": {"value": [0]}}}
+    ]
+}

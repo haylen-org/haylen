@@ -46,6 +46,8 @@ class Model3DBinding final {
     static int getSkippedPrimitives(lua_State* L);
     static int getSkippedChannels(lua_State* L);
     static int getMaterialVariants(lua_State* L);
+    static int getBehaviors(lua_State* L);
+    static int getBehavior(lua_State* L);
 
     // The names of the scenes of the file, and the name of the one that it shows.
     static int getScenes(lua_State* L);

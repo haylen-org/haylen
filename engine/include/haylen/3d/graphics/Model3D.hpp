@@ -19,6 +19,10 @@
 #include "haylen/3d/lighting/Environment3D.hpp"
 #include "haylen/graphics/Texture.hpp"
 
+namespace haylen::gltf {
+struct Document;
+}
+
 namespace haylen::graphics {
 class Device;
 }
@@ -109,11 +113,16 @@ class Model3D final {
     // The primitives of points and lines of the file, which the model does not draw.
     [[nodiscard]] std::size_t getSkippedPrimitives() const;
 
-    // The channels of the animations of the file that the clips of the model do not key, such as a pointer of `KHR_animation_pointer` to the selectability of a node or to a property of an extension that Haylen does not read.
+    // The channels of the animations of the file that the clips of the model do not key, such as a pointer of `KHR_animation_pointer` to the aspect ratio of a camera or to a property of an extension that Haylen does not read.
     [[nodiscard]] std::size_t getSkippedChannels() const;
 
     // The environment of the image-based light of `EXT_lights_image_based` that the scene of the file shows, with a sky of the faces of its reflection and ambient harmonics, which a world or a camera takes to light the model as its file intends, or none for a file without one.
     [[nodiscard]] const std::optional<lighting3d::Environment3D>& getEnvironment() const;
+
+    // The names of the behavior graphs of `KHR_interactivity` of the file by the rule of `ModelData3D::behaviors`, which run in each copy of the model that `Graphics3DPlugin::instantiate` places, the place among them of the one that runs unless the app picks another, and the objects that their pointers name, or null for a file without graphs.
+    [[nodiscard]] std::span<const std::string> getBehaviors() const;
+    [[nodiscard]] std::size_t getBehavior() const;
+    [[nodiscard]] const std::shared_ptr<const gltf::Document>& getObjects() const;
 
     [[nodiscard]] bool operator==(const Model3D& other) const noexcept {
         return state == other.state;

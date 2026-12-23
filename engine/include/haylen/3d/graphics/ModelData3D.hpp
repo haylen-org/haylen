@@ -146,11 +146,20 @@ class ModelData3D final {
     // The image-based light of the scene of the file, or none.
     std::optional<Environment> environment{};
 
+    // The objects of a file with behavior graphs of `KHR_interactivity` as the file gives them, without the bytes of its buffers, its images and its light profiles, which the pointers of its graphs name, and the names of the graphs, or null and none for a file without graphs. A graph without a name, or with the name of one before it, takes the name `graph` with its place in the file, such as `graph 1`.
+    std::shared_ptr<const gltf::Document> objects{};
+    std::vector<std::string> behaviors{};
+
     // Builds the model of a document, with the normals of its contours unless `contours` is false, decoding its images through the decoders and transcoding those of Basis Universal to the best format that the device samples, which takes long enough to belong on a worker. Throws `gltf::ReadError` with a sentence that names the file for what the document holds that a model cannot draw, such as a texture without an image that Haylen reads, texture coordinates past the second set or a skinned primitive without joints, and `std::runtime_error` for an image that does not decode.
     [[nodiscard]] static ModelData3D fromGltf(const gltf::Document& document, const gpu::Device::Capabilities& device, const graphics::ImageDecoders& decoders, bool contours = true);
 
     // Builds the model without its textures, its maps, its environment and the normals of its contours, so no image of the file decodes, as tools that work on its shapes need, such as `VertexAnimationBaker3D`. Its meshes, nodes, skins and clips are those of `fromGltf`, and it throws as `fromGltf` does.
     [[nodiscard]] static ModelData3D fromGltfWithoutImages(const gltf::Document& document);
+
+    // The projection of a camera of a file, a light of `KHR_lights_punctual` and the light of a profile that a node places by `EXT_lights_ies`, as the nodes of a model take them.
+    [[nodiscard]] static Camera readCamera(const gltf::Camera& camera);
+    [[nodiscard]] static RenderWorld3D::LightOptions readLight(const gltf::Light& light);
+    [[nodiscard]] static RenderWorld3D::LightOptions readProfileLight(const gltf::Node::ProfileLight& source, const LightProfile3D& profile);
 
   private:
     // A light of the file without a range reaches as far as it lights a surface that faces it with this illuminance, in lux, the light of a dim night.
@@ -159,11 +168,8 @@ class ModelData3D final {
     void readShapes(const gltf::Document& document, bool contours);
     void readNodes(const gltf::Document& document);
     [[nodiscard]] static std::vector<math::Mat4> readCopies(const gltf::Document& document, std::size_t node);
-    [[nodiscard]] static Camera readCamera(const gltf::Camera& camera);
-    [[nodiscard]] static RenderWorld3D::LightOptions readLight(const gltf::Light& light);
     void readProfileLights(const gltf::Document& document);
     [[nodiscard]] static LightProfile3D readProfile(const gltf::Document& document, std::size_t profile);
-    [[nodiscard]] static RenderWorld3D::LightOptions readProfileLight(const gltf::Node::ProfileLight& source, const LightProfile3D& profile);
     void readSkins(const gltf::Document& document);
     void readMeshes(const gltf::Document& document, bool contours);
     void readLevels(const gltf::Document& document, bool contours);
@@ -171,6 +177,7 @@ class ModelData3D final {
     [[nodiscard]] static std::size_t findLevelMesh(const gltf::Document& document, std::size_t node, std::size_t level);
     void readClips(const gltf::Document& document);
     void readScenes(const gltf::Document& document);
+    void readBehaviors(const gltf::Document& document);
 };
 
 } // namespace haylen::graphics3d

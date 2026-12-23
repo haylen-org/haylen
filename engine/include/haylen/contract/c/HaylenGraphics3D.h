@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `50a36151c8f3f493935edf0f007fccd6daa591302b5b67c3191f72a096adddf7`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `67cc131f1af9faf71e9c4a81b2e05bb51bade8fc6a9a2dd4aadcc93d3604ea12`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -62,6 +62,70 @@ typedef struct HaylenGraphics3DAntialiasing3DResult {
 
 // The id of the type of `HaylenGraphics3DAntialiasing3DResult`, the hash of `haylen.graphics3d.Antialiasing3D.Result`.
 static const uint64_t HAYLEN_GRAPHICS3D_ANTIALIASING3D_RESULT_TYPE = 0xC3654C0643351A8CULL;
+
+// The type of a value of a behavior graph.
+enum HaylenGraphics3DBehaviorCall3DValueType { HAYLEN_GRAPHICS3D_BEHAVIOR_CALL3D_VALUE_TYPE_BOOL = 0, HAYLEN_GRAPHICS3D_BEHAVIOR_CALL3D_VALUE_TYPE_FLOAT = 1, HAYLEN_GRAPHICS3D_BEHAVIOR_CALL3D_VALUE_TYPE_FLOAT2 = 2, HAYLEN_GRAPHICS3D_BEHAVIOR_CALL3D_VALUE_TYPE_FLOAT3 = 3, HAYLEN_GRAPHICS3D_BEHAVIOR_CALL3D_VALUE_TYPE_FLOAT4 = 4, HAYLEN_GRAPHICS3D_BEHAVIOR_CALL3D_VALUE_TYPE_FLOAT2X2 = 5, HAYLEN_GRAPHICS3D_BEHAVIOR_CALL3D_VALUE_TYPE_FLOAT3X3 = 6, HAYLEN_GRAPHICS3D_BEHAVIOR_CALL3D_VALUE_TYPE_FLOAT4X4 = 7, HAYLEN_GRAPHICS3D_BEHAVIOR_CALL3D_VALUE_TYPE_INT = 8, HAYLEN_GRAPHICS3D_BEHAVIOR_CALL3D_VALUE_TYPE_REF = 9, HAYLEN_GRAPHICS3D_BEHAVIOR_CALL3D_VALUE_TYPE_CUSTOM = 10 };
+
+// A value of a behavior graph.
+typedef struct HaylenGraphics3DBehaviorCall3DValue {
+    HaylenStruct header;
+    uint32_t type;
+    const double* numbers;
+    size_t numbersCount;
+    HaylenString reference;
+} HaylenGraphics3DBehaviorCall3DValue;
+
+// The id of the type of `HaylenGraphics3DBehaviorCall3DValue`, the hash of `haylen.graphics3d.BehaviorCall3D.Value`.
+static const uint64_t HAYLEN_GRAPHICS3D_BEHAVIOR_CALL3D_VALUE_TYPE = 0x5C8DC2BCE95CE8ECULL;
+
+// What a socket of a node carries.
+enum HaylenGraphics3DBehaviorOperation3DSocketKind { HAYLEN_GRAPHICS3D_BEHAVIOR_OPERATION3D_SOCKET_KIND_INPUT = 0, HAYLEN_GRAPHICS3D_BEHAVIOR_OPERATION3D_SOCKET_KIND_OUTPUT = 1, HAYLEN_GRAPHICS3D_BEHAVIOR_OPERATION3D_SOCKET_KIND_ENTRY = 2, HAYLEN_GRAPHICS3D_BEHAVIOR_OPERATION3D_SOCKET_KIND_FLOW = 3 };
+
+// What activates a node besides the flows that lead to it.
+enum HaylenGraphics3DBehaviorOperation3DTrigger { HAYLEN_GRAPHICS3D_BEHAVIOR_OPERATION3D_TRIGGER_NONE = 0, HAYLEN_GRAPHICS3D_BEHAVIOR_OPERATION3D_TRIGGER_START = 1, HAYLEN_GRAPHICS3D_BEHAVIOR_OPERATION3D_TRIGGER_TICK = 2 };
+
+// A socket of a node.
+typedef struct HaylenGraphics3DBehaviorOperation3DSocket {
+    HaylenStruct header;
+    uint32_t kind;
+    HaylenString id;
+    uint32_t type;
+} HaylenGraphics3DBehaviorOperation3DSocket;
+
+// The id of the type of `HaylenGraphics3DBehaviorOperation3DSocket`, the hash of `haylen.graphics3d.BehaviorOperation3D.Socket`.
+static const uint64_t HAYLEN_GRAPHICS3D_BEHAVIOR_OPERATION3D_SOCKET_TYPE = 0x5FE127C687C405DDULL;
+
+// A node of a graph that names the operation.
+typedef struct HaylenGraphics3DBehaviorOperation3DOptions {
+    HaylenStruct header;
+    HaylenString configuration;
+    const HaylenGraphics3DBehaviorOperation3DSocket* inputs;
+    size_t inputsCount;
+} HaylenGraphics3DBehaviorOperation3DOptions;
+
+// The id of the type of `HaylenGraphics3DBehaviorOperation3DOptions`, the hash of `haylen.graphics3d.BehaviorOperation3D.Options`.
+static const uint64_t HAYLEN_GRAPHICS3D_BEHAVIOR_OPERATION3D_OPTIONS_TYPE = 0x898702C14DF3D032ULL;
+
+// What the operation keeps for a node.
+typedef struct HaylenGraphics3DBehaviorOperation3DNode {
+    HaylenStruct header;
+    uint64_t id;
+    uint32_t trigger;
+    uint32_t stateCount;
+} HaylenGraphics3DBehaviorOperation3DNode;
+
+// The id of the type of `HaylenGraphics3DBehaviorOperation3DNode`, the hash of `haylen.graphics3d.BehaviorOperation3D.Node`.
+static const uint64_t HAYLEN_GRAPHICS3D_BEHAVIOR_OPERATION3D_NODE_TYPE = 0xD4429CB350581248ULL;
+
+// Why a node runs.
+typedef struct HaylenGraphics3DBehaviorOperation3DActivation {
+    HaylenStruct header;
+    uint32_t entry;
+    uint32_t step;
+} HaylenGraphics3DBehaviorOperation3DActivation;
+
+// The id of the type of `HaylenGraphics3DBehaviorOperation3DActivation`, the hash of `haylen.graphics3d.BehaviorOperation3D.Activation`.
+static const uint64_t HAYLEN_GRAPHICS3D_BEHAVIOR_OPERATION3D_ACTIVATION_TYPE = 0xC63A07330FACF7B4ULL;
 
 // What an app asks of a new control.
 typedef struct HaylenGraphics3DCameraControl3DOptions {
@@ -236,6 +300,44 @@ typedef struct HaylenGraphics3DAntialiasing3DTable {
     HaylenResult (*render)(void* self, const HaylenGraphics3DAntialiasing3DFrame* frame, HaylenGraphics3DAntialiasing3DResult* result, HaylenError* error);
 } HaylenGraphics3DAntialiasing3DTable;
 
+// One run of a node of a behavior graph, through which its operation reads the inputs, writes the outputs and activates the flows, each by its place among the sockets of its kind that the operation declared. It stays valid for the call alone.
+typedef struct HaylenGraphics3DBehaviorCall3DTable {
+    // Returns the value of an input.
+    HaylenResult (*getInput)(void* self, uint32_t input, HaylenGraphics3DBehaviorCall3DValue* result, HaylenError* error);
+    // Writes an output, which the nodes that take it read from then on.
+    HaylenResult (*setOutput)(void* self, uint32_t output, const HaylenGraphics3DBehaviorCall3DValue* value, HaylenError* error);
+    // Activates an output flow once the call returns. Several flows run in the order of their calls, each to its end before the next one.
+    HaylenResult (*follow)(void* self, uint32_t flow, HaylenError* error);
+    // Runs the node again with a step once every flow that the call activated ended, such as for the next round of a loop.
+    HaylenResult (*resume)(void* self, uint32_t step, HaylenError* error);
+    // Activates an output flow after a time.
+    HaylenResult (*delay)(void* self, uint32_t flow, double seconds, bool* result, HaylenError* error);
+    // Forgets the flows of the node that wait for their time.
+    void (*cancelDelays)(void* self);
+    // Returns a number that the graph keeps for the node between its runs.
+    HaylenResult (*getState)(void* self, uint32_t index, int64_t* result, HaylenError* error);
+    // Sets a number that the graph keeps for the node.
+    HaylenResult (*setState)(void* self, uint32_t index, int64_t value, HaylenError* error);
+    // Reads a property of the model by its pointer in the object model of the file.
+    HaylenResult (*getProperty)(void* self, HaylenString pointer, HaylenGraphics3DBehaviorCall3DValue* result, HaylenError* error);
+    // Sets a property of the model and ends the motion that the graph gives it. Fails with `invalid` for a property that only the engine sets and for a value of another type.
+    HaylenResult (*setProperty)(void* self, HaylenString pointer, const HaylenGraphics3DBehaviorCall3DValue* value, HaylenError* error);
+    // Returns the seconds that the graph ran.
+    double (*getTime)(void* self);
+} HaylenGraphics3DBehaviorCall3DTable;
+
+// An operation of the nodes of behavior graphs that a glTF extension defines, such as one that spawns an enemy. The engine asks it once for each node of a graph that names it, and every copy of the model that runs the graph shares the answer, so what a node remembers lives in the numbers that the graph keeps for it.
+typedef struct HaylenGraphics3DBehaviorOperation3DTable {
+    // Declares the sockets of a node, in the order that the operation names them by when it runs. A node whose file declares other sockets for the operation does nothing. Fails with `invalid` for a configuration that breaks the rules of the operation, which stops the graph with the sentence, and with `unsupported` for one that the operation does not know, whose node does nothing.
+    HaylenResult (*create)(void* self, HaylenSink sockets, const HaylenGraphics3DBehaviorOperation3DOptions* options, HaylenGraphics3DBehaviorOperation3DNode* result, HaylenError* error);
+    // Writes the outputs of a node without entries and without a trigger from its inputs, whenever the graph reads them after something changed.
+    HaylenResult (*evaluate)(void* self, uint64_t node, HaylenObject call, HaylenError* error);
+    // Runs a node that a flow or its trigger activates.
+    HaylenResult (*activate)(void* self, uint64_t node, HaylenObject call, const HaylenGraphics3DBehaviorOperation3DActivation* activation, HaylenError* error);
+    // Lets go of a node once no graph runs it.
+    void (*destroy)(void* self, uint64_t node);
+} HaylenGraphics3DBehaviorOperation3DTable;
+
 // A kind of camera control of a plugin, which makes one control for each camera that an app moves with it. Every function runs on the frame thread, and a function that fails reaches the caller of the control as an error.
 typedef struct HaylenGraphics3DCameraControl3DTable {
     // Makes a control for a camera. Fails with `invalid` for settings that the kind does not take.
@@ -258,6 +360,17 @@ typedef struct HaylenGraphics3DAntialiasings3DTable {
     // Removes a method.
     HaylenResult (*remove)(void* self, HaylenHandle method, HaylenError* error);
 } HaylenGraphics3DAntialiasings3DTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenGraphics3DBehaviorOperations3DTable`.
+static const char HAYLEN_GRAPHICS3D_BEHAVIOR_OPERATIONS3D_SERVICE[] = "haylen.graphics3d.BehaviorOperations3D";
+
+// The operations that the nodes of the behavior graphs of models run for the glTF extensions that plugins implement, beside those of `KHR_interactivity`, `KHR_node_selectability` and `KHR_node_hoverability` that the engine runs itself.
+typedef struct HaylenGraphics3DBehaviorOperations3DTable {
+    // Adds an operation of a glTF extension until its owner ends or it is removed. The graphs that start later run it, and a graph that runs keeps the operations it started with.
+    HaylenResult (*add)(void* self, HaylenString extension, HaylenString name, HaylenObject operation, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Removes an operation, whose nodes then do nothing in the graphs that still run them.
+    HaylenResult (*remove)(void* self, HaylenHandle operation, HaylenError* error);
+} HaylenGraphics3DBehaviorOperations3DTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenGraphics3DCameraControls3DTable`.
 static const char HAYLEN_GRAPHICS3D_CAMERA_CONTROLS3D_SERVICE[] = "haylen.graphics3d.CameraControls3D";

@@ -208,6 +208,21 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/tiled/WangSet.cpp
   src/2d/tiled/World.cpp
   src/3d/lighting/Environment3D.cpp
+  src/3d/nodes/BehaviorCall3D.cpp
+  src/3d/nodes/BehaviorCompiler3D.cpp
+  src/3d/nodes/BehaviorEvents3D.cpp
+  src/3d/nodes/BehaviorFlows3D.cpp
+  src/3d/nodes/BehaviorGraph3D.cpp
+  src/3d/nodes/BehaviorMath3D.cpp
+  src/3d/nodes/BehaviorObjects3D.cpp
+  src/3d/nodes/BehaviorOperation3D.cpp
+  src/3d/nodes/BehaviorOperations3D.cpp
+  src/3d/nodes/BehaviorPlayer3D.cpp
+  src/3d/nodes/BehaviorPointer3D.cpp
+  src/3d/nodes/BehaviorReference3D.cpp
+  src/3d/nodes/BehaviorSetup3D.cpp
+  src/3d/nodes/BehaviorValue3D.cpp
+  src/3d/nodes/BehaviorVectors3D.cpp
   src/3d/nodes/ListenerComponent3D.cpp
   src/3d/nodes/Node3D.cpp
   src/3d/nodes/NodeObjects3D.cpp
@@ -1476,6 +1491,8 @@ haylen_add_plugin(haylen.gltf CLASS haylen::gltf::GltfPlugin HEADER haylen/3d/gl
     src/3d/gltf/AccessorReader.cpp
     src/3d/gltf/AccessorView.cpp
     src/3d/gltf/AnimationPointer.cpp
+    src/3d/gltf/BehaviorParser.cpp
+    src/3d/gltf/BehaviorWriter.cpp
     src/3d/gltf/BufferPacker.cpp
     src/3d/gltf/DataValidator.cpp
     src/3d/gltf/Diagnostics.cpp
@@ -1599,6 +1616,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/MapTexture3D.cpp
     src/3d/graphics/Material3D.cpp
     src/3d/graphics/MaterialFile3D.cpp
+    src/3d/graphics/MaterialPointer3D.cpp
     src/3d/graphics/MaterialTrack3D.cpp
     src/3d/graphics/Materials3DService.cpp
     src/3d/graphics/Mesh3D.cpp
@@ -1611,6 +1629,16 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/ModelData3D.cpp
     src/3d/graphics/ModelInstancer3D.cpp
     src/3d/graphics/ModelCopies3D.cpp
+    src/3d/graphics/ModelNodes3D.cpp
+    src/3d/graphics/ModelObjects3D.cpp
+    src/3d/graphics/ModelParts3D.cpp
+    src/3d/graphics/BehaviorPose3D.cpp
+    src/3d/graphics/ModelBehaviorTarget3D.cpp
+    src/3d/graphics/BehaviorComponent3D.cpp
+    src/3d/graphics/BehaviorOperations3DService.cpp
+    src/3d/graphics/ContractBehaviorCall3D.cpp
+    src/3d/graphics/ContractBehaviorOperation3D.cpp
+    src/3d/graphics/Behavior3D.cpp
     src/3d/graphics/ModelView3D.cpp
     src/3d/graphics/MotionBlur3D.cpp
     src/3d/graphics/OccluderMesh3D.cpp

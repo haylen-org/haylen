@@ -90,6 +90,10 @@ void ModelInstancer3D::build(const nodes3d::Node3D& parent, nodes3d::NodePropert
     for (const std::size_t node : model.getScenes()[scene].roots) {
         place(node, root, {});
     }
+
+    if (!model.getBehaviors().empty()) {
+        static_cast<void>(root.addComponent(types.behavior));
+    }
 }
 
 // A bone stays in the animator, and the nodes of the file under it follow it from the root, so `bone` names the bone that the nodes under the node follow, or is empty under a node of the tree. A child that a copy holds already keeps its place, such as the nodes under a bone that gains a mesh when hot reload reads its file again.

@@ -7,6 +7,7 @@
 #include <string_view>
 
 #include "haylen/3d/gltf/Accessor.hpp"
+#include "haylen/3d/gltf/Material.hpp"
 #include "haylen/core/EnumTable.hpp"
 
 namespace haylen::gltf {
@@ -123,10 +124,14 @@ struct AnimationPointer {
     // Whether the property holds a boolean, which the values give as unsigned bytes that are true unless they are 0.
     [[nodiscard]] bool isBoolean() const noexcept;
 
+    // Whether a material of a file holds the property of a material that the pointer names, which a property of a layer needs the extension of the layer for and a texture transform the transform of its texture.
+    [[nodiscard]] bool isHeldBy(const Material& material) const noexcept;
+
   private:
     // The index of an object at the start of `rest`, written without leading zeros and followed by a slash, which leaves `rest` after the slash.
     [[nodiscard]] static std::optional<std::size_t> readIndex(std::string_view& rest) noexcept;
     [[nodiscard]] static std::optional<AnimationPointer> parseMaterial(std::size_t index, std::string_view path) noexcept;
+    [[nodiscard]] static const std::optional<Material::TextureInfo>* findTexture(const Material& material, Texture slot) noexcept;
 };
 
 } // namespace haylen::gltf

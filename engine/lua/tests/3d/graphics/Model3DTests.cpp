@@ -35,7 +35,7 @@ TEST_F(Model3DTest, LoadsAModelAsAnAsset) {
     fixture.runLua("character = assets.load('character.glb') modes = assets.load('primitive-modes.gltf')");
     EXPECT_EQ(lua("return character.file .. ' ' .. #character.meshes .. ' ' .. #character.materials .. ' ' .. character.skeleton.boneCount .. ' ' .. character.clips[1].name"), "character.glb 1 0 5 Wave");
     EXPECT_EQ(lua("return tostring(assets.load('character.glb') == character) .. ' ' .. modes.skippedPrimitives .. ' ' .. tostring(modes.skeleton)"), "true 4 nil");
-    EXPECT_EQ(lua("local glow = assets.load('animation-pointer.glb') return glow.skippedChannels .. ' ' .. character.skippedChannels"), "2 0");
+    EXPECT_EQ(lua("local glow = assets.load('animation-pointer.glb') return glow.skippedChannels .. ' ' .. character.skippedChannels"), "1 0");
 }
 
 // A model places itself at the root of a tree or under a node, with the properties of its root node, and its nodes keep their names.

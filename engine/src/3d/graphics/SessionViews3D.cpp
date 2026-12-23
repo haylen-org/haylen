@@ -51,6 +51,7 @@ void SessionViews3D::render(Renderer3D& renderer, const std::shared_ptr<RenderWo
 
     // The runtime may reproject the frame by the depth of the eyes, which spans the planes of the camera.
     placeEyes(session, camera, options);
+    renderer.noteActiveView(world, eyes.front(), {static_cast<float>(targets.front().width), static_cast<float>(targets.front().height)});
     if (options.lightEstimate && session.getLight()) {
         followLight(session, *world, camera);
     }

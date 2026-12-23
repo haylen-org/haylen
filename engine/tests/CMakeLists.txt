@@ -102,11 +102,14 @@ set(HAYLEN_TEST_SOURCES
   3d/animation/Track3DTests.cpp
   3d/gltf/AccessorReaderTests.cpp
   3d/gltf/AnimationPointerTests.cpp
+  3d/gltf/BehaviorParserTests.cpp
   3d/gltf/ExtensionsTests.cpp
   3d/gltf/ReaderRulesTests.cpp
   3d/gltf/ReaderTests.cpp
   3d/gltf/WriterTests.cpp
   3d/graphics/Anchor3DTests.cpp
+  3d/graphics/Behavior3DTests.cpp
+  3d/graphics/BehaviorOperations3DContractTests.cpp
   3d/graphics/Camera3DTests.cpp
   3d/graphics/CameraControl3DTests.cpp
   3d/graphics/Frame3DTests.cpp
@@ -126,6 +129,7 @@ set(HAYLEN_TEST_SOURCES
   3d/graphics/MeshData3DTests.cpp
   3d/graphics/MeshTools3DTests.cpp
   3d/graphics/Model3DTests.cpp
+  3d/graphics/ModelObjects3DTests.cpp
   3d/graphics/ModelView3DTests.cpp
   3d/graphics/OccluderMesh3DTests.cpp
   3d/graphics/OcclusionBuffer3DTests.cpp
@@ -172,7 +176,12 @@ set(HAYLEN_TEST_SOURCES
   3d/navigation/Steering3DTests.cpp
   3d/navigation/TeleportArc3DTests.cpp
   3d/nodes/AudioComponents3DTests.cpp
+  3d/nodes/BehaviorGraph3DTests.cpp
+  3d/nodes/BehaviorOperations3DTests.cpp
+  3d/nodes/BehaviorPlayer3DTests.cpp
+  3d/nodes/BehaviorReference3DTests.cpp
   3d/nodes/Component3DTests.cpp
+  3d/nodes/HostileBehaviorGraphs3DTests.cpp
   3d/nodes/NodeTree3DTests.cpp
   3d/physics/ArticulationTests.cpp
   3d/physics/BackendRegistryTests.cpp
@@ -676,6 +685,9 @@ set(HAYLEN_TEST_SUPPORT_SOURCES
   support/AllocationTracker.cpp
   support/AudioFiles.cpp
   support/ContentParsers.cpp
+  support/BehaviorGraphBuilder.cpp
+  support/BehaviorGraphRun.cpp
+  support/BehaviorModel.cpp
   support/ConsoleRequests.cpp
   support/ContentServer.cpp
   support/CountingPackage.cpp
@@ -1034,6 +1046,13 @@ if(HAYLEN_BUILD_FUZZERS)
   target_link_libraries(haylen-font-fuzzer PRIVATE haylen::engine haylen::headless haylen-harfbuzz)
   target_link_options(haylen-font-fuzzer PRIVATE -fsanitize=fuzzer)
   haylen_enable_warnings(haylen-font-fuzzer)
+
+  add_executable(haylen-behavior-graph-fuzzer fuzz/BehaviorGraphFuzzer.cpp support/BehaviorGraphRun.cpp)
+  set_target_properties(haylen-behavior-graph-fuzzer PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
+  target_include_directories(haylen-behavior-graph-fuzzer PRIVATE "${CMAKE_CURRENT_LIST_DIR}" "${HAYLEN_ENGINE_DIR}/src")
+  target_link_libraries(haylen-behavior-graph-fuzzer PRIVATE haylen::engine haylen-plugins)
+  target_link_options(haylen-behavior-graph-fuzzer PRIVATE -fsanitize=fuzzer)
+  haylen_enable_warnings(haylen-behavior-graph-fuzzer)
 
   add_executable(haylen-gltf-fuzzer fuzz/GltfFuzzer.cpp)
   set_target_properties(haylen-gltf-fuzzer PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")

@@ -25,6 +25,7 @@
 #include "haylen/3d/gltf/Scene.hpp"
 #include "haylen/3d/gltf/Skin.hpp"
 #include "haylen/3d/gltf/Texture.hpp"
+#include "haylen/3d/nodes/BehaviorGraphData3D.hpp"
 #include "haylen/core/Json.hpp"
 
 namespace haylen::graphics {
@@ -61,6 +62,10 @@ struct Document {
     std::vector<Accessor> accessors;
     std::vector<BufferView> bufferViews;
     std::vector<Buffer> buffers;
+    // The behavior graphs of `KHR_interactivity`, which `nodes3d::BehaviorGraph3D` compiles, and the one that runs unless the app picks another. A graph that breaks a rule of the extension holds only its name and the sentence that says which one.
+    std::vector<nodes3d::BehaviorGraphData3D> behaviors;
+    std::size_t behavior = 0;
+
     // The packets of metadata of `KHR_xmp_json_ld`, each an object of JSON-LD, such as the title, the author and the license of the file, which the asset, the scenes, the nodes, the meshes, the materials, the images and the animations name by their places.
     std::vector<core::Json> xmpPackets;
     std::vector<std::string> extensionsUsed;

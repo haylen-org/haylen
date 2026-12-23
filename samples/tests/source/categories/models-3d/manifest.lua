@@ -2,7 +2,7 @@
 return {
     prefix = 'MDL',
     title = '3D models',
-    description = 'The glTF files of an app read into 3D scenes with their meshes, materials, textures, cameras, lights and animations.',
+    description = 'The glTF files of an app read into 3D scenes with their meshes, materials, textures, cameras, lights, animations and behavior graphs.',
     tests = {
         {code = 'MDL-001', dimension = '3d', title = 'Model files', description = 'One model as a single GLB file and as a .gltf file with its buffer and picture beside it, read on the frame thread or in the background.', module = 'model-files'},
         {code = 'MDL-002', dimension = '3d', title = 'Materials', description = 'A grid of spheres whose materials of the file run from plastic to metal and from smooth to rough, under a lamp the person moves.', module = 'materials'},
@@ -13,5 +13,6 @@ return {
         {code = 'MDL-007', dimension = '3d', title = 'Broken files', description = 'Files that the reader refuses, each with the sentence that names the file and what is wrong.', module = 'broken-files'},
         {code = 'MDL-008', dimension = '3d', title = 'Model assets', description = 'Models loaded as assets in the background and placed in trees of nodes: a cottage compressed with Draco, a face moved through its morph targets and a campsite that brings its lights.', module = 'model-assets'},
         {code = 'MDL-009', dimension = '3d', title = 'Gaussian splats', description = 'The cottage as triangles and as a cloud of twenty thousand gaussian splats of a compressed file, which a ball moves through.', module = 'gaussian-splats'},
+        {code = 'MDL-010', dimension = '3d', title = 'Behavior graphs', description = 'Two cottages whose file brings a program of its own, which opens the door that the person presses, lights the lamp and turns the vane, each copy on its own.', module = 'behavior-graphs'},
     },
 }

@@ -328,7 +328,7 @@ A primitive without a material draws with the default material of glTF, white, f
 
 ## Visibility and metadata of a file
 
-A node that `KHR_node_visibility` hides is placed hidden, with its descendants, and the app shows it by making its node visible, as the start of a door that opens later or a part that a configurator adds. The flags of `KHR_node_selectability` and `KHR_node_hoverability`, which say whether a person may select a node and hover over it, are in the nodes of the document of [`haylen.gltf`](../lua-api/gltf.md#nodes) and in `ModelData3D::Node` for the picking of the app. The packet of metadata of `KHR_xmp_json_ld` that the asset of the file names, such as its title, author and license, is the `metadata` of the model, so a viewer shows the credits of a model that it loads.
+A node that `KHR_node_visibility` hides is placed hidden, with its descendants, and the app shows it by making its node visible, as the start of a door that opens later or a part that a configurator adds. The flags of `KHR_node_selectability` and `KHR_node_hoverability` say whether a person may select a node and hover over it. The [behavior graphs](behaviors.md#selecting-and-hovering) of a model follow them, and they are in the nodes of the document of [`haylen.gltf`](../lua-api/gltf.md#nodes) and in `ModelData3D::Node` for the picking of the app. The packet of metadata of `KHR_xmp_json_ld` that the asset of the file names, such as its title, author and license, is the `metadata` of the model, so a viewer shows the credits of a model that it loads.
 
 ```lua
 local boxes = assets.load('models/boxes.glb')
@@ -348,6 +348,15 @@ animator.clip = 'flicker'
 ```
 
 A crossfade into a clip that does not animate a property of a material blends it back toward its value in the material of the file, which the track of materials reports as the rest of the property, as every [track of a plugin](animation.md#tracks-and-blend-nodes-of-plugins) blends toward its rest.
+
+## Behavior graphs of glTF
+
+A file with `KHR_interactivity` holds behavior graphs, which open a door or play an animation when something happens. The root of every copy of such a model has a `behavior3d` component that runs the graph of the file in that copy alone, and the app talks to it with events, variables and pointers, as the [behaviors guide](behaviors.md) explains.
+
+```lua
+local house = assets.load('models/house.glb'):instantiate(tree)
+graphics3d.behavior(house:component('behavior3d')):emit('door:open')
+```
 
 ## Levels of detail of glTF
 

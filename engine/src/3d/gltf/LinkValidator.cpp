@@ -645,7 +645,7 @@ std::uint64_t LinkValidator::validateTarget(const AnimationPointer& pointer, con
     }
     case AnimationPointer::Object::Material:
         requireIndex(pointer.index, document.materials.size(), "material", owner);
-        if (!hasMaterialProperty(document.materials[pointer.index], pointer)) {
+        if (!pointer.isHeldBy(document.materials[pointer.index])) {
             diagnostics.invalid(Problem::AnimationTarget, missing("the property \"" + target + "\""));
         }
 
@@ -659,118 +659,6 @@ void LinkValidator::requireIndex(std::size_t index, std::size_t count, std::stri
     if (index >= count) {
         diagnostics.invalid(Problem::InvalidIndex, owner + " animates " + std::string(kind) + " " + std::to_string(index) + ", which the file lacks");
     }
-}
-
-// A property of a layer of a material exists once the material has the extension of the layer, and a texture transform once the texture has one.
-bool LinkValidator::hasMaterialProperty(const Material& material, const AnimationPointer& pointer) {
-    using Property = AnimationPointer::Property;
-    if (pointer.texture != AnimationPointer::Texture::None) {
-        const std::optional<Material::TextureInfo>* texture = findTexture(material, pointer.texture);
-        return texture != nullptr && texture->has_value() && (*texture)->transform.has_value();
-    }
-
-    switch (pointer.property) {
-    case Property::NormalScale:
-        return material.normalTexture.has_value();
-    case Property::OcclusionStrength:
-        return material.occlusionTexture.has_value();
-    case Property::EmissiveStrength:
-        return material.emissiveStrength.has_value();
-    case Property::Ior:
-        return material.ior.has_value();
-    case Property::Dispersion:
-        return material.dispersion.has_value();
-    case Property::TransmissionFactor:
-        return material.transmission.has_value();
-    case Property::ThicknessFactor:
-    case Property::AttenuationDistance:
-    case Property::AttenuationColor:
-        return material.volume.has_value();
-    case Property::ClearcoatFactor:
-    case Property::ClearcoatRoughnessFactor:
-        return material.clearcoat.has_value();
-    case Property::ClearcoatNormalScale:
-        return material.clearcoat.has_value() && material.clearcoat->normalTexture.has_value();
-    case Property::SpecularFactor:
-    case Property::SpecularColorFactor:
-        return material.specular.has_value();
-    case Property::SheenColorFactor:
-    case Property::SheenRoughnessFactor:
-        return material.sheen.has_value();
-    case Property::IridescenceFactor:
-    case Property::IridescenceIor:
-    case Property::IridescenceThicknessMinimum:
-    case Property::IridescenceThicknessMaximum:
-        return material.iridescence.has_value();
-    case Property::AnisotropyStrength:
-    case Property::AnisotropyRotation:
-        return material.anisotropy.has_value();
-    case Property::DiffuseTransmissionFactor:
-    case Property::DiffuseTransmissionColorFactor:
-        return material.diffuseTransmission.has_value();
-    case Property::ScatterStrengthFactor:
-    case Property::MultiscatterColorFactor:
-    case Property::ScatterAnisotropy:
-        return material.scatter.has_value();
-    case Property::RetroreflectionFactor:
-        return material.retroreflection.has_value();
-    default:
-        return true;
-    }
-}
-
-const std::optional<Material::TextureInfo>* LinkValidator::findTexture(const Material& material, AnimationPointer::Texture texture) noexcept {
-    using Texture = AnimationPointer::Texture;
-    switch (texture) {
-    case Texture::BaseColor:
-        return &material.baseColorTexture;
-    case Texture::MetallicRoughness:
-        return &material.metallicRoughnessTexture;
-    case Texture::Normal:
-        return &material.normalTexture;
-    case Texture::Occlusion:
-        return &material.occlusionTexture;
-    case Texture::Emissive:
-        return &material.emissiveTexture;
-    case Texture::Clearcoat:
-        return material.clearcoat ? &material.clearcoat->texture : nullptr;
-    case Texture::ClearcoatRoughness:
-        return material.clearcoat ? &material.clearcoat->roughnessTexture : nullptr;
-    case Texture::ClearcoatNormal:
-        return material.clearcoat ? &material.clearcoat->normalTexture : nullptr;
-    case Texture::Specular:
-        return material.specular ? &material.specular->texture : nullptr;
-    case Texture::SpecularColor:
-        return material.specular ? &material.specular->colorTexture : nullptr;
-    case Texture::SheenColor:
-        return material.sheen ? &material.sheen->colorTexture : nullptr;
-    case Texture::SheenRoughness:
-        return material.sheen ? &material.sheen->roughnessTexture : nullptr;
-    case Texture::Iridescence:
-        return material.iridescence ? &material.iridescence->texture : nullptr;
-    case Texture::IridescenceThickness:
-        return material.iridescence ? &material.iridescence->thicknessTexture : nullptr;
-    case Texture::Anisotropy:
-        return material.anisotropy ? &material.anisotropy->texture : nullptr;
-    case Texture::DiffuseTransmission:
-        return material.diffuseTransmission ? &material.diffuseTransmission->texture : nullptr;
-    case Texture::DiffuseTransmissionColor:
-        return material.diffuseTransmission ? &material.diffuseTransmission->colorTexture : nullptr;
-    case Texture::ScatterStrength:
-        return material.scatter ? &material.scatter->strengthTexture : nullptr;
-    case Texture::MultiscatterColor:
-        return material.scatter ? &material.scatter->multiscatterColorTexture : nullptr;
-    case Texture::Transmission:
-        return material.transmission ? &material.transmission->texture : nullptr;
-    case Texture::Thickness:
-        return material.volume ? &material.volume->thicknessTexture : nullptr;
-    case Texture::Retroreflection:
-        return material.retroreflection ? &material.retroreflection->texture : nullptr;
-    case Texture::None:
-        break;
-    }
-
-    return nullptr;
 }
 
 // The properties of the transform of a node and its morph weights take the formats of the paths of the core, a boolean takes unsigned bytes that change by steps, and every other number takes floats or integers, which normalized integers scale into the range from 0 or -1 to 1.

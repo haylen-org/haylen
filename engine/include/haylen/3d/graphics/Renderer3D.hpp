@@ -38,6 +38,9 @@
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Color.hpp"
+#include "haylen/math/Quat.hpp"
+#include "haylen/math/Vec2.hpp"
+#include "haylen/math/Vec3.hpp"
 
 namespace haylen::core {
 class JobSystem;
@@ -60,6 +63,16 @@ class Anchor3D;
 class Renderer3D final : public graphics::FrameSource {
   public:
     static constexpr std::string_view kService = "haylen.graphics3d.Renderer3D";
+
+    // The camera that the person sees a world through, as the last frame drew it: its place and turn in the world, whether its projection is orthographic, the half width and half height of the view, in meters for an orthographic one and as the tangents of its angles for the others, and its planes.
+    struct ActiveView {
+        math::Vec3 position{};
+        math::Quat rotation{};
+        bool orthographic = false;
+        math::Vec2 reach{1.0F, 1.0F};
+        float nearPlane = 0.0F;
+        float farPlane = 0.0F;
+    };
 
     // Views reach their destination by order, lowest first, and views and canvases with the same order in the order they began.
     struct ViewOptions {
@@ -322,6 +335,9 @@ class Renderer3D final : public graphics::FrameSource {
     // Hands the debug drawing of every view of the frame to the drawers of the debug drawings that are on, through `haylen.debug.Drawings`, so the drawers of the renderer and of plugins fill it in meters. The 3D plugin calls it once in every frame after the app drew, in the stage `overlay`. A view that has lines draws them over its image, and while a line tests its depth, the view keeps the depth of its surfaces in a G-buffer, where the device samples it and the app keeps the feature `screenEffects` or `transmission`, and otherwise draws its lines over every surface and the log says once why. Throws `std::logic_error` outside the drawing of a frame.
     void drawDebug();
 
+    // The camera of the first view of the world that the last frame drew on the screen or into the eyes of an XR session, or null for a world that no such view showed.
+    [[nodiscard]] const ActiveView* findActiveView(const RenderWorld3D& world) const noexcept;
+
     [[nodiscard]] const Stats& getStats() const noexcept;
     void reportStats(debug::Counters& counters) const override;
 
@@ -339,6 +355,9 @@ class Renderer3D final : public graphics::FrameSource {
     struct State;
 
     void requireRunning() const;
+
+    // Keeps the camera of a view of the size in pixels as the active view of the world, unless an earlier view of the frame gave the world one.
+    void noteActiveView(const std::shared_ptr<RenderWorld3D>& world, const Camera3D& camera, math::Vec2 size);
 
     // Adds the views of a group camera as `renderGroup` describes and returns the view of the first subcamera that shows, which leads the others, or nothing when none shows.
     std::optional<std::size_t> addGroup(const std::shared_ptr<RenderWorld3D>& world, const Camera3D& group, std::span<const Camera3D* const> subcameras, const ViewOptions& options);

@@ -413,6 +413,9 @@ haylen_add_plugin_module(haylen.animation3d PLUGIN haylen.animation3d CLASS hayl
 haylen_add_plugin_module(haylen.graphics3d PLUGIN haylen.graphics3d CLASS haylen::lua::modules::Graphics3DModule HEADER haylen/lua/modules/Graphics3DModule.hpp SOURCES
   src/3d/graphics/AmbientOcclusion3DBinding.cpp
   src/3d/graphics/Anchor3DBinding.cpp
+  src/3d/graphics/Behavior3DBinding.cpp
+  src/3d/graphics/BehaviorCall3DBinding.cpp
+  src/3d/graphics/BehaviorValue3DConverter.cpp
   src/3d/graphics/Billboard3DBinding.cpp
   src/3d/graphics/Bloom3DBinding.cpp
   src/3d/graphics/Camera3DBinding.cpp
@@ -444,6 +447,7 @@ haylen_add_plugin_module(haylen.graphics3d PLUGIN haylen.graphics3d CLASS haylen
   src/3d/graphics/RenderWorld3DBinding.cpp
   src/3d/graphics/ScreenGlobalIllumination3DBinding.cpp
   src/3d/graphics/ScreenReflections3DBinding.cpp
+  src/3d/graphics/ScriptedBehaviorOperation3D.cpp
   src/3d/graphics/Smaa3DBinding.cpp
   src/3d/graphics/Splats3DBinding.cpp
   src/3d/graphics/Sprite3DBinding.cpp

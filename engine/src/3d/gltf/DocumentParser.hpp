@@ -74,6 +74,7 @@ class DocumentParser final {
     // Reads the light profiles of `EXT_lights_ies`, each the text of an IES file in a buffer view, a file beside the document or a `data:` URI.
     void readLightProfiles();
     void readVariants();
+    void readBehaviors();
     void readXmpPackets();
 
     // Checks the packet of metadata that the extensions of an object name, which must be a packet of the document.

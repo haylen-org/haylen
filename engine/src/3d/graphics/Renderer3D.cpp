@@ -1963,6 +1963,9 @@ struct Renderer3D::State {
     bool averageWarned = false;
     std::vector<View> views;
     std::size_t viewCount = 0;
+
+    // The active view of each world that the last frame showed, which leaves with the next frame.
+    std::vector<std::pair<std::weak_ptr<const RenderWorld3D>, ActiveView>> activeViews;
     std::vector<WorldBuffer> buffers;
     std::vector<std::byte> staging;
     std::vector<std::uint32_t> changedRecords;
@@ -9809,6 +9812,10 @@ void Renderer3D::render(std::shared_ptr<RenderWorld3D> world, const Camera3D& ca
     }
 
     const auto [area, size, format, samples] = *placed;
+    if (current.composer.getCurrentDestination() == 0) {
+        noteActiveView(world, camera, size);
+    }
+
     if (!camera.stereo) {
         const math::Mat4 projection = camera.getProjectionMatrix(size, current.depth.depthRange, current.depth.reversedDepth);
         const State::Sight sight{.camera = &camera, .position = camera.position, .width = static_cast<int>(size.x), .height = static_cast<int>(size.y), .viewMatrix = camera.getViewMatrix(), .projection = projection, .area = area};
@@ -10156,6 +10163,22 @@ void Renderer3D::State::offerPick(const RenderWorld3D& world, MeshInstance3D ins
     picking->offer(getPickTag(world, instance), placement, rank, distance);
 }
 
+const Renderer3D::ActiveView* Renderer3D::findActiveView(const RenderWorld3D& world) const noexcept {
+    const auto found = std::ranges::find_if(state->activeViews, [&world](const std::pair<std::weak_ptr<const RenderWorld3D>, ActiveView>& view) { return view.first.lock().get() == &world; });
+    return found != state->activeViews.end() ? &found->second : nullptr;
+}
+
+void Renderer3D::noteActiveView(const std::shared_ptr<RenderWorld3D>& world, const Camera3D& camera, math::Vec2 size) {
+    if (findActiveView(*world) != nullptr) {
+        return;
+    }
+
+    const math::Mat4 projection = camera.getProjectionMatrix(size, state->depth.depthRange, state->depth.reversedDepth);
+    const math::Vec2 reach{1.0F / std::fabs(projection.values[0]), 1.0F / std::fabs(projection.values[5])};
+    const bool orthographic = camera.projection == Camera3D::Projection::Orthographic;
+    state->activeViews.emplace_back(world, ActiveView{.position = camera.position, .rotation = camera.getOrientation(), .orthographic = orthographic, .reach = reach, .nearPlane = camera.nearPlane, .farPlane = camera.farPlane});
+}
+
 const Renderer3D::Stats& Renderer3D::getStats() const noexcept {
     return state->stats;
 }
@@ -10190,6 +10213,7 @@ void Renderer3D::beginFrame(graphics::FrameComposer&) {
     state->localDrawn = false;
     state->forgetParameters();
     state->stats = {};
+    state->activeViews.clear();
     ++state->frame;
     state->environments.endFrame(state->frame);
 }

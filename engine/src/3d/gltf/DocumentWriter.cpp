@@ -6,6 +6,7 @@
 #include <string>
 #include <utility>
 
+#include "3d/gltf/BehaviorWriter.hpp"
 #include "3d/gltf/FormatNames.hpp"
 #include "3d/gltf/MaterialWriter.hpp"
 
@@ -446,6 +447,19 @@ core::Json DocumentWriter::writeDocumentExtensions() {
 
     if (core::Json* variants = ObjectWriter::open(extensions, FormatNames::kMaterialsVariants, !document.variants.empty())) {
         setList(*variants, "variants", document.variants, [](const std::string& name) { return core::Json{{"name", name}}; });
+    }
+
+    if (core::Json* interactivity = ObjectWriter::open(extensions, FormatNames::kInteractivity, !document.behaviors.empty())) {
+        const core::Json source = interactivity->contains("graphs") ? (*interactivity)["graphs"] : core::Json::array();
+        core::Json graphs = core::Json::array();
+        for (std::size_t index = 0; index < document.behaviors.size(); ++index) {
+            graphs.push_back(BehaviorWriter::write(document.behaviors[index], index < source.size() ? source[index] : core::Json()));
+        }
+
+        (*interactivity)["graphs"] = std::move(graphs);
+        if (document.behavior != 0 || interactivity->contains("graph")) {
+            (*interactivity)["graph"] = document.behavior;
+        }
     }
 
     if (core::Json* packets = ObjectWriter::open(extensions, FormatNames::kXmp, !document.xmpPackets.empty())) {

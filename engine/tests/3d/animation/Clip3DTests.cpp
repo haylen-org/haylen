@@ -139,7 +139,7 @@ TEST_F(Clip3DTest, ReadsTheAnimationsOfAGltfFile) {
 TEST_F(Clip3DTest, ReadsThePointersOfAGltfAnimation) {
     const gltf::Document document = read("animation-pointer.glb");
     const Clip3D clip = Clip3D::fromGltf(document, 0);
-    ASSERT_EQ(clip.getTracks().size(), 6U);
+    ASSERT_EQ(clip.getTracks().size(), 7U);
     EXPECT_EQ(clip.getTracks()[0].getTarget(), "Sign");
     EXPECT_EQ(clip.getTracks()[0].getProperty(), "position");
     EXPECT_EQ(clip.getTracks()[1].getProperty(), "visible");
@@ -152,6 +152,9 @@ TEST_F(Clip3DTest, ReadsThePointersOfAGltfAnimation) {
     EXPECT_EQ(clip.getTracks()[4].getProperty(), Clip3D::kMaterialTrack);
     EXPECT_EQ(clip.getTracks()[4].getType(), Track3D::Type::Vec4);
     EXPECT_EQ(clip.getTracks()[5].getType(), Track3D::Type::Vec2);
+    EXPECT_EQ(clip.getTracks()[6].getTarget(), "Badge");
+    EXPECT_EQ(clip.getTracks()[6].getProperty(), "selectable");
+    EXPECT_EQ(clip.getTracks()[6].getType(), Track3D::Type::Boolean);
 
     const std::vector<float> values = sample(clip, 0.5F);
     EXPECT_FLOAT_EQ(values[1], 1.0F);
@@ -163,7 +166,7 @@ TEST_F(Clip3DTest, ReadsThePointersOfAGltfAnimation) {
     EXPECT_FLOAT_EQ(values[8], 0.5F);
     EXPECT_FLOAT_EQ(values[10], 0.25F);
     EXPECT_TRUE(Clip3D::keysGltfChannel(document, 0, 5));
-    EXPECT_FALSE(Clip3D::keysGltfChannel(document, 0, 6));
+    EXPECT_TRUE(Clip3D::keysGltfChannel(document, 0, 6));
     EXPECT_FALSE(Clip3D::keysGltfChannel(document, 0, 7));
 }
 

@@ -1,0 +1,271 @@
+#include "3d/graphics/ModelParts3D.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <stdexcept>
+#include <utility>
+
+#include "3d/graphics/CameraComponent3D.hpp"
+#include "3d/graphics/LightComponent3D.hpp"
+#include "3d/graphics/MaterialPointer3D.hpp"
+#include "3d/graphics/ModelCopies3D.hpp"
+#include "haylen/math/Color.hpp"
+#include "haylen/math/Math.hpp"
+
+namespace haylen::graphics3d {
+
+ModelParts3D::ModelParts3D(Model3D source, const ModelNodes3D& tree, const ModelInstancer3D::Types& kinds, ModelCopies3D& store) : model(std::move(source)), nodes(tree), types(kinds), copies(store) {
+    const gltf::Document& objects = *model.getObjects();
+    cameras = objects.cameras;
+    lights = objects.lights;
+    imageLights = objects.imageLights;
+    for (const gltf::Node& node : objects.nodes) {
+        profileLights.push_back(node.profileLight);
+    }
+}
+
+math::Vec4 ModelParts3D::read(const gltf::AnimationPointer& pointer) const {
+    using Property = gltf::AnimationPointer::Property;
+    if (pointer.object == gltf::AnimationPointer::Object::Material) {
+        return MaterialPointer3D::read(copies.getShownMaterial(nodes.getRoot().getKey(), pointer.index).getOptions(), pointer);
+    }
+
+    if (pointer.object == gltf::AnimationPointer::Object::Camera) {
+        gltf::Camera camera = cameras.at(pointer.index);
+        return {findCameraValue(camera, pointer.property), 0.0F, 0.0F, 0.0F};
+    }
+
+    const gltf::Light& light = lights.at(pointer.index);
+    switch (pointer.property) {
+    case Property::Color:
+        return {light.color.x, light.color.y, light.color.z, 0.0F};
+    case Property::Range:
+        return {light.range.value_or(0.0F), 0.0F, 0.0F, 0.0F};
+    case Property::SpotInnerConeAngle:
+        return {light.spot.innerConeAngle, 0.0F, 0.0F, 0.0F};
+    case Property::SpotOuterConeAngle:
+        return {light.spot.outerConeAngle, 0.0F, 0.0F, 0.0F};
+    default:
+        return {light.intensity, 0.0F, 0.0F, 0.0F};
+    }
+}
+
+bool ModelParts3D::write(const gltf::AnimationPointer& pointer, math::Vec4 value) {
+    if (pointer.object == gltf::AnimationPointer::Object::Material) {
+        return writeMaterial(pointer, value);
+    }
+
+    if (pointer.object == gltf::AnimationPointer::Object::Light) {
+        if (!writeLight(lights.at(pointer.index), pointer, value)) {
+            return false;
+        }
+
+        showLight(pointer.index);
+        return true;
+    }
+
+    gltf::Camera& camera = cameras.at(pointer.index);
+    if (!fits(camera, pointer.property, value.x)) {
+        return false;
+    }
+
+    findCameraValue(camera, pointer.property) = value.x;
+    showCamera(pointer.index);
+    return true;
+}
+
+// A node with a punctual light besides holds the light of its profile on the child that the model places after the nodes of the file.
+bool ModelParts3D::setProfileLight(std::size_t node, const gltf::Node::ProfileLight& value) {
+    if (value.multiplier < 0.0F || std::min({value.color.x, value.color.y, value.color.z}) < 0.0F) {
+        return false;
+    }
+
+    profileLights.at(node) = value;
+    std::size_t holder = node;
+    if (model.getObjects()->nodes[node].light) {
+        const std::span<const ModelData3D::Node> all = model.getNodes();
+        const auto child = std::find_if(all.begin() + static_cast<std::ptrdiff_t>(nodes.size()), all.end(), [node](const ModelData3D::Node& entry) { return entry.parent == node; });
+        holder = static_cast<std::size_t>(child - all.begin());
+    }
+
+    const nodes3d::Node3D& placed = nodes.getPlaced(holder);
+    const nodes::Component component = placed.isValid() ? placed.findComponent(types.light) : nodes::Component();
+    if (!component.isValid()) {
+        return true;
+    }
+
+    RenderWorld3D::LightOptions light = LightComponent3D::getLight(component);
+    if (light.profile) {
+        const RenderWorld3D::LightOptions made = ModelData3D::readProfileLight(value, *light.profile);
+        light.color = made.color;
+        light.intensity = made.intensity;
+        light.range = made.range;
+        LightComponent3D::setLight(component, light);
+    }
+
+    return true;
+}
+
+bool ModelParts3D::setImageLight(std::size_t light, float intensity, math::Quat rotation) {
+    if (intensity < 0.0F) {
+        return false;
+    }
+
+    gltf::ImageLight& entry = imageLights.at(light);
+    entry.intensity = intensity;
+    entry.rotation = rotation;
+    const gltf::Document& objects = *model.getObjects();
+    const bool shows = !objects.scenes.empty() && objects.scenes[objects.scene.value_or(0)].imageLight == light;
+    if (shows && model.getEnvironment()) {
+        lighting3d::Environment3D environment = *model.getEnvironment();
+        lighting3d::Environment3D::Options options = environment.getOptions();
+        options.intensity = intensity;
+        options.ambientIntensity = intensity;
+        options.rotation = rotation;
+        environment.setOptions(options);
+    }
+
+    return true;
+}
+
+// A pointer names a property of the projection that its camera has, and the aspect ratio and the far plane of a perspective only where the file gives them.
+float& ModelParts3D::findCameraValue(gltf::Camera& camera, gltf::AnimationPointer::Property property) {
+    using Property = gltf::AnimationPointer::Property;
+    switch (property) {
+    case Property::OrthographicXmag:
+        return camera.orthographic.xmag;
+    case Property::OrthographicYmag:
+        return camera.orthographic.ymag;
+    case Property::OrthographicZnear:
+        return camera.orthographic.znear;
+    case Property::OrthographicZfar:
+        return camera.orthographic.zfar;
+    case Property::PerspectiveAspectRatio:
+        return camera.perspective.aspectRatio.value();
+    case Property::PerspectiveZnear:
+        return camera.perspective.znear;
+    case Property::PerspectiveZfar:
+        return camera.perspective.zfar.value();
+    default:
+        return camera.perspective.yfov;
+    }
+}
+
+bool ModelParts3D::fits(const gltf::Camera& camera, gltf::AnimationPointer::Property property, float value) noexcept {
+    using Property = gltf::AnimationPointer::Property;
+    if (camera.type == gltf::Camera::Type::Orthographic) {
+        const bool plane = property == Property::OrthographicZnear || property == Property::OrthographicZfar;
+        return plane ? value >= 0.0F : value > 0.0F;
+    }
+
+    return value > 0.0F && (property != Property::PerspectiveYfov || value < math::Math::kPi);
+}
+
+bool ModelParts3D::writeLight(gltf::Light& light, const gltf::AnimationPointer& pointer, math::Vec4 value) const {
+    using Property = gltf::AnimationPointer::Property;
+    switch (pointer.property) {
+    case Property::Color:
+        if (std::min({value.x, value.y, value.z}) < 0.0F) {
+            return false;
+        }
+
+        light.color = {value.x, value.y, value.z};
+        return true;
+    case Property::Range:
+        if (value.x <= 0.0F) {
+            return false;
+        }
+
+        light.range = value.x;
+        return true;
+    case Property::SpotInnerConeAngle:
+    case Property::SpotOuterConeAngle:
+        if (value.x < 0.0F || value.x > math::Math::kPi * 0.5F) {
+            return false;
+        }
+
+        (pointer.property == Property::SpotInnerConeAngle ? light.spot.innerConeAngle : light.spot.outerConeAngle) = value.x;
+        return true;
+    default:
+        if (value.x < 0.0F) {
+            return false;
+        }
+
+        light.intensity = value.x;
+        return true;
+    }
+}
+
+// The material of this copy alone takes the value, and what the material refuses leaves it as it was.
+bool ModelParts3D::writeMaterial(const gltf::AnimationPointer& pointer, math::Vec4 value) const {
+    Material3D material = copies.getAnimatedMaterial(nodes.getRoot().getKey(), pointer.index);
+    Material3D::Options options = material.getOptions();
+    MaterialPointer3D::write(options, pointer, value);
+    if (options == material.getOptions()) {
+        return true;
+    }
+
+    try {
+        material.setOptions(options);
+    } catch (const std::invalid_argument&) {
+        return false;
+    }
+
+    return true;
+}
+
+void ModelParts3D::showCamera(std::size_t camera) const {
+    const gltf::Camera& source = cameras[camera];
+    const ModelData3D::Camera view = ModelData3D::readCamera(source);
+    if (view.nearPlane >= view.farPlane) {
+        return;
+    }
+
+    const std::vector<gltf::Node>& all = model.getObjects()->nodes;
+    for (std::size_t node = 0; node < all.size(); ++node) {
+        const nodes3d::Node3D& placed = nodes.getPlaced(node);
+        const nodes::Component component = all[node].camera == camera && placed.isValid() ? placed.findComponent(types.camera) : nodes::Component();
+        if (!component.isValid()) {
+            continue;
+        }
+
+        Camera3D shown = CameraComponent3D::getCamera(component);
+        shown.fieldOfView = view.fieldOfView;
+        shown.orthographicSize = view.orthographicSize;
+        shown.nearPlane = view.nearPlane;
+        shown.farPlane = view.farPlane;
+        CameraComponent3D::setCamera(component, std::move(shown));
+    }
+}
+
+void ModelParts3D::showLight(std::size_t light) const {
+    const gltf::Light& source = lights[light];
+    if (source.type == gltf::Light::Type::Spot && source.spot.innerConeAngle >= source.spot.outerConeAngle) {
+        return;
+    }
+
+    const RenderWorld3D::LightOptions made = ModelData3D::readLight(source);
+    const std::vector<gltf::Node>& all = model.getObjects()->nodes;
+    for (std::size_t node = 0; node < all.size(); ++node) {
+        const nodes3d::Node3D& placed = nodes.getPlaced(node);
+        const nodes::Component component = all[node].light == light && placed.isValid() ? placed.findComponent(types.light) : nodes::Component();
+        if (!component.isValid()) {
+            continue;
+        }
+
+        // The shadow map of a spot light covers a cone below a right angle, so a light that the app gave shadows keeps the cone it has at one.
+        RenderWorld3D::LightOptions shown = LightComponent3D::getLight(component);
+        if (shown.castsShadows && made.outerConeAngle >= math::Math::kPi * 0.5F) {
+            continue;
+        }
+
+        shown.color = made.color;
+        shown.intensity = made.intensity;
+        shown.range = made.range;
+        shown.innerConeAngle = made.innerConeAngle;
+        shown.outerConeAngle = made.outerConeAngle;
+        LightComponent3D::setLight(component, shown);
+    }
+}
+
+} // namespace haylen::graphics3d

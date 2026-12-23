@@ -16,7 +16,7 @@
 
 namespace haylen::graphics3d {
 
-// Places a model in a tree of 3D nodes under one root node. The nodes of the file become nodes of the tree with their names, transforms and extras, each mesh a `mesh3d` component with its materials and morph weights, each camera a `camera3d` component and each light of `KHR_lights_punctual` a `light3d` component, and a model with a skeleton or clips gets an `animator3d` component on the root that holds them. The bones of the skeleton stay in the animator: a node of the file under a bone follows it through a `boneAttachment3d` component under the root, and a skinned mesh, whose vertices its joints place, sits on a node under the root without a transform of its own, as glTF places it.
+// Places a model in a tree of 3D nodes under one root node. The nodes of the file become nodes of the tree with their names, transforms and extras, each mesh a `mesh3d` component with its materials and morph weights, each camera a `camera3d` component and each light of `KHR_lights_punctual` a `light3d` component, a model with a skeleton or clips gets an `animator3d` component on the root that holds them, and a model with behavior graphs a `behavior3d` component there that runs the graph of the file. The bones of the skeleton stay in the animator: a node of the file under a bone follows it through a `boneAttachment3d` component under the root, and a skinned mesh, whose vertices its joints place, sits on a node under the root without a transform of its own, as glTF places it.
 class ModelInstancer3D final {
   public:
     // The component types that the nodes of a model take, where the animators and the bone attachments are null when the app leaves out the plugin of 3D animation.
@@ -26,6 +26,7 @@ class ModelInstancer3D final {
         std::shared_ptr<const nodes::ComponentType> boneAttachment;
         std::shared_ptr<const nodes::ComponentType> camera;
         std::shared_ptr<const nodes::ComponentType> light;
+        std::shared_ptr<const nodes::ComponentType> behavior;
     };
 
     // Places the scene at a place among those of the model. Throws `std::logic_error` for a model with a skeleton or clips when the types lack the animators, and leaves the tree as it was when anything fails. The node of the tree that each node of the file became goes into `placed` by the index of the node of the file, and stays invalid for a bone without a mesh, a camera or a light, which lives in the animator.

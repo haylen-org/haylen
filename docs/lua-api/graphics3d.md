@@ -68,6 +68,10 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics3d.newSplats(splats, options)`](#graphics3dnewsplatssplats-options) | A new cloud of gaussian splats | [Splats3D](#splats3d) |
 | [`graphics3d.setEnvironment(component, environment)`](#graphics3dsetenvironmentcomponent-environment) | Nothing | [The environment component](#the-environment-component) |
 | [`graphics3d.environment(component)`](#graphics3denvironmentcomponent) | An [`Environment3D`](lighting3d.md#environment3d) or `nil` | [The environment component](#the-environment-component) |
+| [`graphics3d.behavior(component)`](#graphics3dbehaviorcomponent) | A [`Behavior3D`](#behavior3d) | [Behavior3D](#behavior3d) |
+| [`graphics3d.selectNode(world, ray, options)`](#graphics3dselectnodeworld-ray-options) | A table or `nil` | [Behavior3D](#behavior3d) |
+| [`graphics3d.hoverNode(world, ray, options)`](#graphics3dhovernodeworld-ray-options) | A table or `nil` | [Behavior3D](#behavior3d) |
+| [`graphics3d.addBehaviorOperation(extension, name, definition, options)`](#graphics3daddbehavioroperationextension-name-definition-options) | A `Connection` | [BehaviorCall3D](#behaviorcall3d) |
 | [`graphics3d.camera(component, into)`](#graphics3dcameracomponent-into) | A [`Camera3D`](#camera3d) | [The camera component](#the-camera-component) |
 | [`graphics3d.setCamera(component, camera)`](#graphics3dsetcameracomponent-camera) | Nothing | [The camera component](#the-camera-component) |
 | [`graphics3d.render(world, camera, options)`](#graphics3drenderworld-camera-options) | Nothing | [Views](#views) |
@@ -2387,12 +2391,14 @@ A model of a glTF file, whose meshes, materials and textures are on the GPU, wit
 | `skeleton` | [`Skeleton3D`](animation3d.md#skeleton3d) or `nil` | The one skeleton of every skin of the file, with the joints and the nodes above them as its bones, or `nil` for a file without skins. |
 | `clips` | list of [`Clip3D`](animation3d.md#clip3d) | The clips of the animations of the file, each named after its animation, or `animation` with its place in the file for an animation without a name or with the name of one before it, such as `animation 2`. |
 | `skippedPrimitives` | integer | The primitives of points and lines of the file, which the model does not draw, besides the points of gaussian splats. |
-| `skippedChannels` | integer | The channels of the animations of the file that the clips of the model do not play, such as a pointer of `KHR_animation_pointer` to the selectability of a node or to a property of an extension that Haylen does not read. |
+| `skippedChannels` | integer | The channels of the animations of the file that the clips of the model do not play, such as a pointer of `KHR_animation_pointer` to the aspect ratio of a camera or to a property of an extension that Haylen does not read. |
 | `environment` | [`Environment3D`](lighting3d.md#environment3d) or `nil` | The environment of the image-based light of `EXT_lights_image_based` that the scene of the file shows, with a sky of the faces of its reflection and ambient harmonics, which a world or a camera takes, or `nil` for a file without one. |
 | `metadata` | table or `nil` | The packet of metadata of `KHR_xmp_json_ld` that the asset of the file names, such as its title, author and license under the keys of JSON-LD like `dc:title` and `xmpRights:UsageTerms`, or `nil` for a file without one. |
 | `scenes` | list of strings | The names of the scenes of the file, in its order, one of which `model:instantiate` places. A scene without a name, or with the name of one before it, takes the name `scene` with its place in the file, such as `scene 2`, and a file without scenes has the one scene `scene 0` of all its nodes. |
 | `scene` | string | The name of the scene that the file shows, which `model:instantiate` places by default. |
 | `materialVariants` | list of strings | The names of the variants of the materials of the file, which `KHR_materials_variants` gives, such as the colors that a product comes in, empty for a file without them. |
+| `behaviors` | list of strings | The names of the behavior graphs of `KHR_interactivity` of the file, in its order, empty for a file without them. A graph without a name, or with the name of one before it, takes the name `graph` with its place in the file, such as `graph 1`. |
+| `behavior` | string or `nil` | The name of the graph that every copy of the model runs at first, the one that the file names or its first one, or `nil` for a file without graphs. |
 
 The properties `skeleton` and `clips` of a model with a skeleton or animations raise `The model "<file>" has a skeleton or animations, which play through an animator of the plugin "haylen.animation3d". Keep that plugin in the "engine" section of "haylen.json".` in an app that leaves out that plugin, as `model:instantiate` does.
 
@@ -2449,6 +2455,198 @@ local tree = nodes3d.tree(scene.world(self))
 local ship = assets.load('models/ship.glb'):instantiate(tree, {name = 'ship', position = m.vec3(0, 0, -10)})
 print(ship:find('Mast').worldPosition)
 ```
+
+## Behavior3D
+
+The behavior graph of `KHR_interactivity` that one copy of a model runs, which the [behaviors guide](../3d/behaviors.md) explains. The function `model:instantiate` gives the root of every copy of a model with graphs a component of the type `behavior3d`, whose properties `graph` and `paused` are the ones of this object. Its properties:
+
+| Property | Type | Meaning |
+| --- | --- | --- |
+| `component` | [`Component`](nodes.md#component) | The component `behavior3d` of the copy. Read-only. |
+| `model` | [`Model3D`](#model3d) | The model of the copy. Read-only. |
+| `graph` | string | The name of the graph that runs, one of the `behaviors` of the model. Another name starts that graph in the next update, on the copy as it is. A name that the file lacks raises `The model "<file>" has no behavior graph "<name>". Pick one of the names of its "behaviors".`. |
+| `paused` | boolean | Whether the graph stands still with everything that it moves. |
+| `problem` | string or `nil` | The sentence that says why the graph does not run, or `nil` while it runs. Read-only. |
+| `time` | number | The seconds that the graph ran. Read-only. |
+| `events` | list of tables | The events of the graph that have an id, each `{id, sockets}`, whose `sockets` list its values as `{id, type}`. Read-only. |
+| `variables` | list of tables | The variables of the graph, each `{name, type}`. Read-only. |
+
+The types of the values are the ones of the extension, and each one crosses as a value of Lua:
+
+| Type | Value in Lua |
+| --- | --- |
+| `bool` | A boolean. |
+| `int` | A whole number of 32 bits. |
+| `float` | A number. |
+| `float2`, `float3` | A [`Vec2`](math.md#vec2) or a [`Vec3`](math.md#vec3). |
+| `float4` | A [`Vec4`](math.md#vec4). The functions that take one also take a [`Quat`](math.md#quat) or a [`Color`](math.md#color). |
+| `float2x2` | A list of the four numbers of a matrix, one column after another. |
+| `float3x3`, `float4x4` | A [`Mat3`](math.md#mat3) or a [`Mat4`](math.md#mat4). |
+| `ref` | The pointer of an object of the file as a string, such as `/nodes/3`, or `nil` for none. |
+
+A value of another type raises a sentence that names the value and what it needs, such as `The variable "speed" needs a number.`. Every method raises a sentence once the node of the copy is gone.
+
+### graphics3d.behavior(component)
+
+Returns the `Behavior3D` of a [`Component`](nodes.md#component) of the type `behavior3d`. A component of another type raises `A behavior handle needs a "behavior3d" component.`.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local root = assets.load('models/house.glb'):instantiate(tree)
+local behavior = graphics3d.behavior(root:component('behavior3d'))
+behavior:emit('door:open', {height = 2.5})
+```
+
+### graphics3d.selectNode(world, ray, options)
+
+Casts a [`Ray3D`](math.md#ray3d) into a [`RenderWorld3D`](#renderworld3d) and hands the press to the graph of the copy whose node it reaches first. The ray passes nodes that `KHR_node_selectability` makes not selectable and meshes that belong to no copy with a graph. Returns `{root, node, point, distance}`, with the root of the copy, the node that the ray hit, the point of the hit in the world and its distance, or `nil` when no graph took the press. The options:
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `controller` | integer | `0` | The number of the pointer that presses, such as a finger or a hand, which the graph reads. |
+| `layers` | integer | every layer | The mask of the layers whose meshes the ray hits. |
+
+```lua
+if input.mousePressed('left') then
+    local hit = graphics3d.selectNode(world, camera:ray(input.mousePosition()))
+    print(hit and hit.node.name)
+end
+```
+
+### graphics3d.hoverNode(world, ray, options)
+
+Tells the graphs which node lies under a pointer, with the options and the result of [`graphics3d.selectNode`](#graphics3dselectnodeworld-ray-options), where nodes that `KHR_node_hoverability` makes not hoverable let the ray pass. Call it in every frame, and with `nil` in place of the ray once the pointer leaves the view. The graphs hear only when the pointer enters or leaves a node.
+
+### behavior:emit(id, values)
+
+Sends the event `id` to the graph for its next update. The optional table `values` gives the values of the event by the ids of its sockets, and a value that it leaves out takes the one of the file. An unknown event raises `The behavior graph has no event "<id>". Pick the "id" of one of the "events" of the behavior.`, and an unknown value raises `The event "<id>" has no value "<value>". Name its values by the "id" of its "sockets".`.
+
+### behavior:on(id, listener, options)
+
+Calls `listener` with a table of the values of every event `id` that the graph sends, by the ids of its sockets, after the update that sent it. Returns a [`Connection`](events.md#connection), and the option `owner` ends it with its owner. An unknown event raises the error of `behavior:emit`.
+
+```lua
+behavior:on('door:opened', function(event)
+    print('The door opened by', event.height, 'meters')
+end, {owner = self})
+```
+
+### behavior:variable(name)
+
+Returns the value of a variable of the graph. A name that the graph lacks raises a sentence that names it.
+
+### behavior:setVariable(name, value)
+
+Sets a variable of the graph and ends the motion that the graph started on it.
+
+### behavior:property(pointer)
+
+Returns a property of the objects of the file as this copy shows it, by its pointer, as the [behaviors guide](../3d/behaviors.md#objects-of-the-model) lists them. A pointer that names nothing raises a sentence that names it.
+
+### behavior:setProperty(pointer, value)
+
+Sets a property of the objects of the file in this copy alone. A property that only reads raises a sentence that says so, and a value that the property never takes leaves it as it is.
+
+```lua
+local m = require('haylen.math')
+
+behavior:setProperty('/nodes/3/translation', m.vec3(0, 2, 0))
+print(behavior:property('/nodes/3/translation'))
+```
+
+### behavior:restart()
+
+Runs the graph again from its start in the next update, on the copy as it is, with its variables at their first values.
+
+### behavior:select(node, options)
+
+Hands the graph a press on a [`Node3D`](nodes3d.md#node3d) of the copy without a ray, and returns whether the node takes it. The options are `controller`, the number of the pointer, and the [`Vec3`](math.md#vec3) values `point` and `origin`, the place of the press and the start of its ray in the world.
+
+### behavior:hover(node, options)
+
+Tells the graph that a pointer lies over a node of the copy, or over none for `nil`, with the options of [`behavior:select`](#behaviorselectnode-options), and returns whether the node takes it.
+
+## BehaviorCall3D
+
+One run of a node whose operation a script added, which the function `run` of the operation receives. It works only until `run` returns, and later calls raise a sentence. Its read-only properties:
+
+| Property | Type | Meaning |
+| --- | --- | --- |
+| `entry` | string or `nil` | The flow of `entries` that reached the node, or `nil` for a node that only computes and for one that its `trigger` runs. |
+| `step` | integer | The number that `call:resume` gave, or `0` for a run that a flow began. |
+| `time` | number | The seconds that the graph ran. |
+| `configuration` | table | The configuration of the node in the file, each value a list. |
+| `behavior` | [`Behavior3D`](#behavior3d) | The behavior of the copy that runs the node. |
+
+### graphics3d.addBehaviorOperation(extension, name, definition, options)
+
+Adds the operation `name`, such as `spawner/spawn`, that the glTF extension `extension` defines, and returns a [`Connection`](events.md#connection) that takes it out. The option `owner` ends it with its owner. Graphs that start later run it, and the nodes of an operation that left do nothing. The table `definition` holds:
+
+| Key | Type | Meaning |
+| --- | --- | --- |
+| `run` | function | Runs a node with a `BehaviorCall3D`. Required. |
+| `inputs`, `outputs` | list of tables | The values that the node reads and writes, each `{id, type}` with a type of [`Behavior3D`](#behavior3d). They must be the ones that the file declares. |
+| `entries` | list of strings | The flows that reach the node. An operation without entries and without a trigger only computes its outputs, when another node reads them. |
+| `flows` | list of strings | The flows that leave the node. |
+| `sockets` | function | Takes the place of the four lists for an operation whose sockets depend on the node. It gets the configuration of the node and a table of the types of its inputs by id, and returns a table with the four lists, or `nil` for a node that then does nothing. |
+| `state` | integer | How many whole numbers each node of each copy keeps between its runs, `0` by default. |
+| `trigger` | string | `none`, the default, `start`, which runs the node when the graph starts, or `tick`, which runs it in every update. |
+
+```lua
+graphics3d.addBehaviorOperation('VENDOR_dice', 'dice/roll', {
+    inputs = {{id = 'sides', type = 'int'}},
+    outputs = {{id = 'value', type = 'int'}},
+    entries = {'in'},
+    flows = {'out'},
+    run = function(call)
+        call:setOutput('value', math.random(call:input('sides')))
+        call:follow('out')
+    end,
+}, {owner = self})
+```
+
+An operation without `run` raises `The behavior operation "<name>" needs a function in "run", which runs its nodes.`, and a second operation of one extension with one name raises a sentence that names both.
+
+### call:input(id)
+
+Returns the value of an input, as it was before the run began.
+
+### call:setOutput(id, value)
+
+Sets the value of an output, which the nodes after this one read.
+
+### call:follow(flow)
+
+Runs the nodes that a flow of `flows` leads to, before the node goes on. A flow that leads nowhere does nothing.
+
+### call:resume(step)
+
+Runs this node again with the `step`, a whole number of 1 or more, once everything that it started in this update is done, as a loop does for its next turn.
+
+### call:delay(flow, seconds)
+
+Follows a flow after some seconds. Returns `false` and does nothing for seconds that are negative or not finite, and once too many delays of the graph wait.
+
+### call:cancelDelays()
+
+Forgets the delays that this node started and that still wait.
+
+### call:state(index)
+
+Returns the number that the node keeps at the place `index`, which counts from 1. A new graph starts each one at 0.
+
+### call:setState(index, value)
+
+Sets the whole number that the node keeps at the place `index`.
+
+### call:property(pointer)
+
+Returns a property of the copy, as [`behavior:property`](#behaviorpropertypointer) does.
+
+### call:setProperty(pointer, value)
+
+Sets a property of the copy, as [`behavior:setProperty`](#behaviorsetpropertypointer-value) does. A node without entries and without a trigger only computes, so this method, `call:follow`, `call:resume`, `call:delay` and `call:cancelDelays` raise a sentence there.
 
 ## VertexAnimation3D
 
@@ -4399,6 +4597,29 @@ camera.effects = {'ambientOcclusion', 'wideBounce'}
 
 | Message | Cause |
 | --- | --- |
+| `A behavior handle needs a "behavior3d" component.` | Raised by `graphics3d.behavior`, as its section explains. |
+| `The model "<file>" has no behavior graph "<name>". Pick one of the names of its "behaviors".` | Raised by `behavior.graph`, as its section explains. |
+| `The node "<node>" holds a behavior and is no root of a copy of a model with behavior graphs. Place the model with "model:instantiate", which adds the component to each copy of such a model.` | Raised by [Behavior3D](#behavior3d), as its section explains. |
+| `The behavior graph "<name>" of "<file>" does not run. <Reason>` | The `problem` of a [Behavior3D](#behavior3d) whose graph breaks a rule of the extension, which the log also reports. |
+| `The behavior graph "<name>" of "<file>" stopped. <Reason>` | The `problem` of a [Behavior3D](#behavior3d) whose graph ran without an end, which the log also reports. |
+| `The behavior graph has no event "<id>". Pick the "id" of one of the "events" of the behavior.` | Raised by `behavior:emit` and `behavior:on`, as its section explains. |
+| `The event "<id>" has no value "<value>". Name its values by the "id" of its "sockets".` | Raised by `behavior:emit`, as its section explains. |
+| `<Value> needs <what its type takes>.` | Raised by the setters of [Behavior3D](#behavior3d) and [BehaviorCall3D](#behaviorcall3d), as its section explains. |
+| `The property "<pointer>" of the model "<file>" only reads.` | Raised by `behavior:setProperty`, as its section explains. |
+| `The behavior operation "<name>" needs a function in "run", which runs its nodes.` | Raised by `graphics3d.addBehaviorOperation`, as its section explains. |
+| `The behavior operation "<name>" gives its sockets in the function "sockets" or in the lists "inputs", "outputs", "entries" and "flows". Use one of the two.` | Raised by `graphics3d.addBehaviorOperation`, as its section explains. |
+| `The item <place> of "<list>" of the behavior operation "<name>" needs an "id", the name of the value in the file.` | Raised by `graphics3d.addBehaviorOperation`, as its section explains. |
+| `The behavior operation "<name>" needs the name of the glTF extension that defines it.` | Raised by `graphics3d.addBehaviorOperation`, as its section explains. |
+| `The behavior operation "<name>" needs a name with its domain and a slash, such as "spawner/spawn".` | Raised by `graphics3d.addBehaviorOperation`, as its section explains. |
+| `The behavior operation "<name>" of the extension "<extension>" is already added. Disconnect it before adding it again.` | Raised by `graphics3d.addBehaviorOperation`, as its section explains. |
+| `The behavior operation has no input "<id>". Name it in the "inputs" of the operation.` | Raised by `call:input`, as its section explains. |
+| `The behavior operation has no output "<id>". Name it in the "outputs" of the operation.` | Raised by `call:setOutput`, as its section explains. |
+| `The behavior operation has no output flow "<flow>". Name it in the "flows" of the operation.` | Raised by `call:follow` and `call:delay`, as its section explains. |
+| `A behavior operation resumes with a step of 1 or more, since the step 0 is the run that a flow began.` | Raised by `call:resume`, as its section explains. |
+| `The behavior operation keeps <count> numbers for each node, so it has no number <index>. Give the count in the "state" of the operation, whose first number is 1.` | Raised by `call:state` and `call:setState`, as its section explains. |
+| `A behavior operation without "entries" and without a "trigger" only writes its outputs from its inputs. Name an entry for a node that activates flows or changes the model.` | Raised by [BehaviorCall3D](#behaviorcall3d), as its section explains. |
+| `The property "<pointer>" of the model only tells what the model does, so nothing sets it.` | Raised by `call:setProperty`, as its section explains. |
+| `The model has no property "<pointer>".` | Raised by `call:property` and `call:setProperty`, as its section explains. |
 | `A cloud of splats holds no splats. Give it at least one position.` | Raised by [Splats3D](#splats3d), as its section explains. |
 | `A cloud of splats needs a rotation, a scale and an opacity for each of its positions.` | Raised by [Splats3D](#splats3d), as its section explains. |
 | `The splats of "<file>" are damaged or in a version of SPZ that Haylen does not read. Export them again from the tool that made them.` | Raised by a load of a `splats3d` asset or of a model with compressed splats, as [Splats3D](#splats3d) explains. |

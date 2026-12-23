@@ -791,7 +791,7 @@ TEST_F(Model3DTest, AnimatesAPropertyOfTheComponentOfANode) {
 // The pointers of a glTF animation move the nodes, the cameras and the lights of the copy that plays it and a material that this copy takes for itself, so another copy of the model keeps the material of the file, while the model counts the pointers that no clip keys.
 TEST_F(Model3DTest, AnimatesThePointersOfItsFile) {
     const Model3D model = load("animation-pointer.glb");
-    EXPECT_EQ(model.getSkippedChannels(), 2U);
+    EXPECT_EQ(model.getSkippedChannels(), 1U);
     const nodes3d::Node3D played = graphics().instantiate(model, *tree, {}, {});
     const nodes3d::Node3D still = graphics().instantiate(model, *tree, {}, {});
     const animation3d::Animation3DPlugin& animation = app.engine().getService<animation3d::Animation3DPlugin>();

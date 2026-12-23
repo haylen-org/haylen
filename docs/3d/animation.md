@@ -75,13 +75,13 @@ The animations of a [glTF file](gltf.md) become clips with `animation3d.clipFrom
 
 The extension `KHR_animation_pointer` lets a channel animate any property of a file by its JSON pointer, such as `/materials/0/pbrMetallicRoughness/baseColorFactor` or `/extensions/KHR_lights_punctual/lights/1/intensity`, and the clip keys what each pointer names:
 
-- The translation, rotation, scale and morph weights of a node become the tracks of its core paths, and its `KHR_node_visibility` the `visible` track of the node.
+- The translation, rotation, scale and morph weights of a node become the tracks of its core paths, and its `KHR_node_visibility` the `visible` track of the node. Its `KHR_node_selectability` and `KHR_node_hoverability` become the boolean tracks `selectable` and `hoverable`, which the [behavior graph](behaviors.md) of the file reads.
 - The morph weights of a mesh become the `weights` track of every node of the mesh that the animation does not give weights of its own.
 - The field of view, the height of an orthographic view and the near and far planes of a camera become the tracks `camera3d.fieldOfView`, `camera3d.orthographicSize`, `camera3d.nearPlane` and `camera3d.farPlane` of every node of the camera, with the orthographic size twice the `ymag` of the file.
 - The color, intensity, range and cone of a light of `KHR_lights_punctual` become the tracks `light3d.color`, `light3d.intensity`, `light3d.range`, `light3d.innerConeAngle` and `light3d.outerConeAngle` of every node of the light.
 - A property of a material, of a layer of a material or of a texture transform becomes a track of the graphics of 3D, `haylen.graphics3d.material`, whose target is the pointer. The animator of a copy of a [model](models.md#animated-materials-of-gltf) hands it the values, and it writes them into a material of that copy alone.
 
-The selectability and hoverability of a node, the width of an orthographic camera, the aspect ratio of a perspective one, which follow the view that draws the camera, and the pointers to properties that Haylen does not read, such as those of an extension of another vendor, make no track, and the property `skippedChannels` of a model counts them.
+The width of an orthographic camera and the aspect ratio of a perspective one, which follow the view that draws the camera, and the pointers to properties that Haylen does not read, such as those of an extension of another vendor, make no track, and the property `skippedChannels` of a model counts them.
 
 A track names its node by the name of the node in the file, so a clip of one file moves the nodes of the same names in another file, such as a walk exported alone that plays on every character of the same rig. A node without a name, or whose name another node of the file shares, takes its glTF pointer instead, such as `/nodes/3`, which names it by its place in the file. The reader checks the data of every animation, and the clip checks again what it reads, so a document made in code cannot make a clip of hostile data either.
 
