@@ -27,7 +27,8 @@ DeviceRequest VulkanBinding::require(XrInstance instance, XrSystemId system) {
     const auto getPhysicalDevice = load<PFN_xrGetVulkanGraphicsDevice2KHR>(instance, "xrGetVulkanGraphicsDevice2KHR");
     const auto createDevice = load<PFN_xrCreateVulkanDeviceKHR>(instance, "xrCreateVulkanDeviceKHR");
     DeviceRequest request{.owner = std::string(kOwner), .oldest = toVersion(needs.minApiVersionSupported)};
-    DeviceRequest::Vulkan& vulkan = request.vulkan.emplace();
+    request.vulkan = DeviceRequest::Vulkan();
+    DeviceRequest::Vulkan& vulkan = *request.vulkan;
     // clang-format off
     vulkan.createInstance = [instance, system, createInstance](const void* info, DeviceRequest::Vulkan::Function getInstanceProcAddress, void** made) {
         const XrVulkanInstanceCreateInfoKHR create{

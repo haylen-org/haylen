@@ -23,6 +23,9 @@ class ContractDeviceRequester final : public DeviceRequests::Requester {
     // Takes each item that the requester writes into the sink of a request.
     static void collect(void* user, const void* item);
 
+    // The part of a request that Vulkan reads, which the first item or call of Vulkan adds.
+    [[nodiscard]] static DeviceRequest::Vulkan& getVulkan(DeviceRequest& request);
+
     // Gives the request the calls of the requester that make the objects of Vulkan.
     void addVulkanCalls(DeviceRequest::Vulkan& vulkan) const;
 

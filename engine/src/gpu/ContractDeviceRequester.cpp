@@ -27,7 +27,7 @@ std::optional<DeviceRequest> ContractDeviceRequester::request(Api api) {
     }
 
     if (asked.makesVulkanObjects) {
-        addVulkanCalls(request.vulkan ? *request.vulkan : request.vulkan.emplace());
+        addVulkanCalls(getVulkan(request));
     }
 
     return request;
@@ -57,6 +57,14 @@ void ContractDeviceRequester::addVulkanCalls(DeviceRequest::Vulkan& vulkan) cons
     // clang-format on
 }
 
+DeviceRequest::Vulkan& ContractDeviceRequester::getVulkan(DeviceRequest& request) {
+    if (!request.vulkan) {
+        request.vulkan = DeviceRequest::Vulkan();
+    }
+
+    return *request.vulkan;
+}
+
 void ContractDeviceRequester::collect(void* user, const void* item) {
     // clang-format off
     platform::BoundaryGuard::run(__func__, [user, item] {
@@ -68,16 +76,16 @@ void ContractDeviceRequester::collect(void* user, const void* item) {
             request.libraries.push_back(name);
             return;
         case DeviceRequesterClient::ItemKind::VulkanInstanceExtension:
-            (request.vulkan ? *request.vulkan : request.vulkan.emplace()).instanceExtensions.push_back(name);
+            getVulkan(request).instanceExtensions.push_back(name);
             return;
         case DeviceRequesterClient::ItemKind::VulkanDeviceExtension:
-            (request.vulkan ? *request.vulkan : request.vulkan.emplace()).deviceExtensions.push_back(name);
+            getVulkan(request).deviceExtensions.push_back(name);
             return;
         case DeviceRequesterClient::ItemKind::VulkanLayer:
-            (request.vulkan ? *request.vulkan : request.vulkan.emplace()).layers.push_back(name);
+            getVulkan(request).layers.push_back(name);
             return;
         case DeviceRequesterClient::ItemKind::VulkanFeatures:
-            (request.vulkan ? *request.vulkan : request.vulkan.emplace()).features.emplace_back(written.data.begin(), written.data.end());
+            getVulkan(request).features.emplace_back(written.data.begin(), written.data.end());
             return;
         case DeviceRequesterClient::ItemKind::WebGpuFeature:
             request.webGpuFeatures.push_back(written.value);
