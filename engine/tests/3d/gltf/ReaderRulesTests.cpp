@@ -13,6 +13,7 @@
 
 #include "haylen/3d/gltf/Reader.hpp"
 #include "haylen/io/Package.hpp"
+#include "support/AllocationTracker.hpp"
 #include "support/GltfFiles.hpp"
 #include "support/TestFiles.hpp"
 
@@ -496,6 +497,43 @@ TEST_F(ReaderRulesTest, RefusesMeshesOfDracoThatBreakTheirRules) {
     EXPECT_EQ(draco(primitive([](core::Json& found) { found.erase("indices"); })), Problem::MissingProperty);
     EXPECT_EQ(draco([](test::GltfFiles::File& file) { file.document["accessors"][3]["count"] = 33; }), Problem::CompressedData);
     EXPECT_EQ(draco([](test::GltfFiles::File& file) { std::ranges::fill(file.binary, std::uint8_t{0}); }), Problem::CompressedData);
+}
+
+// A few bytes of Draco data can name billions of vertices or triangles, or attributes that no accessor takes, so the reader refuses them before it makes room for what they name.
+TEST_F(ReaderRulesTest, RefusesDracoDataThatAsksForMoreThanItsFileHolds) {
+    // The data starts with its name, version 2.2, the kind of a mesh, the method and two bytes of flags. The sequential method then counts triangles and vertices, and the edgebreaker method vertices and triangles after a byte of its traversal.
+    const std::vector<std::uint8_t> vertices{'D', 'R', 'A', 'C', 'O', 2, 2, 1, 0, 0, 0, 12, 0xFF, 0xFF, 0xFF, 0xFF, 0x0F};
+    const std::vector<std::uint8_t> triangles{'D', 'R', 'A', 'C', 'O', 2, 2, 1, 1, 0, 0, 0, 0x80, 0x80, 0x80, 0x80, 0x01, 0x80, 0x80, 0x80, 0x80, 0x01};
+
+    // The triangles all name the first vertex, and each attribute has 255 components of eight bytes for each of the 24 vertices of the cube.
+    constexpr std::uint8_t kAttributes = 100;
+    std::vector<std::uint8_t> attributes{'D', 'R', 'A', 'C', 'O', 2, 2, 1, 0, 0, 0, 12, 24, 1};
+    attributes.insert(attributes.end(), 36, 0);
+    attributes.insert(attributes.end(), {1, kAttributes});
+    for (std::uint8_t id = 0; id < kAttributes; ++id) {
+        attributes.insert(attributes.end(), {4, 10, 255, 0, id});
+    }
+
+    attributes.insert(attributes.end(), 1024, 0);
+    // clang-format off
+    const auto read = [](const std::vector<std::uint8_t>& data) {
+        const std::unique_ptr<io::Package> files = io::Package::openDirectory(test::GltfFiles::getFolder());
+        test::GltfFiles::File file = test::GltfFiles::unpack(files->readAsset("mesh-draco.glb"));
+        const std::size_t view = file.document["bufferViews"].size();
+        file.document["bufferViews"].push_back({{"buffer", 0}, {"byteOffset", file.binary.size()}, {"byteLength", data.size()}});
+        file.document["meshes"][0]["primitives"][0]["extensions"]["KHR_draco_mesh_compression"]["bufferView"] = view;
+        file.binary.insert(file.binary.end(), data.begin(), data.end());
+        file.document["buffers"][0]["byteLength"] = file.binary.size();
+        const std::vector<std::uint8_t> bytes = test::GltfFiles::glb(file);
+        const test::AllocationTracker allocations;
+        const std::optional<Failure> found = failure(bytes, "cube.glb", {.maxBufferBytes = std::uint64_t{1} << 20U});
+        EXPECT_LT(allocations.getLargest(), std::size_t{1} << 20U);
+        return found ? found->message : std::string();
+    };
+    // clang-format on
+    EXPECT_NE(read(vertices).find("gives more triangles or vertices than the accessors of its primitives hold"), std::string::npos) << read(vertices);
+    EXPECT_NE(read(triangles).find("gives more triangles or vertices than the accessors of its primitives hold"), std::string::npos) << read(triangles);
+    EXPECT_NE(read(attributes).find("whose attributes decode into more than the 1048576 bytes"), std::string::npos) << read(attributes);
 }
 
 // The bounds of an attribute of Draco hold the data that the file was made from, so they match the decoded data within one step of its quantization and no further.

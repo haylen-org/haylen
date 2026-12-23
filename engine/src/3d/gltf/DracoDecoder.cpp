@@ -13,6 +13,8 @@
 #include <limits>
 #include <utility>
 
+#include "3d/gltf/BoundedDracoDecoder.hpp"
+
 namespace haylen::gltf {
 
 using Problem = ReadError::Problem;
@@ -157,22 +159,44 @@ DracoDecoder::Decoded DracoDecoder::decodeMesh(std::size_t bufferView) const {
         diagnostics.invalid(Problem::CompressedData, problem);
     }
 
-    Decoded decoded;
     if (header.encoder_method == draco::MESH_EDGEBREAKER_ENCODING) {
-        decoded.decoder = std::make_unique<draco::MeshEdgebreakerDecoder>();
-    } else if (header.encoder_method == draco::MESH_SEQUENTIAL_ENCODING) {
-        decoded.decoder = std::make_unique<draco::MeshSequentialDecoder>();
-    } else {
-        diagnostics.invalid(Problem::CompressedData, problem);
+        return decodeWithin<draco::MeshEdgebreakerDecoder>(buffer, bufferView, problem);
     }
 
-    decoded.mesh = std::make_unique<draco::Mesh>();
+    if (header.encoder_method == draco::MESH_SEQUENTIAL_ENCODING) {
+        return decodeWithin<draco::MeshSequentialDecoder>(buffer, bufferView, problem);
+    }
+
+    diagnostics.invalid(Problem::CompressedData, problem);
+}
+
+template <typename Base> DracoDecoder::Decoded DracoDecoder::decodeWithin(draco::DecoderBuffer& buffer, std::size_t bufferView, const std::string& problem) const {
+    using Decoder = BoundedDracoDecoder<Base>;
+    typename Decoder::Bounds bounds{.attributeBytes = limits.maxBufferBytes};
+    for (const Fill& fill : fills) {
+        if (fill.bufferView == bufferView) {
+            const std::uint64_t count = document.accessors[fill.accessor].count;
+            std::uint64_t& most = fill.attribute ? bounds.vertices : bounds.triangles;
+            most = std::max(most, fill.attribute ? count : count / 3);
+        }
+    }
+
+    auto decoder = std::make_unique<Decoder>(bounds);
+    auto mesh = std::make_unique<draco::Mesh>();
     const draco::DecoderOptions options;
-    if (!decoded.decoder->Decode(options, &buffer, decoded.mesh.get()).ok()) {
-        diagnostics.invalid(Problem::CompressedData, problem);
+    if (!decoder->Decode(options, &buffer, mesh.get()).ok()) {
+        const std::string data = "the Draco data of buffer view " + std::to_string(bufferView);
+        switch (decoder->getExcess()) {
+        case Decoder::Excess::None:
+            diagnostics.invalid(Problem::CompressedData, problem);
+        case Decoder::Excess::Geometry:
+            diagnostics.invalid(Problem::CompressedData, data + " gives more triangles or vertices than the accessors of its primitives hold");
+        case Decoder::Excess::Attributes:
+            diagnostics.refuse(Problem::LimitExceeded, "holds Draco data in buffer view " + std::to_string(bufferView) + " whose attributes decode into more than the " + std::to_string(limits.maxBufferBytes) + " bytes of buffers the reader takes from one file", "Split the model into smaller files.");
+        }
     }
 
-    return decoded;
+    return {.decoder = std::move(decoder), .mesh = std::move(mesh)};
 }
 
 // Quantization stores each component in steps of the range of the attribute, so a decoded value lies within one step of the value that the file was made from. Normals on the octahedron move each of its two coordinates by at most half a step of its grid, which moves the point on the octahedron by at most the square root of 1.5 steps, and turning that point into a unit vector stretches the difference by at most the square root of 3.

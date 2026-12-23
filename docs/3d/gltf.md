@@ -140,7 +140,7 @@ A mesh of many vertices takes much less room when its file compresses it, and th
 
 A file that lists `KHR_accessor_float64` in `extensionsRequired` may store doubles, the component type `5130`, in every accessor where glTF takes floats: attributes, morph targets, inverse bind matrices and the keyframes of animations. A file that stores doubles without requiring the extension fails with a sentence that names it, as the draft asks. The function `document:readDoubles` in Lua and `gltf::AccessorReader::readDoubles` in C++ read every digit, such as the positions of a large world that an app places around its camera, while the meshes of a model and the clips of its animations take floats, since the GPU and the animators of Haylen work in floats, so an accessor of doubles that holds a number beyond the range of a float fails to load as a model.
 
-A buffer that holds decoded bytes has the storage `decoded`, a buffer view keeps its stream in `compression` and a primitive keeps its Draco data in `draco`. A stream or a Draco mesh that breaks a rule of its extension or does not decode fails like any broken file, with the buffer view or the primitive it belongs to:
+A buffer that holds decoded bytes has the storage `decoded`, a buffer view keeps its stream in `compression` and a primitive keeps its Draco data in `draco`. A stream or a Draco mesh that breaks a rule of its extension or does not decode fails like any broken file, with the buffer view or the primitive it belongs to. A few bytes of Draco data can name billions of triangles, so the reader compares what they name with the accessors of the primitives and with `maxBufferBytes` before it makes room for the mesh:
 
 ```lua
 local gltf = require('haylen.gltf')
