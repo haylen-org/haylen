@@ -107,7 +107,7 @@ class ViewEffect3D {
         ViewTile3D tile{};
     };
 
-    // The formats of the image of normals and roughness, with the world normal folded onto an octahedron in its red and green channels and the roughness in its blue one, of the motion image, of the occlusion image and of the images of reflections and indirect light, which hold light without exposure in their red, green and blue channels, premultiplied by the share in their alpha that replaces the light of the sky.
+    // The formats of the image of normals and roughness, with the world normal folded onto an octahedron in its red and green channels, the roughness in its blue one and the identity of the instance in its alpha, one of 254 bytes that tells it from the instances around it, or 1 for a raw shader, which writes none, of the motion image, of the occlusion image and of the images of reflections and indirect light, which hold light without exposure in their red, green and blue channels, premultiplied by the share in their alpha that replaces the light of the sky.
     static constexpr gpu::Device::PixelFormat kNormalsFormat = gpu::Device::PixelFormat::Rgba8;
     static constexpr gpu::Device::PixelFormat kMotionFormat = gpu::Device::PixelFormat::Rgba16Float;
     static constexpr gpu::Device::PixelFormat kOcclusionFormat = gpu::Device::PixelFormat::Rgba8;

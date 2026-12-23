@@ -93,6 +93,9 @@ out vec3 haylen_barycentric;
 out vec4 haylen_custom0;
 out vec4 haylen_custom1;
 flat out vec4 haylen_tint;
+#ifdef HAYLEN_GBUFFER
+flat out float haylen_identity;
+#endif
 #ifdef HAYLEN_MOTION
 out float haylen_previous_camera_depth;
 out vec4 haylen_current_clip;
@@ -270,6 +273,9 @@ void main() {
     haylen_previous_camera_depth = dot(haylen_previous_depth_row, previous_world);
     haylen_motion_pixels = haylen_view_pixels;
 #endif
+#ifdef HAYLEN_GBUFFER
+    haylen_identity = haylen_instance_links.w;
+#endif
 #if defined(HAYLEN_CUT) || defined(HAYLEN_EXTENSIONS)
     haylen_object_position = position;
 #endif
@@ -320,6 +326,9 @@ in vec3 haylen_barycentric;
 in vec4 haylen_custom0;
 in vec4 haylen_custom1;
 flat in vec4 haylen_tint;
+#ifdef HAYLEN_GBUFFER
+flat in float haylen_identity;
+#endif
 #ifdef HAYLEN_MOTION
 in float haylen_previous_camera_depth;
 in vec4 haylen_current_clip;
@@ -783,8 +792,8 @@ void main() {
     float seen = scene * f.view_depth * (1.0 - haylen_draw_outline.y) <= 1.0 ? 1.0 : 0.0;
     haylen_frag_color = vec4(1.0, seen, haylen_draw_outline.x, 1.0);
 #elif defined(HAYLEN_GBUFFER)
-    // The G-buffer keeps the normal and the roughness of the surface.
-    haylen_frag_color = vec4(haylen_fold_normal(s.normal), s.roughness, 1.0);
+    // The G-buffer keeps the normal, the roughness and the identity of the surface.
+    haylen_frag_color = vec4(haylen_fold_normal(s.normal), s.roughness, haylen_identity);
 #ifdef HAYLEN_MOTION
     // The pixels that the point of the surface moved by since the frame before, and its distance along the camera then. Both clip positions reach the fragment through the same interpolation, so a point that stays keeps no motion where a GPU snaps the corners of a triangle to its grid of subpixels, which moves the pixel of the fragment from the point.
     vec2 moved = (haylen_current_clip.xy / haylen_current_clip.w - haylen_previous_clip.xy / haylen_previous_clip.w) * vec2(0.5, -0.5);

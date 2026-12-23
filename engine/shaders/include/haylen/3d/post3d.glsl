@@ -23,7 +23,7 @@ void main() {
 @block haylen_post3d_fragment
 @include_block haylen_stereo3d
 
-// The size of the image that the pass draws in pixels in its first two numbers and 1 over it in its last two, then the numbers of the view that `haylen/3d/view3d.glsl` reads, whose size row holds the size of the G-buffer of the view, and in the last row the depth that the depth image holds where no surface drew and the exposure that the light holds. A view of two eyes holds the four rows of the view for each eye, which the names of the rows read for the eye of the pixel.
+// The size of the image that the pass draws in pixels in its first two numbers and 1 over it in its last two, then the numbers of the view that `haylen/3d/view3d.glsl` reads, whose size row holds the size of the G-buffer of the view, then a row with the depth that the depth image holds where no surface drew, the exposure that the light holds, the pixels of the view in a point of the screen and 1 where the light is compressed as x / (1 + x), and last the left and top edges of the view in the whole image it draws a part of, as a tile of a capture does, and the size of that image in pixels. A view of two eyes holds the four rows of the view for each eye, which the names of the rows read for the eye of the pixel.
 #ifdef HAYLEN_STEREO
 layout(binding=0) uniform haylen_post3d_params {
     vec4 haylen_post_size;
@@ -32,6 +32,7 @@ layout(binding=0) uniform haylen_post3d_params {
     vec4 haylen_post_eye_view_offsets[2];
     vec4 haylen_post_eye_view_depth[2];
     vec4 haylen_post_view_info;
+    vec4 haylen_post_image_place;
 };
 #define haylen_post_view_size haylen_post_eye_view_size[haylen_eye]
 #define haylen_post_view_projection haylen_post_eye_view_projection[haylen_eye]
@@ -45,6 +46,7 @@ layout(binding=0) uniform haylen_post3d_params {
     vec4 haylen_post_view_offsets;
     vec4 haylen_post_view_depth;
     vec4 haylen_post_view_info;
+    vec4 haylen_post_image_place;
 };
 #endif
 layout(binding=0) uniform haylen_layer_texture haylen_post_image;
@@ -73,6 +75,16 @@ vec4 haylen_post_read(vec2 place) {
 // The color of the image of the view at a place from 0 to 1, as the material received it, which the last pass of a glow adds its light to.
 vec4 haylen_post_read_light(vec2 place) {
     return textureLod(haylen_layer_sampler(haylen_post_light, haylen_post_light_sampler), haylen_layer_point(place), 0.0);
+}
+
+// The pixels of the view in a point of the screen, so a pattern keeps its size on screens of any density.
+float haylen_post_points() {
+    return haylen_post_view_info.z;
+}
+
+// The place of a pixel of the last pass in the whole image, in pixels from its top-left corner, so a pattern joins across the tiles of a capture.
+vec2 haylen_post_image_pixel(vec2 pixel) {
+    return haylen_post_image_place.xy + pixel;
 }
 
 // The pixel of the G-buffer of the view under a place from 0 to 1 of the image.
@@ -119,6 +131,11 @@ layout(binding=3) uniform sampler haylen_post_normals_sampler;
 // The normal in the world of the surface at a place from 0 to 1, of length 1.
 vec3 haylen_post_normal(vec2 place) {
     return haylen_unfold_normal(texelFetch(haylen_layer_sampler(haylen_post_normals, haylen_post_normals_sampler), haylen_layer_texel(haylen_post_view_texel(place)), 0).rg);
+}
+
+// The identity of the instance at a place from 0 to 1, which tells it from the instances around it, and 1 for a raw shader, which writes none.
+float haylen_post_identity(vec2 place) {
+    return texelFetch(haylen_layer_sampler(haylen_post_normals, haylen_post_normals_sampler), haylen_layer_texel(haylen_post_view_texel(place)), 0).a;
 }
 
 // The roughness of the surface at a place from 0 to 1, from 0 for a mirror to 1.

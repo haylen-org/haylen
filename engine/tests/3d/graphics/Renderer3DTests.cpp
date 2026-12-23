@@ -2598,7 +2598,7 @@ TEST_F(Renderer3DTest, RefusesMoreDifferentOutlinesThanAViewDraws) {
     static_cast<void>(world->add({.mesh = mesh, .materials = {material}, .outline = RenderWorld3D::Outline{.width = 20.0F}}));
     fixture.frames(1);
     ASSERT_NE(fixture.engine().getError(), nullptr);
-    EXPECT_EQ(std::string(fixture.engine().getError()->what()), "A 3D view draws at most 16 different outlines in a frame, and its mesh instances ask for more. Give more of them the same outline, with the same color, width and hidden opacity.");
+    EXPECT_EQ(std::string(fixture.engine().getError()->what()), "A 3D view draws at most 16 different outlines in a frame, and its mesh instances ask for more. Give more of them the same outline, with the same colors, width, hidden opacity, glow and pulse.");
 }
 
 // A frame that draws the outlines of the frame before, while an outlined instance and a light change, allocates nothing more than an empty frame.

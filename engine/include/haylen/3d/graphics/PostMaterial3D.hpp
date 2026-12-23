@@ -63,6 +63,10 @@ class PostMaterial3D final : public PostEffect3D {
     [[nodiscard]] Stage getStage() const noexcept override;
     void checkSettings(const PostSettings3D& settings) const override;
     Result render(const Frame& frame) override;
+
+    // Draws the view with the values, whatever settings its camera gives, as an effect made on a post material does with the values of its own options. The values must fit the shader of the material.
+    Result draw(const Frame& frame, const graphics::ShaderValues& values);
+
     [[nodiscard]] std::vector<std::string> getTileChanges(int reach, const PostSettings3D& settings) const override;
 
   private:

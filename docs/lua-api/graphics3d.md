@@ -127,6 +127,17 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics3d.newRadialBlur(options)`](#graphics3dnewradialbluroptions) | A new radial blur | [RadialBlur3D](#radialblur3d) |
 | [`graphics3d.newColorVision(options)`](#graphics3dnewcolorvisionoptions) | A new color vision | [ColorVision3D](#colorvision3d) |
 | [`graphics3d.newFlashReduction(options)`](#graphics3dnewflashreductionoptions) | A new flash reduction | [FlashReduction3D](#flashreduction3d) |
+| [`graphics3d.newEdgeLines(options)`](#graphics3dnewedgelinesoptions) | New edge lines | [EdgeLines3D](#edgelines3d) |
+| [`graphics3d.newPixelation(options)`](#graphics3dnewpixelationoptions) | A new pixelation | [Pixelation3D](#pixelation3d) |
+| [`graphics3d.newPosterize(options)`](#graphics3dnewposterizeoptions) | A new posterization | [Posterize3D](#posterize3d) |
+| [`graphics3d.newHalftone(options)`](#graphics3dnewhalftoneoptions) | A new halftone | [Halftone3D](#halftone3d) |
+| [`graphics3d.newGlitch(options)`](#graphics3dnewglitchoptions) | A new glitch | [Glitch3D](#glitch3d) |
+| [`graphics3d.newColorLook(options)`](#graphics3dnewcolorlookoptions) | A new color look | [ColorLook3D](#colorlook3d) |
+| [`graphics3d.newMirror(options)`](#graphics3dnewmirroroptions) | A new mirror | [Mirror3D](#mirror3d) |
+| [`graphics3d.newAscii(options)`](#graphics3dnewasciioptions) | New characters | [Ascii3D](#ascii3d) |
+| [`graphics3d.newCrt(options)`](#graphics3dnewcrtoptions) | A new tube | [Crt3D](#crt3d) |
+| [`graphics3d.newBlur(options)`](#graphics3dnewbluroptions) | A new blur | [Blur3D](#blur3d) |
+| [`graphics3d.newAfterimage(options)`](#graphics3dnewafterimageoptions) | A new afterimage | [Afterimage3D](#afterimage3d) |
 | [`graphics3d.newPostMaterial(shader, options)`](#graphics3dnewpostmaterialshader-options) | A new post material | [PostMaterial3D](#postmaterial3d) |
 
 ### Mirrors, refractors and portals
@@ -862,7 +873,7 @@ A surface shader gives a material its own look, as the [surface shaders guide](.
 
 #### graphics3d.surfaceShader(name)
 
-Returns the surface shader of the engine of the name: `'bend'`, `'foliage'`, `'fur'`, `'impostor'`, `'particle'`, `'terrain'`, `'trail'`, `'vertexAnimation'` or `'water'`, which a material takes in its `shader` option. Another name raises `The engine has no surface shader "<name>". The surface shaders are "bend", "foliage", "fur", "impostor", "particle", "terrain", "trail", "vertexAnimation" and "water".`
+Returns the surface shader of the engine of the name: `'bend'`, `'foliage'`, `'fur'`, `'impostor'`, `'particle'`, `'retro'`, `'terrain'`, `'trail'`, `'vertexAnimation'` or `'water'`, which a material takes in its `shader` option. Another name raises `The engine has no surface shader "<name>". The surface shaders are "bend", "foliage", "fur", "impostor", "particle", "retro", "terrain", "trail", "vertexAnimation" and "water".`
 
 ```lua
 local graphics3d = require('haylen.graphics3d')
@@ -1494,7 +1505,7 @@ An effect of the lens runs on the light of a view after its antialiasing and aft
 
 #### graphics3d.addPostEffect(name, effect, options)
 
-Offers the effect, a `Bloom3D`, a `LensFlares3D`, a `LightShafts3D`, a `Lens3D`, a `DepthOfField3D`, a `MotionBlur3D`, a `RadialBlur3D`, a `ColorVision3D`, a `FlashReduction3D`, a `PostMaterial3D` or an effect of a plugin, to the cameras of 3D views under the name and returns the `Connection` that removes it. Another value raises an argument error that names an effect of the lens of 3D views. The effect leaves with its owner, and without one it takes the default owner of the code that adds it.
+Offers the effect, a `Bloom3D`, a `LensFlares3D`, a `LightShafts3D`, a `Lens3D`, a `DepthOfField3D`, a `MotionBlur3D`, a `RadialBlur3D`, a `ColorVision3D`, a `FlashReduction3D`, one of the stylized effects from `EdgeLines3D` to `Afterimage3D`, a `PostMaterial3D` or an effect of a plugin, to the cameras of 3D views under the name and returns the `Connection` that removes it. Another value raises an argument error that names an effect of the lens of 3D views. The effect leaves with its owner, and without one it takes the default owner of the code that adds it.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -3227,7 +3238,7 @@ print(world.size, world.lightCount) -- 0 0
 
 ### world:add(options)
 
-Adds a [`MeshInstance3D`](#meshinstance3d) and returns it. The table `options` takes every property of an instance, and `mesh` and `materials` are required. An unknown key raises `Unknown option "<key>".`, a missing mesh raises `A mesh instance needs a mesh.`, an empty list of materials raises `A mesh instance needs at least one material.`, an item that is not a material raises `The item <item> of "materials" is not a material. Make materials with "graphics3d.newMaterial".`, a transform that is not finite raises `The transform of a mesh instance must hold finite numbers.`, custom data that is not finite raises `The custom data of a mesh instance must hold finite numbers.`, draw distances out of order raise `The draw distances of a mesh instance must be numbers of 0 or more, the least finite and at most the most.`, a bias that is not above 0 raises `The bias of the levels of detail of a mesh instance must be a finite number above 0.`, and an outline raises `The color of the outline of a mesh instance must have channels from 0 to 1.`, `The width of the outline of a mesh instance must be a number of points above 0 and at most 32.` or `The hidden opacity of the outline of a mesh instance must be a number from 0 to 1, the share of the outline that shows where the instance lies behind other surfaces.` for a value it cannot draw. A view raises `A 3D view draws at most 16 different outlines in a frame, and its mesh instances ask for more. Give more of them the same outline, with the same color, width and hidden opacity.` when its instances ask for more.
+Adds a [`MeshInstance3D`](#meshinstance3d) and returns it. The table `options` takes every property of an instance, and `mesh` and `materials` are required. An unknown key raises `Unknown option "<key>".`, a missing mesh raises `A mesh instance needs a mesh.`, an empty list of materials raises `A mesh instance needs at least one material.`, an item that is not a material raises `The item <item> of "materials" is not a material. Make materials with "graphics3d.newMaterial".`, a transform that is not finite raises `The transform of a mesh instance must hold finite numbers.`, custom data that is not finite raises `The custom data of a mesh instance must hold finite numbers.`, draw distances out of order raise `The draw distances of a mesh instance must be numbers of 0 or more, the least finite and at most the most.`, a bias that is not above 0 raises `The bias of the levels of detail of a mesh instance must be a finite number above 0.`, and an outline raises `The colors of the outline of a mesh instance must have channels from 0 to 1.`, `The width of the outline of a mesh instance must be a number of points above 0 and at most 32.`, `The glow of the outline of a mesh instance must be a number of points from 0 to 48.`, `The pulse of the outline of a mesh instance must be from 0 to 3 times a second.` or `The hidden opacity of the outline of a mesh instance must be a number from 0 to 1, the share of the outline that shows where the instance lies behind other surfaces.` for a value it cannot draw. A view raises `A 3D view draws at most 16 different outlines in a frame, and its mesh instances ask for more. Give more of them the same outline, with the same colors, width, hidden opacity, glow and pulse.` when its instances ask for more.
 
 ```lua
 local m = require('haylen.math')
@@ -3622,7 +3633,7 @@ A mesh placed in a render world, which keeps its world alive. Its properties rea
 | `lodBias` | number | `1` | The factor of the share of the view that it covers when the renderer picks its level of detail, above 0, so a bias above 1 keeps the finer levels longer, as [levels of detail](../3d/performance.md#draw-distances-and-levels-of-detail) explains. |
 | `culled` | boolean | `true` | Whether cameras skip it once its `bounds` lie out of their sight or behind an [occluder](../3d/performance.md#occluders). An instance whose shader draws it away from its bounds, such as a sign that keeps its size on the screen at any distance, turns it off. |
 | `dualQuaternions` | boolean | `false` | Whether the skin of its mesh bends it by dual quaternions instead of matrices, which keeps the volume of twisted joints and holds no scale of the joints, as [skinned and morphed instances](../3d/render-worlds.md#skinned-and-morphed-instances) explains. |
-| `outline` | table or `nil` | `nil` | The [outline](../3d/rendering.md#outlines) around its silhouette in every view that sees it: `true` for the defaults, or a table of `color`, white by default, `width` in points of the screen, `2` by default, above 0 and at most 32, and `hiddenOpacity`, the share of its alpha where the instance lies behind other surfaces, `0.35` by default. It reads as that table or `nil`, and `false` or `nil` removes it. |
+| `outline` | table or `nil` | `nil` | The [outline](../3d/rendering.md#outlines) around its silhouette in every view that sees it: `true` for the defaults, or a table of `color`, white by default, `width` in points of the screen, `2` by default, above 0 and at most 32, `hiddenOpacity`, the share of its alpha where the instance lies behind other surfaces, `0.35` by default, `hiddenColor`, the color of that part, `nil` by default for the color of the part in sight, `glow`, how far a glow fades out past the line in points, `0` by default and at most 48, and `pulse`, how many times in a second its light goes down and up again, `0` by default and at most 3. It reads as that table or `nil`, and `false` or `nil` removes it. |
 | `lodLevel` | integer | | The level of detail that it drew with last, `0` for the mesh itself and `n` for the item `n` of the `lods` of its mesh. |
 | `bounds` | `Sphere3D` | | The sphere around it in the world, which culling reads, around every copy of its batch, and which follows the pose of a skinned or morphed mesh. |
 | `batched` | boolean | | Whether it draws the copies of a batch of [`world:setBatch`](#worldsetbatchinstance-copies-lists). |
@@ -4938,6 +4949,333 @@ graphics3d.addPostEffect('calm', calm, {owner = self})
 camera.post = {effects = {'bloom', 'calm'}}
 ```
 
+## EdgeLines3D
+
+The lines of a drawing over the light of 3D views, along the silhouettes, the creases and the borders of the instances, as the [post-processing guide](../3d/post-processing.md#edge-lines) explains. They run on the light of the scene before the antialiasing. Its properties read and write:
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `color` | color | black | The color of the lines, whose alpha is their strength. |
+| `width` | number | `1` | The width of the lines in points of the screen, above 0 and at most 16. |
+| `depth` | number | `0.02` | The step away from its plane that draws a line where a surface ends in front of another, as a share of its distance, and 0 for no such line. |
+| `normal` | number | `0.6` | The turn between two normals that draws a line along a crease, in radians from 0 to π, and 0 for no such line. |
+| `brightness` | number | `0` | The step of brightness that draws a line along a color, and 0 for no such line. |
+| `instances` | boolean | `true` | Whether the border between two mesh instances draws a line. |
+| `background` | color | transparent | The color that covers the surfaces and the sky behind the lines by its alpha, such as the white of a paper. |
+| `maxDistance` | number | `0` | The distance in meters where the lines end, and 0 for lines at every distance. |
+
+A value it cannot draw with raises an error, from its constructor, from its property and from the settings of a camera alike:
+
+- `The width of the edge lines must be above 0 and at most 16 points.`
+- `The turn of the normals that draws an edge line must be an angle from 0 to half a turn, in radians.`
+- `The steps of depth and brightness and the farthest distance of the edge lines must be finite numbers from 0.`
+- `The color of the edge lines must be a color of finite numbers.`
+- `The background of the edge lines must be a color of finite numbers.`
+
+### graphics3d.newEdgeLines(options)
+
+Returns edge lines, a new `EdgeLines3D`, whose options are its properties. An unknown option raises `Unknown option "<key>".` The renderer offers one with the default options under the name `'edgeLines'`, which a camera names without a constructor.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local drawing = graphics3d.newEdgeLines({width = 1.5, background = '#FFF6F1E3'})
+graphics3d.addPostEffect('drawing', drawing, {owner = self})
+camera.post = {effects = {'drawing'}}
+```
+
+## Pixelation3D
+
+The pixelation of 3D views, which shows a view in square cells of one color with outlines one cell wide, as the [post-processing guide](../3d/post-processing.md#looks-of-old-screens-and-prints) explains. It runs at the stage `'display'`. Its properties read and write:
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `size` | number | `4` | The side of a cell in points of the screen, from 1 to 64. |
+| `depthEdge` | number | `0.4` | How much a cell darkens where a surface ends in front of another, from 0 to 1. |
+| `normalEdge` | number | `0.3` | How much a cell brightens along a crease, from 0 to 1. |
+
+A value it cannot draw with raises an error, from its constructor, from its property and from the settings of a camera alike:
+
+- `The size of the cells of a pixelation must be from 1 to 64 points.`
+- `The edges of depth and of the normals of a pixelation must be shares from 0 to 1.`
+
+### graphics3d.newPixelation(options)
+
+Returns a pixelation, a new `Pixelation3D`, whose options are its properties. An unknown option raises `Unknown option "<key>".` The renderer offers one with the default options under the name `'pixelation'`, which a camera names without a constructor.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local pixels = graphics3d.newPixelation({size = 5})
+graphics3d.addPostEffect('pixels', pixels, {owner = self})
+camera.post = {effects = {'pixels'}}
+```
+
+## Posterize3D
+
+The posterization of 3D views, which rounds the colors that a view writes to a few steps of each channel with a dither, as the [post-processing guide](../3d/post-processing.md#looks-of-old-screens-and-prints) explains. It runs at the stage `'output'`. Its properties read and write:
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `levels` | integer | `6` | The steps of each channel, from 2 to 256. |
+| `dither` | string | `'ordered'` | How the rounding spreads over the cells around it: `'none'`, `'ordered'`, the cells of a Bayer matrix, or `'noise'`. |
+| `size` | number | `1` | The side of a cell of the dither in points of the screen, from 1 to 64. |
+| `strength` | number | `1` | The share of the effect, from 0 to 1. |
+
+A value it cannot draw with raises an error, from its constructor, from its property and from the settings of a camera alike:
+
+- `The levels of a posterization must be from 2 to 256.`
+- `The size of the cells of the dither of a posterization must be from 1 to 64 points.`
+- `The strength of a posterization must be a share from 0 to 1.`
+
+### graphics3d.newPosterize(options)
+
+Returns a posterization, a new `Posterize3D`, whose options are its properties. An unknown option raises `Unknown option "<key>".` The renderer offers one with the default options under the name `'posterize'`, which a camera names without a constructor.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local poster = graphics3d.newPosterize({levels = 4, size = 2})
+graphics3d.addPostEffect('poster', poster, {owner = self})
+camera.post = {effects = {'poster'}}
+```
+
+## Halftone3D
+
+The halftone of 3D views, which prints a view as dots that grow where it darkens, as the [post-processing guide](../3d/post-processing.md#looks-of-old-screens-and-prints) explains. It runs at the stage `'output'`. Its properties read and write:
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `mode` | string | `'inks'` | `'inks'` prints the four inks of a press, each on a grid of its own angle, and `'dots'` prints one ink on paper. |
+| `size` | number | `6` | The side of a cell in points of the screen, from 2 to 64. |
+| `angle` | number | `0` | The turn of the grid in radians. |
+| `ink` | color | near black | The ink of the mode `'dots'`. |
+| `paper` | color | warm white | The paper of the mode `'dots'`. |
+| `strength` | number | `1` | The share of the effect, from 0 to 1. |
+
+A value it cannot draw with raises an error, from its constructor, from its property and from the settings of a camera alike:
+
+- `The size of the cells of a halftone must be from 2 to 64 points.`
+- `The angle of the grid of a halftone must be a finite number of radians.`
+- `The strength of a halftone must be a share from 0 to 1.`
+- `The ink of a halftone must be a color of finite numbers.`
+- `The paper of a halftone must be a color of finite numbers.`
+
+### graphics3d.newHalftone(options)
+
+Returns a halftone, a new `Halftone3D`, whose options are its properties. An unknown option raises `Unknown option "<key>".` The renderer offers one with the default options under the name `'halftone'`, which a camera names without a constructor.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local print = graphics3d.newHalftone({mode = 'dots', size = 5, angle = math.pi / 4})
+graphics3d.addPostEffect('print', print, {owner = self})
+camera.post = {effects = {'print'}}
+```
+
+## Glitch3D
+
+The glitch of 3D views, the faults of a broken signal, as the [post-processing guide](../3d/post-processing.md#moments-of-a-game) explains. It runs at the stage `'output'`. Its faults hold still while the person asks the system for less motion. Its properties read and write:
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `strength` | number | `0.5` | How many bands and blocks break and how far the colors split, from 0, which skips the pass, to 1. |
+| `rate` | number | `10` | How many times in a second the faults change, and 0 to hold them still. |
+| `bandHeight` | number | `8` | The height of a band in points of the screen, 1 or more. |
+| `slip` | number | `0.08` | The farthest that a band slips, as a share of the width of the view, from 0 to 1. |
+
+A value it cannot draw with raises an error, from its constructor, from its property and from the settings of a camera alike:
+
+- `The strength and the slip of a glitch must be shares from 0 to 1.`
+- `The rate of a glitch must be a finite number from 0, the changes of its faults in a second.`
+- `The band height of a glitch must be a finite number of 1 point or more.`
+
+### graphics3d.newGlitch(options)
+
+Returns a glitch, a new `Glitch3D`, whose options are its properties. An unknown option raises `Unknown option "<key>".` The renderer offers one with the default options under the name `'glitch'`, which a camera names without a constructor.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local signal = graphics3d.newGlitch({strength = 0})
+graphics3d.addPostEffect('signal', signal, {owner = self})
+camera.post = {effects = {'signal'}}
+```
+
+## ColorLook3D
+
+The color look of 3D views, the colors of an old or a treated film and a color that covers the view, as the [post-processing guide](../3d/post-processing.md#looks-of-film) explains. It runs at the stage `'output'`. Its properties read and write:
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `look` | string | `'none'` | `'none'`, `'sepia'`, `'bleachBypass'`, a film that kept its silver, with hard contrast and pale colors, `'colorize'`, the tones of `color`, or `'twoStrip'`, the orange reds and blue greens of the first films of color. |
+| `strength` | number | `1` | The share of the look, from 0 to 1. |
+| `color` | color | warm yellow | The color of the look `'colorize'`. |
+| `fade` | color | transparent | The color that covers the view by its alpha, such as black to fade a scene out. |
+
+A value it cannot draw with raises an error, from its constructor, from its property and from the settings of a camera alike:
+
+- `The strength of a color look must be a share from 0 to 1.`
+- `The color of a color look must be a color of finite numbers.`
+- `The fade of a color look must be a color of finite numbers.`
+
+### graphics3d.newColorLook(options)
+
+Returns a color look, a new `ColorLook3D`, whose options are its properties. An unknown option raises `Unknown option "<key>".` The renderer offers one with the default options under the name `'colorLook'`, which a camera names without a constructor.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local film = graphics3d.newColorLook({look = 'sepia', strength = 0.8})
+graphics3d.addPostEffect('film', film, {owner = self})
+camera.post = {effects = {'film'}}
+```
+
+## Mirror3D
+
+The mirror of 3D views, which shows one half of a view twice or the wedges of a kaleidoscope, as the [post-processing guide](../3d/post-processing.md#moments-of-a-game) explains. It runs at the stage `'display'`. The mirrors that surfaces of a scene show are [reflectors](#mirrors-refractors-and-portals). Its properties read and write:
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `mode` | string | `'left'` | The half that the view shows twice, `'left'`, `'right'`, `'top'` or `'bottom'`, or `'kaleidoscope'`. |
+| `wedges` | integer | `12` | The wedges of the kaleidoscope, from 2 to 64. |
+| `angle` | number | `0` | The turn of the wedges in radians. |
+| `center` | [`Vec2`](math.md#vec2) | `(0.5, 0.5)` | The center of the line or of the wedges, as a share of the size of the view from its top-left corner. |
+
+A value it cannot draw with raises an error, from its constructor, from its property and from the settings of a camera alike:
+
+- `The wedges of a kaleidoscope must be from 2 to 64.`
+- `The angle of a kaleidoscope must be a finite number of radians.`
+- `The center of a mirror must lie in the view, from 0 to 1 along x and y.`
+
+### graphics3d.newMirror(options)
+
+Returns a mirror, a new `Mirror3D`, whose options are its properties. An unknown option raises `Unknown option "<key>".` The renderer offers one with the default options under the name `'mirror'`, which a camera names without a constructor.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local kaleidoscope = graphics3d.newMirror({mode = 'kaleidoscope', wedges = 8})
+graphics3d.addPostEffect('kaleidoscope', kaleidoscope, {owner = self})
+camera.post = {effects = {'kaleidoscope'}}
+```
+
+## Ascii3D
+
+The characters of 3D views, which write a view as a screen of text, as the [post-processing guide](../3d/post-processing.md#looks-of-old-screens-and-prints) explains. They run at the stage `'output'`. Its properties read and write:
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `size` | number | `12` | The height of a cell in points of the screen, from 8 to 64. A cell is three quarters as wide. |
+| `colored` | boolean | `true` | Whether each character takes the color of its cell, times the `ink`, or the `ink` alone. |
+| `ink` | color | white | The ink of the characters. |
+| `paper` | color | black | The color behind the characters. |
+| `strength` | number | `1` | The share of the effect, from 0 to 1. |
+| `glyphs` | [`Texture`](graphics.md#texture) or `nil` | `nil` | A strip of glyphs side by side, from the emptiest to the densest, whose red channel holds the ink, or `nil` for the characters of the engine. |
+| `glyphCount` | integer | `10` | The count of the glyphs in the strip, from 2 to 256. |
+
+A value it cannot draw with raises an error, from its constructor, from its property and from the settings of a camera alike:
+
+- `The size of the characters of a view must be from 8 to 64 points.`
+- `The strength of the characters of a view must be a share from 0 to 1.`
+- `The count of the glyphs in the texture of the characters of a view must be from 2 to 256.`
+- `The ink of the characters of a view must be a color of finite numbers.`
+- `The paper of the characters of a view must be a color of finite numbers.`
+
+### graphics3d.newAscii(options)
+
+Returns the characters of a view, a new `Ascii3D`, whose options are its properties. An unknown option raises `Unknown option "<key>".` The renderer offers one with the default options under the name `'ascii'`, which a camera names without a constructor.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local terminal = graphics3d.newAscii({colored = false, ink = '#FF6CFF8A'})
+graphics3d.addPostEffect('terminal', terminal, {owner = self})
+camera.post = {effects = {'terminal'}}
+```
+
+## Crt3D
+
+The tube of 3D views, which shows a view as the tube of an old screen does, as the [post-processing guide](../3d/post-processing.md#looks-of-old-screens-and-prints) explains. It runs at the stage `'output'`. Its properties read and write:
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `scanlines` | number | `0.4` | How dark the gaps between the lines are, from 0 to 1. |
+| `lineHeight` | number | `3` | The height of a line in points of the screen, from 1 to 64. |
+| `mask` | number | `0.3` | How strong the red, green and blue stripes of the phosphors are, from 0 to 1. |
+| `maskWidth` | number | `3` | The width of the three stripes together in points of the screen, from 1 to 64. |
+| `curvature` | number | `0.06` | How far the glass bulges, from 0 for a flat one to 0.5. |
+| `corners` | number | `0.5` | How dark the corners of the glass are, from 0 to 1. |
+
+A value it cannot draw with raises an error, from its constructor, from its property and from the settings of a camera alike:
+
+- `The scanlines, the mask and the corners of a tube must be shares from 0 to 1.`
+- `The line height and the mask width of a tube must be from 1 to 64 points.`
+- `The curvature of a tube must be from 0 to 0.5.`
+
+### graphics3d.newCrt(options)
+
+Returns a tube, a new `Crt3D`, whose options are its properties. An unknown option raises `Unknown option "<key>".` The renderer offers one with the default options under the name `'crt'`, which a camera names without a constructor.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local tube = graphics3d.newCrt({lineHeight = 4, curvature = 0.1})
+graphics3d.addPostEffect('tube', tube, {owner = self})
+camera.post = {effects = {'tube'}}
+```
+
+## Blur3D
+
+The blur of 3D views, which blurs the whole image, as the [post-processing guide](../3d/post-processing.md#blur) explains. It runs at the stage `'display'`. Its properties read and write:
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `mode` | string | `'gaussian'` | `'gaussian'`, the soft blur of a lens, `'box'`, an even blur, or `'bilateral'`, which smooths the surfaces and keeps the edges between unlike colors. |
+| `radius` | number | `6` | How far the blur reaches in points of the screen, from 0, which skips the pass, to 64. |
+| `tolerance` | number | `0.15` | The difference between two colors that the mode `'bilateral'` takes as an edge, above 0. |
+
+A value it cannot draw with raises an error, from its constructor, from its property and from the settings of a camera alike:
+
+- `The radius of a blur must be from 0 to 64 points.`
+- `The tolerance of a bilateral blur must be a finite number above 0.`
+
+### graphics3d.newBlur(options)
+
+Returns a blur, a new `Blur3D`, whose options are its properties. An unknown option raises `Unknown option "<key>".` The renderer offers one with the default options under the name `'blur'`, which a camera names without a constructor.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local behindMenu = graphics3d.newBlur({radius = 0})
+graphics3d.addPostEffect('behindMenu', behindMenu, {owner = self})
+camera.post = {effects = {'behindMenu'}}
+```
+
+## Afterimage3D
+
+The afterimage of 3D views, the trail that bright things leave as they move, as the [post-processing guide](../3d/post-processing.md#moments-of-a-game) explains. It runs at the stage `'display'`. Views show no trail while the person asks the system for less motion. Its property reads and writes:
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `persistence` | number | `0.4` | The seconds that a trail takes to fade to a tenth of its light, above 0 and at most 10. |
+
+A value it cannot draw with raises an error, from its constructor, from its property and from the settings of a camera alike:
+
+- `The persistence of an afterimage must be above 0 and at most 10 seconds.`
+
+### graphics3d.newAfterimage(options)
+
+Returns an afterimage, a new `Afterimage3D`, whose options are its properties. An unknown option raises `Unknown option "<key>".` The renderer offers one with the default options under the name `'afterimage'`, which a camera names without a constructor.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local dream = graphics3d.newAfterimage({persistence = 0.8})
+graphics3d.addPostEffect('dream', dream, {owner = self})
+camera.post = {effects = {'dream'}}
+```
+
 ## PostMaterial3D
 
 A post material, a shader of the app that a view runs on its image at a stage of its post chain, such as scanlines or the palette of an old screen, as the [post-processing guide](../3d/post-processing.md#post-materials) explains. It has these properties, which only read:
@@ -5341,8 +5679,10 @@ camera.effects = {'ambientOcclusion', 'wideBounce'}
 | `The transform of a mesh instance must hold finite numbers.` | Raised by `world:add`, as its section explains. |
 | `The draw distances of a mesh instance must be numbers of 0 or more, the least finite and at most the most.` | Raised by `world:add`, as its section explains. |
 | `The bias of the levels of detail of a mesh instance must be a finite number above 0.` | Raised by `world:add`, as its section explains. |
-| `The color of the outline of a mesh instance must have channels from 0 to 1.` | Raised by `world:add`, as its section explains. |
+| `The colors of the outline of a mesh instance must have channels from 0 to 1.` | Raised by `world:add`, as its section explains. |
 | `The width of the outline of a mesh instance must be a number of points above 0 and at most 32.` | Raised by `world:add`, as its section explains. |
+| `The glow of the outline of a mesh instance must be a number of points from 0 to 48.` | Raised by `world:add`, as its section explains. |
+| `The pulse of the outline of a mesh instance must be from 0 to 3 times a second.` | Raised by `world:add`, as its section explains. |
 | `The hidden opacity of the outline of a mesh instance must be a number from 0 to 1, the share of the outline that shows where the instance lies behind other surfaces.` | Raised by `world:add`, as its section explains. |
 | `A 3D view draws at most 16 different outlines in a frame, and its mesh instances ask for more. Give more of them the same outline, with the same color, width and hidden opacity.` | Raised by `world:add`, as its section explains. |
 | `The mesh instance is not in this render world, since it was removed or belongs to another world.` | Raised by `world:remove`, as its section explains. |
@@ -5427,7 +5767,7 @@ camera.effects = {'ambientOcclusion', 'wideBounce'}
 | `The colors of a light must hold finite numbers.` | Raised by [LightInstance3D](#lightinstance3d), as its section explains. |
 | `The transform of an occluder must hold finite numbers.` | Raised by [OccluderInstance3D](#occluderinstance3d), as its section explains. |
 | `The size of an occluder must have finite sides above 0.` | Raised by [OccluderInstance3D](#occluderinstance3d), as its section explains. |
-| `The engine has no surface shader "<name>". The surface shaders are "bend", "foliage", "fur", "impostor", "particle", "terrain", "trail", "vertexAnimation" and "water".` | Raised by `graphics3d.surfaceShader`, as its section explains. |
+| `The engine has no surface shader "<name>". The surface shaders are "bend", "foliage", "fur", "impostor", "particle", "retro", "terrain", "trail", "vertexAnimation" and "water".` | Raised by `graphics3d.surfaceShader`, as its section explains. |
 | `An instance of a vertex animation needs the name of the "clip" that it plays.` | Raised by `animation:customData`, as its section explains. |
 | `The vertex animation has no clip named "<name>".` | Raised by `animation:customData` and `data:sample`, as [VertexAnimation3D](#vertexanimation3d) explains. |
 | `A vertex animation plays at a finite speed, from a finite time.` | Raised by `animation:customData`, as its section explains. |

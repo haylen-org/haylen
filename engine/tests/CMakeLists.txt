@@ -156,6 +156,7 @@ set(HAYLEN_TEST_SOURCES
   3d/graphics/RenderSettings3DTests.cpp
   3d/graphics/Renderer3DTests.cpp
   3d/graphics/Renderer3DViewsTests.cpp
+  3d/graphics/ShaderEffect3DTests.cpp
   3d/graphics/Shaders3DTests.cpp
   3d/graphics/ShadowAtlas3DTests.cpp
   3d/graphics/ShadowCache3DTests.cpp

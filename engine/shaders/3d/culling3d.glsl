@@ -27,7 +27,7 @@ layout(binding=3) buffer culling3d_arguments {
 };
 
 // The numbers of a record of an instance, which `Renderer3D::kInstanceRecordSize` counts in bytes, whose first twelve are the rows of its world matrix.
-const int culling_record_size = 35;
+const int culling_record_size = 36;
 
 vec4 culling_row(int record, int row) {
     int first = record * culling_record_size + row * 4;

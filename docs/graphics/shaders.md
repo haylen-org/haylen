@@ -485,10 +485,13 @@ The file `haylen/3d/post3d.glsl` holds the library of the post materials of 3D, 
 | Name | Kind | Meaning |
 | --- | --- | --- |
 | `HaylenPost` | struct | What the material reads of a pixel: `uv`, its place on the image from 0 at the top-left corner to 1, `pixel`, its place in pixels, `size`, the size of the image in pixels, and `color`, the color of the image there. |
+| `haylen_post_image_pixel(vec2 pixel)` | `vec2` | The place of a pixel of the last pass, such as `p.pixel`, in the whole image in pixels, so a pattern joins across the tiles of a capture. |
+| `haylen_post_image_place` | `vec4` | The left and top edges of the view in the whole image that it draws a part of, as a tile of a capture does, and the size of that image, in pixels. |
+| `haylen_post_points()` | `float` | The pixels of the view in a point of the screen, so a pattern keeps its size on screens of any density. |
 | `haylen_post_read(vec2 place)` | `vec4` | The color of the image that the pass reads at a place from 0 to 1, filtered between its pixels, such as to read the pixels around the one the material draws: the image of the view in the first pass and the image of the pass before in every later one. |
 | `haylen_post_read_light(vec2 place)` | `vec4` | The color of the image of the view at a place from 0 to 1, as the material received it, which the last pass of a glow adds its light to. |
 | `haylen_post_size` | `vec4` | The size of the image that the pass draws in pixels in its first two numbers and 1 over it in its last two. |
-| `haylen_post_view_info` | `vec4` | The depth that the depth image holds where no surface drew in its first number and the exposure that the light holds in its second. |
+| `haylen_post_view_info` | `vec4` | The depth that the depth image holds where no surface drew in its first number, the exposure that the light holds in its second, the pixels of the view in a point of the screen in its third and 1 in its fourth where the light is compressed as `x / (1 + x)`. |
 | `haylen_post_view_size` | `vec4` | The size of the G-buffer of the view in pixels in its first two numbers, which `haylen/3d/view3d.glsl` reads with the rows `haylen_post_view_projection`, `haylen_post_view_offsets` and `haylen_post_view_depth`. |
 | `haylen_eye` | `int` | The eye of the pixel in a view of two eyes, 0 or 1, whose rows of the view the names above read, and 0 in a view of one eye. |
 

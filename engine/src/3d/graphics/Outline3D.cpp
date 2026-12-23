@@ -18,6 +18,7 @@
 #include "haylen/graphics/FramePass.hpp"
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/math/ColorSpace.hpp"
+#include "haylen/math/Math.hpp"
 #include "haylen/math/Vec3.hpp"
 
 namespace haylen::graphics3d {
@@ -36,7 +37,7 @@ float Outline3D::addStyle(const RenderWorld3D::Outline& outline) {
     }
 
     if (count == kMaxStyles) {
-        throw std::invalid_argument(std::format("A 3D view draws at most {} different outlines in a frame, and its mesh instances ask for more. Give more of them the same outline, with the same color, width and hidden opacity.", kMaxStyles));
+        throw std::invalid_argument(std::format("A 3D view draws at most {} different outlines in a frame, and its mesh instances ask for more. Give more of them the same outline, with the same colors, width, hidden opacity, glow and pulse.", kMaxStyles));
     }
 
     styles[count] = outline;
@@ -55,13 +56,17 @@ void Outline3D::addBounds(const Outline3D& other) noexcept {
     }
 }
 
-float Outline3D::getWidestWidth() const noexcept {
+float Outline3D::getWidestReach() const noexcept {
     float widest = 0.0F;
     for (std::size_t index = 0; index < count; ++index) {
-        widest = std::max(widest, styles[index].width);
+        widest = std::max(widest, styles[index].width + styles[index].glow);
     }
 
     return widest;
+}
+
+bool Outline3D::isPulsing() const noexcept {
+    return std::ranges::any_of(std::span(styles.data(), count), [](const RenderWorld3D::Outline& outline) { return outline.pulse > 0.0F; });
 }
 
 void Outline3D::prepare(graphics::Device& device, int viewWidth, int viewHeight, int viewSamples, int viewLayers, gpu::Device::PixelFormat depthFormat) {
@@ -142,17 +147,10 @@ bool Outline3D::drawEdge(graphics::Device& device, graphics::Shader& shader, con
     };
     for (std::size_t index = 0; index < count; ++index) {
         const RenderWorld3D::Outline& style = styles[index];
-        const math::Color linear = style.color.getLinear();
-        const math::Vec3 output = edge.toOutput * math::Vec3{linear.r, linear.g, linear.b};
-        std::array<float, 3> channels{std::clamp(output.x, 0.0F, 1.0F), std::clamp(output.y, 0.0F, 1.0F), std::clamp(output.z, 0.0F, 1.0F)};
-        if (edge.encodes) {
-            for (float& channel : channels) {
-                channel = math::ColorSpace::encodeSrgb(channel);
-            }
-        }
-
-        block.styles[index * 2] = {channels[0], channels[1], channels[2], style.color.a};
-        block.styles[index * 2 + 1] = {style.width * edge.pixelsPerPoint, style.hiddenOpacity, 0.0F, 0.0F};
+        const float light = edge.seconds ? kPulseMiddle + (1.0F - kPulseMiddle) * static_cast<float>(std::cos(*edge.seconds * style.pulse * math::Math::kTau)) : 1.0F;
+        block.styles[index * 3] = encodeColor(edge, style.color);
+        block.styles[index * 3 + 1] = encodeColor(edge, style.hiddenColor.value_or(style.color));
+        block.styles[index * 3 + 2] = {style.width * edge.pixelsPerPoint, style.hiddenOpacity, style.glow * edge.pixelsPerPoint, light};
     }
 
     const gpu::SurfaceTurn::Matrix turned = gpu::SurfaceTurn::turnClip(kIdentity, gpu.getPassTurns());
@@ -163,9 +161,22 @@ bool Outline3D::drawEdge(graphics::Device& device, graphics::Shader& shader, con
     return true;
 }
 
+std::array<float, 4> Outline3D::encodeColor(const Edge& edge, const math::Color& color) noexcept {
+    const math::Color linear = color.getLinear();
+    const math::Vec3 output = edge.toOutput * math::Vec3{linear.r, linear.g, linear.b};
+    std::array<float, 4> channels{std::clamp(output.x, 0.0F, 1.0F), std::clamp(output.y, 0.0F, 1.0F), std::clamp(output.z, 0.0F, 1.0F), color.a};
+    if (edge.encodes) {
+        for (std::size_t channel = 0; channel < 3; ++channel) {
+            channels[channel] = math::ColorSpace::encodeSrgb(channels[channel]);
+        }
+    }
+
+    return channels;
+}
+
 // A distance of the search is a byte of the image of the search, whose largest value says that no covered pixel lies within the radius.
 int Outline3D::getRadius(float pixelsPerPoint) const noexcept {
-    const auto radius = static_cast<int>(std::ceil(getWidestWidth() * pixelsPerPoint)) + 1;
+    const auto radius = static_cast<int>(std::ceil(getWidestReach() * pixelsPerPoint)) + 1;
     return std::clamp(radius, 1, 254);
 }
 

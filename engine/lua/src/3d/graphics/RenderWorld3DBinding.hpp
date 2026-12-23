@@ -72,7 +72,7 @@ class RenderWorld3DBinding final {
 
     static constexpr std::array<std::string_view, 17> kInstanceFields{"mesh", "materials", "transform", "tint", "customData", "attributes", "layers", "stencil", "castsShadows", "shadowOnly", "visible", "minDistance", "maxDistance", "lodBias", "culled", "dualQuaternions", "outline"};
     static constexpr std::array<std::string_view, 4> kCopyFields{"tints", "customData", "attributes", "visible"};
-    static constexpr std::array<std::string_view, 3> kOutlineFields{"color", "width", "hiddenOpacity"};
+    static constexpr std::array<std::string_view, 6> kOutlineFields{"color", "width", "hiddenOpacity", "hiddenColor", "glow", "pulse"};
     static constexpr std::array<std::string_view, 2> kRaycastFields{"layers", "hidden"};
     static constexpr std::array<std::string_view, 1> kTransformFields{"scale"};
     static constexpr std::array<std::string_view, 4> kOccluderFields{"transform", "size", "mesh", "layers"};

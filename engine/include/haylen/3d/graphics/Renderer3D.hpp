@@ -105,8 +105,8 @@ class Renderer3D final : public graphics::FrameSource {
         std::size_t stereoViews = 0;
     };
 
-    // The record of one instance that its programs read from the vertex stream of the instances of its world, or of one copy of a batch from the stream of its batch, which steps once for each instance: the three rows of its world matrix, its tint in linear light, the three rows of its world matrix in the frame before, which the motion of the G-buffer reads, its custom data, which the vertex stage of a surface or raw shader reads, the texel of the directory of its joint palette and morph weights, which a skinned or morphed mesh reads, and the first texel and the count of its attributes, which a surface or raw shader reads.
-    static constexpr std::size_t kInstanceRecordSize = 140;
+    // The record of one instance that its programs read from the vertex stream of the instances of its world, or of one copy of a batch from the stream of its batch, which steps once for each instance: the three rows of its world matrix, its tint in linear light, the three rows of its world matrix in the frame before, which the motion of the G-buffer reads, its custom data, which the vertex stage of a surface or raw shader reads, the texel of the directory of its joint palette and morph weights, which a skinned or morphed mesh reads, the first texel and the count of its attributes, which a surface or raw shader reads, and its identity, which the G-buffer keeps.
+    static constexpr std::size_t kInstanceRecordSize = 144;
 
     // The header of the lights of one view that its programs read, which the GPU takes again only in a frame that changes it: the camera, the counts, the depth, the distance of a fragment of logarithmic depth, the settings of the clusters, the shares of the light of the screen, the settings and the turn of the environment and the nine spherical harmonics of its ambient light in nineteen rows of four numbers.
     static constexpr std::size_t kLightsBlockSize = 20 * 16;

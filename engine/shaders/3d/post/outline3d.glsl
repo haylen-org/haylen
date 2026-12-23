@@ -49,12 +49,12 @@ void main() {
 @end
 
 @fs outline3d_edge_fs
-// The settings: the radius in pixels of the view that the search read in the first number, the layer of the eye that the variant `layer` reads in the second, and the size of the view in pixels in the last two. The area is the rectangle that the view covers in pixels of the destination, and the lines are the lines of the display that the view covers, 0 for all of them, 1 for columns and 2 for rows, with their parity. Each style takes two rows: its color in the encoding of the output with its alpha, and its width in pixels of the view with the share of its alpha behind other surfaces.
+// The settings: the radius in pixels of the view that the search read in the first number, the layer of the eye that the variant `layer` reads in the second, and the size of the view in pixels in the last two. The area is the rectangle that the view covers in pixels of the destination, and the lines are the lines of the display that the view covers, 0 for all of them, 1 for columns and 2 for rows, with their parity. Each style takes three rows: its color in the encoding of the output with its alpha, its color behind other surfaces the same way, and its width in pixels of the view with the share of its alpha behind other surfaces, the pixels that its glow reaches past the line and the light of its pulse.
 layout(binding=0) uniform outline3d_edge_params {
     vec4 settings;
     vec4 area;
     vec4 lines;
-    vec4 styles[32];
+    vec4 styles[48];
 };
 @sample_type search_image float
 @sampler_type search_sampler nonfiltering
@@ -75,11 +75,18 @@ layout(binding=1) uniform sampler mask_sampler;
 in vec2 uv;
 out vec4 frag_color;
 
-// The outline of a style at its distance from the covered pixels, which fades over its last pixel. A style is its place among the 16 styles of the view over 15.
-vec4 outline3d_paint(float gap, float style, float share) {
-    int index = int(style * 15.0 + 0.5) * 2;
-    float alpha = clamp(styles[index + 1].x + 0.5 - gap, 0.0, 1.0) * styles[index].a * share;
-    return vec4(styles[index].rgb * alpha, alpha);
+// The outline of a style at its distance from the covered pixels, which fades over its last pixel, or out over its glow. A style is its place among the 16 styles of the view over 15.
+vec4 outline3d_paint(float gap, float style, bool behind) {
+    int index = int(style * 15.0 + 0.5) * 3;
+    vec4 color = behind ? styles[index + 1] : styles[index];
+    vec4 shape = styles[index + 2];
+    float cover = clamp(shape.x + 0.5 - gap, 0.0, 1.0);
+    if (shape.z > 0.0) {
+        float left = 1.0 - clamp((gap - shape.x) / shape.z, 0.0, 1.0);
+        cover = max(cover, left * left * 0.7);
+    }
+    float alpha = cover * color.a * shape.w * (behind ? shape.y : 1.0);
+    return vec4(color.rgb * alpha, alpha);
 }
 
 // The outline in sight draws over the one behind other surfaces, and both leave the share of the pixel that the instances cover, so the outline meets the smoothed edge of the instance.
@@ -123,11 +130,10 @@ void main() {
 
     vec4 color = vec4(0.0);
     if (hidden < 1e8) {
-        int index = int(hidden_style * 15.0 + 0.5) * 2;
-        color = outline3d_paint(hidden, hidden_style, styles[index + 1].y);
+        color = outline3d_paint(hidden, hidden_style, true);
     }
     if (seen < 1e8) {
-        vec4 over = outline3d_paint(seen, seen_style, 1.0);
+        vec4 over = outline3d_paint(seen, seen_style, false);
         color = over + color * (1.0 - over.a);
     }
 

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <format>
@@ -55,9 +56,9 @@ struct PostMaterial3D::State {
     static constexpr int kMotionSlot = 4;
     static constexpr int kFirstOwnTexture = 5;
 
-    // The floats of the block of the library: the size of the image, the four rows of the view and the row of its depth and exposure, with the four rows of the view once for each eye in the variant with `stereo`.
-    static constexpr std::size_t kLibraryFloats = 24;
-    static constexpr std::size_t kStereoLibraryFloats = 40;
+    // The floats of the block of the library: the size of the image, the four rows of the view, the row of its depth and exposure and the row of its place in the whole image, with the four rows of the view once for each eye in the variant with `stereo`.
+    static constexpr std::size_t kLibraryFloats = 28;
+    static constexpr std::size_t kStereoLibraryFloats = 44;
 
     State(graphics::Device& graphics, Options settings) : device(graphics), options(std::move(settings)) {}
 
@@ -127,7 +128,7 @@ const std::string& PostMaterial3D::State::getProgramName(std::size_t index, int 
     return *pass.stereo;
 }
 
-// The rows of the view and of its depth stay the same in every pass, which only changes the size of its image, and a view of two eyes writes each row of the view for the first eye and then for the second.
+// The rows of the view and of its depth stay the same in every pass, which only changes the size of its image, and a view of two eyes writes each row of the view for the first eye and then for the second. The tile counts the pixels that the view draws, which the effects of the display see at the size of its area.
 std::span<const float> PostMaterial3D::State::writeLibrary(const Frame& frame, int views) {
     const std::size_t eyes = static_cast<std::size_t>(views);
     for (std::size_t eye = 0; eye < eyes; ++eye) {
@@ -142,6 +143,16 @@ std::span<const float> PostMaterial3D::State::writeLibrary(const Frame& frame, i
     const std::size_t info = 4 + eyes * 16;
     library[info] = frame.farDepth;
     library[info + 1] = frame.exposure;
+    library[info + 2] = frame.pixelsPerPoint;
+    library[info + 3] = frame.compresses ? 1.0F : 0.0F;
+
+    const std::array<float, 4>& reconstructed = frame.eyes.front().reconstruction.size;
+    const float across = static_cast<float>(frame.width) / reconstructed[0];
+    const float down = static_cast<float>(frame.height) / reconstructed[1];
+    library[info + 4] = std::round(static_cast<float>(frame.tile.x) * across);
+    library[info + 5] = std::round(static_cast<float>(frame.tile.y) * down);
+    library[info + 6] = std::round(static_cast<float>(frame.tile.width) * across);
+    library[info + 7] = std::round(static_cast<float>(frame.tile.height) * down);
     return std::span<const float>(library).first(views > 1 ? kStereoLibraryFloats : kLibraryFloats);
 }
 
@@ -388,9 +399,12 @@ void PostMaterial3D::drawPasses(const Frame& frame, const graphics::ShaderValues
 }
 
 PostMaterial3D::Result PostMaterial3D::render(const Frame& frame) {
+    return draw(frame, frame.settings.empty() ? state->values : frame.settings.get<Settings>().values);
+}
+
+PostMaterial3D::Result PostMaterial3D::draw(const Frame& frame, const graphics::ShaderValues& values) {
     State& current = *state;
     graphics::Shader& shader = current.options.shader;
-    const graphics::ShaderValues& values = frame.settings.empty() ? current.values : frame.settings.get<Settings>().values;
     current.bytes.resize(graphics::ShaderValues::getPackedSize(shader));
     values.pack(shader, current.bytes);
     const std::uint64_t parameters = current.packParameters(frame);

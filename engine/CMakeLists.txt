@@ -1599,15 +1599,18 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/procedural/TexturePatterns3D.cpp
     src/3d/procedural/TexturePicture3D.cpp
     src/3d/procedural/TextureProgram3D.cpp
+    src/3d/graphics/Afterimage3D.cpp
     src/3d/graphics/AmbientOcclusion3D.cpp
     src/3d/graphics/Anchor3D.cpp
     src/3d/graphics/AnchorProbes3D.cpp
     src/3d/graphics/Antialiasings3DService.cpp
+    src/3d/graphics/Ascii3D.cpp
     src/3d/graphics/Bend3D.cpp
     src/3d/graphics/Billboard3D.cpp
     src/3d/graphics/BillboardInstance3D.cpp
     src/3d/graphics/BillboardKit3D.cpp
     src/3d/graphics/Bloom3D.cpp
+    src/3d/graphics/Blur3D.cpp
     src/3d/graphics/Camera3D.cpp
     src/3d/graphics/CameraControl3D.cpp
     src/3d/graphics/CameraEffect3D.cpp
@@ -1615,11 +1618,13 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/CameraComponent3D.cpp
     src/3d/graphics/Captions3D.cpp
     src/3d/graphics/CameraTransition3D.cpp
+    src/3d/graphics/ColorLook3D.cpp
     src/3d/graphics/ColorVision3D.cpp
     src/3d/graphics/ContactShadows3D.cpp
     src/3d/graphics/ContractAntialiasing3D.cpp
     src/3d/graphics/ContractShader3D.cpp
     src/3d/graphics/Copies3D.cpp
+    src/3d/graphics/Crt3D.cpp
     src/3d/graphics/DebugDraw3D.cpp
     src/3d/graphics/DebugLines3D.cpp
     src/3d/graphics/DecalAtlas3D.cpp
@@ -1628,6 +1633,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/Denoiser3D.cpp
     src/3d/graphics/DepthOfField3D.cpp
     src/3d/graphics/DepthPyramid3D.cpp
+    src/3d/graphics/EdgeLines3D.cpp
     src/3d/graphics/EnvironmentBaker3D.cpp
     src/3d/graphics/EnvironmentComponent3D.cpp
     src/3d/graphics/FaceSorter3D.cpp
@@ -1638,6 +1644,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/Fur3D.cpp
     src/3d/graphics/Fxaa3D.cpp
     src/3d/graphics/Gizmo3D.cpp
+    src/3d/graphics/Glitch3D.cpp
     src/3d/graphics/GltfEnvironment3D.cpp
     src/3d/graphics/GltfMaterial3D.cpp
     src/3d/graphics/GltfMesh3D.cpp
@@ -1645,6 +1652,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/GltfProcedurals3D.cpp
     src/3d/graphics/GltfSplats3D.cpp
     src/3d/graphics/Graphics3DPlugin.cpp
+    src/3d/graphics/Halftone3D.cpp
     src/3d/graphics/IesReader3D.cpp
     src/3d/graphics/Impostor3D.cpp
     src/3d/graphics/InstanceAttributes3D.cpp
@@ -1677,6 +1685,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/MeshInspector3D.cpp
     src/3d/graphics/MeshPool3D.cpp
     src/3d/graphics/MeshTools3D.cpp
+    src/3d/graphics/Mirror3D.cpp
     src/3d/graphics/Model3D.cpp
     src/3d/graphics/ModelData3D.cpp
     src/3d/graphics/ModelMerger3D.cpp
@@ -1705,6 +1714,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/OccluderMesh3D.cpp
     src/3d/graphics/OcclusionBuffer3D.cpp
     src/3d/graphics/OrbitControl3D.cpp
+    src/3d/graphics/Pixelation3D.cpp
     src/3d/graphics/PluginCameraControl3D.cpp
     src/3d/graphics/Outline3D.cpp
     src/3d/graphics/PanoramaCapture3D.cpp
@@ -1713,6 +1723,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/Passes3DService.cpp
     src/3d/graphics/PlanarCamera3D.cpp
     src/3d/graphics/PostEffects3DService.cpp
+    src/3d/graphics/Posterize3D.cpp
     src/3d/graphics/PostMaterial3D.cpp
     src/3d/graphics/Primitives3D.cpp
     src/3d/graphics/RadialBlur3D.cpp
@@ -1727,6 +1738,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/ScreenShadows3D.cpp
     src/3d/graphics/ScreenTrace3D.cpp
     src/3d/graphics/SessionViews3D.cpp
+    src/3d/graphics/ShaderEffect3D.cpp
     src/3d/graphics/Shaders3D.cpp
     src/3d/graphics/ShadowAtlas3D.cpp
     src/3d/graphics/ShadowCache3D.cpp
@@ -1983,7 +1995,7 @@ haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/2d/particles2d.glsl" S
 if(HAYLEN_PLUGIN_GRAPHICS3D)
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/mesh3d.glsl")
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/weighted3d.glsl")
-  foreach(surface bend3d terrain3d water3d foliage3d fur3d contour3d impostor3d particle3d trail3d vertexanimation3d sprite3d text3d wire3d)
+  foreach(surface bend3d terrain3d water3d foliage3d fur3d contour3d impostor3d particle3d trail3d vertexanimation3d sprite3d text3d wire3d retro3d)
     haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/${surface}.glsl")
   endforeach()
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/splat3d.glsl")
@@ -2020,6 +2032,17 @@ if(HAYLEN_PLUGIN_GRAPHICS3D)
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/post/camera3d.glsl")
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/post/flash3d.glsl")
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/post/colorvision3d.glsl")
+  haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/post/afterimage3d.glsl")
+  haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/post/ascii3d.glsl")
+  haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/post/blur3d.glsl")
+  haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/post/colorlook3d.glsl")
+  haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/post/crt3d.glsl")
+  haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/post/edgelines3d.glsl")
+  haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/post/glitch3d.glsl")
+  haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/post/halftone3d.glsl")
+  haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/post/mirror3d.glsl")
+  haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/post/pixelation3d.glsl")
+  haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/post/posterize3d.glsl")
   foreach(curve agx aces reinhard cineon neutral none)
     haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/post/tone/${curve}.glsl" FILE "tone3d-${curve}")
   endforeach()

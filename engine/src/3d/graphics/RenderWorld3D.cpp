@@ -1287,9 +1287,10 @@ void RenderWorld3D::checkOutline(const std::optional<Outline>& value) {
     }
 
     const math::Color& color = value->color;
-    for (const float channel : std::array{color.r, color.g, color.b, color.a}) {
+    const math::Color hidden = value->hiddenColor.value_or(color);
+    for (const float channel : std::array{color.r, color.g, color.b, color.a, hidden.r, hidden.g, hidden.b, hidden.a}) {
         if (!(channel >= 0.0F && channel <= 1.0F)) {
-            throw std::invalid_argument("The color of the outline of a mesh instance must have channels from 0 to 1.");
+            throw std::invalid_argument("The colors of the outline of a mesh instance must have channels from 0 to 1.");
         }
     }
 
@@ -1299,6 +1300,14 @@ void RenderWorld3D::checkOutline(const std::optional<Outline>& value) {
 
     if (!(value->hiddenOpacity >= 0.0F && value->hiddenOpacity <= 1.0F)) {
         throw std::invalid_argument("The hidden opacity of the outline of a mesh instance must be a number from 0 to 1, the share of the outline that shows where the instance lies behind other surfaces.");
+    }
+
+    if (!(value->glow >= 0.0F && value->glow <= kMaxOutlineGlow)) {
+        throw std::invalid_argument(std::format("The glow of the outline of a mesh instance must be a number of points from 0 to {}.", kMaxOutlineGlow));
+    }
+
+    if (!(value->pulse >= 0.0F && value->pulse <= kMaxOutlinePulse)) {
+        throw std::invalid_argument(std::format("The pulse of the outline of a mesh instance must be from 0 to {} times a second.", kMaxOutlinePulse));
     }
 }
 

@@ -120,17 +120,22 @@ class RenderWorld3D final {
         friend bool operator==(const LightOptions&, const LightOptions&) = default;
     };
 
-    // A line of constant width around the silhouette of an instance as a view sees it, such as the mark of a selected object: its color in sRGB, its width in points of the screen, at most `kMaxOutlineWidth`, and the share of its alpha where the instance lies behind other surfaces, so 0 hides that part and 1 draws it like the part in sight.
+    // A line of constant width around the silhouette of an instance as a view sees it, such as the mark of a selected object: its color in sRGB, its width in points of the screen, at most `kMaxOutlineWidth`, the share of its alpha where the instance lies behind other surfaces, so 0 hides that part and 1 draws it like the part in sight, the color of that part, or none for the color of the part in sight, how far a glow of its color fades out past the line in points, at most `kMaxOutlineGlow`, and how many times in a second its light goes down and up again. While the person asked the system for less motion, the pulse holds still.
     struct Outline {
         math::Color color = math::Color::white();
         float width = 2.0F;
         float hiddenOpacity = 0.35F;
+        std::optional<math::Color> hiddenColor{};
+        float glow = 0.0F;
+        float pulse = 0.0F;
 
         friend bool operator==(const Outline&, const Outline&) = default;
     };
 
-    // The widest outline in points of the screen.
+    // The widest outline and the farthest glow of an outline in points of the screen, and the fastest pulse of one in times a second, the 3 flashes that the guidelines for accessible content allow.
     static constexpr float kMaxOutlineWidth = 32.0F;
+    static constexpr float kMaxOutlineGlow = 48.0F;
+    static constexpr float kMaxOutlinePulse = 3.0F;
 
     // A mesh placed by a world matrix, drawn with the material of each submesh slot, the last material for the slots past the list, tinted by a color, seen by the cameras whose layers share a bit with its own between its least and most distance from the camera in meters, and casting the shadows of the lights that cast them when it asks, which every instance does unless it asks otherwise. An instance that is shadow only draws in no view and still casts the shadows it casts, as a stand-in of a character seen from its own eyes or a simple shape that casts the shadow of a detailed one does, and rays reach it only as they reach a hidden one. The bias of the levels of detail scales the share of the view that the instance takes when the renderer picks its level, so a bias above 1 keeps the finer levels longer.
     struct InstanceOptions {
@@ -436,7 +441,7 @@ class RenderWorld3D final {
     // Moves an instance of a mesh with morph targets by their weights, one for each target, which may be negative or above one as glTF allows. Every weight is 0 when an instance is added or takes another mesh. Allocates nothing. Throws also for a mesh without morph targets, another count of weights than its targets, and weights that are not finite.
     void setMorphWeights(MeshInstance3D instance, std::span<const float> value);
 
-    // Draws the outline around the instance in every view that sees it, or none. Throws also for a color whose channels are not finite numbers from 0 to 1, a width that is not a finite number above 0 and at most `kMaxOutlineWidth`, a share of the hidden part that is not a finite number from 0 to 1, or an instance that draws a cloud of splats.
+    // Draws the outline around the instance in every view that sees it, or none. Throws also for a color whose channels are not finite numbers from 0 to 1, a width that is not a finite number above 0 and at most `kMaxOutlineWidth`, a glow outside 0 to `kMaxOutlineGlow`, a pulse outside 0 to `kMaxOutlinePulse`, a share of the hidden part that is not a finite number from 0 to 1, or an instance that draws a cloud of splats.
     void setOutline(MeshInstance3D instance, const std::optional<Outline>& value);
 
     // Draws a cloud of gaussian splats with the instance, which takes the mesh and the material of the cloud, casts no shadow whatever `setCastsShadows` asks and keeps its other options, while the renderer orders the splats of the cloud for the views that draw it. A mesh that `setMesh` gives the instance later ends the cloud. Throws also for an invalid cloud and for an instance with a batch or an outline, which `setBatch` and `setOutline` refuse for an instance of a cloud too, while `setMaterials` refuses it since the cloud colors its splats itself.

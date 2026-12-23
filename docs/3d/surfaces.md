@@ -600,6 +600,7 @@ The function `graphics3d.surfaceShader(name)` returns a surface shader of the en
 | `'fur'` | The fur of an animal, a carpet, plush or moss, in the [shells](#shells) of its material, with strands that hang, lean in the wind of the scene and reflect the light as hair does. | [`graphics3d.setFur`](../lua-api/graphics3d.md#graphics3dsetfurmaterial-fur), [`graphics3d.setSceneWind`](../lua-api/graphics3d.md#graphics3dsetscenewindwind) |
 | `'impostor'` | A far model as a quad that stands upright and turns around its vertical axis toward the camera, showing the frame of the atlas `impostor_atlas` that faces the camera most, so a far tree costs two triangles. The first number of the uniform `impostor_frames` holds the count of the frames, which lie in one row, the first seen from the positive `z` axis of the model and the next ones turning counter-clockwise seen from above. | [`graphics3d.newImpostorMesh`](../lua-api/graphics3d.md#graphics3dnewimpostormesh) |
 | `'particle'` | Particles, each copy of a batch a quad that faces the camera, as the [particles guide](particles.md) explains. | [`haylen.particles3d`](../lua-api/particles3d.md) |
+| `'retro'` | A mesh as an old console drew it: its vertices land on a coarse grid of the view, so its edges tremble as the camera moves, and its texture stretches without perspective, so it swims. The uniform `retro_grid` holds the cells of the grid across and down the view, 0 for vertices that stay where they are, and how far the texture leaves its perspective, from 0 to 1. Its color is `retro_color` in linear light times the texture `retro_texture` and the colors of the vertices, and `retro_settings` holds its roughness, its metallic share and 1 when the texture holds sRGB values. | |
 | `'terrain'` | A terrain with up to 8 paint layers that blend by their heights, take their textures along the axes of the world on steep slopes, grow their tiles with the distance and hide their repeats with stochastic tiling, as the [terrain guide](terrain.md#surfaces) explains. | [`terrain3d.newSurface`](../lua-api/terrain3d.md#terrain3dnewsurfaceoptions) |
 | `'trail'` | Trails and ribbons, a strip that turns toward the camera or lies across its alignment, as the [particles guide](particles.md#trails) explains. | [`haylen.particles3d`](../lua-api/particles3d.md) |
 | `'vertexAnimation'` | A [crowd](#crowds), instances of one mesh that each play a clip at their own time from frames in a texture, such as the people of a stadium, birds or fish. Its color is `crowd_color` in linear light times the texture `crowd_texture`, the colors of the vertices and the tint of the instance, and a mask cuts it. | [`animation:newMaterials`](../lua-api/graphics3d.md#animationnewmaterialsmaterials) |
@@ -659,6 +660,21 @@ local grassMaterial = graphics3d.newMaterial({shader = graphics3d.surfaceShader(
 grassMaterial:set('foliage_color', {0.35, 0.6, 0.2, 1})
 graphics3d.setWind(grassMaterial, {direction = m.vec3(1, 0, 0.3), strength = 0.15, gustLength = 15, benders = {{center = player.position, radius = 0.8}}})
 grassMesh:setBounds(m.box3d({-1, -0.3, -1}, {1, 0.5, 1}))
+```
+
+### The surfaces of an old console
+
+The retro surface gives a mesh, skinned or not, the look of the first consoles of 3D. Draw it with a small texture and the filter `'nearest'`, give the grid the resolution of such a console, and set the `samples` of the camera to 1, since the antialiasing would soften the trembling edges. The effects [`'pixelation'` and `'posterize'`](post-processing.md#looks-of-old-screens-and-prints) add the low resolution and the dither of its picture.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local crate = graphics3d.newMaterial({shader = graphics3d.surfaceShader('retro')})
+crate:set('retro_grid', {320, 240, 1, 0})
+crate:set('retro_color', {1, 1, 1, 1})
+crate:set('retro_settings', {1, 0, 0, 0})
+crate:setTexture('retro_texture', crateTexture)
+world:add({mesh = crateMesh, materials = {crate}})
 ```
 
 ### Bending along a curve

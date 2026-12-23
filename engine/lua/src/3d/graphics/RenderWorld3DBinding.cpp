@@ -261,6 +261,9 @@ std::optional<RenderWorld3D::Outline> RenderWorld3DBinding::readOutline(lua_Stat
     fields.read("color", outline.color);
     fields.read("width", outline.width);
     fields.read("hiddenOpacity", outline.hiddenOpacity);
+    fields.read("hiddenColor", outline.hiddenColor);
+    fields.read("glow", outline.glow);
+    fields.read("pulse", outline.pulse);
     return outline;
 }
 
@@ -272,13 +275,19 @@ int RenderWorld3DBinding::getOutline(lua_State* L) {
         return 1;
     }
 
-    lua_createtable(L, 0, 3);
+    lua_createtable(L, 0, static_cast<int>(kOutlineFields.size()));
     lua::Stack::push(L, outline->color);
     lua_setfield(L, -2, "color");
     lua_pushnumber(L, outline->width);
     lua_setfield(L, -2, "width");
     lua_pushnumber(L, outline->hiddenOpacity);
     lua_setfield(L, -2, "hiddenOpacity");
+    lua::Stack::push(L, outline->hiddenColor);
+    lua_setfield(L, -2, "hiddenColor");
+    lua_pushnumber(L, outline->glow);
+    lua_setfield(L, -2, "glow");
+    lua_pushnumber(L, outline->pulse);
+    lua_setfield(L, -2, "pulse");
     return 1;
 }
 

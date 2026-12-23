@@ -422,17 +422,22 @@ TEST_F(RenderWorld3DTest, BendsAndMorphsTheInstancesOfSkinnedMeshes) {
     EXPECT_NE(lua("graphics3d.newMesh({positions = {m.vec3(0, 0, 0), m.vec3(1, 0, 0), m.vec3(0, 1, 0)}, skinWeights = skin})").find("The option \"skinWeights\" must be skin weights of \"haylen.animation3d\"."), std::string::npos);
 }
 
-// An outline is `true` for the outline of the defaults, a table of its color, width and hidden opacity, or `false` or nil for none, as an option of `world:add` and as a property.
+// An outline is `true` for the outline of the defaults, a table of its color, width, hidden opacity, hidden color, glow and pulse, or `false` or nil for none, as an option of `world:add` and as a property.
 TEST_F(RenderWorld3DTest, TakesAnOutlineAsAnOptionAndAProperty) {
     fixture.runLua("instance = world:add({mesh = mesh, materials = {material}, outline = true})");
     EXPECT_EQ(lua("local outline = instance.outline return f(outline.color.r, outline.color.a, outline.width, outline.hiddenOpacity)"), "1.00 1.00 2.00 0.35");
 
     fixture.runLua("instance.outline = {color = {r = 1, g = 0.5, b = 0, a = 1}, width = 4, hiddenOpacity = 0}");
     EXPECT_EQ(lua("local outline = instance.outline return f(outline.color.g, outline.width, outline.hiddenOpacity)"), "0.50 4.00 0.00");
+    EXPECT_EQ(lua("return tostring(instance.outline.hiddenColor) .. ' ' .. f(instance.outline.glow, instance.outline.pulse)"), "nil 0.00 0.00");
+    fixture.runLua("instance.outline = {hiddenColor = {r = 1, g = 0.25, b = 0, a = 1}, glow = 10, pulse = 0.5}");
+    EXPECT_EQ(lua("local outline = instance.outline return f(outline.hiddenColor.g, outline.glow, outline.pulse)"), "0.25 10.00 0.50");
     EXPECT_EQ(lua("instance.outline = false return tostring(instance.outline)"), "nil");
     EXPECT_EQ(lua("return tostring(world:add({mesh = mesh, materials = {material}}).outline)"), "nil");
 
     EXPECT_NE(lua("instance.outline = {width = 0}").find("The width of the outline of a mesh instance must be a number of points above 0 and at most 32."), std::string::npos);
+    EXPECT_NE(lua("instance.outline = {glow = 49}").find("The glow of the outline of a mesh instance must be a number of points from 0 to 48."), std::string::npos);
+    EXPECT_NE(lua("instance.outline = {pulse = 4}").find("The pulse of the outline of a mesh instance must be from 0 to 3 times a second."), std::string::npos);
     EXPECT_NE(lua("instance.outline = {thickness = 2}").find("Unknown option \"thickness\"."), std::string::npos);
     EXPECT_NE(lua("instance.outline = 2").find("outline"), std::string::npos);
     EXPECT_EQ(lua("return tostring(instance.outline)"), "nil");

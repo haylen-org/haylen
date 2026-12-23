@@ -2,12 +2,14 @@
 
 #include <array>
 #include <cstddef>
+#include <optional>
 
 #include "3d/graphics/SurfaceMask3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/gpu/Device.hpp"
 #include "haylen/gpu/SurfaceTurn.hpp"
 #include "haylen/graphics/GpuObject.hpp"
+#include "haylen/math/Color.hpp"
 #include "haylen/math/Mat3.hpp"
 #include "haylen/math/Rect2D.hpp"
 
@@ -29,7 +31,7 @@ class Outline3D final {
     // The share of its distance by which a surface of the G-buffer may lie in front of an outlined surface without hiding it, so the surface itself, which the G-buffer holds too, stays in sight.
     static constexpr float kDepthTolerance = 0.01F;
 
-    // What the edge of a view draws with: the pass of its destination, the area that the view covers and the part it draws inside, in pixels of the destination, the pixels of the view in a point of the screen, the lines of the display that the view covers with their parity, how the colors of the output are kept, and the layer of the eye whose outline it draws from images of two eyes, or -1 for images of one view.
+    // What the edge of a view draws with: the pass of its destination, the area that the view covers and the part it draws inside, in pixels of the destination, the pixels of the view in a point of the screen, the lines of the display that the view covers with their parity, how the colors of the output are kept, the seconds that the pulses of the outlines follow, or none where they hold still, and the layer of the eye whose outline it draws from images of two eyes, or -1 for images of one view.
     struct Edge {
         const graphics::FramePass& pass;
         math::Rect2D area;
@@ -40,6 +42,7 @@ class Outline3D final {
         math::Mat3 toOutput = math::Mat3::identity();
         bool encodes = true;
         gpu::Device::ColorMask channels = gpu::Device::ColorMask::All;
+        std::optional<double> seconds{};
         int layer = -1;
     };
 
@@ -59,8 +62,11 @@ class Outline3D final {
         return count == 0;
     }
 
-    // The widest outline of the frame in points of the screen.
-    [[nodiscard]] float getWidestWidth() const noexcept;
+    // The farthest that an outline of the frame and its glow reach in points of the screen.
+    [[nodiscard]] float getWidestReach() const noexcept;
+
+    // Whether an outline of the frame pulses, so an app that redraws on change keeps drawing.
+    [[nodiscard]] bool isPulsing() const noexcept;
 
     // Keeps the mask and the image of the search at the size of the view, with a layer for each eye of a view of two eyes, made again only when the view changes its size, samples or layers.
     void prepare(graphics::Device& device, int viewWidth, int viewHeight, int viewSamples, int viewLayers, gpu::Device::PixelFormat depthFormat);
@@ -84,21 +90,25 @@ class Outline3D final {
         std::array<float, 4> settings{};
     };
 
-    // The block of `outline3d_edge`, whose rows `outline3d.glsl` describes, two for each style.
+    // The block of `outline3d_edge`, whose rows `outline3d.glsl` describes, three for each style.
     struct EdgeBlock {
         std::array<float, 4> settings{};
         std::array<float, 4> area{};
         std::array<float, 4> lines{};
-        std::array<std::array<float, 4>, kMaxStyles * 2> styles{};
+        std::array<std::array<float, 4>, kMaxStyles * 3> styles{};
     };
 
     static constexpr gpu::SurfaceTurn::Matrix kIdentity{1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F};
+
+    // The light of an outline that pulses goes from 1 down to twice this share less 1 and back.
+    static constexpr float kPulseMiddle = 0.625F;
     static constexpr int kSettingsBlock = 0;
     static constexpr int kTurnBlock = 1;
     static constexpr std::size_t kSearchSlot = 0;
     static constexpr std::size_t kMaskSlot = 1;
 
-    // The radius of the search in pixels of the view: the widest outline and one pixel for its fade.
+    // The radius of the search in pixels of the view: the widest outline with its glow and one pixel for its fade.
+    [[nodiscard]] static std::array<float, 4> encodeColor(const Edge& edge, const math::Color& color) noexcept;
     [[nodiscard]] int getRadius(float pixelsPerPoint) const noexcept;
     [[nodiscard]] gpu::Device::Pipeline getEdgePipeline(graphics::Device& device, graphics::Shader& shader, const Edge& edge) const;
 

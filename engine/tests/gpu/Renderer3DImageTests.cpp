@@ -34,17 +34,25 @@
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/3d/animation/SkinWeights3D.hpp"
 #include "haylen/3d/animation/Skinning3D.hpp"
+#include "haylen/3d/graphics/Afterimage3D.hpp"
 #include "haylen/3d/graphics/AmbientOcclusion3D.hpp"
 #include "haylen/3d/graphics/Anchor3D.hpp"
+#include "haylen/3d/graphics/Ascii3D.hpp"
 #include "haylen/3d/graphics/Bend3D.hpp"
 #include "haylen/3d/graphics/Billboard3D.hpp"
 #include "haylen/3d/graphics/Bloom3D.hpp"
+#include "haylen/3d/graphics/Blur3D.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
+#include "haylen/3d/graphics/ColorLook3D.hpp"
 #include "haylen/3d/graphics/ColorVision3D.hpp"
+#include "haylen/3d/graphics/Crt3D.hpp"
+#include "haylen/3d/graphics/EdgeLines3D.hpp"
 #include "haylen/3d/graphics/FlashReduction3D.hpp"
 #include "haylen/3d/graphics/Fur3D.hpp"
+#include "haylen/3d/graphics/Glitch3D.hpp"
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/3d/graphics/GuiPanel3D.hpp"
+#include "haylen/3d/graphics/Halftone3D.hpp"
 #include "haylen/3d/graphics/Impostor3D.hpp"
 #include "haylen/3d/graphics/LensFlares3D.hpp"
 #include "haylen/3d/graphics/MapTexture3D.hpp"
@@ -53,12 +61,15 @@
 #include "haylen/3d/graphics/MeshData3D.hpp"
 #include "haylen/3d/graphics/MeshPool3D.hpp"
 #include "haylen/3d/graphics/MeshTools3D.hpp"
+#include "haylen/3d/graphics/Mirror3D.hpp"
 #include "haylen/3d/graphics/Model3D.hpp"
 #include "haylen/3d/graphics/OrbitControl3D.hpp"
+#include "haylen/3d/graphics/Pixelation3D.hpp"
 #include "haylen/3d/graphics/PlanarCamera3D.hpp"
 #include "haylen/3d/graphics/PostEffect3D.hpp"
 #include "haylen/3d/graphics/PostMaterial3D.hpp"
 #include "haylen/3d/graphics/PostSettings3D.hpp"
+#include "haylen/3d/graphics/Posterize3D.hpp"
 #include "haylen/3d/graphics/Primitives3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
@@ -3067,6 +3078,206 @@ TEST_P(GpuRenderer3DTest, DrawsTheOutlineOfAnInstanceInSightAndFainterBehindAWal
     expectColor(image, right + 2, row, math::Color{.r = 0.5F, .g = 0.5F, .b = 0.5F, .a = 1.0F});
     expectColor(image, right - 2, row, math::Color::fromHex(0x0000FFFFU));
     expectColor(image, right + 6, row, math::Color::fromHex(0x0000FFFFU));
+}
+
+// The edge lines draw one line of their color along the border of two instances of one plane, which neither the depth nor the normals show, and none there once the borders of the instances draw none.
+TEST_P(GpuRenderer3DTest, DrawsAnEdgeLineBetweenTwoInstancesOfOnePlane) {
+    addSplitWall(0.0F);
+    // clang-format off
+    const auto countLines = [this](bool instances) {
+        camera.post.effects = {{.name = "edgeLines", .settings = graphics3d::PostSettings3D::of(graphics3d::EdgeLines3D::Options{.color = math::Color::fromHex(0x00FF00FFU), .width = 1.0F, .instances = instances})}};
+        const graphics::Image image = readScene();
+        std::vector<int> columns;
+        for (int x = 0; x < kSize; ++x) {
+            if (image.getPixel(x, kSize / 2).g > 0.5F) {
+                columns.push_back(x);
+            }
+        }
+        return columns;
+    };
+    // clang-format on
+    const std::vector<int> lines = countLines(true);
+    ASSERT_EQ(lines.size(), 1U);
+    EXPECT_NEAR(lines.front(), kSize / 2, 1);
+    EXPECT_TRUE(countLines(false).empty());
+}
+
+// Each stylized effect gives a view of a red and a blue half the look that names it.
+TEST_P(GpuRenderer3DTest, ShowsTheLookOfEachStylizedEffect) {
+    addSplitWall(0.0F);
+    constexpr int kMiddle = kSize / 2;
+    constexpr int kLeft = kSize / 4;
+    constexpr int kRight = kSize - 1 - kSize / 4;
+    // clang-format off
+    const auto readWith = [this](std::string_view name, graphics3d::PostSettings3D settings) {
+        camera.post.effects = {{.name = std::string(name), .settings = std::move(settings)}};
+        return readScene();
+    };
+    // clang-format on
+    const math::Color red = math::Color::fromHex(0xFF0000FFU);
+    const math::Color blue = math::Color::fromHex(0x0000FFFFU);
+
+    // The left half shows twice.
+    const graphics::Image mirrored = readWith("mirror", graphics3d::PostSettings3D::of(graphics3d::Mirror3D::Options{}));
+    expectColor(mirrored, kLeft, kMiddle, red);
+    expectColor(mirrored, kRight, kMiddle, red);
+
+    // A sepia color is warm wherever the view was red or blue, and a black fade covers the look.
+    const graphics::Image sepia = readWith("colorLook", graphics3d::PostSettings3D::of(graphics3d::ColorLook3D::Options{.look = graphics3d::ColorLook3D::Look::Sepia}));
+    EXPECT_GT(sepia.getPixel(kRight, kMiddle).r, sepia.getPixel(kRight, kMiddle).g);
+    EXPECT_GT(sepia.getPixel(kRight, kMiddle).g, sepia.getPixel(kRight, kMiddle).b);
+    expectColor(readWith("colorLook", graphics3d::PostSettings3D::of(graphics3d::ColorLook3D::Options{.fade = math::Color::black()})), kLeft, kMiddle, math::Color::black());
+
+    // The blur mixes the halves over their border and leaves the middle of each as it is, while the bilateral one keeps the border.
+    const graphics::Image blurred = readWith("blur", graphics3d::PostSettings3D::of(graphics3d::Blur3D::Options{.radius = 8.0F}));
+    EXPECT_GT(blurred.getPixel(kMiddle - 2, kMiddle).b, 0.1F);
+    EXPECT_GT(blurred.getPixel(kMiddle + 1, kMiddle).r, 0.1F);
+    expectColor(blurred, kLeft, kMiddle, red);
+    const graphics::Image smoothed = readWith("blur", graphics3d::PostSettings3D::of(graphics3d::Blur3D::Options{.mode = graphics3d::Blur3D::Mode::Bilateral, .radius = 8.0F}));
+    expectColor(smoothed, kMiddle - 2, kMiddle, red);
+    expectColor(smoothed, kMiddle + 1, kMiddle, blue);
+
+    // The lines of the tube darken every fourth row between two bright ones, and its corners are darker than its middle.
+    const graphics::Image tube = readWith("crt", graphics3d::PostSettings3D::of(graphics3d::Crt3D::Options{.scanlines = 1.0F, .lineHeight = 4.0F, .mask = 0.0F, .curvature = 0.0F}));
+    const auto [darkest, brightest] = std::minmax({tube.getPixel(kLeft, kMiddle).r, tube.getPixel(kLeft, kMiddle + 1).r, tube.getPixel(kLeft, kMiddle + 2).r, tube.getPixel(kLeft, kMiddle + 3).r});
+    EXPECT_GT(brightest - darkest, 0.2F);
+    EXPECT_NEAR(tube.getPixel(kLeft, kMiddle).r, tube.getPixel(kLeft, kMiddle + 4).r, 0.02F);
+    EXPECT_LT(tube.getPixel(0, 2).r, tube.getPixel(kLeft, kMiddle + 2).r);
+
+    // The faults of a strong glitch change the view, and one of no strength leaves it as it is.
+    const graphics::Image whole = readWith("glitch", graphics3d::PostSettings3D::of(graphics3d::Glitch3D::Options{.strength = 0.0F}));
+    const graphics::Image broken = readWith("glitch", graphics3d::PostSettings3D::of(graphics3d::Glitch3D::Options{.strength = 1.0F, .rate = 0.0F, .slip = 0.5F}));
+    int changed = 0;
+    for (int y = 0; y < kSize; ++y) {
+        expectColor(whole, kLeft, y, red);
+        for (int x = 0; x < kSize; ++x) {
+            changed += std::abs(broken.getPixel(x, y).r - whole.getPixel(x, y).r) > 0.2F ? 1 : 0;
+        }
+    }
+    EXPECT_GT(changed, kSize);
+}
+
+// The effects of cells draw a view of a lit ball in cells: the pixelation in squares of one color, the posterization in the steps of its levels, the halftone in dots of its ink on its paper and the characters in their ink on their paper.
+TEST_P(GpuRenderer3DTest, DrawsTheStylizedEffectsOfCells) {
+    addLit(makeSphere(1.2F), math::Mat4::identity());
+    static_cast<void>(world->addLight({.direction = math::Vec3{0.3F, -0.6F, -1.0F}.getNormalized()}));
+    // clang-format off
+    const auto readWith = [this](std::string_view name, graphics3d::PostSettings3D settings) {
+        camera.post.effects = {{.name = std::string(name), .settings = std::move(settings)}};
+        return readScene();
+    };
+    const auto count = [](const graphics::Image& image, const std::function<bool(math::Color)>& matches) {
+        int matching = 0;
+        for (int y = 0; y < kSize; ++y) {
+            for (int x = 0; x < kSize; ++x) {
+                matching += matches(image.getPixel(x, y)) ? 1 : 0;
+            }
+        }
+        return matching;
+    };
+    // clang-format on
+
+    constexpr int kCell = 8;
+    const graphics::Image cells = readWith("pixelation", graphics3d::PostSettings3D::of(graphics3d::Pixelation3D::Options{.size = static_cast<float>(kCell)}));
+    for (int y = 0; y < kSize; ++y) {
+        for (int x = 0; x < kSize; ++x) {
+            expectColor(cells, x, y, cells.getPixel(x - x % kCell, y - y % kCell));
+        }
+    }
+    EXPECT_GT(cells.getPixel(kSize / 2, kSize / 2).g, 0.1F);
+
+    const graphics::Image steps = readWith("posterize", graphics3d::PostSettings3D::of(graphics3d::Posterize3D::Options{.levels = 2, .dither = graphics3d::Posterize3D::Dither::Ordered}));
+    const int white = count(steps, [](math::Color color) { return color.g > 0.99F; });
+    EXPECT_GT(white, 0);
+    EXPECT_EQ(white + count(steps, [](math::Color color) { return color.g < 0.01F; }), kSize * kSize);
+
+    const math::Color ink = math::Color::fromHex(0x0000FFFFU);
+    const math::Color paper = math::Color::fromHex(0xFFFF00FFU);
+    const graphics::Image dots = readWith("halftone", graphics3d::PostSettings3D::of(graphics3d::Halftone3D::Options{.mode = graphics3d::Halftone3D::Mode::Dots, .size = 8.0F, .ink = ink, .paper = paper}));
+    expectColor(dots, 1, 1, ink);
+    EXPECT_GT(count(dots, [](math::Color color) { return color.r > 0.99F && color.b < 0.01F; }), 16);
+
+    const graphics::Image text = readWith("ascii", graphics3d::PostSettings3D::of(graphics3d::Ascii3D::Options{.size = 8.0F, .colored = false, .ink = ink, .paper = paper}));
+    expectColor(text, 1, 1, paper);
+    const int written = count(text, [](math::Color color) { return color.b > 0.99F && color.r < 0.01F; });
+    EXPECT_GT(written, 16);
+    EXPECT_LT(written, kSize * kSize / 2);
+}
+
+// A bright wall that leaves the view leaves its light behind with the afterimage, which fades, and none while the person asked the system for less motion.
+TEST_P(GpuRenderer3DTest, LeavesATrailBehindALightThatGoesAway) {
+    const graphics3d::Material3D white = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = math::Color::white()});
+    const graphics3d::MeshInstance3D wall = world->add({.mesh = makeWall(false), .materials = {white}});
+    camera.post.effects = {{.name = "afterimage", .settings = graphics3d::PostSettings3D::of(graphics3d::Afterimage3D::Options{.persistence = 2.0F})}};
+    // clang-format off
+    const auto leave = [this, wall](int frames) {
+        world->setTint(wall, math::Color::white());
+        int drawn = 0;
+        return readLight(readScene([this, wall, &drawn](graphics2d::Renderer2D&) {
+            if (++drawn == 2) {
+                world->setTint(wall, math::Color::black());
+            }
+        }, frames), kSize / 2, kSize / 2);
+    };
+    // clang-format on
+    const float early = leave(4);
+    EXPECT_GT(early, 0.5F);
+    EXPECT_LT(leave(24), early);
+
+    fixture->device().setAccessibilitySettings({.reducedMotion = true});
+    EXPECT_NEAR(leave(4), 0.0F, 0.01F);
+}
+
+// An outline takes a color of its own for the part behind a wall, and its glow fades out past its line.
+TEST_P(GpuRenderer3DTest, DrawsTheGlowAndTheHiddenColorOfAnOutline) {
+    const graphics3d::Material3D red = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = math::Color::fromHex(0xFF0000FFU)});
+    const graphics3d::Material3D blue = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = math::Color::fromHex(0x0000FFFFU)});
+    const math::Color green = math::Color::fromHex(0x00FF00FFU);
+    static_cast<void>(world->add({.mesh = makeCube(1.0F), .materials = {red}, .outline = graphics3d::RenderWorld3D::Outline{.color = green, .width = 3.0F, .hiddenOpacity = 1.0F, .hiddenColor = math::Color::white(), .glow = 8.0F}}));
+    static_cast<void>(world->add({.mesh = makeWall(false), .materials = {blue}, .transform = math::Mat4::compose({10.0F, 0.0F, 1.5F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})}));
+    const graphics::Image image = readScene();
+
+    const int row = kSize / 2;
+    int left = 0;
+    while (left < kSize / 2 && image.getPixel(left, row).r < 0.9F) {
+        ++left;
+    }
+
+    ASSERT_LT(left, kSize / 2) << "The cube does not show on the left half of the image.";
+    expectColor(image, left - 2, row, green);
+    const float near = image.getPixel(left - 5, row).g;
+    const float far = image.getPixel(left - 9, row).g;
+    EXPECT_LT(near, 0.98F);
+    EXPECT_GT(near, far);
+    EXPECT_GT(far, 0.0F);
+    expectColor(image, left - 14, row, math::Color::black());
+    expectColor(image, kSize - 1 - left + 2, row, math::Color::white());
+}
+
+// The retro surface lands its vertices on the grid of the view, so the edges of a cube that a finer view would draw between two cells run along the cells.
+TEST_P(GpuRenderer3DTest, LandsTheVerticesOfTheRetroSurfaceOnItsGrid) {
+    graphics3d::Material3D::Options options{.model = graphics3d::Material3D::Model::Unlit};
+    options.shader = fixture->engine().getService<haylen::graphics3d::Graphics3DPlugin>().getShaders().getSurface("retro");
+    graphics3d::Material3D material = graphics3d::Material3D::create(options);
+    material.set("retro_color", std::array{1.0F, 1.0F, 1.0F, 1.0F});
+    material.set("retro_settings", std::array{1.0F, 0.0F, 0.0F, 0.0F});
+    static_cast<void>(world->add({.mesh = makeCube(1.3F), .materials = {material}}));
+    // clang-format off
+    const auto findEdge = [this, &material](float cells) {
+        material.set("retro_grid", std::array{cells, cells, 0.0F, 0.0F});
+        const graphics::Image image = readScene();
+        int edge = 0;
+        while (edge < kSize / 2 && image.getPixel(edge, kSize / 2).g < 0.5F) {
+            ++edge;
+        }
+        return edge;
+    };
+    // clang-format on
+    constexpr int kCells = 8;
+    const int free = findEdge(0.0F);
+    ASSERT_NE(free % (kSize / kCells), 0);
+    ASSERT_LT(free, kSize / 2);
+    EXPECT_EQ(findEdge(static_cast<float>(kCells)) % (kSize / kCells), 0);
 }
 
 // A view that draws the depth of its opaque surfaces before it lights them shows the same image as one that does not, with every surface lit once and no surface hidden by its own depth, also with logarithmic depth, whose depth every program takes from the position of the fragment, and through an orthographic projection, which keeps the depth of clip space with logarithmic depth.

@@ -137,7 +137,7 @@ local swatches = graphics3d.newCamera({post = {toneMapping = 'none'}})
 
 ## Effects of the lens
 
-An effect of the lens runs on the light of a view after its antialiasing, before its tone mapping, such as the glow of bright light, the blur of a lens out of focus or the blur of motion. The `effects` of the [`post`](../lua-api/graphics3d.md#the-post-chain) of a camera name the effects that its views run, in order, each on the light that the one before left, so a depth of field before the bloom blurs the glow with the rest of the image. The automatic exposure of a view measures its light before them, so a glow never darkens the view. An effect of the scene, such as the light shafts, which is light that the air of the scene scatters, runs on the light of the view before its antialiasing instead, so the antialiasing gathers its edges over the jitter of the frames as it gathers the edges of the surfaces, and the automatic exposure measures it. The view runs the effects of the scene that its camera names first, in their order, and then those of the lens. Two more stages run after the tone mapping, on colors of the display: the [post materials](#post-materials) of an app run there, such as scanlines or the palette of an old screen. The built-in effects are `'bloom'`, `'lensFlares'`, `'lightShafts'`, `'depthOfField'`, `'motionBlur'`, `'radialBlur'` and `'lens'`, and every one takes options of its own through its constructor, as the [reference](../lua-api/graphics3d.md#bloom3d) lists.
+An effect of the lens runs on the light of a view after its antialiasing, before its tone mapping, such as the glow of bright light, the blur of a lens out of focus or the blur of motion. The `effects` of the [`post`](../lua-api/graphics3d.md#the-post-chain) of a camera name the effects that its views run, in order, each on the light that the one before left, so a depth of field before the bloom blurs the glow with the rest of the image. The automatic exposure of a view measures its light before them, so a glow never darkens the view. An effect of the scene, such as the light shafts, which is light that the air of the scene scatters, runs on the light of the view before its antialiasing instead, so the antialiasing gathers its edges over the jitter of the frames as it gathers the edges of the surfaces, and the automatic exposure measures it. The view runs the effects of the scene that its camera names first, in their order, and then those of the lens. Two more stages run after the tone mapping, on colors of the display: the [stylized effects](#stylized-effects) and the [post materials](#post-materials) of an app run there, such as scanlines or the palette of an old screen. The built-in effects of the lens are `'bloom'`, `'lensFlares'`, `'lightShafts'`, `'depthOfField'`, `'motionBlur'`, `'radialBlur'` and `'lens'`, and every one takes options of its own through its constructor, as the [reference](../lua-api/graphics3d.md#bloom3d) lists.
 
 ### Settings of each camera
 
@@ -271,6 +271,126 @@ graphics3d.addPostEffect('film', film, {owner = self})
 camera.post = {effects = {'bloom', 'film'}}
 ```
 
+### Stylized effects
+
+These effects change the look of a view as a whole: a drawing, a print, an old screen or an old film. A camera names them in its `effects` like any other, and gives them its own options under their names. Each one has a class with a constructor in the [reference](../lua-api/graphics3d.md#edgelines3d).
+
+| Name | What a view shows | Stage |
+| --- | --- | --- |
+| `'afterimage'` | Bright things leave a trail as they move. | `'display'` |
+| `'ascii'` | Text, a character for each cell. | `'output'` |
+| `'blur'` | The whole image blurred. | `'display'` |
+| `'colorLook'` | The colors of an old or a treated film, and a fade. | `'output'` |
+| `'crt'` | The lines, the phosphors and the glass of a tube. | `'output'` |
+| `'edgeLines'` | The lines of a drawing. | `'scene'` |
+| `'glitch'` | The faults of a broken signal. | `'output'` |
+| `'halftone'` | The dots of a print. | `'output'` |
+| `'mirror'` | One half twice, or a kaleidoscope. | `'display'` |
+| `'pixelation'` | Square cells with outlines one cell wide. | `'display'` |
+| `'posterize'` | A few steps of each color, with a dither. | `'output'` |
+
+The effects of a stage run in the order that the camera names them, and the stages run in the order scene, lens, display and output. So a retro look names `'pixelation'`, `'posterize'` and `'crt'` in this order. Every size is in points of the screen, so a pattern looks the same on a phone and on a desktop display, and it joins across the tiles of a large [capture](rendering.md#captures).
+
+### Edge lines
+
+The edge lines draw a line wherever the view changes: where a surface ends in front of another, where a surface folds, where one mesh instance meets the next and, with `brightness`, where a color changes. A line lies on the nearer surface, so it keeps its width and does not cover what lies behind. With a `background`, the lines stand on a paper of their own, as in a technical drawing.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+-- A cartoon keeps the colors of its surfaces under the lines.
+camera.post = {effects = {'edgeLines'}, edgeLines = {width = 2, normal = 0.8}}
+
+-- A drawing on paper shows the lines alone.
+camera.post = {effects = {'edgeLines'}, edgeLines = {color = '#FF22304A', background = '#FFF6F1E3', width = 1.5}}
+```
+
+A line of one chosen object is an [outline](rendering.md#outlines), and a line that belongs to a material is a [contour](materials.md#contours). The edge lines and the pixelation read the depth and the normals of the view, so an app that lists `graphics3d.features` keeps `screenEffects` for them. A surface shader without a G-buffer of its own, such as one that draws raw colors, takes no line between its instances.
+
+### Looks of old screens and prints
+
+The pixelation shows the view in square cells and outlines its shapes: a cell darkens at a silhouette and brightens at a crease, as an artist does by hand. The posterization rounds each color to a few steps, and its dither hides the steps in a pattern. The tube adds the lines of the beam, the stripes of the phosphors and the bulge of the glass. The halftone prints the view in the four inks of a press or in one ink on paper. The characters write it as text, with the ten characters of the engine or a strip of glyphs of the app.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+camera.post = {
+    effects = {'pixelation', 'posterize', 'crt'},
+    pixelation = {size = 4},
+    posterize = {levels = 6, size = 4},
+    crt = {lineHeight = 4, curvature = 0.08},
+}
+```
+
+The surfaces of an old console go one step further. The surface shader [`'retro'`](surfaces.md#surfaces-of-the-engine) lands the vertices of a mesh on a coarse grid of the view, so its edges tremble, and draws its texture without perspective, so it swims.
+
+### Looks of film
+
+The color look treats the colors that the view writes. The look `'sepia'` is an old photograph, `'bleachBypass'` is a film that kept its silver, with hard contrast and pale colors, `'colorize'` shows the tones of one color, and `'twoStrip'` shows the orange reds and blue greens of the first films of color. The color `fade` covers the view by its alpha, so a tween of it fades a scene out.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+local m = require('haylen.math')
+
+local film = graphics3d.newColorLook({look = 'twoStrip'})
+graphics3d.addPostEffect('film', film, {owner = self})
+camera.post = {effects = {'film'}}
+
+local function fadeOut(share)
+    film.fade = m.color(0, 0, 0, share)
+end
+```
+
+The saturation, the contrast, the tint and the color table of a view are its [grading](#color-grading), and the vignette and the grain belong to the [lens](#lens).
+
+### Moments of a game
+
+The glitch breaks the signal for a moment, such as for a hit on a robot or a camera that loses its feed. The afterimage leaves a trail, such as for a dream or a slow motion. The mirror shows one half twice or turns the view into a kaleidoscope. An app keeps the effect named and moves its options.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local signal = graphics3d.newGlitch({strength = 0})
+graphics3d.addPostEffect('signal', signal, {owner = self})
+camera.post = {effects = {'signal'}}
+
+local function hit()
+    signal.strength = 0.8
+end
+```
+
+A glitch of strength 0 costs nothing. While it moves, and while a trail fades, the renderer keeps an app that redraws on change drawing.
+
+### Blur
+
+The blur covers the whole view, such as behind a menu that opens over the game. The mode `'gaussian'` looks like a lens out of focus, `'box'` is even, and `'bilateral'` smooths the surfaces and keeps the edges, as a painting does. It runs in two passes, along the rows and then along the columns, with at most 33 lookups for each pixel in each pass, whatever the `radius`. To blur by the distance to the camera, use the [depth of field](#depth-of-field).
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local behindMenu = graphics3d.newBlur({radius = 0})
+graphics3d.addPostEffect('behindMenu', behindMenu, {owner = self})
+camera.post = {effects = {'behindMenu'}}
+
+local function openMenu()
+    behindMenu.radius = 12
+end
+```
+
+In C++, each effect is a class of its own with the same options, such as `graphics3d::EdgeLines3D`, and a camera takes them as settings:
+
+```cpp
+#include "haylen/3d/graphics/Camera3D.hpp"
+#include "haylen/3d/graphics/EdgeLines3D.hpp"
+
+using namespace haylen;
+
+graphics3d::Camera3D camera;
+camera.post.effects = {{.name = "edgeLines", .settings = graphics3d::PostSettings3D::of(graphics3d::EdgeLines3D::Options{.width = 2.0F})}};
+```
+
+A plugin makes an effect of its own the same way: its class derives from `graphics3d::ShaderEffect3D`, names its shader package and turns its options into the values of the shader.
+
 ### Post materials
 
 A post material is a shader of the app that a view runs on its image at a stage of its post chain, such as a vignette of its own, scanlines, a dither or the palette of an old screen. Its stage, `'display'` by default, says what the image holds. At the stage of the display, the image holds the linear colors of the display after the tone mapping and the grading, from 0 to 1. At the stage of the output, it holds the colors encoded for the destination, such as with the curve of sRGB, so a palette compares the colors that people see. A material may also run at the stage of the scene, on light before the antialiasing, or of the lens, on light after it, as the built-in effects do. The view runs the effects of each stage in the order that its camera names them, so a camera with scanlines and a palette always draws the palette after the scanlines when the palette runs at the stage of the output.
@@ -326,6 +446,7 @@ A post material reads the surfaces of the view, such as for an outline, a fog th
 | `haylen_post3d_depth` | `haylen_post_position(place)` | The point of the surface in the space of the camera. |
 | `haylen_post3d_depth` | `haylen_post_read_depth(place)` | The value of the depth image. |
 | `haylen_post3d_motion` | `haylen_post_read_motion(place)` | How far the surface moved on the image since the frame before, as a share of the image. |
+| `haylen_post3d_normals` | `haylen_post_identity(place)` | A number that tells the mesh instance from those around it, and 1 for a raw shader, which writes none. |
 | `haylen_post3d_normals` | `haylen_post_normal(place)` | The normal of the surface in the world. |
 | `haylen_post3d_normals` | `haylen_post_roughness(place)` | The roughness of the surface. |
 
@@ -445,7 +566,7 @@ camera.post = {effects = {'glow', 'palette'}, glow = {mask = {layers = 2, stenci
 
 ### Less motion
 
-While the person asks the system for less motion, which [`accessibility.settings().reducedMotion`](../lua-api/accessibility.md#what-follows-the-settings) reads, the motion blur and the radial blur leave the light as it is and the grain of the lens holds still, so a view never blurs or flickers for someone who gets sick from motion. The depth of field, the bloom and the other effects of the lens keep their look, since they hold still on a still image. The `'flashReduction'` that a camera names in its `effects` then keeps the light of the view from flashing, as the [accessibility guide](accessibility.md#flashes) explains.
+While the person asks the system for less motion, which [`accessibility.settings().reducedMotion`](../lua-api/accessibility.md#what-follows-the-settings) reads, the motion blur, the radial blur and the afterimage leave the light as it is, and the grain of the lens, the faults of the glitch and the pulse of an [outline](rendering.md#outlines) hold still, so a view never blurs or flickers for someone who gets sick from motion. The depth of field, the bloom and the other effects of the lens keep their look, since they hold still on a still image. The `'flashReduction'` that a camera names in its `effects` then keeps the light of the view from flashing, as the [accessibility guide](accessibility.md#flashes) explains.
 
 ### Effects of the lens of plugins
 

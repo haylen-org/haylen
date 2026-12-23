@@ -51,19 +51,30 @@
 #include "3d/graphics/SplatOrders3D.hpp"
 #include "3d/graphics/SurfaceMask3D.hpp"
 #include "core/EmbeddedFiles.hpp"
+#include "haylen/3d/graphics/Afterimage3D.hpp"
 #include "haylen/3d/graphics/AmbientOcclusion3D.hpp"
+#include "haylen/3d/graphics/Ascii3D.hpp"
 #include "haylen/3d/graphics/Bloom3D.hpp"
+#include "haylen/3d/graphics/Blur3D.hpp"
+#include "haylen/3d/graphics/ColorLook3D.hpp"
 #include "haylen/3d/graphics/ColorVision3D.hpp"
 #include "haylen/3d/graphics/ContactShadows3D.hpp"
+#include "haylen/3d/graphics/Crt3D.hpp"
 #include "haylen/3d/graphics/DepthOfField3D.hpp"
+#include "haylen/3d/graphics/EdgeLines3D.hpp"
 #include "haylen/3d/graphics/FlashReduction3D.hpp"
 #include "haylen/3d/graphics/Fxaa3D.hpp"
 #include "haylen/3d/graphics/Gizmo3D.hpp"
+#include "haylen/3d/graphics/Glitch3D.hpp"
+#include "haylen/3d/graphics/Halftone3D.hpp"
 #include "haylen/3d/graphics/Lens3D.hpp"
 #include "haylen/3d/graphics/LensFlares3D.hpp"
 #include "haylen/3d/graphics/LightProfile3D.hpp"
 #include "haylen/3d/graphics/LightShafts3D.hpp"
+#include "haylen/3d/graphics/Mirror3D.hpp"
 #include "haylen/3d/graphics/MotionBlur3D.hpp"
+#include "haylen/3d/graphics/Pixelation3D.hpp"
+#include "haylen/3d/graphics/Posterize3D.hpp"
 #include "haylen/3d/graphics/RadialBlur3D.hpp"
 #include "haylen/3d/graphics/ScreenGlobalIllumination3D.hpp"
 #include "haylen/3d/graphics/ScreenReflections3D.hpp"
@@ -305,7 +316,7 @@ struct Renderer3D::State {
         std::optional<std::uint8_t> stencilReference{};
     };
 
-    // The record of an instance in the vertex stream of the instances of its world, or of a copy in the stream of its batch: the three rows of its world matrix, its tint in linear light, the three rows of its world matrix in the frame before, its custom data, the texel of the directory of its palette and morph weights in the deformation image of its world, which the copies of a batch share with their instance, and the first texel of its attributes in the image of the attributes of its world with their count.
+    // The record of an instance in the vertex stream of the instances of its world, or of a copy in the stream of its batch: the three rows of its world matrix, its tint in linear light, the three rows of its world matrix in the frame before, its custom data, the texel of the directory of its palette and morph weights in the deformation image of its world, which the copies of a batch share with their instance, the first texel of its attributes in the image of the attributes of its world with their count, and its identity, which the G-buffer keeps.
     struct InstanceRecord {
         std::array<float, 4> row0{};
         std::array<float, 4> row1{};
@@ -318,6 +329,7 @@ struct Renderer3D::State {
         float deform = 0.0F;
         float firstAttribute = 0.0F;
         float attributeCount = 0.0F;
+        float identity = 1.0F;
 
         [[nodiscard]] bool operator==(const InstanceRecord&) const noexcept = default;
     };
@@ -1679,7 +1691,8 @@ struct Renderer3D::State {
     static void foldCamera(View& view);
     [[nodiscard]] static std::uint64_t fold(std::uint64_t digest, std::uint64_t value) noexcept;
     [[nodiscard]] static math::Rect2D placePart(const math::Rect2D& part, const math::Rect2D& destination) noexcept;
-    [[nodiscard]] static InstanceRecord makeInstanceRecord(const math::Mat4& model, math::Color tint, math::Vec4 customData, const math::Mat4& previous, int directory, InstanceAttributes3D::Range attributes) noexcept;
+    [[nodiscard]] static float getRecordIdentity(std::uint32_t slot, std::size_t copy) noexcept;
+    [[nodiscard]] static InstanceRecord makeInstanceRecord(const math::Mat4& model, math::Color tint, math::Vec4 customData, const math::Mat4& previous, int directory, InstanceAttributes3D::Range attributes, float identity) noexcept;
     [[nodiscard]] static std::uint64_t getIdentity(const RenderWorld3D::Instances& instances, std::size_t place) noexcept;
     [[nodiscard]] static std::array<float, 4> getLightExtra(const RenderWorld3D& world, const RenderWorld3D::LightOptions& light) noexcept;
     [[nodiscard]] static float packProfileWidth(const math::Vec3& axis) noexcept;
@@ -2110,6 +2123,9 @@ struct Renderer3D::State {
     bool transmissionWarned = false;
     graphics::GpuObject<gpu::Device::Image> shadowStandIn;
     float frameSeconds = 0.0F;
+
+    // The seconds of the frames so far, which the pulses of outlines follow.
+    double elapsedSeconds = 0.0;
     bool reducedMotion = false;
     Parameters3D parameters;
     std::vector<PackedParameters> packedParameters;
@@ -3052,7 +3068,14 @@ math::Rect2D Renderer3D::State::placePart(const math::Rect2D& part, const math::
 }
 
 // The record holds the rows of the matrices, whose last rows are those of affine transforms.
-Renderer3D::State::InstanceRecord Renderer3D::State::makeInstanceRecord(const math::Mat4& model, math::Color tint, math::Vec4 customData, const math::Mat4& previous, int directory, InstanceAttributes3D::Range attributes) noexcept {
+// The identity of an instance or of a copy of its batch stays the same while it lives and takes one of the bytes from 1 to 254 of the G-buffer, far from those of the instances and copies next to it, while the shaders that write no identity leave 255.
+float Renderer3D::State::getRecordIdentity(std::uint32_t slot, std::size_t copy) noexcept {
+    constexpr std::uint64_t kIdentities = 254;
+    const std::uint64_t turned = std::uint64_t{slot} * 97U + std::uint64_t{copy} * 61U;
+    return static_cast<float>(turned % kIdentities + 1U) / 255.0F;
+}
+
+Renderer3D::State::InstanceRecord Renderer3D::State::makeInstanceRecord(const math::Mat4& model, math::Color tint, math::Vec4 customData, const math::Mat4& previous, int directory, InstanceAttributes3D::Range attributes, float identity) noexcept {
     const std::array<float, 16>& now = model.values;
     const std::array<float, 16>& before = previous.values;
     return {
@@ -3067,6 +3090,7 @@ Renderer3D::State::InstanceRecord Renderer3D::State::makeInstanceRecord(const ma
         .deform = static_cast<float>(directory),
         .firstAttribute = static_cast<float>(attributes.first),
         .attributeCount = static_cast<float>(attributes.count),
+        .identity = identity,
     };
 }
 
@@ -4091,6 +4115,7 @@ void Renderer3D::State::runPostEffects(View& view, PostEffect3D::Stage stage) {
             .frame = getEffectFrame(view),
             .width = shown ? view.areaWidth : view.width,
             .height = shown ? view.areaHeight : view.height,
+            .pixelsPerPoint = shown ? pixelsPerPoint : getViewPixelsPerPoint(view),
             .format = shown ? gpu::Device::PixelFormat::Rgba16Float : view.format,
             .compresses = !shown && view.compresses,
             .exposure = shown ? 1.0F : view.exposure,
@@ -6167,7 +6192,7 @@ void Renderer3D::State::writeInstances(WorldBuffer& buffer, RenderWorld3D& world
             continue;
         }
 
-        buffer.records[place] = makeInstanceRecord(instances.transforms[place], instances.tints[place].getLinear(), instances.customData[place], buffer.transforms[place], buffer.deformations.getDirectory(place), buffer.attributes.getRange(place));
+        buffer.records[place] = makeInstanceRecord(instances.transforms[place], instances.tints[place].getLinear(), instances.customData[place], buffer.transforms[place], buffer.deformations.getDirectory(place), buffer.attributes.getRange(place), getRecordIdentity(instances.slots[place], 0));
         changedRecords.push_back(place);
         if (instances.batches[place].batched && writeBatch(buffer, instances, place)) {
             buffer.moving.push_back(place);
@@ -6187,7 +6212,7 @@ void Renderer3D::State::writeInstances(WorldBuffer& buffer, RenderWorld3D& world
             buffer.batches[place].transforms.clear();
         }
 
-        buffer.records[place] = makeInstanceRecord(instances.transforms[place], instances.tints[place].getLinear(), instances.customData[place], buffer.transforms[place], buffer.deformations.getDirectory(place), buffer.attributes.getRange(place));
+        buffer.records[place] = makeInstanceRecord(instances.transforms[place], instances.tints[place].getLinear(), instances.customData[place], buffer.transforms[place], buffer.deformations.getDirectory(place), buffer.attributes.getRange(place), getRecordIdentity(instances.slots[place], 0));
         changedRecords.push_back(place);
         const bool batchMoves = writeBatch(buffer, instances, place);
         if (buffer.transforms[place] != instances.transforms[place] || batchMoves) {
@@ -6256,7 +6281,7 @@ void Renderer3D::State::writeAllInstances(WorldBuffer& buffer, const RenderWorld
     ++recordRevision;
     buffer.revision = recordRevision;
     for (std::uint32_t place = 0; place < world.size(); ++place) {
-        const InstanceRecord record = makeInstanceRecord(instances.transforms[place], instances.tints[place].getLinear(), instances.customData[place], instances.transforms[place], buffer.deformations.getDirectory(place), buffer.attributes.getRange(place));
+        const InstanceRecord record = makeInstanceRecord(instances.transforms[place], instances.tints[place].getLinear(), instances.customData[place], instances.transforms[place], buffer.deformations.getDirectory(place), buffer.attributes.getRange(place), getRecordIdentity(instances.slots[place], 0));
         std::memcpy(staging.data() + place * kInstanceRecordSize, &record, sizeof(record));
         buffer.records[place] = record;
     }
@@ -6483,7 +6508,7 @@ bool Renderer3D::State::writeBatch(WorldBuffer& buffer, const RenderWorld3D::Ins
         const math::Color both{tint.r * copyTint.r, tint.g * copyTint.g, tint.b * copyTint.b, tint.a * copyTint.a};
         const math::Vec4 customData = copies.customData.empty() ? instances.customData[place] : copies.customData[copy];
         const InstanceAttributes3D::Range own{.first = attributes.first + static_cast<int>(copy) * step, .count = attributes.count};
-        kept.records[record] = makeInstanceRecord(placed, both, customData, previous, directory, own);
+        kept.records[record] = makeInstanceRecord(placed, both, customData, previous, directory, own, getRecordIdentity(instances.slots[place], copy));
         moves = moves || previous != placed;
     }
 
@@ -9138,7 +9163,7 @@ Renderer3D::State::VertexInputs Renderer3D::State::getVertexInputs(const graphic
     }
 
     if (const std::optional<int> location = shader.findAttribute(device, program, kLinksInput)) {
-        inputs.attributes[inputs.attributeCount++] = {.location = *location, .buffer = recordsBuffer, .offset = static_cast<int>(kInstanceInputs.size() * 16), .format = gpu::Device::VertexFormat::Float3};
+        inputs.attributes[inputs.attributeCount++] = {.location = *location, .buffer = recordsBuffer, .offset = static_cast<int>(kInstanceInputs.size() * 16), .format = gpu::Device::VertexFormat::Float4};
     }
 
     if (const std::optional<int> location = shader.findAttribute(device, program, kShellInput)) {
@@ -10287,6 +10312,17 @@ void Renderer3D::start(graphics::Device& device, core::JobSystem& jobs, graphics
     static_cast<void>(addPostEffect("motionBlur", std::make_shared<MotionBlur3D>(device)));
     static_cast<void>(addPostEffect("radialBlur", std::make_shared<RadialBlur3D>(device)));
     static_cast<void>(addPostEffect("lens", std::make_shared<Lens3D>(device)));
+    static_cast<void>(addPostEffect("edgeLines", std::make_shared<EdgeLines3D>(device)));
+    static_cast<void>(addPostEffect("afterimage", std::make_shared<Afterimage3D>(device)));
+    static_cast<void>(addPostEffect("mirror", std::make_shared<Mirror3D>(device)));
+    static_cast<void>(addPostEffect("pixelation", std::make_shared<Pixelation3D>(device)));
+    static_cast<void>(addPostEffect("blur", std::make_shared<Blur3D>(device)));
+    static_cast<void>(addPostEffect("colorLook", std::make_shared<ColorLook3D>(device)));
+    static_cast<void>(addPostEffect("posterize", std::make_shared<Posterize3D>(device)));
+    static_cast<void>(addPostEffect("halftone", std::make_shared<Halftone3D>(device)));
+    static_cast<void>(addPostEffect("ascii", std::make_shared<Ascii3D>(device)));
+    static_cast<void>(addPostEffect("glitch", std::make_shared<Glitch3D>(device)));
+    static_cast<void>(addPostEffect("crt", std::make_shared<Crt3D>(device)));
     static_cast<void>(addPostEffect("flashReduction", std::make_shared<FlashReduction3D>(device)));
     static_cast<void>(addPostEffect("colorVision", std::make_shared<ColorVision3D>(device)));
     static_cast<void>(addDebugDrawer("lights3d", [](DebugDraw3D& draw) { State::drawLights(draw); }));
@@ -11537,6 +11573,7 @@ void Renderer3D::State::renderView(View& view) {
 
 void Renderer3D::setFrameSeconds(float seconds) noexcept {
     state->frameSeconds = seconds;
+    state->elapsedSeconds += seconds;
 }
 
 void Renderer3D::setReducedMotion(bool value) noexcept {
@@ -11715,6 +11752,7 @@ void Renderer3D::State::drawOutlineEdge(const View& view, const graphics::FrameP
         .toOutput = getOutputSpace(view.camera.outputColorSpace).toOutput,
         .encodes = encodes,
         .channels = view.channels,
+        .seconds = reducedMotion ? std::optional<double>() : elapsedSeconds,
         .layer = view.eyeLayer,
     };
     const View& drawn = view.eyeLayer == 1 ? views[*view.partner] : view;
@@ -12010,7 +12048,7 @@ void Renderer3D::endFrame() noexcept {
             current.finishCaptureFrame(view);
         }
 
-        current.settling = current.settling || view.adapts || view.settling || view.levels.isChanging();
+        current.settling = current.settling || view.adapts || view.settling || view.levels.isChanging() || (view.outline.isPulsing() && !current.reducedMotion);
         if (view.stillFrames > 0) {
             ++current.stats.stillViews;
         }
