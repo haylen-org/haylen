@@ -1,13 +1,11 @@
 #include "3d/graphics/VolumeSpaces3D.hpp"
 
 #include <algorithm>
-#include <cstddef>
-#include <limits>
+#include <array>
 
 namespace haylen::graphics3d {
 
 void VolumeSpaces3D::build(const VolumeData3D& data, const VolumeTransfer3D& transfer, const Reach& reach) {
-    constexpr std::uint8_t kFar = std::numeric_limits<std::uint8_t>::max();
     const std::span<const math::FloatRange> blocks = data.getBlocks();
     const float scale = 1.0F / (reach.window.max - reach.window.min);
     const float kept = 1.0F - reach.noise;
@@ -30,29 +28,49 @@ void VolumeSpaces3D::build(const VolumeData3D& data, const VolumeTransfer3D& tra
 }
 
 void VolumeSpaces3D::spread(const VolumeData3D::Size& counts, bool backward) {
-    const int turn = backward ? -1 : 1;
-    const auto isInside = [](int place, int count) { return place >= 0 && place < count; };
-    const auto getPlace = [&counts](int x, int y, int z) { return static_cast<std::size_t>((z * counts.height + y) * counts.width + x); };
-    const int all = counts.width * counts.height * counts.depth;
-    for (int step = 0; step < all; ++step) {
-        const int place = backward ? all - 1 - step : step;
-        const int x = place % counts.width;
-        const int y = place / counts.width % counts.height;
-        const int z = place / counts.width / counts.height;
-        std::uint8_t& distance = distances[static_cast<std::size_t>(place)];
+    const auto width = static_cast<std::size_t>(counts.width);
+    for (int slice = 0; slice < counts.depth; ++slice) {
+        const int z = backward ? counts.depth - 1 - slice : slice;
+        for (int line = 0; line < counts.height; ++line) {
+            const int y = backward ? counts.height - 1 - line : line;
+            gatherRows(counts, y, z, backward);
 
-        // The 13 neighbors that the pass went through before this one, which are the first 13 of the 27 cells around it.
-        constexpr int kNeighbors = 13;
-        for (int neighbor = 0; neighbor < kNeighbors && distance > 0; ++neighbor) {
-            const int nearX = x + (neighbor % 3 - 1) * turn;
-            const int nearY = y + (neighbor / 3 % 3 - 1) * turn;
-            const int nearZ = z + (neighbor / 9 - 1) * turn;
-            if (isInside(nearX, counts.width) && isInside(nearY, counts.height) && isInside(nearZ, counts.depth)) {
-                const std::uint8_t nearest = distances[getPlace(nearX, nearY, nearZ)];
-                distance = static_cast<std::uint8_t>(std::min<int>(distance, nearest + 1));
+            std::uint8_t* const row = distances.data() + getRow(counts, y, z);
+            for (std::size_t x = 0; x < width; ++x) {
+                const std::uint8_t near = std::min({nearest[x], nearest[x + 1], nearest[x + 2]});
+                row[x] = std::min(row[x], static_cast<std::uint8_t>(near + 1));
+            }
+
+            // Along the row, each block follows the one before it.
+            std::uint8_t last = kFar - 1;
+            for (std::size_t step = 0; step < width; ++step) {
+                std::uint8_t& distance = row[backward ? width - 1 - step : step];
+                distance = std::min(distance, static_cast<std::uint8_t>(last + 1));
+                last = std::min<std::uint8_t>(distance, kFar - 1);
             }
         }
     }
+}
+
+void VolumeSpaces3D::gatherRows(const VolumeData3D::Size& counts, int y, int z, bool backward) {
+    const auto width = static_cast<std::size_t>(counts.width);
+    const int before = backward ? 1 : -1;
+    const std::array<std::array<int, 2>, 4> rows{{{y + before, z}, {y - 1, z + before}, {y, z + before}, {y + 1, z + before}}};
+    nearest.assign(width + 2, kFar - 1);
+    for (const auto& [rowY, rowZ] : rows) {
+        if (rowY < 0 || rowY >= counts.height || rowZ < 0 || rowZ >= counts.depth) {
+            continue;
+        }
+
+        const std::uint8_t* const row = distances.data() + getRow(counts, rowY, rowZ);
+        for (std::size_t x = 0; x < width; ++x) {
+            nearest[x + 1] = std::min(nearest[x + 1], row[x]);
+        }
+    }
+}
+
+std::size_t VolumeSpaces3D::getRow(const VolumeData3D::Size& counts, int y, int z) noexcept {
+    return static_cast<std::size_t>(z * counts.height + y) * static_cast<std::size_t>(counts.width);
 }
 
 } // namespace haylen::graphics3d

@@ -1,6 +1,8 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <span>
 #include <vector>
 
@@ -32,10 +34,22 @@ class VolumeSpaces3D final {
     }
 
   private:
+    // The distance of a block that no block that shows has reached yet.
+    static constexpr std::uint8_t kFar = std::numeric_limits<std::uint8_t>::max();
+
     // Every distance is at most one more than that of a neighbor, so a pass from each end of the grid finds them all.
     void spread(const VolumeData3D::Size& counts, bool backward);
 
+    // Takes the smallest distance at each place of the four rows beside a row that its pass went through before it, so whole rows compare at once while a person drags the window.
+    void gatherRows(const VolumeData3D::Size& counts, int y, int z, bool backward);
+
+    // The place of the first block of a row.
+    [[nodiscard]] static std::size_t getRow(const VolumeData3D::Size& counts, int y, int z) noexcept;
+
     std::vector<std::uint8_t> distances;
+
+    // The distances that `gatherRows` found, with a far one past each end of the row.
+    std::vector<std::uint8_t> nearest;
     bool empty = true;
 };
 
