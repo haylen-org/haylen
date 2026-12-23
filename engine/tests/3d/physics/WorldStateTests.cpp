@@ -87,6 +87,7 @@ TEST_F(PhysicsWorldState3DTest, StepsFromARestoredStateToTheSameHashBitForBit) {
 // A command that reaches a world of the snapshots late, such as the push of a player whose message took three steps, makes it go back to the step before the command and play the steps again, which reach every hash of a world that had the command in time.
 TEST_F(PhysicsWorldState3DTest, ReplaysALateCommandFromTheSnapshotsToTheHashesOfAWorldThatHadItInTime) {
     core::TypeRegistry types;
+    types.add<core::Snapshots::ResimulationChanged>();
     core::FrameQueue queue;
     core::EventBus events(types, queue);
     core::Snapshots snapshots(events);
