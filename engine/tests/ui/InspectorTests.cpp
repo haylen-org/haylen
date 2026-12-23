@@ -159,6 +159,13 @@ TEST_F(InspectorTest, ShowsAPropertyWithTheEditorOfAPlugin) {
     frames(2);
     gui->getCollection("inspector").getSource()->readValue(1, "percent", value);
     EXPECT_TRUE(value.is_null());
+
+    // An editor that comes while the inspector shows its rows takes the row of its property too.
+    const core::LifetimeSource later;
+    const core::Connection added = editors.add({.type = {}, .property = "speed"}, percent, later.getLifetime());
+    frames(2);
+    gui->getCollection("inspector").getSource()->readValue(1, "percent", value);
+    EXPECT_EQ(value, 70.0);
 }
 
 TEST_F(InspectorTest, RefusesPropertiesAndValuesThatDoNotFit) {

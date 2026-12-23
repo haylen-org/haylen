@@ -272,13 +272,28 @@ void Inspector::completeProperties(const PropertyReader& reader) {
     }
 }
 
+// The types of the rows come from the editors, so a new inspector makes them before the collection builds its table of types, and one that shows its rows changes both together in its next frame.
 void Inspector::compile(const ComponentRegistry& components) {
     editors = &components.getPropertyEditors();
+    if (getSource() == nullptr) {
+        followEditors();
+    }
+
     Collection::compile(components);
 }
 
 // The rows follow the properties, their values and the editors before the collection binds its cells.
 void Inspector::prepare(Context& context) {
+    followEditors();
+    if (rowsStale) {
+        rowsStale = false;
+        refreshRows();
+    }
+
+    Collection::prepare(context);
+}
+
+void Inspector::followEditors() {
     const std::uint64_t revision = editors->getRevision();
     if (revision != editorRevision) {
         editorRevision = revision;
@@ -290,13 +305,6 @@ void Inspector::prepare(Context& context) {
         typesStale = false;
         refreshTypes();
     }
-
-    if (rowsStale) {
-        rowsStale = false;
-        refreshRows();
-    }
-
-    Collection::prepare(context);
 }
 
 // Every row holds its label in a column as wide as `labelWidth`, whose tooltip is the hint of the property, then its editor, which the row turns off for a read-only property, and then its unit.

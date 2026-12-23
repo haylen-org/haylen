@@ -107,6 +107,9 @@ class Inspector final : public Collection {
     [[nodiscard]] core::Variant getValue(const Property& property) const;
     [[nodiscard]] const Property* findProperty(std::string_view name) const;
 
+    // Makes the types of the rows again once the editors or the width of the labels changed.
+    void followEditors();
+
     // Builds the type of the group rows and one type of row for every editor, around the template of the editor.
     void refreshTypes();
     void refreshRows();

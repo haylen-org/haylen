@@ -175,9 +175,9 @@ void Collection::compile(const ComponentRegistry& components) {
     }
 }
 
-// The items of the source take the types of the replacement, so a change of the types that an item still uses fails before it applies.
+// The items of the source take the types of the replacement, so a change of the types that an item still uses fails before it applies. A kind that makes its items makes them again with its types.
 void Collection::checkReplacement(const Component& replacement) const {
-    if (!source) {
+    if (!source || makesItems()) {
         return;
     }
 
@@ -363,8 +363,14 @@ void Collection::applyChange(const CollectionSource::Change& change) {
 
         break;
     case Kind::Replaced: {
-        readTypes(0, change.previous.size(), *types, placeholderType, typeScratch);
-        sizes->remap(change.previous, typeScratch);
+        // Types that changed with the items build with the new items, since the old types may lack a type of the new items and the new types one of the old items.
+        if (typesChanged) {
+            rebuildTypes();
+        } else {
+            readTypes(0, change.previous.size(), *types, placeholderType, typeScratch);
+            sizes->remap(change.previous, typeScratch);
+        }
+
         std::vector<std::uint8_t> next(change.previous.size(), 0);
         remapping.assign(before, CollectionSource::Change::kNew);
         for (std::size_t index = 0; index < change.previous.size(); ++index) {
