@@ -178,6 +178,25 @@ TEST_F(ExrConverterTest, ConvertsTheLightOfAnImageIntoTheHalfFloatsOfATexture) {
     EXPECT_EQ(levels[1][3], 0.875F);
 }
 
+// An alpha that the half floats of the texture round to 0 leaves the color as light that adds up, and the smallest alpha that they hold divides it, so no pixel and no average of pixels is infinite or not a number.
+TEST_F(ExrConverterTest, KeepsEveryAlphaThatTheTextureCannotHoldFinite) {
+    struct Case {
+        float alpha;
+        std::vector<float> texel;
+    };
+    const float smallest = 1.0F / math::HalfFloat::kSubnormalSteps;
+    const std::vector<Case> cases{{1.0e-40F, {0.25F, -0.25F, 0.0F, 0.0F}}, {smallest * 0.25F, {0.25F, -0.25F, 0.0F, 0.0F}}, {-1.0F, {0.25F, -0.25F, 0.0F, 0.0F}}, {smallest, {0.25F / smallest, -0.25F / smallest, 0.0F, smallest}}};
+    for (const Case& item : cases) {
+        const std::vector<std::uint8_t> pixel = exrFile(1, 1, {{"A", {item.alpha}}, {"B", {0.0F}}, {"G", {-0.25F}}, {"R", {0.25F}}});
+        EXPECT_EQ(ExrConverter::decode(pixel, 64, "glow.exr").takeLight(), item.texel) << "Alpha " << item.alpha;
+    }
+
+    // Two pixels whose colors have opposite signs and an alpha near 0 average to finite colors.
+    const std::vector<std::vector<float>> levels = convert(exrFile(2, 1, {{"A", {1.0e-40F, 1.0e-40F}}, {"B", {0.0F, 0.0F}}, {"G", {1.0F, 1.0F}}, {"R", {0.5F, -0.5F}}}), 2, 1);
+    ASSERT_EQ(levels.size(), 2U);
+    EXPECT_EQ(levels[1], (std::vector<float>{0.0F, 1.0F, 0.0F, 0.0F}));
+}
+
 // The files that apps write read back value for value in half floats and in whole floats, in blocks of rows that shrink and in one that does not, with colors divided by the alpha that the file multiplies them by.
 TEST_F(ExrConverterTest, ReadsTheImagesThatAppsWrite) {
     static constexpr int kWidth = 5;
@@ -250,7 +269,8 @@ TEST_F(ExrConverterTest, EncodesTheLightInTheFormatsOfHighDynamicRange) {
 TEST_F(ExrConverterTest, RefusesImagesThatItCannotConvert) {
     EXPECT_EQ(refusal({0x76, 0x2F, 0x31, 0x01, 2, 0, 0, 0, 'x'}), "The OpenEXR image \"skies/sky.exr\" is damaged, or it is not an OpenEXR file.");
     EXPECT_EQ(refusal(exrFile(1, 1, {{"Z", {1.0F}}})), "The OpenEXR image \"skies/sky.exr\" holds no channels \"R\", \"G\" and \"B\" and no channel \"Y\" in its first part, so it has no color to convert.");
-    EXPECT_EQ(refusal(exrFile(2, 1, {{"Y", {1.0F, std::numeric_limits<float>::quiet_NaN()}}})), "The OpenEXR image \"skies/sky.exr\" holds a value that is infinite or not a number at the pixel 1 of the row 0. Save it with finite values.");
+    EXPECT_EQ(refusal(exrFile(2, 1, {{"Y", {1.0F, std::numeric_limits<float>::quiet_NaN()}}})), "The OpenEXR image \"skies/sky.exr\" holds a value that is infinite, too large to convert or not a number at the pixel 1 of the row 0. Save it with finite values.");
+    EXPECT_EQ(refusal(exrFile(1, 1, {{"Y", {1.0e30F}}})), "The OpenEXR image \"skies/sky.exr\" holds a value that is infinite, too large to convert or not a number at the pixel 0 of the row 0. Save it with finite values.");
     EXPECT_EQ(refusal(exrFile(20, 1, {{"Y", std::vector<float>(20, 1.0F)}}), 16), "The OpenEXR image \"skies/sky.exr\" of 20 by 1 pixels cannot be converted. The image may have from 1 to 16 pixels on a side.");
 
     const std::string missing = (folder.getPath() / "missing.exr").generic_string();

@@ -54,10 +54,14 @@ class ExrConverter final {
     // The primaries and the white point of sRGB, which an OpenEXR file takes when it declares none.
     static constexpr Chromaticities kSrgb{0.64F, 0.33F, 0.30F, 0.60F, 0.15F, 0.06F, 0.3127F, 0.3290F};
 
+    // The largest light that the conversion takes, far past any light that exists, whose colors stay finite once they are divided by the smallest alpha of a half float and averaged.
+    static constexpr float kLargestLight = 1.0e24F;
+
     // Throws for a result of the reader of OpenEXR that is no success, with a sentence for what went wrong.
     static void check(int result, const std::string& subject);
 
     [[nodiscard]] static std::vector<float> readLight(const exr_part& part, const std::string& subject);
+    static void toStraight(std::span<float, 4> pixel) noexcept;
     [[nodiscard]] static std::optional<std::size_t> findChannel(std::span<const exr_channel> channels, std::string_view name);
     [[nodiscard]] static math::Mat3 getToSrgb(const Chromaticities& chromaticities, const std::string& subject);
     [[nodiscard]] static math::Mat3 getToXyz(const Chromaticities& chromaticities);

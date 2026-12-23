@@ -12,6 +12,7 @@
 #include <utility>
 
 #include "graphics/KtxTexture.hpp"
+#include "math/HalfFloat.hpp"
 
 namespace haylen::tools::model {
 
@@ -65,13 +66,6 @@ graphics::HdrImage ExrConverter::decode(std::span<const std::uint8_t> encoded, i
     std::vector<float> light = readLight(part, subject);
     const std::optional<math::Mat3> toSrgb = part.header.has_chromaticities != 0 ? std::optional(getToSrgb(std::to_array(part.header.chromaticities), subject)) : std::nullopt;
     for (std::size_t index = 0; index < light.size(); index += 4) {
-        const bool finite = std::isfinite(light[index]) && std::isfinite(light[index + 1]) && std::isfinite(light[index + 2]) && std::isfinite(light[index + 3]);
-        if (!finite) {
-            const std::size_t pixel = index / 4;
-            const auto width = static_cast<std::size_t>(part.width);
-            throw std::runtime_error(std::format("{} holds a value that is infinite or not a number at the pixel {} of the row {}. Save it with finite values.", subject, pixel % width, pixel / width));
-        }
-
         if (toSrgb) {
             const math::Vec3 color = *toSrgb * math::Vec3{light[index], light[index + 1], light[index + 2]};
             light[index] = color.x;
@@ -79,16 +73,31 @@ graphics::HdrImage ExrConverter::decode(std::span<const std::uint8_t> encoded, i
             light[index + 2] = color.z;
         }
 
-        // OpenEXR keeps colors multiplied by their alpha, and a color without alpha is light that adds up, which stays.
-        const float alpha = light[index + 3];
-        if (alpha > 0.0F) {
-            light[index] /= alpha;
-            light[index + 1] /= alpha;
-            light[index + 2] /= alpha;
+        // A value that is not a number is within no bound.
+        const std::span<float, 4> values(&light[index], 4);
+        if (!std::ranges::all_of(values, [](float value) { return std::abs(value) <= kLargestLight; })) {
+            const std::size_t pixel = index / 4;
+            const auto width = static_cast<std::size_t>(part.width);
+            throw std::runtime_error(std::format("{} holds a value that is infinite, too large to convert or not a number at the pixel {} of the row {}. Save it with finite values.", subject, pixel % width, pixel / width));
         }
+
+        toStraight(values);
     }
 
     return {part.width, part.height, std::move(light)};
+}
+
+// The alpha is the one that the half floats of the texture keep, so one that rounds to 0 there leaves its color as light that adds up, and the color times the alpha of the texture is the light of the file.
+void ExrConverter::toStraight(std::span<float, 4> pixel) noexcept {
+    const float alpha = math::HalfFloat::toFloat(math::HalfFloat::fromFloat(std::max(pixel[3], 0.0F)));
+    pixel[3] = alpha;
+    if (alpha == 0.0F) {
+        return;
+    }
+
+    for (float& color : pixel.first<3>()) {
+        color /= alpha;
+    }
 }
 
 void ExrConverter::check(int result, const std::string& subject) {
