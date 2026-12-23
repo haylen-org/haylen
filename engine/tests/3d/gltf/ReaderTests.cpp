@@ -734,6 +734,40 @@ TEST_F(ReaderTest, ReadsTheLightProfilesOfNodes) {
     EXPECT_EQ(document.nodes.at(1).light, 0U);
 }
 
+// The videos of `KHR_texture_video` keep their bytes, from a buffer view or a `data:` URI, while a video in a file beside the document stays there and gives its path, and a texture says when its video starts and how it plays.
+TEST_F(ReaderTest, ReadsTheVideosOfTextures) {
+    const Document document = read("texture-video.glb");
+    ASSERT_EQ(document.videos.size(), 2U);
+    EXPECT_EQ(document.videos[0].mimeType, "video/webm;codecs=vp9");
+    EXPECT_EQ(document.getVideoBytes(0).size(), 9U);
+    const std::optional<Texture::VideoSource>& screen = document.textures.at(0).video;
+    ASSERT_TRUE(screen);
+    EXPECT_TRUE(screen->autoplay);
+    EXPECT_TRUE(screen->loop);
+    EXPECT_EQ(document.textures[0].getImage(), 0U);
+    const std::optional<Texture::VideoSource>& panel = document.textures.at(1).video;
+    ASSERT_TRUE(panel);
+    EXPECT_EQ(panel->source, 1U);
+    EXPECT_FLOAT_EQ(panel->playhead, 0.25F);
+    EXPECT_FALSE(panel->autoplay);
+
+    // clang-format off
+    const std::string text = R"({
+        "asset": {"version": "2.0"},
+        "extensionsUsed": ["KHR_texture_video"],
+        "extensions": {"KHR_texture_video": {"videos": [{"uri": "../videos/news.mp4"}, {"uri": "data:video/webm;base64,bG9vcA==", "mimeType": "video/webm;codecs=vp9"}]}}
+    })";
+    // clang-format on
+    std::map<std::string, std::vector<std::uint8_t>> files{{"content/models/television.gltf", {text.begin(), text.end()}}};
+    EXPECT_THROW(static_cast<void>(Reader::read(io::MemoryPackage("app", files), "models/television.gltf")), ReadError);
+    files.emplace("content/videos/news.mp4", std::vector<std::uint8_t>{0});
+    const Document television = Reader::read(io::MemoryPackage("app", std::move(files)), "models/television.gltf");
+    EXPECT_EQ(television.videos.at(0).path, "videos/news.mp4");
+    EXPECT_TRUE(television.getVideoBytes(0).empty());
+    const std::span<const std::uint8_t> loop = television.getVideoBytes(1);
+    EXPECT_EQ(std::string(loop.begin(), loop.end()), "loop");
+}
+
 // A channel of `KHR_animation_pointer` names no node and keeps its pointer, whatever property it names.
 TEST_F(ReaderTest, ReadsTheChannelsOfAnimationPointers) {
     const Document document = read("animation-pointer.glb");

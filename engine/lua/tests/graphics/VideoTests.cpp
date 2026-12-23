@@ -168,6 +168,35 @@ TEST_F(VideoTest, SeeksPausesAndPlaysAtItsRate) {
     EXPECT_NE(fixture.lua("intro.volume = -1").find("The volume of a video must be zero or positive."), std::string::npos);
 }
 
+// A paused video shows the time that another clock gives it: small steps ahead take the frames that decode anyway, a jump seeks, a jump that comes meanwhile waits for the picture of the one before, and a video that loops wraps the time around its end.
+TEST_F(VideoTest, FollowsTheTimeOfTheApp) {
+    loadIntro();
+    waitForFramesAhead();
+    fixture.runLua("intro:follow(0.2)");
+    ASSERT_TRUE(fixture.frameUntil([this] { return fixture.lua("return intro.frameCount") == "2"; }));
+    EXPECT_EQ(fixture.lua("return intro.time .. ' ' .. tostring(intro.playing) .. ' ' .. tostring(intro.seeking)"), "0.2 false false");
+    {
+        const std::scoped_lock lock(log->mutex);
+        EXPECT_TRUE(log->seeks.empty());
+    }
+
+    hold(true);
+    fixture.runLua("intro:follow(0.1) intro:follow(0.5)");
+    fixture.frames(3);
+    EXPECT_EQ(fixture.lua("return tostring(intro.seeking)"), "true");
+    hold(false);
+    ASSERT_TRUE(fixture.frameUntil([this] { return fixture.lua("return tostring(intro.seeking)") == "false"; }));
+    EXPECT_EQ(fixture.lua("return intro.time"), "0.5");
+    {
+        const std::scoped_lock lock(log->mutex);
+        EXPECT_EQ(log->seeks, std::vector<double>{0.1});
+    }
+
+    fixture.runLua("intro.loop = true intro:follow(1.25)");
+    EXPECT_EQ(fixture.lua("return intro.time"), "0.25");
+    EXPECT_NE(fixture.lua("intro:follow(1 / 0)").find("A video follows a finite number of seconds."), std::string::npos);
+}
+
 TEST_F(VideoTest, HoldsWithThePauseOfTheGameByItsProcessMode) {
     loadIntro("{autoplay = true}");
     fixture.runLua("always = video.load('videos/intro.mp4', {autoplay = true, processMode = 'always'})");

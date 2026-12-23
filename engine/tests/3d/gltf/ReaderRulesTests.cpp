@@ -460,6 +460,26 @@ TEST_F(ReaderRulesTest, RefusesLightProfilesThatBreakTheirRules) {
     EXPECT_EQ(profiles([lamp](test::GltfFiles::File& file) { lamp(file)["color"] = core::Json::array({1.0, 2.0, 0.0}); }), Problem::InvalidValue);
 }
 
+// A video lies in exactly one of a buffer view and a URI with the media type of a video, and a texture names a video of the document with a playhead of 0 or more, which a pointer of an animation reaches only in a texture that has one.
+TEST_F(ReaderRulesTest, RefusesVideosThatBreakTheirRules) {
+    const auto videos = [](const Change& change) { return problemOfFile("texture-video.glb", change); };
+    // clang-format off
+    const auto video = [](test::GltfFiles::File& file) -> core::Json& {
+        return file.document["extensions"]["KHR_texture_video"]["videos"][1];
+    };
+    const auto panel = [](test::GltfFiles::File& file) -> core::Json& {
+        return file.document["textures"][1]["extensions"]["KHR_texture_video"];
+    };
+    // clang-format on
+    EXPECT_EQ(videos([](test::GltfFiles::File&) {}), std::nullopt);
+    EXPECT_EQ(videos([video](test::GltfFiles::File& file) { video(file)["mimeType"] = "image/png"; }), Problem::InvalidValue);
+    EXPECT_EQ(videos([video](test::GltfFiles::File& file) { video(file).erase("mimeType"); }), Problem::MissingProperty);
+    EXPECT_EQ(videos([video](test::GltfFiles::File& file) { video(file)["uri"] = "data:video/mp4;base64,AAAA"; }), Problem::InvalidValue);
+    EXPECT_EQ(videos([panel](test::GltfFiles::File& file) { panel(file)["source"] = 2; }), Problem::InvalidIndex);
+    EXPECT_EQ(videos([panel](test::GltfFiles::File& file) { panel(file)["playhead"] = -1; }), Problem::InvalidValue);
+    EXPECT_EQ(videos([](test::GltfFiles::File& file) { file.document["textures"][1].erase("extensions"); }), Problem::AnimationTarget);
+}
+
 // The Draco data of a primitive gives every attribute it names with the count of vertices and indices of the accessors, and a primitive that it compresses draws triangles.
 TEST_F(ReaderRulesTest, RefusesMeshesOfDracoThatBreakTheirRules) {
     // clang-format off

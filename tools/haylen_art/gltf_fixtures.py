@@ -1,6 +1,6 @@
 """Writes the glTF files that the tests of the reader of the engine read, in `engine/tests/data/gltf/content/`, and checks that the files there are the ones it writes.
 
-The files are made for the project: a cube, a cylinder and an icosphere, a hierarchy with a mirrored node and instances of one mesh, a skinned character without and with a morph target, skins whose inverse bind matrices flatten an axis, a mesh with morph targets, a mesh whose morph targets share a name, cameras with a light, a grid of 7 by 7 materials, a cube with a base color, a metal and roughness and a normal texture, scaled nodes and a mesh of points for collision shapes, the bodies, colliders, triggers and joints of glTF physics, one file for each part of the core of glTF 2.0 and a texture of the extension of WebP images, a glass cube with the textures of transmission and volume, a glass cube that the alpha of its texture cuts, a sign cube with a texture of retroreflection, a box with variants of its materials, boxes with the visibility, selectability, hoverability and XMP metadata of their nodes, each as a GLB file, a `.gltf` file with files beside it or a `.gltf` file with `data:` URIs, and the broken files under `invalid/` that the reader must refuse. Run it with `uv run python -m haylen_art.gltf_fixtures` to write them, and with `--check` to list the files that differ, which fails when one does.
+The files are made for the project: a cube, a cylinder and an icosphere, a hierarchy with a mirrored node and instances of one mesh, a skinned character without and with a morph target, skins whose inverse bind matrices flatten an axis, a mesh with morph targets, a mesh whose morph targets share a name, cameras with a light, a grid of 7 by 7 materials, a cube with a base color, a metal and roughness and a normal texture, scaled nodes and a mesh of points for collision shapes, the bodies, colliders, triggers and joints of glTF physics, one file for each part of the core of glTF 2.0 and a texture of the extension of WebP images, a glass cube with the textures of transmission and volume, a glass cube that the alpha of its texture cuts, a sign cube with a texture of retroreflection, two cubes whose textures play videos, a box with variants of its materials, boxes with the visibility, selectability, hoverability and XMP metadata of their nodes, each as a GLB file, a `.gltf` file with files beside it or a `.gltf` file with `data:` URIs, and the broken files under `invalid/` that the reader must refuse. Run it with `uv run python -m haylen_art.gltf_fixtures` to write them, and with `--check` to list the files that differ, which fails when one does.
 """
 
 import base64
@@ -871,6 +871,30 @@ class GltfFixtures:
         files["light-profile.glb"] = builder.glb()
 
     @staticmethod
+    def video_file(files: dict) -> None:
+        """Adds two cubes whose base color textures play videos of `KHR_texture_video`: a screen that shows a checker until its video plays by itself, over and over, and a panel without an image whose video starts at a quarter of a second, with an animation over one second that moves the playhead of the panel from 0 to 0.8 seconds. The videos hold only the first bytes of their formats, since the tests decode them with a decoder of their own."""
+        builder = GltfBuilder()
+        builder.document["extensionsUsed"] = ["KHR_animation_pointer", "KHR_texture_video"]
+        builder.document["extensionsRequired"] = ["KHR_texture_video"]
+        videos = [
+            {"name": "Loop", "bufferView": builder.view(b"\x1aE\xdf\xa3 loop"), "mimeType": "video/webm;codecs=vp9"},
+            {"name": "Lesson", "bufferView": builder.view(b"\x00\x00\x00\x0cftypisom"), "mimeType": "video/mp4"},
+        ]
+        builder.document["extensions"] = {"KHR_texture_video": {"videos": videos}}
+        poster = builder.image(GltfFixtures.checker(8, (255, 255, 255, 255), (40, 80, 160, 255)), "image/png")
+        screen = builder.add("textures", {"source": poster, "extensions": {"KHR_texture_video": {"source": 0, "autoplay": True, "loop": True}}})
+        panel = builder.add("textures", {"extensions": {"KHR_texture_video": {"source": 1, "playhead": 0.25}}})
+        for name, texture, place in (("Screen", screen, -1), ("Panel", panel, 1)):
+            material = builder.add("materials", {"name": name, "pbrMetallicRoughness": {"baseColorTexture": {"index": texture}}})
+            mesh = GltfFixtures.add_mesh(builder, GltfFixtures.cube(), material, "unsignedShort")
+            builder.add("nodes", {"name": name, "mesh": mesh, "translation": [place, 0, 0]})
+        builder.add("scenes", {"nodes": [0, 1]})
+        sampler = {"input": builder.accessor([0.0, 1.0], "float", "SCALAR"), "output": builder.accessor([0.0, 0.8], "float", "SCALAR", bounds=False)}
+        channel = {"sampler": 0, "target": {"path": "pointer", "extensions": {"KHR_animation_pointer": {"pointer": "/textures/1/extensions/KHR_texture_video/playhead"}}}}
+        builder.add("animations", {"name": "Lesson", "samplers": [sampler], "channels": [channel]})
+        files["texture-video.glb"] = builder.glb()
+
+    @staticmethod
     def animation_pointer_file(files: dict) -> None:
         """Adds a sign, a camera, a lamp and a badge with an animation of `KHR_animation_pointer` over one second that raises the sign, hides it by a step, brightens the lamp from 10 to 30 candela, widens the camera from 0.8 to 1.2 radians, turns the red base color of the material blue, slides its texture half a repeat and animates two properties that no clip keys: the selectability of the badge and a factor of an extension of another vendor."""
         builder = GltfBuilder()
@@ -1126,6 +1150,7 @@ class GltfFixtures:
         GltfFixtures.lod_file(files)
         GltfFixtures.image_light_file(files)
         GltfFixtures.light_profile_files(files)
+        GltfFixtures.video_file(files)
         GltfFixtures.animation_pointer_file(files)
         GltfFixtures.manifold_file(files)
         GltfFixtures.meshopt_file(files)

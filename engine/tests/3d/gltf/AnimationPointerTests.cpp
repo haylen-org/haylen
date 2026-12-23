@@ -48,6 +48,12 @@ TEST_F(AnimationPointerTest, ParsesThePropertiesThatPointersName) {
     EXPECT_EQ(normalScale->property, Property::ClearcoatNormalScale);
     EXPECT_EQ(normalScale->texture, Texture::None);
 
+    const std::optional<AnimationPointer> loop = AnimationPointer::parse("/textures/3/extensions/KHR_texture_video/loop");
+    ASSERT_TRUE(loop.has_value());
+    EXPECT_EQ(loop->object, Object::Texture);
+    EXPECT_EQ(loop->property, Property::VideoLoop);
+    EXPECT_TRUE(loop->isBoolean());
+
     EXPECT_EQ(AnimationPointer::parse("/meshes/4/weights")->object, Object::Mesh);
     EXPECT_EQ(AnimationPointer::parse("/cameras/0/orthographic/ymag")->property, Property::OrthographicYmag);
     EXPECT_FALSE(AnimationPointer::parse("/nodes/01/translation"));

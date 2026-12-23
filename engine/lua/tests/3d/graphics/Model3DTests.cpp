@@ -1,7 +1,16 @@
 #include <gtest/gtest.h>
 
+#include <memory>
+#include <mutex>
+#include <stdexcept>
 #include <string>
+#include <string_view>
 
+#include "haylen/core/Engine.hpp"
+#include "haylen/graphics/VideoPlugin.hpp"
+#include "haylen/io/PackageReader.hpp"
+#include "runtime/headless/Device.hpp"
+#include "support/FakeVideoDecoder.hpp"
 #include "support/GltfFiles.hpp"
 #include "support/LuaFixture.hpp"
 
@@ -170,6 +179,57 @@ TEST_F(Model3DTest, ReadsTheDataOfTheMeshesOfAModelThatKeepsIt) {
     EXPECT_EQ(lua("return tostring(kept.keepData) .. ' ' .. tostring(plain.keepData)"), "true false");
     EXPECT_NE(lua("plain:data()").find("The mesh keeps no data on the CPU. Make it, or load its model, with the option \"keepData\" to read its data."), std::string::npos);
     EXPECT_NE(lua("assets.load('character.glb', nil, {keepDatas = true})").find("keepDatas"), std::string::npos);
+}
+
+// The copies of a model share the videos of its textures, which play without sound once the first copy is placed, follow the animation of a copy that moves their playhead and close with the last copy.
+TEST_F(Model3DTest, PlaysTheVideosOfItsTextures) {
+    const auto log = std::make_shared<test::FakeVideoDecoder::Log>();
+    // clang-format off
+    fixture.device().setVideoOpener([log](const std::shared_ptr<haylen::io::PackageReader>&, std::string_view) -> std::unique_ptr<haylen::platform::NativeVideoDecoder> {
+        {
+            const std::scoped_lock lock(log->mutex);
+            ++log->opened;
+        }
+        return std::make_unique<test::FakeVideoDecoder>(test::FakeVideoDecoder::Settings{}, log);
+    });
+    fixture.runLua(R"(
+        television = assets.load('texture-video.glb')
+        first = television:instantiate(tree)
+        second = television:instantiate(tree)
+        screen, panel = table.unpack(graphics3d.modelVideos(first))
+    )");
+    // clang-format on
+    EXPECT_EQ(lua("return tostring(graphics3d.modelVideos(second)[1] == screen) .. ' ' .. tostring(screen.muted) .. ' ' .. screen.texture.width .. ' ' .. #graphics3d.modelVideos(assets.load('cube.glb'):instantiate(tree))"), "true true 8 0");
+    ASSERT_TRUE(fixture.frameUntil([this] { return lua("return screen.frameCount > 2 and panel.frameCount > 0") == "true"; }));
+    EXPECT_EQ(lua("return screen.texture.width .. ' ' .. tostring(screen.playing) .. ' ' .. tostring(panel.playing) .. ' ' .. panel.time"), "4 true false 0.25");
+    {
+        const std::scoped_lock lock(log->mutex);
+        EXPECT_EQ(log->opened, 2);
+    }
+
+    fixture.runLua("require('haylen.animation3d').animator(first:component('animator3d')).clip = 'Lesson'");
+    ASSERT_TRUE(fixture.frameUntil([this] { return lua("return panel.time > 0.5") == "true"; }));
+
+    const haylen::graphics::VideoPlugin& videos = fixture.engine().getService<haylen::graphics::VideoPlugin>();
+    fixture.runLua("first:destroy()");
+    fixture.frames(2);
+    EXPECT_EQ(videos.getVideoCount(), 2U);
+    fixture.runLua("second:destroy()");
+    fixture.frames(2);
+    EXPECT_EQ(videos.getVideoCount(), 0U);
+}
+
+// A video that the platform does not decode leaves the image of its texture in place, and the app plays on.
+TEST_F(Model3DTest, KeepsTheImageOfATextureWhoseVideoDoesNotPlay) {
+    // clang-format off
+    fixture.device().setVideoOpener([](const std::shared_ptr<haylen::io::PackageReader>&, std::string_view) -> std::unique_ptr<haylen::platform::NativeVideoDecoder> {
+        throw std::runtime_error("The file is no video this platform decodes.");
+    });
+    // clang-format on
+    fixture.runLua("copy = assets.load('texture-video.glb'):instantiate(tree) screen = graphics3d.modelVideos(copy)[1]");
+    ASSERT_TRUE(fixture.frameUntil([this] { return lua("return screen.state") == "failed"; }));
+    EXPECT_EQ(lua("return screen.texture.width"), "8");
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
 } // namespace haylen::lua::graphics3d
