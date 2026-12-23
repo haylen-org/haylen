@@ -147,9 +147,9 @@ TextEditing::Result TextEditing::take(std::string_view value, std::size_t select
 
 // The selection of the platform counts the code points of the text it reports, which lands on the text the field keeps once the limit cut it, and the text outside the window stays as it is.
 TextEditing::Result TextEditing::take(std::string_view value, std::size_t selectionStart, std::size_t selectionEnd, const TextWindow& window, double time) {
-    using Unit = text::Document::Unit;
-    const std::size_t inside = document.convert(window.getEnd(), Unit::Byte, Unit::CodePoint) - document.convert(window.getBegin(), Unit::Byte, Unit::CodePoint);
-    const std::size_t outside = document.count(Unit::CodePoint) - inside;
+    using TextUnit = text::Document::Unit;
+    const std::size_t inside = document.convert(window.getEnd(), TextUnit::Byte, TextUnit::CodePoint) - document.convert(window.getBegin(), TextUnit::Byte, TextUnit::CodePoint);
+    const std::size_t outside = document.count(TextUnit::CodePoint) - inside;
     const std::optional<std::size_t> room = options.maxLength != 0 ? std::optional(options.maxLength > outside ? options.maxLength - outside : 0) : std::nullopt;
     const std::string prepared = prepare(value, room);
     const std::size_t length = core::Utf8::countCodePoints(prepared);

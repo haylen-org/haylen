@@ -93,7 +93,7 @@ void BodyComponent3D::Pool::add(const nodes::Node& node) {
 void BodyComponent3D::Pool::remove(std::size_t index) {
     forget(index);
     release(entries[index]);
-    listenedCount -= entries[index].signals ? 1 : 0;
+    listenedCount -= entries[index].signals ? 1U : 0U;
     const std::size_t last = entries.size() - 1;
     std::erase(pending, index);
     if (index != last) {

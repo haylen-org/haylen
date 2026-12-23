@@ -7470,7 +7470,7 @@ void Renderer3D::State::cacheShadows() {
             }
 
             // The faces of a point light ask one after the other, so the light counts once.
-            view.shadowsCut += cut != request.index ? 1 : 0;
+            view.shadowsCut += cut != request.index ? 1U : 0U;
             cut = request.index;
             for (std::size_t other = 0; other < viewCount; ++other) {
                 if (views[other].leader == index) {
@@ -11944,7 +11944,7 @@ Renderer3D::State::SkyStereoDepthBlock Renderer3D::State::makeSkyStereoBlock(con
 // The pipelines of the background image, of the panorama of the background and of the background of the environment live with the sky program, one for each program, count of samples, format, whether the view holds a stencil and count of views, and pass only at the farthest depth, which they do not write.
 gpu::Device::Pipeline Renderer3D::State::getSkyPipeline(const View& view, SkyProgram program) {
     const bool stereo = view.eyeLayer == 0;
-    const std::uint64_t key = static_cast<std::uint64_t>(view.samples) | (static_cast<std::uint64_t>(view.format) << 8U) | (view.stencilDepth ? 1ULL << 16U : 0U) | (stereo ? 1ULL << 17U : 0U) | (static_cast<std::uint64_t>(program) << 20U);
+    const std::uint64_t key = static_cast<std::uint64_t>(view.samples) | (static_cast<std::uint64_t>(view.format) << 8U) | (view.stencilDepth ? std::uint64_t{1} << 16U : 0U) | (stereo ? std::uint64_t{1} << 17U : 0U) | (static_cast<std::uint64_t>(program) << 20U);
     if (const gpu::Device::Pipeline found = skyShader->findPipeline(key); found.isValid()) {
         return found;
     }
@@ -11962,7 +11962,7 @@ gpu::Device::Pipeline Renderer3D::State::getSkyPipeline(const View& view, SkyPro
 // The pipelines of the depth of the background write the depths that stand nearer than the depth of the view, every one after a clear, and the color of the background image only where the view clears to it, one for each count of samples, format, whether the view holds a stencil, whether it shows the image and count of views. A device that loses the depth of a draw without color writes keeps the color of the view through a blend that takes none of the draw.
 gpu::Device::Pipeline Renderer3D::State::getBackgroundDepthPipeline(const View& view, bool showsImage) {
     const bool stereo = view.eyeLayer == 0;
-    const std::uint64_t key = static_cast<std::uint64_t>(view.samples) | (static_cast<std::uint64_t>(view.format) << 8U) | (view.stencilDepth ? 1ULL << 16U : 0U) | (1ULL << 19U) | (showsImage ? 1ULL << 18U : 0U) | (stereo ? 1ULL << 17U : 0U);
+    const std::uint64_t key = static_cast<std::uint64_t>(view.samples) | (static_cast<std::uint64_t>(view.format) << 8U) | (view.stencilDepth ? std::uint64_t{1} << 16U : 0U) | (std::uint64_t{1} << 19U) | (showsImage ? std::uint64_t{1} << 18U : 0U) | (stereo ? std::uint64_t{1} << 17U : 0U);
     if (const gpu::Device::Pipeline found = skyShader->findPipeline(key); found.isValid()) {
         return found;
     }

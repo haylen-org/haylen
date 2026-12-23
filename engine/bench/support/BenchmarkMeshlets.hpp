@@ -47,8 +47,8 @@ class BenchmarkMeshlets final {
     struct Mesh {
         std::vector<math::Vec3> positions;
         std::vector<graphics3d::MeshData3D::Lod> lods;
-        std::vector<graphics3d::MeshTools3D::Meshlets> levels;
-        std::vector<std::uint64_t> triangles;
+        std::vector<graphics3d::MeshTools3D::Meshlets> levels{};
+        std::vector<std::uint64_t> triangles{};
         math::Sphere3D sphere;
     };
 

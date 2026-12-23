@@ -189,7 +189,7 @@ void SoundOcclusion3D::update(float deltaSeconds) {
     for (std::size_t index = 0; index < voices.size(); ++index) {
         std::size_t hits = 0;
         for (std::size_t ray = 0; ray < kRaysPerVoice; ++ray) {
-            hits += batch.getHit(index * kRaysPerVoice + ray).has_value() ? 1 : 0;
+            hits += batch.getHit(index * kRaysPerVoice + ray).has_value() ? 1U : 0U;
         }
 
         Followed& followed = voices[index];

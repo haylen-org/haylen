@@ -419,9 +419,9 @@ VkShaderStageFlags Conversions::toStage(Device::Stage stage) noexcept {
 }
 
 VkShaderStageFlags Conversions::toStages(Device::Stages stages) noexcept {
-    const VkShaderStageFlags vertex = stages.vertex ? VK_SHADER_STAGE_VERTEX_BIT : 0U;
-    const VkShaderStageFlags fragment = stages.fragment ? VK_SHADER_STAGE_FRAGMENT_BIT : 0U;
-    const VkShaderStageFlags compute = stages.compute ? VK_SHADER_STAGE_COMPUTE_BIT : 0U;
+    const VkShaderStageFlags vertex = stages.vertex ? VkShaderStageFlags{VK_SHADER_STAGE_VERTEX_BIT} : 0U;
+    const VkShaderStageFlags fragment = stages.fragment ? VkShaderStageFlags{VK_SHADER_STAGE_FRAGMENT_BIT} : 0U;
+    const VkShaderStageFlags compute = stages.compute ? VkShaderStageFlags{VK_SHADER_STAGE_COMPUTE_BIT} : 0U;
     return vertex | fragment | compute;
 }
 

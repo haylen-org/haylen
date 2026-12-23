@@ -531,8 +531,8 @@ math::Vec3 DistanceField3D::getNormal(math::Vec3 point) const noexcept {
     const auto sample = [this, &cell](int x, int y, int z) {
         return getSample(cell.x + x, cell.y + y, cell.z + z);
     };
-    const auto blendEdges = [](float first, float second, float third, float fourth, float across, float along) {
-        return math::Math::lerp(math::Math::lerp(first, second, across), math::Math::lerp(third, fourth, across), along);
+    const auto blendEdges = [](float edge00, float edge10, float edge01, float edge11, float across, float along) {
+        return math::Math::lerp(math::Math::lerp(edge00, edge10, across), math::Math::lerp(edge01, edge11, across), along);
     };
     // clang-format on
     const math::Vec3 slope{

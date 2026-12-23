@@ -60,7 +60,7 @@ class SurfaceExtraction3D::SurfaceNets final {
         std::size_t inside = 0;
         for (std::size_t corner = 0; corner < kCorners; ++corner) {
             distances[corner] = field.getSample(x + static_cast<int>(corner & 1U), y + static_cast<int>((corner >> 1U) & 1U), z + static_cast<int>((corner >> 2U) & 1U)) - level;
-            inside += distances[corner] < 0.0F ? 1 : 0;
+            inside += distances[corner] < 0.0F ? 1U : 0U;
         }
 
         if (inside == 0 || inside == kCorners) {

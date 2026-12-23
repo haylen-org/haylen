@@ -334,7 +334,7 @@ void AnimatorComponent3D::Pool::sharePoses() {
         std::size_t root = 0;
         if (animator.root) {
             const Animator3D::RootMotion& settings = animator.root->getSettings();
-            root = 1 + (settings.vertical ? 2 : 0) + (settings.rotation ? 4 : 0) + animator.root->getBone() * 8;
+            root = 1U + (settings.vertical ? 2U : 0U) + (settings.rotation ? 4U : 0U) + animator.root->getBone() * 8U;
         }
         shared.push_back({.skeleton = animator.skeleton.get(), .clip = &animator.player->getClip(), .time = animator.player->getTime(), .root = root, .animator = index});
     }

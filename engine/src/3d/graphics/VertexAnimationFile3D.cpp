@@ -30,11 +30,11 @@ void VertexAnimationFile3D::writeSubmeshes(content::BinaryWriter& writer, std::s
 
 void VertexAnimationFile3D::writeMesh(content::BinaryWriter& writer, const MeshData3D& mesh) {
     std::uint8_t attributes = 0;
-    attributes |= mesh.normals.empty() ? 0 : kNormals;
-    attributes |= mesh.tangents.empty() ? 0 : kTangents;
-    attributes |= mesh.uv0.empty() ? 0 : kUv0;
-    attributes |= mesh.uv1.empty() ? 0 : kUv1;
-    attributes |= mesh.colors.empty() ? 0 : kColors;
+    attributes |= mesh.normals.empty() ? std::uint8_t{0} : kNormals;
+    attributes |= mesh.tangents.empty() ? std::uint8_t{0} : kTangents;
+    attributes |= mesh.uv0.empty() ? std::uint8_t{0} : kUv0;
+    attributes |= mesh.uv1.empty() ? std::uint8_t{0} : kUv1;
+    attributes |= mesh.colors.empty() ? std::uint8_t{0} : kColors;
     writer.write(attributes);
     writeCount(writer, mesh.getVertexCount());
 

@@ -269,19 +269,19 @@ bool ModelBehaviorTarget3D::holds(const gltf::AnimationPointer& pointer) const {
 
 // The weights of a node are properties of their own each, and a node with a static matrix has no rotation and no scale that anything may change.
 bool ModelBehaviorTarget3D::holdsNode(const gltf::AnimationPointer& pointer) const {
-    using Property = gltf::AnimationPointer::Property;
+    using PointerProperty = gltf::AnimationPointer::Property;
     const gltf::Node& node = model.getObjects()->nodes[pointer.index];
     switch (pointer.property) {
-    case Property::Translation:
+    case PointerProperty::Translation:
         return true;
-    case Property::Rotation:
-    case Property::Scale:
+    case PointerProperty::Rotation:
+    case PointerProperty::Scale:
         return !node.matrix;
-    case Property::Visible:
+    case PointerProperty::Visible:
         return node.extensions.contains("KHR_node_visibility");
-    case Property::Selectable:
+    case PointerProperty::Selectable:
         return node.extensions.contains("KHR_node_selectability");
-    case Property::Hoverable:
+    case PointerProperty::Hoverable:
         return node.extensions.contains("KHR_node_hoverability");
     default:
         return false;
@@ -289,18 +289,18 @@ bool ModelBehaviorTarget3D::holdsNode(const gltf::AnimationPointer& pointer) con
 }
 
 bool ModelBehaviorTarget3D::holdsCamera(const gltf::AnimationPointer& pointer) const {
-    using Property = gltf::AnimationPointer::Property;
+    using PointerProperty = gltf::AnimationPointer::Property;
     const gltf::Camera& camera = model.getObjects()->cameras[pointer.index];
     const bool orthographic = camera.type == gltf::Camera::Type::Orthographic;
     switch (pointer.property) {
-    case Property::OrthographicXmag:
-    case Property::OrthographicYmag:
-    case Property::OrthographicZnear:
-    case Property::OrthographicZfar:
+    case PointerProperty::OrthographicXmag:
+    case PointerProperty::OrthographicYmag:
+    case PointerProperty::OrthographicZnear:
+    case PointerProperty::OrthographicZfar:
         return orthographic;
-    case Property::PerspectiveAspectRatio:
+    case PointerProperty::PerspectiveAspectRatio:
         return !orthographic && camera.perspective.aspectRatio;
-    case Property::PerspectiveZfar:
+    case PointerProperty::PerspectiveZfar:
         return !orthographic && camera.perspective.zfar;
     default:
         return !orthographic;
@@ -308,13 +308,13 @@ bool ModelBehaviorTarget3D::holdsCamera(const gltf::AnimationPointer& pointer) c
 }
 
 bool ModelBehaviorTarget3D::holdsLight(const gltf::AnimationPointer& pointer) const {
-    using Property = gltf::AnimationPointer::Property;
+    using PointerProperty = gltf::AnimationPointer::Property;
     const gltf::Light& light = model.getObjects()->lights[pointer.index];
     switch (pointer.property) {
-    case Property::Range:
+    case PointerProperty::Range:
         return light.range.has_value();
-    case Property::SpotInnerConeAngle:
-    case Property::SpotOuterConeAngle:
+    case PointerProperty::SpotInnerConeAngle:
+    case PointerProperty::SpotOuterConeAngle:
         return light.type == gltf::Light::Type::Spot;
     default:
         return true;
@@ -322,7 +322,7 @@ bool ModelBehaviorTarget3D::holdsLight(const gltf::AnimationPointer& pointer) co
 }
 
 nodes3d::BehaviorValue3D ModelBehaviorTarget3D::readObject(const gltf::AnimationPointer& pointer) const {
-    using Property = gltf::AnimationPointer::Property;
+    using PointerProperty = gltf::AnimationPointer::Property;
     if (pointer.object != gltf::AnimationPointer::Object::Node) {
         const math::Vec4 value = parts.read(pointer);
         if (pointer.isBoolean()) {
@@ -342,15 +342,15 @@ nodes3d::BehaviorValue3D ModelBehaviorTarget3D::readObject(const gltf::Animation
     }
 
     switch (pointer.property) {
-    case Property::Rotation:
+    case PointerProperty::Rotation:
         return Value::fromQuat(nodes.getTransform(pointer.index).rotation);
-    case Property::Scale:
+    case PointerProperty::Scale:
         return Value::fromVec3(nodes.getTransform(pointer.index).scale);
-    case Property::Visible:
+    case PointerProperty::Visible:
         return Value::fromBool(nodes.isVisible(pointer.index));
-    case Property::Selectable:
+    case PointerProperty::Selectable:
         return Value::fromBool(nodes.isAllowed(pointer.index, ModelNodes3D::Action::Select));
-    case Property::Hoverable:
+    case PointerProperty::Hoverable:
         return Value::fromBool(nodes.isAllowed(pointer.index, ModelNodes3D::Action::Hover));
     default:
         return Value::fromVec3(nodes.getTransform(pointer.index).position);
@@ -429,24 +429,24 @@ bool ModelBehaviorTarget3D::writeObject(const gltf::AnimationPointer& pointer, m
 }
 
 bool ModelBehaviorTarget3D::writeNode(const gltf::AnimationPointer& pointer, math::Vec4 value) {
-    using Property = gltf::AnimationPointer::Property;
+    using PointerProperty = gltf::AnimationPointer::Property;
     switch (pointer.property) {
-    case Property::Translation:
+    case PointerProperty::Translation:
         nodes.setPosition(pointer.index, {value.x, value.y, value.z});
         return true;
-    case Property::Rotation:
+    case PointerProperty::Rotation:
         nodes.setRotation(pointer.index, {value.x, value.y, value.z, value.w});
         return true;
-    case Property::Scale:
+    case PointerProperty::Scale:
         nodes.setScale(pointer.index, {value.x, value.y, value.z});
         return true;
-    case Property::Visible:
+    case PointerProperty::Visible:
         nodes.setVisible(pointer.index, value.x != 0.0F);
         return true;
-    case Property::Selectable:
+    case PointerProperty::Selectable:
         nodes.setAllowed(pointer.index, ModelNodes3D::Action::Select, value.x != 0.0F);
         return true;
-    case Property::Hoverable:
+    case PointerProperty::Hoverable:
         nodes.setAllowed(pointer.index, ModelNodes3D::Action::Hover, value.x != 0.0F);
         return true;
     default:
@@ -492,30 +492,30 @@ void ModelBehaviorTarget3D::bindTrack(const animation3d::Track3D& track, std::ve
 
 std::optional<gltf::AnimationPointer> ModelBehaviorTarget3D::findKeyed(std::size_t index, std::string_view property) const {
     using Object = gltf::AnimationPointer::Object;
-    using Property = gltf::AnimationPointer::Property;
+    using PointerProperty = gltf::AnimationPointer::Property;
     struct Keyed {
         std::string_view name{};
         Object object = Object::Node;
-        Property property = Property::Translation;
+        PointerProperty property = PointerProperty::Translation;
     };
 
     constexpr std::array<Keyed, 16> kKeyed{{
-        {"position", Object::Node, Property::Translation},
-        {"rotation", Object::Node, Property::Rotation},
-        {"scale", Object::Node, Property::Scale},
-        {"weights", Object::Node, Property::Weights},
-        {"visible", Object::Node, Property::Visible},
-        {"selectable", Object::Node, Property::Selectable},
-        {"hoverable", Object::Node, Property::Hoverable},
-        {"camera3d.fieldOfView", Object::Camera, Property::PerspectiveYfov},
-        {"camera3d.orthographicSize", Object::Camera, Property::OrthographicYmag},
-        {"camera3d.nearPlane", Object::Camera, Property::PerspectiveZnear},
-        {"camera3d.farPlane", Object::Camera, Property::PerspectiveZfar},
-        {"light3d.color", Object::Light, Property::Color},
-        {"light3d.intensity", Object::Light, Property::Intensity},
-        {"light3d.range", Object::Light, Property::Range},
-        {"light3d.innerConeAngle", Object::Light, Property::SpotInnerConeAngle},
-        {"light3d.outerConeAngle", Object::Light, Property::SpotOuterConeAngle},
+        {"position", Object::Node, PointerProperty::Translation},
+        {"rotation", Object::Node, PointerProperty::Rotation},
+        {"scale", Object::Node, PointerProperty::Scale},
+        {"weights", Object::Node, PointerProperty::Weights},
+        {"visible", Object::Node, PointerProperty::Visible},
+        {"selectable", Object::Node, PointerProperty::Selectable},
+        {"hoverable", Object::Node, PointerProperty::Hoverable},
+        {"camera3d.fieldOfView", Object::Camera, PointerProperty::PerspectiveYfov},
+        {"camera3d.orthographicSize", Object::Camera, PointerProperty::OrthographicYmag},
+        {"camera3d.nearPlane", Object::Camera, PointerProperty::PerspectiveZnear},
+        {"camera3d.farPlane", Object::Camera, PointerProperty::PerspectiveZfar},
+        {"light3d.color", Object::Light, PointerProperty::Color},
+        {"light3d.intensity", Object::Light, PointerProperty::Intensity},
+        {"light3d.range", Object::Light, PointerProperty::Range},
+        {"light3d.innerConeAngle", Object::Light, PointerProperty::SpotInnerConeAngle},
+        {"light3d.outerConeAngle", Object::Light, PointerProperty::SpotOuterConeAngle},
     }};
     const auto keyed = std::ranges::find(kKeyed, property, &Keyed::name);
     if (keyed == kKeyed.end()) {
@@ -535,10 +535,10 @@ std::optional<gltf::AnimationPointer> ModelBehaviorTarget3D::findKeyed(std::size
     // Both projections of a camera take their planes from the same property of the component.
     gltf::AnimationPointer pointer{.object = keyed->object, .index = *part, .property = keyed->property};
     const bool orthographic = keyed->object == Object::Camera && objects.cameras[*part].type == gltf::Camera::Type::Orthographic;
-    if (orthographic && pointer.property == Property::PerspectiveZnear) {
-        pointer.property = Property::OrthographicZnear;
-    } else if (orthographic && pointer.property == Property::PerspectiveZfar) {
-        pointer.property = Property::OrthographicZfar;
+    if (orthographic && pointer.property == PointerProperty::PerspectiveZnear) {
+        pointer.property = PointerProperty::OrthographicZnear;
+    } else if (orthographic && pointer.property == PointerProperty::PerspectiveZfar) {
+        pointer.property = PointerProperty::OrthographicZfar;
     }
 
     return pointer;

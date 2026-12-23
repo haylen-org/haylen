@@ -59,8 +59,8 @@ NodePointers3D::Target NodePointers3D::findTarget(const nodes3d::Node3D& node) c
         return nullptr;
     }
 
-    for (nodes3d::Node3D holder = node; holder.isValid(); holder = holder.getParent()) {
-        const nodes::Component component = holder.findComponent(type);
+    for (nodes3d::Node3D above = node; above.isValid(); above = above.getParent()) {
+        const nodes::Component component = above.findComponent(type);
         Target target = component.isValid() ? PointerComponent3D::find(component).target : nullptr;
         if (target && hears(*target)) {
             return target;

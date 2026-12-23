@@ -19,7 +19,7 @@ WorldInspector3D::WorldInspector3D(nodes::NodesPlugin& nodesPlugin, const core::
 
 void WorldInspector3D::summarize(std::string& value) {
     std::size_t count = 0;
-    plugin.forEachWorld([&count](const nodes::World& world) { count += world.findTree(nodes::Dimension::ThreeD) ? 1 : 0; });
+    plugin.forEachWorld([&count](const nodes::World& world) { count += world.findTree(nodes::Dimension::ThreeD) ? 1U : 0U; });
     if (count == 0) {
         value = "Empty";
     } else {

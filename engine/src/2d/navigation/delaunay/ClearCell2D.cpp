@@ -213,7 +213,7 @@ bool ClearCell2D::isSeparated(const Opening& lhs, const Opening& rhs) {
     for (const Block& block : blocks) {
         const float place = static_cast<float>(block.side) + (block.low + block.high) * 0.5F;
         std::uint8_t& arcs = touched[findRoot(groups, block.wall)];
-        arcs |= place > std::min(first, second) && place < std::max(first, second) ? 1U : 2U;
+        arcs |= place > std::min(first, second) && place < std::max(first, second) ? std::uint8_t{1} : std::uint8_t{2};
         if (arcs == 3U) {
             return true;
         }
