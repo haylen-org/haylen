@@ -134,7 +134,7 @@ The sky of an atmosphere shows about nine thousand stars at night, as many as a 
 
 The `starIntensity` of the environment is the light of the brightest stars, in the units of the sky and with its `intensity` on top. Its default of 1 shows them near white at an exposure of 1, and 0 leaves the stars out. The stars show in a sharp background alone. A `blur` of the background leaves them out, and they give the surfaces no light, so a night without a moon needs a light of its own, such as an `ambient` color.
 
-The `rotation` of the environment and the rotation of its node turn the stars, and nothing else of this sky, so a night whose stars wheel around a pole turns a quaternion and bakes nothing. The [time of day](#the-time-of-day) gives that rotation for an hour and a place.
+The `rotation` of the environment and the rotation of its node turn the stars, and nothing else of this sky, so a night whose stars wheel around a pole turns a quaternion and bakes nothing. The [time of day](#the-time-of-day) gives that rotation for an hour and a place. [Temporal antialiasing](rendering.md#antialiasing) and motion blur take the turn of the stars as the motion of the whole sky, by day too, so an app that spins the stars fast under a bright sky blurs the glow of the air a little.
 
 ### The time of day
 

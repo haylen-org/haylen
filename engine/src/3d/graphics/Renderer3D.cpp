@@ -1293,6 +1293,7 @@ struct Renderer3D::State {
         math::Mat4 previousProjection;
         math::Mat4 previousViewProjection;
         math::Quat skyRotation = math::Quat::identity();
+        math::Vec3 groundEye;
         ViewEffect3D::Reconstruction previousReconstruction;
         math::DVec3 origin{};
         bool continues = false;
@@ -1604,6 +1605,28 @@ struct Renderer3D::State {
     struct SkyMotionStereoBlock {
         std::array<float, 4> pixels{};
         std::array<std::array<float, 16>, 2> toPrevious{};
+    };
+
+    struct SkyGroundMotionBlock {
+        std::array<float, 4> pixels{};
+        std::array<float, 4> ground{};
+        std::array<float, 16> toWorld{};
+        std::array<float, 16> toPrevious{};
+        std::array<float, 4> eye{};
+    };
+
+    struct SkyGroundMotionStereoBlock {
+        std::array<float, 4> pixels{};
+        std::array<float, 4> ground{};
+        std::array<std::array<float, 16>, 2> toWorld{};
+        std::array<std::array<float, 16>, 2> toPrevious{};
+        std::array<std::array<float, 4>, 2> eye{};
+    };
+
+    // Where the frame before showed the sky of a view, and whether it shows it anywhere else now.
+    struct SkyMotion {
+        math::Mat4 toPrevious;
+        bool moved = false;
     };
 
     struct SkyEnvironmentBlock {
@@ -2522,7 +2545,7 @@ struct Renderer3D::State {
     [[nodiscard]] static std::array<float, 4> getPanoramaTurn(const Camera3D::Background& background) noexcept;
     [[nodiscard]] static std::array<float, 4> getSkyTurn(const math::Quat& rotation) noexcept;
     [[nodiscard]] static std::array<float, 4> getSkyPlace(const View& view) noexcept;
-    [[nodiscard]] static std::array<float, 4> getGroundEye(const View& view, const lighting3d::Environment3D::Ground& ground) noexcept;
+    [[nodiscard]] static math::Vec3 getGroundEye(const View& view, const lighting3d::Environment3D::Ground& ground) noexcept;
     void findEnvironment(View& view);
 
     // Takes the environment of a view with the sun and the moon of its world as they are now, whose light the air of an atmosphere dims for the view.
@@ -2587,9 +2610,10 @@ struct Renderer3D::State {
 
     // The motion of the sky of a view since the frame before, which the G-buffer keeps for the pixels without a surface. The matrix takes a point of the view in clip space to where the frame before showed that point of the sky, and is empty for a sky that stayed where it was.
     void drawSkyMotion(View& view);
-    [[nodiscard]] std::optional<math::Mat4> findSkyMotion(View& view) const;
-    [[nodiscard]] math::Mat4 getSkyMotion(const View& view, const math::Quat& turned) const;
-    [[nodiscard]] gpu::Device::Pipeline getSkyMotionPipeline(const View& view);
+    void applyGroundMotion(const View& view, const std::array<float, 4>& pixels, const lighting3d::Environment3D::Ground& ground, const SkyMotion& first, const SkyMotion& second);
+    [[nodiscard]] SkyMotion findSkyMotion(View& view) const;
+    [[nodiscard]] static const lighting3d::Environment3D::Ground* findSkyGround(const View& view);
+    [[nodiscard]] gpu::Device::Pipeline getSkyMotionPipeline(const View& view, bool lies);
     [[nodiscard]] SkyStereoDepthBlock makeSkyStereoBlock(const View& view) const;
     [[nodiscard]] gpu::Device::PixelFormat chooseFormat(const Camera3D& camera) const;
     void resolveView(const View& view, std::size_t index);
@@ -12151,13 +12175,12 @@ std::array<float, 4> Renderer3D::State::getSkyPlace(const View& view) noexcept {
 }
 
 // The place of the eye of a view from the middle of the ground of its background. The picture ends at the dome, so an eye that leaves it sees the picture from the edge.
-std::array<float, 4> Renderer3D::State::getGroundEye(const View& view, const lighting3d::Environment3D::Ground& ground) noexcept {
+math::Vec3 Renderer3D::State::getGroundEye(const View& view, const lighting3d::Environment3D::Ground& ground) noexcept {
     const math::DVec3 origin = view.world->getOrigin();
     const math::DVec3 eye = math::DVec3::fromVec3(view.camera.position) + origin - ground.center;
     const double away = eye.getLength();
     const double farthest = static_cast<double>(ground.radius) * kGroundReach;
-    const math::Vec3 inside = (away > farthest ? eye * (farthest / away) : eye).toVec3();
-    return {inside.x, inside.y, inside.z, 0.0F};
+    return (away > farthest ? eye * (farthest / away) : eye).toVec3();
 }
 
 // The background of the environment looks along the direction of each pixel of the whole image that the view draws a part of, through the projection and the turn of the view without its position, into the reflection cube at the level of its blur, turned by the rotation of the sky after its own and lit by its own intensity.
@@ -12199,11 +12222,12 @@ void Renderer3D::State::drawEnvironmentBackground(const View& view) {
         const SkyBodiesBlock bodies = makeBodiesBlock(view, block);
         gpu.applyUniforms(kOutputBlock, std::as_bytes(std::span(&bodies, 1)));
     } else if (background.ground) {
-        const View& second = stereo ? views[*view.partner] : view;
+        const math::Vec3 first = getGroundEye(view, *background.ground);
+        const math::Vec3 second = stereo ? getGroundEye(views[*view.partner], *background.ground) : first;
         const SkyGroundBlock ground{
             .environment = block,
             .ground = {background.ground->radius, background.ground->height, 0.0F, 0.0F},
-            .eye = {getGroundEye(view, *background.ground), getGroundEye(second, *background.ground)},
+            .eye = {{{first.x, first.y, first.z, 0.0F}, {second.x, second.y, second.z, 0.0F}}},
         };
         gpu.applyUniforms(kOutputBlock, std::as_bytes(std::span(&ground, 1)));
     } else {
@@ -12422,24 +12446,40 @@ math::Quat Renderer3D::State::getStarRotation(const View& view) {
     return (view.camera.environment ? rotation : view.world->getEnvironmentRotation() * rotation).getNormalized();
 }
 
+// The ground that the picture behind a view lies on, or nothing for a sky that is far away on every side.
+const lighting3d::Environment3D::Ground* Renderer3D::State::findSkyGround(const View& view) {
+    if (view.camera.clear != Camera3D::Clear::Environment || !view.environment) {
+        return nullptr;
+    }
+
+    const std::optional<lighting3d::Environment3D::Ground>& ground = getEnvironment(view)->getOptions().background.ground;
+    return ground ? &*ground : nullptr;
+}
+
 // The clear values of the G-buffer already say that a sky without motion stayed, so a view whose camera and sky hold still draws nothing here.
 void Renderer3D::State::drawSkyMotion(View& view) {
+    if (!getSkyRotation(view)) {
+        return;
+    }
+
     const bool stereo = view.eyeLayer == 0;
-    const std::optional<math::Mat4> first = findSkyMotion(view);
-    const std::optional<math::Mat4> second = stereo ? findSkyMotion(views[*view.partner]) : std::nullopt;
-    if (!first && !second) {
+    const SkyMotion first = findSkyMotion(view);
+    const SkyMotion second = stereo ? findSkyMotion(views[*view.partner]) : first;
+    if (!first.moved && !second.moved) {
         return;
     }
 
     gpu::Device& gpu = device.getGpu();
-    gpu.applyPipeline(getSkyMotionPipeline(view));
+    const lighting3d::Environment3D::Ground* ground = findSkyGround(view);
+    gpu.applyPipeline(getSkyMotionPipeline(view, ground != nullptr));
     const std::array<float, 4> pixels{static_cast<float>(view.width), static_cast<float>(view.height), depth.reversedDepth ? 0.0F : 1.0F, 0.0F};
-    if (stereo) {
-        const math::Mat4 still = math::Mat4::identity();
-        const SkyMotionStereoBlock block{.pixels = pixels, .toPrevious = {first.value_or(still).values, second.value_or(still).values}};
+    if (ground != nullptr) {
+        applyGroundMotion(view, pixels, *ground, first, second);
+    } else if (stereo) {
+        const SkyMotionStereoBlock block{.pixels = pixels, .toPrevious = {(first.toPrevious * getSkyToWorld(view)).values, (second.toPrevious * getSkyToWorld(views[*view.partner])).values}};
         gpu.applyUniforms(kTurnBlock, std::as_bytes(std::span(&block, 1)));
     } else {
-        const SkyMotionBlock block{.pixels = pixels, .toPrevious = first->values};
+        const SkyMotionBlock block{.pixels = pixels, .toPrevious = (first.toPrevious * getSkyToWorld(view)).values};
         gpu.applyUniforms(kTurnBlock, std::as_bytes(std::span(&block, 1)));
     }
 
@@ -12448,38 +12488,56 @@ void Renderer3D::State::drawSkyMotion(View& view) {
     ++stats.pipelineChanges;
 }
 
-std::optional<math::Mat4> Renderer3D::State::findSkyMotion(View& view) const {
-    const std::optional<math::Quat> rotation = getSkyRotation(view);
-    if (!rotation) {
-        return std::nullopt;
+void Renderer3D::State::applyGroundMotion(const View& view, const std::array<float, 4>& pixels, const lighting3d::Environment3D::Ground& ground, const SkyMotion& first, const SkyMotion& second) {
+    gpu::Device& gpu = device.getGpu();
+    const std::array<float, 4> dome{ground.radius, ground.height, 0.0F, 0.0F};
+    const std::array<float, 4> eye{view.groundEye.x, view.groundEye.y, view.groundEye.z, 0.0F};
+    if (view.eyeLayer != 0) {
+        const SkyGroundMotionBlock block{.pixels = pixels, .ground = dome, .toWorld = getSkyToWorld(view).values, .toPrevious = first.toPrevious.values, .eye = eye};
+        gpu.applyUniforms(kTurnBlock, std::as_bytes(std::span(&block, 1)));
+        return;
     }
 
-    const math::Quat before = std::exchange(view.skyRotation, *rotation);
-    const bool turned = view.continues && before != *rotation;
-    if (!turned && view.steadyProjection == view.previousSteadyProjection && getTurn(view.viewMatrix) == getTurn(view.previousViewMatrix)) {
-        return std::nullopt;
-    }
-
-    return getSkyMotion(view, turned ? (before * rotation->getInverse()).getNormalized() : math::Quat::identity());
+    const View& other = views[*view.partner];
+    const SkyGroundMotionStereoBlock block{
+        .pixels = pixels,
+        .ground = dome,
+        .toWorld = {getSkyToWorld(view).values, getSkyToWorld(other).values},
+        .toPrevious = {first.toPrevious.values, second.toPrevious.values},
+        .eye = {{eye, {other.groundEye.x, other.groundEye.y, other.groundEye.z, 0.0F}}},
+    };
+    gpu.applyUniforms(kTurnBlock, std::as_bytes(std::span(&block, 1)));
 }
 
-// The way back goes from the view to a direction of the world, turns it to where the sky stood in the frame before and looks at it through the camera of that frame, with the jitter of this one, as the surfaces do.
-math::Mat4 Renderer3D::State::getSkyMotion(const View& view, const math::Quat& turned) const {
+// The way back turns a direction of the world to where the sky stood in the frame before and looks at it through the camera of that frame, with the jitter of this one, as the surfaces do. A sky on a ground hands over the point of its picture that the ray meets, which the eye of the frame before saw from its own place.
+Renderer3D::State::SkyMotion Renderer3D::State::findSkyMotion(View& view) const {
+    const math::Quat rotation = getSkyRotation(view).value_or(math::Quat::identity());
+    const lighting3d::Environment3D::Ground* ground = findSkyGround(view);
+    const math::Vec3 eye = ground != nullptr ? getGroundEye(view, *ground) : math::Vec3{};
+    const math::Quat rotationBefore = std::exchange(view.skyRotation, rotation);
+    const math::Vec3 eyeBefore = std::exchange(view.groundEye, eye);
+    const bool turned = view.continues && rotationBefore != rotation;
+    const bool walked = view.continues && eyeBefore != eye;
+    const bool looked = view.steadyProjection != view.previousSteadyProjection || getTurn(view.viewMatrix) != getTurn(view.previousViewMatrix);
+
+    const math::Quat back = turned ? (rotationBefore * rotation.getInverse()).getNormalized() : math::Quat::identity();
+    const math::Vec3 seenFrom = ground != nullptr ? math::Vec3{0.0F, ground->height, 0.0F} - (walked ? eyeBefore : eye) : math::Vec3{};
     const math::Mat4 before = applyJitter(view.previousSteadyProjection, view.jitter, view.width, view.height) * getTurn(view.previousViewMatrix);
-    return before * math::Mat4::compose({}, turned, {1.0F, 1.0F, 1.0F}) * getSkyToWorld(view);
+    return {.toPrevious = before * math::Mat4::compose(seenFrom, back, {1.0F, 1.0F, 1.0F}), .moved = turned || walked || looked};
 }
 
-gpu::Device::Pipeline Renderer3D::State::getSkyMotionPipeline(const View& view) {
+gpu::Device::Pipeline Renderer3D::State::getSkyMotionPipeline(const View& view, bool lies) {
     const graphics::Shader& shader = shaders.get("skymotion3d");
     const bool stereo = view.eyeLayer == 0;
-    const std::uint64_t key = static_cast<std::uint64_t>(view.depthFormat) | (stereo ? std::uint64_t{1} << 8U : 0U);
+    const std::uint64_t key = static_cast<std::uint64_t>(view.depthFormat) | (stereo ? std::uint64_t{1} << 8U : 0U) | (lies ? std::uint64_t{1} << 9U : 0U);
     if (const gpu::Device::Pipeline found = shader.findPipeline(key); found.isValid()) {
         return found;
     }
 
     const std::array<gpu::Device::ColorTarget, 2> colors{{{.format = ViewEffect3D::kNormalsFormat}, {.format = ViewEffect3D::kMotionFormat}}};
     const gpu::Device::DepthStencil depthStencil{.format = view.depthFormat, .depthCompare = depth.reversedDepth ? gpu::Device::CompareFunction::GreaterEqual : gpu::Device::CompareFunction::LessEqual, .depthWrite = false};
-    const graphics::Shader::Program& program = shader.getProgram(device, stereo ? "skymotion3d_stereo" : "skymotion3d", stereo ? gpu::Device::kMultiviewViews : 1);
+    const std::string_view name = lies ? (stereo ? "skymotion3d_ground_stereo" : "skymotion3d_ground") : (stereo ? "skymotion3d_stereo" : "skymotion3d");
+    const graphics::Shader::Program& program = shader.getProgram(device, name, stereo ? gpu::Device::kMultiviewViews : 1);
     return shader.keepPipeline(key, device.makePipeline({.program = program.program.get(), .colors = std::span(colors), .depthStencil = depthStencil, .label = "haylen-skymotion3d"}));
 }
 

@@ -645,6 +645,31 @@ class GpuRenderer3DTest : public ::testing::TestWithParam<Api> {
         return std::move(*image);
     }
 
+    // The light of the small bright spots that a view shows in the last of a row of frames, squared so that spots smeared over their neighbors count for less. The view of each frame takes the camera that `place` gives it for the frames that are left, and keeps its last image after them.
+    [[nodiscard]] float measureSparks(const std::function<graphics3d::Camera3D(float)>& place) {
+        camera.cut();
+        // A frame that the engine did not complete draws again from the same place, as the scene counts it.
+        // clang-format off
+        playScene([this, place, left = kSettleFrames](core::Engine& engine) mutable {
+            const bool repeats = left < kSettleFrames && !engine.isFrameComplete();
+            left -= repeats ? 0 : 1;
+            engine.getFrameComposer().beginCapture(target);
+            engine.getService<haylen::graphics3d::Renderer3D>().render(world, place(static_cast<float>(left)));
+            engine.getFrameComposer().endCapture();
+        }, kSettleFrames);
+        // clang-format on
+
+        const graphics::Image image = readTarget(target);
+        float light = 0.0F;
+        for (int y = 0; y < kSize; ++y) {
+            for (int x = 0; x < kSize; ++x) {
+                const float spark = readLight(image, x, y);
+                light += spark * spark;
+            }
+        }
+        return light;
+    }
+
     // A volume texture of a color table of 17 steps that inverts every color, as the asset `colorLut` makes it.
     [[nodiscard]] graphics::Texture makeInvertingTable() {
         constexpr int kSteps = 17;
@@ -670,6 +695,9 @@ class GpuRenderer3DTest : public ::testing::TestWithParam<Api> {
 
     // The frames that a view draws before a test reads the effects whose history gathers samples over the frames.
     static constexpr int kSettleFrames = 24;
+
+    // The least share of the light of still spots that they keep while the view moves, far above what a history that stays in its pixel leaves of them.
+    static constexpr float kSharpShare = 0.4F;
 
     // Offers the ambient occlusion by each of its methods under the names `hemisphere` and `horizons`.
     void addMethods() {
@@ -9009,42 +9037,85 @@ TEST_P(GpuRenderer3DTest, KeepsTheStarsSharpWhileTheViewTurnsUnderTemporalAntial
     static_cast<void>(world->addLight({.intensity = 1.0F, .direction = {0.0F, 0.5F, 1.0F}}));
     world->setEnvironment(lighting3d::Environment3D::create({.sky = lighting3d::Environment3D::Sky::Atmosphere, .resolution = 16}));
 
-    // The view draws while it turns and keeps its last image after that, so the read shows the last frame of the turn.
-    int frame = 0;
-    // clang-format off
-    const auto measureStars = [this, &frame](float cameraTurn, float skyTurn) {
-        frame = 0;
-        camera.cut();
-        fixture->engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([this, &frame, cameraTurn, skyTurn](core::Engine& engine) {
-            if (frame >= kSettleFrames) {
-                return;
-            }
+    camera.rotation = math::Quat::fromAxisAngle(math::Vec3::right(), 0.8F);
+    const float still = measureSparks([this](float) { return camera; });
+    ASSERT_GT(still, 0.0F);
 
-            const auto left = static_cast<float>(kSettleFrames - ++frame);
-            camera.rotation = math::Quat::fromAxisAngle(math::Vec3::right(), 0.8F + left * cameraTurn);
-            world->setEnvironmentRotation(math::Quat::fromAxisAngle(math::Vec3::right(), left * skyTurn));
-            engine.getFrameComposer().beginCapture(target);
-            engine.getService<haylen::graphics3d::Renderer3D>().render(world, camera);
-            engine.getFrameComposer().endCapture();
-        }));
-        EXPECT_TRUE(fixture->frameUntil([&frame] { return frame >= kSettleFrames; }));
-        const graphics::Image image = readTarget(target);
-        float light = 0.0F;
-        for (int y = 0; y < kSize; ++y) {
-            for (int x = 0; x < kSize; ++x) {
-                const float star = readLight(image, x, y);
-                light += star * star;
-            }
-        }
-        return light;
+    constexpr float kTurn = 0.025F;
+    // clang-format off
+    EXPECT_GT(measureSparks([this](float left) {
+        camera.rotation = math::Quat::fromAxisAngle(math::Vec3::right(), 0.8F + left * kTurn);
+        return camera;
+    }), still * kSharpShare);
+    EXPECT_GT(measureSparks([this](float left) {
+        world->setEnvironmentRotation(math::Quat::fromAxisAngle(math::Vec3::right(), left * kTurn));
+        return camera;
+    }), still * kSharpShare);
+    // clang-format on
+}
+
+// The stars that a mirror shows shift with the eye that looks into it, and they stay as sharp there under temporal antialiasing as those of the sky itself.
+TEST_P(GpuRenderer3DTest, KeepsTheStarsOfAMirrorSharpWhileTheEyeMovesUnderTemporalAntialiasing) {
+    if (!bakesEnvironments()) {
+        GTEST_SKIP() << kNoEnvironments;
+    }
+
+    camera.clear = graphics3d::Camera3D::Clear::Environment;
+    camera.samples = 1;
+    camera.antialiasing = "temporal";
+    static_cast<void>(world->addLight({.intensity = 1.0F, .direction = {0.0F, 0.5F, 1.0F}}));
+    world->setEnvironment(lighting3d::Environment3D::create({.sky = lighting3d::Environment3D::Sky::Atmosphere, .resolution = 16}));
+
+    // The mirror stands 4 meters in front of the eye and from its height up, so it shows the sky behind the eye from the horizon up.
+    const graphics3d::Camera3D::Screen mirror{.lowerLeft = {-1.5F, 0.0F, 0.0F}, .lowerRight = {1.5F, 0.0F, 0.0F}, .upperLeft = {-1.5F, 3.0F, 0.0F}};
+    // clang-format off
+    const auto lookInto = [this, &mirror](float aside) {
+        camera.position = {aside, 0.0F, 4.0F};
+        camera.lookAt({aside, 1.5F, 0.0F});
+        return graphics3d::PlanarCamera3D::reflect(camera, mirror).value();
     };
     // clang-format on
 
-    constexpr float kTurn = 0.025F;
-    const float still = measureStars(0.0F, 0.0F);
+    const float still = measureSparks([&lookInto](float) { return lookInto(0.0F); });
     ASSERT_GT(still, 0.0F);
-    EXPECT_GT(measureStars(kTurn, 0.0F), still * 0.4F);
-    EXPECT_GT(measureStars(0.0F, kTurn), still * 0.4F);
+    EXPECT_GT(measureSparks([&lookInto](float left) { return lookInto(left * 0.12F); }), still * kSharpShare);
+}
+
+// The dots of a pavement that a sky lays on the ground pass under a camera that moves aside by more than two pixels in each frame, and stay as sharp under temporal antialiasing as under one that stands still.
+TEST_P(GpuRenderer3DTest, KeepsTheGroundOfASkySharpWhileTheCameraMovesUnderTemporalAntialiasing) {
+    if (!bakesEnvironments()) {
+        GTEST_SKIP() << kNoEnvironments;
+    }
+
+    constexpr int kSide = 128;
+    graphics::Image dots(kSide, kSide, math::Color::black());
+    for (int y = 4; y < kSide; y += 8) {
+        for (int x = 4; x < kSide; x += 8) {
+            dots.setPixel(x, y, math::Color::white());
+        }
+    }
+
+    graphics::Device& graphics = fixture->engine().getGraphics();
+    const graphics::Texture pavement = graphics.createTexture(dots, {.mipmaps = false});
+    const graphics::Texture dark = graphics.createTexture(graphics::Image(kSide, kSide, math::Color::black()), {.mipmaps = false});
+    lighting3d::Environment3D::Options options{.sky = lighting3d::Environment3D::Sky::Faces, .faces = {dark, dark, dark, pavement, dark, dark}, .resolution = kSide};
+    options.background.ground = lighting3d::Environment3D::Ground{.radius = 40.0F, .height = 2.0F};
+    world->setEnvironment(lighting3d::Environment3D::create(options));
+    camera.fieldOfView = math::Math::radians(40.0F);
+    camera.clear = graphics3d::Camera3D::Clear::Environment;
+    camera.samples = 1;
+    camera.antialiasing = "temporal";
+    // clang-format off
+    const auto lookDown = [this](float aside) {
+        camera.position = {aside, 3.0F, 0.0F};
+        camera.lookAt({aside, 0.0F, 0.0F}, {0.0F, 0.0F, -1.0F});
+        return camera;
+    };
+    // clang-format on
+
+    const float still = measureSparks([&lookDown](float) { return lookDown(0.0F); });
+    ASSERT_GT(still, 0.0F);
+    EXPECT_GT(measureSparks([&lookDown](float left) { return lookDown(left * 0.08F); }), still * kSharpShare);
 }
 
 // A sun that sank a little in each frame leaves the surfaces and their reflections in the light that a world whose sun always stood there gives them, once the bakes that follow it came to their end.
