@@ -10987,7 +10987,7 @@ Achados cobertos: o lado 2D de D-008, D-009, D-010, D-011, D-012, D-013 e D-014,
 - **Complexity:** 8
 - **Dependencies:** [KB-366](#kb-366), que move os arquivos da camada Lua e troca o `Type<T>::name` por `kName`; [KB-355](#kb-355) e [KB-356](#kb-356); o stream do iOS ([KB-341](#kb-341), [KB-349](#kb-349)).
 - **Parent:** [KB-358 · Revisão profunda da organização da engine inteira, para crescer certo](#kb-358)
-- **Progress:** As regras, as mensagens, os erros das bindings pelo guarda e o `haylen engine tidy` com o seu job no CI estão no `main`. Falta a passada do clang-tidy na engine inteira e a compilação dos arquivos de Windows e Android que a mudança alcançou.
+- **Progress:** As regras, as mensagens, os erros das bindings pelo guarda e o `haylen engine tidy` com o seu job no CI estão no `main`. O clang-tidy leu os 2.330 fontes que um Mac compila e não acha nada neles. Falta a passada nos fontes de Linux e a compilação dos arquivos de Windows e Android que a mudança alcançou.
 
 #### Description
 
