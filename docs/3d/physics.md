@@ -239,6 +239,7 @@ A shape tells how the physics holds it with `shape:geometry()`, the sizes, the c
 
 ```lua
 local graphics3d = require('haylen.graphics3d')
+local physics3d = require('haylen.physics3d')
 
 local crate = physics3d.newBox({1, 0.5, 1})
 local box = crate:geometry()
@@ -634,6 +635,7 @@ A car of a scene is often a tree of 3D nodes: a node for the body with the model
 The component reads its wheels from its children. Two wheels at the same distance along the length of the chassis are an axle, the left one at the lower `x`. A driven axle gets a differential, a lone driven wheel, such as the rear wheel of a motorcycle, gets one of its own, and the engine splits its torque evenly among them. Each axle gets an anti-roll bar of `antiRollStiffness`. A wheel takes the friction curves of its tire in `longitudinalFriction` and `lateralFriction`, as the [tires](#tires) of a `WheeledVehicle3D` do, and grips as a road tire without them. A vehicle whose `drive` is `'tracks'` runs on two tracks instead: each wheel names its `track`, `'left'` or `'right'`, and the driven wheel of each track, and takes the frictions of its track in `trackLongitudinalFriction` and `trackLateralFriction`. A change of a property, a wheel added or removed, or another world builds the vehicle again, and a rebuild in the same world keeps the chassis where it is and moving as fast as it was.
 
 ```lua
+local input = require('haylen.input')
 local m = require('haylen.math')
 local nodes = require('haylen.nodes')
 local nodes3d = require('haylen.nodes3d')

@@ -12,6 +12,7 @@ A model is not in a world by itself. The app places it in a tree of 3D nodes as 
 local assets = require('haylen.assets')
 local m = require('haylen.math')
 local nodes3d = require('haylen.nodes3d')
+local scene = require('haylen.scene')
 
 local ship = assets.load('models/ship.glb')
 local tree = nodes3d.tree(scene.world(self))
@@ -353,6 +354,8 @@ A model with a skeleton or animations gives its root an `animator3d` component o
 
 ```lua
 local animation3d = require('haylen.animation3d')
+local assets = require('haylen.assets')
+local m = require('haylen.math')
 local hero = assets.load('characters/hero.glb'):instantiate(tree, {position = m.vec3(0, 0, 4)})
 local animator = animation3d.animator(hero:component('animator3d'))
 animator.clip = 'Walk'

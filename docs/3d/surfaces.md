@@ -956,6 +956,7 @@ An app may also bake while it runs, on a worker, with [`graphics3d.bakeVertexAni
 
 ```lua
 local graphics3d = require('haylen.graphics3d')
+local m = require('haylen.math')
 
 local left = graphics3d.primitives.quad({size = m.vec2(1, 0.6)})
 local right = graphics3d.meshTools.merge({left}, {m.compose({0, 0, 0}, m.fromAxisAngle(m.up(), 0.4))})

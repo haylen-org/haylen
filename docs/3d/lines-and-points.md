@@ -135,6 +135,7 @@ The `lines3d` and `points3d` components of a [3D node](nodes.md#components) show
 
 ```lua
 local nodes3d = require('haylen.nodes3d')
+local scene = require('haylen.scene')
 
 local tree = nodes3d.tree(scene.world(self))
 local planet = tree:add({name = 'planet'})

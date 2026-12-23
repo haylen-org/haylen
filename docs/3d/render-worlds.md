@@ -118,6 +118,7 @@ The picks draw through the variant `outline` of the surfaces, so an app that lis
 A ray starts anywhere, so the world cannot know what covers the screen in front of it. The function `ui.covering(x, y)` tells whether the interface covers a point of the screen, wherever the mouse and the fingers are, and the function [`ui.usingPointer`](../ui/ui.md#the-pointer) answers for the mouse or for one finger. Ask one of them before a ray acts on a press.
 
 ```lua
+local input = require('haylen.input')
 local ui = require('haylen.ui')
 
 if input.mousePressed('left') and not ui.usingPointer() then

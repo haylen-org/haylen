@@ -121,7 +121,10 @@ A gizmo draws its handles as meshes of its render world through the 3D renderer,
 The view gizmo sits in a corner of the view and shows the axes of the world as the camera sees them: a ball on a short line for each axis in its color, and a smaller, darker ball for each negative axis. A tap on a ball names the axis, and an orbit control turns to look from it at its target.
 
 ```lua
+local graphics3d = require('haylen.graphics3d')
 local input = require('haylen.input')
+local m = require('haylen.math')
+local scene = require('haylen.scene')
 
 local axes = graphics3d.newViewGizmo({corner = 'topRight', size = 96})
 local orbit = graphics3d.newOrbitControl(camera, {target = m.vec3(0, 0, 0)})

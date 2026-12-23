@@ -17,6 +17,7 @@ This guide explains how the things of a 3D world hear the mouse, fingers, pens a
 Add the component `pointer3d` to a node, take its handle with `graphics3d.pointer` and listen. The component hears the pointers over everything that its node and the nodes below it show, so one component on the root of a model serves the whole model.
 
 ```lua
+local assets = require('haylen.assets')
 local graphics3d = require('haylen.graphics3d')
 
 local chest = assets.load('models/chest.glb'):instantiate(tree)

@@ -1420,8 +1420,8 @@ A binding with modifiers is a table with the binding in `binding` and these keys
 ```lua
 local input = require('haylen.input')
 
-input.define({name = 'look', type = 'vector', bindings = {{binding = 'stick:right', deadZone = 0.15, invertY = true}}})
-input.define({name = 'steer', type = 'axis', positive = {'<wheel>/steer+'}, negative = {'<wheel>/steer-'}})
+input.defineAction({name = 'look', type = 'vector', bindings = {{binding = 'stick:right', deadZone = 0.15, invertY = true}}})
+input.defineAction({name = 'steer', type = 'axis', positive = {'<wheel>/steer+'}, negative = {'<wheel>/steer-'}})
 ```
 
 #### Triggers

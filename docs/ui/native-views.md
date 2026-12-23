@@ -117,7 +117,7 @@ local ui = require('haylen.ui')
 
 ui.mount(ui.column{
     gap = 12,
-    ui.textField{id = 'name', hint = 'Name', autofocus = true},
+    ui.textField{id = 'name', placeholder = 'Name', autofocus = true},
     ui.nativeView{id = 'terms', plugin = 'browser', view = 'page', params = {address = 'terms.html'}, focusable = true, width = 360, height = 240,
         ui.label{text = 'Loading the terms'},
     },

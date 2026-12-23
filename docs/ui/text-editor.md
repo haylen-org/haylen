@@ -74,7 +74,7 @@ local gui = ui.mount(ui.column{
         event.gui:set('code', {search = {query = event.value, regex = true}})
     end},
     ui.label{id = 'matches', text = 'No search'},
-    ui.textEditor{id = 'code', grow = 1, onSearch = function(event)
+    ui.textEditor{id = 'code', grow = 1, search = {query = 'sum(\\d)', regex = true}, onSearch = function(event)
         local found = 'Matches: ' .. event.count
         event.gui:set('matches', {text = event.error ~= '' and event.error or found})
     end},

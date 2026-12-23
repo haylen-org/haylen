@@ -576,6 +576,7 @@ Draws the mesh of a [`Component`](nodes.md#component) of the type `mesh3d` once 
 
 ```lua
 local collections = require('haylen.collections')
+local graphics3d = require('haylen.graphics3d')
 
 local fence = tree:add({})
 graphics3d.setMesh(fence:addComponent('mesh3d'), post, {wood})
@@ -1121,6 +1122,7 @@ Writes a coat into a material of the fur surface, whose option `shells` counts t
 A key that the table leaves out takes its default. A material of another shader raises `Only a material with the fur surface shader of "graphics3d.surfaceShader" takes a coat of fur.`, one of another alpha mode raises `The shells of fur show its strands by what their alpha cuts away, so a material of fur takes the alpha mode "mask" or "hashed".`, values out of range raise `A coat of fur needs finite numbers, a length, a droop and a wind influence of 0 or more and a density of 1 strand or more along each texture coordinate.` or `The length variation, the thickness, the root shade, the roughness and the shade variation of a coat of fur must lie from 0 to 1.`, and an unknown key raises `Unknown option "<key>".`
 
 ```lua
+local graphics3d = require('haylen.graphics3d')
 local m = require('haylen.math')
 
 local coat = graphics3d.newMaterial({shader = graphics3d.surfaceShader('fur'), alphaMode = 'mask', shells = 32})
@@ -1175,6 +1177,7 @@ The table `options` is optional and holds one key:
 | `origin` | `DVec3` | `(0, 0, 0)` | Where the zero of the render world lies in the space of the waves. The [`origin`](nodes3d.md#treeorigin) of the tree of its nodes keeps the waves, the ripples and the foam in place as that origin moves. An origin that is not finite raises `The origin of the waves must be a finite place.`. |
 
 ```lua
+local graphics3d = require('haylen.graphics3d')
 local m = require('haylen.math')
 
 local waves = m.gerstnerWaves3d({{direction = {1, 0.3}, wavelength = 12, amplitude = 0.4}})
@@ -2959,15 +2962,15 @@ Returns a new [`MeshPool3D`](#meshpool3d). The table of options is optional, and
 | `indices` | integer | `262144` | The indices that the pool has room for at first. |
 | `label` | string | none | The name of the buffers in the tools that capture frames of the GPU. |
 
-A pool that is full copies its buffers into larger ones on the GPU, so the two sizes are no limits. A pool made with the room that its meshes need never copies.
+A mesh that lies in the pool holds exactly these attributes. The primitives generate tangents, so make them with `tangents = false` for a pool of the default attributes, or name `'tangent'` in `attributes` for materials with normal maps. A pool that is full copies its buffers into larger ones on the GPU, so the two sizes are no limits. A pool made with the room that its meshes need never copies.
 
 ```lua
 local graphics3d = require('haylen.graphics3d')
 local primitives = graphics3d.primitives
 
 local props = graphics3d.newMeshPool({vertices = 20000, indices = 60000})
-local crate = graphics3d.newMesh(primitives.box(), {pool = props})
-local barrel = graphics3d.newMesh(primitives.cylinder(), {pool = props})
+local crate = graphics3d.newMesh(primitives.box({tangents = false}), {pool = props})
+local barrel = graphics3d.newMesh(primitives.cylinder({tangents = false}), {pool = props})
 print(props.meshCount) -- 2
 ```
 
@@ -3098,6 +3101,7 @@ These calls raise an error:
 
 ```lua
 local async = require('async')
+local graphics3d = require('haylen.graphics3d')
 
 async.spawn(function()
     local file = graphics3d.encodeModelAsync({chair, table}, {animations = false, owner = self}):await()
@@ -3118,8 +3122,10 @@ graphics3d.writeModelAsync(room, 'exports/room.glb', {images = 'jpeg', quality =
 Builds the nodes of the model under the [`Node3D`](nodes3d.md#node3d) `parent`, or at the root of the [tree](nodes3d.md#nodes3dtreeworld) that `parent` names, and returns the root node of the model. The optional table `properties` takes the keys of [`tree:add`](nodes3d.md#treeaddproperties) without `data`, `components` and `children` for the root, and another key raises `Unknown option "<key>".`, whose name is the file name of the model by default. The key `scene` names one of the `scenes` of the model to place in place of the `scene` that the file shows, and a name that the file lacks raises `The model "<file>" has no scene "<name>". Pick one of the names of its "scenes".`. The nodes of the scene sit under the root with their names, transforms and `extras`, each mesh of a node shows through a `mesh3d` component, and a model with a skeleton or animations gives its root an `animator3d` component of [`haylen.animation3d`](animation3d.md) with its skeleton and clips, as the [models guide](../3d/models.md#placing-a-model-in-a-tree) explains.
 
 ```lua
+local assets = require('haylen.assets')
 local m = require('haylen.math')
 local nodes3d = require('haylen.nodes3d')
+local scene = require('haylen.scene')
 
 local tree = nodes3d.tree(scene.world(self))
 local ship = assets.load('models/ship.glb'):instantiate(tree, {name = 'ship', position = m.vec3(0, 0, -10)})
@@ -3205,6 +3211,7 @@ A value of another type raises a sentence that names the value and what it needs
 Returns the `Behavior3D` of a [`Component`](nodes.md#component) of the type `behavior3d`. A component of another type raises `A behavior handle needs a "behavior3d" component.`.
 
 ```lua
+local assets = require('haylen.assets')
 local graphics3d = require('haylen.graphics3d')
 
 local root = assets.load('models/house.glb'):instantiate(tree)
@@ -3570,6 +3577,7 @@ A load of a `splats3d` asset raises `The splats of "<file>" are damaged or in a 
 ```lua
 local m = require('haylen.math')
 local graphics3d = require('haylen.graphics3d')
+local scene = require('haylen.scene')
 
 local cloud = graphics3d.newSplats({
     positions = {m.vec3(0, 1, 0), m.vec3(0.3, 1.2, 0)},
@@ -3722,6 +3730,7 @@ Returns a new `Texture`, the texture array that holds the maps of a material, fr
 ```lua
 local graphics = require('haylen.graphics')
 local graphics3d = require('haylen.graphics3d')
+local m = require('haylen.math')
 
 local layers = graphics3d.newMapTexture({graphics.decodeImage(coatBytes), graphics.decodeImage(sheenBytes)})
 local paint = graphics3d.newMaterial({clearcoat = 1, mapTexture = layers, clearcoatMap = {layer = 1}, sheenColor = {r = 1, g = 1, b = 1, a = 1}, sheenColorMap = {layer = 2, scale = m.vec2(4, 4)}})
@@ -5102,6 +5111,7 @@ Returns the input table that `gizmo:update` reads from the devices, so the app c
 
 ```lua
 local input = require('haylen.input')
+local m = require('haylen.math')
 
 local frame = gizmo:readInput()
 frame.steer = m.vec2(input.vector('steerGizmo'))
@@ -5627,6 +5637,7 @@ Returns new `LensFlares3D`, whose options are their properties. An unknown optio
 
 ```lua
 local graphics3d = require('haylen.graphics3d')
+local m = require('haylen.math')
 
 local warm = graphics3d.newLensFlares({intensity = 0.6, occlusionRadius = 6, elements = {
     {distance = 0, size = 0.2, color = m.color(1, 0.8, 0.5, 1)},

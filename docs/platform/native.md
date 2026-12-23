@@ -313,7 +313,7 @@ Read the parameter struct of a callback with `ffi.cast('const some_callback*', m
 
 ### An online services SDK with peer-to-peer connections
 
-An online services SDK with a C API usually starts with an initialize function and a function that creates its platform object. It runs its work and calls its callbacks on the thread that ticks it. It often gives a peer-to-peer interface that crosses NAT, the address translation of home routers, and falls back to relays when a direct connection fails. Its option structs often start with a version field, set to the latest constant of the header, and its handles are opaque pointers. The names below stand for the functions of such an SDK.
+An online services SDK with a C API usually starts with an initialize function and a function that creates its platform object. It runs its work and calls its callbacks on the thread that ticks it. It often gives a peer-to-peer interface that crosses NAT, the address translation of home routers, and falls back to relays when a direct connection fails. Its option structs often start with a version field, set to the latest constant of the header, and its handles are opaque pointers. Declare such a handle as `void*`, since `ffi.cdef` refuses a pointer to a struct whose fields it does not know. The names below stand for the functions of such an SDK.
 
 A callback such as the one of an incoming connection request receives a pointer to an info struct that is valid only during the callback. Tick the platform from Lua on the frame thread, and give the SDK an engine callback with `thread = 'frame'`. The Lua function then runs inside the tick, while the pointer is still valid.
 
@@ -322,9 +322,9 @@ local ffi = require('ffi')
 local native = require('haylen.native')
 
 ffi.cdef[[
-    typedef struct os_platform* os_platform_handle;
-    typedef struct os_p2p* os_p2p_handle;
-    typedef struct os_user* os_user_id;
+    typedef void* os_platform_handle;
+    typedef void* os_p2p_handle;
+    typedef void* os_user_id;
     typedef struct os_socket_id { int32_t version; char name[33]; } os_socket_id;
     typedef struct os_request_options { int32_t version; os_user_id local_user; const os_socket_id* socket; } os_request_options;
     typedef struct os_request_info { void* client_data; os_user_id local_user; os_user_id remote_user; const os_socket_id* socket; } os_request_info;

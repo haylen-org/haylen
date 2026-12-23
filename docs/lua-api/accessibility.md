@@ -45,7 +45,7 @@ local function slideIn(panel)
         panel.x = 0
         return
     end
-    tween.to(panel, 0.4, {x = 0}, {ease = 'outCubic'})
+    tween.to(panel, 0.4, {x = 0}, {ease = 'cubicOut'})
 end
 ```
 
@@ -288,7 +288,7 @@ local scene = require('haylen.scene')
 local tween = require('haylen.tween')
 
 local logo = {y = 0}
-tween.to(logo, 0.6, {y = 200}, {ease = 'outBack', reducedMotion = 'skip'})
+tween.to(logo, 0.6, {y = 200}, {ease = 'backOut', reducedMotion = 'skip'})
 scene.replace(require('scenes.menu'), {duration = 0.5, effect = 'slideIn', reducedMotion = 'shorten'})
 ```
 

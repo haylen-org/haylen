@@ -1250,6 +1250,7 @@ Makes a dynamic body breakable, replacing what it had, and turns on its hits so 
 
 ```lua
 local gltf = require('haylen.gltf')
+local physics3d = require('haylen.physics3d')
 
 local document = gltf.read('models/statue.glb')
 local statue = document.nodes[4]
@@ -2602,6 +2603,7 @@ Destroys the body. Destroying a destroyed body does nothing.
 | `data` | any | read and write | A value of the app that the body keeps, such as the entity it belongs to. |
 
 ```lua
+local m = require('haylen.math')
 local tween = require('haylen.tween')
 
 tween.to(door, 0.8, {rotation = m.fromAxisAngle(m.up(), math.pi / 2)}, {ease = 'quadOut'})
@@ -2811,6 +2813,7 @@ Returns the triangles of the surface of the shape in its own space as a new [`Fl
 
 ```lua
 local graphics3d = require('haylen.graphics3d')
+local physics3d = require('haylen.physics3d')
 
 local crate = physics3d.newBox({1, 1, 1})
 local mesh = graphics3d.newMesh({positions = crate:triangles(), generateNormals = 0.5})
@@ -2929,7 +2932,7 @@ A swing twist joint drives its twist and its swing toward the joint's `targetRot
 ```lua
 six:setAxis('rotationY', {motor = {state = 'velocity', targetVelocity = 2}})
 six:setAxis('rotationX', {motor = {state = 'position'}})
-six.targetRotation = {0.38, 0, 0, 0.92}
+six.targetRotation = m.fromAxisAngle({1, 0, 0}, 0.8)
 ```
 
 ```lua

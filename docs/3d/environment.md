@@ -46,6 +46,7 @@ A panorama of high dynamic range, such as a photo of a sky in a Radiance `.hdr` 
 
 ```lua
 local assets = require('haylen.assets')
+local lighting3d = require('haylen.lighting3d')
 
 local harbor = assets.texture('skies/harbor.hdr', {filter = 'linear'})
 world.environment = lighting3d.newEnvironment({sky = 'panorama', texture = harbor})
@@ -59,6 +60,7 @@ The conversion reads the first part of the file. Its channels `R`, `G` and `B` g
 
 ```lua
 local assets = require('haylen.assets')
+local lighting3d = require('haylen.lighting3d')
 
 -- The build converted `content/skies/dusk.exr` into `content/skies/dusk.ktx2`.
 local dusk = assets.texture('skies/dusk.ktx2', {filter = 'linear'})

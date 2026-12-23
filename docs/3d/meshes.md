@@ -102,13 +102,14 @@ Copies of one mesh already draw together, as [render worlds](render-worlds.md) e
 
 ```lua
 local graphics3d = require('haylen.graphics3d')
+local scene = require('haylen.scene')
 local primitives = graphics3d.primitives
 
 local props = graphics3d.newMeshPool()
 local stone = graphics3d.newMaterial({roughness = 0.9})
 local world = graphics3d.renderWorld(scene.world(self))
 for size = 1, 200 do
-    local rock = graphics3d.newMesh(primitives.icosphere({radius = size * 0.01}), {pool = props})
+    local rock = graphics3d.newMesh(primitives.icosphere({radius = size * 0.01, tangents = false}), {pool = props})
     world:add({mesh = rock, materials = {stone}})
 end
 ```
@@ -218,6 +219,7 @@ The function `primitives.text` lays a text out as the [text guide](../graphics/t
 local assets = require('haylen.assets')
 local graphics2d = require('haylen.graphics2d')
 local graphics3d = require('haylen.graphics3d')
+local scene = require('haylen.scene')
 
 local title = graphics3d.newMesh(graphics3d.primitives.text(graphics2d.defaultFont(), 'Haylen', {size = 0.5, depth = 0.08, bevelSize = 0.01, bevelThickness = 0.01}))
 local data, colors = graphics3d.primitives.vectorImage(assets.vectorImage('images/logo.svg'), {scale = 0.005, depth = 0.05})
@@ -226,7 +228,7 @@ for slot, color in ipairs(colors) do
     materials[slot] = graphics3d.newMaterial({baseColor = color, roughness = 0.4})
 end
 
-local world = graphics3d.newWorld()
+local world = graphics3d.renderWorld(scene.world(self))
 world:add({mesh = title})
 world:add({mesh = graphics3d.newMesh(data), materials = materials})
 ```

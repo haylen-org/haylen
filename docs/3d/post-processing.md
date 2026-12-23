@@ -174,6 +174,7 @@ A lens flare is the glow, the rings and the spots that a bright light scatters i
 ```lua
 local assets = require('haylen.assets')
 local graphics3d = require('haylen.graphics3d')
+local m = require('haylen.math')
 
 local sun = world:addLight({type = 'directional', intensity = 3, direction = m.vec3(-1, -0.4, -1), lensFlare = true})
 camera.post = {effects = {'bloom', 'lensFlares'}}
@@ -195,6 +196,7 @@ Light shafts are the rays that a bright light casts through a dusty or hazy air 
 
 ```lua
 local graphics3d = require('haylen.graphics3d')
+local m = require('haylen.math')
 
 local sun = world:addLight({type = 'directional', intensity = 3, direction = m.vec3(0.2, -0.15, 1), lightShafts = true})
 camera.post = {effects = {'lightShafts'}}

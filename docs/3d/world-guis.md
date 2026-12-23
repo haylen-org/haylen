@@ -113,7 +113,11 @@ Both keep the same size to the eye at any distance, so they stay readable. They 
 The `guiPanel3d` component of a [3D node](nodes.md#components) shows a panel at the world transform of its node. Its properties are the options of a panel, so scenes save them and the inspector shows them. The function [`graphics3d.guiPanel`](../lua-api/graphics3d.md#graphics3dguipanelcomponent) returns the panel of a component.
 
 ```lua
+local graphics3d = require('haylen.graphics3d')
+local m = require('haylen.math')
 local nodes3d = require('haylen.nodes3d')
+local scene = require('haylen.scene')
+local ui = require('haylen.ui')
 
 local machine = nodes3d.tree(scene.world(self)):add({name = 'machine', position = m.vec3(0, 1.4, -2)})
 local component = machine:addComponent('guiPanel3d', {size = m.vec2(0.6, 0.4), curveRadius = 1.2})

@@ -24,6 +24,7 @@ Haylen runs every operation of the review draft of `KHR_interactivity`, with tho
 local assets = require('haylen.assets')
 local graphics3d = require('haylen.graphics3d')
 local nodes3d = require('haylen.nodes3d')
+local scene = require('haylen.scene')
 
 local tree = nodes3d.tree(scene.world(self))
 local house = assets.load('models/house.glb')
@@ -93,7 +94,9 @@ Places and turns are in the space of the root of the copy, so a graph does the s
 A graph hears a press on a node only when something finds the node under the finger. The function `graphics3d.selectNode` casts a ray into a render world, finds the node of a copy that it reaches first and hands that copy the press. The function `graphics3d.hoverNode` does the same for a pointer that rests. The app decides what a press is, such as a click, a tap, a trigger of a gamepad or the hand of a person in XR.
 
 ```lua
+local graphics3d = require('haylen.graphics3d')
 local input = require('haylen.input')
+local scene = require('haylen.scene')
 
 function MyScene:update()
     local world = graphics3d.renderWorld(scene.world(self))

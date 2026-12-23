@@ -862,7 +862,7 @@ Returns whether something keeps the asset of the type and the path loaded with t
 ```lua
 local assets = require('haylen.assets')
 
-local photo = assets.load('image', 'art/photo.png')
+local photo = assets.load('art/photo.png', 'image')
 print(assets.loaded('image', 'art/photo.png'))
 ```
 

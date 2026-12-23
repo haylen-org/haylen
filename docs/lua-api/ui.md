@@ -2680,9 +2680,10 @@ Places a popup of a size next to an anchor inside an area, and returns a table w
 ```lua
 local ui = require('haylen.ui')
 
-local hud = ui.mount(ui.button{id = 'map', text = 'Map'})
-local placed = ui.placePopup(hud:bounds('map'), {x = 320, y = 240}, ui.popupArea(), {side = 'top', align = 'center', gap = 8})
-print(placed.side, placed.frame.x, placed.frame.y, placed.arrow)
+ui.mount(ui.button{id = 'map', text = 'Map', onClick = function(event)
+    local placed = ui.placePopup(event.gui:bounds('map'), {x = 320, y = 240}, ui.popupArea(), {side = 'top', align = 'center', gap = 8})
+    print(placed.side, placed.frame.x, placed.frame.y, placed.arrow)
+end})
 ```
 
 #### ui.popupArea()
@@ -6432,6 +6433,7 @@ end
 
 ```lua
 local async = require('async')
+local ui = require('haylen.ui')
 
 async.spawn(function()
     local picked = ui.present(Picker(), {detents = {'fit'}}).result:await()
@@ -6489,6 +6491,7 @@ syncing:dismiss()
 
 ```lua
 local async = require('async')
+local ui = require('haylen.ui')
 
 async.spawn(function()
     local reason = ui.showMessage{style = 'snackbar', text = 'Photo deleted.', action = 'Undo'}.result:await()

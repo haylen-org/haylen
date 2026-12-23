@@ -306,7 +306,7 @@ The assets of a plugin live in its folder `content/`, and the package carries th
 local assets = require('haylen.assets')
 
 -- Reads `plugins/ocean-kit/content/models/buoy.glb` from the package.
-local buoy = assets.model('@ocean-kit/models/buoy.glb')
+local buoy = assets.load('@ocean-kit/models/buoy.glb')
 local waves = assets.list('@ocean-kit/sounds')
 ```
 

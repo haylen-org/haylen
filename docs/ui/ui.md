@@ -545,9 +545,10 @@ The list of a combo box, a menu, a context menu, a picker and a tooltip are popu
 ```lua
 local ui = require('haylen.ui')
 
-local hud = ui.mount(ui.button{id = 'map', text = 'Map'})
-local placed = ui.placePopup(hud:bounds('map'), {x = 320, y = 240}, ui.popupArea(), {side = 'top', gap = 8})
-print(placed.side, placed.frame.y)
+ui.mount(ui.button{id = 'map', text = 'Map', onClick = function(event)
+    local placed = ui.placePopup(event.gui:bounds('map'), {x = 320, y = 240}, ui.popupArea(), {side = 'top', gap = 8})
+    print(placed.side, placed.frame.y)
+end})
 ```
 
 ### Testing the safe area on a desktop
@@ -1057,7 +1058,7 @@ ui.mount(ui.column{id = 'notes', keys = {'f2'},
             print('Saved the notes.')
         end
     end,
-    ui.textArea{id = 'text', text = 'Groceries'},
+    ui.textArea{id = 'text', value = 'Groceries'},
     ui.button{id = 'clear', text = 'Clear'},
 })
 ```
@@ -1298,7 +1299,9 @@ The property `scrollPhysics` of a `scroll`, a `collection` and a `textArea` pick
 ```lua
 local ui = require('haylen.ui')
 
-ui.mount(ui.collection{id = 'inbox', scrollPhysics = 'bounce', snap = 'item'})
+ui.mount(ui.collection{id = 'inbox', height = 640, scrollPhysics = 'bounce', snap = 'item', types = {
+    mail = {template = ui.label{height = 72, bind = {text = 'subject'}}},
+}})
 ```
 
 ## Long lists

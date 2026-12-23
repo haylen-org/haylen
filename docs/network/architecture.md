@@ -89,7 +89,15 @@ local host = server:addPeer()
 -- Every player, on any platform.
 local socket = net.connectWebSocket('ws://192.168.1.20:7400')
 local client = socket:addPeer()
-client:send(1, net.encodeMessagePack({input = 'left'}))
+
+-- The server is the player 1, which a client reaches once it joined.
+function scene:update()
+    for _, event in ipairs(client:receive()) do
+        if event.kind == 'joined' and event.player == 1 then
+            client:send(1, net.encodeMessagePack({input = 'left'}))
+        end
+    end
+end
 ```
 
 ```cpp
@@ -122,10 +130,16 @@ local host = server:addPeer()
 -- Every player of a native app.
 local session = net.newUdpSession({host = '192.168.1.20', port = 7400})
 local client = session:addPeer()
-client:send(1, net.encodeMessagePack({input = 'left'}), {channel = 'unreliable'})
 
-for _, notice in ipairs(session:receive()) do
-    print(notice.kind, notice.text)
+function scene:update()
+    for _, event in ipairs(client:receive()) do
+        if event.kind == 'joined' and event.player == 1 then
+            client:send(1, net.encodeMessagePack({input = 'left'}), {channel = 'unreliable'})
+        end
+    end
+    for _, notice in ipairs(session:receive()) do
+        print(notice.kind, notice.text)
+    end
 end
 ```
 

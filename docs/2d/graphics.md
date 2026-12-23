@@ -1442,7 +1442,7 @@ scene.push({
         field:build({occluders = {pillar}, circles = {{center = {160, 0}, radius = 40}}})
     end,
     render = function(self)
-        graphics2d.beginWorld(camera, {clear = '#FF1C2028'})
+        graphics2d.beginWorld(camera)
         graphics2d.drawDistanceField(field, {light = {-260, -120}, softness = 12, fill = '#FF505A6E', outlineWidth = 2, glowColor = '#6080FFFF', glowRadius = 20})
     end,
 })

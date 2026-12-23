@@ -49,6 +49,7 @@ A lit material gives off light too: its `emissiveColor`, in sRGB, times its `emi
 
 ```lua
 local assets = require('haylen.assets')
+local graphics3d = require('haylen.graphics3d')
 
 local surface = assets.texture('textures/panel-surface.png', {filter = 'linear', colorSpace = 'linear'})
 local panel = graphics3d.newMaterial({
@@ -142,6 +143,7 @@ The bands of a toon go from dark, next to the side turned away from the light, t
 ```lua
 local assets = require('haylen.assets')
 local graphics = require('haylen.graphics')
+local graphics3d = require('haylen.graphics3d')
 
 local shades = graphics3d.newMapTexture({graphics.decodeImage(assets.bytes('textures/skin-ramp.png'))})
 local skin = graphics3d.newMaterial({model = 'toon', mapTexture = shades, toonRampMap = {layer = 1}})

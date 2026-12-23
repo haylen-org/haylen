@@ -158,7 +158,9 @@ A text takes a copy of its path, so the app gives it the path again after it cha
 The `sprite3d` and `text3d` components of a [3D node](nodes.md#components) show a sprite and a text at the world transform of their node. Their properties are the options above, which tweens animate, scenes save and the inspector shows. The texture and the font load by their package paths, and [`graphics3d.setTexture`](../lua-api/graphics3d.md#graphics3dsettexturecomponent-texture) and [`graphics3d.setFont`](../lua-api/graphics3d.md#graphics3dsetfontcomponent-font) give a component what the app made itself.
 
 ```lua
+local m = require('haylen.math')
 local nodes3d = require('haylen.nodes3d')
+local scene = require('haylen.scene')
 
 local tree = nodes3d.tree(scene.world(self))
 local hero = tree:add({name = 'hero'})

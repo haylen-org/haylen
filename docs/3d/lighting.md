@@ -98,6 +98,7 @@ The engine reads the files of LM-63-1995, LM-63-2002 and LM-63-2019 with the pho
 
 ```lua
 local assets = require('haylen.assets')
+local m = require('haylen.math')
 
 local profile = assets.load('lamps/desk.ies')
 local lamp = world:addLight({type = 'point', intensity = profile.peakIntensity, position = m.vec3(0, 2.2, 0), direction = m.vec3(0, -1, 0), range = 12, profile = profile})
@@ -131,6 +132,9 @@ The cookies of a frame lie in the texture array of the [decals](decals.md#how-a-
 A lamp on a cart, a torch in a hand or the headlights of a car ride on their nodes through the `light3d` component, so no code moves a light each frame. The component holds the options of a light as its properties, such as its `type`, `color`, `intensity` and `range`, and before each frame draws, the engine places its light in the render world of the tree at the node: at the world position of the node, shining along the negative z axis of the node, the way a spot light of a glTF file points. The render world keeps the version of a light that holds still, so a still lamp costs no work. A node that goes off turns its light dark, and the light leaves with its component, its node or its world. A model places every light of the `KHR_lights_punctual` and `EXT_lights_ies` extensions of its file this way, as the [models guide](models.md#cameras-and-lights-of-a-file) explains.
 
 ```lua
+local m = require('haylen.math')
+local nodes3d = require('haylen.nodes3d')
+local scene = require('haylen.scene')
 local tween = require('haylen.tween')
 
 local tree = nodes3d.tree(scene.world(self))

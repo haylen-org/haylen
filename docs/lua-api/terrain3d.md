@@ -397,7 +397,8 @@ print(chunks[1].tile.column ~= nil, mesh.vertexCount) -- true 25
 ```lua
 local terrain3d = require('haylen.terrain3d')
 
-print(terrain3d.newTiles({tile = {resolution = 17, size = 16, chunkCells = 4}}).tileCount) -- 0
+local land = terrain3d.newTiles({tile = {resolution = 17, size = 16, chunkCells = 4}, loadRadius = 10, unloadRadius = 20})
+print(land.tileCount) -- 0
 ```
 
 ## TerrainSurface3D

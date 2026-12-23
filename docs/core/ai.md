@@ -296,7 +296,7 @@ local level = {}
 
 function level:enter()
     self.world = physics3d.world(scene.world(self))
-    self.player = self.world:addBody({type = 'kinematic', shape = physics3d.newCapsule(0.6, 0.3), category = 2})
+    self.player = self.world:addBody({type = 'kinematic', shape = physics3d.newCapsule(1.8, 0.3), category = 2})
     local body = self.world:addBody({type = 'kinematic', shape = physics3d.newBox({1, 2, 1}), position = {0, 0, -12}})
 
     local guard = {state = 'patrol'}
