@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <format>
+#include <optional>
+#include <stdexcept>
 #include <utility>
 
 #include "core/ContractEnums.hpp"
@@ -73,10 +75,11 @@ void DrawLists2DService::addGlass(HaylenHandle list, const DrawLists2DClient::Sh
     List& found = find(list);
     const Shape converted = toShape(shape);
     const Filter2D::ColorMatrix colors = toMatrix(glass.colors);
+    std::optional<BlurMap2D> blurMap = toBlurMap(glass.blurMap);
 
     DrawList2D::Glass& recorded = found.draws.add<DrawList2D::Glass>();
     recorded.shape = converted;
-    recorded.glass = {.blur = glass.blur, .saturation = glass.saturation, .brightness = glass.brightness, .colors = colors, .tint = glass.tint, .rim = glass.rim, .rimWidth = glass.rimWidth, .refraction = glass.refraction};
+    recorded.glass = {.blur = glass.blur, .blurMap = std::move(blurMap), .saturation = glass.saturation, .brightness = glass.brightness, .colors = colors, .tint = glass.tint, .rim = glass.rim, .rimWidth = glass.rimWidth, .refraction = glass.refraction};
 }
 
 void DrawLists2DService::addBox(HaylenHandle list, math::Rect2D rect, const DrawLists2DClient::Box& box) {
@@ -153,18 +156,7 @@ void DrawLists2DService::addText(HaylenHandle list, std::string_view content, co
 
 void DrawLists2DService::addStream(HaylenHandle list, const DrawLists2DClient::Stream& stream) {
     List& found = find(list);
-    platform::PlatformPlugin* platform = engine->findService<platform::PlatformPlugin>();
-    if (platform == nullptr) {
-        throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "This app leaves out the platform plugin \"haylen.platform\", so a draw list draws no video stream.");
-    }
-
-    std::shared_ptr<platform::VideoStream> opened = platform->getStreams().findVideo(stream.plugin, stream.name);
-    if (!opened) {
-        throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The plugin \"{}\" opened no video stream named \"{}\". Open it in the native part of the plugin before a draw list draws it.", stream.plugin, stream.name));
-    }
-
-    platform->watch(*engine, opened);
-    const graphics::Texture& texture = opened->getExternalTexture()->getTexture(engine->getGraphics());
+    const graphics::Texture texture = getStream(stream.plugin, stream.name);
 
     DrawList2D::Image& recorded = found.draws.add<DrawList2D::Image>();
     recorded.texture = texture;
@@ -233,6 +225,57 @@ void DrawLists2DService::close(std::uint32_t& open, std::string_view push, std::
     }
 
     --open;
+}
+
+graphics::Texture DrawLists2DService::getStream(std::string_view plugin, std::string_view name) const {
+    platform::PlatformPlugin* platform = engine->findService<platform::PlatformPlugin>();
+    if (platform == nullptr) {
+        throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "This app leaves out the platform plugin \"haylen.platform\", so a draw list draws no video stream.");
+    }
+
+    std::shared_ptr<platform::VideoStream> opened = platform->getStreams().findVideo(plugin, name);
+    if (!opened) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The plugin \"{}\" opened no video stream named \"{}\". Open it in the native part of the plugin before a draw list draws it.", plugin, name));
+    }
+
+    platform->watch(*engine, opened);
+    return opened->getExternalTexture()->getTexture(engine->getGraphics());
+}
+
+std::optional<BlurMap2D> DrawLists2DService::toBlurMap(const DrawLists2DClient::BlurMap& map) const {
+    if (map.stops.empty()) {
+        return std::nullopt;
+    }
+
+    if (map.stops.size() > BlurMap2D::kMaxStops) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("A progressive blur of a draw list takes up to {} stops, not {}.", BlurMap2D::kMaxStops, map.stops.size()));
+    }
+
+    BlurMap2D converted{
+        .kind = core::ContractEnums::convert<BlurMap2D::Kind>(map.kind, "blur kind"),
+        .edge = core::ContractEnums::convert<BlurMap2D::Edge>(map.edge, "blur edge"),
+        .from = map.from,
+        .to = map.to,
+        .center = map.center,
+        .reach = map.reach,
+        .stopCount = map.stops.size(),
+    };
+    for (std::size_t index = 0; index < map.stops.size(); ++index) {
+        const DrawLists2DClient::BlurStop stop = DrawLists2DClient::BlurStop::fromC(map.stops[index]);
+        converted.stops[index] = {.offset = stop.offset, .radius = stop.radius};
+    }
+
+    try {
+        converted.check();
+    } catch (const std::invalid_argument& problem) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, problem.what());
+    }
+
+    if (converted.kind == BlurMap2D::Kind::Map) {
+        converted.image = getStream(map.plugin, map.stream);
+    }
+
+    return converted;
 }
 
 Shape DrawLists2DService::toShape(const DrawLists2DClient::Shape& shape) {

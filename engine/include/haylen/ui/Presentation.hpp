@@ -101,6 +101,10 @@ class Presentation final : public std::enable_shared_from_this<Presentation> {
         // The color of the surface in place of the theme color, such as a dark stage behind pictures.
         std::optional<math::Color> color{};
 
+        // The radius in UI units that blurs what lies behind the surface, and how much of the color of the surface covers it, from 0 to 1, in place of the theme metrics `overlayBlur` and `overlayOpacity`. A surface that covers everything draws no blur. While the system asks for reduced transparency, the surface covers what lies behind it as it does without them.
+        std::optional<float> blur{};
+        std::optional<float> opacity{};
+
         // The widest and tallest form sheet of a wide screen, in UI units.
         float maxWidth = kSheetWidth;
         float maxHeight = kSheetHeight;
@@ -120,7 +124,7 @@ class Presentation final : public std::enable_shared_from_this<Presentation> {
         std::optional<Region> anchor{};
     };
 
-    // Navigation creates presentations, which register with it. Throws `std::invalid_argument` for a missing screen, a screen that a stack or another presentation holds, a size that is not positive, no detents, a detent out of the list, a style that no one added, a presentation that is not modal in a style that takes the input of the app, and a presentation without an anchor in a style that points at one.
+    // Navigation creates presentations, which register with it. Throws `std::invalid_argument` for a missing screen, a screen that a stack or another presentation holds, a size that is not positive, a blur below 0, an opacity outside 0 to 1, no detents, a detent out of the list, a style that no one added, a presentation that is not modal in a style that takes the input of the app, and a presentation without an anchor in a style that points at one.
     Presentation(Navigation& owner, std::shared_ptr<Screen> presented, Options settings);
     ~Presentation();
 

@@ -20,11 +20,13 @@
 #include <utility>
 #include <vector>
 
+#include "2d/graphics/BlurPyramid2D.hpp"
 #include "core/EmbeddedFiles.hpp"
 #include "gpu/support/GpuFixture.hpp"
 #include "gpu/support/ImageComparison.hpp"
 #include "gpu/support/LoggedErrors.hpp"
 #include "gpu/support/OffscreenSurface.hpp"
+#include "haylen/2d/graphics/BlurMap2D.hpp"
 #include "haylen/2d/graphics/Box2D.hpp"
 #include "haylen/2d/graphics/Camera.hpp"
 #include "haylen/2d/graphics/DistanceField2D.hpp"
@@ -821,6 +823,48 @@ TEST_P(GpuRenderer2DTest, DrawsGlassOverWhatLiesBehindIt) {
         renderer.drawGlass({.kind = graphics2d::Shape::Kind::Ellipse, .bounds = {74.0F, 72.0F, 44.0F, 40.0F}}, {.blur = 3.0F, .rim = 0.4F});
     });
     // clang-format on
+}
+
+// A progressive blur of an edge between black and white softens it along the way down by the radius that its map gives each row, as a Gaussian blur of that radius does, and keeps the row without a radius sharp. A bounded glass reads nothing that lies past its box, so the red around the blue box never reaches it.
+TEST_P(GpuRenderer2DTest, BlursProgressivelyByTheRadiusOfItsMap) {
+    graphics2d::BlurMap2D map;
+    map.setStops(std::array{graphics2d::BlurMap2D::Stop{0.0F, 0.0F}, graphics2d::BlurMap2D::Stop{1.0F, 24.0F}});
+    std::optional<graphics::Image> edge;
+    // clang-format off
+    readScene("progressive-blur", [&map](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
+        renderer.beginTarget(into, topLeft(), {.clear = math::Color::black()});
+        renderer.drawRect({64.0F, 0.0F, 64.0F, 128.0F}, math::Color::white());
+        renderer.drawGlass({.bounds = {0.0F, 0.0F, 128.0F, 128.0F}}, {.blur = 0.0F, .blurMap = map});
+    }, edge);
+    // clang-format on
+    ASSERT_TRUE(edge.has_value());
+    EXPECT_NEAR(edge->getPixel(61, 1).r, 0.0F, 0.02F);
+    EXPECT_NEAR(edge->getPixel(66, 1).r, 1.0F, 0.02F);
+    for (const int row : {64, 96, 112}) {
+        const float deviation = map.getRadius((static_cast<float>(row) + 0.5F) / 128.0F) * graphics2d::BlurPyramid2D::kDeviation;
+        for (const int column : {52, 58, 64, 70, 76}) {
+            const float distance = static_cast<float>(column) + 0.5F - 64.0F;
+            const float expected = 0.5F * (1.0F + std::erf(distance / (deviation * std::numbers::sqrt2_v<float>)));
+            EXPECT_NEAR(edge->getPixel(column, row).r, expected, 0.06F) << "The pixel " << column << ", " << row << ".";
+        }
+    }
+
+    map.edge = graphics2d::BlurMap2D::Edge::Bounded;
+    std::optional<graphics::Image> bounded;
+    // clang-format off
+    readScene("bounded-blur", [&map](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
+        renderer.beginTarget(into, topLeft(), {.clear = math::Color(1.0F, 0.0F, 0.0F, 1.0F)});
+        renderer.drawRect({32.0F, 32.0F, 64.0F, 64.0F}, math::Color(0.0F, 0.0F, 1.0F, 1.0F));
+        renderer.drawGlass({.bounds = {32.0F, 32.0F, 64.0F, 64.0F}}, {.blur = 0.0F, .blurMap = map});
+    }, bounded);
+    // clang-format on
+    ASSERT_TRUE(bounded.has_value());
+    for (const math::Vec2 point : {math::Vec2{34.0F, 90.0F}, math::Vec2{64.0F, 93.0F}, math::Vec2{93.0F, 60.0F}}) {
+        const math::Color inside = bounded->getPixel(static_cast<int>(point.x), static_cast<int>(point.y));
+        EXPECT_NEAR(inside.r, 0.0F, 0.02F);
+        EXPECT_NEAR(inside.b, 1.0F, 0.02F);
+    }
+    EXPECT_NEAR(bounded->getPixel(28, 90).r, 1.0F, 0.02F);
 }
 
 // Frames that draw the same glass again allocate nothing in the renderer and the device, whose passes over the region of each glass reuse their images and their passes.

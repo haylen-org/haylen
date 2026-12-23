@@ -2,7 +2,7 @@
 return {
     prefix = 'EFX',
     title = 'Screen and sprite effects',
-    description = 'Camera shake and flashes, distortion, dissolving sprites, outlines and glows, the post-processing chain of world canvases, the effects of images, backdrop blur and glass, effects of your own, four ways to show a character behind trees, the distance field of a scene and canvases of high dynamic range.',
+    description = 'Camera shake and flashes, distortion, dissolving sprites, outlines and glows, the post-processing chain of world canvases, the effects of images, backdrop blur and glass, effects of your own, four ways to show a character behind trees, the distance field of a scene, canvases of high dynamic range and blurs whose radius changes over an area.',
     tests = {
         {code = 'EFX-001', dimension = '2d', title = 'Shake and flash', description = 'Hits that shake the camera with trauma that decays, flash the whole view and flash the struck sprite.', module = 'hits'},
         {code = 'EFX-002', dimension = '2d', title = 'Heat haze and shock rings', description = 'Draws that bend the image: hot air over a fire, shock rings from the cursor, a rippling shield and a glass bubble.', module = 'distortion'},
@@ -16,5 +16,6 @@ return {
         {code = 'EFX-010', dimension = '2d', title = 'Behind the trees', description = 'Four ways to show a character who walks behind trees: the tree fades, turns to a dither, opens a round hole, or the hidden part draws as a silhouette.', module = 'behind-trees'},
         {code = 'EFX-011', dimension = '2d', title = 'Distance field', description = 'Turning crates, a pillar and an orb at the cursor measured into one field every frame, which draws their soft shadows from a lamp, their glow, outline and fill, and which falling water bounces off.', module = 'distance-field'},
         {code = 'EFX-012', dimension = '2d', title = 'High dynamic range', description = 'Neon signs that glow with an emission of 1, 3 and 8, a sun of an HDR image and a lamp at the cursor that bloom by how bright they are in a canvas of half floats, with a switch to the same canvas in 8 bits and the tone mappings of 3D with an exposure.', module = 'high-dynamic-range'},
+        {code = 'EFX-013', dimension = '2d', title = 'Progressive blur', description = 'A region whose blur grows along a line, out from its center or by the waves of an image, a card whose picture softens toward its bottom, and a frosted sheet of the interface.', module = 'progressive-blur'},
     },
 }

@@ -3,6 +3,7 @@
 #include <array>
 #include <cstddef>
 #include <memory>
+#include <span>
 #include <vector>
 
 #include "core/ContractEnums.hpp"
@@ -58,6 +59,32 @@ class DrawLists2DTest : public ::testing::Test {
     DrawLists2DClient lists = fixture.engine().getClient<DrawLists2DClient>();
     Canvases2DClient canvases = fixture.engine().getClient<Canvases2DClient>();
 };
+
+// A glass of a draw list takes the stops of a progressive blur, which add the passes of its sizes, and refuses more stops than a blur holds and a stream that no plugin opened.
+TEST_F(DrawLists2DTest, BlursProgressivelyBehindAGlass) {
+    const std::array<HaylenGraphics2DDrawLists2DBlurStop, 2> stops{DrawLists2DClient::BlurStop::toC({.offset = 0.0F, .radius = 0.0F}), DrawLists2DClient::BlurStop::toC({.offset = 1.0F, .radius = 24.0F})};
+    // clang-format off
+    const auto draw = [&](std::span<const HaylenGraphics2DDrawLists2DBlurStop> given) {
+        const HaylenHandle list = lists.create(0, {.capacity = 1});
+        DrawLists2DClient::BlurMap map{.to = {0.0F, 1.0F}, .stops = given};
+        lists.addGlass(list, {.bounds = kArea}, {.saturation = 1.0F, .brightness = 1.0F, .blurMap = map});
+        test::FrameRenderer::renderOnce(fixture, [this, list](core::Engine&) {
+            canvases.beginScreen({.order = 0, .sort = Canvases2DClient::Sort::Layer});
+            canvases.draw(list);
+        });
+        lists.release(list);
+        return record().stats.passes;
+    };
+    // clang-format on
+    EXPECT_GT(draw(stops), draw({}));
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+
+    const HaylenHandle list = lists.create(0, {.capacity = 1});
+    const std::array<HaylenGraphics2DDrawLists2DBlurStop, 9> many{};
+    EXPECT_THROW(lists.addGlass(list, {.bounds = kArea}, {.blurMap = {.to = {0.0F, 1.0F}, .stops = many}}), core::ContractError);
+    EXPECT_THROW(lists.addGlass(list, {.bounds = kArea}, {.blurMap = {.kind = DrawLists2DClient::BlurKind::Map, .stops = stops, .plugin = "camera", .stream = "preview"}}), core::ContractError);
+    lists.release(list);
+}
 
 TEST_F(DrawLists2DTest, DrawsTheSameFrameAsTheCommandsOfTheRenderer) {
     const HaylenHandle list = lists.create(0, {.capacity = 8});

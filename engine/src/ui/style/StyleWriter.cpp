@@ -426,9 +426,33 @@ core::Json StyleWriter::writeFilter(std::span<const Effects::FilterFunction> fun
             out.push_back(core::Json{{name, shadow}});
         } else if (function.kind == graphics2d::Filter2D::Kind::ColorMatrix) {
             out.push_back(core::Json{{name, function.matrix.values}});
+        } else if (function.map) {
+            out.push_back(core::Json{{name, writeBlurMap(*function.map, entry.blurImage)}});
         } else {
             out.push_back(core::Json{{name, function.amount}});
         }
+    }
+
+    return out;
+}
+
+// The map gives only the values that its kind reads.
+core::Json StyleWriter::writeBlurMap(const graphics2d::BlurMap2D& map, std::string_view image) {
+    using Map = graphics2d::BlurMap2D;
+    core::Json stops = core::Json::array();
+    for (const Map::Stop& stop : std::span(map.stops).first(map.stopCount)) {
+        stops.push_back(core::Json::array({stop.offset, stop.radius}));
+    }
+
+    core::Json out = {{"kind", core::EnumNames<Map::Kind>::name(map.kind)}, {"edge", core::EnumNames<Map::Edge>::name(map.edge)}, {"stops", stops}};
+    if (map.kind == Map::Kind::Linear) {
+        out["from"] = {{"x", map.from.x}, {"y", map.from.y}};
+        out["to"] = {{"x", map.to.x}, {"y", map.to.y}};
+    } else if (map.kind == Map::Kind::Radial) {
+        out["center"] = {{"x", map.center.x}, {"y", map.center.y}};
+        out["reach"] = {{"x", map.reach.x}, {"y", map.reach.y}};
+    } else {
+        out["image"] = image;
     }
 
     return out;
@@ -446,6 +470,10 @@ core::Json StyleWriter::writeBackdrop(const Effects::Backdrop& backdrop) {
     }
 
     core::Json out = {{"blur", glass.blur}, {"saturation", glass.saturation}, {"brightness", glass.brightness}, {"rim", glass.rim}, {"rimWidth", glass.rimWidth}, {"refraction", glass.refraction}};
+    if (glass.blurMap) {
+        out["blur"] = writeBlurMap(*glass.blurMap, backdrop.blurImage);
+    }
+
     if (backdrop.tint) {
         out["tint"] = writeColor(*backdrop.tint);
     }

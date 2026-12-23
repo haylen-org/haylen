@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `f32e5178d95d29d188061aca298d8ecadd3856ba077d7b8a2c33b404e6a9001b`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `e81cd802aa65e549153ca3ab8da1849b569b2c9dd920a56ec70e8b7aee4e5656`.
 #pragma once
 
 #include <cstddef>
@@ -273,7 +273,7 @@ class ScriptedNavigationProvider final : public haylen::ui::NavigationProvider, 
     }
 
     static void pushUiNavigationPresentation(lua_State* L, const haylen::ui::NavigationClient::Presentation& value) {
-        lua_createtable(L, 0, 16);
+        lua_createtable(L, 0, 18);
         haylen::lua::ContractValues::pushObject(L, value.screen.getObject(), "haylen.ui.Screen");
         lua_setfield(L, -2, "screen");
         haylen::lua::Stack::push(L, value.style);
@@ -286,6 +286,10 @@ class ScriptedNavigationProvider final : public haylen::ui::NavigationProvider, 
         lua_setfield(L, -2, "modal");
         haylen::lua::Stack::push(L, value.color);
         lua_setfield(L, -2, "color");
+        haylen::lua::Stack::push(L, value.blur);
+        lua_setfield(L, -2, "blur");
+        haylen::lua::Stack::push(L, value.opacity);
+        lua_setfield(L, -2, "opacity");
         haylen::lua::Stack::push(L, value.maxWidth);
         lua_setfield(L, -2, "maxWidth");
         haylen::lua::Stack::push(L, value.maxHeight);

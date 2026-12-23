@@ -2,7 +2,9 @@
 
 #include <array>
 #include <cstddef>
+#include <optional>
 
+#include "2d/graphics/BlurDraw2D.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/gpu/Device.hpp"
 #include "haylen/graphics/RenderTarget.hpp"
@@ -40,10 +42,11 @@ struct Canvas {
     // Whether the canvas belongs to a group, which renders with the canvas it draws over and is no entry of the frame composer.
     bool group = false;
 
-    // The images of the group of the canvas, and the radii in its pixels of the blurs of its filter: the blur of the group and the blur of its drop shadow, which takes the blur of the group too, where 0 blurs nothing.
+    // The images of the group of the canvas, and the radii in its pixels of the blurs of its filter: the blur of the group and the blur of its drop shadow, which takes the blur of the group too, where 0 blurs nothing, with the progressive blur of the group when its filter has one, whose largest radius is the blur of the group.
     std::size_t groupTarget = 0;
     float blurPixels = 0.0F;
     float shadowPixels = 0.0F;
+    std::optional<BlurDraw2D> progressive{};
 
     // The entry of the canvas in the frame composer, for a canvas of no group.
     std::size_t entry = 0;
@@ -115,8 +118,11 @@ struct Canvas {
     [[nodiscard]] bool hasBloom() const noexcept {
         return options.postProcess && options.postProcess->bloomStrength > 0.0F;
     }
+    [[nodiscard]] bool hasProgressiveBlur() const noexcept {
+        return options.postProcess && options.postProcess->blurMap && options.postProcess->blurMap->blurs();
+    }
     [[nodiscard]] bool hasBlur() const noexcept {
-        return options.postProcess && options.postProcess->blur > 0.0F;
+        return options.postProcess && (options.postProcess->blur > 0.0F || hasProgressiveBlur());
     }
 
     // The format of the images that hold the colors of the canvas, its groups and its glass, half floats for a canvas of high dynamic range.

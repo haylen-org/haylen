@@ -7,6 +7,7 @@
 #include <string_view>
 #include <utility>
 
+#include "haylen/2d/graphics/BlurMap2D.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Vec2.hpp"
@@ -38,7 +39,7 @@ struct Filter2D {
         friend bool operator==(const DropShadow&, const DropShadow&) = default;
     };
 
-    // The functions of a filter. The amounts of `brightness`, `contrast` and `saturate` scale, where 1 keeps the colors, those of `grayscale`, `invert` and `sepia` go from 0, which keeps the colors, to 1, `hueRotate` turns hues by an angle in radians, `blur` blurs over a radius, and `colorMatrix` applies its matrix.
+    // The functions of a filter. The amounts of `brightness`, `contrast` and `saturate` scale, where 1 keeps the colors, those of `grayscale`, `invert` and `sepia` go from 0, which keeps the colors, to 1, `hueRotate` turns hues by an angle in radians, `blur` blurs over a radius, or by a map when it has one, and `colorMatrix` applies its matrix.
     enum class Kind : std::uint8_t {
         Blur,
         Brightness,
@@ -52,21 +53,25 @@ struct Filter2D {
         ColorMatrix,
     };
 
-    // One function of a filter: its kind, its amount, and the shadow or the matrix that `dropShadow` and `colorMatrix` take.
+    // One function of a filter: its kind, its amount, the shadow or the matrix that `dropShadow` and `colorMatrix` take, and the map of a `blur` whose radius changes over the group, which takes the place of its amount.
     struct Function {
         Kind kind = Kind::Brightness;
         float amount = 1.0F;
         DropShadow shadow{};
         ColorMatrix matrix{};
+        std::optional<BlurMap2D> map{};
 
         friend bool operator==(const Function&, const Function&) = default;
     };
 
     ColorMatrix colors{};
     float blur = 0.0F;
+
+    // A blur whose radius changes over the group, which adds to `blur` as two Gaussian blurs do. The drop shadow falls from the image of the group before this blur.
+    std::optional<BlurMap2D> blurMap{};
     std::optional<DropShadow> dropShadow{};
 
-    // Folds a function into the filter: a color function grades the colors after those before it, blurs add up as one blur whose radius is the root of the sum of their squares, as Gaussian blurs do, and the drop shadow falls under the blurred group. Throws `std::invalid_argument` for a negative or not finite amount, blur or color, an amount of `grayscale`, `invert` or `sepia` past 1, or a second drop shadow.
+    // Folds a function into the filter: a color function grades the colors after those before it, blurs add up as one blur whose radius is the root of the sum of their squares, as Gaussian blurs do, and the drop shadow falls under the blurred group. Throws `std::invalid_argument` for a negative or not finite amount, blur or color, an amount of `grayscale`, `invert` or `sepia` past 1, a map that `BlurMap2D::check` refuses, or a second drop shadow or map.
     void add(const Function& function);
 
     // Returns the filter that the functions make in their order.
@@ -77,7 +82,7 @@ struct Filter2D {
 
     // Whether the filter changes nothing, which a group without one composites as it is.
     [[nodiscard]] bool isEmpty() const noexcept {
-        return colors.isIdentity() && blur == 0.0F && !dropShadow;
+        return colors.isIdentity() && blur == 0.0F && !blurMap && !dropShadow;
     }
 
     friend bool operator==(const Filter2D&, const Filter2D&) = default;

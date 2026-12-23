@@ -62,6 +62,7 @@ class Popup final {
     static constexpr float kAnchorGap = 4.0F;
     static constexpr float kClosedScale = 0.96F;
 
+    static void writeTranslucency(Context& context, ComponentStyle& style);
     [[nodiscard]] TargetId getKey(const Context& context) const;
     [[nodiscard]] bool follow(Context& context, Component& node, bool open);
     void beginLook(Context& context, const Component& node, const math::Rect2D& anchor);

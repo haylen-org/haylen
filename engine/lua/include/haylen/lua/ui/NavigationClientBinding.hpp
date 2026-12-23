@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `9b70acd4ff37549ff300e3395d96611a3c977aeecfbb3336d0a6757b1d9e3827`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `fb15421ed92ade060e6a848f5161fed72fa29ab1f9c4caac65d2d818b4bd0c9a`.
 #pragma once
 
 #include <array>
@@ -359,6 +359,16 @@ class NavigationClientBinding final {
         lua_getfield(L, table, "color");
         if (!lua_isnil(L, -1)) {
             result.color = haylen::lua::Stack::read<haylen::math::Color>(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "blur");
+        if (!lua_isnil(L, -1)) {
+            result.blur = haylen::lua::Stack::read<float>(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "opacity");
+        if (!lua_isnil(L, -1)) {
+            result.opacity = haylen::lua::Stack::read<float>(L, -1);
         }
         lua_pop(L, 1);
         lua_getfield(L, table, "maxWidth");

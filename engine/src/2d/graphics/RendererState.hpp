@@ -12,6 +12,8 @@
 #include <vector>
 
 #include "2d/graphics/BlendDraw.hpp"
+#include "2d/graphics/BlurDraw2D.hpp"
+#include "2d/graphics/BlurPyramid2D.hpp"
 #include "2d/graphics/BoxInstance.hpp"
 #include "2d/graphics/BufferDraw.hpp"
 #include "2d/graphics/Canvas.hpp"
@@ -82,7 +84,7 @@ struct RendererState {
     static constexpr std::size_t kParallelGrain = 4096;
     static constexpr int kLightTextureSize = 128;
     static constexpr int kMetaballTextureSize = 64;
-    static constexpr std::size_t kProgramCount = 25;
+    static constexpr std::size_t kProgramCount = 27;
 
     // How the programs write the colors of a draw: straight for a blend that takes them so, premultiplied by the shader for a blend that expects them so, and as they are for a draw whose colors hold their alpha already, whose tint, coverage and fade then scale every channel.
     enum class OutputColors : std::uint8_t {
@@ -119,6 +121,9 @@ struct RendererState {
     static constexpr int kCompositeBloom = 4;
     static constexpr int kCompositeLut = 5;
     static constexpr int kFilterSource = 0;
+    static constexpr int kBlurSharp = 0;
+    static constexpr int kBlurAtlas = 1;
+    static constexpr int kBlurMap = 2;
     static constexpr int kBackdropImage = 0;
     static constexpr int kBackdropMask = 1;
     static constexpr int kBackdropCopy = 2;
@@ -387,6 +392,9 @@ struct RendererState {
     // Records a glass of the shape, which stands where the shape would and reads the corners of the shape moved out by the reach of its quad and of its refraction.
     void addGlass(const Shape& shape, const Glass& glass, const DrawOrder& order);
 
+    // Returns a progressive blur of the open canvas as the frame draws it, with its radii in pixels of the destination and its area, given in the coordinates of the pushed transforms, in the units of the canvas.
+    [[nodiscard]] BlurDraw2D makeProgressiveBlur(const BlurMap2D& map, float radius, const std::optional<math::Transform2D>& area);
+
     // Meshes stand on their lowest vertex.
     void addMesh(const graphics::Texture& texture, std::span<const GpuVertex> meshVertices, std::span<const std::uint32_t> meshIndices, const DrawOrder& order);
 
@@ -449,7 +457,7 @@ struct RendererState {
         std::size_t count = 1;
     };
 
-    static const std::array<std::span<const std::uint8_t> (*)(), 15> kPackages;
+    static const std::array<std::span<const std::uint8_t> (*)(), 16> kPackages;
     static const std::array<ProgramSource, kProgramCount> kPrograms;
     static const std::array<Input, 9> kSpriteInputs;
     static const std::array<Input, 11> kBatchInputs;

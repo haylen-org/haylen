@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 248 of the contract.
+The engine follows version 249 of the contract.
 
 ## The context ai
 
@@ -3363,6 +3363,25 @@ Where the border of a box lies against its rectangle.
 | `center` | Centered on its edge. |
 | `outside` | Outside the rectangle. |
 
+#### The enum `DrawLists2D.BlurKind` of graphics2d
+
+Where the position of a pixel along a progressive blur comes from.
+
+| Value | Description |
+| --- | --- |
+| `linear` | The line from one point to another. |
+| `radial` | The distance from a center, which reaches 1 at the reach. |
+| `map` | The red channel of the frames of a video stream, stretched over the shape. |
+
+#### The enum `DrawLists2D.BlurEdge` of graphics2d
+
+What a progressive blur does at the edges of the shape.
+
+| Value | Description |
+| --- | --- |
+| `unbounded` | It mixes with what lies past them. |
+| `bounded` | It reads nothing past them. |
+
 #### The struct `DrawLists2D.Options` of graphics2d
 
 How a list is made.
@@ -3389,6 +3408,31 @@ A rectangle with rounded corners or an ellipse, turned around its center, whose 
 | `softness` | `f32` | Widens the fade of the edge to this many units, centered on the edge, such as for a soft shadow. |
 | `blend` | `enum<Blend>` | How the shape mixes with what lies below it. |
 
+#### The struct `DrawLists2D.BlurStop` of graphics2d
+
+The radius of a progressive blur at a position.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `offset` | `f32` | The position from 0 to 1. |
+| `radius` | `f32` | The radius there, which eases into the one of the next stop. |
+
+#### The struct `DrawLists2D.BlurMap` of graphics2d
+
+How the radius of a blur changes over a shape. Its points are shares of the bounds of the shape, from (0, 0) at the top left to (1, 1) at the bottom right.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `kind` | `enum<BlurKind>` | Where the position of a pixel comes from. |
+| `edge` | `enum<BlurEdge>` | What the blur does at the edges of the shape. |
+| `from` | `vec2` | Where a linear blur starts, at the position 0. |
+| `to` | `vec2` | Where a linear blur ends, at the position 1. |
+| `center` | `vec2` | The center of a radial blur, at the position 0. |
+| `reach` | `vec2` | How far from its center a radial blur reaches the position 1 along each axis. |
+| `stops` | `list<struct<BlurStop>>` | From 1 to 8 stops by their offsets, or none for no progressive blur. |
+| `plugin` | `string` | The id of the plugin that opened the video stream of a blur of the kind `map`. |
+| `stream` | `string` | The name of that video stream. |
+
 #### The struct `DrawLists2D.Glass` of graphics2d
 
 How a glass shape shows what its canvas and the canvases before it drew behind it in this frame.
@@ -3403,6 +3447,7 @@ How a glass shape shows what its canvas and the canvases before it drew behind i
 | `rim` | `f32` | Brightens a band along the edge as if light caught it, from 0 for none to 1. |
 | `rimWidth` | `f32` | The width of the band of the rim. |
 | `refraction` | `f32` | Bends the image near the edge, which shows what lies up to this far past the edge at the edge itself. |
+| `blurMap` | `struct<BlurMap>` | A blur whose radius changes over the shape, which adds to `blur` as two Gaussian blurs do, or one without stops for none. |
 
 #### The struct `DrawLists2D.Shadow` of graphics2d
 
@@ -13109,6 +13154,8 @@ How a screen shows over every GUI.
 | `dismissible` | `bool` | Whether the person dismisses it with a tap on the backdrop, a drag, Escape or the system back. |
 | `modal` | `bool` | Whether it takes the input and the focus of everything under it, which only a sheet may give up. |
 | `color` | `color` | The color of the surface, or a transparent color for the color of the theme. |
+| `blur` | `f32` | The radius in UI units that blurs what lies behind the surface, or 0 for the blur of the theme. |
+| `opacity` | `f32` | How much of the color of the surface covers what lies behind it, up to 1, or 0 for the opacity of the theme. |
 | `maxWidth` | `f32` | The widest form sheet of a wide screen in UI units, or 0 for the width of the engine. |
 | `maxHeight` | `f32` | The tallest form sheet of a wide screen in UI units, or 0 for the height of the engine. |
 | `size` | `enum<SheetSize>` | How a sheet shows on a wide screen. |

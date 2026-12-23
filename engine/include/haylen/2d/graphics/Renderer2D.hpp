@@ -11,6 +11,7 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/2d/graphics/BlurMap2D.hpp"
 #include "haylen/2d/graphics/Box2D.hpp"
 #include "haylen/2d/graphics/Camera.hpp"
 #include "haylen/2d/graphics/DistanceField2D.hpp"
@@ -332,7 +333,7 @@ class Renderer2D final : public graphics::FrameSource {
     // Draws a box over the rectangle with its background, border, corners, shadows and outline, each as one quad whose edges the shader covers, so they fade over one pixel of the destination at any size. A box that only rounds its corners alike and has one solid border draws as a shape with the shape program, and any other box draws with the variant of the box program that its features need, so it pays only for what it shows. Throws `std::invalid_argument` for negative radii, widths, dashes, gaps or blurs, an exponent of a superellipse corner outside `Box2D::kMinExponent` to `Box2D::kMaxExponent`, values that are not finite, a material or a distortion.
     void drawBox(const math::Rect2D& rect, const Box2D& box, const DrawOrder& order = {});
 
-    // Draws glass in the shape over what the canvas and the canvases before it in its destination drew behind it this frame, which a glass inside a group reads from the image of the group alone. The color of the shape multiplies the glass, its border draws over it and its texture stays empty, since the glass shows the image behind it. A material shades the glass with its shape program, which reads the image behind with `haylen_backdrop`. Each glass ends the pass of its destination, blurs what it reads in smaller images and goes on in a new pass, and a screen whose canvases hold glass draws into an image of its own that reaches the swapchain at the end of the frame. Throws `std::invalid_argument` for a shape with a texture, values the shape cannot draw, a negative blur, saturation, brightness, rim width or refraction, a rim outside 0 to 1, or a canvas with ambient light.
+    // Draws glass in the shape over what the canvas and the canvases before it in its destination drew behind it this frame, which a glass inside a group reads from the image of the group alone. The color of the shape multiplies the glass, its border draws over it and its texture stays empty, since the glass shows the image behind it. A material shades the glass with its shape program, which reads the image behind with `haylen_backdrop`. Each glass ends the pass of its destination, blurs what it reads in smaller images and goes on in a new pass, and a screen whose canvases hold glass draws into an image of its own that reaches the swapchain at the end of the frame. Throws `std::invalid_argument` for a shape with a texture, values the shape cannot draw, a negative blur, saturation, brightness, rim width or refraction, a map of the blur that cannot draw, a rim outside 0 to 1, or a canvas with ambient light.
     void drawGlass(const Shape& shape, const Glass& glass, const DrawOrder& order = {});
 
     // Fills a circle of the radius at every point, all of the one color of `colors` or each of its own, as one quad each of the shape program, which merge into one draw call. Throws `std::invalid_argument` for colors of another count.
@@ -398,7 +399,7 @@ class Renderer2D final : public graphics::FrameSource {
     void pushTint(math::Color tint);
     void popTint();
 
-    // Draws what follows until `endGroup` into an image of the open canvas, which then draws as one with the opacity, the dither and the draw order of the options, so overlapping parts fade together. A group sorts its draws among themselves like a canvas of its own and composites with the blend of its order, unlit and without post-processing of its own, a blend that mixes with what lies below reads a copy of what its canvas drew before it, and a canvas that ends closes the groups and masks it has open. The colors of its filter grade the image as it composites, at no cost beyond the group, its blur and its drop shadow blur the image through images of half its size and smaller over the pixels its draws cover, so their cost follows that area and not the radius, and its mask cuts what it drew before its filter, so a drop shadow falls under the masked image. Throws `std::invalid_argument` for an opacity outside 0 to 1, a negative dither, or a mask with neither a gradient nor an image or with both.
+    // Draws what follows until `endGroup` into an image of the open canvas, which then draws as one with the opacity, the dither and the draw order of the options, so overlapping parts fade together. A group sorts its draws among themselves like a canvas of its own and composites with the blend of its order, unlit and without post-processing of its own, a blend that mixes with what lies below reads a copy of what its canvas drew before it, and a canvas that ends closes the groups and masks it has open. The colors of its filter grade the image as it composites, at no cost beyond the group, its blur and its drop shadow blur the image through images of half its size and smaller over the pixels its draws cover, so their cost follows that area and not the radius, and its mask cuts what it drew before its filter, so a drop shadow falls under the masked image. Throws `std::invalid_argument` for an opacity outside 0 to 1, a negative dither, a map of the blur of its filter that cannot draw, or a mask with neither a gradient nor an image or with both.
     void beginGroup(const GroupOptions& options);
     void endGroup();
 
@@ -452,6 +453,8 @@ class Renderer2D final : public graphics::FrameSource {
     static constexpr float kMetaballReach = 1.8477591F;
 
     void requireRunning() const;
+    // Throws `std::invalid_argument` for a map of a progressive blur that cannot draw.
+    static void checkBlurMap(const BlurMap2D& map);
     static void validatePostProcess(const CanvasOptions& options);
     void validateRange(const CanvasOptions& options) const;
     static void checkViewport(const Camera& camera);

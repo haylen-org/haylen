@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `ac21aaefa2fe60db94e4de3ec19ccfdaaf86da8850f1c84c48944afd10b6c597`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `2627e467946dcd395a9bac7bba7ed978f248ff4e5cf0883a14820b0d401718e6`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -55,6 +55,12 @@ enum HaylenGraphics2DDrawLists2DBorderStyle { HAYLEN_GRAPHICS2D_DRAW_LISTS2D_BOR
 // Where the border of a box lies against its rectangle.
 enum HaylenGraphics2DDrawLists2DBorderAlign { HAYLEN_GRAPHICS2D_DRAW_LISTS2D_BORDER_ALIGN_INSIDE = 0, HAYLEN_GRAPHICS2D_DRAW_LISTS2D_BORDER_ALIGN_CENTER = 1, HAYLEN_GRAPHICS2D_DRAW_LISTS2D_BORDER_ALIGN_OUTSIDE = 2 };
 
+// Where the position of a pixel along a progressive blur comes from.
+enum HaylenGraphics2DDrawLists2DBlurKind { HAYLEN_GRAPHICS2D_DRAW_LISTS2D_BLUR_KIND_LINEAR = 0, HAYLEN_GRAPHICS2D_DRAW_LISTS2D_BLUR_KIND_RADIAL = 1, HAYLEN_GRAPHICS2D_DRAW_LISTS2D_BLUR_KIND_MAP = 2 };
+
+// What a progressive blur does at the edges of the shape.
+enum HaylenGraphics2DDrawLists2DBlurEdge { HAYLEN_GRAPHICS2D_DRAW_LISTS2D_BLUR_EDGE_UNBOUNDED = 0, HAYLEN_GRAPHICS2D_DRAW_LISTS2D_BLUR_EDGE_BOUNDED = 1 };
+
 // How a list is made.
 typedef struct HaylenGraphics2DDrawLists2DOptions {
     HaylenStruct header;
@@ -83,6 +89,34 @@ typedef struct HaylenGraphics2DDrawLists2DShape {
 // The id of the type of `HaylenGraphics2DDrawLists2DShape`, the hash of `haylen.graphics2d.DrawLists2D.Shape`.
 static const uint64_t HAYLEN_GRAPHICS2D_DRAW_LISTS2D_SHAPE_TYPE = 0x8EADE3469B264EADULL;
 
+// The radius of a progressive blur at a position.
+typedef struct HaylenGraphics2DDrawLists2DBlurStop {
+    HaylenStruct header;
+    float offset;
+    float radius;
+} HaylenGraphics2DDrawLists2DBlurStop;
+
+// The id of the type of `HaylenGraphics2DDrawLists2DBlurStop`, the hash of `haylen.graphics2d.DrawLists2D.BlurStop`.
+static const uint64_t HAYLEN_GRAPHICS2D_DRAW_LISTS2D_BLUR_STOP_TYPE = 0x916975337C491521ULL;
+
+// How the radius of a blur changes over a shape. Its points are shares of the bounds of the shape, from (0, 0) at the top left to (1, 1) at the bottom right.
+typedef struct HaylenGraphics2DDrawLists2DBlurMap {
+    HaylenStruct header;
+    uint32_t kind;
+    uint32_t edge;
+    HaylenVec2 from;
+    HaylenVec2 to;
+    HaylenVec2 center;
+    HaylenVec2 reach;
+    const HaylenGraphics2DDrawLists2DBlurStop* stops;
+    size_t stopsCount;
+    HaylenString plugin;
+    HaylenString stream;
+} HaylenGraphics2DDrawLists2DBlurMap;
+
+// The id of the type of `HaylenGraphics2DDrawLists2DBlurMap`, the hash of `haylen.graphics2d.DrawLists2D.BlurMap`.
+static const uint64_t HAYLEN_GRAPHICS2D_DRAW_LISTS2D_BLUR_MAP_TYPE = 0xE04051F600A51CBDULL;
+
 // How a glass shape shows what its canvas and the canvases before it drew behind it in this frame.
 typedef struct HaylenGraphics2DDrawLists2DGlass {
     HaylenStruct header;
@@ -95,6 +129,7 @@ typedef struct HaylenGraphics2DDrawLists2DGlass {
     float rim;
     float rimWidth;
     float refraction;
+    HaylenGraphics2DDrawLists2DBlurMap blurMap;
 } HaylenGraphics2DDrawLists2DGlass;
 
 // The id of the type of `HaylenGraphics2DDrawLists2DGlass`, the hash of `haylen.graphics2d.DrawLists2D.Glass`.

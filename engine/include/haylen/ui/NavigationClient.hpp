@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `e56ae895237414d8c783b8470c387ae730b5577829eabdd6d81280a5add4924f`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `b6f5873cba3e4f90470c91f4363b8079e24fb7a56a0149b14bdb0ed410cfa165`.
 #pragma once
 
 #include <array>
@@ -227,6 +227,8 @@ class NavigationClient final {
         bool dismissible{};
         bool modal{};
         haylen::math::Color color{};
+        float blur{};
+        float opacity{};
         float maxWidth{};
         float maxHeight{};
         NavigationClient::SheetSize size{};
@@ -249,6 +251,8 @@ class NavigationClient final {
             result.dismissible = value.dismissible;
             result.modal = value.modal;
             result.color = haylen::core::ContractValues::toC(value.color);
+            result.blur = value.blur;
+            result.opacity = value.opacity;
             result.maxWidth = value.maxWidth;
             result.maxHeight = value.maxHeight;
             result.size = static_cast<std::uint32_t>(value.size);
@@ -270,6 +274,8 @@ class NavigationClient final {
             result.dismissible = value.dismissible;
             result.modal = value.modal;
             result.color = haylen::core::ContractValues::fromC(value.color);
+            result.blur = value.blur;
+            result.opacity = value.opacity;
             result.maxWidth = value.maxWidth;
             result.maxHeight = value.maxHeight;
             result.size = static_cast<NavigationClient::SheetSize>(value.size);

@@ -59,6 +59,48 @@ scene.push({
 })
 ```
 
+### Progressive blur
+
+A progressive blur changes its radius over the area it lies on. A header melts into the page that scrolls under it, a scene stays sharp around the hero and softens toward its edges, and a photo loses its focus along a painted mask. The option `blur` of a glass, of a [filter](../lua-api/graphics2d.md#filters) and of the [post-processing](../lua-api/graphics2d.md#post-process-options) of a canvas takes a table in place of a number, and so do the styles `filter` and `backdrop` of a UI node.
+
+A map gives every point a position from 0 to 1, and its stops give each position a radius:
+
+- The kind `'linear'`, the default, measures the position along the line between the points `from` and `to`.
+- The kind `'radial'` measures it out from `center`, where it is 0, to `reach`, where it is 1.
+- The kind `'map'` reads it from the red of the texture in `image`, stretched over the area. The texture of a render target works too, so a [material](../lua-api/graphics2d.md#material) that draws into one paints any map and moves it.
+
+Points are shares of the area, from `{0, 0}` at its top-left to `{1, 1}` at its bottom-right. The radius eases from each stop to the next one, so the blur starts and ends without a visible line.
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+local scene = require('haylen.scene')
+
+local camera = graphics2d.newCamera()
+
+scene.push({
+    render = function(self)
+        graphics2d.beginWorld(camera, {postProcess = {blur = {kind = 'radial', reach = 0.7, stops = {{0.4, 0}, {1, 18}}}}})
+        graphics2d.drawCircle(0, 0, 120, '#FFFFB703')
+
+        -- A header that is fully blurred at its top and sharp at its bottom.
+        graphics2d.beginScreen()
+        graphics2d.drawGlass({0, 0, 1280, 160}, {blur = {stops = {{0, 28}, {1, 0}}}})
+    end,
+})
+```
+
+The `edge` says what the blur does at the edges of the area. An `'unbounded'` blur, the default, passes them and mixes with what lies around, as a pane of frosted glass does. A `'bounded'` blur reads nothing that lies past them, so the colors around a photo never bleed into it, and it leaves what lies past them sharp.
+
+The cost follows the area and not the radius. The renderer shrinks the area into sizes, each half as large as the one before, blurs each size once and gathers them in one image, and one pass mixes the two sizes around the radius of each pixel. A stop with a radius of 0 keeps the sharp image itself, and a map whose every radius is 0 costs what a blur of 0 costs.
+
+In C++, the type `graphics2d::BlurMap2D` holds the map, in `Glass::blurMap`, `PostProcess::blurMap` and the `map` of a `Filter2D::Function`:
+
+```cpp
+haylen::graphics2d::BlurMap2D fade;
+fade.setStops(std::array{haylen::graphics2d::BlurMap2D::Stop{0.0F, 28.0F}, haylen::graphics2d::BlurMap2D::Stop{1.0F, 0.0F}});
+renderer.drawGlass({.bounds = {0.0F, 0.0F, 1280.0F, 160.0F}}, {.blur = 0.0F, .blurMap = fade});
+```
+
 ### Glass in the interface
 
 A `panel`, a `card` and a `dialog` of `haylen.ui` take the property `glass`. With `glass = true`, the surface draws as glass with the look of the theme, in place of its flat color or its theme image. The theme color `glass` is the tint, and the theme metrics `glassBlur`, `glassSaturation`, `glassRim` and `glassRefraction` set the rest, as the [theme reference](../lua-api/ui.md#theme-metrics) lists. The border of the theme draws along the edge, and the transforms of the nodes around the surface scale the glass with it.
@@ -75,6 +117,16 @@ ui.mount(ui.column{
     ui.card{glass = true, width = 900, ui.label{text = 'Up next'}},
     ui.dialog{glass = true, title = 'Paused', message = 'The game waits behind the glass.', buttons = {{id = 'resume', text = 'Resume'}}},
 }, {placement = 'screen'})
+```
+
+### Blur behind what floats
+
+The sheets, dialogs, popovers and other [presentations](../ui/navigation.md) and the lists of menus and pickers blur the app behind them when the theme says so. The metric `overlayOpacity` thins the color of their surface, and `overlayBlur` blurs what shows through it, within the corners of the surface and the arrow of a popover. The themes of the engine keep an opacity of 1 and no blur. A presentation sets its own look with the options `blur` and `opacity` of [`ui.present`](../lua-api/ui.md#uipresentscreen-options), and reduced transparency of the system covers what lies behind every one of them.
+
+```lua
+local ui = require('haylen.ui')
+
+ui.setTheme(ui.addTheme({name = 'frosted', metrics = {overlayBlur = 24, overlayOpacity = 0.72}}, 'dark'))
 ```
 
 ## Dithered fades

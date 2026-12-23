@@ -309,6 +309,38 @@
               "documentation": "Outside the rectangle."
             }
           ]
+        },
+        {
+          "name": "BlurKind",
+          "documentation": "Where the position of a pixel along a progressive blur comes from.",
+          "values": [
+            {
+              "name": "linear",
+              "documentation": "The line from one point to another."
+            },
+            {
+              "name": "radial",
+              "documentation": "The distance from a center, which reaches 1 at the reach."
+            },
+            {
+              "name": "map",
+              "documentation": "The red channel of the frames of a video stream, stretched over the shape."
+            }
+          ]
+        },
+        {
+          "name": "BlurEdge",
+          "documentation": "What a progressive blur does at the edges of the shape.",
+          "values": [
+            {
+              "name": "unbounded",
+              "documentation": "It mixes with what lies past them."
+            },
+            {
+              "name": "bounded",
+              "documentation": "It reads nothing past them."
+            }
+          ]
         }
       ],
       "structs": [
@@ -385,6 +417,73 @@
           ]
         },
         {
+          "name": "BlurStop",
+          "documentation": "The radius of a progressive blur at a position.",
+          "fields": [
+            {
+              "name": "offset",
+              "type": "f32",
+              "documentation": "The position from 0 to 1."
+            },
+            {
+              "name": "radius",
+              "type": "f32",
+              "documentation": "The radius there, which eases into the one of the next stop."
+            }
+          ]
+        },
+        {
+          "name": "BlurMap",
+          "documentation": "How the radius of a blur changes over a shape. Its points are shares of the bounds of the shape, from (0, 0) at the top left to (1, 1) at the bottom right.",
+          "fields": [
+            {
+              "name": "kind",
+              "type": "enum<BlurKind>",
+              "documentation": "Where the position of a pixel comes from."
+            },
+            {
+              "name": "edge",
+              "type": "enum<BlurEdge>",
+              "documentation": "What the blur does at the edges of the shape."
+            },
+            {
+              "name": "from",
+              "type": "vec2",
+              "documentation": "Where a linear blur starts, at the position 0."
+            },
+            {
+              "name": "to",
+              "type": "vec2",
+              "documentation": "Where a linear blur ends, at the position 1."
+            },
+            {
+              "name": "center",
+              "type": "vec2",
+              "documentation": "The center of a radial blur, at the position 0."
+            },
+            {
+              "name": "reach",
+              "type": "vec2",
+              "documentation": "How far from its center a radial blur reaches the position 1 along each axis."
+            },
+            {
+              "name": "stops",
+              "type": "list<struct<BlurStop>>",
+              "documentation": "From 1 to 8 stops by their offsets, or none for no progressive blur."
+            },
+            {
+              "name": "plugin",
+              "type": "string",
+              "documentation": "The id of the plugin that opened the video stream of a blur of the kind `map`."
+            },
+            {
+              "name": "stream",
+              "type": "string",
+              "documentation": "The name of that video stream."
+            }
+          ]
+        },
+        {
           "name": "Glass",
           "documentation": "How a glass shape shows what its canvas and the canvases before it drew behind it in this frame.",
           "fields": [
@@ -427,6 +526,11 @@
               "name": "refraction",
               "type": "f32",
               "documentation": "Bends the image near the edge, which shows what lies up to this far past the edge at the edge itself."
+            },
+            {
+              "name": "blurMap",
+              "type": "struct<BlurMap>",
+              "documentation": "A blur whose radius changes over the shape, which adds to `blur` as two Gaussian blurs do, or one without stops for none."
             }
           ]
         },

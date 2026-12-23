@@ -8,6 +8,8 @@
 #include <utility>
 #include <vector>
 
+#include "2d/graphics/BlurDraw2D.hpp"
+#include "2d/graphics/BlurPyramid2D.hpp"
 #include "2d/graphics/Canvas.hpp"
 #include "2d/graphics/DrawItem.hpp"
 #include "2d/graphics/GpuInstance.hpp"
@@ -38,6 +40,7 @@ namespace haylen::graphics2d {
 struct BlendDraw;
 struct Command;
 struct GlassDraw;
+struct GroupTargets;
 struct RendererState;
 struct Shade;
 
@@ -218,23 +221,24 @@ class FrameSubmitter final {
     // The grain repeats its pattern after this many frames, which keeps the seed of its noise exact as a float.
     static constexpr std::uint64_t kGrainFrames = 1024;
 
-    // The image bends along the slope of the coverage of its distortion draws blurred by a Gaussian whose deviation is this share of the bend distance, which keeps the slope of the bend below 1, so the image never folds into copies of itself. The blur of a radius has a deviation of about this share of it.
+    // The image bends along the slope of the coverage of its distortion draws blurred by a Gaussian whose deviation is this share of the bend distance, which keeps the slope of the bend below 1, so the image never folds into copies of itself.
     static constexpr float kBendDeviation = 0.6F;
-    static constexpr float kBlurDeviation = 0.42F;
 
-    // A blur shrinks the image until its radius spans at most this many texels, through at most this many sizes, none smaller than this many texels across.
+    // A blur shrinks the image until its radius spans at most this many texels.
     static constexpr float kBlurReach = 4.0F;
-    static constexpr std::size_t kBlurLevels = 8;
-    static constexpr int kBlurSmallest = 4;
-
-    // A blur of a region works on the region moved out by this many texels of its smallest size, which holds every texel that its taps reach from the region.
-    static constexpr float kBlurMargin = 8.0F;
 
     // The light mask and the layer of the pixels of a lit canvas where no draw covers more than half, which the lights reach as they reach a draw with them.
     static constexpr std::uint8_t kBackgroundLightMask = 1;
     static constexpr int kBackgroundLayer = 0;
 
-    // Moves everything drawn with the matrix by an offset in world units.
+    // What a progressive blur reads and writes: the image, the chain it shrinks and blurs it in, the atlas it gathers its sizes in and the image it draws, which has the size of the first.
+    struct ProgressiveTargets {
+        const graphics::RenderTarget& image;
+        std::vector<std::array<graphics::RenderTarget, 2>>& chain;
+        graphics::RenderTarget& atlas;
+        const graphics::RenderTarget& result;
+    };
+
     // Returns the matrix that places a point through the transform before the matrix takes it.
     [[nodiscard]] static Matrix transformed(const Matrix& matrix, const math::Transform2D& transform) noexcept;
     [[nodiscard]] static Matrix projection(const math::Transform2D& view, math::Vec2 viewSize) noexcept;
@@ -288,13 +292,31 @@ class FrameSubmitter final {
     // Begins the pass of a filter, which clears the whole destination without a region, and around a region clears it to transparent, keeps it, or discards it when nothing reads outside the region.
     void beginFilterPass(const graphics::RenderTarget& destination, const std::optional<math::Rect2D>& region, gpu::Device::Load load);
 
+    // Draws the source into the open pass with the filter program, within the region when it has one.
+    void drawFilter(const graphics::RenderTarget& source, const FilterParams& params, graphics::Texture::Filter sampling, const std::optional<math::Rect2D>& region);
+    [[nodiscard]] static FilterParams getFilterParams(const graphics::RenderTarget& source, float threshold, math::Vec2 step) noexcept;
+
     // Blurs the image over the radius in its pixels into the first target of the chain, at half its size, through the smaller sizes the radius needs, keeping to what the region of the image needs when it has one, with each target of the chain loading as `load` says around the region.
     void blurInto(const graphics::RenderTarget& image, std::vector<std::array<graphics::RenderTarget, 2>>& chain, float threshold, float radius, const std::optional<math::Rect2D>& region = std::nullopt, gpu::Device::Load load = gpu::Device::Load::DontCare);
     void growChain(std::vector<std::array<graphics::RenderTarget, 2>>& chain, std::size_t levels, int width, int height, gpu::Device::PixelFormat format);
     [[nodiscard]] graphics::RenderTarget createImage(int width, int height, graphics::Texture::Filter filter, gpu::Device::PixelFormat format);
 
+    // Blurs the image over a radius that changes from pixel to pixel, where the placement takes the shares of the area of the map to its pixels and the box holds the pixels that a bounded blur keeps to. It writes only the region of the result when it has one, around which every image loads as `load` says.
+    void blurProgressively(const BlurDraw2D& draw, const math::Transform2D& placement, const std::optional<BlurPyramid2D::Box>& box, const ProgressiveTargets& targets, const std::optional<math::Rect2D>& region, gpu::Device::Load load);
+
+    // Draws the blurred sizes of the first images of a chain into the atlas side by side, each one blurred along y from its second image.
+    void gatherSizes(const std::vector<std::array<graphics::RenderTarget, 2>>& chain, const graphics::RenderTarget& atlas, math::Vec2 size, std::size_t levels, const std::optional<math::Rect2D>& around);
+    void drawProgressive(const BlurDraw2D& draw, const math::Transform2D& placement, const std::optional<BlurPyramid2D::Box>& box, const ProgressiveTargets& targets, std::size_t levels, const std::optional<math::Rect2D>& region);
+
+    // Returns the transform from the units of a canvas to the pixels of the image of its pass.
+    [[nodiscard]] static math::Transform2D getPlacement(const Canvas& canvas, const math::Rect2D& passRect) noexcept;
+
+    // Returns the pixels that the upright box around an area covers, whose shares the placement takes to pixels, rounded to whole ones.
+    [[nodiscard]] static math::Rect2D getAreaPixels(const math::Transform2D& placement) noexcept;
+
     // Blurs the image of a group whose filter blurs it or blurs its drop shadow, over the pixels its draws cover.
     void blurGroup(const Canvas& canvas);
+    void blurGroupProgressively(const Canvas& canvas, GroupTargets& targets, const std::optional<math::Rect2D>& region);
     [[nodiscard]] std::optional<math::Rect2D> getDrawnPixels(const Canvas& canvas, const math::Rect2D& passRect) const;
     [[nodiscard]] const graphics::TextureResource& getGroupImage(const BlendDraw& draw) const;
     [[nodiscard]] static GradeParams getGradeParams(const Filter2D::ColorMatrix& matrix) noexcept;
@@ -324,10 +346,10 @@ class FrameSubmitter final {
     void prepareGlasses(const Canvas& canvas, std::size_t first, std::size_t end, const math::Rect2D& passRect, const graphics::RenderTarget& image);
 
     // Renders what lies behind a glass into its image of glass, blurred when it blurs, writing only the pixels the glass reads, and keeping the other pixels of the image when another glass of the same end of the pass already wrote them.
-    void renderBehindGlass(const GlassDraw& draw, const graphics::RenderTarget& image, bool keeps);
+    void renderBehindGlass(const Canvas& canvas, const GlassDraw& draw, const math::Rect2D& passRect, const graphics::RenderTarget& image, bool keeps);
 
     // Returns the pixels of the destination whose colors the image behind a glass takes: the pixels it reads and the margin that its blur reaches around them.
-    [[nodiscard]] static math::Rect2D getGlassSource(const math::Rect2D& read, float blurPixels, const graphics::RenderTarget& image) noexcept;
+    [[nodiscard]] static math::Rect2D getGlassSource(const math::Rect2D& read, const GlassDraw& draw, const graphics::RenderTarget& image) noexcept;
 
     // Returns the pixels of the pass that the draws of a command may change, or nothing when it cannot tell, such as for effects that reach past the quads of their sprites.
     [[nodiscard]] std::optional<math::Rect2D> getCommandPixels(const Canvas& canvas, const Command& command, const math::Rect2D& passRect) const;

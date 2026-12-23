@@ -273,7 +273,7 @@ scene.push({
 | `distortion` | number | `24` | How far the [distortion draws](#distortion) move pixels, in units of the destination, at an edge where their coverage goes from nothing to full. The bend fades smoothly around that edge and never folds the image. |
 | `chromaticAberration` | number | `0` | Splits red and blue apart toward the corners by this many units, like a cheap lens. |
 | `pixelate` | number | `0` | Draws the image in square blocks of this many units, where 0 keeps every pixel. |
-| `blur` | number | `0` | Blurs the whole image over this radius in units, such as the world behind a pause menu. |
+| `blur` | number or table | `0` | Blurs the whole image over this radius in units, such as the world behind a pause menu, or over the radius that a [progressive blur](#progressive-blurs) gives each point, whose edge is always `'unbounded'`. |
 | `bloomStrength` | number | `0` | Adds the parts of the image brighter than the threshold, blurred, times this strength, so lights, fire and neon glow. |
 | `bloomThreshold` | number | `0.8` | The brightness, from 0 to 1 and above for floating-point light, that a color needs to bloom. |
 | `bloomRadius` | number | `12` | How far bloom spreads, in units. It must be positive. |
@@ -1113,7 +1113,7 @@ Draws a surface of glass in a shape over what lies behind it: what the canvas dr
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `blur` | number | `16` | Blurs the image behind over this radius in units of the canvas. The value `0` keeps it sharp. |
+| `blur` | number or table | `16` | Blurs the image behind over this radius in units of the canvas. The value `0` keeps it sharp. A table blurs it by a [progressive blur](#progressive-blurs) over the bounds of the shape. |
 | `saturation` | number | `1` | Scales the colors away from their gray. The value `0` makes them gray and values above 1 make them richer. |
 | `brightness` | number | `1` | Multiplies the colors. Values above 1 make the glass lighter. |
 | `tint` | Color | `'#00000000'` | Mixed over the image behind by its alpha, such as a white haze of frosted glass. |
@@ -1493,7 +1493,7 @@ A filter changes what a group shows of what it drew. It is a list of functions, 
 
 | Function | Value | Meaning |
 | --- | --- | --- |
-| `blur` | number | Blurs the image over this radius in units of the canvas. |
+| `blur` | number or table | Blurs the image over this radius in units of the canvas, or over the radius that a [progressive blur](#progressive-blurs) gives each point. |
 | `brightness` | number | Multiplies the colors. The value `1` keeps them, `0` makes them black and values above 1 make them lighter. |
 | `contrast` | number | Moves the colors away from the middle gray. The value `1` keeps them and `0` makes them all gray. |
 | `saturate` | number | Scales the colors away from their gray. The value `1` keeps them, `0` makes them gray and values above 1 make them richer. |
@@ -1504,7 +1504,7 @@ A filter changes what a group shows of what it drew. It is a list of functions, 
 | `colorMatrix` | list | Twenty numbers, four rows of five. Each row gives the red, green, blue or alpha of the result as the sum of the red, green, blue and alpha of the color, each by its number, and the fifth number. |
 | `dropShadow` | table | A shadow of the shape of the image under it, with `x` and `y`, the offset in units of the canvas, `blur`, its radius, and `color`, black by default. |
 
-The color functions fold into one color matrix, blurs add up into one blur and the shadow stays apart, so a long list costs as much as one function of each kind. The colors grade the image first, the blur blurs the graded image and the shadow falls under the blurred one. A filter takes one drop shadow, so a second shadow is a group inside another group with a shadow of its own. A group with only colors costs nothing more than a plain group. A blur and a blurred shadow each render the image into smaller images over the area the group drew, as a [glass](#graphics2ddrawglassrect-options) does, so their cost follows that area and not the blur. The [rendering guide](../2d/graphics.md#filters-and-masks-of-groups) explains the cost on modest GPUs.
+The color functions fold into one color matrix, blurs add up into one blur, a filter takes one progressive blur and the shadow stays apart, so a long list costs as much as one function of each kind. The colors grade the image first, the blur blurs the graded image and the shadow falls under the blurred one. A filter takes one drop shadow, so a second shadow is a group inside another group with a shadow of its own. A group with only colors costs nothing more than a plain group. A blur and a blurred shadow each render the image into smaller images over the area the group drew, as a [glass](#graphics2ddrawglassrect-options) does, so their cost follows that area and not the blur. The [rendering guide](../2d/graphics.md#filters-and-masks-of-groups) explains the cost on modest GPUs.
 
 ```lua
 local graphics2d = require('haylen.graphics2d')
@@ -1523,6 +1523,23 @@ scene.push({
 ```
 
 An item that is not a table raises the error of a wrong item type. A table that names no function, or more than one, raises `Item <n> of the option "filter" must name one filter function, such as {blur = 4}.` or `Item <n> of the option "filter" must name one filter function, and it names more.`, and an unknown name raises `Item <n> of the option "filter" names the unknown filter function "<name>".` with the names. A filter that is no list, such as `{blur = 4}`, raises `The option "filter" takes a list of filter functions, such as {{blur = 4}, {saturate = 0.5}}.`. A negative amount raises `The filter function "<name>" needs an amount of zero or more.`, and an amount of `grayscale`, `invert` or `sepia` past 1 adds `, up to 1`. A shadow with a negative blur raises `A drop shadow needs a finite offset and a blur of zero or more.`, a second shadow raises `A filter takes one drop shadow. Draw the group inside another group to give it a second one.`, and a color matrix of another length raises `The filter function "colorMatrix" takes a list of 20 numbers, four rows of five for the red, green, blue and alpha of the result.`.
+
+#### Progressive blurs
+
+The `blur` of a filter, of a [glass](#graphics2ddrawglassrect-options) and of the [post-processing](#post-process-options) takes a table for a blur whose radius changes from point to point, as the [effects guide](../graphics/effects.md#progressive-blur) explains:
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `kind` | string | `'linear'` | Where the position of a point comes from: `'linear'` along a line, `'radial'` out from a center or `'map'` from the red of a texture. |
+| `edge` | string | `'unbounded'` | The value `'unbounded'` mixes with what lies past the edges of the area, and `'bounded'` reads nothing past them and leaves what lies there sharp. |
+| `from`, `to` | vector | `{0, 0}`, `{0, 1}` | The points of the positions 0 and 1 of a linear blur, as shares of the area. |
+| `center` | vector | `{0.5, 0.5}` | The point of the position 0 of a radial blur. |
+| `reach` | number or vector | `{0.5, 0.5}` | How far from the center a radial blur reaches the position 1, as a share of the width and of the height. |
+| `stops` | list | required | From 1 to 8 stops `{offset, radius}`, by their offsets from 0 to 1, with the radius in units of the canvas. The radius eases from each stop to the next. |
+| `image` | `haylen.Texture` | none | The texture of a blur of the kind `'map'`, such as a picture or the texture of a render target. |
+| `area` | rectangle | the shape, the group or the view | The rectangle that the map lies over, in units of the canvas. |
+
+A list without stops, or with more than eight, raises `The option "stops" of a blur takes from 1 to 8 stops.`. A blur of the kind `'map'` without a texture raises `The option "blur" of the kind "map" needs a texture in "image".`. Offsets out of order raise `The stops of a progressive blur need offsets from 0 to 1 in order.`, a negative radius raises `The stops of a progressive blur need radii of zero or more.`, equal points raise `A linear blur needs two different points, one where it starts and one where it ends.` and a reach that is not above 0 raises `A radial blur needs a center and a reach above 0.`.
 
 #### Group masks
 

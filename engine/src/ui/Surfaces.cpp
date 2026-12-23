@@ -92,7 +92,17 @@ void Surfaces::drawBox(Painter& painter, Context& context, const math::Rect2D& b
 
     // The backdrop shows what lies behind the box through its glass, within the corners of the box, under everything the box paints.
     if (part.backdrop) {
-        painter.drawGlass({.bounds = bounds, .radii = getShapeRadii(bounds, radii)}, *part.backdrop);
+        graphics2d::Glass glass = *part.backdrop;
+        if (!part.backdropBlurImage.empty() && glass.blurMap) {
+            glass.blurMap->image = context.getImage(part.backdropBlurImage, bounds.getSize());
+        }
+
+        // A glass whose picture of the map still loads shows what lies behind it without the blur of the map.
+        if (glass.blurMap && glass.blurMap->kind == graphics2d::BlurMap2D::Kind::Map && !glass.blurMap->image.isValid()) {
+            glass.blurMap.reset();
+        }
+
+        painter.drawGlass({.bounds = bounds, .radii = getShapeRadii(bounds, radii)}, glass);
         if (!part.isBoxPainted()) {
             return;
         }

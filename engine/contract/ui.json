@@ -3091,6 +3091,16 @@
               "documentation": "The color of the surface, or a transparent color for the color of the theme."
             },
             {
+              "name": "blur",
+              "type": "f32",
+              "documentation": "The radius in UI units that blurs what lies behind the surface, or 0 for the blur of the theme."
+            },
+            {
+              "name": "opacity",
+              "type": "f32",
+              "documentation": "How much of the color of the surface covers what lies behind it, up to 1, or 0 for the opacity of the theme."
+            },
+            {
               "name": "maxWidth",
               "type": "f32",
               "documentation": "The widest form sheet of a wide screen in UI units, or 0 for the width of the engine."

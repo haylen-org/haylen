@@ -410,6 +410,14 @@ void NavigationBinding::readPresentOptions(lua_State* L, int index, haylen::ui::
     }
 
     lua_pop(L, 1);
+    for (const auto& [field, target] : {std::pair{"blur", &options.blur}, std::pair{"opacity", &options.opacity}, std::pair{"width", &options.width}}) {
+        if (lua_getfield(L, index, field) != LUA_TNIL) {
+            *target = lua::Stack::read<float>(L, -1);
+        }
+
+        lua_pop(L, 1);
+    }
+
     if (lua_getfield(L, index, "transition") != LUA_TNIL) {
         options.transition = readTransition(L, -1, {});
     }
@@ -432,11 +440,6 @@ void NavigationBinding::readPresentOptions(lua_State* L, int index, haylen::ui::
     lua_pop(L, 1);
     if (lua_getfield(L, index, "grabber") != LUA_TNIL) {
         options.grabber = lua::Stack::read<bool>(L, -1);
-    }
-
-    lua_pop(L, 1);
-    if (lua_getfield(L, index, "width") != LUA_TNIL) {
-        options.width = lua::Stack::read<float>(L, -1);
     }
 
     lua_pop(L, 1);

@@ -634,6 +634,28 @@ TEST_F(Graphics2DTest, DrawsGlassOverWhatLiesBehindIt) {
     EXPECT_NE(render("graphics2d.beginScreen() graphics2d.drawGlass({0, 0, 8, 8}, {blur = -1})").find("A glass needs a blur, a saturation, a brightness, a rim width and a refraction of zero or more."), std::string::npos);
 }
 
+// The option `blur` of a filter, a glass and the post-processing takes a radius or a table whose stops give it along a line, out from a center or by the red of a texture.
+TEST_F(Graphics2DTest, BlursProgressively) {
+    // clang-format off
+    const std::string body = R"(
+        graphics2d.beginWorld(graphics2d.newCamera(), {postProcess = {blur = {kind = 'radial', reach = 0.7, stops = {{0.4, 0}, {1, 12}}}}})
+        graphics2d.drawRect({-100, -100, 200, 200}, '#FF3060A0')
+        graphics2d.beginGroup({filter = {{blur = {from = {0, 0}, to = {0, 1}, edge = 'bounded', area = {0, 0, 40, 40}, stops = {{0, 0}, {1, 8}}}}}})
+        graphics2d.drawRect({0, 0, 20, 20}, '#FF0000')
+        graphics2d.endGroup()
+        graphics2d.beginScreen()
+        graphics2d.drawGlass({10, 10, 100, 40}, {blur = {kind = 'map', image = hero, stops = {{0, 0}, {1, 20}}}})
+    )";
+    // clang-format on
+    EXPECT_EQ(render(body), "nil");
+
+    const auto fails = [this](const std::string& blur) { return render("graphics2d.beginScreen() graphics2d.drawGlass({0, 0, 8, 8}, {blur = " + blur + "})"); };
+    EXPECT_NE(fails("{stops = {}}").find("The option \"stops\" of a blur takes from 1 to 8 stops."), std::string::npos);
+    EXPECT_NE(fails("{kind = 'map', stops = {{0, 4}}}").find("needs a texture in \"image\""), std::string::npos);
+    EXPECT_NE(fails("{speed = 1, stops = {{0, 4}}}").find("Unknown option \"speed\"."), std::string::npos);
+    EXPECT_NE(fails("{from = {0, 0}, to = {0, 0}, stops = {{0, 4}}}").find("A linear blur needs two different points"), std::string::npos);
+}
+
 // A filter folds its functions in their order, and a mask cuts a group by a gradient or a texture over its area.
 TEST_F(Graphics2DTest, DrawsGroupsWithFiltersAndMasks) {
     // clang-format off

@@ -46,6 +46,7 @@ class StyleWriter final {
     [[nodiscard]] static core::Json writeOutline(const BoxStyle::Outline& outline);
     [[nodiscard]] static core::Json writeTransition(const Transition& transition);
     [[nodiscard]] static core::Json writeFilter(std::span<const Effects::FilterFunction> functions);
+    [[nodiscard]] static core::Json writeBlurMap(const graphics2d::BlurMap2D& map, std::string_view image);
     [[nodiscard]] static core::Json writeBackdrop(const Effects::Backdrop& backdrop);
     [[nodiscard]] static core::Json writeMask(const Effects::Mask& mask);
     [[nodiscard]] static std::span<const std::optional<Theme::Length>, 4> slots(const BoxStyle& box, BoxStyle::Slot first) noexcept;

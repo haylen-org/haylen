@@ -618,6 +618,54 @@ TEST(UiThemeTest, DrawsGlassSurfacesPlainWhileTheSystemReducesTransparency) {
     EXPECT_NE(fixture.lua("ui.mount(ui.panel{glass = 'yes'})").find("glass"), std::string::npos);
 }
 
+// What floats over the app blurs what lies behind it once the theme thins its surfaces, and a presentation sets its own blur and opacity. Reduced transparency covers what lies behind them again, and the themes of the engine blur nothing.
+TEST(UiThemeTest, BlursWhatLiesBehindWhatFloats) {
+    test::LuaFixture fixture;
+    // clang-format off
+    fixture.runLua(R"(
+        ui = require('haylen.ui')
+        graphics2d = require('haylen.graphics2d')
+        Page = {build = function() return ui.column{ui.label{text = 'Queue'}} end}
+        gui = ui.mount(ui.column{ui.label{text = 'Under it'}}, {placement = 'screen'})
+        function passes(blur, opacity)
+            local shown = ui.present(Page, {blur = blur, opacity = opacity, transition = {duration = 0}})
+            return function()
+                local count = graphics2d.stats().passes
+                shown:dismiss({transition = {duration = 0}})
+                return count
+            end
+        end
+    )");
+    // clang-format on
+    fixture.frames(3);
+    // clang-format off
+    const auto count = [&fixture](const std::string& options) {
+        fixture.runLua("shown = passes(" + options + ")");
+        fixture.frames(6);
+        const std::string passes = fixture.lua("return tostring(shown())");
+        fixture.frames(6);
+        return std::stoi(passes);
+    };
+    // clang-format on
+
+    EXPECT_EQ(count("nil, nil"), 0);
+    EXPECT_EQ(count("12, 1"), 0);
+    EXPECT_GT(count("12, 0.6"), 0);
+
+    fixture.runLua("ui.setTheme(ui.addTheme({name = 'frosted', metrics = {overlayBlur = 16, overlayOpacity = 0.7}}, 'dark'))");
+    fixture.frames(3);
+    EXPECT_GT(count("nil, nil"), 0);
+    EXPECT_EQ(count("0, nil"), 0);
+
+    fixture.device().setAccessibilitySettings({.reducedTransparency = true});
+    fixture.frames(2);
+    EXPECT_EQ(count("nil, nil"), 0);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+
+    EXPECT_NE(fixture.lua("ui.present(Page, {blur = -1})").find("The blur behind a presentation must be zero or more."), std::string::npos);
+    EXPECT_NE(fixture.lua("ui.present(Page, {opacity = 1.5})").find("The opacity of the surface of a presentation must be from 0 to 1."), std::string::npos);
+}
+
 TEST(UiThemeTest, ScalesTheTextWithTheSystemUnlessTheAppSetsAScale) {
     test::LuaFixture fixture;
     fixture.runLua("ui = require('haylen.ui') gui = ui.mount(ui.column{ui.label{id = 'title', text = 'Settings'}}, {placement = 'screen'})");

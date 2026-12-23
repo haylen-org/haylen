@@ -22,19 +22,21 @@ namespace haylen::ui {
 
 // What changes the look of a node and every node inside it together: the opacity from 0 to 1 and the tint, a color or a theme color role that multiplies their colors, the transform, a move in UI units and a scale around the center of the node, which changes only how they look and never where the layout places them or where they take the pointer, the filter, the backdrop behind the box of the node, the blend mode that mixes the node with what lies below it, the mask and the clip.
 struct Effects {
-    // One function of a filter, with the color of a drop shadow as a color or a theme color role.
+    // One function of a filter, with the color of a drop shadow as a color or a theme color role, and the picture of the package that holds the map of its blur when the kind of the map is an image.
     struct FilterFunction {
         graphics2d::Filter2D::Function function;
         std::optional<Style::Color> shadowColor{};
+        std::string blurImage{};
 
         friend bool operator==(const FilterFunction&, const FilterFunction&) = default;
     };
 
-    // What the backdrop shows behind the box of the node: glass, with the tint of the glass as a color or a theme color role, or what lies behind graded and blurred by the functions of a filter.
+    // What the backdrop shows behind the box of the node: glass, with the tint of the glass as a color or a theme color role, or what lies behind graded and blurred by the functions of a filter. The map of the blur of the glass takes its picture of the package from `blurImage`.
     struct Backdrop {
-        std::optional<graphics2d::Glass> glass;
-        std::optional<Style::Color> tint;
-        std::vector<FilterFunction> filter;
+        std::optional<graphics2d::Glass> glass{};
+        std::optional<Style::Color> tint{};
+        std::vector<FilterFunction> filter{};
+        std::string blurImage{};
 
         friend bool operator==(const Backdrop&, const Backdrop&) = default;
     };

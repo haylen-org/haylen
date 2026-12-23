@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `d68f20dff9d57476088de1d04b1b82617a422f8e30a070d88d4490cf3d8d1fed`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `2eae32a413cce3748aa128626594e69a4084b70e436428694f7b31282fa3dcb3`.
 #pragma once
 
 #include <array>
@@ -83,6 +83,19 @@ class DrawLists2DClient final {
         Outside,
     };
 
+    // Where the position of a pixel along a progressive blur comes from.
+    enum class BlurKind : std::uint32_t {
+        Linear,
+        Radial,
+        Map,
+    };
+
+    // What a progressive blur does at the edges of the shape.
+    enum class BlurEdge : std::uint32_t {
+        Unbounded,
+        Bounded,
+    };
+
     // How a list is made.
     struct Options {
         std::uint32_t capacity{};
@@ -153,6 +166,74 @@ class DrawLists2DClient final {
         }
     };
 
+    // The radius of a progressive blur at a position.
+    struct BlurStop {
+        float offset{};
+        float radius{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenGraphics2DDrawLists2DBlurStop toC(const BlurStop& value) noexcept {
+            HaylenGraphics2DDrawLists2DBlurStop result{};
+            result.header.type = HAYLEN_GRAPHICS2D_DRAW_LISTS2D_BLUR_STOP_TYPE;
+            result.header.next = value.next;
+            result.offset = value.offset;
+            result.radius = value.radius;
+            return result;
+        }
+        [[nodiscard]] static BlurStop fromC(const HaylenGraphics2DDrawLists2DBlurStop& value) noexcept {
+            BlurStop result;
+            result.offset = value.offset;
+            result.radius = value.radius;
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
+    // How the radius of a blur changes over a shape. Its points are shares of the bounds of the shape, from (0, 0) at the top left to (1, 1) at the bottom right.
+    struct BlurMap {
+        DrawLists2DClient::BlurKind kind{};
+        DrawLists2DClient::BlurEdge edge{};
+        haylen::math::Vec2 from{};
+        haylen::math::Vec2 to{};
+        haylen::math::Vec2 center{};
+        haylen::math::Vec2 reach{};
+        std::span<const HaylenGraphics2DDrawLists2DBlurStop> stops{};
+        std::string_view plugin{};
+        std::string_view stream{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenGraphics2DDrawLists2DBlurMap toC(const BlurMap& value) noexcept {
+            HaylenGraphics2DDrawLists2DBlurMap result{};
+            result.header.type = HAYLEN_GRAPHICS2D_DRAW_LISTS2D_BLUR_MAP_TYPE;
+            result.header.next = value.next;
+            result.kind = static_cast<std::uint32_t>(value.kind);
+            result.edge = static_cast<std::uint32_t>(value.edge);
+            result.from = haylen::core::ContractValues::toC(value.from);
+            result.to = haylen::core::ContractValues::toC(value.to);
+            result.center = haylen::core::ContractValues::toC(value.center);
+            result.reach = haylen::core::ContractValues::toC(value.reach);
+            result.stops = value.stops.data();
+            result.stopsCount = value.stops.size();
+            result.plugin = haylen::core::ContractValues::toC(value.plugin);
+            result.stream = haylen::core::ContractValues::toC(value.stream);
+            return result;
+        }
+        [[nodiscard]] static BlurMap fromC(const HaylenGraphics2DDrawLists2DBlurMap& value) noexcept {
+            BlurMap result;
+            result.kind = static_cast<DrawLists2DClient::BlurKind>(value.kind);
+            result.edge = static_cast<DrawLists2DClient::BlurEdge>(value.edge);
+            result.from = haylen::core::ContractValues::fromC(value.from);
+            result.to = haylen::core::ContractValues::fromC(value.to);
+            result.center = haylen::core::ContractValues::fromC(value.center);
+            result.reach = haylen::core::ContractValues::fromC(value.reach);
+            result.stops = value.stopsCount == 0 ? std::span<const HaylenGraphics2DDrawLists2DBlurStop>() : std::span<const HaylenGraphics2DDrawLists2DBlurStop>(value.stops, value.stopsCount);
+            result.plugin = haylen::core::ContractValues::fromC(value.plugin);
+            result.stream = haylen::core::ContractValues::fromC(value.stream);
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
     // How a glass shape shows what its canvas and the canvases before it drew behind it in this frame.
     struct Glass {
         float blur{};
@@ -163,6 +244,7 @@ class DrawLists2DClient final {
         float rim{};
         float rimWidth{};
         float refraction{};
+        DrawLists2DClient::BlurMap blurMap{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenGraphics2DDrawLists2DGlass toC(const Glass& value) noexcept {
@@ -178,6 +260,7 @@ class DrawLists2DClient final {
             result.rim = value.rim;
             result.rimWidth = value.rimWidth;
             result.refraction = value.refraction;
+            result.blurMap = DrawLists2DClient::BlurMap::toC(value.blurMap);
             return result;
         }
         [[nodiscard]] static Glass fromC(const HaylenGraphics2DDrawLists2DGlass& value) noexcept {
@@ -190,6 +273,7 @@ class DrawLists2DClient final {
             result.rim = value.rim;
             result.rimWidth = value.rimWidth;
             result.refraction = value.refraction;
+            result.blurMap = DrawLists2DClient::BlurMap::fromC(value.blurMap);
             result.next = value.header.next;
             return result;
         }
@@ -578,6 +662,14 @@ template <> struct EnumNames<haylen::graphics2d::DrawLists2DClient::BorderStyle>
 
 template <> struct EnumNames<haylen::graphics2d::DrawLists2DClient::BorderAlign> : EnumTable<haylen::graphics2d::DrawLists2DClient::BorderAlign> {
     static constexpr std::array<Entry, 3> kNames{{{"inside", Value::Inside}, {"center", Value::Center}, {"outside", Value::Outside}}};
+};
+
+template <> struct EnumNames<haylen::graphics2d::DrawLists2DClient::BlurKind> : EnumTable<haylen::graphics2d::DrawLists2DClient::BlurKind> {
+    static constexpr std::array<Entry, 3> kNames{{{"linear", Value::Linear}, {"radial", Value::Radial}, {"map", Value::Map}}};
+};
+
+template <> struct EnumNames<haylen::graphics2d::DrawLists2DClient::BlurEdge> : EnumTable<haylen::graphics2d::DrawLists2DClient::BlurEdge> {
+    static constexpr std::array<Entry, 2> kNames{{{"unbounded", Value::Unbounded}, {"bounded", Value::Bounded}}};
 };
 
 } // namespace haylen::core

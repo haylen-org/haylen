@@ -1,5 +1,8 @@
 #pragma once
 
+#include <optional>
+
+#include "haylen/2d/graphics/BlurMap2D.hpp"
 #include "haylen/2d/graphics/Filter2D.hpp"
 #include "haylen/math/Color.hpp"
 
@@ -9,6 +12,9 @@ namespace haylen::graphics2d {
 struct Glass {
     // Blurs the image behind over this radius, where 0 keeps it sharp.
     float blur = 16.0F;
+
+    // Blurs the image behind by a radius that changes over the shape, or over the area of the map, which adds to `blur` as two Gaussian blurs do. A bounded map blurs only what lies behind its area, so nothing around the glass bleeds into it.
+    std::optional<BlurMap2D> blurMap{};
 
     // Scales the colors away from their gray, where 0 makes them gray and values above 1 make them richer.
     float saturation = 1.0F;

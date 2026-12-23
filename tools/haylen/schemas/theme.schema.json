@@ -286,7 +286,9 @@
                 "glassBlur",
                 "glassSaturation",
                 "glassRim",
-                "glassRefraction"
+                "glassRefraction",
+                "overlayBlur",
+                "overlayOpacity"
             ],
             "description": "A metric of the theme."
         },

@@ -25,6 +25,14 @@ Presentation::Presentation(Navigation& owner, std::shared_ptr<Screen> presented,
         throw std::invalid_argument("The widths and heights of a presentation must be finite and positive.");
     }
 
+    if (options.blur && !(*options.blur >= 0.0F && std::isfinite(*options.blur))) {
+        throw std::invalid_argument("The blur behind a presentation must be zero or more.");
+    }
+
+    if (options.opacity && !(*options.opacity >= 0.0F && *options.opacity <= 1.0F)) {
+        throw std::invalid_argument("The opacity of the surface of a presentation must be from 0 to 1.");
+    }
+
     if (options.detents.empty()) {
         throw std::invalid_argument("A sheet needs at least one detent.");
     }

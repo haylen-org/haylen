@@ -98,6 +98,8 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/graphics/AnimatedBatch2D.cpp
   src/2d/graphics/AtlasRegion2D.cpp
   src/2d/graphics/Box2D.cpp
+  src/2d/graphics/BlurMap2D.cpp
+  src/2d/graphics/BlurPyramid2D.cpp
   src/2d/graphics/Filter2D.cpp
   src/2d/graphics/BoxInstance.cpp
   src/2d/graphics/Camera.cpp
@@ -1844,6 +1846,7 @@ haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/2d/backdrop.glsl" SYMB
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/2d/glass.glsl" SYMBOL getGlassShader)
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/2d/metaball.glsl" SYMBOL getMetaballShader)
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/2d/field.glsl" SYMBOL getFieldShader)
+haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/2d/progressive.glsl" SYMBOL getProgressiveShader)
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/2d/recolor.glsl" SYMBOL getRecolorShader)
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/2d/composite.glsl" SYMBOL getCompositeShader)
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/filter.glsl" SYMBOL getFilterShader)

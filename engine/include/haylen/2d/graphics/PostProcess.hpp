@@ -2,10 +2,12 @@
 
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <string_view>
 #include <utility>
 #include <vector>
 
+#include "haylen/2d/graphics/BlurMap2D.hpp"
 #include "haylen/2d/graphics/Material.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/graphics/Texture.hpp"
@@ -43,6 +45,9 @@ struct PostProcess {
 
     // Blurs the whole image over this radius, such as the world behind a pause menu.
     float blur = 0.0F;
+
+    // Blurs the image by a radius that changes over the view, such as the far end of a landscape or everything around the hero, which adds to `blur` as two Gaussian blurs do. The area of the map takes the units of the destination, and since the image ends at the edges of the view, the map takes no bounded edge.
+    std::optional<BlurMap2D> blurMap{};
 
     // Adds the parts of the image brighter than the threshold, blurred over the radius, times the strength, so lights and fire glow.
     float bloomStrength = 0.0F;

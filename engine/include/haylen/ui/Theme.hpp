@@ -162,6 +162,8 @@ class Theme final {
         GlassSaturation,
         GlassRim,
         GlassRefraction,
+        OverlayBlur,
+        OverlayOpacity,
     };
 
     enum class Font : std::uint8_t {
@@ -403,7 +405,7 @@ class Theme final {
     using TextureLoader = std::function<graphics::Texture(std::string_view path, graphics::Texture::Options options)>;
 
     static constexpr std::size_t kColorCount = static_cast<std::size_t>(Color::CodeDirective) + 1;
-    static constexpr std::size_t kMetricCount = static_cast<std::size_t>(Metric::GlassRefraction) + 1;
+    static constexpr std::size_t kMetricCount = static_cast<std::size_t>(Metric::OverlayOpacity) + 1;
     static constexpr std::size_t kFontCount = static_cast<std::size_t>(Font::Monospace) + 1;
 
     static constexpr std::size_t kSurfaceCount = static_cast<std::size_t>(Surface::FocusRing) + 1;
@@ -829,6 +831,8 @@ class Theme final {
         {"glassSaturation", 1.6F},
         {"glassRim", 0.5F},
         {"glassRefraction", 10.0F},
+        {"overlayBlur", 0.0F},
+        {"overlayOpacity", 1.0F},
     }};
     // clang-format on
     static constexpr std::array<float, kFontCount> kFontSizes{26.0F, 20.0F, 26.0F, 32.0F, 48.0F, 18.0F};

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `eae2c37298386012f36b3eaec47a50773b2e3f3c508fb5878997f7057034f1cc`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `d67caeb3ea61ac1ac53b7a16e58b980968a0fe76c38892ce7c5db1bd079bed8d`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -461,6 +461,8 @@ typedef struct HaylenUiNavigationPresentation {
     bool dismissible;
     bool modal;
     HaylenColor color;
+    float blur;
+    float opacity;
     float maxWidth;
     float maxHeight;
     uint32_t size;

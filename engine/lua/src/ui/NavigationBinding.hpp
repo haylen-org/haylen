@@ -63,7 +63,7 @@ class NavigationBinding final {
     static constexpr std::array<std::string_view, 2> kTabFields{"id", "root"};
     static constexpr std::array<std::string_view, 6> kSplitFields{"primary", "detail", "root", "placeholder", "collapsed", "owner"};
     static constexpr std::array<std::string_view, 2> kRegionFields{"gui", "id"};
-    static constexpr std::array<std::string_view, 16> kPresentFields{"style", "transition", "dismissible", "modal", "color", "maxWidth", "maxHeight", "size", "detents", "detent", "grabber", "width", "anchor", "owner", "onDismiss", "onDetentChange"};
+    static constexpr std::array<std::string_view, 18> kPresentFields{"style", "transition", "dismissible", "modal", "color", "blur", "opacity", "maxWidth", "maxHeight", "size", "detents", "detent", "grabber", "width", "anchor", "owner", "onDismiss", "onDetentChange"};
     static constexpr std::array<std::string_view, 7> kAlertFields{"style", "title", "message", "actions", "anchor", "owner", "onDismiss"};
     static constexpr std::array<std::string_view, 3> kActionFields{"id", "text", "role"};
     static constexpr std::array<std::string_view, 2> kDismissFields{"result", "transition"};

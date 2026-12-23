@@ -6,6 +6,9 @@
 #include <optional>
 #include <utility>
 
+#include "haylen/2d/graphics/Box2D.hpp"
+#include "haylen/2d/graphics/Glass.hpp"
+#include "haylen/2d/graphics/Shape.hpp"
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/Gui.hpp"
@@ -18,6 +21,7 @@
 #include "haylen/ui/layers/GuiLayer.hpp"
 #include "haylen/ui/paint/DrawList.hpp"
 #include "haylen/ui/paint/Painter.hpp"
+#include "haylen/ui/style/StyleKey.hpp"
 
 namespace haylen::ui {
 
@@ -144,9 +148,21 @@ void PresentationView::paintSurface(Painter& painter, const Presentation& presen
     }
 
     const Theme::Color role = layout.background ? Theme::Color::Background : Theme::Color::Panel;
-    const math::Color color = presentation.getOptions().color.value_or(context.getColor(role));
+    const Presentation::Options& options = presentation.getOptions();
+    const bool covers = context.getConditions().has(StyleKey::Condition::ReducedTransparency);
+    const float opacity = covers ? 1.0F : options.opacity.value_or(std::clamp(context.getMetric(Theme::Metric::OverlayOpacity), 0.0F, 1.0F));
+    const math::Color base = options.color.value_or(context.getColor(role));
+    const math::Color color = base.withAlpha(base.a * opacity);
+    const float blur = covers || color.a >= 1.0F ? 0.0F : options.blur.value_or(context.getMetric(Theme::Metric::OverlayBlur));
     const math::Rect2D surface = layout.surface.translated(offset);
-    if (layout.shadow) {
+    const bool translucent = blur > 0.0F || opacity < 1.0F;
+    if (blur > 0.0F) {
+        painter.drawGlass({.bounds = surface, .radii = layout.radii}, {.blur = blur});
+    }
+
+    if (layout.shadow && translucent) {
+        paintOuterShadow(painter, surface, layout.radii);
+    } else if (layout.shadow) {
         Surfaces::drawShadow(painter, context, surface, layout.radii[0]);
     }
 
@@ -154,7 +170,7 @@ void PresentationView::paintSurface(Painter& painter, const Presentation& presen
     if (layout.arrow) {
         PresentationStyle::Layout moved = layout;
         moved.arrow = *layout.arrow + offset;
-        paintArrow(painter, moved, color);
+        paintArrow(painter, moved, color, blur, translucent);
     }
 
     if (!layout.grabber.isEmpty()) {
@@ -164,15 +180,31 @@ void PresentationView::paintSurface(Painter& painter, const Presentation& presen
     }
 }
 
-// The arrow is a triangle from the edge of the popover to the middle of its anchor, overlapping the surface by a unit so no seam shows between them. Its sides meet at a right angle at the tip, so it is the half of a square turned by 45 degrees that the clip keeps between the tip and the base.
-void PresentationView::paintArrow(Painter& painter, const PresentationStyle::Layout& layout, math::Color color) {
+// A surface that shows what lies behind it casts the shadow of the theme only outside its edge, where a shadow under it would darken what shows through.
+void PresentationView::paintOuterShadow(Painter& painter, const math::Rect2D& surface, const std::array<float, 4>& radii) {
+    graphics2d::Box2D box;
+    for (std::size_t index = 0; index < radii.size(); ++index) {
+        box.corners[index].radius = {radii[index], radii[index]};
+    }
+
+    box.shadows.push_back({.offset = {0.0F, context.getMetric(Theme::Metric::ShadowOffset)}, .blur = context.getMetric(Theme::Metric::ShadowSize), .color = context.getColor(Theme::Color::Shadow)});
+    painter.drawBox(surface, box);
+}
+
+// The arrow is a triangle from the edge of the popover to the middle of its anchor, overlapping the surface by a unit so no seam shows between them, while a translucent one ends at the edge, since the colors of the two would add up where they overlap. Its sides meet at a right angle at the tip, so it is the half of a square turned by 45 degrees that the clip keeps between the tip and the base.
+void PresentationView::paintArrow(Painter& painter, const PresentationStyle::Layout& layout, math::Color color, float blur, bool translucent) {
     const math::Vec2 tip = *layout.arrow;
-    const float reach = Presentation::kArrowSize + 1.0F;
+    const float reach = Presentation::kArrowSize + (translucent ? 0.0F : 1.0F);
     const float toward = layout.arrowUp ? 1.0F : -1.0F;
     const math::Vec2 base{tip.x, tip.y + toward * reach};
     const float side = reach * std::numbers::sqrt2_v<float>;
     painter.pushClip(math::Rect2D::fromMinMax({tip.x - reach, std::min(tip.y, base.y)}, {tip.x + reach, std::max(tip.y, base.y)}));
-    painter.drawShape({.bounds = math::Rect2D::fromCenter(base, {side, side}), .rotation = std::numbers::pi_v<float> * 0.25F, .color = color});
+    const graphics2d::Shape shape{.bounds = math::Rect2D::fromCenter(base, {side, side}), .rotation = std::numbers::pi_v<float> * 0.25F, .color = color};
+    if (blur > 0.0F) {
+        painter.drawGlass(shape, {.blur = blur});
+    }
+
+    painter.drawShape(shape);
     painter.popClip();
 }
 

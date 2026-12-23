@@ -212,6 +212,12 @@ HaylenHandle NavigationService::present(const NavigationClient::Presentation& op
     if (options.color.a > 0.0F) {
         presented.color = options.color;
     }
+    if (options.blur != 0.0F) {
+        presented.blur = options.blur;
+    }
+    if (options.opacity != 0.0F) {
+        presented.opacity = options.opacity;
+    }
     if (options.maxWidth > 0.0F) {
         presented.maxWidth = options.maxWidth;
     }

@@ -12,6 +12,7 @@
 #include <utility>
 #include <vector>
 
+#include "2d/graphics/BlurMapBinding.hpp"
 #include "2d/graphics/BoxBinding.hpp"
 #include "2d/graphics/BufferDrawBinding.hpp"
 #include "2d/graphics/CameraBinding.hpp"
@@ -134,7 +135,7 @@ haylen::graphics2d::PostProcess Graphics2DBinding::readPostProcess(lua_State* L,
         } else if (key == "pixelate") {
             lua::Table::readValue(L, key, process.pixelate);
         } else if (key == "blur") {
-            lua::Table::readValue(L, key, process.blur);
+            BlurMapBinding::read(L, key, process.blur, process.blurMap);
         } else if (key == "bloomStrength") {
             lua::Table::readValue(L, key, process.bloomStrength);
         } else if (key == "bloomThreshold") {
@@ -1018,7 +1019,7 @@ void Graphics2DBinding::pushPostProcess(lua_State* L, const haylen::graphics2d::
     lua_setfield(L, -2, "chromaticAberration");
     lua::Stack::push(L, process.pixelate);
     lua_setfield(L, -2, "pixelate");
-    lua::Stack::push(L, process.blur);
+    BlurMapBinding::push(L, process.blur, process.blurMap);
     lua_setfield(L, -2, "blur");
     lua::Stack::push(L, process.bloomStrength);
     lua_setfield(L, -2, "bloomStrength");

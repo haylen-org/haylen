@@ -1303,6 +1303,19 @@ std::size_t Component::pushEffect(Context& context, const math::Rect2D& bounds, 
         group.filter.dropShadow->blur *= scale;
     }
 
+    // The map of a blur lies over the box of the node, and a node whose picture of the map still loads draws sharp.
+    if (group.filter.blurMap) {
+        group.filter.blurMap->scale(scale);
+        group.filter.blurMap->area = shown;
+        if (!own.filterBlurImage.empty()) {
+            group.filter.blurMap->image = context.getImage(own.filterBlurImage, {bounds.width, bounds.height});
+        }
+
+        if (group.filter.blurMap->kind == graphics2d::BlurMap2D::Kind::Map && !group.filter.blurMap->image.isValid()) {
+            group.filter.blurMap.reset();
+        }
+    }
+
     graphics::Texture picture;
     if (own.mask && !own.mask->image.empty()) {
         picture = context.getImage(own.mask->image, {bounds.width, bounds.height});

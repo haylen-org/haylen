@@ -114,6 +114,13 @@ void Renderer2D::validatePostProcess(const CanvasOptions& options) {
         throw std::invalid_argument("Post-processing needs a distortion, chromatic aberration, pixelate, blur, bloom strength and bloom threshold of at least 0 and a positive bloom radius.");
     }
 
+    if (post.blurMap) {
+        checkBlurMap(*post.blurMap);
+        if (post.blurMap->edge == BlurMap2D::Edge::Bounded) {
+            throw std::invalid_argument("The progressive blur of post-processing covers the whole view, so it takes no bounded edge.");
+        }
+    }
+
     if (post.colorLut.isValid()) {
         const math::Vec2 size = post.colorLut.getSize();
         if (size.y < 2.0F || size.x != size.y * size.y) {
@@ -127,6 +134,13 @@ void Renderer2D::validatePostProcess(const CanvasOptions& options) {
 
     if (!(post.grain >= 0.0F && post.grain <= 1.0F)) {
         throw std::invalid_argument("The grain of post-processing must be from 0 to 1.");
+    }
+}
+
+void Renderer2D::checkBlurMap(const BlurMap2D& map) {
+    map.check();
+    if (map.kind == BlurMap2D::Kind::Map && !map.image.isValid()) {
+        throw std::invalid_argument("A blur by the map of an image needs the image.");
     }
 }
 
@@ -1057,6 +1071,10 @@ void Renderer2D::drawGlass(const Shape& shape, const Glass& glass, const DrawOrd
         throw std::invalid_argument("A glass shows the image behind it, so its shape takes no texture.");
     }
 
+    if (glass.blurMap) {
+        checkBlurMap(*glass.blurMap);
+    }
+
     if (!(glass.blur >= 0.0F && glass.saturation >= 0.0F && glass.brightness >= 0.0F && glass.rimWidth >= 0.0F && glass.refraction >= 0.0F)) {
         throw std::invalid_argument("A glass needs a blur, a saturation, a brightness, a rim width and a refraction of zero or more.");
     }
@@ -1185,6 +1203,11 @@ void Renderer2D::openGroup(GroupScope scope) {
     // The drop shadow falls under the blurred image, so its blur adds to the blur of the group as two Gaussian blurs do.
     const float pixels = scope.filter.isEmpty() ? 0.0F : state->getPixelsPerUnit();
     next.blurPixels = scope.filter.blur * pixels;
+    if (const std::optional<BlurMap2D>& map = scope.filter.blurMap; map && map->blurs()) {
+        next.progressive = state->makeProgressiveBlur(*map, scope.filter.blur, map->area ? std::optional(BlurPyramid2D::place(*map->area)) : std::nullopt);
+        next.blurPixels = next.progressive->getLargestRadius();
+    }
+
     if (scope.filter.dropShadow && scope.filter.dropShadow->blur > 0.0F) {
         const float shadowBlur = scope.filter.dropShadow->blur;
         next.shadowPixels = std::sqrt(scope.filter.blur * scope.filter.blur + shadowBlur * shadowBlur) * pixels;
@@ -1278,17 +1301,17 @@ void Renderer2D::composite(const GroupScope& scope, const graphics::Texture& ima
     }
 
     const Filter2D& filter = scope.filter;
+    const BlendDraw::Source plain = filter.blur > 0.0F ? BlendDraw::Source::Blur : BlendDraw::Source::Image;
+    const BlendDraw::Source blurred = filter.blurMap && filter.blurMap->blurs() ? BlendDraw::Source::ProgressiveBlur : plain;
     if (filter.dropShadow) {
         const Filter2D::DropShadow& shadow = *filter.dropShadow;
-        const BlendDraw::Source blurred = filter.blur > 0.0F ? BlendDraw::Source::Blur : BlendDraw::Source::Image;
         const BlendDraw::Source source = shadow.blur > 0.0F ? BlendDraw::Source::Shadow : blurred;
         DrawOrder under = order;
         under.blend = Mode::Premultiplied;
         addComposite(scope, image, under, false, {.colors = filter.colors.then(getShadowMatrix(shadow.color)), .source = source, .offset = shadow.offset});
     }
 
-    const BlendDraw::Source source = filter.blur > 0.0F ? BlendDraw::Source::Blur : BlendDraw::Source::Image;
-    addComposite(scope, image, order, backdrop, {.colors = filter.colors, .source = source});
+    addComposite(scope, image, order, backdrop, {.colors = filter.colors, .source = blurred});
 }
 
 // The image covers the view of the canvas, moved by the offset, so its corners follow the view however it turns or stretches, and it draws in the coordinates of the canvas without the transforms and tints its draws took. Plain transparency composites the premultiplied image as it is, the blends of the GPU take its colors straight, and a blend that mixes with what lies below reads a copy of it.
@@ -1333,6 +1356,10 @@ void Renderer2D::beginGroup(const GroupOptions& options) {
         throw std::invalid_argument("The mask of a group needs a gradient or an image, and only one of them.");
     }
 
+    if (options.filter.blurMap) {
+        checkBlurMap(*options.filter.blurMap);
+    }
+
     const GroupScope group{.stage = GroupScope::Stage::Group, .opacity = options.opacity, .dither = options.dither, .order = options.order, .filter = options.filter};
     if (!options.mask) {
         openGroup(group);
@@ -1340,7 +1367,7 @@ void Renderer2D::beginGroup(const GroupOptions& options) {
     }
 
     const bool outside = options.mask->mode == MaskMode::Outside;
-    if (options.filter.blur > 0.0F || options.filter.dropShadow) {
+    if (options.filter.blur > 0.0F || options.filter.blurMap || options.filter.dropShadow) {
         openGroup(group);
         openGroup({.stage = GroupScope::Stage::MaskShape, .outside = outside, .groupMask = true, .innerMask = true});
     } else {

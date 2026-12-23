@@ -22,7 +22,7 @@ debug::ObjectCounter& RendererState::bufferCounter = *new debug::ObjectCounter("
 
 std::uint64_t RendererState::submissions = 0;
 
-const std::array<std::span<const std::uint8_t> (*)(), 15> RendererState::kPackages{&core::EmbeddedFiles::getSpriteShader, &core::EmbeddedFiles::getTextShader, &core::EmbeddedFiles::getMeshShader, &core::EmbeddedFiles::getBlendShader, &core::EmbeddedFiles::getCompositeShader, &core::EmbeddedFiles::getLightShader, &core::EmbeddedFiles::getMetaballShader, &core::EmbeddedFiles::getRecolorShader, &core::EmbeddedFiles::getEffectShader, &core::EmbeddedFiles::getShapeShader, &core::EmbeddedFiles::getBackdropShader, &core::EmbeddedFiles::getGlassShader, &core::EmbeddedFiles::getFilterShader, &core::EmbeddedFiles::getBoxShader, &core::EmbeddedFiles::getFieldShader};
+const std::array<std::span<const std::uint8_t> (*)(), 16> RendererState::kPackages{&core::EmbeddedFiles::getSpriteShader, &core::EmbeddedFiles::getTextShader, &core::EmbeddedFiles::getMeshShader, &core::EmbeddedFiles::getBlendShader, &core::EmbeddedFiles::getCompositeShader, &core::EmbeddedFiles::getLightShader, &core::EmbeddedFiles::getMetaballShader, &core::EmbeddedFiles::getRecolorShader, &core::EmbeddedFiles::getEffectShader, &core::EmbeddedFiles::getShapeShader, &core::EmbeddedFiles::getBackdropShader, &core::EmbeddedFiles::getGlassShader, &core::EmbeddedFiles::getFilterShader, &core::EmbeddedFiles::getBoxShader, &core::EmbeddedFiles::getFieldShader, &core::EmbeddedFiles::getProgressiveShader};
 
 // clang-format off
 const std::array<RendererState::ProgramSource, RendererState::kProgramCount> RendererState::kPrograms{{
@@ -51,6 +51,8 @@ const std::array<RendererState::ProgramSource, RendererState::kProgramCount> Ren
     {.package = 13, .program = "box_shadow", .lit = "box_shadow_lit"},
     {.package = 14, .program = "field", .lit = "field_lit"},
     {.package = 14, .program = "field_shadowed", .lit = "field_shadowed_lit"},
+    {.package = 15, .program = "progressive", .lit = ""},
+    {.package = 15, .program = "progressive_mapped", .lit = ""},
 }};
 
 const std::array<std::string_view, 32> RendererState::kBoxVariants{
@@ -921,11 +923,33 @@ void RendererState::addGlass(const Shape& shape, const Glass& glass, const DrawO
     const float lowest = center.y + std::fabs(sine) * shape.bounds.width * 0.5F + std::fabs(cosine) * shape.bounds.height * 0.5F;
 
     const float pixels = getPixelsPerUnit();
+    std::optional<BlurDraw2D> progressive;
+    if (glass.blurMap && glass.blurMap->blurs()) {
+        const math::Transform2D turned = math::Transform2D::translation(center) * math::Transform2D::rotation(shape.rotation) * math::Transform2D::translation(-center);
+        progressive = makeProgressiveBlur(*glass.blurMap, glass.blur, glass.blurMap->area ? BlurPyramid2D::place(*glass.blurMap->area) : turned * BlurPyramid2D::place(shape.bounds));
+    }
+
     DrawItem& item = addItem(Program::Glass, order, white.getResource().get(), lowest);
     item.first = static_cast<std::uint32_t>(glasses.size());
     item.count = 1;
-    FrameStorage::append(glasses, {.glass = glass, .instance = static_cast<std::uint32_t>(glassInstances.size()), .corners = corners, .blurPixels = glass.blur * pixels, .refractionPixels = glass.refraction * pixels});
+    FrameStorage::append(glasses, {.glass = glass, .instance = static_cast<std::uint32_t>(glassInstances.size()), .corners = corners, .blurPixels = progressive ? progressive->getLargestRadius() : glass.blur * pixels, .refractionPixels = glass.refraction * pixels, .progressive = std::move(progressive)});
     FrameStorage::append(glassInstances, packed);
+}
+
+// The radii of the map and its area follow the transforms pushed around the draw.
+BlurDraw2D RendererState::makeProgressiveBlur(const BlurMap2D& map, float radius, const std::optional<math::Transform2D>& area) {
+    const float pixels = getPixelsPerUnit();
+    BlurDraw2D draw{.map = map, .radius = radius * pixels};
+    draw.map.scale(pixels);
+    if (area) {
+        draw.area = transform * *area;
+    }
+
+    if (map.image.isValid()) {
+        retain(map.image);
+    }
+
+    return draw;
 }
 
 void RendererState::scaleCoverage(std::span<GpuInstance> data, Program program, float distortion) noexcept {
@@ -1088,6 +1112,8 @@ RendererState::Layout RendererState::describeLayout(Program program, std::uint8_
     case Program::LitComposite:
     case Program::PlainComposite:
     case Program::Filter:
+    case Program::ProgressiveBlur:
+    case Program::MappedBlur:
         layout.primitive = gpu::Device::Primitive::Triangles;
         return layout;
     case Program::Recolor:
@@ -1315,6 +1341,8 @@ std::size_t RendererState::materialVariant(Program program, PassTarget2D target)
     case Program::Metaball:
     case Program::Recolor:
     case Program::Filter:
+    case Program::ProgressiveBlur:
+    case Program::MappedBlur:
     case Program::Effect:
     case Program::GradientText:
     case Program::Box:

@@ -66,12 +66,14 @@ class ResolvedStyle final {
         // The transition of each property as a place in the transitions of the style counted from 1, where 0 changes the property at once.
         std::array<std::uint8_t, Transition::kPropertyCount> transitions{};
 
-        // The effects that draw the node and every node inside it as one group: the filter folded from its functions, the blend mode and the mask. The clip lies around the group, and the glass of the backdrop draws behind the box.
+        // The effects that draw the node and every node inside it as one group: the filter folded from its functions, the blend mode and the mask. The clip lies around the group, and the glass of the backdrop draws behind the box. The maps of their blurs take their pictures of the package as they draw.
         graphics2d::Filter2D filter;
+        std::string filterBlurImage;
         graphics::BlendMode::Type blendMode = graphics::BlendMode::Type::Alpha;
         std::optional<Mask> mask;
         Effects::Clip clip = Effects::Clip::None;
         std::optional<graphics2d::Glass> backdrop;
+        std::string backdropBlurImage;
 
         // The values of the style properties of the kind, in the order the kind declares them, with the transition of each as a place in the transitions of the style counted from 1, where 0 changes the property at once.
         std::vector<StyleProperty::Resolved> properties;

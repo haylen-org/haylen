@@ -14,6 +14,7 @@
 #include "2d/graphics/Program.hpp"
 #include "2d/graphics/RendererState.hpp"
 #include "gpu/NullDevice.hpp"
+#include "haylen/2d/graphics/BlurMap2D.hpp"
 #include "haylen/2d/graphics/Camera.hpp"
 #include "haylen/2d/graphics/Filter2D.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
@@ -314,6 +315,30 @@ TEST_F(Group2DTest, BlursAGroupAndCastsItsShadowUnderIt) {
     EXPECT_GT(both.drawCalls, blurred.drawCalls + 1U);
 }
 
+// A progressive blur of a group blurs what the group drew through an image of its own, over the box of its draws or over the area of its map, and the shadow of the group blurs apart from it.
+TEST_F(Group2DTest, BlursAGroupProgressively) {
+    BlurMap2D map;
+    map.setStops(std::array{BlurMap2D::Stop{0.0F, 0.0F}, BlurMap2D::Stop{1.0F, 12.0F}});
+    const Filter2D::Function blur{.kind = Filter2D::Kind::Blur, .map = map};
+    const Renderer2D::Stats plain = renderGroup({});
+    const Renderer2D::Stats blurred = renderGroup({.filter = makeFilter({blur})});
+    EXPECT_GT(blurred.passes, plain.passes);
+
+    // Every pass clears what lies around the blur, so the group composites nothing that an earlier frame left there.
+    for (const gpu::NullDevice::PassRecord& pass : fixture.device().getGpu().getLastFrame().passes) {
+        EXPECT_TRUE(pass.swapchain || pass.load != gpu::Device::Load::Keep);
+    }
+
+    map.edge = BlurMap2D::Edge::Bounded;
+    map.area = math::Rect2D{-20.0F, 0.0F, 60.0F, 20.0F};
+    const Renderer2D::Stats bounded = renderGroup({.filter = makeFilter({{.kind = Filter2D::Kind::Blur, .map = map}})});
+    EXPECT_EQ(bounded.passes, blurred.passes);
+
+    const Renderer2D::Stats shadowed = renderGroup({.filter = makeFilter({blur, makeShadow({4.0F, 6.0F}, 10.0F)})});
+    EXPECT_GT(shadowed.passes, blurred.passes);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
 // The group composites the whole image of its blur and of the blur of its shadow, so the blurs, which draw only around the pixels of the group, clear the rest of every image instead of leaving what the GPU or an earlier frame left there.
 TEST_F(Group2DTest, ClearsTheImagesOfItsBlursAroundWhatTheyBlur) {
     static_cast<void>(renderGroup({.filter = makeFilter({{.kind = Filter2D::Kind::Blur, .amount = 6.0F}, makeShadow({4.0F, 6.0F}, 10.0F)})}));
@@ -362,21 +387,27 @@ TEST_F(Group2DTest, MasksAGroupByAGradientOrAPicture) {
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
-// A group keeps its images and the images of its blurs, so a frame that draws a blurred, shadowed and masked group again allocates nothing.
+// A group keeps its images and the images of its blurs, so a frame that draws a blurred, shadowed and masked group again allocates nothing, and neither does one that blurs progressively.
 TEST_F(Group2DTest, DrawsABlurredGroupEveryFrameWithoutAllocating) {
+    BlurMap2D map;
+    map.setStops(std::array{BlurMap2D::Stop{0.0F, 0.0F}, BlurMap2D::Stop{1.0F, 20.0F}});
+    const Renderer2D::GroupOptions progressive{.filter = makeFilter({{.kind = Filter2D::Kind::Blur, .map = map}})};
     const Renderer2D::GroupOptions options{
         .opacity = 0.8F,
         .filter = makeFilter({{.kind = Filter2D::Kind::Saturate, .amount = 0.4F}, {.kind = Filter2D::Kind::Blur, .amount = 8.0F}, makeShadow({0.0F, 6.0F}, 12.0F)}),
         .mask = Renderer2D::GroupMask{.area = {-60.0F, -60.0F, 120.0F, 120.0F}, .gradient = makeFade()},
     };
     // clang-format off
-    fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([this, &options](core::Engine& engine) {
+    fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([this, &options, &progressive](core::Engine& engine) {
         Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
         renderer.beginWorld(camera);
         renderer.drawRect({-80.0F, -80.0F, 160.0F, 160.0F}, math::Color::white());
         renderer.beginGroup(options);
         renderer.drawRect({-20.0F, -20.0F, 40.0F, 40.0F}, math::Color(0.9F, 0.3F, 0.1F, 1.0F));
         renderer.drawCircle({10.0F, 10.0F}, 24.0F, math::Color(0.1F, 0.3F, 0.9F, 1.0F));
+        renderer.endGroup();
+        renderer.beginGroup(progressive);
+        renderer.drawCircle({40.0F, 10.0F}, 24.0F, math::Color(0.1F, 0.3F, 0.9F, 1.0F));
         renderer.endGroup();
     }));
     // clang-format on

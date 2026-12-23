@@ -8,6 +8,7 @@
 #include <stdexcept>
 #include <string>
 
+#include "2d/graphics/BlurMapBinding.hpp"
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 
@@ -53,6 +54,8 @@ Filter2D::Function FilterBinding::readFunction(lua_State* L, std::string_view fi
         readShadow(L, function.shadow);
     } else if (*kind == Filter2D::Kind::ColorMatrix) {
         readMatrix(L, function.matrix);
+    } else if (*kind == Filter2D::Kind::Blur) {
+        BlurMapBinding::read(L, name, function.amount, function.map);
     } else {
         lua::Table::readValue(L, name, function.amount);
     }

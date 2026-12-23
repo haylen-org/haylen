@@ -9,11 +9,12 @@
 
 namespace haylen::graphics2d {
 
-// An image blend as the frame draws it: the corner where its images start and the edges along their rows and columns, in the coordinates of its canvas, which follow a turned or stretched view, the opacity of the result, the size in units of the canvas of the cells that dither the share of a mask that shows, and whether its first image holds premultiplied colors that its blend takes straight, as the image of a group that adds, multiplies or screens. The image of a group also takes the color matrix of its filter, which the variant of its program with `kFilteredFeature` applies, and reads its first image from the images of its group: the image itself, its blur or the blur of its drop shadow.
+// An image blend as the frame draws it: the corner where its images start and the edges along their rows and columns, in the coordinates of its canvas, which follow a turned or stretched view, the opacity of the result, the size in units of the canvas of the cells that dither the share of a mask that shows, and whether its first image holds premultiplied colors that its blend takes straight, as the image of a group that adds, multiplies or screens. The image of a group also takes the color matrix of its filter, which the variant of its program with `kFilteredFeature` applies, and reads its first image from the images of its group: the image itself, its blur, its progressive blur or the blur of its drop shadow.
 struct BlendDraw {
     enum class Source : std::uint8_t {
         Image,
         Blur,
+        ProgressiveBlur,
         Shadow,
     };
 

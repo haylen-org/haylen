@@ -4,6 +4,7 @@
 
 #include <stdexcept>
 
+#include "2d/graphics/BlurMapBinding.hpp"
 #include "2d/graphics/FilterBinding.hpp"
 #include "haylen/2d/graphics/Glass.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
@@ -37,7 +38,10 @@ int GlassBinding::drawGlass(lua_State* L) {
             }
 
             glass.colors = filter.colors;
-            glass.blur = filter.blur > 0.0F ? filter.blur : glass.blur;
+            if (filter.blur > 0.0F || filter.blurMap) {
+                glass.blur = filter.blur;
+                glass.blurMap = filter.blurMap;
+            }
         }
 
         lua_pop(L, 1);
@@ -49,7 +53,7 @@ int GlassBinding::drawGlass(lua_State* L) {
 
 void GlassBinding::readGlassField(lua_State* L, std::string_view key, haylen::graphics2d::Glass& glass) {
     if (key == "blur") {
-        lua::Table::readValue(L, key, glass.blur);
+        BlurMapBinding::read(L, key, glass.blur, glass.blurMap);
     } else if (key == "saturation") {
         lua::Table::readValue(L, key, glass.saturation);
     } else if (key == "brightness") {

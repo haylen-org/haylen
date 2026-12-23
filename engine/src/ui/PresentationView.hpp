@@ -1,8 +1,10 @@
 #pragma once
 
+#include <array>
 #include <memory>
 #include <optional>
 
+#include "haylen/math/Color.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Navigation.hpp"
@@ -57,7 +59,8 @@ class PresentationView final {
 
     void paintBackdrop(Painter& painter, float shown);
     void paintSurface(Painter& painter, const Presentation& presentation, const PresentationStyle::Layout& layout, math::Vec2 offset);
-    static void paintArrow(Painter& painter, const PresentationStyle::Layout& layout, math::Color color);
+    void paintOuterShadow(Painter& painter, const math::Rect2D& surface, const std::array<float, 4>& radii);
+    static void paintArrow(Painter& painter, const PresentationStyle::Layout& layout, math::Color color, float blur, bool translucent);
     void followDrag(Presentation& presentation, PresentationStyle::Drag drag);
     void followBackdrop(Presentation& presentation, const math::Rect2D& surface, const Navigation::Look& look);
 

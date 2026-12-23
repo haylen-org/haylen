@@ -15,6 +15,7 @@ set(HAYLEN_LUA_SOURCES
   src/2d/graphics/CameraBinding.cpp
   src/2d/graphics/CameraRig2DBinding.cpp
   src/2d/graphics/DistanceField2DBinding.cpp
+  src/2d/graphics/BlurMapBinding.cpp
   src/2d/graphics/FilterBinding.cpp
   src/2d/graphics/GlassBinding.cpp
   src/2d/graphics/Graphics2DBinding.cpp

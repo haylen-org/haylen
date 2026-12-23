@@ -13,7 +13,7 @@ namespace haylen::lua::graphics2d {
 // The function of `haylen.graphics2d` that draws glass over what lies behind it.
 class GlassBinding final {
   public:
-    // Draws glass with `drawGlass(rect, {blur, saturation, brightness, filter, tint, rim, rimWidth, refraction, kind, radius, rotation, ..., layer, material, ...})`, whose options join those of the glass, those of the shape of `drawShape` without a texture and the draw order. The color functions of `filter` grade the image behind after the saturation and the brightness, and a blur of the filter takes the place of `blur`.
+    // Draws glass with `drawGlass(rect, {blur, saturation, brightness, filter, tint, rim, rimWidth, refraction, kind, radius, rotation, ..., layer, material, ...})`, whose options join those of the glass, those of the shape of `drawShape` without a texture and the draw order. The color functions of `filter` grade the image behind after the saturation and the brightness, and a blur of the filter takes the place of `blur`, which is a radius or the table of a radius that changes over the glass.
     static int drawGlass(lua_State* L);
 
   private:

@@ -233,6 +233,10 @@ LitTargets& FrameSubmitter::getLitTargets(std::size_t index, math::Vec2 size, co
         }
     }
 
+    if (canvas.hasProgressiveBlur() && !targets.blurred.isValid()) {
+        targets.blurred = createImage(width, height, graphics::Texture::Filter::Linear, colors);
+    }
+
     if (canvas.distorted && !targets.distortion.isValid()) {
         targets.distortion = state.device.createRenderTarget(width, height, {.filter = graphics::Texture::Filter::Linear});
     }
@@ -558,7 +562,7 @@ void FrameSubmitter::renderCanvasOffscreen(Canvas& canvas) {
         beginOffscreenPass(targets.distortion, math::Color::transparent());
         drawCommands(canvas, canvas.distortBegin, canvas.distortEnd, PassTarget2D::Offscreen, full, &targets.distortion);
         endPass();
-        blurInto(targets.distortion, targets.distortionBlur, -1.0F, post.distortion * kBendDeviation / kBlurDeviation * full.width / std::max(canvas.viewSize.x, 1.0F));
+        blurInto(targets.distortion, targets.distortionBlur, -1.0F, post.distortion * kBendDeviation / BlurPyramid2D::kDeviation * full.width / std::max(canvas.viewSize.x, 1.0F));
     }
 
     // The draws of a canvas whose draws take the lights alike color its scene as they would without light, which is what the color image of a lit pass holds.
@@ -668,7 +672,12 @@ void FrameSubmitter::renderPostChain(Canvas& canvas, LitTargets& targets) {
             blurInto(targets.post[0], targets.bloom, post.bloomThreshold, post.bloomRadius * pixels);
         }
 
-        if (canvas.hasBlur()) {
+        if (canvas.hasProgressiveBlur()) {
+            BlurDraw2D draw{.map = *post.blurMap, .radius = post.blur * pixels};
+            draw.map.scale(pixels);
+            const math::Transform2D placement = math::Transform2D::scaling({pixels, pixels}) * BlurPyramid2D::place(draw.map.area.value_or(math::Rect2D{0.0F, 0.0F, canvas.viewSize.x, canvas.viewSize.y}));
+            blurProgressively(draw, placement, std::nullopt, {.image = targets.post[0], .chain = targets.blur, .atlas = targets.blurAtlas, .result = targets.blurred}, std::nullopt, gpu::Device::Load::DontCare);
+        } else if (canvas.hasBlur()) {
             blurInto(targets.post[0], targets.blur, -1.0F, post.blur * pixels);
         }
 
@@ -796,6 +805,10 @@ const graphics::RenderTarget& FrameSubmitter::getCompositeImage(const Canvas& ca
         return targets.scene;
     }
 
+    if (canvas.hasProgressiveBlur()) {
+        return targets.blurred;
+    }
+
     return canvas.hasBlur() ? targets.blur.front()[0] : targets.post[0];
 }
 
@@ -854,32 +867,27 @@ void FrameSubmitter::composite(const Canvas& canvas, PassTarget2D pass, Stage st
 }
 
 void FrameSubmitter::filter(const graphics::RenderTarget& source, const graphics::RenderTarget& destination, float threshold, math::Vec2 step, const std::optional<math::Rect2D>& region, gpu::Device::Load load) {
-    const math::Vec2 size = source.getSize();
     beginFilterPass(destination, region, load);
-    state.getGpu().applyPipeline(state.getPipeline(Program::Filter, static_cast<std::uint8_t>(graphics::BlendMode::Type::Opaque), PassTarget2D::Offscreen, passLayout));
-    if (region) {
-        state.getGpu().applyScissor(*region);
-    }
-
-    gpu::Device::Bindings bindings;
-    bindings.textures[RendererState::kFilterSource] = source.getTexture().getResource()->getImage();
-    bindings.samplers[0] = state.device.getSampler({.filter = graphics::Texture::Filter::Linear});
-    state.getGpu().applyBindings(bindings);
-
-    const bool shrinks = step.isZero();
-    const FilterParams params{
-        .settings = {shrinks ? 0.0F : 1.0F, threshold, 0.0F, 0.0F},
-        .offset = {step.x / size.x, step.y / size.y, 0.5F / size.x, 0.5F / size.y},
-    };
-    applyTurn();
-    applyBlock(0, params);
-    state.getGpu().draw(0, 3, 1);
-    ++state.stats.drawCalls;
+    drawFilter(source, getFilterParams(source, threshold, step), graphics::Texture::Filter::Linear, region);
     endPass();
 }
 
 void FrameSubmitter::copy(const graphics::RenderTarget& source, const graphics::RenderTarget& destination, const std::optional<math::Rect2D>& region, gpu::Device::Load load) {
     beginFilterPass(destination, region, load);
+    drawFilter(source, {.settings = {2.0F, 0.0F, 0.0F, 0.0F}, .offset = {}}, graphics::Texture::Filter::Nearest, region);
+    endPass();
+}
+
+FrameSubmitter::FilterParams FrameSubmitter::getFilterParams(const graphics::RenderTarget& source, float threshold, math::Vec2 step) noexcept {
+    const math::Vec2 size = source.getSize();
+    const bool shrinks = step.isZero();
+    return {
+        .settings = {shrinks ? 0.0F : 1.0F, threshold, 0.0F, 0.0F},
+        .offset = {step.x / size.x, step.y / size.y, 0.5F / size.x, 0.5F / size.y},
+    };
+}
+
+void FrameSubmitter::drawFilter(const graphics::RenderTarget& source, const FilterParams& params, graphics::Texture::Filter sampling, const std::optional<math::Rect2D>& region) {
     state.getGpu().applyPipeline(state.getPipeline(Program::Filter, static_cast<std::uint8_t>(graphics::BlendMode::Type::Opaque), PassTarget2D::Offscreen, passLayout));
     if (region) {
         state.getGpu().applyScissor(*region);
@@ -887,31 +895,49 @@ void FrameSubmitter::copy(const graphics::RenderTarget& source, const graphics::
 
     gpu::Device::Bindings bindings;
     bindings.textures[RendererState::kFilterSource] = source.getTexture().getResource()->getImage();
-    bindings.samplers[0] = state.device.getSampler({.filter = graphics::Texture::Filter::Nearest});
+    bindings.samplers[0] = state.device.getSampler({.filter = sampling});
     state.getGpu().applyBindings(bindings);
-    const FilterParams params{.settings = {2.0F, 0.0F, 0.0F, 0.0F}, .offset = {}};
     applyTurn();
     applyBlock(0, params);
     state.getGpu().draw(0, 3, 1);
     ++state.stats.drawCalls;
-    endPass();
 }
 
 // The blurs of the filter of a group work on the pixels its draws cover alone, so their cost follows that area and not the radius. The group composites the whole first image of each chain over the view of its canvas, so every image of a chain clears around the region, where the blur of the transparent pixels of the group is transparent, instead of holding whatever the GPU or an earlier frame left there.
 void FrameSubmitter::blurGroup(const Canvas& canvas) {
-    if (canvas.blurPixels <= 0.0F && canvas.shadowPixels <= 0.0F) {
+    if (!canvas.progressive && canvas.blurPixels <= 0.0F && canvas.shadowPixels <= 0.0F) {
         return;
     }
 
     GroupTargets& targets = state.groupTargets[canvas.groupTarget];
     const std::optional<math::Rect2D> region = getDrawnPixels(canvas, state.getPassRect(canvas));
-    if (canvas.blurPixels > 0.0F) {
+    if (canvas.progressive) {
+        blurGroupProgressively(canvas, targets, region);
+    } else if (canvas.blurPixels > 0.0F) {
         blurInto(targets.image, targets.blur, -1.0F, canvas.blurPixels, region, gpu::Device::Load::Clear);
     }
 
     if (canvas.shadowPixels > 0.0F) {
         blurInto(targets.image, targets.shadow, -1.0F, canvas.shadowPixels, region, gpu::Device::Load::Clear);
     }
+}
+
+// Without an area of its own, the map lies over the box of the pixels that the group drew, or over its whole image when no draw can tell them.
+void FrameSubmitter::blurGroupProgressively(const Canvas& canvas, GroupTargets& targets, const std::optional<math::Rect2D>& region) {
+    const BlurDraw2D& draw = *canvas.progressive;
+    if (!targets.blurred.isValid()) {
+        targets.blurred = createImage(targets.image.getWidth(), targets.image.getHeight(), graphics::Texture::Filter::Linear, targets.image.getTexture().getFormat());
+    }
+
+    const math::Vec2 size = targets.image.getSize();
+    const math::Rect2D drawn = region.value_or(math::Rect2D{0.0F, 0.0F, size.x, size.y});
+    const math::Transform2D placement = draw.area ? getPlacement(canvas, state.getPassRect(canvas)) * *draw.area : BlurPyramid2D::place(drawn);
+    std::optional<BlurPyramid2D::Box> box;
+    if (draw.map.edge == BlurMap2D::Edge::Bounded) {
+        box = {.pixels = getAreaPixels(placement), .leavesRest = true};
+    }
+
+    blurProgressively(draw, placement, box, {.image = targets.image, .chain = targets.blur, .atlas = targets.blurAtlas, .result = targets.blurred}, region, gpu::Device::Load::Clear);
 }
 
 // The pixels of the pass that the draws of a canvas may change, or nothing when a draw cannot tell or no draw changes a pixel, where the blur works on the whole image, so no blur keeps what an earlier frame left.
@@ -933,11 +959,13 @@ std::optional<math::Rect2D> FrameSubmitter::getDrawnPixels(const Canvas& canvas,
     return drawn;
 }
 
-// The image of a group that a draw reads: the image itself, its blur or the blur of its drop shadow, each the first size of its chain.
+// The image of a group that a draw reads: the image itself, its progressive blur, or its blur or the blur of its drop shadow, each the first size of its chain.
 const graphics::TextureResource& FrameSubmitter::getGroupImage(const BlendDraw& draw) const {
     switch (draw.source) {
     case BlendDraw::Source::Blur:
         return *state.groupTargets[draw.group].blur.front()[0].getTexture().getResource();
+    case BlendDraw::Source::ProgressiveBlur:
+        return *state.groupTargets[draw.group].blurred.getTexture().getResource();
     case BlendDraw::Source::Shadow:
         return *state.groupTargets[draw.group].shadow.front()[0].getTexture().getResource();
     case BlendDraw::Source::Image:
@@ -979,7 +1007,7 @@ void FrameSubmitter::blurInto(const graphics::RenderTarget& image, std::vector<s
     growChain(chain, level + 1, image.getWidth(), image.getHeight(), image.getTexture().getFormat());
     const float reach = std::ldexp(radius * chain.front()[0].getSize().x / image.getSize().x, -static_cast<int>(level));
 
-    const std::optional<math::Rect2D> around = region ? std::optional<math::Rect2D>(region->expanded(kBlurMargin * std::ldexp(1.0F, static_cast<int>(level) + 1))) : std::nullopt;
+    const std::optional<math::Rect2D> around = region ? std::optional<math::Rect2D>(region->expanded(BlurPyramid2D::getMargin(level + 1))) : std::nullopt;
     filter(image, chain[0][0], threshold, {}, getChainRegion(around, chain, 0), load);
 
     for (std::size_t index = 1; index <= level; ++index) {
@@ -995,12 +1023,101 @@ void FrameSubmitter::blurInto(const graphics::RenderTarget& image, std::vector<s
     }
 }
 
+// Each size of the image takes the average of four texels of the size before it and blurs over the same few of its own texels, and the resolve mixes the two sizes around the radius of each pixel, so the cost follows the region and not the radius. A group reads the whole result, so its region also takes what the blur spreads around it, while a glass reads its own region alone. A bounded blur keeps only its box in the first size, around which the image is transparent, so no size holds what lies past it.
+void FrameSubmitter::blurProgressively(const BlurDraw2D& draw, const math::Transform2D& placement, const std::optional<BlurPyramid2D::Box>& box, const ProgressiveTargets& targets, const std::optional<math::Rect2D>& region, gpu::Device::Load load) {
+    const int width = targets.image.getWidth();
+    const int height = targets.image.getHeight();
+    const std::size_t levels = BlurPyramid2D::getLevelCount(width, height, draw.getLargestRadius());
+    const std::optional<math::Rect2D> around = region ? std::optional<math::Rect2D>(region->expanded(BlurPyramid2D::getMargin(levels))) : std::nullopt;
+    const std::optional<math::Rect2D> kept = box ? std::optional<math::Rect2D>(around ? around->intersection(box->pixels) : box->pixels) : around;
+    if (levels == 0 || !placement.isInvertible() || (kept && kept->isEmpty())) {
+        copy(targets.image, targets.result, region, load);
+        return;
+    }
+
+    const gpu::Device::PixelFormat format = targets.image.getTexture().getFormat();
+    growChain(targets.chain, levels, width, height, format);
+    const math::Vec2 atlasSize = BlurPyramid2D::getAtlasSize(width, height, levels);
+    const auto atlasWidth = static_cast<int>(atlasSize.x);
+    const auto atlasHeight = static_cast<int>(atlasSize.y);
+    if (!targets.atlas.isValid() || targets.atlas.getWidth() < atlasWidth || targets.atlas.getHeight() < atlasHeight || targets.atlas.getTexture().getFormat() != format) {
+        targets.atlas = createImage(atlasWidth, atlasHeight, graphics::Texture::Filter::Linear, format);
+    }
+
+    // Only the result keeps what it held around the region, since nothing reads the sizes there.
+    const gpu::Device::Load sizeLoad = load == gpu::Device::Load::Clear ? load : gpu::Device::Load::DontCare;
+    filter(targets.image, targets.chain[0][0], -1.0F, {}, getChainRegion(kept, targets.chain, 0), box ? gpu::Device::Load::Clear : sizeLoad);
+    for (std::size_t index = 1; index < levels; ++index) {
+        filter(targets.chain[index - 1][0], targets.chain[index][0], -1.0F, {}, getChainRegion(around, targets.chain, index), sizeLoad);
+    }
+
+    for (std::size_t index = 0; index < levels; ++index) {
+        filter(targets.chain[index][0], targets.chain[index][1], -1.0F, {BlurPyramid2D::kSpacing, 0.0F}, getChainRegion(around, targets.chain, index), sizeLoad);
+    }
+
+    gatherSizes(targets.chain, targets.atlas, targets.image.getSize(), levels, around);
+
+    const math::Rect2D bounds{0.0F, 0.0F, targets.result.getSize().x, targets.result.getSize().y};
+    const bool spreads = load == gpu::Device::Load::Clear && around.has_value();
+    const std::optional<math::Rect2D> written = spreads ? std::optional<math::Rect2D>(around->intersection(bounds)) : region;
+    beginFilterPass(targets.result, written, load);
+    drawProgressive(draw, placement, box, targets, levels, written);
+    endPass();
+}
+
+void FrameSubmitter::gatherSizes(const std::vector<std::array<graphics::RenderTarget, 2>>& chain, const graphics::RenderTarget& atlas, math::Vec2 size, std::size_t levels, const std::optional<math::Rect2D>& around) {
+    const gpu::Device::ColorAttachment attachment{.image = atlas.getTexture().getResource()->getImage(), .load = gpu::Device::Load::DontCare};
+    openPass({.colors = std::span(&attachment, 1), .label = "haylen-blur-atlas-pass"}, {.color = atlas.getTexture().getFormat()});
+    for (std::size_t index = 0; index < levels; ++index) {
+        const math::Rect2D slot = BlurPyramid2D::getSlot(static_cast<int>(size.x), static_cast<int>(size.y), index);
+        const std::optional<math::Rect2D> part = getChainRegion(around, chain, index);
+        const math::Rect2D covered = part ? math::Rect2D{slot.x + part->x, slot.y + part->y, part->width, part->height} : slot;
+        state.getGpu().applyViewport(slot);
+        drawFilter(chain[index][1], getFilterParams(chain[index][1], -1.0F, {0.0F, BlurPyramid2D::kSpacing}), graphics::Texture::Filter::Linear, covered);
+    }
+
+    endPass();
+}
+
+void FrameSubmitter::drawProgressive(const BlurDraw2D& draw, const math::Transform2D& placement, const std::optional<BlurPyramid2D::Box>& box, const ProgressiveTargets& targets, std::size_t levels, const std::optional<math::Rect2D>& region) {
+    const bool mapped = draw.map.kind == BlurMap2D::Kind::Map;
+    const Program program = mapped ? Program::MappedBlur : Program::ProgressiveBlur;
+    state.getGpu().applyPipeline(state.getPipeline(program, static_cast<std::uint8_t>(graphics::BlendMode::Type::Opaque), PassTarget2D::Offscreen, passLayout));
+    if (region) {
+        state.getGpu().applyScissor(*region);
+    }
+
+    gpu::Device::Bindings bindings;
+    bindings.textures[RendererState::kBlurSharp] = targets.image.getTexture().getResource()->getImage();
+    bindings.textures[RendererState::kBlurAtlas] = targets.atlas.getTexture().getResource()->getImage();
+    if (mapped) {
+        bindings.textures[RendererState::kBlurMap] = draw.map.image.getResource()->getImage();
+    }
+
+    bindings.samplers[0] = state.device.getSampler({.filter = graphics::Texture::Filter::Linear});
+    state.getGpu().applyBindings(bindings);
+    applyTurn();
+    applyBlock(0, BlurPyramid2D::makeParams(draw, placement, box ? &*box : nullptr, targets.image.getWidth(), targets.image.getHeight(), levels, targets.atlas.getSize()));
+    state.getGpu().draw(0, 3, 1);
+    ++state.stats.drawCalls;
+}
+
+math::Transform2D FrameSubmitter::getPlacement(const Canvas& canvas, const math::Rect2D& passRect) noexcept {
+    return math::Transform2D::translation(passRect.getMin()) * math::Transform2D::scaling(passRect.getSize() / canvas.viewSize) * canvas.view;
+}
+
+math::Rect2D FrameSubmitter::getAreaPixels(const math::Transform2D& placement) noexcept {
+    const std::array<math::Vec2, 4> corners{placement.apply({0.0F, 0.0F}), placement.apply({1.0F, 0.0F}), placement.apply({1.0F, 1.0F}), placement.apply({0.0F, 1.0F})};
+    const math::Rect2D pixels = math::Geometry2D::bounds(corners);
+    return math::Rect2D::fromMinMax(math::Vec2::round(pixels.getMin()), math::Vec2::round(pixels.getMax()));
+}
+
 std::size_t FrameSubmitter::getBlurLevel(int width, int height, float radius) noexcept {
     const int firstWidth = std::max(1, width >> 1);
     const int firstHeight = std::max(1, height >> 1);
     float reach = radius * static_cast<float>(firstWidth) / static_cast<float>(width);
     std::size_t level = 0;
-    while (reach > kBlurReach && level + 1 < kBlurLevels && std::min(firstWidth, firstHeight) >> (level + 1) >= kBlurSmallest) {
+    while (reach > kBlurReach && level + 1 < BlurPyramid2D::kLevels && std::min(firstWidth, firstHeight) >> (level + 1) >= BlurPyramid2D::kSmallest) {
         reach *= 0.5F;
         ++level;
     }
@@ -1219,6 +1336,8 @@ std::size_t FrameSubmitter::getStride(const Command& command) noexcept {
     case Program::DistanceField:
     case Program::ShadowedDistanceField:
     case Program::Filter:
+    case Program::ProgressiveBlur:
+    case Program::MappedBlur:
     case Program::Shape:
     case Program::Backdrop:
     case Program::Glass:
@@ -1377,7 +1496,7 @@ void FrameSubmitter::prepareGlasses(const Canvas& canvas, std::size_t first, std
             const math::Rect2D clip = getClipScissor(canvas, command.clip, passRect);
             const math::Rect2D read = getPixels(canvas, draw.corners, passRect, true).intersection(clip.expanded(std::ceil(draw.refractionPixels))).intersection(bounds);
             const bool reads = read.width > 0.0F && read.height > 0.0F;
-            const bool untouched = !drawn || !drawn->intersects(getGlassSource(read, draw.blurPixels, image));
+            const bool untouched = !drawn || !drawn->intersects(getGlassSource(read, draw, image));
             bool apart = true;
             for (std::size_t other = first; other < index && apart; ++other) {
                 const Command& earlier = state.commands[other];
@@ -1415,7 +1534,7 @@ void FrameSubmitter::prepareGlasses(const Canvas& canvas, std::size_t first, std
             endPass();
         }
 
-        renderBehindGlass(state.glasses[command.first], image, ended);
+        renderBehindGlass(canvas, state.glasses[command.first], passRect, image, ended);
         ended = true;
     }
 
@@ -1425,9 +1544,20 @@ void FrameSubmitter::prepareGlasses(const Canvas& canvas, std::size_t first, std
     }
 }
 
-void FrameSubmitter::renderBehindGlass(const GlassDraw& draw, const graphics::RenderTarget& image, bool keeps) {
+void FrameSubmitter::renderBehindGlass(const Canvas& canvas, const GlassDraw& draw, const math::Rect2D& passRect, const graphics::RenderTarget& image, bool keeps) {
     GlassTargets& targets = state.glassTargets[draw.targets];
     const gpu::Device::Load load = keeps ? gpu::Device::Load::Keep : gpu::Device::Load::DontCare;
+    if (draw.progressive) {
+        const math::Transform2D placement = getPlacement(canvas, passRect) * *draw.progressive->area;
+        std::optional<BlurPyramid2D::Box> box;
+        if (draw.progressive->map.edge == BlurMap2D::Edge::Bounded) {
+            box = {.pixels = getAreaPixels(placement), .leavesRest = draw.progressive->map.area.has_value()};
+        }
+
+        blurProgressively(*draw.progressive, placement, box, {.image = image, .chain = targets.chain, .atlas = targets.atlas, .result = targets.image}, draw.read, load);
+        return;
+    }
+
     if (draw.blurPixels > 0.0F) {
         blurInto(image, targets.chain, -1.0F, draw.blurPixels, draw.read);
         filter(targets.chain.front()[0], targets.image, -1.0F, {}, draw.read, load);
@@ -1436,13 +1566,15 @@ void FrameSubmitter::renderBehindGlass(const GlassDraw& draw, const graphics::Re
     }
 }
 
-math::Rect2D FrameSubmitter::getGlassSource(const math::Rect2D& read, float blurPixels, const graphics::RenderTarget& image) noexcept {
-    if (blurPixels <= 0.0F) {
+math::Rect2D FrameSubmitter::getGlassSource(const math::Rect2D& read, const GlassDraw& draw, const graphics::RenderTarget& image) noexcept {
+    if (draw.blurPixels <= 0.0F) {
         return read;
     }
 
-    const std::size_t level = getBlurLevel(image.getWidth(), image.getHeight(), blurPixels);
-    return read.expanded(kBlurMargin * std::ldexp(1.0F, static_cast<int>(level) + 1));
+    const int width = image.getWidth();
+    const int height = image.getHeight();
+    const std::size_t levels = draw.progressive ? BlurPyramid2D::getLevelCount(width, height, draw.blurPixels) : getBlurLevel(width, height, draw.blurPixels) + 1;
+    return read.expanded(BlurPyramid2D::getMargin(levels));
 }
 
 std::optional<math::Rect2D> FrameSubmitter::getCommandPixels(const Canvas& canvas, const Command& command, const math::Rect2D& passRect) const {
@@ -1516,6 +1648,8 @@ std::optional<math::Rect2D> FrameSubmitter::getCommandBounds(const Command& comm
     case Program::DistanceField:
     case Program::ShadowedDistanceField:
     case Program::Filter:
+    case Program::ProgressiveBlur:
+    case Program::MappedBlur:
     case Program::Effect:
     case Program::Backdrop:
     case Program::Glass:

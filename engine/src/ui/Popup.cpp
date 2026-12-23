@@ -196,9 +196,28 @@ void Popup::writeDefaultStyle(Context& context, ComponentStyle& style) {
 void Popup::writeDefaultSurface(Context& context, ComponentStyle& style) {
     BoxStyle& box = style.getPart(kPart).getBase().box;
     box.background = std::vector<Paint>{Paint(Theme::Color::Raised), Paint(Theme::Surface::Menu)};
+    if (!context.getConditions().has(StyleKey::Condition::ReducedTransparency)) {
+        writeTranslucency(context, style);
+    }
+
     box.border.setAll({.width = context.getMetric(Theme::Metric::BorderWidth), .color = Paint(Theme::Color::Border)});
     box.radius = Corners::all(context.getMetric(Theme::Metric::PanelRadius));
     box.shadows = std::vector<Shadow>{{.y = context.getMetric(Theme::Metric::ShadowOffset), .blur = context.getMetric(Theme::Metric::ShadowSize)}};
+}
+
+// The metrics of the theme for what floats blur what lies behind the popup and thin its color, whose shadow falls only outside its box.
+void Popup::writeTranslucency(Context& context, ComponentStyle& style) {
+    const math::Color raised = context.getColor(Theme::Color::Raised);
+    const math::Color color = raised.withAlpha(raised.a * std::clamp(context.getMetric(Theme::Metric::OverlayOpacity), 0.0F, 1.0F));
+    if (color.a >= 1.0F) {
+        return;
+    }
+
+    StyleBlock& base = style.getPart(kPart).getBase();
+    base.box.background = std::vector<Paint>{Paint(color), Paint(Theme::Surface::Menu)};
+    if (const float blur = context.getMetric(Theme::Metric::OverlayBlur); blur > 0.0F) {
+        base.effects.backdrop = Effects::Backdrop{.glass = graphics2d::Glass{.blur = blur}};
+    }
 }
 
 } // namespace haylen::ui

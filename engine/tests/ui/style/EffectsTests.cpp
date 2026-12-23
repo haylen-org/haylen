@@ -9,11 +9,13 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/2d/graphics/BlurMap2D.hpp"
 #include "haylen/2d/graphics/Filter2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/graphics/BlendMode.hpp"
 #include "haylen/math/Color.hpp"
+#include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/Gui.hpp"
@@ -119,6 +121,36 @@ TEST_F(EffectsTest, ResolvesABackdropAsGlass) {
     EXPECT_NEAR(tuned.backdrop->tint.a, 0.25F, 0.01F);
 }
 
+// A blur whose radius changes over the node lies over its box, and its radii follow the scale of the UI as a plain radius does.
+TEST_F(EffectsTest, ResolvesAProgressiveBlurOverTheBoxOfItsNode) {
+    // clang-format off
+    auto gui = mount(R"({"kind": "column", "padding": 40, "children": [
+        {"kind": "column", "id": "photo", "width": 200, "height": 120, "style": {"background": "accent", "filter": [{"blur": {"kind": "radial", "edge": "bounded", "reach": 0.4, "stops": [[0.5, 0], [1, 12]]}}]}},
+        {"kind": "column", "id": "header", "width": 200, "height": 60, "style": {"backdrop": {"blur": {"from": [0, 1], "to": [0, 0], "stops": [[0, 0], [1, 24]]}}}}
+    ]})");
+    // clang-format on
+    frames(2);
+    ASSERT_EQ(getEngine().getError(), nullptr);
+
+    const ResolvedStyle::Part& photo = getNode(*gui, "photo");
+    ASSERT_TRUE(photo.filter.blurMap.has_value());
+    EXPECT_EQ(photo.filter.blurMap->kind, graphics2d::BlurMap2D::Kind::Radial);
+    EXPECT_EQ(photo.filter.blurMap->edge, graphics2d::BlurMap2D::Edge::Bounded);
+    EXPECT_EQ(photo.filter.blurMap->reach, math::Vec2(0.4F, 0.4F));
+    EXPECT_FLOAT_EQ(photo.filter.blurMap->getLargestRadius(), 12.0F);
+    EXPECT_TRUE(photo.isGrouped());
+
+    const ResolvedStyle::Part& header = getNode(*gui, "header");
+    ASSERT_TRUE(header.backdrop.has_value() && header.backdrop->blurMap.has_value());
+    EXPECT_FLOAT_EQ(header.backdrop->blurMap->getRadius(1.0F), 24.0F);
+    EXPECT_FLOAT_EQ(header.backdrop->blur, 0.0F);
+
+    const std::vector<NodeEffect> drawn = getDrawnEffects();
+    ASSERT_EQ(drawn.size(), 1U);
+    ASSERT_TRUE(drawn.front().group.filter.blurMap.has_value());
+    EXPECT_EQ(drawn.front().group.filter.blurMap->area, getBounds(*gui, "photo"));
+}
+
 // A plain opacity multiplies the colors of each draw while nothing the node draws lies over something else it draws, and a group draws the node as one image once its draws overlap.
 TEST_F(EffectsTest, GroupsAnOpacityOnlyWhereItsDrawsOverlap) {
     // clang-format off
@@ -179,6 +211,9 @@ TEST_F(EffectsTest, ReportsTheProblemsOfEffects) {
     // clang-format off
     const std::vector<std::pair<std::string, std::string>> cases{
         {R"({"filter": {"blur": 4}})", R"(The property "style.filter" of a "button" must be a list of filter functions, such as {{blur = 4}, {saturate = 0.5}}.)"},
+        {R"({"filter": [{"blur": {"kind": "map", "stops": [[0, 4]]}}]})", R"(The property "style.filter" of a "button" must name a picture in "image" for a blur of the kind "map" alone.)"},
+        {R"({"filter": [{"blur": {"stops": [[1, 4], [0, 0]]}}]})", R"(The property "style.filter" of a "button" must list from 1 to 8 stops of its blur, each an offset from 0 to 1 in order with its radius, such as {{0, 24}, {1, 0}}.)"},
+        {R"({"backdrop": {"blur": {"kind": "square", "stops": [[0, 4]]}}})", R"(The property "style.backdrop" of a "button" must name the kind of its blur "linear", "radial" or "map".)"},
         {R"({"filter": [{"glow": 1}]})", R"(The property "style.filter" of a "button" must hold filter functions, each a table with one key that names it: "blur", "brightness", "contrast", "saturate", "grayscale", "hueRotate", "invert", "sepia", "dropShadow" or "colorMatrix".)"},
         {R"({"filter": [{"sepia": 2}]})", R"(The property "style.filter" of a "button" must give "sepia" an amount from 0 to 1.)"},
         {R"({"filter": [{"colorMatrix": [1, 0, 0]}]})", R"(The property "style.filter" of a "button" must give a color matrix as a list of 20 numbers, four rows of five.)"},

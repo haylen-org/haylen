@@ -4,10 +4,12 @@
 #include <cstdint>
 #include <map>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string_view>
 #include <vector>
 
+#include "haylen/2d/graphics/BlurMap2D.hpp"
 #include "haylen/2d/graphics/Box2D.hpp"
 #include "haylen/2d/graphics/DrawList2D.hpp"
 #include "haylen/2d/graphics/DrawLists2DProvider.hpp"
@@ -15,6 +17,7 @@
 #include "haylen/2d/graphics/Shape.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/Lifetime.hpp"
+#include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
@@ -71,6 +74,11 @@ class DrawLists2DService final : public DrawLists2DProvider {
     // Ends one of the scopes that a push opened, and throws `core::ContractError` with `HAYLEN_RESULT_INVALID` when none is open.
     static void close(std::uint32_t& open, std::string_view push, std::string_view pop);
 
+    // Returns the frames of a video stream that a plugin opened, and throws `core::ContractError` for one that no plugin did.
+    [[nodiscard]] graphics::Texture getStream(std::string_view plugin, std::string_view name) const;
+
+    // Returns the map of a progressive blur, or nothing for one without stops.
+    [[nodiscard]] std::optional<BlurMap2D> toBlurMap(const DrawLists2DClient::BlurMap& map) const;
     [[nodiscard]] static Shape toShape(const DrawLists2DClient::Shape& shape);
     [[nodiscard]] static Box2D toBox(const DrawLists2DClient::Box& box);
     [[nodiscard]] static Filter2D::ColorMatrix toMatrix(std::span<const float> colors);

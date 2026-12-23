@@ -67,6 +67,8 @@ class StyleReader final {
     [[nodiscard]] static bool isEdgeKey(std::string_view key) noexcept;
     [[nodiscard]] static std::vector<Effects::FilterFunction> readFilter(const PropertyReader& reader, std::string_view key, const core::Json& value);
     [[nodiscard]] static Effects::FilterFunction readFilterFunction(const PropertyReader& reader, std::string_view key, const core::Json& value);
+    [[nodiscard]] static graphics2d::BlurMap2D readBlurMap(const PropertyReader& reader, std::string_view key, const core::Json& value, std::string& image);
+    [[nodiscard]] static std::vector<graphics2d::BlurMap2D::Stop> readBlurStops(const PropertyReader& reader, std::string_view key, const core::Json& value);
     [[nodiscard]] static Effects::Backdrop readBackdrop(const PropertyReader& reader, const core::Json& value);
     [[nodiscard]] static Effects::Mask readMask(const PropertyReader& reader, const core::Json& value);
 

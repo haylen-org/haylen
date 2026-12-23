@@ -38,8 +38,8 @@ class GpuShaderPackageTest : public test::GpuFixture {
 
 // The code that the shader compiler writes for the language of each device compiles, links and fits the bindings of the device for every program and variant of the renderer, including the ones no reference scene draws, and the graphics API makes a pipeline of one program of each reflection from what the package says of its inputs, bindings and outputs.
 TEST_P(GpuShaderPackageTest, MakesEveryProgramOfTheRenderer) {
-    const std::array<std::span<const std::uint8_t>, 16> packages{
-        core::EmbeddedFiles::getSpriteShader(), core::EmbeddedFiles::getTextShader(), core::EmbeddedFiles::getMeshShader(), core::EmbeddedFiles::getBlendShader(), core::EmbeddedFiles::getCompositeShader(), core::EmbeddedFiles::getLightShader(), core::EmbeddedFiles::getMetaballShader(), core::EmbeddedFiles::getFieldShader(), core::EmbeddedFiles::getRecolorShader(), core::EmbeddedFiles::getEffectShader(), core::EmbeddedFiles::getShapeShader(), core::EmbeddedFiles::getBoxShader(), core::EmbeddedFiles::getBackdropShader(), core::EmbeddedFiles::getGlassShader(), core::EmbeddedFiles::getFilterShader(), core::EmbeddedFiles::getStreamShader(),
+    const std::array<std::span<const std::uint8_t>, 17> packages{
+        core::EmbeddedFiles::getSpriteShader(), core::EmbeddedFiles::getTextShader(), core::EmbeddedFiles::getMeshShader(), core::EmbeddedFiles::getBlendShader(), core::EmbeddedFiles::getCompositeShader(), core::EmbeddedFiles::getLightShader(), core::EmbeddedFiles::getMetaballShader(), core::EmbeddedFiles::getFieldShader(), core::EmbeddedFiles::getProgressiveShader(), core::EmbeddedFiles::getRecolorShader(), core::EmbeddedFiles::getEffectShader(), core::EmbeddedFiles::getShapeShader(), core::EmbeddedFiles::getBoxShader(), core::EmbeddedFiles::getBackdropShader(), core::EmbeddedFiles::getGlassShader(), core::EmbeddedFiles::getFilterShader(), core::EmbeddedFiles::getStreamShader(),
     };
     const auto programGraveyard = std::make_shared<graphics::ResourceGraveyard>();
     int programs = 0;

@@ -10,7 +10,7 @@
 
 namespace haylen::lua::graphics2d {
 
-// Reads the filters of `haylen.graphics2d`: a list of functions, each a table with one key that names the function, such as `{{blur = 4}, {saturate = 0.5}, {dropShadow = {y = 4, blur = 8, color = '#66000000'}}}`.
+// Reads the filters of `haylen.graphics2d`: a list of functions, each a table with one key that names the function, such as `{{blur = 4}, {saturate = 0.5}, {dropShadow = {y = 4, blur = 8, color = '#66000000'}}}`, whose blur is a radius or the table of a radius that changes over the group.
 class FilterBinding final {
   public:
     // Reads the list on top of the stack as the option named `field` and folds its functions in their order.

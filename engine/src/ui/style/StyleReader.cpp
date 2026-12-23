@@ -299,6 +299,10 @@ std::vector<Effects::FilterFunction> StyleReader::readFilter(const PropertyReade
         reader.fail(key, "takes one drop shadow, so a node that needs another one wraps its content in a node with a filter of its own");
     }
 
+    if (std::ranges::count_if(functions, [](const Effects::FilterFunction& entry) { return entry.function.map.has_value(); }) > 1) {
+        reader.fail(key, "takes one blur that changes over the node, so a node that needs another one wraps its content in a node with a filter of its own");
+    }
+
     return functions;
 }
 
@@ -347,6 +351,11 @@ Effects::FilterFunction StyleReader::readFilterFunction(const PropertyReader& re
         return function;
     }
 
+    if (*kind == graphics2d::Filter2D::Kind::Blur && argument.is_object()) {
+        function.function.map = readBlurMap(reader, key, argument, function.blurImage);
+        return function;
+    }
+
     const bool turns = *kind == graphics2d::Filter2D::Kind::HueRotate;
     const bool share = *kind == graphics2d::Filter2D::Kind::Grayscale || *kind == graphics2d::Filter2D::Kind::Invert || *kind == graphics2d::Filter2D::Kind::Sepia;
     const std::string problem = std::format("must give \"{}\" {}", name, turns ? "an angle in radians" : (share ? "an amount from 0 to 1" : "an amount of zero or more"));
@@ -356,6 +365,89 @@ Effects::FilterFunction StyleReader::readFilterFunction(const PropertyReader& re
     }
 
     return function;
+}
+
+// The map of a blur names its kind, its points as shares of the box of the node and its stops, each an offset with the radius there in UI units, and the kind `map` a picture of the package.
+graphics2d::BlurMap2D StyleReader::readBlurMap(const PropertyReader& reader, std::string_view key, const core::Json& value, std::string& image) {
+    using Map = graphics2d::BlurMap2D;
+    requireKeys(reader, key, value, {"kind", "edge", "from", "to", "center", "reach", "stops", "image"});
+    Map map;
+    if (value.contains("kind")) {
+        const core::Json& kind = value.at("kind");
+        const std::optional<Map::Kind> found = kind.is_string() ? core::EnumNames<Map::Kind>::fromName(kind.get_ref<const std::string&>()) : std::nullopt;
+        if (!found) {
+            reader.fail(key, "must name the kind of its blur \"linear\", \"radial\" or \"map\"");
+        }
+
+        map.kind = *found;
+    }
+
+    if (value.contains("edge")) {
+        const core::Json& edge = value.at("edge");
+        const std::optional<Map::Edge> found = edge.is_string() ? core::EnumNames<Map::Edge>::fromName(edge.get_ref<const std::string&>()) : std::nullopt;
+        if (!found) {
+            reader.fail(key, "must name the edge of its blur \"unbounded\" or \"bounded\"");
+        }
+
+        map.edge = *found;
+    }
+
+    for (const auto& [field, target] : {std::pair{"from", &map.from}, std::pair{"to", &map.to}, std::pair{"center", &map.center}}) {
+        if (value.contains(field)) {
+            *target = readPair(reader, key, value.at(field), "must give the points of its blur as {x, y} shares of the box");
+        }
+    }
+
+    if (value.contains("reach")) {
+        const core::Json& reach = value.at("reach");
+        map.reach = reach.is_number() ? math::Vec2{core::JsonNumber::toFloat(reach), core::JsonNumber::toFloat(reach)} : readPair(reader, key, reach, "must give the reach of its blur as a share of the box or {x, y} shares");
+    }
+
+    const bool pictured = value.contains("image") && value.at("image").is_string() && !value.at("image").get_ref<const std::string&>().empty();
+    if (pictured != (map.kind == Map::Kind::Map)) {
+        reader.fail(key, "must name a picture in \"image\" for a blur of the kind \"map\" alone");
+    }
+
+    if (pictured) {
+        image = value.at("image").get<std::string>();
+    }
+
+    map.setStops(readBlurStops(reader, key, value));
+    if (map.kind == Map::Kind::Linear && map.from == map.to) {
+        reader.fail(key, "must give two different points in \"from\" and \"to\" of its blur");
+    }
+
+    if (!(map.reach.x > 0.0F && map.reach.y > 0.0F)) {
+        reader.fail(key, "must give the reach of its blur above 0");
+    }
+
+    return map;
+}
+
+std::vector<graphics2d::BlurMap2D::Stop> StyleReader::readBlurStops(const PropertyReader& reader, std::string_view key, const core::Json& value) {
+    const std::string problem = std::format("must list from 1 to {} stops of its blur, each an offset from 0 to 1 in order with its radius, such as {{{{0, 24}}, {{1, 0}}}}", graphics2d::BlurMap2D::kMaxStops);
+    const auto list = value.find("stops");
+    if (list == value.end() || !PropertyReader::isList(*list) || list->empty() || list->size() > graphics2d::BlurMap2D::kMaxStops) {
+        reader.fail(key, problem);
+    }
+
+    std::vector<graphics2d::BlurMap2D::Stop> stops;
+    float previous = 0.0F;
+    for (const core::Json& entry : *list) {
+        if (!PropertyReader::isList(entry) || entry.size() != 2) {
+            reader.fail(key, problem);
+        }
+
+        const graphics2d::BlurMap2D::Stop stop{.offset = readNumber(reader, key, entry[0], problem, previous), .radius = readNumber(reader, key, entry[1], problem, 0.0F)};
+        if (stop.offset > 1.0F) {
+            reader.fail(key, problem);
+        }
+
+        previous = stop.offset;
+        stops.push_back(stop);
+    }
+
+    return stops;
 }
 
 // A backdrop is `"glass"`, a table of the values of the glass, or a list of filter functions.
@@ -382,7 +474,15 @@ Effects::Backdrop StyleReader::readBackdrop(const PropertyReader& reader, const 
 
     requireKeys(reader, "backdrop", value, {"blur", "saturation", "brightness", "tint", "rim", "rimWidth", "refraction"});
     graphics2d::Glass& glass = backdrop.glass.emplace();
-    for (const auto& [field, target] : {std::pair{"blur", &glass.blur}, std::pair{"saturation", &glass.saturation}, std::pair{"brightness", &glass.brightness}, std::pair{"rim", &glass.rim}, std::pair{"rimWidth", &glass.rimWidth}, std::pair{"refraction", &glass.refraction}}) {
+    const bool mapped = value.contains("blur") && value.at("blur").is_object();
+    if (mapped) {
+        glass.blurMap = readBlurMap(reader, "backdrop", value.at("blur"), backdrop.blurImage);
+        glass.blur = 0.0F;
+    } else if (value.contains("blur")) {
+        glass.blur = readNumber(reader, "backdrop", value.at("blur"), kProblem, 0.0F);
+    }
+
+    for (const auto& [field, target] : {std::pair{"saturation", &glass.saturation}, std::pair{"brightness", &glass.brightness}, std::pair{"rim", &glass.rim}, std::pair{"rimWidth", &glass.rimWidth}, std::pair{"refraction", &glass.refraction}}) {
         if (value.contains(field)) {
             *target = readNumber(reader, "backdrop", value.at(field), kProblem, 0.0F);
         }

@@ -1,11 +1,15 @@
 #include <gtest/gtest.h>
 
+#include <array>
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <stdexcept>
 #include <string>
 #include <vector>
 
+#include "2d/graphics/BlurPyramid2D.hpp"
+#include "haylen/2d/graphics/BlurMap2D.hpp"
 #include "haylen/2d/graphics/Camera.hpp"
 #include "haylen/2d/graphics/Glass.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
@@ -156,8 +160,35 @@ TEST_F(Glass2DTest, RejectsWhatAGlassCannotDraw) {
     EXPECT_EQ(errors[4], "A glass draws in a canvas without ambient light. Draw it in a canvas that begins after the lit one.");
 }
 
+// A progressive blur shrinks and blurs each of its sizes once, gathers them in one image and mixes them over the glass, so a glass of two sizes takes six passes. A map whose radii are all zero copies what lies behind it in one pass, as a glass without a blur does.
+TEST_F(Glass2DTest, BlursProgressivelyThroughOneImageOfItsSizes) {
+    const graphics::RenderTarget target = fixture.engine().getGraphics().createRenderTarget(256, 256);
+    // clang-format off
+    const auto draw = [&](std::array<BlurMap2D::Stop, 2> stops, BlurMap2D::Edge edge) {
+        BlurMap2D map{.edge = edge};
+        map.setStops(stops);
+        return test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
+            Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
+            renderer.beginTarget(target, topLeft(), {.clear = math::Color::black()});
+            renderer.drawCircle({128.0F, 128.0F}, 60.0F, math::Color::white());
+            renderer.drawGlass({.bounds = {32.0F, 96.0F, 192.0F, 64.0F}}, {.blur = 0.0F, .blurMap = map});
+        }).passes;
+    };
+    // clang-format on
+
+    const std::size_t sharp = draw({{{0.0F, 0.0F}, {1.0F, 0.0F}}}, BlurMap2D::Edge::Unbounded);
+    const std::size_t blurred = draw({{{0.0F, 0.0F}, {1.0F, 6.0F}}}, BlurMap2D::Edge::Unbounded);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+    EXPECT_EQ(BlurPyramid2D::getLevelCount(256, 256, 6.0F), 2U);
+    EXPECT_EQ(blurred, sharp + 5);
+    EXPECT_EQ(draw({{{0.0F, 0.0F}, {1.0F, 6.0F}}}, BlurMap2D::Edge::Bounded), blurred);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
 TEST_F(Glass2DTest, DrawsTheSameGlassEveryFrameWithoutAllocating) {
     const graphics::RenderTarget target = fixture.engine().getGraphics().createRenderTarget(256, 256);
+    BlurMap2D map{.kind = BlurMap2D::Kind::Radial, .edge = BlurMap2D::Edge::Bounded};
+    map.setStops(std::array{BlurMap2D::Stop{0.0F, 0.0F}, BlurMap2D::Stop{1.0F, 30.0F}});
     // clang-format off
     fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&](core::Engine& engine) {
         Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
@@ -170,6 +201,7 @@ TEST_F(Glass2DTest, DrawsTheSameGlassEveryFrameWithoutAllocating) {
         renderer.pushFade({0.0F, 0.0F, 600.0F, 300.0F}, {.length = 40.0F, .bottom = 1.0F});
         renderer.drawGlass({.kind = Shape::Kind::Ellipse, .bounds = {100.0F, 100.0F, 400.0F, 120.0F}}, {.blur = 24.0F, .tint = math::Color(1.0F, 1.0F, 1.0F, 0.3F)});
         renderer.drawGlass({.bounds = {100.0F, 300.0F, 400.0F, 120.0F}}, {.blur = 0.0F});
+        renderer.drawGlass({.bounds = {100.0F, 440.0F, 400.0F, 120.0F}}, {.blur = 4.0F, .blurMap = map});
         renderer.popFade();
     }));
     // clang-format on
