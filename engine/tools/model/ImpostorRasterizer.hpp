@@ -7,8 +7,8 @@
 #include <span>
 #include <vector>
 
+#include "3d/graphics/ImpostorViews3D.hpp"
 #include "haylen/math/Vec3.hpp"
-#include "model/ImpostorViews.hpp"
 #include "model/ModelSurfaces.hpp"
 
 namespace haylen::tools::model {
@@ -27,7 +27,7 @@ class ImpostorRasterizer final {
     ImpostorRasterizer(const ModelSurfaces& shown, std::size_t viewSize, float sphereRadius);
 
     // The pixels of a view in rows from the top, which hold until the next view.
-    [[nodiscard]] std::span<const Pixel> draw(const ImpostorViews::Frame& frame);
+    [[nodiscard]] std::span<const Pixel> draw(const graphics3d::ImpostorViews3D::Frame& frame);
 
   private:
     // The samples along each side of a pixel.
@@ -51,16 +51,16 @@ class ImpostorRasterizer final {
         float height = 0.0F;
     };
 
-    [[nodiscard]] Corner project(const ImpostorViews::Frame& frame, math::Vec3 position) const noexcept;
-    void drawTriangle(const ImpostorViews::Frame& frame, std::size_t index);
-    void resolve(const ImpostorViews::Frame& frame);
+    [[nodiscard]] Corner project(const graphics3d::ImpostorViews3D::Frame& frame, math::Vec3 position) const noexcept;
+    void drawTriangle(const graphics3d::ImpostorViews3D::Frame& frame, std::size_t index);
+    void resolve(const graphics3d::ImpostorViews3D::Frame& frame);
 
     // Fills the pixels without a sample from the smaller levels of the view, each the average of the pixels that hold one.
-    void fill(const ImpostorViews::Frame& frame);
+    void fill(const graphics3d::ImpostorViews3D::Frame& frame);
     static void add(Pixel& sum, const Pixel& pixel) noexcept;
 
     // The average of what `count` pixels or samples show, whose normals face the view where they cancel each other out.
-    [[nodiscard]] static Pixel average(const Pixel& sum, float count, const ImpostorViews::Frame& frame) noexcept;
+    [[nodiscard]] static Pixel average(const Pixel& sum, float count, const graphics3d::ImpostorViews3D::Frame& frame) noexcept;
 
     const ModelSurfaces& model;
     std::size_t size = 0;

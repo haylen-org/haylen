@@ -4,10 +4,10 @@
 
 #include "haylen/math/Vec3.hpp"
 
-namespace haylen::tools::model {
+namespace haylen::graphics3d {
 
 // The views of an impostor, which lie in a square grid over an octahedron around the model or over its upper half alone, as the surface shader `octahedral3d` reads them. The row 0 lies at the top of the images.
-class ImpostorViews final {
+class ImpostorViews3D final {
   public:
     // The axes of a view in the space of the model: along its width, up its height and toward the eye that saw it.
     struct Frame {
@@ -16,7 +16,7 @@ class ImpostorViews final {
         math::Vec3 toward;
     };
 
-    ImpostorViews(std::size_t viewsAlongSide, bool upperHalf) noexcept : side(viewsAlongSide), hemisphere(upperHalf) {}
+    ImpostorViews3D(std::size_t viewsAlongSide, bool upperHalf) noexcept : side(viewsAlongSide), hemisphere(upperHalf) {}
 
     [[nodiscard]] std::size_t getSide() const noexcept {
         return side;
@@ -31,4 +31,4 @@ class ImpostorViews final {
     bool hemisphere = false;
 };
 
-} // namespace haylen::tools::model
+} // namespace haylen::graphics3d

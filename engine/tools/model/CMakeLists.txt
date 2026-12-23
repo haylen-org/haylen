@@ -65,7 +65,6 @@ add_library(haylen-model-tool STATIC
   ImpostorBaker.cpp
   ImpostorFile.cpp
   ImpostorRasterizer.cpp
-  ImpostorViews.cpp
   MaterialShaderWriter.cpp
   MeshRepacker.cpp
   ModelMetadata.cpp

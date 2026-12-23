@@ -1772,6 +1772,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/Graphics3DPlugin.cpp
     src/3d/graphics/Halftone3D.cpp
     src/3d/graphics/Impostor3D.cpp
+    src/3d/graphics/ImpostorViews3D.cpp
     src/3d/graphics/InstanceAssembly3D.cpp
     src/3d/graphics/InstanceAttributes3D.cpp
     src/3d/graphics/InstanceCulling3D.cpp

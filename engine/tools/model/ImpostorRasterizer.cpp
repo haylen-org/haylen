@@ -11,7 +11,7 @@ ImpostorRasterizer::ImpostorRasterizer(const ModelSurfaces& shown, std::size_t v
     }
 }
 
-std::span<const ImpostorRasterizer::Pixel> ImpostorRasterizer::draw(const ImpostorViews::Frame& frame) {
+std::span<const ImpostorRasterizer::Pixel> ImpostorRasterizer::draw(const graphics3d::ImpostorViews3D::Frame& frame) {
     std::ranges::fill(samples, Sample{});
     for (std::size_t index = 0; index < model.getTriangles().size(); ++index) {
         drawTriangle(frame, index);
@@ -22,13 +22,13 @@ std::span<const ImpostorRasterizer::Pixel> ImpostorRasterizer::draw(const Impost
     return levels.front();
 }
 
-ImpostorRasterizer::Corner ImpostorRasterizer::project(const ImpostorViews::Frame& frame, math::Vec3 position) const noexcept {
+ImpostorRasterizer::Corner ImpostorRasterizer::project(const graphics3d::ImpostorViews3D::Frame& frame, math::Vec3 position) const noexcept {
     const math::Vec3 place = (position - model.getBox().getCenter()) / radius;
     const auto side = static_cast<double>(size * kSamples);
     return {.x = (0.5 + 0.5 * math::Vec3::dot(place, frame.right)) * side, .y = (0.5 - 0.5 * math::Vec3::dot(place, frame.up)) * side, .height = math::Vec3::dot(place, frame.toward)};
 }
 
-void ImpostorRasterizer::drawTriangle(const ImpostorViews::Frame& frame, std::size_t index) {
+void ImpostorRasterizer::drawTriangle(const graphics3d::ImpostorViews3D::Frame& frame, std::size_t index) {
     const ModelSurfaces::Triangle& triangle = model.getTriangles()[index];
     std::array<Corner, 3> corners;
     for (std::size_t corner = 0; corner < corners.size(); ++corner) {
@@ -71,7 +71,7 @@ void ImpostorRasterizer::drawTriangle(const ImpostorViews::Frame& frame, std::si
     }
 }
 
-void ImpostorRasterizer::resolve(const ImpostorViews::Frame& frame) {
+void ImpostorRasterizer::resolve(const graphics3d::ImpostorViews3D::Frame& frame) {
     const std::size_t side = size * kSamples;
     for (std::size_t row = 0; row < size; ++row) {
         for (std::size_t column = 0; column < size; ++column) {
@@ -92,7 +92,7 @@ void ImpostorRasterizer::resolve(const ImpostorViews::Frame& frame) {
     }
 }
 
-void ImpostorRasterizer::fill(const ImpostorViews::Frame& frame) {
+void ImpostorRasterizer::fill(const graphics3d::ImpostorViews3D::Frame& frame) {
     std::size_t side = size;
     std::vector<std::size_t> sides{side};
     for (std::size_t level = 1; level < levels.size(); ++level) {
@@ -141,7 +141,7 @@ void ImpostorRasterizer::add(Pixel& sum, const Pixel& pixel) noexcept {
     sum.look.surface += pixel.look.surface;
 }
 
-ImpostorRasterizer::Pixel ImpostorRasterizer::average(const Pixel& sum, float count, const ImpostorViews::Frame& frame) noexcept {
+ImpostorRasterizer::Pixel ImpostorRasterizer::average(const Pixel& sum, float count, const graphics3d::ImpostorViews3D::Frame& frame) noexcept {
     if (count == 0.0F) {
         return {.look = {.normal = frame.toward}};
     }

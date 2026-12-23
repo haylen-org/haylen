@@ -9,13 +9,13 @@
 #include <memory>
 #include <stdexcept>
 
+#include "3d/graphics/ImpostorViews3D.hpp"
 #include "haylen/3d/gltf/Reader.hpp"
 #include "haylen/3d/graphics/ModelData3D.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/math/Color.hpp"
 #include "model/EncoderThreads.hpp"
-#include "model/ImpostorViews.hpp"
 #include "model/OutputFile.hpp"
 
 namespace haylen::tools::model {
@@ -62,7 +62,7 @@ ImpostorFile::Content ImpostorBaker::drawViews(const ModelSurfaces& model, const
         canvas.emissions = content.emissions.emplace(side, side).getWritablePixels();
     }
 
-    const ImpostorViews views(options.views, options.hemisphere);
+    const graphics3d::ImpostorViews3D views(options.views, options.hemisphere);
     const std::size_t count = options.views * options.views;
     const auto threads = static_cast<unsigned>(std::min<std::size_t>(EncoderThreads::getCount(), count));
     std::atomic<std::size_t> next = 0;
@@ -70,7 +70,7 @@ ImpostorFile::Content ImpostorBaker::drawViews(const ModelSurfaces& model, const
     EncoderThreads::run(threads, [&](unsigned) {
         ImpostorRasterizer rasterizer(model, options.viewSize, content.radius);
         for (std::size_t view = next++; view < count; view = next++) {
-            const ImpostorViews::Frame frame = views.getFrame(view % options.views, view / options.views);
+            const graphics3d::ImpostorViews3D::Frame frame = views.getFrame(view % options.views, view / options.views);
             placeView(canvas, options, content.emissionStrength, rasterizer.draw(frame), view);
         }
     });
