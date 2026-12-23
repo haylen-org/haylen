@@ -203,8 +203,8 @@ class ShadowPlanner3D final {
     // Starts the plan of a view, which then holds no tile.
     void begin(Plan& plan, const Camera3D& camera) const noexcept;
 
-    // Plans the cascades of a directional light and returns its first tile plus 1, which the lights block of the view keeps, or 0 when the plan holds a directional light already or the view lies past its shadows.
-    [[nodiscard]] float addSun(Plan& plan, const RenderWorld3D& world, const Camera3D& camera, const math::Mat4& viewProjection, const math::Mat4& inverseViewProjection, const lighting3d::Light3D& light) const;
+    // Plans the cascades of a directional light for a camera with its projection and its view matrix, and returns its first tile plus 1, which the lights block of the view keeps, or 0 when the plan holds a directional light already or the view lies past its shadows. The projection takes no jitter, whose steps would change the size of the texels in every frame.
+    [[nodiscard]] float addSun(Plan& plan, const RenderWorld3D& world, const Camera3D& camera, const math::Mat4& projection, const math::Mat4& viewMatrix, const lighting3d::Light3D& light) const;
 
     // Asks for the tile of a spot light, or the six tiles of a point light, at its place in the lights of the world and in the lights block of the view, each wanting a texel for each pixel of the view that the reach of the light covers, which the projection of the whole image, the up direction of the camera and the height of the whole image in pixels measure. Returns the place of its first tile in the block plus 1, or 0 when the plan has no room left for it, past `kMaxLocalTiles` tiles.
     [[nodiscard]] float addSpot(Plan& plan, std::uint32_t place, std::size_t index, const lighting3d::Light3D& light, const math::Mat4& viewProjection, math::Vec3 up, float height) const;
@@ -243,7 +243,7 @@ class ShadowPlanner3D final {
     static constexpr std::array<math::Vec3, 6> kCubeFaces{{{1.0F, 0.0F, 0.0F}, {-1.0F, 0.0F, 0.0F}, {0.0F, 1.0F, 0.0F}, {0.0F, -1.0F, 0.0F}, {0.0F, 0.0F, 1.0F}, {0.0F, 0.0F, -1.0F}}};
 
     [[nodiscard]] static math::Mat4 lookFrom(math::Vec3 eye, math::Vec3 direction);
-    [[nodiscard]] static math::Vec3 unproject(const math::Mat4& inverseViewProjection, float x, float y, float depth) noexcept;
+    [[nodiscard]] static math::Vec3 unproject(const math::Mat4& inverseProjection, float x, float y, float depth) noexcept;
     [[nodiscard]] static float fitSide(float side, float most) noexcept;
 
     // The start of a side of a cascade on the grid of its texels, which runs along an axis of the light from the zero of the world.

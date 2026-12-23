@@ -1123,10 +1123,10 @@ struct Renderer3D::State {
         SurfaceDigest digest;
         std::uint64_t previousDigest = 0;
 
-        // The place of the view in the image it draws a part of, the turn of the whole image into clip space, which plans the shadows of the sun, and for a view of a capture, the number of its tile, its frames so far, the exposure it reads and whether it is the view of the whole image, which measures what every tile shares.
+        // The place of the view in the image it draws a part of, the turn of the whole image into clip space, which plans the shadows of spot and point lights, its projection without a jitter, which plans those of the sun, and for a view of a capture, the number of its tile, its frames so far, the exposure it reads and whether it is the view of the whole image, which measures what every tile shares.
         ViewTile3D tile;
         math::Mat4 planningViewProjection;
-        math::Mat4 planningInverse;
+        math::Mat4 planningProjection;
         std::uint64_t capture = 0;
         std::uint64_t tileFrame = 0;
         graphics::RenderTarget lockedExposure;
@@ -6692,7 +6692,7 @@ void Renderer3D::State::planShadows(View& view, std::size_t taken) const {
         switch (light.type) {
         case lighting3d::Light3D::Type::Directional:
             view.shadowsCut += view.shadows.sun ? 1 : 0;
-            first = planner.addSun(view.shadows, *view.world, sight, view.planningViewProjection, view.planningInverse, light);
+            first = planner.addSun(view.shadows, *view.world, sight, view.planningProjection, view.grouped ? sight.getViewMatrix() : view.viewMatrix, light);
             break;
         case lighting3d::Light3D::Type::Spot:
             first = planner.addSpot(view.shadows, place, index, light, view.planningViewProjection, sight.getUp(), height);
@@ -11105,10 +11105,10 @@ std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& wor
     view.viewProjection = view.projection * sight.viewMatrix;
     view.inverseViewProjection = view.viewProjection.getInverse();
     view.planningViewProjection = sight.wholeProjection ? *sight.wholeProjection * sight.viewMatrix : view.viewProjection;
-    view.planningInverse = sight.wholeProjection ? view.planningViewProjection.getInverse() : view.inverseViewProjection;
+    view.planningProjection = sight.wholeProjection.value_or(sight.projection);
     if (sight.group != nullptr) {
         view.planningViewProjection = sight.groupProjection * sight.group->getViewMatrix();
-        view.planningInverse = view.planningViewProjection.getInverse();
+        view.planningProjection = sight.groupProjection;
     }
 
     // An orthographic projection spreads its depth evenly along the distance already, so its views keep the depth of clip space.

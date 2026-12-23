@@ -134,7 +134,7 @@ void ShadowPlanner3D::begin(Plan& plan, const Camera3D& camera) const noexcept {
 }
 
 // The cascades split the view from its near plane to the shadow distance, or to its far plane when that comes first, and a view whose near plane lies past the shadow distance takes no cascade. Each cascade covers its part of the view where what the view holds lies, inside the square of the sphere around that part, whose size stays the same as the camera turns: each side shrinks by whole steps to the rectangle where the part of the view and the footprints of what lies in it meet, and the rectangle moves by whole texels, so the edges of the shadows hold still. Its depth reaches back to the nearest caster in front of it, so what lies between the light and the view still casts, wherever it stands, while a caster without bounds casts from the depth that the others give the cascade.
-float ShadowPlanner3D::addSun(Plan& plan, const RenderWorld3D& world, const Camera3D& camera, const math::Mat4& viewProjection, const math::Mat4& inverseViewProjection, const lighting3d::Light3D& light) const {
+float ShadowPlanner3D::addSun(Plan& plan, const RenderWorld3D& world, const Camera3D& camera, const math::Mat4& projection, const math::Mat4& viewMatrix, const lighting3d::Light3D& light) const {
     const float nearDistance = camera.nearPlane;
     const float farDistance = std::min(camera.farPlane, light.shadowDistance);
     if (plan.sun || farDistance <= nearDistance) {
@@ -142,21 +142,21 @@ float ShadowPlanner3D::addSun(Plan& plan, const RenderWorld3D& world, const Came
     }
 
     const auto cascades = static_cast<std::size_t>(light.shadowCascades);
-    const math::Vec3 eye = camera.position;
-    const math::Vec3 forward = camera.getForward();
     const math::Mat4 lightView = lookFrom({}, light.direction);
-    measureFootprints(plan, world, camera, viewProjection, lightView);
+    measureFootprints(plan, world, camera, projection * viewMatrix, lightView);
 
     const auto [nearDepth, farDepth] = math::Mat4::getDepthEnds(depth.depthRange, depth.reversedDepth);
     const float middleDepth = (nearDepth + farDepth) * 0.5F;
 
-    // The edges of the view run from its corners on the near plane through its corners at a deeper depth, which stays finite for a view without a far plane.
+    // The edges of the view run from its corners on the near plane through its corners at a deeper depth, which stays finite for a view without a far plane. They stand in the space of the camera, which looks along its negative z, so the sphere around a part of the view keeps its size to the last bit as the camera turns and moves, and the texels that it gives hold their grid however far from the zero of the world they lie.
+    const math::Mat4 inverseProjection = projection.getInverse();
+    const math::Mat4 across = lightView * viewMatrix.getInverse();
     std::array<math::Vec3, 4> starts{};
     std::array<math::Vec3, 4> ways{};
     const std::array<std::array<float, 2>, 4> corners{{{-1.0F, -1.0F}, {1.0F, -1.0F}, {1.0F, 1.0F}, {-1.0F, 1.0F}}};
     for (std::size_t corner = 0; corner < corners.size(); ++corner) {
-        starts[corner] = unproject(inverseViewProjection, corners[corner][0], corners[corner][1], nearDepth);
-        ways[corner] = unproject(inverseViewProjection, corners[corner][0], corners[corner][1], middleDepth) - starts[corner];
+        starts[corner] = unproject(inverseProjection, corners[corner][0], corners[corner][1], nearDepth);
+        ways[corner] = unproject(inverseProjection, corners[corner][0], corners[corner][1], middleDepth) - starts[corner];
     }
 
     float start = nearDistance;
@@ -172,10 +172,9 @@ float ShadowPlanner3D::addSun(Plan& plan, const RenderWorld3D& world, const Came
         math::Vec3 center{};
         for (std::size_t corner = 0; corner < corners.size(); ++corner) {
             const math::Vec3 way = ways[corner];
-            const float along = math::Vec3::dot(way, forward);
-            const float offset = math::Vec3::dot(starts[corner] - eye, forward);
-            points[corner] = starts[corner] + way * ((from - offset) / along);
-            points[corner + 4] = starts[corner] + way * ((end - offset) / along);
+            const float offset = -starts[corner].z;
+            points[corner] = starts[corner] + way * ((from - offset) / -way.z);
+            points[corner + 4] = starts[corner] + way * ((end - offset) / -way.z);
             center += points[corner] + points[corner + 4];
         }
 
@@ -186,10 +185,10 @@ float ShadowPlanner3D::addSun(Plan& plan, const RenderWorld3D& world, const Came
         }
 
         // The part of the view and the footprints of what lies in it meet in a rectangle across the light, which a part of the view that holds nothing keeps whole.
-        const math::Vec3 middle = lightView.apply(center);
+        const math::Vec3 middle = across.apply(center);
         Footprint part{.left = kFar, .right = -kFar, .bottom = kFar, .top = -kFar, .nearest = 0.0F, .farthest = 0.0F};
         for (const math::Vec3 point : points) {
-            const math::Vec3 local = lightView.apply(point);
+            const math::Vec3 local = across.apply(point);
             part = {.left = std::min(part.left, local.x), .right = std::max(part.right, local.x), .bottom = std::min(part.bottom, local.y), .top = std::max(part.top, local.y), .nearest = 0.0F, .farthest = 0.0F};
         }
 
@@ -233,10 +232,10 @@ float ShadowPlanner3D::addSun(Plan& plan, const RenderWorld3D& world, const Came
             }
         }
 
-        const math::Mat4 projection = math::Mat4::orthographic({.left = left, .right = left + width, .bottom = bottom, .top = bottom + height, .nearPlane = -nearest, .farPlane = radius - placed.z, .depthRange = depth.depthRange, .reversedDepth = depth.reversedDepth});
+        const math::Mat4 lens = math::Mat4::orthographic({.left = left, .right = left + width, .bottom = bottom, .top = bottom + height, .nearPlane = -nearest, .farPlane = radius - placed.z, .depthRange = depth.depthRange, .reversedDepth = depth.reversedDepth});
         Tile& tile = plan.cascades[cascade];
         Slot slot;
-        fillTile(tile, slot, light, projection, lightView, getCascadePixels(cascade), {texel, 0.0F, light.shadowBias, light.shadowNormalBias}, false);
+        fillTile(tile, slot, light, lens, lightView, getCascadePixels(cascade), {texel, 0.0F, light.shadowBias, light.shadowNormalBias}, false);
         static_cast<void>(collectCasters(tile, world, math::Frustum3D::fromMatrix(tile.viewProjection, depth.depthRange)));
         markTransmittance(tile, slot);
         setSlot(plan.block, cascade, slot);
@@ -436,8 +435,8 @@ math::Mat4 ShadowPlanner3D::lookFrom(math::Vec3 eye, math::Vec3 direction) {
     return math::Mat4::lookAt(eye, eye + direction, up);
 }
 
-math::Vec3 ShadowPlanner3D::unproject(const math::Mat4& inverseViewProjection, float x, float y, float depthValue) noexcept {
-    const math::Vec4 point = inverseViewProjection * math::Vec4{x, y, depthValue, 1.0F};
+math::Vec3 ShadowPlanner3D::unproject(const math::Mat4& inverseProjection, float x, float y, float depthValue) noexcept {
+    const math::Vec4 point = inverseProjection * math::Vec4{x, y, depthValue, 1.0F};
     return point.getXyz() / point.w;
 }
 

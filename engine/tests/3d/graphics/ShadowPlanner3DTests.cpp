@@ -180,10 +180,10 @@ TEST_F(ShadowPlanner3DTest, KeepsTheTexelsOfTheSunInPlaceAsTheOriginMoves) {
     camera.position = {40.0F, 3.0F, 8.0F};
     // clang-format off
     const auto place = [&](math::Vec3 point) {
-        const math::Mat4 view = camera.getProjectionMatrix({1280.0F, 720.0F}, math::Mat4::DepthRange::ZeroToOne, true) * camera.getViewMatrix();
+        const math::Mat4 projection = camera.getProjectionMatrix({1280.0F, 720.0F}, math::Mat4::DepthRange::ZeroToOne, true);
         ShadowPlanner3D::Plan plan;
         planner.begin(plan, camera);
-        EXPECT_GT(planner.addSun(plan, world, camera, view, view.getInverse(), sun), 0.0F);
+        EXPECT_GT(planner.addSun(plan, world, camera, projection, camera.getViewMatrix(), sun), 0.0F);
         const math::Vec4 clip = plan.cascades[0].viewProjection * math::Vec4{point.x, point.y, point.z, 1.0F};
         return math::Vec2{clip.x, clip.y} * (static_cast<float>(planner.getAtlasHeight()) * 0.25F);
     };
@@ -199,10 +199,11 @@ TEST_F(ShadowPlanner3DTest, KeepsTheTexelsOfTheSunInPlaceAsTheOriginMoves) {
     EXPECT_NEAR(up, 0.0F, 0.05F);
 }
 
-// A camera that turns in place keeps every cascade on the grid of its texels, so a point of the world moves by whole texels and the edges of its shadow never crawl, except where a cascade takes another size to fit what the view holds.
+// A camera that turns in place keeps every cascade on the grid of its texels, however far from the zero of the world it stands, so a point of the world moves by whole texels and the edges of its shadow never crawl, except along a side of a cascade that takes another size to fit what the view holds.
 TEST_F(ShadowPlanner3DTest, KeepsTheTexelsOfTheSunInPlaceAsTheCameraTurns) {
     constexpr int kTurns = 48;
     const lighting3d::Light3D sun{.type = lighting3d::Light3D::Type::Directional, .direction = {0.4F, -1.0F, 0.3F}, .castsShadows = true};
+    world.setOrigin({120000.3, 0.0, -45000.7});
     for (const float x : {-6.0F, 0.0F, 6.0F}) {
         static_cast<void>(addAt(opaque, x));
     }
@@ -210,30 +211,36 @@ TEST_F(ShadowPlanner3DTest, KeepsTheTexelsOfTheSunInPlaceAsTheCameraTurns) {
     Camera3D camera;
     camera.position = {0.0F, 3.0F, 8.0F};
     std::array<math::Vec2, ShadowPlanner3D::kCascades> before{};
-    std::array<float, ShadowPlanner3D::kCascades> texels{};
+    std::array<math::Vec2, ShadowPlanner3D::kCascades> sizes{};
     int compared = 0;
     for (int turn = 0; turn <= kTurns; ++turn) {
         camera.rotation = math::Quat::fromAxisAngle(math::Vec3::up(), static_cast<float>(turn) * 0.01F);
-        const math::Mat4 view = camera.getProjectionMatrix({1280.0F, 720.0F}, math::Mat4::DepthRange::ZeroToOne, true) * camera.getViewMatrix();
+        const math::Mat4 projection = camera.getProjectionMatrix({1280.0F, 720.0F}, math::Mat4::DepthRange::ZeroToOne, true);
         ShadowPlanner3D::Plan plan;
         planner.begin(plan, camera);
-        ASSERT_GT(planner.addSun(plan, world, camera, view, view.getInverse(), sun), 0.0F);
+        ASSERT_GT(planner.addSun(plan, world, camera, projection, camera.getViewMatrix(), sun), 0.0F);
         for (std::size_t cascade = 0; cascade < plan.cascadeCount; ++cascade) {
-            const math::Vec4 clip = plan.cascades[cascade].viewProjection * math::Vec4{1.0F, 0.0F, 1.0F, 1.0F};
+            const math::Mat4& lookup = plan.cascades[cascade].viewProjection;
+            const math::Vec4 clip = lookup * math::Vec4{1.0F, 0.0F, 1.0F, 1.0F};
             const math::Vec2 place = math::Vec2{clip.x, clip.y} * (static_cast<float>(planner.getAtlasHeight()) * 0.25F);
-            const float texel = plan.block.tiles[cascade][0];
-            if (turn > 0 && std::abs(texel - texels[cascade]) < 1e-4F * texel) {
-                EXPECT_NEAR(place.x - before[cascade].x, std::round(place.x - before[cascade].x), 0.05F) << "Cascade " << cascade << " at turn " << turn;
-                EXPECT_NEAR(place.y - before[cascade].y, std::round(place.y - before[cascade].y), 0.05F) << "Cascade " << cascade << " at turn " << turn;
+            const math::Vec2 size{2.0F / lookup.getRow(0).getXyz().getLength(), 2.0F / lookup.getRow(1).getXyz().getLength()};
+            const math::Vec2 moved = place - before[cascade];
+            if (turn > 0 && std::abs(size.x - sizes[cascade].x) < 1e-4F * size.x) {
+                EXPECT_NEAR(moved.x, std::round(moved.x), 0.05F) << "Cascade " << cascade << " at turn " << turn;
+                ++compared;
+            }
+
+            if (turn > 0 && std::abs(size.y - sizes[cascade].y) < 1e-4F * size.y) {
+                EXPECT_NEAR(moved.y, std::round(moved.y), 0.05F) << "Cascade " << cascade << " at turn " << turn;
                 ++compared;
             }
 
             before[cascade] = place;
-            texels[cascade] = texel;
+            sizes[cascade] = size;
         }
     }
 
-    EXPECT_GT(compared, kTurns * static_cast<int>(ShadowPlanner3D::kCascades) / 2);
+    EXPECT_GT(compared, kTurns * static_cast<int>(ShadowPlanner3D::kCascades));
 }
 
 // The part of a cascade that blends into the next one lies inside the tile of the next one too, at every edge of the view, so the blend mixes two shadows of the same place.
@@ -243,10 +250,10 @@ TEST_F(ShadowPlanner3DTest, CoversWhereACascadeBlendsWithTheNextOne) {
     camera.position = {0.0F, 3.0F, 0.0F};
     for (const float turn : {0.0F, 1.5F, 3.0F, 4.5F}) {
         camera.rotation = math::Quat::fromAxisAngle(math::Vec3::up(), turn);
-        const math::Mat4 view = camera.getProjectionMatrix({1280.0F, 720.0F}, math::Mat4::DepthRange::ZeroToOne, true) * camera.getViewMatrix();
+        const math::Mat4 projection = camera.getProjectionMatrix({1280.0F, 720.0F}, math::Mat4::DepthRange::ZeroToOne, true);
         ShadowPlanner3D::Plan plan;
         planner.begin(plan, camera);
-        ASSERT_GT(planner.addSun(plan, world, camera, view, view.getInverse(), sun), 0.0F);
+        ASSERT_GT(planner.addSun(plan, world, camera, projection, camera.getViewMatrix(), sun), 0.0F);
         float start = camera.nearPlane;
         for (std::size_t cascade = 0; cascade + 1 < plan.cascadeCount; ++cascade) {
             const float end = plan.block.splits[cascade];
@@ -267,10 +274,10 @@ TEST_F(ShadowPlanner3DTest, CoversTheCopiesOfABatch) {
     world.setBatch(addAt(opaque, 0.0F), copies);
     Camera3D camera;
     camera.position = {0.0F, 3.0F, 8.0F};
-    const math::Mat4 view = camera.getProjectionMatrix({1280.0F, 720.0F}, math::Mat4::DepthRange::ZeroToOne, true) * camera.getViewMatrix();
+    const math::Mat4 projection = camera.getProjectionMatrix({1280.0F, 720.0F}, math::Mat4::DepthRange::ZeroToOne, true);
     ShadowPlanner3D::Plan plan;
     planner.begin(plan, camera);
-    ASSERT_GT(planner.addSun(plan, world, camera, view, view.getInverse(), sun), 0.0F);
+    ASSERT_GT(planner.addSun(plan, world, camera, projection, camera.getViewMatrix(), sun), 0.0F);
     const math::Vec4 clip = plan.cascades[0].viewProjection * math::Vec4{far.x, far.y, far.z, 1.0F};
     EXPECT_LE(std::max(std::abs(clip.x), std::abs(clip.y)), 1.0F);
 }
@@ -281,10 +288,10 @@ TEST_F(ShadowPlanner3DTest, KeepsTheCascadesForACasterWithoutBounds) {
     static_cast<void>(addAt(opaque, 0.0F));
     Camera3D camera;
     camera.position = {0.0F, 3.0F, 8.0F};
-    const math::Mat4 view = camera.getProjectionMatrix({1280.0F, 720.0F}, math::Mat4::DepthRange::ZeroToOne, true) * camera.getViewMatrix();
+    const math::Mat4 projection = camera.getProjectionMatrix({1280.0F, 720.0F}, math::Mat4::DepthRange::ZeroToOne, true);
     ShadowPlanner3D::Plan before;
     planner.begin(before, camera);
-    ASSERT_GT(planner.addSun(before, world, camera, view, view.getInverse(), sun), 0.0F);
+    ASSERT_GT(planner.addSun(before, world, camera, projection, camera.getViewMatrix(), sun), 0.0F);
 
     constexpr float kReach = RenderWorld3D::kBoundless;
     MeshData3D data;
@@ -294,7 +301,7 @@ TEST_F(ShadowPlanner3DTest, KeepsTheCascadesForACasterWithoutBounds) {
     static_cast<void>(world.add({.mesh = loose, .materials = {opaque}}));
     ShadowPlanner3D::Plan after;
     planner.begin(after, camera);
-    ASSERT_GT(planner.addSun(after, world, camera, view, view.getInverse(), sun), 0.0F);
+    ASSERT_GT(planner.addSun(after, world, camera, projection, camera.getViewMatrix(), sun), 0.0F);
     for (std::size_t cascade = 0; cascade < before.cascadeCount; ++cascade) {
         EXPECT_EQ(after.cascades[cascade].viewProjection, before.cascades[cascade].viewProjection);
         EXPECT_EQ(after.cascades[cascade].casters.size(), before.cascades[cascade].casters.size() + 1U);
