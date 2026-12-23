@@ -53,7 +53,7 @@ The app picks its tick rate with `window.frameRate` in its `haylen.json`, and `-
 
 ## Stopping
 
-The server stops when the app quits, such as through [`haylen.quit()`](../lua-api/haylen.md#haylenquitoptions). The stop signals of the system, `SIGTERM` and `SIGINT` on Linux and macOS and Control+C on Windows, ask it to stop too. The first signal makes the app hear `appQuitRequested`, so it tells its players that the match ends, saves what it keeps and quits. Once the app quit, the server ends with the status the app quit with. An app that does not quit within `--stop-seconds` is stopped there, and a second signal stops the server at once. Both end with the status `1`.
+The server stops when the app quits, such as through [`haylen.quit()`](../lua-api/haylen.md#haylenquitoptions). The stop signals of the system, `SIGTERM` and `SIGINT` on Linux and macOS and Control+C, a console that closes and a container that stops on Windows, ask it to stop too. The first signal makes the app hear `appQuitRequested`, so it tells its players that the match ends, saves what it keeps and quits. Once the app quit, the server ends with the status the app quit with. An app that does not quit within `--stop-seconds` is stopped there, and a second signal stops the server at once. Both end with the status `1`. Windows ends a process whose console closed after about five seconds, whatever the option says, so save there first.
 
 Container platforms send `SIGTERM` and wait a moment before they end the process, ten seconds by default for Docker and thirty for Kubernetes, so the default of eight seconds fits both. A server that needs longer raises `--stop-seconds` together with the wait of its platform.
 

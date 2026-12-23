@@ -1,6 +1,7 @@
 #pragma once
 
 #include <atomic>
+#include <memory>
 #include <thread>
 
 namespace haylen::platform::server {
@@ -36,7 +37,8 @@ class StopSignals final {
     static int handleConsole(unsigned long type) noexcept;
 
     std::atomic<int> count = 0;
-    std::atomic<bool> ending = false;
+    // Whether the server ended, which the handler of a console that closes waits for on a thread of the system, so it lives as long as that thread needs it.
+    std::shared_ptr<std::atomic<bool>> ending = std::make_shared<std::atomic<bool>>(false);
     std::thread waiter;
     bool listening = false;
 };

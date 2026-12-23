@@ -2,7 +2,9 @@
 
 #include <windows.h>
 
+#include <atomic>
 #include <format>
+#include <memory>
 #include <stdexcept>
 
 #include "platform/BoundaryGuard.hpp"
@@ -20,19 +22,27 @@ void StopSignals::listen() {
 
 StopSignals::~StopSignals() {
     if (listening) {
+        ending->store(true, std::memory_order_release);
+        ending->notify_all();
         SetConsoleCtrlHandler(&StopSignals::handleConsole, FALSE);
     }
 }
 
-// Control+C and Control+Break ask the server to stop, and a console that closes ends the process once the handler returns, as Windows decides, so the server counts that event too and the app hears the request for the moment that Windows leaves it.
+// Control+C and Control+Break ask the server to stop, and so do a console that closes and a container that stops, where Windows ends the process as soon as the handler returns, or after a few seconds. The handler of those two therefore waits until the server ended, so the app quits and saves in the time that Windows leaves it.
 int StopSignals::handleConsole(unsigned long type) noexcept {
     // clang-format off
     return BoundaryGuard::run(__func__, FALSE, [type] {
-        if (type != CTRL_C_EVENT && type != CTRL_BREAK_EVENT && type != CTRL_CLOSE_EVENT) {
+        if (type != CTRL_C_EVENT && type != CTRL_BREAK_EVENT && type != CTRL_CLOSE_EVENT && type != CTRL_SHUTDOWN_EVENT) {
             return FALSE;
         }
 
-        Process::getCurrent().getCapabilities().get<StopSignals>().receive();
+        auto& signals = Process::getCurrent().getCapabilities().get<StopSignals>();
+        const std::shared_ptr<std::atomic<bool>> ended = signals.ending;
+        signals.receive();
+        if (type == CTRL_CLOSE_EVENT || type == CTRL_SHUTDOWN_EVENT) {
+            ended->wait(false, std::memory_order_acquire);
+        }
+
         return TRUE;
     });
     // clang-format on

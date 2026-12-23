@@ -30,7 +30,7 @@ void StopSignals::wait() {
 
     while (true) {
         int signal = 0;
-        if (sigwait(&signals, &signal) != 0 || ending.load(std::memory_order_acquire)) {
+        if (sigwait(&signals, &signal) != 0 || ending->load(std::memory_order_acquire)) {
             return;
         }
 
@@ -44,7 +44,7 @@ StopSignals::~StopSignals() {
         return;
     }
 
-    ending.store(true, std::memory_order_release);
+    ending->store(true, std::memory_order_release);
     pthread_kill(waiter.native_handle(), SIGTERM);
     waiter.join();
 }
