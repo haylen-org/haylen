@@ -81,7 +81,7 @@ TEST_F(EmbeddedTest, GoesOnWithTheStateOfBothAppsAfterTheGpuIsLost) {
         local events = require('haylen.events')
         local graphics = require('haylen.graphics')
         local graphics2d = require('haylen.graphics2d')
-        app = {frames = 0, kept = graphics.newTexture(4, 4, {fill = '#FFFF0000'}), painted = graphics.newTexture(4, 4, {dynamic = true}), lean = graphics.newTexture(4, 4, {keepContent = false}), target = graphics.newRenderTarget(8, 8)}
+        app = {frames = 0, kept = graphics.newTexture(4, 4, {fill = '#FFFF0000'}), painted = graphics.newTexture(4, 4, {dynamic = true}), lean = graphics.newTexture(4, 4, {keepContent = false}), target = graphics.newRenderTarget(8, 8), camera = graphics2d.newCamera()}
         function app.holds(list, value)
             for _, item in ipairs(list) do
                 if item == value then return true end
@@ -90,7 +90,7 @@ TEST_F(EmbeddedTest, GoesOnWithTheStateOfBothAppsAfterTheGpuIsLost) {
         end
         require('haylen.scene').push({render = function()
             app.frames = app.frames + 1
-            graphics2d.beginTarget(app.target)
+            graphics2d.beginTarget(app.target, app.camera)
             graphics2d.draw(app.kept, 4, 4)
             graphics2d.beginScreen()
             graphics2d.draw(app.target.texture, 20, 20)
