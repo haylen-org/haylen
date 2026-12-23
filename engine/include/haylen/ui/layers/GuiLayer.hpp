@@ -15,6 +15,7 @@
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/input/Controls.hpp"
 #include "haylen/input/Input.hpp"
+#include "haylen/input/MouseButton.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Gui.hpp"
@@ -147,6 +148,7 @@ class GuiLayer final : public Layer {
         bool active = false;
         PointerEvent::Device device = PointerEvent::Device::Mouse;
         std::uint64_t id = 0;
+        input::MouseButton button = input::MouseButton::Left;
         std::weak_ptr<Gui> gui{};
         std::array<Target, GestureArena::kMaxMembers> members{};
         std::size_t memberCount = 0;
@@ -160,6 +162,11 @@ class GuiLayer final : public Layer {
         bool precise = false;
         math::Vec2 position;
         double time = 0.0;
+
+        // Whether another button of the pointer went down or up while a node holds the press of its first button.
+        [[nodiscard]] bool isJoinedBy(const PointerEvent& event) const noexcept {
+            return active && button != event.button && (!holder.isEmpty() || !pressed.isEmpty());
+        }
     };
 
     // A pointer that hovers, with the targets it is over from the innermost out.

@@ -275,8 +275,9 @@ bool GuiLayer::route(Target& holder, bool press, bool release, core::FunctionRef
     const Focused focused = findListening();
     for (Component* node = focused.node; node != nullptr; node = focused.alone ? nullptr : node->getParent()) {
         InputContext input(*focused.gui);
+        const NodeHandle handle = node->getHandle();
         if (node->getCommon().enabled && take(*node, input)) {
-            holder = {.gui = focused.gui, .node = node->getHandle()};
+            holder = {.gui = focused.gui, .node = handle};
             return true;
         }
     }
@@ -427,9 +428,14 @@ std::size_t GuiLayer::addMembers(const GestureInterest& interest, const Target& 
     return count;
 }
 
-// A press opens the arena of its pointer with what the targets under it want, from the innermost out, where a node inside a disabled one wants nothing. A target that claims the pointer holds it from now on, and otherwise the innermost target that wants a press hears it go down. Every press that no target claimed reaches the pointer frame of the UI, and the game where the GUIs drew nothing.
+// Another button of a pointer that a node holds only reaches the pointer frame, so the node keeps the pointer until the first button goes up. Any other press opens the arena of its pointer with what the targets under it want, from the innermost out, where a node inside a disabled one wants nothing. A target that claims the pointer holds it from now on, and otherwise the innermost target that wants a press hears it go down. Every press that no target claimed reaches the pointer frame of the UI, and the game where the GUIs drew nothing.
 bool GuiLayer::press(const PointerEvent& event) {
     Press* found = findPress(event.device, event.id);
+    if (found != nullptr && found->isJoinedBy(event)) {
+        forward(*found, event);
+        return found->taken;
+    }
+
     if (found == nullptr) {
         const auto free = std::ranges::find_if(presses, [](const Press& record) { return !record.active; });
         found = free != presses.end() ? &*free : nullptr;
@@ -441,7 +447,7 @@ bool GuiLayer::press(const PointerEvent& event) {
 
     // A press outside every open overlay closes them and presses nothing under them, and a press on an overlay closes the overlays that opened above it.
     Press& record = *found;
-    record = Press{.active = true, .device = event.device, .id = event.id, .position = event.position, .time = event.time};
+    record = Press{.active = true, .device = event.device, .id = event.id, .button = event.button, .position = event.position, .time = event.time};
     if (focus.getOverlays().dismissAt(event.position)) {
         record.taken = true;
         return true;
@@ -627,6 +633,11 @@ bool GuiLayer::end(const PointerEvent& event) {
     Press* record = findPress(event.device, event.id);
     if (record == nullptr) {
         return passOn(event);
+    }
+
+    if (event.kind == PointerEvent::Kind::Up && record->isJoinedBy(event)) {
+        forward(*record, event);
+        return record->taken;
     }
 
     const PointerEvent lifted = withPrecision(event, *record);

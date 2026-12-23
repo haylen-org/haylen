@@ -181,6 +181,12 @@ bool InputRouter::handle(const PointerEvent& event) {
     const auto matches = [&event](const PointerPress& press) { return press.device == event.device && press.id == event.id; };
     const auto pressed = std::ranges::find_if(pointers, matches);
 
+    // Another button of a pointer that a layer holds goes to that layer, which keeps the pointer until the first button goes up.
+    const bool joined = pressed != pointers.end() && pressed->holder != 0 && pressed->button != event.button;
+    if (joined && (event.kind == Kind::Down || event.kind == Kind::Up)) {
+        return routeHeld(pressed->holder, event);
+    }
+
     if (event.kind == Kind::Down) {
         std::erase_if(pointers, matches);
         PointerEvent cancel = event;
@@ -188,7 +194,7 @@ bool InputRouter::handle(const PointerEvent& event) {
         const std::uint64_t holder = routePress(event, cancel);
         const Layer* taker = holder != 0 ? layers.find(holder) : nullptr;
         const bool used = event.isOnScreen() && taker != nullptr && taker->isUsingPress(event);
-        pointers.push_back({.device = event.device, .id = event.id, .holder = holder, .used = used});
+        pointers.push_back({.device = event.device, .id = event.id, .button = event.button, .holder = holder, .used = used});
         return holder != 0;
     }
 

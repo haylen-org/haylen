@@ -5,6 +5,7 @@
 #include <optional>
 #include <vector>
 
+#include "haylen/input/MouseButton.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/ui/NavigationInput.hpp"
@@ -79,6 +80,7 @@ class InputRouter final {
     struct PointerPress {
         PointerEvent::Device device = PointerEvent::Device::Mouse;
         std::uint64_t id = 0;
+        input::MouseButton button = input::MouseButton::Left;
         std::uint64_t holder = 0;
         bool used = false;
     };

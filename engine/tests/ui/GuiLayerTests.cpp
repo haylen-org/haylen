@@ -361,6 +361,31 @@ TEST_F(GuiLayerTest, ASliderClaimsItsFingerInsideAScrollArea) {
     EXPECT_EQ(getWinnerId(*decision), "volume");
 }
 
+// Another button of the mouse that goes down and up off a slider while the first one drags it leaves the drag to the first button, and the slider lets go with it.
+TEST_F(GuiLayerTest, ASliderKeepsTheDragOfTheMouseWhileAnotherButtonPresses) {
+    auto gui = mount(R"({"kind": "column", "height": 400, "children": [{"kind": "slider", "id": "volume", "width": 400, "min": 0, "max": 100, "value": 0}]})");
+    frames(2);
+    const math::Rect2D volume = getBounds(*gui, "volume");
+    const math::Vec2 off{volume.getCenter().x, volume.getBottom() + 200.0F};
+    pointer(platform::Event::Type::MouseDown, volume.getCenter());
+    frames();
+    pointer(platform::Event::Type::MouseMove, off);
+    frames();
+    pointer(platform::Event::Type::MouseDown, off, input::MouseButton::Right);
+    frames();
+    pointer(platform::Event::Type::MouseUp, off, input::MouseButton::Right);
+    frames();
+    pointer(platform::Event::Type::MouseMove, {volume.getRight() + 100.0F, off.y});
+    frames();
+    EXPECT_EQ(findLastEvent("change").value.at("value").get<double>(), 100.0);
+
+    pointer(platform::Event::Type::MouseUp, off);
+    frames();
+    gui->set("volume", {{"value", 25}});
+    frames();
+    EXPECT_EQ(gui->getProperties("volume")->at("value").get<double>(), 25.0);
+}
+
 // The mouse tells the nodes it reaches that it entered them and the nodes it left that it left, from the node that holds both, which hears nothing.
 TEST_F(GuiLayerTest, TheMouseEntersAndLeavesNodesFromTheirCommonAncestor) {
     getUi().getComponents().add<HoverProbe>("hoverProbe");
