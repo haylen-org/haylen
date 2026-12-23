@@ -84,7 +84,7 @@ TEST_F(InspectorTest, ShowsTheRowsOfGroupsAndProperties) {
     EXPECT_EQ(value, false);
 }
 
-// An edit changes the value at once and reports it, quick edits of one property take one undo, and redo applies them again.
+// An edit changes the value at once and reports it with the events of the next frame, quick edits of one property take one undo, and redo applies them again.
 TEST_F(InspectorTest, MergesQuickEditsOfOnePropertyIntoOneUndo) {
     auto gui = mountInspector();
     change(*gui, 1, "value", 3.0);
@@ -93,7 +93,7 @@ TEST_F(InspectorTest, MergesQuickEditsOfOnePropertyIntoOneUndo) {
     EXPECT_EQ(findLastEvent("edit").value, (core::Json{{"property", "speed"}, {"action", "edit"}, {"canUndo", true}, {"canRedo", false}}));
 
     gui->command(getUi().getContext(), "inspector", "undo", core::Json::object());
-    frames(1);
+    frames(2);
     EXPECT_EQ(getValues(*gui).at("speed"), 2);
     EXPECT_EQ(findLastEvent("edit").value, (core::Json{{"property", "speed"}, {"action", "undo"}, {"canUndo", false}, {"canRedo", true}}));
 

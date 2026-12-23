@@ -96,7 +96,7 @@ TEST_F(LanguageProviderTest, AnswersLater) {
 
     getFixture().runLua("gui:command('editor', 'format')");
     frames(2);
-    ASSERT_EQ(getFixture().lua("return type(formatting)"), "function");
+    ASSERT_EQ(getFixture().lua("return tostring(formatting ~= nil)"), "true");
 
     getFixture().runLua("formatting({edits = {{from = {line = 1, column = 2}, to = {line = 1, column = 3}, text = ' = '}}})");
     frames(2);

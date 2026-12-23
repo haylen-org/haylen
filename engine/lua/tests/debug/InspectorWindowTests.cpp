@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <memory>
 #include <optional>
+#include <ranges>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -23,6 +24,7 @@
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Collection.hpp"
 #include "haylen/ui/CollectionCell.hpp"
+#include "haylen/ui/Component.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/Theme.hpp"
 #include "haylen/ui/Ui.hpp"
@@ -110,7 +112,18 @@ class InspectorWindowTest : public ::testing::Test, public test::LuaUiFixture {
         frames(2);
     }
 
-    // Types a text at the end of the editor of a field of the selected value, which Enter submits.
+    // The last number field inside a node, such as the one of the last axis of a vector.
+    [[nodiscard]] static const haylen::ui::Component* findNumberField(const haylen::ui::Component& node) {
+        for (const std::unique_ptr<haylen::ui::Component>& child : node.getChildren() | std::views::reverse) {
+            if (const haylen::ui::Component* found = findNumberField(*child)) {
+                return found;
+            }
+        }
+
+        return node.getKind() == "numberField" ? &node : nullptr;
+    }
+
+    // Types a text in front of the last number of a field of the selected value, between the buttons that step it, which Enter submits.
     void edit(std::string_view field, std::u32string_view text) {
         const haylen::ui::Collection& fields = getWindow().getCollection("fields");
         for (std::size_t index = 0; index < fields.getCount(); ++index) {
@@ -119,15 +132,20 @@ class InspectorWindowTest : public ::testing::Test, public test::LuaUiFixture {
                 continue;
             }
 
-            const haylen::math::Rect2D row = cell->getRoot().getBounds();
-            click({row.getRight() - 8.0F, row.getCenter().y});
+            const haylen::ui::Component* number = findNumberField(cell->getRoot());
+            if (number == nullptr) {
+                break;
+            }
+
+            click(number->getBounds().getCenter());
+            key(haylen::input::Key::Home);
             type(text);
             key(haylen::input::Key::Enter);
             frames(2);
             return;
         }
 
-        throw std::logic_error("The editor of the selected value shows no field \"" + std::string(field) + "\".");
+        throw std::logic_error("The editor of the selected value shows no number field \"" + std::string(field) + "\".");
     }
 
     [[nodiscard]] std::string readStatus() {
@@ -208,8 +226,8 @@ TEST_F(InspectorWindowTest, SetsTheFieldsOfTheSelectedValueAndSaysWhatAnEditChan
     EXPECT_EQ(fields->at("values").at("1"), 2.0);
 
     edit("1", U"5");
-    EXPECT_EQ(readStatus(), "Set \"watched.values.speed\" to 25.");
-    EXPECT_EQ(getFixture().lua("return values.speed"), "25");
+    EXPECT_EQ(readStatus(), "Set \"watched.values.speed\" to 52.");
+    EXPECT_EQ(getFixture().lua("return values.speed"), "52");
 }
 
 // The editor shows the fields of a native object without a group first and then under the title of each group, with the hint, the range and the unit of each property, and an enum as a choice of the names of its values.
@@ -259,8 +277,8 @@ TEST_F(InspectorWindowTest, EditsOneNumberOfAVectorOfANativeObject) {
     EXPECT_EQ(fields->at("values").at("0"), haylen::core::Json::array({1.0, 2.0}));
 
     edit("0", U"5");
-    EXPECT_EQ(buoy.place, (haylen::math::Vec2{1.0F, 25.0F}));
-    EXPECT_EQ(readStatus(), "Set \"objects.buoy.place\" to (1, 25).");
+    EXPECT_EQ(buoy.place, (haylen::math::Vec2{1.0F, 52.0F}));
+    EXPECT_EQ(readStatus(), "Set \"objects.buoy.place\" to (1, 52).");
 }
 
 } // namespace haylen::lua::debug
