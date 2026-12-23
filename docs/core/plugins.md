@@ -1,6 +1,6 @@
 # 🧩 Plugins
 
-This guide explains plugins: how a plugin describes itself in a definition, how the plugin set of an engine or of the process is built and checked, how plugins provide, require and wrap services, the two scopes with the launch phases of the process, and how an app replaces a built-in part. It is written for C++ developers who extend the engine and for people who write plugins in C or another language. The [contract reference](../reference/contract.md) lists the services of the kernel, and the [contract guide](../tools/contract.md) explains the description that the C and C++ layers come from.
+This guide explains plugins: how a plugin describes itself in a definition, how the plugin set of an engine or of the process is built and checked, how plugins provide, require and wrap services, the two scopes with the launch phases of the process, and how an app replaces a built-in part. It is written for C++ developers who extend the engine and for people who write plugins in C or another language. [Extending the engine](extending.md) builds a plugin from start to end and lists every extension point. The [contract reference](../reference/contract.md) lists the services of the kernel, and the [contract guide](../tools/contract.md) explains the description that the C and C++ layers come from.
 
 ## What a plugin is
 
