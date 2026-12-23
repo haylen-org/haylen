@@ -6,6 +6,7 @@
 #include <stdexcept>
 #include <utility>
 
+#include "core/FailureList.hpp"
 #include "haylen/core/JsonBytes.hpp"
 #include "haylen/core/Log.hpp"
 #include "platform/BridgeRelay.hpp"
@@ -200,7 +201,7 @@ Bridge::Mailbox Bridge::getMailbox() const {
     return Mailbox(inbox);
 }
 
-// Replies, native events and posted work reach the app in the order they arrived, after the retained events that listeners connected since the last pump wait for.
+// Replies, native events and posted work reach the app in the order they arrived, after the retained events that listeners connected since the last pump wait for. A listener or a callback that fails keeps none of the others waiting, and its failure leaves the pump once everything arrived.
 bool Bridge::pump() {
     std::vector<Arrival> arrivals;
     {
@@ -214,28 +215,31 @@ bool Bridge::pump() {
         waiting.push_back(name);
     }
 
+    core::FailureList failures;
     bool delivered = !arrivals.empty() || !cancelled.empty();
     for (const std::string& name : waiting) {
-        delivered = deliverRetained(name) || delivered;
+        delivered = deliverRetained(name, failures) || delivered;
     }
 
     for (Arrival& arrival : gather(std::move(arrivals))) {
         if (auto* completion = std::get_if<Completion>(&arrival)) {
-            complete(*completion);
+            failures.attempt([this, completion] { complete(*completion); });
         } else if (auto* event = std::get_if<NativeEvent>(&arrival)) {
-            deliver(*event);
+            deliver(*event, failures);
         } else {
-            std::get<std::function<void()>>(arrival)();
+            failures.attempt(std::get<std::function<void()>>(arrival));
         }
     }
 
     for (auto& [callback, result] : std::exchange(cancelled, {})) {
         if (callback) {
-            callback(std::move(result));
+            failures.attempt([&callback, &result] { callback(std::move(result)); });
         }
     }
 
-    return expireCalls() || delivered;
+    delivered = expireCalls(failures) || delivered;
+    failures.raise();
+    return delivered;
 }
 
 // A reply for a call this bridge never made, or already settled, belongs to nobody and is dropped.
@@ -253,12 +257,12 @@ void Bridge::complete(Completion& completion) {
     }
 }
 
-void Bridge::deliver(NativeEvent& event) {
+void Bridge::deliver(NativeEvent& event, core::FailureList& failures) {
     const auto found = signals.find(event.name);
     if (found != signals.end() && !found->second->empty()) {
         core::Signal<const Payload&>& signal = *found->second;
-        deliverRetained(event.name);
-        signal.emit(event.payload);
+        deliverRetained(event.name, failures);
+        failures.add(signal.emitCollecting(event.payload));
         return;
     }
 
@@ -310,7 +314,7 @@ std::vector<Bridge::Arrival> Bridge::gather(std::vector<Arrival> arrivals) {
     return gathered;
 }
 
-bool Bridge::deliverRetained(const std::string& name) {
+bool Bridge::deliverRetained(const std::string& name, core::FailureList& failures) {
     const auto queued = retained.find(name);
     const auto found = signals.find(name);
     if (queued == retained.end() || found == signals.end() || found->second->empty()) {
@@ -323,7 +327,7 @@ bool Bridge::deliverRetained(const std::string& name) {
     retained.erase(queued);
 
     for (const Payload& payload : payloads) {
-        signal.emit(payload);
+        failures.add(signal.emitCollecting(payload));
     }
 
     return true;
@@ -333,7 +337,7 @@ std::size_t Bridge::getPendingCallCount() const {
     return pending.size() + cancelled.size();
 }
 
-bool Bridge::expireCalls() {
+bool Bridge::expireCalls(core::FailureList& failures) {
     const auto now = std::chrono::steady_clock::now();
     std::vector<std::uint64_t> overdue;
     for (const auto& [id, entry] : pending) {
@@ -356,7 +360,7 @@ bool Bridge::expireCalls() {
         }
 
         if (entry.callback) {
-            entry.callback({.error = {.message = std::format("The platform call \"{}\" timed out.", entry.method), .code = "timeout"}});
+            failures.attempt([&entry] { entry.callback({.error = {.message = std::format("The platform call \"{}\" timed out.", entry.method), .code = "timeout"}}); });
         }
     }
 

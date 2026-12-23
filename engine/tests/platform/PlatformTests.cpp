@@ -354,6 +354,22 @@ TEST(BridgeTest, HandsOverRepliesEventsAndPostedWorkInTheOrderTheyArrived) {
     EXPECT_EQ(order, (std::vector<std::string>{"callback", "progress 1", "done", "progress 2"}));
 }
 
+// The answer of a call that arrives with an event whose listener fails still settles, so nothing waits for it forever.
+TEST(BridgeTest, DeliversEverythingThatArrivedWhenAListenerFails) {
+    BridgeRelay relay;
+    Bridge bridge(relay, [](std::uint64_t, std::string_view, std::string_view, std::span<const std::vector<std::byte>>, std::span<const varn::dataview::DataView>) {}, [](std::uint64_t, std::string_view) {});
+    std::vector<std::string> order;
+    const core::Connection broken = bridge.on("download.progress", [](const Bridge::Payload&) { throw std::runtime_error("The listener failed."); });
+    const core::Connection progress = bridge.on("download.progress", [&order](const Bridge::Payload& payload) { order.push_back("progress " + payload.json.dump()); });
+    const std::uint64_t call = bridge.call("download.start", {.json = core::Json::object()}, [&order](const Bridge::Result&) { order.emplace_back("done"); });
+
+    bridge.emit("download.progress", "1");
+    bridge.resolve(call, true, "{}");
+    EXPECT_THROW(bridge.pump(), std::runtime_error);
+    EXPECT_EQ(order, (std::vector<std::string>{"progress 1", "done"}));
+    EXPECT_FALSE(bridge.pump()) << "What was delivered never arrives again.";
+}
+
 TEST(BridgeTest, LeavesNoCallBehindWhenItsHandlerThrows) {
     BridgeRelay relay;
     Bridge bridge(relay, [](std::uint64_t, std::string_view, std::string_view, std::span<const std::vector<std::byte>>, std::span<const varn::dataview::DataView>) {}, [](std::uint64_t, std::string_view) {});

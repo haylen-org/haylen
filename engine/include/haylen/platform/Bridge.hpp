@@ -21,6 +21,10 @@
 #include "haylen/core/Signal.hpp"
 #include "varn/dataview/DataView.h"
 
+namespace haylen::core {
+class FailureList;
+}
+
 namespace haylen::platform {
 
 class BridgeRelay;
@@ -110,7 +114,7 @@ class Bridge final {
     void emit(std::string_view event, std::string_view payloadJson, std::vector<std::vector<std::byte>> buffers = {}, const EmitOptions& options = kDefaultEmitOptions);
     [[nodiscard]] Mailbox getMailbox() const;
 
-    // Delivers what arrived since the last pump and fails the calls whose time ran out, and returns whether it delivered or failed anything.
+    // Delivers what arrived since the last pump and fails the calls whose time ran out, and returns whether it delivered or failed anything. A listener or a callback that throws keeps none of the others from hearing theirs, and the pump throws the first failure at its end.
     bool pump();
     [[nodiscard]] std::size_t getPendingCallCount() const;
 
@@ -176,16 +180,16 @@ class Bridge final {
     [[nodiscard]] static std::vector<Arrival> gather(std::vector<Arrival> arrivals);
 
     void complete(Completion& completion);
-    void deliver(NativeEvent& event);
+    void deliver(NativeEvent& event, core::FailureList& failures);
 
     // Runs the engine handler of the method, from a copy because it may register handlers itself, or hands the call to native code.
     void start(std::uint64_t id, std::string_view method, const Payload& params, std::span<const varn::dataview::DataView> views, Reply reply);
 
     // Delivers the retained events of a name once it has listeners, and keeps them otherwise.
-    bool deliverRetained(const std::string& name);
+    bool deliverRetained(const std::string& name, core::FailureList& failures);
 
     // Gives up the calls whose timeout passed and tells native code about each one.
-    bool expireCalls();
+    bool expireCalls(core::FailureList& failures);
 
     BridgeRelay& callIds;
     Dispatcher dispatcher;
