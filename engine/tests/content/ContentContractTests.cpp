@@ -225,12 +225,14 @@ class ContentContractTest : public ::testing::Test {
     core::LifetimeSource lifetime;
 };
 
+// The transport holds the download until it completes, so a caller that keeps no transfer hears every event, and the provider hears the release once.
 TEST_F(ContentContractTest, ATransportOfAPluginStreamsADownloadToTheContentManager) {
     fixture.frames(1);
     HeldTransport provider;
     ContractTransport transport(provider.getClient(), fixture.engine().getJobs());
     Report report;
-    std::shared_ptr<Transport::Transfer> transfer = fetch(transport, report);
+    static_cast<void>(fetch(transport, report));
+    EXPECT_EQ(provider.releases, 0);
     EXPECT_EQ(provider.url, "https://cdn.example.com/a.hpak");
     EXPECT_EQ(provider.size, 4U);
 
@@ -245,8 +247,27 @@ TEST_F(ContentContractTest, ATransportOfAPluginStreamsADownloadToTheContentManag
     ASSERT_TRUE(report.completion.has_value());
     EXPECT_FALSE(report.completion->has_value());
 
-    transfer.reset();
-    EXPECT_EQ(provider.releases, 1);
+    EXPECT_TRUE(fixture.frameUntil([&provider] { return provider.releases == 1; }));
+}
+
+TEST_F(ContentContractTest, ADownloadEndsWithItsOwnerAndTheRestWithTheTransport) {
+    fixture.frames(1);
+    HeldTransport provider;
+    Report report;
+    {
+        ContractTransport transport(provider.getClient(), fixture.engine().getJobs());
+        const std::shared_ptr<Transport::Transfer> transfer = fetch(transport, report);
+        lifetime.end();
+        EXPECT_EQ(provider.cancels, 1);
+        EXPECT_FALSE(transfer->isActive());
+        EXPECT_TRUE(fixture.frameUntil([&provider] { return provider.releases == 1; }));
+
+        lifetime.restart();
+        static_cast<void>(fetch(transport, report));
+    }
+
+    EXPECT_EQ(provider.releases, 2);
+    EXPECT_FALSE(report.completion.has_value()) << "A download that its owner or its transport ended reports nothing.";
 }
 
 TEST_F(ContentContractTest, ADownloadThatTheCallerCannotTakeCancelsAndKeepsItsReason) {

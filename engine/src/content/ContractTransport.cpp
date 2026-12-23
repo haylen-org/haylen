@@ -13,23 +13,26 @@
 
 namespace haylen::content {
 
+ContractTransport::~ContractTransport() {
+    for (const std::shared_ptr<Download>& download : downloads) {
+        release(*download);
+    }
+}
+
 std::shared_ptr<Transport::Transfer> ContractTransport::fetch(Request request, Callbacks callbacks, core::Lifetime owner) {
-    auto download = std::make_shared<Download>(Download{.url = request.url, .callbacks = std::move(callbacks), .owner = std::move(owner), .transfer = {}, .failure = {}, .completed = false});
-    std::function<void(const TransportClient::Event&)> listener = [download](const TransportClient::Event& event) { report(*download, event); };
+    auto download = std::make_shared<Download>(Download{.url = request.url, .callbacks = std::move(callbacks), .owner = std::move(owner), .transfer = {}, .failure = {}, .completed = false, .ending = {}});
+    downloads.push_back(download);
+    std::function<void(const TransportClient::Event&)> listener = [this, download](const TransportClient::Event& event) { report(download, event); };
     try {
         download->transfer = client.fetch(ask(request), core::ContractCallback::make(std::move(listener)));
     } catch (const core::ContractError& refusal) {
         Error failure(Error::Code::NetworkFailed, "The transport of the content refused the download of \"" + download->url + "\": " + refusal.what());
-        jobs.postToFrame([download, failure = std::move(failure)] { complete(*download, failure); }, download->owner);
+        jobs.postToFrame([this, download, failure = std::move(failure)] { complete(download, failure); }, lifetime.getLifetime());
     }
+
+    download->ending = download->owner.onEnd([this, download] { abandon(download); });
 
     return std::make_shared<ContractTransfer>(download);
-}
-
-ContractTransport::ContractTransfer::~ContractTransfer() {
-    if (download->transfer.isPresent()) {
-        download->transfer.release();
-    }
 }
 
 void ContractTransport::ContractTransfer::cancel() {
@@ -57,23 +60,23 @@ TransportClient::Request ContractTransport::ask(const Request& request) {
 }
 
 // Nothing reaches a caller whose owner ended or after the download completed, and the bytes of a download that failed on the side of the caller stop there.
-void ContractTransport::report(Download& download, const TransportClient::Event& event) {
-    if (download.owner.isEnded() || download.completed) {
+void ContractTransport::report(const std::shared_ptr<Download>& download, const TransportClient::Event& event) {
+    if (download->owner.isEnded() || download->completed) {
         return;
     }
 
     switch (event.kind) {
     case TransportClient::EventKind::Started:
-        download.callbacks.onStart({.resumed = event.resumed, .whole = event.whole, .validator = std::string(event.validator), .fileSize = event.fileSize == 0 ? std::nullopt : std::optional(event.fileSize)});
+        download->callbacks.onStart({.resumed = event.resumed, .whole = event.whole, .validator = std::string(event.validator), .fileSize = event.fileSize == 0 ? std::nullopt : std::optional(event.fileSize)});
         return;
     case TransportClient::EventKind::Received:
-        receive(download, event);
+        receive(*download, event);
         return;
     case TransportClient::EventKind::Completed:
-        complete(download, std::exchange(download.failure, std::nullopt));
+        complete(download, std::exchange(download->failure, std::nullopt));
         return;
     case TransportClient::EventKind::Failed:
-        complete(download, download.failure ? std::exchange(download.failure, std::nullopt) : std::optional(describe(event)));
+        complete(download, download->failure ? std::exchange(download->failure, std::nullopt) : std::optional(describe(event)));
         return;
     }
 }
@@ -98,11 +101,45 @@ void ContractTransport::receive(Download& download, const TransportClient::Event
     }
 }
 
-void ContractTransport::complete(Download& download, std::optional<Error> failure) {
-    download.completed = true;
-    const std::function<void(std::optional<Error>)> onComplete = std::move(download.callbacks.onComplete);
-    download.callbacks = {};
+void ContractTransport::complete(const std::shared_ptr<Download>& download, std::optional<Error> failure) {
+    if (download->completed) {
+        return;
+    }
+
+    download->completed = true;
+    releaseLater(download);
+    const std::function<void(std::optional<Error>)> onComplete = std::move(download->callbacks.onComplete);
+    download->callbacks = {};
     onComplete(std::move(failure));
+}
+
+void ContractTransport::abandon(const std::shared_ptr<Download>& download) {
+    if (download->completed) {
+        return;
+    }
+
+    download->completed = true;
+    if (download->transfer.isPresent()) {
+        download->transfer.cancel();
+    }
+
+    releaseLater(download);
+}
+
+void ContractTransport::releaseLater(const std::shared_ptr<Download>& download) {
+    // clang-format off
+    jobs.postToFrame([this, download] {
+        release(*download);
+        std::erase(downloads, download);
+    }, lifetime.getLifetime());
+    // clang-format on
+}
+
+void ContractTransport::release(Download& download) noexcept {
+    download.ending.disconnect();
+    if (const TransferClient transfer = std::exchange(download.transfer, {}); transfer.isPresent()) {
+        transfer.release();
+    }
 }
 
 Error ContractTransport::describe(const TransportClient::Event& event) {

@@ -60,7 +60,7 @@ class Transport {
 
     virtual ~Transport() = default;
 
-    // Starts a download, which ends without calling back once `owner` ends.
+    // Starts a download, which ends without calling back once `owner` ends. The transport holds it until then or until it completes, so a caller keeps the transfer only to cancel it.
     virtual std::shared_ptr<Transfer> fetch(Request request, Callbacks callbacks, core::Lifetime owner) = 0;
 
     // One deadline covers a whole request, so it grows with the bytes asked for, enough for a slow but working connection.
