@@ -2,7 +2,7 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (138 tasks) | DOING (32 tasks) | BLOCKED (13 tasks) | REVIEW (1 task) | TESTING (33 tasks) | DONE (529 tasks, 30 days) |
+| TODO (139 tasks) | DOING (32 tasks) | BLOCKED (13 tasks) | REVIEW (1 task) | TESTING (33 tasks) | DONE (529 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **[KB-010 · Estabilização do texto, da ferramenta, dos samples e revisão geral](#kb-010)**<br>🟠 high · `epic` · 9/10 | **[KB-358 · Revisão profunda da organização da engine inteira, para crescer certo](#kb-358)**<br>🔴 critical · `epic` · 10/10 | **[KB-662 · O Music Streaming aparece no CarPlay como app de áudio e no Android Auto como app de mídia](#kb-662)**<br>🔴 critical · `feature` · 7/10 | **[KB-457 · Completar a publicação do Runner no iOS, no tvOS e no Android com screenshots de marketing](#kb-457)**<br>🟠 high · `task` · 6/10 | **[KB-151 · Gizmos de transformação em tempo de execução e o gizmo de eixos no canto da visão, que mostra a orientação da…](#kb-151)**<br>🔴 critical · `feature` · 5/10 | **[KB-763 · Uma instância 3D com escala espelhada desenha as faces do lado certo](#kb-763)**<br>🟠 high · `bug` · 5/10 |
 | **[KB-011 · Limpeza de legibilidade em todos os arquivos da engine](#kb-011)**<br>🟠 high · `feature` · 3/10 | **[KB-365 · Contrato de plugins v2: serviços por interface, estágios com nome e o app que troca ou tira um plugin embutido](#kb-365)**<br>🔴 critical · `refactor` · 9/10 | **[KB-663 · O Ride Hailing aparece no Android Auto como app de navegação com o mapa da cidade](#kb-663)**<br>🔴 critical · `feature` · 7/10 | — | **[KB-477 · Bloco 1 da GUI: base no renderizador 2D e a fonte padrão fora do Dear ImGui](#kb-477)**<br>🔴 critical · `feature` · 6/10 | **[KB-592 · Mapas de material: altura, deslocamento, paralaxe, detalhe, triplanar, ladrilhamento estocástico, transformação de UV e alfa separado](#kb-592)**<br>🟡 medium · `feature` · 6/10 |
@@ -134,15 +134,15 @@
 | **[KB-747 · O contrato do editor web dá a depuração que uma página permite](#kb-747)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-215 · Janelas e painéis do sistema](#kb-215)**<br>🟡 medium · `feature` · 3/10 |
 | **[KB-766 · Testes de UI do projeto de testes que cartões terminados da GUI, das views nativas e do visionOS pedem](#kb-766)**<br>🟡 medium · `test` · 5/10 | — | — | — | — | **[KB-214 · Runtime de XR de desenvolvimento](#kb-214)**<br>🟡 medium · `feature` · 3/10 |
 | **[KB-767 · Testes de UI dos samples do repositório de plugins que cartões terminados pedem](#kb-767)**<br>🟡 medium · `test` · 5/10 | — | — | — | — | **[KB-209 · Runtime do visionOS pelos Compositor Services](#kb-209)**<br>🟡 medium · `feature` · 5/10 |
-| **[KB-001 · Arte, samples e jogos](#kb-001)**<br>🟢 low · `epic` · 9/10 | — | — | — | — | **[KB-207 · Entrada de XR](#kb-207)**<br>🟡 medium · `feature` · 5/10 |
-| **[KB-004 · Recursos e problemas comuns de jogos 2D](#kb-004)**<br>🟢 low · `epic` · 9/10 | — | — | — | — | **[KB-164 · Linha do tempo de cinema](#kb-164)**<br>🟡 medium · `feature` · 3/10 |
-| **[KB-288 · Documentação final e repositório sem passado](#kb-288)**<br>🟢 low · `epic` · 9/10 | — | — | — | — | **[KB-163 · Ragdoll e animação física](#kb-163)**<br>🟡 medium · `feature` · 3/10 |
-| **[KB-289 · README.md final, revisto quando todo o resto estiver pronto](#kb-289)**<br>🟢 low · `docs` · 3/10 | — | — | — | — | **[KB-161 · Redirecionamento de animações](#kb-161)**<br>🟡 medium · `feature` · 3/10 |
-| **[KB-290 · Documentação completa em docs](#kb-290)**<br>🟢 low · `docs` · 3/10 | — | — | — | — | **[KB-160 · Árvores de mistura e máquinas de estado](#kb-160)**<br>🟡 medium · `feature` · 7/10 |
-| **[KB-291 · Revisão final do AGENTS.md, do KANBAN.md, do README.md, de docs, dos comentários e de todo arquivo do…](#kb-291)**<br>🟢 low · `task` · 5/10 | — | — | — | — | **[KB-159 · Animador com camadas](#kb-159)**<br>🟡 medium · `feature` · 5/10 |
-| **[KB-464 · Efeitos de antialiasing 3D escritos num shader, junto do KB-462](#kb-464)**<br>🟢 low · `feature` · 3/10 | — | — | — | — | **[KB-157 · Esqueletos e skin](#kb-157)**<br>🟡 medium · `feature` · 7/10 |
-| **[KB-546 · Sample Smart Home com app de relógio](#kb-546)**<br>🟢 low · `feature` · 6/10 | — | — | — | — | **[KB-156 · Clipes e trilhas em haylen::animation3d (engine/src/3d/animation/, Lua haylen.animation3d)](#kb-156)**<br>🟡 medium · `feature` · 7/10 |
-| — | — | — | — | — | **[KB-135 · Culling de luzes](#kb-135)**<br>🟡 medium · `feature` · 5/10 |
+| **[KB-770 · Quadros de câmera do Android importam sem cópia no OpenGL ES e nos formatos do fabricante](#kb-770)**<br>🟡 medium · `bug` · 4/10 | — | — | — | — | **[KB-207 · Entrada de XR](#kb-207)**<br>🟡 medium · `feature` · 5/10 |
+| **[KB-001 · Arte, samples e jogos](#kb-001)**<br>🟢 low · `epic` · 9/10 | — | — | — | — | **[KB-164 · Linha do tempo de cinema](#kb-164)**<br>🟡 medium · `feature` · 3/10 |
+| **[KB-004 · Recursos e problemas comuns de jogos 2D](#kb-004)**<br>🟢 low · `epic` · 9/10 | — | — | — | — | **[KB-163 · Ragdoll e animação física](#kb-163)**<br>🟡 medium · `feature` · 3/10 |
+| **[KB-288 · Documentação final e repositório sem passado](#kb-288)**<br>🟢 low · `epic` · 9/10 | — | — | — | — | **[KB-161 · Redirecionamento de animações](#kb-161)**<br>🟡 medium · `feature` · 3/10 |
+| **[KB-289 · README.md final, revisto quando todo o resto estiver pronto](#kb-289)**<br>🟢 low · `docs` · 3/10 | — | — | — | — | **[KB-160 · Árvores de mistura e máquinas de estado](#kb-160)**<br>🟡 medium · `feature` · 7/10 |
+| **[KB-290 · Documentação completa em docs](#kb-290)**<br>🟢 low · `docs` · 3/10 | — | — | — | — | **[KB-159 · Animador com camadas](#kb-159)**<br>🟡 medium · `feature` · 5/10 |
+| **[KB-291 · Revisão final do AGENTS.md, do KANBAN.md, do README.md, de docs, dos comentários e de todo arquivo do…](#kb-291)**<br>🟢 low · `task` · 5/10 | — | — | — | — | **[KB-157 · Esqueletos e skin](#kb-157)**<br>🟡 medium · `feature` · 7/10 |
+| **[KB-464 · Efeitos de antialiasing 3D escritos num shader, junto do KB-462](#kb-464)**<br>🟢 low · `feature` · 3/10 | — | — | — | — | **[KB-156 · Clipes e trilhas em haylen::animation3d (engine/src/3d/animation/, Lua haylen.animation3d)](#kb-156)**<br>🟡 medium · `feature` · 7/10 |
+| **[KB-546 · Sample Smart Home com app de relógio](#kb-546)**<br>🟢 low · `feature` · 6/10 | — | — | — | — | **[KB-135 · Culling de luzes](#kb-135)**<br>🟡 medium · `feature` · 5/10 |
 | — | — | — | — | — | **[KB-133 · Texturas vivas em materiais 3D](#kb-133)**<br>🟡 medium · `feature` · 5/10 |
 | — | — | — | — | — | **[KB-127 · Coleções de parâmetros de cena e de visão](#kb-127)**<br>🟡 medium · `feature` · 5/10 |
 | — | — | — | — | — | **[KB-124 · Material PBR padrão completo](#kb-124)**<br>🟡 medium · `feature` · 8/10 |
@@ -6467,7 +6467,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** medium
 - **Complexity:** 5
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** O contrato, a composição, o runtime de teste do plugin de demonstração e o teste XRS-003 estão no `main`. Faltam os plugins de ARKit e de ARCore no repositório de plugins, donos da permissão da câmera, com o corpo e o rosto da pessoa que o ARKit acompanha publicados em `session.body` e `session.face`.
+- **Progress:** O contrato, a composição, o runtime de teste e o teste XRS-003 estão no `main`. O plugin `augmented-reality` está no repositório de plugins, com ARKit no iOS e iPadOS e ARCore no Android: câmera, pose, luz, planos, malhas do LiDAR, toques, âncoras e profundidade. Falta o corpo e o rosto da pessoa que o ARKit acompanha, publicados em `session.body` e `session.face`. A importação da câmera sem cópia no Android fica no [KB-770](#kb-770).
 
 #### Description
 
@@ -6486,7 +6486,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - [ ] **Mac, simulador do iOS e emulador Android:** `haylen app run samples/tests -- --test XRS-003`. Tocar no chão e na mesa. Repetir com `--target ios-simulator` e `--target android`. Esperado: A sala de teste aparece atrás, o anel segue as superfícies, o caixote pousa e o aparador esconde a luminária.
 - [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `XrTest.SeesTheWorldThroughTheCameraOfAPhoneWithItsLightDepthAndHits`. Programa `haylen-lua-tests`: `XrTest.CastsHitTestsAndReadsTheCameraLightAndDepthOfAPhone`. Esperado: A câmera, a luz, a profundidade e os toques da sessão chegam ao app.
 - [ ] **Celular Android com Chrome:** `haylen app run samples/tests --target web -- --test XRS-003`. Abrir a página pelo endereço seguro e aceitar a câmera. Esperado: O AR do navegador mostra a câmera e o caixote fica preso no chão.
-- [ ] **iPhone com ARKit e Android com ARCore:** Não há plugin de ARKit nem de ARCore no repositório de plugins. Conferir quando existir, com `haylen app run samples/apps/product-configurator --target ios` e a opção de ver no ambiente. Esperado: A cadeira aparece no tamanho real e fica parada no chão da sala.
+- [ ] **iPhone com ARKit e Android com ARCore:** no repositório de plugins, `haylen app run augmented-reality/sample --target ios` e `--target android`. Aceitar a câmera, apontar para o chão e tocar nele. Esperado: O objeto aparece no tamanho real e fica parado no chão enquanto a pessoa anda, e a imagem da câmera tem as cores certas.
 
 #### Attachments
 
@@ -22784,6 +22784,36 @@ O recorte passa a decidir quais pixels existem, e a luz atravessa só os que fic
 
 - None
 
+### KB-770
+
+- **Title:** Quadros de câmera do Android importam sem cópia no OpenGL ES e nos formatos do fabricante
+- **Status:** todo
+- **Type:** bug
+- **Priority:** medium
+- **Complexity:** 4
+- **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
+
+#### Description
+
+Um plugin de câmera ou de AR entrega cada quadro do Android em um `AHardwareBuffer`. A engine recusa parte deles, e o plugin faz uma cópia pela CPU em cada quadro, que custa tempo e bateria. São três falhas:
+
+1. O dispositivo de OpenGL ES importa só buffers `Rgba8`. O vídeo em YCbCr entra pela textura externa do `GL_OES_EGL_image_external_essl3`, lida uma vez pelo passe de conversão que a engine tem.
+2. O dispositivo de Vulkan aceita só `Y8Cb8Cr8_420` e `YCbCr_P010`. Uma câmera cujo buffer tem o formato do fabricante entra pelo `VkExternalFormatANDROID` que o driver informa.
+3. O `HaylenGpuPlatformFrame` do contrato em C obriga a dizer `matrix` e `range`, enquanto `docs/graphics/rhi.md` diz que um buffer do Android pode deixar os dois vazios. O contrato ganha um valor para o que o produtor não sabe, e o dispositivo usa o que o driver sugere.
+
+Um buffer que a GPU não amostra continua com um erro claro.
+
+#### Acceptance criteria
+
+- [ ] Um buffer YCbCr de câmera importa sem cópia no OpenGL ES, com um teste de GPU no Android.
+- [ ] Um buffer com formato do fabricante importa sem cópia no Vulkan onde o driver o amostra.
+- [ ] Um plugin em C deixa `matrix` e `range` vazios em um buffer do Android, com um teste do contrato, e outro tipo de vídeo sem os dois falha com um erro claro.
+- [ ] A tabela de `docs/graphics/rhi.md` diz o que cada dispositivo importa.
+
+#### Attachments
+
+- None
+
 <!-- KANBAN:CARDS:END -->
 
 ## Working agreements
@@ -22808,7 +22838,7 @@ O recorte passa a decidir quais pixels existem, e a luz atravessa só os que fic
 ### Board rules
 
 - **Layout:** The title `# Project Kanban` and the board open the file. Active card records follow in numeric ID order, then these agreements, then the archive as the last section.
-- **Next ID:** KB-770. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
+- **Next ID:** KB-771. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
 - **Records:** Card records are the source of truth. Update the board and records together through direct Markdown edits.
 - **Cells:** One card per cell with its linked ID and title, priority, type and complexity. Unused cells hold `—`.
 - **Column counts:** Each column header shows its number of cards on the board, such as `TODO (3 tasks)`, `TODO (1 task)` or `TODO (0 tasks)`. DONE also shows the window, such as `DONE (12 tasks, 30 days)`, or only the count with `Done window: all`. Archived cards are not counted. Every edit that changes a column updates its count in the same edit.
