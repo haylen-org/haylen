@@ -34,12 +34,20 @@ class PluginListCommand(Command):
 
     @staticmethod
     def show(terminal: Terminal, folder: Path, statuses: list[AppPlugins.Status]) -> None:
-        """Prints a table of the plugins with their state, where a plugin folder that "haylen.json" does not list, and so no build carries, is not listed, and then the problems of each plugin under its name."""
+        """Prints a table of the plugins with their state, where a plugin folder that "haylen.json" does not list, and so no build carries, is not listed, then whether the environment sets the variable of each secret parameter of a plugin, without its value, and the problems of each plugin under its name."""
         if not statuses:
             terminal.info(f"The app `{Repository.shown(folder)}` has no plugins.")
             return
         terminal.group("Plugins", len(statuses))
         terminal.table(PluginListCommand.COLUMNS, [PluginListCommand.row(status) for status in statuses])
+        for status in statuses:
+            if not status.secrets:
+                continue
+            terminal.group(f'Secrets of "{status.id}"', len(status.secrets))
+            for secret in status.secrets:
+                sign = Terminal.Sign.READY if secret.set else Terminal.Sign.IDLE
+                state = "is set" if secret.set else "is not set"
+                terminal.item(sign, f'The variable "{secret.variable}" of "{secret.name}" {state}.')
         for status in statuses:
             if not status.problems:
                 continue

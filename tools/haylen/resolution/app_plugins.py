@@ -25,8 +25,20 @@ class AppPlugins:
     IGNORED = shutil.ignore_patterns(".DS_Store", ".git", "build", ".gradle", ".cxx", ".kotlin")
 
     @dataclass(frozen=True)
+    class Secret:
+        """A secret parameter of a plugin with the environment variable that holds its value and whether the environment sets it, which never shows the value."""
+
+        name: str
+        variable: str
+        required: bool
+        set: bool
+
+        def describe(self) -> dict[str, object]:
+            return {"name": self.name, "variable": self.variable, "required": self.required, "set": self.set}
+
+    @dataclass(frozen=True)
     class Status:
-        """A plugin of an app with where it comes from, the problems that keep it from loading and whether `haylen.json` lists it, since a folder under `plugins/` that it does not list reaches no build."""
+        """A plugin of an app with where it comes from, the problems that keep it from loading, its secret parameters and whether `haylen.json` lists it, since a folder under `plugins/` that it does not list reaches no build."""
 
         id: str
         version: str | None
@@ -34,6 +46,7 @@ class AppPlugins:
         source: str
         problems: tuple[str, ...]
         listed: bool
+        secrets: tuple[AppPlugins.Secret, ...] = ()
 
         def describe(self) -> dict[str, object]:
             return {
@@ -43,6 +56,7 @@ class AppPlugins:
                 "source": self.source,
                 "problems": list(self.problems),
                 "listed": self.listed,
+                "secrets": [secret.describe() for secret in self.secrets],
             }
 
     def __init__(self, context: ToolingContext, folder: Path) -> None:
@@ -117,8 +131,9 @@ class AppPlugins:
             Folders.remove(copy)
             shutil.copytree(source, copy, symlinks=True, ignore=AppPlugins.IGNORED)
 
+        # A secret comes from its environment variable alone, so it never reaches `haylen.json`.
         for name, parameter in manifest.parameters.items():
-            if name not in values and parameter.required:
+            if name not in values and parameter.required and not parameter.secret:
                 values[name] = ""
         listed[manifest.id] = {**(origin if reference else {}), **({"parameters": values} if values else {})}
         self.save(document)
@@ -170,8 +185,18 @@ class AppPlugins:
             except HaylenError as error:
                 statuses.append(AppPlugins.Status(reference.id, None, (), where, (error.message,), True))
                 continue
-            problems = [f'It needs a value for "{name}". {parameter.description}' for name, parameter in manifest.parameters.items() if parameter.required and not reference.parameters.get(name)]
-            statuses.append(AppPlugins.Status(reference.id, manifest.version.text, tuple(sorted(manifest.platforms)), where, tuple(problems), True))
+            secrets = AppPlugins.secrets(manifest, self.context.environment)
+            problems = [
+                f'It needs a value for "{name}". {parameter.description}'
+                for name, parameter in manifest.parameters.items()
+                if parameter.required and not parameter.secret and not reference.parameters.get(name)
+            ]
+            problems += [
+                f'It needs the environment variable "{secret.variable}", which holds the secret "{secret.name}". {manifest.parameters[secret.name].description}'
+                for secret in secrets
+                if secret.required and not secret.set
+            ]
+            statuses.append(AppPlugins.Status(reference.id, manifest.version.text, tuple(sorted(manifest.platforms)), where, tuple(problems), True, secrets))
 
         listed = {reference.id for reference in references}
         plugins = self.folder / "plugins"
@@ -183,5 +208,14 @@ class AppPlugins:
             except HaylenError as error:
                 statuses.append(AppPlugins.Status(folder.name, None, (), where, (error.message,), False))
                 continue
-            statuses.append(AppPlugins.Status(folder.name, manifest.version.text, tuple(sorted(manifest.platforms)), where, (), False))
+            statuses.append(AppPlugins.Status(folder.name, manifest.version.text, tuple(sorted(manifest.platforms)), where, (), False, AppPlugins.secrets(manifest, self.context.environment)))
         return statuses
+
+    @staticmethod
+    def secrets(manifest: PluginManifest, environment: Mapping[str, str]) -> tuple[AppPlugins.Secret, ...]:
+        """The secret parameters of a plugin, each with whether the environment sets its variable, as the resolution reads it."""
+        return tuple(
+            AppPlugins.Secret(name, str(parameter.environment), parameter.required, bool(environment.get(str(parameter.environment))))
+            for name, parameter in manifest.parameters.items()
+            if parameter.secret
+        )

@@ -291,7 +291,7 @@ Result: `folder` and `url`.
 haylen plugin add <plugin> [app] [--ref <ref>] [--path <folder>] [--reference]
 ```
 
-Adds a plugin to an app and lists it in `haylen.json`. The plugin is a folder, a git repository at the branch, tag or commit of `--ref`, or a zip archive, an `https` address or a path whose name ends in `.zip`, with the plugin at its root or in the folder that `--path` names. Without `--reference` the command copies the plugin into `plugins/<id>/` of the app. With it, `haylen.json` names the folder, the repository or the archive as where the plugin comes from, and `haylen.lock` pins a repository to its current commit and an archive to its SHA-256.
+Adds a plugin to an app and lists it in `haylen.json`. The plugin is a folder, a git repository at the branch, tag or commit of `--ref`, or a zip archive, an `https` address or a path whose name ends in `.zip`, with the plugin at its root or in the folder that `--path` names. Without `--reference` the command copies the plugin into `plugins/<id>/` of the app. With it, `haylen.json` names the folder, the repository or the archive as where the plugin comes from, and `haylen.lock` pins a repository to its current commit and an archive to its SHA-256. A required parameter without a value gets an empty text in `haylen.json` to fill in, while a secret parameter gets nothing there, since its value comes from the environment variable that its `plugin.json` names.
 
 Result: `id` and `version`.
 
@@ -321,16 +321,19 @@ Result: `id`.
 haylen plugin list [app]
 ```
 
-Lists the plugins of an app in a table with their versions, the platforms they support, where they come from and their state, and then the problems that keep each one from building. A folder under `plugins/` of the app that `haylen.json` does not list shows as not listed, since no build carries it.
+Lists the plugins of an app in a table with their versions, the platforms they support, where they come from and their state, then whether the environment sets the variable of each secret parameter, and then the problems that keep each one from building. A folder under `plugins/` of the app that `haylen.json` does not list shows as not listed, since no build carries it. A secret parameter takes its value from the environment variable that its `plugin.json` names and never from `haylen.json`, so the list says whether that variable is set without showing its value, and a required secret whose variable is not set is a problem.
 
 ```text
 Plugins  2
   Plugin  Version  Platforms            Source          State
   camera  1.2.0    apple, android, web  plugins/camera  ● Ready
   stray   1.0.0    fake                 plugins/stray   ○ Not listed
+
+Secrets of "camera"  1
+  ● The variable "CAMERA_KEY" of "key" is set.
 ```
 
-Result: `plugins`, each with `id`, `version`, `platforms`, `source`, `problems` and `listed`, whether `haylen.json` lists it.
+Result: `plugins`, each with `id`, `version`, `platforms`, `source`, `problems`, `listed`, whether `haylen.json` lists it, and `secrets`, each with `name`, `variable`, `required` and `set`, whether the environment sets the variable.
 
 ### plugin new
 

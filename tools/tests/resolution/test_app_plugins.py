@@ -1,6 +1,8 @@
+import dataclasses
 import json
 import os
 from pathlib import Path
+from typing import ClassVar
 
 import pytest
 
@@ -21,6 +23,12 @@ class AppPluginsTest:
         (versions / "A" / "Kit").write_bytes(b"kit")
         (versions / "Current").symlink_to("A")
         return folder
+
+    # A required parameter that `haylen.json` gives and a required secret that the environment variable `STORE_TOKEN` holds.
+    PARAMETERS: ClassVar[dict[str, dict[str, object]]] = {
+        "region": {"type": "string", "description": "The region of the store.", "required": True},
+        "token": {"type": "string", "description": "The token of the store.", "secret": True, "environment": "STORE_TOKEN", "required": True},
+    }
 
     @staticmethod
     def plugins(app: Path) -> dict | None:
@@ -73,3 +81,23 @@ class AppPluginsTest:
             copy.chmod(0o700)
 
         assert AppPluginsTest.plugins(app) == {"kit": {}}
+
+    def test_adding_a_plugin_leaves_its_secret_out_of_the_manifest_of_the_app(self, tmp_path):
+        fixture = ToolingFixture(tmp_path)
+        app = fixture.app({})
+        source = fixture.plugin(fixture.folder / "shared", "store", {"parameters": AppPluginsTest.PARAMETERS})
+        AppPlugins(fixture.context, app).add(str(source), None, None, reference=False)
+
+        assert AppPluginsTest.plugins(app) == {"store": {"parameters": {"region": ""}}}
+
+    def test_the_list_says_whether_the_variable_of_a_secret_is_set_without_its_value(self, tmp_path):
+        fixture = ToolingFixture(tmp_path)
+        app = fixture.app({"plugins": {"store": {"parameters": {"region": "south"}}}})
+        fixture.plugin(app, "store", {"parameters": AppPluginsTest.PARAMETERS})
+        unset = AppPlugins(fixture.context, app).statuses()[0]
+        fixture.context = dataclasses.replace(fixture.context, environment={"STORE_TOKEN": "hidden-token"})
+        listed = AppPlugins(fixture.context, app).statuses()[0]
+
+        assert unset.problems == ('It needs the environment variable "STORE_TOKEN", which holds the secret "token". The token of the store.',)
+        assert (listed.problems, [secret.describe() for secret in listed.secrets]) == ((), [{"name": "token", "variable": "STORE_TOKEN", "required": True, "set": True}])
+        assert "hidden-token" not in json.dumps(listed.describe())
