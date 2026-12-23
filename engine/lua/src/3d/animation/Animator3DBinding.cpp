@@ -382,13 +382,15 @@ int Animator3DBinding::addScriptNode(lua_State* L) {
 
     haylen::animation3d::ScriptNode3D node;
     fields.read("inputs", node.inputs);
+
+    // The function stands above every argument, so a call without the options of a listener never reads it as them.
+    lua_settop(L, 4);
     lua_getfield(L, 3, "evaluate");
-    const int function = lua_gettop(L);
-    if (!lua_isfunction(L, function)) {
+    if (!lua_isfunction(L, -1)) {
         throw std::invalid_argument(std::format("The script node \"{}\" needs the option \"evaluate\", a function that returns its weights.", name));
     }
 
-    const lua::Owners::Listener listener = lua::Owners::readListener(L, function, 4, 1);
+    const lua::Owners::Listener listener = lua::Owners::readListener(L, 5, 4, 1);
     auto call = std::make_shared<const ScriptCall>(ScriptCall{.name = name, .function = listener.function, .animator = lua::Reference(L, 1), .main = lua::Runtime::getMainThread(L)});
     node.evaluate = [call](float deltaSeconds, std::span<float> weights) { runNode(*call, deltaSeconds, weights); };
 
