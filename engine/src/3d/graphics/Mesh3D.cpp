@@ -85,9 +85,11 @@ struct Mesh3D::State {
 
     // The numbers taken so far, from any thread that makes meshes.
     static std::atomic<std::uint32_t> lastId;
+    static std::atomic<std::uint32_t> jointBoundsChanges;
 };
 
 std::atomic<std::uint32_t> Mesh3D::State::lastId{0};
+std::atomic<std::uint32_t> Mesh3D::State::jointBoundsChanges{0};
 
 Mesh3D Mesh3D::create(graphics::Device& device, const MeshData3D& data, const Options& options) {
     data.validate();
@@ -580,16 +582,8 @@ std::optional<std::uint32_t> Mesh3D::takeRequest() const noexcept {
     return asked != State::kNoLevel ? std::optional(asked) : std::nullopt;
 }
 
-// The spheres of the joints come from the vertices of the level that is here, so they grow by how far the box of every level reaches past the box of that one.
 void Mesh3D::beginStreaming(const MeshStream3D& stream, std::uint32_t level) const {
     const math::Box3D& box = stream.getBox();
-    const math::Vec3 below = math::Vec3::max(state->box.min - box.min, math::Vec3{});
-    const math::Vec3 above = math::Vec3::max(box.max - state->box.max, math::Vec3{});
-    const float reach = math::Vec3::max(below, above).getLength();
-    for (JointBounds& joint : state->jointBounds) {
-        joint.sphere.radius += reach;
-    }
-
     const std::array<math::Vec3, 2> corners{math::Vec3::min(box.min, state->box.min), math::Vec3::max(box.max, state->box.max)};
     std::tie(state->box, state->sphere) = MeshData3D::computeBounds(corners);
     state->morphReaches.assign(stream.getMorphReaches().begin(), stream.getMorphReaches().end());
@@ -597,8 +591,9 @@ void Mesh3D::beginStreaming(const MeshStream3D& stream, std::uint32_t level) con
     state->loadedLevel = level;
 }
 
-void Mesh3D::exchange(const Mesh3D& other, std::uint32_t level) const noexcept {
+void Mesh3D::exchange(const Mesh3D& other, std::uint32_t level) const {
     State& theirs = *other.state;
+    growJointBounds(theirs.jointBounds);
     std::swap(state->vertexCount, theirs.vertexCount);
     std::swap(state->indexCount, theirs.indexCount);
     std::swap(state->buffers, theirs.buffers);
@@ -613,6 +608,47 @@ void Mesh3D::exchange(const Mesh3D& other, std::uint32_t level) const noexcept {
     std::swap(state->deformationBytes, theirs.deformationBytes);
     state->loadedLevel = level;
     ++state->version;
+}
+
+// A coarse level may leave out every vertex of a joint, such as those of a finger, so a finer one brings joints that had no sphere.
+void Mesh3D::growJointBounds(std::span<const JointBounds> others) const {
+    bool grown = false;
+    for (const JointBounds& other : others) {
+        const auto place = std::ranges::lower_bound(state->jointBounds, other.joint, {}, &JointBounds::joint);
+        if (place == state->jointBounds.end() || place->joint != other.joint) {
+            state->jointBounds.insert(place, other);
+            grown = true;
+            continue;
+        }
+
+        const math::Sphere3D joined = joinSpheres(place->sphere, other.sphere);
+        grown = grown || joined != place->sphere;
+        place->sphere = joined;
+    }
+
+    if (grown) {
+        ++State::jointBoundsChanges;
+    }
+}
+
+// The smallest sphere around both, which is one of them where it holds the other.
+math::Sphere3D Mesh3D::joinSpheres(const math::Sphere3D& first, const math::Sphere3D& second) noexcept {
+    const math::Vec3 way = second.center - first.center;
+    const float distance = way.getLength();
+    if (distance + second.radius <= first.radius) {
+        return first;
+    }
+
+    if (distance + first.radius <= second.radius) {
+        return second;
+    }
+
+    const float radius = (distance + first.radius + second.radius) * 0.5F;
+    return {.center = first.center + way * ((radius - first.radius) / distance), .radius = radius};
+}
+
+std::uint32_t Mesh3D::getJointBoundsChanges() noexcept {
+    return State::jointBoundsChanges.load(std::memory_order_relaxed);
 }
 
 std::size_t Mesh3D::countBytes() const noexcept {

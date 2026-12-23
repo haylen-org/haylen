@@ -237,7 +237,7 @@ class Mesh3D final {
     [[nodiscard]] bool hasMorphTargets() const noexcept;
     [[nodiscard]] const Deformation& getDeformation() const noexcept;
 
-    // The spheres of the joints that move vertices, in the order of the joints, and the farthest that each morph target moves a vertex at a weight of one.
+    // The spheres of the joints that move vertices, in the order of the joints, and the farthest that each morph target moves a vertex at a weight of one. The spheres of a mesh that streams hold every level that it has held, so they grow as finer levels arrive and never shrink.
     [[nodiscard]] std::span<const JointBounds> getJointBounds() const noexcept;
     [[nodiscard]] std::span<const float> getMorphReaches() const noexcept;
 
@@ -263,6 +263,7 @@ class Mesh3D final {
     }
 
   private:
+    friend class RenderWorld3D;
     friend class StreamedMesh3D;
     struct State;
 
@@ -291,8 +292,13 @@ class Mesh3D final {
     // Makes the mesh stream its levels from the stream while it holds the level, with the bounds of every level.
     void beginStreaming(const MeshStream3D& stream, std::uint32_t level) const;
 
-    // Swaps the vertices, the indices, the skin, the targets and the ranges of the levels with those of another mesh of the same attributes, so every handle of the mesh draws them from the next frame on with the bounds that it had, from the level that they start at.
-    void exchange(const Mesh3D& other, std::uint32_t level) const noexcept;
+    // Swaps the vertices, the indices, the skin, the targets and the ranges of the levels with those of another mesh of the same attributes, so every handle of the mesh draws them from the next frame on, from the level that they start at. The box and the sphere stay, and the spheres of the joints grow to hold the vertices that arrive.
+    void exchange(const Mesh3D& other, std::uint32_t level) const;
+    void growJointBounds(std::span<const JointBounds> others) const;
+    [[nodiscard]] static math::Sphere3D joinSpheres(const math::Sphere3D& first, const math::Sphere3D& second) noexcept;
+
+    // How many times a level that arrived grew the spheres of the joints of any mesh, so a world places its posed instances again only once one did.
+    [[nodiscard]] static std::uint32_t getJointBoundsChanges() noexcept;
 
     // Takes the finest level that the draws asked for since the last call, or none.
     [[nodiscard]] std::optional<std::uint32_t> takeRequest() const noexcept;

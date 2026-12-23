@@ -826,6 +826,31 @@ class GltfFixtures:
         files["lod.glb"] = builder.glb()
 
     @staticmethod
+    def skinned_lod_file(files: dict) -> None:
+        """Adds a triangle on the joint of a trunk with a smaller one of the joint of an arm inside its outline, and a lower level of detail of `MSFT_lod` that leaves the triangle of the arm out, so both levels fill one box while only the finer one follows the arm."""
+        builder = GltfBuilder()
+        builder.document["extensionsUsed"] = ["MSFT_lod"]
+        trunk = [(-0.5, -0.5, 0.0), (0.5, -0.5, 0.0), (0.0, 0.5, 0.0)]
+        arm = [(-0.1, -0.1, 0.0), (0.1, -0.1, 0.0), (0.0, 0.1, 0.0)]
+        meshes = []
+        for name, positions, joints in (("Fine", trunk + arm, [0] * 3 + [1] * 3), ("Coarse", trunk, [0] * 3)):
+            attributes = {
+                "POSITION": builder.accessor(positions, "float", "VEC3"),
+                "NORMAL": builder.accessor([(0.0, 0.0, 1.0)] * len(positions), "float", "VEC3", bounds=False),
+                "JOINTS_0": builder.accessor([(joint, 0, 0, 0) for joint in joints], "unsignedByte", "VEC4", bounds=False),
+                "WEIGHTS_0": builder.accessor([(1.0, 0.0, 0.0, 0.0)] * len(positions), "float", "VEC4", bounds=False),
+            }
+            indices = builder.accessor(list(range(len(positions))), "unsignedShort", "SCALAR")
+            meshes.append(builder.add("meshes", {"name": name, "primitives": [{"attributes": attributes, "indices": indices}]}))
+        builder.add("nodes", {"name": "Body", "mesh": meshes[0], "skin": 0, "extensions": {"MSFT_lod": {"ids": [1]}}, "extras": {"MSFT_screencoverage": [0.25, 0.0]}})
+        builder.add("nodes", {"name": "Body low", "mesh": meshes[1], "skin": 0})
+        builder.add("nodes", {"name": "Trunk", "children": [3]})
+        builder.add("nodes", {"name": "Arm"})
+        builder.add("skins", {"joints": [2, 3]})
+        builder.add("scenes", {"nodes": [0, 2]})
+        files["skinned-lod.glb"] = builder.glb()
+
+    @staticmethod
     def image_light_file(files: dict) -> None:
         """Adds a cube in a scene with an image-based light of `EXT_lights_image_based`, turned a quarter around the up axis with an intensity of 2, whose harmonics of irradiance give a radiance of (1, 0.5, 0) in the constant band and (1, 0, 0) in the first harmonic of the first band, with a sharp level of six PNG faces of 16 pixels in RGBD, the first an orange of high dynamic range whose alpha halves it, and a rough level of six JPEG faces of 8 pixels."""
         builder = GltfBuilder()
@@ -1263,6 +1288,7 @@ class GltfFixtures:
         GltfFixtures.float64_file(files)
         GltfFixtures.instancing_file(files)
         GltfFixtures.lod_file(files)
+        GltfFixtures.skinned_lod_file(files)
         GltfFixtures.image_light_file(files)
         GltfFixtures.light_profile_files(files)
         GltfFixtures.video_file(files)

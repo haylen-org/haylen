@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <array>
 #include <cstdint>
 #include <memory>
 
@@ -32,6 +33,14 @@ class MeshLevels3DTest : public ::testing::Test {
         return mesh.getSubmeshes(level).front().indexCount;
     }
 
+    void draw() {
+        // clang-format off
+        fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([this](core::Engine& engine) {
+            engine.getService<Renderer3D>().render(world, camera);
+        }));
+        // clang-format on
+    }
+
     test::EngineFixture fixture{test::GltfFiles::getPackageFiles()};
     std::shared_ptr<RenderWorld3D> world = std::make_shared<RenderWorld3D>();
     Camera3D camera;
@@ -47,11 +56,7 @@ TEST_F(MeshLevels3DTest, LoadsTheLevelThatTheViewShowsAndGivesItBackToTheBudget)
 
     const std::span<const Material3D> materials = model.getMeshMaterials(3);
     const MeshInstance3D instance = world->add({.mesh = rock, .materials = {materials.begin(), materials.end()}, .transform = placeAt(10.0F)});
-    // clang-format off
-    fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([this](core::Engine& engine) {
-        engine.getService<Renderer3D>().render(world, camera);
-    }));
-    // clang-format on
+    draw();
     fixture.frames(20);
     EXPECT_EQ(rock.getLoadedLevel(), 2U);
     EXPECT_EQ(countIndices(rock, 0), 3U);
@@ -63,6 +68,31 @@ TEST_F(MeshLevels3DTest, LoadsTheLevelThatTheViewShowsAndGivesItBackToTheBudget)
     fixture.engine().getGraphics().setStreamingBudget(1);
     ASSERT_TRUE(fixture.frameUntil([&] { return rock.getLoadedLevel() == 2; }));
     EXPECT_EQ(countIndices(rock, 0), 3U);
+}
+
+// The arm of a character is raised while only its coarse level is here, which has no vertex on that joint. The bounds of the instance reach the arm once the level that draws it arrives, though the pose stays, and keep it after that level left, so nothing culls an arm at the edge of the screen.
+TEST_F(MeshLevels3DTest, BoundsTheJointsThatOnlyAFinerLevelMoves) {
+    ASSERT_TRUE(fixture.readShaders3D());
+    const Model3D model = fixture.engine().getAssets().load<Model3D>("model3d", "skinned-lod.glb", core::Json{{"stream", true}});
+    const Mesh3D& body = model.getMeshes()[2];
+    ASSERT_TRUE(body.isStreamed());
+    ASSERT_EQ(body.getLoadedLevel(), 1U);
+
+    const std::span<const Material3D> materials = model.getMeshMaterials(2);
+    const MeshInstance3D instance = world->add({.mesh = body, .materials = {materials.begin(), materials.end()}, .transform = placeAt(1.0F)});
+    const std::array<math::Mat4, 2> raised{math::Mat4{}, math::Mat4::compose({0.0F, 4.0F, 0.0F}, {}, {1.0F, 1.0F, 1.0F})};
+    world->setPalette(instance, raised);
+    const math::Vec3 hand{0.0F, 4.1F, -1.0F};
+    EXPECT_FALSE(world->getBounds(instance).contains(hand));
+
+    draw();
+    ASSERT_TRUE(fixture.frameUntil([&] { return body.getLoadedLevel() == 0; }));
+    fixture.frames(1);
+    EXPECT_TRUE(world->getBounds(instance).contains(hand));
+
+    fixture.engine().getGraphics().setStreamingBudget(1);
+    ASSERT_TRUE(fixture.frameUntil([&] { return body.getLoadedLevel() == 1; }));
+    EXPECT_TRUE(world->getBounds(instance).contains(hand));
 }
 
 } // namespace haylen::graphics3d

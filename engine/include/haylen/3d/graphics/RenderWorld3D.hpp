@@ -859,6 +859,7 @@ class RenderWorld3D final {
     std::vector<math::Sphere3D> bounds;
     std::vector<ContourReach> contours;
     std::uint32_t contourChanges = 0;
+    std::uint32_t jointBoundsChanges = 0;
     std::vector<math::Color> tints;
     std::vector<math::Vec4> customData;
     std::vector<std::vector<math::Vec4>> attributes;

@@ -64,6 +64,15 @@ void RenderWorld3D::prepareParts() {
         contourChanges = changes;
         std::ranges::transform(materials, contours.begin(), &RenderWorld3D::measureContours);
     }
+
+    // A mesh that streams its levels reaches farther in its pose once a finer one arrived, so the posed instances take their spheres again.
+    const std::uint32_t jointChanges = Mesh3D::getJointBoundsChanges();
+    if (jointBoundsChanges != jointChanges) {
+        jointBoundsChanges = jointChanges;
+        for (const std::uint32_t place : deformed.list) {
+            placeInstance(place);
+        }
+    }
 }
 
 RenderWorld3D::ContourReach RenderWorld3D::ContourReach::join(const Material3D& material) const noexcept {
