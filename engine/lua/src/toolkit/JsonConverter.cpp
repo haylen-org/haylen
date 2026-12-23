@@ -16,7 +16,7 @@
 
 namespace haylen::lua {
 
-// Scans the table without metamethods, so conversion never runs script code.
+// Scans the table without metamethods, so conversion never runs script code. The length of a table with holes may stop before its last key, so every key has to lie within it.
 bool JsonConverter::isSequence(lua_State* L, int table) {
     const auto length = static_cast<lua_Integer>(lua_rawlen(L, table));
     if (length == 0) {
@@ -27,7 +27,8 @@ bool JsonConverter::isSequence(lua_State* L, int table) {
     lua_pushnil(L);
     while (lua_next(L, table) != 0) {
         lua_pop(L, 1);
-        if (lua_isinteger(L, -1) == 0) {
+        const lua_Integer key = lua_isinteger(L, -1) != 0 ? lua_tointeger(L, -1) : 0;
+        if (key < 1 || key > length) {
             lua_pop(L, 1);
             return false;
         }

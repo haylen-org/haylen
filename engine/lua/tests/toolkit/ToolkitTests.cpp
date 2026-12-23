@@ -737,6 +737,13 @@ TEST(JsonConverterTest, ConvertsBetweenTablesAndJson) {
     EXPECT_TRUE(JsonConverter::read(L, -1).is_object());
     lua_pop(L, 1);
 
+    // The length of this table is 4 and it holds 4 keys, one of them past its length.
+    fixture.runLua("holed = {'a', 'b', nil, 'd'} holed[7] = 'g'");
+    lua_getglobal(L, "holed");
+    EXPECT_EQ(JsonConverter::read(L, -1), haylen::core::Json::parse(R"({"1": "a", "2": "b", "4": "d", "7": "g"})"));
+    EXPECT_THROW(static_cast<void>(VariantConverter::read(L, -1)), std::runtime_error);
+    lua_pop(L, 1);
+
     fixture.runLua("mixed = {1, 2, name = 'three'}");
     lua_getglobal(L, "mixed");
     EXPECT_EQ(JsonConverter::read(L, -1), haylen::core::Json::parse(R"({"1": 1, "2": 2, "name": "three"})"));

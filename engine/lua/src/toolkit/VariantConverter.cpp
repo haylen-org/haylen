@@ -259,15 +259,16 @@ haylen::core::Variant VariantConverter::readMap(lua_State* L, int index, int dep
     return haylen::core::Variant::fromMap(std::move(entries));
 }
 
-// The length of a table counts its sequence, so a table is a sequence when it holds exactly as many keys as its length.
+// A table is a sequence when it holds exactly as many keys as its length, all of them within it, since the length of a table with holes may stop before its last key.
 bool VariantConverter::isSequence(lua_State* L, int index) {
-    const lua_Unsigned length = lua_rawlen(L, index);
-    lua_Unsigned keys = 0;
+    const auto length = static_cast<lua_Integer>(lua_rawlen(L, index));
+    lua_Integer keys = 0;
     luaL_checkstack(L, 2, "The table is too deep to read.");
     lua_pushnil(L);
     while (lua_next(L, index) != 0) {
         lua_pop(L, 1);
-        if (lua_type(L, -1) != LUA_TNUMBER || lua_isinteger(L, -1) == 0) {
+        const lua_Integer key = lua_isinteger(L, -1) != 0 ? lua_tointeger(L, -1) : 0;
+        if (key < 1 || key > length) {
             lua_pop(L, 1);
             return false;
         }
