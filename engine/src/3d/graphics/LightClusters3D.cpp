@@ -48,13 +48,14 @@ void LightClusters3D::plan(const Frame& frame, std::span<const Light> lights) {
     }
 }
 
-// The grid and the box of each light follow the frame and the lights, and the sum of the clusters of the boxes sizes the list before any light joins it. This returns whether the frame or the lights changed since the last build or plan.
+// The grid and the box of each light follow the frame and the lights, and the sum of the clusters of the boxes sizes the list before any light joins it. This returns whether the lists changed since the last build or plan, which those of a view that no light reaches do not, however its camera moves.
 bool LightClusters3D::find(const Frame& frame, std::span<const Light> lights) {
-    changed = !hasBuilt || frame != current || !std::ranges::equal(lights, built);
-    if (!changed) {
+    changed = false;
+    if (hasBuilt && frame == current && std::ranges::equal(lights, built)) {
         return false;
     }
 
+    const bool wasEmpty = hasBuilt && total == 0;
     hasBuilt = true;
     current = frame;
     built.assign(lights.begin(), lights.end());
@@ -93,7 +94,8 @@ bool LightClusters3D::find(const Frame& frame, std::span<const Light> lights) {
 
     const std::size_t words = kTableWords + (total + 1) / 2;
     rows = static_cast<int>((words + kWidth - 1) / kWidth);
-    return true;
+    changed = !wasEmpty || total > 0;
+    return changed;
 }
 
 bool LightClusters3D::isChanged() const noexcept {
