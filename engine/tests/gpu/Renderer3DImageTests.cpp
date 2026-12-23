@@ -158,7 +158,6 @@
 #include "support/DrawingScene.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/FeatureViews3D.hpp"
-#include "support/MaterialShaders.hpp"
 #include "support/ParticleDrift3D.hpp"
 
 namespace haylen::gpu {
@@ -5871,7 +5870,8 @@ TEST_P(GpuRenderer3DTest, MovesParticlesWithTheComputeProgramsOfModules) {
     }
 
     test::ParticleDrift3D drift;
-    drift.package = test::MaterialShaders::read("particles-drift3d");
+    const std::span<const std::uint8_t> package = core::EmbeddedFiles::getParticleDrift3DShader();
+    drift.package.assign(package.begin(), package.end());
     const core::LifetimesClient lifetimes = engine.getClient<core::LifetimesClient>();
     const HaylenOwner owner = lifetimes.create({.parent = 0, .next = nullptr});
     static_cast<void>(engine.getClient<particles3d::ModulesClient>().add("test.drift", drift.getClient(), owner));

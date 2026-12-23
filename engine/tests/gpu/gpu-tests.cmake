@@ -53,6 +53,7 @@ set(haylen_gpu_test_sources
   "${haylen_tests_dir}/support/EngineFixture.cpp"
   "${haylen_tests_dir}/support/Environment.cpp"
   "${haylen_tests_dir}/support/EventLoop.cpp"
+  "${haylen_tests_dir}/support/FeatureViews3D.cpp"
   "${haylen_tests_dir}/support/NavMeshBackends2D.cpp"
   "${haylen_tests_dir}/support/NavMeshBackends3D.cpp"
   "${haylen_tests_dir}/support/TemporaryDirectory.cpp"
@@ -141,6 +142,8 @@ haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/gpu/shaders/r
 # The simulation of the tests steps in fragment programs, and the raw shader beside it places the vertices of a mesh by one of its states.
 haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/data/shaders/simulation.glsl" SYMBOL getSimulationShader)
 haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/gpu/shaders/raw-states.glsl" SYMBOL getRawStatesShader)
+# The compute program of the module of 3D particles that the tests add.
+haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/data/shaders/particles-drift3d.glsl" SYMBOL getParticleDrift3DShader)
 # The tone mapping of the image tests of 3D compiles into the eight variants of a tone mapping that the shader library declares, the way the tooling compiles the tone mappings of apps.
 haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/data/shaders/soft-tone.glsl" SYMBOL getSoftToneShader)
 # The post materials of the image tests of 3D compile into their programs and the variants that their sources declare, the way the tooling compiles the post materials of apps.

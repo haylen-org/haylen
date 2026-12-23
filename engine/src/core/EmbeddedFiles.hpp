@@ -79,6 +79,7 @@ class EmbeddedFiles final {
     [[nodiscard]] static std::span<const std::uint8_t> getRawPatternShader();
     [[nodiscard]] static std::span<const std::uint8_t> getRawStatesShader();
     [[nodiscard]] static std::span<const std::uint8_t> getSimulationShader();
+    [[nodiscard]] static std::span<const std::uint8_t> getParticleDrift3DShader();
     [[nodiscard]] static std::span<const std::uint8_t> getPostScanlinesShader();
     [[nodiscard]] static std::span<const std::uint8_t> getAntialiasingGatherShader();
     [[nodiscard]] static std::span<const std::uint8_t> getEffectCornersShader();

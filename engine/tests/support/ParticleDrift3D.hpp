@@ -11,7 +11,7 @@
 
 namespace haylen::test {
 
-// A module of 3D particles whose compute program, in the package `particles-drift3d` of `MaterialShaders`, carries every particle along `x` at 1.5 meters per second and never lets it grow older than half its life. It counts the updates that ask the CPU instead.
+// A module of 3D particles whose compute program, of the source `particles-drift3d.glsl`, carries every particle along `x` at 1.5 meters per second and never lets it grow older than half its life. It counts the updates that ask the CPU instead.
 class ParticleDrift3D final : public particles3d::ModuleProvider {
   public:
     void update(const particles3d::ModuleClient::Step&) override {
