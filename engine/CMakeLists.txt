@@ -1658,6 +1658,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/ModelNodes3D.cpp
     src/3d/graphics/ModelObjects3D.cpp
     src/3d/graphics/ModelParts3D.cpp
+    src/3d/graphics/ModelVideos3D.cpp
     src/3d/graphics/BehaviorPose3D.cpp
     src/3d/graphics/ModelBehaviorTarget3D.cpp
     src/3d/graphics/BehaviorComponent3D.cpp
@@ -1718,6 +1719,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/TilePlace3D.cpp
     src/3d/graphics/ToneMappings3DService.cpp
     src/3d/graphics/VertexLayout3D.cpp
+    src/3d/graphics/VideoTrack3D.cpp
     src/3d/graphics/ViewGizmo3D.cpp
     src/3d/graphics/VertexAnimation3D.cpp
     src/3d/graphics/VertexAnimationBaker3D.cpp

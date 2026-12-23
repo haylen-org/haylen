@@ -19,7 +19,7 @@
 
 namespace haylen::graphics3d {
 
-ModelBehaviorTarget3D::ModelBehaviorTarget3D(const ModelCopies3D::Placed& copy, const nodes3d::Node3D& root, const ModelInstancer3D::Types& kinds, ModelCopies3D& copies, const Renderer3D& drawing) : model(copy.model), nodes(model, root, copy.nodes, kinds), parts(model, nodes, kinds, copies), types(kinds), renderer(drawing), animations(model.getClips().size()) {
+ModelBehaviorTarget3D::ModelBehaviorTarget3D(const ModelCopies3D::Placed& copy, const nodes3d::Node3D& root, const ModelInstancer3D::Types& kinds, ModelCopies3D& copies, ModelVideos3D& videos, const Renderer3D& drawing) : model(copy.model), nodes(model, root, copy.nodes, kinds), parts(model, nodes, kinds, copies, videos), types(kinds), renderer(drawing), animations(model.getClips().size()) {
     for (std::size_t index = 0; index < animations.size(); ++index) {
         const std::span<const animation3d::Track3D> tracks = model.getClips()[index]->getTracks();
         float start = tracks.empty() ? 0.0F : std::numeric_limits<float>::max();
@@ -254,6 +254,8 @@ bool ModelBehaviorTarget3D::holds(const gltf::AnimationPointer& pointer) const {
         return pointer.index < objects.lights.size() && holdsLight(pointer);
     case gltf::AnimationPointer::Object::Material:
         return pointer.index < objects.materials.size() && pointer.isHeldBy(objects.materials[pointer.index]);
+    case gltf::AnimationPointer::Object::Texture:
+        return pointer.index < objects.textures.size() && objects.textures[pointer.index].video;
     case gltf::AnimationPointer::Object::Mesh:
         break;
     }
@@ -319,6 +321,10 @@ nodes3d::BehaviorValue3D ModelBehaviorTarget3D::readObject(const gltf::Animation
     using Property = gltf::AnimationPointer::Property;
     if (pointer.object != gltf::AnimationPointer::Object::Node) {
         const math::Vec4 value = parts.read(pointer);
+        if (pointer.isBoolean()) {
+            return Value::fromBool(value.x != 0.0F);
+        }
+
         switch (pointer.getType()) {
         case gltf::Accessor::Type::Vec2:
             return Value::fromVec2({value.x, value.y});
@@ -456,9 +462,9 @@ void ModelBehaviorTarget3D::bind(std::size_t index) {
     }
 }
 
-// A clip names the nodes of its file by the names that the model keeps for them, and the property of a material by its pointer.
+// A clip names the nodes of its file by the names that the model keeps for them, and the property of a material or of a video by its pointer.
 void ModelBehaviorTarget3D::bindTrack(const animation3d::Track3D& track, std::vector<Track>& tracks) const {
-    if (track.getProperty() == animation3d::Clip3D::kMaterialTrack) {
+    if (track.getProperty() == animation3d::Clip3D::kMaterialTrack || track.getProperty() == animation3d::Clip3D::kVideoTrack) {
         const std::optional<gltf::AnimationPointer> pointer = gltf::AnimationPointer::parse(track.getTarget());
         if (pointer && holds(*pointer)) {
             tracks.push_back({.source = &track, .pointer = *pointer});

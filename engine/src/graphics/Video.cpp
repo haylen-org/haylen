@@ -57,7 +57,7 @@ struct Video::Shared {
     std::vector<float> samples;
 };
 
-Video::Video(core::JobSystem& jobSystem, Device& graphics, ExternalTextures& externalTextures, audio::MixerClient audioMixer, const Options& options) : jobs(jobSystem), device(graphics), mixer(audioMixer), shared(std::make_shared<Shared>()), picture(std::make_shared<ExternalTexture>(0, 0)), processMode(options.processMode), volume(options.volume), rate(options.rate), muted(options.muted), loop(options.loop), playing(options.autoplay) {
+Video::Video(core::JobSystem& jobSystem, Device& graphics, ExternalTextures& externalTextures, audio::MixerClient audioMixer, const Options& options) : jobs(jobSystem), device(graphics), mixer(audioMixer), shared(std::make_shared<Shared>()), picture(options.target.isValid() ? std::make_shared<ExternalTexture>(options.target) : std::make_shared<ExternalTexture>(0, 0)), processMode(options.processMode), volume(options.volume), rate(options.rate), muted(options.muted), loop(options.loop), playing(options.autoplay), targeted(options.target.isValid()) {
     if (!(options.rate >= kMinimumRate && options.rate <= kMaximumRate)) {
         throw std::invalid_argument("The rate of a video must be from 0.25 to 4.");
     }
@@ -121,6 +121,8 @@ void Video::reopen(Opener opener) {
     error.clear();
     unsupported = false;
     atEnd = false;
+    jumping = false;
+    waiting.reset();
     controlledPlaying = false;
     controlledRate = 0.0F;
     open(std::move(opener));
@@ -203,6 +205,13 @@ void Video::seek(double seconds) {
         throw std::invalid_argument("A video seeks to a finite number of seconds.");
     }
 
+    jumping = false;
+    waiting.reset();
+    followed.reset();
+    jump(seconds);
+}
+
+void Video::jump(double seconds) {
     // A video that loads knows no duration yet, so only the start bounds the time until it opens.
     const double duration = getDuration();
     time = std::max(seconds, 0.0);
@@ -210,6 +219,7 @@ void Video::seek(double seconds) {
         time = std::min(time, duration);
     }
 
+    shownTime = time;
     atEnd = false;
 
     if (state == State::Ready && shared->info.clocked) {
@@ -233,6 +243,64 @@ void Video::seek(double seconds) {
 
     if (state == State::Ready) {
         restartSound();
+    }
+}
+
+void Video::follow(double seconds) {
+    checkOpen();
+    if (!std::isfinite(seconds)) {
+        throw std::invalid_argument("A video follows a finite number of seconds.");
+    }
+
+    const double duration = getDuration();
+    double target = std::max(seconds, 0.0);
+    if (duration > 0.0) {
+        target = loop ? std::fmod(target, duration) : std::min(target, duration);
+    }
+
+    const double step = target - followed.value_or(target);
+    followedRuns = step > 0.0 && step <= kFollowAhead;
+    followed = target;
+    chase(target);
+}
+
+void Video::chase(double target) {
+    if (state != State::Ready) {
+        time = target;
+        return;
+    }
+
+    if (jumping) {
+        waiting = target;
+    } else if (!reaches(target)) {
+        jumping = true;
+        jump(target);
+        return;
+    }
+
+    // Only a decoder without a clock of its own takes its time from the video.
+    if (!shared->info.clocked) {
+        time = target;
+    }
+
+    atEnd = atEnd && target >= getDuration();
+}
+
+// A decoder with a clock of its own tells its time, which a followed time that stands still takes to the frame. Any other decoder brings the frames in their order from the one that shows, which stay near the last one that waits.
+bool Video::reaches(double seconds) const {
+    if (shared->info.clocked) {
+        return std::abs(seconds - time) <= (followedRuns.value_or(false) ? kFollowDrift : kFollowBehind);
+    }
+
+    const std::scoped_lock lock(shared->mutex);
+    const double newest = shared->queued.empty() ? shownTime : shared->queued.back().timestamp;
+    return seconds >= shownTime - kFollowBehind && (shared->framesEnded || seconds <= newest + kFollowAhead);
+}
+
+void Video::finishJump() {
+    jumping = false;
+    if (const std::optional<double> next = std::exchange(waiting, std::nullopt)) {
+        chase(*next);
     }
 }
 
@@ -346,11 +414,11 @@ void Video::update(double seconds, bool running) {
         }
     }
 
-    // The newest frame whose time came shows, and the frames it passed go back to the spare frames.
+    // The newest frame whose time came shows, and the frames it passed go back to the spare frames. The first frame of a jump shows whatever its time, since a followed time may have moved behind it.
     bool exhausted = false;
     {
         const std::scoped_lock lock(shared->mutex);
-        std::size_t passed = 0;
+        std::size_t passed = jumping && !shared->queued.empty() ? 1 : 0;
         while (passed < shared->queued.size() && shared->queued[passed].timestamp <= time) {
             ++passed;
         }
@@ -368,6 +436,7 @@ void Video::update(double seconds, bool running) {
     }
 
     if (shown) {
+        shownTime = shown->timestamp;
         try {
             present(*shown);
         } catch (const std::exception& exception) {
@@ -381,6 +450,10 @@ void Video::update(double seconds, bool running) {
     if (!error.empty()) {
         fail();
         return;
+    }
+
+    if (shown || exhausted) {
+        finishJump();
     }
 
     if (exhausted && !atEnd && time >= shared->info.duration) {
@@ -407,10 +480,10 @@ void Video::finishOpening(std::string failure) {
         return;
     }
 
-    // A video that opens its file again keeps showing its last frame until the frame of its time arrives, unless the size changed.
+    // A video that opens its file again keeps showing its last frame until the frame of its time arrives, unless the size changed, and a texture of the owner keeps what it holds.
     const int width = std::max(info.width, 1);
     const int height = std::max(info.height, 1);
-    if (!announced || picture->getWidth() != width || picture->getHeight() != height) {
+    if (!targeted && (!announced || picture->getWidth() != width || picture->getHeight() != height)) {
         ExternalTexture::Frame clear{.pixels = std::vector<std::uint8_t>(static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * 4U, 0), .width = width, .height = height};
         picture->push(clear);
     }
@@ -418,7 +491,7 @@ void Video::finishOpening(std::string failure) {
     state = State::Ready;
 
     if (time > 0.0) {
-        seek(time);
+        jump(time);
     }
 
     if (playing) {
@@ -465,10 +538,11 @@ void Video::present(ExternalTexture::Frame& frame) {
 // A decoder with a clock of its own plays by itself, so the video hands it what changed and follows its time, its newest frame and its sound.
 void Video::updateClocked() {
     const platform::VideoReaderClient& decoder = shared->decoder;
-    if (playing != controlledPlaying || (playing && rate != controlledRate)) {
-        controlledPlaying = playing;
+    const bool runs = std::exchange(followedRuns, std::nullopt).value_or(playing);
+    if (runs != controlledPlaying || (runs && rate != controlledRate)) {
+        controlledPlaying = runs;
         controlledRate = rate;
-        if (playing) {
+        if (runs) {
             decoder.play(rate);
         } else {
             decoder.pause();
@@ -479,7 +553,9 @@ void Video::updateClocked() {
     ExternalTexture::Frame& frame = shared->spare.empty() ? shared->spare.emplace_back() : shared->spare.back();
     const Read read = readFrame(decoder, frame);
     if (read == Read::Frame) {
+        shownTime = frame.timestamp;
         present(frame);
+        finishJump();
     }
 
     if (shared->info.channels > 0 && shared->sound) {

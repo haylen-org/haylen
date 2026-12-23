@@ -25,6 +25,7 @@
 #include "3d/graphics/ModelCopies3D.hpp"
 #include "3d/graphics/ModelInstancer3D.hpp"
 #include "3d/graphics/ModelNodes3D.hpp"
+#include "3d/graphics/ModelVideos3D.hpp"
 #include "3d/graphics/ModelView3D.hpp"
 #include "3d/graphics/Parameters3DService.hpp"
 #include "3d/graphics/Passes3DService.hpp"
@@ -33,6 +34,7 @@
 #include "3d/graphics/SpriteComponent3D.hpp"
 #include "3d/graphics/TextComponent3D.hpp"
 #include "3d/graphics/ToneMappings3DService.hpp"
+#include "3d/graphics/VideoTrack3D.hpp"
 #include "haylen/3d/animation/Animation3DPlugin.hpp"
 #include "haylen/3d/animation/Clip3D.hpp"
 #include "haylen/3d/gltf/Reader.hpp"
@@ -198,12 +200,15 @@ void Graphics3DPlugin::start(core::Engine& engine) {
     }
 
     const ModelInstancer3D::Types types{.mesh = mesh, .animator = animators, .boneAttachment = boneAttachments, .camera = camera, .light = light, .behavior = behavior};
-    copies = std::make_unique<ModelCopies3D>(types);
-    behavior->setCopies(copies.get(), types);
+    videos = std::make_unique<ModelVideos3D>(engine);
+    copies = std::make_unique<ModelCopies3D>(types, *videos);
+    behavior->setCopies(copies.get(), videos.get(), types);
     const animation::TracksClient tracks(tracksObject);
     if (tracks.isPresent()) {
         materialTrack = std::make_unique<MaterialTrack3D>(*copies);
         materialTrackHandle = tracks.add(animation3d::Clip3D::kMaterialTrack, materialTrack->getClient(), 0);
+        videoTrack = std::make_unique<VideoTrack3D>(*videos);
+        videoTrackHandle = tracks.add(animation3d::Clip3D::kVideoTrack, videoTrack->getClient(), 0);
     }
 
     addModelType(engine);
@@ -361,6 +366,10 @@ Model3D Graphics3DPlugin::createModel(graphics::Device& device, const ModelData3
 }
 
 void Graphics3DPlugin::warnOfSkippedParts(const ModelData3D& data) {
+    if (data.skippedVideos > 0) {
+        core::Log::warning("The materials of the model \"{}\" play {} videos in the maps of their layers, such as a clearcoat or a sheen, where Haylen shows the image of the texture. Play the video in the base color, the metallic and roughness, the normal, the occlusion or the emissive texture to see it.", data.file, data.skippedVideos);
+    }
+
     if (data.skippedPrimitives > 0) {
         core::Log::warning("The model \"{}\" holds {} primitives of points or lines, which a model does not draw. Make them triangles in the tool that made the file to draw them.", data.file, data.skippedPrimitives);
     }
@@ -391,6 +400,14 @@ const std::string& Graphics3DPlugin::getMaterialVariant(const nodes3d::Node3D& r
     return copies->getVariant(root);
 }
 
+std::vector<std::shared_ptr<graphics::Video>> Graphics3DPlugin::getVideos(const nodes3d::Node3D& root) const {
+    if (!copies->findPlaced(root)) {
+        throw std::invalid_argument("The node is not the root of a copy of a model that lives. Pass the node that \"instantiate\" returned.");
+    }
+
+    return videos->getVideos(ModelRoot3D::of(root));
+}
+
 std::unique_ptr<PluginCameraControl3D> Graphics3DPlugin::createCameraControl(std::string_view name, const Camera3D& from, const std::string& controlSettings) const {
     const auto entry = cameraControls->resolve(name);
     return std::make_unique<PluginCameraControl3D>(entry.client, entry.lifetime, from, controlSettings);
@@ -404,14 +421,17 @@ void Graphics3DPlugin::stop(core::Engine& engine) {
     transitions.clear();
     if (materialTrackHandle != 0) {
         animation::TracksClient(tracksObject).remove(std::exchange(materialTrackHandle, 0));
+        animation::TracksClient(tracksObject).remove(std::exchange(videoTrackHandle, 0));
     }
 
     materialTrack.reset();
+    videoTrack.reset();
     if (behavior) {
-        behavior->setCopies(nullptr, {});
+        behavior->setCopies(nullptr, nullptr, {});
     }
 
     copies.reset();
+    videos.reset();
     meshPicks.disconnect();
     passesService->stop();
     postEffectsService->stop();
@@ -441,6 +461,7 @@ void Graphics3DPlugin::stop(core::Engine& engine) {
 
 // The exposure adapts in the real time of the frame, so a paused or slowed game still lets an eye adapt, the effects of the lens follow the motion that the person asked the system for and the texts its text size and its contrast, outlines take the density of the window, and the views on the screen map their light to the headroom of the display of the window where the swapchains hold extended range.
 void Graphics3DPlugin::beginFrame(core::Engine& engine, const core::Plugin::StageContext&) {
+    videos->update();
     renderer.setFrameSeconds(static_cast<float>(engine.getClock().getUnscaledDelta()));
     const platform::AccessibilitySettings& accessibility = engine.getAccessibility().getSettings();
     renderer.setReducedMotion(accessibility.reducedMotion);

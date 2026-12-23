@@ -32,6 +32,9 @@ class Model3DBinding final {
     static int setMaterialVariant(lua_State* L);
     static int getMaterialVariant(lua_State* L);
 
+    // Returns the list of the videos of `KHR_texture_video` that a copy of a model plays with `modelVideos(root)`, each a `Video` of `haylen.video`.
+    static int getModelVideos(lua_State* L);
+
   private:
     static constexpr std::array<std::string_view, 2> kAsyncFields{"name", "keepData"};
     static constexpr std::array<std::string_view, 1> kInstanceFields{"scene"};

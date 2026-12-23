@@ -55,7 +55,7 @@ class VideoBinding final {
         std::weak_ptr<haylen::graphics::Video> video;
     };
 
-    static constexpr std::array<std::string_view, 8> kLoadOptions{"bus", "volume", "muted", "loop", "rate", "autoplay", "processMode", "owner"};
+    static constexpr std::array<std::string_view, 9> kLoadOptions{"bus", "volume", "muted", "loop", "rate", "autoplay", "processMode", "target", "owner"};
     static constexpr std::array<std::string_view, 1> kListenerOptions{"owner"};
 
     // Makes the video of the file or the path at index 1 with the options at index 2, which may also hold the keys of `extraFields`, such as the `cancel` of a load in the background. A path loads its asset at once, or in the background with `background`, which downloads a file that is not on the device first.
@@ -66,6 +66,7 @@ class VideoBinding final {
     static int play(lua_State* L);
     static int pause(lua_State* L);
     static int seek(lua_State* L);
+    static int follow(lua_State* L);
     static int release(lua_State* L);
     static int on(lua_State* L);
     static int getTexture(lua_State* L);

@@ -575,6 +575,14 @@ int GltfBinding::readLightProfile(lua_State* L) {
     return 1;
 }
 
+int GltfBinding::readVideo(lua_State* L) {
+    const Document& document = lua::Userdata::check<Document>(L, 1);
+    const std::size_t video = checkObject(L, 2, "videos", document.videos.size());
+    const std::span<const std::uint8_t> bytes = document.getVideoBytes(video);
+    lua_pushlstring(L, reinterpret_cast<const char*>(bytes.data()), bytes.size());
+    return 1;
+}
+
 int GltfBinding::decodeImageAsync(lua_State* L) {
     const std::shared_ptr<Document>& document = lua::Userdata::checkShared<Document>(L, 1);
     const std::size_t image = checkObject(L, 2, "images", document->images.size());
@@ -912,6 +920,19 @@ void GltfBinding::fillLightProfile(lua_State* L, int graph, const haylen::gltf::
     }
 }
 
+void GltfBinding::fillVideo(lua_State* L, int graph, const haylen::gltf::Video& video) {
+    set(L, "storage", video.storage);
+    setReference(L, graph, "bufferView", "bufferViews", video.bufferView);
+    if (!video.uri.empty()) {
+        set(L, "uri", video.uri);
+        set(L, "path", video.path);
+    }
+
+    if (!video.mimeType.empty()) {
+        set(L, "mimeType", video.mimeType);
+    }
+}
+
 void GltfBinding::fillMaterial(lua_State* L, int graph, const haylen::gltf::Material& material) {
     set(L, "baseColorFactor", material.baseColorFactor);
     setTextureInfo(L, graph, "baseColorTexture", material.baseColorTexture);
@@ -1139,6 +1160,16 @@ void GltfBinding::fillTexture(lua_State* L, int graph, const haylen::gltf::Textu
     setReference(L, graph, "sampler", "samplers", texture.sampler);
     setReference(L, graph, "source", "images", texture.source);
     setReference(L, graph, "image", "images", texture.getImage());
+    if (!texture.video) {
+        return;
+    }
+
+    lua_createtable(L, 0, 4);
+    setReference(L, graph, "source", "videos", texture.video->source);
+    set(L, "playhead", texture.video->playhead);
+    set(L, "autoplay", texture.video->autoplay);
+    set(L, "loop", texture.video->loop);
+    lua_setfield(L, -2, "video");
 }
 
 void GltfBinding::fillDocument(lua_State* L, int graph, const Document& document) {
@@ -1178,7 +1209,7 @@ void GltfBinding::fillDocument(lua_State* L, int graph, const Document& document
 void GltfBinding::buildGraph(lua_State* L, const Document& document) {
     lua_createtable(L, 0, static_cast<int>(kLists.size() + kFields.size()));
     const int graph = lua_gettop(L);
-    const std::array<std::size_t, kLists.size()> sizes{document.accessors.size(), document.animations.size(), document.buffers.size(), document.bufferViews.size(), document.cameras.size(), document.images.size(), document.imageLights.size(), document.lightProfiles.size(), document.lights.size(), document.materials.size(), document.meshes.size(), document.nodes.size(), document.samplers.size(), document.scenes.size(), document.skins.size(), document.textures.size()};
+    const std::array<std::size_t, kLists.size()> sizes{document.accessors.size(), document.animations.size(), document.buffers.size(), document.bufferViews.size(), document.cameras.size(), document.images.size(), document.imageLights.size(), document.lightProfiles.size(), document.lights.size(), document.materials.size(), document.meshes.size(), document.nodes.size(), document.samplers.size(), document.scenes.size(), document.skins.size(), document.textures.size(), document.videos.size()};
 
     // Every object gets its table first, so the objects can name each other in any order.
     for (std::size_t list = 0; list < kLists.size(); ++list) {
@@ -1305,6 +1336,13 @@ void GltfBinding::buildGraph(lua_State* L, const Document& document) {
         endObject(L, texture.extras, texture.extensions);
     }
 
+    for (std::size_t index = 0; index < document.videos.size(); ++index) {
+        const haylen::gltf::Video& video = document.videos[index];
+        beginObject(L, graph, "videos", index, video.name);
+        fillVideo(L, graph, video);
+        endObject(L, video.extras, video.extensions);
+    }
+
     fillDocument(L, graph, document);
 }
 
@@ -1317,6 +1355,7 @@ void GltfBinding::install(lua_State* L) {
     builder.function("decodeImage", &lua::Binding::native<&decodeImage>);
     builder.function("decodeImageAsync", &lua::Binding::native<&decodeImageAsync>);
     builder.function("readLightProfile", &lua::Binding::native<&readLightProfile>);
+    builder.function("readVideo", &lua::Binding::native<&readVideo>);
     for (const char* field : kFields) {
         builder.property(field, &lua::Binding::native<&graphField>);
     }

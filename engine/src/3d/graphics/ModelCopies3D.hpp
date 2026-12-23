@@ -25,10 +25,13 @@
 
 namespace haylen::graphics3d {
 
+class ModelVideos3D;
+
 // The copies of models that the app placed in trees, and the clones of their roots that their trees made, each a copy of its own, which a file that hot reload reads again changes in place. Every handle of the model shows the new file. In each copy, the nodes of the file match the nodes of the new file by their paths of names: a node that stays keeps its transform and the components and children that the app gave it and takes the mesh, the materials, the skin and the morph weights of the new file, while a material that the app gave its mesh stays, a node that the file lost goes with its subtree, and a node that the file gained is placed where the file puts it. Every `animator3d` component that holds the skeleton or the clips of the model takes the new skeleton and the clips of the same names, and every other `mesh3d` component that shows a mesh of the model takes the mesh of the same place in the new file.
 class ModelCopies3D final {
   public:
-    explicit ModelCopies3D(ModelInstancer3D::Types kinds) noexcept : types(std::move(kinds)) {}
+    // The videos of the models play for the copies, and must outlive them.
+    ModelCopies3D(ModelInstancer3D::Types kinds, ModelVideos3D& playing) noexcept : types(std::move(kinds)), videos(playing) {}
 
     // Places a copy of the scene at a place among those of the model, or of the scene that its file shows, as `ModelInstancer3D::instantiate` does, and keeps it with the node of the tree of each node of the file while its root lives, which keeps the model too.
     [[nodiscard]] nodes3d::Node3D instantiate(const Model3D& model, nodes3d::NodeTree3D& tree, const nodes3d::Node3D& parent, nodes3d::NodeProperties3D properties, std::optional<std::size_t> scene);
@@ -137,6 +140,7 @@ class ModelCopies3D final {
     [[nodiscard]] static bool ownsMaterial(const Model3D& model, const Material3D& material);
 
     ModelInstancer3D::Types types;
+    ModelVideos3D& videos;
     std::vector<Copy> copies;
 
     // The place of each copy by its root, which the copies that leave the list make again.

@@ -20,6 +20,7 @@
 #include "3d/graphics/Splats3DBinding.hpp"
 #include "3d/lighting/Environment3DBinding.hpp"
 #include "3d/nodes/Nodes3DBinding.hpp"
+#include "graphics/VideoBinding.hpp"
 #include "haylen/3d/animation/Animation3DPlugin.hpp"
 #include "haylen/3d/gltf/Reader.hpp"
 #include "haylen/3d/graphics/Features3D.hpp"
@@ -30,6 +31,7 @@
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/ImageDecoders.hpp"
+#include "haylen/graphics/Video.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/JsonConverter.hpp"
@@ -292,6 +294,18 @@ int Model3DBinding::getMaterialVariant(lua_State* L) {
     }
 
     lua::Stack::push(L, variant);
+    return 1;
+}
+
+int Model3DBinding::getModelVideos(lua_State* L) {
+    const haylen::nodes3d::Node3D& root = lua::Userdata::check<haylen::nodes3d::Node3D>(L, 1);
+    const std::vector<std::shared_ptr<haylen::graphics::Video>> videos = lua::Runtime::getEngine(L).getService<haylen::graphics3d::Graphics3DPlugin>().getVideos(root);
+    lua_createtable(L, static_cast<int>(videos.size()), 0);
+    for (std::size_t index = 0; index < videos.size(); ++index) {
+        lua::Userdata::emplace<haylen::graphics::Video>(L, videos[index]);
+        lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
+    }
+
     return 1;
 }
 

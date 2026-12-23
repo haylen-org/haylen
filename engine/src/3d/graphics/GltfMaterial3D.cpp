@@ -4,9 +4,11 @@
 #include <cstddef>
 #include <cstdint>
 #include <format>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -15,6 +17,8 @@
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/ImageDecoders.hpp"
 #include "haylen/graphics/TextureImage.hpp"
+#include "haylen/graphics/VideoFile.hpp"
+#include "haylen/io/MemoryReader.hpp"
 
 namespace haylen::graphics3d {
 
@@ -58,7 +62,7 @@ ModelData3D::Material GltfMaterial3D::readMaterial(std::size_t material) {
     }
 
     if (source.baseColorTexture) {
-        made.baseColorTexture = readTexture(*source.baseColorTexture, graphics::Texture::ColorSpace::Srgb, owner);
+        made.baseColorTexture = readTexture(*source.baseColorTexture, graphics::Texture::ColorSpace::Srgb, owner, math::Color::black());
         options.baseColorTransform = readTransform(*source.baseColorTexture, owner);
     }
 
@@ -91,7 +95,7 @@ void GltfMaterial3D::readSurface(const gltf::Material& source, ModelData3D::Mate
     }
 
     if (source.normalTexture) {
-        made.normalTexture = readTexture(*source.normalTexture, graphics::Texture::ColorSpace::Linear, owner);
+        made.normalTexture = readTexture(*source.normalTexture, graphics::Texture::ColorSpace::Linear, owner, kFlatNormal);
         options.normalTransform = readTransform(*source.normalTexture, owner);
     }
 
@@ -101,7 +105,7 @@ void GltfMaterial3D::readSurface(const gltf::Material& source, ModelData3D::Mate
     }
 
     if (source.emissiveTexture) {
-        made.emissiveTexture = readTexture(*source.emissiveTexture, graphics::Texture::ColorSpace::Srgb, owner);
+        made.emissiveTexture = readTexture(*source.emissiveTexture, graphics::Texture::ColorSpace::Srgb, owner, math::Color::black());
         options.emissiveTransform = readTransform(*source.emissiveTexture, owner);
     }
 
@@ -208,7 +212,7 @@ void GltfMaterial3D::readLayers(const gltf::Material& source, ModelData3D::Mater
     made.maps = MapTexture3D::pack(layers);
 }
 
-// The maps of the layers pack the pixels of their images, so a KTX2 image of Basis Universal transcodes to its pixels whatever the device samples.
+// The maps of the layers pack the pixels of their images, and a video starts from those of its image, so a KTX2 image of Basis Universal transcodes to its pixels whatever the device samples.
 graphics::Image GltfMaterial3D::decodePixels(std::size_t image) const {
     if (document.images[image].mimeType != "image/ktx2") {
         return document.decodeImage(image, graphics::Image::kMaxSide, decoding->decoders);
@@ -217,7 +221,7 @@ graphics::Image GltfMaterial3D::decodePixels(std::size_t image) const {
     const std::string label = std::format("image {} of {}", image, document.file);
     const graphics::TextureImage texture = graphics::TextureImage::decode(document.getImageBytes(image), {}, gpu::Device::Capabilities{}, decoding->decoders, label);
     if (texture.getFormat() != gpu::Device::PixelFormat::Rgba8 || texture.getType() != gpu::Device::TextureType::Flat) {
-        throw gltf::ReadError(gltf::ReadError::Problem::TextureSource, std::format("The KTX2 image {} of the glTF file \"{}\" is a map of a layer of a material, which takes the pixels of one flat image of low dynamic range. Give the map a PNG, JPEG or WebP image, or a KTX2 image of ETC1S or UASTC, in the tool that made the file.", image, document.file));
+        throw gltf::ReadError(gltf::ReadError::Problem::TextureSource, std::format("The KTX2 image {} of the glTF file \"{}\" is a map of a layer of a material or the picture of a texture before its video plays, which takes the pixels of one flat image of low dynamic range. Give it a PNG, JPEG or WebP image, or a KTX2 image of ETC1S or UASTC, in the tool that made the file.", image, document.file));
     }
 
     const std::vector<std::byte>& level = texture.getFileLevels().front();
@@ -236,6 +240,14 @@ Material3D::Map GltfMaterial3D::readMap(const std::optional<gltf::Material::Text
         return {};
     }
 
+    const gltf::Texture& texture = document.textures[info->index];
+    if (texture.video) {
+        ++result.skippedVideos;
+        if (!texture.getImage()) {
+            return {};
+        }
+    }
+
     const std::size_t image = findImage(info->index, owner);
     const auto found = std::ranges::find(images, image);
     const auto layer = static_cast<int>(found - images.begin());
@@ -243,15 +255,27 @@ Material3D::Map GltfMaterial3D::readMap(const std::optional<gltf::Material::Text
         images.push_back(image);
     }
 
-    const std::optional<std::size_t> sampler = document.textures[info->index].sampler;
+    const std::optional<std::size_t> sampler = texture.sampler;
     const gltf::Sampler::Wrap wrapS = sampler ? document.samplers[*sampler].wrapS : gltf::Sampler::Wrap::Repeat;
     const gltf::Sampler::Wrap wrapT = sampler ? document.samplers[*sampler].wrapT : gltf::Sampler::Wrap::Repeat;
     return {.layer = layer, .transform = transform, .wrapU = readWrap(wrapS), .wrapV = readWrap(wrapT)};
 }
 
-std::optional<std::size_t> GltfMaterial3D::readTexture(const gltf::Material::TextureInfo& info, graphics::Texture::ColorSpace colorSpace, const std::string& owner) {
+std::optional<std::size_t> GltfMaterial3D::readTexture(const gltf::Material::TextureInfo& info, graphics::Texture::ColorSpace colorSpace, const std::string& owner, math::Color neutral) {
     if (decoding == nullptr) {
         return std::nullopt;
+    }
+
+    if (document.textures[info.index].video) {
+        const auto [place, fresh] = videoTextures.try_emplace({info.index, colorSpace}, result.textures.size());
+        if (fresh) {
+            graphics::Texture::Options options = readSampling(document.textures[info.index].sampler);
+            options.colorSpace = colorSpace;
+            const std::string& name = document.textures[info.index].name;
+            result.textures.push_back({.video = readVideo(info.index, neutral), .options = options, .label = name.empty() ? std::format("{} texture {}", document.file, info.index) : name});
+        }
+
+        return place->second;
     }
 
     const std::size_t image = findImage(info.index, owner);
@@ -271,6 +295,25 @@ std::optional<std::size_t> GltfMaterial3D::readTexture(const gltf::Material::Tex
     result.textures.push_back({.image = std::move(decoded), .options = options, .label = std::move(label)});
     textures.emplace(key, result.textures.size() - 1);
     return result.textures.size() - 1;
+}
+
+// A video in a file beside the document streams from the package, and one inside the document plays from a copy of its bytes, since the document goes once the model is read. The name of those bytes keeps the extension that decoders know the container by.
+ModelData3D::Video GltfMaterial3D::readVideo(std::size_t texture, math::Color neutral) const {
+    const gltf::Texture& source = document.textures[texture];
+    const gltf::Video& video = document.videos[source.video->source];
+    ModelData3D::Video made{.texture = texture, .playhead = source.video->playhead, .autoplay = source.video->autoplay, .loop = source.video->loop};
+    if (video.path.empty()) {
+        const std::span<const std::uint8_t> bytes = document.getVideoBytes(source.video->source);
+        const std::string_view extension = video.mimeType.starts_with("video/webm") ? "webm" : "mp4";
+        auto content = std::make_shared<const std::vector<std::uint8_t>>(bytes.begin(), bytes.end());
+        made.file = std::make_shared<graphics::VideoFile>(std::format("{}/video-{}.{}", document.file, source.video->source, extension), std::make_shared<io::MemoryReader>(std::move(content)));
+    } else {
+        made.file = std::make_shared<graphics::VideoFile>(video.path);
+    }
+
+    const std::optional<std::size_t> image = source.getImage();
+    made.poster = image ? decodePixels(*image) : graphics::Image(1, 1, neutral);
+    return made;
 }
 
 // The reader checked that the image exists.

@@ -55,7 +55,7 @@ class GltfBinding final {
 
   private:
     // The lists of a document, in the order the graph builds them.
-    static constexpr std::array<const char*, 16> kLists{"accessors", "animations", "buffers", "bufferViews", "cameras", "images", "imageLights", "lightProfiles", "lights", "materials", "meshes", "nodes", "samplers", "scenes", "skins", "textures"};
+    static constexpr std::array<const char*, 17> kLists{"accessors", "animations", "buffers", "bufferViews", "cameras", "images", "imageLights", "lightProfiles", "lights", "materials", "meshes", "nodes", "samplers", "scenes", "skins", "textures", "videos"};
     static constexpr std::array<const char*, 9> kFields{"file", "asset", "scene", "variants", "xmpPackets", "extensionsUsed", "extensionsRequired", "extras", "extensions"};
     static constexpr std::array<std::string_view, 2> kExtensionFields{"owner", "read"};
     static constexpr std::array<std::string_view, 7> kLimitFields{"maxJsonBytes", "maxJsonDepth", "maxBufferBytes", "maxDataUriBytes", "maxImageBytes", "maxLightProfileBytes", "maxObjects"};
@@ -117,6 +117,7 @@ class GltfBinding final {
     static int readUnsigned(lua_State* L);
     static int decodeImage(lua_State* L);
     static int readLightProfile(lua_State* L);
+    static int readVideo(lua_State* L);
     static int decodeImageAsync(lua_State* L);
 
     static void push(lua_State* L, std::shared_ptr<haylen::gltf::Document> document);
@@ -152,6 +153,7 @@ class GltfBinding final {
     static void fillImageLight(lua_State* L, int graph, const haylen::gltf::ImageLight& light);
     static void fillImage(lua_State* L, int graph, const haylen::gltf::Image& image);
     static void fillLightProfile(lua_State* L, int graph, const haylen::gltf::LightProfile& profile);
+    static void fillVideo(lua_State* L, int graph, const haylen::gltf::Video& video);
     static void fillMaterial(lua_State* L, int graph, const haylen::gltf::Material& material);
     static void fillMaterialLayers(lua_State* L, int graph, const haylen::gltf::Material& material);
     static void fillMesh(lua_State* L, int graph, const haylen::gltf::Document& document, const haylen::gltf::Mesh& mesh);

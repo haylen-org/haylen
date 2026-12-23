@@ -10,12 +10,13 @@
 #include "3d/graphics/MaterialPointer3D.hpp"
 #include "3d/graphics/ModelCopies3D.hpp"
 #include "3d/graphics/ModelRoot3D.hpp"
+#include "3d/graphics/ModelVideos3D.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Math.hpp"
 
 namespace haylen::graphics3d {
 
-ModelParts3D::ModelParts3D(Model3D source, const ModelNodes3D& tree, const ModelInstancer3D::Types& kinds, ModelCopies3D& store) : model(std::move(source)), nodes(tree), types(kinds), copies(store) {
+ModelParts3D::ModelParts3D(Model3D source, const ModelNodes3D& tree, const ModelInstancer3D::Types& kinds, ModelCopies3D& store, ModelVideos3D& playing) : model(std::move(source)), nodes(tree), types(kinds), copies(store), videos(playing) {
     const gltf::Document& objects = *model.getObjects();
     cameras = objects.cameras;
     lights = objects.lights;
@@ -29,6 +30,13 @@ math::Vec4 ModelParts3D::read(const gltf::AnimationPointer& pointer) const {
     using Property = gltf::AnimationPointer::Property;
     if (pointer.object == gltf::AnimationPointer::Object::Material) {
         return MaterialPointer3D::read(copies.getShownMaterial(ModelRoot3D::of(nodes.getRoot()), pointer.index).getOptions(), pointer);
+    }
+
+    if (pointer.object == gltf::AnimationPointer::Object::Texture) {
+        const ModelRoot3D root = ModelRoot3D::of(nodes.getRoot());
+        const bool loop = pointer.property == Property::VideoLoop;
+        const float value = loop ? (videos.isLooping(root, pointer.index) ? 1.0F : 0.0F) : static_cast<float>(videos.getPlayhead(root, pointer.index));
+        return {value, 0.0F, 0.0F, 0.0F};
     }
 
     if (pointer.object == gltf::AnimationPointer::Object::Camera) {
@@ -54,6 +62,10 @@ math::Vec4 ModelParts3D::read(const gltf::AnimationPointer& pointer) const {
 bool ModelParts3D::write(const gltf::AnimationPointer& pointer, math::Vec4 value) {
     if (pointer.object == gltf::AnimationPointer::Object::Material) {
         return writeMaterial(pointer, value);
+    }
+
+    if (pointer.object == gltf::AnimationPointer::Object::Texture) {
+        return writeVideo(pointer, value.x);
     }
 
     if (pointer.object == gltf::AnimationPointer::Object::Light) {
@@ -198,6 +210,21 @@ bool ModelParts3D::writeLight(gltf::Light& light, const gltf::AnimationPointer& 
 }
 
 // The material of this copy alone takes the value, and what the material refuses leaves it as it was.
+bool ModelParts3D::writeVideo(const gltf::AnimationPointer& pointer, float value) const {
+    const ModelRoot3D root = ModelRoot3D::of(nodes.getRoot());
+    if (pointer.property == gltf::AnimationPointer::Property::VideoLoop) {
+        videos.setLooping(root, pointer.index, value != 0.0F);
+        return true;
+    }
+
+    if (value < 0.0F) {
+        return false;
+    }
+
+    videos.setPlayhead(root, pointer.index, value);
+    return true;
+}
+
 bool ModelParts3D::writeMaterial(const gltf::AnimationPointer& pointer, math::Vec4 value) const {
     Material3D material = copies.getAnimatedMaterial(ModelRoot3D::of(nodes.getRoot()), pointer.index);
     Material3D::Options options = material.getOptions();

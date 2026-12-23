@@ -34,6 +34,9 @@ class ExternalTexture final {
     // A texture opened with a size of 0 by 0 takes the size of its first frame. Throws `std::invalid_argument` for a negative size.
     ExternalTexture(int width, int height);
 
+    // Shows its frames in a dynamic flat texture that the owner made, in place of one of its own, which keeps its sampling, its mipmaps and what it holds until the first frame. Throws `std::invalid_argument` for a texture that is no flat dynamic one.
+    explicit ExternalTexture(Texture target);
+
     ExternalTexture(const ExternalTexture&) = delete;
     ExternalTexture& operator=(const ExternalTexture&) = delete;
 

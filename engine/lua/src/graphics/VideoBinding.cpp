@@ -45,6 +45,7 @@ std::shared_ptr<haylen::graphics::Video> VideoBinding::create(lua_State* L, bool
         fields->read("rate", options.rate);
         fields->read("autoplay", options.autoplay);
         fields->read("processMode", options.processMode);
+        fields->read("target", options.target);
     }
 
     owner = lua::Owners::pushOwner(L, fields);
@@ -118,6 +119,11 @@ int VideoBinding::pause(lua_State* L) {
 
 int VideoBinding::seek(lua_State* L) {
     lua::Userdata::check<haylen::graphics::Video>(L, 1).seek(lua::Stack::read<double>(L, 2));
+    return 0;
+}
+
+int VideoBinding::follow(lua_State* L) {
+    lua::Userdata::check<haylen::graphics::Video>(L, 1).follow(lua::Stack::read<double>(L, 2));
     return 0;
 }
 
@@ -308,6 +314,7 @@ void VideoBinding::install(lua_State* L) {
         .function("play", &lua::Binding::native<&play>)
         .function("pause", &lua::Binding::native<&pause>)
         .function("seek", &lua::Binding::native<&seek>)
+        .function("follow", &lua::Binding::native<&follow>)
         .function("release", &lua::Binding::native<&release>)
         .function("on", &lua::Binding::native<&on>)
         .property("texture", &lua::Binding::native<&getTexture>)

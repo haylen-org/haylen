@@ -58,6 +58,10 @@ namespace haylen::core {
 template <typename Provider, typename Client> class NamedRegistry;
 }
 
+namespace haylen::graphics {
+class Video;
+}
+
 namespace haylen::nodes {
 class Component;
 class ComponentType;
@@ -80,10 +84,12 @@ class BehaviorOperations3DService;
 class Materials3DService;
 class MaterialTrack3D;
 class ModelCopies3D;
+class ModelVideos3D;
 class Parameters3DService;
 class Passes3DService;
 class PostEffects3DService;
 class ToneMappings3DService;
+class VideoTrack3D;
 
 // Owns the 3D renderer of the engine and the shader packages of 3D that the app declares the features of in the `graphics3d` section of `haylen.json`, which it reads before any Lua runs with the camera that the cameras of the app start from, and provides the renderer as the source-only service `haylen.graphics3d.Renderer3D`, which C++ code and plugins find with `engine.getService<graphics3d::Renderer3D>()`, adds it to the frame composer as a source of the frame, so the views of 3D take their places among the canvases of 2D, offers the scene transitions of 3D to the scene manager by their names, and provides `haylen.graphics3d.Materials3D`, `haylen.graphics3d.Parameters3D`, `haylen.graphics3d.Passes3D`, `haylen.graphics3d.PostEffects3D`, `haylen.graphics3d.ToneMappings3D`, `haylen.graphics3d.Antialiasings3D` and `haylen.graphics3d.BehaviorOperations3D`, through which plugins of every language add materials, parameters that materials share, passes, effects of the post chain, tone mappings and antialiasing methods to the renderer and operations to the behavior graphs of models. It keeps the render world of each `nodes::World` that asks for one, registers the `mesh3d` component type of 3D nodes, whose instances show in the render world of the world of their tree, the `light3d` component type, whose lights shine in that render world, the `camera3d` component type, whose cameras ride on their nodes, and the `sprite3d`, `text3d` and `guiPanel3d` component types, whose sprites, texts and panels of GUIs show in that render world, the `environment3d` component type, whose environment surrounds that render world, and loads the glTF files of the package as the asset type `model3d`, whose models it places in trees of 3D nodes and shows in the model views of the UI, the kind `modelView3d`, which file previews show the files of that type with.
 class Graphics3DPlugin final : public core::Plugin {
@@ -219,6 +225,9 @@ class Graphics3DPlugin final : public core::Plugin {
     void setMaterialVariant(const nodes3d::Node3D& root, std::string_view variant);
     [[nodiscard]] const std::string& getMaterialVariant(const nodes3d::Node3D& root) const;
 
+    // The videos of `KHR_texture_video` that a copy of a model that `instantiate` placed plays in its materials, in the order of the textures of the file, which every copy of the model shares, so an app plays, pauses and seeks them and gives them their sound, which starts muted. Throws `std::invalid_argument` for a node that is no root of a copy of a model that lives.
+    [[nodiscard]] std::vector<std::shared_ptr<graphics::Video>> getVideos(const nodes3d::Node3D& root) const;
+
     // The `behavior3d` component type, which `Behavior3D` reads and controls and which `instantiate` adds to the root of every copy of a model with behavior graphs of `KHR_interactivity`, and the operations that the graphs run, which an app adds those of its own glTF extensions to before a graph that runs them starts.
     [[nodiscard]] std::shared_ptr<const nodes::ComponentType> getBehaviorType() const noexcept;
     [[nodiscard]] nodes3d::BehaviorOperations3D& getBehaviorOperations() noexcept {
@@ -292,8 +301,10 @@ class Graphics3DPlugin final : public core::Plugin {
     std::unique_ptr<Shaders3D> shaders;
     Renderer3D renderer;
     std::unique_ptr<Materials3DService> materialsService;
+    std::unique_ptr<ModelVideos3D> videos;
     std::unique_ptr<ModelCopies3D> copies;
     std::unique_ptr<MaterialTrack3D> materialTrack;
+    std::unique_ptr<VideoTrack3D> videoTrack;
     std::unique_ptr<Parameters3DService> parametersService;
     std::unique_ptr<Passes3DService> passesService;
     std::unique_ptr<PostEffects3DService> postEffectsService;
@@ -329,6 +340,7 @@ class Graphics3DPlugin final : public core::Plugin {
     HaylenObject uiObject{};
     HaylenObject fontsObject{};
     HaylenHandle materialTrackHandle = 0;
+    HaylenHandle videoTrackHandle = 0;
     // Whether the swapchains of the GPU device hold extended range, which the device settles when it is made.
     bool extendedRange = false;
 };

@@ -13,6 +13,7 @@
 
 #include "3d/graphics/ModelBehaviorTarget3D.hpp"
 #include "3d/graphics/ModelCopies3D.hpp"
+#include "3d/graphics/ModelVideos3D.hpp"
 #include "haylen/3d/gltf/Document.hpp"
 #include "haylen/3d/graphics/Behavior3D.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
@@ -48,11 +49,12 @@ class BehaviorComponent3D final : public nodes::ComponentType {
         std::weak_ptr<const nodes3d::BehaviorGraph3D> graph{};
     };
 
-    // What the behaviors of every tree share. The renderer and the operations outlive it, and the copies are null once the plugin stops, after which no graph runs.
+    // What the behaviors of every tree share. The renderer and the operations outlive it, and the copies and their videos are null once the plugin stops, after which no graph runs.
     struct Shared {
         const Renderer3D& renderer;
         const nodes3d::BehaviorOperations3D& operations;
         ModelCopies3D* copies = nullptr;
+        ModelVideos3D* videos = nullptr;
         ModelInstancer3D::Types types{};
         std::vector<Compiled> compiled{};
         std::vector<Waiting> waiting{};
@@ -143,8 +145,8 @@ class BehaviorComponent3D final : public nodes::ComponentType {
     // Registers the values of a behavior in the types of the engine. The renderer and the operations must outlive the type.
     BehaviorComponent3D(core::TypeRegistry& types, const Renderer3D& drawing, const nodes3d::BehaviorOperations3D& known);
 
-    // The copies of the models with the component types that their nodes take, or null once the plugin stops.
-    void setCopies(ModelCopies3D* value, const ModelInstancer3D::Types& kinds);
+    // The copies of the models and the videos that they play, both null once the plugin stops, with the component types that their nodes take.
+    void setCopies(ModelCopies3D* value, ModelVideos3D* playing, const ModelInstancer3D::Types& kinds);
 
     // Finds the behavior of a component of this type, with the errors of `nodes::ComponentStore::locate`.
     [[nodiscard]] static std::shared_ptr<Behavior> find(const nodes::Component& component);

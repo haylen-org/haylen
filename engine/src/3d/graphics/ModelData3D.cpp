@@ -31,6 +31,7 @@ ModelData3D ModelData3D::fromGltf(const gltf::Document& document, const gpu::Dev
     GltfMaterial3D::Result materials = GltfMaterial3D::read(document, device, decoders);
     data.textures = std::move(materials.textures);
     data.materials = std::move(materials.materials);
+    data.skippedVideos = materials.skippedVideos;
     data.environment = GltfEnvironment3D::read(document, decoders, data.textures);
     data.readShapes(document, contours);
     data.readBehaviors(document);
@@ -365,6 +366,7 @@ void ModelData3D::readBehaviors(const gltf::Document& document) {
     held->nodes = document.nodes;
     held->meshes = document.meshes;
     held->materials = document.materials;
+    held->textures = document.textures;
     held->cameras = document.cameras;
     held->lights = document.lights;
     held->imageLights = document.imageLights;

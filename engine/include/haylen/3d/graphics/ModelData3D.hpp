@@ -22,9 +22,11 @@
 #include "haylen/3d/graphics/SplatData3D.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/gpu/Device.hpp"
+#include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/ImageDecoders.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/graphics/TextureImage.hpp"
+#include "haylen/graphics/VideoFile.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Transform3D.hpp"
@@ -41,9 +43,20 @@ namespace haylen::graphics3d {
 // A glTF document as the data of a model on the CPU, which a worker builds and `Model3D::create` turns into meshes, textures and materials on the frame thread: the textures decoded for their samplers, the materials, the meshes, the nodes of the scene that the file shows, and the skeleton, skins and clips that move them.
 class ModelData3D final {
   public:
-    // A texture of the file prepared for its sampler and for the color space of the slots that read it.
+    // The video of `KHR_texture_video` that a texture plays: the place of the texture in the file, the video file of the package or the bytes of the video inside the glTF file, the time in seconds that it starts at, whether it plays by itself and starts again at its end, and the picture that the texture shows until its first frame, the image of the texture or one pixel that leaves the material as it is.
+    struct Video {
+        std::size_t texture = 0;
+        std::shared_ptr<graphics::VideoFile> file{};
+        float playhead = 0.0F;
+        bool autoplay = false;
+        bool loop = false;
+        graphics::Image poster{};
+    };
+
+    // A texture of the file prepared for its sampler and for the color space of the slots that read it, with its image or its video.
     struct Texture {
         graphics::TextureImage image{};
+        std::optional<Video> video{};
         graphics::Texture::Options options{};
         std::string label{};
     };
@@ -145,6 +158,9 @@ class ModelData3D final {
 
     // The channels of the animations of the file that the clips do not key, as `Clip3D::keysGltfChannel` tells.
     std::size_t skippedChannels = 0;
+
+    // The maps of the layers of the materials whose texture plays a video, which show the image of the texture, or no map for a texture without one, since the maps of a material share one texture of layers.
+    std::size_t skippedVideos = 0;
 
     // The image-based light of the scene of the file, or none.
     std::optional<Environment> environment{};

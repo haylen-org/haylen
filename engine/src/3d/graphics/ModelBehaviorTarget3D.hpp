@@ -15,6 +15,7 @@
 #include "3d/graphics/ModelInstancer3D.hpp"
 #include "3d/graphics/ModelNodes3D.hpp"
 #include "3d/graphics/ModelParts3D.hpp"
+#include "3d/graphics/ModelVideos3D.hpp"
 #include "haylen/3d/animation/Track3D.hpp"
 #include "haylen/3d/gltf/AnimationPointer.hpp"
 #include "haylen/3d/graphics/Model3D.hpp"
@@ -37,8 +38,8 @@ class ModelBehaviorTarget3D final : public nodes3d::BehaviorTarget3D {
         std::size_t valueCount = 0;
     };
 
-    // The copies and the renderer must outlive the target.
-    ModelBehaviorTarget3D(const ModelCopies3D::Placed& copy, const nodes3d::Node3D& root, const ModelInstancer3D::Types& kinds, ModelCopies3D& copies, const Renderer3D& drawing);
+    // The copies, their videos and the renderer must outlive the target.
+    ModelBehaviorTarget3D(const ModelCopies3D::Placed& copy, const nodes3d::Node3D& root, const ModelInstancer3D::Types& kinds, ModelCopies3D& copies, ModelVideos3D& videos, const Renderer3D& drawing);
 
     [[nodiscard]] std::optional<Property> findProperty(std::string_view pointer) override;
     [[nodiscard]] nodes3d::BehaviorValue3D getProperty(const Property& property) override;

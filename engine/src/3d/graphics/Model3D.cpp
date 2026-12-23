@@ -21,6 +21,7 @@ struct Model3D::State {
     std::string file;
     core::Json metadata;
     std::vector<graphics::Texture> textures;
+    std::vector<Video> videos;
     std::vector<Material3D> materials;
     std::vector<Mesh3D> meshes;
     std::vector<std::optional<Splats3D>> meshSplats;
@@ -63,7 +64,13 @@ Model3D::Upload::Upload(const ModelData3D& source, const gpu::Device::Capabiliti
 bool Model3D::Upload::step(graphics::Device& device) {
     if (textures < data->textures.size()) {
         const ModelData3D::Texture& texture = data->textures[textures];
-        made->textures.push_back(device.createTexture(texture.image, texture.options));
+        if (texture.video) {
+            made->textures.push_back(device.createDynamicTexture(texture.video->poster, texture.options));
+            made->videos.push_back({.texture = made->textures.back(), .source = *texture.video});
+        } else {
+            made->textures.push_back(device.createTexture(texture.image, texture.options));
+        }
+
         ++textures;
         return false;
     }
@@ -195,6 +202,10 @@ const core::Json& Model3D::getMetadata() const {
 
 std::span<const graphics::Texture> Model3D::getTextures() const {
     return getState().textures;
+}
+
+std::span<const Model3D::Video> Model3D::getVideos() const {
+    return getState().videos;
 }
 
 std::span<const Material3D> Model3D::getMaterials() const {

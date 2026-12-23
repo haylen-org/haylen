@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "3d/graphics/MeshComponent3D.hpp"
+#include "3d/graphics/ModelVideos3D.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/nodes/Component.hpp"
 #include "haylen/nodes/ComponentStore.hpp"
@@ -42,6 +43,10 @@ void ModelCopies3D::add(Copy copy) {
     static_cast<void>(copy.root.on(nodes::NodeEvent::Destroyed, [model = copy.alive.lock()](const nodes::Node&) {}, {.owner = lifetime.getLifetime()}));
     copy.keys = ModelRoot3D::of(copy.root);
     roots.insert_or_assign(copy.keys, copies.size());
+    if (const std::shared_ptr<Model3D::State> model = copy.alive.lock()) {
+        videos.add(Model3D(model), copy.root);
+    }
+
     copies.push_back(std::move(copy));
 }
 
@@ -124,6 +129,14 @@ void ModelCopies3D::reload(Model3D& model, Model3D fresh, nodes::NodesPlugin* no
         showVariant(copy, model, variant);
     }
 
+    std::vector<nodes3d::Node3D> placed;
+    for (const Copy& copy : copies) {
+        if (copy.state == model.state.get()) {
+            placed.push_back(copy.root);
+        }
+    }
+
+    videos.reload(previous, model, placed);
     if (nodes != nullptr) {
         nodes->forEachTree(false, [&change](nodes::NodeTree& tree) { change.refreshTree(tree); });
     }

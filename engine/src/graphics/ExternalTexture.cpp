@@ -22,6 +22,16 @@ ExternalTexture::ExternalTexture(int width, int height) {
     shown.height = height;
 }
 
+ExternalTexture::ExternalTexture(Texture target) : texture(std::move(target)) {
+    const std::shared_ptr<TextureResource>& resource = texture.getResource();
+    if (!resource || !resource->isDynamic() || resource->getType() != gpu::Device::TextureType::Flat || resource->isView()) {
+        throw std::invalid_argument("The frames of an external texture show only in a flat dynamic texture that is no view. Make it with \"createDynamicTexture\".");
+    }
+
+    shown.width = texture.getWidth();
+    shown.height = texture.getHeight();
+}
+
 ExternalTexture::~ExternalTexture() {
     release(latestBuffer.frame);
 }

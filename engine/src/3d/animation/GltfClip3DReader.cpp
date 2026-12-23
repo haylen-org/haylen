@@ -95,7 +95,7 @@ void GltfClip3DReader::addChannel(std::size_t channel) {
     }
 }
 
-// A property of a camera or a light keys the component of every node that holds it, and a property of a material keys the track of the graphics of 3D, which finds the material in each copy of the model.
+// A property of a camera or a light keys the component of every node that holds it, and a property of a material or of the video of a texture keys a track of the graphics of 3D, which finds the material and the video of each copy of the model.
 void GltfClip3DReader::addPointer(std::size_t channel, const gltf::AnimationPointer& pointer) {
     using Object = gltf::AnimationPointer::Object;
     using Property = gltf::AnimationPointer::Property;
@@ -174,6 +174,9 @@ void GltfClip3DReader::addPointer(std::size_t channel, const gltf::AnimationPoin
         tracks.push_back(readChannel(channel, {.target = source.channels[channel].pointer, .property = std::string(Clip3D::kMaterialTrack), .type = keyType, .expected = type}));
         return;
     }
+    case Object::Texture:
+        tracks.push_back(readChannel(channel, {.target = source.channels[channel].pointer, .property = std::string(Clip3D::kVideoTrack), .type = pointer.isBoolean() ? Track3D::Type::Boolean : Track3D::Type::Number, .expected = gltf::Accessor::Type::Scalar}));
+        return;
     }
 }
 

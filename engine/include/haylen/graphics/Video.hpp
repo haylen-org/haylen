@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -48,6 +49,9 @@ class Video final {
 
         // Whether the video plays while the engine is paused, for its picture and its sound, where `Inherit` plays as `Pausable`.
         core::ProcessMode processMode = core::ProcessMode::Inherit;
+
+        // A dynamic flat texture that shows the picture in place of one of the video, such as one that repeats and keeps mipmaps, which keeps what it holds until the first frame, or none.
+        Texture target{};
     };
 
     // Opens the decoder on a worker of the I/O pool, which the video releases. It throws `core::ContractError` with `HAYLEN_RESULT_UNSUPPORTED` where the platform has no decoder, and throws for a file it cannot decode.
@@ -87,6 +91,9 @@ class Video final {
     // Moves the playback to the time in seconds, kept within the video, and shows the frame of that time as soon as it is decoded. Throws `std::invalid_argument` for a time that is not finite.
     void seek(double seconds);
 
+    // Moves the playback to the time in seconds that another clock gives in every frame, such as an animation, around the end for a video that loops and kept within the video otherwise. A step ahead shows the frames that the decoding brings anyway, and a jump seeks, one at a time: a new jump waits for the picture of the one before, so a video that a person scrubs shows its pictures on the way. The video plays on by itself, or stays still, in a frame without a call. Throws as `seek` does.
+    void follow(double seconds);
+
     void setLoop(bool value) noexcept {
         loop = value;
     }
@@ -125,6 +132,9 @@ class Video final {
     }
     [[nodiscard]] bool isPlaying() const noexcept {
         return playing;
+    }
+    [[nodiscard]] bool isClosed() const noexcept {
+        return closed;
     }
     [[nodiscard]] bool isEnded() const noexcept {
         return atEnd;
@@ -166,6 +176,13 @@ class Video final {
   private:
     struct Shared;
 
+    // How far past the frames that wait a followed time stays before the video seeks, and how far behind the frame it shows.
+    static constexpr double kFollowAhead = 0.5;
+    static constexpr double kFollowBehind = 0.05;
+
+    // How far a decoder with a clock of its own runs from a followed time that moves before it seeks.
+    static constexpr double kFollowDrift = 0.25;
+
     // How far ahead of the next frame the sound is decoded.
     static constexpr double kSoundAhead = 0.3;
 
@@ -187,6 +204,14 @@ class Video final {
     [[nodiscard]] std::string describeOversize(int width, int height) const;
     void fail();
     void present(ExternalTexture::Frame& frame);
+
+    // Whether the decoding reaches a followed time without a seek.
+    [[nodiscard]] bool reaches(double seconds) const;
+    void jump(double seconds);
+    void chase(double target);
+
+    // Ends the jump whose picture arrived and starts the one that waited for it.
+    void finishJump();
     void updateClocked();
     void restartSound();
     void stopSound();
@@ -204,6 +229,15 @@ class Video final {
     std::string error;
     State state = State::Loading;
     double time = 0.0;
+
+    // The time of the frame that shows.
+    double shownTime = 0.0;
+
+    // Whether a jump of a followed time waits for its picture, the time that waits for that jump, and the time followed last, with whether a decoder with a clock of its own runs to follow it in this frame, which a frame without a followed time lacks.
+    bool jumping = false;
+    std::optional<double> waiting;
+    std::optional<double> followed;
+    std::optional<bool> followedRuns;
     std::uint64_t frameCount = 0;
     HaylenHandle voice{};
     core::ProcessMode processMode;
@@ -212,6 +246,9 @@ class Video final {
     bool muted;
     bool loop;
     bool playing;
+
+    // Whether the picture shows in a texture of the owner, which keeps what it holds until the first frame.
+    bool targeted;
     bool atEnd = false;
     bool closed = false;
     bool unsupported = false;

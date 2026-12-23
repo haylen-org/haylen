@@ -67,6 +67,12 @@ class Model3D final {
     // Returns a model that shares the state of the model that `owner` holds and keeps `owner` alive for as long as it lives, such as the asset of a file, which the cache of assets keeps while a model of it lives.
     [[nodiscard]] static Model3D share(std::shared_ptr<const Model3D> owner) noexcept;
 
+    // A texture of the model that plays a video of its file, a dynamic one that holds its poster until the plugin of the graphics of 3D plays the video in it.
+    struct Video {
+        graphics::Texture texture;
+        ModelData3D::Video source;
+    };
+
     Model3D() = default;
 
     [[nodiscard]] bool isValid() const noexcept {
@@ -78,7 +84,10 @@ class Model3D final {
     [[nodiscard]] const core::Json& getMetadata() const;
 
     [[nodiscard]] std::span<const graphics::Texture> getTextures() const;
+    // The textures of the model that play a video, which play while a copy of the model that `Graphics3DPlugin::instantiate` placed lives.
+    [[nodiscard]] std::span<const Video> getVideos() const;
     [[nodiscard]] std::span<const Material3D> getMaterials() const;
+
     // The meshes of the file, a mesh without triangles an invalid handle, such as a mesh of splats alone, and the cloud of gaussian splats of each mesh, if it holds one.
     [[nodiscard]] std::span<const Mesh3D> getMeshes() const;
     [[nodiscard]] const std::optional<Splats3D>& getSplats(std::size_t mesh) const;
