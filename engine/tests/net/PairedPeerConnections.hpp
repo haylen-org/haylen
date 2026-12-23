@@ -11,6 +11,7 @@
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractCallback.hpp"
+#include "haylen/core/Json.hpp"
 #include "haylen/platform/PeerConnectionClient.hpp"
 #include "haylen/platform/PeerConnectionProvider.hpp"
 #include "haylen/platform/PeerConnectionsClient.hpp"
@@ -81,14 +82,14 @@ class PairedPeerConnections final : public platform::PeerConnectionsProvider {
                 return;
             }
 
-            connections.post({.to = id, .kind = EventKind::Signal, .text = "offer " + std::to_string(id)});
+            connections.post({.to = id, .kind = EventKind::Signal, .text = describe("offer")});
         }
 
         void signal(std::string_view text) override {
-            const std::string_view kind = text.substr(0, text.find(' '));
-            partner = std::stoi(std::string(text.substr(text.find(' ') + 1)));
-            if (kind == "offer") {
-                connections.post({.to = id, .kind = EventKind::Signal, .text = "answer " + std::to_string(id)});
+            const core::Json description = core::Json::parse(text).at("description");
+            partner = std::stoi(description.at("sdp").get<std::string>());
+            if (description.at("type") == "offer") {
+                connections.post({.to = id, .kind = EventKind::Signal, .text = describe("answer")});
                 return;
             }
 
@@ -112,6 +113,10 @@ class PairedPeerConnections final : public platform::PeerConnectionsProvider {
         }
 
       private:
+        [[nodiscard]] std::string describe(std::string_view type) const {
+            return core::Json{{"description", {{"type", type}, {"sdp", std::to_string(id)}}}}.dump();
+        }
+
         PairedPeerConnections& connections;
         int id = 0;
         core::ContractCallback listener;

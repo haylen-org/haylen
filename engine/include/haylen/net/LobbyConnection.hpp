@@ -3,6 +3,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <memory>
 #include <optional>
@@ -18,6 +19,7 @@
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/Variant.hpp"
+#include "haylen/net/DirectSession.hpp"
 #include "haylen/net/LobbyClient.hpp"
 #include "haylen/net/MatchmakerClient.hpp"
 #include "haylen/net/Peer.hpp"
@@ -32,14 +34,16 @@ class LobbyPeer;
 class LobbyPlace;
 class LobbyTransport;
 
-// The connection of one player to a `LobbyServer` over a client peer of any transport. It is a matchmaker, whose lobbies are those of the server, and a transport, whose peers join the members of a lobby, so a game that names them reaches the lobbies of its own server as it reaches those of a store. A peer of a lobby reaches the others through the server at once and moves each of them to a direct WebRTC connection once one opens, without losing or reordering a message, where the platform has such connections and the networks of the two players allow it.
+// The connection of one player to a `LobbyServer` over a client peer of any transport. It is a matchmaker, whose lobbies are those of the server, and a transport, whose peers join the members of a lobby, so a game that names them reaches the lobbies of its own server as it reaches those of a store. A peer of a lobby reaches the others through the server at once and moves each of them to a direct connection once one opens, without losing or reordering a message, where the networks of the two players allow it.
 class LobbyConnection final : public std::enable_shared_from_this<LobbyConnection> {
   public:
-    // The name that the other members of a lobby see, whether the peers look for direct connections, with the STUN and TURN servers that help them, and the service of the platform that opens them, which the network plugin gives.
+    // The name that the other members of a lobby see, whether the peers look for direct connections and the STUN and TURN servers that help them. Two apps with UDP sockets connect over UDP, through the STUN servers that both name, and WebRTC reaches a page of a browser. With `localAddresses` the members of a lobby learn the addresses of this player in its own network, over either way, so two players of one house reach each other where their router sends no packet back into its own network. The network plugin gives what opens the connections: the function that makes a session over UDP, which is empty on a platform without UDP sockets, and the service of the platform for WebRTC.
     struct Options {
         std::string playerName{};
         bool direct = true;
         std::vector<WebRtcSession::IceServer> iceServers{};
+        bool localAddresses = false;
+        std::function<std::shared_ptr<DirectSession>(DirectSession::Options)> makeDirectSession{};
         platform::PeerConnectionsClient peerConnections{};
     };
 
@@ -99,6 +103,9 @@ class LobbyConnection final : public std::enable_shared_from_this<LobbyConnectio
     [[nodiscard]] LobbyClient joinLobby(std::string_view lobby, HaylenCallback events);
     void findLobbies(const core::Variant& filter, HaylenCallback done);
     [[nodiscard]] PeerClient openPeer(Peer::Role role, const core::Variant& transportOptions);
+
+    // Makes the session of the direct connections over UDP, or none where nothing would tell the other players an address of this one.
+    [[nodiscard]] std::shared_ptr<DirectSession> makeDirectSession() const;
 
     [[nodiscard]] LobbyPlace& addPlace(core::ContractCallback events);
     void removePlace(LobbyPlace& place) noexcept;

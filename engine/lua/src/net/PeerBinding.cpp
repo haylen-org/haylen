@@ -68,11 +68,12 @@ int PeerBinding::getTime(lua_State* L) {
     return 1;
 }
 
-// Makes a session of WebRTC connections with `newWebRtcSession({iceServers = {{urls = {...}, username = text, credential = text}}})`.
+// Makes a session of WebRTC connections with `newWebRtcSession({iceServers = {{urls = {...}, username = text, credential = text}}, localAddresses = flag})`.
 int PeerBinding::newWebRtcSession(lua_State* L) {
     haylen::net::WebRtcSession::Options options;
     if (const std::optional<lua::Options> fields = lua::Options::find(L, 1, {kSessionOptions})) {
         options.iceServers = readIceServers(L, *fields);
+        fields->read("localAddresses", options.localAddresses);
     }
 
     lua::Userdata::emplace<haylen::net::WebRtcSession>(L, lua::Runtime::getEngine(L).getService<haylen::net::NetPlugin>().createWebRtcSession(options));
@@ -111,31 +112,46 @@ haylen::net::WebRtcSession::IceServer PeerBinding::readIceServer(lua_State* L, i
     return server;
 }
 
-int PeerBinding::addSessionPeer(lua_State* L) {
-    haylen::net::WebRtcSession& session = lua::Userdata::check<haylen::net::WebRtcSession>(L, 1);
+// Makes a session of direct connections over UDP with `newDirectSession({stunServers = {...}, localAddresses = flag, maxMessageSize = bytes, timeout = seconds, maxPacketsPerSecond = count})`.
+int PeerBinding::newDirectSession(lua_State* L) {
+    haylen::net::DirectSession::Options options;
+    if (const std::optional<lua::Options> fields = lua::Options::find(L, 1, {kDirectOptions})) {
+        fields->read("stunServers", options.stunServers);
+        fields->read("localAddresses", options.localAddresses);
+        fields->read("maxMessageSize", options.maxMessageSize);
+        fields->read("timeout", options.timeout);
+        fields->read("maxPacketsPerSecond", options.maxPacketsPerSecond);
+    }
+
+    lua::Userdata::emplace<haylen::net::DirectSession>(L, lua::Runtime::getEngine(L).getService<haylen::net::NetPlugin>().createDirectSession(std::move(options)));
+    return 1;
+}
+
+template <typename Session> int PeerBinding::addSessionPeer(lua_State* L) {
+    Session& session = lua::Userdata::check<Session>(L, 1);
     const auto role = lua::Stack::read<haylen::net::Peer::Role>(L, 2);
     const auto player = lua::Stack::read<std::uint32_t>(L, 3);
     lua::Userdata::emplace<haylen::net::Peer>(L, session.addPeer(role, player));
     return 1;
 }
 
-int PeerBinding::connect(lua_State* L) {
-    lua::Userdata::check<haylen::net::WebRtcSession>(L, 1).connect(lua::Stack::read<std::uint32_t>(L, 2));
+template <typename Session> int PeerBinding::connect(lua_State* L) {
+    lua::Userdata::check<Session>(L, 1).connect(lua::Stack::read<std::uint32_t>(L, 2));
     return 0;
 }
 
-int PeerBinding::signal(lua_State* L) {
-    haylen::net::WebRtcSession& session = lua::Userdata::check<haylen::net::WebRtcSession>(L, 1);
+template <typename Session> int PeerBinding::signal(lua_State* L) {
+    Session& session = lua::Userdata::check<Session>(L, 1);
     session.signal(lua::Stack::read<std::uint32_t>(L, 2), lua::Stack::read<std::string_view>(L, 3));
     return 0;
 }
 
 // Answers the list of the signals and failures since the last call, which the session hands over before any of them becomes a table.
-int PeerBinding::receiveSession(lua_State* L) {
-    haylen::net::WebRtcSession& session = lua::Userdata::check<haylen::net::WebRtcSession>(L, 1);
+template <typename Session> int PeerBinding::receiveSession(lua_State* L) {
+    Session& session = lua::Userdata::check<Session>(L, 1);
     std::vector<Notice> notices;
     // clang-format off
-    session.receive([&notices](const haylen::net::WebRtcSession::Event& event) {
+    session.receive([&notices](const haylen::net::SignalledSession::Event& event) {
         notices.push_back(Notice{.kind = event.kind, .player = event.player, .text = std::string(event.text), .code = event.code});
     });
     // clang-format on
@@ -280,6 +296,7 @@ int PeerBinding::newUdpSession(lua_State* L) {
     options.token.assign(tokenBytes.begin(), tokenBytes.end());
     fields.read("maxHandshakesPerSecond", options.maxHandshakesPerSecond);
     fields.read("maxPacketsPerSecond", options.maxPacketsPerSecond);
+    fields.read("stun", options.stun);
     lua::Userdata::emplace<haylen::net::UdpSession>(L, lua::Runtime::getEngine(L).getService<haylen::net::NetPlugin>().createUdpSession(std::move(options)));
     return 1;
 }
@@ -438,6 +455,7 @@ void PeerBinding::addFunctions(lua_State* L) {
         {"newPeer", &lua::Binding::native<&Failures::coded<&newPeer>>},
         {"newLocalNetwork", &lua::Binding::native<&Failures::coded<&newLocalNetwork>>},
         {"newWebRtcSession", &lua::Binding::native<&Failures::coded<&newWebRtcSession>>},
+        {"newDirectSession", &lua::Binding::native<&Failures::coded<&newDirectSession>>},
         {"newWebTransportSession", &lua::Binding::native<&Failures::coded<&newWebTransportSession>>},
         {"newWebSocketServer", &lua::Binding::native<&Failures::coded<&newWebSocketServer>>},
         {"newWebTransportServer", &lua::Binding::native<&Failures::coded<&newWebTransportServer>>},
@@ -448,9 +466,14 @@ void PeerBinding::addFunctions(lua_State* L) {
     luaL_setfuncs(L, functions.data(), 0);
 }
 
+template <typename Session> void PeerBinding::installSession(lua_State* L) {
+    lua::ClassBuilder<Session>(L).function("addPeer", &lua::Binding::native<&Failures::coded<&addSessionPeer<Session>>>).function("connect", &lua::Binding::native<&Failures::coded<&connect<Session>>>).function("signal", &lua::Binding::native<&Failures::coded<&signal<Session>>>).function("receive", &lua::Binding::native<&Failures::coded<&receiveSession<Session>>>).install();
+}
+
 void PeerBinding::install(lua_State* L) {
     lua::ClassBuilder<haylen::net::LocalNetwork>(L).function("addPeer", &lua::Binding::native<&Failures::coded<&addPeer>>).function("advance", &lua::Binding::native<&Failures::coded<&advance>>).property("time", &lua::Binding::native<&Failures::coded<&getTime>>).install();
-    lua::ClassBuilder<haylen::net::WebRtcSession>(L).function("addPeer", &lua::Binding::native<&Failures::coded<&addSessionPeer>>).function("connect", &lua::Binding::native<&Failures::coded<&connect>>).function("signal", &lua::Binding::native<&Failures::coded<&signal>>).function("receive", &lua::Binding::native<&Failures::coded<&receiveSession>>).install();
+    installSession<haylen::net::WebRtcSession>(L);
+    installSession<haylen::net::DirectSession>(L);
     lua::ClassBuilder<haylen::net::WebTransportSession>(L).function("addPeer", &lua::Binding::native<&Failures::coded<&addTransportPeer>>).function("receive", &lua::Binding::native<&Failures::coded<&receiveNotices<haylen::net::WebTransportSession>>>).install();
     lua::ClassBuilder<haylen::net::WebSocketServer>(L).function("addPeer", &lua::Binding::native<&Failures::coded<&addServerPeer<haylen::net::WebSocketServer>>>).property("port", &lua::Binding::native<&Failures::coded<&getPort<haylen::net::WebSocketServer>>>).install();
     lua::ClassBuilder<haylen::net::WebTransportServer>(L).function("addPeer", &lua::Binding::native<&Failures::coded<&addServerPeer<haylen::net::WebTransportServer>>>).function("receive", &lua::Binding::native<&Failures::coded<&receiveNotices<haylen::net::WebTransportServer>>>).property("port", &lua::Binding::native<&Failures::coded<&getPort<haylen::net::WebTransportServer>>>).property("certificateHash", &lua::Binding::native<&Failures::coded<&getCertificateHash>>).install();

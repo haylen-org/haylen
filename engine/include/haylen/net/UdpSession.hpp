@@ -44,7 +44,7 @@ class UdpSession final : public std::enable_shared_from_this<UdpSession> {
     };
 
     // A server binds `host`, every network of the machine when it is empty, and `port`, where 0 lets the system pick one. A client connects to the server at `host` and `port`. The server tells its clients the largest message, and a client takes the one of its server. A connection that hears nothing of the other side for `timeout` seconds ends, and its player may join again as the same player within `resumeWindow` seconds, where 0 lets no player resume. The failure hint is a sentence that the message of every failure of the socket ends with, such as what the project of the app lacks for network access.
-    // A server with a `secretKey` lets its clients check that they reach it, and a client with the `serverKey` of its server, its public key, reaches that server alone. A server with a `tokenKey`, the public key of its backend, takes only the clients that bring a connect token that the backend signed for `serverName`, which a client hands over in `token`. A server takes `maxHandshakesPerSecond` handshakes from each address and every connection takes `maxPacketsPerSecond` packets from the other side, and drops the rest.
+    // A server with a `secretKey` lets its clients check that they reach it, and a client with the `serverKey` of its server, its public key, reaches that server alone. A server with a `tokenKey`, the public key of its backend, takes only the clients that bring a connect token that the backend signed for `serverName`, which a client hands over in `token`. A server takes `maxHandshakesPerSecond` handshakes from each address and every connection takes `maxPacketsPerSecond` packets from the other side, and drops the rest. With `stun` a server also answers the STUN requests that reach its port, `maxHandshakesPerSecond` from each address, so the players of a `DirectSession` learn their addresses from the server that they already know.
     struct Options {
         Peer::Role role = Peer::Role::Client;
         std::string host{};
@@ -60,6 +60,7 @@ class UdpSession final : public std::enable_shared_from_this<UdpSession> {
         std::vector<std::byte> token{};
         double maxHandshakesPerSecond = 10.0;
         double maxPacketsPerSecond = 2000.0;
+        bool stun = true;
         std::string failureHint{};
     };
 
@@ -171,6 +172,7 @@ class UdpSession final : public std::enable_shared_from_this<UdpSession> {
     void hearServer(std::span<const std::byte> packet, std::string_view host, int port);
     void hearClient(std::span<const std::byte> packet);
     void hearHello(std::span<const std::byte> packet, std::string_view host, int port);
+    void answerStun(const std::array<std::uint8_t, 12>& transaction, std::string_view host, int port);
     void hearChallenge(std::span<const std::byte> packet);
     void hearAccept(std::span<const std::byte> packet);
     void hearRefuse(std::span<const std::byte> packet);

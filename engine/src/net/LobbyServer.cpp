@@ -168,7 +168,7 @@ void LobbyServer::answer(ClientKey key, Client& client, std::span<const std::byt
         find(key, message.place, message.data);
         return;
     case LobbyProtocol::Kind::OpenPeer:
-        openPeer(key, client, message.place, message.role);
+        openPeer(key, client, message.place, message.role, message.ways);
         return;
     case LobbyProtocol::Kind::ClosePeer:
         closePeer(key, client, message.place);
@@ -373,7 +373,7 @@ void LobbyServer::find(ClientKey key, std::uint32_t request, const core::Variant
 }
 
 // The player hears its own station first and then the ones that it reaches, which hear it in turn.
-void LobbyServer::openPeer(ClientKey key, const Client& client, std::uint32_t place, Peer::Role role) {
+void LobbyServer::openPeer(ClientKey key, const Client& client, std::uint32_t place, Peer::Role role, std::uint32_t ways) {
     const auto held = client.places.find(place);
     if (held == client.places.end()) {
         return;
@@ -385,17 +385,17 @@ void LobbyServer::openPeer(ClientKey key, const Client& client, std::uint32_t pl
         throw std::invalid_argument("The player opens a peer that its place in the lobby cannot hold.");
     }
 
-    member.station = {.number = lobby.nextStation++, .role = role, .cut = {}};
-    LobbyProtocol::write(writer, {.kind = LobbyProtocol::Kind::PeerOpened, .place = place, .member = member.number, .station = member.station.number, .role = role});
+    member.station = {.number = lobby.nextStation++, .role = role, .ways = ways, .cut = {}};
+    LobbyProtocol::write(writer, {.kind = LobbyProtocol::Kind::PeerOpened, .place = place, .member = member.number, .station = member.station.number, .ways = ways, .role = role});
     send(key, Peer::Channel::ReliableOrdered);
     for (const Member& other : lobby.members) {
         if (!reaches(member.station, other.station)) {
             continue;
         }
 
-        LobbyProtocol::write(writer, {.kind = LobbyProtocol::Kind::PeerOpened, .place = place, .member = other.number, .station = other.station.number, .role = other.station.role});
+        LobbyProtocol::write(writer, {.kind = LobbyProtocol::Kind::PeerOpened, .place = place, .member = other.number, .station = other.station.number, .ways = other.station.ways, .role = other.station.role});
         send(key, Peer::Channel::ReliableOrdered);
-        LobbyProtocol::write(writer, {.kind = LobbyProtocol::Kind::PeerOpened, .place = other.place, .member = member.number, .station = member.station.number, .role = role});
+        LobbyProtocol::write(writer, {.kind = LobbyProtocol::Kind::PeerOpened, .place = other.place, .member = member.number, .station = member.station.number, .ways = ways, .role = role});
         send(other.client, Peer::Channel::ReliableOrdered);
     }
 }

@@ -284,6 +284,41 @@ TEST_F(PeerTest, JoinsAUdpSessionWithKeysAndATokenFromLua) {
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
+// The app carries the signals of two players between their sessions, as its server does, and the two then talk without it.
+TEST_F(PeerTest, PlaysADirectSessionFromLua) {
+    test::LuaFixture fixture;
+    // clang-format off
+    fixture.runLua(R"(
+        net = require('haylen.net')
+        stun = net.newUdpSession({role = 'server', host = '127.0.0.1'})
+        stunPeer = stun:addPeer()
+        sessions, peers, heard = {}, {}, {}
+        function open(player)
+            sessions[player] = net.newDirectSession({stunServers = {'stun:127.0.0.1:' .. stun.port}, maxMessageSize = 2048})
+            peers[player] = sessions[player]:addPeer('member', player)
+        end
+        function play()
+            for player, session in ipairs(sessions) do
+                for _, event in ipairs(session:receive()) do
+                    if event.kind == 'signal' then sessions[event.player]:signal(player, event.text) end
+                end
+                for _, event in ipairs(peers[player]:receive()) do heard[#heard + 1] = event.kind .. (event.data or '') end
+            end
+            return #heard
+        end
+    )");
+    // clang-format on
+
+    ASSERT_TRUE(playUntil(fixture, "stun.port > 0"));
+    fixture.runLua("open(1) open(2) sessions[1]:connect(2)");
+    ASSERT_TRUE(playUntil(fixture, "play() == 2"));
+    fixture.runLua("peers[1]:send(2, 'Move left.')");
+    ASSERT_TRUE(playUntil(fixture, "play() == 3"));
+    EXPECT_EQ(fixture.lua("return table.concat(heard, ' ') .. ' ' .. peers[1]:maxMessageSize('unreliable')"), "joined joined receivedMove left. 2048");
+    EXPECT_NE(fixture.lua("net.newDirectSession({stunServers = {'https://example.com'}})").find("The address \"https://example.com\" names no STUN server."), std::string::npos);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
 TEST_F(PeerTest, RefusesAWebRtcSessionWhereThePlatformHasNoConnections) {
     test::LuaFixture fixture(withoutWebRtc());
 

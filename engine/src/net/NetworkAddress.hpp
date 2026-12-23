@@ -27,6 +27,15 @@ struct NetworkAddress final {
     // The network of one customer of a provider: the first 64 bits of an IPv6 address, or the whole IPv4 address, which one that IPv6 maps becomes too.
     [[nodiscard]] NetworkAddress getNetwork() const noexcept;
 
+    // Whether the address names one host, which the unspecified address, the address of a group, the broadcast address and an IPv4 address that IPv6 maps do not.
+    [[nodiscard]] bool isHost() const noexcept;
+
+    // Whether the machine gave itself the address, which reaches only the machines on the same link, such as "169.254.10.1" or "fe80::1".
+    [[nodiscard]] bool isLink() const noexcept;
+
+    // Whether only this machine or its own network reaches the address, such as "192.168.0.2", the addresses that a provider shares between its customers, "fd00::1" or "::1".
+    [[nodiscard]] bool isPrivate() const noexcept;
+
     [[nodiscard]] friend bool operator==(const NetworkAddress&, const NetworkAddress&) = default;
 
   private:

@@ -13,11 +13,12 @@
 #include "haylen/net/Failure.hpp"
 #include "haylen/net/LobbyConnection.hpp"
 #include "net/LobbyPlace.hpp"
+#include "net/LobbyProtocol.hpp"
 #include "platform/BoundaryGuard.hpp"
 
 namespace haylen::net {
 
-LobbyPeer::LobbyPeer(std::shared_ptr<LobbyConnection> owner, LobbyPlace& value, Peer::Role peerRole, std::shared_ptr<WebRtcSession> directSession) : connection(std::move(owner)), place(&value), placeNumber(value.getNumber()), player(value.getMember()), role(peerRole), session(std::move(directSession)) {}
+LobbyPeer::LobbyPeer(std::shared_ptr<LobbyConnection> owner, LobbyPlace& value, Peer::Role peerRole, std::shared_ptr<DirectSession> udp, std::shared_ptr<WebRtcSession> webRtc) : connection(std::move(owner)), place(&value), placeNumber(value.getNumber()), player(value.getMember()), role(peerRole), ways{Way{.bit = LobbyProtocol::kUdpWay, .session = std::move(udp), .peer = std::nullopt}, Way{.bit = LobbyProtocol::kWebRtcWay, .session = std::move(webRtc), .peer = std::nullopt}} {}
 
 LobbyPeer::~LobbyPeer() = default;
 
@@ -45,7 +46,7 @@ void LobbyPeer::send(std::uint32_t to, PeerClient::Channel channel, std::span<co
 
     Link& link = getLink(to);
     link.sentBytes += data.size();
-    if (link.sendsDirectly && !session->reaches(link.station)) {
+    if (link.sendsDirectly && !reachesDirectly(link)) {
         fallBack(link);
     }
 
@@ -107,8 +108,8 @@ void LobbyPeer::followRead(const Peer::Event& event) {
 PeerClient::Stats LobbyPeer::getStats(std::uint32_t other) {
     const Link& link = getLink(other);
     Peer::Stats stats{.roundTrip = link.roundTrip, .loss = 0.0F, .sentBytes = link.sentBytes, .receivedBytes = link.receivedBytes, .relayed = !link.sendsDirectly};
-    if (link.sendsDirectly && session->reaches(link.station)) {
-        const Peer::Stats measured = direct->getStats(link.station);
+    if (link.sendsDirectly && reachesDirectly(link)) {
+        const Peer::Stats measured = link.way->peer->getStats(link.station);
         stats.roundTrip = measured.roundTrip;
         stats.loss = measured.loss;
     }
@@ -131,21 +132,33 @@ void LobbyPeer::release() noexcept {
 
 void LobbyPeer::open(std::uint32_t value) {
     station = value;
-    if (session) {
-        direct.emplace(session->addPeer(Peer::Role::Member, station));
+    for (Way& way : ways) {
+        if (way.session) {
+            way.peer.emplace(way.session->addPeer(Peer::Role::Member, station));
+        }
     }
 }
 
-// A player may open its peer while the answer to this one is still on its way, which then names it again. The lower station offers the direct connection, so the two sides never offer at once.
-void LobbyPeer::join(std::uint32_t other, std::uint32_t otherPlayer) {
+std::uint32_t LobbyPeer::getWays() const noexcept {
+    std::uint32_t offered = 0;
+    for (const Way& way : ways) {
+        offered |= way.session ? way.bit : 0;
+    }
+
+    return offered;
+}
+
+// A player may open its peer while the answer to this one is still on its way, which then names it again. Both sides know the ways of each other, so they take the same one, and the lower station offers the direct connection, so the two never offer at once.
+void LobbyPeer::join(std::uint32_t other, std::uint32_t otherPlayer, std::uint32_t otherWays) {
     if (station == 0) {
         return;
     }
 
-    links.insert_or_assign(otherPlayer, Link{.station = other});
+    const auto shared = std::ranges::find_if(ways, [otherWays](const Way& way) { return way.session && (way.bit & otherWays) != 0; });
+    const Link& link = links.insert_or_assign(otherPlayer, Link{.station = other, .way = shared != ways.end() ? &*shared : nullptr}).first->second;
     events.add(Peer::EventKind::Joined, otherPlayer, Peer::Channel::ReliableOrdered, {});
     if (station < other) {
-        connectDirectly(other, std::nullopt);
+        connectDirectly(link, std::nullopt);
     }
 }
 
@@ -155,12 +168,12 @@ void LobbyPeer::leave(std::uint32_t other) {
         return;
     }
 
-    const std::uint32_t left = found->first;
-    links.erase(found);
-    if (session && session->reaches(other)) {
-        direct->disconnect(other);
+    if (reachesDirectly(found->second)) {
+        found->second.way->peer->disconnect(other);
     }
 
+    const std::uint32_t left = found->first;
+    links.erase(found);
     addLeave(left);
 }
 
@@ -168,25 +181,29 @@ void LobbyPeer::leave(std::uint32_t other) {
 void LobbyPeer::signal(std::uint32_t other, std::string_view text) {
     const auto found = findStation(other);
     if (found != links.end() && !found->second.fellBack) {
-        connectDirectly(other, text);
+        connectDirectly(found->second, text);
     }
 }
 
 // A connection that does not open leaves the player on the way through the server, so the failure is a line of the log and no error of the app.
-void LobbyPeer::connectDirectly(std::uint32_t other, std::optional<std::string_view> text) {
-    if (!session) {
+void LobbyPeer::connectDirectly(const Link& link, std::optional<std::string_view> text) {
+    if (link.way == nullptr) {
         return;
     }
 
     try {
         if (text) {
-            session->signal(other, *text);
+            link.way->session->signal(link.station, *text);
         } else {
-            session->connect(other);
+            link.way->session->connect(link.station);
         }
     } catch (const std::exception& error) {
         core::Log::info("A player of the lobby stays connected through the lobby server, since its direct connection did not open: {}", error.what());
     }
+}
+
+bool LobbyPeer::reachesDirectly(const Link& link) noexcept {
+    return link.way != nullptr && link.way->session->reaches(link.station);
 }
 
 void LobbyPeer::hear(std::uint32_t other, Peer::Channel channel, std::span<const std::byte> data) {
@@ -283,27 +300,33 @@ void LobbyPeer::confirm(Stream& stream, std::uint64_t arrived) {
 
 void LobbyPeer::update(double now) {
     updatedAt = now;
-    if (direct) {
-        // clang-format off
-        session->receive([this](const WebRtcSession::Event& event) {
-            if (event.kind == WebRtcSession::EventKind::Failed) {
-                core::Log::info("A player of the lobby stays connected through the lobby server, since its direct connection did not open or ended: {}", event.text);
-                return;
-            }
-
-            LobbyProtocol::write(connection->writer, {.kind = LobbyProtocol::Kind::Signal, .place = placeNumber, .station = event.player, .text = std::string(event.text)});
-            connection->sendWritten();
-        });
-        direct->receive([this](const Peer::Event& event) {
-            hearSession(event);
-        });
-        // clang-format on
+    for (Way& way : ways) {
+        if (way.peer) {
+            listen(way);
+        }
     }
 
     for (auto& [other, link] : links) {
         measure(link, now);
         sendConfirmation(link, now);
     }
+}
+
+void LobbyPeer::listen(Way& way) {
+    // clang-format off
+    way.session->receive([this](const SignalledSession::Event& event) {
+        if (event.kind == SignalledSession::EventKind::Failed) {
+            core::Log::info("A player of the lobby stays connected through the lobby server, since its direct connection did not open or ended: {}", event.text);
+            return;
+        }
+
+        LobbyProtocol::write(connection->writer, {.kind = LobbyProtocol::Kind::Signal, .place = placeNumber, .station = event.player, .text = std::string(event.text)});
+        connection->sendWritten();
+    });
+    way.peer->receive([this, &way](const Peer::Event& event) {
+        hearSession(way, event);
+    });
+    // clang-format on
 }
 
 // The direct connection measures its own round trip.
@@ -321,7 +344,7 @@ void LobbyPeer::measure(Link& link, double now) {
 // Only what went directly waits for a confirmation, since the server loses nothing.
 void LobbyPeer::sendConfirmation(Link& link, double now) {
     const bool news = link.ordered.arrived != link.ordered.confirmed || link.unordered.arrived != link.unordered.confirmed;
-    if (!news || now - link.confirmedAt < kConfirmationInterval || !session || !session->reaches(link.station)) {
+    if (!news || now - link.confirmedAt < kConfirmationInterval || !reachesDirectly(link)) {
         return;
     }
 
@@ -335,11 +358,11 @@ void LobbyPeer::sendConfirmation(Link& link, double now) {
 }
 
 // The session names the players by their stations. A direct connection that opens after its player left or fell back is of no use.
-void LobbyPeer::hearSession(const Peer::Event& event) {
+void LobbyPeer::hearSession(const Way& way, const Peer::Event& event) {
     const auto found = findStation(event.player);
     if (found == links.end() || found->second.fellBack) {
-        if (event.kind == Peer::EventKind::Joined && session->reaches(event.player)) {
-            direct->disconnect(event.player);
+        if (event.kind == Peer::EventKind::Joined && way.session->reaches(event.player)) {
+            way.peer->disconnect(event.player);
         }
 
         return;
@@ -366,8 +389,8 @@ void LobbyPeer::hearSession(const Peer::Event& event) {
 void LobbyPeer::fallBack(Link& link) {
     link.sendsDirectly = false;
     link.fellBack = true;
-    if (session && session->reaches(link.station)) {
-        direct->disconnect(link.station);
+    if (reachesDirectly(link)) {
+        link.way->peer->disconnect(link.station);
     }
 
     relay(link, Kind::Fallback, Peer::Channel::ReliableOrdered, 0, {});
@@ -393,8 +416,10 @@ void LobbyPeer::end() {
         addLeave(left);
     }
 
-    direct.reset();
-    session.reset();
+    for (Way& way : ways) {
+        way.peer.reset();
+        way.session.reset();
+    }
 }
 
 void LobbyPeer::addLeave(std::uint32_t other) {
@@ -415,7 +440,7 @@ void LobbyPeer::relay(const Link& link, Kind kind, Peer::Channel channel, std::u
 void LobbyPeer::sendDirectly(const Link& link, Kind kind, Peer::Channel channel, std::uint64_t number, std::span<const std::byte> data) {
     writeHeader(kind, number);
     header.writeBytes(data);
-    direct->send(link.station, channel, header.getBytes());
+    link.way->peer->send(link.station, channel, header.getBytes());
 }
 
 void LobbyPeer::deliver(std::uint32_t other, Link& link, Peer::Channel channel, std::span<const std::byte> data) {

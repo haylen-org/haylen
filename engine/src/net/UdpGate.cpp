@@ -9,7 +9,7 @@
 
 namespace haylen::net {
 
-UdpGate::UdpGate(Options settings) : options(std::move(settings)), cookieSecret(UdpHandshake::makeRandomKey()), handshakes(options.maxHandshakesPerSecond, std::max(options.maxHandshakesPerSecond, 1.0)) {}
+UdpGate::UdpGate(Options settings) : options(std::move(settings)), cookieSecret(UdpHandshake::makeRandomKey()), handshakes(options.maxHandshakesPerSecond, std::max(options.maxHandshakesPerSecond, 1.0)), stunRequests(handshakes) {}
 
 UdpProtocol::Cookie UdpGate::makeCookie(const UdpProtocol::Key& ephemeral, std::string_view host, int port, double now) const noexcept {
     const auto window = static_cast<std::uint64_t>(std::floor(now / kCookieLife));
@@ -23,11 +23,19 @@ bool UdpGate::hasCookie(const UdpProtocol::Hello& hello, std::string_view host, 
 }
 
 bool UdpGate::takeHandshake(std::string_view host, double now) {
-    if (!handshakes.hasRoom(host, now)) {
+    return take(handshakes, host, now);
+}
+
+bool UdpGate::takeStunRequest(std::string_view host, double now) {
+    return take(stunRequests, host, now);
+}
+
+bool UdpGate::take(HostLimits& limits, std::string_view host, double now) {
+    if (!limits.hasRoom(host, now)) {
         return false;
     }
 
-    handshakes.take(host, now);
+    limits.take(host, now);
     return true;
 }
 

@@ -33,6 +33,10 @@ class LobbyProtocol final {
     // The most bytes in front of a message that the server carries between two players.
     static constexpr std::size_t kRelayHeaderSize = 11;
 
+    // The ways to other players that a peer offers for direct connections, as the bits of one number: WebRTC and the sealed UDP of a `DirectSession`.
+    static constexpr std::uint32_t kWebRtcWay = 1;
+    static constexpr std::uint32_t kUdpWay = 2;
+
     enum class Kind : std::uint8_t {
         // The first message of a player, with the version of the protocol and the name that it shows.
         Hello = 1,
@@ -75,6 +79,7 @@ class LobbyProtocol final {
         std::uint32_t member = 0;
         std::uint32_t station = 0;
         std::uint32_t count = 0;
+        std::uint32_t ways = 0;
         Peer::Role role = Peer::Role::Member;
         MatchmakerClient::Visibility visibility = MatchmakerClient::Visibility::Public;
         LobbyRefusal refusal = LobbyRefusal::NotFound;

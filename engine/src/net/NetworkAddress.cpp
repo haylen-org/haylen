@@ -51,6 +51,34 @@ NetworkAddress NetworkAddress::getNetwork() const noexcept {
     return network;
 }
 
+bool NetworkAddress::isHost() const noexcept {
+    if (family == Family::V4) {
+        const bool group = bytes[0] >= 224;
+        return bytes[0] != 0 && !group;
+    }
+
+    const bool unspecified = std::ranges::all_of(bytes, [](std::uint8_t byte) { return byte == 0; });
+    const bool mapped = std::ranges::equal(std::span(bytes).first(kMappedPrefix.size()), kMappedPrefix);
+    return !unspecified && !mapped && bytes[0] != 0xFF;
+}
+
+bool NetworkAddress::isPrivate() const noexcept {
+    if (family == Family::V4) {
+        const bool machine = bytes[0] == 127;
+        const bool network = bytes[0] == 10 || (bytes[0] == 172 && (bytes[1] & 0xF0U) == 16) || (bytes[0] == 192 && bytes[1] == 168);
+        const bool provider = bytes[0] == 100 && (bytes[1] & 0xC0U) == 64;
+        return machine || network || provider || isLink();
+    }
+
+    const bool machine = bytes.back() == 1 && std::ranges::all_of(std::span(bytes).first(15), [](std::uint8_t byte) { return byte == 0; });
+    const bool network = (bytes[0] & 0xFEU) == 0xFC;
+    return machine || network || isLink();
+}
+
+bool NetworkAddress::isLink() const noexcept {
+    return family == Family::V4 ? bytes[0] == 169 && bytes[1] == 254 : bytes[0] == 0xFE && (bytes[1] & 0xC0U) == 0x80;
+}
+
 std::optional<NetworkAddress> NetworkAddress::parseV4(std::string_view text) noexcept {
     NetworkAddress address;
     std::size_t index = 0;

@@ -11,7 +11,7 @@
 
 namespace haylen::net {
 
-// The packets of a UDP session on the wire, in little-endian order. Every packet starts with its kind. A client asks to join with `Hello`, which fills the largest packet, so no answer of the server is larger than the request that caused it. The server answers a `Hello` without a valid cookie with a `Challenge` that holds one, which proves that the client receives at its address before the server keeps anything of it, and a `Hello` with the cookie with `Accept` or `Refuse`. Both sides then carry their messages and acknowledgements in sealed `Data` packets, and a sealed `Disconnect` ends a connection. Every packet after the handshake names its connection by an ID that the server picked, so a client keeps its connection when its address changes. The readers treat the bytes as hostile and answer nothing for a packet that breaks the form.
+// The packets of a UDP session on the wire, in little-endian order. Every packet starts with its kind. A client asks to join with `Hello`, which fills the largest packet, so no answer of the server is larger than the request that caused it. The server answers a `Hello` without a valid cookie with a `Challenge` that holds one, which proves that the client receives at its address before the server keeps anything of it, and a `Hello` with the cookie with `Accept` or `Refuse`. Both sides then carry their messages and acknowledgements in sealed `Data` packets, and a sealed `Disconnect` ends a connection. Two players that reach each other without a server agree their keys through their signals instead, and find the way between them with sealed `Probe` packets. Every packet after the handshake names its connection by an ID that the server picked, so a client keeps its connection when its address changes. The readers treat the bytes as hostile and answer nothing for a packet that breaks the form.
 class UdpProtocol final {
   public:
     UdpProtocol() = delete;
@@ -23,6 +23,7 @@ class UdpProtocol final {
         Refuse,
         Data,
         Disconnect,
+        Probe,
     };
 
     enum class Refusal : std::uint8_t {
@@ -77,6 +78,12 @@ class UdpProtocol final {
         std::uint32_t maxMessageSize = 0;
     };
 
+    // The part of a probe after its connection: the number that the sender gives the path it goes on, from 1 up, and the number of the last probe that the sender heard on that path, or 0 before the first.
+    struct Probe {
+        std::uint8_t path = 0;
+        std::uint8_t heard = 0;
+    };
+
     struct Accept {
         Key ephemeral{};
         Key serverEphemeral{};
@@ -128,6 +135,9 @@ class UdpProtocol final {
     static void writeAccept(core::ByteWriter& writer, const Accept& accept);
     static void writeRefuse(core::ByteWriter& writer, const Refuse& refuse);
     static void writeWelcome(core::ByteWriter& writer, const Welcome& welcome);
+
+    // Writes the whole connection packet of a probe, which the cipher of the connection seals.
+    static void writeProbe(core::ByteWriter& writer, std::uint64_t connection, const Probe& probe);
     static void writeSealedHeader(core::ByteWriter& writer, const Sealed& sealed);
 
     [[nodiscard]] static std::optional<Kind> readKind(std::span<const std::byte> packet) noexcept;
@@ -138,6 +148,7 @@ class UdpProtocol final {
     [[nodiscard]] static std::optional<Accept> readAccept(std::span<const std::byte> packet) noexcept;
     [[nodiscard]] static std::optional<Refuse> readRefuse(std::span<const std::byte> packet) noexcept;
     [[nodiscard]] static std::optional<Welcome> readWelcome(std::span<const std::byte> bytes) noexcept;
+    [[nodiscard]] static std::optional<Probe> readProbe(std::span<const std::byte> packet) noexcept;
     [[nodiscard]] static std::optional<Sealed> readSealedHeader(std::span<const std::byte> packet) noexcept;
 
   private:

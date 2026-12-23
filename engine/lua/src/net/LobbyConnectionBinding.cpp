@@ -18,7 +18,7 @@
 
 namespace haylen::lua::net {
 
-// Connects to a lobby server with `connectLobbies(name, {peer = peer, playerName = text, direct = flag, iceServers = {...}, owner = owner})`, which holds the peer from then on and lasts until it closes, its owner ends or the app stops.
+// Connects to a lobby server with `connectLobbies(name, {peer = peer, playerName = text, direct = flag, iceServers = {...}, localAddresses = flag, owner = owner})`, which holds the peer from then on and lasts until it closes, its owner ends or the app stops.
 int LobbyConnectionBinding::connectLobbies(lua_State* L) {
     const std::string name = lua::Stack::read<std::string>(L, 1);
     luaL_checktype(L, 2, LUA_TTABLE);
@@ -27,6 +27,7 @@ int LobbyConnectionBinding::connectLobbies(lua_State* L) {
     fields.read("playerName", options.playerName);
     fields.read("direct", options.direct);
     options.iceServers = PeerBinding::readIceServers(L, fields);
+    fields.read("localAddresses", options.localAddresses);
 
     const lua::Owners::Listener owner = lua::Owners::readOwner(L, fields);
     if (!fields.push("peer")) {

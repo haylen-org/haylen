@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -14,11 +15,14 @@
 #include <tuple>
 #include <vector>
 
+#include "haylen/core/ByteWriter.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/net/ConnectToken.hpp"
 #include "haylen/net/UdpSession.hpp"
 #include "haylen/net/UdpSocket.hpp"
+#include "net/NetworkEndpoint.hpp"
 #include "net/PeerContractTest.hpp"
+#include "net/StunMessage.hpp"
 
 namespace haylen::net {
 
@@ -418,6 +422,44 @@ TEST_F(UdpSessionTest, LimitsThePacketsOfEachConnection) {
     const std::vector<PeerHarness::Received> received = harness.settle(server);
     EXPECT_GE(received.size(), 1U);
     EXPECT_LE(received.size(), 8U);
+}
+
+// A server tells whoever asks over STUN the address and the port that it sees, never answers with more bytes than it received, so nobody turns it against another machine, and drops the requests of one address beyond its rate.
+TEST_F(UdpSessionTest, TellsWhoeverAsksItsOwnAddress) {
+    const Peer server = harness.addServer({.maxHandshakesPerSecond = 2.0});
+    const int serverPort = harness.getSession(0).getPort();
+    UdpSocket socket(harness.getJobs(), UdpSocket::Options{.host = "127.0.0.1"});
+    std::vector<std::optional<NetworkEndpoint>> answers;
+    const StunMessage::Transaction transaction = StunMessage::makeTransaction();
+    // clang-format off
+    std::ignore = socket.received.connect([&answers, &transaction](std::span<const std::uint8_t> bytes, std::string_view, int) {
+        answers.push_back(StunMessage::readAnswer(std::as_bytes(bytes), transaction));
+    });
+    harness.addPump([&socket] { socket.pump(); });
+    // clang-format on
+    harness.stepUntil([&socket] { return socket.getState() == UdpSocket::State::Open; });
+
+    core::ByteWriter writer;
+    StunMessage::writeRequest(writer, transaction);
+    const std::span<const std::byte> written = writer.getBytes();
+    const std::span<const std::uint8_t> request(reinterpret_cast<const std::uint8_t*>(written.data()), written.size());
+
+    // The request without an attribute is a valid one of STUN, whose header names no bytes after it.
+    std::vector<std::uint8_t> bare(request.begin(), request.begin() + 20);
+    bare[2] = 0;
+    bare[3] = 0;
+    socket.send("127.0.0.1", serverPort, bare);
+    EXPECT_TRUE(harness.settle(server).empty());
+    EXPECT_TRUE(answers.empty());
+
+    for (int index = 0; index < 16; ++index) {
+        socket.send("127.0.0.1", serverPort, request);
+    }
+
+    EXPECT_TRUE(harness.settle(server).empty());
+    ASSERT_GE(answers.size(), 1U);
+    EXPECT_LE(answers.size(), 8U);
+    EXPECT_EQ(answers.front(), NetworkEndpoint::parse("127.0.0.1:" + std::to_string(socket.getPort())));
 }
 
 TEST_F(UdpSessionTest, RefusesOptionsOutOfTheirRanges) {

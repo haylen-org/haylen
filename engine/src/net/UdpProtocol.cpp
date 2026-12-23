@@ -62,7 +62,7 @@ std::optional<UdpProtocol::Kind> UdpProtocol::readKind(std::span<const std::byte
     }
 
     const auto kind = static_cast<std::uint8_t>(packet[0]);
-    if (kind < static_cast<std::uint8_t>(Kind::Hello) || kind > static_cast<std::uint8_t>(Kind::Disconnect)) {
+    if (kind < static_cast<std::uint8_t>(Kind::Hello) || kind > static_cast<std::uint8_t>(Kind::Probe)) {
         return std::nullopt;
     }
 
@@ -164,9 +164,25 @@ std::optional<UdpProtocol::Welcome> UdpProtocol::readWelcome(std::span<const std
     return welcome;
 }
 
+void UdpProtocol::writeProbe(core::ByteWriter& writer, std::uint64_t connection, const Probe& probe) {
+    writer.writeInteger(static_cast<std::uint8_t>(Kind::Probe));
+    writer.writeInteger(connection);
+    writer.writeInteger(probe.path);
+    writer.writeInteger(probe.heard);
+}
+
+std::optional<UdpProtocol::Probe> UdpProtocol::readProbe(std::span<const std::byte> packet) noexcept {
+    if (packet.size() != kConnectionHeaderSize + 2) {
+        return std::nullopt;
+    }
+
+    const std::span<const std::byte> body = packet.subspan(kConnectionHeaderSize);
+    return Probe{.path = static_cast<std::uint8_t>(body[0]), .heard = static_cast<std::uint8_t>(body[1])};
+}
+
 std::optional<UdpProtocol::Sealed> UdpProtocol::readSealedHeader(std::span<const std::byte> packet) noexcept {
     const std::optional<Kind> kind = readKind(packet);
-    if (kind != Kind::Data && kind != Kind::Disconnect) {
+    if (kind != Kind::Data && kind != Kind::Disconnect && kind != Kind::Probe) {
         return std::nullopt;
     }
 

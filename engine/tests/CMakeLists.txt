@@ -445,12 +445,15 @@ set(HAYLEN_TEST_SOURCES
   net/ConnectTokenTests.cpp
   net/ContractSocketTests.cpp
   net/ContractWebSocketTests.cpp
+  net/DirectExchangeTests.cpp
+  net/DirectSessionTests.cpp
   net/HttpServiceTests.cpp
   net/HttpTests.cpp
   net/LobbyConnectionTests.cpp
   net/LocalNetworkTests.cpp
   net/MatchClockTests.cpp
   net/MessageFramingTests.cpp
+  net/NatSimulator.cpp
   net/NetRedrawTests.cpp
   net/NetworkAddressTests.cpp
   net/NetworkExtensionsTests.cpp
@@ -462,6 +465,7 @@ set(HAYLEN_TEST_SOURCES
   net/SocketsServiceTests.cpp
   net/StateReplicatorTests.cpp
   net/StateSchemaTests.cpp
+  net/StunMessageTests.cpp
   net/UdpCipherTests.cpp
   net/UdpConnectionTests.cpp
   net/UdpHandshakeTests.cpp

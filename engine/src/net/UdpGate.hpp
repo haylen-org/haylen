@@ -32,8 +32,9 @@ class UdpGate final {
     [[nodiscard]] UdpProtocol::Cookie makeCookie(const UdpProtocol::Key& ephemeral, std::string_view host, int port, double now) const noexcept;
     [[nodiscard]] bool hasCookie(const UdpProtocol::Hello& hello, std::string_view host, int port, double now) const noexcept;
 
-    // Counts a handshake of the address and answers whether its rate leaves room for it.
+    // Count a handshake or a STUN request of the address and answer whether its rate leaves room for it. Anyone writes the address of another machine on a request, so the requests count apart and never take the room of a handshake.
     [[nodiscard]] bool takeHandshake(std::string_view host, double now);
+    [[nodiscard]] bool takeStunRequest(std::string_view host, double now);
 
     [[nodiscard]] bool checksTokens() const noexcept {
         return options.tokenKey.has_value();
@@ -46,11 +47,13 @@ class UdpGate final {
     void useToken(const ConnectToken::Claims& claims);
 
   private:
+    [[nodiscard]] static bool take(HostLimits& limits, std::string_view host, double now);
     [[nodiscard]] static std::int64_t getUnixTime() noexcept;
 
     Options options;
     UdpProtocol::Key cookieSecret{};
     HostLimits handshakes;
+    HostLimits stunRequests;
     std::map<std::array<std::uint8_t, ConnectToken::kNonceSize>, std::int64_t> usedTokens;
 };
 

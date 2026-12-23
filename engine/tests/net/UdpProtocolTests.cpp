@@ -121,7 +121,7 @@ TEST_F(UdpProtocolTest, RefusesPacketsThatBreakTheForm) {
     EXPECT_FALSE(UdpProtocol::readSealedHeader(writer.getBytes()).has_value());
     EXPECT_FALSE(UdpProtocol::readSealedHeader(hello).has_value());
 
-    for (const int kind : {0, 7, 255}) {
+    for (const int kind : {0, 8, 255}) {
         const std::byte packet = static_cast<std::byte>(kind);
         EXPECT_FALSE(UdpProtocol::readKind(std::span(&packet, 1)).has_value()) << kind;
     }

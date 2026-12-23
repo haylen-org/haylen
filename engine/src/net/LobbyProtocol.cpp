@@ -203,6 +203,7 @@ template <typename Archive, typename Subject> void LobbyProtocol::visit(Archive&
         return;
     case Kind::OpenPeer:
         archive.choice(message.role, Peer::Role::Member);
+        archive.number(message.ways);
         return;
     case Kind::Cut:
     case Kind::PeerClosed:
@@ -237,6 +238,7 @@ template <typename Archive, typename Subject> void LobbyProtocol::visit(Archive&
         archive.number(message.station);
         archive.number(message.member);
         archive.choice(message.role, Peer::Role::Member);
+        archive.number(message.ways);
         return;
     case Kind::Relay:
         break;

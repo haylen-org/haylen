@@ -29,7 +29,7 @@ class LobbyConnectionBinding final {
     static void addFunctions(lua_State* L);
 
   private:
-    static constexpr std::array<std::string_view, 5> kOptions{"peer", "playerName", "direct", "iceServers", "owner"};
+    static constexpr std::array<std::string_view, 6> kOptions{"peer", "playerName", "direct", "iceServers", "localAddresses", "owner"};
 
     static int connectLobbies(lua_State* L);
     static int close(lua_State* L);

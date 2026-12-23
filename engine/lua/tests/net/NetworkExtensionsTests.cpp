@@ -122,6 +122,55 @@ TEST_F(NetworkExtensionsTest, MeetsAndPlaysThroughALobbyServerFromLua) {
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
+// Two players whose networks let them reach each other leave the server once their connection over UDP opened, and the server then carries nothing of their match.
+TEST_F(NetworkExtensionsTest, PlaysDirectlyWithTheMembersOfALobbyFromLua) {
+    // clang-format off
+    fixture.runLua(R"(
+        net = require('haylen.net')
+        stun = net.newUdpSession({role = 'server', host = '127.0.0.1'})
+        stunPeer = stun:addPeer()
+        lobbies = net.newLobbyServer({maxMembers = 8})
+        lobbies:addPeer(net.newPeer('test.Local', 'server'))
+        heard = {}
+        function reaches(peer, player)
+            peer:receive()
+            local known, stats = pcall(peer.stats, peer, player)
+            return known and not stats.relayed
+        end
+        function listen()
+            for _, event in ipairs(server:receive()) do heard[#heard + 1] = event.data end
+            return #heard
+        end
+    )");
+    const auto playUntil = [this](const std::string& condition) {
+        return fixture.frameUntil([this, &condition] {
+            network->advance(0.1);
+            return fixture.lua("return tostring(" + condition + ")") == "true";
+        });
+    };
+    ASSERT_TRUE(playUntil("stun.port > 0"));
+    fixture.runLua(R"(
+        servers = {{urls = {'stun:127.0.0.1:' .. stun.port}}}
+        first = net.connectLobbies('test.First', {peer = net.newPeer('test.Local', 'client'), iceServers = servers})
+        second = net.connectLobbies('test.Second', {peer = net.newPeer('test.Local', 'client'), iceServers = servers})
+        host = net.hostLobby('test.First', {maxMembers = 2})
+    )");
+    ASSERT_TRUE(playUntil("host.state == 'entered'"));
+    fixture.runLua("guest = net.joinLobby('test.Second', host.code)");
+    ASSERT_TRUE(playUntil("#host.members == 2 and guest.state == 'entered'"));
+    fixture.runLua(R"(
+        server = net.newPeer('test.First', 'server', {lobby = host.id})
+        client = net.newPeer('test.Second', 'client', {lobby = guest.id})
+    )");
+    // clang-format on
+
+    ASSERT_TRUE(playUntil("reaches(client, server.localPlayer) and reaches(server, client.localPlayer)"));
+    fixture.runLua("carried = lobbies:stats().relayedBytes client:send(server.localPlayer, 'Move left.')");
+    ASSERT_TRUE(playUntil("listen() == 1"));
+    EXPECT_EQ(fixture.lua("return heard[1] .. ' ' .. tostring(lobbies:stats().relayedBytes == carried)"), "Move left. true");
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
 TEST_F(NetworkExtensionsTest, SignsThePlayerInAndOutFromLua) {
     // clang-format off
     fixture.runLua(R"(

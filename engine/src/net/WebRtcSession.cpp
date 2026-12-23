@@ -2,6 +2,8 @@
 
 #include <format>
 #include <functional>
+#include <optional>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -12,6 +14,7 @@
 #include "haylen/core/Json.hpp"
 #include "haylen/net/Failure.hpp"
 #include "net/WebRtcPeer.hpp"
+#include "net/WebRtcSignal.hpp"
 
 namespace haylen::net {
 
@@ -20,10 +23,10 @@ std::shared_ptr<WebRtcSession> WebRtcSession::create(platform::PeerConnectionsCl
         throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(platform::PeerConnectionsClient::kAbsent));
     }
 
-    return std::shared_ptr<WebRtcSession>(new WebRtcSession(service, writeConfiguration(options)));
+    return std::shared_ptr<WebRtcSession>(new WebRtcSession(service, writeConfiguration(options), options.localAddresses));
 }
 
-WebRtcSession::WebRtcSession(platform::PeerConnectionsClient value, std::string json) : service(value), configuration(std::move(json)) {}
+WebRtcSession::WebRtcSession(platform::PeerConnectionsClient value, std::string json, bool namesLocalAddresses) : service(value), configuration(std::move(json)), localAddresses(namesLocalAddresses) {}
 
 WebRtcSession::~WebRtcSession() = default;
 
@@ -79,6 +82,16 @@ void WebRtcSession::connect(std::uint32_t player) {
 
 void WebRtcSession::signal(std::uint32_t player, std::string_view text) {
     releaseClosed();
+    std::optional<std::string> allowed;
+    if (!localAddresses) {
+        allowed = WebRtcSignal::refusePrivateAddresses(text);
+        if (!allowed) {
+            return;
+        }
+
+        text = *allowed;
+    }
+
     if (const auto found = links.find(player); found != links.end()) {
         found->second.connection.signal(text);
         return;
@@ -152,25 +165,14 @@ Peer::Channel WebRtcSession::toPeer(platform::PeerConnectionClient::Channel chan
     return Peer::Channel::ReliableOrdered;
 }
 
-// A client connects to its server alone, and a peer that left connects no more.
+// A peer that left connects no more.
 WebRtcSession::Link& WebRtcSession::open(std::uint32_t player) {
     if (!provider) {
         throw std::logic_error(added ? "The peer of this WebRTC session left the session, so the session connects no more." : "Add the peer of this WebRTC session with \"addPeer\" before it connects.");
     }
 
     releaseClosed();
-    if (player == 0 || player == localPlayer) {
-        throw std::invalid_argument(std::format("The player {} connects to other players with IDs above 0, never to the player {}.", localPlayer, player));
-    }
-
-    if (links.contains(player)) {
-        throw std::invalid_argument(std::format("The player {} connects to the player {} already.", localPlayer, player));
-    }
-
-    if (role == Peer::Role::Client && !links.empty()) {
-        throw std::invalid_argument(std::format("The client {} connects to its server alone, so it cannot connect to the player {}.", localPlayer, player));
-    }
-
+    checkConnection(role, localPlayer, player, links.contains(player), links.size());
     Link& link = links[player];
     // clang-format off
     std::function<void(const platform::PeerConnectionsClient::Event&)> report = [this, player](const platform::PeerConnectionsClient::Event& event) {
@@ -207,7 +209,10 @@ void WebRtcSession::hear(std::uint32_t player, const platform::PeerConnectionsCl
     const std::span<const std::byte> text = std::as_bytes(std::span(event.text.data(), event.text.size()));
     switch (event.kind) {
     case platform::PeerConnectionsClient::EventKind::Signal:
-        notices.add({.notice = EventKind::Signal, .player = player}, text);
+        if (const std::optional<std::string> told = localAddresses ? std::string(event.text) : WebRtcSignal::hideOwnAddresses(event.text)) {
+            notices.add({.notice = EventKind::Signal, .player = player}, std::as_bytes(std::span(*told)));
+        }
+
         return;
     case platform::PeerConnectionsClient::EventKind::Opened:
         link.joined = true;

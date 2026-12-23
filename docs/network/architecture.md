@@ -1,6 +1,6 @@
 # 🧱 Network architecture
 
-This guide shows how the network of Haylen is built in layers, so a game never depends on one server or one service. It explains the transports of bytes, the peer that every transport offers to the code above it, the local network that runs a whole session inside one app, the sessions over a WebSocket server, the sessions over UDP of native apps and dedicated servers, the WebRTC sessions that connect browsers and native apps, the WebTransport sessions and servers, the thread of each part, what each platform carries, how a plugin brings a peer of its own, the clock that numbers the steps of a match, how plugins add transports, matchmakers and authenticators by name and the goals that the benchmark of the network measures. Read the [networking guide](networking.md) first for HTTP, WebSockets and sockets.
+This guide shows how the network of Haylen is built in layers, so a game never depends on one server or one service. It explains the transports of bytes, the peer that every transport offers to the code above it, the local network that runs a whole session inside one app, the sessions over a WebSocket server, the sessions over UDP of native apps and dedicated servers, the direct sessions of native apps, the WebRTC sessions that connect browsers and native apps, the WebTransport sessions and servers, the thread of each part, what each platform carries, how a plugin brings a peer of its own, the clock that numbers the steps of a match, how plugins add transports, matchmakers and authenticators by name and the goals that the benchmark of the network measures. Read the [networking guide](networking.md) first for HTTP, WebSockets and sockets.
 
 ## The layers
 
@@ -9,7 +9,7 @@ Each layer reaches only the layer under it, so a layer changes without touching 
 | Layer | What it holds | Where it lives |
 | --- | --- | --- |
 | Transports | The HTTP client, the WebSocket client, the TCP and UDP sockets and servers of Varn, and MessagePack. | The engine, on every platform that allows each one. |
-| Peers | `net::Peer`, the connection of one player to a session of players, the local network, the WebSocket server with its clients, the UDP session, the WebRTC session, the WebTransport session and the WebTransport server. | The engine, and plugins that bring a peer of their own transport, such as the network of a store. |
+| Peers | `net::Peer`, the connection of one player to a session of players, the local network, the WebSocket server with its clients, the UDP session, the direct session, the WebRTC session, the WebTransport session and the WebTransport server. | The engine, and plugins that bring a peer of their own transport, such as the network of a store. |
 | Services | The transports that open the peers of a store or of a cloud service, the matchmakers where players meet in lobbies before a match, and the authenticators that sign the player in, which plugins add by name. | The engine holds the interfaces, `net::Lobby` and the registries, and plugins bring each service. |
 | Sessions and models | The server of a game and the models that keep a match in step, such as one that rolls back. | Plugins and apps. |
 
@@ -201,9 +201,58 @@ A backend in another language writes the same bytes, every integer in little-end
 
 A whole token has at most 1024 bytes. The C++ API `net::ConnectToken` signs and verifies the same tokens, and `net::UdpSession::Options` takes the keys and the token as arrays and bytes.
 
+## Direct sessions
+
+A direct session connects the player of a native app to other players over UDP, without a server between them. The router of a home lets a packet in only as an answer to one that left, so two players behind two routers cannot simply call each other. They open the way together, which is known as hole punching:
+
+1. Each player asks a STUN server, a server that answers with the address and the port that it sees the question come from. Every [UDP session](#udp-sessions) server is one, unless its option `stun` is `false`, so a game needs no other.
+2. Each player tells the other one its addresses and a new public key in a signal, which the app carries, such as through its server.
+3. Both send to every address of the other one at the same moment. Each router takes the packets of the other side as answers to its own, and the first way that carries packets in both directions becomes the connection.
+
+```lua
+local net = require('haylen.net')
+
+local session = net.newDirectSession({stunServers = {'stun:play.example.com:7401'}})
+local peer = session:addPeer('member', lobby.localId)
+session:connect(friend.id)
+```
+
+```cpp
+#include "haylen/net/DirectSession.hpp"
+#include "haylen/net/NetPlugin.hpp"
+
+haylen::net::NetPlugin& plugin = engine.getService<haylen::net::NetPlugin>();
+const std::shared_ptr<haylen::net::DirectSession> session = plugin.createDirectSession({.stunServers = {"stun:play.example.com:7401"}});
+haylen::net::Peer peer = session->addPeer(haylen::net::Peer::Role::Member, 1);
+session->connect(2);
+```
+
+The app gives the players their IDs and carries the signals as for a [WebRTC session](#webrtc), whose example works for a direct session too. The peers of a [lobby server](#the-lobby-server) do all of it by themselves.
+
+The routers of the two players decide whether a way opens:
+
+| Router | What it lets in | With an open or full cone router | With an address restricted router | With a port restricted router | With a symmetric router |
+| --- | --- | --- | --- | --- | --- |
+| Open or full cone | Every packet to the port of the player. | Yes | Yes | Yes | Yes |
+| Address restricted | The packets of the addresses that the player sent to. | Yes | Yes | Yes | Yes |
+| Port restricted | The packets of the addresses and ports that the player sent to. | Yes | Yes | Yes | No |
+| Symmetric | The same, with another port of the router for every address, which nobody can foretell. | Yes | Yes | No | No |
+
+- A symmetric router stands in many companies and in the networks of some mobile providers. A network may also block UDP. The session then reports `failed` within a few seconds, and a server has to carry the messages, as the lobby server does.
+- The session looks for a way over IPv4 and IPv6 at once. Two players with IPv6 have no translation of addresses between them, only firewalls, which open the same way.
+- Two players of one house share a router, and many routers send no packet back into their own network. With `localAddresses` each player also tells its addresses inside its network, so the two meet there. The option is off by default, since whoever receives the signals then learns those addresses, such as `192.168.1.20` and the IPv6 addresses of the device, which say something about the home of the player. It also needs the [permission of the local network](networking.md#permission-to-reach-the-local-network) on Android and Apple platforms.
+- Without `localAddresses` a player never sends to a private address that somebody names, so nobody makes an app reach a device of the home of its player. Only a player whose own STUN server sees it at a private address, such as in a game that runs on one local network, takes such addresses.
+- Players who connect directly learn the public addresses of each other, as in every direct connection. A game that hides them sets `direct = false` in its lobbies, and the server carries everything.
+
+Every packet is sealed with XChaCha20-Poly1305 under keys that the two players agree with X25519, as in a UDP session, and every attempt takes new keys. The keys travel in the signals, so whoever carries the signals vouches for the players: a server that the game trusts, over an encrypted connection such as `wss://`. A player keeps its connection when its address changes, such as a phone that moves from Wi-Fi to mobile data, when the other side still lets its packets in, and otherwise both hear the other one leave after `timeout` seconds and connect again.
+
+A STUN server answers no question that is smaller than its largest answer, so nobody makes it send more bytes to a stranger than it received, and it counts the questions of each address against `maxHandshakesPerSecond`. The questions of the engine are large enough. WebRTC asks with small ones, so a game that players also open in a browser names another STUN server in `iceServers` next to its own.
+
+The tests `DirectExchangeTest` connect players over a simulated internet with every pair of these routers, IPv6 firewalls, players of one house, an app that starts again, a player who changes networks and hostile signals. The tests `DirectSessionTest` run the suites `PeerContractTest` and `PeerMembersContractTest` over the UDP sockets of the machine.
+
 ## WebRTC
 
-A WebRTC session connects the players of a match over the data channels of WebRTC, which run directly between two players where their networks allow it and through a TURN server where they do not. A page of a browser, a desktop, a phone and a TV all open them, so a player in a browser plays straight with a player in a native app. Two native players also have the [UDP session](#udp-sessions), which needs no signals on a network that both reach. The session holds the peer of its player, so a match runs on it as it runs on the local network. Every connection opens three channels, one for each channel of the peer, so a message of the `unreliable` channel is sent once and never again. The largest message is 256 KiB on the reliable channels and 1200 bytes on the unreliable one, which fits in one packet of a network.
+A WebRTC session connects the players of a match over the data channels of WebRTC, which run directly between two players where their networks allow it and through a TURN server where they do not. A page of a browser, a desktop, a phone and a TV all open them, so a player in a browser plays straight with a player in a native app. Two native players also have the [UDP session](#udp-sessions), which needs no signals on a network that both reach. A [direct session](#direct-sessions) connects them across networks without the library of WebRTC. The session holds the peer of its player, so a match runs on it as it runs on the local network. Every connection opens three channels, one for each channel of the peer, so a message of the `unreliable` channel is sent once and never again. The largest message is 256 KiB on the reliable channels and 1200 bytes on the unreliable one, which fits in one packet of a network.
 
 The app gives every player its ID, such as the ID of its lobby, and carries the signals between two players, since WebRTC needs a way to reach a player before the connection exists. The session hands each signal to the app with `receive`, the app sends it to the other player through its server or a WebSocket, and that player hands it to its session with `signal`. One of the two players connects, and the other answers the first signal it gets.
 
@@ -258,6 +307,7 @@ Both sides follow the same rules, with a few limits to know:
 
 - A native app reaches a TURN server over UDP alone, while a browser also reaches one over TCP and TLS. Give the session an address over UDP, such as `turn:turn.example.com:3478`, next to the others. A session that names no TURN server over UDP logs a warning on a native app and connects without a relay.
 - A browser hides the local addresses of its device behind random names that end in `.local`, unless the person let the page use the microphone or the camera. A native app that cannot look such a name up connects through its own address, which it hands the page. So a page and an app on one network find each other, unless the network keeps its devices apart.
+- The signals of a native app name the addresses of the player inside its own network, such as `192.168.1.20`. With `localAddresses = false` they leave them out, and the session connects to no private address that another player names, so the players learn only the public addresses of each other. Two native players of one network may then find no way to each other. The peers of a [lobby](#the-lobby-server) start with it off.
 - The systems that guard the local network guard these connections too, so an app that plays with the devices around it declares what [the permission to reach the local network](networking.md#permission-to-reach-the-local-network) lists.
 
 The tests `WebRtcConnectionsTest` run the suites `PeerContractTest` and `PeerMembersContractTest` on sessions whose connections run over the sockets of the machine, and the [WebRTC check](../tools/testing.md#the-webrtc-check-of-the-web) of the web plays a match between a page and the headless player.
@@ -373,13 +423,14 @@ The tests `WebTransportSessionTest` connect a session without a WebTransport cli
 
 Every peer and every transport of the engine works on the frame thread, and no call of a peer blocks it. A message of the local network is a copy in the memory of the network, which `advance` moves to the peer it goes to. Once the buffers of the network have grown to the size of a step, a send, a step and a receive allocate nothing.
 
-A WebSocket of the engine, the WebSocket server, the UDP sessions and the QUIC connections of WebTransport run on the sockets of the event loop of the engine on the desktops, iOS, iPadOS, tvOS, Mac Catalyst and Android. The poll of the event loop at the start of each frame reads and writes the bytes and delivers the events on the frame thread. In the browser, the WebSocket of the page carries the bytes through the service `haylen.platform.WebSockets` of the plugin contract, in the worker that runs the engine in the Worker mode of the web, and its events reach the engine at the next frame.
+A WebSocket of the engine, the WebSocket server, the UDP and direct sessions and the QUIC connections of WebTransport run on the sockets of the event loop of the engine on the desktops, iOS, iPadOS, tvOS, Mac Catalyst and Android. The poll of the event loop at the start of each frame reads and writes the bytes and delivers the events on the frame thread. In the browser, the WebSocket of the page carries the bytes through the service `haylen.platform.WebSockets` of the plugin contract, in the worker that runs the engine in the Worker mode of the web, and its events reach the engine at the next frame.
 
 ## What each platform carries
 
 | Transport | Desktops | iOS, iPadOS, tvOS and Mac Catalyst | Android | Web |
 | --- | --- | --- | --- | --- |
 | Local network | Yes | Yes | Yes | Yes |
+| Direct session | Yes | Yes | Yes | No, since browsers open no UDP socket |
 | WebRTC session | Yes, through the plugin `haylen.net.webrtc` | Yes, through the plugin `haylen.net.webrtc` | Yes, through the plugin `haylen.net.webrtc` | Yes, through the `RTCPeerConnection` of the page |
 | WebTransport session | Server and client, through QUIC | Server and client, through QUIC | Server and client, through QUIC | Client alone, through the `WebTransport` of the browser, since a page cannot accept connections |
 | WebSocket client | Yes | Yes | Yes | Yes, through the WebSocket of the page |
@@ -804,7 +855,7 @@ local peer = net.newPeer('my-game.Lobbies', 'member', {lobby = lobby.id})
 - The server refuses the joins of a player that named too many lobbies that do not exist, and those of its address, so nobody finds a private lobby by trying codes. `maxFailedJoinsPerMinute` and `maxAddressFailedJoinsPerMinute` set how many.
 - When the owner leaves, the member that entered first among the others owns the lobby. A lobby that its last member left ends.
 - A lobby never has two owners. Only the server names the owner, and only when the last one left, so the member number of the owner, which grows with every change and never comes back, tells which owner is newer. The server ends the peer of the old owner before it names the next one, so the members drop whatever the old one still sends, over a direct connection too, even while it has not heard yet that it left.
-- A peer of a lobby reaches every player through the server at once, so a match starts without waiting. Where the platform has WebRTC connections, each two players then look for a direct connection, whose signals the server carries, and move their messages to it once it opens. `relayed` of `peer:stats` tells which way a player takes.
+- A peer of a lobby reaches every player through the server at once, so a match starts without waiting. Each two players then look for a direct connection, whose signals the server carries, and move their messages to it once it opens. Two native apps connect as [direct sessions](#direct-sessions) do, through the STUN servers in `iceServers`, and a player in a page connects to every other one over [WebRTC](#webrtc). Players whose networks open no way stay on the server. `relayed` of `peer:stats` tells which way a player takes.
 - A direct connection that ends moves its two players back to the server. Every reliable message carries a number, both ways share the count, and the sender keeps what went directly until the other side confirmed it, so nothing is lost, doubled or put out of order. What waits for a confirmation is bounded: past 64 MB the connection of the two players ends, and the log says why.
 - The server takes a bounded number of lobbies, members, requests and bytes from every player, and a player that breaks the protocol loses its connection alone. It keeps no account of anyone, so a game that needs to know who a player is checks a [connect token](#connect-tokens) or its own backend first.
 - A player that loses its connection to the lobby server leaves its lobbies and their peers, those with a direct connection too.

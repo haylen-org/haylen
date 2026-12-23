@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <deque>
@@ -11,8 +12,10 @@
 #include <vector>
 
 #include "haylen/core/ByteWriter.hpp"
+#include "haylen/net/DirectSession.hpp"
 #include "haylen/net/Peer.hpp"
 #include "haylen/net/PeerProvider.hpp"
+#include "haylen/net/SignalledSession.hpp"
 #include "haylen/net/WebRtcSession.hpp"
 #include "net/PeerEvents.hpp"
 
@@ -24,8 +27,8 @@ class LobbyPlace;
 // The peer that joins the members of a lobby, whose players are the numbers of the members. Every message starts through the lobby server and goes directly once a direct connection to the player opens. Both ways carry the reliable messages of a channel under one count, so the other side puts those that overtook each other back in order and drops one that comes twice. A message that went directly stays here until the other side confirmed it, so when the direct connection ends, whatever was on its way goes again through the server, and nobody notices more than a moment of delay.
 class LobbyPeer final : public PeerProvider {
   public:
-    // The session of the direct connections is null where the peer reaches every player through the server.
-    LobbyPeer(std::shared_ptr<LobbyConnection> owner, LobbyPlace& value, Peer::Role peerRole, std::shared_ptr<WebRtcSession> direct);
+    // The sessions open the direct connections over UDP and over WebRTC, and each one is null where the platform or the options of the connection lack it.
+    LobbyPeer(std::shared_ptr<LobbyConnection> owner, LobbyPlace& value, Peer::Role peerRole, std::shared_ptr<DirectSession> udp, std::shared_ptr<WebRtcSession> webRtc);
     ~LobbyPeer() override;
 
     [[nodiscard]] std::uint32_t getLocalPlayer() noexcept override;
@@ -39,7 +42,7 @@ class LobbyPeer final : public PeerProvider {
 
     // What the server tells: the station of this peer, the peers that it reaches, the signals of their direct connections and the messages that it carried.
     void open(std::uint32_t value);
-    void join(std::uint32_t other, std::uint32_t otherPlayer);
+    void join(std::uint32_t other, std::uint32_t otherPlayer, std::uint32_t otherWays);
     void leave(std::uint32_t other);
     void signal(std::uint32_t other, std::string_view text);
     void hear(std::uint32_t other, Peer::Channel channel, std::span<const std::byte> data);
@@ -49,6 +52,9 @@ class LobbyPeer final : public PeerProvider {
 
     // Every player leaves, since the player is no longer in the lobby.
     void end();
+
+    // The ways of `LobbyProtocol` that this side opens direct connections over.
+    [[nodiscard]] std::uint32_t getWays() const noexcept;
 
     [[nodiscard]] bool isOpen() const noexcept {
         return station != 0;
@@ -90,9 +96,17 @@ class LobbyPeer final : public PeerProvider {
         std::size_t aheadBytes = 0;
     };
 
-    // The way to a player: its station, whether this side sends directly and whether the one direct connection of the two ended.
+    // One way to open direct connections, with the session that opens them and the peer of this player there.
+    struct Way {
+        std::uint32_t bit = 0;
+        std::shared_ptr<SignalledSession> session;
+        std::optional<Peer> peer;
+    };
+
+    // The connection to a player: its station, the way that both sides open direct connections over, which is null where they share none, whether this side sends directly and whether the one direct connection of the two ended.
     struct Link {
         std::uint32_t station = 0;
+        Way* way = nullptr;
         bool sendsDirectly = false;
         bool fellBack = false;
         Stream ordered{};
@@ -136,9 +150,11 @@ class LobbyPeer final : public PeerProvider {
     [[nodiscard]] bool take(std::uint32_t other, Link& link, Peer::Channel channel, std::uint64_t number, std::span<const std::byte> content);
     static void confirm(Stream& stream, std::uint64_t arrived);
 
-    // Starts the direct connection to a station, or hands it a signal, which a platform may refuse.
-    void connectDirectly(std::uint32_t other, std::optional<std::string_view> text);
-    void hearSession(const Peer::Event& event);
+    // Starts the direct connection of the link, or hands it a signal, which a platform may refuse.
+    static void connectDirectly(const Link& link, std::optional<std::string_view> text);
+    [[nodiscard]] static bool reachesDirectly(const Link& link) noexcept;
+    void listen(Way& way);
+    void hearSession(const Way& way, const Peer::Event& event);
     void measure(Link& link, double now);
     void sendConfirmation(Link& link, double now);
 
@@ -152,8 +168,9 @@ class LobbyPeer final : public PeerProvider {
     std::uint32_t player = 0;
     Peer::Role role = Peer::Role::Member;
     std::uint32_t station = 0;
-    std::shared_ptr<WebRtcSession> session;
-    std::optional<Peer> direct;
+
+    // The ways in the order that two players who both offer them take: UDP reaches the other player without the handshakes of WebRTC, which a page of a browser alone needs.
+    std::array<Way, 2> ways;
     std::map<std::uint32_t, Link> links;
     PeerEvents events;
     core::ByteWriter header;

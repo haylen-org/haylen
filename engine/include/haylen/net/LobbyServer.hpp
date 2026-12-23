@@ -73,6 +73,7 @@ class LobbyServer final {
     struct Station {
         std::uint32_t number = 0;
         Peer::Role role = Peer::Role::Member;
+        std::uint32_t ways = 0;
         std::vector<std::uint32_t> cut;
     };
 
@@ -126,7 +127,7 @@ class LobbyServer final {
     void join(ClientKey key, Client& client, std::uint32_t place, std::string_view lobby);
     void replaceData(ClientKey key, Client& client, std::uint32_t place, core::Variant data, std::size_t size);
     void find(ClientKey key, std::uint32_t request, const core::Variant& filter);
-    void openPeer(ClientKey key, const Client& client, std::uint32_t place, Peer::Role role);
+    void openPeer(ClientKey key, const Client& client, std::uint32_t place, Peer::Role role, std::uint32_t ways);
     void closePeer(ClientKey key, const Client& client, std::uint32_t place);
     void cut(ClientKey key, const Client& client, std::uint32_t place, std::uint32_t station);
     void signal(ClientKey key, Client& client, std::uint32_t place, std::uint32_t station, std::string text);

@@ -14,6 +14,7 @@
 #include "haylen/net/UdpSocket.hpp"
 #include "net/PeerEvents.hpp"
 #include "net/RateLimit.hpp"
+#include "net/StunMessage.hpp"
 #include "net/UdpCipher.hpp"
 #include "net/UdpConnection.hpp"
 #include "net/UdpGate.hpp"
@@ -241,7 +242,24 @@ void UdpSession::hearServer(std::span<const std::byte> packet, std::string_view 
         return;
     }
 
+    if (const std::optional<StunMessage::Transaction> transaction = StunMessage::readRequest(packet)) {
+        answerStun(*transaction, host, port);
+        return;
+    }
+
     hearSealed(packet, host, port);
+}
+
+// A request starts with a zero, which is no kind of the packets of a session. The server reads no name from it and keeps nothing of whoever sends it.
+void UdpSession::answerStun(const StunMessage::Transaction& transaction, std::string_view host, int port) {
+    const std::optional<NetworkAddress> address = NetworkAddress::parse(host);
+    if (!options.stun || !address || !gate->takeStunRequest(host, now)) {
+        return;
+    }
+
+    control.clear();
+    StunMessage::writeAnswer(control, transaction, {.address = *address, .port = static_cast<std::uint16_t>(port)});
+    answer(host, port);
 }
 
 void UdpSession::hearClient(std::span<const std::byte> packet) {
@@ -445,10 +463,11 @@ void UdpSession::hearRefuse(std::span<const std::byte> packet) {
     }
 }
 
-// A sealed packet opens only under the keys of its connection and only once, and the packets of a connection beyond its rate are dropped before they cost a decryption. A packet that the tag does not authenticate may come from anyone, so it ends nothing.
+// A sealed packet opens only under the keys of its connection and only once, no player of a server sends a probe, and the packets of a connection beyond its rate are dropped before they cost a decryption. A packet that the tag does not authenticate may come from anyone, so it ends nothing.
 void UdpSession::hearSealed(std::span<const std::byte> packet, std::string_view host, int port) {
     const std::optional<UdpProtocol::Sealed> header = UdpProtocol::readSealedHeader(packet);
-    const auto found = header ? remotes.find(header->connection) : remotes.end();
+    const bool meant = header && header->kind != UdpProtocol::Kind::Probe;
+    const auto found = meant ? remotes.find(header->connection) : remotes.end();
     if (found == remotes.end() || !found->second.packets->hasRoom(now)) {
         return;
     }

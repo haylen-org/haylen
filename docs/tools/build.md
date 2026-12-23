@@ -315,6 +315,7 @@ The Android SDK keeps the list `HAYLEN_ANDROID_LIBRARIES` of the same file. The 
 | `ARKit`, `CompositorServices` | visionOS | The immersive spaces of XR: the compositor layer that their frames draw into, and world tracking, which places the head and keeps the anchors, and which asks the person for nothing. |
 | `shell32`, `shcore`, `shlwapi`, `ole32`, `oleaut32`, `advapi32`, `uuid` | Windows | The shell, the DPI awareness, COM and the registry that the runtime uses. |
 | `dwrite` | Windows | The fonts of the system. |
+| `iphlpapi` | Windows | The addresses of the machine in its own network, which the players of one house tell each other for a direct connection. |
 | `mfplat`, `mfreadwrite`, `mfuuid` | Windows | The decoding of videos through Media Foundation. |
 | `uiautomationcore` | Windows | The accessibility of the UI for screen readers. |
 | `runtimeobject`, `CoreMessaging` | Windows | The display information of the Windows Runtime, which tells the changes of the brightness and the SDR white of a monitor, and the dispatcher queue of the thread of the window that its events reach. |

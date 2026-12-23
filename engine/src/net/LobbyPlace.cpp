@@ -80,7 +80,7 @@ void LobbyPlace::hearPeer(const LobbyProtocol::Message& message) {
         if (own) {
             peer->open(message.station);
         } else {
-            peer->join(message.station, message.member);
+            peer->join(message.station, message.member, message.ways);
         }
 
         return;

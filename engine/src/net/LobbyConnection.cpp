@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <format>
+#include <iterator>
 #include <stdexcept>
 #include <utility>
 
@@ -257,16 +258,26 @@ PeerClient LobbyConnection::openPeer(Peer::Role role, const core::Variant& trans
         throw core::ContractError(HAYLEN_RESULT_INVALID, "Only the owner of the lobby opens the peer of its server.");
     }
 
-    std::shared_ptr<WebRtcSession> session;
+    std::shared_ptr<WebRtcSession> webRtc;
     if (options.direct && options.peerConnections.isPresent()) {
-        session = WebRtcSession::create(options.peerConnections, {.iceServers = options.iceServers});
+        webRtc = WebRtcSession::create(options.peerConnections, {.iceServers = options.iceServers, .localAddresses = options.localAddresses});
     }
 
-    LobbyPeer& opened = *lobbyPeers.emplace_back(std::make_unique<LobbyPeer>(shared_from_this(), place, role, std::move(session)));
+    LobbyPeer& opened = *lobbyPeers.emplace_back(std::make_unique<LobbyPeer>(shared_from_this(), place, role, makeDirectSession(), std::move(webRtc)));
     place.setPeer(&opened);
-    LobbyProtocol::write(writer, {.kind = LobbyProtocol::Kind::OpenPeer, .place = place.getNumber(), .role = role});
+    LobbyProtocol::write(writer, {.kind = LobbyProtocol::Kind::OpenPeer, .place = place.getNumber(), .ways = opened.getWays(), .role = role});
     sendWritten();
     return opened.getClient();
+}
+
+std::shared_ptr<DirectSession> LobbyConnection::makeDirectSession() const {
+    DirectSession::Options settings{.localAddresses = options.localAddresses};
+    for (const WebRtcSession::IceServer& iceServer : options.iceServers) {
+        std::ranges::copy_if(iceServer.urls, std::back_inserter(settings.stunServers), &DirectSession::isStunServer);
+    }
+
+    const bool reachable = options.localAddresses || !settings.stunServers.empty();
+    return options.direct && reachable && options.makeDirectSession ? options.makeDirectSession(std::move(settings)) : nullptr;
 }
 
 LobbyPlace& LobbyConnection::addPlace(core::ContractCallback events) {

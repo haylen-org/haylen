@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <array>
 #include <cstddef>
 #include <memory>
 #include <stdexcept>
@@ -87,6 +88,43 @@ TEST_F(WebRtcSessionTest, HandsTheAppTheFailureOfAConnectionAndConnectsAgainAfte
     peer.receive([&peerEvents](const Peer::Event&) { ++peerEvents; });
     EXPECT_EQ(peerEvents, 0U);
     EXPECT_NO_THROW(session->connect(1));
+}
+
+TEST_F(WebRtcSessionTest, KeepsToTheNetworkOfEachPlayerWithoutTheLocalAddresses) {
+    std::vector<std::string> taken;
+    connection.answers.signal = [&taken](std::string_view text) { taken.emplace_back(text); };
+    const std::shared_ptr<WebRtcSession> session = WebRtcSession::create(connections.getClient(), {.localAddresses = false});
+    const Peer peer = session->addPeer(Peer::Role::Member, 1);
+    session->connect(2);
+
+    struct Case {
+        std::string_view signal;
+        std::string_view told;
+        std::string_view taken;
+    };
+
+    constexpr std::string_view kNone;
+    constexpr std::array<Case, 6> kCases{{
+        {R"({"candidate":{"candidate":"candidate:1 1 UDP 2122317823 192.168.1.20 4000 typ host"}})", kNone, kNone},
+        {R"({"candidate":{"candidate":"candidate:1 1 UDP 2122317823 2001:db8::20 4000 typ host"}})", kNone, R"({"candidate":{"candidate":"candidate:1 1 UDP 2122317823 2001:db8::20 4000 typ host"}})"},
+        {R"({"candidate":{"candidate":"candidate:1 1 UDP 2122317823 router.home 4000 typ srflx"}})", R"({"candidate":{"candidate":"candidate:1 1 UDP 2122317823 router.home 4000 typ srflx"}})", kNone},
+        {R"({"candidate":{"candidate":"candidate:1 1 UDP 2122317823 1f4712db-ea17-4bcf-a596-105139dfd8bf.local 4000 typ host"}})", R"({"candidate":{"candidate":"candidate:1 1 UDP 2122317823 1f4712db-ea17-4bcf-a596-105139dfd8bf.local 4000 typ host"}})", R"({"candidate":{"candidate":"candidate:1 1 UDP 2122317823 1f4712db-ea17-4bcf-a596-105139dfd8bf.local 4000 typ host"}})"},
+        {R"({"candidate":{"candidate":"candidate:2 1 UDP 1686109951 203.0.113.7 4000 typ srflx raddr 192.168.1.20 rport 4000"}})", R"({"candidate":{"candidate":"candidate:2 1 UDP 1686109951 203.0.113.7 4000 typ srflx raddr 0.0.0.0 rport 0"}})", R"({"candidate":{"candidate":"candidate:2 1 UDP 1686109951 203.0.113.7 4000 typ srflx raddr 192.168.1.20 rport 4000"}})"},
+        {R"({"description":{"sdp":"v=0\r\na=candidate:1 1 UDP 1 10.0.0.2 4000 typ host\r\na=mid:0\r\n","type":"offer"}})", R"({"description":{"sdp":"v=0\r\na=mid:0\r\n","type":"offer"}})", R"({"description":{"sdp":"v=0\r\na=mid:0\r\n","type":"offer"}})"},
+    }};
+
+    for (const Case& item : kCases) {
+        SCOPED_TRACE(item.signal);
+        taken.clear();
+        report(platform::PeerConnectionsClient::EventKind::Signal, item.signal);
+        const std::vector<std::pair<WebRtcSession::EventKind, std::string>> told = readEvents(*session);
+        ASSERT_EQ(told.size(), item.told.empty() ? 0U : 1U);
+        EXPECT_EQ(told.empty() ? kNone : std::string_view(told.front().second), item.told);
+
+        session->signal(2, item.signal);
+        ASSERT_EQ(taken.size(), item.taken.empty() ? 0U : 1U);
+        EXPECT_EQ(taken.empty() ? kNone : std::string_view(taken.front()), item.taken);
+    }
 }
 
 TEST_F(WebRtcSessionTest, ConnectsAClientToItsServerAlone) {

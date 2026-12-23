@@ -720,6 +720,9 @@ set(HAYLEN_ENGINE_SOURCES
   src/net/ConnectToken.cpp
   src/net/ContractSocket.cpp
   src/net/ContractWebSocket.cpp
+  src/net/DirectExchange.cpp
+  src/net/DirectPeer.cpp
+  src/net/DirectSession.cpp
   src/net/Failure.cpp
   src/net/FailureHint.cpp
   src/net/HostLimits.cpp
@@ -741,12 +744,14 @@ set(HAYLEN_ENGINE_SOURCES
   src/net/NativeWebSocket.cpp
   src/net/NetPlugin.cpp
   src/net/NetworkAddress.cpp
+  src/net/NetworkEndpoint.cpp
   src/net/Peer.cpp
   src/net/PeerEvents.cpp
   src/net/RemoteFile.cpp
   src/net/RemoteFileSystem.cpp
   src/net/RemoteFiles.cpp
   src/net/RemoteFilesPlugin.cpp
+  src/net/SignalledSession.cpp
   src/net/Socket.cpp
   src/net/SocketLink.cpp
   src/net/SocketTransport.cpp
@@ -758,6 +763,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/net/StateReplicator.cpp
   src/net/StateSchema.cpp
   src/net/StateTimeline.cpp
+  src/net/StunMessage.cpp
   src/net/UdpCipher.cpp
   src/net/UdpConnection.cpp
   src/net/UdpGate.cpp
@@ -768,6 +774,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/net/UdpSocket.cpp
   src/net/WebRtcPeer.cpp
   src/net/WebRtcSession.cpp
+  src/net/WebRtcSignal.cpp
   src/net/WebTransport.cpp
   src/net/WebTransportLink.cpp
   src/net/WebTransportPeer.cpp
@@ -1301,6 +1308,13 @@ else()
   list(APPEND HAYLEN_ENGINE_SOURCES src/net/unavailable/Quic.cpp src/net/unavailable/WebTransportListener.cpp)
 endif()
 
+# A direct session needs the UDP sockets of Varn and tells the other player the addresses that the system of the build lists.
+if(NOT VARN_SOCKET_DRIVER STREQUAL "DUMMY" AND HAYLEN_SYSTEM_API MATCHES "^(posix|windows)$")
+  list(APPEND HAYLEN_ENGINE_SOURCES src/net/${HAYLEN_SYSTEM_API}/LocalAddresses.cpp)
+else()
+  list(APPEND HAYLEN_ENGINE_SOURCES src/net/unavailable/LocalAddresses.cpp)
+endif()
+
 # Native callbacks are the closures of libffi, which Varn builds with its driver `LIBFFI`, and which a port writes into memory only where it allows `executableMemory`, while the platforms of the engine without that capability take the closures that libffi makes from trampolines it ships. A platform without them makes no callback.
 if(VARN_FFI_DRIVER STREQUAL "LIBFFI" AND (NOT HAYLEN_PORT_PLATFORM OR "executableMemory" IN_LIST HAYLEN_CAPABILITIES))
   list(APPEND HAYLEN_ENGINE_SOURCES src/platform/native/libffi/NativeCallback.cpp)
@@ -1377,6 +1391,11 @@ endif()
 
 # Native libraries load through the dynamic linker, which Linux keeps in its own library.
 target_link_libraries(haylen-engine PRIVATE ${CMAKE_DL_LIBS})
+
+# Windows lists the addresses of the machine in a library of its own.
+if(HAYLEN_SYSTEM_API STREQUAL "windows")
+  target_link_libraries(haylen-engine PRIVATE iphlpapi)
+endif()
 
 # The test kit of plugins and apps holds the fakes of every service and interface of the plugin contract, which "haylen engine contract" generates from its description and which record the calls and answer what a test sets.
 add_library(haylen-test INTERFACE)

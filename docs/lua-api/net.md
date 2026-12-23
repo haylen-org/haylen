@@ -1,6 +1,6 @@
 # 📖 `haylen.net`
 
-The module `haylen.net` opens WebSocket connections to `ws://` and `wss://` servers and WebTransport sessions of any protocol with `https://` servers, encodes and decodes MessagePack, and runs sessions of players on a local network inside the app, over a WebSocket server, over UDP between native apps and dedicated servers, over the WebRTC connections of a browser, over WebTransport or over the transports of plugins, and meets players in the lobbies of the matchmakers of plugins and signs them in with their authenticators. It also holds the pieces that a match builds on, the clock of its steps, the history of its commands and the replication of its state. Use it for live connections where the server sends at any time, such as a chat, live events or a multiplayer match. For HTTP requests and raw TCP and UDP, use the `http` and `socket` modules of Varn. The [networking guide](../network/networking.md) explains when to use which, how a socket lives and what each platform allows, and the [network architecture guide](../network/architecture.md) explains the peers of a session.
+The module `haylen.net` opens WebSocket connections to `ws://` and `wss://` servers and WebTransport sessions of any protocol with `https://` servers, encodes and decodes MessagePack, and runs sessions of players on a local network inside the app, over a WebSocket server, over UDP between native apps and dedicated servers, directly between the native apps of two players, over the WebRTC connections of a browser, over WebTransport or over the transports of plugins, and meets players in the lobbies of the matchmakers of plugins and signs them in with their authenticators. It also holds the pieces that a match builds on, the clock of its steps, the history of its commands and the replication of its state. Use it for live connections where the server sends at any time, such as a chat, live events or a multiplayer match. For HTTP requests and raw TCP and UDP, use the `http` and `socket` modules of Varn. The [networking guide](../network/networking.md) explains when to use which, how a socket lives and what each platform allows, and the [network architecture guide](../network/architecture.md) explains the peers of a session.
 
 ```lua
 local net = require('haylen.net')
@@ -210,6 +210,25 @@ local server = network:addPeer('server')
 local client = network:addPeer('client')
 ```
 
+### net.newDirectSession(options)
+
+Makes a session of direct connections over UDP between the player of this native app and other players, and returns a [`DirectSession`](#directsession). The players find a way through the routers of their homes with their signals, which the app carries, such as through its server. In the browser it raises an error with the code `unsupported`, since browsers open no UDP socket. The [network architecture guide](../network/architecture.md#direct-sessions) explains which networks let two players connect. The table `options` is optional.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `stunServers` | table | `{}` | The addresses of the servers that tell the player its address outside its network, such as `'stun:play.example.com:7401'`, at most `4` of which the session asks. The port is `3478` when the address names none. The server of a [`net.newUdpSession`](#netnewudpsessionoptions) is one. |
+| `localAddresses` | boolean | `false` | Whether the signals also name the addresses of the player inside its own network, so two players of one house reach each other. Whoever receives the signals learns them. |
+| `maxMessageSize` | integer | `262144` | The largest message in bytes of the reliable channels, from `1` to `563200`. The largest unreliable message is this size or `4400` bytes, whichever is smaller. Every player of a session needs the same one. |
+| `timeout` | number | `5` | The seconds without a packet of the other player after which a connection ends, above `0`. |
+| `maxPacketsPerSecond` | number | `2000` | The packets that a connection takes from the other player in a second, above `0`, with a burst of one second. It drops the rest. |
+
+```lua
+local net = require('haylen.net')
+
+local session = net.newDirectSession({stunServers = {'stun:play.example.com:7401'}})
+local peer = session:addPeer('member', 1)
+```
+
 ### net.newWebRtcSession(options)
 
 Makes a session of WebRTC connections between the player of this app and other players, so a page of a browser and a native app play straight with each other, and returns a [`WebRtcSession`](#webrtcsession). The app carries the signals that find the way between two players, such as through its server or a WebSocket. The browser build connects through the WebRTC of the browser, and the other builds through the plugin `haylen.net.webrtc` of the engine. An app that removes that plugin raises `This platform has no WebRTC connections, so the WebRTC sessions of the engine cannot connect.`. The [network architecture guide](../network/architecture.md#webrtc) explains it.
@@ -217,6 +236,7 @@ Makes a session of WebRTC connections between the player of this app and other p
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `iceServers` | table | `{}` | The STUN and TURN servers that find the way between the networks of the players, each a table with `urls`, a list of addresses, and for a TURN server `username` and `credential`. A native app reaches a TURN server over UDP alone. |
+| `localAddresses` | boolean | `true` | Whether the signals name the addresses of the player inside its own network, so two players of one network reach each other, and whether the session connects to such addresses of another player. Whoever receives the signals learns them. The page of a browser hides its own behind random names. |
 
 ```lua
 local net = require('haylen.net')
@@ -308,6 +328,7 @@ Makes a session of players over UDP for native apps and dedicated servers, and r
 | `token` | string | none | The connect token that the backend gave this player, at most 1024 bytes. Only a client takes it. |
 | `maxHandshakesPerSecond` | number | `10` | The handshakes that a server takes from each address in a second, above `0`, with a burst of one second. It drops the rest. |
 | `maxPacketsPerSecond` | number | `2000` | The packets that a connection takes from the other side in a second, above `0`, with a burst of one second. It drops the rest before it decrypts them. |
+| `stun` | boolean | `true` | Whether a server also tells whoever asks over STUN the address that it sees, so the players of a [`net.newDirectSession`](#netnewdirectsessionoptions) and of [lobbies](#netconnectlobbiesname-options) name it as their STUN server. It takes `maxHandshakesPerSecond` of these questions from each address. |
 
 Every connection is encrypted and authenticated, as the [network architecture guide](../network/architecture.md#security-of-udp-sessions) explains.
 
@@ -515,8 +536,9 @@ Connects the player to a lobby server and returns a [`LobbyConnection`](#lobbyco
 | --- | --- | --- | --- |
 | `peer` | `haylen.Peer` | Required | The peer of a client that reaches the server, of any transport. The connection takes it, so the app no longer uses it. |
 | `playerName` | string | `''` | The name of the player that the other members of a lobby see, up to 128 bytes. |
-| `direct` | boolean | `true` | Whether the peers of a lobby look for a direct WebRTC connection to each player, where the platform has them. |
-| `iceServers` | table | none | The STUN and TURN servers that help direct connections open, as in [`net.newWebRtcSession`](#netnewwebrtcsessionoptions). |
+| `direct` | boolean | `true` | Whether the peers of a lobby look for a direct connection to each player, over UDP between two native apps and over WebRTC when one of them runs in a page. With `false` the server carries every message, and no player learns the address of another one. |
+| `iceServers` | table | none | The STUN and TURN servers that help direct connections open, as in [`net.newWebRtcSession`](#netnewwebrtcsessionoptions). Native apps ask those that start with `stun:`, such as the UDP session of the lobby server itself, and without one they connect directly only through `localAddresses`. |
+| `localAddresses` | boolean | `false` | Whether the members of a lobby learn the addresses of this player inside its own network, so two players of one house reach each other directly. |
 | `owner` | table or userdata | The app | An object, such as a scene, whose end closes the connection. |
 
 The transport takes the option `lobby` with the ID of a lobby that the player entered. Any member opens a peer with the role `'member'`, which reaches every other one, or the owner opens the `'server'` and the others the `'client'`. The ID of each player is the number of its member, so `peer.localPlayer` is `tonumber(lobby.localMember)`. A message goes through the server until a direct connection to its player opens, and again if that connection ends, without being lost or reordered.
@@ -1133,6 +1155,28 @@ Read-only integer with the port that the server listens on while it holds its pe
 
 ```lua
 print(server.port) -- 7400
+```
+
+## DirectSession
+
+A `DirectSession`, named `haylen.DirectSession` in messages, is the session that [`net.newDirectSession`](#netnewdirectsessionoptions) makes. It holds the [peer](#peer) of the player of this app, whose players are the IDs that the app gives them, such as the IDs of its lobby. Its peer keeps it alive, and the engine ends its connections when the app stops. Its methods are those of a [`WebRtcSession`](#webrtcsession): [`session:addPeer`](#sessionaddpeerrole-player), [`session:connect`](#sessionconnectplayer), [`session:signal`](#sessionsignalplayer-text) and [`session:receive`](#sessionreceive).
+
+A connection that fails arrives from `session:receive` as `failed` with one of these codes:
+
+| Code | When |
+| --- | --- |
+| `failed` | The networks of the two players let no packet through, or the app cannot open a UDP socket. A server that both reach can carry their messages. |
+| `timeout` | The other player answered no signal. |
+| `badData` | A signal of the other player is broken. |
+
+```lua
+for _, item in ipairs(session:receive()) do
+    if item.kind == 'signal' then
+        socket:send(json.encode({to = item.player, signal = item.text}))
+    else
+        print(item.code, item.text)
+    end
+end
 ```
 
 ## WebRtcSession
@@ -2391,6 +2435,15 @@ These messages are raised by the functions and methods. Each one has the code `i
 | `A local network advances by a finite step of 0 seconds or more.` | The step of `network:advance` is negative or not finite. |
 | `A local network holds one server at most.` | The method `network:addPeer` adds a second server. |
 | `This platform has no WebRTC connections, so the WebRTC sessions of the engine cannot connect.` | The function `net.newWebRtcSession` ran in an app that removes the plugin `haylen.net.webrtc`, or on a port without WebRTC. |
+| `This platform gives an app no UDP socket, so its players reach each other directly over WebRTC alone, with a WebRTC session.` | The function `net.newDirectSession` ran in the browser build. |
+| `The address "<url>" names no STUN server. Write it such as "stun:lobby.example.com:3478".` | An item of the option `stunServers` of `net.newDirectSession` is no address of a STUN server. |
+| `A direct session needs a largest message between 1 and 563200 bytes.` | The option `maxMessageSize` of `net.newDirectSession` is out of its range. |
+| `A direct session needs a timeout of more than 0 seconds.` | The option `timeout` of `net.newDirectSession` is not above `0` or not finite. |
+| `A direct session needs a rate of packets above 0 per second.` | The option `maxPacketsPerSecond` of `net.newDirectSession` is not above `0` or not finite. |
+| `The player of a direct session has an ID above 0.` | The method `session:addPeer` of a direct session got the ID `0`. |
+| `A direct session holds the peer of one player, which it already has.` | The method `session:addPeer` of a direct session ran a second time. |
+| `Add the peer of this direct session with "addPeer" before it connects.` | The method `session:connect` or `session:signal` of a direct session ran before `session:addPeer`. |
+| `The peer of this direct session left the session, so the session connects no more.` | The method `session:connect` or `session:signal` of a direct session ran after the peer closed. |
 | `Every item of "iceServers" is a table with "urls" and, for a TURN server, "username" and "credential".` | An item of the option `iceServers` is not a table. |
 | `Every ICE server of a WebRTC session needs one address or more in "urls".` | An item of the option `iceServers` has no address. |
 | `The player of a WebRTC session has an ID above 0.` | The method `session:addPeer` got the ID `0`. |

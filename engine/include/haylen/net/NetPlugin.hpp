@@ -15,6 +15,7 @@
 #include "haylen/core/Variant.hpp"
 #include "haylen/net/AuthenticatorClient.hpp"
 #include "haylen/net/AuthenticatorsProvider.hpp"
+#include "haylen/net/DirectSession.hpp"
 #include "haylen/net/Http.hpp"
 #include "haylen/net/HttpInterceptorClient.hpp"
 #include "haylen/net/HttpInterceptorsProvider.hpp"
@@ -82,6 +83,9 @@ class NetPlugin final : public core::Plugin, public SocketsProvider {
     // Throws `core::ContractError` with `unsupported` on a platform without WebRTC connections.
     [[nodiscard]] std::shared_ptr<WebRtcSession> createWebRtcSession(const WebRtcSession::Options& options);
 
+    // Makes a session of direct connections over UDP that the plugin updates at the start of every frame and flushes at its end, with the clock of the plugin. Throws `core::ContractError` with `unsupported` on a platform without UDP sockets, and `std::invalid_argument` for options out of their ranges.
+    [[nodiscard]] std::shared_ptr<DirectSession> createDirectSession(DirectSession::Options options);
+
     // Opens a WebTransport session with a server of any protocol, which the plugin pumps until it closes. Throws `core::ContractError` with `unsupported` on a platform without a WebTransport client and for headers on one that sends none, and `std::invalid_argument` for an address, a hash or a header that it cannot use.
     [[nodiscard]] std::shared_ptr<WebTransport> connectWebTransport(std::string url, WebTransport::Options options = {});
 
@@ -131,7 +135,7 @@ class NetPlugin final : public core::Plugin, public SocketsProvider {
     // The seconds of the steady clock that the UDP sessions measure their connections with.
     [[nodiscard]] static double getTime() noexcept;
 
-    // Whether one of the WebRTC, WebTransport or UDP sessions, the WebSocket or WebTransport servers or the lobbies of the app has events that its app has not read yet, which forgets the ones that the app let go.
+    // Whether one of the WebRTC, direct, WebTransport or UDP sessions, the WebSocket or WebTransport servers or the lobbies of the app has events that its app has not read yet, which forgets the ones that the app let go.
     [[nodiscard]] bool hasSessionEvents();
 
     void publishEvents(WebSocket& socket);
@@ -171,6 +175,7 @@ class NetPlugin final : public core::Plugin, public SocketsProvider {
     std::vector<std::shared_ptr<WebTransport>> webTransportConnections;
     std::vector<std::shared_ptr<WebTransport>> pumpingWebTransports;
     std::vector<std::weak_ptr<WebRtcSession>> webRtcSessions;
+    std::vector<std::weak_ptr<DirectSession>> directSessions;
     std::vector<std::weak_ptr<WebTransportSession>> webTransportSessions;
     std::vector<std::weak_ptr<WebSocketServer>> webSocketServers;
     std::vector<std::weak_ptr<WebTransportServer>> webTransportServers;

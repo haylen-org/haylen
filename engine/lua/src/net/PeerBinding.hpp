@@ -12,9 +12,11 @@
 
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Type.hpp"
+#include "haylen/net/DirectSession.hpp"
 #include "haylen/net/Failure.hpp"
 #include "haylen/net/LocalNetwork.hpp"
 #include "haylen/net/Peer.hpp"
+#include "haylen/net/SignalledSession.hpp"
 #include "haylen/net/UdpSession.hpp"
 #include "haylen/net/WebRtcSession.hpp"
 #include "haylen/net/WebSocketServer.hpp"
@@ -48,6 +50,15 @@ template <> struct Type<haylen::net::WebTransportServer> {
     using Storage = std::shared_ptr<haylen::net::WebTransportServer>;
 };
 
+template <> struct Type<haylen::net::DirectSession> {
+    static constexpr const char* kName = "haylen.DirectSession";
+    using Storage = std::shared_ptr<haylen::net::DirectSession>;
+
+    [[nodiscard]] static haylen::net::DirectSession* resolve(const Storage& storage) noexcept {
+        return storage.get();
+    }
+};
+
 template <> struct Type<haylen::net::UdpSession> {
     static constexpr const char* kName = "haylen.UdpSession";
     using Storage = std::shared_ptr<haylen::net::UdpSession>;
@@ -62,12 +73,12 @@ template <> struct Type<haylen::net::Peer> {
 
 namespace haylen::lua::net {
 
-// Installs the `Peer` class, which a script uses to talk with the other players of a session over a transport of the engine or of a plugin, the `LocalNetwork` class of the local network that simulates one in the process, the `WebRtcSession` class of the connections of WebRTC, the `WebTransportSession` class of the connection to a server over WebTransport, the `WebSocketServer` and `WebTransportServer` classes of servers of clients over WebSockets and WebTransport and the `UdpSession` class of a session over UDP.
+// Installs the `Peer` class, which a script uses to talk with the other players of a session over a transport of the engine or of a plugin, the `LocalNetwork` class of the local network that simulates one in the process, the `WebRtcSession` and `DirectSession` classes of the direct connections over WebRTC and over UDP, the `WebTransportSession` class of the connection to a server over WebTransport, the `WebSocketServer` and `WebTransportServer` classes of servers of clients over WebSockets and WebTransport and the `UdpSession` class of a session over UDP.
 class PeerBinding final {
   public:
     static void install(lua_State* L);
 
-    // Sets `newPeer`, `newLocalNetwork`, `newWebRtcSession`, `newWebTransportSession`, `newWebSocketServer`, `newWebTransportServer`, `newUdpSession` and `sessionKeys` on the module table at the top of the stack.
+    // Sets `newPeer`, `newLocalNetwork`, `newWebRtcSession`, `newDirectSession`, `newWebTransportSession`, `newWebSocketServer`, `newWebTransportServer`, `newUdpSession` and `sessionKeys` on the module table at the top of the stack.
     static void addFunctions(lua_State* L);
 
     // Takes the peer at index out of its Lua value, which then acts as a closed one, for what holds the peer from then on. Throws for a peer that is closed.
@@ -86,9 +97,9 @@ class PeerBinding final {
         std::string address;
     };
 
-    // A copy of an event of a WebRTC session, which the binding turns into a table once the session handed every event over.
+    // A copy of an event of a WebRTC or direct session, which the binding turns into a table once the session handed every event over.
     struct Notice {
-        haylen::net::WebRtcSession::EventKind kind = haylen::net::WebRtcSession::EventKind::Signal;
+        haylen::net::SignalledSession::EventKind kind = haylen::net::SignalledSession::EventKind::Signal;
         std::uint32_t player = 0;
         std::string text;
         haylen::net::Failure::Code code = haylen::net::Failure::Code::Failed;
@@ -103,12 +114,13 @@ class PeerBinding final {
 
     static constexpr std::array<std::string_view, 6> kNetworkOptions{"latency", "jitter", "loss", "maxReliableSize", "maxUnreliableSize", "seed"};
     static constexpr std::array<std::string_view, 1> kSendOptions{"channel"};
-    static constexpr std::array<std::string_view, 1> kSessionOptions{"iceServers"};
+    static constexpr std::array<std::string_view, 2> kSessionOptions{"iceServers", "localAddresses"};
+    static constexpr std::array<std::string_view, 5> kDirectOptions{"stunServers", "localAddresses", "maxMessageSize", "timeout", "maxPacketsPerSecond"};
     static constexpr std::array<std::string_view, 3> kIceServerFields{"urls", "username", "credential"};
     static constexpr std::array<std::string_view, 4> kTransportOptions{"url", "serverPlayer", "serverCertificateHashes", "fallbackUrl"};
     static constexpr std::array<std::string_view, 5> kServerOptions{"host", "port", "maxMessageSize", "certificateFile", "keyFile"};
     static constexpr std::array<std::string_view, 7> kTransportServerOptions{"host", "port", "maxMessageSize", "maxConnections", "certificate", "certificateFile", "keyFile"};
-    static constexpr std::array<std::string_view, 14> kUdpOptions{"role", "host", "port", "maxMessageSize", "maxClients", "timeout", "resumeWindow", "secretKey", "serverKey", "tokenKey", "serverName", "token", "maxHandshakesPerSecond", "maxPacketsPerSecond"};
+    static constexpr std::array<std::string_view, 15> kUdpOptions{"role", "host", "port", "maxMessageSize", "maxClients", "timeout", "resumeWindow", "secretKey", "serverKey", "tokenKey", "serverName", "token", "maxHandshakesPerSecond", "maxPacketsPerSecond", "stun"};
 
     [[nodiscard]] static haylen::net::Peer& checkOpen(lua_State* L, int index = 1);
     static void pushEvent(lua_State* L, const Received& event);
@@ -117,10 +129,12 @@ class PeerBinding final {
     static int newLocalNetwork(lua_State* L);
     static int newWebRtcSession(lua_State* L);
     [[nodiscard]] static haylen::net::WebRtcSession::IceServer readIceServer(lua_State* L, int index);
-    static int addSessionPeer(lua_State* L);
-    static int connect(lua_State* L);
-    static int signal(lua_State* L);
-    static int receiveSession(lua_State* L);
+    static int newDirectSession(lua_State* L);
+    template <typename Session> static int addSessionPeer(lua_State* L);
+    template <typename Session> static int connect(lua_State* L);
+    template <typename Session> static int signal(lua_State* L);
+    template <typename Session> static int receiveSession(lua_State* L);
+    template <typename Session> static void installSession(lua_State* L);
     static int newWebTransportSession(lua_State* L);
     static int addTransportPeer(lua_State* L);
     template <typename Session> static int receiveNotices(lua_State* L);

@@ -168,6 +168,18 @@ haylen-server lobbies --tick-rate 30 --health-port 8081
 
 The lobbies live in the memory of one server, so every player of a region connects to the same one, and a server that starts again starts empty. The messages between players without a direct connection pass through it too, so its host pays for that traffic, which `relayedBytes` of [`server:stats`](../lua-api/net.md#serverstats) counts.
 
+The UDP session of this server also answers over STUN, so it helps the players find the direct connections that spare that traffic. The app names its port in `iceServers`:
+
+```lua
+net.connectLobbies('my-game.Lobbies', {
+    peer = net.newUdpSession({host = 'play.example.com', port = 7401}):addPeer(),
+    playerName = 'Ana',
+    iceServers = {{urls = {'stun:play.example.com:7401'}}},
+})
+```
+
+The guide of the [direct sessions](architecture.md#direct-sessions) tells which networks open one and what the players learn of each other.
+
 ## Building and publishing the server
 
 A server ships from Linux, so only a Linux machine builds the Release of the target `server`, with the protected release of the app and its bootstrap in the binary, as every release does. The command `haylen app package` with the format `container` builds it and turns it into a container image with Docker, tagged with the executable of the server and the version of the app, such as `my-game-server:1.2.0`. The image takes the processor of the machine that builds it, so an x86-64 machine builds the image of x86-64 servers and an arm64 machine the one of arm64 servers.
