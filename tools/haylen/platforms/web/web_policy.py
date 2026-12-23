@@ -10,7 +10,7 @@ from haylen.model.merged_contribution import MergedContribution
 
 @dataclass(frozen=True)
 class WebPolicy:
-    """The policy of the site of an app, which the page carries in a `<meta>` element and `headers.json` names for the server: the Content Security Policy that the runtime needs, with the sources that the `web.policy` contributions of the plugins and the app add, the addresses of the scripts of the `web.script` contributions and the hashes of the inline scripts of the page, the Permissions-Policy of the features that they allow and the headers of cross-origin isolation when one of them needs it. A source that a directive without sources of its own gains joins the sources of `default-src`, so adding a source never takes one away."""
+    """The policy of the site of an app, which the page carries in a `<meta>` element and `headers.json` names for the server: the Content Security Policy that the runtime needs, with the sources that the `web.policy` contributions of the plugins and the app add, the addresses of the scripts of the `web.script` contributions and the hashes of the inline scripts of the page, the Permissions-Policy of the features that they allow and the headers of cross-origin isolation when one of them needs it. A source that a directive without sources of its own gains joins the sources of `default-src`, or those of `script-src` and `style-src` for their directives of elements and attributes, so adding a source never takes one away."""
 
     # What the runtime needs: its scripts and WebAssembly from the site, the blobs of the splash logo and the videos of the app, the inline styles of the overlays of plugins, workers from the site, and any server that the app connects to, through HTTP, WebSocket or WebTransport.
     BASE: ClassVar[Mapping[str, tuple[str, ...]]] = MappingProxyType(
@@ -28,6 +28,8 @@ class WebPolicy:
         }
     )
     FALLBACK = "default-src"
+    # The directives of elements and attributes that a browser reads in place of a directive of the base, whose sources they therefore repeat.
+    NARROWER: ClassVar[Mapping[str, str]] = MappingProxyType({"script-src-elem": "script-src", "script-src-attr": "script-src", "style-src-elem": "style-src", "style-src-attr": "style-src"})
     NONE = "'none'"
     # The directives that a `<meta>` element cannot carry, which only the header of the server applies.
     HEADER_ONLY = frozenset({"frame-ancestors", "report-uri", "sandbox"})
@@ -50,8 +52,10 @@ class WebPolicy:
         added["script-src"] = (*added.get("script-src", ()), *scripts, *(WebPolicy.hash(script) for script in inline_scripts))
 
         directives = {directive: list(sources) for directive, sources in WebPolicy.BASE.items()}
-        for directive, sources in added.items():
-            current = directives.setdefault(directive, list(WebPolicy.BASE[WebPolicy.FALLBACK]))
+        for directive in sorted(added, key=lambda name: name in WebPolicy.NARROWER):
+            sources = added[directive]
+            wider = directives[WebPolicy.NARROWER[directive]] if directive in WebPolicy.NARROWER else WebPolicy.BASE[WebPolicy.FALLBACK]
+            current = directives.setdefault(directive, list(wider))
             if sources and current == [WebPolicy.NONE]:
                 current.clear()
             current.extend(source for source in sources if source not in current)

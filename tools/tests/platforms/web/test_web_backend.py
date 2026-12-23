@@ -162,7 +162,7 @@ class WebBackendTest:
         contributions = [
             {"type": "web.script", "platforms": ["web"], "src": sdk, "integrity": "sha384-abc"},
             {"type": "web.script", "platforms": ["web"], "file": "web/vendor/local.js"},
-            {"type": "web.policy", "platforms": ["web"], "values": {"contentSecurityPolicy": {"frame-src": ["https://ads.example.com"]}}},
+            {"type": "web.policy", "platforms": ["web"], "values": {"contentSecurityPolicy": {"script-src-elem": ["https://cdn.example.com"], "frame-src": ["https://ads.example.com"]}}},
         ]
         files = {"web/ads.js": "export default class AdsPlugin {\n    start(context) {}\n}\n", "web/vendor/local.js": "var local = 1;\n"}
         fixture.plugin(app, "ads", ["web"], contributions, files, None, {"web": {"module": "web/ads.js", "userActivation": ["show"]}})
@@ -181,7 +181,9 @@ class WebBackendTest:
         policy = headers["Content-Security-Policy"]
         import_map = '{"imports":{"haylen-plugin:banner":"./plugins/banner/banner.js","haylen-plugin:ads":"./plugins/ads/ads.js"}}'
         assert f"script-src 'self' 'wasm-unsafe-eval' {sdk} {WebPolicy.hash(import_map)};" in policy
-        assert policy.endswith("; frame-src 'self' https://ads.example.com")
+        assert "; frame-src 'self' https://ads.example.com;" in policy
+        # A browser reads `script-src-elem` in place of `script-src` for the scripts of the page, so it allows them too.
+        assert policy.endswith(f"; script-src-elem 'self' 'wasm-unsafe-eval' {sdk} {WebPolicy.hash(import_map)} https://cdn.example.com")
         assert headers["Permissions-Policy"] == "camera=(self)"
         assert "Cross-Origin-Opener-Policy" not in headers
         index = (project / "index.html").read_text(encoding="utf-8")
