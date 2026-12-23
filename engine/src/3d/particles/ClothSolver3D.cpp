@@ -52,7 +52,7 @@ void ClothSolver3D::step(const ClothSettings3D& settings, core::JobSystem& jobs)
     // clang-format on
 }
 
-// The wind at a place, whose gusts are three waves that travel with it: one that sways to each side of it and one that makes it stronger and weaker.
+// The wind at a place, whose gusts are three waves that travel with it: one that sways to each side of it, one across it and one that makes it stronger and weaker.
 math::Vec3 ClothSolver3D::getWind(const ClothSettings3D& settings, math::Vec3 place) noexcept {
     const float phase = math::Vec3::dot(place, settings.gustAlong) - settings.gustPhase;
     return settings.wind * (1.0F + settings.gusts * math::Math::sin(phase * kAlongWave)) + settings.gustSide * math::Math::sin(phase * kSideWave) + settings.gustUp * math::Math::sin(phase * kUpWave);
