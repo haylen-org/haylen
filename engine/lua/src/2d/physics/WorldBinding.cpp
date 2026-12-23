@@ -37,6 +37,7 @@
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/text/FontLibrary.hpp"
+#include "runtime/KeptObjects.hpp"
 #include "runtime/Owners.hpp"
 
 namespace haylen::lua::physics2d {
@@ -346,29 +347,27 @@ int WorldBinding::writeTransforms(lua_State* L) {
     return 0;
 }
 
-// Bodies also die outside `body:destroy()`, in fractures, assemblies, terrains and the garbage collection of their owners, so every step drops the data of the bodies the world saw go.
-void WorldBinding::releaseDestroyedData(lua_State* L, int worldIndex) {
+void WorldBinding::releaseDestroyedBodies(lua_State* L, int worldIndex) {
+    const int object = lua_absindex(L, worldIndex);
+    haylen::physics2d::World2D& world = lua::Userdata::check<haylen::physics2d::World2D>(L, object);
     std::vector<std::uint64_t> destroyed;
-    lua::Userdata::check<haylen::physics2d::World2D>(L, worldIndex).takeDestroyedBodies(destroyed);
+    world.takeDestroyedBodies(destroyed);
 
-    if (destroyed.empty()) {
-        return;
-    }
-
-    lua_getiuservalue(L, worldIndex, 1);
-    lua_getfield(L, -1, "data");
-    for (const std::uint64_t id : destroyed) {
+    // The end of a helper destroys the bodies it owns, which join the list.
+    for (std::size_t index = 0; index < destroyed.size(); ++index) {
+        lua::Userdata::pushField(L, object, "data");
         lua_pushnil(L);
-        lua_rawseti(L, -2, static_cast<lua_Integer>(id));
+        lua_rawseti(L, -2, static_cast<lua_Integer>(destroyed[index]));
+        lua_pop(L, 1);
+        lua::KeptObjects::endPart(L, object, destroyed[index]);
+        world.takeDestroyedBodies(destroyed);
     }
-
-    lua_pop(L, 2);
 }
 
-// Releases the data of destroyed bodies, runs the step hooks of Lua around the step of the world and then calls the listeners of its events, reading only the events that some listener hears.
+// Lets go of what belonged to destroyed bodies, runs the step hooks of Lua around the step of the world and then calls the listeners of its events, reading only the events that some listener hears.
 int WorldBinding::step(lua_State* L) {
     haylen::physics2d::World2D& world = check(L);
-    releaseDestroyedData(L, 1);
+    releaseDestroyedBodies(L, 1);
     const auto seconds = lua::Stack::read<float>(L, 2);
     using Hooks = lua::ScriptedStepHooks<haylen::physics2d::World2D::StepPhase>;
     Hooks::run(L, 1, haylen::physics2d::World2D::StepPhase::Before, seconds, &findStepHooks);
@@ -417,9 +416,11 @@ int WorldBinding::wakeAll(lua_State* L) {
     return 0;
 }
 
-// Destroys the world at once and lets its callbacks and the data of its bodies go, so nothing of it draws, steps or calls back while the collector has not freed the object.
+// Destroys the world at once and lets its helpers, its callbacks and the data of its bodies go, so nothing of it draws, steps or calls back while the collector has not freed the object.
 int WorldBinding::destroy(lua_State* L) {
     lua::Userdata::check<haylen::physics2d::World2D>(L, 1).destroy();
+    lua::KeptObjects::take(L, 1);
+    Senses2DBinding::end(L, 1);
     resetState(L, 1);
     return 0;
 }

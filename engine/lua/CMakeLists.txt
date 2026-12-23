@@ -65,6 +65,7 @@ set(HAYLEN_LUA_SOURCES
   src/ai/BehaviorTreeBinding.cpp
   src/ai/InfluenceMapBinding.cpp
   src/ai/PerceptionBinding.cpp
+  src/ai/SensedPerceptions.cpp
   src/ai/UtilityBinding.cpp
   src/animation/AnimationEvents.cpp
   src/animation/BoneWeights.cpp
@@ -282,6 +283,7 @@ set(HAYLEN_LUA_SOURCES
   src/runtime/Environment.cpp
   src/runtime/ErrorReader.cpp
   src/runtime/Jobs.cpp
+  src/runtime/KeptObjects.cpp
   src/runtime/ModuleLoader.cpp
   src/runtime/ModulesService.cpp
   src/runtime/Owners.cpp

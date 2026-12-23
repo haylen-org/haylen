@@ -92,9 +92,9 @@ end)
 
 ### How long things live
 
-Body and joint handles keep their world alive, while shapes belong to no world. A world goes away once no Lua value refers to it, to one of its handles or to one of its helpers. The method [`world:destroy`](../lua-api/physics2d.md#worlddestroy) ends a world at once, before that. Its bodies, joints and helpers end with it, its handles fail with a clear error, and the physics drawing stops showing it. Use it when the app builds a new world in place of an old one, such as when a level starts over.
+Body and joint handles keep their world alive, while shapes belong to no world. A world goes away once no Lua value of the app refers to it, to one of its handles or to one of its helpers. The method [`world:destroy`](../lua-api/physics2d.md#worlddestroy) ends a world at once, before that. Its bodies, joints and helpers end with it, its handles fail with a clear error, and the physics drawing stops showing it. Use it when the app builds a new world in place of an old one, such as when a level starts over.
 
-Some helpers own bodies or act in every step: vehicles, characters, grabbers, force fields, terrains and fluids. Each one lives while a Lua value refers to it. When the garbage collector takes it, it leaves the world and takes with it what it added. So keep these helpers in a variable or in the table of their scene.
+Some helpers own bodies or act in every step: vehicles, characters, grabbers, force fields, terrains and fluids. The world keeps each one until its `destroy`, until the body that it depends on ends or until the world ends, so a helper acts whether or not the app holds it. Keep a helper in a variable only to change it or to end it early. A vehicle depends on its chassis and a character on its body, and the [senses](#senses-of-agents) of a body depend on that body. A helper that ends takes with it what it added, and its `valid` turns `false`.
 
 ```lua
 local physics2d = require('haylen.physics2d')
@@ -103,8 +103,8 @@ local scene = require('haylen.scene')
 scene.push({
     enter = function(self)
         self.world = physics2d.world(scene.world(self))
-        -- The scene keeps the wind, so it blows until the scene goes.
-        self.wind = self.world:addForceField({kind = 'directional', size = {800, 600}, strength = 300})
+        -- The world keeps the wind, so it blows until the scene goes.
+        self.world:addForceField({kind = 'directional', size = {800, 600}, strength = 300})
     end,
     fixedUpdate = function(self, step)
         self.world:step(step)
@@ -606,7 +606,7 @@ A `RayBatch2D` holds many rays and the closest hit of each. The method `world:ra
 
 ## Senses of agents
 
-The sights and hearings of 2D worlds work in world units and turn with their bodies. A [`Sight2D`](../lua-api/physics2d.md#sight2d) looks along `forward` in the space of its body, positive x by default, and sees the bodies whose category shares a bit with its `mask` and whose middle lies in its cone with a clear line, and a [`Hearing2D`](../lua-api/physics2d.md#hearing2d) hears the noises of [`world:reportNoise`](../lua-api/physics2d.md#worldreportnoiseposition-options). The records they publish into their [perception](../core/ai.md#perception) hold `Vec2` positions. The method [`sight:debugDraw`](../lua-api/physics2d.md#sightdebugdraworder) draws the cone, its range and a line to each body in view on the current canvas, with lines that keep their width at any zoom.
+The sights and hearings of 2D worlds work in world units and turn with their bodies. The method `body:addSight` or `body:addHearing` gives a body a sense, which works until its `destroy`, or until its body or its world ends. A [`Sight2D`](../lua-api/physics2d.md#sight2d) looks along `forward` in the space of its body, positive x by default, and sees the bodies whose category shares a bit with its `mask` and whose middle lies in its cone with a clear line, and a [`Hearing2D`](../lua-api/physics2d.md#hearing2d) hears the noises of [`world:reportNoise`](../lua-api/physics2d.md#worldreportnoiseposition-options). The records they publish into their [perception](../core/ai.md#perception) hold `Vec2` positions. The method [`sight:debugDraw`](../lua-api/physics2d.md#sightdebugdraworder) draws the cone, its range and a line to each body in view on the current canvas, with lines that keep their width at any zoom.
 
 ```lua
 local physics2d = require('haylen.physics2d')
@@ -618,7 +618,7 @@ scene.push({
     enter = function(self)
         world = physics2d.world(scene.world(self), {gravity = {0, 0}})
         guard = world:addBody({type = 'kinematic', position = {100, 100}, shape = physics2d.newCircle(12)})
-        sight = physics2d.newSight(guard, {angle = math.rad(90), range = 250, mask = 2})
+        sight = guard:addSight({angle = math.rad(90), range = 250, mask = 2})
     end,
     update = function(self, dt)
         world:step(dt)

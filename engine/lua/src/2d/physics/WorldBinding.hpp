@@ -42,6 +42,9 @@ class WorldBinding final {
     // Gives the world object at `index` a new state table, without listeners, step hooks or data of its bodies.
     static void resetState(lua_State* L, int index);
 
+    // Drops the data of the bodies that the world at the index saw go, and ends the helpers and the senses that cannot act without them. A body ends through its `destroy`, and also with its owner, in a fracture or in C++, so every step calls it too.
+    static void releaseDestroyedBodies(lua_State* L, int worldIndex);
+
     // Returns the live world at index 1, and raises an error once it was destroyed.
     [[nodiscard]] static haylen::physics2d::World2D& check(lua_State* L);
 
@@ -49,8 +52,6 @@ class WorldBinding final {
     static constexpr std::array<std::string_view, 19> kBodyFields{"type", "shape", "sensor", "contactEvents", "hitEvents", "sensorEvents", "position", "rotation", "linearVelocity", "angularVelocity", "linearDamping", "angularDamping", "gravityScale", "locks", "bullet", "continuousThreshold", "fastRotation", "sleepEnabled", "sleepVelocity"};
     static void pushBodyOrNil(lua_State* L, int worldIndex, const haylen::physics2d::Body2D& body);
     [[nodiscard]] static lua::ObjectEvents& getEvents(lua_State* L, int worldIndex);
-    static void releaseDestroyedData(lua_State* L, int worldIndex);
-
     // Returns the step hooks of Lua of the world at the index, and with `findStepHooks` null once the world was destroyed.
     [[nodiscard]] static lua::ScriptedStepHooks<haylen::physics2d::World2D::StepPhase>& getStepHooks(lua_State* L, int worldIndex);
     [[nodiscard]] static lua::ScriptedStepHooks<haylen::physics2d::World2D::StepPhase>* findStepHooks(lua_State* L, int worldIndex);

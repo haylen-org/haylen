@@ -894,7 +894,7 @@ A query finds the bodies whose category shares a bit with its mask, skips sensor
 
 A character asks every step whether it stands on the ground, and a turret whether it sees its target. A `Raycast3D` or a `ShapeCast3D` does that in C++ after every step of its world, so the app reads the last hit as a property and makes no call of Lua for each step. A cast can move with a body, in the space of that body, and then never hits the body it moves with.
 
-The world owns its bodies and joints, so `World::addBody` and `World::addJoint` add them in C++ as `world:addBody` and `world:addJoint` do in Lua, while a helper that acts on the world every step, such as a `Raycast3D`, belongs to the code that made it, so C++ makes it with its world, as in `physics3d::Raycast3D cast(world, options)`, and ends it with `destroy` or its destructor, and Lua makes it with a method of the world, such as `world:addRaycast`, and ends it with `destroy` or once the garbage collector frees it.
+The world owns its bodies and joints, so `World::addBody` and `World::addJoint` add them in C++ as `world:addBody` and `world:addJoint` do in Lua, while a helper that acts on the world every step, such as a `Raycast3D`, belongs to the code that made it, so C++ makes it with its world, as in `physics3d::Raycast3D cast(world, options)`, and ends it with `destroy` or its destructor, and Lua makes it with a method of the world, such as `world:addRaycast`, and the world keeps it until its `destroy`, until the body that it depends on ends or until the world ends.
 
 ```lua
 local feet = world:addShapeCast({body = hero, shape = physics3d.newSphere(0.25), position = {0, -0.7, 0}, motion = {0, -0.15, 0}})
@@ -915,7 +915,7 @@ A query allocates nothing once the lists it fills have grown, and a ray without 
 
 ## Senses of agents
 
-Physics knows what blocks a line, so the eyes and ears of agents live here. A [`Sight3D`](../lua-api/physics3d.md#sight3d) on a body finds the bodies near its eye with the broad phase, keeps those inside its cone and range, and casts one ray to each, which a wall in between stops. A [`Hearing3D`](../lua-api/physics3d.md#hearing3d) measures each noise of [`world:reportNoise`](../lua-api/physics3d.md#worldreportnoiseposition-options) at its ear, which fades over the range of the noise and can lose strength behind walls. Both act in a step hook after the simulation advanced, so they see the bodies where the step left them, and they spread their work over the job system of the world. What they find goes into an [`ai` perception](../core/ai.md#perception), whose events run as `world:step` returns. A sense works while Lua holds it, so keep it for as long as its body should see or hear.
+Physics knows what blocks a line, so the eyes and ears of agents live here. A [`Sight3D`](../lua-api/physics3d.md#sight3d) on a body finds the bodies near its eye with the broad phase, keeps those inside its cone and range, and casts one ray to each, which a wall in between stops. A [`Hearing3D`](../lua-api/physics3d.md#hearing3d) measures each noise of [`world:reportNoise`](../lua-api/physics3d.md#worldreportnoiseposition-options) at its ear, which fades over the range of the noise and can lose strength behind walls. Both act in a step hook after the simulation advanced, so they see the bodies where the step left them, and they spread their work over the job system of the world. What they find goes into an [`ai` perception](../core/ai.md#perception), whose events run as `world:step` returns. The methods `body:addSight` and `body:addHearing` make them, and a sense works until its `destroy`, or until its body or its world ends, whether or not the app holds it.
 
 ```lua
 local nodes = require('haylen.nodes')
@@ -924,7 +924,7 @@ local physics3d = require('haylen.physics3d')
 local nodesWorld = nodes.newWorld()
 local world = physics3d.world(nodesWorld)
 local turret = world:addBody({type = 'static', shape = physics3d.newCylinder(1, 0.5), position = {0, 0.5, 0}})
-local sight = physics3d.newSight(turret, {angle = math.pi, range = 30, eye = {0, 0.5, 0}})
+local sight = turret:addSight({angle = math.pi, range = 30, eye = {0, 0.5, 0}})
 
 sight.perception:on('perceived', function(record)
     print('Target at ' .. tostring(record.position))

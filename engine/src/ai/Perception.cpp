@@ -31,6 +31,15 @@ void Perception::setOptions(const Options& value) {
     seenUpdates.reserve(options.maxRecords);
 }
 
+bool Perception::takeClock(const core::Lifetime& keeper) {
+    if (clock.hasOwner() && !clock.isEnded() && clock != keeper) {
+        return false;
+    }
+
+    clock = keeper;
+    return true;
+}
+
 Perception::Record* Perception::findRecord(std::uint64_t target) noexcept {
     const auto found = std::ranges::find(records, target, &Record::target);
     return found != records.end() ? &*found : nullptr;

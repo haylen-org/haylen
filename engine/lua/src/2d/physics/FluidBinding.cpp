@@ -6,8 +6,8 @@
 #include <span>
 
 #include "2d/physics/CollisionShape2DBinding.hpp"
+#include "2d/physics/OwnerBinding.hpp"
 #include "2d/physics/Physics2DBinding.hpp"
-#include "2d/physics/ScriptedOwner.hpp"
 #include "core/FloatBufferBinding.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/physics/Fluid2D.hpp"
@@ -31,6 +31,10 @@ template <> struct Type<lua::physics2d::ScriptedOwner<haylen::physics2d::Fluid2D
 
 namespace haylen::lua::physics2d {
 
+haylen::physics2d::Fluid2D& FluidBinding::check(lua_State* L) {
+    return OwnerBinding<haylen::physics2d::Fluid2D>::check(L, "fluid");
+}
+
 // Creates a fluid with `world:addFluid({radius, smoothingRadius, density, friction, restitution, viscosity, iterations, gravityScale, maxLinearSpeed, maxParticles, category, mask, group})`. Its user value is the world object, which steps it.
 int FluidBinding::addFluid(lua_State* L) {
     const std::shared_ptr<haylen::physics2d::World2D>& world = lua::Userdata::checkShared<haylen::physics2d::World2D>(L, 1);
@@ -52,14 +56,13 @@ int FluidBinding::addFluid(lua_State* L) {
     }
 
     lua::Userdata::emplace<ScriptedOwner<haylen::physics2d::Fluid2D>>(L, world, options);
-    lua_pushvalue(L, 1);
-    lua_setiuservalue(L, -2, 1);
+    OwnerBinding<haylen::physics2d::Fluid2D>::keep(L);
     return 1;
 }
 
 // Adds a particle with `spawn(position[, velocity])`, which starts at rest without a velocity.
 int FluidBinding::spawn(lua_State* L) {
-    haylen::physics2d::Fluid2D& fluid = lua::Userdata::check<ScriptedOwner<haylen::physics2d::Fluid2D>>(L, 1).object;
+    haylen::physics2d::Fluid2D& fluid = check(L);
     const auto position = lua::Stack::read<haylen::math::Vec2>(L, 2);
     const auto velocity = lua::Stack::read<std::optional<haylen::math::Vec2>>(L, 3).value_or(haylen::math::Vec2{});
     lua::Stack::push(L, fluid.spawn(position, velocity));
@@ -67,7 +70,7 @@ int FluidBinding::spawn(lua_State* L) {
 }
 
 int FluidBinding::fill(lua_State* L) {
-    haylen::physics2d::Fluid2D& fluid = lua::Userdata::check<ScriptedOwner<haylen::physics2d::Fluid2D>>(L, 1).object;
+    haylen::physics2d::Fluid2D& fluid = check(L);
     const auto area = lua::Stack::read<haylen::math::Rect2D>(L, 2);
     const auto velocity = lua::Stack::read<std::optional<haylen::math::Vec2>>(L, 3).value_or(haylen::math::Vec2{});
     lua::Stack::push(L, fluid.fill(area, velocity));
@@ -77,18 +80,18 @@ int FluidBinding::fill(lua_State* L) {
 int FluidBinding::remove(lua_State* L) {
     const auto particle = lua::Stack::read<std::size_t>(L, 2);
     luaL_argcheck(L, particle >= 1, 2, "particles count from 1");
-    lua::Userdata::check<ScriptedOwner<haylen::physics2d::Fluid2D>>(L, 1).object.remove(particle - 1);
+    check(L).remove(particle - 1);
     return 0;
 }
 
 int FluidBinding::clear(lua_State* L) {
-    lua::Userdata::check<ScriptedOwner<haylen::physics2d::Fluid2D>>(L, 1).object.clear();
+    check(L).clear();
     return 0;
 }
 
 // Reusing the buffer or the list from frame to frame keeps the bulk reads from allocating.
 int FluidBinding::pushPairs(lua_State* L, bool velocities) {
-    const haylen::physics2d::Fluid2D& fluid = lua::Userdata::check<ScriptedOwner<haylen::physics2d::Fluid2D>>(L, 1).object;
+    const haylen::physics2d::Fluid2D& fluid = check(L);
     const std::span<const haylen::math::Vec2> values = velocities ? fluid.getVelocities() : fluid.getPositions();
     if (haylen::core::FloatBuffer* buffer = lua::Userdata::test<haylen::core::FloatBuffer>(L, 2)) {
         const lua_Integer first = luaL_optinteger(L, 3, 1);
@@ -138,7 +141,7 @@ int FluidBinding::velocities(lua_State* L) {
 
 // Draws the particles as metaballs with `draw({radius, color, outlineColor, outlineWidth, threshold, layer, depth, ...})`, straight from the arrays of the fluid. The radius of the balls defaults to 0.6 smoothing radii.
 int FluidBinding::draw(lua_State* L) {
-    const haylen::physics2d::Fluid2D& fluid = lua::Userdata::check<ScriptedOwner<haylen::physics2d::Fluid2D>>(L, 1).object;
+    const haylen::physics2d::Fluid2D& fluid = check(L);
     haylen::graphics2d::Renderer2D::MetaballStyle style;
     float ball = fluid.getOptions().smoothingRadius * kBallRadius;
     if (!lua_isnoneornil(L, 2)) {
@@ -159,22 +162,22 @@ int FluidBinding::draw(lua_State* L) {
 }
 
 int FluidBinding::size(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<ScriptedOwner<haylen::physics2d::Fluid2D>>(L, 1).object.size());
+    lua::Stack::push(L, check(L).size());
     return 1;
 }
 
 int FluidBinding::radius(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<ScriptedOwner<haylen::physics2d::Fluid2D>>(L, 1).object.getOptions().radius);
+    lua::Stack::push(L, check(L).getOptions().radius);
     return 1;
 }
 
 int FluidBinding::stepMilliseconds(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<ScriptedOwner<haylen::physics2d::Fluid2D>>(L, 1).object.getStepMilliseconds());
+    lua::Stack::push(L, check(L).getStepMilliseconds());
     return 1;
 }
 
 void FluidBinding::install(lua_State* L) {
-    lua::ClassBuilder<ScriptedOwner<haylen::physics2d::Fluid2D>>(L).function("spawn", &lua::Binding::native<&spawn>).function("fill", &lua::Binding::native<&fill>).function("remove", &lua::Binding::native<&remove>).function("clear", &lua::Binding::native<&clear>).function("positions", &lua::Binding::native<&positions>).function("velocities", &lua::Binding::native<&velocities>).function("draw", &lua::Binding::native<&draw>).property("size", &lua::Binding::native<&size>).property("radius", &lua::Binding::native<&radius>).property("stepMilliseconds", &lua::Binding::native<&stepMilliseconds>).install();
+    lua::ClassBuilder<ScriptedOwner<haylen::physics2d::Fluid2D>>(L).function("destroy", &lua::Binding::native<&OwnerBinding<haylen::physics2d::Fluid2D>::destroy>).property("valid", &lua::Binding::native<&OwnerBinding<haylen::physics2d::Fluid2D>::isValid>).function("spawn", &lua::Binding::native<&spawn>).function("fill", &lua::Binding::native<&fill>).function("remove", &lua::Binding::native<&remove>).function("clear", &lua::Binding::native<&clear>).function("positions", &lua::Binding::native<&positions>).function("velocities", &lua::Binding::native<&velocities>).function("draw", &lua::Binding::native<&draw>).property("size", &lua::Binding::native<&size>).property("radius", &lua::Binding::native<&radius>).property("stepMilliseconds", &lua::Binding::native<&stepMilliseconds>).install();
 }
 
 } // namespace haylen::lua::physics2d

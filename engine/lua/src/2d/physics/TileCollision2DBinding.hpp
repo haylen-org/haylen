@@ -3,10 +3,12 @@
 #include <array>
 #include <memory>
 #include <string_view>
+#include <utility>
 
 #include "2d/physics/ScriptedOwner.hpp"
 #include "haylen/2d/physics/TileCollision2D.hpp"
 #include "haylen/core/Connection.hpp"
+#include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Type.hpp"
 
 struct lua_State;
@@ -27,16 +29,19 @@ class TileCollision2DBinding final {
   public:
     static void install(lua_State* L);
 
-    // Adds the collision of a map with `world:addTileCollision(map, {owner})`, which follows the edits of the map before each step and ends with `remove` or its owner. Its user value is the world object, which its bodies belong to.
+    // Adds the collision of a map with `world:addTileCollision(map, {owner})`, which follows the edits of the map before each step and ends with `destroy`, its owner or the world. Its user value is the world object, which its bodies belong to.
     static int addTileCollision(lua_State* L);
 
   private:
     using Scripted = ScriptedOwner<haylen::physics2d::TileCollision2D>;
 
-    // Removes the collision when its owner ends.
+    // The tile collisions with an owner by their address, held weakly, so an owner that ends finds the object that the world keeps.
+    static constexpr const char* kCollisions = "haylen.tileCollisions2D";
+
+    // Ends the collision when its owner ends.
     class OwnerLink final : public haylen::core::Connection::Link {
       public:
-        explicit OwnerLink(std::weak_ptr<Scripted> value) noexcept : collision(std::move(value)) {}
+        OwnerLink(lua_State* L, std::weak_ptr<Scripted> value) : state(lua::Runtime::getMainThread(L)), collision(std::move(value)) {}
 
         void disconnect() override;
         [[nodiscard]] bool isConnected() const noexcept override;
@@ -48,6 +53,7 @@ class TileCollision2DBinding final {
         }
 
       private:
+        lua_State* state;
         std::weak_ptr<Scripted> collision;
         bool blocked = false;
     };
@@ -56,9 +62,7 @@ class TileCollision2DBinding final {
 
     [[nodiscard]] static haylen::physics2d::TileCollision2D& check(lua_State* L);
     static int bodies(lua_State* L);
-    static int isValid(lua_State* L);
     static int update(lua_State* L);
-    static int remove(lua_State* L);
 };
 
 } // namespace haylen::lua::physics2d

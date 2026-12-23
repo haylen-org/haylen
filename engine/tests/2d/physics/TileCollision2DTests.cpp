@@ -117,7 +117,7 @@ TEST_F(TileCollision2DTest, TracesTileCollisionAgainAfterSetTile) {
     gone.destroy();
     map->setTile("ground", 0, 0, 0);
     lost.update();
-    lost.remove();
+    lost.destroy();
     EXPECT_EQ(map->getTile("ground", 0, 0), 0U);
 }
 
@@ -148,7 +148,7 @@ TEST_F(TileCollision2DTest, FollowsTheLayersThatJoinAndLeaveItsMap) {
     const std::vector<Body2D> rebuilt = collision.getBodies();
     ASSERT_EQ(rebuilt.size(), 5U);
     EXPECT_TRUE(rebuilt.back().getOutlines().empty());
-    collision.remove();
+    collision.destroy();
     EXPECT_FALSE(collision.isValid());
     EXPECT_FALSE(rebuilt.front().isValid());
     EXPECT_EQ(world.getStats().bodies, 0);

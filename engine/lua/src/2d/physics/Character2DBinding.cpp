@@ -3,12 +3,11 @@
 #include <lua.hpp>
 
 #include <optional>
-#include <stdexcept>
 
 #include "2d/physics/BodyBinding.hpp"
 #include "2d/physics/CollisionShape2DBinding.hpp"
+#include "2d/physics/OwnerBinding.hpp"
 #include "2d/physics/Physics2DBinding.hpp"
-#include "2d/physics/ScriptedOwner.hpp"
 #include "haylen/2d/physics/Character2D.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
@@ -28,12 +27,7 @@ template <> struct Type<lua::physics2d::ScriptedOwner<haylen::physics2d::Charact
 namespace haylen::lua::physics2d {
 
 haylen::physics2d::Character2D& Character2DBinding::check(lua_State* L) {
-    haylen::physics2d::Character2D& character = lua::Userdata::check<ScriptedOwner<haylen::physics2d::Character2D>>(L, 1).object;
-    if (!character.isValid()) {
-        throw std::runtime_error("The character was destroyed.");
-    }
-
-    return character;
+    return OwnerBinding<haylen::physics2d::Character2D>::check(L, "character");
 }
 
 // Creates a character with `world:addCharacter({position, radius, height, maxSlopeAngle, stepHeight, floorDistance, strength, category, mask, group})`. Its user value is the world object.
@@ -53,9 +47,8 @@ int Character2DBinding::addCharacter(lua_State* L) {
         options.filter = CollisionShape2DBinding::readFilter(L, 2, fields, {});
     }
 
-    lua::Userdata::emplace<ScriptedOwner<haylen::physics2d::Character2D>>(L, world, options);
-    lua_pushvalue(L, 1);
-    lua_setiuservalue(L, -2, 1);
+    const ScriptedOwner<haylen::physics2d::Character2D>& scripted = lua::Userdata::emplace<ScriptedOwner<haylen::physics2d::Character2D>>(L, world, options);
+    OwnerBinding<haylen::physics2d::Character2D>::keep(L, scripted.object->getBody().getId());
     return 1;
 }
 
@@ -72,11 +65,6 @@ int Character2DBinding::clip(lua_State* L) {
 // Lets the character pass one-way platforms with `dropThrough([seconds])`, for 0.2 seconds by default.
 int Character2DBinding::dropThrough(lua_State* L) {
     check(L).dropThrough(lua::Converter<float>::readOr(L, 2, BodyBinding::kDropSeconds));
-    return 0;
-}
-
-int Character2DBinding::destroy(lua_State* L) {
-    lua::Userdata::check<ScriptedOwner<haylen::physics2d::Character2D>>(L, 1).object.destroy();
     return 0;
 }
 
@@ -184,13 +172,8 @@ int Character2DBinding::getStrength(lua_State* L) {
     return 1;
 }
 
-int Character2DBinding::isValid(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<ScriptedOwner<haylen::physics2d::Character2D>>(L, 1).object.isValid());
-    return 1;
-}
-
 void Character2DBinding::install(lua_State* L) {
-    lua::ClassBuilder<ScriptedOwner<haylen::physics2d::Character2D>>(L).function("move", &lua::Binding::native<&move>).function("clip", &lua::Binding::native<&clip>).function("dropThrough", &lua::Binding::native<&dropThrough>).function("ground", &lua::Binding::native<&ground>).function("destroy", &lua::Binding::native<&destroy>).property("position", &lua::Binding::native<&getPosition>, &lua::Binding::native<&setPosition>).property("x", &lua::Binding::native<&getX>).property("y", &lua::Binding::native<&getY>).property("onGround", &lua::Binding::native<&isOnGround>).property("onWall", &lua::Binding::native<&isOnWall>).property("onCeiling", &lua::Binding::native<&isOnCeiling>).property("body", &lua::Binding::native<&getBody>).property("radius", &lua::Binding::native<&getRadius>).property("height", &lua::Binding::native<&getHeight>).property("maxSlopeAngle", &lua::Binding::native<&getMaxSlopeAngle>, &lua::Binding::native<&setMaxSlopeAngle>).property("stepHeight", &lua::Binding::native<&getStepHeight>).property("floorDistance", &lua::Binding::native<&getFloorDistance>, &lua::Binding::native<&setFloorDistance>).property("strength", &lua::Binding::native<&getStrength>).property("valid", &lua::Binding::native<&isValid>).install();
+    lua::ClassBuilder<ScriptedOwner<haylen::physics2d::Character2D>>(L).function("move", &lua::Binding::native<&move>).function("clip", &lua::Binding::native<&clip>).function("dropThrough", &lua::Binding::native<&dropThrough>).function("ground", &lua::Binding::native<&ground>).function("destroy", &lua::Binding::native<&OwnerBinding<haylen::physics2d::Character2D>::destroy>).property("position", &lua::Binding::native<&getPosition>, &lua::Binding::native<&setPosition>).property("x", &lua::Binding::native<&getX>).property("y", &lua::Binding::native<&getY>).property("onGround", &lua::Binding::native<&isOnGround>).property("onWall", &lua::Binding::native<&isOnWall>).property("onCeiling", &lua::Binding::native<&isOnCeiling>).property("body", &lua::Binding::native<&getBody>).property("radius", &lua::Binding::native<&getRadius>).property("height", &lua::Binding::native<&getHeight>).property("maxSlopeAngle", &lua::Binding::native<&getMaxSlopeAngle>, &lua::Binding::native<&setMaxSlopeAngle>).property("stepHeight", &lua::Binding::native<&getStepHeight>).property("floorDistance", &lua::Binding::native<&getFloorDistance>, &lua::Binding::native<&setFloorDistance>).property("strength", &lua::Binding::native<&getStrength>).property("valid", &lua::Binding::native<&OwnerBinding<haylen::physics2d::Character2D>::isValid>).install();
 }
 
 } // namespace haylen::lua::physics2d

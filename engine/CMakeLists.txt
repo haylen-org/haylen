@@ -256,6 +256,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/ai/InfluenceMap.cpp
   src/ai/InfluenceMapsService.cpp
   src/ai/Perception.cpp
+  src/ai/PerceptionClock.cpp
   src/ai/PerceptionsService.cpp
   src/ai/PluginBehavior.cpp
   src/ai/ResponseCurve.cpp

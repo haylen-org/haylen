@@ -199,7 +199,7 @@ On orthogonal maps, the solid shapes of touching tiles merge into chain loops ar
 
 Tiled properties turn shapes into other kinds of collision. A shape whose `sensor` property is `true` becomes a sensor. A shape whose `oneWay` property is `true` becomes a one-way platform, which characters jump through from below and drop through with `body:dropThrough()` or `character:dropThrough()`. The layer properties `category` and `mask` set the collision filter of a layer. The [reference](../lua-api/physics2d.md#worldaddtilecollisionmap-options) lists every rule.
 
-The collision follows the map as it changes. Before each step of the world, it reads the revisions of the map and traces the regions around the cells that changed again, so digging, building and breaking tiles change the collision at once. A layer that joins or leaves the map gains or loses its body. The collision ends with its owner, or with `collision:remove()`. Chain loops have no inside, so a point query inside a solid region finds nothing. A game that asks what fills a cell reads the tile with `map:tile` instead.
+The collision follows the map as it changes. Before each step of the world, it reads the revisions of the map and traces the regions around the cells that changed again, so digging, building and breaking tiles change the collision at once. A layer that joins or leaves the map gains or loses its body. The collision ends with its owner, or with `collision:destroy()`. Chain loops have no inside, so a point query inside a solid region finds nothing. A game that asks what fills a cell reads the tile with `map:tile` instead.
 
 ```lua
 local assets = require('haylen.assets')

@@ -24,8 +24,6 @@ The module has these functions. Each one is described in the section of what it 
 | [`physics2d.drawRay(from, to, hit, order)`](#physics2ddrawrayfrom-to-hit-order) | Nothing | [Queries and ray casts](#queries-and-ray-casts) |
 | [`physics2d.fracture(body, options)`](#physics2dfracturebody-options) | The pieces of a body | [Fractures](#fractures) |
 | [`physics2d.splitPolygon(shape, options)`](#physics2dsplitpolygonshape-options) | The pieces of an outline | [Fractures](#fractures) |
-| [`physics2d.newSight(body, options)`](#physics2dnewsightbody-options) | A sight | [Sight2D](#sight2d) |
-| [`physics2d.newHearing(body, options)`](#physics2dnewhearingbody-options) | A hearing | [Hearing2D](#hearing2d) |
 | [`physics2d.backends()`](#physics2dbackends) | The names of the registered backends | [Backends](#backends) |
 | [`physics2d.category(name)`](#physics2dcategoryname) | The bit of a collision category | [Categories](#categories) |
 | [`physics2d.categories()`](#physics2dcategories) | The names of the collision categories | [Categories](#categories) |
@@ -33,7 +31,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`physics2d.node(body)`](#physics2dnodebody) | A [node](nodes2d.md) or `nil` | [The body2d component](#the-body2d-component) |
 | [`physics2d.bodyEvents(component)`](#physics2dbodyeventscomponent) | A [`BodyEvents2D`](#bodyevents2d) | [The body2d component](#the-body2d-component) |
 
-A vehicle, top-down vehicle, character, grabber, force field, terrain, fluid or tile collision owns what it adds to the world. It lives while a Lua value refers to it, and the garbage collector removes it, with its bodies, once none does. So keep it in a variable or in the table of its scene. Each one keeps its world alive.
+A vehicle, top-down vehicle, character, grabber, force field, terrain, fluid or tile collision owns what it adds to the world. The world keeps it until its `destroy`, until the body that it depends on ends or until the world ends, so it acts whether or not the app holds it. A vehicle depends on its chassis, a character on its body and a [sight](#sight2d) or a [hearing](#hearing2d) on the body that has it. Once a helper ended, its bodies are gone, its `valid` is `false` and its `destroy` does nothing.
 
 ### Units
 
@@ -344,7 +342,7 @@ scene.push({
 
 Destroys the world at once with all its bodies, joints and helpers, and lets its event callbacks and the `data` of its bodies go. The [physics drawing](debug.md#drawings) stops showing it in the same frame. Call it before the app gives the same world a new physics world, such as a level that starts over, since [`physics2d.world`](#physics2dworldworld-options) makes a new one only once the old one is destroyed. Destroying a world twice does nothing.
 
-After it, `world.destroyed` is `true`, and every other method and property of the world raises `The physics world was destroyed.`. The bodies and joints of the world report `valid` as `false`, and their other members raise `The physics world of the body was destroyed.`, `The physics world of the shape was destroyed.` or `The physics world of the joint was destroyed.`. Their `destroy` methods do nothing. A helper of the world, such as a vehicle or a terrain, fails the same way, and making a helper for it raises `The physics world was destroyed.`.
+After it, `world.destroyed` is `true`, and every other method and property of the world raises `The physics world was destroyed.`. The bodies and joints of the world report `valid` as `false`, and their other members raise `The physics world of the body was destroyed.`, `The physics world of the shape was destroyed.` or `The physics world of the joint was destroyed.`. Their `destroy` methods do nothing. A helper of the world, such as a vehicle or a terrain, ends with it, so its `valid` is `false` and its other members raise that it was destroyed. Making a helper for the world raises `The physics world was destroyed.`.
 
 ```lua
 local physics2d = require('haylen.physics2d')
@@ -1716,7 +1714,7 @@ print(child.shape == capsule, child.position.x, child.friction)
 
 A `Body2D`, named `haylen.Body2D` in messages, is an object that moves. The method `world:addBody()` makes one. A body collides through its [shape](#collisionshape2d), which the `shape` option or property gives it, and a body without a shape touches nothing. The material, the collision filter, the sensor flag and the event switches of the body apply to every part of its shape, unless a child of a compound gives its own, as [`physics2d.newCompound`](#physics2dnewcompoundchildren) describes.
 
-Every member except `valid`, `world` and `destroy` raises `The body was destroyed.` once the body is gone. Two handles of the same body compare equal with `==`.
+Every member except `valid`, `world` and `destroy` raises `The body was destroyed.` once the body is gone. Two handles of the same body compare equal with `==`. The methods [`body:addSight`](#bodyaddsightoptions) and [`body:addHearing`](#bodyaddhearingoptions) give the body senses.
 
 ### world:addBody(options)
 
@@ -2196,7 +2194,7 @@ scene.push({
 
 ### body:destroy()
 
-Destroys the body with its joints, and releases its `data` at once. Destroying a body twice does nothing.
+Destroys the body with its joints, and releases its `data` at once. The senses of the body end with it, and so does the vehicle or the character that it is the body of. Destroying a body twice does nothing.
 
 ```lua
 local nodes = require('haylen.nodes')
@@ -2213,7 +2211,7 @@ print(enemy.valid)
 
 Moves the body to another `World2D` and returns the body there. From the next step, the body obeys that world, such as an object thrown through a portal into a world of other gravity.
 
-The body keeps its type, place, rotation, velocities, damping, gravity scale, flags and mass. It keeps its shape, material, filter, sensor flag and events, with the settings of every child. All of these are in world units, so in a world of another `pixelsPerMeter` the body keeps its size and speed. Its `data` goes along. The body of the first world is destroyed with its joints, since joints cannot cross worlds, so the old handle reports `valid` as `false`. Moving a body to the world it is in raises `A body moves only to another world.`.
+The body keeps its type, place, rotation, velocities, damping, gravity scale, flags and mass. It keeps its shape, material, filter, sensor flag and events, with the settings of every child. All of these are in world units, so in a world of another `pixelsPerMeter` the body keeps its size and speed. Its `data` goes along. The body of the first world is destroyed with its joints, since joints cannot cross worlds, so the old handle reports `valid` as `false`, and the senses and the helper that depend on it end. Moving a body to the world it is in raises `A body moves only to another world.`.
 
 ```lua
 local nodes = require('haylen.nodes')
@@ -2270,12 +2268,11 @@ scene.push({
 | `bounds` | Rect2D | read | The box that holds every part of the body in world units, with the small collision margin of the world. |
 | `data` | any | read and write | Any Lua value attached to the body, such as the entity it belongs to. |
 
-The world keeps `data` until the body is destroyed. The method `body:destroy()` releases it at once. The next `world:step()` releases the data of bodies destroyed any other way:
+The world keeps `data` until the body is destroyed. The method `body:destroy()` releases it at once and ends the senses and the helpers of the body. The next `world:step()` does both for the bodies destroyed any other way:
 
 - The function `physics2d.fracture` destroyed them.
 - The `destroy` of a rope, ragdoll, vehicle or character destroyed them.
 - A terrain destroyed them.
-- The garbage collector took a helper that owned them.
 
 These errors can happen:
 
@@ -3385,7 +3382,7 @@ print(vehicle.valid) -- false
 | `drive` | string | read | The driven wheels. |
 | `valid` | boolean | read | The value is `false` once a part was destroyed. |
 
-Every member except `drive`, `valid` and `destroy` raises `The vehicle was destroyed.` once a part is gone.
+Every member except `valid` and `destroy` raises `The vehicle was destroyed.` once a part is gone.
 
 ```lua
 local nodes = require('haylen.nodes')
@@ -3722,6 +3719,21 @@ for _, body in ipairs(terrain:bodies()) do
 end
 ```
 
+### terrain:destroy()
+
+Destroys the terrain with the bodies of its chunks. Destroying a terrain twice does nothing.
+
+```lua
+local nodes = require('haylen.nodes')
+local physics2d = require('haylen.physics2d')
+
+local nodesWorld = nodes.newWorld()
+local world = physics2d.world(nodesWorld)
+local terrain = world:addTerrain({columns = 65, rows = 33, cellSize = 8})
+terrain:destroy()
+print(terrain.valid) -- false
+```
+
 ### Terrain2D properties
 
 | Property | Type | Access | Meaning |
@@ -3732,6 +3744,9 @@ end
 | `bounds` | Rect | read | The area the terrain covers. |
 | `chunkCount` | integer | read | Number of chunks. |
 | `dirtyChunkCount` | integer | read | Chunks that wait for `update`. |
+| `valid` | boolean | read | The value is `false` once the terrain was destroyed. |
+
+Every member except `valid` and `destroy` raises `The terrain was destroyed.` once the terrain is destroyed.
 
 ```lua
 local nodes = require('haylen.nodes')
@@ -3980,6 +3995,21 @@ scene.push({
 })
 ```
 
+### fluid:destroy()
+
+Destroys the fluid with its particles. Destroying a fluid twice does nothing.
+
+```lua
+local nodes = require('haylen.nodes')
+local physics2d = require('haylen.physics2d')
+
+local nodesWorld = nodes.newWorld()
+local world = physics2d.world(nodesWorld)
+local water = world:addFluid({radius = 5})
+water:destroy()
+print(water.valid) -- false
+```
+
 ### Fluid2D properties
 
 | Property | Type | Access | Meaning |
@@ -3987,6 +4017,9 @@ scene.push({
 | `size` | integer | read | Number of particles. |
 | `radius` | number | read | Radius of the particles. |
 | `stepMilliseconds` | number | read | Time the fluid took in the last step, in milliseconds. The [guide](../2d/physics.md#the-physics-benchmark) lists what fluids of several sizes cost. |
+| `valid` | boolean | read | The value is `false` once the fluid was destroyed. |
+
+Every member except `valid` and `destroy` raises `The fluid was destroyed.` once the fluid is destroyed.
 
 ```lua
 local nodes = require('haylen.nodes')
@@ -4105,6 +4138,21 @@ grabber:release()
 print(grabber.holding, grabber.force) -- false 0.0
 ```
 
+### grabber:destroy()
+
+Lets go of the held body and destroys the grabber. Destroying a grabber twice does nothing.
+
+```lua
+local nodes = require('haylen.nodes')
+local physics2d = require('haylen.physics2d')
+
+local nodesWorld = nodes.newWorld()
+local world = physics2d.world(nodesWorld)
+local grabber = world:addGrabber()
+grabber:destroy()
+print(grabber.valid) -- false
+```
+
 ### Grabber2D properties
 
 | Property | Type | Access | Meaning |
@@ -4115,6 +4163,9 @@ print(grabber.holding, grabber.force) -- false 0.0
 | `handle` | Vec2 | read | Where the held point of the body is, which draws the line of the drag. It is the target while nothing is held. |
 | `force` | number | read | The most force of the pull in world units, which `grab` sized for the bodies joined to the held one. It is 0 while nothing is held. |
 | `pickRadius`, `strength`, `hertz`, `dampingRatio` | number | read and write | The options. A change also applies to a body already held. |
+| `valid` | boolean | read | The value is `false` once the grabber was destroyed. |
+
+Every member except `valid` and `destroy` raises `The grabber was destroyed.` once the grabber is destroyed.
 
 ```lua
 local nodes = require('haylen.nodes')
@@ -4293,11 +4344,11 @@ print(field.kind, field.bounds.width, field.bodyCount, field.enabled)
 
 ## Sight2D
 
-A `Sight2D`, named `haylen.Sight2D` in messages, is an eye on a body that sees the bodies within a cone after every step: within `range` world units of the eye, within `angle` radians around the direction it looks and with a clear line from the eye to the middle of their bounds. It sees the bodies with a shape whose category shares a bit with its `mask`, and a body in view stays in view until it passes `loseRange`. Each body in view is a stimulus of sight in its perception, with the category of its shape as its team. It works while Lua holds it, so keep it in a field of its agent, since one that nothing holds ends with the next garbage collection. Every member but `valid` and `destroy` raises `The 2D sense was destroyed.` once it is destroyed.
+A `Sight2D`, named `haylen.Sight2D` in messages, is an eye on a body that sees the bodies within a cone after every step: within `range` world units of the eye, within `angle` radians around the direction it looks and with a clear line from the eye to the middle of their bounds. It sees the bodies with a shape whose category shares a bit with its `mask`, and a body in view stays in view until it passes `loseRange`. Each body in view is a stimulus of sight in its perception, with the category of its shape as its team. It works until its `destroy`, or until its body or its world ends, whether or not the app holds it. Every member but `valid` and `destroy` raises `The 2D sense was destroyed.` once it is destroyed.
 
-### physics2d.newSight(body, options)
+### body:addSight(options)
 
-Makes a sight on the `Body2D` `body`. The table `options` is optional, and an unknown key raises `Unknown option "<key>".`.
+Gives the body a sight and returns it. The table `options` is optional, and an unknown key raises `Unknown option "<key>".`.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -4320,7 +4371,7 @@ local physics2d = require('haylen.physics2d')
 local nodesWorld = nodes.newWorld()
 local world = physics2d.world(nodesWorld, {gravity = {0, 0}})
 local guard = world:addBody({type = 'kinematic', position = {300, 200}, rotation = math.pi, shape = physics2d.newBox({24, 24})})
-local eyes = physics2d.newSight(guard, {angle = math.rad(90), range = 260, mask = 2, occluders = 1})
+local eyes = guard:addSight({angle = math.rad(90), range = 260, mask = 2, occluders = 1})
 eyes.perception:on('lost', function(record)
     print('Lost the thief near ' .. tostring(record.position))
 end)
@@ -4355,11 +4406,11 @@ Stops the sight at once. Destroying a destroyed sight does nothing.
 
 ## Hearing2D
 
-A `Hearing2D`, named `haylen.Hearing2D` in messages, is an ear on a body that hears the noises of [`world:reportNoise`](#worldreportnoiseposition-options) after every step: the noises within `range` world units of the ear and within their own range, whose team shares a bit with its `mask`. With `occlusion` above zero, a noise whose line to the ear crosses a shape of `occluders`, other than the shapes of the bodies of the noise and of the ear, loses that share of its strength. It works while Lua holds it, so keep it in a field of its agent, since one that nothing holds ends with the next garbage collection. Every member but `valid` and `destroy` raises `The 2D sense was destroyed.` once it is destroyed.
+A `Hearing2D`, named `haylen.Hearing2D` in messages, is an ear on a body that hears the noises of [`world:reportNoise`](#worldreportnoiseposition-options) after every step: the noises within `range` world units of the ear and within their own range, whose team shares a bit with its `mask`. With `occlusion` above zero, a noise whose line to the ear crosses a shape of `occluders`, other than the shapes of the bodies of the noise and of the ear, loses that share of its strength. It works until its `destroy`, or until its body or its world ends, whether or not the app holds it. Every member but `valid` and `destroy` raises `The 2D sense was destroyed.` once it is destroyed.
 
-### physics2d.newHearing(body, options)
+### body:addHearing(options)
 
-Makes a hearing on the `Body2D` `body`. The table `options` is optional, and an unknown key raises `Unknown option "<key>".`.
+Gives the body a hearing and returns it. The table `options` is optional, and an unknown key raises `Unknown option "<key>".`.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -4374,7 +4425,7 @@ Makes a hearing on the `Body2D` `body`. The table `options` is optional, and an 
 A range of zero or less raises `The range of a 2D hearing must be a finite number of world units above zero.`, and an occlusion out of 0 to 1 raises `The occlusion of a 2D hearing must be a number from 0 to 1.`.
 
 ```lua
-local ears = physics2d.newHearing(guard, {perception = eyes.perception, range = 400, occlusion = 0.5})
+local ears = guard:addHearing({perception = eyes.perception, range = 400, occlusion = 0.5})
 ```
 
 ### hearing:destroy()
@@ -4405,7 +4456,7 @@ Adds the collision of the map `map` to the world and returns a `TileCollision2D`
 
 Before each step of the world, the collision catches up with the [revisions](tiled.md#revisions) of the map: an edit of cells traces the regions around them again, and a layer that joins or leaves the map gains or loses its body. Chain loops have no inside. So point queries such as `world:queryPoint` find nothing inside a solid region of a tile layer, ray casts hit its outline only from outside, and shape casts hit its outline from both sides.
 
-The table `options` is optional. Its only key, `owner`, a table or a userdata such as a scene, ends the collision when the owner ends, as the [owners of `haylen.events`](events.md#owners) describe. Without an `owner`, the collision takes the default owner. The collision also ends when no Lua value refers to it any more, so keep it in a variable or in the table of its scene. An unknown key raises `Unknown option "<key>".`.
+The table `options` is optional. Its only key, `owner`, a table or a userdata such as a scene, ends the collision when the owner ends, as the [owners of `haylen.events`](events.md#owners) describe. Without an `owner`, the collision takes the default owner. The world keeps the collision until its owner ends, until its `destroy` or until the world ends. An unknown key raises `Unknown option "<key>".`.
 
 ```lua
 local assets = require('haylen.assets')
@@ -4490,7 +4541,7 @@ walls:update()
 print(#walls:bodies()[1]:outlines())
 ```
 
-### collision:remove()
+### collision:destroy()
 
 Destroys the bodies of the collision and stops following the map. A collision that ended does nothing.
 
@@ -4503,7 +4554,7 @@ local tiled = require('haylen.tiled')
 local nodesWorld = nodes.newWorld()
 local world = physics2d.world(nodesWorld)
 local walls = world:addTileCollision(tiled.newMap(assets.load('maps/level.tmj')))
-walls:remove()
+walls:destroy()
 print(walls.valid, world.bodyCount) -- false 0
 ```
 
@@ -4633,6 +4684,10 @@ Invalid input raises Lua errors with these messages.
 | `A force field needs a density of zero or more.` | The property `field.density` got a negative value. |
 | `A force field needs drags of zero or more.` | The property `field.linearDrag` or `field.angularDrag` got a negative value. |
 | `The force field was destroyed.` | A destroyed force field was used. |
+| `The terrain was destroyed.` | A destroyed terrain was used. |
+| `The fluid was destroyed.` | A destroyed fluid was used. |
+| `The grabber was destroyed.` | A destroyed grabber was used. |
+| `The tile collision was destroyed.` | A tile collision that ended was used. |
 | `An explosion needs a positive radius.` | The function `world:explode()` or the method `terrain:explode()` got a radius that is not positive. |
 | `A terrain needs at least 2 by 2 samples, a positive cell size and chunk size, and a tolerance of at least zero.` | The function `world:addTerrain()` got bad options. |
 | `A terrain holds at most 16777216 samples.` | The function `world:addTerrain()` got more than 16777216 samples. |

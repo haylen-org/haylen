@@ -17,8 +17,6 @@ The module has these functions. Each one is described in the section of what it 
 | [`physics3d.category(name)`](#physics3dcategoryname) | The bit of a collision category | [Backends and categories](#backends-and-categories) |
 | [`physics3d.categories()`](#physics3dcategories) | The names of the collision categories | [Backends and categories](#backends-and-categories) |
 | [`physics3d.newRayBatch(count)`](#physics3dnewraybatchcount) | A [`RayBatch3D`](#raybatch3d) | [RayBatch3D](#raybatch3d) |
-| [`physics3d.newSight(body, options)`](#physics3dnewsightbody-options) | A [`Sight3D`](#sight3d) | [Sight3D](#sight3d) |
-| [`physics3d.newHearing(body, options)`](#physics3dnewhearingbody-options) | A [`Hearing3D`](#hearing3d) | [Hearing3D](#hearing3d) |
 | [`physics3d.newSphere(radius, options)`](#physics3dnewsphereradius-options) | A [`CollisionShape3D`](#collisionshape3d) | [CollisionShape3D](#collisionshape3d) |
 | [`physics3d.newBox(size, options)`](#physics3dnewboxsize-options) | A `CollisionShape3D` | [CollisionShape3D](#collisionshape3d) |
 | [`physics3d.newCapsule(height, radius, options)`](#physics3dnewcapsuleheight-radius-options) | A `CollisionShape3D` | [CollisionShape3D](#collisionshape3d) |
@@ -285,7 +283,7 @@ Returns the names of the categories of `physics3d.categories` in `haylen.json`, 
 
 ## PhysicsWorld3D
 
-A `PhysicsWorld3D`, named `haylen.PhysicsWorld3D` in messages, holds the bodies of a 3D simulation and moves them when the app steps it. Every member of a destroyed world, but `destroyed` and `destroy`, raises `The 3D physics world was destroyed.`. The world keeps every helper that it makes, a ray or shape cast, a force field, a grabber, a character, a vehicle, a boat, a ragdoll, a chain or the physics of a glTF document, until the helper is destroyed or the world ends, so a helper acts while the app keeps no handle of it, and the `valid` of the helper turns false after either.
+A `PhysicsWorld3D`, named `haylen.PhysicsWorld3D` in messages, holds the bodies of a 3D simulation and moves them when the app steps it. Every member of a destroyed world, but `destroyed` and `destroy`, raises `The 3D physics world was destroyed.`. The world keeps every helper that it makes, a ray or shape cast, a force field, a grabber, a character, a vehicle, a boat, a ragdoll, a chain, the physics of a glTF document or a sense of a body, until its `destroy`, until the body that it depends on ends or until the world ends, so a helper acts whether or not the app holds it, and its `valid` turns false once it ended. A sight and a hearing depend on the body that has them, a cast on the body that it moves with, a boat on its hull, a ragdoll on its first part and a chain on its first link.
 
 ### physics3d.world(world, options)
 
@@ -422,7 +420,7 @@ Teleports every body of the [`BodyList3D`](#bodylist3d) `bodies` to the position
 
 ### world:destroy()
 
-Ends the world at once with everything it holds, without waiting for the garbage collector. Destroying a destroyed world does nothing.
+Ends the world at once with everything it holds. Destroying a destroyed world does nothing.
 
 ### world:stats()
 
@@ -897,7 +895,7 @@ lidar:readHits(hits)
 
 ## Raycast3D
 
-A `Raycast3D`, named `haylen.Raycast3D` in messages, is a ray that its world casts after every step, in C++, and whose closest hit stays until the next step. It suits the check of a character for the ground under its feet or the sight of a turret, since the app reads `cast.hit` when it needs it, without a call of Lua for each step. A ray that moves with a body has its origin and direction in the space of that body and never hits it. Its world keeps the cast until it is destroyed or the world ends. Every member raises `The 3D physics world of the cast was destroyed.` once its world is gone.
+A `Raycast3D`, named `haylen.Raycast3D` in messages, is a ray that its world casts after every step, in C++, and whose closest hit stays until the next step. It suits the check of a character for the ground under its feet or the sight of a turret, since the app reads `cast.hit` when it needs it, without a call of Lua for each step. A ray that moves with a body has its origin and direction in the space of that body and never hits it. Its world keeps the cast until its `destroy`, until the body that it moves with ends or until the world ends. Every member raises `The 3D physics world of the cast was destroyed.` once its world is gone.
 
 ### world:addRaycast(options)
 
@@ -914,7 +912,7 @@ Makes a ray cast of the world. The table `options` is optional, and an unknown k
 
 - A direction of zero raises `The direction of a ray cast must be a vector of finite numbers that is not zero.`.
 - A body of another world raises `The body that a ray cast moves with must be a live body of its world.`.
-- A step after its body was destroyed raises `The body that a ray cast moves with was destroyed. Destroy the ray cast with its body.`.
+- The cast ends with its body: at once with `body:destroy()`, and in the next step when the body went another way, such as with its node. An `update` between the two raises `The body that a ray cast moves with was destroyed. Destroy the ray cast with its body.`.
 
 ```lua
 local feet = world:addRaycast({body = hero, origin = {0, -0.9, 0}, length = 0.2, mask = 'ground'})
@@ -953,7 +951,7 @@ feet:destroy()
 
 ## ShapeCast3D
 
-A `ShapeCast3D`, named `haylen.ShapeCast3D` in messages, is a solid shape that its world moves by its motion after every step, in C++, and whose closest hit stays until the next step, such as feet that look for ground wider than a ray or the reach of a sword. A shape that overlaps a body where it starts hits it at the fraction 0. A cast that moves with a body has its position, rotation and motion in the space of that body and never hits it. Its world keeps it until it is destroyed or the world ends.
+A `ShapeCast3D`, named `haylen.ShapeCast3D` in messages, is a solid shape that its world moves by its motion after every step, in C++, and whose closest hit stays until the next step, such as feet that look for ground wider than a ray or the reach of a sword. A shape that overlaps a body where it starts hits it at the fraction 0. A cast that moves with a body has its position, rotation and motion in the space of that body and never hits it. Its world keeps it until its `destroy`, until the body that it moves with ends or until the world ends.
 
 ### world:addShapeCast(options)
 
@@ -1762,7 +1760,7 @@ The inputs belong to the component, so they stay over a rebuild, and an input ou
 
 ## Boat3D
 
-A `Boat3D`, named `haylen.Boat3D` in messages, drives a dynamic body that floats on the water of a [`ForceField3D`](#forcefield3d) of the kind `'buoyancy'`: a propeller at a point of the hull pushes it and a rudder steers it by turning that push, while the water holds the hull more across its direction than along it. Its world runs it before every step, in C++. The [guide](../3d/physics.md#vehicles) explains how it moves. Its world keeps it until it is destroyed or the world ends. Every member but `valid` and `destroy` raises `The 3D boat was destroyed.` once it is gone, and `The 3D physics world of the boat was destroyed.` once its world is gone.
+A `Boat3D`, named `haylen.Boat3D` in messages, drives a dynamic body that floats on the water of a [`ForceField3D`](#forcefield3d) of the kind `'buoyancy'`: a propeller at a point of the hull pushes it and a rudder steers it by turning that push, while the water holds the hull more across its direction than along it. Its world runs it before every step, in C++. The [guide](../3d/physics.md#vehicles) explains how it moves. Its world keeps it until its `destroy`, until its hull ends or until the world ends. Every member but `valid` and `destroy` raises `The 3D boat was destroyed.` once it is gone, and `The 3D physics world of the boat was destroyed.` once its world is gone.
 
 ### world:addBoat(options)
 
@@ -2033,7 +2031,7 @@ Takes the soft body out of its world. Destroying a destroyed soft body does noth
 
 ## Ragdoll3D
 
-A `Ragdoll3D`, named `haylen.Ragdoll3D` in messages, is a ragdoll of the bones of a [`Skeleton3D`](animation3d.md#skeleton3d): a dynamic body for each bone that has a part, joined to the body of its nearest ancestor with a part by a swing twist joint at the bone. It falls limp, follows a pose of the skeleton with the motors of its joints, or moves as kinematic bodies along an animation, and it reads its pose back for an animation to blend from. The [guide](../3d/physics.md#ragdolls-and-physical-animation) explains how. Parts count from one, in the order of the option `parts`. Its world keeps it until it is destroyed or the world ends. Every member but `valid` and `destroy` raises `The 3D ragdoll was destroyed.` once it is gone, and `The 3D physics world of the ragdoll was destroyed.` once its world is gone.
+A `Ragdoll3D`, named `haylen.Ragdoll3D` in messages, is a ragdoll of the bones of a [`Skeleton3D`](animation3d.md#skeleton3d): a dynamic body for each bone that has a part, joined to the body of its nearest ancestor with a part by a swing twist joint at the bone. It falls limp, follows a pose of the skeleton with the motors of its joints, or moves as kinematic bodies along an animation, and it reads its pose back for an animation to blend from. The [guide](../3d/physics.md#ragdolls-and-physical-animation) explains how. Parts count from one, in the order of the option `parts`. Its world keeps it until its `destroy`, until the body of its first part ends or until the world ends. Every member but `valid` and `destroy` raises `The 3D ragdoll was destroyed.` once it is gone, and `The 3D physics world of the ragdoll was destroyed.` once its world is gone.
 
 ### world:addRagdoll(options)
 
@@ -2130,7 +2128,7 @@ Takes the bodies and joints of the ragdoll out of the world at once. Destroying 
 
 ## Chain3D
 
-A `Chain3D`, named `haylen.Chain3D` in messages, is a chain of rigid links, such as a chain, a rope of segments or a cable: links of one shape in a line, each a dynamic body joined to the next by a point joint at the end they share. Light links that hold a heavy load or take a hard pull stretch, tremble and come apart, so a chain that hangs from something ties each link and its end body to its start with a tether, a distance joint that lets it come no farther than its length along the chain, which holds the chain at its length under a heavy load and a hard pull along it. The [guide](../3d/physics.md#joints-that-stretch-or-shake) explains why. Links count from one, from the start. Its world keeps it until it is destroyed or the world ends. Every member but `valid` and `destroy` raises `The 3D chain was destroyed.` once it is gone, and `The 3D physics world of the chain was destroyed.` once its world is gone.
+A `Chain3D`, named `haylen.Chain3D` in messages, is a chain of rigid links, such as a chain, a rope of segments or a cable: links of one shape in a line, each a dynamic body joined to the next by a point joint at the end they share. Light links that hold a heavy load or take a hard pull stretch, tremble and come apart, so a chain that hangs from something ties each link and its end body to its start with a tether, a distance joint that lets it come no farther than its length along the chain, which holds the chain at its length under a heavy load and a hard pull along it. The [guide](../3d/physics.md#joints-that-stretch-or-shake) explains why. Links count from one, from the start. Its world keeps it until its `destroy`, until its first link ends or until the world ends. Every member but `valid` and `destroy` raises `The 3D chain was destroyed.` once it is gone, and `The 3D physics world of the chain was destroyed.` once its world is gone.
 
 ### world:addChain(options)
 
@@ -2328,11 +2326,11 @@ Takes every body and joint that the physics made out of the world. Destroying a 
 
 ## Sight3D
 
-A `Sight3D`, named `haylen.Sight3D` in messages, is an eye on a body that sees the bodies within a cone after every step: within `range` meters of the eye, within `angle` radians around the direction it looks and with a clear line from the eye to the middle of their bounds. It sees the bodies whose category shares a bit with its `mask`, and a body in view stays in view until it passes `loseRange`, so a target at the edge does not flicker. Each body in view is a stimulus of sight in its perception, with the category of the body as its team. It works while Lua holds it, so keep it in a field of its agent, since one that nothing holds ends with the next garbage collection. Every member but `valid` and `destroy` raises `The 3D sense was destroyed.` once it is destroyed.
+A `Sight3D`, named `haylen.Sight3D` in messages, is an eye on a body that sees the bodies within a cone after every step: within `range` meters of the eye, within `angle` radians around the direction it looks and with a clear line from the eye to the middle of their bounds. It sees the bodies whose category shares a bit with its `mask`, and a body in view stays in view until it passes `loseRange`, so a target at the edge does not flicker. Each body in view is a stimulus of sight in its perception, with the category of the body as its team. It works until its `destroy`, or until its body or its world ends, whether or not the app holds it. Every member but `valid` and `destroy` raises `The 3D sense was destroyed.` once it is destroyed.
 
-### physics3d.newSight(body, options)
+### body:addSight(options)
 
-Makes a sight on the `Body3D` `body`. The table `options` is optional, and an unknown key raises `Unknown option "<key>".`.
+Gives the body a sight and returns it. The table `options` is optional, and an unknown key raises `Unknown option "<key>".`.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -2357,7 +2355,7 @@ local physics3d = require('haylen.physics3d')
 local nodesWorld = nodes.newWorld()
 local world = physics3d.world(nodesWorld)
 local guard = world:addBody({type = 'kinematic', shape = physics3d.newBox({1, 2, 1})})
-local eyes = physics3d.newSight(guard, {angle = math.rad(100), range = 25, eye = {0, 0.8, 0}, mask = 'player', occluders = 'walls'})
+local eyes = guard:addSight({angle = math.rad(100), range = 25, eye = {0, 0.8, 0}, mask = 'player', occluders = 'walls'})
 eyes.perception:on('perceived', function(record)
     print('The guard sees ' .. tostring(record.target))
 end)
@@ -2388,11 +2386,11 @@ Stops the sight at once. Destroying a destroyed sight does nothing.
 
 ## Hearing3D
 
-A `Hearing3D`, named `haylen.Hearing3D` in messages, is an ear on a body that hears the noises of [`world:reportNoise`](#worldreportnoiseposition-options) after every step: the noises within `range` meters of the ear and within their own range, whose team shares a bit with its `mask`. A noise is as strong as its loudness, fading to nothing at its range. With `occlusion` above zero, a noise whose line to the ear crosses a body of `occluders`, other than the bodies of the noise and of the ear, loses that share of its strength, so an occlusion of 1 blocks it. It works while Lua holds it, so keep it in a field of its agent, since one that nothing holds ends with the next garbage collection. Every member but `valid` and `destroy` raises `The 3D sense was destroyed.` once it is destroyed.
+A `Hearing3D`, named `haylen.Hearing3D` in messages, is an ear on a body that hears the noises of [`world:reportNoise`](#worldreportnoiseposition-options) after every step: the noises within `range` meters of the ear and within their own range, whose team shares a bit with its `mask`. A noise is as strong as its loudness, fading to nothing at its range. With `occlusion` above zero, a noise whose line to the ear crosses a body of `occluders`, other than the bodies of the noise and of the ear, loses that share of its strength, so an occlusion of 1 blocks it. It works until its `destroy`, or until its body or its world ends, whether or not the app holds it. Every member but `valid` and `destroy` raises `The 3D sense was destroyed.` once it is destroyed.
 
-### physics3d.newHearing(body, options)
+### body:addHearing(options)
 
-Makes a hearing on the `Body3D` `body`. The table `options` is optional, and an unknown key raises `Unknown option "<key>".`.
+Gives the body a hearing and returns it. The table `options` is optional, and an unknown key raises `Unknown option "<key>".`.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -2408,7 +2406,7 @@ Makes a hearing on the `Body3D` `body`. The table `options` is optional, and an 
 - An occlusion out of 0 to 1 raises `The occlusion of a 3D hearing must be a number from 0 to 1.`.
 
 ```lua
-local ears = physics3d.newHearing(guard, {perception = eyes.perception, range = 35, occlusion = 0.6, occluders = 'walls'})
+local ears = guard:addHearing({perception = eyes.perception, range = 35, occlusion = 0.6, occluders = 'walls'})
 ```
 
 ### hearing:destroy()
@@ -2426,7 +2424,7 @@ Stops the hearing at once. Destroying a destroyed hearing does nothing.
 
 ## Body3D
 
-A `Body3D`, named `haylen.Body3D` in messages, is an object of a world that collides with its shape. The method [`world:addBody`](#worldaddbodyoptions) makes one. Every member but `valid` and `destroy` raises `The 3D physics body was destroyed.` once the body is gone, and `The 3D physics world of the body was destroyed.` once its world is gone. Two values of the same body compare equal with `==`. The [guide](../3d/physics.md#bodies) explains the types of bodies and how they move. The function [`types.describe`](types.md#typesdescribename) of `haylen.types` describes `Body3D`, `PhysicsWorld3D`, `Joint3D`, `SoftBody3D`, `CollisionShape3D`, `Character3D` and `WheeledVehicle3D` with the units and marks of their properties, as [the 3D physics guide](../3d/physics.md#bodies-in-the-type-registry) explains.
+A `Body3D`, named `haylen.Body3D` in messages, is an object of a world that collides with its shape. The method [`world:addBody`](#worldaddbodyoptions) makes one. Every member but `valid` and `destroy` raises `The 3D physics body was destroyed.` once the body is gone, and `The 3D physics world of the body was destroyed.` once its world is gone. Two values of the same body compare equal with `==`. The methods [`body:addSight`](#bodyaddsightoptions) and [`body:addHearing`](#bodyaddhearingoptions) give the body senses. The [guide](../3d/physics.md#bodies) explains the types of bodies and how they move. The function [`types.describe`](types.md#typesdescribename) of `haylen.types` describes `Body3D`, `PhysicsWorld3D`, `Joint3D`, `SoftBody3D`, `CollisionShape3D`, `Character3D` and `WheeledVehicle3D` with the units and marks of their properties, as [the 3D physics guide](../3d/physics.md#bodies-in-the-type-registry) explains.
 
 ### world:addBody(options)
 
@@ -2579,7 +2577,7 @@ end
 
 ### body:destroy()
 
-Destroys the body. Destroying a destroyed body does nothing.
+Destroys the body with its joints, and lets its `data` go at once. Its senses end with it, and so do the helpers that depend on it, such as a cast that moves with it. Destroying a destroyed body does nothing.
 
 ### Body3D properties
 
@@ -3068,7 +3066,7 @@ Destroys the joint. Destroying a destroyed joint does nothing.
 | `The 3D physics world of the cast was destroyed.` | Raised by [Raycast3D](#raycast3d), as its section explains. |
 | `The direction of a ray cast must be a vector of finite numbers that is not zero.` | Raised by `world:addRaycast`, as its section explains. |
 | `The body that a ray cast moves with must be a live body of its world.` | Raised by `world:addRaycast`, as its section explains. |
-| `The body that a ray cast moves with was destroyed. Destroy the ray cast with its body.` | Raised by `world:addRaycast`, as its section explains. |
+| `The body that a ray cast moves with was destroyed. Destroy the ray cast with its body.` | A ray cast updates after its body went another way than `body:destroy()` and before the next step ends the cast. |
 | `A shape cast needs the option "shape", such as "physics3d.newSphere(0.3)".` | Raised by `world:addShapeCast`, as its section explains. |
 | `The 3D physics world of the force field was destroyed.` | Raised by [ForceField3D](#forcefield3d), as its section explains. |
 | `A 3D force field needs a positive "radius" for a sphere or a positive "size" on every axis for a box.` | Raised by `world:addForceField`, as its section explains. |
@@ -3181,12 +3179,12 @@ Destroys the joint. Destroying a destroyed joint does nothing.
 | `The glTF physics was destroyed.` | Raised by [GltfPhysics3D](#gltfphysics3d), as its section explains. |
 | `The collision filter <index> of the glTF file "<file>" names the collision system "<name>", which no category of "physics3d.categories" in "haylen.json" has. Add it there.` | Raised by `world:addGltf`, as its section explains. |
 | `The 3D sense was destroyed.` | Raised by [Sight3D](#sight3d), as its section explains. |
-| `The angle of a 3D sight must be a number of radians above 0 and at most two pi.` | Raised by `physics3d.newSight`, as its section explains. |
-| `The range of a 3D sight must be a finite number of meters above zero.` | Raised by `physics3d.newSight`, as its section explains. |
-| `The lose range of a 3D sight must be a finite number of meters at or above its range.` | Raised by `physics3d.newSight`, as its section explains. |
-| `The forward direction of a 3D sight must be a vector of finite numbers that is not zero.` | Raised by `physics3d.newSight`, as its section explains. |
-| `The range of a 3D hearing must be a finite number of meters above zero.` | Raised by `physics3d.newHearing`, as its section explains. |
-| `The occlusion of a 3D hearing must be a number from 0 to 1.` | Raised by `physics3d.newHearing`, as its section explains. |
+| `The angle of a 3D sight must be a number of radians above 0 and at most two pi.` | Raised by `body:addSight`, as its section explains. |
+| `The range of a 3D sight must be a finite number of meters above zero.` | Raised by `body:addSight`, as its section explains. |
+| `The lose range of a 3D sight must be a finite number of meters at or above its range.` | Raised by `body:addSight`, as its section explains. |
+| `The forward direction of a 3D sight must be a vector of finite numbers that is not zero.` | Raised by `body:addSight`, as its section explains. |
+| `The range of a 3D hearing must be a finite number of meters above zero.` | Raised by `body:addHearing`, as its section explains. |
+| `The occlusion of a 3D hearing must be a number from 0 to 1.` | Raised by `body:addHearing`, as its section explains. |
 | `Only a dynamic 3D body takes forces.` | Raised by `body:applyForce`, as its section explains. |
 | `The normal of the surface of water must be a vector of finite numbers that is not zero.` | Raised by `body:applyBuoyancy`, as its section explains. |
 | `A 3D body moves to a transform over a time above zero seconds.` | Raised by `body:moveTo`, as its section explains. |
@@ -3294,7 +3292,7 @@ Destroys the joint. Destroying a destroyed joint does nothing.
 | `The length of a ray cast must be a number of zero or more, or "math.huge" for a ray without end.` | The length of a ray cast is negative or not a number. |
 | `The ray cast was destroyed.` | A ray cast is used after `destroy`. |
 | `The shape cast was destroyed.` | A shape cast is used after `destroy`. |
-| `The body that a shape cast moves with was destroyed. Destroy the shape cast with its body.` | A shape cast is read after its body ended. |
+| `The body that a shape cast moves with was destroyed. Destroy the shape cast with its body.` | A shape cast updates after its body went another way than `body:destroy()` and before the next step ends the cast. |
 | `The ray batch holds no ray at that index.` | A method of a ray batch got an index past the last ray. |
 | `The motors of a 3D ragdoll need a frequency above zero and a damping and a max torque of zero or more.` | The motors of a ragdoll got a value out of range. |
 | `The app has no audio, so no sound occlusion can follow its voices. Keep the plugin "haylen.audio" in the "engine" section of "haylen.json".` | A sound occlusion is added to an app that removed the audio. |

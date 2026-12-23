@@ -7,6 +7,7 @@
 
 #include "haylen/3d/physics/Body.hpp"
 #include "haylen/ai/Perception.hpp"
+#include "haylen/ai/PerceptionClock.hpp"
 #include "haylen/math/Vec3.hpp"
 
 namespace haylen::physics3d {
@@ -15,7 +16,7 @@ class Hearing3D;
 class Sight3D;
 class World;
 
-// The senses of the agents of one 3D world, which look and listen after every step of the world in C++ and publish what they find into the perception of each agent. Every sight finds the bodies in reach of its eye with the broad phase and casts its rays of line of sight, and the sights of a step spread over the job system of the world. Every hearing hears the noises reported since the step before within its range and theirs. Then each perception that a sense publishes into updates once with the time of the step, so its events are ready when the step returns. The senses act every step of their world until they are destroyed, so they must go before their world, and their sights and hearings before them.
+// The senses of the agents of one 3D world, which look and listen after every step of the world in C++ and publish what they find into the perception of each agent. Every sight finds the bodies in reach of its eye with the broad phase and casts its rays of line of sight, and the sights of a step spread over the job system of the world. Every hearing hears the noises reported since the step before within its range and theirs. Then each perception that a sense ever published into updates once with the time of the step while somebody uses it, on the first senses that it serves, so its events are ready when the step returns and a target is lost once its last sense ended too. The senses act every step of their world until they are destroyed or their world ends, and must go before their world, and their sights and hearings before them.
 class Senses3D final {
   public:
     // A noise heard as far as `range` meters, where it fades to nothing, as loud as `loudness` from 0 to 1 at its position. The body that made it is the target its hearers perceive, and its team is the category of that body unless `team` names one. A noise without a body is perceived as the target `ai::Perception::kUnknownTarget`, and a noise without a team reaches every hearing.
@@ -34,7 +35,7 @@ class Senses3D final {
     Senses3D(const Senses3D&) = delete;
     Senses3D& operator=(const Senses3D&) = delete;
 
-    // Stops the senses at once, before the object goes. Destroying destroyed senses does nothing.
+    // Stops the senses at once, before the object goes, as the end of their world does, and loses the targets in view in their perceptions. Destroying destroyed senses does nothing.
     void destroy() noexcept;
     [[nodiscard]] bool isValid() const noexcept {
         return hook != 0;
@@ -53,9 +54,9 @@ class Senses3D final {
         return hearings.size();
     }
 
-    // The perceptions that the senses published into in the last step, each once, which updated after it.
+    // The perceptions that the last step updated, each once, or that the end of the senses did.
     [[nodiscard]] const std::vector<ai::Perception*>& getPerceptions() const noexcept {
-        return perceptions;
+        return perceptionClock.getUpdated();
     }
 
   private:
@@ -80,13 +81,12 @@ class Senses3D final {
     void requireLive() const;
     void step(float deltaSeconds);
     void shift(math::Vec3 offset);
-    void collectPerceptions();
     void look();
     void listen();
-    void addPerception(ai::Perception& perception);
 
     World& world;
     std::uint64_t hook = 0;
+    std::uint64_t destroyHook = 0;
     std::uint64_t originHook = 0;
     std::vector<Sight3D*> sights;
     std::vector<Hearing3D*> hearings;
@@ -95,7 +95,7 @@ class Senses3D final {
     // The storage that each step reuses, so a step that repeats allocates nothing.
     std::vector<Sight3D*> looking;
     std::vector<HeardNoise> heard;
-    std::vector<ai::Perception*> perceptions;
+    ai::PerceptionClock perceptionClock;
 };
 
 } // namespace haylen::physics3d

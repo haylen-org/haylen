@@ -23,6 +23,7 @@ Hearing3D::Hearing3D(Senses3D& owner, Options settings) : options(std::move(sett
 
     senses = &owner;
     senses->hearings.push_back(this);
+    senses->perceptionClock.follow(options.perception);
 }
 
 Hearing3D::~Hearing3D() {

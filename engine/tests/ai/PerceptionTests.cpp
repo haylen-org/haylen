@@ -1,10 +1,12 @@
 #include <gtest/gtest.h>
 
+#include <memory>
 #include <stdexcept>
 #include <string>
 #include <vector>
 
 #include "haylen/ai/Perception.hpp"
+#include "haylen/ai/PerceptionClock.hpp"
 #include "support/AllocationTracker.hpp"
 
 namespace haylen::ai {
@@ -163,6 +165,25 @@ TEST_F(PerceptionTest, RefusesOptionsAndStimuliOutOfTheirRange) {
     Perception perception;
     EXPECT_EQ(errorOf([&] { perception.report(heard(1, 1.5F)); }), "The strength of a stimulus of a perception must be a number from 0 to 1.");
     EXPECT_EQ(errorOf([&] { perception.update(-1.0F); }), "A perception updates by a finite time of at least 0 seconds.");
+}
+
+// The senses of two worlds may share one perception, whose time one of their clocks runs alone.
+TEST_F(PerceptionTest, RunsOnOneClockAtATimeWhichLosesItsTargetsAsItEnds) {
+    const auto perception = std::make_shared<Perception>();
+    PerceptionClock first;
+    PerceptionClock second;
+    first.follow(perception);
+    second.follow(perception);
+    perception->report(seen(7));
+    first.advance(0.5F);
+    second.advance(0.5F);
+    EXPECT_FLOAT_EQ(perception->getTime(), 0.5F);
+    EXPECT_TRUE(perception->find(7)->sensed);
+
+    first.end();
+    EXPECT_EQ(changesOf(*perception), std::vector<PerceptionChange>{PerceptionChange::Lost});
+    second.advance(0.5F);
+    EXPECT_FLOAT_EQ(perception->getTime(), 1.0F);
 }
 
 } // namespace haylen::ai

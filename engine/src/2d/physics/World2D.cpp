@@ -74,6 +74,12 @@ void World2D::destroy() {
     }
 
     finishReads();
+    while (!destroyHooks.empty()) {
+        const std::function<void()> hook = std::move(destroyHooks.front().second);
+        destroyHooks.erase(destroyHooks.begin());
+        hook();
+    }
+
     for (const std::shared_ptr<Hook>& hook : hooks) {
         hook->removed = true;
     }
@@ -224,6 +230,17 @@ void World2D::removeStepHook(std::uint64_t id) {
 
     (*found)->removed = true;
     hooks.erase(found);
+}
+
+std::uint64_t World2D::addDestroyHook(std::function<void()> hook) {
+    checkLive();
+    const std::uint64_t id = nextHook++;
+    destroyHooks.emplace_back(id, std::move(hook));
+    return id;
+}
+
+void World2D::removeDestroyHook(std::uint64_t id) {
+    std::erase_if(destroyHooks, [id](const std::pair<std::uint64_t, std::function<void()>>& each) { return each.first == id; });
 }
 
 void World2D::tieToChain(const Joint2D& joint, std::span<const Joint2D> chain) {

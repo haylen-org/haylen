@@ -8,7 +8,6 @@
 #include "3d/physics/BodyBinding.hpp"
 #include "3d/physics/CollisionShape3DBinding.hpp"
 #include "3d/physics/Physics3DBinding.hpp"
-#include "3d/physics/WorldBinding.hpp"
 #include "haylen/3d/gltf/Document.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
@@ -18,6 +17,7 @@
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "haylen/lua/ValueCheck.hpp"
+#include "runtime/KeptObjects.hpp"
 
 namespace haylen::lua::physics3d {
 
@@ -165,7 +165,7 @@ int Fracture3DBinding::addFracture(lua_State* L) {
     lua::Userdata::emplace<ScriptedFracture>(L, world, options);
     lua_pushvalue(L, 1);
     lua_setiuservalue(L, -2, 1);
-    WorldBinding::keepHelper(L, 1, -1);
+    lua::KeptObjects::keep(L, 1, -1);
     return 1;
 }
 
@@ -211,7 +211,7 @@ int Fracture3DBinding::shatter(lua_State* L) {
 int Fracture3DBinding::destroy(lua_State* L) {
     lua::Userdata::check<ScriptedFracture>(L, 1).helper.destroy();
     lua_getiuservalue(L, 1, 1);
-    WorldBinding::releaseHelper(L, -1, 1);
+    lua::KeptObjects::release(L, -1, 1);
     return 0;
 }
 

@@ -39,6 +39,7 @@
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/SnapshotSubjects.hpp"
+#include "runtime/KeptObjects.hpp"
 #include "runtime/Owners.hpp"
 
 namespace haylen::lua::physics3d {
@@ -64,29 +65,7 @@ void WorldBinding::resetState(lua_State* L, int index) {
     lua_setfield(L, -2, "events");
     lua::Userdata::emplace<lua::ScriptedStepHooks<World::StepPhase>>(L);
     lua_setfield(L, -2, "stepHooks");
-    lua_newtable(L);
-    lua_setfield(L, -2, "helpers");
     lua_setiuservalue(L, world, 1);
-}
-
-void WorldBinding::keepHelper(lua_State* L, int worldIndex, int helperIndex) {
-    const int helper = lua_absindex(L, helperIndex);
-    lua_getiuservalue(L, lua_absindex(L, worldIndex), 1);
-    lua_getfield(L, -1, "helpers");
-    lua_pushvalue(L, helper);
-    lua_pushboolean(L, 1);
-    lua_rawset(L, -3);
-    lua_pop(L, 2);
-}
-
-void WorldBinding::releaseHelper(lua_State* L, int worldIndex, int helperIndex) {
-    const int helper = lua_absindex(L, helperIndex);
-    lua_getiuservalue(L, lua_absindex(L, worldIndex), 1);
-    lua_getfield(L, -1, "helpers");
-    lua_pushvalue(L, helper);
-    lua_pushnil(L);
-    lua_rawset(L, -3);
-    lua_pop(L, 2);
 }
 
 lua::ScriptedStepHooks<World::StepPhase>& WorldBinding::getStepHooks(lua_State* L, int worldIndex) {
@@ -123,28 +102,27 @@ int WorldBinding::removeStepHook(lua_State* L) {
     return 0;
 }
 
-// Bodies also go with their world and the garbage collection of their owners, so every step drops the data of the bodies the world saw go.
-void WorldBinding::releaseDestroyedData(lua_State* L, int worldIndex) {
+void WorldBinding::releaseDestroyedBodies(lua_State* L, int worldIndex) {
+    const int object = lua_absindex(L, worldIndex);
+    World& world = lua::Userdata::check<World>(L, object);
     std::vector<std::uint64_t> destroyed;
-    lua::Userdata::check<World>(L, worldIndex).takeDestroyedBodies(destroyed);
-    if (destroyed.empty()) {
-        return;
-    }
+    world.takeDestroyedBodies(destroyed);
 
-    lua_getiuservalue(L, worldIndex, 1);
-    lua_getfield(L, -1, "data");
-    for (const std::uint64_t id : destroyed) {
+    // The end of a helper destroys the bodies it owns, which join the list.
+    for (std::size_t index = 0; index < destroyed.size(); ++index) {
+        lua::Userdata::pushField(L, object, "data");
         lua_pushnil(L);
-        lua_rawseti(L, -2, static_cast<lua_Integer>(id));
+        lua_rawseti(L, -2, static_cast<lua_Integer>(destroyed[index]));
+        lua_pop(L, 1);
+        lua::KeptObjects::endPart(L, object, destroyed[index]);
+        world.takeDestroyedBodies(destroyed);
     }
-
-    lua_pop(L, 2);
 }
 
-// Releases the data of destroyed bodies and advances the world by a time in seconds with `step(seconds)`.
+// Lets go of what belonged to destroyed bodies and advances the world by a time in seconds with `step(seconds)`.
 int WorldBinding::step(lua_State* L) {
     static_cast<void>(check(L));
-    releaseDestroyedData(L, 1);
+    releaseDestroyedBodies(L, 1);
     const auto seconds = lua::Stack::read<float>(L, 2);
     World::checkStepTime(seconds);
     lua::ScriptedStepHooks<World::StepPhase>::run(L, 1, World::StepPhase::Before, seconds, &findStepHooks);
@@ -374,7 +352,6 @@ int WorldBinding::setEnhancedInternalEdgeRemoval(lua_State* L) {
 }
 
 // Ends the world at once with everything it holds, before the collector frees the object.
-// The helpers end with the world, so the world lets go of their objects.
 int WorldBinding::destroy(lua_State* L) {
     World& world = lua::Userdata::check<World>(L, 1);
     const bool ending = !world.isDestroyed();
@@ -382,13 +359,8 @@ int WorldBinding::destroy(lua_State* L) {
     world.destroy();
     destroying = nullptr;
 
-    lua_getiuservalue(L, 1, 1);
-    lua_newtable(L);
-    lua_setfield(L, -2, "helpers");
-    lua_pop(L, 1);
-
     if (ending) {
-        dispatchDestroyed(L, 1);
+        endObjects(L, 1);
     }
 
     return 0;
@@ -441,10 +413,18 @@ int WorldBinding::callDestroyed(lua_State* L) {
     const void* world = lua_touserdata(L, 1);
     lua::Owners::pushWeakTable(L, kWorlds, "v");
     if (lua_rawgetp(L, -1, world) == LUA_TUSERDATA) {
-        dispatchDestroyed(L, lua_gettop(L));
+        endObjects(L, lua_gettop(L));
     }
 
     return 0;
+}
+
+void WorldBinding::endObjects(lua_State* L, int worldIndex) {
+    const int object = lua_absindex(L, worldIndex);
+    lua::KeptObjects::take(L, object);
+    Senses3DBinding::end(L, object);
+    lua_pop(L, 1);
+    dispatchDestroyed(L, object);
 }
 
 void WorldBinding::dispatchDestroyed(lua_State* L, int worldIndex) {

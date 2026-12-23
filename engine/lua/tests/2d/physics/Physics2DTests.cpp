@@ -334,11 +334,11 @@ TEST(Physics2DTest, FollowsTheCollisionOfATiledMap) {
     // Digging a solid tile out of the ground takes its loop away once the world steps.
     EXPECT_EQ(fixture.lua("local ground = collision:bodies()[1] map:setTile('ground', 3, 0, 1) local before = #ground:outlines() world:step(1 / 60) return before .. ' ' .. #ground:outlines()"), "4 3");
 
-    // The collision ends with its owner or with "remove", which destroys its bodies.
+    // The collision ends with its owner or with "destroy", which destroys its bodies.
     fixture.runLua("owner = nil collectgarbage() collectgarbage()");
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return tostring(owned.valid) .. ' ' .. world.bodyCount"), "false 5");
-    EXPECT_EQ(fixture.lua("local first = collision:bodies()[1] collision:remove() return tostring(collision.valid) .. ' ' .. world.bodyCount .. ' ' .. #collision:bodies() .. ' ' .. tostring(first.valid)"), "false 0 0 false");
+    EXPECT_EQ(fixture.lua("local first = collision:bodies()[1] collision:destroy() return tostring(collision.valid) .. ' ' .. world.bodyCount .. ' ' .. tostring(first.valid)"), "false 0 false");
     EXPECT_NE(fixture.lua("world:addTileCollision(require('haylen.assets').load('maps/island.tmj'))").find("haylen.Map2D expected, got haylen.MapAsset2D"), std::string::npos);
     EXPECT_NE(fixture.lua("world:addTileCollision(map, {owners = {}})").find("Unknown option \"owners\"."), std::string::npos);
 }

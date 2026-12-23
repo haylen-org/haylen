@@ -8,6 +8,7 @@
 #include <optional>
 #include <span>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "haylen/2d/physics/Backend2D.hpp"
@@ -111,6 +112,10 @@ class World2D final {
     // Adds a function that runs at the given phase of every step until it is removed or the world is destroyed, which is how vehicles, force fields and fluids act on the world, and returns its id. A hook may add and remove hooks, and may destroy the world, which ends the step: each phase runs the hooks it had when it began, except those removed since.
     std::uint64_t addStepHook(StepPhase phase, StepHook hook);
     void removeStepHook(std::uint64_t id);
+
+    // Adds a function that runs once when the world ends, before its simulation goes, which is how what acts on the world, such as its senses, ends with it. A function may remove functions, which then never run. Removing a function that the world does not hold does nothing.
+    std::uint64_t addDestroyHook(std::function<void()> hook);
+    void removeDestroyHook(std::uint64_t id);
 
     // Adds a listener that takes part in every contact of the world on the threads of its steps, as `ContactListener2D` describes, until it is removed or the world is destroyed. The listener must outlive its place in the world. Adding a listener twice or removing one that the world does not hold does nothing. Throws `std::logic_error` once the world is destroyed.
     void addContactListener(ContactListener2D& listener);
@@ -394,6 +399,7 @@ class World2D final {
     std::vector<JointBreak> jointBreaks;
     std::vector<std::uint64_t> destroyedBodies;
     std::vector<std::shared_ptr<Hook>> hooks;
+    std::vector<std::pair<std::uint64_t, std::function<void()>>> destroyHooks;
 
     // The hooks of the phases that run, which every phase reuses, so a step allocates nothing once it has grown. A phase that a hook starts by stepping the world again takes its hooks above those of the phase it interrupts.
     std::vector<std::shared_ptr<Hook>> runningHooks;

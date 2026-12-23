@@ -26,7 +26,6 @@ class Character2DBinding final {
     static int move(lua_State* L);
     static int clip(lua_State* L);
     static int dropThrough(lua_State* L);
-    static int destroy(lua_State* L);
     static int getPosition(lua_State* L);
     static int setPosition(lua_State* L);
     static int getX(lua_State* L);
@@ -44,7 +43,6 @@ class Character2DBinding final {
     static int getFloorDistance(lua_State* L);
     static int setFloorDistance(lua_State* L);
     static int getStrength(lua_State* L);
-    static int isValid(lua_State* L);
 };
 
 } // namespace haylen::lua::physics2d

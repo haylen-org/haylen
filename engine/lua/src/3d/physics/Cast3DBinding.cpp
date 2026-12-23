@@ -9,13 +9,13 @@
 #include "3d/physics/CollisionShape3DBinding.hpp"
 #include "3d/physics/Physics3DBinding.hpp"
 #include "3d/physics/World3DQueryBinding.hpp"
-#include "3d/physics/WorldBinding.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
+#include "runtime/KeptObjects.hpp"
 
 namespace haylen::lua::physics3d {
 
@@ -59,10 +59,11 @@ int Cast3DBinding::addRaycast(lua_State* L) {
         options.ignore = std::move(filter.ignore);
     }
 
+    const std::optional<std::uint64_t> body = options.body ? std::optional<std::uint64_t>(options.body->getId()) : std::nullopt;
     lua::Userdata::emplace<Raycast3D>(L, world, std::move(options));
     lua_pushvalue(L, 1);
     lua_setiuservalue(L, -2, 1);
-    WorldBinding::keepHelper(L, 1, -1);
+    lua::KeptObjects::keep(L, 1, -1, body);
     return 1;
 }
 
@@ -88,10 +89,11 @@ int Cast3DBinding::addShapeCast(lua_State* L) {
     options.mask = filter.mask;
     options.sensors = filter.sensors;
     options.ignore = std::move(filter.ignore);
+    const std::optional<std::uint64_t> body = options.body ? std::optional<std::uint64_t>(options.body->getId()) : std::nullopt;
     lua::Userdata::emplace<ShapeCast3D>(L, world, std::move(options));
     lua_pushvalue(L, 1);
     lua_setiuservalue(L, -2, 1);
-    WorldBinding::keepHelper(L, 1, -1);
+    lua::KeptObjects::keep(L, 1, -1, body);
     return 1;
 }
 
@@ -121,7 +123,7 @@ template <typename Cast> int Cast3DBinding::update(lua_State* L) {
 template <typename Cast> int Cast3DBinding::destroy(lua_State* L) {
     lua::Userdata::check<Cast>(L, 1).helper.destroy();
     lua_getiuservalue(L, 1, 1);
-    WorldBinding::releaseHelper(L, -1, 1);
+    lua::KeptObjects::release(L, -1, 1);
     return 0;
 }
 

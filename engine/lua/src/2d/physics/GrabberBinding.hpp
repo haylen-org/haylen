@@ -5,6 +5,10 @@
 
 struct lua_State;
 
+namespace haylen::physics2d {
+class Grabber2D;
+}
+
 namespace haylen::lua::physics2d {
 
 // Installs the `Grabber2D` class of `haylen.physics2d`, which drags dynamic bodies with a mouse, a finger or a cursor.
@@ -17,6 +21,8 @@ class GrabberBinding final {
 
   private:
     static constexpr std::array<std::string_view, 5> kGrabberFields{"pickRadius", "strength", "hertz", "dampingRatio", "mask"};
+
+    [[nodiscard]] static haylen::physics2d::Grabber2D& check(lua_State* L);
 
     static int grab(lua_State* L);
     static int moveTo(lua_State* L);

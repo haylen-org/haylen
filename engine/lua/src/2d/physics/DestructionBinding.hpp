@@ -8,6 +8,10 @@
 
 struct lua_State;
 
+namespace haylen::physics2d {
+class Terrain2D;
+}
+
 namespace haylen::lua::physics2d {
 
 // Installs the `Terrain2D` class of `haylen.physics2d` with explosions and fractures, which carve and break the bodies of a world.
@@ -26,6 +30,8 @@ class DestructionBinding final {
     static constexpr std::array<std::string_view, 9> kTerrainFields{"columns", "rows", "cellSize", "position", "chunkSize", "simplifyTolerance", "category", "mask", "group"};
     static constexpr std::array<std::string_view, 6> kExplosionFields{"center", "radius", "impulse", "falloff", "occlusion", "mask"};
     static constexpr std::array<std::string_view, 4> kFractureFields{"pieces", "impact", "seed", "minimumArea"};
+
+    [[nodiscard]] static haylen::physics2d::Terrain2D& checkTerrain(lua_State* L);
 
     // Reads the fields of an explosion table over the given options.
     [[nodiscard]] static haylen::physics2d::Explosion2D::Options readExplosion(lua_State* L, int index, haylen::physics2d::Explosion2D::Options options);

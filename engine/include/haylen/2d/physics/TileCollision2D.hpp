@@ -20,7 +20,7 @@ namespace haylen::physics2d {
 class TileLayerCollision2D;
 class World2D;
 
-// The static bodies of the collision of a Tiled map in a world: one for each tile layer whose `collision` property is not `false` and one for each object layer with collision objects. Tile layers take the collision shapes of their tiles, and on orthogonal maps the solid closed shapes of touching tiles merge into chain loops around each solid region. Object layers or objects whose class is `collision` become shapes, with tile objects covering their image. Objects whose `sensor` property is `true` become sensors, and objects whose `oneWay` property is `true` become platforms that only block bodies from above. Before each step of its world it catches up with the edits of the map, tracing again only around the cells an edit changed, until it is removed, which also happens when it is destroyed, so it must go before its world.
+// The static bodies of the collision of a Tiled map in a world: one for each tile layer whose `collision` property is not `false` and one for each object layer with collision objects. Tile layers take the collision shapes of their tiles, and on orthogonal maps the solid closed shapes of touching tiles merge into chain loops around each solid region. Object layers or objects whose class is `collision` become shapes, with tile objects covering their image. Objects whose `sensor` property is `true` become sensors, and objects whose `oneWay` property is `true` become platforms that only block bodies from above. Before each step of its world it catches up with the edits of the map, tracing again only around the cells an edit changed, until its `destroy`, which its destructor also calls, so it must go before its world.
 class TileCollision2D final {
   public:
     // Throws `std::invalid_argument` when a layer gives its `category` or `mask` property a value that is no whole number of 32 bits.
@@ -44,7 +44,7 @@ class TileCollision2D final {
     void update();
 
     // Destroys the bodies and stops following the map.
-    void remove();
+    void destroy();
 
   private:
     struct Entry {

@@ -5,6 +5,10 @@
 
 struct lua_State;
 
+namespace haylen::physics2d {
+class Fluid2D;
+}
+
 namespace haylen::lua::physics2d {
 
 // Installs the `Fluid2D` class of `haylen.physics2d`, whose particles come out in bulk into float buffers or lists and draw as metaballs without a call per particle.
@@ -21,6 +25,8 @@ class FluidBinding final {
 
     // The metaballs of a fluid are this many smoothing radii wide unless its draw call names their radius.
     static constexpr float kBallRadius = 0.6F;
+
+    [[nodiscard]] static haylen::physics2d::Fluid2D& check(lua_State* L);
 
     // Writes two values per particle into the float buffer at index 2 from the position at index 3, or into the list at index 2 or a new one, clearing the entries after them, and leaves it on top.
     static int pushPairs(lua_State* L, bool velocities);

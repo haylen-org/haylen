@@ -4,8 +4,8 @@
 #include <stdexcept>
 #include <utility>
 
+#include "3d/physics/Physics3DBinding.hpp"
 #include "3d/physics/World3DQueryBinding.hpp"
-#include "3d/physics/WorldBinding.hpp"
 #include "audio/AudioBinding.hpp"
 #include "haylen/audio/MixerClient.hpp"
 #include "haylen/core/Engine.hpp"
@@ -15,6 +15,7 @@
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Userdata.hpp"
+#include "runtime/KeptObjects.hpp"
 
 namespace haylen::lua::physics3d {
 
@@ -55,7 +56,7 @@ int SoundOcclusion3DBinding::addSoundOcclusion(lua_State* L) {
     lua::Userdata::emplace<ScriptedOcclusion>(L, world, mixer, std::move(options));
     lua_pushvalue(L, 1);
     lua_setiuservalue(L, -2, 1);
-    WorldBinding::keepHelper(L, 1, -1);
+    lua::KeptObjects::keep(L, 1, -1);
     return 1;
 }
 
@@ -83,7 +84,7 @@ int SoundOcclusion3DBinding::getBlocked(lua_State* L) {
 int SoundOcclusion3DBinding::destroy(lua_State* L) {
     lua::Userdata::check<ScriptedOcclusion>(L, 1).helper.destroy();
     lua_getiuservalue(L, 1, 1);
-    WorldBinding::releaseHelper(L, -1, 1);
+    lua::KeptObjects::release(L, -1, 1);
     return 0;
 }
 

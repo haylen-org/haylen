@@ -12,8 +12,8 @@ local Senses = haylen.class('Senses', AlgorithmTest)
 
 Senses.code = [[
 local memory = ai.newPerception({forgetAfter = 4})
-local sight = physics2d.newSight(guard, {perception = memory, angle = math.rad(80), range = 320, mask = kThief})
-local hearing = physics2d.newHearing(guard, {perception = memory, range = 420, occlusion = 0.6})
+local sight = guard:addSight({perception = memory, angle = math.rad(80), range = 320, mask = kThief})
+local hearing = guard:addHearing({perception = memory, range = 420, occlusion = 0.6})
 memory:on('perceived', function(record) chase(record.position) end, {owner = scene})
 memory:on('lost', function(record) search(record.position) end, {owner = scene})
 world:reportNoise(thief.position, {range = 260, source = thief})]]
@@ -43,8 +43,8 @@ function Senses:enter()
         local body = self.world:addBody({type = 'kinematic', shape = guardShape, category = kWalls, position = {place[1], place[2]}, rotation = place[3]})
         local guard = {body = body, watch = place[3], state = 'watch', phase = index}
         guard.memory = ai.newPerception({forgetAfter = 4})
-        guard.sight = physics2d.newSight(body, {perception = guard.memory, angle = math.rad(80), range = 320, mask = kThief, occluders = kWalls})
-        guard.hearing = physics2d.newHearing(body, {perception = guard.memory, range = 420, occlusion = 0.6, occluders = kWalls})
+        guard.sight = body:addSight({perception = guard.memory, angle = math.rad(80), range = 320, mask = kThief, occluders = kWalls})
+        guard.hearing = body:addHearing({perception = guard.memory, range = 420, occlusion = 0.6, occluders = kWalls})
         guard.memory:on('perceived', function(record)
             guard.state, guard.target = 'alert', record.position
         end, {owner = self})

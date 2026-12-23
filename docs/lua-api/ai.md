@@ -990,7 +990,7 @@ print(threat:cellCenter(0, 0)) -- 20.0 20.0
 
 ## Perception
 
-A `Perception`, named `haylen.Perception` in messages, is the memory that [`ai.newPerception`](#ainewperceptionoptions) returns. A perception that the senses of a physics world publish into runs with the steps of that world and calls its listeners as each step returns. A perception without senses runs on [`perception:update`](#perceptionupdatedt). A perception serves the senses of one world, and senses of another world raise `A perception serves the senses of one physics world.`.
+A `Perception`, named `haylen.Perception` in messages, is the memory that [`ai.newPerception`](#ainewperceptionoptions) returns. A perception that the senses of a physics world publish into runs with the steps of that world and calls its listeners as each step returns. It goes on with them after its last sense ended, for as long as the app holds it, so the targets that a sense saw are lost in the step after the sense ended and forgotten later. A perception without senses runs on [`perception:update`](#perceptionupdatedt). A perception serves the senses of one world, and senses of another world raise `A perception serves the senses of one physics world.`.
 
 ### Records
 

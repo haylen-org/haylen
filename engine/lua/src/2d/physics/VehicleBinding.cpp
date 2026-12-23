@@ -3,13 +3,12 @@
 #include <lua.hpp>
 
 #include <optional>
-#include <stdexcept>
 #include <string_view>
 #include <vector>
 
 #include "2d/physics/CollisionShape2DBinding.hpp"
+#include "2d/physics/OwnerBinding.hpp"
 #include "2d/physics/Physics2DBinding.hpp"
-#include "2d/physics/ScriptedOwner.hpp"
 #include "haylen/2d/physics/TopDownVehicle2D.hpp"
 #include "haylen/2d/physics/Vehicle2D.hpp"
 #include "haylen/lua/Binding.hpp"
@@ -35,21 +34,11 @@ template <> struct Type<lua::physics2d::ScriptedOwner<haylen::physics2d::TopDown
 namespace haylen::lua::physics2d {
 
 haylen::physics2d::Vehicle2D& VehicleBinding::checkVehicle(lua_State* L) {
-    haylen::physics2d::Vehicle2D& vehicle = lua::Userdata::check<ScriptedOwner<haylen::physics2d::Vehicle2D>>(L, 1).object;
-    if (!vehicle.isValid()) {
-        throw std::runtime_error("The vehicle was destroyed.");
-    }
-
-    return vehicle;
+    return OwnerBinding<haylen::physics2d::Vehicle2D>::check(L, "vehicle");
 }
 
 haylen::physics2d::TopDownVehicle2D& VehicleBinding::checkTopDown(lua_State* L) {
-    haylen::physics2d::TopDownVehicle2D& vehicle = lua::Userdata::check<ScriptedOwner<haylen::physics2d::TopDownVehicle2D>>(L, 1).object;
-    if (!vehicle.isValid()) {
-        throw std::runtime_error("The vehicle was destroyed.");
-    }
-
-    return vehicle;
+    return OwnerBinding<haylen::physics2d::TopDownVehicle2D>::check(L, "vehicle");
 }
 
 // Builds a car with `world:addVehicle({position, chassisWidth, chassisHeight, wheelRadius, rearWheel, frontWheel, acceleration, topSpeed, brakeAcceleration, centerOfMass, airControl, antiRoll, drive, ...})`. Its user value is the world object.
@@ -82,9 +71,8 @@ int VehicleBinding::addVehicle(lua_State* L) {
         options.filter = CollisionShape2DBinding::readFilter(L, 2, fields, options.filter);
     }
 
-    lua::Userdata::emplace<ScriptedOwner<haylen::physics2d::Vehicle2D>>(L, world, options);
-    lua_pushvalue(L, 1);
-    lua_setiuservalue(L, -2, 1);
+    const ScriptedOwner<haylen::physics2d::Vehicle2D>& scripted = lua::Userdata::emplace<ScriptedOwner<haylen::physics2d::Vehicle2D>>(L, world, options);
+    OwnerBinding<haylen::physics2d::Vehicle2D>::keep(L, scripted.object->getBody().getId());
     return 1;
 }
 
@@ -147,17 +135,7 @@ int VehicleBinding::vehicleSpeed(lua_State* L) {
 }
 
 int VehicleBinding::vehicleDrive(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<ScriptedOwner<haylen::physics2d::Vehicle2D>>(L, 1).object.getOptions().drive);
-    return 1;
-}
-
-int VehicleBinding::vehicleDestroy(lua_State* L) {
-    lua::Userdata::check<ScriptedOwner<haylen::physics2d::Vehicle2D>>(L, 1).object.destroy();
-    return 0;
-}
-
-int VehicleBinding::vehicleValid(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<ScriptedOwner<haylen::physics2d::Vehicle2D>>(L, 1).object.isValid());
+    lua::Stack::push(L, checkVehicle(L).getOptions().drive);
     return 1;
 }
 
@@ -194,9 +172,8 @@ int VehicleBinding::addTopDownVehicle(lua_State* L) {
         options.filter = CollisionShape2DBinding::readFilter(L, 2, fields, options.filter);
     }
 
-    lua::Userdata::emplace<ScriptedOwner<haylen::physics2d::TopDownVehicle2D>>(L, world, options);
-    lua_pushvalue(L, 1);
-    lua_setiuservalue(L, -2, 1);
+    const ScriptedOwner<haylen::physics2d::TopDownVehicle2D>& scripted = lua::Userdata::emplace<ScriptedOwner<haylen::physics2d::TopDownVehicle2D>>(L, world, options);
+    OwnerBinding<haylen::physics2d::TopDownVehicle2D>::keep(L, scripted.object->getBody().getId());
     return 1;
 }
 
@@ -267,19 +244,9 @@ int VehicleBinding::topDownDrifting(lua_State* L) {
     return 1;
 }
 
-int VehicleBinding::topDownDestroy(lua_State* L) {
-    lua::Userdata::check<ScriptedOwner<haylen::physics2d::TopDownVehicle2D>>(L, 1).object.destroy();
-    return 0;
-}
-
-int VehicleBinding::topDownValid(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<ScriptedOwner<haylen::physics2d::TopDownVehicle2D>>(L, 1).object.isValid());
-    return 1;
-}
-
 void VehicleBinding::install(lua_State* L) {
-    lua::ClassBuilder<ScriptedOwner<haylen::physics2d::Vehicle2D>>(L).function("joints", &lua::Binding::native<&vehicleJoints>).function("destroy", &lua::Binding::native<&vehicleDestroy>).property("body", &lua::Binding::native<&vehicleBody>).property("rearWheel", &lua::Binding::native<&vehicleRearWheel>).property("frontWheel", &lua::Binding::native<&vehicleFrontWheel>).property("forward", &lua::Binding::native<&vehicleGetForward>, &lua::Binding::native<&vehicleSetForward>).property("brake", &lua::Binding::native<&vehicleGetBrake>, &lua::Binding::native<&vehicleSetBrake>).property("onGround", &lua::Binding::native<&vehicleOnGround>).property("speed", &lua::Binding::native<&vehicleSpeed>).property("drive", &lua::Binding::native<&vehicleDrive>).property("valid", &lua::Binding::native<&vehicleValid>).install();
-    lua::ClassBuilder<ScriptedOwner<haylen::physics2d::TopDownVehicle2D>>(L).function("destroy", &lua::Binding::native<&topDownDestroy>).property("body", &lua::Binding::native<&topDownBody>).property("forward", &lua::Binding::native<&topDownGetForward>, &lua::Binding::native<&topDownSetForward>).property("right", &lua::Binding::native<&topDownGetRight>, &lua::Binding::native<&topDownSetRight>).property("brake", &lua::Binding::native<&topDownGetBrake>, &lua::Binding::native<&topDownSetBrake>).property("handBrake", &lua::Binding::native<&topDownGetHandBrake>, &lua::Binding::native<&topDownSetHandBrake>).property("steeringAngle", &lua::Binding::native<&topDownSteeringAngle>).property("speed", &lua::Binding::native<&topDownSpeed>).property("slip", &lua::Binding::native<&topDownSlip>).property("drifting", &lua::Binding::native<&topDownDrifting>).property("valid", &lua::Binding::native<&topDownValid>).install();
+    lua::ClassBuilder<ScriptedOwner<haylen::physics2d::Vehicle2D>>(L).function("joints", &lua::Binding::native<&vehicleJoints>).function("destroy", &lua::Binding::native<&OwnerBinding<haylen::physics2d::Vehicle2D>::destroy>).property("body", &lua::Binding::native<&vehicleBody>).property("rearWheel", &lua::Binding::native<&vehicleRearWheel>).property("frontWheel", &lua::Binding::native<&vehicleFrontWheel>).property("forward", &lua::Binding::native<&vehicleGetForward>, &lua::Binding::native<&vehicleSetForward>).property("brake", &lua::Binding::native<&vehicleGetBrake>, &lua::Binding::native<&vehicleSetBrake>).property("onGround", &lua::Binding::native<&vehicleOnGround>).property("speed", &lua::Binding::native<&vehicleSpeed>).property("drive", &lua::Binding::native<&vehicleDrive>).property("valid", &lua::Binding::native<&OwnerBinding<haylen::physics2d::Vehicle2D>::isValid>).install();
+    lua::ClassBuilder<ScriptedOwner<haylen::physics2d::TopDownVehicle2D>>(L).function("destroy", &lua::Binding::native<&OwnerBinding<haylen::physics2d::TopDownVehicle2D>::destroy>).property("body", &lua::Binding::native<&topDownBody>).property("forward", &lua::Binding::native<&topDownGetForward>, &lua::Binding::native<&topDownSetForward>).property("right", &lua::Binding::native<&topDownGetRight>, &lua::Binding::native<&topDownSetRight>).property("brake", &lua::Binding::native<&topDownGetBrake>, &lua::Binding::native<&topDownSetBrake>).property("handBrake", &lua::Binding::native<&topDownGetHandBrake>, &lua::Binding::native<&topDownSetHandBrake>).property("steeringAngle", &lua::Binding::native<&topDownSteeringAngle>).property("speed", &lua::Binding::native<&topDownSpeed>).property("slip", &lua::Binding::native<&topDownSlip>).property("drifting", &lua::Binding::native<&topDownDrifting>).property("valid", &lua::Binding::native<&OwnerBinding<haylen::physics2d::TopDownVehicle2D>::isValid>).install();
 }
 
 } // namespace haylen::lua::physics2d

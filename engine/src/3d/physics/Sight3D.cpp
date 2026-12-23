@@ -29,6 +29,7 @@ Sight3D::Sight3D(Senses3D& owner, Options settings) : options(std::move(settings
 
     senses = &owner;
     senses->sights.push_back(this);
+    senses->perceptionClock.follow(options.perception);
 }
 
 Sight3D::~Sight3D() {

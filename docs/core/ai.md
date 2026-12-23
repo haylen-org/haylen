@@ -281,11 +281,11 @@ A map does not move the agent. It names a goal, and the agent reaches it with th
 
 A mind decides from what it knows, and a [perception](../lua-api/ai.md#perceptions) is what an agent knows of the world around it. It keeps a record for each target that the senses of the agent found: which sense found it, where the target was, when, how strong the stimulus was and its team. A target stays remembered after it leaves, so a guard that lost sight of the player still searches the place where it last saw the player, and the perception forgets the target once it goes unsensed for `forgetAfter` seconds.
 
-The senses that measure the world live in physics, since only the physics of a dimension knows what blocks a line. A [sight](../lua-api/physics3d.md#sight3d) sees the bodies in a cone in front of the eye of its body, within its range and with a clear line to them, and a [hearing](../lua-api/physics3d.md#hearing3d) hears the noises that the app reports with `world:reportNoise`, which fade with distance and, when the app asks, lose strength behind walls. Both look and listen after every step of their world in C++. The rays of every sight of a step go out together on the job system, so a thousand guards cost no call of Lua for each one. A sense works while Lua holds it, so an agent keeps its senses in its fields, and one that nothing holds ends with the next garbage collection. The 2D worlds of [`haylen.physics2d`](../lua-api/physics2d.md#senses) have the same senses in world units.
+The senses that measure the world live in physics, since only the physics of a dimension knows what blocks a line. A [sight](../lua-api/physics3d.md#sight3d) sees the bodies in a cone in front of the eye of its body, within its range and with a clear line to them, and a [hearing](../lua-api/physics3d.md#hearing3d) hears the noises that the app reports with `world:reportNoise`, which fade with distance and, when the app asks, lose strength behind walls. Both look and listen after every step of their world in C++. The rays of every sight of a step go out together on the job system, so a thousand guards cost no call of Lua for each one. The methods `body:addSight` and `body:addHearing` give a body its senses, and a sense works until its `destroy`, or until its body or its world ends, so an agent whose body is destroyed sees and hears nothing more. The 2D worlds of [`haylen.physics2d`](../lua-api/physics2d.md#senses) have the same senses in world units.
 
 Teams are the categories of the bodies. A sight sees only the bodies whose category shares a bit with its `mask`, so guards that look for the player and the allies of the player look with the category of the player, and each record carries the category of its target as its `team`.
 
-The perception turns what changed into three events, which run as the step of its world returns: `perceived` when a target is new, comes back into view or makes a sound, `lost` when sight stops seeing it and `forgotten` when it is forgotten. A mind listens to them, or reads the strongest record when it decides.
+The perception turns what changed into three events, which run as the step of its world returns: `perceived` when a target is new, comes back into view or makes a sound, `lost` when sight stops seeing it and `forgotten` when it is forgotten. A mind listens to them, or reads the strongest record when it decides. The world runs the clock of the perception after its last sense ended too, so the targets that the sense saw are lost in the next step and forgotten later, and the app never calls `perception:update` for it.
 
 ```lua
 local ai = require('haylen.ai')
@@ -301,8 +301,8 @@ function level:enter()
 
     local guard = {state = 'patrol'}
     guard.memory = ai.newPerception({forgetAfter = 6})
-    guard.sight = physics3d.newSight(body, {perception = guard.memory, angle = math.rad(110), range = 20, mask = 2})
-    guard.hearing = physics3d.newHearing(body, {perception = guard.memory, range = 30, occlusion = 0.7})
+    guard.sight = body:addSight({perception = guard.memory, angle = math.rad(110), range = 20, mask = 2})
+    guard.hearing = body:addHearing({perception = guard.memory, range = 30, occlusion = 0.7})
     guard.memory:on('perceived', function(record) guard.state = 'chase' end, {owner = self})
     guard.memory:on('lost', function(record) guard.state = 'search' guard.lastSeen = record.position end, {owner = self})
     guard.memory:on('forgotten', function(record) guard.state = 'patrol' end, {owner = self})

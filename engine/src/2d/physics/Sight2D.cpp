@@ -32,6 +32,7 @@ Sight2D::Sight2D(Senses2D& owner, Options settings) : options(std::move(settings
 
     senses = &owner;
     senses->sights.push_back(this);
+    senses->perceptionClock.follow(options.perception);
 }
 
 Sight2D::~Sight2D() {

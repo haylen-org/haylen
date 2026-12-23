@@ -163,7 +163,6 @@ TEST_F(PhysicsQuery3DTest, KeepsTheHitsOfRayAndShapeCastsAfterEveryStep) {
     EXPECT_EQ(fixture.lua("feet.length = 1 feet:update() return tostring(feet.hit) .. ' ' .. feet.length .. ' ' .. tostring(feet.valid) .. ' ' .. #probe.ignore"), "nil 1.0 true 1");
     EXPECT_EQ(fixture.lua("probe:destroy() return tostring(probe.valid) .. ' ' .. tostring(probe.hit)"), "false nil");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(world.addShapeCast, world, {}) return message:match('A shape cast.*')"), "A shape cast needs the option \"shape\", such as \"physics3d.newSphere(0.3)\".");
-    EXPECT_EQ(fixture.lua("walker:destroy() local ok, message = pcall(world.step, world, 1 / 60) return message:match('The body.*')"), "The body that a ray cast moves with was destroyed. Destroy the ray cast with its body.");
 }
 
 } // namespace haylen::lua::physics3d

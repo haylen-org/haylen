@@ -25,10 +25,10 @@ TileCollision2D::TileCollision2D(World2D& owner, std::shared_ptr<const tiled::Ma
 }
 
 TileCollision2D::~TileCollision2D() {
-    remove();
+    destroy();
 }
 
-void TileCollision2D::remove() {
+void TileCollision2D::destroy() {
     world.removeStepHook(hook);
     hook = 0;
     destroyAll();

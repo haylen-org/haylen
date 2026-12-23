@@ -183,7 +183,6 @@ int Physics2DBinding::open(lua_State* L) {
     lua::Binding::newModule(L, functions.data());
     DestructionBinding::addFunctions(L);
     WorldRaycastBinding::addFunctions(L);
-    Senses2DBinding::addFunctions(L);
     CollisionShape2DBinding::addFunctions(L);
     BodyComponent2DBinding::addFunctions(L);
     BodyEvents2DBinding::addFunctions(L);

@@ -41,8 +41,6 @@ class VehicleBinding final {
     static int vehicleOnGround(lua_State* L);
     static int vehicleSpeed(lua_State* L);
     static int vehicleDrive(lua_State* L);
-    static int vehicleDestroy(lua_State* L);
-    static int vehicleValid(lua_State* L);
 
     static int topDownBody(lua_State* L);
     static int topDownGetForward(lua_State* L);
@@ -57,8 +55,6 @@ class VehicleBinding final {
     static int topDownSpeed(lua_State* L);
     static int topDownSlip(lua_State* L);
     static int topDownDrifting(lua_State* L);
-    static int topDownDestroy(lua_State* L);
-    static int topDownValid(lua_State* L);
 };
 
 } // namespace haylen::lua::physics2d

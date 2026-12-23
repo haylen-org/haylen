@@ -7,7 +7,6 @@
 #include "3d/gltf/GltfBinding.hpp"
 #include "3d/physics/JointBinding.hpp"
 #include "3d/physics/Physics3DBinding.hpp"
-#include "3d/physics/WorldBinding.hpp"
 #include "haylen/3d/physics/Physics3DPlugin.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/lua/Binding.hpp"
@@ -17,6 +16,7 @@
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
+#include "runtime/KeptObjects.hpp"
 
 namespace haylen::lua::physics3d {
 
@@ -69,7 +69,7 @@ int GltfPhysics3DBinding::addGltf(lua_State* L) {
     lua_pushvalue(L, 2);
     lua_rawseti(L, -2, kDocumentSlot);
     lua_setiuservalue(L, -2, 1);
-    WorldBinding::keepHelper(L, 1, -1);
+    lua::KeptObjects::keep(L, 1, -1);
     return 1;
 }
 
@@ -153,7 +153,7 @@ int GltfPhysics3DBinding::destroy(lua_State* L) {
     lua::Userdata::check<ScriptedPhysics>(L, 1).helper.destroy();
     lua_getiuservalue(L, 1, 1);
     lua_rawgeti(L, -1, kWorldSlot);
-    WorldBinding::releaseHelper(L, -1, 1);
+    lua::KeptObjects::release(L, -1, 1);
     return 0;
 }
 

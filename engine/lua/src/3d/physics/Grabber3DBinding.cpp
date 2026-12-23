@@ -6,7 +6,6 @@
 
 #include "3d/physics/BodyBinding.hpp"
 #include "3d/physics/Physics3DBinding.hpp"
-#include "3d/physics/WorldBinding.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Options.hpp"
@@ -14,6 +13,7 @@
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "haylen/math/Ray3D.hpp"
+#include "runtime/KeptObjects.hpp"
 
 namespace haylen::lua::physics3d {
 
@@ -48,7 +48,7 @@ int Grabber3DBinding::addGrabber(lua_State* L) {
     lua::Userdata::emplace<ScriptedGrabber>(L, world, options);
     lua_pushvalue(L, 1);
     lua_setiuservalue(L, -2, 1);
-    WorldBinding::keepHelper(L, 1, -1);
+    lua::KeptObjects::keep(L, 1, -1);
     return 1;
 }
 
@@ -78,7 +78,7 @@ int Grabber3DBinding::release(lua_State* L) {
 int Grabber3DBinding::destroy(lua_State* L) {
     lua::Userdata::check<ScriptedGrabber>(L, 1).helper.destroy();
     lua_getiuservalue(L, 1, 1);
-    WorldBinding::releaseHelper(L, -1, 1);
+    lua::KeptObjects::release(L, -1, 1);
     return 0;
 }
 

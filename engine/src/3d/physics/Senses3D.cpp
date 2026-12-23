@@ -23,6 +23,7 @@ Senses3D::Senses3D(World& owner) : world(owner) {
     }
 
     hook = world.addStepHook(World::StepPhase::After, [this](float deltaSeconds) { step(deltaSeconds); });
+    destroyHook = world.addDestroyHook([this] { destroy(); });
     originHook = world.addOriginHook([this](math::Vec3 offset) { shift(offset); });
 }
 
@@ -36,8 +37,10 @@ void Senses3D::destroy() noexcept {
     }
 
     world.removeStepHook(hook);
+    world.removeDestroyHook(destroyHook);
     world.removeOriginHook(originHook);
     hook = 0;
+    destroyHook = 0;
     originHook = 0;
     for (Sight3D* sight : sights) {
         sight->senses = nullptr;
@@ -48,7 +51,7 @@ void Senses3D::destroy() noexcept {
     sights.clear();
     hearings.clear();
     noises.clear();
-    perceptions.clear();
+    perceptionClock.end();
 }
 
 void Senses3D::requireLive() const {
@@ -73,45 +76,22 @@ void Senses3D::reportNoise(const Noise& noise) {
     noises.push_back(noise);
 }
 
-void Senses3D::addPerception(ai::Perception& perception) {
-    if (std::ranges::find(perceptions, &perception) == perceptions.end()) {
-        perceptions.push_back(&perception);
-    }
-}
-
-// Every perception of a sense keeps the clock of the world, so it forgets on time while its senses rest.
+// The perceptions run on the clock of the world, so they forget on time while their senses rest.
 void Senses3D::step(float deltaSeconds) {
-    collectPerceptions();
     look();
     listen();
-    for (ai::Perception* perception : perceptions) {
-        perception->update(deltaSeconds);
-    }
+    perceptionClock.advance(deltaSeconds);
 }
 
 // What the agents remember moves with the bodies, and so do the noises that the next step hears.
 void Senses3D::shift(math::Vec3 offset) {
-    collectPerceptions();
-    for (ai::Perception* perception : perceptions) {
-        perception->shiftOrigin(math::DVec3::fromVec3(offset));
-    }
-
+    perceptionClock.shiftOrigin(math::DVec3::fromVec3(offset));
     for (Noise& noise : noises) {
         noise.position -= offset;
     }
 
     for (Sight3D* sight : sights) {
         sight->eyePoint -= offset;
-    }
-}
-
-void Senses3D::collectPerceptions() {
-    perceptions.clear();
-    for (const Sight3D* sight : sights) {
-        addPerception(*sight->options.perception);
-    }
-    for (const Hearing3D* hearing : hearings) {
-        addPerception(*hearing->options.perception);
     }
 }
 

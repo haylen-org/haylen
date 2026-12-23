@@ -10,6 +10,7 @@
 
 #include "haylen/ai/PerceptionChange.hpp"
 #include "haylen/ai/Sense.hpp"
+#include "haylen/core/Lifetime.hpp"
 #include "haylen/math/DVec3.hpp"
 #include "haylen/math/Vec3.hpp"
 
@@ -101,6 +102,11 @@ class Perception final {
     }
 
   private:
+    friend class PerceptionClock;
+
+    // Gives the perception to the clock of the lifetime, and returns `false` while another clock that has not ended holds it.
+    [[nodiscard]] bool takeClock(const core::Lifetime& keeper);
+
     [[nodiscard]] Record* findRecord(std::uint64_t target) noexcept;
     void remove(std::size_t index);
 
@@ -109,6 +115,7 @@ class Perception final {
     std::vector<Event> pending;
     std::vector<Event> events;
     float time = 0.0F;
+    core::Lifetime clock;
 
     // The update that sight last saw the target of each record in, beside the records, and the count of the updates.
     std::vector<std::uint64_t> seenUpdates;

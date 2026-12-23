@@ -162,7 +162,6 @@ int Physics3DBinding::open(lua_State* L) {
     Fracture3DBinding::addFunctions(L);
     SoftBody3DBinding::addFunctions(L);
     World3DQueryBinding::addFunctions(L);
-    Senses3DBinding::addFunctions(L);
     Vehicle3DBinding::addFunctions(L);
     BodyEvents3DBinding::addFunctions(L);
     return 1;

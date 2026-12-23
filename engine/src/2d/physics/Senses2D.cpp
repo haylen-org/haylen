@@ -19,6 +19,7 @@ Senses2D::Senses2D(World2D& owner) : world(owner) {
     }
 
     hook = world.addStepHook(World2D::StepPhase::After, [this](float deltaSeconds) { step(deltaSeconds); });
+    destroyHook = world.addDestroyHook([this] { destroy(); });
 }
 
 Senses2D::~Senses2D() {
@@ -30,10 +31,10 @@ void Senses2D::destroy() noexcept {
         return;
     }
 
-    if (!world.isDestroyed()) {
-        world.removeStepHook(hook);
-    }
+    world.removeStepHook(hook);
+    world.removeDestroyHook(destroyHook);
     hook = 0;
+    destroyHook = 0;
     for (Sight2D* sight : sights) {
         sight->senses = nullptr;
     }
@@ -43,7 +44,7 @@ void Senses2D::destroy() noexcept {
     sights.clear();
     hearings.clear();
     noises.clear();
-    perceptions.clear();
+    perceptionClock.end();
 }
 
 void Senses2D::requireLive() const {
@@ -70,27 +71,11 @@ void Senses2D::reportNoise(const Noise& noise) {
     noises.push_back(noise);
 }
 
-void Senses2D::addPerception(ai::Perception& perception) {
-    if (std::ranges::find(perceptions, &perception) == perceptions.end()) {
-        perceptions.push_back(&perception);
-    }
-}
-
-// Every perception of a sense keeps the clock of the world, so it forgets on time while its senses rest.
+// The perceptions run on the clock of the world, so they forget on time while their senses rest.
 void Senses2D::step(float deltaSeconds) {
-    perceptions.clear();
-    for (const Sight2D* sight : sights) {
-        addPerception(*sight->options.perception);
-    }
-    for (const Hearing2D* hearing : hearings) {
-        addPerception(*hearing->options.perception);
-    }
-
     look();
     listen();
-    for (ai::Perception* perception : perceptions) {
-        perception->update(deltaSeconds);
-    }
+    perceptionClock.advance(deltaSeconds);
 }
 
 // The eyes stand where their bodies stand after the step, and the broad phase and the rays of line of sight of every sight go out side by side, since the simulation does not change while the hooks of a step run.

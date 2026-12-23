@@ -11,7 +11,6 @@
 #include "3d/physics/CollisionShape3DBinding.hpp"
 #include "3d/physics/JointBinding.hpp"
 #include "3d/physics/Physics3DBinding.hpp"
-#include "3d/physics/WorldBinding.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Options.hpp"
@@ -19,6 +18,7 @@
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
+#include "runtime/KeptObjects.hpp"
 
 namespace haylen::lua::physics3d {
 
@@ -116,10 +116,10 @@ int Ragdoll3DBinding::addRagdoll(lua_State* L) {
 
     lua_pop(L, 1);
     fields.read("group", options.filter.group);
-    lua::Userdata::emplace<ScriptedRagdoll>(L, world, std::move(options));
+    const ScriptedRagdoll& scripted = lua::Userdata::emplace<ScriptedRagdoll>(L, world, std::move(options));
     lua_pushvalue(L, 1);
     lua_setiuservalue(L, -2, 1);
-    WorldBinding::keepHelper(L, 1, -1);
+    lua::KeptObjects::keep(L, 1, -1, scripted.helper.getBody(0).getId());
     return 1;
 }
 
@@ -230,7 +230,7 @@ int Ragdoll3DBinding::isValid(lua_State* L) {
 int Ragdoll3DBinding::destroy(lua_State* L) {
     lua::Userdata::check<ScriptedRagdoll>(L, 1).helper.destroy();
     lua_getiuservalue(L, 1, 1);
-    WorldBinding::releaseHelper(L, -1, 1);
+    lua::KeptObjects::release(L, -1, 1);
     return 0;
 }
 

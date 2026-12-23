@@ -12,7 +12,6 @@
 #include "3d/physics/CollisionShape3DBinding.hpp"
 #include "3d/physics/Physics3DBinding.hpp"
 #include "3d/physics/ScriptedHelper3D.hpp"
-#include "3d/physics/WorldBinding.hpp"
 #include "haylen/3d/physics/VehicleEngine3D.hpp"
 #include "haylen/3d/physics/VehicleGearbox3D.hpp"
 #include "haylen/3d/physics/VehicleWheelState3D.hpp"
@@ -23,6 +22,7 @@
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "haylen/math/Vec3.hpp"
+#include "runtime/KeptObjects.hpp"
 
 namespace haylen::lua::physics3d {
 
@@ -126,7 +126,7 @@ class VehicleParts3DBinding final {
     template <typename Vehicle> static int destroy(lua_State* L) {
         lua::Userdata::check<ScriptedHelper3D<Vehicle>>(L, 1).helper.destroy();
         lua_getiuservalue(L, 1, 1);
-        WorldBinding::releaseHelper(L, -1, 1);
+        lua::KeptObjects::release(L, -1, 1);
         return 0;
     }
 

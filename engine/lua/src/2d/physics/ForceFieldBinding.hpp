@@ -23,8 +23,6 @@ class ForceFieldBinding final {
 
     [[nodiscard]] static haylen::physics2d::ForceField2D& check(lua_State* L);
 
-    static int destroy(lua_State* L);
-    static int isValid(lua_State* L);
     static int getKind(lua_State* L);
     static int isEnabled(lua_State* L);
     static int setEnabled(lua_State* L);

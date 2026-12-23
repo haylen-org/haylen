@@ -7,13 +7,13 @@
 #include "3d/physics/CharacterGround3DBinding.hpp"
 #include "3d/physics/CollisionShape3DBinding.hpp"
 #include "3d/physics/Physics3DBinding.hpp"
-#include "3d/physics/WorldBinding.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
+#include "runtime/KeptObjects.hpp"
 
 namespace haylen::lua::physics3d {
 
@@ -64,7 +64,7 @@ int RigidCharacter3DBinding::addRigidCharacter(lua_State* L) {
     lua::Userdata::emplace<ScriptedCharacter>(L, world, std::move(options));
     lua_pushvalue(L, 1);
     lua_setiuservalue(L, -2, 1);
-    WorldBinding::keepHelper(L, 1, -1);
+    lua::KeptObjects::keep(L, 1, -1);
     return 1;
 }
 
@@ -85,7 +85,7 @@ int RigidCharacter3DBinding::ground(lua_State* L) {
 int RigidCharacter3DBinding::destroy(lua_State* L) {
     lua::Userdata::check<ScriptedCharacter>(L, 1).helper.destroy();
     lua_getiuservalue(L, 1, 1);
-    WorldBinding::releaseHelper(L, -1, 1);
+    lua::KeptObjects::release(L, -1, 1);
     return 0;
 }
 

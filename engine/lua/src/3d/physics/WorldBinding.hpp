@@ -51,9 +51,8 @@ class WorldBinding final {
     // Returns the live world of the first argument, and raises an error once it was destroyed.
     [[nodiscard]] static haylen::physics3d::World& check(lua_State* L);
 
-    // The world object at the index keeps the helper object at the other index, such as a force field or a vehicle, until `releaseHelper` or the end of the world, so a helper acts while the app keeps no handle of it.
-    static void keepHelper(lua_State* L, int worldIndex, int helperIndex);
-    static void releaseHelper(lua_State* L, int worldIndex, int helperIndex);
+    // Drops the data of the bodies that the world at the index saw go, and ends the helpers and the senses that cannot act without them. A body ends through its `destroy`, and also with its owner, in a fracture or in C++, so every step calls it too.
+    static void releaseDestroyedBodies(lua_State* L, int worldIndex);
 
     // Pushes a contact as `{point, normal, speed, tangentImpulse, points}`, whose `point` is its first point, or `nil` without points.
     static void pushContact(lua_State* L, const haylen::physics3d::ContactEvent3D& contact);
@@ -69,6 +68,9 @@ class WorldBinding final {
     static void postDestroyed(haylen::core::Lifetime lifetime, haylen::core::JobSystem& jobs, lua_State* main, const std::weak_ptr<haylen::physics3d::World>& world);
     static void announceDestroyed(lua_State* main, const std::weak_ptr<haylen::physics3d::World>& world);
     static int callDestroyed(lua_State* L);
+
+    // Lets go of the helpers of the world at the index, which ended, ends its senses and calls the listeners of `destroyed`.
+    static void endObjects(lua_State* L, int worldIndex);
     static void dispatchDestroyed(lua_State* L, int worldIndex);
 
     // A property that reads a getter of the world.
@@ -88,9 +90,6 @@ class WorldBinding final {
         lua::Stack::push(L, check(L).getSettings().*Field);
         return 1;
     }
-
-    // Drops the data of the bodies that the world saw go since the last step.
-    static void releaseDestroyedData(lua_State* L, int worldIndex);
 
     // Reads the list of bodies of the world at the stack index in place, and the float buffer after it from the position that follows it.
     [[nodiscard]] static std::span<const haylen::physics3d::Body> readBodies(lua_State* L, int index);
