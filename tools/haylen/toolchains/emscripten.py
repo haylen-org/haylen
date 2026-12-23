@@ -1,6 +1,7 @@
 from pathlib import Path
 
 from haylen.core.errors.missing_toolchain_error import MissingToolchainError
+from haylen.core.folders import Folders
 from haylen.core.host import Host
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
@@ -52,15 +53,16 @@ class Emscripten:
 
     @staticmethod
     def install(context: ToolingContext) -> Path:
-        """Installs the pinned version unless the SDK holds it already, and returns its `emcmake`. An SDK that holds another version takes the newest list of releases first."""
+        """Installs the pinned version unless the SDK holds it already, and returns its `emcmake`. An SDK that holds another version takes the newest list of releases first, and a folder that is no checkout is cloned again, since git would take the checkout of Haylen around it for the one of the SDK."""
         if Emscripten.installed_version() == Emscripten.VERSION:
             return Emscripten.emcmake()
 
         context.terminal.step(f"Installing Emscripten {Emscripten.VERSION} into `{Repository.shown(Emscripten.ROOT)}`")
-        if Emscripten.ROOT.exists():
+        if (Emscripten.ROOT / ".git").exists():
             context.process.run(["git", "fetch", "--depth", "1", "origin", "HEAD"], cwd=Emscripten.ROOT)
             context.process.run(["git", "reset", "--hard", "FETCH_HEAD"], cwd=Emscripten.ROOT)
         else:
+            Folders.remove(Emscripten.ROOT)
             context.process.run(["git", "clone", "--depth", "1", Emscripten.REPOSITORY, Emscripten.ROOT])
         script = Emscripten.ROOT / ("emsdk.bat" if Host.system() == "windows" else "emsdk")
         context.process.run([script, "install", Emscripten.VERSION], cwd=Emscripten.ROOT)
