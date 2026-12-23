@@ -60,7 +60,7 @@ The [`haylen.net` reference](../lua-api/net.md#peer) lists every method of a pee
 
 ## The local network
 
-The local network runs every player of a session inside one app, with the latency, the jitter and the loss that its options simulate. A lost message of the `unreliable` channel never arrives, and a lost message of a reliable channel arrives one round trip later for each loss, as a transport that sends it again would deliver it. A message of `reliableOrdered` waits for the ones sent before it.
+The local network runs every player of a session inside one app, with the latency, the jitter and the loss that its options simulate. A lost message of the `unreliable` channel never arrives, and a lost message of a reliable channel arrives one round trip later for each loss, as a transport that sends it again would deliver it. A message of `reliableOrdered` waits for the ones sent before it. A leave takes the latency too, so what a player sends to one that left is lost without an error until it hears that the other one left.
 
 Its clock moves only with `advance`, and its jitter and loss come from the seed of its options. So the same seed and the same steps deliver the same events on every platform, which makes a test of a match repeat exactly. A network holds one server with its clients, where the server comes first, or members.
 

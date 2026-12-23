@@ -15,6 +15,7 @@
 #include "net/PeerContractTest.hpp"
 #include "net/PeerMembersContractTest.hpp"
 #include "support/AllocationTracker.hpp"
+#include "support/ContractFailure.hpp"
 
 namespace haylen::net {
 
@@ -151,6 +152,32 @@ TEST_F(LocalNetworkTest, DropsTheMessagesOnTheWayToAPlayerThatLeft) {
     clients.clear();
     network->advance(0.2);
     EXPECT_TRUE(readTexts(server).empty());
+}
+
+TEST_F(LocalNetworkTest, SendsToAPlayerThatLeftUntilItHearsSo) {
+    const std::shared_ptr<LocalNetwork> network = LocalNetwork::create({.latency = 0.1});
+    const Peer server = network->addPeer(Peer::Role::Server);
+    std::vector<Peer> clients;
+    clients.push_back(network->addPeer(Peer::Role::Client));
+    clients.push_back(network->addPeer(Peer::Role::Client));
+    const std::uint32_t leaving = clients[1].getLocalPlayer();
+    network->advance(0.2);
+    static_cast<void>(readTexts(server));
+
+    // The server cannot know yet that a client left or that the other one disconnected, so what it sends them is lost.
+    const std::vector<std::byte> data = PeerHarness::bytesOf("State.");
+    clients.pop_back();
+    clients[0].disconnect(server.getLocalPlayer());
+    EXPECT_NO_THROW(server.send(leaving, Peer::Channel::Unreliable, data));
+    EXPECT_NO_THROW(server.send(clients[0].getLocalPlayer(), Peer::Channel::ReliableOrdered, data));
+    EXPECT_EQ(test::ContractFailure::codeOf([&] { clients[0].send(server.getLocalPlayer(), Peer::Channel::ReliableOrdered, data); }), "notFound");
+
+    network->advance(0.2);
+    std::size_t left = 0;
+    server.receive([&left](const Peer::Event& event) { left += event.kind == Peer::EventKind::Left ? 1 : 0; });
+    EXPECT_EQ(left, 2U);
+    EXPECT_TRUE(readTexts(clients[0]).empty());
+    EXPECT_EQ(test::ContractFailure::codeOf([&] { server.send(leaving, Peer::Channel::Unreliable, data); }), "notFound");
 }
 
 TEST_F(LocalNetworkTest, RefusesOptionsOutOfTheirRanges) {

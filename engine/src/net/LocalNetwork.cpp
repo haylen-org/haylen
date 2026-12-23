@@ -175,7 +175,9 @@ void LocalNetwork::send(std::uint32_t from, std::uint32_t to, Peer::Channel chan
     }
 
     link.sentBytes += data.size();
-    post(from, to, Peer::EventKind::Received, channel, data);
+    if (!link.ended) {
+        post(from, to, Peer::EventKind::Received, channel, data);
+    }
 }
 
 // Hands the visitor a copy of the events that arrived, so events that arrive while it runs wait for the next reading.
@@ -196,9 +198,21 @@ Peer::Stats LocalNetwork::getStats(std::uint32_t player, std::uint32_t other) {
     return Peer::Stats{.roundTrip = 2.0 * options.latency + options.jitter, .loss = options.loss, .sentBytes = link.sentBytes, .receivedBytes = link.receivedBytes};
 }
 
+void LocalNetwork::endLinks(std::uint32_t player, std::uint32_t other) {
+    getNode(player).links[other].ended = true;
+    getNode(other).links[player].ended = true;
+}
+
 void LocalNetwork::disconnect(std::uint32_t player, std::uint32_t other) {
-    getReachedLink(player, other).reached = false;
-    getNode(other).links[player].reached = false;
+    Link& link = getReachedLink(player, other);
+    link.reached = false;
+
+    // The other one left before, and the news of it is still on its way.
+    if (link.ended) {
+        return;
+    }
+
+    endLinks(player, other);
     post(player, other, Peer::EventKind::Left, Peer::Channel::ReliableOrdered, {});
     post(other, player, Peer::EventKind::Left, Peer::Channel::ReliableOrdered, {});
 }
@@ -207,12 +221,11 @@ void LocalNetwork::disconnect(std::uint32_t player, std::uint32_t other) {
 void LocalNetwork::remove(std::uint32_t player) {
     Node& node = getNode(player);
     for (std::uint32_t other = 1; other < node.links.size(); ++other) {
-        if (!node.links[other].reached) {
+        if (!node.links[other].reached || node.links[other].ended) {
             continue;
         }
 
-        node.links[other].reached = false;
-        getNode(other).links[player].reached = false;
+        endLinks(player, other);
         post(player, other, Peer::EventKind::Left, Peer::Channel::ReliableOrdered, {});
     }
 
@@ -221,20 +234,24 @@ void LocalNetwork::remove(std::uint32_t player) {
     node.provider.reset();
 }
 
-// A message reaches its peer only while the two still reach each other, and a join or a leave reaches a peer that is still in the network.
+// A message reaches its peer only while neither of the two ended the connection, and a join or a leave reaches a peer that is still in the network.
 void LocalNetwork::deliver(const Packet& packet) {
     Node& node = getNode(packet.to);
     if (!node.provider) {
         return;
     }
 
+    Link& link = node.links[packet.from];
     if (packet.kind == Peer::EventKind::Received) {
-        Link& link = node.links[packet.from];
-        if (!link.reached) {
+        if (link.ended) {
             return;
         }
 
         link.receivedBytes += packet.size;
+    }
+
+    if (packet.kind == Peer::EventKind::Left) {
+        link.reached = false;
     }
 
     Packet delivered = packet;

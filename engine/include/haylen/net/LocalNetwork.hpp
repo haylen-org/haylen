@@ -67,7 +67,11 @@ class LocalNetwork final : public std::enable_shared_from_this<LocalNetwork> {
 
     // What one peer knows of another.
     struct Link {
+        // Whether the player sends to the other one, which it does until it hears that the other one left.
         bool reached = false;
+
+        // Whether one of the two ended the connection, which loses every message that has not arrived.
+        bool ended = false;
         double orderedArrival = 0.0;
         std::uint64_t sentBytes = 0;
         std::uint64_t receivedBytes = 0;
@@ -96,6 +100,7 @@ class LocalNetwork final : public std::enable_shared_from_this<LocalNetwork> {
     void receive(std::uint32_t player, core::FunctionRef<void(const Peer::Event&)> visitor);
     [[nodiscard]] Peer::Stats getStats(std::uint32_t player, std::uint32_t other);
     void disconnect(std::uint32_t player, std::uint32_t other);
+    void endLinks(std::uint32_t player, std::uint32_t other);
     void remove(std::uint32_t player);
     void deliver(const Packet& packet);
     void keepPending();
