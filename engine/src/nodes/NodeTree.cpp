@@ -112,9 +112,9 @@ std::vector<Node> NodeTree::findTagged(std::string_view tag) const {
     return nodes;
 }
 
-Node NodeTree::findByKey(std::uint64_t key) const {
-    const auto slot = static_cast<std::uint32_t>(key & 0xFFFFFFFFU);
-    const auto generation = static_cast<std::uint32_t>(key >> 32U);
+Node NodeTree::findByKey(std::uint64_t nodeKey) const {
+    const auto slot = static_cast<std::uint32_t>(nodeKey & 0xFFFFFFFFU);
+    const auto generation = static_cast<std::uint32_t>(nodeKey >> 32U);
     if (slot >= links.size() || !holds(slot, generation)) {
         return {};
     }
@@ -146,8 +146,8 @@ core::Connection NodeTree::on(const Node& node, NodeEvent event, core::Signal<co
     return watcher->signals[static_cast<std::size_t>(event)].connect(std::move(slot), std::move(options));
 }
 
-void NodeTree::notify(std::uint64_t key, NodeEvent event, const Node& subject) {
-    const auto found = watchers.find(key);
+void NodeTree::notify(std::uint64_t nodeKey, NodeEvent event, const Node& subject) {
+    const auto found = watchers.find(nodeKey);
     if (found == watchers.end()) {
         return;
     }

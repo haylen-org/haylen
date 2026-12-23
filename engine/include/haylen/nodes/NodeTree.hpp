@@ -85,7 +85,7 @@ class NodeTree : public std::enable_shared_from_this<NodeTree> {
     [[nodiscard]] std::vector<Node> findTagged(std::string_view tag) const;
 
     // Finds a node by the key of its handle, or returns an invalid node once that node is gone.
-    [[nodiscard]] Node findByKey(std::uint64_t key) const;
+    [[nodiscard]] Node findByKey(std::uint64_t nodeKey) const;
 
     // Returns the node that holds the slot, as `Node::getIndex` names it, or an invalid node for a slot that no node holds.
     [[nodiscard]] Node getNodeAt(std::uint32_t index) const;
@@ -368,7 +368,7 @@ class NodeTree : public std::enable_shared_from_this<NodeTree> {
     [[nodiscard]] std::int32_t findPath(std::int32_t from, std::string_view path) const;
 
     // Calls the listeners of the node with the key for the event with the subject, and keeps them alive while they run. The key names the node as it was before a listener could change the tree, so a node that went and a slot that a new node took hear nothing.
-    void notify(std::uint64_t key, NodeEvent event, const Node& subject);
+    void notify(std::uint64_t nodeKey, NodeEvent event, const Node& subject);
 
     // Tells the nodes of the subtree that the hierarchy turned on or off whose state that changed, which are the nodes that are on themselves under nodes that are.
     void announceEnabled(std::uint32_t index);
