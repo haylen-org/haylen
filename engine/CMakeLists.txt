@@ -1468,7 +1468,7 @@ haylen_add_plugin(haylen.navigation2d.delaunay CLASS haylen::navigation2d::delau
     src/2d/navigation/delaunay/NavTile2D.cpp
     src/2d/navigation/delaunay/TileGrid2D.cpp
 )
-haylen_add_plugin(haylen.gltf CLASS haylen::gltf::GltfPlugin HEADER haylen/3d/gltf/GltfPlugin.hpp LIBRARIES haylen-meshoptimizer haylen-draco-decoder SOURCES
+haylen_add_plugin(haylen.gltf CLASS haylen::gltf::GltfPlugin HEADER haylen/3d/gltf/GltfPlugin.hpp LIBRARIES haylen-fast-float haylen-meshoptimizer haylen-draco-decoder SOURCES
     src/3d/gltf/AccessorReader.cpp
     src/3d/gltf/AccessorView.cpp
     src/3d/gltf/AnimationPointer.cpp
