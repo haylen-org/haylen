@@ -7,14 +7,14 @@
 
 namespace haylen::ui {
 
-double ClampedScroll::update(Context& context, ItemStack::Id id, const math::Rect2D& bounds, double maximum, double view, bool hovered, std::optional<ScrollPhysics> physics) {
+double ClampedScroll::update(Context& context, ItemStack::Id id, const math::Rect2D& bounds, double maximum, double view, bool hovered, std::optional<ScrollPhysics> physics, bool horizontal) {
     const float seconds = context.getDeltaSeconds();
     motion.setPhysics(context.getScrollPhysics(physics, true), context.getScrollPhysics(physics, false), false, false);
     motion.setRange(maximum, view);
 
     // The steps of a wheel glide, while a trackpad moves the content at once and its momentum goes on after its fingers left, since the area has no fling of its own for them.
     if (maximum > 0.0) {
-        const Context::WheelScroll wheel = context.takeWheel(id, bounds, false, motion.getOffset(), maximum, hovered);
+        const Context::WheelScroll wheel = context.takeWheel(id, bounds, horizontal, motion.getOffset(), maximum, hovered);
         const double moved = static_cast<double>(wheel.distance + wheel.momentum);
         if (wheel.motion == Context::WheelScroll::Motion::Glide) {
             motion.follow(wheel, -1.0);
@@ -23,7 +23,7 @@ double ClampedScroll::update(Context& context, ItemStack::Id id, const math::Rec
         }
     }
 
-    static_cast<void>(finger.follow(context, motion, id, bounds, false, hovered));
+    static_cast<void>(finger.follow(context, motion, id, bounds, horizontal, hovered));
     motion.update(seconds);
     if (motion.isMoving()) {
         context.requestFrame();

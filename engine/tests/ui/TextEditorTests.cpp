@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <memory>
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 
@@ -89,6 +90,18 @@ class TextEditorTest : public ::testing::Test, public test::UiFixture {
         frames(30);
     }
 
+    // The first line of the document that starts inside the editor in the last frame.
+    [[nodiscard]] DrawListPlayer::DrawnText getFirstLine(const Gui& gui) {
+        const float top = getBounds(gui, "editor").y;
+        for (const DrawListPlayer::DrawnText& text : inspect(getUi()).texts) {
+            if (text.content.starts_with("Line ") && text.origin.y >= top) {
+                return text;
+            }
+        }
+
+        throw std::runtime_error("The editor drew no line.");
+    }
+
     // The lines of the document that the last frame drew.
     [[nodiscard]] std::size_t countDrawnLines() {
         const DrawListPlayer::Drawn drawn = inspect(getUi());
@@ -154,6 +167,61 @@ TEST_F(TextEditorTest, KeepsTheStateOfEveryDocument) {
     EXPECT_EQ(getValue(*gui), "1alpha");
     run(*gui, "undo");
     EXPECT_EQ(getValue(*gui), "alpha");
+}
+
+// A document shows again from the line that it was left at, as the tabs of an editor of code do, and a new one shows from its start.
+TEST_F(TextEditorTest, ShowsADocumentAgainFromTheLineItWasLeftAt) {
+    auto gui = mountEditor({{"document", "a.txt"}, {"value", makeLines(2000)}});
+    frames(2);
+    wheel(getBounds(*gui, "editor").getCenter(), -20.0F);
+    frames(60);
+    const std::string left = getFirstLine(*gui).content;
+    ASSERT_NE(left, "Line 1");
+
+    gui->set("editor", {{"document", "b.txt"}, {"value", makeLines(5)}});
+    frames(2);
+    EXPECT_EQ(getFirstLine(*gui).content, "Line 1");
+
+    gui->set("editor", {{"document", "a.txt"}});
+    frames(2);
+    EXPECT_EQ(getFirstLine(*gui).content, left);
+}
+
+// The paragraphs around a line far away take their true heights only as the scroll reaches them, and the line still ends up inside the editor.
+TEST_F(TextEditorTest, ShowsTheLineItGoesToAmongLongParagraphs) {
+    std::string text;
+    for (int line = 1; line <= 400; ++line) {
+        text += "Line " + std::to_string(line);
+        for (int word = 0; word < 60; ++word) {
+            text += " harbor";
+        }
+
+        text += '\n';
+    }
+
+    auto gui = mountEditor({{"value", text}});
+    frames(2);
+    run(*gui, "focus");
+    run(*gui, "goToLine", {{"line", 300}});
+    const math::Rect2D caret = getUi().getBackend().getTextSession().getCaretRect();
+    const math::Rect2D bounds = getBounds(*gui, "editor");
+    EXPECT_GE(caret.y, bounds.y);
+    EXPECT_LE(caret.getBottom(), bounds.getBottom());
+}
+
+// A trackpad and a finger show the end of a line that runs past the editor without moving the caret, such as in a viewer of code.
+TEST_F(TextEditorTest, ScrollsAcrossLinesThatDoNotWrap) {
+    auto gui = mountEditor({{"value", "Line " + std::string(400, 'w')}, {"wrap", false}, {"readOnly", true}});
+    frames(2);
+    const math::Vec2 center = getBounds(*gui, "editor").getCenter();
+    const float start = getFirstLine(*gui).origin.x;
+    wheel(center, 0.0F, -60.0F, true);
+    frames(2);
+    const float wheeled = getFirstLine(*gui).origin.x;
+    EXPECT_LT(wheeled, start);
+
+    swipe(center, center - math::Vec2{120.0F, 0.0F});
+    EXPECT_LT(getFirstLine(*gui).origin.x, wheeled);
 }
 
 // The change event tells whether the text is the one the app marked as saved, which an undo reaches again.
@@ -244,6 +312,11 @@ TEST_F(TextEditorTest, ReplacesTheGroupsOfARegularExpression) {
     frames(2);
     EXPECT_EQ(findLastEvent("search").value, (core::Json{{"count", 0}, {"error", "The search \"(\" is not a valid regular expression."}}));
     EXPECT_THROW(run(*gui, "replace", {{"with", "x"}}), std::invalid_argument);
+
+    // A person who asks for the next match while the expression is half typed finds none.
+    run(*gui, "findNext");
+    run(*gui, "replaceAll", {{"text", "x"}});
+    EXPECT_EQ(getValue(*gui), "1=a\n2=b");
 }
 
 // A long document searches on the task pool, and its matches arrive in a later frame.

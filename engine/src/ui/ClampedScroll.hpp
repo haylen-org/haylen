@@ -12,11 +12,16 @@ namespace haylen::ui {
 
 class Context;
 
-// The vertical scroll of an area whose content never shows past its ends, such as the lines of a text area, a popup and the body of a dialog, which draws its content moved by the offset inside its clip. The steps of a wheel glide to their place, a trackpad moves the content at once and the momentum that the system adds once its fingers left moves it on, and a finger drags the content and flings it.
+// The scroll along one axis of an area whose content never shows past its ends, such as the lines of a text area, a popup and the body of a dialog, which draws its content moved by the offset inside its clip. The steps of a wheel glide to their place, a trackpad moves the content at once and the momentum that the system adds once its fingers left moves it on, and a finger drags the content and flings it.
 class ClampedScroll final {
   public:
-    // Moves the content of the area `id` inside `bounds` by the input of the frame with the curves of `physics`, or of the theme without it, and returns how far it shows from its top, out of `maximum`, for a view `view` long.
-    double update(Context& context, ItemStack::Id id, const math::Rect2D& bounds, double maximum, double view, bool hovered, std::optional<ScrollPhysics> physics);
+    // Moves the content of the area `id` inside `bounds` by the input of the frame with the curves of `physics`, or of the theme without it, and returns how far it shows from its top, or from its left edge when it is `horizontal`, out of `maximum`, for a view `view` long.
+    double update(Context& context, ItemStack::Id id, const math::Rect2D& bounds, double maximum, double view, bool hovered, std::optional<ScrollPhysics> physics, bool horizontal = false);
+
+    // Takes how far the content scrolls after it changed since the last update, such as the line that a key just added, so a jump reaches all of it.
+    void setRange(double maximum, double view) noexcept {
+        motion.setRange(maximum, view);
+    }
 
     // Jumps to an offset that something else asks for, such as the caret of a field or a scroll bar.
     void jumpTo(double offset) noexcept {

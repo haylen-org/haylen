@@ -1012,7 +1012,7 @@ A text editor edits a long document, such as code, a script or a log, as the [te
 | --- | --- | --- | --- |
 | `document` | string | `''` | The name of the document that shows, such as the path of a file. Another name keeps the text, the carets, the history and the scroll of the document that showed, and brings back the ones that the editor kept for the document it shows next, or starts that one empty. |
 | `value` | string | `''` | The text of the document that shows. Setting it starts the history of the document again with the caret at its start. Reading it returns the whole text. |
-| `wrap` | boolean | `true` | Wraps the lines at the width of the editor. With `false`, a long line runs past the editor, which scrolls sideways to keep the caret in view. |
+| `wrap` | boolean | `true` | Wraps the lines at the width of the editor. With `false`, a long line runs past the editor, which scrolls sideways with the trackpad, a finger and the caret, and fades the lines out along the sides where they continue. |
 | `lineNumbers` | boolean | `false` | Shows a gutter that numbers the lines, on the side where the lines start. |
 | `readOnly` | boolean | `false` | Lets the person move the carets, select and copy, and type nothing. A read-only editor opens no on-screen keyboard. |
 | `font` | string | `'body'` | The font of the theme that the text and the numbers take, such as `'monospace'` for code. |
@@ -1039,7 +1039,7 @@ The keys of each system add a caret on the line above the first caret or below t
 | Event | Fields | When |
 | --- | --- | --- |
 | `change` | `saved` | The person changed the text. The field `saved` tells whether the text is the one that `markSaved` last marked, which an undo reaches again. The event carries no text, and `gui:get(id).value` reads it. |
-| `search` | `count`, `error` | The search found its matches again, after `search` changed or an edit. The field `count` holds how many, at most 100000, and `error` the sentence that tells why a query finds nothing, such as `The search "(" is not a valid regular expression.`, or an empty string. A document longer than 64 KiB searches on the task pool, so its `search` arrives a few frames later. |
+| `search` | `count`, `error` | The search found its matches again, after `search` changed or an edit. The field `count` holds how many, at most 100000, and `error` the sentence that tells why a query finds nothing, such as `The search "(" is not a valid regular expression.`, or an empty string. A document longer than 64 KiB searches on the task pool, so its `search` arrives a few frames later. The commands that follow a query that is not a valid regular expression select and replace nothing. |
 
 The editor paints the parts `surface`, `text`, `gutter` and `scrollbar`, and the list of its completions and actions in the part `popup`.
 
@@ -1087,7 +1087,7 @@ The editor answers the commands of `textEditor` and these:
 | `'hover'` | none | Asks for the hint of the word at the caret. |
 | `'signature'` | none | Asks for the signature of the call around the caret. |
 | `'codeActions'` | none | Asks for the code actions of the selection, which show in a list at the caret. |
-| `'format'` | none | Asks for the edits that format the text, which apply as one step of undo. |
+| `'format'` | none | Asks for the edits that format the text, which apply as one step of undo. A read-only editor asks for none. |
 | `'diagnose'` | none | Asks for the diagnostics of the text at once, without the pause after the edits. |
 | `'nextDiagnostic'` and `'previousDiagnostic'` | none | Move the caret to the start of the next or the previous diagnostic, from the end back to the start. |
 

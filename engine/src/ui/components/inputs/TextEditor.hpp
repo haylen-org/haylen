@@ -66,6 +66,9 @@ class TextEditor : public Component, public LoupeSource, protected TextEditorVie
     // The most matches that the search of an editor finds and shows.
     static constexpr std::size_t kMatchLimit = 100000;
 
+    // How often in a frame the scroll follows lines that take their measured heights as they come to show, which settles in two or three.
+    static constexpr int kSettlePasses = 4;
+
     // A document up to this many bytes searches as it draws, and a longer one on the task pool, so the frame never waits for its search.
     static constexpr std::size_t kInlineSearch = 65536;
 
@@ -320,10 +323,17 @@ class TextEditor : public Component, public LoupeSource, protected TextEditorVie
         text::Search::Options options;
     };
 
-    // The state of a document that the editor stopped showing, with the scroll it showed from.
+    // Where the editor shows its document from: the line at the top of the area with how far the area starts past the top of that line, which holds while the lines above it take their measured heights, and how far the lines scrolled across.
+    struct Place {
+        std::size_t line = 0;
+        double delta = 0.0;
+        double left = 0.0;
+    };
+
+    // The state of a document that the editor stopped showing, with the place it showed from.
     struct Kept {
         TextEditing::State state;
-        double scroll = 0.0;
+        Place place;
     };
 
     // A line of text with the colors of its characters, or a number of the gutter, as the editor paints it, in the coordinates its node paints in.
@@ -338,7 +348,7 @@ class TextEditor : public Component, public LoupeSource, protected TextEditorVie
         math::Rect2D box;
     };
 
-    // What the editor shows: its surface, the area that fades its lines while they continue past it, the gutter with the numbers of the lines, the box that clips the lines beside it, the lines, the boxes of the selections, the carets that show, the underlines of what an input method composes and where the coordinates it paints in lie in UI coordinates.
+    // What the editor shows: its surface, the fades of its lines while they continue past the area, along and across, the gutter with the numbers of the lines, the box that clips the lines beside it, the lines, the boxes of the selections, the carets that show, the underlines of what an input method composes and where the coordinates it paints in lie in UI coordinates.
     struct Look {
         Theme::Surface surface = Theme::Surface::Field;
         bool focused = false;
@@ -347,6 +357,7 @@ class TextEditor : public Component, public LoupeSource, protected TextEditorVie
         math::Rect2D gutter;
         math::Rect2D text;
         std::optional<graphics2d::Renderer2D::Fade> fade;
+        std::optional<graphics2d::Renderer2D::Fade> sideFade;
         Theme::Font font = Theme::Font::Body;
         text::Style style;
         std::vector<ShownLine> lines;
@@ -391,17 +402,35 @@ class TextEditor : public Component, public LoupeSource, protected TextEditorVie
     // Scrolls the line that a point of the lane at the end of the lines names to the middle of the area.
     void scrollToLane(Context& context, math::Vec2 point);
 
+    // How far the lines scroll along and across, above an on-screen keyboard that covers the end of the area, and the room that a caret keeps from the sides of the area.
+    [[nodiscard]] double getReach(Context& context) const;
+    [[nodiscard]] double getReachAcross(Context& context) const;
+    [[nodiscard]] static double getCaretMargin(Context& context);
+
+    // Jumps to an offset along or across the lines, within the reach of the document as it is now.
+    void moveTo(Context& context, double top);
+    void moveAcrossTo(Context& context, double left);
+
+    [[nodiscard]] Place getPlace() const;
+
+    // Scrolls until the document shows from a place, once the lines around it took their heights.
+    void hold(Context& context, const Place& place);
+
     // Shows a document that replaced the one shown without changes, as another document or a value from the GUI does.
     void replaceShown();
 
     void press(Context& context, const math::Rect2D& bounds, const std::optional<EditableText::EditingPress>& pressed, std::optional<math::Vec2> menuPoint);
     void applySteps(Context& context);
 
+    // Notes what the native field typed, with what the kind over the editor adds to it.
+    void takeNative(Context& context, const TextEditing::Result& taken);
+
     // Adds a caret on the line above the first caret or below the last one.
     [[nodiscard]] TextEditing::Result addCaret(bool down);
 
     // Moves the scroll so the main caret shows inside the area, across and along.
     void followCaret(Context& context);
+    void revealCaret(Context& context);
 
     // Keeps what the editor shows in the look, and returns which of its parts changed.
     [[nodiscard]] bool keepLines(Context& context, const Geometry& geometry, math::Vec2 offset);
@@ -425,6 +454,9 @@ class TextEditor : public Component, public LoupeSource, protected TextEditorVie
 
     // Returns the query of the search, and throws for a command that needs one while the editor has none.
     const Query& requireQuery(std::string_view command) const;
+
+    // Tells whether a query can find anything, which a regular expression that does not read as one never does.
+    [[nodiscard]] static bool isSearchable(const Query& searched);
 
     [[nodiscard]] bool keepCarets(Context& context, math::Vec2 offset);
     [[nodiscard]] bool keepComposition(Context& context, const TextSession& session, math::Vec2 offset);
@@ -453,6 +485,10 @@ class TextEditor : public Component, public LoupeSource, protected TextEditorVie
     int rows = 10;
     bool penScrolls = true;
     EditableText::Scrolling scrolling;
+    ClampedScroll across;
+
+    // The place that a document which replaced the one shown shows from in the next frame.
+    std::optional<Place> restored;
 
     // The search, its matches in the document as it is now, whether the text or the query changed since the search ran, whether a search runs on the task pool, the count of the searches that started, whose last one alone hands its matches over, and the count and the sentence of a search that arrived, which the next frame reports.
     std::optional<Query> query;
