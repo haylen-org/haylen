@@ -13,7 +13,7 @@
 
 namespace haylen::terrain3d {
 
-// Paints a terrain with the terrain surface shader of the engine: it keeps the two images of the weights of the paint layers on the GPU, four layers in each, writes them again when the terrain changes, and gives a material the images, the area they cover and how the layers look and blend. The colors and normals of the layers are texture arrays that the app gives the material as `terrain_colors` and `terrain_normals`, one layer of the arrays for each paint layer, with the height of each layer in the alpha channel of its colors.
+// Paints a terrain with the terrain surface shader of the engine: it keeps the two images of the weights of the paint layers on the GPU, four layers in each, writes them again when the terrain changes, and gives a material the images, the area they cover and how the layers look and blend. The colors and normals of the layers are texture arrays that the app gives the material as `terrain_colors` and `terrain_normals`, one layer of the arrays for each paint layer, with the height of each layer in the alpha channel of its colors. The colors may hold sRGB or linear values, which every update reads from the color space of the texture that the material holds.
 class TerrainSurface3D final {
   public:
     // How a paint layer looks: the size of its tile in meters, its roughness, its metallic share and the strength of its normal texture.

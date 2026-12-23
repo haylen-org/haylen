@@ -16,12 +16,16 @@
 #include "gpu/support/GpuFixture.hpp"
 #include "gpu/support/Renderer3DFixture.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
+#include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
+#include "haylen/3d/graphics/Shaders3D.hpp"
 #include "haylen/3d/lighting/Environment3D.hpp"
 #include "haylen/3d/lighting/Light3D.hpp"
+#include "haylen/3d/terrain/Terrain3D.hpp"
+#include "haylen/3d/terrain/TerrainSurface3D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EnumNames.hpp"
 #include "haylen/graphics/Device.hpp"
@@ -977,6 +981,39 @@ TEST_P(GpuMaterial3DTest, LightsTheSurfaceOfAMaterialGraphAsTheMaterialOfTheEngi
     const graphics::Device::TargetLight drawn = readLight(3);
     for (const std::array<int, 2>& pixel : kPixels) {
         expectLight(getLight(drawn, pixel[0], pixel[1]), getLight(expected, pixel[0], pixel[1]), 0.002F, pixel[0], pixel[1], "The surface of the graph");
+    }
+}
+
+// A layer of a terrain in a middle gray takes the light of a sun and of the sky as a material of that base color does, whether its texture holds the gray as sRGB or as linear light, also when the material takes the other texture while the terrain stays the same.
+TEST_P(GpuMaterial3DTest, LightsTheLayerOfATerrainAsAMaterialOfItsColor) {
+    const math::Color gray = math::Color::fromHex(0x808080FFU);
+    const math::Vec3 toward{0.3F, 0.4F, 1.0F};
+    coverView({.baseColor = gray, .roughness = 1.0F});
+    addSun(toward);
+    addSky();
+    const graphics::Device::TargetLight expected = readLight(3);
+
+    graphics::Device& device = fixture->engine().getGraphics();
+    graphics3d::Material3D::Options options;
+    options.shader = fixture->engine().getService<haylen::graphics3d::Graphics3DPlugin>().getShaders().getSurface("terrain");
+    graphics3d::Material3D material = graphics3d::Material3D::create(options);
+    constexpr graphics::Device::TextureData kLayer{.type = Device::TextureType::Array, .width = 1, .height = 1, .layers = 1};
+    material.setTexture("terrain_normals", device.createTexture(kLayer, math::Color::white(), {.colorSpace = graphics::Texture::ColorSpace::Linear}));
+
+    const auto terrain = std::make_shared<terrain3d::Terrain3D>(terrain3d::Terrain3D::Options{.resolution = 17, .size = 64.0F, .position = {-32.0F, 0.0F, -32.0F}, .chunkCells = 8, .layers = 1});
+    terrain3d::TerrainSurface3D surface({.layers = {{.roughness = 1.0F, .normalStrength = 0.0F}}});
+    world = std::make_shared<graphics3d::RenderWorld3D>();
+    static_cast<void>(world->add({.mesh = makeQuad(20.0F), .materials = {material}, .transform = placedAt({})}));
+    addSun(toward);
+    addSky();
+    for (const graphics::Texture::ColorSpace colorSpace : {graphics::Texture::ColorSpace::Srgb, graphics::Texture::ColorSpace::Linear}) {
+        const math::Color stored = colorSpace == graphics::Texture::ColorSpace::Srgb ? gray : gray.getLinear();
+        material.setTexture("terrain_colors", device.createTexture(kLayer, stored, {.colorSpace = colorSpace}));
+        surface.update(device, terrain, material);
+        const graphics::Device::TargetLight drawn = readLight(3);
+        for (const std::array<int, 2>& pixel : kPixels) {
+            expectLight(getLight(drawn, pixel[0], pixel[1]), getLight(expected, pixel[0], pixel[1]), 0.002F, pixel[0], pixel[1], core::EnumNames<graphics::Texture::ColorSpace>::name(colorSpace));
+        }
     }
 }
 

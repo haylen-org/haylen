@@ -7,11 +7,12 @@ void haylen_vertex(inout HaylenVertex v) {
 @end
 
 @block surface_fragment
-// The material of the terrain: the area that the weight images cover, the corner of the smallest x and z with 1 over the size on each axis, the settings: the count of the layers, the depth in meters over which heights blend, and the cosines of the slopes where the projections along the axes start and finish, the distance: where the far tiles start and finish in meters along the camera, how many times larger the far tiles are, and the cell of the stochastic tiling in meters, 0 without it, and for each layer the size of its tile in meters, its roughness, its metallic share and the strength of its normal texture.
+// The material of the terrain: the area that the weight images cover, the corner of the smallest x and z with 1 over the size on each axis, the settings: the count of the layers, the depth in meters over which heights blend, and the cosines of the slopes where the projections along the axes start and finish, the distance: where the far tiles start and finish in meters along the camera, how many times larger the far tiles are, and the cell of the stochastic tiling in meters, 0 without it, the textures, whose first number is 1 when the colors of the layers hold sRGB values that the sampler does not decode, and for each layer the size of its tile in meters, its roughness, its metallic share and the strength of its normal texture.
 layout(binding=6) uniform terrain3d_material {
     vec4 terrain_area;
     vec4 terrain_settings;
     vec4 terrain_distance;
+    vec4 terrain_textures;
     vec4 terrain_layers[8];
 };
 
@@ -43,8 +44,10 @@ struct TerrainLookup {
     bool stochastic;
 };
 
+// The color of a layer in linear light with its height as the texture holds it. Every sample decodes before the lookups blend, since only linear light blends into the light between two colors.
 vec4 terrain_color(vec2 uv, vec2 slope_x, vec2 slope_y, float layer) {
-    return textureGrad(sampler2DArray(terrain_colors, terrain_colors_sampler), vec3(uv, layer), slope_x, slope_y);
+    vec4 texel = textureGrad(sampler2DArray(terrain_colors, terrain_colors_sampler), vec3(uv, layer), slope_x, slope_y);
+    return terrain_textures.x > 0.5 ? vec4(haylen_decode_srgb(texel.rgb), texel.a) : texel;
 }
 
 vec3 terrain_normal(vec2 uv, vec2 slope_x, vec2 slope_y, float layer, float strength) {

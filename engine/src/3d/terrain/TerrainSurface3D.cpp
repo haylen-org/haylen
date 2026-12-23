@@ -126,6 +126,7 @@ void TerrainSurface3D::writeUniforms(const Terrain3D& terrain, graphics3d::Mater
     material.set("terrain_area", std::array<float, 4>{shape.position.x - spacing * 0.5F, shape.position.z - spacing * 0.5F, across, across});
     material.set("terrain_settings", std::array<float, 4>{static_cast<float>(options.layers.size()), options.blendDepth, std::cos(options.slopeStart), std::cos(options.slopeFinish)});
     material.set("terrain_distance", std::array<float, 4>{options.farStart, options.farFinish, options.farScale, options.stochasticCell});
+    material.set("terrain_textures", std::array<float, 4>{material.getTexture("terrain_colors").isSampledEncoded() ? 1.0F : 0.0F, 0.0F, 0.0F, 0.0F});
 
     std::array<float, kMaxLayers * 4> layers{};
     for (std::size_t index = 0; index < options.layers.size(); ++index) {

@@ -428,7 +428,7 @@ local surface = terrain3d.newSurface({layers = {{tile = 4}, {tile = 8, roughness
 
 ### surface:update(terrain, material)
 
-Writes the weights of the terrain into the images when the terrain changed since the last update or is another terrain, makes the images on the first update, and gives the material the images and the uniforms of the surface. It allocates nothing once the images exist for a terrain of the same resolution. A material of another shader raises `Only a material with the terrain surface shader of "graphics3d.surfaceShader" takes a terrain surface.`, and a terrain with another count of paint layers raises `The terrain has <count> paint layers, while its surface describes <count>. Give the surface a layer for each paint layer of the terrain.`
+Writes the weights of the terrain into the images when the terrain changed since the last update or is another terrain, makes the images on the first update, and gives the material the images and the uniforms of the surface, with the color space of the texture that the material holds as `terrain_colors`. So a material that takes another texture needs an update after it. It allocates nothing once the images exist for a terrain of the same resolution. A material of another shader raises `Only a material with the terrain surface shader of "graphics3d.surfaceShader" takes a terrain surface.`, and a terrain with another count of paint layers raises `The terrain has <count> paint layers, while its surface describes <count>. Give the surface a layer for each paint layer of the terrain.`
 
 ```lua
 function scene:update(dt)
