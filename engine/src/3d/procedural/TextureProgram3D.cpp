@@ -65,7 +65,7 @@ class TextureProgram3D::Compiler final {
     [[nodiscard]] std::uint32_t readSet(const Operand& index, std::size_t lanes, const std::string& owner) const;
     [[nodiscard]] Operand readCoordinates(std::uint32_t set);
     [[nodiscard]] Operand addConstant(const Texel& value, std::size_t lanes);
-    [[nodiscard]] Operand addStep(const Operations::Operation& operation, std::vector<Operand> inputs, std::size_t lanes);
+    [[nodiscard]] Operand addStep(const Operations::Operation& operation, std::vector<Operand> inputs, std::size_t lanes, const std::string& owner);
     [[nodiscard]] const Texel& readConstant(const Operand& operand) const noexcept;
     [[nodiscard]] const TextureGraph3D* findDefinition(const TextureGraph3D::Node& node) const noexcept;
 
@@ -233,7 +233,7 @@ TextureProgram3D::Compiler::Sources TextureProgram3D::Compiler::compileNode(cons
         for (const TextureGraph3D::Port& part : node.outputs) {
             const auto lane = static_cast<float>(readLane(part.name, owner));
             const Operand index = addConstant({lane, lane, lane, lane}, 1);
-            lanesByName.emplace(part.name, Source{.numbers = addStep(*Operations::find("extract"), {inputs.front(), index}, 1)});
+            lanesByName.emplace(part.name, Source{.numbers = addStep(*Operations::find("extract"), {inputs.front(), index}, 1, owner)});
         }
 
         return lanesByName;
@@ -244,14 +244,14 @@ TextureProgram3D::Compiler::Sources TextureProgram3D::Compiler::compileNode(cons
             inputs[2] = addConstant({1.0F, 1.0F, 1.0F, 1.0F}, 1);
         }
 
-        return {{output.name, {.numbers = addStep(*operation, std::move(inputs), lanes)}}};
+        return {{output.name, {.numbers = addStep(*operation, std::move(inputs), lanes, owner)}}};
     case Operations::Role::Image:
         return {{output.name, {.numbers = readImage(scope, node, *operation, std::move(inputs), lanes, owner)}}};
     case Operations::Role::Compute:
         break;
     }
 
-    return {{output.name, {.numbers = addStep(*operation, std::move(inputs), lanes)}}};
+    return {{output.name, {.numbers = addStep(*operation, std::move(inputs), lanes, owner)}}};
 }
 
 // The graph of a node type of the file takes the inputs of the node, and its own values for those that the node leaves out.
@@ -293,7 +293,7 @@ TextureProgram3D::Operand TextureProgram3D::Compiler::readImage(const Scope& sco
     }
 
     const Type type = node.outputs.front().type;
-    Step step{.operation = &operation, .inputs = std::move(inputs), .target = program.batches++, .lanes = lanes};
+    Step step{.operation = &operation, .inputs = std::move(inputs), .target = program.batches++, .lanes = lanes, .owner = owner};
     step.sampling = {
         .edgeU = readChoice(scope, node, "uaddressmode", TexturePicture3D::Edge::Periodic, owner),
         .edgeV = readChoice(scope, node, "vaddressmode", TexturePicture3D::Edge::Periodic, owner),
@@ -430,7 +430,7 @@ TextureProgram3D::Operand TextureProgram3D::Compiler::addConstant(const Texel& v
     return {.place = program.constants.size() - 1, .lanes = lanes, .shared = true};
 }
 
-TextureProgram3D::Operand TextureProgram3D::Compiler::addStep(const Operations::Operation& operation, std::vector<Operand> inputs, std::size_t lanes) {
+TextureProgram3D::Operand TextureProgram3D::Compiler::addStep(const Operations::Operation& operation, std::vector<Operand> inputs, std::size_t lanes, const std::string& owner) {
     // clang-format off
     const bool shared = std::ranges::all_of(inputs, [](const Operand& input) { return input.shared; });
     // clang-format on
@@ -453,7 +453,7 @@ TextureProgram3D::Operand TextureProgram3D::Compiler::addStep(const Operations::
     }
 
     const std::size_t target = program.batches++;
-    program.steps.push_back({.operation = &operation, .inputs = std::move(inputs), .target = target, .lanes = lanes});
+    program.steps.push_back({.operation = &operation, .inputs = std::move(inputs), .target = target, .lanes = lanes, .owner = owner});
     return {.place = target, .lanes = lanes, .shared = false};
 }
 

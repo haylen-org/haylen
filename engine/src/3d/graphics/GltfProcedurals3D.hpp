@@ -5,18 +5,15 @@
 #include <cstdint>
 #include <map>
 #include <memory>
-#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
 
-#include "3d/procedural/TextureGraph3D.hpp"
-#include "3d/procedural/TextureGraphParser3D.hpp"
+#include "3d/graphics/GltfTexturePrograms3D.hpp"
 #include "3d/procedural/TexturePicture3D.hpp"
 #include "3d/procedural/TextureProgram3D.hpp"
 #include "haylen/3d/gltf/Document.hpp"
 #include "haylen/3d/gltf/Material.hpp"
-#include "haylen/core/Json.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/ImageDecoders.hpp"
 #include "haylen/graphics/Texture.hpp"
@@ -53,7 +50,8 @@ class GltfProcedurals3D final {
     }
 
   private:
-    using Program = procedural3d::TextureProgram3D;
+    using Program = GltfTexturePrograms3D::Program;
+    using Output = GltfTexturePrograms3D::Output;
     using Texel = Program::Texel;
     using Pictures = std::vector<const procedural3d::TexturePicture3D*>;
 
@@ -66,8 +64,7 @@ class GltfProcedurals3D final {
     };
 
     struct Entry {
-        std::size_t graph = 0;
-        std::string output{};
+        Output output{};
         graphics::Texture::ColorSpace colorSpace = graphics::Texture::ColorSpace::Linear;
         Area area{};
         std::unique_ptr<const Painting> painting{};
@@ -86,17 +83,12 @@ class GltfProcedurals3D final {
     static constexpr std::size_t kProbes = 256;
     static constexpr float kProbeTolerance = 1.0F / 512.0F;
 
-    [[nodiscard]] const Painting* findPainting(std::size_t graph, const std::string& output, std::size_t material, graphics::Texture::ColorSpace colorSpace);
-    [[nodiscard]] const Program& compile(std::size_t graph, const std::string& output);
-    [[nodiscard]] const procedural3d::TextureGraph3D& readGraph(std::size_t graph);
+    [[nodiscard]] const Painting* findPainting(const Output& output, std::size_t material, graphics::Texture::ColorSpace colorSpace);
     [[nodiscard]] Pictures readPictures(const Program& program);
     [[nodiscard]] Painting makePainting(std::size_t graph, const Program& program, const Area& area, graphics::Texture::ColorSpace colorSpace);
     [[nodiscard]] std::array<int, 2> pickSides(const Program& program, const math::Vec2& size);
     void noteReduction(std::size_t graph, std::array<int, 2> sides, const math::Vec2& size);
     void addNote(std::string sentence);
-
-    // The place of a graph and its name, or the place alone for a graph without one.
-    [[nodiscard]] std::string describe(std::size_t graph) const;
     [[nodiscard]] const Area& measureArea(std::size_t material, std::uint32_t set);
     [[nodiscard]] static bool repeats(const Program& program, const Pictures& pictures, const Area& area, math::Vec2 step);
     [[nodiscard]] static graphics::Image paintImage(const Program& program, const Pictures& pictures, const Painting& place, std::array<int, 2> sides, graphics::Texture::ColorSpace colorSpace);
@@ -105,10 +97,7 @@ class GltfProcedurals3D final {
     const gltf::Document& document;
     const graphics::ImageDecoders& decoders;
     Options options;
-    core::Json extension;
-    std::optional<std::vector<procedural3d::TextureGraphParser3D::Definition>> definitions{};
-    std::map<std::size_t, procedural3d::TextureGraph3D> graphs{};
-    std::map<std::pair<std::size_t, std::string>, Program> programs{};
+    GltfTexturePrograms3D programs;
     std::map<std::size_t, procedural3d::TexturePicture3D> decoded{};
     std::map<std::pair<std::size_t, std::uint32_t>, Area> areas{};
     std::vector<Entry> entries{};

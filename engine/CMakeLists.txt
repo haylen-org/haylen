@@ -1723,6 +1723,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/GltfMesh3D.cpp
     src/3d/graphics/GltfPixels3D.cpp
     src/3d/graphics/GltfProcedurals3D.cpp
+    src/3d/graphics/GltfTexturePrograms3D.cpp
     src/3d/graphics/GltfSplats3D.cpp
     src/3d/graphics/GltfStrokes3D.cpp
     src/3d/graphics/Graphics3DPlugin.cpp

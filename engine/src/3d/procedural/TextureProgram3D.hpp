@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <optional>
 #include <span>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -24,6 +25,30 @@ class TextureProgram3D final {
     // The most nodes that a program runs once the node types that the file defines are written out, and how deep those types may use each other.
     static constexpr std::size_t kMaxNodes = 4096;
     static constexpr std::size_t kMaxDepth = 8;
+
+    // The place of the coordinates among the values that change from texel to texel.
+    static constexpr std::size_t kCoordinates = 0;
+
+    // A value of the program: one that every texel shares, or one of a batch, which the step with that target makes.
+    struct Operand {
+        std::size_t place = 0;
+        std::size_t lanes = 1;
+        bool shared = true;
+    };
+
+    struct Step {
+        const TextureOperations3D::Operation* operation = nullptr;
+        std::vector<Operand> inputs{};
+        std::size_t target = 0;
+        std::size_t lanes = 1;
+
+        // The node that the step computes, as the sentences of a mistake name it, such as `its node 2 "Rust"`.
+        std::string owner{};
+
+        // The picture that an image reads.
+        std::size_t picture = 0;
+        TexturePicture3D::Sampling sampling{};
+    };
 
     // Compiles the output of a name, or the only output of the graph for an empty one. Throws `std::invalid_argument` for a graph that no texture shows, with a sentence that continues the name of the graph, such as `its node 2 reads the position of the surface.`.
     [[nodiscard]] static TextureProgram3D compile(const TextureGraph3D& graph, std::string_view output, std::span<const TextureGraphParser3D::Definition> definitions);
@@ -48,32 +73,24 @@ class TextureProgram3D final {
         return answer.lanes;
     }
 
+    // The steps in the order that they run, each one after those whose values it reads, and the value that the output takes.
+    [[nodiscard]] std::span<const Step> getSteps() const noexcept {
+        return steps;
+    }
+    [[nodiscard]] const Operand& getAnswer() const noexcept {
+        return answer;
+    }
+
+    // A value that every texel shares, by the place of its operand.
+    [[nodiscard]] const Texel& getConstant(std::size_t place) const noexcept {
+        return constants[place];
+    }
+
     // Computes the output at points that stand next to each other in one row. The memory keeps what one call allocates for the next one.
     void run(std::span<const math::Vec2> points, std::span<const TexturePicture3D* const> pictures, std::vector<Texel>& memory, std::span<Texel> result) const;
 
   private:
     static constexpr std::size_t kBatch = 256;
-
-    // The place of the coordinates among the values that change from texel to texel.
-    static constexpr std::size_t kCoordinates = 0;
-
-    // A value of the program: one that every texel shares, or one of a batch.
-    struct Operand {
-        std::size_t place = 0;
-        std::size_t lanes = 1;
-        bool shared = true;
-    };
-
-    struct Step {
-        const TextureOperations3D::Operation* operation = nullptr;
-        std::vector<Operand> inputs{};
-        std::size_t target = 0;
-        std::size_t lanes = 1;
-
-        // The picture that an image reads.
-        std::size_t picture = 0;
-        TexturePicture3D::Sampling sampling{};
-    };
 
     class Compiler;
 

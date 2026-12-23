@@ -20,6 +20,9 @@ class TextureOperations3D final {
     // The most octaves that a noise sums, since every further one is finer than a texel of any painting.
     static constexpr int kMaxOctaves = 32;
 
+    // The weights of the red, the green and the blue in the light of a color, which the nodes read by default.
+    static constexpr Texel kLightWeights{0.2722287F, 0.6740818F, 0.0536895F, 0.0F};
+
     // The values of an input over a batch, or the one value that every texel shares.
     struct Argument {
         const Texel* values = nullptr;
@@ -158,9 +161,6 @@ class TextureOperations3D final {
     [[nodiscard]] static Texel refract(const Texels& in) noexcept;
     [[nodiscard]] static float randomize(float value, float seed) noexcept;
     [[nodiscard]] static Texel randomizeColor(const Texels& in) noexcept;
-
-    // The weights of the red, the green and the blue in the light of a color, which the nodes read by default.
-    static constexpr Texel kLightWeights{0.2722287F, 0.6740818F, 0.0536895F, 0.0F};
 };
 
 } // namespace haylen::procedural3d

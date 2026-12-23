@@ -11,7 +11,6 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
-#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -21,46 +20,20 @@
 
 namespace haylen::graphics3d {
 
-GltfProcedurals3D::GltfProcedurals3D(const gltf::Document& source, const graphics::ImageDecoders& imageDecoders, const Options& paintingOptions) : document(source), decoders(imageDecoders), options(paintingOptions) {
-    if (document.extensions.is_object() && document.extensions.contains("KHR_texture_procedurals")) {
-        extension = document.extensions["KHR_texture_procedurals"];
-    }
-}
+GltfProcedurals3D::GltfProcedurals3D(const gltf::Document& source, const graphics::ImageDecoders& imageDecoders, const Options& paintingOptions) : document(source), decoders(imageDecoders), options(paintingOptions), programs(source) {}
 
 const GltfProcedurals3D::Painting* GltfProcedurals3D::paint(const gltf::Material::TextureInfo& info, std::size_t material, graphics::Texture::ColorSpace colorSpace) {
-    if (!info.extensions.is_object()) {
+    const std::optional<std::size_t> graph = GltfTexturePrograms3D::findGraph(info);
+    if (!graph) {
         return nullptr;
     }
 
-    const auto link = info.extensions.find("KHR_texture_procedurals");
-    if (link == info.extensions.end() || !link->is_object()) {
-        return nullptr;
-    }
-
-    const auto index = link->find("index");
-    const std::size_t graph = index != link->end() && index->is_number_unsigned() ? index->get<std::size_t>() : std::numeric_limits<std::size_t>::max();
     try {
-        // The output comes by its name, or by its place in the list form of the draft.
-        const procedural3d::TextureGraph3D& read = readGraph(graph);
-        std::string output;
-        if (const auto wanted = link->find("output"); wanted != link->end()) {
-            if (wanted->is_string()) {
-                output = wanted->get<std::string>();
-            } else if (wanted->is_number_unsigned() && wanted->get<std::size_t>() < read.outputs.size()) {
-                output = read.outputs[wanted->get<std::size_t>()].name;
-            }
-        }
-
-        return findPainting(graph, output, material, colorSpace);
+        return findPainting(programs.readOutput(info), material, colorSpace);
     } catch (const std::invalid_argument& failure) {
-        addNote(std::format("The procedural graph {} of the glTF file \"{}\" does not show, and its textures keep the images of the file: {}", describe(graph), document.file, failure.what()));
+        addNote(std::format("The procedural graph {} of the glTF file \"{}\" does not show, and its textures keep the images of the file: {}", programs.describe(*graph), document.file, failure.what()));
         return nullptr;
     }
-}
-
-std::string GltfProcedurals3D::describe(std::size_t graph) const {
-    const auto found = graphs.find(graph);
-    return found == graphs.end() || found->second.name.empty() ? std::format("{}", graph) : std::format("{} \"{}\"", graph, found->second.name);
 }
 
 void GltfProcedurals3D::addNote(std::string sentence) {
@@ -69,39 +42,18 @@ void GltfProcedurals3D::addNote(std::string sentence) {
     }
 }
 
-const GltfProcedurals3D::Painting* GltfProcedurals3D::findPainting(std::size_t graph, const std::string& output, std::size_t material, graphics::Texture::ColorSpace colorSpace) {
-    const Program& program = compile(graph, output);
+const GltfProcedurals3D::Painting* GltfProcedurals3D::findPainting(const Output& output, std::size_t material, graphics::Texture::ColorSpace colorSpace) {
+    const Program& program = programs.compile(output);
     const Area area = program.getCoordinates() ? measureArea(material, *program.getCoordinates()) : Area{};
     for (const Entry& entry : entries) {
-        if (entry.graph == graph && entry.output == output && entry.colorSpace == colorSpace && entry.area == area) {
+        if (entry.output == output && entry.colorSpace == colorSpace && entry.area == area) {
             return entry.painting.get();
         }
     }
 
-    auto painting = std::make_unique<const Painting>(makePainting(graph, program, area, colorSpace));
-    entries.push_back({.graph = graph, .output = output, .colorSpace = colorSpace, .area = area, .painting = std::move(painting)});
+    auto painting = std::make_unique<const Painting>(makePainting(output.graph, program, area, colorSpace));
+    entries.push_back({.output = output, .colorSpace = colorSpace, .area = area, .painting = std::move(painting)});
     return entries.back().painting.get();
-}
-
-const GltfProcedurals3D::Program& GltfProcedurals3D::compile(std::size_t graph, const std::string& output) {
-    const std::pair key{graph, output};
-    if (const auto found = programs.find(key); found != programs.end()) {
-        return found->second;
-    }
-
-    if (!definitions) {
-        definitions = procedural3d::TextureGraphParser3D::readDefinitions(extension);
-    }
-
-    return programs.emplace(key, Program::compile(readGraph(graph), output, *definitions)).first->second;
-}
-
-const procedural3d::TextureGraph3D& GltfProcedurals3D::readGraph(std::size_t graph) {
-    if (const auto found = graphs.find(graph); found != graphs.end()) {
-        return found->second;
-    }
-
-    return graphs.emplace(graph, procedural3d::TextureGraphParser3D::readGraph(extension, graph)).first->second;
 }
 
 GltfProcedurals3D::Pictures GltfProcedurals3D::readPictures(const Program& program) {
@@ -145,7 +97,7 @@ GltfProcedurals3D::Painting GltfProcedurals3D::makePainting(std::size_t graph, c
 void GltfProcedurals3D::noteReduction(std::size_t graph, std::array<int, 2> sides, const math::Vec2& size) {
     const int painted = static_cast<int>(std::min(static_cast<float>(sides[0]) / size.x, static_cast<float>(sides[1]) / size.y));
     if (painted < options.size) {
-        addNote(std::format("The procedural graph {} of the glTF file \"{}\" paints {} texels along each side of a repeat of its texture instead of the {} that \"proceduralSize\" asks for, since more would take too much work or a larger texture than Haylen paints.", describe(graph), document.file, painted, options.size));
+        addNote(std::format("The procedural graph {} of the glTF file \"{}\" paints {} texels along each side of a repeat of its texture instead of the {} that \"proceduralSize\" asks for, since more would take too much work or a larger texture than Haylen paints.", programs.describe(graph), document.file, painted, options.size));
     }
 }
 
