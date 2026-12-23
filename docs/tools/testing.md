@@ -1036,6 +1036,7 @@ The tests read the page through its accessibility tree, as the browser gives it 
 | `click(name)` | Clicks the middle of the element with the name with the left button of the mouse. |
 | `wheel(name, notches)` | Turns the mouse wheel over the middle of the element with the name by notches, where positive notches scroll the content up. |
 | `press(key)`, `type(text)` | Presses a key once by the name that pages know it by, such as `Enter`, `ArrowDown` or `a`, or types lowercase letters and digits with their keys. |
+| `openFile(name, text)` | Opens a text file with the app, as a browser does with a file of a [`fileType`](../reference/plugin-json.md#types-of-the-core) of the installed web app. A headless browser installs no app, so the test hands the file to the page in the form of the Launch Handler API. |
 | `saveScreenshot(name)` | Saves a picture of the page in `ui-tests/web` of the build folder of the app. |
 
 ### The tests of the test project
@@ -1053,6 +1054,8 @@ On the Android emulator, `RelaunchTests` starts `PLT-007` eight times and change
 `NestedScrollTests` opens `GUI-045` on the iOS simulator and the Android emulator and drags the list inside the page of the day past its end. It checks that the page scrolls by the rest of the same drag, and that a drag back returns the list and then the page to their start.
 
 `UdpMatchTests` opens `NET-013` with the server of `ui-tests/server`. On the Android emulator the test turns Wi-Fi off and on in the middle of the match, so the device moves to mobile data and back, and checks that the same player hears its messages in order without joining again. On the emulator and on the iOS simulator the app also goes to the background for longer than the server waits for a silent player, and the test checks that it joins again as the same player. A simulator shares the network of its Mac, which a test never changes, so iOS has no test of the change of network.
+
+`OpenedFileTests` opens `PLG-036` and then a note of the type that the demo plugin declares in its `fileType`, with a space in its name. On Windows and Linux the note starts a second process of the app, as the registered command of the type does, on the Android emulator the test shares the note in the downloads of the device and views its `content` URI with the app, and on the web the test hands the note to the page as the browser does for an installed web app. The test checks the name and the text that the app reads.
 
 `SystemScrollTests` opens `GUI-057` on the iOS simulator and the Android emulator and flicks a list of the GUI and a list of the system, a `UIScrollView` or a `RecyclerView`, with the same movements of the finger. It checks that both go as far and as fast, within the tolerance that the test writes.
 

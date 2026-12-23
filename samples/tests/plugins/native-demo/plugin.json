@@ -49,6 +49,15 @@
             }
         },
         {"type": "urlScheme", "platforms": ["ios", "catalyst", "tvos", "visionos", "macos", "android", "windows", "linux"], "scheme": "${urlScheme}"},
+        {
+            "type": "fileType",
+            "platforms": ["ios", "catalyst", "visionos", "macos", "android", "windows", "linux", "web"],
+            "identifier": "com.haylen.plugins.nativedemo.note",
+            "name": "Native Demo note",
+            "extensions": ["demonote"],
+            "mimeTypes": ["application/x-native-demo-note"],
+            "owned": true
+        },
         {"type": "web.editorModule", "platforms": ["web"], "file": "web/native-demo-editor.js"},
         {
             "type": "toolExtension",

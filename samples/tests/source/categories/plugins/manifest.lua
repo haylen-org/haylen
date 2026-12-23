@@ -101,5 +101,10 @@ return {
         {code = 'PLG-033', dimension = '2d', title = 'Layered native views', description = 'Views of "native-demo" in nodes of the layered mode inside a list that scrolls, the moving island in a canvas with a button of the GUI over its corner and a web page of the plugin, which take the taps and the keys that land on them.', module = 'native-layers'},
         {code = 'PLG-034', dimension = '2d', title = 'Content of a plugin', description = 'A data file that the plugin "native-demo" brings in its folder "content", which the app reads and lists through the prefix "@native-demo/", and the load of the content of a plugin that the app does not list, which fails with the plugin named.', module = 'plugin-content'},
         {code = 'PLG-035', dimension = '2d', title = 'Process part', description = 'The process part of "native-demo", a plugin of the process scope from the library of its engine part, which starts once with the process, outlives every engine and counts the engines that start in it, which the engine part reports.', module = 'process-part'},
+        {code = 'PLG-036', dimension = '2d', title = 'Opened files', description = 'A note, a text file of a type that "native-demo" declares, which opens the app and reaches it as "fileOpened", with its name and the text that the app reads at its path.', module = 'opened-files',
+            platforms = {'macos', 'windows', 'linux', 'ios', 'android', 'web'}, unsupported = {
+                tvos = 'An Apple TV shows people no files, so none opens an app.',
+                headless = 'The headless platform has no system that opens files with the app.',
+            }},
     },
 }

@@ -2,7 +2,7 @@
 local sources = {}
 
 sources.events = {
-    'appActive', 'appInactive', 'appBackground', 'appLowMemory', 'appQuitRequested', 'linkOpened',
+    'appActive', 'appInactive', 'appBackground', 'appLowMemory', 'appQuitRequested', 'linkOpened', 'fileOpened',
     'windowResized', 'windowFocusGained', 'windowFocusLost', 'windowFullscreenChanged', 'windowOrientationChanged', 'windowFoldChanged', 'windowSafeAreaChanged', 'windowMoved', 'windowDisplayChanged',
     'displayConnected', 'displayDisconnected', 'displayChanged',
     'keyboardShown', 'keyboardHidden', 'networkOnline', 'networkOffline',
@@ -37,7 +37,7 @@ sources.never = {
     },
     tvos = {
         appQuitRequested = 'tvOS apps never quit on request.', windowFullscreenChanged = 'The app always fills the TV in landscape.', windowOrientationChanged = 'The app always fills the TV in landscape.',
-        windowFoldChanged = 'The app always fills the TV in landscape.', windowMoved = kNoDesktop,
+        windowFoldChanged = 'The app always fills the TV in landscape.', windowMoved = kNoDesktop, fileOpened = 'An Apple TV shows people no files, so none opens an app.',
         windowDisplayChanged = kOneTv, displayConnected = kOneTv, displayDisconnected = kOneTv, displayChanged = kOneTv,
         keyboardShown = 'The keyboard of tvOS is a screen of the system over the app.', keyboardHidden = 'The keyboard of tvOS is a screen of the system over the app.', batteryChanged = 'A TV runs on mains power.',
         powerSavingChanged = 'A TV has no low power mode.',

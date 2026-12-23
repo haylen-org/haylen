@@ -35,7 +35,7 @@ function Urls:enter()
         hint = 'Open a link with the scheme of the plugin while the app runs, or to launch it.',
         checksTitle = 'Opened links',
         controls = {
-            ui.label{text = string.format('The plugin declares "%s://" in "CFBundleURLTypes" on Apple platforms, in an intent filter of the link activity on Android and in "desktop.urlSchemes" for the registry of Windows and the desktop entry of Linux. The web stands in with the hash of the page address.', scheme), color = 'textMuted', font = 'caption'},
+            ui.label{text = string.format('The plugin declares "%s://" in "CFBundleURLTypes" on Apple platforms, in an intent filter of the link activity on Android, in the registry of Windows and in the desktop entry of Linux. The web stands in with the hash of the page address.', scheme), color = 'textMuted', font = 'caption'},
         },
         showcase = {
             ui.card{grow = 1, align = 'stretch', gap = 16, justify = 'center',

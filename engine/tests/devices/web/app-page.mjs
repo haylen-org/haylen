@@ -28,6 +28,9 @@ export class AppPage {
     // The place of the element that a node of the accessibility tree describes, where the text of an element has the place of the element itself.
     static kPlace = "function () { const element = this.nodeType === Node.TEXT_NODE ? this.parentElement : this; const box = element.getBoundingClientRect(); return { x: box.left + box.width / 2, y: box.top + box.height / 2 }; }";
 
+    // Keeps the function that the page gives the Launch Handler API, which the browser hands the files that open an installed web app.
+    static kKeepFileConsumer = "if (window.LaunchQueue !== undefined) { const give = LaunchQueue.prototype.setConsumer; LaunchQueue.prototype.setConsumer = function (consumer) { window.haylenFileConsumer = consumer; give.call(this, consumer); }; }";
+
     constructor(session, output) {
         this.session = session;
         this.output = output;
@@ -42,6 +45,7 @@ export class AppPage {
         await session.send("Accessibility.enable");
         await session.send("Page.bringToFront");
         await session.send("Emulation.setDeviceMetricsOverride", AppPage.kWindow);
+        await session.addScript(AppPage.kKeepFileConsumer);
         const query = launchArguments.map((argument) => `argument=${encodeURIComponent(argument)}`).join("&");
         await session.navigate(query === "" ? address : `${address}?${query}`);
         return page;
@@ -165,6 +169,15 @@ export class AppPage {
     async type(text) {
         for (const character of text) {
             await this.press(character);
+        }
+    }
+
+    // Opens a text file with the app, as a browser does with a file of a type that the installed web app declares. A headless browser installs no app, so the test hands the file to the page itself, in the form of the Launch Handler API.
+    async openFile(name, text) {
+        const file = `new File([${JSON.stringify(text)}], ${JSON.stringify(name)})`;
+        const opened = await this.session.evaluate(`window.haylenFileConsumer === undefined ? false : (window.haylenFileConsumer({ files: [{ getFile: async () => ${file} }] }), true)`);
+        if (!opened) {
+            throw new Error("The page takes no files from the Launch Handler API of the browser.");
         }
     }
 
