@@ -496,6 +496,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/core/Utf8.cpp
   src/core/Variant.cpp
   src/core/VariantJson.cpp
+  src/debug/AudioDrawing.cpp
   src/debug/Console.cpp
   src/debug/ConsoleCommandsService.cpp
   src/debug/ConsoleService.cpp

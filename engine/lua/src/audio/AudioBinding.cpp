@@ -724,6 +724,34 @@ void AudioBinding::collectBus(void* user, const void* item) noexcept {
     }
 }
 
+// Lists the emitter of every positional voice as the tables that the property `emitter` of a voice returns.
+int AudioBinding::emitters(lua_State* L) {
+    EmitterList list;
+    getClient(L).readEmitters(HaylenSink{.write = &AudioBinding::collectEmitter, .user = &list});
+    if (list.failure) {
+        std::rethrow_exception(list.failure);
+    }
+
+    lua_createtable(L, static_cast<int>(list.emitters.size()), 0);
+    lua_Integer position = 1;
+    for (const haylen::audio::Emitter& emitter : list.emitters) {
+        pushEmitter(L, emitter);
+        lua_rawseti(L, -2, position++);
+    }
+
+    return 1;
+}
+
+void AudioBinding::collectEmitter(void* user, const void* item) noexcept {
+    auto& list = *static_cast<EmitterList*>(user);
+    try {
+        const haylen::audio::SpatializerClient::Emitter emitter = haylen::audio::SpatializerClient::Emitter::fromC(*static_cast<const HaylenAudioSpatializerEmitter*>(item));
+        list.emitters.push_back(haylen::audio::MixerValues::toEmitter(emitter));
+    } catch (...) {
+        list.failure = std::current_exception();
+    }
+}
+
 int AudioBinding::setListener(lua_State* L) {
     getClient(L).setListener(haylen::audio::MixerValues::fromListener(lua::Stack::read<haylen::audio::Listener>(L, 1)));
     return 0;
@@ -1249,7 +1277,7 @@ int AudioBinding::removeVoiceEffect(lua_State* L) {
 
 int AudioBinding::open(lua_State* L) {
     const auto functions = std::to_array<luaL_Reg>({
-        {"newSound", &lua::Binding::native<&newSound>}, {"openStreamAsync", &lua::Binding::native<&openStreamAsync>}, {"newStream", &lua::Binding::native<&AudioStreamBinding::newStream>}, {"play", &lua::Binding::native<&play>}, {"setLimit", &lua::Binding::native<&setLimit>}, {"limit", &lua::Binding::native<&limit>}, {"seedVariation", &lua::Binding::native<&seedVariation>}, {"stopAll", &lua::Binding::native<&stopAll>}, {"voiceCount", &lua::Binding::native<&voiceCount>}, {"pauseAll", &lua::Binding::native<&pauseAll>}, {"resumeAll", &lua::Binding::native<&resumeAll>}, {"interrupted", &lua::Binding::native<&interrupted>}, {"newEffect", &lua::Binding::native<&EffectBinding::newEffect>}, {"newEffects", &lua::Binding::native<&EffectBinding::newEffects>}, {"playMusic", &lua::Binding::native<&playMusic>}, {"stopMusic", &lua::Binding::native<&stopMusic>}, {"music", &lua::Binding::native<&music>}, {"addBus", &lua::Binding::native<&addBus>}, {"setBusVolume", &lua::Binding::native<&setBusVolume>}, {"busVolume", &lua::Binding::native<&busVolume>}, {"setBusMuted", &lua::Binding::native<&setBusMuted>}, {"busMuted", &lua::Binding::native<&busMuted>}, {"setBusProcessMode", &lua::Binding::native<&setBusProcessMode>}, {"busProcessMode", &lua::Binding::native<&busProcessMode>}, {"setBusPanningModel", &lua::Binding::native<&setBusPanningModel>}, {"busPanningModel", &lua::Binding::native<&busPanningModel>}, {"headphones", &lua::Binding::native<&headphones>}, {"newHrtfSet", &lua::Binding::native<&HrtfSetBinding::newHrtfSet>}, {"setHrtfSet", &lua::Binding::native<&HrtfSetBinding::setHrtfSet>}, {"hrtfSet", &lua::Binding::native<&HrtfSetBinding::hrtfSet>}, {"addBusEffect", &lua::Binding::native<&addBusEffect>}, {"removeBusEffect", &lua::Binding::native<&removeBusEffect>}, {"busEffects", &lua::Binding::native<&busEffects>}, {"buses", &lua::Binding::native<&buses>}, {"busStats", &lua::Binding::native<&busStats>}, {"setListener", &lua::Binding::native<&setListener>}, {"listener", &lua::Binding::native<&listener>}, {"setSpatialization", &lua::Binding::native<&setSpatialization>}, {"spatialization", &lua::Binding::native<&spatialization>}, {"distanceGain", &lua::Binding::native<&distanceGain>}, {"sampleRate", &lua::Binding::native<&sampleRate>}, {"channels", &lua::Binding::native<&channels>}, {"channelLayout", &lua::Binding::native<&channelLayout>}, {"hasDevice", &lua::Binding::native<&hasDevice>}, {"outputAvailable", &lua::Binding::native<&outputAvailable>}, {"outputOpening", &lua::Binding::native<&outputOpening>}, {"outputState", &lua::Binding::native<&outputState>}, {"outputLatency", &lua::Binding::native<&outputLatency>}, {"outputMuted", &lua::Binding::native<&outputMuted>}, {"restartOutput", &lua::Binding::native<&restartOutput>}, {"tapMaster", &lua::Binding::native<&TapBinding::tapMaster>}, {"openInput", &lua::Binding::native<&CaptureBinding::openInput>}, {"addZone", &lua::Binding::native<&ZoneBinding::addZone>}, {"addSessionRequest", &lua::Binding::native<&SessionBinding::addSessionRequest>}, {"session", &lua::Binding::native<&SessionBinding::session>}, {"setBusSession", &lua::Binding::native<&SessionBinding::setBusSession>}, {"busSession", &lua::Binding::native<&SessionBinding::busSession>}, {"setBackground", &lua::Binding::native<&setBackground>}, {"background", &lua::Binding::native<&background>}, {"setHoldingPlays", &lua::Binding::native<&setHoldingPlays>}, {"holdingPlays", &lua::Binding::native<&holdingPlays>}, {nullptr, nullptr},
+        {"newSound", &lua::Binding::native<&newSound>}, {"openStreamAsync", &lua::Binding::native<&openStreamAsync>}, {"newStream", &lua::Binding::native<&AudioStreamBinding::newStream>}, {"play", &lua::Binding::native<&play>}, {"setLimit", &lua::Binding::native<&setLimit>}, {"limit", &lua::Binding::native<&limit>}, {"seedVariation", &lua::Binding::native<&seedVariation>}, {"stopAll", &lua::Binding::native<&stopAll>}, {"voiceCount", &lua::Binding::native<&voiceCount>}, {"pauseAll", &lua::Binding::native<&pauseAll>}, {"resumeAll", &lua::Binding::native<&resumeAll>}, {"interrupted", &lua::Binding::native<&interrupted>}, {"newEffect", &lua::Binding::native<&EffectBinding::newEffect>}, {"newEffects", &lua::Binding::native<&EffectBinding::newEffects>}, {"playMusic", &lua::Binding::native<&playMusic>}, {"stopMusic", &lua::Binding::native<&stopMusic>}, {"music", &lua::Binding::native<&music>}, {"addBus", &lua::Binding::native<&addBus>}, {"setBusVolume", &lua::Binding::native<&setBusVolume>}, {"busVolume", &lua::Binding::native<&busVolume>}, {"setBusMuted", &lua::Binding::native<&setBusMuted>}, {"busMuted", &lua::Binding::native<&busMuted>}, {"setBusProcessMode", &lua::Binding::native<&setBusProcessMode>}, {"busProcessMode", &lua::Binding::native<&busProcessMode>}, {"setBusPanningModel", &lua::Binding::native<&setBusPanningModel>}, {"busPanningModel", &lua::Binding::native<&busPanningModel>}, {"headphones", &lua::Binding::native<&headphones>}, {"newHrtfSet", &lua::Binding::native<&HrtfSetBinding::newHrtfSet>}, {"setHrtfSet", &lua::Binding::native<&HrtfSetBinding::setHrtfSet>}, {"hrtfSet", &lua::Binding::native<&HrtfSetBinding::hrtfSet>}, {"addBusEffect", &lua::Binding::native<&addBusEffect>}, {"removeBusEffect", &lua::Binding::native<&removeBusEffect>}, {"busEffects", &lua::Binding::native<&busEffects>}, {"buses", &lua::Binding::native<&buses>}, {"busStats", &lua::Binding::native<&busStats>}, {"emitters", &lua::Binding::native<&emitters>}, {"setListener", &lua::Binding::native<&setListener>}, {"listener", &lua::Binding::native<&listener>}, {"setSpatialization", &lua::Binding::native<&setSpatialization>}, {"spatialization", &lua::Binding::native<&spatialization>}, {"distanceGain", &lua::Binding::native<&distanceGain>}, {"sampleRate", &lua::Binding::native<&sampleRate>}, {"channels", &lua::Binding::native<&channels>}, {"channelLayout", &lua::Binding::native<&channelLayout>}, {"hasDevice", &lua::Binding::native<&hasDevice>}, {"outputAvailable", &lua::Binding::native<&outputAvailable>}, {"outputOpening", &lua::Binding::native<&outputOpening>}, {"outputState", &lua::Binding::native<&outputState>}, {"outputLatency", &lua::Binding::native<&outputLatency>}, {"outputMuted", &lua::Binding::native<&outputMuted>}, {"restartOutput", &lua::Binding::native<&restartOutput>}, {"tapMaster", &lua::Binding::native<&TapBinding::tapMaster>}, {"openInput", &lua::Binding::native<&CaptureBinding::openInput>}, {"addZone", &lua::Binding::native<&ZoneBinding::addZone>}, {"addSessionRequest", &lua::Binding::native<&SessionBinding::addSessionRequest>}, {"session", &lua::Binding::native<&SessionBinding::session>}, {"setBusSession", &lua::Binding::native<&SessionBinding::setBusSession>}, {"busSession", &lua::Binding::native<&SessionBinding::busSession>}, {"setBackground", &lua::Binding::native<&setBackground>}, {"background", &lua::Binding::native<&background>}, {"setHoldingPlays", &lua::Binding::native<&setHoldingPlays>}, {"holdingPlays", &lua::Binding::native<&holdingPlays>}, {nullptr, nullptr},
     });
     lua::Binding::newModule(L, functions.data());
     return 1;

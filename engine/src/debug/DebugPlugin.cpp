@@ -10,6 +10,7 @@
 #include <stdexcept>
 #include <utility>
 
+#include "debug/AudioDrawing.hpp"
 #include "debug/ConsoleCommandsService.hpp"
 #include "debug/ConsoleService.hpp"
 #include "debug/DrawingsService.hpp"
@@ -75,7 +76,7 @@ void DebugPlugin::define(core::PluginDefinition& definition) {
     definition.hook<&DebugPlugin::endFrame>(core::Stages::kEndFrame);
 }
 
-DebugPlugin::DebugPlugin(platform::DevelopmentSession* developmentSession, platform::ConsoleRelay& consoleRelay) : session(developmentSession), relay(consoleRelay), drawingsService(std::make_unique<DrawingsService>(*this)), monitorsService(std::make_unique<MonitorsService>(*this)), consoleCommandsService(std::make_unique<ConsoleCommandsService>(*this)), consoleService(std::make_unique<ConsoleService>(*this)), inspectorService(std::make_unique<InspectorService>(*this)), inspectorRootsService(std::make_unique<InspectorRootsService>(*this)), windowsService(std::make_unique<WindowsService>(*this)), selectionOverlay(std::make_unique<debug::SelectionOverlay>()), development(developmentSession != nullptr) {}
+DebugPlugin::DebugPlugin(platform::DevelopmentSession* developmentSession, platform::ConsoleRelay& consoleRelay) : session(developmentSession), relay(consoleRelay), drawingsService(std::make_unique<DrawingsService>(*this)), monitorsService(std::make_unique<MonitorsService>(*this)), consoleCommandsService(std::make_unique<ConsoleCommandsService>(*this)), consoleService(std::make_unique<ConsoleService>(*this)), inspectorService(std::make_unique<InspectorService>(*this)), inspectorRootsService(std::make_unique<InspectorRootsService>(*this)), windowsService(std::make_unique<WindowsService>(*this)), selectionOverlay(std::make_unique<debug::SelectionOverlay>()), audioDrawing(std::make_unique<AudioDrawing>()), development(developmentSession != nullptr) {}
 
 DebugPlugin::~DebugPlugin() = default;
 
@@ -113,6 +114,7 @@ void DebugPlugin::start(core::Engine& engine) {
     statsDisplay.setItems(engine.getConfig().debug.statsItems);
     setObjectEvents(engine.getConfig().debug.objectEvents);
     drawings.insert(engine.getConfig().debug.drawings.begin(), engine.getConfig().debug.drawings.end());
+    static_cast<void>(addDrawer(std::string(kAudioDrawing), [this, &engine](const DebugDrawClient& target) { audioDrawing->draw(engine, target); }, getLifetime()));
     overlay = engine.getService<haylen::graphics2d::Renderer2D>().addCanvasOverlay([this, &engine](graphics2d::Renderer2D& renderer) { drawOverlay(engine, renderer); });
 
     statsWindow = std::make_shared<debug::StatsWindow>(engine, *this);

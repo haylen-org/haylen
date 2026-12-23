@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 268 of the contract.
+The engine follows version 269 of the contract.
 
 ## The context ai
 
@@ -870,6 +870,7 @@ In Lua: the module `haylen.audio` reaches it.
 | `findBus(name: string)` | `handle<Bus>` | `frame` | `notFound` | Returns the bus of a name. |
 | `getBusName(bus: handle<Bus>)` | `string` | `frame` | `stale` | Returns the name of a bus. |
 | `readBuses(buses: sink<BusStats>)` | Nothing | `frame` | `failed` | Writes what every bus plays now into the sink, in the order the mixer made them, the buses it starts with first. |
+| `readEmitters(emitters: sink<Spatializer.Emitter>)` | Nothing | `frame` | `failed` | Writes the emitter of every positional voice into the sink, the paused voices among them, in the order the mixer holds its voices. |
 | `setBusVolume(bus: handle<Bus>, volume: f32, fadeSeconds: f32)` | Nothing | `frame` | `invalid`, `stale` | Fades the volume of a bus. |
 | `getBusVolume(bus: handle<Bus>)` | `f32` | `frame` | `stale` | Returns the volume of a bus. |
 | `muteBus(bus: handle<Bus>)` | Nothing | `frame` | `stale` | Mutes a bus. |

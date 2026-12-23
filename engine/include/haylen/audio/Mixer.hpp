@@ -265,6 +265,9 @@ class Mixer final {
     void setEmitter(VoiceId voice, const Emitter& value);
     [[nodiscard]] std::optional<Emitter> getEmitter(VoiceId voice) const;
 
+    // Fills the list with the emitter of every positional voice, the paused voices among them, in the storage it holds.
+    void readEmitters(std::vector<Emitter>& emitters) const;
+
     // Sets what lies between a positional voice and the listener, which a helper that casts rays in a world sets in every step. Throws `std::invalid_argument` for a voice that is not positional or a share outside 0 to 1.
     void setOcclusion(VoiceId voice, const Occlusion& value);
     [[nodiscard]] Occlusion getOcclusion(VoiceId voice) const noexcept;

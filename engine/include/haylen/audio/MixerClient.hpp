@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `25237cbbbdc67224d3d91a0be3403527a7662a2d74bbcb75690f6f218a0d34ec`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `0ba37f1fc96780bc893b458c33fa55d21d4ef3a589c2169f291a5ebe9624316b`.
 #pragma once
 
 #include <array>
@@ -699,6 +699,12 @@ class MixerClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->readBuses(self, buses, failure.getError());
         failure.check(code, kName, "readBuses");
+    }
+
+    void readEmitters(HaylenSink emitters) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->readEmitters(self, emitters, failure.getError());
+        failure.check(code, kName, "readEmitters");
     }
 
     void setBusVolume(HaylenHandle bus, float volume, float fadeSeconds) const {

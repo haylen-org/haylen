@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <memory>
@@ -12,6 +13,11 @@
 
 #include "haylen/2d/graphics/Camera.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
+#include "haylen/audio/Audio.hpp"
+#include "haylen/audio/Emitter.hpp"
+#include "haylen/audio/Mixer.hpp"
+#include "haylen/audio/Sound.hpp"
+#include "haylen/audio/Spatialization.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractValues.hpp"
@@ -38,6 +44,8 @@
 #include "haylen/debug/WindowProvider.hpp"
 #include "haylen/debug/WindowsClient.hpp"
 #include "haylen/math/Color.hpp"
+#include "haylen/math/Vec3.hpp"
+#include "haylen/test/FakeDebugDebugDraw.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "support/DrawingScene.hpp"
 #include "support/EngineFixture.hpp"
@@ -354,6 +362,46 @@ TEST_F(DebugServicesTest, ShowsTheWindowOfAPluginUntilItsOwnerEnds) {
     lifetimes.end(owner);
     fixture.frames(1);
     EXPECT_EQ(plugin.findWindow("Routes"), nullptr);
+}
+
+// The drawing of the audio rings every positional voice where its own fade starts and ends, the voices of the world in the views of 3D alone and those of the plane in the canvases alone, and gives a voice that sounds louder in front of it its cone.
+TEST_F(DebugServicesTest, DrawsWhereThePositionalVoicesFadeAndFace) {
+    fixture.frames(1);
+    audio::Mixer& mixer = fixture.engine().getService<audio::Audio>().getMixer();
+    const audio::Sound tone = audio::Sound::fromSamples(std::vector<float>(48000, 0.5F), 1, 48000);
+    audio::Emitter siren{.position = {1.0F, 2.0F, 3.0F}};
+    siren.cone = {.innerAngle = 1.0F, .outerAngle = 2.0F};
+    siren.falloff = audio::Emitter::Falloff{.minDistance = 2.0F, .maxDistance = 40.0F};
+    static_cast<void>(mixer.play(tone, {.loop = true, .emitter = siren}));
+    static_cast<void>(mixer.play(tone, {.loop = true, .emitter = audio::Emitter::onPlane({30.0F, 40.0F})}));
+    static_cast<void>(mixer.play(tone, {.loop = true}));
+
+    struct Ring {
+        math::Vec3 center;
+        float radius;
+
+        bool operator==(const Ring&) const = default;
+    };
+    std::vector<Ring> rings;
+    DrawingDestination destination = DrawingDestination::View;
+    test::FakeDebugDebugDraw draw;
+    draw.answers.getDestination = [&destination] { return destination; };
+    draw.answers.getUnitSize = [] { return 1.0F; };
+    draw.answers.drawRing = [&rings](math::Vec3 center, float radius, float, math::Color) { rings.push_back({center, radius}); };
+
+    DebugPlugin& plugin = fixture.engine().getService<DebugPlugin>();
+    plugin.setDrawing(DebugPlugin::kAudioDrawing, true);
+    plugin.draw(draw.getClient());
+    EXPECT_EQ(rings, (std::vector<Ring>{{siren.position, 40.0F}, {siren.position, 2.0F}}));
+    EXPECT_EQ(std::ranges::count(draw.calls, "drawOutline"), 2);
+
+    rings.clear();
+    draw.calls.clear();
+    destination = DrawingDestination::World;
+    plugin.draw(draw.getClient());
+    const audio::Spatialization& plane = mixer.getSpatialization(audio::Emitter::Space::Plane);
+    EXPECT_EQ(rings, (std::vector<Ring>{{{30.0F, 40.0F, 0.0F}, plane.maxDistance}, {{30.0F, 40.0F, 0.0F}, plane.minDistance}}));
+    EXPECT_EQ(std::ranges::count(draw.calls, "drawArc"), 0);
 }
 
 } // namespace haylen::debug

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `1f4531893ef8129bdb6f6c1ce4030de3f9521960522a0cd6db184796ebb9528f`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `4857f2ccb890781ac210cdba80c52f408ffd793f8b65e8b0483ed56f0baf720e`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -600,6 +600,8 @@ typedef struct HaylenAudioMixerTable {
     HaylenResult (*getBusName)(void* self, HaylenHandle bus, HaylenString* result, HaylenError* error);
     // Writes what every bus plays now into the sink, in the order the mixer made them, the buses it starts with first.
     HaylenResult (*readBuses)(void* self, HaylenSink buses, HaylenError* error);
+    // Writes the emitter of every positional voice into the sink, the paused voices among them, in the order the mixer holds its voices.
+    HaylenResult (*readEmitters)(void* self, HaylenSink emitters, HaylenError* error);
     // Fades the volume of a bus.
     HaylenResult (*setBusVolume)(void* self, HaylenHandle bus, float volume, float fadeSeconds, HaylenError* error);
     // Returns the volume of a bus.

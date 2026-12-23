@@ -116,6 +116,14 @@ class AudioBinding final {
 
     static void collectBus(void* user, const void* item) noexcept;
 
+    // The emitters that the mixer writes, with the failure of a write as `BusList` keeps it.
+    struct EmitterList {
+        std::vector<haylen::audio::Emitter> emitters;
+        std::exception_ptr failure;
+    };
+
+    static void collectEmitter(void* user, const void* item) noexcept;
+
     // Pushes the effects that the mixer listed as a Lua list of their classes.
     static void pushEffects(lua_State* L, EffectList& list);
 
@@ -171,6 +179,7 @@ class AudioBinding final {
     static int busEffects(lua_State* L);
     static int buses(lua_State* L);
     static int busStats(lua_State* L);
+    static int emitters(lua_State* L);
     static int setListener(lua_State* L);
     static int listener(lua_State* L);
     static int setSpatialization(lua_State* L);

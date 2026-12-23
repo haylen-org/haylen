@@ -316,6 +316,14 @@ void MixerService::readBuses(HaylenSink buses) {
     }
 }
 
+void MixerService::readEmitters(HaylenSink values) {
+    getMixer().readEmitters(emitters);
+    for (const Emitter& emitter : emitters) {
+        const HaylenAudioSpatializerEmitter written = SpatializerClient::Emitter::toC(MixerValues::fromEmitter(emitter));
+        values.write(values.user, &written);
+    }
+}
+
 void MixerService::setBusVolume(HaylenHandle bus, float volume, float fadeSeconds) {
     const Mixer::BusId target = MixerValues::toBus(bus);
     refuseInvalid([&] { getMixer().setBusVolume(target, volume, fadeSeconds); });

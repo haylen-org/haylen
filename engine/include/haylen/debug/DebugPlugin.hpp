@@ -58,6 +58,7 @@ class Ui;
 
 namespace haylen::debug {
 
+class AudioDrawing;
 class ConsoleCommandsService;
 class ConsoleService;
 class WindowFrame;
@@ -102,6 +103,7 @@ class DebugPlugin final : public core::Plugin {
 
     static constexpr std::size_t kLogLines = 200;
     static constexpr std::string_view kBoundsDrawing = "bounds2d";
+    static constexpr std::string_view kAudioDrawing = "audio";
     static constexpr float kBoundsLabelSize = 12.0F;
     static constexpr math::Color kBoundsColor = math::Color{1.0F, 0.62F, 0.18F, 1.0F};
     static constexpr float kLabelPadding = 3.0F;
@@ -434,6 +436,7 @@ class DebugPlugin final : public core::Plugin {
     std::shared_ptr<debug::StatsWindow> statsWindow;
     std::vector<core::Connection> builtInWindows;
     std::unique_ptr<debug::SelectionOverlay> selectionOverlay;
+    std::unique_ptr<AudioDrawing> audioDrawing;
     debug::Picking picker;
     std::vector<core::Connection> builtInCommands;
     std::optional<input::Key> inspectorKey = input::Key::F2;

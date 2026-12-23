@@ -214,6 +214,7 @@ TEST_F(MixerTest, PlacesVoicesInTheWorldOfA3DScene) {
     EXPECT_EQ(fixture->lua("return audio.spatialization('world').model .. ' ' .. audio.spatialization().maxDistance .. ' ' .. flat.emitter.space .. ' ' .. flat.emitter.position.x"), "linear 1500.0 plane 30.0");
     EXPECT_EQ(fixture->lua("return string.format('%.2f %.2f', audio.distanceGain(10, 'world'), audio.distanceGain(800))"), "0.50 0.50");
     EXPECT_EQ(fixture->lua("local plain = audio.play(hit) return tostring(plain.spatialMix) .. ' ' .. tostring(plain.emitter)"), "nil nil");
+    EXPECT_EQ(fixture->lua("local emitters = audio.emitters() local last = emitters[#emitters] return emitters[1].space .. ' ' .. last.space .. ' ' .. last.position.y"), "world plane 40.0");
 
     EXPECT_NE(fixture->lua("audio.play(hit, {x = 1, position = {0, 0, 0}})").find("A voice takes \"x\" and \"y\" on the plane of a 2D scene or \"position\" in a 3D world, not both."), std::string::npos);
     EXPECT_NE(fixture->lua("audio.play(hit, {cone = {}})").find("The options \"velocity\", \"direction\", \"cone\" and \"falloff\" need the place of the voice in \"x\" and \"y\" or in \"position\"."), std::string::npos);

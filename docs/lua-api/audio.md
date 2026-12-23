@@ -526,6 +526,18 @@ for _, bus in ipairs(audio.busStats()) do
 end
 ```
 
+#### audio.emitters()
+
+Returns the emitter of every positional voice, the paused voices among them, as a list of the tables that [`voice.emitter`](#voiceemitter) returns, for debug overlays and maps of the sounds. The debug drawing [`audio`](debug.md#drawings) shows them in the world.
+
+```lua
+local audio = require('haylen.audio')
+
+for _, emitter in ipairs(audio.emitters()) do
+    print(emitter.space, emitter.position)
+end
+```
+
 ### Effects
 
 An effect changes the sound of a bus or of a voice, such as a filter, an echo or a room. The function `audio.newEffect` makes one of these types: [`Filter`](#filter), [`Delay`](#delay), [`Reverb`](#reverb), [`EarlyReflections`](#earlyreflections), [`Limiter`](#limiter), [`Compressor`](#compressor), [`Distortion`](#distortion), [`Chorus`](#chorus), [`Flanger`](#flanger), [`Gain`](#gain), [`PitchShift`](#pitchshift), [`Bitcrusher`](#bitcrusher) and [`Analyzer`](#analyzer), which measures the sound and lets it through as it is. Their parameters are properties that change at any time and that tweens animate. A chain of effects can also come from a table of descriptions, which [`audio.newEffects`](#audioneweffectslist) makes into effects and which a bus and a voice also take as they are.

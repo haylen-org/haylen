@@ -535,6 +535,15 @@ std::optional<Emitter> Mixer::getEmitter(VoiceId id) const {
     return voice != nullptr ? voice->emitter : std::nullopt;
 }
 
+void Mixer::readEmitters(std::vector<Emitter>& emitters) const {
+    emitters.clear();
+    for (const std::unique_ptr<MixerState::Voice>& voice : state->voices) {
+        if (voice->emitter) {
+            emitters.push_back(*voice->emitter);
+        }
+    }
+}
+
 std::optional<Spatializer::Mix> Mixer::getSpatialMix(VoiceId id) const {
     const MixerState::Voice* voice = state->findVoice(id);
     return voice != nullptr && voice->emitter ? std::optional(voice->spatial) : std::nullopt;

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `44c52b343065c4c348c317e78919c1d82262ff17a95e1497adb04349d7587650`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `9dc4a552de76142b439348605f481e211a13235eebde628cf473a77eece2f34c`.
 #pragma once
 
 #include <functional>
@@ -65,6 +65,7 @@ class FakeAudioMixer final : public haylen::audio::MixerProvider {
         std::function<HaylenHandle(std::string_view name)> findBus;
         std::function<std::string_view(HaylenHandle bus)> getBusName;
         std::function<void(HaylenSink buses)> readBuses;
+        std::function<void(HaylenSink emitters)> readEmitters;
         std::function<void(HaylenHandle bus, float volume, float fadeSeconds)> setBusVolume;
         std::function<float(HaylenHandle bus)> getBusVolume;
         std::function<void(HaylenHandle bus)> muteBus;
@@ -491,6 +492,13 @@ class FakeAudioMixer final : public haylen::audio::MixerProvider {
         calls.emplace_back("readBuses");
         if (answers.readBuses) {
             answers.readBuses(buses);
+        }
+    }
+
+    void readEmitters(HaylenSink emitters) override {
+        calls.emplace_back("readEmitters");
+        if (answers.readEmitters) {
+            answers.readEmitters(emitters);
         }
     }
 

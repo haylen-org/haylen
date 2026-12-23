@@ -108,6 +108,16 @@ audio.setSpatialization({space = 'world', airAbsorption = 0.1})
 audio.setSpatialization({airAbsorption = 0.005})
 ```
 
+### Seeing the voices
+
+The debug drawing `audio` shows where every positional voice sounds from, over the canvases of a 2D world and the views of 3D. A ring marks `minDistance`, inside which the voice plays at full volume, and a fainter ring marks `maxDistance`, where its fade ends. A voice with a cone shows its inner cone and, fainter, its outer cone. So a voice that nobody hears tells at once whether the listener stands outside its rings or behind its cone. The function `audio.emitters()` returns the same places as a list, such as for a map of the sounds.
+
+```lua
+local debugging = require('haylen.debug')
+
+debugging.setDrawing('audio', true)
+```
+
 ### Pan and the Doppler effect
 
 A voice on the plane pans by its offset along the right of the listener, measured against `panDistance`, and adds its own `pan`. So a voice to the right sounds on the right, and a voice straight above or below the listener of a 2D world stays in the center. A voice in the world pans by its direction from the listener: the pan is the sine of the angle between that direction and the front of the listener, so a voice straight to the right plays only on the right, a voice in front or behind stays in the center, and a voice closer than `panDistance` moves toward the center as it reaches the head. The pan lowers only the ear away from the side of the voice.

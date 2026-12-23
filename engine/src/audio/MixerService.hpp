@@ -101,6 +101,7 @@ class MixerService final : public MixerProvider {
     [[nodiscard]] HaylenHandle findBus(std::string_view name) override;
     [[nodiscard]] std::string_view getBusName(HaylenHandle bus) override;
     void readBuses(HaylenSink buses) override;
+    void readEmitters(HaylenSink values) override;
     void setBusVolume(HaylenHandle bus, float volume, float fadeSeconds) override;
     [[nodiscard]] float getBusVolume(HaylenHandle bus) override;
     void muteBus(HaylenHandle bus) override;
@@ -185,6 +186,7 @@ class MixerService final : public MixerProvider {
     std::map<std::pair<const void*, void*>, std::weak_ptr<const SoundData>> sounds;
     std::map<std::pair<const void*, void*>, std::weak_ptr<ContractEffect>> pluginEffects;
     std::vector<Mixer::BusStats> busStats;
+    std::vector<Emitter> emitters;
     core::Connection spatializerOwner;
     std::map<HaylenHandle, core::Connection> zoneOwners;
     std::vector<PumpedStream> pumpedStreams;
