@@ -18,6 +18,7 @@
 #include "3d/graphics/LineComponent3D.hpp"
 #include "3d/graphics/MeshComponent3D.hpp"
 #include "3d/graphics/ModelMedia3D.hpp"
+#include "3d/graphics/PointCloudComponent3D.hpp"
 #include "3d/graphics/PointComponent3D.hpp"
 #include "3d/graphics/ReflectionProbeComponent3D.hpp"
 #include "haylen/core/Log.hpp"
@@ -591,6 +592,11 @@ void ModelCopies3D::Change::refreshTree(nodes::NodeTree& tree) const {
             continue;
         }
 
+        if (type == types.pointCloud.get()) {
+            refreshPointClouds(column.pool);
+            continue;
+        }
+
         if (type != types.animator.get()) {
             continue;
         }
@@ -630,6 +636,17 @@ void ModelCopies3D::Change::refreshStrokes(std::size_t from, std::size_t to, con
             pointComponent.remove();
         }
     }
+
+    nodes::Component cloudComponent = node.findComponent(types.pointCloud);
+    if (!ModelInstancer3D::getPointCloud(before, from)) {
+        ModelInstancer3D::addPointCloud(after, to, node, types);
+    } else if (cloudComponent.isValid()) {
+        if (const std::shared_ptr<const PointCloudData3D> cloud = ModelInstancer3D::getPointCloud(after, to)) {
+            PointCloudComponent3D::setData(cloudComponent, cloud);
+        } else {
+            cloudComponent.remove();
+        }
+    }
 }
 
 void ModelCopies3D::Change::refreshLines(nodes::ComponentPool& components) const {
@@ -655,6 +672,21 @@ void ModelCopies3D::Change::refreshPoints(nodes::ComponentPool& components) cons
         for (std::size_t mesh = 0; data && mesh < meshes; ++mesh) {
             if (before.getPoints(mesh) == data) {
                 data = after.getPoints(mesh);
+                pool.apply(index);
+                break;
+            }
+        }
+    }
+}
+
+void ModelCopies3D::Change::refreshPointClouds(nodes::ComponentPool& components) const {
+    auto& pool = static_cast<PointCloudComponent3D::Pool&>(components);
+    const std::size_t meshes = std::min(before.getMeshes().size(), after.getMeshes().size());
+    for (std::size_t index = 0; index < pool.size(); ++index) {
+        std::shared_ptr<const PointCloudData3D>& data = pool.getSource(index).data;
+        for (std::size_t mesh = 0; data && mesh < meshes; ++mesh) {
+            if (before.getPointCloud(mesh) == data) {
+                data = after.getPointCloud(mesh);
                 pool.apply(index);
                 break;
             }

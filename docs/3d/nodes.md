@@ -301,6 +301,7 @@ The engine registers these component types:
 | `particles3d` | Plays a particle effect at a node. | [Particles](particles.md#particles-of-nodes) |
 | `path3d` | Gives a node a curve. | [Paths and followers](paths.md#a-path) |
 | `pathFollower3d` | Moves a node along a curve. | [Paths and followers](paths.md#moving-along-a-path) |
+| `pointCloud3d` | Shows a cloud of millions of points at a node, such as a scan of a place. | [Large point clouds](point-clouds.md) |
 | `pointer3d` | Hears the clicks, hovers and drags over what a node and the nodes below it show. | [Pointers over nodes](pointer.md) |
 | `points3d` | Shows points at a node. | [Lines and points](lines-and-points.md#on-nodes) |
 | `reflectionProbe3d` | Lets the surfaces around a node mirror the place where it stands. | [Reflection probes](reflection-probes.md#probes-of-nodes) |

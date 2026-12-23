@@ -2,11 +2,11 @@
 
 #include <algorithm>
 #include <cmath>
-#include <limits>
 #include <utility>
 
 #include "3d/graphics/FrustumCut3D.hpp"
 #include "3d/graphics/StrokeKit3D.hpp"
+#include "3d/graphics/StrokeRank3D.hpp"
 #include "haylen/3d/graphics/ClipPlanes3D.hpp"
 #include "haylen/math/Triangle3D.hpp"
 
@@ -132,8 +132,7 @@ std::optional<RenderWorld3D::Hit> StrokeBody3D::raycast(const RenderWorld3D& wor
     const ClipPlanes3D clip = world.getClipPlanes(*instance.get(), 0, options.camera);
     const Measure measure{.points = PointScale3D(options), .scale = scale, .screenSize = draw.screenSize, .threshold = options.threshold, .screenThreshold = options.screenThreshold};
     std::optional<RenderWorld3D::Hit> nearest;
-    bool direct = false;
-    float closest = std::numeric_limits<float>::infinity();
+    StrokeRank3D rank;
     for (std::size_t index = 0; index < count; ++index) {
         Piece piece = get(index);
         piece.from = model.apply(piece.from);
@@ -144,19 +143,9 @@ std::optional<RenderWorld3D::Hit> StrokeBody3D::raycast(const RenderWorld3D& wor
         }
 
         const math::Vec3 point = piece.from + (piece.to - piece.from) * pass->share;
-        if (!clip.keeps(point)) {
-            continue;
+        if (clip.keeps(point) && rank.take(pass->distance, pass->miss, pass->drawn, pass->allowed)) {
+            nearest = RenderWorld3D::Hit{.instance = *instance.get(), .triangle = piece.place, .point = point, .normal = -ray.direction, .smoothNormal = -ray.direction, .uv = {pass->share, 0.0F}, .distance = pass->distance};
         }
-
-        const bool under = pass->miss <= pass->drawn;
-        const float rank = under ? pass->distance : pass->miss / pass->allowed;
-        if (direct != under ? direct : rank >= closest) {
-            continue;
-        }
-
-        direct = under;
-        closest = rank;
-        nearest = RenderWorld3D::Hit{.instance = *instance.get(), .triangle = piece.place, .point = point, .normal = -ray.direction, .smoothNormal = -ray.direction, .uv = {pass->share, 0.0F}, .distance = pass->distance};
     }
 
     return nearest;

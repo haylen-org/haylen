@@ -33,6 +33,14 @@ class Streaming final {
     void restore(Device& device);
 
     void setBudget(std::size_t bytes) noexcept;
+    [[nodiscard]] std::size_t getLimit() const noexcept;
+
+    void holdPages(std::size_t bytes) noexcept {
+        pages += bytes;
+    }
+    void releasePages(std::size_t bytes) noexcept {
+        pages -= bytes;
+    }
     [[nodiscard]] Device::StreamingStats getStats() const noexcept;
 
     // Whether levels are being read or arrived in the last update, so the next frame draws something new. Levels whose bytes have to come from elsewhere first ask for no frame.
@@ -91,7 +99,9 @@ class Streaming final {
 
     // The room that an entry needs besides its target while its next smaller start gives way to it, since both live then.
     [[nodiscard]] static std::size_t getRoom(const Entry& entry) noexcept;
-    [[nodiscard]] std::size_t getLimit() const noexcept;
+
+    // What the pages leave to the levels.
+    [[nodiscard]] std::size_t getLevelLimit() const noexcept;
     [[nodiscard]] std::size_t countHeld() const noexcept;
     [[nodiscard]] std::size_t countLoads() const noexcept;
 
@@ -121,6 +131,7 @@ class Streaming final {
     std::vector<Leaving> leaving;
     std::size_t budget = Device::kStreamingBudget;
     std::size_t caution = 0;
+    std::size_t pages = 0;
     std::chrono::steady_clock::time_point cautionEnd{};
     std::uint64_t frame = 0;
     std::uint64_t updates = 0;

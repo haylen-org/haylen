@@ -7,7 +7,8 @@ This guide explains the lines and the points of a 3D world: paths, orbits, wires
 | Need | Use |
 | --- | --- |
 | A path, an orbit, a border, a wire or a grid that belongs to the app | A [`Lines3D`](../lua-api/graphics3d.md#lines3d) |
-| A cloud of measured points, the marks of a chart, stars or the handles of an editor | A [`Points3D`](../lua-api/graphics3d.md#points3d) |
+| The marks of a chart, stars, the handles of an editor or a cloud of some thousands of points | A [`Points3D`](../lua-api/graphics3d.md#points3d) |
+| A scan of hundreds of thousands to many millions of points | A [`PointCloud3D`](point-clouds.md) |
 | The edges of a mesh | The [wireframe](materials.md#wireframes) of its material, or `Lines3D` with the edges that [`graphics3d.primitives.edges`](../lua-api/graphics3d.md#graphics3dprimitivesedgesdata-thresholdangle) finds |
 | The silhouette of a thing that is selected | An [outline](rendering.md#outlines) |
 | The path that a moving thing leaves behind it and that fades by itself | A [trail](particles.md) |
@@ -82,7 +83,7 @@ local stars = world:addPoints({points = positions, colors = colors, sizes = size
 local pins = world:addPoints({points = places, size = 24, shape = 'square', texture = pin, depthTest = false})
 ```
 
-For sparks and puffs that are born, move and die, use an emitter of [particles](particles.md), which moves them itself.
+For sparks and puffs that are born, move and die, use an emitter of [particles](particles.md), which moves them itself. For a scan of many points that stand still, use a [large point cloud](point-clouds.md), which draws only the points that a view can tell apart.
 
 ## Points that move
 

@@ -8,7 +8,6 @@
 
 #include "3d/graphics/GltfMesh3D.hpp"
 #include "haylen/3d/gltf/ReadError.hpp"
-#include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/math/Vec3.hpp"
 
 namespace haylen::graphics3d {
@@ -64,7 +63,7 @@ std::size_t GltfStrokes3D::count(const gltf::Document& document, std::size_t mes
 }
 
 bool GltfStrokes3D::draws(const gltf::Mesh::Primitive& primitive) noexcept {
-    return !primitive.gaussianSplatting && !GltfMesh3D::drawsTriangles(primitive.mode);
+    return !primitive.gaussianSplatting && !primitive.octree && !GltfMesh3D::drawsTriangles(primitive.mode);
 }
 
 void GltfStrokes3D::append(const gltf::Document& document, const gltf::Mesh::Primitive& primitive, bool repeatsLoops, std::span<const ModelData3D::Material> materials, LineData3D& lines) {
@@ -100,30 +99,28 @@ void GltfStrokes3D::append(const gltf::Document& document, const gltf::Mesh::Pri
     const std::vector<math::Vec3> positions = GltfMesh3D::readVec3(document, *primitive.findAttribute("POSITION"));
     const std::optional<std::size_t> attribute = primitive.findAttribute("COLOR_0");
     const std::vector<math::Color> colors = attribute ? GltfMesh3D::readColors(document, *attribute) : std::vector<math::Color>();
-    const ModelData3D::Material* material = primitive.material && *primitive.material < materials.size() ? &materials[*primitive.material] : nullptr;
+    const Shade shade = getShade(primitive, materials);
     for (const std::uint32_t vertex : GltfMesh3D::readCorners(document, primitive, positions.size())) {
         points.points.push_back(positions.at(vertex));
-        points.colors.push_back(shade(colors.empty() ? math::Color::white() : colors.at(vertex), material));
+        points.colors.push_back(shade.apply(colors.empty() ? math::Color::white() : colors.at(vertex)));
     }
 }
 
-math::Color GltfStrokes3D::shade(const math::Color& vertex, const ModelData3D::Material* material) noexcept {
-    if (material == nullptr) {
-        return math::Color::fromLinear(vertex);
-    }
+GltfStrokes3D::Shade::Shade(const Material3D::Options& material) noexcept : base(material.baseColor.getLinear()), light(material.emissiveColor.getLinear() * material.emissiveStrength), alphaMode(material.alphaMode), alphaCutoff(material.alphaCutoff) {}
 
-    const Material3D::Options& options = material->options;
-    const math::Color base = options.baseColor.getLinear();
-    const math::Color light = options.emissiveColor.getLinear();
-    const float strength = options.emissiveStrength;
+math::Color GltfStrokes3D::Shade::apply(const math::Color& vertex) const noexcept {
     float alpha = base.a * vertex.a;
-    if (options.alphaMode == Material3D::AlphaMode::Opaque) {
+    if (alphaMode == Material3D::AlphaMode::Opaque) {
         alpha = 1.0F;
-    } else if (options.alphaMode == Material3D::AlphaMode::Mask) {
-        alpha = alpha >= options.alphaCutoff ? 1.0F : 0.0F;
+    } else if (alphaMode == Material3D::AlphaMode::Mask) {
+        alpha = alpha >= alphaCutoff ? 1.0F : 0.0F;
     }
 
-    return math::Color::fromLinear({base.r * vertex.r + light.r * strength, base.g * vertex.g + light.g * strength, base.b * vertex.b + light.b * strength, alpha});
+    return math::Color::fromLinear({base.r * vertex.r + light.r, base.g * vertex.g + light.g, base.b * vertex.b + light.b, alpha});
+}
+
+GltfStrokes3D::Shade GltfStrokes3D::getShade(const gltf::Mesh::Primitive& primitive, std::span<const ModelData3D::Material> materials) noexcept {
+    return primitive.material && *primitive.material < materials.size() ? Shade(materials[*primitive.material].options) : Shade();
 }
 
 } // namespace haylen::graphics3d

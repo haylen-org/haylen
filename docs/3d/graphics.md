@@ -21,6 +21,7 @@ This guide maps the 3D graphics of Haylen, the module `haylen.graphics3d` and it
 | Light probes and lightmaps | The light that the walls of a place throw back onto the surfaces in it, captured while the app runs or baked into images. | [Light probes](light-probes.md) and [lightmaps](lightmaps.md) |
 | Lights | Directional, point, spot, ambient, hemisphere, rectangle and disk lights of a render world in physical units, which light every lit surface of it. | [Lighting](lighting.md#the-lights-of-a-world) |
 | Lines and points | Lines with joints, caps and dashes and clouds of points that face the camera, as wide as points of the screen or meters say. | [Lines and points](lines-and-points.md) |
+| Large point clouds | Scans of millions of points, of which each view draws only those that it can tell apart, with the points left in their file until a view needs them. | [Large point clouds](point-clouds.md) |
 | Materials | How a surface draws: its base color, its texture, how it reflects light and its alpha mode, shared by every instance that names it. | [Materials](materials.md#what-a-material-says) |
 | Meshes | Triangles in meters with the attributes of their vertices, submeshes and levels of detail, checked on the CPU and kept in buffers of the GPU. | [Meshes](meshes.md) |
 | Model atlases | Models drawn into the cells of a texture, which a game of 2D shows as sprites. | [Model atlases](model-atlases.md) |

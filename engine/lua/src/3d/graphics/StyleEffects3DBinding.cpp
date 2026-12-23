@@ -4,6 +4,7 @@ namespace haylen::lua::graphics3d {
 
 void StyleEffects3DBinding::install(lua_State* L) {
     add<haylen::graphics3d::EdgeLines3D>(L);
+    add<haylen::graphics3d::EyeDome3D>(L);
     add<haylen::graphics3d::Pixelation3D>(L);
     add<haylen::graphics3d::Posterize3D>(L);
     add<haylen::graphics3d::Halftone3D>(L);

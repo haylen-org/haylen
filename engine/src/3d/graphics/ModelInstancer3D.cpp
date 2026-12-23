@@ -15,6 +15,7 @@
 #include "3d/graphics/LightProbeGridComponent3D.hpp"
 #include "3d/graphics/LineComponent3D.hpp"
 #include "3d/graphics/MeshComponent3D.hpp"
+#include "3d/graphics/PointCloudComponent3D.hpp"
 #include "3d/graphics/PointComponent3D.hpp"
 #include "3d/graphics/ReflectionProbeComponent3D.hpp"
 #include "haylen/3d/animation/Animator3D.hpp"
@@ -164,6 +165,7 @@ void ModelInstancer3D::addParts(std::size_t node, const nodes3d::Node3D& holder)
         addMesh(model, node, holder, types);
         addLines(model, node, holder, types);
         addPoints(model, node, holder, types);
+        addPointCloud(model, node, holder, types);
     }
 
     if (source.camera) {
@@ -231,6 +233,13 @@ void ModelInstancer3D::addPoints(const Model3D& model, std::size_t node, const n
     }
 }
 
+void ModelInstancer3D::addPointCloud(const Model3D& model, std::size_t node, const nodes3d::Node3D& holder, const Types& types) {
+    std::shared_ptr<const PointCloudData3D> cloud = getPointCloud(model, node);
+    if (cloud && !holder.findComponent(types.pointCloud).isValid()) {
+        PointCloudComponent3D::setData(holder.addComponent(types.pointCloud, {{"pickable", model.getObjects() != nullptr}}), std::move(cloud));
+    }
+}
+
 std::shared_ptr<const LineData3D> ModelInstancer3D::getLines(const Model3D& model, std::size_t node) {
     const ModelData3D::Node& source = model.getNodes()[node];
     return source.mesh && source.copies.empty() ? model.getLines(*source.mesh) : nullptr;
@@ -239,6 +248,11 @@ std::shared_ptr<const LineData3D> ModelInstancer3D::getLines(const Model3D& mode
 std::shared_ptr<const PointData3D> ModelInstancer3D::getPoints(const Model3D& model, std::size_t node) {
     const ModelData3D::Node& source = model.getNodes()[node];
     return source.mesh && source.copies.empty() ? model.getPoints(*source.mesh) : nullptr;
+}
+
+std::shared_ptr<const PointCloudData3D> ModelInstancer3D::getPointCloud(const Model3D& model, std::size_t node) {
+    const ModelData3D::Node& source = model.getNodes()[node];
+    return source.mesh && source.copies.empty() ? model.getPointCloud(*source.mesh) : nullptr;
 }
 
 std::optional<Copies3D> ModelInstancer3D::getCopies(const ModelData3D::Node& node) {

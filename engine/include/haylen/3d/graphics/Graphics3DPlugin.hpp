@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -25,6 +26,8 @@
 #include "haylen/3d/graphics/ModelAtlas3D.hpp"
 #include "haylen/3d/graphics/ModelExport3D.hpp"
 #include "haylen/3d/graphics/PluginCameraControl3D.hpp"
+#include "haylen/3d/graphics/PointCloud3D.hpp"
+#include "haylen/3d/graphics/PointCloudData3D.hpp"
 #include "haylen/3d/graphics/PointData3D.hpp"
 #include "haylen/3d/graphics/Points3D.hpp"
 #include "haylen/3d/graphics/RenderSettings3D.hpp"
@@ -76,6 +79,8 @@ class LineComponent3D;
 class ClipGroupComponent3D;
 class LodGroupComponent3D;
 class MeshComponent3D;
+class PointCloudComponent3D;
+class PointCloudKit3D;
 class PointComponent3D;
 class PointerComponent3D;
 class ReflectionProbeComponent3D;
@@ -317,6 +322,17 @@ class Graphics3DPlugin final : public core::Plugin {
     [[nodiscard]] std::shared_ptr<const nodes::ComponentType> getVolumeType() const noexcept;
     void setVolumeData(const nodes::Component& component, std::shared_ptr<VolumeData3D> data) const;
 
+    // Makes a cloud of any number of points, which shows once `RenderWorld3D::addPart` adds it to a render world, and which draws no more once the plugin stops. Throws as the constructor of `PointCloud3D` does, and `std::logic_error` before the plugin starts and after it stops.
+    [[nodiscard]] std::shared_ptr<PointCloud3D> createPointCloud(PointCloud3D::Options options) const;
+
+    // The most points that every point cloud of the app draws together, which starts from the `graphics3d.maxPoints` of `haylen.json`. Throw `std::invalid_argument` for a count outside `RenderSettings3D::kMinPointBudget` to `kMaxPointBudget` and `std::logic_error` before the plugin starts and after it stops.
+    void setMaxPoints(std::size_t value);
+    [[nodiscard]] std::size_t getMaxPoints() const;
+
+    // The `pointCloud3d` component type, and showing data in a component of it, which the components that show the same data share and which saving leaves out. Throws `std::invalid_argument` for a component of another type, and as `nodes::Component` does once its node is gone.
+    [[nodiscard]] std::shared_ptr<const nodes::ComponentType> getPointCloudType() const noexcept;
+    void setPointCloudData(const nodes::Component& component, std::shared_ptr<const PointCloudData3D> data) const;
+
     // The `lines3d` and `points3d` component types, and showing data in a component of them, which the components that show the same data share and which takes the place of the points of its values, so saving leaves it out. Throw `std::invalid_argument` for a component of another type and for data that `validate` of the data refuses, and as `nodes::Component` does once its node is gone.
     [[nodiscard]] std::shared_ptr<const nodes::ComponentType> getLinesType() const noexcept;
     [[nodiscard]] std::shared_ptr<const nodes::ComponentType> getPointsType() const noexcept;
@@ -537,6 +553,7 @@ class Graphics3DPlugin final : public core::Plugin {
     std::shared_ptr<StrokeKit3D> strokes;
     std::shared_ptr<WaterKit3D> waters;
     std::shared_ptr<VolumeKit3D> volumeKit;
+    std::shared_ptr<PointCloudKit3D> cloudKit;
     nodes3d::BehaviorOperations3D behaviorOperations;
     std::shared_ptr<BehaviorComponent3D> behavior;
     std::vector<RenderWorld3D::Hit> hits;
@@ -544,6 +561,7 @@ class Graphics3DPlugin final : public core::Plugin {
     std::shared_ptr<SpriteComponent3D> sprites;
     std::shared_ptr<LineComponent3D> lines;
     std::shared_ptr<PointComponent3D> points;
+    std::shared_ptr<PointCloudComponent3D> pointClouds;
     std::shared_ptr<TextComponent3D> texts;
     text::FontLibrary* fonts = nullptr;
     std::shared_ptr<WorldPointers3D> worldPointers;

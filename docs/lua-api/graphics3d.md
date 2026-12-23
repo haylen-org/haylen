@@ -71,6 +71,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics3d.setVolumeData(component, data)`](#graphics3dsetvolumedatacomponent-data) | Nothing | [The volume component](#the-volume-component) |
 | [`graphics3d.newVolumeData(options)`](#graphics3dnewvolumedataoptions) | New values of a volume | [VolumeData3D](#volumedata3d) |
 | [`graphics3d.newVolumeDataAsync(options, control)`](#graphics3dnewvolumedataasyncoptions-control) | A promise of new values of a volume | [VolumeData3D](#volumedata3d) |
+| [`graphics3d.setPointCloudData(component, data)`](#graphics3dsetpointclouddatacomponent-data) | Nothing | [The point cloud component](#the-point-cloud-component) |
 | [`graphics3d.guiPanel(component)`](#graphics3dguipanelcomponent) | The panel of a component | [The panel component](#the-panel-component) |
 | [`graphics3d.setMesh(component, mesh, materials)`](#graphics3dsetmeshcomponent-mesh-materials) | Nothing | [The mesh component](#the-mesh-component) |
 | [`graphics3d.setMorphWeights(component, weights)`](#graphics3dsetmorphweightscomponent-weights) | Nothing | [The mesh component](#the-mesh-component) |
@@ -83,6 +84,8 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics3d.setSplats(component, splats)`](#graphics3dsetsplatscomponent-splats) | Nothing | [The mesh component](#the-mesh-component) |
 | [`graphics3d.splats(component)`](#graphics3dsplatscomponent) | A [`Splats3D`](#splats3d) or `nil` | [The mesh component](#the-mesh-component) |
 | [`graphics3d.newSplats(splats, options)`](#graphics3dnewsplatssplats-options) | A new cloud of gaussian splats | [Splats3D](#splats3d) |
+| [`graphics3d.newPointCloudData(cloud)`](#graphics3dnewpointclouddatacloud) | The points of a new cloud | [PointCloudData3D](#pointclouddata3d) |
+| [`graphics3d.newPointCloudDataAsync(cloud, options)`](#graphics3dnewpointclouddataasynccloud-options) | A promise of the points of a new cloud | [PointCloudData3D](#pointclouddata3d) |
 | [`graphics3d.setDecal(component, options)`](#graphics3dsetdecalcomponent-options) | Nothing | [The decal component](#the-decal-component) |
 | [`graphics3d.setReflectionProbe(component, options)`](#graphics3dsetreflectionprobecomponent-options) | Nothing | [The reflection probe component](#the-reflection-probe-component) |
 | [`graphics3d.refreshReflectionProbe(component)`](#graphics3drefreshreflectionprobecomponent) | Nothing | [The reflection probe component](#the-reflection-probe-component) |
@@ -113,6 +116,8 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics3d.settling()`](#graphics3dsettling) | A boolean | [Views](#views) |
 | [`graphics3d.features()`](#graphics3dfeatures) | A list of strings or `nil` | [Views](#views) |
 | [`graphics3d.maxViewLights()`](#graphics3dmaxviewlights) | A whole number | [Views](#views) |
+| [`graphics3d.maxPoints()`](#graphics3dmaxpoints) | A whole number | [Views](#views) |
+| [`graphics3d.setMaxPoints(count)`](#graphics3dsetmaxpointscount) | Nothing | [Views](#views) |
 | [`graphics3d.stats()`](#graphics3dstats) | A table | [Views](#views) |
 | [`graphics3d.quality()`](#graphics3dquality) | A table | [Views](#views) |
 | [`graphics3d.qualityAdaptation()`](#graphics3dqualityadaptation) | A table or `nil` | [Views](#views) |
@@ -162,6 +167,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics3d.newColorVision(options)`](#graphics3dnewcolorvisionoptions) | A new color vision | [ColorVision3D](#colorvision3d) |
 | [`graphics3d.newFlashReduction(options)`](#graphics3dnewflashreductionoptions) | A new flash reduction | [FlashReduction3D](#flashreduction3d) |
 | [`graphics3d.newEdgeLines(options)`](#graphics3dnewedgelinesoptions) | New edge lines | [EdgeLines3D](#edgelines3d) |
+| [`graphics3d.newEyeDome(options)`](#graphics3dneweyedomeoptions) | A new eye-dome lighting | [EyeDome3D](#eyedome3d) |
 | [`graphics3d.newPixelation(options)`](#graphics3dnewpixelationoptions) | A new pixelation | [Pixelation3D](#pixelation3d) |
 | [`graphics3d.newPosterize(options)`](#graphics3dnewposterizeoptions) | A new posterization | [Posterize3D](#posterize3d) |
 | [`graphics3d.newHalftone(options)`](#graphics3dnewhalftoneoptions) | A new halftone | [Halftone3D](#halftone3d) |
@@ -713,7 +719,7 @@ The properties of the `lodGroup3d` component, which `node:addComponent('lodGroup
 
 ### The clip group component
 
-The `clipGroup3d` component of a [3D node](nodes.md#component) is a [clip group](#clipgroup3d) in the render world of the [world](nodes.md#world) of its tree, as [clip groups](../3d/materials.md#clip-groups) explains. Its planes stand in the space of its node and cut every mesh, sprite, text, line, point, panel, particle effect, terrain and tile map that shows at the node and below it. A component below the node of another one is cut by the planes of both. A clone of the node has a group of its own.
+The `clipGroup3d` component of a [3D node](nodes.md#component) is a [clip group](#clipgroup3d) in the render world of the [world](nodes.md#world) of its tree, as [clip groups](../3d/materials.md#clip-groups) explains. Its planes stand in the space of its node and cut every mesh, sprite, text, line, point, point cloud, panel, particle effect, terrain and tile map that shows at the node and below it. A component below the node of another one is cut by the planes of both. A clone of the node has a group of its own.
 
 ```lua
 local tree = nodes3d.tree(scene.world(self))
@@ -977,6 +983,23 @@ The properties of the `volume3d` component, which `node:addComponent('volume3d',
 | `receivesShadows` | boolean | `true` | Whether shadows fall on it while it is `lit`. |
 | `visible` | boolean | `true` | Whether it shows while its node is on. |
 | `pickable` | boolean | `false` | Whether the rays of [`world:raycast`](#worldraycastray-options) meet it. |
+
+### The point cloud component
+
+The `pointCloud3d` component of a [3D node](nodes.md#component) shows a [`PointCloud3D`](#pointcloud3d) at the world transform of its node in the render world of the [world](nodes.md#world) of its tree, as the [guide of large point clouds](../3d/point-clouds.md) explains. A model places one at every node whose mesh holds a cloud with an octree. The cloud leaves the render world while its node is off, and a component without data shows nothing.
+
+```lua
+local scan = tree:add({name = 'scan'}):addComponent('pointCloud3d', {pixelSpacing = 1.5})
+graphics3d.setPointCloudData(scan, assets.load('scans/street.glb', nil, {stream = true}).pointClouds[1])
+```
+
+#### graphics3d.setPointCloudData(component, data)
+
+Shows the points of the [`PointCloudData3D`](#pointclouddata3d) `data` in a [`Component`](nodes.md#component) of the type `pointCloud3d`. A saved scene leaves them out, so the app gives them again. A component of another type raises `The point cloud of a node needs a component of the type "pointCloud3d".`.
+
+#### Point cloud component properties
+
+The properties of the `pointCloud3d` component, which `node:addComponent('pointCloud3d', options)` takes and `component:set` changes, are `pixelSpacing`, `size`, `shape`, `color`, `screenSize`, `depthTest`, `lit`, `toneMapped`, `fog`, `pickable`, `renderOrder`, `layers`, `castsShadows`, `receivesShadows` and `visible`, with the defaults, the meanings and the errors of the properties of [`PointCloud3D`](#pointcloud3d). The `size` alone differs: it is `0` by default, which makes each point as wide as the gap to its neighbors. Tweens animate `pixelSpacing`, `size` and `color`.
 
 ### The panel component
 
@@ -1750,6 +1773,18 @@ local graphics3d = require('haylen.graphics3d')
 print('Each view takes up to ' .. graphics3d.maxViewLights() .. ' lights.')
 ```
 
+#### graphics3d.maxPoints()
+
+Returns the most points that all the [large point clouds](#pointcloud3d) of the app draw together in a frame, the key `maxPoints` of the `graphics3d` section of `haylen.json` or what `graphics3d.setMaxPoints` set last, and 1,000,000 without either.
+
+#### graphics3d.setMaxPoints(count)
+
+Sets the most points that all the [large point clouds](#pointcloud3d) of the app draw together from the next frame on, from 10,000 to 100,000,000, as the [guide](../3d/point-clouds.md#how-many-points-draw) explains. Another count raises `The most points that the point clouds draw must be from 10000 to 100000000.`
+
+```lua
+graphics3d.setMaxPoints(3000000)
+```
+
 #### graphics3d.quality()
 
 Returns a table with the quality that the views draw with, which [`graphics3d.setQualityAsync`](#graphics3dsetqualityasyncquality-options) takes back, as the [rendering guide](../3d/rendering.md#quality) explains:
@@ -2041,7 +2076,7 @@ The table holds these fields, which say the same as those of [`world:raycast`](#
 | `submesh` | integer | The submesh, counted from 1. |
 | `point` | `Vec3` | The point of the surface in the world. |
 | `distance` | number | The meters from the start of the ray of the camera to the point. |
-| `part` | userdata | The [`Sprite3D`](#sprite3d), [`Text3D`](#text3d), [`Lines3D`](#lines3d), [`Points3D`](#points3d), [`Volume3D`](#volume3d), [`GuiPanel3D`](#guipanel3d) or [`Captions3D`](#captions3d) that shows the instance, absent for every other instance. |
+| `part` | userdata | The [`Sprite3D`](#sprite3d), [`Text3D`](#text3d), [`Lines3D`](#lines3d), [`Points3D`](#points3d), [`Volume3D`](#volume3d), [`PointCloud3D`](#pointcloud3d), [`GuiPanel3D`](#guipanel3d) or [`Captions3D`](#captions3d) that shows the instance, absent for every other instance. |
 
 An unknown option raises `Unknown option "<key>".`, and a camera whose fields cannot draw raises the sentence that `graphics3d.render` raises. These raise their sentences:
 
@@ -3533,6 +3568,7 @@ A model of a glTF file, whose meshes, materials and textures are on the GPU, wit
 | `file` | string | The file that the model came from, or the `name` that `newModel` or `newModelAsync` gave it. |
 | `meshes` | list of [`Mesh3D`](#mesh3d) | The meshes of the file, in its order, each `false` for a mesh without triangles, such as a mesh of gaussian splats alone. |
 | `splats` | list of [`Splats3D`](#splats3d) | The cloud of the gaussian splats of `KHR_gaussian_splatting` of each mesh of the file, in its order, each `false` for a mesh without splats. |
+| `pointClouds` | list of [`PointCloudData3D`](#pointclouddata3d) | The points of `HAYLEN_point_octree` of each mesh of the file, in its order, each `false` for a mesh without such a cloud. |
 | `materials` | list of [`Material3D`](#material3d) | The materials of the file, in its order. |
 | `materialNames` | list of strings | The names of the `materials`, in the same order. A material without a name takes the name `material` with its place in the file, counted from 0, such as `material 2`. Two materials may share one name, as glTF allows. |
 | `skeleton` | [`Skeleton3D`](animation3d.md#skeleton3d) or `nil` | The one skeleton of every skin of the file, with the joints and the nodes above them as its bones, or `nil` for a file without skins. |
@@ -4653,6 +4689,14 @@ Adds [`Points3D`](#points3d) and returns them. The table `options` takes every p
 local stars = world:addPoints({points = positions, sizes = sizes, color = {r = 1, g = 0.95, b = 0.8, a = 1}})
 ```
 
+### world:addPointCloud(options)
+
+Adds a [`PointCloud3D`](#pointcloud3d) and returns it. The table `options` takes every property of a cloud besides `clipGroup` and `valid`, and `data` is required. An unknown key raises `Unknown option "<key>".`, a table without `data` raises `A point cloud needs its points in "data", which "graphics3d.newPointCloudData" makes and the clouds of a model hold.`, and a value that no cloud takes raises one of the errors of [PointCloud3D](#pointcloud3d).
+
+```lua
+local scan = world:addPointCloud({data = data, pixelSpacing = 1.5, transform = m.compose({0, 0, -20})})
+```
+
 ### world:addGuiPanel(options)
 
 Adds a [`GuiPanel3D`](#guipanel3d) and returns it. The table `options` is optional and takes every property of a panel besides `clipGroup` and the read-only ones, and `owner`, whose end closes the surface of the panel, or the default owner without one. An unknown key raises `Unknown option "<key>".`, a value that no panel takes raises one of the errors of [GuiPanel3D](#guipanel3d), and an app without the plugin `haylen.ui` raises `A panel of GUIs in the world needs the plugin "haylen.ui". Take it out of "engine.remove" in "haylen.json" to use it.`.
@@ -4695,7 +4739,7 @@ local heat = world:addVolume({data = data, lit = false, density = 20, transform 
 
 ### world:remove(instance)
 
-Removes an instance or a part of the world, which is a [`Sprite3D`](#sprite3d), [`Text3D`](#text3d), [`Lines3D`](#lines3d), [`Points3D`](#points3d), [`Volume3D`](#volume3d), [`GuiPanel3D`](#guipanel3d), [`Captions3D`](#captions3d), [`Water3D`](#water3d) or what [`haylen.particles3d`](particles3d.md) makes. A part of another world raises `This part belongs to another render world. Remove it from the world that you added it to.`. The instance then reads `valid` as `false`, and its other properties raise `The mesh instance is not in this render world, since it was removed or belongs to another world.` An instance of another world raises `This mesh instance belongs to another render world.`
+Removes an instance or a part of the world, which is a [`Sprite3D`](#sprite3d), [`Text3D`](#text3d), [`Lines3D`](#lines3d), [`Points3D`](#points3d), [`Volume3D`](#volume3d), [`PointCloud3D`](#pointcloud3d), [`GuiPanel3D`](#guipanel3d), [`Captions3D`](#captions3d), [`Water3D`](#water3d) or what [`haylen.particles3d`](particles3d.md) makes. A part of another world raises `This part belongs to another render world. Remove it from the world that you added it to.`. The instance then reads `valid` as `false`, and its other properties raise `The mesh instance is not in this render world, since it was removed or belongs to another world.` An instance of another world raises `This mesh instance belongs to another render world.`
 
 ```lua
 local m = require('haylen.math')
@@ -4728,10 +4772,10 @@ Casts the [`Ray3D`](math.md#ray3d) `ray`, in the world, against the instances wh
 | `hidden` | boolean | `false` | Whether the ray reaches the instances whose `visible` is `false`, those that are `shadowOnly` and the hidden copies of a batch. |
 | `camera` | `Camera3D` | none | The camera that the person looks through, by which the sprites and texts that face the camera turn and those with `screenSize` take their size. Without it they face the start of the ray, and the ray passes those with `screenSize`. The ray also passes what the `clipPlanes` of the camera cut away. |
 | `viewSize` | `Vec2` | the view of `camera` over the visible part of the screen | The size in points of the screen of the view that `camera` draws, for a view that covers another place, such as an image of a GUI. |
-| `threshold` | number | `0` | The meters past the edge of a line of [`Lines3D`](#lines3d) or a point of [`Points3D`](#points3d) within which the ray still meets it. |
+| `threshold` | number | `0` | The meters past the edge of a line of [`Lines3D`](#lines3d) or a point of [`Points3D`](#points3d) or [`PointCloud3D`](#pointcloud3d) within which the ray still meets it. |
 | `screenThreshold` | number | `0` | The same distance in points of the screen, which stays the same at any distance and density, for a tap or a click. It needs `camera`. |
 
-The table holds `instance`, the [`MeshInstance3D`](#meshinstance3d) that the ray hits, `copy`, the copy of its batch that the ray hits, counted from 1, and 1 for an instance without a batch, and the fields of [`mesh:raycast`](#meshraycastray) in the world: `submesh`, `triangle`, `point`, `normal`, `smoothNormal`, `uv`, `front` and `distance`, the meters along the ray. The field `cap` tells whether the ray ended at the [cap](../3d/materials.md#caps) that closes the cut of a clip plane, which has no `triangle`: its `submesh` is the first one that the cap closes, its normals point at the side that is cut away, and its `uv` is the place in the pattern of the cap. The field `part` holds the [`Sprite3D`](#sprite3d), [`Text3D`](#text3d), [`Lines3D`](#lines3d), [`Points3D`](#points3d), [`Volume3D`](#volume3d), [`GuiPanel3D`](#guipanel3d) or [`Captions3D`](#captions3d) that shows the instance, and is absent for every other instance. For lines and points, `triangle` is the number of the point that the segment starts at or that the ray met, counted from 1, and `uv.x` how far along the segment the ray met it, from 0 to 1. The `uv` of a sprite is the place in its texture, and that of a text the place in its block, from `(0, 0)` at the top left to `(1, 1)` at the bottom right. An unknown option raises `Unknown option "<key>".`
+The table holds `instance`, the [`MeshInstance3D`](#meshinstance3d) that the ray hits, `copy`, the copy of its batch that the ray hits, counted from 1, and 1 for an instance without a batch, and the fields of [`mesh:raycast`](#meshraycastray) in the world: `submesh`, `triangle`, `point`, `normal`, `smoothNormal`, `uv`, `front` and `distance`, the meters along the ray. The field `cap` tells whether the ray ended at the [cap](../3d/materials.md#caps) that closes the cut of a clip plane, which has no `triangle`: its `submesh` is the first one that the cap closes, its normals point at the side that is cut away, and its `uv` is the place in the pattern of the cap. The field `part` holds the [`Sprite3D`](#sprite3d), [`Text3D`](#text3d), [`Lines3D`](#lines3d), [`Points3D`](#points3d), [`Volume3D`](#volume3d), [`PointCloud3D`](#pointcloud3d), [`GuiPanel3D`](#guipanel3d) or [`Captions3D`](#captions3d) that shows the instance, and is absent for every other instance. For lines and points, `triangle` is the number of the point that the segment starts at or that the ray met, counted from 1, in the order of its octree for a [`PointCloud3D`](#pointcloud3d), and `uv.x` how far along the segment the ray met it, from 0 to 1. The `uv` of a sprite is the place in its texture, and that of a text the place in its block, from `(0, 0)` at the top left to `(1, 1)` at the bottom right. An unknown option raises `Unknown option "<key>".`
 
 ```lua
 local input = require('haylen.input')
@@ -4792,7 +4836,7 @@ end
 
 ### world:contains(instance)
 
-Returns whether the mesh instance, or the [`Sprite3D`](#sprite3d), [`Text3D`](#text3d), [`Lines3D`](#lines3d), [`Points3D`](#points3d), [`Volume3D`](#volume3d), [`GuiPanel3D`](#guipanel3d) or [`Captions3D`](#captions3d), is in this world.
+Returns whether the mesh instance, or the [`Sprite3D`](#sprite3d), [`Text3D`](#text3d), [`Lines3D`](#lines3d), [`Points3D`](#points3d), [`Volume3D`](#volume3d), [`PointCloud3D`](#pointcloud3d), [`GuiPanel3D`](#guipanel3d) or [`Captions3D`](#captions3d), is in this world.
 
 ```lua
 local m = require('haylen.math')
@@ -5773,6 +5817,95 @@ Returns the value at the `Vec3` `place` of the box, from 0 at its first corner t
 
 ```lua
 local middle = data:sample({0.5, 0.5, 0.5})
+```
+
+## PointCloud3D
+
+A cloud of any number of points that never change, such as the scan of a building, which draws only the points that its views can tell apart. The method [`world:addPointCloud`](#worldaddpointcloudoptions) adds it to a render world, and it keeps its world alive, as the [guide of large point clouds](../3d/point-clouds.md) explains. Its properties read and write, and `valid` only reads:
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `data` | [`PointCloudData3D`](#pointclouddata3d) | | The points of the cloud, which several clouds may show. |
+| `pixelSpacing` | number | `2` | The widest gap between the points in pixels of the view, which the cloud goes below as long as it has points and [`graphics3d.maxPoints`](#graphics3dmaxpoints) allows. |
+| `size` | number or `nil` | `nil` | The one width of every point, in meters, or in points of the screen with `screenSize`, or `nil` for points as wide as the gaps between them. |
+| `shape` | string | `'circle'` | The shape of the points, `'circle'` or `'square'`. |
+| `color` | Color | white | The color that multiplies the colors of the points. A point whose alpha times this one is below one half does not draw. |
+| `transform` | `Mat4` | identity | The world matrix of the cloud. |
+| `screenSize` | boolean | `false` | Whether `size` is in points of the screen, the same at any distance, and in meters otherwise. |
+| `depthTest` | boolean | `true` | Whether what stands in front hides the points. |
+| `lit` | boolean | `true` | Whether the lights of the world shade a cloud whose data has normals. A cloud without normals shows its colors as they are. |
+| `toneMapped` | boolean | `true` | Whether the exposure and the tone mapping of the view reach the colors. |
+| `fog` | boolean | `true` | Whether the [fog](../3d/fog.md) of the view lies in front of the cloud, with no effect while `toneMapped` is `false`. |
+| `pickable` | boolean | `false` | Whether the rays of [`world:raycast`](#worldraycastray-options) meet the points that the last frame drew. |
+| `renderOrder` | integer | `0` | The order of the cloud among the other surfaces, as that of a material. |
+| `layers` | integer | every layer | The layers whose cameras see the cloud. |
+| `castsShadows` | boolean | `true` | Whether the cloud casts shadows. |
+| `receivesShadows` | boolean | `true` | Whether shadows fall on the cloud while the lights shade it. |
+| `visible` | boolean | `true` | Whether the cloud shows. |
+| `clipGroup` | [`ClipGroup3D`](#clipgroup3d) or `nil` | `nil` | The [clip group](../3d/materials.md#clip-groups) whose planes cut it. |
+| `valid` | boolean | | Whether the cloud is still in its world. |
+
+Two values of the same cloud are `==`. A value that a property refuses leaves the cloud as it was and raises one of these sentences:
+
+- `The gap between the points of a point cloud must be a finite number of pixels above 0.`
+- `The size of the points of a point cloud must be a finite number above 0. Leave it out for points as wide as the gaps between them.`
+- `The render order of lines or points of 3D must be from <least> to <most>.`
+
+```lua
+local survey = world:addPointCloud({data = data, size = 3, screenSize = true, shape = 'square'})
+survey.color = {r = 0.6, g = 0.9, b = 1, a = 1}
+```
+
+## PointCloudData3D
+
+The points of a large cloud, split into the cubes of an octree. Two values of the same points are `==`. Its properties only read:
+
+| Property | Type | Meaning |
+| --- | --- | --- |
+| `pointCount` | integer | How many points the cloud keeps. |
+| `nodeCount` | integer | How many cubes of the octree hold them. |
+| `hasNormals` | boolean | Whether the points have normals, which the lights need. |
+| `bounds` | [`Box3D`](math.md) | The cube around the cloud, in meters in its own space. |
+
+### graphics3d.newPointCloudData(cloud)
+
+Returns the points of the table `cloud` as a new `PointCloudData3D`. The call splits them at once, which takes about a second for a few million points, so a large cloud belongs in `graphics3d.newPointCloudDataAsync`.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `points` | list of `Vec3` or [`FloatBuffer`](collections.md#floatbuffer) | none | The places of the points in meters. |
+| `colors` | list of `Color` or [`FloatBuffer`](collections.md#floatbuffer) | white | One color for each point. |
+| `normals` | list of `Vec3` or [`FloatBuffer`](collections.md#floatbuffer) | none | One normal for each point, which turns the light on it. |
+| `count` | integer | all | How many of the entries of each list count, for a buffer with room for more. |
+
+An unknown key raises `Unknown option "<key>".`, and points that make no cloud raise one of these sentences:
+
+- `A point cloud needs at least one point.`
+- `A point cloud holds at most 134217728 points, and this one has <count>.`
+- `The points of a point cloud must be finite numbers.`
+- `The points of this cloud split into more than <count> parts, the most that one point cloud holds. Split the cloud into several clouds with fewer points.`
+- `The colors of the point clouds of 3D must be finite.`
+- `The point clouds of 3D hold <count> positions and <count> colors. Give one for each point, or none.`
+- `The point clouds of 3D hold <count> positions and <count> normals. Give one for each point, or none.`
+
+```lua
+local data = graphics3d.newPointCloudData({points = {m.vec3(0, 0, 0), m.vec3(0, 1, 0)}})
+```
+
+### graphics3d.newPointCloudDataAsync(cloud, options)
+
+Returns a promise of a new `PointCloudData3D` of the table `cloud`, which takes the options of `graphics3d.newPointCloudData` and raises its errors. The call copies the points, so the app may change its buffers at once, and a worker splits them. The table `options` is optional and takes the `owner` and the `cancel` of [`assets.loadAsync`](assets.md#assetsloadasyncpath-type-options). The promise of a call that gives up rejects with the code `cancelled` and the message `The call "graphics3d.newPointCloudDataAsync" was cancelled.`, which never stops the app.
+
+```lua
+local async = require('async')
+local graphics3d = require('haylen.graphics3d')
+
+async.spawn(function()
+    local data = graphics3d.newPointCloudDataAsync({points = positions, colors = colors}, {owner = self}):await()
+    if data then
+        world:addPointCloud({data = data})
+    end
+end)
 ```
 
 ## GuiPanel3D
@@ -7187,6 +7320,29 @@ graphics3d.addPostEffect('drawing', drawing, {owner = self})
 camera.post = {effects = {'drawing'}}
 ```
 
+## EyeDome3D
+
+The eye-dome lighting of 3D views, which darkens each pixel that lies behind the pixels around it, so a cloud of points shows its shape without normals and without lights, as the [guide of large point clouds](../3d/point-clouds.md#light-and-shape) explains. It runs on the light of the scene before the antialiasing and leaves the sky as it is. Its properties read and write:
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `strength` | number | `1` | How dark a step of depth turns, from 0, which changes nothing, to 10. |
+| `radius` | number | `1` | How far around a pixel the effect looks, and how wide its shade is, in points of the screen, above 0 and at most 16. |
+
+A value it cannot draw with raises `The strength of the eye-dome lighting must be a number from 0 to 10.` or `The radius of the eye-dome lighting must be above 0 and at most 16 points.`, from its constructor, from its property and from the settings of a camera alike.
+
+### graphics3d.newEyeDome(options)
+
+Returns an eye-dome lighting, a new `EyeDome3D`, whose options are its properties. An unknown option raises `Unknown option "<key>".` The renderer offers one with the default options under the name `'eyeDome'`, which a camera names without a constructor.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local relief = graphics3d.newEyeDome({strength = 2, radius = 1.5})
+graphics3d.addPostEffect('relief', relief, {owner = self})
+camera.post = {effects = {'relief'}}
+```
+
 ## Pixelation3D
 
 The pixelation of 3D views, which shows a view in square cells of one color with outlines one cell wide, as the [post-processing guide](../3d/post-processing.md#looks-of-old-screens-and-prints) explains. It runs at the stage `'display'`. Its properties read and write:
@@ -7850,7 +8006,7 @@ Returns the value of a uniform of the shader, zero until it is set, or the textu
 | `The render world holds no such clip group.` | Raised by a [ClipGroup3D](#clipgroup3d) that was removed, and by whatever names it in `clipGroup` or `parent`. |
 | `This clip group belongs to another render world.` | Raised by the `clipGroup` of an instance or a part, by the `parent` of a [ClipGroup3D](#clipgroup3d) and by [world:removeClipGroup](#worldremoveclipgroupgroup). |
 | `A clip group cannot lie inside itself.` | Raised by the `parent` of a [ClipGroup3D](#clipgroup3d). |
-| `A component of a node gives this part its clip group. Read the group with "world:findClipGroup(node)".` | Raised when the `clipGroup` of a sprite, a text, lines, points, a panel or a particle effect that a component shows is read. |
+| `A component of a node gives this part its clip group. Read the group with "world:findClipGroup(node)".` | Raised when the `clipGroup` of a sprite, a text, lines, points, a point cloud, a panel or a particle effect that a component shows is read. |
 | `A plane of a clip group takes four finite numbers, the x, y and z of a normal that is not zero and the distance of the plane along it.` | Raised by the `planes` of a [`clipGroup3d` component](#the-clip-group-component). |
 | `A camera with logarithmic depth cannot take an oblique plane, since logarithmic depth replaces the depth that the oblique plane clips with.` | Raised by [Camera3D](#camera3d), as its section explains. |
 | `A camera that clears to an image needs a background image. Set the image of its background, or clear to a color.` | Raised by [Camera3D](#camera3d), as its section explains. |
@@ -8350,6 +8506,20 @@ Returns the value of a uniform of the shader, zero until it is set, or the textu
 | `The transfer function of a "volume3d" component needs one color in "transferColors" for each value in "transferValues".` | Raised by the [volume component](#the-volume-component), as its section explains. |
 | `The file "<file>" holds no volume of one number for each cell. Save it as a KTX2 file of a 3D texture in the format "r8", "r16Float" or "r32Float".` | Raised by a load of a `volume3d` asset from any other image. |
 | `The file "<file>" holds a volume with values that are not finite numbers from -65504 to 65504. Scale its values into that range and save it again.` | Raised by a load of a `volume3d` asset whose values a volume cannot hold. |
+| `The point cloud of a node needs a component of the type "pointCloud3d".` | Raised by `graphics3d.setPointCloudData`, as its section explains. |
+| `The most points that the point clouds draw must be from 10000 to 100000000.` | Raised by `graphics3d.setMaxPoints`, as its section explains. |
+| `A point cloud needs its points in "data", which "graphics3d.newPointCloudData" makes and the clouds of a model hold.` | Raised by `world:addPointCloud`, as its section explains. |
+| `The gap between the points of a point cloud must be a finite number of pixels above 0.` | Raised by [PointCloud3D](#pointcloud3d), as its section explains. |
+| `The size of the points of a point cloud must be a finite number above 0. Leave it out for points as wide as the gaps between them.` | Raised by [PointCloud3D](#pointcloud3d), as its section explains. |
+| `A point cloud needs at least one point.` | Raised by [PointCloudData3D](#pointclouddata3d), as its section explains. |
+| `A point cloud holds at most 134217728 points, and this one has <count>.` | Raised by [PointCloudData3D](#pointclouddata3d), as its section explains. |
+| `The points of a point cloud must be finite numbers.` | Raised by [PointCloudData3D](#pointclouddata3d), as its section explains. |
+| `The points of this cloud split into more than <count> parts, the most that one point cloud holds. Split the cloud into several clouds with fewer points.` | Raised by [PointCloudData3D](#pointclouddata3d), as its section explains. |
+| `The colors of the point clouds of 3D must be finite.` | Raised by [PointCloudData3D](#pointclouddata3d), as its section explains. |
+| `The point clouds of 3D hold <count> positions and <count> colors. Give one for each point, or none.` | Raised by [PointCloudData3D](#pointclouddata3d), as its section explains. |
+| `The point clouds of 3D hold <count> positions and <count> normals. Give one for each point, or none.` | Raised by [PointCloudData3D](#pointclouddata3d), as its section explains. |
+| `The strength of the eye-dome lighting must be a number from 0 to 10.` | Raised by [EyeDome3D](#eyedome3d), as its section explains. |
+| `The radius of the eye-dome lighting must be above 0 and at most 16 points.` | Raised by [EyeDome3D](#eyedome3d), as its section explains. |
 | `A panel of GUIs in the world needs the plugin "haylen.ui". Take it out of "engine.remove" in "haylen.json" to use it.` | Raised by `world:addGuiPanel`, as its section explains. |
 | `The size of a panel of the world must be two finite numbers of meters above 0.` | Raised by [GuiPanel3D](#guipanel3d), as its section explains. |
 | `The radius of a panel of the world must be a finite number of meters, 0 for a flat panel, whose whole turn is at least as long as the width of the panel.` | Raised by [GuiPanel3D](#guipanel3d), as its section explains. |

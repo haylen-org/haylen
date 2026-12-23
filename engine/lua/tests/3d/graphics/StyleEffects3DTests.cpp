@@ -28,6 +28,7 @@ TEST_F(StyleEffects3DTest, KeepsEveryOptionOfEveryEffect) {
         local red, blue = m.color(1, 0, 0, 1), m.color(0, 0, 1, 0.5)
         local effects = {
             {'newEdgeLines', {color = red, width = 2, depth = 0.25, normal = 0.5, brightness = 0.125, instances = false, background = blue, maxDistance = 8}},
+            {'newEyeDome', {strength = 0.5, radius = 2}},
             {'newPixelation', {size = 8, depthEdge = 0.25, normalEdge = 0.5}},
             {'newPosterize', {levels = 4, dither = 'noise', size = 2, strength = 0.5}},
             {'newHalftone', {mode = 'dots', size = 4, angle = 0.5, ink = red, paper = blue, strength = 0.5}},

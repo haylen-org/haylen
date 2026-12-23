@@ -664,7 +664,7 @@ The planes of the camera, of each clip group and of the material each cut by the
 
 ### Clip groups
 
-A clip group cuts many objects together, whatever materials they wear, such as an engine that opens on a stand that stays whole. The function `world:addClipGroup` adds one to a [render world](render-worlds.md), and every instance, sprite, text, line, point, panel, caption, emitter, particle system and trail that names it in `clipGroup` is cut by its planes. Moving the planes of the group moves the cut of all of them at once, and no material changes.
+A clip group cuts many objects together, whatever materials they wear, such as an engine that opens on a stand that stays whole. The function `world:addClipGroup` adds one to a [render world](render-worlds.md), and every instance, sprite, text, line, point, point cloud, panel, caption, emitter, particle system and trail that names it in `clipGroup` is cut by its planes. Moving the planes of the group moves the cut of all of them at once, and no material changes.
 
 ```lua
 local m = require('haylen.math')

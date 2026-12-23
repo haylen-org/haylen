@@ -288,7 +288,7 @@ Returns the node that the person sees at `x` and `y` of the screen through the `
 | `hidden` | boolean | `false` | Whether the pick reaches what the world hides, as in [`world:raycast`](graphics3d.md#worldraycastray-options). |
 | `destination` | `Rect2D` | the visible part of the screen | The rectangle that the camera draws its view into, in the units of the point. |
 | `throughUi` | boolean | `false` | Whether the pick looks through the interface. |
-| `threshold` | number | `0` | The meters past the edge of a line of [`Lines3D`](graphics3d.md#lines3d) or a point of [`Points3D`](graphics3d.md#points3d) within which the pick still meets it. |
+| `threshold` | number | `0` | The meters past the edge of a line of [`Lines3D`](graphics3d.md#lines3d) or a point of [`Points3D`](graphics3d.md#points3d) or [`PointCloud3D`](graphics3d.md#pointcloud3d) within which the pick still meets it. |
 | `screenThreshold` | number | `0` | The same distance in points of the screen, which stays the same at any distance and density, for a tap or a click. |
 
 ```lua
