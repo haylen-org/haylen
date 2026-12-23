@@ -36,7 +36,7 @@ void TraceScene3D::update(const RenderWorld3D& world, bool changed, std::uint64_
         return;
     }
 
-    if (listed && !followMaterials()) {
+    if (placed && !followMaterials()) {
         restart();
     }
 
@@ -49,7 +49,7 @@ void TraceScene3D::update(const RenderWorld3D& world, bool changed, std::uint64_
     }
 
     if (!listed) {
-        list(world);
+        listMeshes(world);
     }
 
     if (!findMeshes(frame)) {
@@ -57,6 +57,7 @@ void TraceScene3D::update(const RenderWorld3D& world, bool changed, std::uint64_
     }
 
     if (!placed) {
+        listMaterials(world);
         pickRoles(world);
         std::size_t instanceCount = 0;
         const RenderWorld3D::Instances instances = world.getInstances();
@@ -134,17 +135,12 @@ bool TraceScene3D::isTraceable(const RenderWorld3D::Instances& instances, std::s
     return instances.visible[place] != 0 && holdsShape && !instances.splats[place] && !instances.batches[place].written;
 }
 
-void TraceScene3D::list(const RenderWorld3D& world) {
+void TraceScene3D::listMeshes(const RenderWorld3D& world) {
     const RenderWorld3D::Instances instances = world.getInstances();
-    constexpr std::uint32_t kUnlisted = std::numeric_limits<std::uint32_t>::max();
     meshes.clear();
-    materials.clear();
-    entries.clear();
-    meshPlaces.assign(world.size(), kUnlisted);
-    firstEntries.assign(world.size(), 0);
+    meshPlaces.assign(world.size(), std::numeric_limits<std::uint32_t>::max());
 
     std::unordered_map<std::uint32_t, std::uint32_t> placesOfMeshes;
-    std::unordered_map<std::uint32_t, std::uint32_t> placesOfMaterials;
     for (std::size_t place = 0; place < world.size(); ++place) {
         if (!isTraceable(instances, place)) {
             continue;
@@ -157,8 +153,27 @@ void TraceScene3D::list(const RenderWorld3D& world) {
         }
 
         meshPlaces[place] = known->second;
-        firstEntries[place] = static_cast<std::uint32_t>(entries.size());
+    }
+
+    listed = true;
+    placed = false;
+}
+
+void TraceScene3D::listMaterials(const RenderWorld3D& world) {
+    const RenderWorld3D::Instances instances = world.getInstances();
+    materials.clear();
+    entries.clear();
+    firstEntries.assign(world.size(), 0);
+
+    std::unordered_map<std::uint32_t, std::uint32_t> placesOfMaterials;
+    for (std::size_t place = 0; place < world.size(); ++place) {
+        if (!isTraceable(instances, place)) {
+            continue;
+        }
+
+        const Mesh3D& mesh = instances.meshes[place];
         const std::vector<Material3D>& held = instances.materials[place];
+        firstEntries[place] = static_cast<std::uint32_t>(entries.size());
         for (const MeshData3D::Submesh& submesh : mesh.getSubmeshes(mesh.getLoadedLevel())) {
             if (held.empty()) {
                 entries.push_back(0);
@@ -176,8 +191,6 @@ void TraceScene3D::list(const RenderWorld3D& world) {
         }
     }
 
-    listed = true;
-    placed = false;
     materialsChanged = true;
 }
 

@@ -171,8 +171,11 @@ class TraceScene3D final {
     // Ends the scene as one that the device cannot trace, until the world changes.
     void refuse(std::string why);
 
-    // Lists the meshes and the materials of the instances, each once, and the material of each submesh.
-    void list(const RenderWorld3D& world);
+    // Lists the meshes of the instances, each once.
+    void listMeshes(const RenderWorld3D& world);
+
+    // Lists the materials of the instances, each once, and the material of each submesh, once the content of every mesh came, so the submeshes are those of the level that the content holds.
+    void listMaterials(const RenderWorld3D& world);
 
     // Takes the content of the meshes. Returns whether all of them came.
     [[nodiscard]] bool findMeshes(std::uint64_t frame);

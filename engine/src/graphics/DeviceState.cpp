@@ -170,6 +170,7 @@ void DeviceState::restoreTextures() {
 
 // The clear of a simulation leaves its image as empty as it came back.
 void DeviceState::noteWritten(gpu::Device::Image image) {
+    objects.noteWrite(image);
     const auto found = unwritten.find(image.id);
     if (found == unwritten.end() || imageClears.owes(image)) {
         return;

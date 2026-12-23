@@ -19,7 +19,7 @@ template <typename Record> void DeviceObjects::add(std::unordered_map<std::uint6
 }
 
 void DeviceObjects::keep(gpu::Device::Image image, const gpu::Device::ImageDesc& desc, bool copies) {
-    ImageRecord record{.desc = desc, .label = std::string(desc.label), .content = {}};
+    ImageRecord record{.desc = desc, .label = std::string(desc.label), .content = {}, .lastWrite = 0};
     if (copies && !desc.levels.empty()) {
         record.content.emplace(desc.levels, jobs);
     }
@@ -79,6 +79,18 @@ void DeviceObjects::keep(gpu::Device::QuerySet queries, const gpu::Device::Query
     QuerySetRecord record{.desc = desc, .label = std::string(desc.label)};
     record.desc.label = {};
     add(querySets, queries.id, std::move(record));
+}
+
+void DeviceObjects::noteWrite(gpu::Device::Image image) noexcept {
+    const auto found = images.find(image.id);
+    if (found != images.end()) {
+        found->second.lastWrite = ++writes;
+    }
+}
+
+std::uint64_t DeviceObjects::getLastWrite(gpu::Device::Image image) const noexcept {
+    const auto found = images.find(image.id);
+    return found != images.end() ? found->second.lastWrite : 0;
 }
 
 void DeviceObjects::forget(gpu::Device::Image image) noexcept {

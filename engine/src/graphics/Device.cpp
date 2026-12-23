@@ -313,10 +313,6 @@ void Device::restoreBuffer(const Buffer& live, const Buffer& made) {
 }
 
 void Device::noteWritten(const gpu::Device::PassDesc& pass) {
-    if (state->unwritten.empty()) {
-        return;
-    }
-
     for (const gpu::Device::ColorAttachment& color : pass.colors) {
         state->noteWritten(color.image);
         state->noteWritten(color.resolve);
@@ -330,6 +326,10 @@ void Device::noteWritten(const gpu::Device::PassDesc& pass) {
 
 void Device::noteWritten(const Texture& texture) {
     state->noteWritten(texture.getResource()->getViewed().getImage());
+}
+
+std::uint64_t Device::getLastWrite(const Texture& texture) const noexcept {
+    return state->objects.getLastWrite(texture.getResource()->getViewed().getImage());
 }
 
 Device::GraphicsRestored Device::describeRestored() const {
@@ -895,6 +895,7 @@ void Device::generateMipmaps(const RenderTarget& target) {
     const TextureResource& texture = *target.getTexture().getResource();
     if (texture.generatesMipmaps) {
         state->gpu->generateMipmaps(texture.getImage());
+        state->objects.noteWrite(texture.getImage());
     }
 }
 

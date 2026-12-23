@@ -174,7 +174,7 @@ struct DeviceState {
     // Sends the pixels of the textures that bring theirs through an upload again, zeros for a dynamic one, whose pixels nobody keeps, and notes the textures that came back empty.
     void restoreTextures();
 
-    // Takes the mark of an empty texture off once a pass or a dispatch writes its image.
+    // Counts a write of a pass or a dispatch into an image, and takes the mark of an empty texture off once its image is written.
     void noteWritten(gpu::Device::Image image);
 
     // Wraps an object of the GPU device in its owner, which hands it to the graveyard when it goes.

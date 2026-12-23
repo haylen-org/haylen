@@ -76,7 +76,7 @@ end
 
 In C++, `Renderer3D::findPathTracing(camera)` gives the same answer.
 
-The image starts over when anything that it shows changes: the camera moves or turns, the view changes its size, or an instance, a mesh, a material, a texture, a light or the sky changes. So hold a camera still for the image to finish. A material that shows a video changes in every frame and keeps its image at its first paths for good, so show a still frame of it while the view traces.
+The image starts over when anything that it shows changes: the camera moves or turns, the view changes its size, or an instance, a mesh, a material, a texture, a light or the sky changes. So hold a camera still for the image to finish. A material that shows a video, or a render target that the app draws into in every frame, changes in every frame and keeps the image at its first paths for good, so show a still frame of it while the view traces. A render target that the app drew once changes nothing more, and the image finishes.
 
 The smoothing at the end averages neighbor pixels only where their surfaces look alike, by their normals, their distances and their colors, so edges and textures stay sharp. A picture that must hold nothing but its paths, such as a reference to measure with, turns it off and takes more samples.
 
@@ -96,6 +96,8 @@ async.spawn(function()
     storage.writeTextAsync('photos/room.png', shot.image:encodePngAsync():await()):await()
 end)
 ```
+
+The world has to hold still for that. Every change starts the image over, and a tile whose image started over 128 times draws at most 128 more frames and then gives the image that it has. So a capture of a world that never holds still, such as one with a walking character or a video, ends too, with few paths in each pixel and much noise. Pause what moves until the capture answers.
 
 ## What the paths see
 

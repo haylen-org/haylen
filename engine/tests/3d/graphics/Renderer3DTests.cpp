@@ -3300,6 +3300,26 @@ TEST_F(Renderer3DTest, GathersThePathsOfAViewUntilItsImageIsDone) {
     EXPECT_FALSE(isDone());
     ASSERT_TRUE(fixture.frameUntil(isDone));
 
+    // A render target on a material starts the image over in the frames that draw into it alone.
+    const graphics::RenderTarget screen = fixture.engine().getGraphics().createRenderTarget(4, 4);
+    bool drawsScreen = true;
+    // clang-format off
+    drawEachFrame([&](core::Engine& engine) {
+        if (std::exchange(drawsScreen, false)) {
+            engine.getFrameComposer().beginCapture(screen);
+            engine.getFrameComposer().endCapture();
+        }
+
+        getRenderer().render(world, camera);
+    });
+    // clang-format on
+    world->setMaterials(instance, {Material3D::create({.baseColorTexture = screen.getTexture()})});
+    fixture.frames(1);
+    ASSERT_TRUE(fixture.frameUntil(isDone));
+    drawsScreen = true;
+    ASSERT_TRUE(fixture.frameUntil([&isDone] { return !isDone(); }));
+    ASSERT_TRUE(fixture.frameUntil(isDone));
+
     // A camera whose near plane leans cannot trace, and says why.
     camera.obliquePlane = math::Plane3D{.normal = {0.0F, 0.0F, -1.0F}, .distance = 2.0F};
     fixture.frames(1);

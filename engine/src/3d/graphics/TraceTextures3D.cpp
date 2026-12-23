@@ -40,13 +40,15 @@ void TraceTextures3D::render() {
         Layer& layer = layers[place];
         const graphics::TextureResource& resource = *layer.source.texture.getResource();
         device.requestLevels(layer.source.texture, static_cast<float>(side));
-        if (!layer.waits && layer.revision == resource.getRevision() && !resource.isTarget()) {
+        const std::uint64_t lastWrite = device.getLastWrite(layer.source.texture);
+        if (!layer.waits && layer.revision == resource.getRevision() && layer.lastWrite == lastWrite) {
             continue;
         }
 
         copy(layer.source, place);
         layer.waits = false;
         layer.revision = resource.getRevision();
+        layer.lastWrite = lastWrite;
         changed = true;
     }
 

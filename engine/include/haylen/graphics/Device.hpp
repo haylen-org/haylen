@@ -446,6 +446,9 @@ class Device final {
     void noteWritten(const gpu::Device::PassDesc& pass);
     void noteWritten(const Texture& texture);
 
+    // The number of the last write that the device noted into the texture, or into the texture that a view shows. It grows with every write of the device, so a renderer that keeps what it drew with a render target or a storage texture knows when the GPU changed it, as `TextureResource::getRevision` tells of the changes from the CPU. It is 0 for a texture that the GPU never wrote.
+    [[nodiscard]] std::uint64_t getLastWrite(const Texture& texture) const noexcept;
+
     // The app hears it once a GPU device replaced a lost one and everything that the engine brings back is there: its shaders, its files and the textures and buffers that keep a copy of their content. The lists name what came back empty since only the GPU held it, which the app fills or draws again: the dynamic and storage textures and those without a copy, the render targets, and the dynamic buffers and those without a copy, each unless something wrote into it since or its option `announcesLoss` is off. A texture of a render target that lives is named by its target alone.
     struct GraphicsRestored {
         std::vector<Texture> textures;

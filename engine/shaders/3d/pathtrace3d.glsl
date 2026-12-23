@@ -156,7 +156,10 @@ void path_seed(uvec2 pixel, uint index) {
     path_random();
     path_random_state ^= path_random_state >> 16u;
     vec4 start = vec4(path_random_pair(), path_random_pair());
-    path_spread = fract(start + fract(float(index) * vec4(0.8566748838545029, 0.733891856627126, 0.6287067210378087, 0.5385972572236101)));
+
+    // The steps of the sequence are fractions of 32 bits, whose products wrap as whole numbers, so a late sample keeps every bit that an early one has.
+    uvec4 steps = index * uvec4(3679390609u, 3152041523u, 2700274806u, 2313257605u);
+    path_spread = fract(start + vec4(steps >> 8u) / 16777216.0);
     path_random_state += index * 26699u;
     path_random();
 }

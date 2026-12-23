@@ -58,10 +58,11 @@ class TraceTextures3D final {
     [[nodiscard]] gpu::Device::Sampler getSampler() const;
 
   private:
-    // A texture with the revision of its pixels that its layer holds.
+    // A texture with the revision of its pixels and the last write of the GPU into it that its layer holds.
     struct Layer {
         Source source{};
         std::uint64_t revision = 0;
+        std::uint64_t lastWrite = 0;
         bool waits = true;
     };
 
