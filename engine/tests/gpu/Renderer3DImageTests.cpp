@@ -165,6 +165,7 @@
 #include "support/DrawingScene.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/FeatureViews3D.hpp"
+#include "support/MaterialShaders.hpp"
 #include "support/ParticleDrift3D.hpp"
 
 namespace haylen::gpu {
@@ -9094,6 +9095,69 @@ TEST_P(GpuRenderer3DTest, LaysTheLowerHalfOfASkyOnTheGround) {
             }
         }
     }
+}
+
+// A sky shader that gives each face of a cube the color of the debug sky shows the same background and gives a rough and a mirror ball the same light, besides the disk of the sun, which it draws behind the surfaces alone. A change of a value reaches the background and the light until both match an environment that started with it.
+TEST_P(GpuRenderer3DTest, ShowsAndLightsTheWorldByTheSkyOfAShader) {
+    if (!bakesEnvironments()) {
+        GTEST_SKIP() << kNoEnvironments;
+    }
+
+    std::array<float, 24> colors{};
+    for (std::size_t face = 0; face < lighting3d::Environment3D::kDebugColors.size(); ++face) {
+        const math::Color color = math::Color::fromHex(lighting3d::Environment3D::kDebugColors[face]).getLinear();
+        std::ranges::copy(std::array<float, 4>{color.r, color.g, color.b, 1.0F}, colors.begin() + static_cast<std::ptrdiff_t>(face * 4));
+    }
+
+    const graphics::Shader shader = graphics::Shader::parse(test::MaterialShaders::read("sky-faces"));
+    const math::Quat turned = math::Quat::fromAxisAngle(math::Vec3{0.3F, 1.0F, 0.1F}.getNormalized(), 0.7F);
+    // clang-format off
+    const auto makeSky = [&](float brightness) {
+        lighting3d::Environment3D sky = lighting3d::Environment3D::create({.sky = lighting3d::Environment3D::Sky::Shader, .shader = shader, .rotation = turned});
+        sky.set("face_colors", colors);
+        sky.set("brightness", std::array<float, 4>{brightness, 0.0F, 0.0F, 0.0F});
+        return sky;
+    };
+    // clang-format on
+
+    const graphics3d::Mesh3D ball = makeSphere(1.0F);
+    static_cast<void>(world->add({.mesh = ball, .materials = {graphics3d::Material3D::create({.roughness = 1.0F})}, .transform = math::Mat4::compose({-1.1F, -0.8F, 0.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})}));
+    static_cast<void>(world->add({.mesh = ball, .materials = {graphics3d::Material3D::create({.metallic = 1.0F, .roughness = 0.0F})}, .transform = math::Mat4::compose({1.1F, -0.8F, 0.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})}));
+    camera.position = {0.0F, 0.0F, 5.0F};
+    camera.clear = graphics3d::Camera3D::Clear::Environment;
+
+    // The sun stands over the balls, a disk of about five pixels.
+    constexpr float kEdge = 0.05F;
+    const math::Vec3 toward = math::Vec3{0.0F, 0.35F, -1.0F}.getNormalized();
+    static_cast<void>(world->addLight({.intensity = 0.2F, .direction = toward * -1.0F, .sourceAngle = kEdge * 2.0F}));
+
+    world->setEnvironment(lighting3d::Environment3D::create({.sky = lighting3d::Environment3D::Sky::Debug, .rotation = turned}));
+    const graphics::Image expected = readScene();
+    lighting3d::Environment3D sky = makeSky(1.0F);
+    world->setEnvironment(sky);
+    const graphics::Image actual = readScene();
+
+    // The edges between the faces are sharp in the shader and one texel wide in the cube of the debug sky, so the pixels along them may differ.
+    int white = 0;
+    int different = 0;
+    for (int y = 0; y < kSize; ++y) {
+        for (int x = 0; x < kSize; ++x) {
+            const math::Color shown = actual.getPixel(x, y);
+            const math::Color wanted = expected.getPixel(x, y);
+            const bool disk = std::min({shown.r, shown.g, shown.b}) > 0.99F;
+            white += disk ? 1 : 0;
+            different += !disk && std::max({std::abs(shown.r - wanted.r), std::abs(shown.g - wanted.g), std::abs(shown.b - wanted.b)}) > 0.03F ? 1 : 0;
+        }
+    }
+    EXPECT_GT(white, 4);
+    EXPECT_LT(white, 100);
+    EXPECT_LT(different, kSize * 3);
+
+    sky.set("brightness", std::array<float, 4>{0.25F, 0.0F, 0.0F, 0.0F});
+    const graphics::Image followed = readScene({}, 40);
+    world->setEnvironment(makeSky(0.25F));
+    const test::ImageComparison::Result late = test::ImageComparison::compare(followed, readScene(), 3);
+    EXPECT_EQ(late.differing, 0) << "The largest difference is " << late.largest << ".";
 }
 
 // The night shows stars, which turn with the rotation of the environment and which a sky without stars leaves out, while a sun over the horizon hides them.

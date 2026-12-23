@@ -52,6 +52,11 @@ SkyBodies3D SkyBodies3D::find(const RenderWorld3D& world) {
     return bodies;
 }
 
+void SkyBodies3D::turn(const math::Quat& rotation) noexcept {
+    sun.toward = rotation.rotate(sun.toward);
+    moon.toward = rotation.rotate(moon.toward);
+}
+
 void SkyBodies3D::lightMoon() noexcept {
     if (!sun.shines() || !moon.shines()) {
         return;

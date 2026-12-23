@@ -1,8 +1,12 @@
 #include <gtest/gtest.h>
 
+#include <cstdint>
+#include <map>
 #include <string>
+#include <vector>
 
 #include "support/LuaFixture.hpp"
+#include "support/MaterialShaders.hpp"
 
 namespace haylen::lua::lighting3d {
 
@@ -13,6 +17,7 @@ class Environment3DTest : public ::testing::Test {
         // clang-format off
         fixture.runLua(R"(
             m = require('haylen.math')
+            assets = require('haylen.assets')
             graphics3d = require('haylen.graphics3d')
             lighting3d = require('haylen.lighting3d')
             nodes = require('haylen.nodes')
@@ -24,7 +29,14 @@ class Environment3DTest : public ::testing::Test {
         return fixture.lua(source);
     }
 
-    test::LuaFixture fixture;
+    // The package holds a sky shader and a post material, which draws no sky.
+    [[nodiscard]] static std::map<std::string, std::string> getFiles() {
+        const std::vector<std::uint8_t> sky = test::MaterialShaders::read("sky-faces");
+        const std::vector<std::uint8_t>& scanlines = test::MaterialShaders::postScanlines();
+        return {{"content/shaders/sky.shader", std::string(sky.begin(), sky.end())}, {"content/shaders/scanlines.shader", std::string(scanlines.begin(), scanlines.end())}};
+    }
+
+    test::LuaFixture fixture{getFiles()};
 };
 
 TEST_F(Environment3DTest, TakesItsOptionsAsProperties) {
@@ -119,7 +131,26 @@ TEST_F(Environment3DTest, LightsTheWorldOfTheTreeOfItsComponent) {
     EXPECT_NE(lua("world.environmentRotation = m.quat(1, 0, 0, 1)").find("The environment rotation of a render world must be a quaternion of length one."), std::string::npos);
 }
 
+// A sky shader keeps its values by their names, as options, as properties and through its methods, and another shader starts without them.
+TEST_F(Environment3DTest, KeepsTheValuesOfASkyShader) {
+    // clang-format off
+    EXPECT_EQ(lua(R"(
+        sky = lighting3d.newEnvironment({sky = 'shader', shader = assets.shader('shaders/sky.shader'), values = {brightness = {0.5, 0, 0, 1}}, lightInterval = 2})
+        local first = sky:get('brightness').r
+        sky:set('brightness', {0.25, 0, 0, 1})
+        local second = sky.brightness.r
+        sky.sky = 'color'
+        sky.shader = nil
+        return string.format('%s %g %g %g %s', sky.sky, first, second, sky.lightInterval, tostring(sky.shader))
+    )"), "color 0.5 0.25 2 nil");
+    // clang-format on
+}
+
 TEST_F(Environment3DTest, RefusesWrongOptions) {
+    EXPECT_EQ(lua("local ok, error = pcall(lighting3d.newEnvironment, {sky = 'shader'}) return error"), "An environment with the sky of a shader needs the shader of the sky.");
+    EXPECT_EQ(lua("local ok, error = pcall(lighting3d.newEnvironment, {sky = 'shader', shader = assets.shader('shaders/scanlines.shader')}) return error"), "The shader \"post-scanlines\" draws no sky. Compile it from a source that includes \"haylen/3d/sky3d.glsl\".");
+    EXPECT_EQ(lua("local ok, error = pcall(lighting3d.newEnvironment, {values = {cover = 1}}) return error"), "The \"values\" of an environment belong to its sky shader. Give it one with the option \"shader\".");
+    EXPECT_EQ(lua("local ok, error = pcall(lighting3d.newEnvironment, {lightInterval = -1}) return error"), "The light interval of an environment must be a finite number of seconds of at least 0.");
     EXPECT_EQ(lua("local ok, error = pcall(lighting3d.newEnvironment, {sky = 'panorama'}) return error"), "An environment with a panorama sky needs a flat texture of the panorama, twice as wide as it is tall.");
     EXPECT_EQ(lua("local ok, error = pcall(lighting3d.newEnvironment, {sky = 'faces'}) return error"), "An environment with a sky of faces needs six square flat textures of one size, the faces +X, -X, +Y, -Y, +Z and -Z.");
     EXPECT_EQ(lua("local ok, error = pcall(lighting3d.newEnvironment, {faces = {}}) return error"), "The faces of an environment need a list of six textures, the faces +X, -X, +Y, -Y, +Z and -Z.");

@@ -16,7 +16,7 @@
 
 namespace haylen::graphics3d {
 
-EnvironmentBaker3D::EnvironmentBaker3D(graphics::Device& graphics, graphics::FrameComposer& frames, const Shaders3D& packages, Tier3D tier, int shadowSide) : device(graphics), composer(frames), shaders(packages), airTables(graphics, frames, packages), clouds(graphics, frames, packages, shadowSide), pace(tier == Tier3D::Modern ? kModernClouds : kPortableClouds) {}
+EnvironmentBaker3D::EnvironmentBaker3D(graphics::Device& graphics, graphics::FrameComposer& frames, const Shaders3D& packages, Tier3D tier, int shadowSide) : device(graphics), composer(frames), shaders(packages), airTables(graphics, frames, packages), clouds(graphics, frames, packages, shadowSide), pace(tier == Tier3D::Modern ? kModernClouds : kPortableClouds), skyShaders(graphics) {}
 
 bool EnvironmentBaker3D::canBake(const gpu::Device::Capabilities& capabilities) noexcept {
     const gpu::Device::FormatSupport& support = capabilities.getFormat(kFormat);
@@ -29,29 +29,37 @@ std::optional<EnvironmentBaker3D::Bake> EnvironmentBaker3D::request(const lighti
     }
 
     const lighting3d::Environment3D::Options& options = environment.getOptions();
-    const bool holdsAir = options.sky == lighting3d::Environment3D::Sky::Atmosphere;
-    SkySight3D place = holdsAir ? sight : SkySight3D{};
+    SkySight3D place = getPlace(options, sight);
     clouds.place(place, environment, frame);
     Entry& entry = find(environment, place, frame);
     const bool first = entry.usedFrame != frame;
     entry.usedFrame = frame;
+    countWaiter(entry, frame);
+    if (!takeShader(entry, options)) {
+        return entry.bakedVersion != 0 ? std::optional(makeBake(entry, options, frame)) : std::nullopt;
+    }
 
     // A change of the options bakes only what it changes: the sky draws its cubes again, and the ambient light works out its harmonics again, while the rotation, the intensities of the ambient light and the reflection and the background take effect at once.
-    if (entry.bakedVersion != environment.getVersion()) {
+    const bool shaded = options.sky == lighting3d::Environment3D::Sky::Shader;
+    const bool reloaded = shaded && entry.shaderVersion != options.shader.getVersion();
+    if (entry.bakedVersion != environment.getVersion() || reloaded) {
         const lighting3d::Environment3D::Options& baked = entry.baked;
-        const bool follows = canFollow(entry, options, place);
+        const bool follows = !reloaded && canFollow(entry, options, place);
         const bool airChanged = options.atmosphere != baked.atmosphere || options.clouds != baked.clouds;
-        const bool skyChanged = entry.bakedVersion == 0 || options.sky != baked.sky || options.color != baked.color || options.texture != baked.texture || options.faces != baked.faces || options.gradient != baked.gradient || airChanged || options.intensity != baked.intensity || options.resolution != baked.resolution;
+        const bool valuesChanged = options.values != baked.values || (shaded && options.intensity != baked.intensity);
+        const bool skyChanged = entry.bakedVersion == 0 || reloaded || options.shader != baked.shader || valuesChanged || options.sky != baked.sky || options.color != baked.color || options.texture != baked.texture || options.faces != baked.faces || options.gradient != baked.gradient || airChanged || options.intensity != baked.intensity || options.resolution != baked.resolution;
         const bool ambientChanged = skyChanged || options.ambient != baked.ambient || options.ambientColor != baked.ambientColor || options.groundColor != baked.groundColor || options.ambientHarmonics != baked.ambientHarmonics;
         entry.baked = options;
         entry.bakedVersion = environment.getVersion();
+        entry.shaderVersion = shaded ? options.shader.getVersion() : 0U;
+        takeShaderTextures(entry);
         if (ambientChanged && !follows) {
             holdIrradiance(entry);
         }
 
         if (follows) {
             entry.light = getSkyLight(entry);
-            entry.skyMoved = entry.skyMoved || airChanged;
+            entry.skyMoved = entry.skyMoved || airChanged || valuesChanged;
         } else if (skyChanged) {
             takeSight(entry, place);
             prepareImages(entry, options.resolution);
@@ -82,6 +90,7 @@ std::optional<EnvironmentBaker3D::Bake> EnvironmentBaker3D::request(const lighti
     // Two eyes far apart stand under other clouds, and one bake serves both, so the first one of each frame places them.
     if (first) {
         followClouds(entry, place);
+        entry.timePassed = entry.timePassed || (shaded && options.lightInterval > 0.0F && SkyShader3D::readsTime(options.shader) && hasPassed(entry, static_cast<double>(options.lightInterval)));
     }
 
     // A sky whose textures stream bakes again as larger levels arrive, until its cube shows all it can, and then lets go of them. Its harmonics stay, since the small levels hold the same light.
@@ -97,8 +106,12 @@ std::optional<EnvironmentBaker3D::Bake> EnvironmentBaker3D::request(const lighti
         ++entry.revision;
     }
 
+    return makeBake(entry, options, frame);
+}
+
+EnvironmentBaker3D::Bake EnvironmentBaker3D::makeBake(const Entry& entry, const lighting3d::Environment3D::Options& options, std::uint64_t frame) {
     const bool follows = isFollowing(entry, frame);
-    Bake bake{.cube = entry.cube.get(), .levels = entry.levels, .light = entry.light, .reflectionIntensity = options.reflectionIntensity * entry.light, .ambient = entry.harmonicsKnown, .revision = entry.revision, .complete = !entry.bakesSky && !entry.awaitsTextures && entry.missingLevels == 0 && !follows, .follows = follows, .blends = entry.cubeBlend > 0};
+    Bake bake{.cube = entry.cube.get(), .levels = entry.levels, .light = entry.light, .reflectionIntensity = options.reflectionIntensity * entry.light, .ambient = entry.harmonicsKnown, .revision = entry.revision, .steadyRevision = entry.revision - entry.timedRevisions, .number = entry.number, .complete = !entry.bakesSky && !entry.awaitsTextures && entry.missingLevels == 0 && !follows, .follows = follows, .blends = entry.cubeBlend > 0, .pending = entry.awaitsShader};
     const float ambientLight = options.ambientIntensity * (entry.holdsShares ? entry.light : 1.0F);
     for (std::size_t index = 0; index < bake.irradiance.size(); ++index) {
         const std::array<float, 4>& value = entry.irradiance[index];
@@ -122,6 +135,10 @@ void EnvironmentBaker3D::bake(std::uint64_t frame) {
     bakedFrame = frame;
     clouds.draw();
     for (Entry& entry : entries) {
+        if (entry.awaitsShader) {
+            continue;
+        }
+
         if (entry.bakesSky || entry.bakesHarmonics) {
             bakeEntry(entry, frame);
         } else if (entry.usedFrame == frame) {
@@ -133,7 +150,7 @@ void EnvironmentBaker3D::bake(std::uint64_t frame) {
 }
 
 bool EnvironmentBaker3D::isWaiting(std::uint64_t frame) const noexcept {
-    return std::ranges::any_of(entries, [frame](const Entry& entry) { return entry.usedFrame == frame && !entry.harmonicsKnown; });
+    return std::ranges::any_of(entries, [frame](const Entry& entry) { return entry.awaitedFrame == frame && entry.waiters > 0 && !entry.harmonicsKnown; });
 }
 
 bool EnvironmentBaker3D::isFollowing(std::uint64_t frame) const noexcept {
@@ -158,6 +175,14 @@ void EnvironmentBaker3D::refill() {
     clouds.refill();
     for (Entry& entry : entries) {
         entry.awaitsTextures = isEmptied(entry);
+        // The program of a shader compiles again too, and its sky bakes as a new one once it did.
+        if (entry.baked.sky == lighting3d::Environment3D::Sky::Shader) {
+            entry.bakedVersion = 0;
+            entry.harmonicsKnown = false;
+            ++entry.revision;
+            continue;
+        }
+
         entry.bakesSky = true;
         entry.bakesHarmonics = takesSkyLight(entry.baked) && (!entry.awaitsTextures || !entry.harmonicsKnown);
         ++entry.revision;
@@ -169,7 +194,7 @@ EnvironmentBaker3D::Entry& EnvironmentBaker3D::find(const lighting3d::Environmen
     const std::uint32_t id = environment.getId();
     // clang-format off
     const auto found = std::ranges::find_if(entries, [&](const Entry& entry) {
-        return entry.environment.getId() == id && entry.sight.isNear(sight, kNearMeters, kNearShare);
+        return entry.environment.getId() == id && entry.sight.isNear(sight, kNearMeters, kNearShare) && entry.sight.turn == sight.turn;
     });
     const auto left = std::ranges::find_if(entries, [&](const Entry& entry) {
         return entry.environment.getId() == id && entry.usedFrame != frame;
@@ -180,6 +205,71 @@ EnvironmentBaker3D::Entry& EnvironmentBaker3D::find(const lighting3d::Environmen
     }
 
     return left != entries.end() ? *left : entries.emplace_back(Entry{.environment = environment, .number = ++lastNumber});
+}
+
+SkySight3D EnvironmentBaker3D::getPlace(const lighting3d::Environment3D::Options& options, const SkySight3D& sight) {
+    using Sky = lighting3d::Environment3D::Sky;
+    if (options.sky != Sky::Shader) {
+        return options.sky == Sky::Atmosphere ? sight : SkySight3D{};
+    }
+
+    const bool readsBodies = SkyShader3D::readsBodies(options.shader);
+    if (!readsBodies && !SkyShader3D::readsTime(options.shader)) {
+        return {};
+    }
+
+    SkySight3D place{.world = sight.world, .time = sight.time};
+    if (readsBodies) {
+        place.bodies = sight.bodies;
+        place.turn = sight.turn;
+    }
+
+    return place;
+}
+
+bool EnvironmentBaker3D::takeShader(Entry& entry, const lighting3d::Environment3D::Options& options) {
+    entry.awaitsShader = false;
+    if (options.sky != lighting3d::Environment3D::Sky::Shader) {
+        return true;
+    }
+
+    const bool taken = entry.bakedVersion != 0 && entry.baked.sky == options.sky && entry.baked.shader == options.shader && entry.shaderVersion == options.shader.getVersion();
+    if (taken) {
+        return true;
+    }
+
+    SkyShader3D::check(options.shader);
+    const gpu::Device::PipelineState state = skyShaders.getFaceState(options.shader, kFormat);
+    entry.awaitsShader = state == gpu::Device::PipelineState::Compiling;
+    return state == gpu::Device::PipelineState::Ready || (state == gpu::Device::PipelineState::Failed && entry.bakedVersion == 0);
+}
+
+void EnvironmentBaker3D::takeShaderTextures(Entry& entry) {
+    entry.shaderTextures.clear();
+    const lighting3d::Environment3D::Options& options = entry.baked;
+    if (options.sky != lighting3d::Environment3D::Sky::Shader) {
+        return;
+    }
+
+    for (const graphics::Shader::TextureSlot& slot : options.shader.getTextures()) {
+        if (graphics::Texture texture = options.values.getTextureAt(options.shader, slot.slot); texture.isValid()) {
+            entry.shaderTextures.push_back(std::move(texture));
+        }
+    }
+}
+
+void EnvironmentBaker3D::countWaiter(Entry& entry, std::uint64_t frame) noexcept {
+    entry.waiters = entry.awaitedFrame == frame ? entry.waiters + 1 : 1;
+    entry.awaitedFrame = frame;
+}
+
+void EnvironmentBaker3D::excuse(const lighting3d::Environment3D& environment, const SkySight3D& sight, std::uint64_t frame) {
+    --find(environment, getPlace(environment.getOptions(), sight), frame).waiters;
+}
+
+const lighting3d::Environment3D* EnvironmentBaker3D::findReady(std::uint32_t id) const noexcept {
+    const auto found = std::ranges::find_if(entries, [id](const Entry& entry) { return entry.environment.getId() == id && entry.bakedVersion != 0 && entry.harmonicsKnown; });
+    return found != entries.end() ? &found->environment : nullptr;
 }
 
 void EnvironmentBaker3D::takeSight(Entry& entry, const SkySight3D& sight) {
@@ -238,12 +328,13 @@ graphics::GpuObject<gpu::Device::Image> EnvironmentBaker3D::makeReflectionCube(c
 bool EnvironmentBaker3D::canFollow(const Entry& entry, const lighting3d::Environment3D::Options& options, const SkySight3D& sight) noexcept {
     using Sky = lighting3d::Environment3D::Sky;
     const lighting3d::Environment3D::Options& baked = entry.baked;
-    const bool sameSky = entry.bakedVersion != 0 && baked.sky == Sky::Atmosphere && options.sky == Sky::Atmosphere && entry.sight.world == sight.world;
+    const bool moves = options.sky == Sky::Atmosphere || (options.sky == Sky::Shader && options.shader == baked.shader);
+    const bool sameSky = moves && entry.bakedVersion != 0 && baked.sky == options.sky && entry.sight.world == sight.world;
     return sameSky && !AirOptics3D(options.atmosphere).hasJumpedFrom(AirOptics3D(baked.atmosphere)) && options.resolution == baked.resolution && options.ambient == baked.ambient && options.ambientColor == baked.ambientColor && options.groundColor == baked.groundColor && options.ambientHarmonics == baked.ambientHarmonics;
 }
 
 bool EnvironmentBaker3D::isFollowing(const Entry& entry, std::uint64_t frame) noexcept {
-    return entry.skyMoved || entry.followStep > 0 || entry.cubeBlend > 0 || entry.blendFrames > 0 || entry.awaitsHarmonics || entry.changedFrame == frame;
+    return entry.awaitsShader || entry.skyMoved || entry.timePassed || entry.followStep > 0 || entry.cubeBlend > 0 || entry.blendFrames > 0 || entry.awaitsHarmonics || entry.changedFrame == frame;
 }
 
 std::span<const graphics::Texture> EnvironmentBaker3D::getTextures(const Entry& entry) noexcept {
@@ -253,6 +344,10 @@ std::span<const graphics::Texture> EnvironmentBaker3D::getTextures(const Entry& 
         return options.faces;
     }
 
+    if (options.sky == Sky::Shader) {
+        return entry.shaderTextures;
+    }
+
     return options.sky == Sky::Panorama || options.sky == Sky::Cube ? std::span<const graphics::Texture>(&options.texture, 1) : std::span<const graphics::Texture>{};
 }
 
@@ -260,13 +355,19 @@ bool EnvironmentBaker3D::isEmptied(const Entry& entry) noexcept {
     return std::ranges::any_of(getTextures(entry), [](const graphics::Texture& texture) { return texture.getResource()->isEmptied(); });
 }
 
-// Four faces of the cube lie around the width of a panorama, and one shows each face of a cube.
+// Four faces of the cube lie around the width of a panorama, one shows each face of a cube, and a shader may lay a texture over any part of its sky, so it asks for the whole of it.
 int EnvironmentBaker3D::askLevels(const Entry& entry) const {
     using Sky = lighting3d::Environment3D::Sky;
     const auto pixels = static_cast<float>(entry.baked.sky == Sky::Panorama ? entry.resolution * 4 : entry.resolution);
     int missing = 0;
     for (const graphics::Texture& texture : getTextures(entry)) {
         if (!texture.isStreamed()) {
+            continue;
+        }
+
+        if (entry.baked.sky == Sky::Shader) {
+            device.requestLevels(texture);
+            missing += texture.getLoadedLevel();
             continue;
         }
 
@@ -314,10 +415,11 @@ void EnvironmentBaker3D::followSky(Entry& entry, std::uint64_t frame) {
     }
 
     if (entry.followStep == 0) {
-        if (!entry.skyMoved || entry.awaitsHarmonics) {
+        if ((!entry.skyMoved && !entry.timePassed) || entry.awaitsHarmonics) {
             return;
         }
 
+        entry.followsTime = !entry.skyMoved;
         drawSky(entry, frame);
         if (takesSkyLight(entry.baked)) {
             drawHarmonics(entry);
@@ -375,13 +477,18 @@ void EnvironmentBaker3D::blendCube(Entry& entry, std::uint64_t frame) {
             composer.endPass();
         }
     }
-    ++entry.revision;
+    countRevision(entry);
 }
 
 void EnvironmentBaker3D::showCube(Entry& entry, std::uint64_t frame) noexcept {
     std::swap(entry.cube, entry.followingCube);
     entry.changedFrame = frame;
+    countRevision(entry);
+}
+
+void EnvironmentBaker3D::countRevision(Entry& entry) noexcept {
     ++entry.revision;
+    entry.timedRevisions += entry.followsTime ? 1U : 0U;
 }
 
 void EnvironmentBaker3D::blendIrradiance(Entry& entry, std::uint64_t frame) noexcept {
@@ -413,15 +520,26 @@ void EnvironmentBaker3D::drawSky(Entry& entry, std::uint64_t frame) {
 
     device.getGpu().generateMipmaps(entry.source.get());
     entry.skyMoved = false;
+    entry.timePassed = false;
     entry.bakedTime = entry.sight.time;
     entry.bakedClouds = entry.sight.clouds;
 }
 
-// A sky of one color, a gradient, a studio and the debug faces draw through one program, an atmosphere draws from the table of its sky, and a panorama, a cube and the faces resample their texture, of which a sky of faces reads the one of the face it draws. The edges of a panorama meet behind the camera, so its lookups go on around it there.
+// A sky of one color, a gradient, a studio and the debug faces draw through one program, an atmosphere draws from the table of its sky, and a panorama, a cube and the faces resample their texture, of which a sky of faces reads the one of the face it draws. A shader draws a black sky where it failed to compile, which the device logged. The edges of a panorama meet behind the camera, so its lookups go on around it there.
 void EnvironmentBaker3D::drawSource(const Entry& entry, int face, const AirTables3D::Sky& sky) {
     using Sky = lighting3d::Environment3D::Sky;
     const lighting3d::Environment3D::Options& options = entry.baked;
     gpu::Device& gpu = device.getGpu();
+    if (options.sky == Sky::Shader) {
+        beginPass(entry.source.get(), 0, face, entry.resolution, gpu::Device::Load::Clear);
+        if (skyShaders.getFaceState(options.shader, kFormat) == gpu::Device::PipelineState::Ready) {
+            skyShaders.drawFace(options.shader, options.values, {.time = entry.sight.time, .lights = true, .bodies = entry.sight.bodies}, face, entry.resolution, options.intensity, kFormat);
+        }
+
+        composer.endPass();
+        return;
+    }
+
     const FaceBlock faceBlock = makeFaceBlock(face, entry.resolution);
     if (options.sky == Sky::Panorama || options.sky == Sky::Cube || options.sky == Sky::Faces) {
         const graphics::Texture& texture = options.sky == Sky::Faces ? options.faces[static_cast<std::size_t>(face)] : options.texture;
@@ -596,8 +714,7 @@ gpu::Device::Pipeline EnvironmentBaker3D::getSourcePipeline(lighting3d::Environm
     return sky == Sky::Cube ? getPipeline("environment3d_cube", 2U) : getPipeline("environment3d_faces", 5U);
 }
 
-// Begins the pass of a face of a cube with the pipeline that draws it, which the turn of its vertex stage follows, since a block reaches only the pipeline before it.
-void EnvironmentBaker3D::beginFace(gpu::Device::Image image, int level, int face, int side, gpu::Device::Pipeline pipeline, gpu::Device::Load load) {
+void EnvironmentBaker3D::beginPass(gpu::Device::Image image, int level, int face, int side, gpu::Device::Load load) {
     gpu::Device& gpu = device.getGpu();
     const gpu::Device::ColorAttachment color{.image = image, .mipLevel = level, .layer = face, .load = load, .store = gpu::Device::Store::Store};
     composer.beginPass({.colors = std::span(&color, 1), .label = "haylen-environment3d-pass"});
@@ -605,6 +722,12 @@ void EnvironmentBaker3D::beginFace(gpu::Device::Image image, int level, int face
     const math::Rect2D pixels{0.0F, 0.0F, size, size};
     gpu.applyViewport(pixels);
     gpu.applyScissor(pixels);
+}
+
+// Begins the pass of a face of a cube with the pipeline that draws it, which the turn of its vertex stage follows, since a block reaches only the pipeline before it.
+void EnvironmentBaker3D::beginFace(gpu::Device::Image image, int level, int face, int side, gpu::Device::Pipeline pipeline, gpu::Device::Load load) {
+    beginPass(image, level, face, side, load);
+    gpu::Device& gpu = device.getGpu();
     gpu.applyPipeline(pipeline);
     const TurnBlock turn{.turn = {1.0F, 0.0F, 0.0F, 1.0F}};
     gpu.applyUniforms(kTurnBlock, std::as_bytes(std::span(&turn, 1)));

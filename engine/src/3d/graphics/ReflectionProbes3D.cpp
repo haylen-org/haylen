@@ -233,12 +233,13 @@ std::optional<ReflectionProbes3D::Light> ReflectionProbes3D::request(const std::
     return Light{.layer = layers.getPageLayer(entry->tile->page), .x = entry->tile->x, .y = entry->tile->y, .side = entry->tile->height, .levels = countLevels(entry->tile->height), .revision = entry->revision};
 }
 
-// The baker keeps the cubes of an environment only while something asks for it, so a probe stops asking once its light holds the whole of it. The sky of an atmosphere changes with the sun, so a probe goes on asking for it.
+// The baker keeps the cubes of an environment only while something asks for it, so a probe stops asking once its light holds the whole of it. The sky of an atmosphere changes with the sun and that of a shader with the sun and the time, so a probe goes on asking for them.
 void ReflectionProbes3D::followEnvironment(Entry& entry, const RenderWorld3D& world) {
     const lighting3d::Environment3D& environment = *entry.probe.environment;
     const bool same = entry.source && entry.source->id == environment.getId() && entry.source->version == environment.getVersion();
     const lighting3d::Environment3D::Options& options = environment.getOptions();
-    if (entry.failed || entry.refusedAt || (same && entry.source->complete && options.sky != lighting3d::Environment3D::Sky::Atmosphere)) {
+    const bool followsWorld = options.sky == lighting3d::Environment3D::Sky::Atmosphere || options.sky == lighting3d::Environment3D::Sky::Shader;
+    if (entry.failed || entry.refusedAt || (same && entry.source->complete && !followsWorld)) {
         return;
     }
 

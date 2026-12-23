@@ -239,7 +239,7 @@ class AppShadersTest:
         recorded.extend(str(part) for part in command)
         return Process.Answer(0, b"", b"")
 
-    def test_a_material_a_tone_mapping_a_post_material_a_surface_and_a_raw_shader_compile_the_variants_that_their_library_declares(self, tmp_path, monkeypatch):
+    def test_a_material_a_tone_mapping_a_post_material_a_surface_a_sky_and_a_raw_shader_compile_the_variants_that_their_library_declares(self, tmp_path, monkeypatch):
         fixture = ToolingFixture(tmp_path)
         app = fixture.app({})
         shaders = app / "content" / "shaders"
@@ -250,6 +250,8 @@ class AppShadersTest:
         (shaders / "other.glsl").write_text("@program other screen_vs other_fs\n", encoding="utf-8")
         (shaders / "lava.glsl").write_text("@include haylen/3d/surface3d.glsl\n@block surface_fragment\n@end\n", encoding="utf-8")
         (shaders / "mist.glsl").write_text("@include haylen/3d/fog3d.glsl\n@block surface_fragment\n@end\n", encoding="utf-8")
+        (shaders / "aurora.glsl").write_text("@include haylen/3d/sky3d.glsl\n@block sky_fragment\n@end\n", encoding="utf-8")
+        (shaders / "dusk.glsl").write_text("@include haylen/3d/sky3d.glsl\n@program dusk haylen_vs dusk_fs\n", encoding="utf-8")
         (shaders / "twice.glsl").write_text("@include haylen/3d/surface3d.glsl\n@program twice haylen_vs twice_fs\n", encoding="utf-8")
         (shaders / "stars.glsl").write_text("@include haylen/3d/raw3d.glsl\n@program raw3d stars_vs stars_fs\n", encoding="utf-8")
         (shaders / "misnamed.glsl").write_text("@include haylen/3d/raw3d.glsl\n@program sky sky_vs sky_fs\n", encoding="utf-8")
@@ -258,9 +260,9 @@ class AppShadersTest:
         monkeypatch.setattr(ShaderCompiler, "path", staticmethod(AppShadersTest.compiler_path))
 
         assert AppShaders.sources(PackageLayout.of(app, {}, True)) == [
-            shaders / name for name in ("glow.glsl", "lava.glsl", "lines.glsl", "misnamed.glsl", "mist.glsl", "other.glsl", "soft.glsl", "stars.glsl", "twice.glsl")
+            shaders / name for name in ("aurora.glsl", "dusk.glsl", "glow.glsl", "lava.glsl", "lines.glsl", "misnamed.glsl", "mist.glsl", "other.glsl", "soft.glsl", "stars.glsl", "twice.glsl")
         ]
-        for name in ("soft", "glow", "lines", "lava", "mist", "stars"):
+        for name in ("soft", "glow", "lines", "lava", "mist", "aurora", "stars"):
             recorded.clear()
             AppShaders(fixture.context, AppShadersTest.EVERY_FEATURE).compile(shaders / f"{name}.glsl", shaders / f"{name}.shader", None, "", "content/shaders/test.glsl")
             assert recorded[recorded.index("--include") + 1] == str(AppShaders.LIBRARY)
@@ -270,6 +272,8 @@ class AppShadersTest:
             AppShaders(fixture.context, AppShadersTest.EVERY_FEATURE).compile(shaders / "other.glsl", shaders / "other.shader", None, "", "content/shaders/test.glsl")
         with pytest.raises(BuildError, match=re.escape('"haylen/3d/surface3d.glsl" declares the program of every surface shader')):
             AppShaders(fixture.context, AppShadersTest.EVERY_FEATURE).compile(shaders / "twice.glsl", shaders / "twice.shader", None, "", "content/shaders/test.glsl")
+        with pytest.raises(BuildError, match=re.escape('"haylen/3d/sky3d.glsl" declares the program of every sky shader')):
+            AppShaders(fixture.context, AppShadersTest.EVERY_FEATURE).compile(shaders / "dusk.glsl", shaders / "dusk.shader", None, "", "content/shaders/test.glsl")
         with pytest.raises(BuildError, match=re.escape('must declare exactly one "@program", named "raw3d"')):
             AppShaders(fixture.context, AppShadersTest.EVERY_FEATURE).compile(shaders / "misnamed.glsl", shaders / "misnamed.shader", None, "", "content/shaders/test.glsl")
 

@@ -68,6 +68,7 @@
 #include "3d/graphics/ShadowCache3D.hpp"
 #include "3d/graphics/ShadowPlanner3D.hpp"
 #include "3d/graphics/SkyBodies3D.hpp"
+#include "3d/graphics/SkyShader3D.hpp"
 #include "3d/graphics/SkySight3D.hpp"
 #include "3d/graphics/SplatDrawer3D.hpp"
 #include "3d/graphics/SplatKeys3D.hpp"
@@ -818,6 +819,9 @@ struct Renderer3D::State {
         std::vector<std::string> changes{};
         CaptureCallback done{};
         core::Lifetime owner{};
+
+        // The time that the shader of the sky reads in every tile, since the world runs on between them.
+        std::optional<double> skyTime{};
     };
 
     // The view block of the surface program, laid out under the std140 rules: the matrix from the world to clip space, the row that gives the depth of a point along the camera, the two numbers that turn that depth into the depth of clip space for logarithmic depth, the matrix and the row of the frame before with the size of the view in pixels, which the motion of the G-buffer reads, and its pixels in a point of the screen, which contours and sprites read, the position of the camera, the time of the world, the right axis of the camera, the time of the world in the frame before and the up axis of the camera, each vector of three numbers sharing its 16 bytes with the time after it and the up axis with the side of the plane of a planar shadow that the camera stands on, which `getPlaneSide` gives and the block of two eyes leaves at 0, since the shaders that read it draw one eye at a time.
@@ -1138,6 +1142,19 @@ struct Renderer3D::State {
         std::array<CloudLayers3D::Shadow, 2> cloudShadows{};
         bool dimsLights = false;
         bool feedsWorld = false;
+
+        // The sky that the view goes on with while the shader of a new one compiles: the world and the frame that it last took a sky of, the identifier of the environment that it last showed, that environment while it stands in for the new one, and the pass that last drew its background. The view awaits a sky until its own shows whole, and tells one that its shader draws from one that still shows its cube.
+        std::weak_ptr<const RenderWorld3D> skyWorld;
+        std::uint64_t skyFrame = 0;
+        std::optional<std::uint32_t> shownEnvironment;
+        std::optional<lighting3d::Environment3D> heldEnvironment;
+        std::optional<SkyShader3D::Target> skyTarget;
+        int skyViews = 1;
+        bool awaitsSky = false;
+        bool sharpSky = false;
+
+        // The time of the world that the shader of the sky reads.
+        double skyTime = 0.0;
         std::vector<lighting3d::Light3D> dimmedLights;
         std::weak_ptr<const RenderWorld3D> dimmedWorld;
         std::uint64_t dimmedVersion = 0;
@@ -2583,12 +2600,16 @@ struct Renderer3D::State {
     void prepareScaleShader();
     void prepareScreenTexels();
     void loadSkyShader();
-    void drawBackground(const View& view);
+    void drawBackground(View& view);
     void drawBackgroundDepth(const View& view);
     [[nodiscard]] math::Mat3 getBackgroundPlace(const View& view, bool fitsImage) const;
     [[nodiscard]] SkyBlock getSkyBlock(const View& view, const math::Mat3& place) const;
     [[nodiscard]] BackgroundDepthBlock getBackgroundDepthBlock(const View& view) const;
-    void drawEnvironmentBackground(const View& view);
+    void drawEnvironmentBackground(View& view);
+
+    // Draws the background of a view with the shader of its sky and returns whether it drew, which it does once its pipeline compiled.
+    [[nodiscard]] bool drawSkyShader(View& view);
+    [[nodiscard]] static SkyShader3D::Moment getSkyMoment(const View& view);
     void drawPanoramaBackground(const View& view);
     [[nodiscard]] static SkyStereoBlock joinSkyBlocks(const SkyBlock& first, const SkyBlock& second) noexcept;
     [[nodiscard]] static std::array<float, 4> getPanoramaTurn(const Camera3D::Background& background) noexcept;
@@ -2599,6 +2620,17 @@ struct Renderer3D::State {
 
     // Takes the environment of a view with the sun and the moon of its world as they are now, whose light the air of an atmosphere dims for the view.
     void takeSky(View& view);
+    void takeEnvironment(View& view);
+
+    // Whether the background of a view is a sky that a shader draws in the view, which a blurred one and one on a ground take from their cube instead.
+    [[nodiscard]] static bool showsSkyShader(const View& view) noexcept;
+
+    // Whether the picture of a view stays as it is, so the view waits for its own sky.
+    [[nodiscard]] static bool keepsPicture(const View& view) noexcept;
+
+    // The time of the world that the sky of a view shows, which stands still through the tiles of a capture and while the paths of an image gather.
+    [[nodiscard]] double findSkyTime(const View& view, double now);
+    [[nodiscard]] bool holdsSkyTime(const View& view) const noexcept;
     static void dimLights(View& view);
 
     // Takes what the clouds of a view leave of the light of the sun and the moon.
@@ -2607,6 +2639,12 @@ struct Renderer3D::State {
     // Whether the background of a view shows clouds, which a blurred one takes from its bake instead.
     [[nodiscard]] static bool showsClouds(const View& view) noexcept;
     [[nodiscard]] static const std::optional<lighting3d::Environment3D>& getEnvironment(const View& view) noexcept;
+
+    // The environment that the app gives a view, which another one may stand in for.
+    [[nodiscard]] static const std::optional<lighting3d::Environment3D>& getOwnEnvironment(const View& view) noexcept;
+
+    // The rotation that the world gives the environment of a view, which a camera with an environment of its own does without.
+    [[nodiscard]] static math::Quat getWorldTurn(const View& view) noexcept;
 
     // Where a view sees the sky of an atmosphere from. The cells of an image show models side by side, so all of them see it from the origin of their world, wherever the image has room for them.
     [[nodiscard]] static math::Vec3 getSkyEye(const View& view) noexcept;
@@ -2629,7 +2667,7 @@ struct Renderer3D::State {
     [[nodiscard]] static int getViews(const View& view) noexcept;
     [[nodiscard]] std::span<const ViewEffect3D::Eye> makeEyes(const View& view, bool steady, std::array<ViewEffect3D::Eye, gpu::Device::kMultiviewViews>& eyes) const noexcept;
     [[nodiscard]] std::span<const ViewEffect3D::Eye> makePreviousEyes(const View& view, std::array<ViewEffect3D::Eye, gpu::Device::kMultiviewViews>& eyes) const noexcept;
-    void drawView(const View& view);
+    void drawView(View& view);
     void drawUntoned(View& view);
     [[nodiscard]] static bool isUntoned(const Material3D& material) noexcept;
     void pairEyes(std::size_t first, std::size_t second);
@@ -2927,6 +2965,7 @@ struct Renderer3D::State {
     AnchorProbes3D anchors;
     SceneDepthPass3D sceneDepths;
     EnvironmentBaker3D environments;
+    SkyShader3D skyShaders;
     DecalAtlas3D decalAtlas;
 
     // The layers that the shadows and the reflection probes share, and the captures of the probes.
@@ -2938,7 +2977,7 @@ struct Renderer3D::State {
     graphics::RenderTarget impostorTarget;
 };
 
-Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages, const RenderSettings3D& settings) : device(graphics), jobs(workers), composer(frames), shaders(packages), lightBudget(settings.lights), quality(settings.quality), deviceSupport(graphics.getGpu().getCapabilities()), planner(graphics, DepthConvention3D::of(graphics.getGpu().getCapabilities()), graphics.getGpu().getCapabilities().maxImageSize, deviceSupport.drawsMoments(), deviceSupport.drawsTransmittance()), shadowCache(planner), anchors(graphics, deviceSupport, degradations), sceneDepths(graphics), environments(graphics, frames, packages, deviceSupport.getTier(), std::min(settings.decalTextureSize, CloudLayers3D::kMaxShadowSide)), decalAtlas(graphics, frames, packages, settings.decalTextureSize), lightLayers(graphics, frames, packages, planner.getLayerWidth(), planner.getLayerHeight()), probeTiles(lightLayers.getWidth(), lightLayers.getHeight(), kMaxProbePages), reflectionProbes(graphics, frames, packages, environments, lightLayers, probeTiles), lightProbeGrids(graphics, frames, packages, lightLayers, probeTiles), impostors(graphics, frames, packages) {
+Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages, const RenderSettings3D& settings) : device(graphics), jobs(workers), composer(frames), shaders(packages), lightBudget(settings.lights), quality(settings.quality), deviceSupport(graphics.getGpu().getCapabilities()), planner(graphics, DepthConvention3D::of(graphics.getGpu().getCapabilities()), graphics.getGpu().getCapabilities().maxImageSize, deviceSupport.drawsMoments(), deviceSupport.drawsTransmittance()), shadowCache(planner), anchors(graphics, deviceSupport, degradations), sceneDepths(graphics), environments(graphics, frames, packages, deviceSupport.getTier(), std::min(settings.decalTextureSize, CloudLayers3D::kMaxShadowSide)), skyShaders(graphics), decalAtlas(graphics, frames, packages, settings.decalTextureSize), lightLayers(graphics, frames, packages, planner.getLayerWidth(), planner.getLayerHeight()), probeTiles(lightLayers.getWidth(), lightLayers.getHeight(), kMaxProbePages), reflectionProbes(graphics, frames, packages, environments, lightLayers, probeTiles), lightProbeGrids(graphics, frames, packages, lightLayers, probeTiles), impostors(graphics, frames, packages) {
     device.follow({.released = [this](gpu::Device&) { forgetImages(); }, .refill = [this] { environments.refill(); }}, reading.getLifetime());
     const gpu::Device::Capabilities& capabilities = device.getGpu().getCapabilities();
     depth = DepthConvention3D::of(capabilities);
@@ -4071,6 +4110,14 @@ void Renderer3D::State::foldCamera(View& view) const {
         view.readsTime = true;
     }
 
+    // A sky that a shader moves by the time moves behind a camera that holds still too, and so does its light where the environment asks for it.
+    if (view.environment && getEnvironment(view)->getOptions().sky == lighting3d::Environment3D::Sky::Shader) {
+        const lighting3d::Environment3D::Options& options = getEnvironment(view)->getOptions();
+        const bool showsTime = showsSkyShader(view) && !holdsSkyTime(view);
+        view.digest = fold(fold(view.digest, options.shader.getVersion()), view.sharpSky ? 1U : 0U);
+        view.readsTime = view.readsTime || (SkyShader3D::readsTime(options.shader) && (showsTime || options.lightInterval > 0.0F));
+    }
+
     if (const std::optional<math::Quat> rotation = getSkyRotation(view)) {
         for (const float value : {rotation->x, rotation->y, rotation->z, rotation->w}) {
             view.digest = fold(view.digest, std::bit_cast<std::uint32_t>(value));
@@ -4696,10 +4743,14 @@ void Renderer3D::State::planPaths(View& view, const WorldBuffer& buffer) {
     };
     if (view.environment) {
         const EnvironmentBaker3D::Bake& bake = *view.environment;
-        planned.sky = PathTracer3D::Sky{.cube = bake.cube, .turn = getSkyTurn(view.environmentRotation), .diffuse = view.ambientIntensity * bake.light, .reflected = bake.reflectionIntensity, .lastLevel = bake.levels - 1, .revision = bake.revision};
+        planned.sky = PathTracer3D::Sky{.cube = bake.cube, .turn = getSkyTurn(view.environmentRotation), .diffuse = view.ambientIntensity * bake.light, .reflected = bake.reflectionIntensity, .lastLevel = bake.levels - 1, .number = bake.number, .revision = bake.steadyRevision};
     }
 
     view.tracer->update(*pathPrograms, planned);
+    if (view.tracer->startedOver() && view.capture == 0) {
+        view.skyTime = buffer.time;
+    }
+
     view.traced = view.tracer->shows() ? buffer.scene.get() : nullptr;
     const PathTracing3D::Progress& progress = view.tracer->getProgress();
     degradations.add(Degradation3D::Kind::PathTracing, progress.state == PathTracing3D::State::Unsupported ? 1 : 0, progress.reason, core::Log::Level::Info);
@@ -10754,7 +10805,7 @@ math::Color Renderer3D::State::getClearLight(const View& view) noexcept {
 }
 
 // Draws the sorted draws of a view into its image, applying a pipeline, the bindings and the material block only when they change. The depth prepass draws the depth of the opaque surfaces first, and the sky queue draws between the masked surfaces and the blended ones.
-void Renderer3D::State::drawView(const View& view) {
+void Renderer3D::State::drawView(View& view) {
     gpu::Device& gpu = device.getGpu();
     const bool weighing = view.weightedDraws > 0;
     gpu::Device::ColorAttachment color = getViewColor(view, true, !view.split, view.transmits);
@@ -12153,11 +12204,13 @@ void Renderer3D::State::loadSkyShader() {
 }
 
 // The background image covers the pixels of the view that no opaque or masked surface covers, at the farthest depth, fitted to the aspect of its projection, and draws over the clear color by its alpha, and each eye of a pass of two views shows its own image. The background of the environment covers them the same way, and a view whose device bakes no environment keeps the clear color there.
-void Renderer3D::State::drawBackground(const View& view) {
+void Renderer3D::State::drawBackground(View& view) {
     loadSkyShader();
     if (view.camera.clear == Camera3D::Clear::Environment) {
         if (view.environment) {
             drawEnvironmentBackground(view);
+        } else if (view.awaitsSky) {
+            ++stats.waitingDraws;
         }
         return;
     }
@@ -12359,7 +12412,13 @@ math::Vec3 Renderer3D::State::getGroundEye(const View& view, const lighting3d::E
 }
 
 // The background of the environment looks along the direction of each pixel of the whole image that the view draws a part of, through the projection and the turn of the view without its position, into the reflection cube at the level of its blur, turned by the rotation of the sky after its own and lit by its own intensity.
-void Renderer3D::State::drawEnvironmentBackground(const View& view) {
+void Renderer3D::State::drawEnvironmentBackground(View& view) {
+    view.skyTarget = SkyShader3D::Target{.format = view.format, .depthFormat = view.depthFormat, .reversedDepth = depth.reversedDepth, .samples = view.samples};
+    view.skyViews = getViews(view);
+    if (showsSkyShader(view) && drawSkyShader(view)) {
+        return;
+    }
+
     gpu::Device& gpu = device.getGpu();
     const lighting3d::Environment3D::Options& options = getEnvironment(view)->getOptions();
     const lighting3d::Environment3D::Background& background = options.background;
@@ -12421,6 +12480,53 @@ void Renderer3D::State::drawEnvironmentBackground(const View& view) {
     gpu.draw(0, 3, 1);
     ++stats.drawCalls;
     ++stats.pipelineChanges;
+}
+
+// The shader runs for each pixel, so its sky stays sharp at any size of the view. A view shows the cube of the sky while its program compiles, and one that never showed a sky waits for it.
+bool Renderer3D::State::drawSkyShader(View& view) {
+    const lighting3d::Environment3D& environment = *getEnvironment(view);
+    const lighting3d::Environment3D::Options& options = environment.getOptions();
+    const std::array<math::Mat4, gpu::Device::kMultiviewViews> toWorld{getSkyToWorld(view), view.skyViews > 1 ? getSkyToWorld(views[*view.partner]) : math::Mat4::identity()};
+    const SkyShader3D::View shown{
+        .toWorld = std::span(toWorld).first(static_cast<std::size_t>(view.skyViews)),
+        .place = getSkyPlace(view),
+        .light = options.background.intensity * view.exposure * options.intensity,
+        .compresses = view.compresses,
+        .unsignedLight = view.unsignedLight,
+    };
+    const gpu::Device::PipelineState drawn = skyShaders.draw(options.shader, options.values, getSkyMoment(view), shown, *view.skyTarget);
+    if (drawn == gpu::Device::PipelineState::Compiling) {
+        view.settling = true;
+        if (!view.shownEnvironment || keepsPicture(view)) {
+            ++stats.waitingDraws;
+        }
+        return false;
+    }
+
+    // The second eye of a pass of two views draws no background of its own, so it takes what the pass showed.
+    view.shownEnvironment = environment.getId();
+    if (view.skyViews > 1) {
+        View& second = views[*view.partner];
+        second.shownEnvironment = view.shownEnvironment;
+        second.skyTarget = view.skyTarget;
+        second.skyViews = view.skyViews;
+    }
+
+    if (drawn != gpu::Device::PipelineState::Ready) {
+        return false;
+    }
+
+    ++stats.drawCalls;
+    ++stats.pipelineChanges;
+    return true;
+}
+
+// The sun and the moon stay where the lights of the world come from while the background alone turns.
+SkyShader3D::Moment Renderer3D::State::getSkyMoment(const View& view) {
+    const math::Quat turn = getEnvironment(view)->getOptions().background.rotation.getNormalized();
+    SkyBodies3D bodies = view.sight.bodies;
+    bodies.turn(turn.getInverse());
+    return {.time = view.skyTime, .lights = view.feedsWorld, .bodies = bodies, .rotation = (view.environmentRotation * turn).getNormalized()};
 }
 
 // The disk of a body gives a surface that faces it the light of the body, so it holds that light over the angle that it covers. A view that the world reads shows no body, since the surfaces take that light from the lights already. The air dims the disk as it stands at its middle, its bottom and its top, since a low one reddens toward the horizon. A blurred background spreads the disks as the roughness of its level spreads a reflection, and shows them through the mean of its clouds.
@@ -12487,12 +12593,92 @@ void Renderer3D::State::findEnvironment(View& view) {
     }
 
     takeSky(view);
-    const bool lacks = named && !view.picks && !view.environment;
+    const bool lacks = named && !view.picks && !EnvironmentBaker3D::canBake(device.getGpu().getCapabilities());
     degradations.add(Degradation3D::Kind::Environment, lacks ? 1 : 0, deviceSupport.getReason(Degradation3D::Kind::Environment), core::Log::Level::Info);
 }
 
-// A view asks for its sky as the app draws it, so the frame knows that its light still bakes, and once more as the frame ends, when its world holds the lights that the view draws.
+// A view asks for its sky as the app draws it, so the frame knows that its light still bakes, and once more as the frame ends, when its world holds the lights that the view draws. A view whose new sky is one of a shader goes on with the environment that it showed until that shader compiled and its light is there.
 void Renderer3D::State::takeSky(View& view) {
+    if (view.skyFrame + 1 < frame || view.skyWorld.lock() != view.world) {
+        view.shownEnvironment.reset();
+        view.skyTarget.reset();
+    }
+
+    view.skyFrame = frame;
+    view.skyWorld = view.world;
+    view.heldEnvironment.reset();
+    view.awaitsSky = false;
+    view.sharpSky = false;
+    takeEnvironment(view);
+
+    const std::optional<lighting3d::Environment3D>& own = getOwnEnvironment(view);
+    if (view.picks || !own || !EnvironmentBaker3D::canBake(device.getGpu().getCapabilities())) {
+        return;
+    }
+
+    const lighting3d::Environment3D::Options& options = own->getOptions();
+    const bool shows = showsSkyShader(view);
+    if (shows && view.skyTarget) {
+        const gpu::Device::PipelineState progress = skyShaders.getState(options.shader, *view.skyTarget, view.skyViews);
+        view.sharpSky = progress == gpu::Device::PipelineState::Ready;
+        view.awaitsSky = progress == gpu::Device::PipelineState::Compiling;
+    }
+
+    const bool lit = view.environment && (view.environment->ambient || options.sky != lighting3d::Environment3D::Sky::Shader);
+    view.awaitsSky = view.awaitsSky || !lit || view.environment->pending;
+    view.settling = view.settling || view.awaitsSky;
+    if (!view.awaitsSky && !shows) {
+        view.shownEnvironment = own->getId();
+    }
+
+    const bool replaces = view.shownEnvironment && *view.shownEnvironment != own->getId();
+    if (!view.awaitsSky || !replaces || keepsPicture(view)) {
+        return;
+    }
+
+    if (const lighting3d::Environment3D* shown = environments.findReady(*view.shownEnvironment)) {
+        environments.excuse(*own, view.sight, frame);
+        view.heldEnvironment = *shown;
+        takeEnvironment(view);
+    }
+}
+
+bool Renderer3D::State::showsSkyShader(const View& view) noexcept {
+    const std::optional<lighting3d::Environment3D>& environment = getEnvironment(view);
+    if (!view.environment || view.camera.clear != Camera3D::Clear::Environment) {
+        return false;
+    }
+
+    const lighting3d::Environment3D::Options& options = environment->getOptions();
+    return options.sky == lighting3d::Environment3D::Sky::Shader && options.background.blur == 0.0F && !options.background.ground;
+}
+
+bool Renderer3D::State::keepsPicture(const View& view) noexcept {
+    return view.capture != 0 || view.prepares || view.probeFace || view.cells;
+}
+
+bool Renderer3D::State::holdsSkyTime(const View& view) const noexcept {
+    const bool captured = view.capture != 0 && !captures.empty() && captures.front().number == view.capture;
+    return captured || (view.traces && view.tracer && view.tracer->shows());
+}
+
+double Renderer3D::State::findSkyTime(const View& view, double now) {
+    if (!holdsSkyTime(view)) {
+        return now;
+    }
+
+    if (view.capture == 0) {
+        return view.skyTime;
+    }
+
+    CaptureJob& job = captures.front();
+    if (!job.skyTime) {
+        job.skyTime = now;
+    }
+    return *job.skyTime;
+}
+
+void Renderer3D::State::takeEnvironment(View& view) {
     view.sky.reset();
     view.cloudShadows = {};
     view.dimsLights = false;
@@ -12504,13 +12690,12 @@ void Renderer3D::State::takeSky(View& view) {
 
     const lighting3d::Environment3D::Options& options = environment->getOptions();
     const bool holdsAir = options.sky == lighting3d::Environment3D::Sky::Atmosphere;
-    view.sight = SkySight3D::find(*view.world, options, getSkyEye(view));
+    view.sight = SkySight3D::find(*view.world, options, getSkyEye(view), getWorldTurn(view));
     environments.getClouds().place(view.sight, *environment, frame);
     view.environment = environments.request(*environment, view.sight, frame);
     view.ambientIntensity = options.ambientIntensity;
     if (!holdsAir) {
-        const math::Quat& rotation = options.rotation;
-        view.environmentRotation = view.camera.environment ? rotation.getNormalized() : (view.world->getEnvironmentRotation() * rotation).getNormalized();
+        view.environmentRotation = (getWorldTurn(view) * options.rotation).getNormalized();
         return;
     }
 
@@ -12591,6 +12776,14 @@ math::Vec3 Renderer3D::State::getSkyEye(const View& view) noexcept {
 }
 
 const std::optional<lighting3d::Environment3D>& Renderer3D::State::getEnvironment(const View& view) noexcept {
+    return view.heldEnvironment ? view.heldEnvironment : getOwnEnvironment(view);
+}
+
+math::Quat Renderer3D::State::getWorldTurn(const View& view) noexcept {
+    return view.camera.environment ? math::Quat::identity() : view.world->getEnvironmentRotation();
+}
+
+const std::optional<lighting3d::Environment3D>& Renderer3D::State::getOwnEnvironment(const View& view) noexcept {
     return view.camera.environment ? view.camera.environment : view.world->getEnvironment();
 }
 
@@ -12653,8 +12846,7 @@ std::optional<math::Quat> Renderer3D::State::getSkyRotation(const View& view) {
 
 // The stars of an atmosphere turn with the rotation of its environment, and with that of the world where the world names it.
 math::Quat Renderer3D::State::getStarRotation(const View& view) {
-    const math::Quat& rotation = getEnvironment(view)->getOptions().rotation;
-    return (view.camera.environment ? rotation : view.world->getEnvironmentRotation() * rotation).getNormalized();
+    return (getWorldTurn(view) * getEnvironment(view)->getOptions().rotation).getNormalized();
 }
 
 // The ground that the picture behind a view lies on, or nothing for a sky that is far away on every side.
@@ -14681,10 +14873,11 @@ void Renderer3D::findChangedCells(const RenderWorld3D& world, ViewCells3D& cells
     std::uint64_t light = State::fold(State::fold(world.getLightsVersion(), current.qualityVersion), std::bit_cast<std::uint32_t>(current.pixelsPerPoint));
     bool moves = false;
     if (const std::optional<lighting3d::Environment3D>& environment = world.getEnvironment()) {
-        const std::optional<EnvironmentBaker3D::Bake> bake = current.environments.request(*environment, SkySight3D::find(world, environment->getOptions(), {}), current.frame);
+        const std::optional<EnvironmentBaker3D::Bake> bake = current.environments.request(*environment, SkySight3D::find(world, environment->getOptions(), {}, world.getEnvironmentRotation()), current.frame);
         light = State::fold(State::fold(State::fold(light, environment->getId()), environment->getVersion()), bake ? bake->revision : 0U);
         light = State::fold(light, bake && bake->ambient ? 1U : 0U);
-        moves = (bake && (!bake->ambient || bake->follows)) || (CloudLayers3D::isMoving(environment->getOptions()) && world.getTimeScale() > 0.0F);
+        const bool settles = bake ? !bake->ambient || bake->follows || bake->pending : EnvironmentBaker3D::canBake(current.device.getGpu().getCapabilities());
+        moves = settles || (CloudLayers3D::isMoving(environment->getOptions()) && world.getTimeScale() > 0.0F);
         if (bake) {
             light = State::fold(light, std::bit_cast<std::uint32_t>(bake->light));
             for (const std::array<float, 4>& harmonic : bake->irradiance) {
@@ -15474,6 +15667,7 @@ void Renderer3D::upload(graphics::FrameComposer& composer) {
         const State::WorldBuffer& buffer = current.buffers[view.buffer];
         view.block.time = static_cast<float>(buffer.time);
         view.block.previousTime = static_cast<float>(buffer.previousTime);
+        view.skyTime = current.findSkyTime(view, buffer.time);
         if (view.eyeLayer == 0) {
             State::writeStereoBlock(view, current.views[*view.partner]);
         }
@@ -15566,7 +15760,7 @@ void Renderer3D::State::renderPreparation(View& view) {
     const std::size_t waited = stats.waitingDraws;
     prepareCasters(view);
     renderView(view);
-    view.waiting = view.waiting || preparedShadowsWait;
+    view.waiting = view.waiting || preparedShadowsWait || view.awaitsSky;
     stats.waitingDraws = waited;
 }
 
@@ -15693,7 +15887,7 @@ void Renderer3D::State::renderView(View& view) {
     composer.popDebugGroup();
 
     // A view whose casters of the depth of its target waited keeps its light and its history, and lands nothing in its target. A view of a capture also waits for the first light of the reflection probes that it sees, so every tile of an image shows them.
-    view.waiting = stats.waitingDraws > 0 || (view.capture != 0 && (reflectionProbes.isWaiting() || lightProbeGrids.isWaiting()));
+    view.waiting = stats.waitingDraws > 0 || (view.capture != 0 && (view.awaitsSky || reflectionProbes.isWaiting() || lightProbeGrids.isWaiting()));
 }
 
 void Renderer3D::setFrameSeconds(float seconds) noexcept {
@@ -16297,7 +16491,7 @@ void Renderer3D::endFrame() noexcept {
         view.settling = view.settling || (skyFollows && view.environment);
         if (view.probeFace) {
             // A face whose environment waits for its ambient light would keep a dark world, so it draws again too.
-            const bool waited = view.waiting || (view.environment && !view.environment->ambient);
+            const bool waited = view.waiting || view.awaitsSky || (view.environment && !view.environment->ambient);
             if (view.probeFace->owner == ProbeFace3D::Slot::Owner::ReflectionProbe) {
                 current.reflectionProbes.finishFace(view.probeFace->index, waited);
             } else {
@@ -16321,6 +16515,7 @@ void Renderer3D::endFrame() noexcept {
         }
 
         view.world.reset();
+        view.heldEnvironment.reset();
         view.effects.clear();
         view.effectNames.clear();
         view.tone.reset();

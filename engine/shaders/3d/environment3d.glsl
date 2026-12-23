@@ -2,6 +2,7 @@
 @include haylen/screen.glsl
 @include haylen/3d/air3d.glsl
 @include haylen/3d/clouds3d.glsl
+@include haylen/3d/cubeface3d.glsl
 
 @feature clouds HAYLEN_CLOUDS
 
@@ -13,29 +14,6 @@ layout(binding=0) uniform environment3d_face_params {
 
 const float kPi = 3.14159265358979;
 
-// The direction from the middle of the cube through the middle of the pixel of the face, with the rows of the face from its top.
-vec3 face_direction(int face, vec2 pixel, float side) {
-    vec2 place = (pixel / side) * 2.0 - 1.0;
-    float u = place.x;
-    float v = place.y;
-    if (face == 0) {
-        return normalize(vec3(1.0, -v, -u));
-    }
-    if (face == 1) {
-        return normalize(vec3(-1.0, -v, u));
-    }
-    if (face == 2) {
-        return normalize(vec3(u, 1.0, v));
-    }
-    if (face == 3) {
-        return normalize(vec3(u, -1.0, -v));
-    }
-    if (face == 4) {
-        return normalize(vec3(u, -v, 1.0));
-    }
-    return normalize(vec3(-u, -v, -1.0));
-}
-
 // The mip level of a source whose texels are as large as the pixels of the face, by how many texels of the source lie along a side of the face, so a source larger than the face gives it the light of every texel, such as a small bright sun, and a smaller one its first level.
 float face_level(float texels) {
     return max(log2(texels / face_settings.y), 0.0);
@@ -44,6 +22,7 @@ float face_level(float texels) {
 
 @fs environment3d_analytic_fs
 @include_block environment3d_face
+@include_block haylen_cube_face3d
 // The sky: its kind, 0 for one color, 1 for a gradient, 2 for a studio and 3 for the debug faces, and its intensity, the color in linear light, the colors of the zenith, the horizon and the ground of the gradient in linear light, and the six colors of the debug faces in linear light.
 layout(binding=2) uniform environment3d_analytic_params {
     vec4 sky_settings;
@@ -98,7 +77,7 @@ vec3 debug_sky(vec3 direction) {
 }
 
 void main() {
-    vec3 direction = face_direction(int(face_settings.x), gl_FragCoord.xy, face_settings.y);
+    vec3 direction = haylen_cube_face_direction(int(face_settings.x), gl_FragCoord.xy, face_settings.y);
     int kind = int(sky_settings.x + 0.5);
     vec3 light = sky_color.rgb;
     if (kind == 1) {
@@ -114,6 +93,7 @@ void main() {
 
 @fs environment3d_atmosphere_fs
 @include_block environment3d_face
+@include_block haylen_cube_face3d
 @include_block haylen_media3d
 @include_block haylen_air3d
 #ifdef HAYLEN_CLOUDS
@@ -130,7 +110,7 @@ layout(binding=0) uniform sampler sky_table_sampler;
 out vec4 frag_light;
 
 void main() {
-    vec3 direction = face_direction(int(face_settings.x), gl_FragCoord.xy, face_settings.y);
+    vec3 direction = haylen_cube_face_direction(int(face_settings.x), gl_FragCoord.xy, face_settings.y);
     vec2 place = haylen_air_sky_place(direction, table_settings.x, table_settings.y);
     vec3 light = textureLod(sampler2D(sky_table, sky_table_sampler), place, 0.0).rgb;
 #ifdef HAYLEN_CLOUDS
@@ -143,6 +123,7 @@ void main() {
 
 @fs environment3d_panorama_fs
 @include_block environment3d_face
+@include_block haylen_cube_face3d
 // The intensity of the sky in its first number, and 1 in its second for a panorama of sRGB values that the sampler does not decode.
 layout(binding=2) uniform environment3d_source_params {
     vec4 source_settings;
@@ -153,7 +134,7 @@ layout(binding=0) uniform sampler panorama_sampler;
 out vec4 frag_light;
 
 void main() {
-    vec3 direction = face_direction(int(face_settings.x), gl_FragCoord.xy, face_settings.y);
+    vec3 direction = haylen_cube_face_direction(int(face_settings.x), gl_FragCoord.xy, face_settings.y);
     // The panorama runs around the up axis from -z across its width and from straight up to straight down along its height.
     vec2 place = vec2(atan(direction.x, -direction.z) / (2.0 * kPi) + 0.5, acos(clamp(direction.y, -1.0, 1.0)) / kPi);
     vec3 light = textureLod(sampler2D(panorama, panorama_sampler), place, face_level(float(textureSize(sampler2D(panorama, panorama_sampler), 0).x) * 0.25)).rgb;
@@ -166,6 +147,7 @@ void main() {
 
 @fs environment3d_cube_fs
 @include_block environment3d_face
+@include_block haylen_cube_face3d
 layout(binding=2) uniform environment3d_source_params {
     vec4 source_settings;
 };
@@ -175,7 +157,7 @@ layout(binding=0) uniform sampler cube_sampler;
 out vec4 frag_light;
 
 void main() {
-    vec3 direction = face_direction(int(face_settings.x), gl_FragCoord.xy, face_settings.y);
+    vec3 direction = haylen_cube_face_direction(int(face_settings.x), gl_FragCoord.xy, face_settings.y);
     vec3 light = textureLod(samplerCube(cube, cube_sampler), direction, face_level(float(textureSize(samplerCube(cube, cube_sampler), 0).x))).rgb;
     if (source_settings.y > 0.5) {
         light = mix(light / 12.92, pow((light + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), light));
@@ -207,6 +189,7 @@ void main() {
 
 @fs environment3d_filter_fs
 @include_block environment3d_face
+@include_block haylen_cube_face3d
 // The roughness of the level that the pass writes, the side of the first level of the sky that it reads in pixels and the count of the levels of that sky.
 layout(binding=2) uniform environment3d_filter_params {
     vec4 filter_settings;
@@ -229,7 +212,7 @@ vec2 hammersley(uint index, uint count) {
 
 // The reflection of GGX of a sky at a roughness around a direction, with the view along the normal, through samples of the half vector that GGX spreads, each read from the mip level whose texels cover the solid angle that the sample stands for, so few samples blur without noise.
 void main() {
-    vec3 normal = face_direction(int(face_settings.x), gl_FragCoord.xy, face_settings.y);
+    vec3 normal = haylen_cube_face_direction(int(face_settings.x), gl_FragCoord.xy, face_settings.y);
     float roughness = filter_settings.x;
     if (roughness <= 0.0) {
         frag_light = vec4(textureLod(samplerCube(sky, sky_sampler), normal, 0.0).rgb, 1.0);

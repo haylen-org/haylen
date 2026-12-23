@@ -48,7 +48,7 @@ Every property reads and writes, and a write takes the checks of `lighting3d.new
 
 | Property | Type | Default | Description |
 | --- | --- | --- | --- |
-| `sky` | string | `'color'` | `'color'`, `'panorama'`, `'cube'`, `'faces'`, `'gradient'`, `'atmosphere'`, `'studio'` or `'debug'`, the source of the sky, as the [guide](../3d/environment.md#skies) explains. |
+| `sky` | string | `'color'` | `'color'`, `'panorama'`, `'cube'`, `'faces'`, `'gradient'`, `'atmosphere'`, `'shader'`, `'studio'` or `'debug'`, the source of the sky, as the [guide](../3d/environment.md#skies) explains. |
 | `color` | `Color` | `'#8C9AA8'` | The sRGB color of a `'color'` sky. |
 | `texture` | `Texture` or `nil` | `nil` | The flat panorama of a `'panorama'` sky, twice as wide as it is tall, or the cube of a `'cube'` sky. |
 | `faces` | list of six `Texture` or `nil` | `nil` | The six square flat textures of one size of a `'faces'` sky, in the order +X, -X, +Y, -Y, +Z and -Z, each what a camera at the middle of the cube sees along the axis of its face with a field of view of 90 degrees, such as the faces that [`graphics3d.captureSkyAsync`](graphics3d.md#graphics3dcaptureskyasyncworld-camera-environment-options) draws. `nil` takes them away. |
@@ -56,6 +56,8 @@ Every property reads and writes, and a write takes the checks of `lighting3d.new
 | `atmosphere` | table | the defaults of its keys | The air of an `'atmosphere'` sky, which reads and writes as [one table](#the-table-of-an-atmosphere). A table takes the defaults for what it leaves out, and `nil` takes them all back. |
 | `clouds` | list of tables or `nil` | `nil` | One or two layers of clouds of an `'atmosphere'` sky, each [a table](#the-table-of-a-layer-of-clouds) that takes the defaults for what it leaves out. The list reads as a copy, so write it back to change a layer. `nil` takes the clouds away. |
 | `starIntensity` | number | `1` | The light of the brightest [stars](../3d/environment.md#the-stars) of the night of an `'atmosphere'` sky, in the units of the sky, 0 or more, and 0 for a sky without stars. |
+| `shader` | `Shader` or `nil` | `nil` | The shader of a `'shader'` sky, whose source includes `haylen/3d/sky3d.glsl`, as the [guide](../3d/environment.md#the-sky-of-a-shader) explains. Another shader starts without values. |
+| `lightInterval` | number | `0` | The seconds of the time of the world after which a `'shader'` sky that reads the time bakes its light again, and 0 for a light that stands still until a value changes. |
 | `intensity` | number | `1` | The factor of the light of the sky, 0 or more. |
 | `rotation` | `Quat` | identity | The rotation of the whole sky, a quaternion of length one, which turns its ambient light and its reflections with it. The sky of an `'atmosphere'` follows the sun of the world, so the rotation turns its stars alone. |
 | `ambient` | string | `'sky'` | `'sky'`, `'color'`, `'hemisphere'` or `'harmonics'`, where the ambient light comes from, as the [guide](../3d/environment.md#ambient-light) explains. |
@@ -66,6 +68,24 @@ Every property reads and writes, and a write takes the checks of `lighting3d.new
 | `reflectionIntensity` | number | `1` | The factor of the reflection of the sky in the surfaces, 0 or more. |
 | `background` | table | `blur` of `0`, `intensity` of `1`, `rotation` of the identity and no `ground` | The background, which reads and writes as one table: `blur`, from `0`, sharp, to `1`, as blurred as the roughest reflection, `intensity`, the factor of its light, `rotation`, a quaternion of length one that turns the background before the rotation of the sky turns it, and `ground`, a table that lays the lower half of the sky [on the ground](../3d/environment.md#a-panorama-on-the-ground) with its `center`, a point of the world of `(0, 0, 0)` by default, its `radius` of `50` meters and the `height` of `1.6` meters over it that the sky was seen from. A table takes the defaults for what it leaves out, and `nil` takes them all back. |
 | `resolution` | integer | `256` | The side in pixels of the faces of the cube that the sky bakes into, a power of 2 from 16 to 2048. |
+
+The table of `lighting3d.newEnvironment` also takes `values`, a table with the uniforms and the textures of its `shader` by name. Every uniform and every texture of the shader is a property of the environment too, such as `sky.band_speed`, which a tween moves. A name that the environment has itself, such as `color`, stays the property of the table above, so only `set` and `get` reach a uniform of that name.
+
+### environment:set(name, value)
+
+Sets a uniform or a texture of the shader of the sky by its name in the source, with the values that [`material:set`](graphics3d.md#materialsetname-value) takes for each type and the errors that it raises for a wrong name or value. A `Color` hands its numbers over as they are, without turning sRGB into light. A value that the uniform already holds changes nothing. The background shows the new value in the same frame, and the light follows [over the next ones](../3d/environment.md#when-the-light-of-a-sky-shader-follows).
+
+```lua
+sky:set('horizon_color', {r = 0.54, g = 0.09, b = 0.15, a = 1})
+```
+
+### environment:get(name)
+
+Returns the value of a uniform of the shader of the sky, zero until it is set, or of a texture, `nil` until it is set, in the types that [`material:get`](graphics3d.md#materialgetname) returns.
+
+```lua
+local speed = sky:get('band_speed')
+```
 
 ### The table of an atmosphere
 
@@ -245,6 +265,15 @@ print(time.sunDirection.y > 0 and 'Night' or 'Day')
 | `An environment with a panorama sky needs a flat texture of the panorama, twice as wide as it is tall.` | Raised for a `'panorama'` sky without a flat `texture`. |
 | `An environment with a cube sky needs a cube texture of six faces.` | Raised for a `'cube'` sky without a cube `texture`. |
 | `An environment with a sky of faces needs six square flat textures of one size, the faces +X, -X, +Y, -Y, +Z and -Z.` | Raised for a `'faces'` sky whose `faces` are missing, not square and flat, or of different sizes. |
+| `An environment with the sky of a shader needs the shader of the sky.` | Raised for a `'shader'` sky without a `shader`. |
+| `The shader "<shader>" draws no sky. Compile it from a source that includes "haylen/3d/sky3d.glsl".` | Raised for a `shader` that is no sky shader. |
+| `The sky shader "<shader>" declares its uniform block "<block>" at binding <binding>, which the library "haylen/3d/sky3d.glsl" keeps for the numbers of the view. Declare the uniform blocks of a sky from binding 2.` | Raised for a sky shader whose own uniform block lies at a binding of the library. |
+| `The sky shader "<shader>" declares the multisampled texture "<texture>", which no environment can bind. Declare it as a "texture2D".` | Raised for a sky shader with a multisampled texture. |
+| `The sky shader "<shader>" reads the storage buffer "<buffer>", which no environment can bind.` | Raised for a sky shader that reads a storage buffer. |
+| `The sky shader "<shader>" reads the parameters of the block "<block>", which only the shaders of surfaces and of views take. Declare the values in a uniform block of its own and set them on the environment.` | Raised when a view first draws a sky shader that reads the parameters of the scene or of the camera. |
+| `The "values" of an environment belong to its sky shader. Give it one with the option "shader".` | Raised for `values` without a `shader`. |
+| `The environment has no sky shader, so it has no uniforms or textures of its own. Give it a shader with the option "shader".` | Raised by `environment:set` and `environment:get` for an environment without a `shader`. |
+| `The light interval of an environment must be a finite number of seconds of at least 0.` | Raised for a `lightInterval` below 0 or not finite. |
 | `The faces of an environment need a list of six textures, the faces +X, -X, +Y, -Y, +Z and -Z.` | Raised for `faces` that are not a list of six textures. |
 | `The texture of the sky of an environment must hold linear light or colors of sRGB, not colors of Display P3.` | Raised for a `texture` or `faces` of a sky in the colors of Display P3. |
 | `The texture of the sky of an environment is filtered, and this device samples the format "<format>" only without filtering. ...` | Raised for a `texture` or `faces` of a sky in a format that the device [does not filter](graphics.md#textures-that-the-device-does-not-filter). |

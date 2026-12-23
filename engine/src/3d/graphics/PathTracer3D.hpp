@@ -47,16 +47,19 @@ class PathTracer3D final {
         graphics::ComputeProgram smooth;
     };
 
-    // The light of the environment that the paths meet: its cube with the last of its mip levels and its revision, its turn, and how much of it lights diffusely and in reflections.
+    // The light of the environment that the paths meet: its cube with the last of its mip levels, the number of its bake with the count of the changes of its sky, its turn, and how much of it lights diffusely and in reflections. The same sky may move on into another cube with the time alone, whose light the paths that follow take without starting over.
     struct Sky {
         gpu::Device::Image cube{};
         std::array<float, 4> turn{0.0F, 0.0F, 0.0F, 1.0F};
         float diffuse = 0.0F;
         float reflected = 0.0F;
         int lastLevel = 0;
+        std::uint32_t number = 0;
         std::uint32_t revision = 0;
 
-        friend bool operator==(const Sky&, const Sky&) = default;
+        friend bool operator==(const Sky& first, const Sky& second) noexcept {
+            return first.turn == second.turn && first.diffuse == second.diffuse && first.reflected == second.reflected && first.lastLevel == second.lastLevel && first.number == second.number && first.revision == second.revision;
+        }
     };
 
     // What the image of a frame shows, with the place of the lights of the view among the lists of the scene, through the matrices of a camera without jitter, and the last times that the frames took.

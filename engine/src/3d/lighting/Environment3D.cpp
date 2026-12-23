@@ -29,6 +29,10 @@ std::atomic<std::uint32_t> Environment3D::State::lastId{0};
 
 Environment3D Environment3D::create(const Options& options) {
     check(options);
+    if (options.shader.isValid()) {
+        options.values.check(options.shader);
+    }
+
     auto made = std::make_shared<State>();
     made->options = options;
     made->id = ++State::lastId;
@@ -37,12 +41,45 @@ Environment3D Environment3D::create(const Options& options) {
 
 void Environment3D::setOptions(const Options& value) {
     check(value);
+
+    // The values that the environment holds stay by their names when the shader takes new contents, so only new ones have to fit it.
+    const bool valuesChanged = value.shader != state->options.shader || value.values != state->options.values;
+    if (value.shader.isValid() && valuesChanged) {
+        value.values.check(value.shader);
+    }
+
     state->options = value;
     ++state->version;
 }
 
 const Environment3D::Options& Environment3D::getOptions() const noexcept {
     return state->options;
+}
+
+void Environment3D::set(std::string_view name, std::span<const float> values) {
+    if (state->options.values.set(requireShader(), name, values)) {
+        ++state->version;
+    }
+}
+
+void Environment3D::set(std::string_view name, math::Color value) {
+    if (state->options.values.set(requireShader(), name, value)) {
+        ++state->version;
+    }
+}
+
+void Environment3D::setTexture(std::string_view name, graphics::Texture texture) {
+    if (state->options.values.setTexture(requireShader(), name, std::move(texture))) {
+        ++state->version;
+    }
+}
+
+const graphics::Shader& Environment3D::requireShader() const {
+    if (!state->options.shader.isValid()) {
+        throw std::invalid_argument("The environment has no sky shader, so it has no uniforms or textures of its own. Give it a shader with the option \"shader\".");
+    }
+
+    return state->options.shader;
 }
 
 std::uint32_t Environment3D::getId() const noexcept {
@@ -66,6 +103,34 @@ void Environment3D::checkFaces(const std::array<graphics::Texture, 6>& faces) {
         }
 
         face.getResource()->requireFilterable("The texture of the sky of an environment");
+    }
+}
+
+// The library of sky shaders declares both programs, keeps the first two bindings of uniform blocks and binds no storage buffer.
+void Environment3D::checkShader(const Options& options) {
+    const graphics::Shader& shader = options.shader;
+    if (!shader.isValid()) {
+        throw std::invalid_argument("An environment with the sky of a shader needs the shader of the sky.");
+    }
+
+    if (!shader.hasProgram("sky3d") || !shader.hasProgram("sky3d_bake")) {
+        throw std::invalid_argument(std::format("The shader \"{}\" draws no sky. Compile it from a source that includes \"haylen/3d/sky3d.glsl\".", shader.getName()));
+    }
+
+    for (const graphics::Shader::Block& block : shader.getBlocks()) {
+        if (block.slot < kFirstShaderBlock) {
+            throw std::invalid_argument(std::format("The sky shader \"{}\" declares its uniform block \"{}\" at binding {}, which the library \"haylen/3d/sky3d.glsl\" keeps for the numbers of the view. Declare the uniform blocks of a sky from binding {}.", shader.getName(), block.name, block.slot, kFirstShaderBlock));
+        }
+    }
+
+    for (const graphics::Shader::TextureSlot& texture : shader.getTextures()) {
+        if (texture.multisampled) {
+            throw std::invalid_argument(std::format("The sky shader \"{}\" declares the multisampled texture \"{}\", which no environment can bind. Declare it as a \"texture2D\".", shader.getName(), texture.name));
+        }
+    }
+
+    if (!shader.getStorageBuffers().empty()) {
+        throw std::invalid_argument(std::format("The sky shader \"{}\" reads the storage buffer \"{}\", which no environment can bind.", shader.getName(), shader.getStorageBuffers().front()));
     }
 }
 
@@ -178,6 +243,14 @@ void Environment3D::check(const Options& options) {
 
     if (options.sky == Sky::Faces) {
         checkFaces(options.faces);
+    }
+
+    if (options.sky == Sky::Shader) {
+        checkShader(options);
+    }
+
+    if (!std::isfinite(options.lightInterval) || options.lightInterval < 0.0F) {
+        throw std::invalid_argument("The light interval of an environment must be a finite number of seconds of at least 0.");
     }
 
     const bool readsTexture = options.sky == Sky::Panorama || options.sky == Sky::Cube;

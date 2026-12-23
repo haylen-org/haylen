@@ -6,7 +6,7 @@ This guide covers the environment of a 3D world: the sky that lies around everyt
 
 An environment is the world around a scene, seen from far away. Think of a car in a showroom: the walls, the windows and the lamps of the room light the car from every side, and its paint mirrors them. An environment gives a 3D scene the same thing without a light for every window. It has four parts:
 
-- The sky, where the light comes from: one color, a panorama, a cube, a gradient, the sky of an atmosphere that the sun of the world lights or one of the skies that the engine makes.
+- The sky, where the light comes from: one color, a panorama, a cube, a gradient, the sky of an atmosphere that the sun of the world lights, the sky of a shader of the app or one of the skies that the engine makes.
 - The ambient light, the soft light that reaches a surface from every side of the sky.
 - The reflection, the sky that a surface mirrors, sharp on a mirror and blurred on rough plastic.
 - The background, what a view shows behind its surfaces when its camera clears to the environment.
@@ -40,6 +40,7 @@ The option `sky` picks where the light comes from:
 | `faces` | Six square flat `faces` in the same order, each what a camera at the middle sees along its axis with a field of view of 90 degrees and its up along +Y, or along -Z for +Y and +Z for -Y, such as the faces of a sky captured from the scene. |
 | `gradient` | Three colors that blend by the height of each direction, the `zenithColor` overhead, the `horizonColor` at the horizon and the `groundColor` below it, which the table `gradient` holds. The background shows the disks of the sun and the moon of the world in front of it. |
 | `atmosphere` | The sky of a planet with air, which the sun and the moon of the world light, from a blue noon through a red sunset to a night with stars. The [next section](#the-sky-of-an-atmosphere) explains it. |
+| `shader` | The light that a shader of the app gives each direction, such as a painted sky or an aurora. A [section of its own](#the-sky-of-a-shader) explains it. |
 | `studio` | A soft gray dome with a large softbox above and in front, a strip light on each side and a dim fill behind, so a product shows broad, clean highlights from every side. |
 | `debug` | One color for each face of the cube, so a reflection shows which way each direction of the sky points. |
 
@@ -300,6 +301,90 @@ A sun, a moon or an air that moves on never bakes the cubes in one frame. The ba
 
 Such a bake filters into a second reflection cube, which the environment makes the first time its sun moves. At the default `resolution` of 256 it takes 4 MB, and at 64 a quarter of a megabyte. A sun that stands still bakes nothing and needs no second cube. On a modest phone, give an environment whose sun moves a `resolution` of 64, which bakes a sixteenth of the pixels.
 
+## The sky of a shader
+
+An app draws a sky of its own with a shader: the painted sky of a cartoon, an alien sky with two rings, bands of an aurora or a dome of drifting clouds. The sky `shader` takes it in the option `shader`, and it is a sky like every other. It shows behind the surfaces, its ambient light and its reflections light them, probes and captures see it, and the `intensity`, the `rotation` and the `background` of the environment work on it.
+
+The source of a sky shader includes `haylen/3d/sky3d.glsl` and defines one function, `haylen_sky`, which answers with the linear light that comes from a direction. The library declares the program with all its variants, so the source holds nothing else. Its own uniform blocks start at binding 2, and its own textures at binding 0.
+
+```glsl
+@include haylen/3d/sky3d.glsl
+
+@block sky_fragment
+layout(binding=2) uniform dusk {
+    vec4 zenith_color;
+    vec4 horizon_color;
+    float band_speed;
+};
+
+vec3 haylen_sky(HaylenSky s) {
+    float height = max(s.direction.y, 0.0);
+    vec3 light = mix(horizon_color.rgb, zenith_color.rgb, sqrt(height));
+    light += 0.05 * sin(s.direction.y * 40.0 + s.time * band_speed);
+
+    if (!s.lights && dot(s.direction, s.sun_direction) > cos(s.sun_radius)) {
+        light += s.sun_light;
+    }
+    return max(light, vec3(0.0));
+}
+@end
+```
+
+The structure `HaylenSky` tells the function what it draws:
+
+| Field | Type | What it holds |
+| --- | --- | --- |
+| `direction` | `vec3` | The direction of the pixel, of length 1, in the space of the sky with `y` up, before the `rotation` of the environment turns it. |
+| `time` | `float` | The time of the world in seconds. |
+| `lights` | `bool` | Whether the picture lights surfaces instead of standing behind them, as in the bake of the environment. A sky leaves the disks of its sun and its moon out there, since the lights of the world already give that light. |
+| `sun_direction`, `moon_direction` | `vec3` | The direction toward the sun and the moon of the world, in the space of the sky. |
+| `sun_radius`, `moon_radius` | `float` | The angle from the middle of the disk to its edge in radians. |
+| `sun_light`, `moon_light` | `vec3` | The light that the sun and the moon give a surface that faces them, 0 in a world without them. |
+
+The engine draws no sun, moon or stars of its own over a sky shader, so the shader decides how they look, or whether they show at all.
+
+The option `values` sets the uniforms and the textures of the shader by name, and the method `set` changes one later. A color reaches the shader with its numbers as they are, so write the light itself. Every uniform is a field of the environment too, so a [tween](../lua-api/tween.md) moves it.
+
+```lua
+local assets = require('haylen.assets')
+local lighting3d = require('haylen.lighting3d')
+
+local sky = lighting3d.newEnvironment({
+    sky = 'shader',
+    shader = assets.shader('shaders/dusk.shader'),
+    values = {zenith_color = {r = 0.01, g = 0.02, b = 0.1, a = 1}, horizon_color = {r = 0.9, g = 0.37, b = 0.15, a = 1}, band_speed = 0.2},
+})
+world.environment = sky
+
+sky:set('horizon_color', {r = 0.54, g = 0.09, b = 0.15, a = 1})
+```
+
+### The time of a sky shader
+
+A sky shader that reads `time` moves in the background of every frame, while the light that it gives the surfaces stands still until the app asks for more. Most skies move without changing the color of their light, such as clouds that drift or stars that turn, and a bake that nobody sees costs time. The option `lightInterval` names the seconds of the time of the world between two bakes, and its default 0 bakes none for the time alone. An aurora that turns from green to red lights the snow below it with one line:
+
+```lua
+aurora.lightInterval = 0.5
+```
+
+The time stops while the world is paused, and so does the light. It is a number of 32 bits, the same that a [surface shader](surfaces.md) reads, so its steps grow with it: about a millisecond after three hours and 8 milliseconds after a day. A sky that moves fast in an app that runs for days, such as a sign in a shop, takes its phase from a uniform that the app sets and starts over.
+
+An app whose `window.redraw` is `onChange` draws a frame at every refresh while it shows a sky that reads `time`, and rests again with any other sky shader.
+
+### When the light of a sky shader follows
+
+The first sky of a view bakes whole before the view shows, so no frame shows surfaces without their light. After that, the background shows a new value in the same frame, and the light follows [through a bake of 7 frames](#what-it-costs) and moves to its new colors over 8 more. These changes start such a bake: a value or a texture that `set` changed, the sun and the moon of the world where the shader reads them, and the time that `lightInterval` names. A change while a bake runs waits for its end, and the next bake takes the newest values, so a value that a tween moves in every frame costs one bake after another and never two at once. A `set` with the value that the uniform already holds bakes nothing. A sun or a moon that jumps, as at a cut, bakes the light whole in one frame, as in an atmosphere.
+
+Another shader, or a shader that hot reload compiled again, compiles in the background while the view keeps the sky and the light that it had, those of another environment too. A shader that does not compile leaves the sky as it is, and the log names the mistake.
+
+A bake draws the function for every pixel of the six faces of the cube in the first of its frames: about 393,000 pixels at the default `resolution` of 256, close to half of a screen of 1280 by 720, and 25,000 at 64. WebGL2 runs every sky shader with the same steps, and no step is smaller there, so this frame costs a phone in a browser the most. Give a costly sky that changes while the app runs a `resolution` of 64, whose light looks the same on every surface but a mirror.
+
+A [mirror](cameras.md#mirrors-refractors-and-portals) runs the function again for the pixels that it shows. A `blur` of the background and a `ground` read the baked sky instead, so they move only when the light does.
+
+### Sky shaders in a path traced view
+
+A [path traced view](path-tracing.md) shows the shader itself behind the surfaces, and its paths take their light from the baked cube. It holds the time of the first path, so a sky that moves stays sharp while the paths gather, and a `lightInterval` that passes keeps them. A value, a texture, a sun or a moon that changes starts the paths over.
+
 ## Ambient light
 
 The option `ambient` picks where the soft light from every side comes from:
@@ -438,6 +523,19 @@ options.groundColor = haylen::math::Color::fromHex(0x4A4036FF);
 world.setEnvironment(Environment3D::create(options));
 
 const haylen::graphics3d::LightInstance3D sun = world.addLight({.intensity = 10.0F, .direction = {0.3F, -0.6F, 0.7F}, .skyBody = haylen::lighting3d::Light3D::SkyBody::Sun});
+```
+
+The sky of a shader takes the shader and its values in the same options, and `set` and `setTexture` change them later:
+
+```cpp
+Environment3D::Options dusk;
+dusk.sky = Environment3D::Sky::Shader;
+dusk.shader = shader;
+dusk.lightInterval = 0.5F;
+
+Environment3D sky = Environment3D::create(dusk);
+sky.set("band_speed", std::array{0.2F});
+world.setEnvironment(sky);
 ```
 
 A camera takes an environment of its own in its field `environment`, and `Camera3D::Clear::Environment` shows its background.

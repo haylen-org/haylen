@@ -4,6 +4,7 @@
 #include <limits>
 
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
+#include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
 
 namespace haylen::graphics3d {
@@ -35,6 +36,9 @@ struct SkyBodies3D {
 
     // Picks by the light that the app gave each light, so a sun that the air dims stays the sun. Lights of the same strength go by the slot of their handle, which no removal of another light changes.
     [[nodiscard]] static SkyBodies3D find(const RenderWorld3D& world);
+
+    // Turns the directions toward the bodies.
+    void turn(const math::Quat& rotation) noexcept;
 
     // Gives the moon the phase that the sun of the world lights it in. A world without a sun keeps a full moon.
     void lightMoon() noexcept;

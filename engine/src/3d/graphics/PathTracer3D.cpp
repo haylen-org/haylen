@@ -76,10 +76,11 @@ void PathTracer3D::update(const Programs& programs, const Frame& frame) {
     };
     if (shown != subject) {
         skyStale = skyStale || shown.sky != subject.sky;
-        subject = shown;
         restart();
         restarted = true;
     }
+
+    subject = shown;
 
     // The frames without paths tell nothing of how long paths take.
     if (gathered) {
