@@ -24335,13 +24335,24 @@ A prova de glTF da CI do Linux, sobre o commit `e2f01c5805`, abriu 332 dos 353 m
 - `AnisotropyBarnLamp` com KTX para com a frase de que o formato BC7 em sRGB não gera mipmaps.
 - `ABeautifulGame` com KTX, `CarConcept` em GLB e KTX e `FlightHelmet` com KTX não desenham os seus quadros no tempo da prova, que desenha com o processador.
 
+A mesma rodada mostra que a ferramenta de modelos grava arquivos que o validador do glTF recusa:
+
+- Tangentes de comprimento zero, em modelos como `AntiqueCamera`, `CarConcept` e `DamagedHelmet`.
+- Um acessor sem nenhum elemento em `MetalRoughSpheresNoTextures`.
+- Imagens que o validador não acha ao lado de `model.glb`.
+- `TransmissionTest` não é preparado por causa de `KHR_xmp`, uma extensão que o arquivo usa e não exige.
+
+O asset `model3d` também ganha a opção `anisotropy`, que `assets.texture` já tem.
+
 #### Acceptance criteria
 
 - [ ] Os modelos comprimidos abrem, e o corte por visibilidade usa os limites medidos nos pontos de verdade.
 - [ ] Um arquivo sem compressão cujo limite difere dos seus pontos continua recusado com a frase clara de hoje.
-- [ ] `AnimationPointerUVs` abre e toca todas as animações.
+- [ ] `AnimationPointerUVs`, que repete alvos de animação contra a regra do glTF, é recusado com a frase clara, e a prova avisa se o arquivo for corrigido.
 - [ ] Uma textura comprimida sem os seus níveis menores desenha com os níveis que tem, sem erro.
 - [ ] A causa dos quatro modelos lentos está escrita com números, e o que for do motor está resolvido.
+- [ ] Todo modelo que a ferramenta prepara a partir de um arquivo válido passa no validador do glTF.
+- [ ] `anisotropy` de `model3d` vale para todas as texturas do modelo, em C++ e em Lua.
 
 #### Attachments
 
