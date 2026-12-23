@@ -46,7 +46,7 @@ flat out float splat_depth;
 #ifdef HAYLEN_SEEN
 flat out float splat_distance;
 #endif
-#ifdef HAYLEN_STEREO
+#if defined(HAYLEN_STEREO) && defined(HAYLEN_SEEN)
 flat out int haylen_view_eye;
 #endif
 
@@ -143,10 +143,12 @@ void splat_hide() {
 
 void main() {
 #ifdef HAYLEN_STEREO
-    haylen_view_eye = int(gl_ViewIndex);
     int eye = int(gl_ViewIndex);
 #else
     int eye = 0;
+#endif
+#if defined(HAYLEN_STEREO) && defined(HAYLEN_SEEN)
+    haylen_view_eye = eye;
 #endif
 
     // Each instance of the shared indices draws the quads of 128 places of the order.
