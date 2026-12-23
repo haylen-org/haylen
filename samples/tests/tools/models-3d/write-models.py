@@ -1,6 +1,6 @@
 """Writes the glTF files of the tests of 3D models into `content/models-3d/`, made for the project in the chunky toy style of the samples.
 
-The files are a cottage as a GLB file and as a `.gltf` file with its buffer and its roof texture beside it, a grid of spheres from smooth to rough and from plastic to metal, blocks that show the samplers of their textures and a WebP texture, a campsite with the cameras and the lights of its file, a crane whose parts hang from each other, a windmill and a sheep with the animations of their file, a cottage whose behavior graph opens its door, lights its lamp and turns its weather vane, a television and a crank theater whose screens play the clip of the video tests, and the broken files that the reader refuses. The tool encodes the WebP image itself as lossless WebP, whose channels each take at most two values, so each one is a simple prefix code of WebP. Run it from the repository with `uv run samples/tests/tools/models-3d/write-models.py`. The same run always writes the same files.
+The files are a cottage as a GLB file and as a `.gltf` file with its buffer and its roof texture beside it, a grid of spheres from smooth to rough and from plastic to metal, blocks that show the samplers of their textures and a WebP texture, a campsite with the cameras and the lights of its file, a crane whose parts hang from each other, a windmill and a sheep with the animations of their file, a cottage whose behavior graph opens its door, lights its lamp and turns its weather vane, a television and a crank theater whose screens play the clip of the video tests, three boards whose pictures procedural graphs paint, and the broken files that the reader refuses. The tool encodes the WebP image itself as lossless WebP, whose channels each take at most two values, so each one is a simple prefix code of WebP. Run it from the repository with `uv run samples/tests/tools/models-3d/write-models.py`. The same run always writes the same files.
 """
 
 import itertools
@@ -943,6 +943,98 @@ class ModelFiles:
         files["screens.glb"] = builder.glb()
 
     @staticmethod
+    def texture_node(graph: dict, operation: str, kind: str, **inputs: object) -> int:
+        """Adds a node to a graph of `KHR_texture_procedurals` and returns its index. Each input is the index of the node whose result it reads, or a list of the numbers of its value, whose length gives the type, where three numbers are a color."""
+        types = {1: "float", 2: "vector2", 3: "color3"}
+        ports: dict = {}
+        for name, value in inputs.items():
+            port = {"nodetype": "input", "type": types[len(value)], "value": value} if isinstance(value, list) else {"nodetype": "input", "type": graph["nodes"][value]["type"], "node": value}
+            ports[name] = port
+        for name, whole in (("octaves", "integer"), ("style", "integer"), ("staggered", "boolean")):
+            if name in ports:
+                ports[name]["type"] = whole
+        graph["nodes"].append({"nodetype": operation, "type": kind, "inputs": ports, "outputs": {"out": {"nodetype": "output", "type": kind}}})
+        return len(graph["nodes"]) - 1
+
+    @staticmethod
+    def marble_graph() -> dict:
+        """Returns the graph of cream marble with teal veins: the lines of a wave that a noise of six octaves bends."""
+        node, linear = ModelFiles.texture_node, ModelFiles.linear
+        graph: dict = {"name": "Marble", "nodetype": "nodegraph", "type": "color3", "inputs": {}, "nodes": []}
+        place = node(graph, "texcoord", "vector2")
+        cloud = node(graph, "fractal2d", "float", texcoord=node(graph, "multiply", "vector2", in1=place, in2=[2.2, 2.2]), octaves=[6], amplitude=[2.2])
+        along = node(graph, "dotproduct", "float", in1=place, in2=[9.0, 6.0])
+        wave = node(graph, "absval", "float", **{"in": node(graph, "sin", "float", **{"in": node(graph, "add", "float", in1=along, in2=cloud)})})
+        body = node(graph, "mix", "color3", fg=linear("#D9E3DA"), bg=linear("#FFF6E2"), mix=node(graph, "smoothstep", "float", **{"in": cloud}, low=[-1.2], high=[1.4]))
+        vein = node(graph, "smoothstep", "float", **{"in": wave}, low=[0.0], high=[0.2])
+        node(graph, "mix", "color3", fg=body, bg=linear("#2F7F86"), mix=vein)
+        return ModelFiles.finish_graph(graph)
+
+    @staticmethod
+    def terrazzo_graph() -> dict:
+        """Returns the graph of terrazzo: chips of three colors in cream cement, each chip a cell of a noise with a size and a color of its own."""
+        node, linear = ModelFiles.texture_node, ModelFiles.linear
+        graph: dict = {"name": "Terrazzo", "nodetype": "nodegraph", "type": "color3", "inputs": {}, "nodes": []}
+        place = node(graph, "multiply", "vector2", in1=node(graph, "texcoord", "vector2"), in2=[9.0, 9.0])
+        distance = node(graph, "worleynoise2d", "float", texcoord=place, style=[0])
+        chance = node(graph, "worleynoise2d", "float", texcoord=place, style=[1])
+        warm = node(graph, "ifgreater", "color3", value1=chance, value2=[0.66], in1=linear("#E8674A"), in2=linear("#D9A441"))
+        chip = node(graph, "ifgreater", "color3", value1=chance, value2=[0.33], in1=warm, in2=linear("#2F8F8A"))
+        size = node(graph, "add", "float", in1=[0.24], in2=node(graph, "multiply", "float", in1=chance, in2=[0.2]))
+        edge = node(graph, "smoothstep", "float", **{"in": node(graph, "subtract", "float", in1=distance, in2=size)}, low=[-0.012], high=[0.012])
+        node(graph, "mix", "color3", fg=linear("#F6E7C8"), bg=chip, mix=edge)
+        return ModelFiles.finish_graph(graph)
+
+    @staticmethod
+    def tile_graph() -> dict:
+        """Returns the graph of a floor of glazed hexagons in rows that interlock, whose glaze a noise shades."""
+        node, linear = ModelFiles.texture_node, ModelFiles.linear
+        graph: dict = {"name": "Tiles", "nodetype": "nodegraph", "type": "color3", "inputs": {}, "nodes": []}
+        place = node(graph, "texcoord", "vector2")
+        cloud = node(graph, "fractal2d", "float", texcoord=node(graph, "multiply", "vector2", in1=place, in2=[7.0, 7.0]), octaves=[4])
+        glaze = node(graph, "mix", "color3", fg=linear("#7FC8BD"), bg=linear("#2F8F8A"), mix=node(graph, "smoothstep", "float", **{"in": cloud}, low=[-0.7], high=[0.7]))
+        tile = node(graph, "tiledhexagons", "float", texcoord=place, uvtiling=[5.0, 5.0], staggered=[True], size=[0.92])
+        node(graph, "mix", "color3", fg=glaze, bg=linear("#F6E7C8"), mix=tile)
+        return ModelFiles.finish_graph(graph)
+
+    @staticmethod
+    def boards_file(files: dict) -> None:
+        """Adds three boards on wooden feet, whose pictures the graphs of `KHR_texture_procedurals` describe: marble, terrazzo and glazed tiles, each with one gray pixel for readers without the extension."""
+        builder = GltfBuilder()
+        builder.document["extensionsUsed"] = ["EXT_texture_procedurals_mx_1_39", "KHR_texture_procedurals"]
+        graphs = [ModelFiles.marble_graph(), ModelFiles.terrazzo_graph(), ModelFiles.tile_graph()]
+        builder.document["extensions"] = {"KHR_texture_procedurals": {"procedurals": graphs}}
+        gray = Image.blank(1, 1)
+        gray.pixels[:] = bytes((150, 150, 150, 255))
+        fallback = builder.add("textures", {"name": "Fallback", "source": builder.image(gray.encode(6), "image/png")})
+
+        # The materials of the pictures come first, in the order of the boards.
+        paints = []
+        for index, graph in enumerate(graphs):
+            paints.append(ModelFiles.material(builder, graph["name"], "#FFFFFF", (0.25, 0.45, 0.2)[index], texture=fallback))
+            texture = builder.document["materials"][paints[index]]["pbrMetallicRoughness"]["baseColorTexture"]
+            texture["extensions"] = {"KHR_texture_procedurals": {"index": index, "output": "out"}}
+        wood = ModelFiles.material(builder, "Wood", "#B07A45", 0.7)
+        trims = [ModelFiles.material(builder, f"{name} Frame", color, 0.5) for name, color in (("Marble", "#F6E7C8"), ("Terrazzo", "#E8674A"), ("Tiles", "#2F8F8A"))]
+        frame = ModelFiles.place(ModelFiles.rounded_box((1.24, 1.24, 0.12), 0.05, 3), (0, 0.74, 0))
+        picture = ModelFiles.place(ModelFiles.picture_plane(1.08, 1.08), (0, 0.74, 0.0605))
+        feet = ModelFiles.merge(*(ModelFiles.place(ModelFiles.rounded_box((0.14, 0.14, 0.44), 0.035, 2), (side * 0.42, 0.07, 0)) for side in (-1, 1)))
+        children = []
+        for index, graph in enumerate(graphs):
+            mesh = ModelFiles.add_mesh(builder, graph["name"], [(frame, trims[index]), (picture, paints[index]), (feet, wood)])
+            children.append(ModelFiles.node(builder, graph["name"], mesh=mesh, translation=[1.45 * (index - 1), 0, 0]))
+        root = ModelFiles.node(builder, "Boards")
+        ModelFiles.adopt(builder, root, children)
+        ModelFiles.scene(builder, "Boards", [root])
+        files["boards.glb"] = builder.glb()
+
+    @staticmethod
+    def finish_graph(graph: dict) -> dict:
+        """Gives a graph of a texture its output, the result of its last node."""
+        graph["outputs"] = {"out": {"nodetype": "output", "type": "color3", "node": len(graph["nodes"]) - 1, "output": "out"}}
+        return graph
+
+    @staticmethod
     def avif_texture(document: dict) -> None:
         """Gives the block a texture whose only image is an AVIF image, which the file requires."""
         document["extensionsUsed"] = ["EXT_texture_avif"]
@@ -989,6 +1081,7 @@ class ModelFiles:
         ModelFiles.windmill_file(files)
         ModelFiles.signal_cottage_file(files)
         ModelFiles.screens_file(files)
+        ModelFiles.boards_file(files)
         ModelFiles.broken_files(files)
         return files
 
