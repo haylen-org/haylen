@@ -104,6 +104,14 @@ Light3D Light3D::check(const Light3D& value) {
         throw std::invalid_argument("The shadow intensity of a light must run from 0 to 1.");
     }
 
+    if (value.shadowMask != ShadowMask::None && !value.canCastShadows()) {
+        throw std::invalid_argument("Only a directional, point or spot light takes its shadows from a shadow mask.");
+    }
+
+    if (value.shadowMask != ShadowMask::None && value.castsShadows && value.shadowMethod != ShadowMethod::Map) {
+        throw std::invalid_argument("A light with a shadow mask casts its other shadows through shadow maps. Set its shadow method to \"map\", or its shadow mask to \"none\".");
+    }
+
     if (!(std::isfinite(value.size.x) && std::isfinite(value.size.y) && value.size.x > 0.0F && value.size.y > 0.0F)) {
         throw std::invalid_argument("The size of a light must be a finite width and height in meters above 0.");
     }

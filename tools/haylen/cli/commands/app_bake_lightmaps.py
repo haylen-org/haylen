@@ -23,6 +23,15 @@ class AppBakeLightmapsCommand(Command):
             "--moving", action="append", default=[], metavar="NODE", help="The name of a node that the app moves, which takes no lightmap and throws no baked shadow. The option repeats."
         )
         parser.add_argument("--real-time", action="append", default=[], metavar="NODE", help="The name of the node of a light that stays out of the lightmaps. The option repeats.")
+        parser.add_argument(
+            "--mixed",
+            action="append",
+            default=[],
+            metavar="NODE",
+            help="The name of the node of a light that lights in real time while its bounces and the shadows of what stands still are baked. The option repeats.",
+        )
+        parser.add_argument("--directional", action="store_true", help="Bake where the light comes from too, so the normal maps of the materials show in the baked light.")
+        parser.add_argument("--bicubic", action="store_true", help="Blend the texels of the lightmaps by a cubic curve, which hides their steps up close.")
         parser.add_argument("--density", type=float, help="The texels for each meter of a surface, 16 by default.")
         parser.add_argument("--size", type=int, help="The longest side of a lightmap in texels, from 64 to 8192, 2048 by default.")
         parser.add_argument("--samples", type=int, help="The paths of light of each texel, from 64 to 65536, 256 by default.")
@@ -33,8 +42,9 @@ class AppBakeLightmapsCommand(Command):
 
     def run(self, arguments: argparse.Namespace, session: CommandSession) -> Mapping[str, object]:
         folder = Arguments.app_folder(arguments)
-        names = {"--moving": arguments.moving, "--real-time": arguments.real_time}
+        names = {"--moving": arguments.moving, "--real-time": arguments.real_time, "--mixed": arguments.mixed}
+        flags = [option for option, on in (("--directional", arguments.directional), ("--bicubic", arguments.bicubic)) if on]
         numbers = {option: getattr(arguments, option.removeprefix("--").replace("-", "_")) for option in LightmapBake.NUMBERS}
         baker = LightmapBake(ModelTool.locate(session.context, session.registry))
-        report = baker.bake(folder, arguments.model, arguments.output, sky=arguments.sky, sky_color=arguments.sky_color, names=names, numbers=numbers)
+        report = baker.bake(folder, arguments.model, arguments.output, sky=arguments.sky, sky_color=arguments.sky_color, names=names, numbers=numbers, flags=flags)
         return {"model": arguments.model, "output": LightmapBake.output_of(arguments.model, arguments.output), "report": ContentArguments.report(session, report)}

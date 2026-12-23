@@ -52,6 +52,10 @@ struct Node {
     static constexpr std::string_view kLightMapPlaces = "_HAYLEN_LIGHTMAP";
     std::optional<math::Vec4> lightMapPlace;
 
+    // The channel of the shadow mask textures of `HAYLEN_lightmap` that holds the baked shadows of the light of the node, from 0 to 3, or none for a light without them.
+    static constexpr std::size_t kShadowMaskChannels = 4;
+    std::optional<std::size_t> shadowMask;
+
     // The nodes of the lower levels of detail of `MSFT_lod`, each simpler than the one before it, and the shares of the screen of `MSFT_screencoverage` in its extras: the share below which each level but the lowest gives way to the next, from this node, and one more below which the lowest gives way to nothing. Both are empty without the extension, and the shares without the extras or where their count or order gives no level a place.
     std::vector<std::size_t> lods;
     std::vector<float> lodCoverages;

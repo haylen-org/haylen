@@ -148,6 +148,9 @@ void MaterialWriter::writeLightMap() {
     if (core::Json* layer = ObjectWriter::open(extensions, FormatNames::kLightmap, material.lightMap.has_value())) {
         setTexture(*layer, "lightMapTexture", material.lightMap->texture);
         (*layer)["range"] = ObjectWriter::number(material.lightMap->range);
+        setTexture(*layer, "directionTexture", material.lightMap->directionTexture);
+        setTexture(*layer, "shadowMaskTexture", material.lightMap->shadowMaskTexture);
+        ObjectWriter::set(*layer, "bicubic", material.lightMap->bicubic, false);
     }
 }
 

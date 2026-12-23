@@ -15,7 +15,9 @@
 #include <vector>
 
 #include "haylen/3d/gltf/Reader.hpp"
+#include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/ModelData3D.hpp"
+#include "haylen/3d/lighting/Light3D.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/graphics/ImageDecoders.hpp"
 #include "haylen/io/Package.hpp"
@@ -35,8 +37,12 @@ class LightmapBakerTest : public ::testing::Test {
     struct Lit {
         graphics3d::ModelData3D model;
 
-        // Reads the lightmap of the first mesh at a place of a square, each of whose corners has a vertex, and answers its illuminance.
-        [[nodiscard]] float read(std::size_t square, float across, float down) const {
+        [[nodiscard]] const graphics3d::Material3D::Options& getMaterial() const {
+            return model.materials[*model.meshes[*model.nodes[0].mesh].materials[0]].options;
+        }
+
+        // Answers the four numbers from 0 to 1 that a map of the first mesh holds at a place of a square, each of whose corners has a vertex.
+        [[nodiscard]] math::Vec4 readMap(const graphics3d::Material3D::Map& map, std::size_t square, float across, float down) const {
             const graphics3d::ModelData3D::Node& node = model.nodes[0];
             const graphics3d::MeshData3D& mesh = model.meshes[*node.mesh].data;
             const graphics3d::ModelData3D::Material& material = model.materials[*model.meshes[*node.mesh].materials[0]];
@@ -48,9 +54,14 @@ class LightmapBakerTest : public ::testing::Test {
             const math::Vec4 scale = node.lightMapPlaces[0];
             const auto column = static_cast<std::size_t>((place.x * scale.z + scale.x) * static_cast<float>(material.maps->width));
             const auto row = static_cast<std::size_t>((place.y * scale.w + scale.y) * static_cast<float>(material.maps->height));
-            const std::uint8_t* texel = &material.maps->pixels[(static_cast<std::size_t>(material.options.lightMap.layer) * static_cast<std::size_t>(material.maps->height) * static_cast<std::size_t>(material.maps->width) + row * static_cast<std::size_t>(material.maps->width) + column) * 4];
-            const float alpha = static_cast<float>(texel[3]) / 255.0F;
-            return static_cast<float>(texel[0]) / 255.0F * (alpha * alpha * alpha * alpha) * material.options.lightMapRange;
+            const std::uint8_t* texel = &material.maps->pixels[(static_cast<std::size_t>(map.layer) * static_cast<std::size_t>(material.maps->height) * static_cast<std::size_t>(material.maps->width) + row * static_cast<std::size_t>(material.maps->width) + column) * 4];
+            return {static_cast<float>(texel[0]) / 255.0F, static_cast<float>(texel[1]) / 255.0F, static_cast<float>(texel[2]) / 255.0F, static_cast<float>(texel[3]) / 255.0F};
+        }
+
+        // The illuminance that the lightmap holds at the place.
+        [[nodiscard]] float read(std::size_t square, float across, float down) const {
+            const math::Vec4 texel = readMap(getMaterial().lightMap, square, across, down);
+            return texel.x * (texel.w * texel.w * texel.w * texel.w) * getMaterial().lightMapRange;
         }
     };
 
@@ -173,10 +184,52 @@ TEST_F(LightmapBakerTest, RunsOnAcrossTheEdgeBetweenTwoCharts) {
     EXPECT_NEAR(lit.read(0, 0.5F, 0.35F), 0.1489F, 0.005F);
 }
 
+// A mixed lamp stays in the file and names the channel that holds its shadows, and the lightmap keeps none of its own light, only what bounces.
+TEST_F(LightmapBakerTest, KeepsAMixedLightWithTheShadowsOfItsChannel) {
+    write({{.corner = {-2.0F, 0.0F, -2.0F}, .across = {0.0F, 0.0F, 4.0F}, .down = {4.0F, 0.0F, 0.0F}}, {.corner = {-2.0F, 1.0F, -2.0F}, .across = {0.0F, 0.0F, 4.0F}, .down = {2.0F, 0.0F, 0.0F}}}, {0.0F, 2.0F, 0.0F});
+    ASSERT_EQ(run("models/lit.glb", {"--mixed", "Lamp", "--bounces", "0"}), 0) << errors.str();
+    EXPECT_NE(output.str().find("Baked the shadows and the bounced light of 1 mixed lights."), std::string::npos) << output.str();
+    const Lit lit = read("models/lit.glb");
+    ASSERT_TRUE(lit.model.nodes[1].light);
+    EXPECT_EQ(lit.model.nodes[1].light->shadowMask, lighting3d::Light3D::ShadowMask::Red);
+    ASSERT_GE(lit.getMaterial().shadowMask.layer, 0);
+
+    // The board over the left half of the floor ends right under the lamp.
+    for (const float across : {0.2F, 0.5F, 0.8F}) {
+        EXPECT_NEAR(lit.readMap(lit.getMaterial().shadowMask, 0, across, 0.3F).x, 0.0F, 0.01F) << across;
+        EXPECT_NEAR(lit.readMap(lit.getMaterial().shadowMask, 0, across, 0.7F).x, 1.0F, 0.01F) << across;
+        EXPECT_NEAR(lit.read(0, across, 0.7F), 0.0F, 0.001F) << across;
+    }
+}
+
+// The direction of the light of one lamp points at it from every point of the floor, along the texture coordinates of the lightmap, up them and along the normal.
+TEST_F(LightmapBakerTest, KeepsWhereTheLightComesFrom) {
+    const Square floor{.corner = {-2.0F, 0.0F, -2.0F}, .across = {0.0F, 0.0F, 4.0F}, .down = {4.0F, 0.0F, 0.0F}};
+    const math::Vec3 lamp{0.3F, 1.0F, -0.4F};
+    write({floor}, lamp);
+    ASSERT_EQ(run("models/lit.glb", {"--directional", "--bounces", "0"}), 0) << errors.str();
+    const Lit lit = read("models/lit.glb");
+    ASSERT_GE(lit.getMaterial().lightMapDirection.layer, 0);
+
+    const std::vector<math::Vec2>& places = lit.model.meshes[0].data.uv1;
+    const std::vector<std::uint32_t>& corners = lit.model.meshes[0].data.indices;
+    const math::Vec2 alongAcross = places[corners[1]] - places[corners[0]];
+    const math::Vec2 alongDown = places[corners[2]] - places[corners[0]];
+    const math::Vec3 grows = (floor.across * alongAcross.x + floor.down * alongDown.x).getNormalized();
+    const math::Vec3 rises = (floor.across * alongAcross.y + floor.down * alongDown.y).getNormalized() * -1.0F;
+    for (const math::Vec2& place : {math::Vec2{0.2F, 0.3F}, math::Vec2{0.7F, 0.25F}, math::Vec2{0.4F, 0.8F}}) {
+        const math::Vec3 toward = (lamp - (floor.corner + floor.across * place.x + floor.down * place.y)).getNormalized();
+        const math::Vec4 texel = lit.readMap(lit.getMaterial().lightMapDirection, 0, place.x, place.y);
+        EXPECT_NEAR(texel.x * 2.0F - 1.0F, math::Vec3::dot(toward, grows), 0.03F) << place.x;
+        EXPECT_NEAR(texel.y * 2.0F - 1.0F, math::Vec3::dot(toward, rises), 0.03F) << place.x;
+        EXPECT_NEAR(texel.z * 2.0F - 1.0F, toward.y, 0.03F) << place.x;
+    }
+}
+
 TEST_F(LightmapBakerTest, WritesTheSameBytesOnAnyCountOfThreads) {
     write({{.corner = {-1.0F, 0.0F, -1.0F}, .across = {0.0F, 0.0F, 2.0F}, .down = {2.0F, 0.0F, 0.0F}}, {.corner = {-1.0F, 0.0F, -1.0F}, .across = {2.0F, 0.0F, 0.0F}, .down = {0.0F, 2.0F, 0.0F}}}, {0.0F, 1.0F, 0.0F});
-    ASSERT_EQ(run("models/one.glb", {"--threads", "1", "--sky-color", "#87B5E0"}), 0) << errors.str();
-    ASSERT_EQ(run("models/many.glb", {"--threads", "7", "--sky-color", "#87B5E0"}), 0) << errors.str();
+    ASSERT_EQ(run("models/one.glb", {"--threads", "1", "--sky-color", "#87B5E0", "--directional"}), 0) << errors.str();
+    ASSERT_EQ(run("models/many.glb", {"--threads", "7", "--sky-color", "#87B5E0", "--directional"}), 0) << errors.str();
     EXPECT_TRUE(readFile("models/one.glb") == readFile("models/many.glb"));
 
     // A lit scene lost the lights that it was baked from, so it bakes no more.

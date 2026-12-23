@@ -1,11 +1,13 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <functional>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -14,6 +16,7 @@
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/math/Color.hpp"
+#include "haylen/math/Vec4.hpp"
 #include "model/BakeScene.hpp"
 #include "model/BakedSky.hpp"
 #include "model/LightTracer.hpp"
@@ -21,6 +24,8 @@
 #include "model/LightmapFile.hpp"
 #include "model/LightmapPages.hpp"
 #include "model/LightmapRegion.hpp"
+#include "model/LightmapTexels.hpp"
+#include "model/ShadowChannels.hpp"
 #include "model/StillNodes.hpp"
 
 namespace haylen::tools::model {
@@ -37,13 +42,17 @@ class LightmapBaker final {
         float lightRadius = 0.05F;
         float skyIntensity = 1.0F;
 
+        // Whether the bake also keeps where the light of each texel comes from, by which the normal maps of the materials shade it, and whether the materials read the lightmaps through a cubic filter.
+        bool directional = false;
+        bool bicubic = false;
+
         // The threads that the bake runs on, every processor of the machine with 0. The light is the same for any count.
         std::uint32_t threads = 0;
 
         static void describe(core::TypeBuilder<Options>& type);
     };
 
-    // What to bake: the app folder, the model and the output in its content, the panorama of the content or the color that lights the scene from around it, in place of the image-based light of the file, the nodes that the app moves and the nodes whose lights stay out of the lightmaps.
+    // What to bake: the app folder, the model and the output in its content, the panorama of the content or the color that lights the scene from around it, in place of the image-based light of the file, the nodes that the app moves, the nodes whose lights stay out of the lightmaps and the nodes of the mixed lights, whose bounced light and shadows bake while the app draws their direct light.
     struct Request {
         std::filesystem::path app{};
         std::string model{};
@@ -52,6 +61,7 @@ class LightmapBaker final {
         std::optional<math::Color> skyColor{};
         std::vector<std::string> moving{};
         std::vector<std::string> realTime{};
+        std::vector<std::string> mixed{};
         Options options{};
 
         // Hears the share of the texels that are done, in percent, as it grows.
@@ -61,6 +71,7 @@ class LightmapBaker final {
     struct Result {
         std::size_t copies = 0;
         std::size_t lights = 0;
+        std::size_t mixed = 0;
         std::size_t texels = 0;
         std::vector<LightmapPages::Size> pages{};
         std::vector<LightmapCopies::Skipped> skipped{};
@@ -74,16 +85,27 @@ class LightmapBaker final {
     // The share of the rays of a texel that meet the back of a wall from which on the texel lies inside it.
     static constexpr float kInside = 0.5F;
 
-    // The nodes whose lights bake, and those lights in the scene.
+    // The nodes whose lights bake whole, the mixed lights by their nodes, and all of them in the scene.
     struct Lights {
         std::vector<std::size_t> nodes{};
+        std::vector<ShadowChannels::Light> mixed{};
         std::vector<BakeScene::Light> lights{};
     };
 
-    LightmapBaker(const Request& bakeRequest, const LightmapCopies& bakeCopies, const BakeScene& scene);
+    // The texels of a page, the light as four floats for each one, and the directions and the shadow masks as four bytes for each, empty for a bake without them.
+    struct PageTexels {
+        std::vector<float> light{};
+        std::vector<std::uint8_t> directions{};
+        std::vector<std::uint8_t> masks{};
+    };
+
+    LightmapBaker(const Request& bakeRequest, const LightmapCopies& bakeCopies, const BakeScene& scene, std::span<const ShadowChannels::Light> mixedLights);
 
     static void checkRequest(const Request& request);
     static void checkSource(const gltf::Document& document);
+
+    // Marks the nodes of the names in a list of every node of the file.
+    [[nodiscard]] static std::vector<bool> findLights(const gltf::Document& document, const std::vector<std::string>& names);
     [[nodiscard]] static Lights collectLights(const gltf::Document& document, const graphics3d::ModelData3D& model, const StillNodes& still, const Request& request);
     [[nodiscard]] static BakedSky readSky(const io::Package& package, const gltf::Document& document, const Request& request);
     [[nodiscard]] static BakedSky::Image readPanorama(const io::Package& package, const std::string& path);
@@ -94,13 +116,21 @@ class LightmapBaker final {
     // Bakes the regions of the nodes on a page and returns the page.
     [[nodiscard]] LightmapFile::Page bakePage(const LightmapPages::Layout& layout, std::size_t page);
     [[nodiscard]] LightmapRegion bakeRegion(const LightmapCopies::Mesh& mesh, const LightmapCopies::Copy& copy, std::uint32_t seed) const;
+
+    // The share of the direct light of the mixed lights of each channel that reaches the points of a texel, 0 where none of them shines.
+    [[nodiscard]] math::Vec4 getMask(std::span<const LightmapTexels::Surface> points, std::uint32_t seed) const;
     void report(std::size_t texels);
 
-    // Writes a finished region into a page of four floats for each texel, with the border around it.
-    static void place(const LightmapRegion& region, LightmapPages::Place place, LightmapPages::Size size, std::vector<float>& page);
+    // Writes a finished region into a page, with the border around it.
+    static void place(const LightmapRegion& region, LightmapPages::Place place, LightmapPages::Size size, PageTexels& page);
+
+    // The mean of the directions of a texel in the frame of its lightmap, from -1 to 1 along each axis, as the colors of an image, whose length tells how much of the light agrees on it.
+    [[nodiscard]] static std::array<std::uint8_t, 4> encodeDirection(math::Vec4 directions) noexcept;
+    [[nodiscard]] static std::uint8_t toByte(float share) noexcept;
 
     const Request& request;
     const LightmapCopies& copies;
+    std::span<const ShadowChannels::Light> mixed;
     std::vector<LightTracer> tracers;
     std::size_t texels = 0;
     std::size_t done = 0;

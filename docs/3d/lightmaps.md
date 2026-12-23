@@ -6,14 +6,15 @@ This guide explains lightmaps, the images that hold the light of a place that st
 
 A lamp lights a red wall, the wall throws a part of the light onto the floor, and the floor throws some of it on. To follow that light in every frame costs much, and in a room whose lamps and walls never move the answer is the same in every frame. A lightmap holds that answer. A tool follows the light once, on the machine of the developer, and writes how much light reaches each spot of each surface into an image. The app then reads one image, whatever the count of the lamps and of the bounces.
 
-Light in an app comes in two kinds:
+Light in an app comes in three kinds:
 
 | Kind | Who computes it | What it lights | What may change while the app runs |
 | --- | --- | --- | --- |
 | Baked | The command `haylen app bake lightmaps`, before the build | The surfaces that stand still, with soft shadows, the sky and every bounce | Nothing. The lamp, the surfaces and their colors stay as they were in the bake. |
+| Mixed | Both: the renderer lights the surfaces, and the command bakes the bounces and the shadows of what stands still | Every surface, with highlights and with soft shadows at any distance | What moves, and the shadows that it throws. The lamp stays as it was in the bake. |
 | Real time | The renderer, in every frame | Every surface, with the shadows of its lights but without bounces | Everything. |
 
-A scene mixes both. Bake the lamps of a hall and the sun of a level whose hour never changes, and keep the torch that a player carries in real time.
+A scene mixes both. Bake the lamps of a hall and the sun of a level whose hour never changes, make the sun of a level full of walkers mixed, and keep the torch that a player carries in real time.
 
 ## Baking a scene
 
@@ -67,6 +68,45 @@ A light whose intensity, color or place an animation changes stays in real time 
 
 A mesh needs a second set of texture coordinates in which no two triangles share a place. The bake keeps the set of the file when it is good, with every triangle inside the image and none over another, and makes one for every other mesh. A surface that shows both sides takes the light of its front on both.
 
+## Mixed lights
+
+A baked lamp has no highlight on a wet floor, and a walker throws no shadow in it. A real-time sun has both, but its shadow maps end at the [shadow distance](lighting.md#lights-that-cast-shadows). A mixed light joins the two:
+
+```sh
+haylen app bake lightmaps samples/my-game --model models/town.glb --mixed Sun
+```
+
+- The light itself stays in the file, and the renderer draws it in every frame, with its highlights and on everything that moves.
+- The light that bounces off the surfaces goes into the lightmaps.
+- The shadows that the still surfaces throw go into a second image, the shadow mask. It holds how much of the lamp each texel sees, from 0 to 1.
+
+The lights of a model cast no shadow maps until the app asks. Turn them on for the shadows of what moves:
+
+```lua
+local town = graphics3d.instantiate(assets.load('model3d', 'models/town-lit.glb'), tree)
+town:find('Sun'):component('light3d'):set('castsShadows', true)
+```
+
+Up to the shadow distance the shadow maps hold every shadow, those of the walls and those of the walkers. Over the last part of that distance they fade into the shadow mask, which holds the shadows of the walls from there on. So no wall throws its shadow twice. A point or spot light without a shadow map, because it casts none or the shadow atlas is full, takes its shadows from the mask everywhere.
+
+An image has four channels, so at most four mixed lights reach one place. Lights that share no surface share a channel, so a street takes a hundred mixed lamps. When the reach of a fifth light overlaps the reach of four others, the bake stops and names them. Channels belong to one file: when two baked files stand in one world, the light of one file reads its own channel on the surfaces of the other too, so give those lights [layers](lighting.md#lights-of-some-layers) that keep them on their own file.
+
+Three more limits hold:
+
+- What moves takes no shadow from the mask. A walker past the shadow distance stands in the light of the lamp, also behind a wall.
+- A mixed light stays where it was. The app may dim it and tint it, but its bounces stay as they were baked. The bake refuses one that an animation moves or changes.
+- A mixed light casts its other shadows by the [shadow method](lighting.md#shadow-volumes) `'map'`. Another method raises an error.
+
+The option `shadowMask` of a [light](../lua-api/graphics3d.md#lightinstance3d) names its channel, `'red'`, `'green'`, `'blue'` or `'alpha'`, and the option `shadowMask` of a [material](materials.md#relief-details-and-baked-light) its image. A model sets both.
+
+## Normal maps in baked light
+
+A lightmap holds how much light reaches a flat texel, so the bricks of a normal map look flat in it. The option `--directional` keeps one more image with the mean direction that the light of each texel comes from, and how much of the light agrees on it. The renderer turns the baked light by the normal maps with it: the side of a brick that faces the window grows brighter, and the other side darker. In light from every side, both stay as they are.
+
+The option shades the diffuse light alone. Baked lamps give no highlights, with it or without it, so make a lamp mixed whose highlight matters.
+
+The option `--bicubic` changes how the renderer blends the texels. It smooths the steps of the light that show on a wall close to the camera, for four reads of each image in place of one. The bake writes both choices into the materials, as `lightMapDirection` and `lightMapBicubic`.
+
 ## One material for many copies
 
 A hundred columns share one mesh and one material, but each stands in light of its own. So the lightmap gives each copy a part of the image, and each copy knows its place there: the corner of its part and the size of the part, in shares of the image. The renderer reads the light at `uv1 * size + corner`, so all the columns still draw together.
@@ -98,9 +138,10 @@ The image holds light as RGBM: the light is the color times the fourth power of 
 
 ## What lightmaps cost
 
-- A lit surface reads one layer of the map texture of its material, whose slot the [layers and details](materials.md#relief-details-and-baked-light) of the material share. A lightmap takes no texture slot of its own, also on WebGL2, whose surfaces read at most 16 textures.
+- A lit surface reads one layer of the map texture of its material, whose slot the [layers and details](materials.md#relief-details-and-baked-light) of the material share. A lightmap takes no texture slot of its own, also on WebGL2, whose surfaces read at most 16 textures. The direction and the shadow mask are layers of the same map texture, so they work the same on every device.
 - The layers of a map texture share one size. A material with a lightmap and other maps, such as a clear coat, therefore keeps all of them at the size of the largest one.
-- A page of 2048 by 2048 texels takes 16 MiB in memory, or 21 MiB with its smaller levels. A wall of 3 by 4 meters takes about 48 by 64 texels at the default density.
+- A page of 2048 by 2048 texels takes 16 MiB in memory, or 21 MiB with its smaller levels. A wall of 3 by 4 meters takes about 48 by 64 texels at the default density. The option `--directional` adds a second image of that size, and mixed lights a third one.
+- Each of the three images takes one read for a pixel, or four with `--bicubic`, so a lit pixel reads from 1 to 12 texels of baked light.
 - The bake holds each page in full precision, which takes 64 MiB on the machine that bakes for a page of 2048 texels and 1 GiB for one of 8192, and several times that while it finishes a mesh that fills such a page alone.
 - The vertex stage reads one texel for each vertex of a copy that has a place of its own.
 - The lightmaps of the file are PNG images, which the build leaves as they are: a profile of [`models`](models.md#images) skips the ones inside the file, and a rule of `textures` skips the ones that a `.gltf` file names beside it. The compressed formats of a profile, UASTC, ETC1S, ASTC and BC7, store blocks of 4 by 4 texels. A small error of the alpha changes the light four times as much, so dark corners would show blocks up to 30 percent too bright or too dark.

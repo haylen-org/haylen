@@ -15,13 +15,13 @@ layout(binding=5) readonly buffer haylen_path_records {
 layout(binding=1) uniform texture2DArray path_textures;
 layout(binding=1) uniform sampler path_texture_sampler;
 
-// The vectors of a material record: 20 of the standard surface, 14 of its layers, two rows for each of its 27 maps, and then its kind and the layers of its other textures, whose places match those that `graphics3d::TraceMaterials3D` writes.
-const uint kPathMaterialVectors = 90u;
+// The vectors of a material record: 20 of the standard surface, 14 of its layers, two rows for each of its 29 maps, and then its kind and the layers of its other textures, whose places match those that `graphics3d::TraceMaterials3D` writes.
+const uint kPathMaterialVectors = 94u;
 const uint kPathTextureRows = 10u;
 const uint kPathLayerValues = 20u;
 const uint kPathMapRows = 34u;
-const uint kPathKind = 88u;
-const uint kPathTextureLayers = 89u;
+const uint kPathKind = 92u;
+const uint kPathTextureLayers = 93u;
 
 // The flags of the kind of a material and of an instance.
 const uint kPathUnlit = 1u;

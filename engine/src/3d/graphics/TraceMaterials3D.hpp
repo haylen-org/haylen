@@ -17,7 +17,7 @@ class TraceMaterials3D final {
     using Words = TraceMesh3D::Words;
 
     // The vectors of a record: the numbers of the standard surface, those of its layers with the rows of its maps, its kind, and the layers of its textures after the base color.
-    static constexpr std::size_t kVectors = 90;
+    static constexpr std::size_t kVectors = 94;
 
     // Whether paths follow the light of the material: a surface of the engine that covers what lies behind it by its alpha, tested by the depth of its view as every surface is by default. A surface shader, a surface that shows no light of its world, and one that blends, tests or writes in ways of its own draw as they do in every view.
     [[nodiscard]] static bool traces(const Material3D& material) noexcept;
@@ -47,8 +47,8 @@ class TraceMaterials3D final {
     static constexpr std::uint32_t kBackShadows = 32;
     static constexpr std::uint32_t kLeftOut = 64;
 
-    // The places in `Material3D::getMaps` of the maps that no path reads: the height, the light, the thickness, the bumps, the displacement and the ramp of a toon surface.
-    static constexpr std::array<std::size_t, 6> kUnreadMaps{15, 18, 20, 22, 23, 24};
+    // The places in `Material3D::getMaps` of the maps that no path reads: the height, the light, the thickness, the bumps, the displacement, the ramp of a toon surface, and the direction and the shadows of the baked light.
+    static constexpr std::array<std::size_t, 8> kUnreadMaps{15, 18, 20, 22, 23, 24, 27, 28};
 
     [[nodiscard]] static std::uint32_t getFlags(const Material3D::Options& options) noexcept;
 

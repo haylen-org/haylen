@@ -46,7 +46,7 @@ class MaterialBlocks3D final {
         std::array<float, 4> displacement{};
         std::array<float, 4> shading{};
         std::array<float, 4> transmissionScatter{};
-        std::array<std::array<float, 4>, 54> maps{};
+        std::array<std::array<float, 4>, 58> maps{};
     };
 
     // Takes the way that the alpha of the material draws and the turn of the noise of hashed alpha, which `mesh3d.glsl` describes.

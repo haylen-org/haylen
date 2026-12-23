@@ -240,7 +240,10 @@ void GltfMaterial3D::readLayers(const gltf::Material& source, ModelData3D::Mater
     if (source.lightMap) {
         options.lightMapRange = source.lightMap->range;
         options.lightMapMaxLod = kLightMapMaxLod;
+        options.lightMapBicubic = source.lightMap->bicubic;
         options.lightMap = readMap(source.lightMap->texture, kValues, layers, owner);
+        options.lightMapDirection = readMap(source.lightMap->directionTexture, kValues, layers, owner);
+        options.shadowMask = readMap(source.lightMap->shadowMaskTexture, kValues, layers, owner);
     }
 
     if (!layers.empty() && decoding != nullptr) {

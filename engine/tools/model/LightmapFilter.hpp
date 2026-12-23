@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "haylen/math/Vec3.hpp"
+#include "haylen/math/Vec4.hpp"
 #include "model/LightmapRegion.hpp"
 
 namespace haylen::tools::model {
@@ -22,6 +23,13 @@ class LightmapFilter final {
     static void fill(LightmapRegion& region);
 
   private:
+    // What a texel holds of the light.
+    struct Texel {
+        math::Vec3 light{};
+        math::Vec4 directions{};
+        math::Vec4 mask{};
+    };
+
     static constexpr int kPasses = 3;
 
     // How many standard deviations of the noise two texels may lie apart before the filter tells them apart.
@@ -36,7 +44,7 @@ class LightmapFilter final {
     // The variance around a texel, since that of one texel is noise itself.
     [[nodiscard]] static float getVariance(const LightmapRegion& region, int column, int row) noexcept;
     static void grow(LightmapRegion& region, bool insideCharts);
-    [[nodiscard]] static bool growTexel(const LightmapRegion& region, std::span<const std::uint8_t> counts, bool insideCharts, std::size_t texel, math::Vec3& light) noexcept;
+    [[nodiscard]] static bool growTexel(const LightmapRegion& region, std::span<const std::uint8_t> counts, bool insideCharts, std::size_t texel, Texel& grown) noexcept;
 };
 
 } // namespace haylen::tools::model

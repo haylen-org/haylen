@@ -145,7 +145,10 @@ bool ModelMerger3D::joinsLightMap(const ModelData3D::Node& node, const ModelData
 
         const Material3D::Options& options = model.materials[*material].options;
         const auto readsFirst = [](const Material3D::TextureTransform* transform) { return transform->texCoord == 0; };
-        const auto readsApart = [&options](const Material3D::Map* map) { return map == &options.lightMap ? map->transform == Material3D::TextureTransform{.texCoord = 1} : map->transform.texCoord == 0; };
+        const auto readsApart = [&options](const Material3D::Map* map) {
+            const bool placed = map == &options.lightMap || (map->layer >= 0 && (map == &options.lightMapDirection || map == &options.shadowMask));
+            return placed ? map->transform == Material3D::TextureTransform{.texCoord = 1} : map->transform.texCoord == 0;
+        };
         return std::ranges::all_of(Material3D::getTransforms(options), readsFirst) && std::ranges::all_of(Material3D::getMaps(options), readsApart);
     });
     // clang-format on

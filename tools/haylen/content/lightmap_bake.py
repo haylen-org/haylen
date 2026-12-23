@@ -37,8 +37,10 @@ class LightmapBake:
             raise InvalidOptionError(f'The output "{output}" is the model itself, which the next bake reads again. Name another file beside it.')
         return target.as_posix()
 
-    def bake(self, app: Path, model: str, output: str | None, *, sky: str | None, sky_color: str | None, names: Mapping[str, Sequence[str]], numbers: Mapping[str, float | None]) -> str:
-        """Bakes the lightmaps of the model and returns the report of the tool. The names of nodes and the numbers come by the option of the tool that takes them."""
+    def bake(
+        self, app: Path, model: str, output: str | None, *, sky: str | None, sky_color: str | None, names: Mapping[str, Sequence[str]], numbers: Mapping[str, float | None], flags: Sequence[str]
+    ) -> str:
+        """Bakes the lightmaps of the model and returns the report of the tool. The names of nodes and the numbers come by the option of the tool that takes them, and the flags are the options that stand alone."""
         source = CollisionBake.check_model(app, model)
         arguments: list[object] = ["lightmaps", "--app", app, "--model", source, "--output", LightmapBake.output_of(source, output)]
         if sky is not None and sky_color is not None:
@@ -57,4 +59,4 @@ class LightmapBake:
                 if not low <= value <= high:
                     raise InvalidOptionError(f'The option "{option}" takes a number from {low} to {high}, not {value}.')
                 arguments += [option, value]
-        return self.tool.follow(arguments)
+        return self.tool.follow([*arguments, *flags])

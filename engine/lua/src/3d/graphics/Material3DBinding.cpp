@@ -137,6 +137,7 @@ int Material3DBinding::create(lua_State* L) {
         fields.read("displacementBias", options.displacementBias);
         fields.read("lightMapRange", options.lightMapRange);
         fields.read("lightMapMaxLod", options.lightMapMaxLod);
+        fields.read("lightMapBicubic", options.lightMapBicubic);
         fields.read("mapTexture", options.mapTexture);
         fields.read("clearcoatMap", options.clearcoatMap);
         fields.read("clearcoatRoughnessMap", options.clearcoatRoughnessMap);
@@ -160,6 +161,8 @@ int Material3DBinding::create(lua_State* L) {
         fields.read("displacementMap", options.displacementMap);
         fields.read("toonRampMap", options.toonRampMap);
         fields.read("lightMap", options.lightMap);
+        fields.read("lightMapDirection", options.lightMapDirection);
+        fields.read("shadowMask", options.shadowMask);
         fields.read("transmissionMap", options.transmissionMap);
         fields.read("thicknessMap", options.thicknessMap);
         fields.read("retroreflectionMap", options.retroreflectionMap);

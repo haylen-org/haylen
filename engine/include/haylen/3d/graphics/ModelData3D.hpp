@@ -275,6 +275,7 @@ class ModelData3D final {
     [[nodiscard]] static Camera readCamera(const gltf::Camera& camera);
     [[nodiscard]] static lighting3d::Light3D readLight(const gltf::Light& light);
     [[nodiscard]] static lighting3d::Light3D readProfileLight(const gltf::Node::ProfileLight& source, const lighting3d::LightProfile3D& profile);
+    [[nodiscard]] static lighting3d::Light3D::ShadowMask readShadowMask(const gltf::Node& node) noexcept;
 
   private:
     friend class MeshStream3D;

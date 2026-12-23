@@ -25,6 +25,10 @@ class LightmapTexels final {
         math::Vec3 point{};
         math::Vec3 normal{};
         math::Vec3 flat{};
+
+        // The direction in which the first coordinate of the lightmap grows along the surface, and the one across it on the side where the second coordinate falls, which stand upright on each other and on the smooth normal. Both are zero where the coordinates of the triangle span nothing.
+        math::Vec3 across{};
+        math::Vec3 up{};
     };
 
     // Takes a mesh with lightmap coordinates from 0 to 1 and a matrix whose determinant is not 0. The mesh outlives the texels.
@@ -63,6 +67,9 @@ class LightmapTexels final {
     // The shares of the corners at the point of the triangle nearest to a place outside it.
     [[nodiscard]] static math::Vec3 getNearestShares(const std::array<math::Vec2, 3>& corners, math::Vec2 place) noexcept;
     [[nodiscard]] Surface makeSurface(std::uint32_t triangle, math::Vec3 shares) const;
+
+    // Gives a surface the directions of the lightmap, as the shader of the surfaces finds them from what a pixel covers.
+    void setFrame(Surface& surface, std::uint32_t triangle) const;
 
     const graphics3d::MeshData3D& mesh;
     int width = 0;

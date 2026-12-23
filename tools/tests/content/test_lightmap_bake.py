@@ -26,7 +26,7 @@ class LightmapBakeTest:
         app = ToolingFixture(folder).app({})
         (app / "content" / "models").mkdir(parents=True)
         (app / "content" / "models" / "house.glb").write_bytes(b"glTF")
-        options = {"output": None, "sky": None, "sky_color": None, "names": {}, "numbers": {}} | change
+        options = {"output": None, "sky": None, "sky_color": None, "names": {}, "numbers": {}, "flags": []} | change
         return app, LightmapBake(tool).bake(app, "models/house.glb", options.pop("output"), **options)
 
     @pytest.mark.parametrize(
@@ -34,8 +34,14 @@ class LightmapBakeTest:
         [
             ({}, ["models/house-lit.glb"]),
             (
-                {"output": "models/night.glb", "sky_color": "#101828", "names": {"--moving": ["Door", "Fan"], "--real-time": []}, "numbers": {"--density": 32.0, "--size": None}},
-                ["models/night.glb", "--sky-color", "#101828", "--moving", "Door,Fan", "--density", 32.0],
+                {
+                    "output": "models/night.glb",
+                    "sky_color": "#101828",
+                    "names": {"--moving": ["Door", "Fan"], "--real-time": [], "--mixed": ["Sun"]},
+                    "numbers": {"--density": 32.0, "--size": None},
+                    "flags": ["--directional"],
+                },
+                ["models/night.glb", "--sky-color", "#101828", "--moving", "Door,Fan", "--mixed", "Sun", "--density", 32.0, "--directional"],
             ),
         ],
     )

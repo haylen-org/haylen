@@ -199,6 +199,11 @@ void LinkValidator::validatePrimitive(const Mesh::Primitive& primitive, const st
 
     if (material.lightMap) {
         check(material.lightMap->texture);
+        for (const std::optional<Material::TextureInfo>* texture : {&material.lightMap->directionTexture, &material.lightMap->shadowMaskTexture}) {
+            if (texture->has_value()) {
+                check(**texture);
+            }
+        }
     }
 
     if (material.shader) {

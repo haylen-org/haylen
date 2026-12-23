@@ -69,6 +69,8 @@ void ImagePreparer::findUses() {
         }
         if (material.lightMap) {
             addUse(material.lightMap->texture, &Uses::pixels);
+            addUse(material.lightMap->directionTexture, &Uses::pixels);
+            addUse(material.lightMap->shadowMaskTexture, &Uses::pixels);
         }
 
         if (material.clearcoat) {

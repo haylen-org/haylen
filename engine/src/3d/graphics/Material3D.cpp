@@ -186,6 +186,7 @@ void Material3D::describe(core::TypeBuilder<Material3D>& type) {
     describeOption<&Options::displacementBias>(type, "displacementBias", {.unit = "meters", .group = "Relief", .hint = "How far the black of the displacement map moves the vertices."});
     describeOption<&Options::lightMapRange>(type, "lightMapRange", {.group = "Light map", .hint = "The scale of the light that the light map holds."});
     describeOption<&Options::lightMapMaxLod>(type, "lightMapMaxLod", {.group = "Light map", .hint = "The smallest level of its image that the light map reads, from 0 for the full image."});
+    describeOption<&Options::lightMapBicubic>(type, "lightMapBicubic", {.group = "Light map", .hint = "Whether the light map blends its texels by a cubic curve, which hides their steps up close."});
 
     describeOption<&Options::toonBands>(type, "toonBands", {.group = "Shading", .hint = "The number of flat bands of light of a toon surface, from 1 upward."});
     describeOption<&Options::toonSoftness>(type, "toonSoftness", {.range = share, .group = "Shading", .hint = "The share of a band that the edges between the bands soften over."});
@@ -257,8 +258,8 @@ bool Material3D::isDisplaced() const noexcept {
     return !options.shader.isValid() && options.displacementMap.layer >= 0 && (options.displacementScale != 0.0F || options.displacementBias != 0.0F);
 }
 
-std::array<const Material3D::Map*, 27> Material3D::getMaps(const Options& options) noexcept {
-    return {&options.clearcoatMap, &options.clearcoatRoughnessMap, &options.clearcoatNormalMap, &options.sheenColorMap, &options.sheenRoughnessMap, &options.specularMap, &options.specularColorMap, &options.iridescenceMap, &options.iridescenceThicknessMap, &options.anisotropyMap, &options.diffuseTransmissionMap, &options.diffuseTransmissionColorMap, &options.subsurfaceMap, &options.subsurfaceColorMap, &options.alphaMap, &options.heightMap, &options.detailColorMap, &options.detailNormalMap, &options.lightMap, &options.transmissionMap, &options.thicknessMap, &options.retroreflectionMap, &options.bumpMap, &options.displacementMap, &options.toonRampMap, &options.transmissionScatterMap, &options.transmissionScatterColorMap};
+std::array<const Material3D::Map*, 29> Material3D::getMaps(const Options& options) noexcept {
+    return {&options.clearcoatMap, &options.clearcoatRoughnessMap, &options.clearcoatNormalMap, &options.sheenColorMap, &options.sheenRoughnessMap, &options.specularMap, &options.specularColorMap, &options.iridescenceMap, &options.iridescenceThicknessMap, &options.anisotropyMap, &options.diffuseTransmissionMap, &options.diffuseTransmissionColorMap, &options.subsurfaceMap, &options.subsurfaceColorMap, &options.alphaMap, &options.heightMap, &options.detailColorMap, &options.detailNormalMap, &options.lightMap, &options.transmissionMap, &options.thicknessMap, &options.retroreflectionMap, &options.bumpMap, &options.displacementMap, &options.toonRampMap, &options.transmissionScatterMap, &options.transmissionScatterColorMap, &options.lightMapDirection, &options.shadowMask};
 }
 
 std::array<const Material3D::TextureTransform*, 5> Material3D::getTransforms(const Options& options) noexcept {
@@ -933,6 +934,10 @@ void Material3D::checkExtensions(const Options& options) {
 
     if (!(std::isfinite(options.lightMapMaxLod) && options.lightMapMaxLod >= 0.0F)) {
         throw std::invalid_argument("The highest level of detail of the light map of a material must be a finite number of 0 or more.");
+    }
+
+    if (options.lightMap.layer < 0 && (options.lightMapDirection.layer >= 0 || options.shadowMask.layer >= 0)) {
+        throw std::invalid_argument("The light map direction and the shadow mask of a material go with its light map. Give the material a light map, or leave them out.");
     }
 
     const bool reads = options.projection != Projection::Uv || options.stochasticTiling;

@@ -165,6 +165,7 @@ void ModelMaterials3D::warn(const Material3D& material) {
         plan.warnings.insert(std::format("A glTF file holds lit and unlit materials, so a material of the model \"{}\" becomes a lit one.", core::EnumNames<Material3D::Model>::name(options.model)));
     }
 
+    // A material holds the directions and the shadow masks of a light map only beside the light map, whose warning stands for all three.
     const std::array<std::pair<bool, std::string_view>, 17> lost{{
         {options.projection != Material3D::Projection::Uv, "projection"},
         {options.blend != Material3D::Blend::Normal, "blend"},

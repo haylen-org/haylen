@@ -211,6 +211,7 @@ LightmapTexels::Surface LightmapTexels::makeSurface(std::uint32_t triangle, math
 
     if (normals.empty()) {
         surface.normal = surface.flat;
+        setFrame(surface, triangle);
         return surface;
     }
 
@@ -226,7 +227,28 @@ LightmapTexels::Surface LightmapTexels::makeSurface(std::uint32_t triangle, math
     const bool faces = math::Vec3::dot(smooth, surface.flat) > 0.0F;
     surface.normal = faces ? smooth.getNormalized() : surface.flat;
     surface.point = faces ? surface.point + rise : surface.point;
+    setFrame(surface, triangle);
     return surface;
+}
+
+void LightmapTexels::setFrame(Surface& surface, std::uint32_t triangle) const {
+    const std::array<std::uint32_t, 3> vertices{mesh.getCorner(triangle * 3), mesh.getCorner(triangle * 3 + 1), mesh.getCorner(triangle * 3 + 2)};
+    const math::Vec3 first = positions[vertices[1]] - positions[vertices[0]];
+    const math::Vec3 second = positions[vertices[2]] - positions[vertices[0]];
+    const math::Vec2 firstPlace = mesh.uv1[vertices[1]] - mesh.uv1[vertices[0]];
+    const math::Vec2 secondPlace = mesh.uv1[vertices[2]] - mesh.uv1[vertices[0]];
+    const float turn = math::Vec3::dot(surface.normal, math::Vec3::cross(first, second)) < 0.0F ? -1.0F : 1.0F;
+    const math::Vec3 firstAcross = math::Vec3::cross(second, surface.normal) * turn;
+    const math::Vec3 secondAcross = math::Vec3::cross(surface.normal, first) * turn;
+    const math::Vec3 grows = firstAcross * firstPlace.x + secondAcross * secondPlace.x;
+    const math::Vec3 falls = -(firstAcross * firstPlace.y + secondAcross * secondPlace.y);
+    if (grows.getLength() <= 0.0F) {
+        return;
+    }
+
+    surface.across = grows.getNormalized();
+    surface.up = math::Vec3::cross(surface.normal, surface.across);
+    surface.up = math::Vec3::dot(surface.up, falls) < 0.0F ? -surface.up : surface.up;
 }
 
 } // namespace haylen::tools::model

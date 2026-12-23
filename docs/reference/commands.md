@@ -253,7 +253,7 @@ Result: `model`, `output`, the file it wrote, and `report`, the lines of the mod
 ### app bake lightmaps
 
 ```sh
-haylen app bake lightmaps [app] --model <file> [--output <file>] [--sky <file>] [--sky-color <color>] [--moving <node>] [--real-time <node>] [--density <texels>] [--size <texels>] [--samples <count>] [--bounces <count>] [--light-radius <meters>] [--sky-intensity <factor>] [--threads <count>]
+haylen app bake lightmaps [app] --model <file> [--output <file>] [--sky <file>] [--sky-color <color>] [--moving <node>] [--real-time <node>] [--mixed <node>] [--directional] [--bicubic] [--density <texels>] [--size <texels>] [--samples <count>] [--bounces <count>] [--light-radius <meters>] [--sky-intensity <factor>] [--threads <count>]
 ```
 
 Bakes the light of the scene that a glTF file of the content of the app shows, such as `models/house.glb`, into lightmaps for the meshes that stand still, as the [lightmaps guide](../3d/lightmaps.md) describes. It writes the file beside the model, `models/house-lit.glb`, unless `--output` names another one in the same folder, and the model stays as it is. The model tool `haylen-model` of the SDK of this machine bakes them on the processor. Its options are:
@@ -264,6 +264,9 @@ Bakes the light of the scene that a glTF file of the content of the app shows, s
 | `--sky-color` | None | The color of a plain sky, such as `"#87B5E0"`, in place of a panorama. |
 | `--moving` | None | The name of a node that the app moves, which takes no lightmap and throws no baked shadow. The option repeats. |
 | `--real-time` | None | The name of the node of a light that stays out of the lightmaps. The option repeats. |
+| `--mixed` | None | The name of the node of a [mixed light](../3d/lightmaps.md#mixed-lights), which lights in real time while its bounces and the shadows of what stands still are baked. The option repeats. At most four mixed lights reach one place. |
+| `--directional` | Off | Bakes where the light comes from too, so the [normal maps](../3d/lightmaps.md#normal-maps-in-baked-light) of the materials show in the baked light. |
+| `--bicubic` | Off | Blends the texels of the lightmaps by a cubic curve, which hides their steps up close. |
 | `--density` | `16` | The texels for each meter of a surface. |
 | `--size` | `2048` | The longest side of a lightmap in texels, from 64 to 8192. |
 | `--samples` | `256` | The paths of light of each texel, from 64 to 65536. More take longer and leave less noise. |
@@ -272,7 +275,7 @@ Bakes the light of the scene that a glTF file of the content of the app shows, s
 | `--sky-intensity` | `1` | The factor of the light of the sky. |
 | `--threads` | Every processor | The threads that the bake runs on. The lightmaps are the same for any count. |
 
-A file that holds lightmaps already, one where nothing takes a lightmap, a mesh that does not fit a page, a panorama of another shape or a name without a node fails with a sentence that says what to change.
+A file that holds lightmaps already, one where nothing takes a lightmap, a mesh that does not fit a page, a panorama of another shape, a fifth mixed light over one place, a mixed light that the file moves or a name without a node fails with a sentence that says what to change.
 
 Result: `model`, `output`, the file it wrote, and `report`, the lines of the model tool, one for each node that takes no lightmap with its reason and one for each image.
 

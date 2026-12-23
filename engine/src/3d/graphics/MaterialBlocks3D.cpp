@@ -92,7 +92,7 @@ MaterialBlocks3D::Extensions MaterialBlocks3D::makeExtensions(const Material3D::
         .sheen = {sheen.r, sheen.g, sheen.b, options.sheenRoughness},
         .specular = {specular.r, specular.g, specular.b, options.specular},
         .iridescence = {options.iridescence, options.iridescenceIor, options.iridescenceThicknessMinimum, options.iridescenceThicknessMaximum},
-        .anisotropy = {options.anisotropy, std::cos(options.anisotropyRotation), std::sin(options.anisotropyRotation), 0.0F},
+        .anisotropy = {options.anisotropy, std::cos(options.anisotropyRotation), std::sin(options.anisotropyRotation), options.lightMapBicubic ? 1.0F : 0.0F},
         .diffuseTransmission = {diffuse.r, diffuse.g, diffuse.b, options.diffuseTransmission},
         .flakes = {options.flakes, options.flakeDensity, options.flakeTilt, options.flakeRoughness},
         .flakeColor = {flake.r, flake.g, flake.b, 0.0F},
@@ -104,7 +104,7 @@ MaterialBlocks3D::Extensions MaterialBlocks3D::makeExtensions(const Material3D::
         .transmissionScatter = {scatter.r, scatter.g, scatter.b, options.transmissionScatter},
     };
 
-    const std::array<const Material3D::Map*, 27> maps = Material3D::getMaps(options);
+    const std::array<const Material3D::Map*, 29> maps = Material3D::getMaps(options);
     for (std::size_t index = 0; index < maps.size(); ++index) {
         const Material3D::Map& map = *maps[index];
         Rows rows = makeRows(map.transform);

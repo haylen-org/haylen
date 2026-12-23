@@ -1239,9 +1239,12 @@ void GltfBinding::fillMaterialLayers(lua_State* L, int graph, const haylen::gltf
     }
 
     if (material.lightMap) {
-        lua_createtable(L, 0, 2);
+        lua_createtable(L, 0, 5);
         setTextureInfo(L, graph, "texture", material.lightMap->texture);
         set(L, "range", material.lightMap->range);
+        setTextureInfo(L, graph, "directionTexture", material.lightMap->directionTexture);
+        setTextureInfo(L, graph, "shadowMaskTexture", material.lightMap->shadowMaskTexture);
+        set(L, "bicubic", material.lightMap->bicubic);
         lua_setfield(L, -2, "lightMap");
     }
 
@@ -1343,6 +1346,7 @@ void GltfBinding::fillNode(lua_State* L, int graph, const haylen::gltf::Node& no
     set(L, "weights", node.weights);
     setAttributes(L, graph, "instanceAttributes", node.instanceAttributes);
     set(L, "lightMapPlace", node.lightMapPlace);
+    set(L, "shadowMask", node.shadowMask);
     setIndices(L, graph, "lods", "nodes", node.lods);
     set(L, "lodCoverages", node.lodCoverages);
     set(L, "visible", node.visible);

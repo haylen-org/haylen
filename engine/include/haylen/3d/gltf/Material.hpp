@@ -134,10 +134,13 @@ struct Material {
         TextureInfo normalDepthTexture{};
     };
 
-    // The baked light of `HAYLEN_lightmap`, which `haylen app bake lightmaps` writes: the texture of the light that reaches the surface, as RGBM, whose colors times the fourth power of its alpha times the range give the illuminance. The nodes hold the place of each copy of a mesh in the texture.
+    // The baked light of `HAYLEN_lightmap`, which `haylen app bake lightmaps` writes: the texture of the light that reaches the surface, as RGBM, whose colors times the fourth power of its alpha times the range give the illuminance. The nodes hold the place of each copy of a mesh in the texture. The direction texture holds the mean direction of that light and the shadow mask texture the shares of the mixed lights that their baked shadows leave, each at the same place, or none, and the light blends its texels by a cubic curve when it is bicubic.
     struct LightMap {
         TextureInfo texture{};
         float range = 1.0F;
+        std::optional<TextureInfo> directionTexture{};
+        std::optional<TextureInfo> shadowMaskTexture{};
+        bool bicubic = false;
     };
 
     // The surface shader of `HAYLEN_material_shader`, which the build of an app compiles from the procedural graphs of the material: the package in a file beside the document, its bytes once the reader loaded it, and the textures that the shader reads by the names of its parameters. The slots of the material keep what the file gave them, for a program without the extension.

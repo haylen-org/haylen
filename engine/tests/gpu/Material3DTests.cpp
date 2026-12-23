@@ -268,12 +268,24 @@ class GpuMaterial3DTest : public test::Renderer3DFixture {
     }
 
     // An array of one layer with one row of texels, which the maps of a material read.
-    [[nodiscard]] graphics::Texture makeMap(std::span<const std::array<std::uint8_t, 4>> texels) {
+    [[nodiscard]] graphics::Texture makeMap(std::span<const std::array<std::uint8_t, 4>> texels, int layers = 1) {
         const std::array<std::span<const std::byte>, 1> levels{std::as_bytes(texels)};
-        const graphics::Device::TextureData data{.type = Device::TextureType::Array, .width = static_cast<int>(texels.size()), .height = 1, .levels = levels};
+        const graphics::Device::TextureData data{.type = Device::TextureType::Array, .width = static_cast<int>(texels.size()) / layers, .height = 1, .layers = layers, .levels = levels};
         graphics::Texture::Options options{.filter = graphics::Texture::Filter::Nearest, .colorSpace = graphics::Texture::ColorSpace::Linear};
         options.setWrap(graphics::Texture::Wrap::Repeat);
         return fixture->engine().getGraphics().createTexture(data, options);
+    }
+
+    // A wall that faces the camera, whose second texture coordinates run up it and to the right, so the first texel of two lights its lower half and the second its upper one.
+    [[nodiscard]] graphics3d::Mesh3D makeLitWall() {
+        constexpr float kHalf = 2.5F;
+        graphics3d::MeshData3D wall;
+        wall.positions = {{-kHalf, -kHalf, 0.0F}, {kHalf, -kHalf, 0.0F}, {kHalf, kHalf, 0.0F}, {-kHalf, kHalf, 0.0F}};
+        wall.normals.assign(4, {0.0F, 0.0F, 1.0F});
+        wall.uv0 = {{0.0F, 1.0F}, {1.0F, 1.0F}, {1.0F, 0.0F}, {0.0F, 0.0F}};
+        wall.uv1 = {{0.0F, 0.0F}, {0.0F, 1.0F}, {1.0F, 1.0F}, {1.0F, 0.0F}};
+        wall.indices = {0, 1, 2, 0, 2, 3};
+        return graphics3d::Mesh3D::create(fixture->engine().getGraphics(), wall);
     }
 
     // A map of one texel whose channels hold the level, which reads the same anywhere.
@@ -890,21 +902,10 @@ TEST_P(GpuMaterial3DTest, ScalesTurnsAndShiftsTheCoordinatesOfATexture) {
 
 // A light map lights a surface along the second texture coordinates of its mesh with its color times the fourth power of its alpha times its range, in place of the light of the sky.
 TEST_P(GpuMaterial3DTest, LightsASurfaceByItsLightMapInPlaceOfTheSky) {
-    constexpr float kSide = 5.0F;
     constexpr float kRange = 2.0F * math::Math::kPi;
     constexpr std::array<std::array<std::uint8_t, 4>, 2> kTexels{{{255, 102, 0, 204}, {0, 51, 255, 153}}};
-
-    // The second coordinates run up the wall, so the first texel lights its lower half and the second its upper one.
-    graphics3d::MeshData3D wall;
-    constexpr float kHalf = kSide * 0.5F;
-    wall.positions = {{-kHalf, -kHalf, 0.0F}, {kHalf, -kHalf, 0.0F}, {kHalf, kHalf, 0.0F}, {-kHalf, kHalf, 0.0F}};
-    wall.normals.assign(4, {0.0F, 0.0F, 1.0F});
-    wall.uv0 = {{0.0F, 1.0F}, {1.0F, 1.0F}, {1.0F, 0.0F}, {0.0F, 0.0F}};
-    wall.uv1 = {{0.0F, 0.0F}, {0.0F, 1.0F}, {1.0F, 1.0F}, {1.0F, 0.0F}};
-    wall.indices = {0, 1, 2, 0, 2, 3};
-
     const graphics3d::Material3D material = graphics3d::Material3D::create({.roughness = 1.0F, .specular = 0.0F, .lightMapRange = kRange, .mapTexture = makeMap(kTexels), .lightMap = {.layer = 0, .transform = {.texCoord = 1}}});
-    static_cast<void>(world->add({.mesh = graphics3d::Mesh3D::create(fixture->engine().getGraphics(), wall), .materials = {material}}));
+    static_cast<void>(world->add({.mesh = makeLitWall(), .materials = {material}}));
     addSky();
 
     const graphics::Device::TargetLight light = readLight(3);
@@ -913,6 +914,51 @@ TEST_P(GpuMaterial3DTest, LightsASurfaceByItsLightMapInPlaceOfTheSky) {
         const float scale = std::pow(static_cast<float>(texel[3]) / 255.0F, 4.0F) * kRange / math::Math::kPi / 255.0F;
         const math::Vec3 expected = math::Vec3{static_cast<float>(texel[0]), static_cast<float>(texel[1]), static_cast<float>(texel[2])} * scale;
         expectLight(getLight(light, pixel[0], pixel[1]), expected, 0.005F, pixel[0], pixel[1], "The light map");
+    }
+}
+
+// A normal texture that leans to the right takes more of a baked light from the right than the mesh does and less of one from the left, by the direction map, which lies along coordinates of its own.
+TEST_P(GpuMaterial3DTest, TurnsTheLightOfALightMapByTheNormalsOfTheMaterial) {
+    // The light map holds its range everywhere. The light of the lower half comes from the right, against the way that the second coordinate runs down the image, and that of the upper half from the left, both 0.6 along the wall and 0.8 from it.
+    constexpr std::array<std::array<std::uint8_t, 4>, 4> kTexels{{{255, 255, 255, 255}, {255, 255, 255, 255}, {128, 51, 230, 255}, {128, 204, 230, 255}}};
+    constexpr std::array<std::uint8_t, 4> kLean{204, 128, 230, 255};
+    const std::array<std::span<const std::byte>, 1> levels{std::as_bytes(std::span(kLean))};
+    const graphics::Texture lean = fixture->engine().getGraphics().createTexture({.width = 1, .height = 1, .levels = levels}, {.colorSpace = graphics::Texture::ColorSpace::Linear});
+    const graphics3d::Material3D material = graphics3d::Material3D::create({.roughness = 1.0F, .normalTexture = lean, .specular = 0.0F, .lightMapRange = math::Math::kPi, .mapTexture = makeMap(kTexels, 2), .lightMap = {.layer = 0, .transform = {.texCoord = 1}}, .lightMapDirection = {.layer = 1, .transform = {.texCoord = 1}}});
+    static_cast<void>(world->add({.mesh = makeLitWall(), .materials = {material}}));
+
+    // Light from one direction lights a surface by the cube of the middle of 1 and the cosine to it, against that of the mesh.
+    const graphics::Device::TargetLight light = readLight(3);
+    for (const std::array<int, 2>& pixel : kPixels) {
+        const float cosine = findPoint(pixel[0], pixel[1], 0.0F).y < 0.0F ? 1.0F : 0.28F;
+        const float share = (0.5F + 0.5F * cosine) / 0.9F;
+        expectLight(getLight(light, pixel[0], pixel[1]), makeGray(share * share * share), 0.02F, pixel[0], pixel[1], "The turned light map");
+    }
+}
+
+// A light keeps the share of the channel of the shadow mask that it names, on the surfaces that receive shadows, and every other light shines past the mask.
+TEST_P(GpuMaterial3DTest, HoldsBackAMixedLightByItsChannelOfTheShadowMask) {
+    using ShadowMask = lighting3d::Light3D::ShadowMask;
+    constexpr std::array<std::array<std::uint8_t, 4>, 4> kTexels{{{0, 0, 0, 255}, {0, 0, 0, 255}, {255, 51, 255, 255}, {255, 204, 255, 255}}};
+    const graphics3d::Material3D material = graphics3d::Material3D::create({.roughness = 1.0F, .specular = 0.0F, .mapTexture = makeMap(kTexels, 2), .lightMap = {.layer = 0, .transform = {.texCoord = 1}}, .shadowMask = {.layer = 1, .transform = {.texCoord = 1}}});
+    const graphics3d::MeshInstance3D wall = world->add({.mesh = makeLitWall(), .materials = {material}});
+    const graphics3d::LightInstance3D sun = world->addLight({.intensity = math::Math::kPi, .direction = {0.0F, 0.0F, -1.0F}, .shadowMask = ShadowMask::Green});
+    const graphics3d::LightInstance3D lamp = world->addLight({.type = lighting3d::Light3D::Type::Point, .intensity = 1600.0F * math::Math::kPi, .position = {0.0F, 0.0F, 40.0F}, .range = 1e6F, .shadowMask = ShadowMask::Green});
+    for (const bool receives : {true, false}) {
+        world->setReceivesShadows(wall, receives);
+        for (const graphics3d::LightInstance3D& shown : {sun, lamp}) {
+            for (const graphics3d::LightInstance3D& each : {sun, lamp}) {
+                lighting3d::Light3D value = world->getLight(each);
+                value.visible = each == shown;
+                world->setLight(each, value);
+            }
+
+            const graphics::Device::TargetLight light = readLight(3);
+            for (const std::array<int, 2>& pixel : kPixels) {
+                const float share = findPoint(pixel[0], pixel[1], 0.0F).y > 0.0F ? 0.8F : 0.2F;
+                expectLight(getLight(light, pixel[0], pixel[1]), makeGray(receives ? share : 1.0F), 0.01F, pixel[0], pixel[1], "The masked light");
+            }
+        }
     }
 }
 

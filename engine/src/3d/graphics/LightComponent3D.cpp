@@ -53,6 +53,7 @@ void LightComponent3D::Settings::describe(core::TypeBuilder<Settings>& type) {
     type.nested<&Settings::light, &Light::shadowBlur>("shadowBlur", {.flags = saved});
     type.nested<&Settings::light, &Light::shadowLeakReduction>("shadowLeakReduction", {.flags = saved});
     type.nested<&Settings::light, &Light::shadowIntensity>("shadowIntensity", {.flags = animated});
+    type.nested<&Settings::light, &Light::shadowMask>("shadowMask", {.flags = saved});
     type.nested<&Settings::light, &Light::contactShadows>("contactShadows", {.flags = saved});
     type.nested<&Settings::light, &Light::lensFlare>("lensFlare", {.flags = saved});
     type.nested<&Settings::light, &Light::lightShafts>("lightShafts", {.flags = saved});

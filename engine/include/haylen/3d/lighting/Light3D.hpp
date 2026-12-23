@@ -59,6 +59,15 @@ struct Light3D {
         None,
     };
 
+    // The channel of the shadow mask of a material that holds the baked shadows of the light, or none for a light without them.
+    enum class ShadowMask : std::uint8_t {
+        None,
+        Red,
+        Green,
+        Blue,
+        Alpha,
+    };
+
     // The most cascades of the shadows of a directional light.
     static constexpr int kMaxShadowCascades = 4;
 
@@ -123,6 +132,9 @@ struct Light3D {
     // How strongly the variance filters cut the thin light that leaks into a shadow where casters lie behind one another, from 0, which leaves it, to `kMaxShadowLeakReduction`, which also darkens the soft edges.
     float shadowLeakReduction = 1.0F;
     float shadowIntensity = 1.0F;
+
+    // The shadow mask that `haylen app bake lightmaps` gives a mixed light, which lights each frame while the shadows that the still surfaces cast on each other come from their materials: past the end of its shadow maps, and everywhere for a light without them. Lights that reach the same surface take channels of their own.
+    ShadowMask shadowMask = ShadowMask::None;
     bool contactShadows = false;
     bool lensFlare = false;
     bool lightShafts = false;
@@ -188,6 +200,10 @@ template <> struct EnumNames<haylen::lighting3d::Light3D::Type> : EnumTable<hayl
 
 template <> struct EnumNames<haylen::lighting3d::Light3D::SkyBody> : EnumTable<haylen::lighting3d::Light3D::SkyBody> {
     static constexpr std::array<Entry, 4> kNames{{{"auto", Value::Auto}, {"sun", Value::Sun}, {"moon", Value::Moon}, {"none", Value::None}}};
+};
+
+template <> struct EnumNames<haylen::lighting3d::Light3D::ShadowMask> : EnumTable<haylen::lighting3d::Light3D::ShadowMask> {
+    static constexpr std::array<Entry, 5> kNames{{{"none", Value::None}, {"red", Value::Red}, {"green", Value::Green}, {"blue", Value::Blue}, {"alpha", Value::Alpha}}};
 };
 
 template <> struct EnumNames<haylen::lighting3d::Light3D::IntensityUnit> : EnumTable<haylen::lighting3d::Light3D::IntensityUnit> {

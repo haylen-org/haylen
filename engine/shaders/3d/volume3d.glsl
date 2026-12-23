@@ -386,7 +386,7 @@ vec3 volume_light(vec3 p, vec3 v) {
 #ifdef HAYLEN_SHADOWS
         int shadow = haylen_receives_shadows() ? int(haylen_light_extra(index).z + 0.5) - 1 : -1;
         if (shadow >= 0) {
-            lit = mix(lit, haylen_sample_sun_shadow(shadow, p, -direction.xyz, -direction.xyz), color.a);
+            lit = mix(lit, haylen_sample_sun_shadow(shadow, p, -direction.xyz, -direction.xyz, 1.0), color.a);
         }
 #endif
         direct += haylen_direct_light(lobes, volume_normal, v, -direction.xyz, color.rgb * haylen_light_cookie(direction, p), lit);
@@ -418,7 +418,7 @@ vec3 volume_light(vec3 p, vec3 v) {
             if (haylen_light_type(direction) >= 5) {
                 direct += haylen_light_area(light, lobes, toward, v, p);
             } else {
-                direct += haylen_light_point(light, lobes, toward, v, p, toward);
+                direct += haylen_light_point(light, lobes, toward, v, p, toward, 1.0);
             }
         }
     }

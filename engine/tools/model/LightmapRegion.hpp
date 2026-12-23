@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "haylen/math/Vec3.hpp"
+#include "haylen/math/Vec4.hpp"
 
 namespace haylen::tools::model {
 
@@ -16,6 +17,10 @@ struct LightmapRegion {
     std::vector<math::Vec3> normals{};
     std::vector<std::uint32_t> charts{};
     std::vector<std::uint8_t> counts{};
+
+    // The directions that the light comes from in the frame of the lightmap at each texel, as `LightTracer::Gathered` holds them, and the shares of the direct light of the mixed lights of each channel that reach the texel, each empty for a bake without them.
+    std::vector<math::Vec4> directions{};
+    std::vector<math::Vec4> masks{};
 };
 
 } // namespace haylen::tools::model

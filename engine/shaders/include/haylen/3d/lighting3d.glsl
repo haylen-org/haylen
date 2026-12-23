@@ -265,7 +265,7 @@ int haylen_light_type(vec4 direction) {
     return int(direction.w + 0.5) % 8;
 }
 
-// The details of a light by the last number of its direction: its specular share, the lower and upper 16 of its layers and the layer of its cookie counted from 1 plus 512 times what the fog scatters of its light in steps of 1 over 256, which a light without a record of them leaves at 1, at every layer and at 0.
+// The details of a light by the last number of its direction: its specular share, the lower 16 of its layers plus 65536 times the channel of the shadow mask that holds its baked shadows, counted from 1, the upper 16 of its layers and the layer of its cookie counted from 1 plus 512 times what the fog scatters of its light in steps of 1 over 256, which a light without a record of them leaves at 1, at every layer and at 0.
 vec4 haylen_light_details(vec4 direction) {
     int record = int(direction.w + 0.5) / 8;
     return record > 0 ? haylen_light(record, 0) : vec4(1.0, 65535.0, 65535.0, 0.0);
@@ -443,6 +443,20 @@ bool haylen_layers_reach(vec2 layers) {
 bool haylen_receives_shadows() {
     return haylen_draw_receiver.w > 0.5;
 }
+
+#ifdef HAYLEN_BAKED_SHADOWS
+// The share of its light that each of up to four lights keeps at the point past its baked shadows, which the surface writes before its light.
+vec4 haylen_shadow_mask = vec4(1.0);
+
+// The share of a light that its baked shadows leave at the point, from the record of its details, or 1 for a light without them.
+float haylen_masked_share(vec4 details) {
+    int channel = int(details.y + 0.5) / 65536;
+    if (channel == 0 || !haylen_receives_shadows()) {
+        return 1.0;
+    }
+    return dot(haylen_shadow_mask, vec4(equal(ivec4(channel), ivec4(1, 2, 3, 4))));
+}
+#endif
 
 @include_block haylen_light_profiles3d
 
@@ -759,12 +773,12 @@ vec3 haylen_sample_shadow(int tile, vec3 p, vec3 surface_normal, vec3 l, float d
 
 @include_block haylen_sun_cascade3d
 
-// The share of the light of the sun that reaches the point, from the cascade that holds its distance along the camera, blended into the next cascade near its far end and faded to full light near the end of the shadows.
-vec3 haylen_sample_sun_shadow(int first, vec3 p, vec3 surface_normal, vec3 l) {
+// The share of the light of the sun that reaches the point, from the cascade that holds its distance along the camera, blended into the next cascade near its far end and faded near the end of the shadows to the share that reaches the points beyond it.
+vec3 haylen_sample_sun_shadow(int first, vec3 p, vec3 surface_normal, vec3 l, float beyond) {
     float depth = dot(p - haylen_lights_eye(), haylen_shadow_forward.xyz);
     int cascades = int(haylen_shadow_forward.w + 0.5);
     if (depth >= haylen_shadow_fade.x) {
-        return vec3(1.0);
+        return vec3(beyond);
     }
 
     int cascade = haylen_sun_cascade(depth);
@@ -776,7 +790,7 @@ vec3 haylen_sample_sun_shadow(int first, vec3 p, vec3 surface_normal, vec3 l) {
     }
 
     float fade = clamp((haylen_shadow_fade.x - depth) * haylen_shadow_fade.y, 0.0, 1.0);
-    return mix(vec3(1.0), lit, fade);
+    return mix(vec3(beyond), lit, fade);
 }
 
 #ifdef HAYLEN_LAYERS
@@ -1154,8 +1168,8 @@ vec3 haylen_light_cookie(vec4 direction, vec3 p) {
 }
 #endif
 
-// The direct light of a point or spot light, which fades with its distance and, for a spot, toward the edge of its cone, or for a point light with a profile by the share of its peak intensity that the profile sends toward the surface, and which the shadows of a light that casts them and its contact shadows hold back by the intensity of its shadows, with highlights as wide as the source of the light makes them.
-vec3 haylen_light_point(int index, HaylenLobes lobes, vec3 n, vec3 v, vec3 p, vec3 surface_normal) {
+// The direct light of a point or spot light, which fades with its distance and, for a spot, toward the edge of its cone, or for a point light with a profile by the share of its peak intensity that the profile sends toward the surface, and which the shadows of a light that casts them, or its baked shadows where it casts none, and its contact shadows hold back by the intensity of its shadows, with highlights as wide as the source of the light makes them.
+vec3 haylen_light_point(int index, HaylenLobes lobes, vec3 n, vec3 v, vec3 p, vec3 surface_normal, float masked) {
     vec4 place = haylen_light_position(index);
     vec3 to_light = place.xyz - p;
     float distance = length(to_light);
@@ -1178,16 +1192,17 @@ vec3 haylen_light_point(int index, HaylenLobes lobes, vec3 n, vec3 v, vec3 p, ve
 #ifdef HAYLEN_OCCLUSION
     fade *= mix(1.0, haylen_contact_share(index), light_color.a);
 #endif
-    vec3 shaded = vec3(fade);
+    vec3 kept = vec3(masked);
 #ifdef HAYLEN_SHADOWS
     int shadow = haylen_receives_shadows() ? int(extra.z + 0.5) - 1 : -1;
     if (shadow >= 0 && fade > 0.0) {
         if (type == 1) {
             shadow += haylen_shadow_face(to_light);
         }
-        shaded *= mix(vec3(1.0), haylen_sample_shadow(shadow, p, surface_normal, l, distance), light_color.a);
+        kept = haylen_sample_shadow(shadow, p, surface_normal, l, distance);
     }
 #endif
+    vec3 shaded = fade * mix(vec3(1.0), kept, light_color.a);
     vec3 color = light_color.rgb * haylen_light_cookie(direction, p);
 #ifdef HAYLEN_LAYERS
     if (lobes.shading == kHaylenShadingShadowOnly) {
@@ -1445,6 +1460,7 @@ vec3 haylen_sky_color(int index, vec3 facing) {
     return mix(haylen_light_extra(index).rgb, color, 0.5 - 0.5 * dot(facing, direction.xyz));
 }
 
+#ifdef HAYLEN_BAKED_SHADOWS
 // The light of the surface: the direct light of each light without a position and of each light of the cluster of the pixel, which the shadows of a light that casts them hold back, and the light of the ambient and hemisphere lights, which act as a sky of their colors around the surface, whose diffuse light the occlusion darkens, since it comes from every side, and whose reflection it darkens by the narrower share that a surface reflects the sky from. A hemisphere light reflects the color of the side of its sky that the reflection of the view points to, turned toward the normal as the roughness spreads the reflection. With the layers, the sky also lights the diffuse light that passes from behind, the sheen and the clear coat, whose reflection takes the sky alone, and a stretched highlight reflects the sky along the normal that its stretch bends. A light lights only the instances that share a layer with it, and the lights that take light away leave the surface black at the darkest.
 vec3 haylen_light_surface(vec3 n, vec3 v, vec3 p, vec3 surface_normal, vec3 base, float metallic, float roughness, float occlusion, float transmission, float ior, HaylenLayers layers, vec4 baked_light, vec4 reflection) {
     HaylenLobes lobes = haylen_make_lobes(n, v, base, metallic, roughness, transmission, ior, layers);
@@ -1490,11 +1506,11 @@ vec3 haylen_light_surface(vec3 n, vec3 v, vec3 p, vec3 surface_normal, vec3 base
             HaylenLobes widened = lobes;
             widened.highlight = details.x;
             haylen_widen_lobes(widened, haylen_light_extra(index).x);
-            vec3 lit = vec3(1.0);
+            vec3 lit = vec3(haylen_masked_share(details));
 #ifdef HAYLEN_SHADOWS
             int shadow = haylen_receives_shadows() ? int(haylen_light_extra(index).z + 0.5) - 1 : -1;
             if (shadow >= 0) {
-                lit = haylen_sample_sun_shadow(shadow, p, surface_normal, -direction.xyz);
+                lit = haylen_sample_sun_shadow(shadow, p, surface_normal, -direction.xyz, lit.x);
             }
 #endif
 #ifdef HAYLEN_OCCLUSION
@@ -1560,7 +1576,7 @@ vec3 haylen_light_surface(vec3 n, vec3 v, vec3 p, vec3 surface_normal, vec3 base
             if (haylen_light_type(direction) >= 5) {
                 direct += haylen_light_area(light, lobes, n, v, p);
             } else {
-                direct += haylen_light_point(light, lobes, n, v, p, surface_normal);
+                direct += haylen_light_point(light, lobes, n, v, p, surface_normal, haylen_masked_share(details));
             }
         }
     }
@@ -1664,6 +1680,7 @@ vec3 haylen_light_surface(vec3 n, vec3 v, vec3 p, vec3 surface_normal, vec3 base
 #endif
 #endif
 }
+#endif
 
 // The light of the sky that reaches a point from a direction, the radiance E / pi of the ambient and hemisphere lights of the view with the sharp sky of its environment, behind the reflection probes around the point, which shows behind a transmissive surface where its light comes from outside the view.
 vec3 haylen_sky_light(vec3 p, vec3 direction) {

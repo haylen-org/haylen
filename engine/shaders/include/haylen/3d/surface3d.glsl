@@ -388,6 +388,8 @@ const int kHaylenRefractionPlanar = 2;
 @include_block haylen_alpha3d
 @include_block haylen_expand3d
 @include_block haylen_sampling3d
+// Only surfaces take baked shadows, so a shader that lights something else holds neither their mask nor the light of a surface.
+#define HAYLEN_BAKED_SHADOWS
 @include_block haylen_lighting3d
 
 // A point of the surface as the hook of a surface shader takes it: its position in the world, the normal of its mesh, or of its face for a mesh without normals, turned toward the side the camera sees, its tangent in the world, its two sets of texture coordinates, the color of its vertices, its place in its triangle by the barycentric coordinates that the mesh keeps, which fall to 0 on each edge that shows, in a source whose variants take `barycentric`, the two values of its own that the vertex hook wrote, the tint of its instance, the direction from it to the camera, the direction in which the pass sees it, from the camera of a view or from the light of a shadow map, along which a shape that a ray marches through lies, its distance along the camera, its position in the space of its mesh where its alpha is masked or its material has extensions, its normal in the space of its mesh where its material has extensions, the matrix that takes a normal of the space of its mesh into the world, up to its length, and the scale of its instance where a lit material has extensions, and the time of the world in seconds.
@@ -451,6 +453,7 @@ struct HaylenSurface {
     vec3 subsurface_radius;
     float subsurface_anisotropy;
     vec4 baked_light;
+    vec4 shadow_mask;
     vec4 reflection;
     int shading;
     float toon_bands;
@@ -577,6 +580,7 @@ HaylenSurface haylen_default_surface(HaylenFragment f) {
     s.subsurface_radius = vec3(0.01, 0.005, 0.0025);
     s.subsurface_anisotropy = 0.0;
     s.baked_light = vec4(0.0);
+    s.shadow_mask = vec4(1.0);
     s.reflection = vec4(0.0);
     s.shading = kHaylenShadingStandard;
     s.toon_bands = 3.0;
@@ -891,6 +895,7 @@ void main() {
     haylen_lighting_fragment = f;
     haylen_lighting_surface = s;
 #endif
+    haylen_shadow_mask = s.shadow_mask;
     result.rgb = haylen_light_surface(s.normal, f.view_direction, f.world_position, f.face_normal, s.base_color, s.metallic, roughness, s.occlusion, s.transmission, s.ior, layers, s.baked_light, s.reflection) + s.emission;
 #ifdef HAYLEN_TRANSMISSION
     result.rgb += through;

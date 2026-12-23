@@ -91,6 +91,7 @@ add_library(haylen-model-tool STATIC
   ProceduralGraphWriter.cpp
   SampleSequence.cpp
   ShaderGraphBuilder.cpp
+  ShadowChannels.cpp
   StillNodes.cpp
   TextureEncoder.cpp
   TextureLevels.cpp

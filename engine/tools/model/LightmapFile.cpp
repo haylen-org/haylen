@@ -29,12 +29,32 @@ void LightmapFile::addPages() {
     const std::size_t sampler = json["samplers"].size();
     json["samplers"].push_back({{"magFilter", 9729}, {"minFilter", 9729}, {"wrapS", 33071}, {"wrapT", 33071}});
     for (std::size_t page = 0; page < content.pages.size(); ++page) {
-        const std::size_t image = json["images"].size();
-        json["images"].push_back({{"name", std::format("Lightmap {}", page)}});
-        repacker.replaceImage(image, content.pages[page].image, "image/png");
-        textures.push_back(json["textures"].size());
-        json["textures"].push_back({{"source", image}, {"sampler", sampler}});
+        const Page& images = content.pages[page];
+        core::Json layer{{"lightMapTexture", addTexture(std::format("Lightmap {}", page), images.light, sampler)}, {"range", images.range}};
+        if (!images.directions.empty()) {
+            layer["directionTexture"] = addTexture(std::format("Light directions {}", page), images.directions, sampler);
+        }
+
+        if (!images.masks.empty()) {
+            layer["shadowMaskTexture"] = addTexture(std::format("Shadow masks {}", page), images.masks, sampler);
+        }
+
+        if (content.bicubic) {
+            layer["bicubic"] = true;
+        }
+
+        layers.push_back(std::move(layer));
     }
+}
+
+core::Json LightmapFile::addTexture(const std::string& name, const std::vector<std::uint8_t>& image, std::size_t sampler) {
+    core::Json& json = repacker.getJson();
+    const std::size_t source = json["images"].size();
+    const std::size_t texture = json["textures"].size();
+    json["images"].push_back({{"name", name}});
+    repacker.replaceImage(source, image, "image/png");
+    json["textures"].push_back({{"source", source}, {"sampler", sampler}});
+    return {{"index", texture}, {"texCoord", 1}};
 }
 
 // A mesh that no node draws may show once an app names it, so it keeps its materials too.
@@ -127,7 +147,7 @@ std::size_t LightmapFile::getMaterial(std::optional<std::size_t> material, std::
         list.push_back(material ? core::Json(list[*material]) : core::Json::object());
     }
 
-    list[index]["extensions"][gltf::FormatNames::kLightmap] = {{"lightMapTexture", {{"index", textures[page]}, {"texCoord", 1}}}, {"range", content.pages[page].range}};
+    list[index]["extensions"][gltf::FormatNames::kLightmap] = layers[page];
     materials.emplace(Owner{material, page}, index);
     return index;
 }
@@ -167,7 +187,7 @@ void LightmapFile::addPlaces() {
     }
 }
 
-// The lights stay among those of the file, where a program finds what the pages hold.
+// The lights stay among those of the file, where a program finds what the pages hold. A mixed light also stays on its node, which names the channel of its shadows.
 void LightmapFile::moveLights() {
     core::Json& json = repacker.getJson();
     core::Json baked = core::Json::array();
@@ -186,6 +206,11 @@ void LightmapFile::moveLights() {
         }
 
         baked.push_back(std::move(light));
+    }
+
+    for (const ShadowChannels::Light& light : content.mixed) {
+        json["nodes"][light.node]["extensions"][gltf::FormatNames::kLightmap]["shadowMask"] = light.channel;
+        baked.push_back({{"node", light.node}, {"mode", "mixed"}});
     }
 
     json["extensions"][gltf::FormatNames::kLightmap] = {{"lights", std::move(baked)}};

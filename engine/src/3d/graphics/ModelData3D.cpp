@@ -203,6 +203,7 @@ void ModelData3D::readNodes(const gltf::Document& document) {
 
         if (source.light) {
             node.light = readLight(document.lights[*source.light]);
+            node.light->shadowMask = readShadowMask(source);
         }
 
         node.emitter = source.audioEmitter;
@@ -226,7 +227,8 @@ void ModelData3D::readProfileLights(const gltf::Document& document) {
             profile = readProfile(document, source->profile);
         }
 
-        const lighting3d::Light3D light = readProfileLight(*source, *profile);
+        lighting3d::Light3D light = readProfileLight(*source, *profile);
+        light.shadowMask = readShadowMask(document.nodes[index]);
         if (!nodes[index].light) {
             nodes[index].light = light;
             continue;
@@ -260,6 +262,10 @@ lighting3d::Light3D ModelData3D::readProfileLight(const gltf::Node::ProfileLight
     options.sourceRadius = 0.0F;
     options.profile = profile;
     return options;
+}
+
+lighting3d::Light3D::ShadowMask ModelData3D::readShadowMask(const gltf::Node& node) noexcept {
+    return node.shadowMask ? static_cast<lighting3d::Light3D::ShadowMask>(*node.shadowMask + 1) : lighting3d::Light3D::ShadowMask::None;
 }
 
 // A body with a motion moves its node, while one without moves with the body above it or stays.

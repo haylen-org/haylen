@@ -7657,12 +7657,13 @@ std::optional<Renderer3D::State::LightPicture> Renderer3D::State::findLightPictu
 // The rows of a cookie turn a point of the world around the light into its picture: across it and down it as the light sees it, and along the direction of the light. The rows of a spot light reach 0.5 at the edge of its cone one meter along it, and those of a directional light count the tiles, whose record keeps the last row for the numbers of a picture that is no cookie.
 std::optional<Renderer3D::State::LightRecord> Renderer3D::State::getLightDetails(const lighting3d::Light3D& light, const std::optional<LightPicture>& picture) noexcept {
     const bool shaped = light.cookie.isValid() || picture;
-    if (light.specular == 1.0F && light.fogIntensity == 1.0F && light.layers == kEveryLayer && !shaped) {
+    if (light.specular == 1.0F && light.fogIntensity == 1.0F && light.layers == kEveryLayer && light.shadowMask == lighting3d::Light3D::ShadowMask::None && !shaped) {
         return std::nullopt;
     }
 
     const float fogged = std::round(light.fogIntensity * kFogIntensitySteps) * kCookieLayers;
-    LightRecord details{.position = {light.specular, static_cast<float>(light.layers & 0xFFFFU), static_cast<float>(light.layers >> 16U), fogged}};
+    const std::uint32_t lower = (light.layers & 0xFFFFU) + (static_cast<std::uint32_t>(light.shadowMask) << 16U);
+    LightRecord details{.position = {light.specular, static_cast<float>(lower), static_cast<float>(light.layers >> 16U), fogged}};
     if (!shaped) {
         return details;
     }

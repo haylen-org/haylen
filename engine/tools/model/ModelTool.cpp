@@ -128,6 +128,7 @@ void ModelTool::runLightmaps(common::CommandLine& arguments) {
 
     request.moving = arguments.takeList("moving");
     request.realTime = arguments.takeList("real-time");
+    request.mixed = arguments.takeList("mixed");
     request.options = arguments.takeOptions<LightmapBaker::Options>();
     request.progress = [this](int percent) { output << std::format("Progress: {} percent of the texels.\n", percent) << std::flush; };
     arguments.finish();
@@ -138,6 +139,10 @@ void ModelTool::runLightmaps(common::CommandLine& arguments) {
     }
 
     output << std::format("Baked {} lights into {} texels for {} copies of meshes.\n", result.lights, result.texels, result.copies);
+    if (result.mixed > 0) {
+        output << std::format("Baked the shadows and the bounced light of {} mixed lights.\n", result.mixed);
+    }
+
     for (const LightmapPages::Size& page : result.pages) {
         output << std::format("Packed a lightmap of {} by {} texels.\n", page.width, page.height);
     }

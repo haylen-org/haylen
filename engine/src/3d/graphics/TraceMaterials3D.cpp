@@ -69,7 +69,7 @@ void TraceMaterials3D::add(const Material3D& material) {
     }
 
     MaterialBlocks3D::Extensions extensions = MaterialBlocks3D::makeExtensions(options);
-    const std::array<const Material3D::Map*, 27> maps = Material3D::getMaps(options);
+    const std::array<const Material3D::Map*, 29> maps = Material3D::getMaps(options);
     for (std::size_t map = 0; map < maps.size(); ++map) {
         const bool read = maps[map]->layer >= 0 && options.mapTexture.isValid() && std::ranges::find(kUnreadMaps, map) == kUnreadMaps.end();
         extensions.maps[map * 2][3] = read ? findLayer(options.mapTexture, maps[map]->layer, TraceTextures3D::Content::Values) : -1.0F;

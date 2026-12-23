@@ -1083,6 +1083,9 @@ void DocumentParser::readMaterialLayers(Material& material, const std::string& o
             diagnostics.invalid(Problem::InvalidValue, Diagnostics::key("range", layerOwner) + " is not above 0");
         }
 
+        lightMap.directionTexture = readTextureInfo(*object, "directionTexture", layerOwner);
+        lightMap.shadowMaskTexture = readTextureInfo(*object, "shadowMaskTexture", layerOwner);
+        lightMap.bicubic = readBool(*object, "bicubic", layerOwner);
         material.lightMap = std::move(lightMap);
     }
 
@@ -1420,8 +1423,12 @@ void DocumentParser::readNodes() {
         }
 
         if (const core::Json* lightmap = findObject(node.extensions, FormatNames::kLightmap, owner)) {
-            const std::vector<float> place = readFloats(*lightmap, "place", Diagnostics::key(FormatNames::kLightmap, owner), 4);
-            node.lightMapPlace = {place[0], place[1], place[2], place[3]};
+            const std::string lightmapOwner = Diagnostics::key(FormatNames::kLightmap, owner);
+            node.shadowMask = readOptionalIndex(*lightmap, "shadowMask", lightmapOwner, Node::kShadowMaskChannels, "channel of a shadow mask");
+            if (!node.shadowMask || find(*lightmap, "place") != nullptr) {
+                const std::vector<float> place = readFloats(*lightmap, "place", lightmapOwner, 4);
+                node.lightMapPlace = {place[0], place[1], place[2], place[3]};
+            }
         }
 
         node.lods = readLevels(node.extensions, owner, index, counts.nodes, "node");

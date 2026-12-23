@@ -18,7 +18,6 @@
 #include "model/EncoderThreads.hpp"
 #include "model/GltfFileWriter.hpp"
 #include "model/LightmapFilter.hpp"
-#include "model/LightmapTexels.hpp"
 #include "model/ModelSurfaces.hpp"
 #include "model/SampleSequence.hpp"
 
@@ -32,6 +31,8 @@ void LightmapBaker::Options::describe(core::TypeBuilder<Options>& type) {
     type.field<&Options::bounces>("bounces", {.flags = {.serialize = true, .inspect = true}, .range = core::TypeDescriptor::Range{.min = 0.0, .max = 64.0, .step = 1.0}, .unit = "bounces", .hint = "The most surfaces that light bounces off on its way."});
     type.field<&Options::lightRadius>("lightRadius", {.flags = {.serialize = true, .inspect = true}, .range = core::TypeDescriptor::Range{.min = 0.0, .max = 100.0, .step = 0.01}, .unit = "meters", .hint = "The radius of the source of the point and spot lights, where a larger source throws softer shadows."});
     type.field<&Options::skyIntensity>("skyIntensity", {.flags = {.serialize = true, .inspect = true}, .range = core::TypeDescriptor::Range{.min = 0.0, .max = 1000000.0, .step = 0.1}, .hint = "The factor of the light of the sky."});
+    type.field<&Options::directional>("directional", {.flags = {.serialize = true, .inspect = true}, .hint = "Whether the bake keeps where the light of each texel comes from, by which normal maps shade it."});
+    type.field<&Options::bicubic>("bicubic", {.flags = {.serialize = true, .inspect = true}, .hint = "Whether the materials read the lightmaps through a cubic filter, which rounds the edges of large texels."});
     type.field<&Options::threads>("threads", {.flags = {.serialize = true, .inspect = true}, .range = core::TypeDescriptor::Range{.min = 0.0, .max = 1024.0, .step = 1.0}, .unit = "threads", .hint = "The threads that the bake runs on, every processor of the machine with 0."});
     type.defaults();
 }
@@ -60,7 +61,7 @@ LightmapBaker::Result LightmapBaker::bake(const Request& request) {
 
     const ModelSurfaces surfaces(document, model, "");
     const BakeScene scene(surfaces, std::move(lights.lights), readSky(*package, document, request));
-    LightmapBaker baker(request, copies, scene);
+    LightmapBaker baker(request, copies, scene, lights.mixed);
     const LightmapPages::Layout layout = baker.pack();
     std::vector<LightmapFile::Page> pages;
     for (std::size_t page = 0; page < layout.pages.size(); ++page) {
@@ -68,8 +69,8 @@ LightmapBaker::Result LightmapBaker::bake(const Request& request) {
     }
 
     GltfFileWriter original(*package, request.model);
-    GltfRepacker::File file = LightmapFile::write(document, original.getJson(), {.meshes = copies.getMeshes(), .nodes = copies.getNodes(), .layout = layout, .pages = pages, .lights = lights.nodes});
-    Result result{.lights = lights.nodes.size(), .texels = baker.texels, .pages = layout.pages, .skipped = {copies.getSkipped().begin(), copies.getSkipped().end()}};
+    GltfRepacker::File file = LightmapFile::write(document, original.getJson(), {.meshes = copies.getMeshes(), .nodes = copies.getNodes(), .layout = layout, .pages = pages, .lights = lights.nodes, .mixed = lights.mixed, .bicubic = request.options.bicubic});
+    Result result{.lights = lights.nodes.size(), .mixed = lights.mixed.size(), .texels = baker.texels, .pages = layout.pages, .skipped = {copies.getSkipped().begin(), copies.getSkipped().end()}};
     for (const LightmapCopies::Node& node : copies.getNodes()) {
         result.copies += node.copies.size();
     }
@@ -107,22 +108,24 @@ void LightmapBaker::checkSource(const gltf::Document& document) {
 
 // The light of a profile that stands beside another light of its node hangs on a node of its own after those of the file, under the node that places it.
 LightmapBaker::Lights LightmapBaker::collectLights(const gltf::Document& document, const graphics3d::ModelData3D& model, const StillNodes& still, const Request& request) {
-    std::vector<bool> kept(document.nodes.size());
-    for (const std::string& name : request.realTime) {
-        const std::size_t node = gltf::NodeNames::find(document.nodes, name, document.file);
-        if (!document.nodes[node].light && !document.nodes[node].profileLight) {
-            throw std::invalid_argument(std::format("The node \"{}\" of the glTF file \"{}\" holds no light. Name the nodes of the lights that stay out of the lightmaps.", name, document.file));
-        }
-
-        kept[node] = true;
-    }
-
+    const std::vector<bool> kept = findLights(document, request.realTime);
+    const std::vector<bool> named = findLights(document, request.mixed);
     Lights lights;
     for (std::size_t index = 0; index < model.nodes.size(); ++index) {
         const graphics3d::ModelData3D::Node& node = model.nodes[index];
         const std::size_t source = index < document.nodes.size() ? index : *node.parent;
         const std::optional<std::size_t> own = document.nodes[source].light;
-        if (!node.light || !still.isStill(index) || kept[source] || (own && still.changesLight(*own))) {
+        if (!node.light) {
+            continue;
+        }
+
+        const bool stays = still.isStill(index) && !(own && still.changesLight(*own));
+        if (named[source] && (kept[source] || !stays)) {
+            const std::string_view reason = kept[source] ? "\"--real-time\" names it too" : "it moves or changes while the app runs, or stands outside the scene of the file";
+            throw std::invalid_argument(std::format("The light \"{}\" of the glTF file \"{}\" cannot be mixed, since {}. Leave it out of \"--mixed\".", document.nodes[source].name, document.file, reason));
+        }
+
+        if (!stays || kept[source]) {
             continue;
         }
 
@@ -136,7 +139,14 @@ LightmapBaker::Lights LightmapBaker::collectLights(const gltf::Document& documen
             continue;
         }
 
-        lights.lights.push_back({.name = document.nodes[source].name, .light = lighting3d::Light3D::check(light)});
+        lights.lights.push_back({.name = document.nodes[source].name, .light = lighting3d::Light3D::check(light), .mixed = named[source]});
+        if (named[source]) {
+            const auto found = std::ranges::find(lights.mixed, source, &ShadowChannels::Light::node);
+            ShadowChannels::Light& mixedLight = found != lights.mixed.end() ? *found : lights.mixed.emplace_back(ShadowChannels::Light{.node = source, .name = document.nodes[source].name});
+            mixedLight.lights.push_back(lights.lights.back().light);
+            continue;
+        }
+
         if (lights.nodes.empty() || lights.nodes.back() != source) {
             lights.nodes.push_back(source);
         }
@@ -145,7 +155,22 @@ LightmapBaker::Lights LightmapBaker::collectLights(const gltf::Document& documen
     std::ranges::sort(lights.nodes);
     const auto repeated = std::ranges::unique(lights.nodes);
     lights.nodes.erase(repeated.begin(), repeated.end());
+    ShadowChannels::assign(lights.mixed, document.file);
     return lights;
+}
+
+std::vector<bool> LightmapBaker::findLights(const gltf::Document& document, const std::vector<std::string>& names) {
+    std::vector<bool> found(document.nodes.size());
+    for (const std::string& name : names) {
+        const std::size_t node = gltf::NodeNames::find(document.nodes, name, document.file);
+        if (!document.nodes[node].light && !document.nodes[node].profileLight) {
+            throw std::invalid_argument(std::format("The node \"{}\" of the glTF file \"{}\" holds no light. Name nodes with lights in \"--mixed\" and \"--real-time\".", name, document.file));
+        }
+
+        found[node] = true;
+    }
+
+    return found;
 }
 
 BakedSky LightmapBaker::readSky(const io::Package& package, const gltf::Document& document, const Request& request) {
@@ -208,7 +233,7 @@ BakedSky::Image LightmapBaker::makeImage(int width, int height, const std::vecto
 }
 
 // The points of a texel share its samples, so a texel at the edge of a chart, which holds fewer points, takes as long as any other and is as clean.
-LightmapBaker::LightmapBaker(const Request& bakeRequest, const LightmapCopies& bakeCopies, const BakeScene& scene) : request(bakeRequest), copies(bakeCopies) {
+LightmapBaker::LightmapBaker(const Request& bakeRequest, const LightmapCopies& bakeCopies, const BakeScene& scene, std::span<const ShadowChannels::Light> mixedLights) : request(bakeRequest), copies(bakeCopies), mixed(mixedLights) {
     for (std::uint32_t points = 1; points <= LightmapTexels::kPoints; ++points) {
         tracers.emplace_back(scene, request.options.samples / points, static_cast<int>(request.options.bounces));
     }
@@ -241,7 +266,8 @@ LightmapPages::Layout LightmapBaker::pack() const {
 
 LightmapFile::Page LightmapBaker::bakePage(const LightmapPages::Layout& layout, std::size_t page) {
     const LightmapPages::Size size = layout.pages[page];
-    std::vector<float> light(static_cast<std::size_t>(size.width) * static_cast<std::size_t>(size.height) * 4);
+    const std::size_t numbers = static_cast<std::size_t>(size.width) * static_cast<std::size_t>(size.height) * 4;
+    PageTexels filled{.light = std::vector<float>(numbers), .directions = std::vector<std::uint8_t>(request.options.directional ? numbers : 0), .masks = std::vector<std::uint8_t>(mixed.empty() ? 0 : numbers)};
     std::uint32_t seed = 0;
     for (std::size_t index = 0; index < copies.getNodes().size(); ++index) {
         const LightmapCopies::Node& node = copies.getNodes()[index];
@@ -251,15 +277,24 @@ LightmapFile::Page LightmapBaker::bakePage(const LightmapPages::Layout& layout, 
             }
 
             const LightmapRegion region = bakeRegion(copies.getMeshes()[node.mesh], node.copies[copy], seed);
-            place(region, layout.places[index][copy], size, light);
+            place(region, layout.places[index][copy], size, filled);
             report(region.light.size());
         }
     }
 
-    const float brightest = *std::ranges::max_element(light);
+    const float brightest = *std::ranges::max_element(filled.light);
     const float range = brightest > 0.0F ? brightest : 1.0F;
-    const graphics::Image image = graphics3d::MeshTools3D::encodeLightmap({.width = size.width, .height = size.height, .texels = light}, range);
-    return {.image = image.encodePng(), .range = range};
+    const graphics::Image image = graphics3d::MeshTools3D::encodeLightmap({.width = size.width, .height = size.height, .texels = filled.light}, range);
+    LightmapFile::Page made{.light = image.encodePng(), .range = range};
+    if (request.options.directional) {
+        made.directions = graphics::Image(size.width, size.height, std::move(filled.directions)).encodePng();
+    }
+
+    if (!mixed.empty()) {
+        made.masks = graphics::Image(size.width, size.height, std::move(filled.masks)).encodePng();
+    }
+
+    return made;
 }
 
 // Each thread takes whole rows, and the samples of a texel depend on its place alone, so the light is the same for any count of threads.
@@ -267,6 +302,8 @@ LightmapRegion LightmapBaker::bakeRegion(const LightmapCopies::Mesh& mesh, const
     const LightmapTexels surface(mesh.data, copy.matrix, copy.size.width, copy.size.height);
     const std::size_t count = static_cast<std::size_t>(copy.size.width) * static_cast<std::size_t>(copy.size.height);
     LightmapRegion region{.width = copy.size.width, .height = copy.size.height, .light = std::vector<math::Vec3>(count), .variance = std::vector<float>(count), .normals = std::vector<math::Vec3>(count), .charts = std::vector<std::uint32_t>(count, LightmapTexels::kNoChart), .counts = std::vector<std::uint8_t>(count)};
+    region.directions.resize(request.options.directional ? count : 0);
+    region.masks.resize(mixed.empty() ? 0 : count);
     const std::uint32_t own = SampleSequence::mix(seed, 0);
     const unsigned threads = request.options.threads == 0 ? EncoderThreads::getCount() : request.options.threads;
     std::atomic<int> next = 0;
@@ -291,6 +328,14 @@ LightmapRegion LightmapBaker::bakeRegion(const LightmapCopies::Mesh& mesh, const
                     region.variance[texel] += gathered.variance * share * share;
                     region.normals[texel] = region.normals[texel] + points[point].normal * share;
                     inside += gathered.inside * share;
+                    if (request.options.directional) {
+                        const math::Vec3 toward{gathered.directions.x, gathered.directions.y, gathered.directions.z};
+                        region.directions[texel] += math::Vec4{math::Vec3::dot(toward, points[point].across), math::Vec3::dot(toward, points[point].up), math::Vec3::dot(toward, points[point].normal), gathered.directions.w} * share;
+                    }
+                }
+
+                if (!mixed.empty()) {
+                    region.masks[texel] = getMask({points.data(), found}, start);
                 }
 
                 const float length = region.normals[texel].getLength();
@@ -317,17 +362,54 @@ LightmapRegion LightmapBaker::bakeRegion(const LightmapCopies::Mesh& mesh, const
     return region;
 }
 
-void LightmapBaker::place(const LightmapRegion& region, LightmapPages::Place place, LightmapPages::Size size, std::vector<float>& page) {
+// The lights of one channel never shine on one place, so the brightest share is that of the light that does.
+math::Vec4 LightmapBaker::getMask(std::span<const LightmapTexels::Surface> points, std::uint32_t seed) const {
+    std::array<float, ShadowChannels::kChannels> shares{};
+    auto number = static_cast<std::uint32_t>(LightmapTexels::kPoints);
+    for (const ShadowChannels::Light& light : mixed) {
+        LightTracer::Reached sum;
+        for (const lighting3d::Light3D& source : light.lights) {
+            for (const LightmapTexels::Surface& point : points) {
+                const LightTracer::Reached reached = tracers[points.size() - 1].reach(source, point.point, point.normal, point.flat, SampleSequence::mix(seed, number++));
+                sum.light += reached.light;
+                sum.whole += reached.whole;
+            }
+        }
+
+        shares[light.channel] = std::max(shares[light.channel], sum.whole > 0.0F ? sum.light / sum.whole : 0.0F);
+    }
+
+    return {shares[0], shares[1], shares[2], shares[3]};
+}
+
+void LightmapBaker::place(const LightmapRegion& region, LightmapPages::Place place, LightmapPages::Size size, PageTexels& page) {
     static constexpr int kBorder = LightmapPages::kBorder;
     for (int row = -kBorder; row < region.height + kBorder; ++row) {
         for (int column = -kBorder; column < region.width + kBorder; ++column) {
             const std::size_t source = static_cast<std::size_t>(std::clamp(row, 0, region.height - 1)) * static_cast<std::size_t>(region.width) + static_cast<std::size_t>(std::clamp(column, 0, region.width - 1));
             const std::size_t target = (static_cast<std::size_t>(place.y + row) * static_cast<std::size_t>(size.width) + static_cast<std::size_t>(place.x + column)) * 4;
-            page[target] = region.light[source].x;
-            page[target + 1] = region.light[source].y;
-            page[target + 2] = region.light[source].z;
+            page.light[target] = region.light[source].x;
+            page.light[target + 1] = region.light[source].y;
+            page.light[target + 2] = region.light[source].z;
+            if (!page.directions.empty()) {
+                std::ranges::copy(encodeDirection(region.directions[source]), page.directions.begin() + static_cast<std::ptrdiff_t>(target));
+            }
+
+            if (!page.masks.empty()) {
+                const math::Vec4 mask = region.masks[source];
+                std::ranges::copy(std::array{toByte(mask.x), toByte(mask.y), toByte(mask.z), toByte(mask.w)}, page.masks.begin() + static_cast<std::ptrdiff_t>(target));
+            }
         }
     }
+}
+
+std::array<std::uint8_t, 4> LightmapBaker::encodeDirection(math::Vec4 directions) noexcept {
+    const float scale = directions.w > 0.0F ? 0.5F / directions.w : 0.0F;
+    return {toByte(directions.x * scale + 0.5F), toByte(directions.y * scale + 0.5F), toByte(directions.z * scale + 0.5F), 255};
+}
+
+std::uint8_t LightmapBaker::toByte(float share) noexcept {
+    return static_cast<std::uint8_t>(std::lround(std::clamp(share, 0.0F, 1.0F) * 255.0F));
 }
 
 void LightmapBaker::report(std::size_t finished) {
