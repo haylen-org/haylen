@@ -1,10 +1,12 @@
 #include "haylen/nodes/PropertyJson.hpp"
 
+#include <cmath>
 #include <cstddef>
 #include <stdexcept>
 #include <string>
 #include <vector>
 
+#include "haylen/core/JsonNumber.hpp"
 #include "haylen/math/Color.hpp"
 
 namespace haylen::nodes {
@@ -40,6 +42,7 @@ core::Variant PropertyJson::readKind(const Subject& subject, core::Variant::Kind
         break;
     case Kind::Number:
         if (value.is_number()) {
+            static_cast<void>(toFloat(subject, value));
             return core::Variant::fromNumber(value.get<double>());
         }
         break;
@@ -102,7 +105,20 @@ float PropertyJson::number(const Subject& subject, const core::Json& value, std:
         refuse(subject, "an array of numbers");
     }
 
-    return item.get<float>();
+    return toFloat(subject, item);
+}
+
+// A property that takes a value without end, such as the far plane of a camera, holds the infinity that a script gives it, while a finite number past the range of floats has no float to become.
+float PropertyJson::toFloat(const Subject& subject, const core::Json& value) {
+    if (const auto number = value.get<double>(); !std::isfinite(number)) {
+        return static_cast<float>(number);
+    }
+
+    try {
+        return core::JsonNumber::toFloat(value);
+    } catch (const std::invalid_argument& error) {
+        throw std::invalid_argument("The property \"" + subject.property.getName() + "\" of the \"" + std::string(subject.owner) + "\" component does not fit. " + error.what());
+    }
 }
 
 void PropertyJson::refuse(const Subject& subject, std::string_view expected) {

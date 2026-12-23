@@ -125,6 +125,7 @@ TEST_F(NodeSerializerTest, NamesTheNodeAndTheKeyOfBadDescriptions) {
     EXPECT_EQ(loadMessage(R"({"dimension": 2, "name": "tank", "layer": 1e20})"), "The key \"layer\" of the node \"tank\" must be an integer from -2147483648 to 2147483647.");
     EXPECT_EQ(loadMessage(R"({"dimension": 2, "name": "tank", "components": {"wheel": {}}})"), "The node \"tank\" holds a \"wheel\" component, and no component type has that name. Register it in the component types of the nodes plugin.");
     EXPECT_EQ(loadMessage(R"({"dimension": 2, "name": "tank", "components": {"sprite2d": {"speed": 1}}})"), "The \"sprite2d\" component of the node \"tank\" has no option \"speed\".");
+    EXPECT_EQ(loadMessage(R"({"dimension": 2, "name": "tank", "components": {"text2d": {"size": 1e39}}})"), "The property \"size\" of the \"text2d\" component does not fit. The number 1e+39 lies outside the numbers from -3.4028234663853e+38 to 3.4028234663853e+38 that the engine holds.");
     EXPECT_EQ(loadMessage(R"({"name": "tank"})"), "The root of a description of nodes names its \"dimension\", 2 or 3.");
     EXPECT_EQ(loadMessage(R"([1, 2])"), "A description of nodes must be an object.");
 
