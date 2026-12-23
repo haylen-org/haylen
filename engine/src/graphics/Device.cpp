@@ -16,7 +16,6 @@
 #include <vector>
 
 #include "gpu/ImageInfo.hpp"
-#include "gpu/ImageRules.hpp"
 #include "graphics/BufferResource.hpp"
 #include "graphics/DeviceState.hpp"
 #include "graphics/ShaderResource.hpp"
@@ -780,7 +779,7 @@ void Device::validateAttachments(const RenderTarget::Options& attachments) const
 }
 
 void Device::validateSamples(gpu::Device::PixelFormat format, int samples) const {
-    if (!gpu::ImageRules::takesSamples(state->gpu->getCapabilities(), format, samples)) {
+    if (!state->gpu->getCapabilities().takesSamples(format, samples)) {
         throw std::invalid_argument(std::format("The graphics API \"{}\" of this device takes no {} samples of the format \"{}\". Use one of the \"sampleCounts\" of its format support.", getApiName(), samples, core::EnumNames<gpu::Device::PixelFormat>::name(format)));
     }
 }

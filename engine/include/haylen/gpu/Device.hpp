@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -628,6 +629,11 @@ class Device {
         }
         [[nodiscard]] constexpr FormatSupport& getFormat(PixelFormat format) noexcept {
             return formats[static_cast<std::size_t>(format)];
+        }
+
+        // Whether a render target or a depth stencil image of the format takes the sample count, which is one of the bits of the `sampleCounts` of its `FormatSupport`.
+        [[nodiscard]] constexpr bool takesSamples(PixelFormat format, int sampleCount) const noexcept {
+            return sampleCount > 0 && std::has_single_bit(static_cast<unsigned>(sampleCount)) && (getFormat(format).sampleCounts & static_cast<unsigned>(sampleCount)) != 0;
         }
     };
 

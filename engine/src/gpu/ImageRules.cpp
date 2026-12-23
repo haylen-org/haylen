@@ -1,7 +1,6 @@
 #include "gpu/ImageRules.hpp"
 
 #include <algorithm>
-#include <bit>
 #include <cstddef>
 #include <string>
 
@@ -234,14 +233,6 @@ bool ImageRules::reaches(Device::Image sampled, const Description& description, 
     return description.type == Device::TextureType::Volume || (layer >= description.baseLayer && layer < description.baseLayer + description.layers);
 }
 
-bool ImageRules::takesSamples(const Device::Capabilities& capabilities, Device::PixelFormat format, int sampleCount) noexcept {
-    if (sampleCount < 1 || sampleCount > 128 || !std::has_single_bit(static_cast<unsigned>(sampleCount))) {
-        return false;
-    }
-
-    return (capabilities.getFormat(format).sampleCounts & static_cast<unsigned>(sampleCount)) != 0;
-}
-
 // A flat image and the layers of an array take the largest image, a volume the largest volume along its width, height and slices, a cube six square faces of the largest cube, and a cube array on a device that has them six such faces for each of its cubes within the most layers of an array.
 void ImageRules::checkShape(const Device::ImageDesc& desc, const Device::Capabilities& capabilities) {
     int largest = capabilities.maxImageSize;
@@ -274,7 +265,7 @@ void ImageRules::checkShape(const Device::ImageDesc& desc, const Device::Capabil
         throw ContractError(ContractError::Rule::Image);
     }
 
-    if (desc.sampleCount != 1 && (desc.type != Device::TextureType::Flat || desc.mipLevels != 1 || !takesSamples(capabilities, desc.format, desc.sampleCount))) {
+    if (desc.sampleCount != 1 && (desc.type != Device::TextureType::Flat || desc.mipLevels != 1 || !capabilities.takesSamples(desc.format, desc.sampleCount))) {
         throw ContractError(ContractError::Rule::Image);
     }
 }

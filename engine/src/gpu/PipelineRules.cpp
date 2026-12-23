@@ -1,7 +1,6 @@
 #include "gpu/PipelineRules.hpp"
 
 #include "gpu/ImageInfo.hpp"
-#include "gpu/ImageRules.hpp"
 #include "haylen/gpu/ContractError.hpp"
 
 namespace haylen::gpu {
@@ -65,14 +64,14 @@ PipelineRules::Targets PipelineRules::checkBundle(const Device::BundleDesc& desc
 
     Targets targets{.depthStencil = desc.depthStencil, .sampleCount = desc.sampleCount, .views = desc.views};
     for (const Device::PixelFormat format : desc.colors) {
-        if (ImageInfo::isDepth(format) || !capabilities.getFormat(format).render || !ImageRules::takesSamples(capabilities, format, desc.sampleCount)) {
+        if (ImageInfo::isDepth(format) || !capabilities.getFormat(format).render || !capabilities.takesSamples(format, desc.sampleCount)) {
             throw ContractError(ContractError::Rule::Bundle);
         }
 
         targets.colors[targets.colorCount++] = format;
     }
 
-    if (desc.depthStencil && (!ImageInfo::isDepth(*desc.depthStencil) || !ImageRules::takesSamples(capabilities, *desc.depthStencil, desc.sampleCount))) {
+    if (desc.depthStencil && (!ImageInfo::isDepth(*desc.depthStencil) || !capabilities.takesSamples(*desc.depthStencil, desc.sampleCount))) {
         throw ContractError(ContractError::Rule::Bundle);
     }
 
@@ -164,12 +163,12 @@ void PipelineRules::checkSamples(const Device::PipelineDesc& desc, const Device:
     }
 
     for (const Device::ColorTarget& color : desc.colors) {
-        if (!ImageRules::takesSamples(capabilities, color.format, desc.sampleCount)) {
+        if (!capabilities.takesSamples(color.format, desc.sampleCount)) {
             throw ContractError(ContractError::Rule::Pipeline);
         }
     }
 
-    if (desc.depthStencil.format && !ImageRules::takesSamples(capabilities, *desc.depthStencil.format, desc.sampleCount)) {
+    if (desc.depthStencil.format && !capabilities.takesSamples(*desc.depthStencil.format, desc.sampleCount)) {
         throw ContractError(ContractError::Rule::Pipeline);
     }
 }

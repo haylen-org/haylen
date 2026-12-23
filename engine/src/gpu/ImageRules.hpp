@@ -104,9 +104,6 @@ class ImageRules final {
     // Whether a draw that samples an image or a view, whose handle and description these are, reads the mip level and the layer of an image that a pass draws or resolves into. A view reads its own range alone, and an image reads every mip level and layer. The layer of a volume is a slice, which every view of the volume reads.
     [[nodiscard]] static bool reaches(Device::Image sampled, const Description& description, Device::Image image, int mipLevel, int layer) noexcept;
 
-    // Whether a render target or a depth stencil image of the format takes the sample count, which is one of the bits of the `sampleCounts` of its `FormatSupport`.
-    [[nodiscard]] static bool takesSamples(const Device::Capabilities& capabilities, Device::PixelFormat format, int sampleCount) noexcept;
-
   private:
     static void checkShape(const Device::ImageDesc& desc, const Device::Capabilities& capabilities);
     static void checkKind(const Device::ImageDesc& desc, const Device::Capabilities& capabilities);

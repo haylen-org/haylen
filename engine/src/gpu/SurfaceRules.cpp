@@ -1,7 +1,5 @@
 #include "gpu/SurfaceRules.hpp"
 
-#include "gpu/ImageRules.hpp"
-
 namespace haylen::gpu {
 
 void SurfaceRules::requireNotDrawn(bool drawn) {
@@ -32,7 +30,7 @@ void SurfaceRules::checkSize(const Surface::Size& size) {
 void SurfaceRules::checkSurface(const Device::Capabilities& capabilities, const Surface& surface) {
     checkSize(surface.size);
 
-    if (!ImageRules::takesSamples(capabilities, Device::PixelFormat::Rgba8, surface.sampleCount) || !ImageRules::takesSamples(capabilities, Device::PixelFormat::Depth24Stencil8, surface.sampleCount)) {
+    if (!capabilities.takesSamples(Device::PixelFormat::Rgba8, surface.sampleCount) || !capabilities.takesSamples(Device::PixelFormat::Depth24Stencil8, surface.sampleCount)) {
         throw ContractError(ContractError::Rule::Surface);
     }
 }
