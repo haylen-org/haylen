@@ -8,7 +8,7 @@ layout(binding=1) uniform glass_fs_params {
     vec4 look;
     // The tint, mixed over the image behind by its alpha.
     vec4 tint;
-    // Rim: x is the width of the band of the rim.
+    // Rim: x is the width of the band of the rim, and zw is the size of the image behind in pixels.
     vec4 rim;
     // The rows of the color matrix that grades the straight colors behind, with the saturation and the brightness folded in, and its offsets.
     vec4 grade_red;
@@ -60,43 +60,47 @@ vec2 glass_normal(vec2 point) {
 }
 #endif
 
-// Glass shows the image behind its shape, bent outward near the edge by the refraction, graded and tinted, with the rim of light over it, and leaves the edge to the coverage of the shape. The image behind holds premultiplied colors, so where it is transparent the glass shows only its tint and its rim. A glass without a refraction and a rim needs no direction away from its edge, which the branch on its uniforms skips.
+// Glass shows the image behind its shape, bent outward near the edge by the refraction, graded and tinted, with the rim of light over it, and leaves the edge to the coverage of the shape. The image behind holds premultiplied colors, so where it is transparent the glass shows only its tint and its rim. Only the band along the edge takes the direction away from it, the bend and the light, so the inside of a glass, and a glass without a refraction and a rim, costs one lookup and the grade.
 void main() {
 #ifdef HAYLEN_MESH
-    vec2 point = haylen_output_point;
     float depth = uv.x;
     float turn = polygon_form.w;
     float half_side = polygon_form.z;
     vec4 fill_color = polygon_fill;
 #else
-    vec2 point = haylen_shape_frame.xy;
     float depth = -haylen_shape_distance();
     float turn = haylen_transform.x;
     float half_side = haylen_shape_form.z;
     vec4 fill_color = color;
 #endif
-    vec2 shift = vec2(0.0);
+    vec2 pixels = vec2(0.0);
     float light = 0.0;
     if (look.z > 0.0 || look.w > 0.0) {
+        vec2 across = dFdx(haylen_output_point);
+        vec2 down = dFdy(haylen_output_point);
+        float width = max(rim.x, 0.5 * (length(across) + length(down)));
+        float band = min(look.z * 3.0, half_side);
+        if (depth < max(band, width)) {
 #ifdef HAYLEN_MESH
-        vec2 local = glass_normal();
+            vec2 local = glass_normal();
 #else
-        vec2 local = glass_normal(point);
+            vec2 local = glass_normal(haylen_shape_frame.xy);
 #endif
-        vec2 normal = vec2(local.x * cos(turn) - local.y * sin(turn), local.x * sin(turn) + local.y * cos(turn));
+            float sine = sin(turn);
+            float cosine = cos(turn);
+            vec2 normal = vec2(local.x * cosine - local.y * sine, local.x * sine + local.y * cosine);
 
-        float refraction = look.z;
-        float band = min(refraction * 3.0, half_side);
-        float bend = band > 0.0 ? clamp(1.0 - depth / band, 0.0, 1.0) : 0.0;
-        shift = normal * refraction * bend * bend;
+            float bend = band > 0.0 ? clamp(1.0 - depth / band, 0.0, 1.0) : 0.0;
+            vec2 shift = normal * look.z * bend * bend;
+            float determinant = across.x * down.y - down.x * across.y;
+            pixels = vec2(shift.x * down.y - down.x * shift.y, across.x * shift.y - shift.x * across.y) / (abs(determinant) > 0.0000001 ? determinant : 0.0000001);
 
-        float pixel = 0.5 * (length(dFdx(point)) + length(dFdy(point)));
-        float width = max(rim.x, pixel);
-        float facing = dot(normal, vec2(-0.70710678, -0.70710678));
-        float catches = clamp(0.2 + 0.8 * max(facing, 0.0) + 0.4 * max(-facing, 0.0), 0.0, 1.0);
-        light = look.w * catches * (1.0 - smoothstep(0.0, width, depth));
+            float facing = dot(normal, vec2(-0.70710678, -0.70710678));
+            float catches = clamp(0.2 + 0.8 * max(facing, 0.0) + 0.4 * max(-facing, 0.0), 0.0, 1.0);
+            light = look.w * catches * (1.0 - smoothstep(0.0, width, depth));
+        }
     }
-    vec4 behind = haylen_backdrop(shift);
+    vec4 behind = textureLod(sampler2D(sprite_texture, sprite_sampler), (gl_FragCoord.xy + pixels) / rim.zw, 0.0);
 
     vec4 straight = vec4(behind.rgb / max(behind.a, 0.0001), behind.a);
     vec4 graded = vec4(dot(grade_red, straight), dot(grade_green, straight), dot(grade_blue, straight), dot(grade_alpha, straight)) + grade_offset;

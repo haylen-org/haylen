@@ -233,4 +233,5 @@ To keep glass cheap on a phone:
 - Use few glass surfaces at once. Each one ends the pass of its destination, which a phone pays for as a store and a load of the screen in its tile memory.
 - Keep the blur where it looks right rather than small, since a wider blur shrinks further and adds only a small pass.
 - Draw glass after the content it covers and before the content on top of it, so one glass serves the whole bar or card.
+- A refraction and a rim work only in the band along the edge, three times the distance of the refraction or the width of the rim, so a wide band costs more than a large surface with a narrow one.
 - Let reduced transparency turn glass off, as the interface does on its own.

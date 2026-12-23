@@ -1726,7 +1726,7 @@ void FrameSubmitter::drawGlass(const Canvas& canvas, const Command& command, con
         const GlassParams params{
             .look = {0.0F, 0.0F, glass.refraction, glass.rim},
             .tint = {glass.tint.r, glass.tint.g, glass.tint.b, glass.tint.a},
-            .rim = {glass.rimWidth, 0.0F, 0.0F, 0.0F},
+            .rim = {glass.rimWidth, 0.0F, behind.size.x, behind.size.y},
             .grade = getGradeParams(getGlassGrade(glass)),
         };
         applyBlock(RendererState::kFragmentBlock, params);
