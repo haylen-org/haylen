@@ -4906,7 +4906,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** medium
 - **Complexity:** 5
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** Começou em 2026-12-23 pelo desenho: um lugar só guarda a qualidade do app, com os padrões no `haylen.json`, a troca em `graphics3d.quality` e um controle que divide o tempo da GPU com a resolução dinâmica.
+- **Progress:** A primeira parte está na `main` e foi lida: a qualidade do app em um lugar só, com os padrões `low`, `medium` e `high` em `graphics3d.quality` do `haylen.json`, a troca com `graphics3d.setQualityAsync` enquanto o app roda e as luzes e sensores que deixam seus valores para ela. Em escrita: o tamanho dos mapas de sombra. Depois: os padrões de celular e o controle que segue o tempo da GPU e a temperatura. Nenhum teste rodou ainda.
 
 #### Description
 
@@ -6833,7 +6833,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** medium
 - **Complexity:** 5
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** As nuvens de pontos estão escritas num ramo, com os seis defeitos achados na leitura corrigidos. Faltam rodar os testes e olhar as capturas no Mac M4, e depois a névoa em volume.
+- **Progress:** As nuvens de pontos estão escritas e lidas em um ramo local e esperam os testes e as imagens no M4. Em escrita: os volumes em texturas 3D, com funções de transferência e cortes. A fumaça e as nuvens locais entram com a neblina do KB-140.
 
 #### Description
 
