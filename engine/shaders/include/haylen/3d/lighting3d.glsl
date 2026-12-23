@@ -998,18 +998,20 @@ mat3 haylen_view_frame(vec3 n, vec3 v) {
     return transpose(mat3(tangent, cross(n, tangent), n));
 }
 
-// The reflection of GGX of the light of a rectangle through the linearly transformed cosine of the width of the highlight and the angle of the view, as the share of the light that it keeps and the share that Fresnel adds at a grazing view.
-vec2 haylen_reflect_rectangle(vec3 n, vec3 v, vec3 p, float alpha, vec3 corners[4], out float gathered) {
-    mat3 frame = haylen_view_frame(n, v);
+// The share of the light of a rectangle that a surface gathers by the plain cosine of its diffuse light.
+float haylen_gather_rectangle(vec3 n, vec3 v, vec3 p, vec3 corners[4]) {
+    return haylen_integrate_rectangle(haylen_view_frame(n, v), p, corners);
+}
 
+// The reflection of GGX of the light of a rectangle through the linearly transformed cosine of the width of the highlight and the angle of the view, as the share of the light that it keeps and the share that Fresnel adds at a grazing view.
+vec2 haylen_reflect_rectangle(vec3 n, vec3 v, vec3 p, float alpha, vec3 corners[4]) {
     // The table runs across the roughness and down the square root of 1 minus the cosine of the view, from the middle of its first cell to the middle of its last.
     vec2 cell = vec2(sqrt(alpha), sqrt(1.0 - clamp(dot(n, v), 0.0, 1.0))) * 63.0;
     vec4 matrix = haylen_ltc_lookup(0, cell);
     vec4 amplitude = haylen_ltc_lookup(1, cell);
     // The table keeps the inverse by its rows: its first row and first column, first row and last column, last row and first column and last row and last column, and its middle entry with the amplitudes.
     mat3 inverse = mat3(vec3(matrix.x, 0.0, matrix.z), vec3(0.0, amplitude.z, 0.0), vec3(matrix.y, 0.0, matrix.w));
-    gathered = haylen_integrate_rectangle(frame, p, corners);
-    return amplitude.xy * haylen_integrate_rectangle(inverse * frame, p, corners);
+    return amplitude.xy * haylen_integrate_rectangle(inverse * haylen_view_frame(n, v), p, corners);
 }
 
 #ifdef HAYLEN_LIGHTING
@@ -1053,44 +1055,15 @@ vec3 haylen_light_rectangle(int index, HaylenLobes lobes, vec3 n, vec3 v, vec3 p
     vec3 center = place.xyz;
     vec3 corners[4] = vec3[4](center - across - up, center + across - up, center + across + up, center - across + up);
 
-#ifdef HAYLEN_SIMPLE
-    // A simple surface takes the light of the rectangle from its center, with the energy that the rectangle gives a diffuse surface.
-    float diffuse = haylen_integrate_rectangle(haylen_view_frame(n, v), p, corners);
-    vec3 simple_light = normalize(center - p);
-    vec3 lit = haylen_reflect_light(lobes, n, v, simple_light) * (kHaylenPi * diffuse / max(dot(n, simple_light), 1e-3));
-#else
-    float diffuse = 0.0;
-    vec2 shares = haylen_reflect_rectangle(n, v, p, lobes.alpha, corners, diffuse);
-    vec3 f0 = lobes.f0;
+    float diffuse = haylen_gather_rectangle(n, v, p, corners);
 #ifdef HAYLEN_LAYERS
-    if (lobes.retroreflection > 0.0) {
-        float gathered = 0.0;
-        shares = mix(shares, haylen_reflect_rectangle(n, haylen_retro_view(n, v), p, lobes.alpha, corners, gathered), lobes.retroreflection);
-    }
-    f0 = mix(f0, lobes.film, lobes.iridescence);
     diffuse *= 1.0 - lobes.diffuse_transmission;
 #endif
-    vec3 lit = (f0 * shares.x + (lobes.f90 - f0) * shares.y) * lobes.energy + lobes.diffuse_color * diffuse;
-#ifdef HAYLEN_LAYERS
-    lit += lobes.scatter_color * diffuse;
-    if (lobes.clearcoat > 0.0) {
-        float unused = 0.0;
-        vec2 coat = haylen_reflect_rectangle(lobes.clearcoat_normal, v, p, lobes.clearcoat_alpha, corners, unused);
-        lit = lit * lobes.clearcoat_cover + vec3(lobes.clearcoat * (0.04 * coat.x + 0.96 * coat.y));
-    }
-
-    // A toon or hair surface takes the light of the rectangle from its center, with the energy that the rectangle gives a diffuse surface.
-    if (lobes.shading != kHaylenShadingStandard) {
-        vec3 l = normalize(center - p);
-        lit = haylen_reflect_light(lobes, n, v, l) * (kHaylenPi * diffuse / max(dot(n, l), 1e-3));
-    }
-#endif
-#endif
-
     float distance = length(center - p);
     float ratio = distance / place.w;
     float ratio2 = ratio * ratio;
     float window = clamp(1.0 - ratio2 * ratio2, 0.0, 1.0);
+
 #ifdef HAYLEN_LAYERS
     // A rectangle light casts no shadows, so its light stays whole.
     if (lobes.shading == kHaylenShadingShadowOnly) {
@@ -1099,11 +1072,37 @@ vec3 haylen_light_rectangle(int index, HaylenLobes lobes, vec3 n, vec3 v, vec3 p
         return vec3(0.0);
     }
 #endif
+
+    // The hook of a surface shader and a simple, toon or hair surface take the light of the rectangle from its center, with the energy that the rectangle gives a diffuse surface.
 #ifdef HAYLEN_LIGHTING
-    // The hook of a surface shader takes the light of the rectangle from its center, with the energy that the rectangle gives a diffuse surface.
     vec3 to_center = normalize(center - p);
     return haylen_surface_light(to_center, haylen_light_color(index).rgb, vec3(kHaylenPi * diffuse / max(dot(n, to_center), 1e-3) * window * window));
 #else
+#ifdef HAYLEN_SIMPLE
+    vec3 to_center = normalize(center - p);
+    vec3 lit = haylen_reflect_light(lobes, n, v, to_center) * (kHaylenPi * diffuse / max(dot(n, to_center), 1e-3));
+#else
+    vec2 shares = haylen_reflect_rectangle(n, v, p, lobes.alpha, corners);
+    vec3 f0 = lobes.f0;
+#ifdef HAYLEN_LAYERS
+    if (lobes.retroreflection > 0.0) {
+        shares = mix(shares, haylen_reflect_rectangle(n, haylen_retro_view(n, v), p, lobes.alpha, corners), lobes.retroreflection);
+    }
+    f0 = mix(f0, lobes.film, lobes.iridescence);
+#endif
+    vec3 lit = (f0 * shares.x + (lobes.f90 - f0) * shares.y) * lobes.energy + lobes.diffuse_color * diffuse;
+#ifdef HAYLEN_LAYERS
+    lit += lobes.scatter_color * diffuse;
+    if (lobes.clearcoat > 0.0) {
+        vec2 coat = haylen_reflect_rectangle(lobes.clearcoat_normal, v, p, lobes.clearcoat_alpha, corners);
+        lit = lit * lobes.clearcoat_cover + vec3(lobes.clearcoat * (0.04 * coat.x + 0.96 * coat.y));
+    }
+    if (lobes.shading != kHaylenShadingStandard) {
+        vec3 to_center = normalize(center - p);
+        lit = haylen_reflect_light(lobes, n, v, to_center) * (kHaylenPi * diffuse / max(dot(n, to_center), 1e-3));
+    }
+#endif
+#endif
     return lit * (haylen_light_color(index).rgb * window * window);
 #endif
 }
