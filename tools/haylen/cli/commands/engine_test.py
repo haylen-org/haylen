@@ -14,6 +14,7 @@ from haylen.engine.apple_gpu_tests import AppleGpuTests
 from haylen.engine.desktop_gpu_tests import DesktopGpuTests
 from haylen.engine.engine_tests import EngineTests
 from haylen.engine.firefox_checks import FirefoxChecks
+from haylen.engine.plugin_library_check import PluginLibraryCheck
 from haylen.engine.port_test import PortTest
 from haylen.engine.safari_checks import SafariChecks
 from haylen.engine.suite_shard import SuiteShard
@@ -25,7 +26,7 @@ from haylen.model.graphics_api import GraphicsApi
 
 class EngineTestCommand(Command):
     PATH = ("engine", "test")
-    HELP = 'Build and run the engine tests on this machine. With "--gpu" it runs the GPU tests on this machine, the web, Android, the Apple simulators, Mac Catalyst or Apple devices instead, with "--target web" alone the checks of the web in headless browsers, or in Firefox or in Safari of an iOS simulator with "--browser", with "--libraries" the tests of the Android libraries of the engine, and with "--port" the app of the test port.'
+    HELP = 'Build and run the engine tests on this machine. With "--gpu" it runs the GPU tests on this machine, the web, Android, the Apple simulators, Mac Catalyst or Apple devices instead, with "--target web" alone the checks of the web in headless browsers, or in Firefox or in Safari of an iOS simulator with "--browser", with "--dynamic-runtime" the check of the runtime that loads plugins in a page, with "--libraries" the tests of the Android libraries of the engine, and with "--port" the app of the test port.'
 
     DESKTOPS = ("macos", "windows", "linux")
     # The targets of the tests, with the names that the app commands and "haylen devices" use.
@@ -74,6 +75,11 @@ class EngineTestCommand(Command):
             help='The browser of the checks of the web with "--target web", a headless Chrome by default, which runs every check. A headless Firefox and Safari of the iOS simulator of "--device" run the clipboard check, whose outcome their own rules decide.',
         )
         parser.add_argument(
+            "--dynamic-runtime",
+            action="store_true",
+            help='Run the check of the dynamic runtime of the web SDK with "--target web", whose page loads the engine part of a plugin at run time, instead of the other checks of the web. The command "haylen sdk build --target web --dynamic-runtime" builds that runtime first.',
+        )
+        parser.add_argument(
             "--libraries",
             action="store_true",
             help='Run the tests of the Android libraries of the engine with "--target android", those of the Java of this machine and the instrumented ones on the device of "--device" or an emulator that it starts, instead of the GPU tests.',
@@ -101,6 +107,11 @@ class EngineTestCommand(Command):
                     'The option "--libraries" runs the tests of the Android libraries of the engine alone, so it takes "--target android" with "--config" and "--device", and no option of the other tests.'
                 )
             return AndroidLibraryTests(context).run(arguments.config, arguments.device)
+        if arguments.dynamic_runtime:
+            others = arguments.gpu or arguments.port or arguments.sanitizer or arguments.shard or arguments.browser != "chrome"
+            if target != "web" or others:
+                raise UnsupportedTargetError('The option "--dynamic-runtime" runs one check of the web alone, so it takes "--target web" with "--graphics-api", and no option of the other tests.')
+            return PluginLibraryCheck(context, session.pipeline).run(arguments.graphics_api)
         if arguments.port:
             if gpu or target != Host.system():
                 raise UnsupportedTargetError('The option "--port" builds the test port for this machine, so it takes neither "--gpu", "--graphics-api" nor "--target".')

@@ -1,0 +1,12 @@
+{
+    "contract": 247,
+    "id": "loaded-part",
+    "name": "Loaded Part",
+    "version": "1.0.0",
+    "description": "Answers a call of the plugin library check from an engine part that a page loads as a side module.",
+    "platforms": ["web"],
+    "parts": {
+        "lua": {},
+        "engine": {"cmake": "engine", "entry": "haylen_plugin_loaded_part"}
+    }
+}

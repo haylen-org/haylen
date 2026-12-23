@@ -1,0 +1,9 @@
+{
+    "name": "Haylen Web Plugin Library",
+    "identifier": "com.haylen.app.webpluginlibrary",
+    "version": "1.0.0",
+    "category": "developer",
+    "plugins": {
+        "loaded-part": {}
+    }
+}

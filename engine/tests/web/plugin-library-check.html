@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Plugin library check</title>
+<style>
+    html, body { margin: 0; background: #101418; }
+    canvas { display: block; width: 640px; height: 360px; }
+</style>
+</head>
+<body>
+<canvas id="canvas"></canvas>
+<script>
+    // The page of the plugin library check, which names the side module of the engine part of a plugin the way a web editor does and plays the zipped package of the app that lists the plugin, on the page or with "?hosting=worker" in the Worker mode.
+    class PluginLibraryPage {
+        static start() {
+            const params = new URLSearchParams(location.search);
+            const hosting = params.get("hosting") || undefined;
+            window.Module = {
+                canvas: document.getElementById("canvas"),
+                haylen: {
+                    hosting,
+                    graphicsApi: params.get("graphicsApi") || undefined,
+                    packageUrl: "package.zip",
+                    pluginLibraries: [{ id: "loaded-part", url: "libhaylen-plugin-loaded-part.so", entry: "haylen_plugin_loaded_part" }],
+                    onError: (error) => console.error(error.message),
+                },
+            };
+            const runtime = document.createElement("script");
+            runtime.src = hosting === "worker" ? "haylen-page.js" : "haylen.js";
+            document.body.appendChild(runtime);
+        }
+    }
+
+    PluginLibraryPage.start();
+</script>
+</body>
+</html>

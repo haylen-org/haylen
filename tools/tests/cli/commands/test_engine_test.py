@@ -13,6 +13,7 @@ from haylen.core.repository import Repository
 from haylen.engine.android_library_tests import AndroidLibraryTests
 from haylen.engine.engine_tests import EngineTests
 from haylen.engine.firefox_checks import FirefoxChecks
+from haylen.engine.plugin_library_check import PluginLibraryCheck
 from haylen.engine.safari_checks import SafariChecks
 from haylen.engine.suite_shard import SuiteShard
 from haylen.engine.web_checks import WebChecks
@@ -116,6 +117,15 @@ class EngineTestCommandTest:
             EngineTestCommandTest.run(tmp_path, "--target", "android", "--shard", "1/2")
         with pytest.raises(UnsupportedTargetError, match='"--shard" splits the engine tests'):
             EngineTestCommandTest.run(tmp_path, "--graphics-api", "vulkan", "--shard", "1/2")
+
+    def test_the_check_of_the_dynamic_runtime_runs_alone_on_the_web(self, tmp_path, monkeypatch):
+        ran = []
+        monkeypatch.setattr(PluginLibraryCheck, "run", lambda self, api: ran.append(api) or {})
+        EngineTestCommandTest.run(tmp_path, "--target", "web", "--dynamic-runtime", "--graphics-api", "webGl2")
+        assert ran == ["webGl2"]
+        for words in (("--dynamic-runtime",), ("--target", "web", "--dynamic-runtime", "--shard", "1/2"), ("--target", "web", "--dynamic-runtime", "--browser", "firefox")):
+            with pytest.raises(UnsupportedTargetError, match='"--dynamic-runtime" runs one check of the web alone'):
+                EngineTestCommandTest.run(tmp_path, *words)
 
     def test_the_shards_of_the_checks_of_the_web_run_each_check_once(self, tmp_path, monkeypatch):
         ran = []
