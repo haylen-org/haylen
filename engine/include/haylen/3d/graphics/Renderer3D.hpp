@@ -78,6 +78,7 @@ class Renderer3D final : public graphics::FrameSource {
         std::size_t culled = 0;
         std::size_t distanceCulled = 0;
         std::size_t occlusionCulled = 0;
+        std::size_t testedCopies = 0;
         std::size_t lodDraws = 0;
         std::size_t lights = 0;
         std::size_t lightsCut = 0;

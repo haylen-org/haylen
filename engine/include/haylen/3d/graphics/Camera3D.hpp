@@ -340,6 +340,9 @@ class Camera3D final {
     // The environment of the view, which takes the place of the environment of its world for the light, the reflections and the background of what it draws, such as a studio around a product that one camera shows apart from the sky of the scene.
     std::optional<lighting3d::Environment3D> environment{};
 
+    // Whether the view skips what its occluders hide: the instances behind the occluders of its world and, on a device that culls on the GPU, the copies of large batches and runs behind the large opaque surfaces that the view draws. The image is the same either way, and a camera whose view hides little, such as one that looks straight down on a field, saves the work of the test without it.
+    bool occlusionCulling = true;
+
     // Whether the view draws the depth of its opaque surfaces before it lights them, so each pixel lights only the surface in front, which pays where many lit surfaces cover each other on a GPU that shades every surface it draws, and costs a second draw of every opaque surface on a GPU that hides what lies behind by itself, as the GPUs of phones and of Apple do.
     bool depthPrepass = false;
 

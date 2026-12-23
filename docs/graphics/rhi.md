@@ -234,17 +234,17 @@ The GPU writes the counts, so the rules check only that every record and the cou
 
 `Capabilities::multiDrawIndirect` tells whether the device runs every record of one call as one command of its graphics API, as Direct3D 12 does with `ExecuteIndirect`, Vulkan with the feature `multiDrawIndirect` and OpenGL with `glMultiDrawArraysIndirect`. The other devices run one command for each record, with the same pixels. With `Capabilities::indirectDrawCount`, a `countBuffer` of the usage `indirect` holds a 32-bit count at `countOffset` that the GPU wrote, and the call draws that many records, at most `count`. Direct3D 12, Vulkan 1.2 or `VK_KHR_draw_indirect_count`, and OpenGL 4.6 or `GL_ARB_indirect_parameters` read it. A device without it refuses a count buffer, so a renderer there draws the records that the CPU counted.
 
-The 3D renderer draws the meshes of a [mesh pool](../3d/meshes.md#many-different-meshes) through indirect draws, on the modern tier of a device with `indirectBuffers` and `indirectFirstInstance`. The path of the CPU, one draw for each mesh, shows the same image everywhere else:
+The 3D renderer draws the meshes of a [mesh pool](../3d/meshes.md#many-different-meshes) through indirect draws, on the modern tier of a device with `indirectBuffers` and `indirectFirstInstance`. It [culls the copies](../3d/render-worlds.md#culling-on-the-gpu) of large batches and runs in compute programs that write the counts of indirect draws, on the modern tier of a device with `compute`, `indirectBuffers` and 4 storage buffers in a compute program, or 5 for the copies behind occluders. The path of the CPU, one draw for each mesh and every copy of a batch that the view reaches, shows the same image everywhere else:
 
-| Graphics API | Meshes of a pool that share a material |
-| --- | --- |
-| Metal | One indirect draw where the device has indirect buffers, one draw for each mesh on older GPUs. |
-| Direct3D 11 and Direct3D 12 | One indirect draw. |
-| Vulkan | One indirect draw with the feature `drawIndirectFirstInstance`, one draw for each mesh without it. |
-| OpenGL 4.3 | One indirect draw. |
-| OpenGL ES | One indirect draw from OpenGL ES 3.1 with `GL_EXT_base_instance`, one draw for each mesh without it. |
-| WebGL2 | One draw for each mesh. |
-| WebGPU | One indirect draw with the feature `indirect-first-instance`, one draw for each mesh without it. |
+| Graphics API | Meshes of a pool that share a material | Copies of large batches and runs |
+| --- | --- | --- |
+| Metal | One indirect draw where the device has indirect buffers, one draw for each mesh on older GPUs. | Culled on the GPU where the device has indirect buffers. |
+| Direct3D 11 and Direct3D 12 | One indirect draw. | Culled on the GPU. |
+| Vulkan | One indirect draw with the feature `drawIndirectFirstInstance`, one draw for each mesh without it. | Culled on the GPU. |
+| OpenGL 4.3 | One indirect draw. | Culled on the GPU. |
+| OpenGL ES | One indirect draw from OpenGL ES 3.1 with `GL_EXT_base_instance`, one draw for each mesh without it. | Culled on the GPU from OpenGL ES 3.1 where the vertex stages read storage buffers. |
+| WebGL2 | One draw for each mesh. | Drawn whole. |
+| WebGPU | One indirect draw with the feature `indirect-first-instance`, one draw for each mesh without it. | Culled on the GPU. |
 
 ```cpp
 if (device.getCapabilities().indirectDrawCount) {

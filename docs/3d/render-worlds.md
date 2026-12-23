@@ -269,6 +269,32 @@ These rules give the most out of occluders:
 - An instance with an outline and the instances of a pass over every surface show through walls, so occluders never skip them.
 - The views of a group camera and the two eyes of a stereo camera share their draws, so an instance leaves them only when it is hidden from every one of them.
 
+A camera whose `occlusionCulling` is `false` asks no occluder, which saves the test in a view where little hides, such as a map seen from above.
+
+## Culling on the GPU
+
+The CPU tests a batch as one sphere, since going through a hundred thousand copies in every frame costs more than it saves. A device with compute programs and indirect draws tests the copies themselves: a draw of 512 copies or more hands its copies to a compute program, which keeps those that show and writes their count into an indirect draw. So the vertices of a meadow run only for the grass in front of the camera, with one draw call for the whole batch and no work of the CPU for a copy.
+
+Each copy of a large batch goes through these tests:
+
+1. The frustum of the camera, or of the group camera, by the sphere of the mesh around the copy.
+2. The sides of each cascade of the sun, for the copies that cast shadows into it.
+3. The occluders of the view, for opaque and masked surfaces with the default depth test. The view first draws the depth of its largest opaque surfaces, at most 64 of them, such as the walls and the ground, and builds a pyramid of the farthest depth of every part of the view, which tells in a few reads whether anything of a copy shows.
+
+A run of many instances of one mesh and one material takes the third test too, while the CPU tests its frustum. The surfaces that hide copies need no setup, unlike the [occluders](#occluders) of the world, which work on every device and skip whole instances and whole batches before the GPU hears of them. The depth is that of the frame itself, never of the frame before, so a copy that shows is never lost, also in the first frame after the camera jumps.
+
+```lua
+world:setBatch(grass, copies)
+print(debug.stats().rendering.testedCopies3D) -- The copies that the GPU tested in the last frame.
+
+grass.culled = false -- Draws every copy, for a surface whose hook moves the vertices far away.
+camera.occlusionCulling = false -- Keeps the tests of the frustum and leaves out those of occluders.
+```
+
+The sphere of a copy comes from the bounds of the mesh. A surface shader that moves the vertices out of them, such as grass that leans in a strong wind, takes a mesh whose [bounds](../lua-api/graphics3d.md#meshsetboundsbox) hold the whole motion, or a copy may leave at the edge of the view while a part of it still shows.
+
+These draws keep every copy: skinned and morphed meshes, [shells](surfaces.md#shells), [contours](rendering.md#contours), blended surfaces, whose copies draw in their order, the shadows of spot and point lights, and the two eyes that draw in one pass. A device without compute programs or indirect draws draws every copy of a batch that the view reaches, with the same image, as the [table of indirect draws](../graphics/rhi.md#indirect-draws) lists for each graphics API.
+
 ## What a world keeps
 
 A world keeps its instances and its lights in contiguous arrays, one entry for each instance at the same place in every array, so the renderer walks them without chasing pointers. A removal moves the last instance or light into the place it leaves, so the arrays stay packed. Each instance also keeps the sphere around it in the world, which the renderer reads to skip what a camera cannot see.

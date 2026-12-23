@@ -3227,6 +3227,75 @@ TEST_F(Renderer3DTest, DrawsEveryCopyOfABatchInOneDraw) {
     EXPECT_EQ(getGpu().getLastFrame().passes[0].draws, 0);
 }
 
+// The GPU tests the copies of a large batch by the frustum, and by the depth of the large opaque surfaces of the view once one of them may hide copies, and the batch draws the copies that it kept in one indirect draw. A camera without the culling of occluders and an instance without any culling leave the tests out.
+TEST_F(Renderer3DTest, CullsTheCopiesOfALargeBatchOnTheGpu) {
+    const Material3D material = Material3D::create();
+    const MeshInstance3D batched = addAt({0.0F, 0.0F, -4.0F}, material);
+    std::vector<math::Mat4> copies;
+    for (int copy = 0; copy < 1000; ++copy) {
+        copies.push_back(placedAt({static_cast<float>(copy % 40) - 20.0F, static_cast<float>(copy / 40) - 12.0F, 0.0F}));
+    }
+
+    world->setBatch(batched, copies);
+    renderWorldEachFrame();
+    fixture.frames(1);
+    EXPECT_EQ(getGpu().getLastFrame().dispatches, 1);
+    EXPECT_EQ(getGpu().getLastFrame().passes[0].indirectDraws, 1);
+    EXPECT_EQ(getGpu().getLastFrame().passes[0].draws, 1);
+    EXPECT_EQ(getRenderer().getStats().testedCopies, 1000U);
+
+    // The wall draws its depth in a pass before the view, whose image takes the pyramid in a dispatch for each level.
+    static_cast<void>(addAt({0.0F, 0.0F, 2.0F}, Material3D::create()));
+    fixture.frames(1);
+    const std::size_t passes = getGpu().getLastFrame().passes.size();
+    EXPECT_GT(getGpu().getLastFrame().dispatches, 1);
+    EXPECT_EQ(getGpu().getLastFrame().passes[0].draws, 1);
+    EXPECT_EQ(getGpu().getLastFrame().passes[1].draws, 2);
+    EXPECT_EQ(getRenderer().getStats().testedCopies, 1000U);
+
+    camera.occlusionCulling = false;
+    fixture.frames(1);
+    EXPECT_EQ(getGpu().getLastFrame().passes.size(), passes - 1);
+    EXPECT_EQ(getGpu().getLastFrame().dispatches, 1);
+
+    world->setCulled(batched, false);
+    fixture.frames(1);
+    EXPECT_EQ(getGpu().getLastFrame().dispatches, 0);
+    EXPECT_EQ(getGpu().getLastFrame().passes[0].indirectDraws, 0);
+    EXPECT_EQ(getRenderer().getStats().testedCopies, 0U);
+}
+
+// A run of many instances goes to the GPU only where a surface may hide them, since the CPU culled it by the frustum, and a frame of equal state allocates nothing.
+TEST_F(Renderer3DTest, CullsALargeRunOnTheGpuOnlyBehindOccluders) {
+    const Material3D material = Material3D::create();
+    for (int index = 0; index < 600; ++index) {
+        static_cast<void>(addAt({static_cast<float>(index % 30) * 0.05F - 0.75F, static_cast<float>(index / 30) * 0.05F - 0.5F, -4.0F}, material));
+    }
+
+    renderWorldEachFrame();
+    fixture.frames(1);
+    EXPECT_EQ(getRenderer().getStats().testedCopies, 0U);
+    EXPECT_EQ(getGpu().getLastFrame().passes[0].indirectDraws, 0);
+
+    static_cast<void>(addAt({0.0F, 0.0F, 2.0F}, Material3D::create()));
+    fixture.frames(1);
+    EXPECT_EQ(getRenderer().getStats().testedCopies, 600U);
+    EXPECT_EQ(getGpu().getLastFrame().passes[1].indirectDraws, 1);
+
+    // clang-format off
+    const auto measure = [&](std::function<void(core::Engine&)> draw) {
+        drawEachFrame(std::move(draw));
+        fixture.frames(5);
+        const test::AllocationTracker tracker;
+        fixture.frames(10);
+        return tracker.getTotal();
+    };
+    const std::size_t empty = measure([](core::Engine&) {});
+    const std::size_t drawn = measure([&](core::Engine&) { getRenderer().render(world, camera); });
+    // clang-format on
+    EXPECT_EQ(drawn, empty);
+}
+
 // Mirrored instances and mirrored copies of a batch take draws of their own beside the others, and a world of both draws a frame of equal state without allocating.
 TEST_F(Renderer3DTest, DrawsMirroredInstancesAndCopiesApartWithoutAllocating) {
     const math::Mat4 mirror = math::Mat4::compose({}, math::Quat::identity(), {-1.0F, 1.0F, 1.0F});
@@ -3681,6 +3750,42 @@ TEST_F(Renderer3DTest, DeformsAFrameThatRepeatsWithoutAllocating) {
     });
     // clang-format on
     EXPECT_EQ(drawn, empty);
+}
+
+// A device without indirect draws draws every copy of a large batch.
+TEST(Renderer3DDeviceTest, DrawsEveryCopyWithoutTheProgramsThatCullThem) {
+    // clang-format off
+    const auto makeDevice = [] {
+        gpu::Device::Capabilities capabilities = gpu::NullDevice::getDefaultCapabilities();
+        capabilities.indirectBuffers = false;
+        capabilities.multiDrawIndirect = false;
+        capabilities.indirectDrawCount = false;
+        capabilities.indirectFirstInstance = false;
+        return std::make_unique<gpu::NullDevice>(gpu::Language::None, capabilities);
+    };
+    // clang-format on
+    test::EngineFixture fixture({}, nullptr, test::EngineFixture::Options{.gpuDevice = makeDevice});
+    ASSERT_TRUE(fixture.readShaders3D());
+    MeshData3D data;
+    data.positions = {{0.0F, 0.0F, 0.0F}, {0.2F, 0.0F, 0.0F}, {0.0F, 0.2F, 0.0F}};
+    data.indices = {0, 1, 2};
+    const auto world = std::make_shared<RenderWorld3D>();
+    const MeshInstance3D batched = world->add({.mesh = Mesh3D::create(fixture.engine().getGraphics(), data), .materials = {Material3D::create()}});
+    const std::vector<math::Mat4> copies(600, math::Mat4::identity());
+    world->setBatch(batched, copies);
+
+    Camera3D camera;
+    camera.position = {0.0F, 0.0F, 4.0F};
+    // clang-format off
+    fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&](core::Engine& engine) {
+        engine.getService<graphics3d::Renderer3D>().render(world, camera);
+    }));
+    // clang-format on
+    fixture.frames(1);
+    const gpu::NullDevice::PassRecord& pass = fixture.device().getGpu().getLastFrame().passes[0];
+    EXPECT_EQ(pass.draws, 1);
+    EXPECT_EQ(pass.indirectDraws, 0);
+    EXPECT_EQ(fixture.engine().getService<Renderer3D>().getStats().testedCopies, 0U);
 }
 
 // A device whose indirect draws start at no other instance than the first draws each mesh of a pool alone from the buffers they share.

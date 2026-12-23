@@ -191,6 +191,11 @@ TEST_F(Camera3DTest, TakesLogarithmicDepthWhenItAsksForIt) {
     EXPECT_EQ(lua("return tostring(camera.logarithmicDepth)"), "false");
 }
 
+// A camera skips what its occluders hide unless the app turns the test off.
+TEST_F(Camera3DTest, TurnsTheCullingOfOccludersOff) {
+    EXPECT_EQ(lua("return tostring(graphics3d.newCamera().occlusionCulling) .. ' ' .. tostring(graphics3d.newCamera({occlusionCulling = false}).occlusionCulling)"), "true false");
+}
+
 TEST_F(Camera3DTest, ProjectsUnprojectsAndCastsRaysThroughADestination) {
     fixture.runLua("camera = graphics3d.newCamera({position = m.vec3(0, 0, 5)}) area = {x = 0, y = 0, width = 100, height = 100}");
 

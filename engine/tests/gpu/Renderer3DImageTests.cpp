@@ -810,6 +810,51 @@ TEST_P(GpuRenderer3DTest, DrawsTheMeshesOfAPoolAsMeshesOfTheirOwn) {
     }
 }
 
+// The copies that the GPU culls leave no pixel out: a hundred thousand squares in eight batches around the camera, behind a wall with a gap and in front of it, show the image that every copy drawn shows, in one draw for each batch, from every place that the camera jumps to in its first frame there.
+TEST_P(GpuRenderer3DTest, ShowsTheSameImageWithTheCopiesCulledOnTheGpu) {
+    static constexpr int kBatches = 8;
+    static constexpr int kCopies = 12'500;
+    const graphics3d::Mesh3D square = makeWall(false);
+    const graphics3d::Material3D bricks = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = math::Color::fromHex(0x804020FFU), .doubleSided = true});
+    for (const float side : {-1.0F, 1.0F}) {
+        static_cast<void>(world->add({.mesh = square, .materials = {bricks}, .transform = math::Mat4::compose({side * 1.1F, 0.0F, 0.0F}, math::Quat::identity(), {0.4F, 0.4F, 1.0F})}));
+    }
+
+    std::vector<graphics3d::MeshInstance3D> batches;
+    for (int batch = 0; batch < kBatches; ++batch) {
+        const auto shade = static_cast<float>(batch + 1) / static_cast<float>(kBatches);
+        const graphics3d::Material3D paint = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = {shade, 1.0F - shade, 0.5F, 1.0F}, .doubleSided = true});
+        std::vector<math::Mat4> copies;
+        copies.reserve(kCopies);
+        for (int copy = 0; copy < kCopies; ++copy) {
+            const int cell = copy * kBatches + batch;
+            const math::Vec3 place{static_cast<float>(cell % 50) * 0.4F - 10.0F, static_cast<float>(cell / 50 % 50) * 0.4F - 10.0F, 3.0F - static_cast<float>(cell / 2500) * 0.5F};
+            copies.push_back(math::Mat4::compose(place, math::Quat::identity(), {0.01F, 0.01F, 1.0F}));
+        }
+
+        batches.push_back(world->add({.mesh = square, .materials = {paint}}));
+        world->setBatch(batches.back(), copies);
+    }
+
+    const Device::Capabilities& capabilities = fixture->engine().getGraphics().getGpu().getCapabilities();
+    const bool culls = capabilities.compute && capabilities.hasStorageBuffers() && capabilities.indirectBuffers && capabilities.maxComputeStorageBuffers >= 4;
+    for (const math::Vec3 position : {math::Vec3{0.0F, 0.0F, 4.0F}, math::Vec3{0.3F, 0.1F, 1.2F}, math::Vec3{-6.0F, 3.0F, -5.0F}}) {
+        camera.position = position;
+        for (const graphics3d::MeshInstance3D batch : batches) {
+            world->setCulled(batch, true);
+        }
+
+        const graphics::Image culled = readScene();
+        EXPECT_EQ(readStats().testedCopies, culls ? static_cast<std::size_t>(kBatches * kCopies) : 0U);
+        EXPECT_LE(readStats().drawCalls, 16U);
+        for (const graphics3d::MeshInstance3D batch : batches) {
+            world->setCulled(batch, false);
+        }
+
+        expectSameImage(culled, readScene());
+    }
+}
+
 // Materials of one surface shader share the layout of their resources, so a view that draws a thousand instances, each with a material of its own, changes its pipeline as often as a view of one instance, never once for each material, and the nearest instance shows its own color.
 TEST_P(GpuRenderer3DTest, DrawsAThousandMaterialsWithThePipelinesOfOne) {
     static constexpr int kMaterials = 1000;

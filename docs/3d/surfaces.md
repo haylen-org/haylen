@@ -482,7 +482,7 @@ Every render world keeps its own time in seconds, which the hooks read as `time`
 
 ## Batches
 
-A batch draws the mesh of one instance many times in one draw call, as grass, rocks, trees, crowds and particles do. The method `world:setBatch(instance, copies, tints)` takes the matrices of the copies, 16 floats each by columns in a float buffer, in the space of the instance, so moving the instance moves the whole batch, and optionally a tint of 4 floats for each copy, which multiplies the tint of the instance. The renderer culls a batch as one sphere around every copy, draws it once in every pass and hands each copy to the hooks as `model` and `tint`. The copies of a skinned or morphed mesh take the palette and the morph weights of their instance, so they move in step as a crowd that dances together, and the sphere of the batch grows with the pose. A copy whose scale is negative on one axis, or on three, is a mirror image of the mesh and shows its outside like the others, and a batch that mixes both draws in two draw calls, one for each side. A batch holds at most 65536 copies, and an empty batch draws nothing. The method `world:clearBatch(instance)` draws the instance once again at its own transform.
+A batch draws the mesh of one instance many times in one draw call, as grass, rocks, trees, crowds and particles do. The method `world:setBatch(instance, copies, tints)` takes the matrices of the copies, 16 floats each by columns in a float buffer, in the space of the instance, so moving the instance moves the whole batch, and optionally a tint of 4 floats for each copy, which multiplies the tint of the instance. The renderer culls a batch as one sphere around every copy, and [on the GPU](render-worlds.md#culling-on-the-gpu) each copy of a large batch by the sphere of the mesh around it, draws the batch once in every pass and hands each copy to the hooks as `model` and `tint`. The copies of a skinned or morphed mesh take the palette and the morph weights of their instance, so they move in step as a crowd that dances together, and the sphere of the batch grows with the pose. A copy whose scale is negative on one axis, or on three, is a mirror image of the mesh and shows its outside like the others, and a batch that mixes both draws in two draw calls, one for each side. A batch holds at most 65536 copies, and an empty batch draws nothing. The method `world:clearBatch(instance)` draws the instance once again at its own transform.
 
 ```lua
 local collections = require('haylen.collections')
@@ -563,12 +563,13 @@ end
 
 ### Foliage and wind
 
-The foliage surface sways each vertex along the wind by the square of its height over the bend height of the wind, as a stem bends more toward its tip. The function `graphics3d.setWind(material, wind)` writes the direction and strength of the wind, the frequency of its gusts, their length across the world, the flutter of the leaves, the bend height and up to 4 benders. A batch of foliage copies moves as one field, since every copy reads the gust at its own place.
+The foliage surface sways each vertex along the wind by the square of its height over the bend height of the wind, as a stem bends more toward its tip. The function `graphics3d.setWind(material, wind)` writes the direction and strength of the wind, the frequency of its gusts, their length across the world, the flutter of the leaves, the bend height and up to 4 benders. A batch of foliage copies moves as one field, since every copy reads the gust at its own place. A view leaves out the copies whose bounds it does not see, so widen the bounds of the mesh with `mesh:setBounds` by the strength of the wind and by the bend height where a bender pushes the stems.
 
 ```lua
 local grassMaterial = graphics3d.newMaterial({shader = graphics3d.surfaceShader('foliage'), alphaMode = 'mask', doubleSided = true})
 grassMaterial:set('foliage_color', {0.35, 0.6, 0.2, 1})
 graphics3d.setWind(grassMaterial, {direction = m.vec3(1, 0, 0.3), strength = 0.15, gustLength = 15, benders = {{center = player.position, radius = 0.8}}})
+grassMesh:setBounds(m.box3d({-1, -0.3, -1}, {1, 0.5, 1}))
 ```
 
 ### Bending along a curve

@@ -1595,6 +1595,7 @@ A [GPU capture](../tools/developer-tools.md#gpu-captures) shows the passes of ea
 
 | Group | What its passes do |
 | --- | --- |
+| `haylen-culling3d` | Test the copies of large batches and runs, and draw the depth of the occluders with its pyramid, on a device that [culls on the GPU](render-worlds.md#culling-on-the-gpu). |
 | `haylen-shadows3d` | Draw the shadow tiles and the moments of the lights that cast shadows. |
 | `haylen-gbuffer3d` | Draw the thin G-buffer, the occlusion of anchors, the masks of outlines and the masks of the effects of the lens. |
 | `haylen-effects3d` | Run the effects of the screen, each in a group of its name, such as `ambientOcclusion`. |

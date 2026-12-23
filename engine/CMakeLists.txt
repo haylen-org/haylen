@@ -1567,6 +1567,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/Deformations3D.cpp
     src/3d/graphics/Denoiser3D.cpp
     src/3d/graphics/DepthOfField3D.cpp
+    src/3d/graphics/DepthPyramid3D.cpp
     src/3d/graphics/EnvironmentBaker3D.cpp
     src/3d/graphics/EnvironmentComponent3D.cpp
     src/3d/graphics/Features3D.cpp
@@ -1582,6 +1583,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/Graphics3DPlugin.cpp
     src/3d/graphics/IesReader3D.cpp
     src/3d/graphics/Impostor3D.cpp
+    src/3d/graphics/InstanceCulling3D.cpp
     src/3d/graphics/Lens3D.cpp
     src/3d/graphics/LensFlares3D.cpp
     src/3d/graphics/LightComponent3D.cpp
@@ -1888,6 +1890,7 @@ if(HAYLEN_PLUGIN_GRAPHICS3D)
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/shadowtiles3d.glsl")
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/clusters3d.glsl")
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/preskin3d.glsl")
+  haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/culling3d.glsl")
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/resolve3d.glsl")
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/occlusion3d.glsl")
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/denoise3d.glsl")
