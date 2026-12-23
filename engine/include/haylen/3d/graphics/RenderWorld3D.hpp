@@ -60,6 +60,7 @@ class Skin3D;
 namespace haylen::graphics3d {
 
 class Camera3D;
+class ClipOwners3D;
 class PostEffect3D;
 class Renderer3D;
 
@@ -246,7 +247,7 @@ class RenderWorld3D final {
         std::uint32_t copy = 0;
     };
 
-    // Where a ray meets an instance of a pickable mesh, or a pickable sprite or text, in the world, with what `Mesh3D::raycast` reports and the copy of its batch that it met, 0 for an instance without a batch. A sprite gives the place in its texture and a text the place in its block, from the top left at 0 to the bottom right at 1, besides a text along a path, whose letters give none. A line and a point give the nearest place on their middle, the place of the point, or of the point that the segment starts from, among their points as the triangle, and a line the share of the way along the segment as the first texture coordinate.
+    // Where a ray meets an instance of a pickable mesh, or a pickable sprite or text, in the world, with what `Mesh3D::raycast` reports and the copy of its batch that it met, 0 for an instance without a batch. A sprite gives the place in its texture and a text the place in its block, from the top left at 0 to the bottom right at 1, besides a text along a path, whose letters give none. A line and a point give the nearest place on their middle, the place of the point, or of the point that the segment starts from, among their points as the triangle, and a line the share of the way along the segment as the first texture coordinate. The cap that closes the cut of a clip plane has no triangle: it gives the submesh whose material or group asks for it, the side of the plane that is cut away as the normal and the place in its pattern.
     struct Hit {
         MeshInstance3D instance{};
         std::uint32_t copy = 0;
@@ -257,6 +258,7 @@ class RenderWorld3D final {
         math::Vec3 smoothNormal{};
         math::Vec2 uv{};
         bool front = true;
+        bool cap = false;
         float distance = 0.0F;
     };
 
@@ -589,7 +591,7 @@ class RenderWorld3D final {
         return lodLevels;
     }
 
-    // Casts the ray against the instances of pickable meshes that the options reach, through the sphere around each and then the tree of its mesh, and against the pickable sprites and texts and what other parts answer, and returns the nearest hit. A batched instance meets the ray with every copy of its batch. The ray passes the places that the clip planes of the groups and the material of an instance cut away, and those of the camera of the options. A skinned or morphed mesh meets it bent by the palette and the weights of its instance, as the views draw it, while the motion that a vertex animation or a shader gives its vertices stays out, which only `Renderer3D::pick` sees. The instances of meshes that are not pickable stay out.
+    // Casts the ray against the instances of pickable meshes that the options reach, through the sphere around each and then the tree of its mesh, and against the pickable sprites and texts and what other parts answer, and returns the nearest hit. A batched instance meets the ray with every copy of its batch. The ray passes the places that the clip planes of the groups and the material of an instance cut away, and those of the camera of the options, and ends at a cap that closes such a cut where the body is solid behind it. A skinned or morphed mesh meets it bent by the palette and the weights of its instance, as the views draw it, while the motion that a vertex animation or a shader gives its vertices stays out, which only `Renderer3D::pick` sees. The instances of meshes that are not pickable stay out.
     [[nodiscard]] std::optional<Hit> raycast(const math::Ray3D& ray, const RaycastOptions& options) const;
 
     // Casts the ray as `raycast` does and fills `hits` with the nearest hit of every instance that it meets, and of every copy of a batch, from the start of the ray.
@@ -1013,8 +1015,16 @@ class RenderWorld3D final {
     void visitHits(const math::Ray3D& ray, const RaycastOptions& options, core::FunctionRef<float(const Hit&)> visit) const;
     [[nodiscard]] static bool missesSphere(const math::Ray3D& ray, const math::Sphere3D& sphere, float reach) noexcept;
     [[nodiscard]] std::optional<Hit> hitMesh(std::uint32_t place, const math::Mat4& transform, const math::Ray3D& ray, float reach, const Camera3D* camera) const;
+    [[nodiscard]] std::optional<Hit> hitTriangles(std::uint32_t place, const math::Mat4& transform, const math::Ray3D& ray, float reach, const Camera3D* camera) const;
 
-    // The clip planes of a submesh of the instance at a place, and whether planes cut everything in a sphere around it away for every one of its materials.
+    // The nearest cap of the instance that the ray meets from the cut side of its plane, and whether the ray starts inside the body, which the faces before it tell as the stencil of a view does.
+    [[nodiscard]] std::optional<Hit> hitCap(std::uint32_t place, const math::Mat4& transform, const math::Ray3D& ray, float reach, const Camera3D* camera) const;
+    [[nodiscard]] std::optional<std::uint32_t> findCapped(std::uint32_t place, const Camera3D* camera) const;
+    [[nodiscard]] bool startsInside(std::uint32_t place, const math::Mat4& transform, const math::Ray3D& ray) const;
+    [[nodiscard]] Mesh3D::Pose getPose(std::uint32_t place) const noexcept;
+
+    // What cuts a submesh of the instance at a place, the clip planes of all of it, and whether planes cut everything in a sphere around it away for every one of its materials.
+    [[nodiscard]] ClipOwners3D getClipOwners(std::uint32_t place, std::uint32_t submesh, const Camera3D* camera) const;
     [[nodiscard]] ClipPlanes3D gatherClip(std::uint32_t place, std::uint32_t submesh, const Camera3D* camera) const;
     [[nodiscard]] bool isCutAway(std::uint32_t place, const math::Sphere3D& sphere, const Camera3D* camera) const;
     [[nodiscard]] math::Sphere3D getLocalBounds(std::uint32_t place) const noexcept;

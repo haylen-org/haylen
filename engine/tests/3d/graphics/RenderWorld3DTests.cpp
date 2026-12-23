@@ -863,6 +863,49 @@ TEST_F(RenderWorld3DTest, RaysPassWhatClipGroupsCutAway) {
     EXPECT_EQ(world.getClipGroupCount(), 1U);
 }
 
+// A ray from the cut side ends at the cap of a body where the body is solid behind it, through the middle of its faces, whose triangles share an edge there, too. It passes the cap over the hollow inside, from the kept side and where another plane cut the cap away.
+TEST_F(RenderWorld3DTest, RaysEndAtTheCapsOfSolidBodies) {
+    MeshData3D block = Primitives3D::box({.size = {2.0F, 2.0F, 2.0F}});
+    const MeshData3D hollow = Primitives3D::box({.size = {0.8F, 0.8F, 0.8F}});
+    const auto first = static_cast<std::uint32_t>(block.positions.size());
+    MeshData3D shell{.positions = block.positions, .indices = block.indices};
+    shell.positions.insert(shell.positions.end(), hollow.positions.begin(), hollow.positions.end());
+    for (std::size_t index = 0; index < hollow.indices.size(); index += 3) {
+        shell.indices.insert(shell.indices.end(), {first + hollow.indices[index], first + hollow.indices[index + 2], first + hollow.indices[index + 1]});
+    }
+
+    const ClipGroup3D open = world.addClipGroup({.planes = {{.normal = {0.0F, 0.0F, -1.0F}}}, .cap = material, .frame = movedBy({0.25F, 0.0F, 0.0F})});
+    const MeshInstance3D body = world.add({.mesh = Mesh3D::create(device, block, {.pickable = true}), .materials = {material}, .clipGroup = open});
+    // clang-format off
+    const auto cast = [this](float x, float side) {
+        return world.raycast({{x, 0.0F, side * 5.0F}, {0.0F, 0.0F, -side}}, {});
+    };
+    // clang-format on
+    const std::optional<RenderWorld3D::Hit> capped = cast(0.0F, 1.0F);
+    ASSERT_TRUE(capped);
+    EXPECT_TRUE(capped->cap);
+    EXPECT_EQ(capped->instance, body);
+    EXPECT_NEAR(capped->distance, 5.0F, 1e-4F);
+    EXPECT_NEAR(capped->normal.z, 1.0F, 1e-4F);
+    EXPECT_NEAR(capped->uv.x, -0.25F, 1e-4F);
+
+    const std::optional<RenderWorld3D::Hit> behind = cast(0.0F, -1.0F);
+    ASSERT_TRUE(behind);
+    EXPECT_FALSE(behind->cap);
+    EXPECT_NEAR(behind->point.z, -1.0F, 1e-4F);
+
+    world.setMesh(body, Mesh3D::create(device, shell, {.pickable = true}));
+    const std::optional<RenderWorld3D::Hit> inside = cast(0.0F, 1.0F);
+    ASSERT_TRUE(inside);
+    EXPECT_FALSE(inside->cap);
+    EXPECT_NEAR(inside->point.z, -0.4F, 1e-4F);
+    EXPECT_TRUE(cast(0.7F, 1.0F)->cap);
+
+    world.setClipGroup(open, {.planes = {{.normal = {0.0F, 0.0F, -1.0F}}, {.normal = {-1.0F, 0.0F, 0.0F}}}, .cap = material});
+    EXPECT_FALSE(cast(0.7F, 1.0F));
+    EXPECT_TRUE(cast(-0.7F, 1.0F)->cap);
+}
+
 // A group lies in groups of its own world alone and never in itself, and its planes have a direction and stay below the most that cut a draw.
 TEST_F(RenderWorld3DTest, RefusesClipGroupsThatCannotCut) {
     RenderWorld3D other;

@@ -301,15 +301,18 @@ void RenderWorld3DBinding::readRaycastFields(lua_State* L, const lua::Options& f
 }
 
 void RenderWorld3DBinding::pushHit(lua_State* L, const RenderWorld3D::Hit& hit, int world) {
-    lua_createtable(L, 0, 11);
+    lua_createtable(L, 0, 12);
     setInstance(L, hit.instance, world);
     setHit(L, hit);
 }
 
 void RenderWorld3DBinding::setHit(lua_State* L, const RenderWorld3D::Hit& hit) {
     setPlace(L, hit.copy, hit.submesh, hit.point, hit.distance);
-    lua::Stack::push(L, hit.triangle + 1);
-    lua_setfield(L, -2, "triangle");
+    if (!hit.cap) {
+        lua::Stack::push(L, hit.triangle + 1);
+        lua_setfield(L, -2, "triangle");
+    }
+
     lua::Stack::push(L, hit.normal);
     lua_setfield(L, -2, "normal");
     lua::Stack::push(L, hit.smoothNormal);
@@ -318,6 +321,8 @@ void RenderWorld3DBinding::setHit(lua_State* L, const RenderWorld3D::Hit& hit) {
     lua_setfield(L, -2, "uv");
     lua::Stack::push(L, hit.front);
     lua_setfield(L, -2, "front");
+    lua::Stack::push(L, hit.cap);
+    lua_setfield(L, -2, "cap");
 }
 
 void RenderWorld3DBinding::pushPick(lua_State* L, const haylen::graphics3d::Renderer3D::Pick& pick, int world) {

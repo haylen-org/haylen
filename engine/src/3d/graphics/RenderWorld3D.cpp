@@ -8,6 +8,7 @@
 #include <stdexcept>
 #include <utility>
 
+#include "3d/graphics/ClipCap3D.hpp"
 #include "3d/graphics/ClipOwners3D.hpp"
 #include "haylen/3d/animation/Pose3D.hpp"
 #include "haylen/3d/animation/Skin3D.hpp"
@@ -1107,7 +1108,7 @@ void RenderWorld3D::queryFrustum(const math::Frustum3D& frustum, std::vector<Rea
             continue;
         }
 
-        const Mesh3D::Pose pose{.palette = palettes[place], .morphWeights = morphWeights[place], .dualQuaternions = dualQuaternions[place] != 0};
+        const Mesh3D::Pose pose = getPose(place);
         const std::uint32_t slot = instanceSlots.slotOfPlace[place];
         const std::size_t copies = batch.batched ? batch.copies.transforms.size() : 1;
         const math::Sphere3D posed = batch.batched ? getMeshSphere(place) : math::Sphere3D{};
@@ -1147,7 +1148,94 @@ bool RenderWorld3D::missesSphere(const math::Ray3D& ray, const math::Sphere3D& s
     return apart > sphere.radius * sphere.radius || along + sphere.radius < 0.0F || along - sphere.radius > reach;
 }
 
+// A cap in front of the triangles that the ray meets hides them.
 std::optional<RenderWorld3D::Hit> RenderWorld3D::hitMesh(std::uint32_t place, const math::Mat4& transform, const math::Ray3D& ray, float reach, const Camera3D* camera) const {
+    const std::optional<Hit> met = hitTriangles(place, transform, ray, reach, camera);
+    const std::optional<Hit> cap = hitCap(place, transform, ray, met ? met->distance : reach, camera);
+    return cap ? cap : met;
+}
+
+std::optional<RenderWorld3D::Hit> RenderWorld3D::hitCap(std::uint32_t place, const math::Mat4& transform, const math::Ray3D& ray, float reach, const Camera3D* camera) const {
+    const std::optional<std::uint32_t> capped = findCapped(place, camera);
+    if (!capped) {
+        return std::nullopt;
+    }
+
+    const ClipOwners3D owners = getClipOwners(place, *capped, camera);
+    const ClipPlanes3D planes = owners.gather();
+    std::optional<Hit> nearest;
+    for (std::size_t index = 0; index < planes.getPlanes().size(); ++index) {
+        const math::Plane3D& plane = planes.getPlanes()[index];
+        const float height = plane.getSignedDistance(ray.origin);
+        const float rate = math::Vec3::dot(plane.normal, ray.direction);
+        if (height >= 0.0F || rate <= 0.0F) {
+            continue;
+        }
+
+        const float distance = -height / rate;
+        const math::Vec3 point = ray.at(distance);
+        if (distance >= (nearest ? nearest->distance : reach) || !planes.getCapPlanes(index).keeps(point) || !startsInside(place, transform, {point, ray.direction})) {
+            continue;
+        }
+
+        const ClipCap3D cap(*owners.findCap(), planes, index, owners.findFrame(index, origin), {point, 0.0F});
+        nearest = Hit{.submesh = *capped, .point = point, .normal = -plane.normal, .smoothNormal = -plane.normal, .uv = cap.getQuad().middle, .cap = true, .distance = distance};
+    }
+
+    return nearest;
+}
+
+// The first submesh whose material or group closes the cuts of the planes that cross it gives the caps of the whole instance, as the renderer picks it.
+std::optional<std::uint32_t> RenderWorld3D::findCapped(std::uint32_t place, const Camera3D* camera) const {
+    const auto count = static_cast<std::uint32_t>(meshes[place].getSubmeshes().size());
+    for (std::uint32_t submesh = 0; submesh < count; ++submesh) {
+        const ClipOwners3D owners = getClipOwners(place, submesh, camera);
+        if (owners.findCap() == nullptr || !owners.cuts()) {
+            continue;
+        }
+
+        if (culled[place] == 0 || owners.gather().classify(bounds[place]) == ClipPlanes3D::Side::Crossed) {
+            return submesh;
+        }
+    }
+
+    return std::nullopt;
+}
+
+// A front face adds 1 and a back face takes 1 away, so any other sum than 0 tells that the ray starts inside. A ray through an edge or a corner meets every triangle that shares it at one distance, where the faces of each side count once.
+bool RenderWorld3D::startsInside(std::uint32_t place, const math::Mat4& transform, const math::Ray3D& ray) const {
+    constexpr float kRounding = 1e-5F;
+    const math::Mat4 inverse = transform.getAffineInverse();
+    const math::Ray3D local{inverse.apply(ray.origin), inverse.applyVector(ray.direction).getNormalized()};
+    std::vector<Mesh3D::Hit> hits;
+    meshes[place].raycastAll(local, getPose(place), hits);
+
+    int depth = 0;
+    float shared = -1.0F;
+    bool entered = false;
+    bool left = false;
+    for (const Mesh3D::Hit& hit : hits) {
+        if (hit.distance > shared) {
+            shared = hit.distance + kRounding * (hit.distance + local.origin.getLength());
+            entered = false;
+            left = false;
+        }
+
+        bool& counted = hit.front ? entered : left;
+        if (!counted) {
+            depth += hit.front ? 1 : -1;
+            counted = true;
+        }
+    }
+
+    return depth != 0;
+}
+
+Mesh3D::Pose RenderWorld3D::getPose(std::uint32_t place) const noexcept {
+    return {.palette = palettes[place], .morphWeights = morphWeights[place], .dualQuaternions = dualQuaternions[place] != 0};
+}
+
+std::optional<RenderWorld3D::Hit> RenderWorld3D::hitTriangles(std::uint32_t place, const math::Mat4& transform, const math::Ray3D& ray, float reach, const Camera3D* camera) const {
     const math::Mat4 inverse = transform.getAffineInverse();
     const math::Vec3 start = inverse.apply(ray.origin);
     const math::Vec3 end = inverse.apply(std::isfinite(reach) ? ray.at(reach) : ray.origin + ray.direction);
@@ -1157,7 +1245,7 @@ std::optional<RenderWorld3D::Hit> RenderWorld3D::hitMesh(std::uint32_t place, co
     }
 
     const math::Ray3D local{start, span.getNormalized(), std::isfinite(reach) ? span.getLength() : std::numeric_limits<float>::infinity()};
-    const Mesh3D::Pose pose{.palette = palettes[place], .morphWeights = morphWeights[place], .dualQuaternions = dualQuaternions[place] != 0};
+    const Mesh3D::Pose pose = getPose(place);
     std::optional<Mesh3D::Hit> found = meshes[place].raycast(local, pose);
 
     // Most rays end here, and only one whose nearest hit the clip planes cut away looks at every other triangle that it meets.
@@ -1193,12 +1281,16 @@ ClipPlanes3D RenderWorld3D::getClipPlanes(MeshInstance3D instance, std::uint32_t
     return gatherClip(placeOf(instance), submesh, camera);
 }
 
-// The slots past the list of materials take its last one, as the renderer draws them.
 ClipPlanes3D RenderWorld3D::gatherClip(std::uint32_t place, std::uint32_t submesh, const Camera3D* camera) const {
+    return getClipOwners(place, submesh, camera).gather();
+}
+
+// The slots past the list of materials take its last one, as the renderer draws them.
+ClipOwners3D RenderWorld3D::getClipOwners(std::uint32_t place, std::uint32_t submesh, const Camera3D* camera) const {
     const std::span<const MeshData3D::Submesh> submeshes = meshes[place].getSubmeshes();
     const std::size_t slot = submesh < submeshes.size() ? submeshes[submesh].material : 0;
     const std::vector<Material3D>& worn = materials[place];
-    return ClipOwners3D(camera, clips, clipGroups[place], worn[std::min(slot, worn.size() - 1)]).gather();
+    return {camera, clips, clipGroups[place], worn[std::min(slot, worn.size() - 1)]};
 }
 
 // An instance whose shader draws it away from its sphere is never cut away by it.

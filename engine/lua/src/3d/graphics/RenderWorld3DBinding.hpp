@@ -68,7 +68,7 @@ class RenderWorld3DBinding final {
     // Returns the mesh instance at `value`, and raises an error unless the world at `world` holds it.
     [[nodiscard]] static haylen::graphics3d::MeshInstance3D checkInstance(lua_State* L, int world, int value);
 
-    // Pushes the table of a hit of a raycast, `{instance, copy, submesh, triangle, point, normal, smoothNormal, uv, front, distance, part}` with the submesh and the triangle counted from 1, whose instance names the world at `world`, and with the sprite, text, panel, captions, lines or points that hold the instance as the part.
+    // Pushes the table of a hit of a raycast, `{instance, copy, submesh, triangle, point, normal, smoothNormal, uv, front, cap, distance, part}`, whose `triangle` a cap leaves out, with the submesh and the triangle counted from 1, whose instance names the world at `world`, and with the sprite, text, panel, captions, lines or points that hold the instance as the part.
     static void pushHit(lua_State* L, const haylen::graphics3d::RenderWorld3D::Hit& hit, int world);
 
     // Sets the fields of a hit that name no instance, from `copy` to `distance`, into the table on the top of the stack.
