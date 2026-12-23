@@ -47,10 +47,13 @@ TEST_F(Environment3DTest, RefusesOptionsOutOfTheirRanges) {
     EXPECT_THROW(static_cast<void>(Environment3D::create({.atmosphere = {.hazeAnisotropy = 1.0F}})), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(Environment3D::create({.atmosphere = {.airHeight = 0.0F}})), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(Environment3D::create({.sky = Environment3D::Sky::Gradient, .clouds = {Environment3D::CloudLayer{}}})), std::invalid_argument);
-    for (const Environment3D::CloudLayer& layer : {Environment3D::CloudLayer{.color = {.b = nan}}, Environment3D::CloudLayer{.coverage = 1.5F}, Environment3D::CloudLayer{.density = -1.0F}, Environment3D::CloudLayer{.height = 0.0F}, Environment3D::CloudLayer{.height = 2e5F}, Environment3D::CloudLayer{.size = 0.0F}, Environment3D::CloudLayer{.wind = {nan, 0.0F}}, Environment3D::CloudLayer{.shadow = 2.0F}}) {
+    for (const Environment3D::CloudLayer& layer : {Environment3D::CloudLayer{.color = {.b = nan}}, Environment3D::CloudLayer{.coverage = 1.5F}, Environment3D::CloudLayer{.density = -1.0F}, Environment3D::CloudLayer{.height = 0.0F}, Environment3D::CloudLayer{.height = 2e5F}, Environment3D::CloudLayer{.size = 0.0F}, Environment3D::CloudLayer{.wind = {nan, 0.0F}}, Environment3D::CloudLayer{.shadow = 2.0F}, Environment3D::CloudLayer{.thickness = -1.0F}, Environment3D::CloudLayer{.thickness = 1e5F}, Environment3D::CloudLayer{.erosion = 2.0F}}) {
         EXPECT_THROW(static_cast<void>(Environment3D::create({.sky = Environment3D::Sky::Atmosphere, .clouds = {layer}})), std::invalid_argument);
     }
 
+    constexpr Environment3D::CloudLayer kVolume{.thickness = 1000.0F};
+    EXPECT_NO_THROW(static_cast<void>(Environment3D::create({.sky = Environment3D::Sky::Atmosphere, .clouds = {kVolume, Environment3D::CloudLayer{}}})));
+    EXPECT_THROW(static_cast<void>(Environment3D::create({.sky = Environment3D::Sky::Atmosphere, .clouds = {kVolume, kVolume}})), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(Environment3D::create({.resolution = 100})), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(Environment3D::create({.resolution = Environment3D::kMaxResolution * 2})), std::invalid_argument);
 

@@ -304,6 +304,10 @@ int Environment3DBinding::getClouds(lua_State* L) {
         lua_setfield(L, -2, "color");
         lua::Stack::push(L, layer->shadow);
         lua_setfield(L, -2, "shadow");
+        lua::Stack::push(L, layer->thickness);
+        lua_setfield(L, -2, "thickness");
+        lua::Stack::push(L, layer->erosion);
+        lua_setfield(L, -2, "erosion");
         ++count;
         lua_rawseti(L, -2, count);
     }
@@ -346,6 +350,8 @@ std::array<std::optional<Environment3D::CloudLayer>, Environment3D::kMaxCloudLay
         fields.read("wind", layer.wind);
         fields.read("color", layer.color);
         fields.read("shadow", layer.shadow);
+        fields.read("thickness", layer.thickness);
+        fields.read("erosion", layer.erosion);
         lua_pop(L, 1);
     }
     return layers;

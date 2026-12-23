@@ -74,6 +74,9 @@ class CloudLayers3D final {
     // The meters around a layer over which it fades from the view of an eye that passes through it, and under it over which its shadow comes in.
     static constexpr float kPassage = 50.0F;
 
+    // The clouds along the side of the tile, which the size of a cloud of a layer stretches over the meters.
+    static constexpr float kClouds = 16.0F;
+
     CloudLayers3D(graphics::Device& graphics, graphics::FrameComposer& frames, const Shaders3D& packages, int shadowSide);
 
     // Whether the sky of an environment shows any cloud, and whether the wind moves one.
@@ -92,8 +95,8 @@ class CloudLayers3D final {
     // What the clouds of an environment leave of the light of a body, after `place` in the same frame. A light that throws a picture already, or that comes in low, takes the mean of the clouds.
     [[nodiscard]] Shadow findShadow(const lighting3d::Environment3D& environment, const SkySight3D& sight, const SkyBodies3D::Body& body, bool throwsPicture) const;
 
-    // The block and the textures that lay the clouds of an environment over the sky of a sight.
-    [[nodiscard]] static Block makeBlock(const lighting3d::Environment3D::Options& options, const SkySight3D& sight, float scale) noexcept;
+    // The block and the textures that lay the clouds of an environment over the sky of a sight. A view that marches through the layer with a body takes its flat form only where the march gives way to it.
+    [[nodiscard]] static Block makeBlock(const lighting3d::Environment3D::Options& options, const SkySight3D& sight, float scale, bool marches) noexcept;
     void bind(gpu::Device::Bindings& bindings, const AirTables3D::Sky& sky) const;
 
     // The way back of the clouds of an environment with a visible layer. A pixel holds one motion, so where two layers show it is that of the one closest to the eye, which passes by faster.
@@ -130,10 +133,9 @@ class CloudLayers3D final {
     static constexpr std::array<std::string_view, 2> kPrograms{"clouds3d_tile", "clouds3d_shadow"};
     static constexpr gpu::Device::PixelFormat kFormat = gpu::Device::PixelFormat::Rgba8;
 
-    // The side of the tile in texels with its mip levels, and the clouds along it.
+    // The side of the tile in texels with its mip levels.
     static constexpr int kTileSide = 1024;
     static constexpr int kTileLevels = 11;
-    static constexpr float kClouds = 16.0F;
 
     // How far the second layer starts from the first one on the tile, as a share of it, so two layers of the same size never lie over each other.
     static constexpr double kApart = 0.381966;

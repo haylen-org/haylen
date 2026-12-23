@@ -1,0 +1,362 @@
+// The clouds with a body of the atmosphere of 3D. The programs `cloudvolumes3d_billows` and `cloudvolumes3d_wisps` draw one slice each of the two volumes of noise that repeat, once. The program `cloudvolumes3d_march` walks along the ray of each pixel of a smaller image through the layer up to the surface that the view sees there, and `cloudvolumes3d_lay` lays that image over the view.
+@include haylen/screen.glsl
+@include haylen/noise.glsl
+@include haylen/3d/clouds3d.glsl
+@include haylen/3d/stereo3d.glsl
+@include haylen/3d/tone3d.glsl
+@include haylen/3d/view3d.glsl
+
+@block cloudvolumes3d_slice
+@include_block haylen_noise
+// The middle of the slice from 0 to 1.
+layout(binding=0) uniform cloudvolumes3d_slice_params {
+    vec4 slice_place;
+};
+in vec2 uv;
+out vec4 frag_noise;
+
+// The mean of one minus the distance to the nearest of the points of `haylen_cells3d`, which the noise leaves at a half.
+const float kMean = 0.48;
+
+float rounded(vec3 point, int cells, int seed) {
+    return 1.0 - haylen_cells3d(point * float(cells), ivec3(cells), 1.0, seed).x;
+}
+@end
+
+@fs cloudvolumes3d_billows_fs
+@include_block cloudvolumes3d_slice
+
+void main() {
+    vec3 point = vec3(uv, slice_place.x);
+    float noise = 0.57 * rounded(point, 4, 1) + 0.285 * rounded(point, 8, 2) + 0.145 * rounded(point, 16, 3);
+    frag_noise = vec4(clamp(noise - kMean + 0.5, 0.0, 1.0));
+}
+@end
+
+@fs cloudvolumes3d_wisps_fs
+@include_block cloudvolumes3d_slice
+
+void main() {
+    vec3 point = vec3(uv, slice_place.x);
+    float noise = 0.65 * rounded(point, 4, 4) + 0.35 * rounded(point, 8, 5);
+    frag_noise = vec4(clamp(noise - kMean + 0.5, 0.0, 1.0));
+}
+@end
+
+@fs cloudvolumes3d_march_fs
+@include_block haylen_stereo3d
+@include_block haylen_media3d
+@include_block haylen_air3d
+@include_block haylen_cloud_shape3d
+@include_block haylen_clouds3d
+@include_block haylen_view3d
+
+// For each eye, the matrix that takes a point of the image in clip space on the near plane to the point of the world of a camera at the origin, the direction that the camera looks along with 1 over the texels of the march in a radian, and the numbers that read the depth of the view. Then the place that takes a texel of the march to clip space, and the pixels of the view along a texel with the farthest depth. The layer: its thickness in meters, its erosion, its place among the layers and the periods of the billows along its tile. The steps along the ray and toward the light, the height of the horizon and the rows of the table of the sky.
+layout(binding=0) uniform cloudvolumes3d_march_params {
+    mat4 eye_to_world[2];
+    vec4 eye_forward[2];
+    vec4 eye_size[2];
+    vec4 eye_offsets[2];
+    vec4 eye_depth[2];
+    vec4 march_place;
+    vec4 march_pixels;
+    vec4 volume;
+    vec4 steps;
+};
+@sample_type depth_image depth
+@sampler_type depth_sampler nonfiltering
+layout(binding=0) uniform haylen_layer_texture depth_image;
+layout(binding=0) uniform sampler depth_sampler;
+layout(binding=1) uniform texture2D sky_table;
+layout(binding=1) uniform sampler sky_table_sampler;
+layout(binding=5) uniform texture3D cloud_billows;
+layout(binding=6) uniform texture3D cloud_wisps;
+layout(binding=5) uniform sampler cloud_noise_sampler;
+
+// The light of the clouds times the share of the pixel that they hide, with that share, and the meters to the middle of what hides it with the meters at which the march ended.
+layout(location=0) out vec4 frag_clouds;
+layout(location=1) out vec4 frag_meters;
+
+// The farthest distance that the images of half floats hold here, for a pixel that shows no surface.
+const float kOpenMeters = 60000.0;
+
+// How many times the wisps repeat along a period of the billows, how far the billows move the edge of a cloud, how much of a cloud the wisps eat at the full erosion, and the share of the light past which the march ends.
+const float kWisps = 8.0;
+const float kBillowFray = 0.34;
+const float kEaten = 0.5;
+const float kOpaque = 0.01;
+
+// How high a cloud rises in the layer for the thickness of its column: a thin one stays low, and a thick one fills the layer.
+float cloud_top(float column) {
+    return 0.3 + 0.7 * column;
+}
+
+// The share of the thickest cloud at a place of the tile and a level from 0 at the base of the layer to 1 at its top, for the texels of the tile that a pixel spans. Every column holds the optical depth that the flat form of the layer gives it, so both cover and shade alike.
+float cloud_share(vec2 at, float level, float texels, bool fine, out float column) {
+    int layer = int(volume.z);
+    float coverage = cloud_shape[layer].x;
+    float shape = textureLod(sampler2D(cloud_tile, cloud_tile_sampler), at, log2(max(texels, 1.0))).r;
+    column = haylen_cloud_thickness(shape, 0.5, coverage);
+    float edge = (shape - 1.0 + coverage) / kCloudEdge;
+    if (level <= 0.0 || level >= 1.0 || edge + 0.5 * kBillowFray <= 0.0 || coverage <= 0.0) {
+        return 0.0;
+    }
+
+    vec3 point = vec3(at, level * volume.x * cloud_place[layer].z) * volume.w;
+    float lod = log2(max(texels * volume.w * (128.0 / cloud_eye.z), 1.0));
+    float billows = textureLod(sampler3D(cloud_billows, cloud_noise_sampler), point, lod).r;
+    float body = clamp(edge + (billows - 0.5) * 2.0 * kBillowFray, 0.0, 1.0);
+    float top = cloud_top(clamp(edge, 0.0, 1.0));
+    float share = body * smoothstep(0.0, 0.1, level) * (1.0 - smoothstep(0.5 * top, top, level));
+    if (share <= 0.0) {
+        return 0.0;
+    }
+
+    if (fine) {
+        float wisps = textureLod(sampler3D(cloud_wisps, cloud_noise_sampler), point * kWisps, max(lod + 1.0, 0.0)).r;
+        share = max(share - volume.y * kEaten * wisps * (1.0 - share), 0.0);
+    }
+    return share / (0.75 * top - 0.05);
+}
+
+// The meters along the ray between which it crosses the layer, the first crossing for a ray from over the layer that enters it twice around the planet, or an empty span for a ray that misses it.
+vec2 cloud_span(HaylenAir air, float eye, float climb, float base, float top) {
+    float ground = haylen_air_to_ground(air, eye, climb);
+    float last = ground >= 0.0 ? ground : kCloudFar;
+    float to_base = haylen_cloud_meters(air, base, climb);
+    float to_top = haylen_cloud_meters(air, top, climb);
+    if (eye < base) {
+        return ground >= 0.0 ? vec2(0.0) : vec2(to_base, to_top);
+    }
+
+    float closest = (air.radius + eye) * sqrt(max(1.0 - climb * climb, 0.0)) - air.radius;
+    if (eye > top) {
+        if (climb >= 0.0 || closest >= top) {
+            return vec2(0.0);
+        }
+        float along = -(air.radius + eye) * climb;
+        return vec2(to_top, closest < base ? to_base : 2.0 * along - to_top);
+    }
+    return vec2(0.0, climb < 0.0 && closest < base ? to_base : min(to_top, last));
+}
+
+// The optical depth of the clouds from a point toward a light, in steps that grow, and how steep the light comes in.
+float cloud_shade(vec2 at, float level, float texels, vec3 toward, float steep, float densest) {
+    float room = (toward.y >= 0.0 ? 1.0 - level : level) * volume.x / steep;
+    int count = int(steps.y);
+    float last = 0.0;
+    float depth = 0.0;
+    for (int index = 0; index < count; ++index) {
+        float next = float(index + 1) / float(count);
+        next *= next * room;
+        float middle = 0.5 * (last + next);
+        float column;
+        vec2 there = at + toward.xz * middle * cloud_place[int(volume.z)].z;
+        depth += cloud_share(there, level + sign(toward.y) * middle * steep / volume.x, texels * 2.0, false, column) * (next - last);
+        last = next;
+    }
+    return depth * densest;
+}
+
+void main() {
+    int layer = int(volume.z);
+    HaylenAir air = haylen_air(cloud_gas, cloud_haze, cloud_haze_extinction, cloud_ozone, cloud_ground);
+    vec4 near = eye_to_world[haylen_eye] * vec4(gl_FragCoord.xy * march_place.xy + march_place.zw, 1.0, 1.0);
+    vec3 direction = normalize(near.xyz / near.w);
+
+    // The texel marches to the farthest of the surfaces of its pixels, and tells the lay how far it came, so a pixel with a closer surface takes the texels beside it.
+    ivec2 first = ivec2(gl_FragCoord.xy) * int(march_pixels.x);
+    ivec2 last = ivec2(eye_size[haylen_eye].xy) - 1;
+    int apart = int(march_pixels.x) - 1;
+    float surface = 0.0;
+    for (int corner = 0; corner < 4; ++corner) {
+        ivec2 pixel = min(first + ivec2(corner & 1, corner >> 1) * apart, last);
+        float depth = texelFetch(haylen_layer_sampler(depth_image, depth_sampler), haylen_layer_texel(pixel), 0).r;
+        float meters = depth == march_pixels.y ? kOpenMeters : haylen_view_distance(depth, eye_size[haylen_eye], eye_offsets[haylen_eye], eye_depth[haylen_eye]) / max(dot(direction, eye_forward[haylen_eye].xyz), 1e-3);
+        surface = max(surface, min(meters, kOpenMeters));
+    }
+
+    float eye = cloud_eye.x;
+    float base = cloud_place[layer].w;
+    vec2 span = cloud_span(air, eye, direction.y, base, base + volume.x);
+    span = min(span, vec2(min(surface, kCloudFar)));
+    frag_clouds = vec4(0.0);
+    frag_meters = vec4(surface, surface, 0.0, 0.0);
+    float room = span.y - span.x;
+    if (room <= 0.0) {
+        return;
+    }
+
+    vec3 toward[2];
+    float steep[2];
+    float phase[2];
+    bool shines[2];
+    for (int body = 0; body < 2; ++body) {
+        toward[body] = cloud_toward[body].xyz;
+        steep[body] = max(abs(toward[body].y), 0.2);
+        phase[body] = haylen_media_phases(dot(direction, toward[body]), vec3(0.8, -0.2, 0.3));
+        shines[body] = max(cloud_light[body].r, max(cloud_light[body].g, cloud_light[body].b)) > 0.0;
+    }
+
+    // Long steps cross the empty air, and a step that meets a cloud goes back and on in short ones. The steps that are left always reach the end of the span.
+    int count = int(steps.x);
+    float shortest = room / (1.5 * float(count));
+    float densest = cloud_shape[layer].y / volume.x;
+    float dither = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+    float meters = span.x;
+    float through = 1.0;
+    float weighed = 0.0;
+    float open = 0.0;
+    vec2 onward = vec2(0.0);
+    bool inside = true;
+    for (int index = 0; index < count && meters < span.y && through > kOpaque; ++index) {
+        float least = (span.y - meters) / float(count - index);
+        float stride = max(inside ? shortest : 3.0 * shortest, least);
+        float at = meters + stride * (inside ? dither : 0.5);
+        vec2 place = cloud_place[layer].xy + direction.xz * at * cloud_place[layer].z;
+        float level = (haylen_air_height(air, eye, direction.y, at) - base) / volume.x;
+        float texels = at * eye_forward[haylen_eye].w * cloud_place[layer].z * cloud_eye.z;
+        float column;
+        float share = cloud_share(place, level, texels, true, column);
+        if (share > 0.0 && !inside && stride > least) {
+            inside = true;
+            continue;
+        }
+
+        meters += stride;
+        if (share <= 0.0) {
+            inside = false;
+            continue;
+        }
+
+        inside = true;
+        float hides = through * (1.0 - exp(-share * densest * stride));
+        float whole = cloud_shape[layer].y * column;
+        for (int body = 0; body < 2; ++body) {
+            if (!shines[body]) {
+                continue;
+            }
+
+            // The light that goes on in about its direction fades along its way, and the light that scattered many times falls evenly from the side of the layer that the light meets to the other one, as in the flat form of the layer.
+            float deep = cloud_shade(place, level, texels, toward[body], steep[body], densest);
+            float below = max(whole - deep * steep[body], 0.0);
+            float spread = (1.0 + kCloudBack * below) / (1.0 + kCloudBack * (deep * steep[body] + below));
+            onward[body] += hides * (phase[body] * exp(-kCloudPass * deep) + steep[body] * 0.318309886 * spread);
+        }
+        float rise = toward[0].y >= 0.0 ? 1.0 - level : level;
+        open += hides * (0.5 + 0.5 / (1.0 + kCloudBack * whole * rise));
+        weighed += hides * at;
+        through *= exp(-share * densest * stride);
+    }
+
+    float hidden = 1.0 - through;
+    if (hidden <= 1e-3) {
+        return;
+    }
+
+    // The light and the air of the middle of what the pixel shows, as the flat form of the layer takes them.
+    float middle = weighed / hidden;
+    float height = haylen_air_height(air, eye, direction.y, middle);
+    vec3 gathered = vec3(0.0);
+    for (int body = 0; body < 2; ++body) {
+        if (!shines[body]) {
+            continue;
+        }
+
+        float climb = clamp(((air.radius + eye) * toward[body].y + middle * dot(direction, toward[body])) / (air.radius + height), -1.0, 1.0);
+        float above = smoothstep(-0.05, 0.05, climb);
+        vec3 arriving = haylen_cloud_through(air, height, climb) * haylen_air_visible(air, height, climb, cloud_toward[body].w) * mix(1.0, cloud_shape[layer].w, above);
+        vec3 around = textureLod(sampler2D(cloud_scattered_table, cloud_scattered_sampler), haylen_air_texel(haylen_air_scattered_place(air, height, climb), vec2(32.0)), 0.0).rgb;
+        gathered += cloud_light[body].rgb * (arriving * onward[body] + around * open);
+    }
+
+    vec3 sky = textureLod(sampler2D(sky_table, sky_table_sampler), haylen_air_sky_place(direction, steps.z, steps.w), 0.0).rgb;
+    bool grounded = haylen_air_to_ground(air, eye, direction.y) >= 0.0;
+    vec3 behind = grounded ? vec3(0.0) : haylen_cloud_through(air, min(eye, air.top), direction.y);
+    vec3 front = haylen_cloud_air(air, direction.y, middle);
+    vec3 veil = clamp((1.0 - front) / max(1.0 - behind, vec3(1e-4)), 0.0, 1.0);
+
+    // The clouds give way to the flat form of their layer, which the sky draws behind them.
+    float shown = 1.0 - smoothstep(kCloudNear, kCloudFar, middle);
+    frag_clouds = vec4((sky * veil * hidden + front * gathered * cloud_color[layer].rgb) * shown, hidden * shown);
+    frag_meters = vec4(middle, surface, 0.0, 0.0);
+}
+@end
+
+@fs cloudvolumes3d_lay_fs
+@include_block haylen_stereo3d
+@include_block haylen_gamut3d
+@include_block haylen_view3d
+
+// For each eye, the matrix, the direction and the numbers of the depth, as the march takes them. The place that takes a pixel of the view to clip space, the texels of the march in a pixel with the size of its image, and the factor of the light, 1 for a view of 8 bits, which keeps its light compressed, the farthest depth and 1 for a format without light below 0.
+layout(binding=0) uniform cloudvolumes3d_lay_params {
+    mat4 eye_to_world[2];
+    vec4 eye_forward[2];
+    vec4 eye_size[2];
+    vec4 eye_offsets[2];
+    vec4 eye_depth[2];
+    vec4 lay_place;
+    vec4 lay_texels;
+    vec4 lay_settings;
+};
+@sample_type depth_image depth
+@sampler_type depth_sampler nonfiltering
+layout(binding=0) uniform haylen_layer_texture depth_image;
+layout(binding=0) uniform sampler depth_sampler;
+@sampler_type clouds_sampler nonfiltering
+layout(binding=1) uniform haylen_layer_texture clouds_image;
+layout(binding=2) uniform haylen_layer_texture meters_image;
+layout(binding=1) uniform sampler clouds_sampler;
+out vec4 frag_color;
+
+const float kOpenMeters = 60000.0;
+
+void main() {
+    ivec2 pixel = min(ivec2(gl_FragCoord.xy), ivec2(eye_size[haylen_eye].xy) - 1);
+    float depth = texelFetch(haylen_layer_sampler(depth_image, depth_sampler), haylen_layer_texel(pixel), 0).r;
+    float surface = kOpenMeters;
+    if (depth != lay_settings.z) {
+        vec4 near = eye_to_world[haylen_eye] * vec4(gl_FragCoord.xy * lay_place.xy + lay_place.zw, 1.0, 1.0);
+        vec3 direction = normalize(near.xyz / near.w);
+        surface = min(haylen_view_distance(depth, eye_size[haylen_eye], eye_offsets[haylen_eye], eye_depth[haylen_eye]) / max(dot(direction, eye_forward[haylen_eye].xyz), 1e-3), kOpenMeters);
+    }
+
+    // The four texels around the pixel count by how near they lie and by how well the surface where their march ended fits that of the pixel, and a texel whose clouds lie behind the surface of the pixel shows none.
+    vec2 place = gl_FragCoord.xy * lay_texels.xy - 0.5;
+    ivec2 first = ivec2(floor(place));
+    vec2 inner = fract(place);
+    vec4 gathered = vec4(0.0);
+    float whole = 0.0;
+    for (int corner = 0; corner < 4; ++corner) {
+        ivec2 beside = ivec2(corner & 1, corner >> 1);
+        ivec2 texel = clamp(first + beside, ivec2(0), ivec2(lay_texels.zw) - 1);
+        vec4 clouds = texelFetch(haylen_layer_sampler(clouds_image, clouds_sampler), haylen_layer_texel(texel), 0);
+        vec2 meters = texelFetch(haylen_layer_sampler(meters_image, clouds_sampler), haylen_layer_texel(texel), 0).rg;
+        vec2 near = mix(1.0 - inner, inner, vec2(beside));
+        float weight = (near.x * near.y + 1e-3) / (0.02 + abs(log2(max(meters.g, 0.01) / max(surface, 0.01))));
+        gathered += clouds * (meters.r < surface * 1.001 ? weight : 0.0);
+        whole += weight;
+    }
+
+    vec4 clouds = gathered / whole;
+    if (clouds.a <= 0.0) {
+        discard;
+    }
+
+    vec3 light = clouds.rgb / clouds.a * lay_settings.x;
+    if (lay_settings.w > 0.5) {
+        light = haylen_fit_gamut(light, vec3(0.2126, 0.7152, 0.0722));
+    }
+    if (lay_settings.y > 0.5) {
+        light = light / (1.0 + light);
+    }
+    frag_color = vec4(light * clouds.a, clouds.a);
+}
+@end
+
+@program cloudvolumes3d_billows screen_vs cloudvolumes3d_billows_fs
+@program cloudvolumes3d_wisps screen_vs cloudvolumes3d_wisps_fs
+@program cloudvolumes3d_march stereo3d_vs cloudvolumes3d_march_fs
+@program cloudvolumes3d_lay stereo3d_vs cloudvolumes3d_lay_fs
+@variants cloudvolumes3d_march [stereo]
+@variants cloudvolumes3d_lay [stereo]

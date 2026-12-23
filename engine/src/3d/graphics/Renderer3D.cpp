@@ -30,6 +30,7 @@
 #include "3d/graphics/AnchorProbes3D.hpp"
 #include "3d/graphics/ClipCap3D.hpp"
 #include "3d/graphics/ClipOwners3D.hpp"
+#include "3d/graphics/CloudVolumes3D.hpp"
 #include "3d/graphics/DebugLines3D.hpp"
 #include "3d/graphics/DecalAtlas3D.hpp"
 #include "3d/graphics/Deformations3D.hpp"
@@ -1374,6 +1375,11 @@ struct Renderer3D::State {
         math::Quat skyRotation = math::Quat::identity();
         math::Vec3 groundEye;
         std::optional<CloudLayers3D::Places> skyClouds;
+
+        // Whether the view marches through the clouds with a body of its sky, and the images that it marches into.
+        bool marchesClouds = false;
+        CloudVolumes3D::Images cloudImages;
+
         ViewEffect3D::Reconstruction previousReconstruction;
         math::DVec3 origin{};
         bool continues = false;
@@ -2759,6 +2765,12 @@ struct Renderer3D::State {
     // Takes the sky and the lights of the world of the lightmap that bakes, as they reach the place of its mesh.
     void takeBakeSky();
     void updateLightmapBake();
+
+    // The clouds with a body: whether a view marches through them, its image of them and their place in its pass.
+    [[nodiscard]] bool marchesThrough(const View& view) const noexcept;
+    void marchClouds(View& view);
+    void layClouds(const View& view);
+    [[nodiscard]] CloudVolumes3D::Frame makeCloudFrame(const View& view, const CloudLayers3D::Block& block, std::array<CloudVolumes3D::Eye, gpu::Device::kMultiviewViews>& eyes) const;
     [[nodiscard]] static const std::optional<lighting3d::Environment3D>& getEnvironment(const View& view) noexcept;
 
     // The environment that the app gives a view, which another one may stand in for.
@@ -3107,6 +3119,7 @@ struct Renderer3D::State {
     AnchorProbes3D anchors;
     SceneDepthPass3D sceneDepths;
     EnvironmentBaker3D environments;
+    CloudVolumes3D cloudVolumes;
     SkyShader3D skyShaders;
     DecalAtlas3D decalAtlas;
 
@@ -3125,8 +3138,14 @@ struct Renderer3D::State {
     bool bakeSkyWaits = false;
 };
 
-Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages, const RenderSettings3D& settings) : device(graphics), jobs(workers), composer(frames), shaders(packages), lightBudget(settings.lights), quality(settings.quality), deviceSupport(graphics.getGpu().getCapabilities()), planner(graphics, DepthConvention3D::of(graphics.getGpu().getCapabilities()), graphics.getGpu().getCapabilities().maxImageSize, deviceSupport.drawsMoments(), deviceSupport.drawsTransmittance()), shadowCache(planner), anchors(graphics, deviceSupport, degradations), sceneDepths(graphics), environments(graphics, frames, packages, deviceSupport.getTier(), std::min(settings.decalTextureSize, CloudLayers3D::kMaxShadowSide)), skyShaders(graphics), decalAtlas(graphics, frames, packages, settings.decalTextureSize), lightLayers(graphics, frames, packages, planner.getLayerWidth(), planner.getLayerHeight()), probeTiles(lightLayers.getWidth(), lightLayers.getHeight(), kMaxProbePages), reflectionProbes(graphics, frames, packages, environments, lightLayers, probeTiles), lightProbeGrids(graphics, frames, packages, lightLayers, probeTiles), impostors(graphics, frames, packages), lightmapBakes(graphics, frames, workers, packages) {
-    device.follow({.released = [this](gpu::Device&) { forgetImages(); }, .refill = [this] { environments.refill(); }}, reading.getLifetime());
+Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages, const RenderSettings3D& settings) : device(graphics), jobs(workers), composer(frames), shaders(packages), lightBudget(settings.lights), quality(settings.quality), deviceSupport(graphics.getGpu().getCapabilities()), planner(graphics, DepthConvention3D::of(graphics.getGpu().getCapabilities()), graphics.getGpu().getCapabilities().maxImageSize, deviceSupport.drawsMoments(), deviceSupport.drawsTransmittance()), shadowCache(planner), anchors(graphics, deviceSupport, degradations), sceneDepths(graphics), environments(graphics, frames, packages, deviceSupport.getTier(), std::min(settings.decalTextureSize, CloudLayers3D::kMaxShadowSide)), cloudVolumes(graphics, frames, packages), skyShaders(graphics), decalAtlas(graphics, frames, packages, settings.decalTextureSize), lightLayers(graphics, frames, packages, planner.getLayerWidth(), planner.getLayerHeight()), probeTiles(lightLayers.getWidth(), lightLayers.getHeight(), kMaxProbePages), reflectionProbes(graphics, frames, packages, environments, lightLayers, probeTiles), lightProbeGrids(graphics, frames, packages, lightLayers, probeTiles), impostors(graphics, frames, packages), lightmapBakes(graphics, frames, workers, packages) {
+    // clang-format off
+    const auto refill = [this] {
+        environments.refill();
+        cloudVolumes.refill();
+    };
+    // clang-format on
+    device.follow({.released = [this](gpu::Device&) { forgetImages(); }, .refill = refill}, reading.getLifetime());
     const gpu::Device::Capabilities& capabilities = device.getGpu().getCapabilities();
     depth = DepthConvention3D::of(capabilities);
 
@@ -5227,7 +5246,7 @@ math::Mat4 Renderer3D::State::applyJitter(const math::Mat4& projection, math::Ve
 
 // A view draws a G-buffer when its effects or the volumes and planar shadows of its lights read it, its soft or transmissive surfaces read its depth, its antialiasing follows the motion of its surfaces, an effect of its lens reads their depth, it measures the anchors of its camera, it draws the depth that the GPU simulates with, it shades its tiles at rates of their own or it shows a debug view.
 bool Renderer3D::State::drawsGBuffer(const View& view) noexcept {
-    return view.debugView != DebugView3D::None || view.softDraws > 0 || view.transmits || !view.effects.empty() || view.screenShadowCount > 0 || view.antialiasingNeeds.motion || view.antialiasingNeeds.reactive || view.postNeeds.depth || view.postNeeds.normals || view.postNeeds.motion || view.anchorCamera != nullptr || view.sceneDepth || !view.outlineDraws.empty() || view.debugTests || view.coarse;
+    return view.debugView != DebugView3D::None || view.softDraws > 0 || view.transmits || !view.effects.empty() || view.screenShadowCount > 0 || view.antialiasingNeeds.motion || view.antialiasingNeeds.reactive || view.postNeeds.depth || view.postNeeds.normals || view.postNeeds.motion || view.anchorCamera != nullptr || view.sceneDepth || !view.outlineDraws.empty() || view.debugTests || view.coarse || view.marchesClouds;
 }
 
 // Every effect of the post chain that the camera names must be connected and take the settings that the camera gives it.
@@ -12895,6 +12914,7 @@ void Renderer3D::State::drawBackground(View& view) {
     if (view.camera.clear == Camera3D::Clear::Environment) {
         if (view.environment) {
             drawEnvironmentBackground(view);
+            layClouds(view);
         } else if (view.awaitsSky) {
             ++stats.waitingDraws;
         }
@@ -13136,7 +13156,7 @@ void Renderer3D::State::drawEnvironmentBackground(View& view) {
     }
     gpu.applyBindings(bindings);
     if (cloudy) {
-        const CloudLayers3D::Block layers = CloudLayers3D::makeBlock(options, view.sight, view.sky->scale);
+        const CloudLayers3D::Block layers = CloudLayers3D::makeBlock(options, view.sight, view.sky->scale, view.marchesClouds);
         gpu.applyUniforms(CloudLayers3D::kBlock, std::as_bytes(std::span(&layers, 1)));
     }
 
@@ -13375,6 +13395,7 @@ void Renderer3D::State::takeEnvironment(View& view) {
     view.sky.reset();
     view.cloudShadows = {};
     view.dimsLights = false;
+    view.marchesClouds = false;
     const std::optional<lighting3d::Environment3D>& environment = getEnvironment(view);
     if (view.picks || !environment) {
         view.environment.reset();
@@ -13404,6 +13425,11 @@ void Renderer3D::State::takeEnvironment(View& view) {
 
     if (view.environment && view.camera.clear == Camera3D::Clear::Environment && options.background.blur == 0.0F) {
         view.sky = environments.requestSky(options.atmosphere, view.sight, frame);
+        view.marchesClouds = marchesThrough(view);
+    }
+
+    if (view.marchesClouds) {
+        cloudVolumes.request(frame);
     }
 }
 
@@ -13437,6 +13463,81 @@ std::array<math::Vec3, 2> Renderer3D::State::findArriving(const lighting3d::Envi
 
 bool Renderer3D::State::isDimming(const lighting3d::Environment3D::Options& options, const SkySight3D& sight) noexcept {
     return options.sky == lighting3d::Environment3D::Sky::Atmosphere && (options.atmosphere.dimsLights || CloudLayers3D::isVisible(options) || sight.bodies.moon.phase < 1.0F);
+}
+
+// A view that the world reads, such as a sky baked into a cube, one that traces its paths and one without a perspective show the flat form of the clouds, as every view of the portable tier does.
+bool Renderer3D::State::marchesThrough(const View& view) const noexcept {
+    const Camera3D::Projection projection = view.camera.projection;
+    const bool perspective = projection == Camera3D::Projection::Perspective || projection == Camera3D::Projection::Frustum;
+    const bool shown = !view.feedsWorld && !view.probeFace && !view.impostor && !view.traces;
+    return shown && perspective && deviceSupport.getTier() == Tier3D::Modern && showsClouds(view) && CloudVolumes3D::findVolume(getEnvironment(view)->getOptions()) != nullptr;
+}
+
+void Renderer3D::State::marchClouds(View& view) {
+    if (!view.marchesClouds) {
+        view.cloudImages = {};
+        return;
+    }
+
+    composer.pushDebugGroup("haylen-cloudvolumes3d");
+    std::array<CloudVolumes3D::Eye, gpu::Device::kMultiviewViews> eyes{};
+    const CloudLayers3D::Block block = CloudLayers3D::makeBlock(getEnvironment(view)->getOptions(), view.sight, view.sky->scale, true);
+    cloudVolumes.march(view.cloudImages, makeCloudFrame(view, block, eyes));
+    ++stats.passes;
+    ++stats.drawCalls;
+    composer.popDebugGroup();
+}
+
+// The clouds draw after the sky and before the blended surfaces, with the light that the sky draws with.
+void Renderer3D::State::layClouds(const View& view) {
+    if (!view.marchesClouds) {
+        return;
+    }
+
+    const lighting3d::Environment3D::Options& options = getEnvironment(view)->getOptions();
+    std::array<CloudVolumes3D::Eye, gpu::Device::kMultiviewViews> eyes{};
+    const CloudLayers3D::Block block = CloudLayers3D::makeBlock(options, view.sight, view.sky->scale, true);
+    const CloudVolumes3D::Target target{
+        .format = view.format,
+        .depthFormat = view.depthFormat,
+        .samples = view.samples,
+        .light = options.background.intensity * options.intensity * view.exposure * view.sky->scale,
+        .compresses = view.compresses,
+        .unsignedLight = view.unsignedLight,
+    };
+    cloudVolumes.lay(view.cloudImages, makeCloudFrame(view, block, eyes), target);
+    ++stats.drawCalls;
+    ++stats.pipelineChanges;
+}
+
+CloudVolumes3D::Frame Renderer3D::State::makeCloudFrame(const View& view, const CloudLayers3D::Block& block, std::array<CloudVolumes3D::Eye, gpu::Device::kMultiviewViews>& eyes) const {
+    const auto count = static_cast<std::size_t>(getViews(view));
+    const std::array<float, 4> place = getSkyPlace(view);
+    for (std::size_t index = 0; index < count; ++index) {
+        const View& eye = index == 0 ? view : views[*view.partner];
+        const std::array<float, 16>& rows = eye.viewMatrix.values;
+        eyes[index] = {
+            .toWorld = getSkyToWorld(eye),
+            .forward = {-rows[2], -rows[6], -rows[10]},
+            .pixel = std::abs(place[1] / eye.projection.values[5]),
+            .reconstruction = makeReconstruction(eye),
+        };
+    }
+
+    const lighting3d::Environment3D::Options& options = getEnvironment(view)->getOptions();
+    return {
+        .eyes = std::span<const CloudVolumes3D::Eye>(eyes.data(), count),
+        .width = view.width,
+        .height = view.height,
+        .place = place,
+        .depth = view.surfaceDepths[view.depthIndex].get(),
+        .farDepth = depth.reversedDepth ? 0.0F : 1.0F,
+        .options = options,
+        .layers = environments.getClouds(),
+        .block = block,
+        .sky = *view.sky,
+        .horizon = static_cast<float>(AirOptics3D(options.atmosphere).getHorizon(view.sight.height)),
+    };
 }
 
 // The copy of the lights keeps its memory, and takes the lights of the world again only when one of them changed.
@@ -16242,6 +16343,7 @@ void Renderer3D::beginFrame(graphics::FrameComposer&) {
     state->activeViews.clear();
     ++state->frame;
     state->environments.endFrame(state->frame);
+    state->cloudVolumes.endFrame(state->frame);
     state->decalAtlas.endFrame(state->frame);
     state->probeTiles.beginFrame(state->frame);
     state->reflectionProbes.beginFrame(state->frame);
@@ -16593,6 +16695,7 @@ void Renderer3D::renderView(graphics::FrameComposer& composer, std::size_t entry
     composer.pushDebugGroup("haylen-environments3d");
     state->lightLayers.render();
     state->environments.bake(state->frame);
+    state->cloudVolumes.draw();
     state->reflectionProbes.render();
     state->lightProbeGrids.render();
     composer.popDebugGroup();
@@ -16718,6 +16821,7 @@ void Renderer3D::State::renderView(View& view) {
 
         composer.pushDebugGroup("haylen-effects3d");
         runEffects(view);
+        marchClouds(view);
         view.settling = view.settling || (view.tracer && view.tracer->isGathering());
         drawScreenShadows(view);
         measureShadingRates(view);

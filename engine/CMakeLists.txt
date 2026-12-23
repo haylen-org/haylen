@@ -1850,6 +1850,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/ClipOwners3D.cpp
     src/3d/graphics/ClipPlanes3D.cpp
     src/3d/graphics/CloudLayers3D.cpp
+    src/3d/graphics/CloudVolumes3D.cpp
     src/3d/graphics/ColorLook3D.cpp
     src/3d/graphics/ColorVision3D.cpp
     src/3d/graphics/ContactShadows3D.cpp
@@ -2481,6 +2482,7 @@ if(HAYLEN_PLUGIN_GRAPHICS3D)
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/environment3d.glsl")
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/atmosphere3d.glsl")
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/clouds3d.glsl")
+  haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/cloudvolumes3d.glsl")
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/anchor3d.glsl")
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/scenedepth3d.glsl")
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/debug3d.glsl")

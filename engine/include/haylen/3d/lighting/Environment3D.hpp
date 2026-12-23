@@ -90,7 +90,7 @@ class Environment3D final {
         friend bool operator==(const Atmosphere&, const Atmosphere&) = default;
     };
 
-    // A flat layer of clouds of the sky of an atmosphere, a shell around the planet whose clouds the sun and the moon light through the air: the share of the sky that it covers from 0 to 1, how thick its clouds are as the optical depth of their thickest part, its height over the sea level and the width of one of its clouds, both in meters, the wind along the x and the z axis of the world in meters per second, which moves the clouds as the time of the world runs, the color that the clouds take on, and how much of the shadow of the clouds falls on the world under them, from 0 for none to 1. The first layer casts its shadow with the shape of its clouds, and the second one dims the light of the sun and the moon evenly.
+    // A layer of clouds of the sky of an atmosphere, a shell around the planet whose clouds the sun and the moon light through the air: the share of the sky that it covers from 0 to 1, how thick its clouds are as the optical depth of their thickest part, its height over the sea level and the width of one of its clouds, both in meters, the wind along the x and the z axis of the world in meters per second, which moves the clouds as the time of the world runs, the color that the clouds take on, and how much of the shadow of the clouds falls on the world under them, from 0 for none to 1. The first layer casts its shadow with the shape of its clouds, and the second one dims the light of the sun and the moon evenly.
     struct CloudLayer {
         float coverage = 0.45F;
         float density = 8.0F;
@@ -100,11 +100,20 @@ class Environment3D final {
         math::Color color = math::Color::white();
         float shadow = 1.0F;
 
+        // The meters that the clouds rise from the height of the layer, or 0 for a flat layer, and how much the edges of clouds with a body fray, from 0 to 1. One layer of an environment has a body.
+        float thickness = 0.0F;
+        float erosion = 0.5F;
+
         friend bool operator==(const CloudLayer&, const CloudLayer&) = default;
 
         // Whether the layer has any cloud to show.
         [[nodiscard]] bool isVisible() const noexcept {
             return coverage > 0.0F && density > 0.0F;
+        }
+
+        // Whether the clouds of the layer have a body, which a view marches through.
+        [[nodiscard]] bool isVolume() const noexcept {
+            return thickness > 0.0F;
         }
     };
 
