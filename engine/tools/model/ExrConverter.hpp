@@ -20,7 +20,7 @@ struct exr_part;
 
 namespace haylen::tools::model {
 
-// Reads the linear light of an OpenEXR image of an app, which the texture encoder turns into a KTX2 texture, since no device of an app reads OpenEXR. The image is the first part of the file, its channels `R`, `G`, `B` and `A`, its luminance `Y` alone as gray, or its luminance and chroma, with an alpha of 1 where it has no `A`, and the light moves from the primaries and the white point that the file declares to those of sRGB.
+// Reads the linear light of an OpenEXR image of an app, which the texture encoder turns into a KTX2 texture, since no device of an app reads OpenEXR. The image is the first part of the file, its channels `R`, `G`, `B` and `A`, its luminance `Y` alone as gray, or its luminance and chroma, with an alpha of 1 where it has no `A`, and the light moves from the primaries and the white point that the file declares to those of sRGB, with its colors divided by the alpha that OpenEXR multiplies them by.
 class ExrConverter final {
   public:
     // Tells whether the data starts with the signature of an OpenEXR file.

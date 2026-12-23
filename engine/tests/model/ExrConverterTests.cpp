@@ -166,8 +166,14 @@ TEST_F(ExrConverterTest, ConvertsTheLightOfAnImageIntoTheHalfFloatsOfATexture) {
     const std::vector<std::vector<float>> levels = convert(exrFile(2, 2, channels), 2, 2);
     EXPECT_EQ(output.str(), "Wrote the texture of 2 by 2 pixels in half floats with 2 levels into \"" + (folder.getPath() / "sky.ktx2").generic_string() + "\".\n");
     ASSERT_EQ(levels.size(), 2U);
-    EXPECT_EQ(levels[0], (std::vector<float>{0.5F, 1.0F, 0.0F, 1.0F, 2.0F, 1.0F, 0.0F, 0.5F, 100.0F, 1.0F, 0.0F, 1.0F, 0.25F, 1.0F, 8.0F, 1.0F}));
-    EXPECT_EQ(levels[1], (std::vector<float>{25.6875F, 1.0F, 2.0F, 0.875F}));
+    EXPECT_EQ(levels[0], (std::vector<float>{0.5F, 1.0F, 0.0F, 1.0F, 4.0F, 2.0F, 0.0F, 0.5F, 100.0F, 1.0F, 0.0F, 1.0F, 0.25F, 1.0F, 8.0F, 1.0F}));
+
+    // The smaller level weighs each color by its alpha.
+    ASSERT_EQ(levels[1].size(), 4U);
+    EXPECT_NEAR(levels[1][0], 25.6875F / 0.875F, 0.02F);
+    EXPECT_NEAR(levels[1][1], 1.0F / 0.875F, 0.001F);
+    EXPECT_NEAR(levels[1][2], 2.0F / 0.875F, 0.002F);
+    EXPECT_EQ(levels[1][3], 0.875F);
 }
 
 // An image of luminance alone is gray with an alpha of 1, and an image that declares the primaries of Display P3 reaches the primaries of sRGB, where a color that sRGB cannot show takes a channel below 0.

@@ -71,7 +71,7 @@ std::vector<std::uint16_t> TextureLevels::toHalves(std::size_t level, float lowe
 
 TextureLevels::Level TextureLevels::halve(const Level& level, bool normalMap) const {
     Level smaller{.width = std::max(1, level.width / 2), .height = std::max(1, level.height / 2), .values = graphics::HdrImage::halve(level.values, level.width, level.height)};
-    if (srgb) {
+    if (srgb || (hdr && !normalMap)) {
         weighColors(level, smaller);
     }
 

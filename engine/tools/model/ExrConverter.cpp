@@ -78,6 +78,14 @@ graphics::HdrImage ExrConverter::decode(std::span<const std::uint8_t> encoded, i
             light[index + 1] = color.y;
             light[index + 2] = color.z;
         }
+
+        // OpenEXR keeps colors multiplied by their alpha, and a color without alpha is light that adds up, which stays.
+        const float alpha = light[index + 3];
+        if (alpha > 0.0F) {
+            light[index] /= alpha;
+            light[index + 1] /= alpha;
+            light[index + 2] /= alpha;
+        }
     }
 
     return {part.width, part.height, std::move(light)};
