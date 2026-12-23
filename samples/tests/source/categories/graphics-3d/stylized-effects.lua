@@ -42,7 +42,7 @@ function StylizedEffects:enter()
     local primitives = graphics3d.primitives
     local world = self:renderWorld()
     world:add({mesh = graphics3d.newMesh(primitives.sphere({radius = 0.4, widthSegments = 64, heightSegments = 32})), materials = {self:material('body')}, transform = m.compose({-0.75, 0.4, 0})})
-    world:add({mesh = graphics3d.newMesh(primitives.torus({radius = 0.3, tube = 0.1, radialSegments = 32, tubularSegments = 96})), materials = {self:material('accent')}, transform = m.compose({0.15, 0.4, 0.1}, m.fromAxisAngle(m.vec3(0, 1, 0), math.rad(-30)))})
+    world:add({mesh = graphics3d.newMesh(primitives.torus({radius = 0.3, tube = 0.1, radialSegments = 32, tubularSegments = 96})), materials = {self:material('accent')}, transform = m.compose({0.15, 0.4, 0.1}, m.fromAxisAngle(m.up(), math.rad(-30)) * m.fromAxisAngle(m.right(), math.rad(90)))})
     world:add({mesh = graphics3d.newMesh(primitives.roundedBox({size = m.vec3(0.5, 0.5, 0.5), radius = 0.04, segments = 4})), materials = {self:material('wood')}, transform = m.compose({0.9, 0.25, -0.15}, m.fromAxisAngle(m.up(), math.rad(20)))})
     world:add({mesh = graphics3d.newMesh(primitives.sphere({radius = 0.1, widthSegments = 32, heightSegments = 16})), materials = {self:material('good', {emissive = 8})}, transform = m.compose({0.9, 0.6, -0.15}), castsShadows = false})
     self.moon = world:add({mesh = graphics3d.newMesh(primitives.sphere({radius = 0.08, widthSegments = 32, heightSegments = 16})), materials = {self:material('bad')}})

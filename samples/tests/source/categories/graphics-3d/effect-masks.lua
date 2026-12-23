@@ -36,7 +36,7 @@ function EffectMasks:enter()
     local world = self:renderWorld()
     world:add({mesh = graphics3d.newMesh(graphics3d.primitives.sphere({radius = 0.4, widthSegments = 64, heightSegments = 32})), materials = {self:material('body')}, transform = m.compose({-0.75, 0.4, 0}), layers = 3, stencil = 1})
     world:add({mesh = graphics3d.newMesh(graphics3d.primitives.roundedBox({size = m.vec3(0.55, 0.55, 0.55), radius = 0.04})), materials = {self:material('wood')}, transform = m.compose({0.1, 0.275, -0.1}, m.fromAxisAngle(m.vec3(0, 1, 0), math.rad(20))), layers = 3, stencil = 2})
-    world:add({mesh = graphics3d.newMesh(graphics3d.primitives.torus({radius = 0.25, tube = 0.08, radialSegments = 32, tubularSegments = 96})), materials = {self:material('accent')}, transform = m.compose({0.85, 0.33, 0.1}, m.fromAxisAngle(m.vec3(0, 1, 0), math.rad(-30))), layers = 1})
+    world:add({mesh = graphics3d.newMesh(graphics3d.primitives.torus({radius = 0.25, tube = 0.08, radialSegments = 32, tubularSegments = 96})), materials = {self:material('accent')}, transform = m.compose({0.85, 0.33, 0.1}, m.fromAxisAngle(m.up(), math.rad(-30)) * m.fromAxisAngle(m.right(), math.rad(90))), layers = 1})
 
     graphics3d.addPostEffect('scanlines', graphics3d.newPostMaterial(assets.shader('shaders/post-scanlines.shader'), {stage = 'display'}), {owner = self})
     graphics3d.addPostEffect('posterize', graphics3d.newPostMaterial(assets.shader('shaders/post-posterize.shader'), {stage = 'output', levels = 3, dither = 0}), {owner = self})

@@ -34,7 +34,7 @@ function CustomEffects:enter()
     local lamp = graphics3d.newMesh(graphics3d.primitives.sphere({radius = 0.09, widthSegments = 32, heightSegments = 16}))
     local post = graphics3d.newMesh(graphics3d.primitives.cylinder({topRadius = 0.03, bottomRadius = 0.04, height = 1, radialSegments = 24}))
     world:add({mesh = graphics3d.newMesh(graphics3d.primitives.sphere({radius = 0.35, widthSegments = 64, heightSegments = 32})), materials = {self:material('body')}, transform = m.compose({-0.7, 0.35, 0.3})})
-    world:add({mesh = graphics3d.newMesh(graphics3d.primitives.torus({radius = 0.3, tube = 0.1, radialSegments = 32, tubularSegments = 96})), materials = {self:material('accent')}, transform = m.compose({0.35, 0.4, -0.35}, m.fromAxisAngle(m.vec3(0, 1, 0), math.rad(-30)))})
+    world:add({mesh = graphics3d.newMesh(graphics3d.primitives.torus({radius = 0.3, tube = 0.1, radialSegments = 32, tubularSegments = 96})), materials = {self:material('accent')}, transform = m.compose({0.35, 0.4, -0.35}, m.fromAxisAngle(m.up(), math.rad(-30)) * m.fromAxisAngle(m.right(), math.rad(90)))})
     world:add({mesh = graphics3d.newMesh(graphics3d.primitives.roundedBox({size = m.vec3(0.55, 0.55, 0.55), radius = 0.04})), materials = {self:material('wood')}, transform = m.compose({-0.45, 0.275, -1.3}, m.fromAxisAngle(m.vec3(0, 1, 0), math.rad(20)))})
     for _, place in ipairs({m.vec3(0.95, 0, 0.4), m.vec3(0.95, 0, -0.6), m.vec3(0.95, 0, -1.5)}) do
         world:add({mesh = post, materials = {self:material('metal')}, transform = m.compose({place.x, 0.5, place.z})})
