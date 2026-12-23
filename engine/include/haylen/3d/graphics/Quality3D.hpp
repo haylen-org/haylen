@@ -12,6 +12,7 @@
 #include "haylen/3d/lighting/ReflectionProbe3D.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/JsonReader.hpp"
+#include "haylen/gpu/Device.hpp"
 
 namespace haylen::graphics3d {
 
@@ -88,6 +89,9 @@ struct Quality3D {
 
     // The values of a preset, which says nothing of `adaptive`.
     [[nodiscard]] static Quality3D getPreset(Preset preset);
+
+    // The values that an app without the key `quality` starts with on a device: those of `medium` on a mobile GPU of the modern tier, those of `low` on one of the portable tier, and on every other device those of this struct, which are the ones of `high` without its antialiasing.
+    [[nodiscard]] static Quality3D getDefault(const gpu::Device::Capabilities& device);
 
     // Reads the name of a preset, or an object that starts from its `preset`, or from the given values without one, and sets the values it names. A preset keeps the `adaptive` of the given values. Throws `std::invalid_argument` with the key for an unknown key, a wrong value and more lights than the budget.
     [[nodiscard]] static Quality3D read(const core::JsonReader& reader, const Quality3D& start, std::uint32_t budget);

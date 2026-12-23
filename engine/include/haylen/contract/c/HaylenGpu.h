@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `85c6cc5a12913e0ae75f6802a35d0383367c6e925acbf3a0d3d10f5d77a7c3f4`.
+// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `9e80c8858ec0f3b821f12e20df0ee93d4c11a4df38f25f22943f0772dd6eff73`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -161,6 +161,7 @@ typedef struct HaylenGpuDeviceCapabilities {
     bool zeroToOneDepth;
     bool independentBlend;
     bool memorylessAttachments;
+    bool mobileGpu;
     bool gpuTiming;
     bool passTiming;
     bool occlusionQueries;

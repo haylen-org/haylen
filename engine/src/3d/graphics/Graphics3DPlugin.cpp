@@ -148,9 +148,9 @@ void Graphics3DPlugin::define(core::PluginDefinition& definition) {
 // The shader packages of 3D start reading once the app uses 3D, so an app that never draws 3D reads none.
 void Graphics3DPlugin::start(core::Engine& engine) {
     const core::AppConfig& config = engine.getConfig();
-    if (const auto section = config.sections.find(kSection); section != config.sections.end()) {
-        settings = RenderSettings3D::readSection(core::JsonReader::fromSection(section->second, io::Path::kAppConfigFile, kSection));
-    }
+    const auto written = config.sections.find(kSection);
+    const core::Json section = written != config.sections.end() ? written->second : core::Json::object();
+    settings = RenderSettings3D::readSection(core::JsonReader::fromSection(section, io::Path::kAppConfigFile, kSection), Quality3D::getDefault(engine.getGraphics().getGpu().getCapabilities()));
 
     if (!settings.features.has(Features3D::kContours)) {
         engine.getGraphics().leaveOut(Features3D::kContours);

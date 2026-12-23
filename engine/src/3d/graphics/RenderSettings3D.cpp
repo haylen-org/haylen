@@ -7,7 +7,7 @@
 
 namespace haylen::graphics3d {
 
-RenderSettings3D RenderSettings3D::readSection(const core::JsonReader& section) {
+RenderSettings3D RenderSettings3D::readSection(const core::JsonReader& section, const Quality3D& start) {
     section.requireObject(kKeys);
     RenderSettings3D settings;
     settings.features = Features3D::readSection(section.getValue());
@@ -28,6 +28,7 @@ RenderSettings3D RenderSettings3D::readSection(const core::JsonReader& section) 
         }
     }
 
+    settings.quality = start;
     settings.readQuality(section);
     settings.readCamera(section);
     return settings;

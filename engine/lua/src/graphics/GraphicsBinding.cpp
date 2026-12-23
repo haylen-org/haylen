@@ -522,6 +522,7 @@ int GraphicsBinding::capabilities(lua_State* L) {
 
     lua_setfield(L, -2, "depthResolves");
     setField(L, "memorylessAttachments", device.memorylessAttachments);
+    setField(L, "mobileGpu", device.mobileGpu);
     setField(L, "gpuTiming", device.gpuTiming);
     setField(L, "passTiming", device.passTiming);
     setField(L, "occlusionQueries", device.occlusionQueries);

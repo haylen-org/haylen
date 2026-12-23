@@ -204,6 +204,7 @@ void Device::fillCapabilities() {
     vmaGetMemoryProperties(context->getAllocator(), &memory);
     const std::span<const VkMemoryType> memoryTypes = std::span(memory->memoryTypes).first(memory->memoryTypeCount);
     capabilities.memorylessAttachments = std::ranges::any_of(memoryTypes, [](const VkMemoryType& type) { return (type.propertyFlags & VK_MEMORY_PROPERTY_LAZILY_ALLOCATED_BIT) != 0; });
+    capabilities.mobileGpu = capabilities.memorylessAttachments;
 
     // Every Vulkan device reads at least 4 storage buffers in each stage and the arguments of indirect draws, a storage buffer reads at most the range of one storage buffer descriptor, and a uniform block at most that of one uniform buffer descriptor.
     const int storageBuffers = static_cast<int>(std::min(limits.maxPerStageDescriptorStorageBuffers, static_cast<std::uint32_t>(kMaxStorageBuffers)));

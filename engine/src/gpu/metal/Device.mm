@@ -412,6 +412,9 @@ gpu::Device::Capabilities Device::Native::describe(id<MTLDevice> metal) {
     made.imageViews = true;
     made.multisampledTextures = true;
     made.memorylessAttachments = hasTileMemory(metal);
+#if !TARGET_OS_OSX && !TARGET_OS_MACCATALYST
+    made.mobileGpu = true;
+#endif
     if ([metal supportsFamily:MTLGPUFamilyApple3] || !apple) {
         for (const auto& [name, mode] : core::EnumNames<DepthResolve>::kNames) {
             made.depthResolves |= static_cast<std::uint8_t>(1U << static_cast<unsigned>(mode));

@@ -9,6 +9,9 @@
 #include <string_view>
 #include <utility>
 
+#include "3d/graphics/DeviceSupport3D.hpp"
+#include "haylen/3d/graphics/Tier3D.hpp"
+
 namespace haylen::graphics3d {
 
 Quality3D::Shadows Quality3D::Shadows::resolve(const lighting3d::Light3D& light) const noexcept {
@@ -35,6 +38,14 @@ Quality3D Quality3D::getPreset(Preset preset) {
     }
 
     return quality;
+}
+
+Quality3D Quality3D::getDefault(const gpu::Device::Capabilities& device) {
+    if (!device.mobileGpu) {
+        return {};
+    }
+
+    return getPreset(DeviceSupport3D(device).getTier() == Tier3D::Modern ? Preset::Medium : Preset::Low);
 }
 
 Quality3D Quality3D::read(const core::JsonReader& reader, const Quality3D& start, std::uint32_t budget) {

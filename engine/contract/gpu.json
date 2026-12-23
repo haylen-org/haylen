@@ -447,6 +447,7 @@
             {"name": "zeroToOneDepth", "type": "bool", "documentation": "Whether the range of depth in clip space is `0` to `1`, rather than `-1` to `1`."},
             {"name": "independentBlend", "type": "bool", "documentation": "Whether each color target of a pipeline takes a blend and a write mask of its own."},
             {"name": "memorylessAttachments", "type": "bool", "documentation": "Whether transient images take no memory, as on tile GPUs."},
+            {"name": "mobileGpu", "type": "bool", "documentation": "Whether the GPU is the one of a phone, a tablet, a television or a headset, which a page does not tell."},
             {"name": "gpuTiming", "type": "bool", "documentation": "Whether the device measures the time that the GPU takes for each frame."},
             {"name": "passTiming", "type": "bool", "documentation": "Whether the device measures the time that the GPU takes for each pass of a frame."},
             {"name": "occlusionQueries", "type": "bool", "documentation": "Whether passes run occlusion queries, which tell whether any sample of their draws passed the depth and stencil tests."},

@@ -42,6 +42,7 @@ gpu::DeviceClient::Capabilities DeviceService::getCapabilities() noexcept {
         .zeroToOneDepth = capabilities.depthRange == math::Mat4::DepthRange::ZeroToOne,
         .independentBlend = capabilities.independentBlend,
         .memorylessAttachments = capabilities.memorylessAttachments,
+        .mobileGpu = capabilities.mobileGpu,
         .gpuTiming = capabilities.gpuTiming,
         .passTiming = capabilities.passTiming,
         .occlusionQueries = capabilities.occlusionQueries,

@@ -1,16 +1,23 @@
 #include <gtest/gtest.h>
 
+#include <array>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <stdexcept>
 #include <string>
 
+#include "gpu/NullDevice.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/3d/graphics/Quality3D.hpp"
 #include "haylen/3d/graphics/RenderSettings3D.hpp"
+#include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/3d/lighting/Light3D.hpp"
+#include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/JsonReader.hpp"
+#include "haylen/gpu/Device.hpp"
+#include "support/EngineFixture.hpp"
 
 namespace haylen::graphics3d {
 
@@ -53,6 +60,38 @@ TEST_F(RenderSettings3DTest, StartsTheCameraFromTheQualityAndThenFromEachKey) {
     EXPECT_EQ(high.camera.upscaling, Camera3D::Upscaling::Sharp);
     EXPECT_FLOAT_EQ(high.camera.sharpness, 0.25F);
     EXPECT_TRUE(read("{}").camera == Camera3D{});
+}
+
+// A mobile GPU starts with a preset below the one of a desktop, by its tier, the keys of the section change its values, and a preset takes their place. A device of the portable tier that is not mobile, such as a page of WebGL2, starts as a desktop does.
+TEST_F(RenderSettings3DTest, StartsWithTheQualityThatSuitsTheDevice) {
+    struct Case {
+        bool mobile = false;
+        bool storage = false;
+        const char* section = "";
+        Quality3D expected{};
+    };
+
+    Quality3D sharper = Quality3D::getPreset(Quality3D::Preset::Medium);
+    sharper.samples = 4;
+    const std::array cases{
+        Case{.mobile = false, .storage = false, .section = "{}", .expected = {}}, Case{.mobile = true, .storage = true, .section = "{}", .expected = Quality3D::getPreset(Quality3D::Preset::Medium)}, Case{.mobile = true, .storage = false, .section = "{}", .expected = Quality3D::getPreset(Quality3D::Preset::Low)}, Case{.mobile = true, .storage = true, .section = R"({"samples": 4})", .expected = sharper}, Case{.mobile = true, .storage = true, .section = R"({"quality": "high"})", .expected = Quality3D::getPreset(Quality3D::Preset::High)},
+    };
+    for (const Case& sample : cases) {
+        // clang-format off
+        const auto makeDevice = [&sample] {
+            gpu::Device::Capabilities capabilities = gpu::NullDevice::getDefaultCapabilities();
+            capabilities.mobileGpu = sample.mobile;
+            if (!sample.storage) {
+                capabilities.maxVertexStorageBuffers = 0;
+                capabilities.maxFragmentStorageBuffers = 0;
+            }
+
+            return std::make_unique<gpu::NullDevice>(gpu::Language::None, capabilities);
+        };
+        // clang-format on
+        test::EngineFixture fixture({{"haylen.json", std::string(R"({"graphics3d": )") + sample.section + "}"}}, nullptr, test::EngineFixture::Options{.gpuDevice = makeDevice});
+        EXPECT_EQ(fixture.engine().getService<Renderer3D>().getQuality(), sample.expected) << sample.section << ' ' << sample.mobile << ' ' << sample.storage;
+    }
 }
 
 // A quality starts from its preset and changes the values that it names, one without a preset starts from what the engine starts with, and the keys of the section for the camera change it last. A light and its shadows keep the values that they name.

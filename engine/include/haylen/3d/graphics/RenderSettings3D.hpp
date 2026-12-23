@@ -30,8 +30,8 @@ class RenderSettings3D final {
     Quality3D quality{};
     Camera3D camera{};
 
-    // Reads the section. Throws `std::invalid_argument` with the key as `haylen.json` writes it for an unknown key or a wrong value.
-    [[nodiscard]] static RenderSettings3D readSection(const core::JsonReader& section);
+    // Reads the section, whose quality starts from the given one, such as the default of the device. Throws `std::invalid_argument` with the key as `haylen.json` writes it for an unknown key or a wrong value.
+    [[nodiscard]] static RenderSettings3D readSection(const core::JsonReader& section, const Quality3D& start = {});
 
     // Whether the renderer takes the size for the textures of its decals.
     [[nodiscard]] static constexpr bool isDecalTextureSize(int size) noexcept {

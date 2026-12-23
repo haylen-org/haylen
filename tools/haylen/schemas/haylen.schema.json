@@ -219,7 +219,7 @@
                     "items": {"enum": ["alphaMask", "contours", "displayModels", "logarithmicDepth", "materialDisplacement", "materialExtensions", "materialTextures", "morphTargets", "outlines", "pathTracing", "readyMaterials", "screenEffects", "shadows", "simpleModels", "skinning", "softShadows", "stereoViews", "transmission", "transparentViews", "vertexColors", "weightedTransparency", "wireframes"]}
                 },
                 "quality": {
-                    "description": "What the renderer spends on light and shadow and what every camera starts from: the preset \"low\", \"medium\" or \"high\", or an object with a \"preset\" and the values that it changes.",
+                    "description": "What the renderer spends on light and shadow and what every camera starts from: the preset \"low\", \"medium\" or \"high\", or an object with a \"preset\" and the values that it changes. Without it the app starts with the quality that suits its device.",
                     "anyOf": [
                         {"enum": ["low", "medium", "high"]},
                         {

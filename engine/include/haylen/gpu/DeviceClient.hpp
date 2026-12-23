@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `768825bfaf1f7f72f579c077ecca61a22bc440a0c0fe5bf420f53aa375f6db62`.
+// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `47af424a7c090d30a9270680e5b2f360115362722563bde72e89112e3ec87ab5`.
 #pragma once
 
 #include <cstdint>
@@ -33,6 +33,7 @@ class DeviceClient final {
         bool zeroToOneDepth{};
         bool independentBlend{};
         bool memorylessAttachments{};
+        bool mobileGpu{};
         bool gpuTiming{};
         bool passTiming{};
         bool occlusionQueries{};
@@ -82,6 +83,7 @@ class DeviceClient final {
             result.zeroToOneDepth = value.zeroToOneDepth;
             result.independentBlend = value.independentBlend;
             result.memorylessAttachments = value.memorylessAttachments;
+            result.mobileGpu = value.mobileGpu;
             result.gpuTiming = value.gpuTiming;
             result.passTiming = value.passTiming;
             result.occlusionQueries = value.occlusionQueries;
@@ -129,6 +131,7 @@ class DeviceClient final {
             result.zeroToOneDepth = value.zeroToOneDepth;
             result.independentBlend = value.independentBlend;
             result.memorylessAttachments = value.memorylessAttachments;
+            result.mobileGpu = value.mobileGpu;
             result.gpuTiming = value.gpuTiming;
             result.passTiming = value.passTiming;
             result.occlusionQueries = value.occlusionQueries;

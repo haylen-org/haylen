@@ -553,6 +553,9 @@ class Device {
         // Whether transient images take no memory, since tile GPUs keep them in the memory of their tiles for the pass alone, rather than the memory of an image of their size.
         bool memorylessAttachments = false;
 
+        // Whether the GPU is the one of a phone, a tablet, a television or a headset, which shares a small budget of power with the whole device: Metal outside the Mac, Vulkan with lazily allocated memory and OpenGL ES. WebGPU and WebGL2 do not tell it, so it is `false` on a page.
+        bool mobileGpu = false;
+
         // Whether the device measures the time the GPU takes for each frame.
         bool gpuTiming = false;
 

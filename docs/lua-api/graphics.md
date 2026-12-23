@@ -80,6 +80,7 @@ Returns a table of what the GPU device of this app can do, as the [RHI guide](..
 | `independentBlend` | boolean | Whether each color target of a draw takes a blend of its own. |
 | `depthResolves` | list of strings | The ways a render target of several samples resolves its kept depth on this device, from `'sampleZero'`, `'min'` and `'max'`, or an empty list where the graphics API resolves no depth. |
 | `memorylessAttachments` | boolean | Whether the samples and the depth of a memoryless render target take no memory, as on the tile GPUs of phones and Apple silicon Macs. |
+| `mobileGpu` | boolean | Whether the GPU is the one of a phone, a tablet, a television or a headset, whose 3D views [start with a lower quality](../3d/rendering.md#quality). A browser does not tell it, so it is `false` on the web. |
 | `gpuTiming` | boolean | Whether the device measures the time the GPU takes for a frame, which [`debug.stats()`](debug.md#debugstats) reports. |
 | `passTiming` | boolean | Whether the device measures the time the GPU takes for each pass of a frame, which [`debug.frame()`](debug.md#debugframe) reports while [`debug.setPassTiming`](debug.md#debugsetpasstimingenabled) is on. |
 | `occlusionQueries` | boolean | Whether the device tells if anything that it drew passed the depth test, which renderers ask through its [occlusion queries](../graphics/rhi.md#occlusion-queries). |

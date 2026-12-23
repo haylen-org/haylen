@@ -114,7 +114,21 @@ The quality says how much the renderer spends on light and shadow, and what new 
 | `resolutionScale` | `0.75` | `1` | `1` | The [resolution scale](#resolution-scale) of a new camera. |
 | `adaptive` | kept | kept | kept | Whether the renderer lowers the quality while the GPU is too slow for it, which is off until the app asks for it, as [Adaptive quality](#adaptive-quality) explains. A preset leaves it as it is. |
 
-An app without the key `quality` starts with the values of `high` without its antialiasing. A light or a reflection probe that sets a value itself, such as `shadowMapSize`, `shadowCascades`, `shadowDistance` or `shadowFilter` of a [light](lighting.md#lights-that-cast-shadows) or `facesPerFrame` of a probe, always keeps it, so the quality decides only what the scene leaves open.
+An app without the key `quality` starts with the values that suit its device:
+
+| Device | Start |
+| --- | --- |
+| Phones, tablets, televisions and headsets of the [modern tier](post-processing.md#tiers) | `medium` |
+| Phones, tablets and televisions of the portable tier, such as those of OpenGL ES 3.0 | `low` |
+| Desktops and every browser, those of WebGL2 included | The values of `high` without its antialiasing |
+
+The capability `mobileGpu` of [`graphics.capabilities()`](../lua-api/graphics.md#graphicscapabilities) tells the first two kinds apart from the third. An app on iOS, iPadOS, tvOS or visionOS always counts as mobile, whatever its GPU, so an Apple Vision Pro, an Apple TV and an iPad with an M chip start at `medium` too, and an app that wants more there raises it. A browser does not tell what GPU it runs on, so a page on a phone starts like one on a desktop, and an app for phones on the web picks its quality itself. One line picks `high` on every device:
+
+```json
+{"graphics3d": {"quality": "high"}}
+```
+
+An object without a `preset` starts from the values of the device and changes the ones that it names. A light or a reflection probe that sets a value itself, such as `shadowMapSize`, `shadowCascades`, `shadowDistance` or `shadowFilter` of a [light](lighting.md#lights-that-cast-shadows) or `facesPerFrame` of a probe, always keeps it, so the quality decides only what the scene leaves open.
 
 The key `quality` of the `graphics3d` section of `haylen.json` gives the quality that the app starts with. A text names a preset, and an object names the `preset` that it starts from and the values that it changes:
 

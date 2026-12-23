@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 290 of the contract.
+The engine follows version 291 of the contract.
 
 ## The context ai
 
@@ -2900,6 +2900,7 @@ What the device can do, from its GPU when it starts, so the values differ betwee
 | `zeroToOneDepth` | `bool` | Whether the range of depth in clip space is `0` to `1`, rather than `-1` to `1`. |
 | `independentBlend` | `bool` | Whether each color target of a pipeline takes a blend and a write mask of its own. |
 | `memorylessAttachments` | `bool` | Whether transient images take no memory, as on tile GPUs. |
+| `mobileGpu` | `bool` | Whether the GPU is the one of a phone, a tablet, a television or a headset, which a page does not tell. |
 | `gpuTiming` | `bool` | Whether the device measures the time that the GPU takes for each frame. |
 | `passTiming` | `bool` | Whether the device measures the time that the GPU takes for each pass of a frame. |
 | `occlusionQueries` | `bool` | Whether passes run occlusion queries, which tell whether any sample of their draws passed the depth and stencil tests. |
