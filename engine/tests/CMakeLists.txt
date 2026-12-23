@@ -939,7 +939,7 @@ gtest_discover_tests(haylen-tests
   PROPERTIES TIMEOUT 120
 )
 
-# The fuzzers of the content formats, of input recordings, of MessagePack, of the messages of peers, of the packets of UDP sessions, of the messages of lobby servers, of the state packets of a match, of the recordings of a match, of highlight rules, of state graphs, of image placeholders, of image files, of the OpenEXR images that the content tool converts, of SVG documents, of navigation meshes, of Ogg pages, of TrueType fonts, of glTF files, of compressed splats, of vertex animations, of BMFont files, of the data of 3D physics shapes and of 3D physics queries run their parsers on the inputs libFuzzer generates.
+# The fuzzers of the content formats, of input recordings, of MessagePack, of the messages of peers, of the packets of UDP sessions, of the messages of lobby servers, of the state packets of a match, of the recordings of a match, of highlight rules, of state graphs, of prefabs, of image placeholders, of image files, of the OpenEXR images that the content tool converts, of SVG documents, of navigation meshes, of Ogg pages, of TrueType fonts, of glTF files, of compressed splats, of vertex animations, of BMFont files, of the data of 3D physics shapes and of 3D physics queries run their parsers on the inputs libFuzzer generates.
 if(HAYLEN_BUILD_FUZZERS)
   add_executable(haylen-content-fuzzer fuzz/ContentFuzzer.cpp support/ContentParsers.cpp support/ReleaseFixture.cpp support/TemporaryDirectory.cpp support/TestFiles.cpp)
   set_target_properties(haylen-content-fuzzer PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
@@ -1024,6 +1024,13 @@ if(HAYLEN_BUILD_FUZZERS)
   target_link_libraries(haylen-state-graph-fuzzer PRIVATE haylen::engine)
   target_link_options(haylen-state-graph-fuzzer PRIVATE -fsanitize=fuzzer)
   haylen_enable_warnings(haylen-state-graph-fuzzer)
+
+  add_executable(haylen-prefab-fuzzer fuzz/PrefabFuzzer.cpp)
+  set_target_properties(haylen-prefab-fuzzer PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
+  target_include_directories(haylen-prefab-fuzzer PRIVATE "${HAYLEN_ENGINE_DIR}/src")
+  target_link_libraries(haylen-prefab-fuzzer PRIVATE haylen::engine)
+  target_link_options(haylen-prefab-fuzzer PRIVATE -fsanitize=fuzzer)
+  haylen_enable_warnings(haylen-prefab-fuzzer)
 
   add_executable(haylen-timeline-fuzzer fuzz/TimelineFuzzer.cpp)
   set_target_properties(haylen-timeline-fuzzer PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")

@@ -1,0 +1,9 @@
+{
+    "dimension": 3,
+    "name": "yard",
+    "position": [0, 1, -2],
+    "children": [
+        {"name": "crane", "rotation": [0, 0.7071, 0, 0.7071], "scale": [1, 2, 1], "visible": false},
+        {"name": "hook", "position": [0, 4, 0], "tags": ["metal"]}
+    ]
+}

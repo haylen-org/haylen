@@ -1,0 +1,13 @@
+{
+    "name": "leader",
+    "x": 12,
+    "enabled": false,
+    "nodes": {
+        "hull": {"tags": ["heavy"], "components": {"listener2d": {"doppler": true}}},
+        "turret": {"name": "dome", "scaleX": 2, "children": [{"name": "flag", "data": {"team": 1}}]},
+        "turret/#2": false,
+        "turret/#3": {"rotation": 0.5},
+        "mast": {"x": 1}
+    },
+    "children": [{"name": "crew"}]
+}

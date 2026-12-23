@@ -1,0 +1,10 @@
+{
+    "dimension": 2,
+    "name": "level",
+    "tags": ["map"],
+    "data": {"wave": 3},
+    "children": [
+        {"name": "camp", "x": 40, "y": -8, "rotation": 0.25, "scaleX": 2, "scaleY": 0.5, "components": {"listener2d": {"doppler": false}}},
+        {"enabled": false, "children": [{"name": "part/of"}, {"name": "#1"}, {"name": "twin"}, {"name": "twin"}]}
+    ]
+}
