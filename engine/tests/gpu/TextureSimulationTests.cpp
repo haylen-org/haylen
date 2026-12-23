@@ -54,6 +54,11 @@ class GpuTextureSimulationTest : public test::Renderer3DFixture {
         return simulation;
     }
 
+    // Plays frames until the programs of the simulation compiled and every step that waited for them ran, so a read of its states sees them all.
+    void awaitSteps(const TextureSimulation& simulation) {
+        ASSERT_TRUE(fixture->frameUntil([&] { return simulation.isReady(getComposer()); }));
+    }
+
     [[nodiscard]] Texture makeTexture(std::span<const float> values) {
         const std::array<std::span<const std::byte>, 1> levels{std::as_bytes(values)};
         return fixture->engine().getGraphics().createTexture({.width = kSide, .height = kSide, .format = gpu::Device::PixelFormat::Rgba32Float, .levels = levels});
@@ -100,8 +105,10 @@ TEST_P(GpuTextureSimulationTest, StepsTheStatesAsTheCpuDoes) {
     }
 
     const std::array<TextureSimulation::Update, 1> halt{{{.state = "velocity", .program = "halt"}}};
+    awaitSteps(simulation);
     const std::vector<float> moving = readState(simulation.getTexture("velocity"));
     simulation.step(getComposer(), 1, halt);
+    awaitSteps(simulation);
     const std::vector<float> halted = readState(simulation.getTexture("velocity"));
     const std::vector<float> moved = readState(simulation.getTexture("position"));
     ASSERT_EQ(moved.size(), kValues);
@@ -122,6 +129,7 @@ TEST_P(GpuTextureSimulationTest, MovesTheVerticesOfAMeshByAState) {
     simulation.write(getComposer(), "velocity", makeTexture(places));
     simulation.set("spring", std::array{1.0F, 0.0F, 0.0F, 0.0F});
     simulation.step(getComposer());
+    awaitSteps(simulation);
 
     graphics3d::MeshData3D square;
     square.positions = {{-0.5F, -0.5F, 0.0F}, {0.5F, -0.5F, 0.0F}, {0.5F, 0.5F, 0.0F}, {-0.5F, 0.5F, 0.0F}};

@@ -1,38 +1,31 @@
 #include "haylen/graphics/ComputeProgram.hpp"
 
 #include <algorithm>
-#include <exception>
 #include <format>
 #include <memory>
 #include <stdexcept>
 #include <utility>
 
 #include "gpu/ImageInfo.hpp"
+#include "graphics/ShaderPipeline.hpp"
 #include "graphics/ShaderResource.hpp"
-#include "haylen/core/Fnv1a.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/TextureResource.hpp"
 
 namespace haylen::graphics {
 
-// What the handles of one compute program share: the shader and the name of the program, the key of its pipeline among those of the shader, its bindings with the version of the shader they were read from, and why the program did not compile, for the version of the shader that failed.
+// What the handles of one compute program share: the shader and the name of the program, its pipeline, and its bindings with the version of the shader they were read from.
 struct ComputeProgram::State {
+    State(Shader source, std::string_view program) : shader(source), name(program), pipeline(std::move(source), std::string(program), "compute/") {}
+
     Shader shader;
     std::string name;
-    std::uint64_t pipelineKey = 0;
+    ShaderPipeline pipeline;
     std::vector<Binding> bindings;
     std::optional<std::uint32_t> version;
-    std::exception_ptr failure;
-    std::uint32_t failedVersion = 0;
 };
 
-ComputeProgram::ComputeProgram(Device& device, Shader shader, std::string_view program) : state(std::make_shared<State>()) {
-    core::Fnv1a<std::uint64_t> key;
-    key.mix("compute/");
-    key.mix(program);
-    state->shader = std::move(shader);
-    state->name = std::string(program);
-    state->pipelineKey = key.getValue();
+ComputeProgram::ComputeProgram(Device& device, Shader shader, std::string_view program) : state(std::make_shared<State>(std::move(shader), program)) {
     read(device);
 }
 
@@ -261,13 +254,7 @@ std::string ComputeProgram::describe(const Binding& binding) const {
 }
 
 gpu::Device::Pipeline ComputeProgram::getPipeline(Device& device) const {
-    throwFailure();
-    const gpu::Device::Pipeline kept = state->shader.findPipeline(state->pipelineKey);
-    if (kept.isValid() && device.getGpu().getPipelineState(kept) == gpu::Device::PipelineState::Ready) {
-        return kept;
-    }
-
-    return compile(device, nullptr);
+    return state->pipeline.get(device);
 }
 
 bool ComputeProgram::isReady(Device& device) const {
@@ -279,41 +266,9 @@ bool ComputeProgram::isReady(Device& device) const {
     return false;
 }
 
-// A pipeline that failed in the background compiles once more at once, since only that call says why it failed.
 bool ComputeProgram::advance(Device& device) const {
     read(device);
-    throwFailure();
-
-    const gpu::Device::Pipeline kept = state->shader.findPipeline(state->pipelineKey);
-    if (!kept.isValid() && !state->shader.isProgramReady(device, state->name)) {
-        return false;
-    }
-
-    const gpu::Device::Pipeline pipeline = kept.isValid() ? kept : compile(device, &device.getPipelineQueue());
-    const gpu::Device::PipelineState progress = device.getGpu().getPipelineState(pipeline);
-    if (progress == gpu::Device::PipelineState::Failed) {
-        compile(device, nullptr);
-    }
-
-    return progress != gpu::Device::PipelineState::Compiling;
-}
-
-gpu::Device::Pipeline ComputeProgram::compile(Device& device, core::SerialQueue* queue) const {
-    try {
-        const Shader::Program& made = state->shader.getProgram(device, state->name);
-        const std::string label = std::format("{}/{}", state->shader.getName(), state->name);
-        return state->shader.keepPipeline(state->pipelineKey, device.makeComputePipeline({.program = made.program.get(), .compileQueue = queue, .label = label}));
-    } catch (...) {
-        state->failure = std::current_exception();
-        state->failedVersion = state->shader.getVersion();
-        throw;
-    }
-}
-
-void ComputeProgram::throwFailure() const {
-    if (state->failure && state->failedVersion == state->shader.getVersion()) {
-        std::rethrow_exception(state->failure);
-    }
+    return state->pipeline.advance(device);
 }
 
 // Each sampler of the program takes the sampler of the texture it samples, and one that the program declares and samples nothing with takes a plain one.

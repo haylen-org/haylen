@@ -152,6 +152,11 @@ int TextureSimulationBinding::get(lua_State* L) {
     return 1;
 }
 
+int TextureSimulationBinding::ready(lua_State* L) {
+    lua::Stack::push(L, lua::Userdata::check<TextureSimulation>(L, 1).isReady(lua::Runtime::getEngine(L).getFrameComposer()));
+    return 1;
+}
+
 int TextureSimulationBinding::width(lua_State* L) {
     lua::Stack::push(L, lua::Userdata::check<TextureSimulation>(L, 1).getOptions().width);
     return 1;
@@ -194,6 +199,7 @@ void TextureSimulationBinding::install(lua_State* L) {
         .property("height", &lua::Binding::native<&height>)
         .property("shader", &lua::Binding::native<&shader>)
         .property("states", &lua::Binding::native<&states>)
+        .property("ready", &lua::Binding::native<&ready>)
         .named(&lua::Binding::native<&get>, &lua::Binding::native<&set>)
         .meta("__eq", &lua::Binding::native<&lua::Userdata::equal<TextureSimulation>>)
         .install();

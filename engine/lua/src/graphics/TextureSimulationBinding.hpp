@@ -43,6 +43,7 @@ class TextureSimulationBinding final {
     static int height(lua_State* L);
     static int shader(lua_State* L);
     static int states(lua_State* L);
+    static int ready(lua_State* L);
 };
 
 } // namespace haylen::lua::graphics

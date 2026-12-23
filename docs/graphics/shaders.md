@@ -295,7 +295,7 @@ bool dispatchWhenReady(haylen::core::Engine& engine, const haylen::graphics::Com
 
 The compile goes on by itself once it started. An app whose `window.redraw` is `onChange` gets frames until it ended, so its update sees the program become ready. The compile runs in the background on the graphics APIs that [compile pipelines there](rhi.md#objects). On the others, such as an OpenGL driver without that extension, the first call compiles the program and answers `true`. A program that does not compile raises an error that names the shader and the program, in `ready` and in a dispatch, until the shader takes new contents. A shader that hot reload changed compiles again, so `ready` is `false` until its new program is there.
 
-The engine asks for its own compute programs in the same way, so a frame waits for none of them: an emitter of 2D on the GPU [holds its time](../2d/particles.md#gpu-simulation), a compression [keeps its blocks waiting](rendering.md#compressing-textures-while-the-app-runs) and a view of 3D [does the work another way or waits](../3d/performance.md#pipelines-that-compile-in-the-background).
+The engine asks for its own compute programs in the same way, so a frame waits for none of them: an emitter of 2D on the GPU [holds its time](../2d/particles.md#gpu-simulation), a simulation in textures [keeps its steps waiting](#steps-that-wait-for-a-program), a compression [keeps its blocks waiting](rendering.md#compressing-textures-while-the-app-runs) and a view of 3D [does the work another way or waits](../3d/performance.md#pipelines-that-compile-in-the-background).
 
 ## Algorithms over buffers
 
@@ -459,6 +459,36 @@ gl_Position = haylen_raw_clip((haylen_raw_model() * vec4(position + place, 1.0))
 A step can name the states that it updates and a program for each one, with `programs` in Lua and `TextureSimulation::Update` in C++. That suits a solver that repeats one program, such as the pressure of a fluid, and a state that needs what another state holds after the step, as waves do when the height reads the new velocity: step the velocity alone, then the height alone.
 
 The steps run on the GPU in the order of the calls, before the dispatches and every pass of the frame, with the uniforms as they were at each call. A step never waits for the GPU. A frame that never renders, such as one that fails or the frame of an embedded app whose outer app failed, runs none of its steps and copies: each state then shows its last step or the one before it, and the next steps go on from there, while a new simulation still starts at zero. A device draws into textures of floats when `graphics.formatSupport` tells `render` and `sample` for the format, which WebGL2 and OpenGL ES do through the extension `EXT_color_buffer_float`. Where it is missing, making the simulation fails with the code `unsupported` and a sentence that says so.
+
+### Steps that wait for a program
+
+The programs of the states start to compile in the background when the app makes the simulation, and a program that only `programs` names starts with the first step that takes it. A step whose program still compiles waits, and the frame does not. The step keeps the uniforms and textures of its call, and every step and copy after it waits behind it, so their order never changes and nothing that the app asked for is lost, such as a drop that falls into the water in the first frame. Until then each state shows what it held. Once the program compiled, the steps that waited run in the order of their calls, those of up to four frames in each frame, so the simulation reaches the place where it would stand without the wait and no single frame pays for all of them.
+
+A frame whose steps still wait is not complete, so the splash screen stays over it, and an app whose `window.redraw` is `onChange` gets frames until every step ran. Most apps need nothing else, since they step in every frame. An app that steps once and then reads the state, such as a map that it bakes while a scene loads, waits until the property [`ready`](../lua-api/graphics.md#texturesimulation) of the simulation in Lua, or `TextureSimulation::isReady` in C++, is `true`. Every step that the app asked for has then run, or runs in this frame before anything reads its state:
+
+```lua
+local assets = require('haylen.assets')
+local graphics = require('haylen.graphics')
+local timer = require('haylen.timer')
+
+local Erosion = {}
+
+-- Runs the rain over a height map while the scene loads, and returns the texture of the ground that it leaves. The `load` hook of a scene calls it.
+function Erosion.bake(heights)
+    local simulation = graphics.newTextureSimulation(assets.shader('shaders/erosion.shader'), {
+        width = heights.width, height = heights.height,
+        states = {ground = {}, water = {}},
+    })
+    simulation:write('ground', heights)
+    simulation:step(400)
+    while not simulation.ready do
+        timer.waitAsync(0):await()
+    end
+    return simulation:texture('ground')
+end
+```
+
+A program that does not compile raises an error that names the shader and the program, in the frame whose steps waited for it and in every step after that, until the shader takes new contents. The steps that waited are dropped with it.
 
 ## Compiling
 

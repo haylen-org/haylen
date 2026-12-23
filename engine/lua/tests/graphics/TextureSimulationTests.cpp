@@ -32,7 +32,13 @@ class TextureSimulationTest : public ::testing::Test {
 TEST_F(TextureSimulationTest, StepsAndReadsItsStates) {
     test::LuaFixture fixture{makeFiles()};
     fixture.runLua(kMake);
+    ASSERT_TRUE(fixture.frameUntil([&fixture] { return fixture.lua("return tostring(failure.ready)") == "true"; }));
+
+    // A program that no step took before compiles first, and the step waits for it.
+    fixture.runLua("failure:step({programs = {velocity = 'halt'}})");
+    ASSERT_TRUE(fixture.frameUntil([&fixture] { return fixture.lua("return tostring(failure.ready)") == "true"; }));
     fixture.frames(1);
+    const std::size_t idle = fixture.device().getGpu().getLastFrame().passes.size();
     // clang-format off
     fixture.runLua(R"(
         simulation = failure
@@ -41,11 +47,10 @@ TEST_F(TextureSimulationTest, StepsAndReadsItsStates) {
         simulation:step({count = 2, programs = {velocity = 'halt'}})
     )");
     // clang-format on
-    const std::size_t idle = fixture.device().getGpu().getLastFrame().passes.size();
     fixture.frames(1);
 
     EXPECT_EQ(fixture.engine().getError(), nullptr);
-    EXPECT_EQ(fixture.device().getGpu().getLastFrame().passes.size(), idle - 4 + 8) << "Three steps of two states and two of one, without the clears of the frame before.";
+    EXPECT_EQ(fixture.device().getGpu().getLastFrame().passes.size(), idle + 8) << "Three steps of two states and two of one.";
     EXPECT_EQ(fixture.lua("local t = simulation:texture('position') return t.width .. ' ' .. t.height .. ' ' .. t.format .. ' ' .. simulation.states.velocity.format .. ' ' .. string.format('%.1f', simulation.spring.r)"), "8 4 rgba16Float rgba32Float 0.2");
     EXPECT_NE(fixture.lua("return select(2, pcall(simulation.step, simulation, {programs = {color = 'halt'}}))").find("has no state \"color\""), std::string::npos);
 }

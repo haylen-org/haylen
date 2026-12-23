@@ -599,6 +599,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/graphics/Shader.cpp
   src/graphics/ShaderPackageError.cpp
   src/graphics/ShaderPackage.cpp
+  src/graphics/ShaderPipeline.cpp
   src/graphics/ShaderResource.cpp
   src/graphics/ShaderValues.cpp
   src/graphics/StreamFrames.cpp

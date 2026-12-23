@@ -103,9 +103,6 @@ class ComputeProgram final {
     // Takes the compile one step further and tells whether it ended, without adding the program to those that the device follows.
     [[nodiscard]] bool advance(Device& device) const;
 
-    // Compiles the pipeline on the queue, or at once without one, and keeps the failure for the contents of the shader.
-    gpu::Device::Pipeline compile(Device& device, core::SerialQueue* queue) const;
-    void throwFailure() const;
     void read(Device& device) const;
     void checkBuffer(const Binding& binding, const Resource& resource) const;
     void checkStorageImage(const Binding& binding, const Resource& resource) const;

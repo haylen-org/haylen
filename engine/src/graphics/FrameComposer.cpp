@@ -22,6 +22,7 @@
 #include "haylen/graphics/ScreenCanvas.hpp"
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/graphics/TextureResource.hpp"
+#include "haylen/graphics/TextureSimulation.hpp"
 
 namespace haylen::graphics {
 
@@ -172,6 +173,7 @@ struct FrameComposer::State {
     std::vector<QueuedBlock> imagePassBlocks;
     std::vector<std::byte> imagePassBytes;
     std::vector<Texture> imagePassTextures;
+    std::vector<TextureSimulation> simulations;
     std::vector<DebugGroup> debugGroups;
 
     // The passes of the frame, which keep the storage of their names, and how many of them the frame ran.
@@ -440,6 +442,36 @@ void FrameComposer::addImagePass(ImagePass pass, std::span<const ImagePass::Bloc
 
     current.imagePassTextures.insert(current.imagePassTextures.end(), textures.begin(), textures.end());
     current.imagePasses.push_back({.pass = std::move(pass), .blockBegin = begin, .blockEnd = current.imagePassBlocks.size()});
+}
+
+void FrameComposer::followSimulation(const TextureSimulation& simulation) {
+    if (std::ranges::find(state->simulations, simulation) == state->simulations.end()) {
+        state->simulations.push_back(simulation);
+    }
+}
+
+bool FrameComposer::isFollowingSimulations() const noexcept {
+    return !state->simulations.empty();
+}
+
+// A simulation leaves the list before it goes on, so one that fails is reported once and the others go on in the next frame.
+bool FrameComposer::advanceSimulations() {
+    std::vector<TextureSimulation>& followed = state->simulations;
+    bool holding = false;
+    for (std::size_t index = 0; index < followed.size();) {
+        const TextureSimulation simulation = followed[index];
+        followed.erase(followed.begin() + static_cast<std::ptrdiff_t>(index));
+        const TextureSimulation::Progress progress = simulation.advance(*this);
+        if (progress == TextureSimulation::Progress::Ready) {
+            continue;
+        }
+
+        holding = holding || progress == TextureSimulation::Progress::Holding;
+        followed.insert(followed.begin() + static_cast<std::ptrdiff_t>(index), simulation);
+        ++index;
+    }
+
+    return holding;
 }
 
 GpuAlgorithms& FrameComposer::getAlgorithms() noexcept {

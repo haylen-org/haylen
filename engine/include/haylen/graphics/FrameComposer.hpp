@@ -36,6 +36,7 @@ class FrameSource;
 class FrameTarget;
 class GpuAlgorithms;
 class ScreenCanvas;
+class TextureSimulation;
 
 // Composes each frame of the engine from the entries of its renderers, such as the canvases of 2D and the views of 3D, which every renderer records as a `FrameSource`. It orders the entries of every source, sends them to the screen or to the captures that the app opens, uploads the textures of the frame once, runs the render graph that the passes of each entry, the captures and the screen join, shows the outputs on other displays, hands their images to the listeners of `outputDrawn`, presents the frame through its presenter and reads back the screen that the app asked for. It reports its own counters and those of every source as the counters of the rendering of the last frame. Every method runs on the frame thread.
 class FrameComposer final : public debug::StatsSource {
@@ -158,6 +159,15 @@ class FrameComposer final : public debug::StatsSource {
 
     // Draws a pass over an image in the frame, in the order of the calls, once the textures and buffers that the frame writes reached the GPU and before its dispatches and the passes of its entries, which see what it drew. The composer keeps the owner of the pass and the textures until the frame ends, and the label stays valid until then. A frame that is dropped or that fails before them draws none of them. Throws `std::logic_error` once the frame renders.
     void addImagePass(ImagePass pass, std::span<const ImagePass::Block> blocks, std::span<const Texture> textures);
+
+    // Takes the simulation further in every frame until it is ready, which a simulation asks for while a program of it compiles or its steps wait for one.
+    void followSimulation(const TextureSimulation& simulation);
+
+    // Whether simulations still wait for their programs, for which an app that redraws on change draws its next frame.
+    [[nodiscard]] bool isFollowingSimulations() const noexcept;
+
+    // Runs the steps of the followed simulations that waited for programs that compiled, once in every frame before the app draws it, and tells whether steps still wait, so the frame is not complete. Throws the failure of a program that does not compile, whose simulation it follows no further.
+    [[nodiscard]] bool advanceSimulations();
 
     // Begins and ends a compute pass inside a step of the render graph, which ends a compute pass left open when the frame fails.
     void beginComputePass(std::string_view label);

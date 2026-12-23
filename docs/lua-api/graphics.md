@@ -2333,7 +2333,7 @@ end
 
 ### simulation:step(options)
 
-Steps every state once, or `count` times when `options` is a number. The programs of a step all read the states as the step before left them, with the uniforms and textures as they are at the call. The steps of a frame run in the order of the calls, before the dispatches and the passes of the frame, so every draw of the frame shows the last step. A frame that fails before it renders runs none of its steps, and the next ones go on from the last step of each state or the one before it.
+Steps every state once, or `count` times when `options` is a number. The programs of a step all read the states as the step before left them, with the uniforms and textures as they are at the call. The steps of a frame run in the order of the calls, before the dispatches and the passes of the frame, so every draw of the frame shows the last step. A frame that fails before it renders runs none of its steps, and the next ones go on from the last step of each state or the one before it. While a program compiles, the steps that take it and everything after them [wait with the values of their calls](../graphics/shaders.md#steps-that-wait-for-a-program) and then run in their order, and `simulation.ready` tells when they ran.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -2379,6 +2379,7 @@ print(simulation:get('spring').g)
 | `width`, `height` | integer | read | The size of every state in texels. |
 | `shader` | `Shader` | read | The shader whose programs step the states. |
 | `states` | table | read | The states by their names, each as `{program = 'velocity', format = 'rgba32Float'}`. |
+| `ready` | boolean | read | Whether the programs that the simulation ran or its states name compiled and no step waits for one, so every step that the app asked for ran or runs in this frame. A program that does not compile raises the error that names it. The [shader guide](../graphics/shaders.md#steps-that-wait-for-a-program) shows how an app uses it. |
 
 ## VectorImage
 

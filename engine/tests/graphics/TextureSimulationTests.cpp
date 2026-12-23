@@ -35,9 +35,28 @@ class TextureSimulationTest : public ::testing::Test {
         return {.shader = Shader::parse(test::MaterialShaders::read("simulation"), "shaders/simulation.shader"), .width = kSide, .height = kSide, .states = {{.name = "position"}, {.name = "velocity"}}};
     }
 
+    // The programs of the null device decode on a worker too, so a test that counts the passes of its steps waits for them first.
+    void awaitPrograms(const TextureSimulation& simulation, FrameComposer& frames) {
+        ASSERT_TRUE(fixture.frameUntil([&] { return simulation.isReady(frames); }));
+    }
+
     void playFrame() {
         composer.beginFrame(fixture.engine().getService<Viewport>(), math::Color::black());
         composer.endFrame(false);
+    }
+
+    // The first number of the block of the springs in each draw of the last frame that has one.
+    [[nodiscard]] static std::vector<float> readSprings(const gpu::NullDevice& device) {
+        std::vector<float> seconds;
+        for (const gpu::NullDevice::DrawRecord& draw : device.getLastDraws()) {
+            for (const auto& [slot, bytes] : draw.uniforms) {
+                if (slot == 0) {
+                    std::memcpy(&seconds.emplace_back(), bytes.data(), sizeof(float));
+                }
+            }
+        }
+
+        return seconds;
     }
 
     test::EngineFixture fixture;
@@ -49,6 +68,7 @@ TEST_F(TextureSimulationTest, StepsItsStatesInOrderWithTheValuesOfEachCall) {
     gpu::NullDevice& device = fixture.device().getGpu();
     device.setRecordingDraws(true);
     TextureSimulation simulation(composer, makeOptions());
+    awaitPrograms(simulation, composer);
     simulation.set("spring", std::array{0.25F, 1.0F, 0.0F, 0.0F});
     simulation.step(composer, 2);
     simulation.set("spring", std::array{0.5F, 1.0F, 0.0F, 0.0F});
@@ -56,16 +76,7 @@ TEST_F(TextureSimulationTest, StepsItsStatesInOrderWithTheValuesOfEachCall) {
     simulation.step(composer, 1, positions);
     playFrame();
 
-    std::vector<float> seconds;
-    for (const gpu::NullDevice::DrawRecord& draw : device.getLastDraws()) {
-        for (const auto& [slot, bytes] : draw.uniforms) {
-            if (slot == 0) {
-                std::memcpy(&seconds.emplace_back(), bytes.data(), sizeof(float));
-            }
-        }
-    }
-
-    EXPECT_EQ(seconds, (std::vector<float>{0.25F, 0.25F, 0.25F, 0.25F, 0.5F}));
+    EXPECT_EQ(readSprings(device), (std::vector<float>{0.25F, 0.25F, 0.25F, 0.25F, 0.5F}));
     // The clears of both images of each state, five steps and the pass of the window.
     EXPECT_EQ(device.getLastFrame().passes.size(), 10U);
     EXPECT_TRUE(device.getLastFrame().passes.back().swapchain);
@@ -74,11 +85,66 @@ TEST_F(TextureSimulationTest, StepsItsStatesInOrderWithTheValuesOfEachCall) {
     EXPECT_EQ(device.getLastFrame().passes.size(), 1U) << "A frame without a step draws nothing of the simulation.";
 }
 
+// Steps that the app asks for while a program compiles wait with the values of their calls, such as a drop into water, and hold back the frame that the splash screen waits for. Once the program compiled they all run in the order of their calls, as those of a simulation that never waited, those of a few frames in each frame.
+TEST_F(TextureSimulationTest, HoldsItsStepsUntilItsProgramsCompiled) {
+    gpu::NullDevice& device = fixture.device().getGpu();
+    core::Engine& engine = fixture.engine();
+    FrameComposer& frames = engine.getFrameComposer();
+    device.setRecordingDraws(true);
+    device.holdPipelines(true);
+    TextureSimulation simulation(frames, makeOptions());
+    const std::array<TextureSimulation::Update, 1> positions{{{.state = "position"}}};
+    std::vector<float> asked;
+    for (int frame = 1; frame <= 6; ++frame) {
+        const float drop = static_cast<float>(frame);
+        simulation.set("spring", std::array{drop, 1.0F, 0.0F, 0.0F});
+        simulation.step(frames, 1, positions);
+        asked.push_back(drop);
+        fixture.frames(1);
+        EXPECT_TRUE(readSprings(device).empty());
+        EXPECT_FALSE(engine.isFrameComplete());
+    }
+
+    device.holdPipelines(false);
+    std::vector<float> ran;
+    std::vector<std::size_t> counts;
+    // clang-format off
+    ASSERT_TRUE(fixture.frameUntil([&] {
+        const std::vector<float> springs = readSprings(device);
+        ran.insert(ran.end(), springs.begin(), springs.end());
+        if (!springs.empty()) {
+            counts.push_back(springs.size());
+        }
+
+        return engine.isFrameComplete() && simulation.isReady(frames);
+    }));
+    // clang-format on
+    EXPECT_EQ(ran, asked);
+    EXPECT_EQ(counts, (std::vector<std::size_t>{4, 2}));
+    EXPECT_EQ(engine.getError(), nullptr);
+}
+
+// A program that does not compile fails the frame once with its sentence when steps wait for it, and every step after that.
+TEST_F(TextureSimulationTest, ReportsAProgramThatDoesNotCompileOnce) {
+    core::Engine& engine = fixture.engine();
+    gpu::NullDevice& device = fixture.device().getGpu();
+    device.holdPipelines(true);
+    TextureSimulation simulation(engine.getFrameComposer(), makeOptions());
+    simulation.step(engine.getFrameComposer());
+    device.refusePipelines(true);
+    device.holdPipelines(false);
+    ASSERT_TRUE(fixture.frameUntil([&engine] { return engine.getError() != nullptr; }));
+    EXPECT_NE(engine.getError()->getMessage().find("refused the pipeline"), std::string::npos) << engine.getError()->getMessage();
+    EXPECT_FALSE(engine.getFrameComposer().isFollowingSimulations());
+    EXPECT_THROW(simulation.step(engine.getFrameComposer()), std::runtime_error);
+}
+
 // A simulation that starts in a frame that never renders, such as one of an embedded app whose outer frame failed, still starts at zero in the next frame, since its images hold undefined memory until then.
 TEST_F(TextureSimulationTest, ClearsItsStatesInTheFirstFrameThatRenders) {
     FrameComposer inner(fixture.engine().getGraphics(), fixture.engine().getJobs());
     inner.joinFrames(composer, [&inner] { inner.renderFrame(); });
     TextureSimulation simulation(inner, makeOptions());
+    awaitPrograms(simulation, inner);
     simulation.step(inner);
     inner.beginFrame(fixture.engine().getService<Viewport>(), math::Color::black());
     inner.endFrame(false);
