@@ -43,6 +43,9 @@ class TautPath2D final {
         float side = 0.0F;
         float radius = 0.0F;
         float place = 0.0F;
+
+        // The path never lets go of the turn.
+        bool kept = false;
     };
 
     // The straight part of the path between two turns, with the places of both along the string.
@@ -66,8 +69,8 @@ class TautPath2D final {
         float place = 0.0F;
     };
 
-    // Rounding could make two steps undo each other at corners that are nearly straight, so the string and the turns each settle within this many steps.
-    static constexpr std::size_t kMaxSteps = 4096;
+    // The least share of its length that a shorter way saves.
+    static constexpr double kShorterShare = 1e-12;
 
     // A turn takes at most this many corners, which stay within two hundredths of the radius of its circle.
     static constexpr int kMaxBendCorners = 8;
@@ -95,12 +98,23 @@ class TautPath2D final {
 
     // Fills `wrapped` with the corners the string rests on between two corners once it lets go of the one between them.
     void wrap(math::Vec2 previous, math::Vec2 corner, math::Vec2 next, float side);
+
+    // Whether the way over `wrapped` is shorter than the one over the corner.
+    [[nodiscard]] bool isShorter(math::Vec2 previous, math::Vec2 corner, math::Vec2 next) const noexcept;
     [[nodiscard]] bool holdsString(math::Vec2 end, const Barrier& barrier, math::Vec2 previous, math::Vec2 corner, math::Vec2 next, float side) const noexcept;
 
     // Turns the corners of the string into turns at the radius, and adds the ends of walls that the path then comes too close to.
     void widen(const NavGraph2D& graph, const NavQueryFilter2D& filter, float radius);
     [[nodiscard]] float getRoom(math::Vec2 corner, float radius) const noexcept;
-    [[nodiscard]] Leg getLeg(std::size_t index) const;
+
+    // The leg into the turn at `last` from the one before the turn at `first`, which passes by the turns between them.
+    [[nodiscard]] Leg getLeg(std::size_t first, std::size_t last) const;
+
+    // How much farther than its room the leg passes a corner on that side, negative for one it comes too close to.
+    [[nodiscard]] static float getGap(const Leg& leg, math::Vec2 corner, float side, float room) noexcept;
+
+    // Whether the path keeps the room of the turn without turning there.
+    [[nodiscard]] bool isIdle(std::size_t index) const;
     [[nodiscard]] Placement placeOnString(math::Vec2 point, const Barrier& barrier, const Leg& leg) const noexcept;
     [[nodiscard]] std::optional<Turn> findTurn(const NavGraph2D& graph, const NavQueryFilter2D& filter, const Leg& leg, float radius);
 
@@ -114,6 +128,7 @@ class TautPath2D final {
     std::vector<Portal> portals;
     std::vector<Corner> string;
     std::vector<Turn> turns;
+    std::vector<math::Vec2> released;
     std::vector<Barrier> barriers;
     std::vector<math::Vec2> held;
     std::vector<Corner> wrapped;

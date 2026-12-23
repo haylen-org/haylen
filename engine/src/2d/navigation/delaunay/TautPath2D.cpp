@@ -189,9 +189,27 @@ void TautPath2D::wrap(math::Vec2 previous, math::Vec2 corner, math::Vec2 next, f
     }
 }
 
+bool TautPath2D::isShorter(math::Vec2 previous, math::Vec2 corner, math::Vec2 next) const noexcept {
+    // The gain is compared in doubles, whose rounding stays far below the share of the way that counts as shorter.
+    // clang-format off
+    const auto measure = [](math::Vec2 from, math::Vec2 to) {
+        return std::hypot(static_cast<double>(to.x) - static_cast<double>(from.x), static_cast<double>(to.y) - static_cast<double>(from.y));
+    };
+    // clang-format on
+    double around = 0.0;
+    math::Vec2 last = previous;
+    for (const Corner& entry : wrapped) {
+        around += measure(last, entry.point);
+        last = entry.point;
+    }
+    around += measure(last, next);
+
+    return around < (measure(previous, corner) + measure(corner, next)) * (1.0 - kShorterShare);
+}
+
 void TautPath2D::tighten(const NavGraph2D& graph, const NavQueryFilter2D& filter) {
     std::size_t index = 1;
-    for (std::size_t step = 0; step < kMaxSteps && index + 1 < string.size(); ++step) {
+    while (index + 1 < string.size()) {
         const math::Vec2 previous = string[index - 1].point;
         const Corner corner = string[index];
         const math::Vec2 next = string[index + 1].point;
@@ -209,7 +227,12 @@ void TautPath2D::tighten(const NavGraph2D& graph, const NavQueryFilter2D& filter
                 continue;
             }
 
+            // Corners take the place of one only on a shorter way, so no step undoes another and the string settles.
             wrap(previous, corner.point, next, side);
+            if (!wrapped.empty() && !isShorter(previous, corner.point, next)) {
+                ++index;
+                continue;
+            }
         }
 
         // The corner before the change may hold nothing any more either.
@@ -224,9 +247,9 @@ float TautPath2D::getRoom(math::Vec2 corner, float radius) const noexcept {
     return std::min({radius, math::Vec2::distance(corner, string.front().point), math::Vec2::distance(corner, string.back().point)});
 }
 
-TautPath2D::Leg TautPath2D::getLeg(std::size_t index) const {
-    const Turn from = index > 0 ? turns[index - 1] : Turn{.corner = string.front().point, .side = 0.0F, .radius = 0.0F, .place = 0.0F};
-    const Turn to = index < turns.size() ? turns[index] : Turn{.corner = string.back().point, .side = 0.0F, .radius = 0.0F, .place = static_cast<float>(string.size() - 1)};
+TautPath2D::Leg TautPath2D::getLeg(std::size_t first, std::size_t last) const {
+    const Turn from = first > 0 ? turns[first - 1] : Turn{.corner = string.front().point, .side = 0.0F, .radius = 0.0F, .place = 0.0F};
+    const Turn to = last < turns.size() ? turns[last] : Turn{.corner = string.back().point, .side = 0.0F, .radius = 0.0F, .place = static_cast<float>(string.size() - 1)};
 
     // Consecutive turns share the line that touches both circles, on the side of the path each corner needs, and the first and last lines touch the ends of the way.
     const float fromOffset = from.side * from.radius;
@@ -234,6 +257,18 @@ TautPath2D::Leg TautPath2D::getLeg(std::size_t index) const {
     const math::Vec2 direction = tangentDirection(from.corner, to.corner, toOffset - fromOffset);
     const math::Vec2 across = direction.getPerpendicular();
     return {.start = from.corner - across * fromOffset, .end = to.corner - across * toOffset, .direction = direction, .startPlace = from.place, .endPlace = to.place};
+}
+
+float TautPath2D::getGap(const Leg& leg, math::Vec2 corner, float side, float room) noexcept {
+    return side * math::Vec2::cross(leg.direction, corner - leg.start) - room;
+}
+
+bool TautPath2D::isIdle(std::size_t index) const {
+    if (turns[index].kept || math::Vec2::dot(getLeg(index, index).direction, getLeg(index + 1, index + 1).direction) <= 0.0F) {
+        return false;
+    }
+
+    return getGap(getLeg(index, index + 1), turns[index].corner, turns[index].side, turns[index].radius) >= -NavGraph2D::kEdgeTolerance;
 }
 
 TautPath2D::Placement TautPath2D::placeOnString(math::Vec2 point, const Barrier& barrier, const Leg& leg) const noexcept {
@@ -292,7 +327,7 @@ std::optional<TautPath2D::Turn> TautPath2D::findTurn(const NavGraph2D& graph, co
 
             const float room = getRoom(end, radius);
             const Placement placement = placeOnString(end, barrier, leg);
-            const float gap = placement.side * offset - room;
+            const float gap = getGap(leg, end, placement.side, room);
             if (gap < deepestGap) {
                 deepestGap = gap;
                 deepest = Turn{.corner = end, .side = placement.side, .radius = room, .place = placement.place};
@@ -320,21 +355,20 @@ void TautPath2D::widen(const NavGraph2D& graph, const NavQueryFilter2D& filter, 
         return;
     }
 
+    // A corner that comes back after the path let go of it stays, so each corner comes in at most twice and the turns settle.
+    released.clear();
     std::size_t index = 0;
-    for (std::size_t step = 0; step < kMaxSteps && index <= turns.size(); ++step) {
-        const Leg leg = getLeg(index);
-
+    while (index <= turns.size()) {
         // The circles of the turns around a corner may keep the path off it, so it turns there no more.
-        if (index > 0) {
-            const math::Vec2 in = getLeg(index - 1).direction;
-            if (math::Vec2::cross(in, leg.direction) * turns[index - 1].side <= kStraight && math::Vec2::dot(in, leg.direction) > 0.0F) {
-                turns.erase(turns.begin() + static_cast<std::ptrdiff_t>(index) - 1);
-                --index;
-                continue;
-            }
+        if (index > 0 && isIdle(index - 1)) {
+            --index;
+            released.push_back(turns[index].corner);
+            turns.erase(turns.begin() + static_cast<std::ptrdiff_t>(index));
+            continue;
         }
 
-        if (const std::optional<Turn> turn = findTurn(graph, filter, leg, radius)) {
+        if (std::optional<Turn> turn = findTurn(graph, filter, getLeg(index, index), radius)) {
+            turn->kept = std::ranges::find(released, turn->corner) != released.end();
             turns.insert(turns.begin() + static_cast<std::ptrdiff_t>(index), *turn);
         } else {
             ++index;
@@ -367,8 +401,8 @@ void TautPath2D::bend(const NavGraph2D& graph, const NavQueryFilter2D& filter, N
     addPoint(path, string.front().point);
     for (std::size_t index = 0; index < turns.size(); ++index) {
         const Turn& turn = turns[index];
-        const math::Vec2 in = getLeg(index).direction;
-        const math::Vec2 out = getLeg(index + 1).direction;
+        const math::Vec2 in = getLeg(index, index).direction;
+        const math::Vec2 out = getLeg(index + 1, index + 1).direction;
         float angle = std::atan2(math::Vec2::cross(in, out), math::Vec2::dot(in, out));
         if (angle * turn.side < 0.0F && math::Vec2::dot(in, out) < 0.0F) {
             angle += turn.side * std::numbers::pi_v<float> * 2.0F;
