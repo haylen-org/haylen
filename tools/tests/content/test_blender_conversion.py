@@ -138,12 +138,15 @@ Frame Time: 0.5
             assert all("Icosphere" not in node.get("name", "") for node in document["nodes"]), export_format
         assert (folder / "textures" / "paint.png").read_bytes() == (tooling.folder / "paint.png").read_bytes()
 
-    def test_an_export_for_3d_printing_takes_millimeters(self, tooling: ToolingFixture):
+    @pytest.mark.parametrize("export_format", ["stl", "ply"])
+    def test_an_export_for_3d_printing_takes_millimeters_and_keeps_every_triangle(self, tooling: ToolingFixture, export_format: str):
         BlenderConversionTest.convert(tooling, "crate.stl")
-        ModelConversion(tooling.context).export_model(tooling.folder / "converted" / "crate.stl.glb", "stl", tooling.folder / "print.stl", 1000.0)
+        name = f"print.{export_format}"
+        ModelConversion(tooling.context).export_model(tooling.folder / "converted" / "crate.stl.glb", export_format, tooling.folder / name, 1000.0)
 
-        document, _ = BlenderConversionTest.convert(tooling, "print.stl")
+        document, _ = BlenderConversionTest.convert(tooling, name)
         assert BlenderConversionTest.corners(document) == [(0.0, 2000.0, -3000.0), (2000.0, 4000.0, -1000.0)]
+        assert document["accessors"][document["meshes"][0]["primitives"][0]["indices"]]["count"] == 36
 
     def test_a_bvh_file_brings_its_skeleton_and_its_motion(self, tooling: ToolingFixture):
         document, _ = BlenderConversionTest.convert(tooling, "walk.bvh", 0.01)
