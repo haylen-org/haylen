@@ -20,6 +20,10 @@ namespace haylen::test {
 
 ContentAppFixture::ContentAppFixture() {
     game = makeGame();
+    releaseGame();
+}
+
+void ContentAppFixture::releaseGame() {
     release.build(io::MemoryPackage("source", game));
     publish(game);
 }

@@ -39,6 +39,9 @@ class ContentAppFixture : public ::testing::Test {
     [[nodiscard]] Files makeGame() const;
     void publish(const Files& files) const;
 
+    // Builds the release of the files of the app and puts its packs on the server, as a developer does for each release that ships.
+    void releaseGame();
+
     // The release of an app on a platform that holds none of its content, such as a web page or a device that cleared its downloads: only the manifests and the app domain.
     [[nodiscard]] std::filesystem::path shipWithoutContent();
 

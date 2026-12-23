@@ -31,16 +31,19 @@ ChannelPublisher::Publication ChannelPublisher::publish(const io::Package& app, 
     config.content.expandGroups(app);
     const haylen::content::Digest application = haylen::content::Manifest::identifyApplication(config.identifier);
     const std::optional<haylen::content::ChannelDescriptor> current = readChannel(tree, options.channel);
-    std::optional<haylen::content::Manifest> earlier;
-    if (current) {
-        if (current->application != application) {
-            throw std::invalid_argument("The channel \"" + options.channel + "\" of the tree belongs to another app.");
-        }
-
-        earlier = readManifest(tree, current->manifest);
-    } else if (!options.release.empty()) {
-        earlier = builder.readManifest(options.release / haylen::content::ReleasePackage::kContentManifestFile);
+    if (current && current->application != application) {
+        throw std::invalid_argument("The channel \"" + options.channel + "\" of the tree belongs to another app.");
     }
+
+    std::optional<haylen::content::Manifest> shipped;
+    if (!options.release.empty()) {
+        shipped = builder.readManifest(options.release / haylen::content::ReleasePackage::kContentManifestFile);
+        if (shipped->getEnvelope().application != application) {
+            throw std::invalid_argument("The release \"" + options.release.generic_string() + "\" belongs to another app. Build the release of this app again before you publish its content.");
+        }
+    }
+
+    const std::optional<haylen::content::Manifest> earlier = current ? std::optional(readManifest(tree, current->manifest)) : shipped;
 
     // The earlier shards are the packs of the tree once the channel has a generation, which must all be there, and before that the shards of the release that ships with the app that its folder holds.
     haylen::content::ReleaseBuilder::EarlierFiles files;
@@ -60,20 +63,22 @@ ChannelPublisher::Publication ChannelPublisher::publish(const io::Package& app, 
 
     Publication publication{.generation = envelope.generation, .statistics = built.result.statistics};
 
-    // The first generation publishes the shards it keeps from the release too, since no generation before it did.
-    for (std::size_t index = 0; index < built.result.keptShards && !current; ++index) {
-        const haylen::content::ShardReference& pack = built.result.shards[index];
-        if (!std::filesystem::exists(tree / haylen::content::PublicationLayout::getPackPath(pack))) {
-            std::filesystem::create_directories((tree / haylen::content::PublicationLayout::getPackPath(pack)).parent_path());
-            std::filesystem::copy_file(files.at(pack.getFileName()), tree / haylen::content::PublicationLayout::getPackPath(pack));
-            publication.newPacks.push_back(pack);
-        }
-    }
-
     for (std::size_t index = built.result.keptShards; index < built.result.shards.size(); ++index) {
         const haylen::content::ShardReference& pack = built.result.shards[index];
         placeImmutable(staging / pack.getFileName(), tree / haylen::content::PublicationLayout::getPackPath(pack));
         publication.newPacks.push_back(pack);
+    }
+
+    // Every generation publishes the shards of the release that the tree lacks, whether it keeps them or not, since an app of that release asks the server for them by the manifest that it ships with.
+    for (const haylen::content::ShardReference& pack : shipped ? shipped->getEnvelope().shards : std::vector<haylen::content::ShardReference>{}) {
+        const std::filesystem::path source = options.release / pack.getFileName();
+        const std::filesystem::path destination = tree / haylen::content::PublicationLayout::getPackPath(pack);
+        if (std::filesystem::exists(source) && !std::filesystem::exists(destination)) {
+            verifyPack(source, pack);
+            std::filesystem::copy_file(source, staging / pack.getFileName());
+            placeImmutable(staging / pack.getFileName(), destination);
+            publication.newPacks.push_back(pack);
+        }
     }
 
     const haylen::content::VerifyingKey trusted = signingKey->getVerifyingKey();
@@ -123,6 +128,12 @@ haylen::content::Manifest ChannelPublisher::readManifest(const std::filesystem::
     return read;
 }
 
+void ChannelPublisher::verifyPack(const std::filesystem::path& file, const haylen::content::ShardReference& pack) {
+    if (std::filesystem::file_size(file) != pack.fileSize || haylen::content::Digest::ofFile(file) != pack.fileDigest) {
+        throw haylen::content::Error(haylen::content::Error::Code::CorruptHeader, "The pack \"" + pack.getFileName() + "\" in \"" + file.parent_path().generic_string() + "\" is not the file its manifest signs.");
+    }
+}
+
 void ChannelPublisher::verify(const std::filesystem::path& tree, const haylen::content::Manifest& manifest) const {
     for (const haylen::content::ShardReference& pack : manifest.getEnvelope().shards) {
         const std::filesystem::path file = tree / haylen::content::PublicationLayout::getPackPath(pack);
@@ -130,9 +141,7 @@ void ChannelPublisher::verify(const std::filesystem::path& tree, const haylen::c
             throw haylen::content::Error(haylen::content::Error::Code::MissingShard, "The tree has no pack \"" + pack.getFileName() + "\", which its manifest names.");
         }
 
-        if (std::filesystem::file_size(file) != pack.fileSize || haylen::content::Digest::ofFile(file) != pack.fileDigest) {
-            throw haylen::content::Error(haylen::content::Error::Code::CorruptHeader, "The pack \"" + pack.getFileName() + "\" of the tree is not the file its manifest signs.");
-        }
+        verifyPack(file, pack);
     }
 
     const std::shared_ptr<const io::Package> files = io::Package::openDirectory(tree);

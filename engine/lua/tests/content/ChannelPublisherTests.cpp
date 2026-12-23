@@ -7,6 +7,7 @@
 #include <map>
 #include <memory>
 #include <set>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -14,7 +15,9 @@
 #include "content/BytecodeCompiler.hpp"
 #include "content/ChannelPublisher.hpp"
 #include "content/PublicationLayout.hpp"
+#include "content/ReleasePackage.hpp"
 #include "content/format/ChannelDescriptor.hpp"
+#include "content/format/Manifest.hpp"
 #include "haylen/content/Error.hpp"
 #include "haylen/io/MemoryPackage.hpp"
 #include "haylen/lua/Application.hpp"
@@ -100,6 +103,24 @@ TEST_F(ChannelPublisherTest, PublishesGenerationsThatOnlyAddFiles) {
     EXPECT_TRUE(channel.offersUpdate(1, first.manifest));
 }
 
+// The release of a later build holds its new files in a shard of its own, which no generation of the channel names, and the assets that it leaves behind come from there.
+TEST_F(ChannelPublisherTest, PublishesTheShardsOfALaterReleaseThatTheChannelLacks) {
+    fixture.build(haylen::io::MemoryPackage("source", makeFiles("3")));
+    static_cast<void>(publish("3"));
+    static_cast<void>(publish("4"));
+
+    Files later = makeFiles("4");
+    later["content/world/map.bin"] = test::TestFiles::randomBytes(64 * 1024, 2);
+    fixture.build(haylen::io::MemoryPackage("source", later));
+    static_cast<void>(publisher.publish(haylen::io::MemoryPackage("source", later), tree.getPath(), {.profile = "desktop", .appBuild = 7, .channel = "stable", .release = fixture.getFolder()}));
+
+    const haylen::content::VerifyingKey trusted = signingKey->getVerifyingKey();
+    const haylen::content::Manifest shipped = haylen::content::Manifest::read(test::TestFiles::read(fixture.getFolder() / haylen::content::ReleasePackage::kContentManifestFile), std::span(&trusted, 1));
+    for (const haylen::content::ShardReference& shard : shipped.getEnvelope().shards) {
+        EXPECT_TRUE(std::filesystem::exists(tree.getPath() / haylen::content::PublicationLayout::getPackPath(shard))) << shard.getFileName();
+    }
+}
+
 TEST_F(ChannelPublisherTest, LeavesTheChannelAsItWasWhenAPublishFails) {
     static_cast<void>(publish("3"));
     const haylen::content::ChannelDescriptor before = readChannel();
@@ -127,7 +148,7 @@ TEST_F(ChannelPublisherTest, VerifiesThePacksItKeepsBeforeTheChannelMoves) {
 
     // The next generation keeps the pack of the large file, so a damaged copy of it in the tree stops the publish.
     test::TestFiles::damage(keptFile, kept.fileSize / 2);
-    expectError(haylen::content::Error::Code::CorruptHeader, "The pack \"" + kept.getFileName() + "\" of the tree is not the file its manifest signs.", [&] { static_cast<void>(publish("4")); });
+    expectError(haylen::content::Error::Code::CorruptHeader, "The pack \"" + kept.getFileName() + "\" in \"" + keptFile.parent_path().generic_string() + "\" is not the file its manifest signs.", [&] { static_cast<void>(publish("4")); });
     EXPECT_EQ(readChannel().generation, 1U);
 
     // A publish that failed after it placed its new pack and manifest accepts them the next time, since they hold the same bytes, and a kept pack that is gone stops it as well.

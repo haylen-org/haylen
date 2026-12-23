@@ -178,7 +178,7 @@ class ReleaseTool:
         return self.tool.capture(["diff", earlier.resolve(), later.resolve(), "--keys", self.keys(app)])
 
     def publish(self, source: ReleasePackage, profile: str, channel: str, tree: Path) -> str:
-        """Publishes the content of a package as the next generation of a channel of a publication tree. The first generation of a channel keeps the shards of the last release that ships with the app, so installed apps download only what changed."""
+        """Publishes the content of a package as the next generation of a channel of a publication tree. The first generation of a channel keeps the shards of the last release that ships with the app, so installed apps download only what changed, and every generation puts the shards of that release on the server."""
         app = source.app
         PackageAssets(self.context, self.tool, self.model_tool).update(source.package)
         root = ReleaseTool.root(app)

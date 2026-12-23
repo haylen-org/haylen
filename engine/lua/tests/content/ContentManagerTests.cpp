@@ -140,7 +140,7 @@ class ContentManagerTest : public test::ContentAppFixture {
             game[path] = std::move(bytes);
         }
 
-        release.build(haylen::io::MemoryPackage("source", game));
+        releaseGame();
         run(ship());
         ASSERT_TRUE(frameUntil([this] { return hasStarted(); }));
         std::optional<std::optional<haylen::content::Error>> brought;
@@ -297,7 +297,7 @@ TEST_F(ContentManagerTest, LoadsAnAssetOnDemandOnlyAsynchronously) {
 // A streamed texture reads its large levels long after it loaded, when the system may have removed them, and they come back once the server is within reach again.
 TEST_F(ContentManagerTest, BringsBackTheLevelsOfAStreamedTextureThatLeftTheDevice) {
     game["content/levels/brick.ktx2"] = test::TestFiles::ktxTexture(1024);
-    release.build(haylen::io::MemoryPackage("source", game));
+    releaseGame();
     run(ship());
     ASSERT_TRUE(frameUntil([this] { return hasStarted(); }));
 

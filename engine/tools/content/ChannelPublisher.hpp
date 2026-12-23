@@ -31,7 +31,7 @@ class ChannelPublisher final {
         std::string channel;
         std::uint64_t shardTarget = haylen::content::ContentBuilder::kDefaultShardTarget;
 
-        // The release that ships with the app, whose shards the first generation of a channel keeps and publishes, so an app that holds them downloads only what changed. Empty for none.
+        // The release that ships with the app, whose shards every generation publishes where the tree lacks them, so the assets it left behind download, and which the first generation of a channel keeps, so an app that holds them downloads only what changed. Empty for none.
         std::filesystem::path release{};
     };
 
@@ -61,6 +61,7 @@ class ChannelPublisher final {
 
     [[nodiscard]] std::optional<haylen::content::ChannelDescriptor> readChannel(const std::filesystem::path& tree, std::string_view channel) const;
     [[nodiscard]] haylen::content::Manifest readManifest(const std::filesystem::path& tree, const haylen::content::Digest& manifest) const;
+    static void verifyPack(const std::filesystem::path& file, const haylen::content::ShardReference& pack);
     void verify(const std::filesystem::path& tree, const haylen::content::Manifest& manifest) const;
     static void placeImmutable(const std::filesystem::path& source, const std::filesystem::path& destination);
     static void writeFile(const std::filesystem::path& file, std::span<const std::uint8_t> bytes);
