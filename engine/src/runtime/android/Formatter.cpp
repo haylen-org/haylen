@@ -57,7 +57,7 @@ std::string_view Formatter::formatList(std::string_view language, std::span<cons
 
     JNIEnv& env = jni->getEnv();
     const JavaLocalRef tag = Jni::toBytes(env, language);
-    const JavaLocalRef list = Jni::toBytes(env, texts.dump());
+    const JavaLocalRef list = Jni::toBytes(env, texts.dump(-1, ' ', false, core::Json::error_handler_t::replace));
     const jboolean joinedWithOr = Jni::toBoolean(type == Client::ListType::Or);
     return keep(jni->callText(listMethod, {{.l = tag.get()}, {.l = list.get()}, {.z = joinedWithOr}}), language);
 }
