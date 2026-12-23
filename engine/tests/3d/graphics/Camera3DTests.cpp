@@ -361,6 +361,33 @@ TEST_F(Camera3DTest, GivesEachEyeOfAStereoCameraItsOwnView) {
     EXPECT_NE(refusal([&] { static_cast<void>(camera.getEyePosition(Camera3D::Eye::Left)); }).find("convergence"), std::string::npos);
 }
 
+// Behind the lenses of a phone viewer each eye sees more than its half of the display shows without them, up to the widest angle of the lens, the two eyes mirror each other, and a point straight ahead of an eye lands on the center of its lens.
+TEST_F(Camera3DTest, SeesThroughTheLensesOfAPhoneViewer) {
+    Camera3D::Lenses lenses;
+    EXPECT_FLOAT_EQ(lenses.distort(0.5F), 0.5F * (1.0F + 0.25F * 0.34F + 0.0625F * 0.55F));
+    const float aspect = 2.0F;
+    const Camera3D::Edges plain = lenses.getDisplayEdges(Camera3D::Eye::Left, aspect);
+    const Camera3D::Edges seen = lenses.getEyeEdges(Camera3D::Eye::Left, aspect);
+    const Camera3D::Edges mirrored = lenses.getEyeEdges(Camera3D::Eye::Right, aspect);
+    EXPECT_NEAR(std::tan(plain.right), 0.032F / 0.039F, kTolerance);
+    EXPECT_NEAR(std::tan(seen.right), lenses.distort(0.032F / 0.039F), kTolerance);
+    EXPECT_FLOAT_EQ(seen.left, -lenses.fieldOfView * 0.5F);
+    EXPECT_FLOAT_EQ(mirrored.right, -seen.left);
+    EXPECT_FLOAT_EQ(mirrored.left, -seen.right);
+
+    Camera3D camera = facingOrigin();
+    camera.stereo = Camera3D::Stereo{.layout = Camera3D::StereoLayout::Lenses, .lenses = lenses};
+    const math::Mat4 projection = camera.getEyeProjectionMatrix(Camera3D::Eye::Left, {2000.0F, 1000.0F}, math::Mat4::DepthRange::ZeroToOne, true);
+    const float width = std::tan(seen.right) - std::tan(seen.left);
+    const float center = -(std::tan(seen.right) + std::tan(seen.left)) / width;
+    expectDevice(deviceOf(projection, camera.getEyeViewMatrix(Camera3D::Eye::Left), {camera.getEyePosition(Camera3D::Eye::Left).x, 0.0F, 0.0F}), {center, 0.0F});
+
+    lenses.height = 0.05F;
+    EXPECT_NE(refusal([&] { static_cast<void>(lenses.getEyeEdges(Camera3D::Eye::Left, aspect)); }).find("lie outside its view"), std::string::npos);
+    lenses = {.distortion = {-0.1F, 0.0F}};
+    EXPECT_NE(refusal([&] { lenses.check(); }).find("\"distortion\""), std::string::npos);
+}
+
 // The two eyes of a screen projection look through the same screen, so its corners land on the corners of both views.
 TEST_F(Camera3DTest, MeetsTheEyesOfAScreenProjectionAtTheScreen) {
     Camera3D camera;

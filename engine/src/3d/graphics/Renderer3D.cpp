@@ -957,6 +957,21 @@ struct Renderer3D::State {
         TransitionImageRows incoming{};
     };
 
+    // The block of an eye behind a lens of a phone viewer, whose rows `lens3d.glsl` describes.
+    struct LensBlock {
+        std::array<float, 4> display{};
+        std::array<float, 4> image{};
+        std::array<float, 4> lens{};
+    };
+
+    // An eye of the frame behind a lens of a phone viewer: its image, the half of the view that it covers, the scissor of the view, and its block.
+    struct LensDraw {
+        graphics::RenderTarget image;
+        math::Rect2D area;
+        math::Rect2D scissor;
+        LensBlock block{};
+    };
+
     // A transition of the frame and the area of its destination that it covers.
     struct TransitionDraw {
         Transition transition;
@@ -1095,6 +1110,9 @@ struct Renderer3D::State {
 
     // The entries of the frame in the upper half of their range name the transitions of the frame, in their order, and the ones below it name views.
     static constexpr std::size_t kTransitionEntry = std::numeric_limits<std::size_t>::max() / 2 + 1;
+
+    // The entries in the upper half of those of the transitions name the eyes behind lenses of the frame, in their order.
+    static constexpr std::size_t kLensEntry = kTransitionEntry + kTransitionEntry / 2;
 
     // The share of the depth of a scene that the soft edge of a scene transition of 3D spans.
     static constexpr float kTransitionEdge = 0.06F;
@@ -1661,7 +1679,13 @@ struct Renderer3D::State {
     void recordTargetDepth(const View& view, const graphics::RenderTarget& target, bool first, float nearest, float farthest);
     [[nodiscard]] TransitionImageRows getTransitionRows(const graphics::RenderTarget& image);
     void compositeTransition(const TransitionDraw& draw, const graphics::FramePass& pass);
-    [[nodiscard]] gpu::Device::Pipeline getTransitionPipeline(const graphics::FramePass& pass);
+    void drawLenses(Renderer3D& renderer, const std::shared_ptr<RenderWorld3D>& world, const Camera3D& camera, const Placement& placed, const math::Rect2D& destination, std::optional<int> order);
+    void drawLens(Renderer3D& renderer, const std::shared_ptr<RenderWorld3D>& world, const Camera3D& camera, Camera3D::Eye eye, const Placement& placed, LensDraw draw, std::optional<int> order);
+    void compositeLens(const LensDraw& draw, const graphics::FramePass& pass);
+    [[nodiscard]] static std::array<float, 4> makeTangents(const Camera3D::Edges& edges) noexcept;
+
+    // The pipeline of a program that covers an area of a destination in place of what lies there, such as a scene transition.
+    [[nodiscard]] gpu::Device::Pipeline getCoverPipeline(graphics::Shader& shader, std::string_view program, const graphics::FramePass& pass);
     [[nodiscard]] static bool keepsDepth(const graphics::RenderTarget& target) noexcept;
     [[nodiscard]] static OutputBlock makeOutputBlock(const View& view);
     [[nodiscard]] gpu::Device::Pipeline getOutputPipeline(const graphics::FramePass& pass, bool over, const graphics::Shader& tone, unsigned variant, gpu::Device::ColorMask channels);
@@ -1730,6 +1754,11 @@ struct Renderer3D::State {
     std::optional<graphics::Shader> maskShader;
     std::optional<graphics::Shader> transitionShader;
     std::vector<TransitionDraw> transitions;
+
+    // The images of the eyes behind lenses, in the order that the frame draws them, which keep their size from frame to frame.
+    std::optional<graphics::Shader> lensShader;
+    std::vector<LensDraw> lenses;
+    std::vector<graphics::RenderTarget> lensImages;
     std::vector<TargetDepth> targetDepthRecords;
     std::optional<graphics::Shader> weightedShader;
     bool weighingWarned = false;
@@ -5957,7 +5986,7 @@ void Renderer3D::State::compositeTransition(const TransitionDraw& draw, const gr
     gpu::Device& gpu = device.getGpu();
     gpu.applyViewport(draw.area);
     gpu.applyScissor(draw.area.intersection(pass.bounds));
-    gpu.applyPipeline(getTransitionPipeline(pass));
+    gpu.applyPipeline(getCoverPipeline(*transitionShader, "transition3d", pass));
 
     const gpu::Device::Sampler linear = device.getSampler({.filter = graphics::Texture::Filter::Linear, .mipmaps = false});
     const gpu::Device::Sampler nearest = device.getSampler({.filter = graphics::Texture::Filter::Nearest});
@@ -5987,18 +6016,102 @@ void Renderer3D::State::compositeTransition(const TransitionDraw& draw, const gr
     ++stats.drawCalls;
 }
 
-// The pipelines of the transitions live with their program, one for each kind of destination, format and count of samples, and write every channel of an image and the colors of a swapchain that shows no transparency.
-gpu::Device::Pipeline Renderer3D::State::getTransitionPipeline(const graphics::FramePass& pass) {
+// The tangents of the left and the top edge and the whole width and height between the edges, downward as the pixels of an image run.
+std::array<float, 4> Renderer3D::State::makeTangents(const Camera3D::Edges& edges) noexcept {
+    const float left = std::tan(edges.left);
+    const float top = std::tan(edges.top);
+    return {left, -top, std::tan(edges.right) - left, top - std::tan(edges.bottom)};
+}
+
+// The first eye takes the left half of the view, and each eye joins the frame as a view of an image of its own and an entry that bends the image against its lens.
+void Renderer3D::State::drawLenses(Renderer3D& renderer, const std::shared_ptr<RenderWorld3D>& world, const Camera3D& camera, const Placement& placed, const math::Rect2D& destination, std::optional<int> order) {
+    const math::Rect2D& area = placed.area;
+    const math::Rect2D shown = camera.scissor ? placePart(*camera.scissor, destination).intersection(area) : area;
+    const math::Rect2D first{area.x, area.y, std::round(area.width * 0.5F), area.height};
+    const math::Rect2D second{first.getRight(), area.y, std::max(1.0F, area.width - first.width), area.height};
+    const bool swapped = camera.stereo->swapEyes;
+    drawLens(renderer, world, camera, swapped ? Camera3D::Eye::Right : Camera3D::Eye::Left, placed, {.area = first, .scissor = shown}, order);
+    drawLens(renderer, world, camera, swapped ? Camera3D::Eye::Left : Camera3D::Eye::Right, placed, {.area = second, .scissor = shown}, order);
+}
+
+// The image of an eye holds a pixel for each pixel of the display at the center of the lens, where the eye looks most and the lens magnifies least.
+void Renderer3D::State::drawLens(Renderer3D& renderer, const std::shared_ptr<RenderWorld3D>& world, const Camera3D& camera, Camera3D::Eye eye, const Placement& placed, LensDraw draw, std::optional<int> order) {
+    const Camera3D::Lenses& viewer = camera.stereo->lenses;
+    const float aspect = placed.size.x / placed.size.y;
+    draw.block.display = makeTangents(viewer.getDisplayEdges(eye, aspect));
+    draw.block.image = makeTangents(viewer.getEyeEdges(eye, aspect));
+    draw.block.lens = {viewer.distortion.x, viewer.distortion.y, viewer.aberration.x, viewer.aberration.y};
+
+    const float pixels = placed.size.x * viewer.displayDistance / viewer.displayWidth;
+    const auto largest = static_cast<float>(device.getGpu().getCapabilities().maxImageSize);
+    const math::Vec2 size{std::clamp(std::round(draw.block.image[2] * pixels), 1.0F, largest), std::clamp(std::round(draw.block.image[3] * pixels), 1.0F, largest)};
+    const std::size_t index = lenses.size();
+    if (index == lensImages.size()) {
+        lensImages.emplace_back();
+    }
+
+    graphics::RenderTarget& image = lensImages[index];
+    const int width = static_cast<int>(size.x);
+    const int height = static_cast<int>(size.y);
+    if (!image.isValid() || image.getWidth() != width || image.getHeight() != height) {
+        image = device.createRenderTarget(width, height, {.filter = graphics::Texture::Filter::Linear});
+    }
+
+    Camera3D through = camera;
+    through.viewport = {0.0F, 0.0F, 1.0F, 1.0F};
+    through.scissor.reset();
+    const math::Rect2D whole{0.0F, 0.0F, size.x, size.y};
+    const Sight sight{.camera = &through, .position = camera.getEyePosition(eye), .width = width, .height = height, .viewMatrix = camera.getEyeViewMatrix(eye), .projection = camera.getEyeProjectionMatrix(eye, placed.size, depth.depthRange, depth.reversedDepth), .area = whole, .eye = eye};
+    composer.beginCapture(image, math::Color::black());
+    composer.addEntry(renderer, addView(world, sight, whole, placed.samples, placed.format), std::nullopt);
+    composer.endCapture();
+
+    draw.image = image;
+    lenses.push_back(std::move(draw));
+    composer.addEntry(renderer, kLensEntry + index, order);
+}
+
+void Renderer3D::State::compositeLens(const LensDraw& draw, const graphics::FramePass& pass) {
+    const math::Rect2D clip = draw.area.intersection(draw.scissor).intersection(pass.bounds);
+    if (clip.isEmpty()) {
+        return;
+    }
+
+    if (!lensShader) {
+        lensShader = shaders.get("lens3d");
+        lensShader->prepare(device);
+    }
+
+    gpu::Device& gpu = device.getGpu();
+    gpu.applyViewport(draw.area);
+    gpu.applyScissor(clip);
+    gpu.applyPipeline(getCoverPipeline(*lensShader, "lens3d", pass));
+
+    gpu::Device::Bindings bindings;
+    bindings.textures[0] = draw.image.getTexture().getResource()->getImage();
+    bindings.samplers[0] = device.getSampler({.filter = graphics::Texture::Filter::Linear, .mipmaps = false});
+    gpu.applyBindings(bindings);
+
+    const gpu::SurfaceTurn::Matrix turned = gpu::SurfaceTurn::turnClip(kIdentity, gpu.getPassTurns());
+    const TurnBlock turn{.turn = {turned[0], turned[1], turned[4], turned[5]}};
+    gpu.applyUniforms(kOutputBlock, std::as_bytes(std::span(&draw.block, 1)));
+    gpu.applyUniforms(kTurnBlock, std::as_bytes(std::span(&turn, 1)));
+    gpu.draw(0, 3, 1);
+    ++stats.drawCalls;
+}
+
+// The pipelines live with their program, one for each kind of destination, format and count of samples, and write every channel of an image and the colors of a swapchain that shows no transparency.
+gpu::Device::Pipeline Renderer3D::State::getCoverPipeline(graphics::Shader& shader, std::string_view name, const graphics::FramePass& pass) {
     const bool swapchain = pass.kind == graphics::FramePass::Kind::Swapchain;
     const std::uint64_t key = (swapchain ? 1U : 0U) | (pass.transparent ? 2U : 0U) | (static_cast<std::uint64_t>(pass.color) << 8U) | (static_cast<std::uint64_t>(pass.samples) << 16U);
-    if (const gpu::Device::Pipeline kept = transitionShader->findPipeline(key); kept.isValid()) {
+    if (const gpu::Device::Pipeline kept = shader.findPipeline(key); kept.isValid()) {
         return kept;
     }
 
     const gpu::Device::ColorTarget color{.format = pass.color, .writeMask = swapchain && !pass.transparent ? gpu::Device::ColorMask::Rgb : gpu::Device::ColorMask::All};
-    const graphics::Shader::Program& program = transitionShader->getProgram(device, "transition3d");
-    graphics::GpuObject<gpu::Device::Pipeline> made = device.own(device.getGpu().makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .sampleCount = pass.samples, .swapchain = swapchain, .label = "haylen-transition3d"}));
-    return transitionShader->keepPipeline(key, std::move(made));
+    const graphics::Shader::Program& program = shader.getProgram(device, name);
+    graphics::GpuObject<gpu::Device::Pipeline> made = device.own(device.getGpu().makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .sampleCount = pass.samples, .swapchain = swapchain, .label = "haylen-cover3d"}));
+    return shader.keepPipeline(key, std::move(made));
 }
 
 // A view keeps the stencil image of the volumes and planar shadows of its lights while it has such lights, and a device without the image warns once that their lights cast no shadows.
@@ -8792,6 +8905,9 @@ void Renderer3D::render(std::shared_ptr<RenderWorld3D> world, const Camera3D& ca
         second.lines = first.lines;
         second.parity = 1;
         break;
+    case Camera3D::StereoLayout::Lenses:
+        current.drawLenses(*this, world, camera, *placed, destination, options.order);
+        return;
     }
 
     current.composer.addEntry(*this, current.addView(world, first, destination, samples, format), options.order);
@@ -9518,6 +9634,11 @@ void Renderer3D::State::presentColors(const View& view, const graphics::FramePas
 // The image of the view covers its area of the destination, inside its scissor, replacing what lies there when the view clears to its color or its background image and over it otherwise.
 void Renderer3D::composite(graphics::FrameComposer&, std::size_t entry, const graphics::FramePass& pass) {
     State& current = *state;
+    if (entry >= State::kLensEntry) {
+        current.compositeLens(current.lenses[entry - State::kLensEntry], pass);
+        return;
+    }
+
     if (entry >= State::kTransitionEntry) {
         current.compositeTransition(current.transitions[entry - State::kTransitionEntry], pass);
         return;
@@ -9793,6 +9914,8 @@ void Renderer3D::endFrame() noexcept {
     current.drawing = false;
     current.sessions.endFrame(current.frame);
     current.transitions.clear();
+    current.lensImages.resize(current.lenses.size());
+    current.lenses.clear();
     current.settling = false;
     for (std::size_t index = 0; index < current.viewCount; ++index) {
         State::View& view = current.views[index];

@@ -48,13 +48,14 @@ class Camera3D final {
         Right,
     };
 
-    // How a stereo view shows its two eyes on one display: side by side or top and bottom, each eye squeezed into its half, as 3D televisions and video players take them, red and cyan for glasses of those colors, or both eyes at full size in alternate columns of pixels, as a display with a parallax barrier or lenses shows them without glasses, or in alternate rows, as a passive 3D display with polarized glasses does.
+    // How a stereo view shows its two eyes on one display: side by side or top and bottom, each eye squeezed into its half, as 3D televisions and video players take them, red and cyan for glasses of those colors, or both eyes at full size in alternate columns of pixels, as a display with a parallax barrier or lenses shows them without glasses, or in alternate rows, as a passive 3D display with polarized glasses does, or side by side behind the two lenses of a phone viewer, each eye bent against its lens.
     enum class StereoLayout : std::uint8_t {
         SideBySide,
         TopAndBottom,
         Anaglyph,
         ParallaxBarrier,
         InterlacedLines,
+        Lenses,
     };
 
     // The axis that keeps the field of view, the orthographic size and the sensor of a physical camera while the aspect changes, with the other axis following the aspect.
@@ -190,14 +191,38 @@ class Camera3D final {
         friend bool operator==(const AutoExposure&, const AutoExposure&) = default;
     };
 
-    // Two eyes apart by the separation in meters along the right axis of the camera, whose views meet at the convergence distance in meters, where things show at the same place for both eyes, laid out on the display by the layout. A screen projection meets at its screen. The left eye takes the left or upper half, the red, and the first column or row from the left or the top of the display, and swapping the eyes gives them to the right eye, for a display or glasses that take them the other way around.
+    // The two lenses of a viewer that holds a phone in front of the eyes, in meters on the display behind them: the width of the display that the view covers, the distance between the centers of the lenses, how far their centers lie above the middle of the view, how far the display lies behind them, and the widest angle that a lens shows the eye. A lens shows a point at the tangent `r` from its axis at `r * (1 + x * r^2 + y * r^4)`, by the two numbers of the distortion, and bends red and blue by the shares of the aberration more than green, below 0 for less.
+    struct Lenses {
+        float displayWidth = 0.14F;
+        float separation = 0.064F;
+        float height = 0.0F;
+        float displayDistance = 0.039F;
+        float fieldOfView = math::Math::kPi * 100.0F / 180.0F;
+        math::Vec2 distortion{0.34F, 0.55F};
+        math::Vec2 aberration{};
+
+        // Throws `std::invalid_argument` for a width, a separation or a distance that is not a finite number above 0, a separation as wide as the display, a height that is not finite, an angle outside 0 to half a turn, a distortion that is not of finite numbers of 0 or more, or an aberration that is not of finite numbers above -1.
+        void check() const;
+
+        // The tangent of the angle that the eye sees a point of the display at, from the tangent that the point lies at without the lens.
+        [[nodiscard]] float distort(float tangent) const noexcept;
+
+        // The half of the display of an eye without the lens and what the eye sees of it through the lens, as angles from the axis of the lens, for a view of an aspect. Throws `std::invalid_argument` for lenses whose centers lie outside the view.
+        [[nodiscard]] Edges getDisplayEdges(Eye eye, float aspect) const;
+        [[nodiscard]] Edges getEyeEdges(Eye eye, float aspect) const;
+
+        friend bool operator==(const Lenses&, const Lenses&) = default;
+    };
+
+    // Two eyes apart by the separation in meters along the right axis of the camera, whose views meet at the convergence distance in meters, where things show at the same place for both eyes, laid out on the display by the layout. A screen projection meets at its screen. The left eye takes the left or upper half, the red, and the first column or row from the left or the top of the display, and swapping the eyes gives them to the right eye, for a display or glasses that take them the other way around. The layout `Lenses` sees through the lenses, whose angles take the place of the projection of the camera and whose eyes look straight ahead without a convergence.
     struct Stereo {
         float eyeSeparation = 0.064F;
         float convergence = 2.0F;
         StereoLayout layout = StereoLayout::SideBySide;
         bool swapEyes = false;
+        Lenses lenses{};
 
-        // Throws `std::invalid_argument` for a separation or a convergence that is not a finite number above 0.
+        // Throws `std::invalid_argument` for a separation or a convergence that is not a finite number above 0, or lenses that `Lenses::check` refuses.
         void check() const;
 
         friend bool operator==(const Stereo&, const Stereo&) = default;
@@ -464,7 +489,7 @@ template <> struct EnumNames<haylen::graphics3d::Camera3D::Eye> : EnumTable<hayl
 };
 
 template <> struct EnumNames<haylen::graphics3d::Camera3D::StereoLayout> : EnumTable<haylen::graphics3d::Camera3D::StereoLayout> {
-    static constexpr std::array<Entry, 5> kNames{{{"sideBySide", Value::SideBySide}, {"topAndBottom", Value::TopAndBottom}, {"anaglyph", Value::Anaglyph}, {"parallaxBarrier", Value::ParallaxBarrier}, {"interlacedLines", Value::InterlacedLines}}};
+    static constexpr std::array<Entry, 6> kNames{{{"sideBySide", Value::SideBySide}, {"topAndBottom", Value::TopAndBottom}, {"anaglyph", Value::Anaglyph}, {"parallaxBarrier", Value::ParallaxBarrier}, {"interlacedLines", Value::InterlacedLines}, {"lenses", Value::Lenses}}};
 };
 
 template <> struct EnumNames<haylen::graphics3d::Camera3D::BackgroundProjection> : EnumTable<haylen::graphics3d::Camera3D::BackgroundProjection> {

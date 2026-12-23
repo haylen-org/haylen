@@ -278,7 +278,7 @@ int Camera3DBinding::getStereo(lua_State* L) {
         return 1;
     }
 
-    lua_createtable(L, 0, 4);
+    lua_createtable(L, 0, 5);
     lua::Stack::push(L, stereo->eyeSeparation);
     lua_setfield(L, -2, "eyeSeparation");
     lua::Stack::push(L, stereo->convergence);
@@ -287,7 +287,41 @@ int Camera3DBinding::getStereo(lua_State* L) {
     lua_setfield(L, -2, "layout");
     lua::Stack::push(L, stereo->swapEyes);
     lua_setfield(L, -2, "swapEyes");
+    pushLenses(L, stereo->lenses);
+    lua_setfield(L, -2, "lenses");
     return 1;
+}
+
+void Camera3DBinding::pushLenses(lua_State* L, const Camera3D::Lenses& lenses) {
+    lua_createtable(L, 0, static_cast<int>(kLensFields.size()));
+    lua::Stack::push(L, lenses.displayWidth);
+    lua_setfield(L, -2, "displayWidth");
+    lua::Stack::push(L, lenses.separation);
+    lua_setfield(L, -2, "separation");
+    lua::Stack::push(L, lenses.height);
+    lua_setfield(L, -2, "height");
+    lua::Stack::push(L, lenses.displayDistance);
+    lua_setfield(L, -2, "displayDistance");
+    lua::Stack::push(L, lenses.fieldOfView);
+    lua_setfield(L, -2, "fieldOfView");
+    lua::Stack::push(L, lenses.distortion);
+    lua_setfield(L, -2, "distortion");
+    lua::Stack::push(L, lenses.aberration);
+    lua_setfield(L, -2, "aberration");
+}
+
+Camera3D::Lenses Camera3DBinding::readLenses(lua_State* L, int index) {
+    luaL_checktype(L, index, LUA_TTABLE);
+    const lua::Options fields(L, index, {kLensFields});
+    Camera3D::Lenses lenses;
+    fields.read("displayWidth", lenses.displayWidth);
+    fields.read("separation", lenses.separation);
+    fields.read("height", lenses.height);
+    fields.read("displayDistance", lenses.displayDistance);
+    fields.read("fieldOfView", lenses.fieldOfView);
+    fields.read("distortion", lenses.distortion);
+    fields.read("aberration", lenses.aberration);
+    return lenses;
 }
 
 // A table makes the camera stereo with the defaults of a stereo camera for what it leaves out, and `nil` makes it see with one eye again.
@@ -305,6 +339,12 @@ int Camera3DBinding::setStereo(lua_State* L) {
     fields.read("convergence", stereo.convergence);
     fields.read("layout", stereo.layout);
     fields.read("swapEyes", stereo.swapEyes);
+    lua_getfield(L, 3, "lenses");
+    if (!lua_isnil(L, -1)) {
+        stereo.lenses = readLenses(L, lua_gettop(L));
+    }
+
+    lua_pop(L, 1);
     stereo.check();
     camera.stereo = stereo;
     return 0;

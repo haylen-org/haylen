@@ -40,6 +40,52 @@ void Camera3D::Stereo::check() const {
     if (!(std::isfinite(eyeSeparation) && eyeSeparation > 0.0F && std::isfinite(convergence) && convergence > 0.0F)) {
         throw std::invalid_argument("The eye separation and the convergence of a stereo camera must be finite numbers of meters above 0.");
     }
+
+    lenses.check();
+}
+
+void Camera3D::Lenses::check() const {
+    const bool sized = std::isfinite(displayWidth) && std::isfinite(separation) && std::isfinite(displayDistance) && separation > 0.0F && displayWidth > separation && displayDistance > 0.0F;
+    if (!sized || !std::isfinite(height)) {
+        throw std::invalid_argument("The lenses of a stereo camera take a \"displayWidth\", a \"separation\" and a \"displayDistance\" of finite meters above 0, with the display wider than the separation, and a finite \"height\".");
+    }
+
+    if (!(fieldOfView > 0.0F && fieldOfView < math::Math::kPi)) {
+        throw std::invalid_argument("The field of view of the lenses of a stereo camera must lie between 0 and half a turn, in radians.");
+    }
+
+    if (!(distortion.isFinite() && distortion.x >= 0.0F && distortion.y >= 0.0F && aberration.isFinite() && aberration.x > -1.0F && aberration.y > -1.0F)) {
+        throw std::invalid_argument("The lenses of a stereo camera take a \"distortion\" of two finite numbers of 0 or more and an \"aberration\" of two finite numbers above -1.");
+    }
+}
+
+float Camera3D::Lenses::distort(float tangent) const noexcept {
+    const float square = tangent * tangent;
+    return tangent * (1.0F + square * (distortion.x + square * distortion.y));
+}
+
+// The left eye looks through the lens on the left half of the display, whose inner edge is the middle of the display.
+Camera3D::Edges Camera3D::Lenses::getDisplayEdges(Eye eye, float aspect) const {
+    check();
+    const float halfHeight = displayWidth / aspect * 0.5F;
+    if (!(std::isfinite(halfHeight) && halfHeight > std::abs(height))) {
+        throw std::invalid_argument("The centers of the lenses of a stereo camera lie outside its view. Give the \"lenses\" a \"height\" within half the height of the display.");
+    }
+
+    const float inner = std::atan(separation * 0.5F / displayDistance);
+    const float outer = std::atan((displayWidth - separation) * 0.5F / displayDistance);
+    const float bottom = -std::atan((halfHeight + height) / displayDistance);
+    const float top = std::atan((halfHeight - height) / displayDistance);
+    return eye == Eye::Left ? Edges{.left = -outer, .right = inner, .bottom = bottom, .top = top} : Edges{.left = -inner, .right = outer, .bottom = bottom, .top = top};
+}
+
+Camera3D::Edges Camera3D::Lenses::getEyeEdges(Eye eye, float aspect) const {
+    const Edges plain = getDisplayEdges(eye, aspect);
+    const float widest = fieldOfView * 0.5F;
+    // clang-format off
+    const auto see = [this, widest](float angle) { return std::clamp(std::atan(distort(std::tan(angle))), -widest, widest); };
+    // clang-format on
+    return {.left = see(plain.left), .right = see(plain.right), .bottom = see(plain.bottom), .top = see(plain.top)};
 }
 
 void Camera3D::Background::check() const {
@@ -221,6 +267,13 @@ math::Mat4 Camera3D::getEyeViewMatrix(Eye eye) const {
 // A screen projection looks through its screen from each eye, so the views meet at the screen. The other projections shift the view of each eye toward the middle, so a point straight ahead at the convergence distance lands in the middle of both views, as the camera of one eye moved sideways sees it.
 math::Mat4 Camera3D::getEyeProjectionMatrix(Eye eye, math::Vec2 size, math::Mat4::DepthRange depthRange, bool reversedDepth) const {
     const Stereo& eyes = getCheckedStereo();
+    if (eyes.layout == StereoLayout::Lenses) {
+        Camera3D through = *this;
+        through.projection = Projection::Frustum;
+        through.edges = eyes.lenses.getEyeEdges(eye, size.x / size.y);
+        return through.getProjectionMatrix(size, depthRange, reversedDepth);
+    }
+
     if (projection == Projection::Screen) {
         screen.check();
         return makeScreenProjection(getEyePosition(eye), depthRange, reversedDepth);

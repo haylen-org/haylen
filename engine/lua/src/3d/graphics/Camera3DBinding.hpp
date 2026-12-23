@@ -42,7 +42,8 @@ class Camera3DBinding final {
     static constexpr std::array<std::string_view, 5> kPhysicalFields{"focalLength", "sensor", "aperture", "shutterTime", "iso"};
     static constexpr std::array<std::string_view, 3> kScreenFields{"lowerLeft", "lowerRight", "upperLeft"};
     static constexpr std::array<std::string_view, 9> kBackgroundFields{"image", "fit", "intensity", "projection", "layout", "rotation", "transform", "depth", "depthTransform"};
-    static constexpr std::array<std::string_view, 4> kStereoFields{"eyeSeparation", "convergence", "layout", "swapEyes"};
+    static constexpr std::array<std::string_view, 5> kStereoFields{"eyeSeparation", "convergence", "layout", "swapEyes", "lenses"};
+    static constexpr std::array<std::string_view, 7> kLensFields{"displayWidth", "separation", "height", "displayDistance", "fieldOfView", "distortion", "aberration"};
     static constexpr std::array<std::string_view, 5> kAutoExposureFields{"minStops", "maxStops", "compensation", "speedUp", "speedDown"};
     static constexpr std::array<std::string_view, 6> kPostFields{"effects", "toneMapping", "toneSettings", "agxLook", "whitePoint", "grading"};
     static constexpr std::array<std::string_view, 3> kMaskFields{"layers", "stencil", "invert"};
@@ -58,6 +59,8 @@ class Camera3DBinding final {
     static int setBackground(lua_State* L);
     static int getStereo(lua_State* L);
     static int setStereo(lua_State* L);
+    static void pushLenses(lua_State* L, const haylen::graphics3d::Camera3D::Lenses& lenses);
+    [[nodiscard]] static haylen::graphics3d::Camera3D::Lenses readLenses(lua_State* L, int index);
     static int getAutoExposure(lua_State* L);
     static int setAutoExposure(lua_State* L);
     static void pushGrading(lua_State* L, const haylen::graphics3d::Camera3D::Grading& grading);

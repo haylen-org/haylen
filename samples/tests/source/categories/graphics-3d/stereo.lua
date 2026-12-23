@@ -1,4 +1,4 @@
--- Stereo view: two rows of pillars and a turning box seen with two eyes. The person turns and moves the view around them, picks where the eyes meet, the box, the nearest pillar or the farthest one, sets how far apart the eyes stand, and lays them out side by side, top and bottom, in red and cyan, in alternate columns or in alternate rows, with either eye first. The code card shows the stereo of the camera with the values on screen.
+-- Stereo view: two rows of pillars and a turning box seen with two eyes. The person turns and moves the view around them, picks where the eyes meet, the box, the nearest pillar or the farthest one, sets how far apart the eyes stand, and lays them out side by side, top and bottom, in red and cyan, in alternate columns, in alternate rows or behind the lenses of a phone viewer, with either eye first. The code card shows the stereo of the camera with the values on screen.
 local debugging = require('haylen.debug')
 local graphics3d = require('haylen.graphics3d')
 local haylen = require('haylen')
@@ -15,6 +15,7 @@ Stereo.layouts = {
     {id = 'anaglyph', text = 'Red and cyan'},
     {id = 'parallaxBarrier', text = 'Columns'},
     {id = 'interlacedLines', text = 'Rows'},
+    {id = 'lenses', text = 'Phone viewer'},
 }
 Stereo.eyes = {{id = 'left', text = 'Left first'}, {id = 'right', text = 'Right first'}}
 Stereo.targets = {{id = 'box', text = 'The box'}, {id = 'near', text = 'The nearest pillar'}, {id = 'far', text = 'The farthest pillar'}}

@@ -239,6 +239,11 @@ TEST_F(Camera3DTest, LooksThroughScreensAndWithTwoEyes) {
     EXPECT_EQ(lua("return tostring(camera:eyeProjectionMatrix('left', 200, 100):get(1, 3) ~= camera:eyeProjectionMatrix('right', 200, 100):get(1, 3))"), "true");
     EXPECT_EQ(lua("local before = camera.stereo.layout .. ' ' .. tostring(camera.stereo.swapEyes) camera.stereo = {layout = 'interlacedLines', swapEyes = true} return before .. ' ' .. camera.stereo.layout .. ' ' .. tostring(camera.stereo.swapEyes)"), "sideBySide false interlacedLines true");
 
+    fixture.runLua("camera.stereo = {layout = 'lenses', lenses = {displayWidth = 0.15, distortion = m.vec2(0.2, 0.1)}}");
+    EXPECT_EQ(lua("local lenses = camera.stereo.lenses return camera.stereo.layout .. ' ' .. f(lenses.displayWidth, lenses.separation, lenses.distortion.x, lenses.distortion.y, lenses.aberration.x)"), "lenses 0.15 0.06 0.20 0.10 0.00");
+    EXPECT_NE(lua("camera.stereo = {lenses = {displayWidth = 0.05}}").find("with the display wider than the separation"), std::string::npos);
+    EXPECT_NE(lua("camera.stereo = {lenses = {width = 1}}").find("Unknown option \"width\"."), std::string::npos);
+
     fixture.runLua("camera.stereo = nil");
     EXPECT_EQ(lua("return tostring(camera.stereo)"), "nil");
     EXPECT_NE(lua("camera:eyePosition('left')").find("The camera has no stereo."), std::string::npos);

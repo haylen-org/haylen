@@ -366,6 +366,8 @@ The function `graphics3d.render` draws a view for each eye of a stereo camera, f
 - `'parallaxBarrier'` draws both eyes at full size in alternate columns of pixels, the left eye in the first column from the left, as a display with a parallax barrier or lenses shows them without glasses.
 - `'interlacedLines'` draws both eyes at full size in alternate rows of pixels, the left eye in the first row from the top, as a passive 3D display with polarized glasses shows them.
 
+- `'lenses'` draws the left eye in the left half and the right eye in the right half for a viewer that holds a phone in front of the eyes behind two lenses, each eye bent against its lens, as [phone viewers](#phone-viewers) explains.
+
 The columns and rows are those of the display, in the turn the person sees it, so the pixels of the window must be the pixels of the display: a window whose `maxPixelDensity` caps its pixels below those of the display stretches the lines across each other. A display or a pair of glasses that takes the eyes the other way around takes `swapEyes = true`, which gives the right eye the left half, the upper half, the red or the first line.
 
 ```lua
@@ -380,6 +382,36 @@ function scene:render()
     graphics3d.render(world, camera)
 end
 ```
+
+### Phone viewers
+
+A phone viewer is a box with two lenses that holds a phone in front of the eyes. Each lens magnifies its half of the display, so the picture fills what the eye sees, but it also bends straight lines like a pincushion and splits the colors near its edge. The layout `'lenses'` draws each eye into an image of its own with the angles that the eye sees through its lens, and then bends the image the other way as it reaches the display, so the lens straightens it again. What lies outside a lens stays black.
+
+The table `lenses` of the `stereo` describes the viewer. The `displayWidth` is the width in meters of the part of the display that the view covers, 14 centimeters by default, and the `displayDistance` how far the display lies behind the lenses, 3.9 centimeters. The `separation` is the distance between the centers of the lenses and `height` how far the centers lie above the middle of the display, as in a viewer whose tray the phone rests on. The `fieldOfView` is the widest angle that a lens shows. The two numbers of `distortion` describe the lens: a point of the display that lies at the tangent `r` from the axis of the lens shows at `r * (1 + x * r^2 + y * r^4)`. The two numbers of `aberration` bend red and blue by a share more or less than green. The angles of the lenses take the place of the projection of the camera, whose near and far planes stay, and the eyes look straight ahead, so the `convergence` changes nothing.
+
+The turn of the head comes from an XR session, such as an inline session of a runtime that a plugin of the motion sensors adds, as the [guide of XR plugins](../xr/plugins.md) explains. The `viewer` of the session holds where the head is, which the camera follows.
+
+```lua
+local m = require('haylen.math')
+local graphics3d = require('haylen.graphics3d')
+
+local lenses = {displayWidth = 0.146, displayDistance = 0.042, distortion = m.vec2(0.3, 0.4), aberration = m.vec2(-0.006, 0.014)}
+local camera = graphics3d.newCamera({stereo = {layout = 'lenses', lenses = lenses}})
+
+function scene:update()
+    local viewer = session.viewer
+    if viewer then
+        camera.position = viewer.position
+        camera.rotation = viewer.orientation
+    end
+end
+
+function scene:render()
+    graphics3d.render(world, camera)
+end
+```
+
+In C++, `Camera3D::Lenses` is the `lenses` of `Camera3D::Stereo`, and its `getEyeEdges` gives the angles that each eye sees through its lens.
 
 ## Samples
 

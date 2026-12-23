@@ -1870,6 +1870,20 @@ TEST_F(Renderer3DTest, DrawsAViewForEachEyeOfAStereoCamera) {
     EXPECT_EQ(getRenderer().getStats().views, 2U);
 }
 
+// Behind the lenses of a phone viewer each eye draws into an image of its own, which the screen shows bent against its lens, and the images keep from frame to frame.
+TEST_F(Renderer3DTest, DrawsTheEyesOfAPhoneViewerBehindItsLenses) {
+    static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
+    camera.stereo = Camera3D::Stereo{.layout = Camera3D::StereoLayout::Lenses};
+    renderWorldEachFrame();
+    fixture.frames(2);
+
+    const gpu::NullDevice::FrameRecord& frame = getGpu().getLastFrame();
+    ASSERT_EQ(frame.passes.size(), 7U);
+    EXPECT_TRUE(frame.passes[6].swapchain);
+    EXPECT_EQ(frame.passes[6].draws, 2);
+    EXPECT_EQ(getRenderer().getStats().views, 2U);
+}
+
 // Depth is reversed in a buffer of floats where clip space runs from 0 to 1, and views draw in half floats where the device blends them. One engine runs at a time, so each device gets an engine of its own in turn.
 TEST(Renderer3DDeviceTest, FollowsTheDepthAndFormatsOfTheDevice) {
     {
