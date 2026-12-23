@@ -158,22 +158,25 @@ std::optional<double> WebRtcWire::getRoundTrip() const {
     return measured ? std::optional(std::chrono::duration<double>(*measured).count()) : std::nullopt;
 }
 
-// The messages of an open connection arrived before an end that was known before they are read, so the end follows them.
+// The messages of an open connection arrived before an end that was known before they are read, so the end follows them and nothing follows the end, even while the channels of a connection that failed are still open.
 void WebRtcWire::take(Inbox& target) {
+    if (finished) {
+        return;
+    }
+
     bool open = false;
-    bool ending = false;
     {
         const std::scoped_lock lock(reporting);
         std::swap(waiting, target);
         open = openChannels == channels.size();
-        ending = ended && !std::exchange(finished, ended);
+        finished = ended;
     }
 
     if (open) {
         takeMessages(target);
     }
 
-    if (ending) {
+    if (finished) {
         if (!failure.empty()) {
             target.add(EventKind::Failed, failure);
         }
