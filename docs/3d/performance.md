@@ -208,6 +208,8 @@ Each copy of a large batch goes through these tests:
 A run of many instances of one mesh and one material takes the third test too, while the CPU tests its frustum. The surfaces that hide copies need no setup, unlike the [occluders](#occluders) of the world, which work on every device and skip whole instances and whole batches before the GPU hears of them. The depth is that of the frame itself, never of the frame before, so a copy that shows is never lost, also in the first frame after the camera jumps.
 
 ```lua
+local debug = require('haylen.debug')
+
 world:setBatch(grass, copies)
 print(debug.stats().rendering.testedCopies3D) -- The copies that the GPU tested in the last frame.
 
