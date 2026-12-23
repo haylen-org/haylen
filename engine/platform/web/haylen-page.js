@@ -1021,12 +1021,19 @@ class HaylenPluginContext {
         this.restoredScreen = this.page.pluginScreens.takeRestored(id);
         // The class of the data views of Varn, which share memory of the heap with the app, so a plugin makes views with "VarnDataView.allocate" once the runtime started.
         this.VarnDataView = this.page.payloads.viewClass;
-        this.views = { add: (name, factory) => this.page.nativeViews.add(id, name, factory) };
-        // The features of WebXR that the plugin needs, which every session asks the browser for, and the frames of the sessions, which the plugin reads what the engine does not track from, such as hit tests, the estimate of the light or the depth.
-        this.xr = { addFeatures: (names, options) => this.page.xr.addFeatures(id, names, options), on: (event, listener) => this.page.xr.on(id, event, listener) };
         // What the plugin added through the context and has not ended yet, which `close` ends.
         this.held = new HaylenHoldings();
         this.overlay = { add: (element, placement) => this.held.keep(this.page.overlays.add(id, element, placement), "remove") };
+        this.views = { add: (name, factory) => this.held.keep(this.page.nativeViews.add(id, name, factory), "remove") };
+        // The features of WebXR that the plugin needs, which every session asks the browser for, and the frames of the sessions, which the plugin reads what the engine does not track from, such as the estimate of the light or the depth.
+        this.xr = {
+            addFeatures: (names, options) => {
+                this.held.keep(this.page.xr.addFeatures(id, names, options), "disconnect");
+            },
+            on: (event, listener) => {
+                this.held.keep(this.page.xr.on(id, event, listener), "disconnect");
+            },
+        };
     }
 
     addHandler(method, handler) {
@@ -1037,7 +1044,7 @@ class HaylenPluginContext {
         return this.held.keep(this.page.pluginScreens.add(this.id + "." + name, open), "disconnect");
     }
 
-    // Ends the handlers, screens, listeners and overlay elements that the plugin still holds after its `stop`, and lets go of its id, as the request `plugins` of an editor does for the plugins of its previous run.
+    // Ends the handlers, screens, listeners, native views, overlay elements and what the plugin added to WebXR that it still holds after its `stop`, and lets go of its id, as the request `plugins` of an editor does for the plugins of its previous run.
     close() {
         this.held.endAll();
         this.plugins.release(this.id);
@@ -5096,15 +5103,15 @@ class HaylenPageXr {
         this.page = page;
         this.sessions = new Map();
         this.failure = "";
-        this.pluginFeatures = [];
-        this.frameListeners = [];
+        this.pluginFeatures = new Set();
+        this.frameListeners = new Set();
     }
 
     // The web module of a plugin asks for features of WebXR, which the sessions that open from then on ask the browser for, as required features with "required" and as optional ones otherwise.
     addFeatures(plugin, names, options = {}) {
-        for (const name of names) {
-            this.pluginFeatures.push({ plugin, name, required: options.required === true });
-        }
+        const features = names.map((name) => ({ plugin, name, required: options.required === true }));
+        features.forEach((feature) => this.pluginFeatures.add(feature));
+        return new HaylenConnection(() => features.forEach((feature) => this.pluginFeatures.delete(feature)));
     }
 
     on(plugin, event, listener) {
@@ -5112,7 +5119,9 @@ class HaylenPageXr {
             throw new Error("The XR of the page has no event \"" + event + "\" for the plugin \"" + plugin + "\". Listen to \"frame\".");
         }
 
-        this.frameListeners.push({ plugin, listener });
+        const entry = { plugin, listener };
+        this.frameListeners.add(entry);
+        return new HaylenConnection(() => this.frameListeners.delete(entry));
     }
 
     // Tells why the page runs no session of a mode, or nothing when the browser may run one.
@@ -5183,7 +5192,7 @@ class HaylenPageXr {
         const type = HaylenPageXr.kSpaces[space];
         const others = Object.values(HaylenPageXr.kSpaces).filter((other) => other !== type);
         const binding = api === "webGpu" ? ["webgpu"] : [];
-        const plugins = (needed) => this.pluginFeatures.filter((feature) => feature.required === needed).map((feature) => feature.name);
+        const plugins = (needed) => [...this.pluginFeatures].filter((feature) => feature.required === needed).map((feature) => feature.name);
         const options = { requiredFeatures: [type, ...binding, ...HaylenPageXr.features(required), ...plugins(true)], optionalFeatures: [...others, "layers", ...HaylenPageXr.features(optional), ...plugins(false)] };
         navigator.xr.requestSession(HaylenPageXr.kModes[mode], options).then(
             (session) => this.start(id, entry, session),
