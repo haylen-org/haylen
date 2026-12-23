@@ -19,22 +19,22 @@
 
 namespace haylen::graphics3d {
 
-// The components of one tree that light the inside of a box around their nodes, for `ReflectionProbeComponent3D` and `LightProbeGridComponent3D`. A kind names the settings of its component, whose `value` holds the options, the options themselves, the handle in the render world, the functions of the world that add, change, remove and refresh one, and `scale`, which scales what the box holds besides its size.
-template <typename Kind> class ProbePool3D final : public nodes::ComponentPool {
+// The components of one tree that fill a box around their nodes with light or fog, for `ReflectionProbeComponent3D`, `LightProbeGridComponent3D` and `FogVolumeComponent3D`. A kind names the settings of its component, whose `value` holds the options, the options themselves, the handle in the render world, the functions of the world that add, change and remove one, with the one that refreshes it where the world captures it, and `scale`, which scales what the box holds besides its size.
+template <typename Kind> class BoxPool3D final : public nodes::ComponentPool {
   public:
     using Settings = typename Kind::Settings;
     using Value = typename Kind::Value;
     using Instance = typename Kind::Instance;
 
-    ProbePool3D(const nodes::ComponentType& type, std::shared_ptr<const MeshComponent3D> meshType, nodes3d::NodeTree3D& owner) : ComponentPool(type), meshes(std::move(meshType)), tree(owner) {}
+    BoxPool3D(const nodes::ComponentType& type, std::shared_ptr<const MeshComponent3D> meshType, nodes3d::NodeTree3D& owner) : ComponentPool(type), meshes(std::move(meshType)), tree(owner) {}
 
-    ~ProbePool3D() override {
+    ~BoxPool3D() override {
         releaseAll();
     }
-    ProbePool3D(const ProbePool3D&) = delete;
-    ProbePool3D& operator=(const ProbePool3D&) = delete;
+    BoxPool3D(const BoxPool3D&) = delete;
+    BoxPool3D& operator=(const BoxPool3D&) = delete;
 
-    // The options of a component, and the options that it lights with from now on, whose position and rotation come from the node. Options that fail their checks leave those that the component had. A refresh captures the world again. Each throws as `nodes::ComponentStore::locate` does.
+    // The options of a component, and the options that it takes from now on, whose position and rotation come from the node. Options that fail their checks leave those that the component had. A refresh captures the world again. Each throws as `nodes::ComponentStore::locate` does.
     [[nodiscard]] static Value get(const nodes::Component& component) {
         const auto [pool, index] = locate(component);
         return pool.entries[index].settings.value;
@@ -63,7 +63,7 @@ template <typename Kind> class ProbePool3D final : public nodes::ComponentPool {
         entries.push_back({.node = nodes3d::Node3D::from(node)});
     }
 
-    // The store runs no phase for a type without components, so a component that leaves takes its light out of the world itself.
+    // The store runs no phase for a type without components, so a component that leaves takes its box out of the world itself.
     void remove(std::size_t index) override {
         release(entries[index]);
         if (index != entries.size() - 1) {
@@ -122,10 +122,10 @@ template <typename Kind> class ProbePool3D final : public nodes::ComponentPool {
     };
 
     // The pool of a component and its place in it.
-    [[nodiscard]] static std::pair<ProbePool3D&, std::size_t> locate(const nodes::Component& component) {
+    [[nodiscard]] static std::pair<BoxPool3D&, std::size_t> locate(const nodes::Component& component) {
         const nodes::Node& node = component.getNode();
         const nodes::ComponentStore::Place found = node.getTree().getComponents().locate(node, *component.getType());
-        return {static_cast<ProbePool3D&>(found.pool), found.index};
+        return {static_cast<BoxPool3D&>(found.pool), found.index};
     }
 
     // The options at the world transform of the node, whose scale multiplies the size of the box. A node whose scale is 0 along an axis has no box, so it does not show.

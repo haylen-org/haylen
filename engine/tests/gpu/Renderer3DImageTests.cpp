@@ -55,6 +55,7 @@
 #include "haylen/3d/graphics/EdgeLines3D.hpp"
 #include "haylen/3d/graphics/EffectMaterial3D.hpp"
 #include "haylen/3d/graphics/FlashReduction3D.hpp"
+#include "haylen/3d/graphics/FogVolumeInstance3D.hpp"
 #include "haylen/3d/graphics/Fur3D.hpp"
 #include "haylen/3d/graphics/Glitch3D.hpp"
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
@@ -106,6 +107,7 @@
 #include "haylen/3d/graphics/Wind3D.hpp"
 #include "haylen/3d/lighting/Environment3D.hpp"
 #include "haylen/3d/lighting/Fog3D.hpp"
+#include "haylen/3d/lighting/FogVolume3D.hpp"
 #include "haylen/3d/lighting/Light3D.hpp"
 #include "haylen/3d/lighting/LightHarmonics3D.hpp"
 #include "haylen/3d/lighting/LightProbeGrid3D.hpp"
@@ -1181,6 +1183,110 @@ TEST_P(GpuRenderer3DTest, LightsAVolumetricFogByTheLightProbesAroundIt) {
     const math::Color sky = readScene().getPixel(kSize / 2, kSize / 2).getLinear();
     EXPECT_NEAR(sky.r, hidden, kLightTolerance);
     EXPECT_NEAR(sky.g, 0.0F, kLightTolerance);
+}
+
+// A volume of fog takes away the light of the wall behind it by the meters of the ray that lie in it, whole or in its fade, and gives its own light in place of it, whether a view gathers it in a grid or works it out for each ray, and one behind the wall shows nothing.
+TEST_P(GpuRenderer3DTest, HidesWhatLiesBehindAVolumeOfFogByItsMeters) {
+    using lighting3d::FogVolume3D;
+    struct Case {
+        FogVolume3D volume;
+        float meters = 0.0F;
+    };
+
+    addAt(makeWall(false), 0.0F, math::Color::white());
+    const math::Quat quarter = math::Quat::fromAxisAngle({0.0F, 1.0F, 0.0F}, math::Math::kPi * 0.25F);
+    const std::array<Case, 5> cases{{
+        {.volume = {.position = {0.0F, 0.0F, 2.0F}, .size = {3.0F, 3.0F, 2.0F}, .fadeDistance = 0.0F}, .meters = 2.0F},
+        {.volume = {.position = {0.0F, 0.0F, 2.0F}, .size = {4.0F, 4.0F, 2.0F}, .fadeDistance = 0.5F}, .meters = 1.5F},
+        {.volume = {.shape = FogVolume3D::Shape::Ellipsoid, .position = {0.0F, 0.0F, 2.0F}, .size = {4.0F, 2.0F, 3.0F}, .fadeDistance = 0.0F}, .meters = 3.0F},
+        {.volume = {.position = {0.0F, 0.0F, 2.0F}, .rotation = quarter, .size = {2.0F, 3.0F, 2.0F}, .fadeDistance = 0.0F}, .meters = 2.0F * std::sqrt(2.0F)},
+        {.volume = {.position = {0.0F, 0.0F, -3.0F}, .size = {3.0F, 3.0F, 2.0F}}, .meters = 0.0F},
+    }};
+    constexpr float kDensity = 0.4F;
+    constexpr float kOwn = 0.3F;
+    for (std::size_t index = 0; index < cases.size(); ++index) {
+        // A volume that scatters fills the grid of a device that runs it, where no light shines in this world.
+        for (const float scattering : {0.0F, 1.0F}) {
+            FogVolume3D volume = cases[index].volume;
+            volume.density = kDensity;
+            volume.color = math::Color::fromLinear({.r = kOwn, .g = kOwn, .b = kOwn, .a = 1.0F});
+            volume.scattering = scattering;
+            const graphics3d::FogVolumeInstance3D added = world->addFogVolume(volume);
+            const float passes = std::exp(-kDensity * cases[index].meters);
+            EXPECT_NEAR(readLight(readScene(), kSize / 2, kSize / 2), passes + kOwn * (1.0F - passes), kLightTolerance) << index << ' ' << scattering;
+            world->removeFogVolume(added);
+        }
+    }
+}
+
+// Volumes that overlap add up their densities and share their light by them, in any order, and lie over the background of a view whose fog leaves it clear.
+TEST_P(GpuRenderer3DTest, AddsUpVolumesOfFogInAnyOrder) {
+    using lighting3d::FogVolume3D;
+    const FogVolume3D dark{.position = {0.0F, 0.0F, 1.0F}, .size = {4.0F, 4.0F, 2.0F}, .density = 0.5F, .fadeDistance = 0.0F, .color = math::Color::black()};
+    const FogVolume3D bright{.position = {0.0F, 0.0F, 1.0F}, .size = {4.0F, 4.0F, 2.0F}, .density = 0.25F, .fadeDistance = 0.0F, .color = math::Color::white()};
+    FogVolume3D aside = bright;
+    aside.shape = FogVolume3D::Shape::Ellipsoid;
+    aside.position = {0.5F, 0.5F, 2.0F};
+    aside.fadeDistance = 0.5F;
+    world->setFog(lighting3d::Fog3D::create({.color = math::Color::white(), .density = 0.5F, .backgroundOpacity = 0.0F}));
+    camera.clearColor = math::Color::black();
+
+    const graphics3d::FogVolumeInstance3D first = world->addFogVolume(dark);
+    const graphics3d::FogVolumeInstance3D second = world->addFogVolume(bright);
+    EXPECT_NEAR(readLight(readScene(), kSize / 2, kSize / 2), (1.0F - std::exp(-0.75F * 2.0F)) / 3.0F, kLightTolerance);
+
+    const graphics3d::FogVolumeInstance3D third = world->addFogVolume(aside);
+    const graphics::Image one = readScene();
+    world->setFogVolume(first, aside);
+    world->setFogVolume(second, bright);
+    world->setFogVolume(third, dark);
+    const graphics::Image other = readScene();
+    for (int y = 0; y < kSize; ++y) {
+        for (int x = 0; x < kSize; ++x) {
+            ASSERT_NEAR(readLight(one, x, y), readLight(other, x, y), kTolerance) << x << ' ' << y;
+        }
+    }
+}
+
+// A volume that crosses the end of the grid of a view goes on behind it with the same light, so the end shows no line.
+TEST_P(GpuRenderer3DTest, CarriesAVolumeOfFogPastTheEndOfTheGrid) {
+    if (!gathersFog()) {
+        GTEST_SKIP() << kNoFogGrid;
+    }
+
+    constexpr float kSun = 8.0F;
+    constexpr float kDensity = 0.3F;
+    addAt(makeWall(false), 0.0F, math::Color::black());
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Directional, .intensity = kSun, .direction = {0.0F, 0.0F, 1.0F}}));
+    static_cast<void>(world->addFogVolume({.position = {0.0F, 0.0F, 1.0F}, .size = {8.0F, 8.0F, 4.0F}, .density = kDensity, .fadeDistance = 0.0F, .color = math::Color::black(), .scattering = 1.0F}));
+
+    // The volume starts 1 meter in front of the camera and passes the wall, 4 meters away.
+    const float expected = kSun / (4.0F * math::Math::kPi) * (1.0F - std::exp(-kDensity * 3.0F));
+    for (const float reach : {1.5F, 2.5F, 3.9F, 12.0F}) {
+        SCOPED_TRACE(reach);
+        world->setFog(lighting3d::Fog3D::create({.color = math::Color::black(), .density = 0.0F, .scattering = 1.0F, .volumetric = true, .volumetricDistance = reach}));
+        const graphics::Image image = readScene();
+        EXPECT_NEAR(readLight(image, kSize / 2, kSize / 2), expected, kLightTolerance);
+        for (int x = 1; x < kSize; ++x) {
+            ASSERT_NEAR(readLight(image, x, kSize / 2), readLight(image, x - 1, kSize / 2), kLightTolerance) << x;
+        }
+    }
+}
+
+// A lamp lights the volume around it and leaves the clear air beside it dark, in a world without a fog of its own.
+TEST_P(GpuRenderer3DTest, ShowsLampsInAVolumeOfFogAlone) {
+    if (!gathersFog()) {
+        GTEST_SKIP() << kNoFogGrid;
+    }
+
+    addAt(makeWall(false), 0.0F, math::Color::black());
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Point, .intensity = 2.0F, .position = {0.0F, 0.0F, 1.0F}, .range = 10.0F}));
+    static_cast<void>(world->addFogVolume({.position = {-1.5F, 0.0F, 1.0F}, .size = {2.0F, 3.0F, 2.0F}, .density = 0.3F, .fadeDistance = 0.0F, .color = math::Color::black(), .scattering = 1.0F, .tint = math::Color::fromLinear({.r = 0.0F, .g = 1.0F, .b = 0.0F, .a = 1.0F})}));
+    const graphics::Image image = readScene();
+    const math::Color smoke = image.getPixel(kSize / 4, kSize / 2).getLinear();
+    EXPECT_GT(smoke.g, 0.03F);
+    EXPECT_NEAR(smoke.r, 0.0F, kTolerance);
+    EXPECT_NEAR(readLight(image, kSize - kSize / 4, kSize / 2), 0.0F, kTolerance);
 }
 
 // A still view of a lamp in a volumetric fog keeps its image to the bit without an antialiasing that jitters, and with one it neither darkens nor moves the light of the fog as the view changes its resolution or the fog the size of its grid.

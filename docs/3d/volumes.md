@@ -9,7 +9,8 @@ A mesh is only a skin. A volume holds one number for each small cell of a box in
 | Need | Use |
 | --- | --- |
 | Values that the app has for every place of a box, such as a scan or a simulation, or a fire | A [`Volume3D`](../lua-api/graphics3d.md#volume3d) |
-| A bank of fog in a box, with one density or a surface shader of its own | A [volume of fog](surfaces.md#particles-skies-and-fog) |
+| A bank of fog with a place and a size, such as smoke or dust | A [volume of fog](fog.md#volumes-of-fog) |
+| A fog in a box with a surface shader of its own | The [fog of the shader library](surfaces.md#particles-skies-and-fog) |
 | Smoke or sparks that move away from their source | [Particles](particles.md) |
 | A solid that players dig | The [solids of the procedural guide](procedural.md) |
 

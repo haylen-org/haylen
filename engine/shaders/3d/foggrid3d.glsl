@@ -1,4 +1,4 @@
-// The programs that fill the grid of the fog of a view of 3D on a device with compute. The grid splits what the view sees into columns and rows of its image and slices of the distance from the eye. The program `foggrid3d_light` measures in each cell how much of the light a meter of fog takes away and the light that a meter scatters toward the eye, from the fog itself and from every light that reaches the cell, with one lookup of its shadows. The program `foggrid3d_march` then gathers the cells of each column from the eye on, so a surface finds the fog in front of it with a few reads of one slice, as `haylen/3d/media3d.glsl` reads them.
+// The programs that fill the grid of the fog of a view of 3D on a device with compute. The grid splits what the view sees into columns and rows of its image and slices of the distance from the eye. The program `foggrid3d_light` measures in each cell how much of the light a meter of the fog of the view and of its volumes takes away and the light that a meter scatters toward the eye, from the fog itself and from every light that reaches the cell, with one lookup of its shadows. The program `foggrid3d_march` then gathers the cells of each column from the eye on, so a surface finds the fog in front of it with a few reads of one slice, as `haylen/3d/media3d.glsl` reads them.
 @include haylen/3d/brdf3d.glsl
 @include haylen/3d/draw3d.glsl
 @include haylen/3d/lighting3d.glsl
@@ -188,11 +188,7 @@ int fog_cluster(vec3 p) {
 
 // The light around a point of the fog along a ray, as the mean of its radiance: that of the environment from the side that the ray looks toward, whose place the light probes around the point take by the share of their grids.
 vec3 fog_around(int cluster, vec3 p, vec3 ray) {
-    vec3 around = haylen_fog_around(ray);
-    if (haylen_fog_limits.w <= 0.0) {
-        return around;
-    }
-
+    vec3 around = haylen_environment_irradiance(ray) * 0.318309886;
     vec3 probes;
     vec3 same;
     float left = haylen_grid_light(cluster, p, vec3(0.0), vec3(0.0), probes, same);
@@ -301,19 +297,59 @@ void main() {
     float before = max(haylen_fog_through(origin + ray * near, ray, near), 1e-5);
     float after = max(haylen_fog_through(origin + ray * far, ray, far), 1e-5);
     float extinction = max(log(before / after), 0.0) / (far - near);
+    bool lit = haylen_fog_volume_numbers.x > 0.5;
     vec4 light = vec4(0.0, 0.0, 0.0, extinction);
-    if (extinction > 0.0) {
-        float forward = dot(p - fog_origin.xyz, haylen_depth_row.xyz);
-        float width = length(fog_direction_across.xyz * forward + fog_origin_across.xyz) / fog_grid.x;
-        float least = 0.5 * pow(width * width * (far - near), 0.333333333);
+
+    // What the fog of the view and its volumes scatter of each color in a meter, how much of their light comes from around them, and the mean of their anisotropies by what each one scatters.
+    vec3 scatters = lit ? vec3(haylen_fog_sun_light.w * extinction) : vec3(0.0);
+    vec3 surrounded = lit ? haylen_fog_light.rgb * (haylen_fog_limits.w * extinction) : vec3(0.0);
+    float turned = scatters.g * haylen_fog_sun.w;
+    float weight = scatters.g;
+    light.rgb = (lit ? haylen_fog_light.rgb * (1.0 - haylen_fog_limits.w) : haylen_fog_color(ray)) * extinction;
+
+    float start = max(near, haylen_view_reach(origin, ray));
+    int volumes = haylen_volume_count();
+    for (int index = 0; index < kHaylenFogVolumes; ++index) {
+        if (index >= volumes) {
+            break;
+        }
+
+        int row = index * 8;
+        vec3 inner;
+        vec3 along;
+        haylen_volume_ray(row, origin, ray, inner, along);
+        vec2 span = haylen_volume_crossing(inner, along, vec3(1.0), haylen_fog_volumes[row + 3].z > 0.5);
+        span = vec2(max(span.x, start), min(span.y, far));
+        if (span.x >= span.y) {
+            continue;
+        }
+
+        float taken = haylen_volume_thickness(row, inner, along, span, 1) / (far - near);
+        vec4 own = haylen_fog_volumes[row + 4];
+        vec3 scattered = haylen_fog_volumes[row + 7].rgb * taken;
+        float share = max(max(scattered.r, scattered.g), scattered.b);
+        light += vec4(own.rgb * ((1.0 - own.a) * taken), taken);
+        surrounded += own.rgb * (own.a * taken);
+        scatters += scattered;
+        turned += share * haylen_fog_volumes[row + 3].y;
+        weight += share;
+    }
+
+    if (light.a > 0.0) {
         int cluster = fog_cluster(p);
-        light.rgb = haylen_fog_own(fog_around(cluster, p, ray));
-        if (haylen_fog_sun_light.w > 0.0) {
-            light.rgb += haylen_fog_sun_light.w * fog_scattered(cluster, p, ray, width, least, haylen_fog_sun.w);
+        if (any(greaterThan(surrounded, vec3(0.0)))) {
+            light.rgb += surrounded * fog_around(cluster, p, ray);
+        }
+
+        if (weight > 0.0) {
+            float forward = dot(p - fog_origin.xyz, haylen_depth_row.xyz);
+            float width = length(fog_direction_across.xyz * forward + fog_origin_across.xyz) / fog_grid.x;
+            float least = 0.5 * pow(width * width * (far - near), 0.333333333);
+            light.rgb += scatters * fog_scattered(cluster, p, ray, width, least, turned / weight);
         }
 
         // A light with an intensity below 0 takes light away, and the fog never goes darker than black.
-        light.rgb = clamp(light.rgb * (extinction * haylen_eye.w), vec3(0.0), vec3(65504.0));
+        light.rgb = clamp(light.rgb * haylen_eye.w, vec3(0.0), vec3(65504.0));
     }
 
     if (fog_past_eye.w > 0.0) {

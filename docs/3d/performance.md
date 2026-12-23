@@ -97,7 +97,7 @@ if shadows.state == 'unsupported' then
 end
 ```
 
-In C++, `Renderer3D::getCapabilities` returns a `graphics3d::Capabilities3D`. The kinds `shadowsCut`, `shadowTiles`, `screenShadowsCut`, `debugDepth`, `debugDrawings`, `streamedLevels`, `reflectionProbeTiles` and `lightProbeGridTiles` depend on what the app draws and not on the device alone, so only the list has them.
+In C++, `Renderer3D::getCapabilities` returns a `graphics3d::Capabilities3D`. The kinds `shadowsCut`, `fogVolumesCut`, `shadowTiles`, `screenShadowsCut`, `debugDepth`, `debugDrawings`, `streamedLevels`, `reflectionProbeTiles` and `lightProbeGridTiles` depend on what the app draws and not on the device alone, so only the list has them.
 
 | Kind | What draws with less | What `count` counts |
 | --- | --- | --- |
@@ -136,9 +136,11 @@ In C++, `Renderer3D::getCapabilities` returns a `graphics3d::Capabilities3D`. Th
 | `lightProbeGrids` | The [grids of light probes](light-probes.md), whose surfaces take the ambient light of the world. | Grids |
 | `lightProbeGridTiles` | The grids of light probes that give no light because the pages have no room for them. | Grids |
 | `volumetricFog` | The [volumetric fog](fog.md#shafts-shadows-and-lamps-in-the-fog), which glows around the sun without the shadows and the lamps in it. | Views |
+| `fogVolumes` | The [volumes of fog](fog.md#volumes-of-fog), which glow around the sun without the shadows and the lamps in them. | Volumes |
+| `fogVolumesCut` | The volumes of fog past the limit of a view, which do not show. | Volumes |
 | `pathTracing` | The [path tracing](path-tracing.md) of cameras, whose views draw their surfaces instead. | Views |
 
-The lights, decals, reflection probes and grids of light probes past their limits and the draws that wait for their pipelines are numbers of their own, `lightsCut`, `decalsCut`, `reflectionProbesCut`, `lightProbeGridsCut` and `waitingDraws`.
+The lights, decals, reflection probes, grids of light probes and volumes of fog past their limits and the draws that wait for their pipelines are numbers of their own, `lightsCut`, `decalsCut`, `reflectionProbesCut`, `lightProbeGridsCut`, `fogVolumesCut` and `waitingDraws`.
 
 ## Which tool fits which problem
 

@@ -31,6 +31,7 @@
 #include "haylen/3d/graphics/ClipPlanes3D.hpp"
 #include "haylen/3d/graphics/ColorVision3D.hpp"
 #include "haylen/3d/graphics/FlashReduction3D.hpp"
+#include "haylen/3d/graphics/FogVolumeInstance3D.hpp"
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/3d/graphics/ImageLayout3D.hpp"
 #include "haylen/3d/graphics/Lens3D.hpp"
@@ -63,6 +64,7 @@
 #include "haylen/3d/graphics/Water3D.hpp"
 #include "haylen/3d/lighting/Environment3D.hpp"
 #include "haylen/3d/lighting/Fog3D.hpp"
+#include "haylen/3d/lighting/FogVolume3D.hpp"
 #include "haylen/3d/lighting/Light3D.hpp"
 #include "haylen/3d/lighting/LightHarmonics3D.hpp"
 #include "haylen/3d/lighting/LightProbeGrid3D.hpp"
@@ -1119,6 +1121,24 @@ TEST_F(Renderer3DTest, CountsTheViewsThatSettled) {
     EXPECT_EQ(count("settledViews3D"), 0U);
 }
 
+// A volume of fog whose puffs drift changes a view whose camera and surfaces hold still, and one without drifting puffs lets the view hold still.
+TEST_F(Renderer3DTest, LetsGoOfAStillViewWhileThePuffsOfItsFogDrift) {
+    static_cast<void>(addAt({}, Material3D::create()));
+    lighting3d::FogVolume3D smoke{.noise = 1.0F};
+    const FogVolumeInstance3D volume = world->addFogVolume(smoke);
+    const core::Connection connection = getRenderer().addAntialiasing("recording", std::make_shared<RecordingAntialiasing>());
+    camera.antialiasing = "recording";
+    renderWorldEachFrame();
+    fixture.frames(4);
+    EXPECT_EQ(getRenderer().getStats().fogVolumes, 1U);
+    EXPECT_EQ(getRenderer().getStats().stillViews, 1U);
+
+    smoke.noiseVelocity = {0.0F, 1.0F, 0.0F};
+    world->setFogVolume(volume, smoke);
+    fixture.frames(3);
+    EXPECT_EQ(getRenderer().getStats().stillViews, 0U);
+}
+
 // A camera under water that holds still sees the water change though no surface of the water stands in its view, so its antialiasing never holds on to the water of before.
 TEST_F(Renderer3DTest, LetsGoOfAStillViewUnderWaterThatChanges) {
     Graphics3DPlugin& plugin = fixture.engine().getService<Graphics3DPlugin>();
@@ -1966,6 +1986,34 @@ TEST_F(Renderer3DTest, TakesTheGridsOfLightProbesThatItSeesUpToItsLimit) {
     const Renderer3D::Stats& stats = getRenderer().getStats();
     EXPECT_EQ(stats.lightProbeGrids, RenderWorld3D::kMaxViewLightProbeGrids);
     EXPECT_EQ(stats.lightProbeGridsCut, 2U);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
+// A view takes at most the volumes of fog that its tier holds and counts the ones it leaves out, while those behind the camera, those that its layers hide and those that hold nothing take no place.
+TEST_F(Renderer3DTest, TakesTheFogVolumesThatItSeesUpToItsLimit) {
+    static_cast<void>(addAt({}, Material3D::create()));
+    const std::size_t most = getRenderer().getTier() == Tier3D::Modern ? RenderWorld3D::kMaxViewFogVolumes : RenderWorld3D::kMaxPortableViewFogVolumes;
+    std::vector<FogVolumeInstance3D> smoke;
+    for (std::size_t index = 0; index < most + 2; ++index) {
+        smoke.push_back(world->addFogVolume({.position = {static_cast<float>(index) * 0.001F, 0.0F, 0.0F}}));
+    }
+
+    static_cast<void>(world->addFogVolume({.visible = false}));
+    static_cast<void>(world->addFogVolume({.density = 0.0F}));
+    static_cast<void>(world->addFogVolume({.layers = 0}));
+    static_cast<void>(world->addFogVolume({.position = {0.0F, 0.0F, 500.0F}}));
+    renderWorldEachFrame();
+    ASSERT_TRUE(fixture.frameUntil([this] { return getRenderer().getStats().fogVolumes > 0; }));
+    EXPECT_EQ(getRenderer().getStats().fogVolumes, most);
+    EXPECT_EQ(getRenderer().getStats().fogVolumesCut, 2U);
+
+    for (const FogVolumeInstance3D volume : smoke) {
+        world->removeFogVolume(volume);
+    }
+
+    fixture.frames(2);
+    EXPECT_EQ(getRenderer().getStats().fogVolumes, 0U);
+    EXPECT_EQ(getRenderer().getStats().fogVolumesCut, 0U);
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 

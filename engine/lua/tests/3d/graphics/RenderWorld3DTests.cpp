@@ -341,6 +341,34 @@ TEST_F(RenderWorld3DTest, ReflectionProbesReadAndWriteTheirWorldAndLightAroundNo
     EXPECT_NE(lua("graphics3d.setReflectionProbe(tree:add({}):addComponent('light3d'), {})").find("A reflection probe of a node needs a component of the type \"reflectionProbe3d\"."), std::string::npos);
 }
 
+// A volume of fog takes its options as properties, belongs to the world that made it, and lies around a node through the component `fogVolume3d`, whose properties read what `graphics3d.setFogVolume` gave it.
+TEST_F(RenderWorld3DTest, FogVolumesReadAndWriteTheirWorldAndLieAroundNodes) {
+    fixture.runLua("smoke = world:addFogVolume({shape = 'ellipsoid', position = {1, 2, 3}, size = {8, 4, 6}, density = 0.5, scattering = 0.75, noise = 1, noiseVelocity = {0, 0.5, 0}})");
+    EXPECT_EQ(lua("return world.fogVolumeCount .. ' ' .. tostring(smoke.valid) .. ' ' .. smoke.shape .. ' ' .. f(smoke.position.x, smoke.size.z, smoke.density, smoke.scattering, smoke.noise, smoke.noiseVelocity.y)"), "1 true ellipsoid 1.00 6.00 0.50 0.75 1.00 0.50");
+    EXPECT_EQ(lua("local plain = world:addFogVolume() local text = plain.shape .. ' ' .. f(plain.size.x, plain.density, plain.fadeDistance, plain.intensity, plain.environment, plain.scattering, plain.anisotropy, plain.noise, plain.noiseSize) .. ' ' .. tostring(plain.visible) .. ' ' .. tostring(plain == smoke) world:removeFogVolume(plain) return text"), "box 4.00 0.20 1.00 1.00 0.00 0.00 0.00 0.00 1.00 true false");
+    fixture.runLua("smoke.density = 0.25 smoke.shape = 'box' smoke.layers = 2");
+    EXPECT_EQ(lua("return smoke.shape .. ' ' .. smoke.layers .. ' ' .. f(smoke.density)"), "box 2 0.25");
+    EXPECT_NE(lua("smoke.noise = 2").find("The noise of a volume of fog must be a number from 0 to 1."), std::string::npos);
+    EXPECT_NE(lua("world:addFogVolume({radius = 1})").find("Unknown option \"radius\"."), std::string::npos);
+    EXPECT_NE(lua("graphics3d.renderWorld(nodes.newWorld()):removeFogVolume(smoke)").find("This volume of fog belongs to another render world."), std::string::npos);
+
+    fixture.runLua("world:removeFogVolume(smoke)");
+    EXPECT_EQ(lua("return world.fogVolumeCount .. ' ' .. tostring(smoke.valid)"), "0 false");
+    EXPECT_NE(lua("return smoke.density").find("The volume of fog is not in this render world"), std::string::npos);
+
+    // clang-format off
+    fixture.runLua(R"(
+        tree = require('haylen.nodes3d').tree(nodesWorld)
+        steam = tree:add({position = {0, 1, 0}, scale = {2, 2, 2}}):addComponent('fogVolume3d', {size = {4, 3, 5}})
+        graphics3d.setFogVolume(steam, {size = {4, 3, 5}, shape = 'ellipsoid', tint = '#FF0000'})
+        steam:set('density', 0.5)
+    )");
+    // clang-format on
+    fixture.frames(1);
+    EXPECT_EQ(lua("return world.fogVolumeCount .. ' ' .. steam:get('shape') .. ' ' .. f(steam:get('size').z, steam:get('density'))"), "1 ellipsoid 5.00 0.50");
+    EXPECT_NE(lua("graphics3d.setFogVolume(tree:add({}):addComponent('light3d'), {})").find("A volume of fog of a node needs a component of the type \"fogVolume3d\"."), std::string::npos);
+}
+
 // A grid of light probes takes its options as properties, belongs to the world that made it, takes the light that a script baked instead of its captures, and lights around a node through the component `lightProbeGrid3d`, whose properties read what `graphics3d.setLightProbeGrid` gave it.
 TEST_F(RenderWorld3DTest, LightProbeGridsReadAndWriteTheirWorldAndLightAroundNodes) {
     fixture.runLua("hall = world:addLightProbeGrid({position = {1, 2, 3}, size = {8, 4, 6}, counts = {5, 3, 4}, update = 'interval', updateInterval = 0.5, probesPerFrame = 4})");

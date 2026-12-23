@@ -102,6 +102,10 @@ void RenderWorld3D::setOrigin(const math::DVec3& value) {
         held.grid.position = offset.rebase(held.grid.position);
     }
 
+    for (FogVolume& held : fogVolumes) {
+        held.volume.position = offset.rebase(held.volume.position);
+    }
+
     for (std::size_t place = 0; place < occluders.size(); ++place) {
         occluders[place].transform = offset.rebase(occluders[place].transform);
         placedOccluders[place] = placeOccluder(occluders[place]);
@@ -1664,6 +1668,56 @@ void RenderWorld3D::refreshLightProbeGrid(LightProbeGridInstance3D grid) {
     ++lightProbeGrids[placeOf(grid)].refreshes;
 }
 
+FogVolumeInstance3D RenderWorld3D::addFogVolume(const lighting3d::FogVolume3D& volume) {
+    checkThread();
+    const lighting3d::FogVolume3D checked = lighting3d::FogVolume3D::check(volume);
+    const auto place = static_cast<std::uint32_t>(fogVolumes.size());
+    fogVolumes.push_back({.volume = checked, .turn = ++lastFogVolumeTurn});
+    const auto [slot, generation] = fogVolumeSlots.claim(place);
+    ++fogVolumesVersion;
+    return {.slot = slot, .generation = generation};
+}
+
+void RenderWorld3D::removeFogVolume(FogVolumeInstance3D volume) {
+    checkThread();
+    if (!containsFogVolume(volume)) {
+        return;
+    }
+
+    // The last volume moves into the place that the removed one leaves, so the array stays contiguous.
+    const std::uint32_t place = fogVolumeSlots.getPlace(volume.slot);
+    const auto last = static_cast<std::uint32_t>(fogVolumes.size() - 1);
+    if (place != last) {
+        fogVolumes[place] = fogVolumes[last];
+        fogVolumeSlots.move(last, place);
+    }
+
+    fogVolumes.pop_back();
+    fogVolumeSlots.release(volume.slot);
+    ++fogVolumesVersion;
+}
+
+bool RenderWorld3D::containsFogVolume(FogVolumeInstance3D volume) const noexcept {
+    return volume.isValid() && fogVolumeSlots.contains(volume.slot, volume.generation);
+}
+
+// Options that the volume already holds, such as those of a cloud that follows a still node in every frame, keep the version.
+void RenderWorld3D::setFogVolume(FogVolumeInstance3D volume, const lighting3d::FogVolume3D& value) {
+    checkThread();
+    FogVolume& held = fogVolumes[placeOf(volume)];
+    const lighting3d::FogVolume3D checked = lighting3d::FogVolume3D::check(value);
+    if (held.volume == checked) {
+        return;
+    }
+
+    held.volume = checked;
+    ++fogVolumesVersion;
+}
+
+const lighting3d::FogVolume3D& RenderWorld3D::getFogVolume(FogVolumeInstance3D volume) const {
+    return fogVolumes[placeOf(volume)].volume;
+}
+
 OccluderInstance3D RenderWorld3D::addOccluder(const OccluderOptions& options) {
     checkThread();
     const Occluder placed = placeOccluder(options);
@@ -1921,6 +1975,14 @@ std::uint32_t RenderWorld3D::placeOf(LightProbeGridInstance3D grid) const {
     }
 
     return lightProbeGridSlots.getPlace(grid.slot);
+}
+
+std::uint32_t RenderWorld3D::placeOf(FogVolumeInstance3D volume) const {
+    if (!containsFogVolume(volume)) {
+        throw std::invalid_argument("The volume of fog is not in this render world, since it was removed or belongs to another world.");
+    }
+
+    return fogVolumeSlots.getPlace(volume.slot);
 }
 
 std::uint32_t RenderWorld3D::placeOf(OccluderInstance3D occluder) const {

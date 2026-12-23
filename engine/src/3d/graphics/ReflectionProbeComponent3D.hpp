@@ -5,8 +5,8 @@
 #include <span>
 #include <string_view>
 
+#include "3d/graphics/BoxPool3D.hpp"
 #include "3d/graphics/MeshComponent3D.hpp"
-#include "3d/graphics/ProbePool3D.hpp"
 #include "haylen/3d/graphics/ReflectionProbeInstance3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/lighting/ReflectionProbe3D.hpp"
@@ -28,7 +28,7 @@ class ReflectionProbeComponent3D final : public nodes::ComponentType {
         static void describe(core::TypeBuilder<Settings>& type);
     };
 
-    // What `ProbePool3D` keeps in the render world for a component of this type.
+    // What `BoxPool3D` keeps in the render world for a component of this type.
     struct Kind {
         using Settings = ReflectionProbeComponent3D::Settings;
         using Value = lighting3d::ReflectionProbe3D;
@@ -45,7 +45,7 @@ class ReflectionProbeComponent3D final : public nodes::ComponentType {
         }
     };
 
-    using Pool = ProbePool3D<Kind>;
+    using Pool = BoxPool3D<Kind>;
 
     // Registers the values of the type in the types of the engine. The type finds the render world of a tree through the attachments of the type of meshes.
     ReflectionProbeComponent3D(core::TypeRegistry& types, std::shared_ptr<const MeshComponent3D> meshType);

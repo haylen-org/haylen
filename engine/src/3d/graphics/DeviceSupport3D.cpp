@@ -157,6 +157,8 @@ std::string_view DeviceSupport3D::getReason(Kind kind) const noexcept {
         return !ShadingRates3D::runs(capabilities) ? "This device shades no tiles of a view at rates of their own, which only Direct3D 12 and Vulkan do, on the GPUs that hold those rates in an image, so the 3D views whose cameras ask for variable rate shading shade every pixel." : "This device samples no depth image of 3D views or draws into no images of half floats, which hold the motion that variable rate shading follows, so the 3D views whose cameras ask for it shade every pixel.";
     case Kind::VolumetricFog:
         return "This device runs no compute programs, so a volumetric fog of 3D glows around the sun alone, without the shadows and the lamps in it.";
+    case Kind::FogVolumes:
+        return "This device runs no compute programs, so the volumes of fog of 3D glow around the sun alone, without the shadows, the lamps and the shafts of light in them, and a view shows fewer of them at once.";
     case Kind::PathTracing:
         return "This device lacks compute programs that read 8 storage buffers, or storage buffers in its fragment stage, so the 3D views whose cameras trace paths draw their surfaces instead.";
     case Kind::Effect:
@@ -170,6 +172,7 @@ std::string_view DeviceSupport3D::getReason(Kind kind) const noexcept {
     case Kind::StreamedLevels:
     case Kind::ReflectionProbeTiles:
     case Kind::LightProbeGridTiles:
+    case Kind::FogVolumesCut:
         break;
     }
 
@@ -262,6 +265,7 @@ bool DeviceSupport3D::runs(Kind kind) const noexcept {
     case Kind::VariableRateShading:
         return ShadingRates3D::runs(capabilities) && samplesDepth() && capabilities.getFormat(ViewEffect3D::kMotionFormat).render;
     case Kind::VolumetricFog:
+    case Kind::FogVolumes:
         return FogGrid3D::runs(capabilities);
     case Kind::PathTracing:
         return PathTracer3D::runs(capabilities);
@@ -276,6 +280,7 @@ bool DeviceSupport3D::runs(Kind kind) const noexcept {
     case Kind::StreamedLevels:
     case Kind::ReflectionProbeTiles:
     case Kind::LightProbeGridTiles:
+    case Kind::FogVolumesCut:
         break;
     }
 
@@ -311,6 +316,7 @@ bool DeviceSupport3D::hasFallback(Kind kind) const noexcept {
     case Kind::ShadowFilter:
     case Kind::Anchors:
     case Kind::VolumetricFog:
+    case Kind::FogVolumes:
         return true;
     case Kind::Samples:
         return getDefaultSamples(colorFormat) > 1;

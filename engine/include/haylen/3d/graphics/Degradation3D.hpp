@@ -47,6 +47,8 @@ struct Degradation3D {
         LightProbeGrids,
         LightProbeGridTiles,
         VolumetricFog,
+        FogVolumes,
+        FogVolumesCut,
         PathTracing,
     };
 
@@ -61,7 +63,7 @@ struct Degradation3D {
 namespace haylen::core {
 
 template <> struct EnumNames<haylen::graphics3d::Degradation3D::Kind> : EnumTable<haylen::graphics3d::Degradation3D::Kind> {
-    static constexpr std::array<Entry, 36> kNames{{{"effect", Value::Effect}, {"postEffect", Value::PostEffect}, {"antialiasing", Value::Antialiasing}, {"colorFormat", Value::ColorFormat}, {"environment", Value::Environment}, {"samples", Value::Samples}, {"sampleResolve", Value::SampleResolve}, {"transparency", Value::Transparency}, {"transmission", Value::Transmission}, {"transmissionBlur", Value::TransmissionBlur}, {"stencil", Value::Stencil}, {"splats", Value::Splats}, {"outlines", Value::Outlines}, {"autoExposure", Value::AutoExposure}, {"shadows", Value::Shadows}, {"shadowsCut", Value::ShadowsCut}, {"shadowAtlas", Value::ShadowAtlas}, {"shadowTiles", Value::ShadowTiles}, {"shadowEdges", Value::ShadowEdges}, {"shadowFilter", Value::ShadowFilter}, {"shadowTransmittance", Value::ShadowTransmittance}, {"screenShadows", Value::ScreenShadows}, {"screenShadowsCut", Value::ScreenShadowsCut}, {"caustics", Value::Caustics}, {"anchors", Value::Anchors}, {"sceneDepth", Value::SceneDepth}, {"debugDepth", Value::DebugDepth}, {"debugDrawings", Value::DebugDrawings}, {"streamedLevels", Value::StreamedLevels}, {"reflectionProbes", Value::ReflectionProbes}, {"reflectionProbeTiles", Value::ReflectionProbeTiles}, {"variableRateShading", Value::VariableRateShading}, {"lightProbeGrids", Value::LightProbeGrids}, {"lightProbeGridTiles", Value::LightProbeGridTiles}, {"volumetricFog", Value::VolumetricFog}, {"pathTracing", Value::PathTracing}}};
+    static constexpr std::array<Entry, 38> kNames{{{"effect", Value::Effect}, {"postEffect", Value::PostEffect}, {"antialiasing", Value::Antialiasing}, {"colorFormat", Value::ColorFormat}, {"environment", Value::Environment}, {"samples", Value::Samples}, {"sampleResolve", Value::SampleResolve}, {"transparency", Value::Transparency}, {"transmission", Value::Transmission}, {"transmissionBlur", Value::TransmissionBlur}, {"stencil", Value::Stencil}, {"splats", Value::Splats}, {"outlines", Value::Outlines}, {"autoExposure", Value::AutoExposure}, {"shadows", Value::Shadows}, {"shadowsCut", Value::ShadowsCut}, {"shadowAtlas", Value::ShadowAtlas}, {"shadowTiles", Value::ShadowTiles}, {"shadowEdges", Value::ShadowEdges}, {"shadowFilter", Value::ShadowFilter}, {"shadowTransmittance", Value::ShadowTransmittance}, {"screenShadows", Value::ScreenShadows}, {"screenShadowsCut", Value::ScreenShadowsCut}, {"caustics", Value::Caustics}, {"anchors", Value::Anchors}, {"sceneDepth", Value::SceneDepth}, {"debugDepth", Value::DebugDepth}, {"debugDrawings", Value::DebugDrawings}, {"streamedLevels", Value::StreamedLevels}, {"reflectionProbes", Value::ReflectionProbes}, {"reflectionProbeTiles", Value::ReflectionProbeTiles}, {"variableRateShading", Value::VariableRateShading}, {"lightProbeGrids", Value::LightProbeGrids}, {"lightProbeGridTiles", Value::LightProbeGridTiles}, {"volumetricFog", Value::VolumetricFog}, {"fogVolumes", Value::FogVolumes}, {"fogVolumesCut", Value::FogVolumesCut}, {"pathTracing", Value::PathTracing}}};
 };
 
 } // namespace haylen::core

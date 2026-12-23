@@ -16,6 +16,7 @@
 #include "haylen/3d/graphics/Copies3D.hpp"
 #include "haylen/3d/graphics/CopyBlocks3D.hpp"
 #include "haylen/3d/graphics/DecalInstance3D.hpp"
+#include "haylen/3d/graphics/FogVolumeInstance3D.hpp"
 #include "haylen/3d/graphics/LightInstance3D.hpp"
 #include "haylen/3d/graphics/LightProbeGridInstance3D.hpp"
 #include "haylen/3d/graphics/LodGroups3D.hpp"
@@ -30,6 +31,7 @@
 #include "haylen/3d/graphics/WrittenCopies3D.hpp"
 #include "haylen/3d/lighting/Environment3D.hpp"
 #include "haylen/3d/lighting/Fog3D.hpp"
+#include "haylen/3d/lighting/FogVolume3D.hpp"
 #include "haylen/3d/lighting/Light3D.hpp"
 #include "haylen/3d/lighting/LightProbeGrid3D.hpp"
 #include "haylen/3d/lighting/LightProfile3D.hpp"
@@ -160,6 +162,10 @@ class RenderWorld3D final {
     // The most grids of light probes that light one view, the ones that cover the most of it.
     static constexpr std::size_t kMaxViewLightProbeGrids = 16;
 
+    // The most volumes of fog that one view of each tier shows, the ones that cover the most of it.
+    static constexpr std::size_t kMaxViewFogVolumes = 32;
+    static constexpr std::size_t kMaxPortableViewFogVolumes = 8;
+
     // A picture that the world projects onto the lit surfaces inside a box, such as a bullet hole, a stain, a poster or a road marking, without a mesh of its own: the box of `size` meters around its position, whose width runs along the `x` axis of its rotation, its height along its `y` axis and its depth along its `z` axis, and which projects along negative `z`, as a camera looks. The surfaces take it before their lights, so it lies on them exactly and takes their light and shadows. The width and the height of the box show the whole of its textures, or the part of them that `region` names in shares of their size, as a sheet of several decals gives.
     struct DecalOptions {
         math::Vec3 position{};
@@ -223,6 +229,12 @@ class RenderWorld3D final {
         lighting3d::LightProbeGrid3D grid{};
         std::uint64_t turn = 0;
         std::uint64_t refreshes = 0;
+    };
+
+    // A volume of fog of the world with the number of its turn.
+    struct FogVolume {
+        lighting3d::FogVolume3D volume{};
+        std::uint64_t turn = 0;
     };
 
     // Which instances a ray reaches: those seen by the layers and, unless it asks for them, only the visible ones that are not shadow only. The camera that the person looks through and the size of its view in points of the screen tell how the sprites and texts that turn toward a camera or keep their size on the screen lie, so the ray meets them where the person sees them. Without a camera they turn toward the origin of the ray, and the ray passes those that keep their size on the screen. A ray meets the lines and the points of `Lines3D` and `Points3D` also where it passes them by up to `threshold` meters and `screenThreshold` points of the screen past their edge, as a finger that taps near a thin line does, and without a camera a width in points of the screen counts as 0.
@@ -789,6 +801,30 @@ class RenderWorld3D final {
         return lightProbeGrids;
     }
 
+    // Adds a volume of fog, whose rotation the world keeps at a length of 1, with the errors of `lighting3d::FogVolume3D::check`. The views of the world show it with or without a `Fog3D` of their own.
+    FogVolumeInstance3D addFogVolume(const lighting3d::FogVolume3D& volume);
+
+    // Removes a volume of fog, and does nothing for a handle that names none.
+    void removeFogVolume(FogVolumeInstance3D volume);
+    [[nodiscard]] bool containsFogVolume(FogVolumeInstance3D volume) const noexcept;
+    [[nodiscard]] std::size_t getFogVolumeCount() const noexcept {
+        return fogVolumes.size();
+    }
+
+    // Changes a volume of fog, checked as `addFogVolume` checks it. Throws `std::invalid_argument` for a handle that names no volume.
+    void setFogVolume(FogVolumeInstance3D volume, const lighting3d::FogVolume3D& value);
+    [[nodiscard]] const lighting3d::FogVolume3D& getFogVolume(FogVolumeInstance3D volume) const;
+
+    // The volumes of fog of the world, which the renderer reads. A removal moves the last volume into the place it leaves.
+    [[nodiscard]] std::span<const FogVolume> getFogVolumes() const noexcept {
+        return fogVolumes;
+    }
+
+    // Grows with every volume of fog that the world adds, removes or changes to other options.
+    [[nodiscard]] std::uint64_t getFogVolumesVersion() const noexcept {
+        return fogVolumesVersion;
+    }
+
     // Adds an occluder. Throws `std::invalid_argument` for a transform that is not finite or a size whose sides are not finite numbers above 0.
     OccluderInstance3D addOccluder(const OccluderOptions& options);
 
@@ -1005,6 +1041,7 @@ class RenderWorld3D final {
     [[nodiscard]] std::uint32_t placeOf(DecalInstance3D decal) const;
     [[nodiscard]] std::uint32_t placeOf(ReflectionProbeInstance3D probe) const;
     [[nodiscard]] std::uint32_t placeOf(LightProbeGridInstance3D grid) const;
+    [[nodiscard]] std::uint32_t placeOf(FogVolumeInstance3D volume) const;
     [[nodiscard]] std::uint32_t placeOf(OccluderInstance3D occluder) const;
 
     // A light that comes to shine by a profile takes it into the profiles of the world, past the profiles that it holds already, and a light that leaves one gives it back, so a profile that no light shines by leaves the list.
@@ -1141,6 +1178,10 @@ class RenderWorld3D final {
     std::vector<LightProbeGrid> lightProbeGrids;
     Slots lightProbeGridSlots;
     std::uint64_t lastLightProbeGridTurn = 0;
+    std::vector<FogVolume> fogVolumes;
+    Slots fogVolumeSlots;
+    std::uint64_t lastFogVolumeTurn = 0;
+    std::uint64_t fogVolumesVersion = 0;
     std::vector<OccluderOptions> occluders;
     std::vector<Occluder> placedOccluders;
     Slots occluderSlots;

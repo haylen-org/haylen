@@ -1,6 +1,6 @@
 # 🌫️ 3D fog
 
-This guide covers the fog of a 3D world: the haze that hides what lies far from the eye, the mist that lies low over the ground, the glow around the sun, the shafts of light and the lamps in it, how surfaces, transparent things and the sky take it, and a fog of one camera alone.
+This guide covers the fog of a 3D world: the haze that hides what lies far from the eye, the mist that lies low over the ground, the glow around the sun, the shafts of light and the lamps in it, how surfaces, transparent things and the sky take it, volumes of fog with a place of their own, and a fog of one camera alone.
 
 ## What a fog does
 
@@ -120,6 +120,72 @@ The view of a [mirror or a portal](cameras.md#mirrors-refractors-and-portals) st
 
 The [reflection probes](reflection-probes.md) and the [skies captured from the scene](environment.md#skies-captured-from-the-scene) see the fog of their world. The debug views and the picks see none. A view with [path tracing](path-tracing.md) follows its paths through the clear world and lays the fog over the finished image.
 
+## Volumes of fog
+
+The fog of a world lies everywhere. A volume of fog has a place and a size instead: the smoke over a chimney, the steam of a pot, the dust in a cellar, the mist in one hollow. The function `world:addFogVolume` adds one and returns a `FogVolumeInstance3D`, whose properties read and write the world:
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+local m = require('haylen.math')
+local nodes = require('haylen.nodes')
+
+local world = graphics3d.renderWorld(nodes.newWorld())
+local smoke = world:addFogVolume({
+    shape = 'ellipsoid',
+    position = m.vec3(0, 6, 0),
+    size = m.vec3(3, 5, 3),
+    density = 0.6,
+    fadeDistance = 1,
+    color = '#5A5550',
+    scattering = 0.4,
+    noise = 0.8,
+    noiseSize = 0.7,
+    noiseVelocity = m.vec3(0.2, 1, 0),
+})
+
+smoke.density = 0.3
+world:removeFogVolume(smoke)
+```
+
+A world shows its volumes with or without a `fog`. These options shape one:
+
+- The `shape` is a `box`, or an `ellipsoid` that touches the faces of that box from inside. The `rotation` turns it.
+- The `density` is the share of the light that each meter takes away where the volume is whole. Over the `fadeDistance` it thins out toward its faces, so a cloud has no hard edge. A room full of dust takes a fade of 0 and ends at its walls.
+- The `color` times the `intensity` is the light that the volume gives by itself, and the share `environment` of it comes from the sky around it, or from the [light probes](light-probes.md) around it on a device with a grid.
+- The `scattering` is the share of the light of the lights that shines through it. The `tint` colors that light, such as brown for dust, and the `anisotropy` tells where it goes, as for a [fog](#the-light-of-a-fog).
+- The `noise` turns an even volume into puffs of about `noiseSize` meters, which drift by the `noiseVelocity`. The time of the world moves them, so they stop while the world does. In an app that draws `onChange`, a volume whose puffs drift asks for every frame while a view sees it.
+
+Where volumes overlap, their densities add up, so two clouds of smoke meet without a line and their order never shows. The fog of the world adds to them. The `backgroundOpacity` of that fog scales what the fog itself hides of the background, while a volume always covers what lies behind it. Everything that takes the fog takes the volumes too, and the option `fog` of a material takes a surface out of both.
+
+### What each device shows
+
+On a device with compute programs, a view with a volume that scatters light fills the [grid](#how-the-grid-works) of a volumetric fog, even in a world without one. Every light then shines in the volumes, with its shadows and its shafts. The grid reaches as far as the farthest volume in sight, at most 100 meters, or as far as the `volumetricDistance` of the volumetric fog of the world. Volumes past that distance glow around the sun alone. A volume whose `scattering` is 0 needs no grid.
+
+A device without compute programs, such as one that runs WebGL2, shows less, and this is what it lacks:
+
+- **No lamps.** A volume glows around the sun, the strongest directional light of the view, and no other light shows in it.
+- **No shadows and no shafts of light.** The glow of the sun is as bright in the shadow of a wall as beside it.
+- **Fewer volumes.** A view takes at most 8 volumes, where a device with compute programs takes 32.
+
+The feature `fogVolumes` of `graphics3d.capabilities().features` tells which of the two a device does. Give a volume a `color` that looks right without its lamps, so a scene reads on both.
+
+### What volumes cost
+
+A view keeps the volumes that cover the most of it. The [statistics](../tools/developer-tools.md#statistics) count them as `fogVolumes3D` and those that it left out as `fogVolumesCut3D`, and the log says once that some do not show. In a view that has volumes, each pixel tests the box of every one of them, which is cheap, and works out only those that its ray crosses. An even volume with its fade is one formula. A volume with `noise` takes 10 samples along the ray, so keep the noise for the few volumes that the person looks at.
+
+### Volumes of nodes
+
+The `fogVolume3d` component keeps a volume at a [node](nodes.md), so the smoke of a train follows its chimney. Its properties are the options of a volume. The volume lies around the node, turns with it and grows with its world scale, while its fade and its puffs keep their meters. It hides while the node is off.
+
+```lua
+local tree = require('haylen.nodes3d').tree(nodesWorld)
+local chimney = tree:add({position = m.vec3(0, 4, 0)})
+local steam = chimney:addComponent('fogVolume3d', {shape = 'ellipsoid', size = m.vec3(2, 3, 2), scattering = 0.5})
+steam:set('density', 0.4)
+```
+
+The function `graphics3d.setFogVolume` gives a component a whole volume at once.
+
 ## A fog of one camera
 
 A camera takes a fog of its own in its property `fog`, which wins over the fog of the world. A camera that dives under water turns the sea murky for its own view alone, while the map in the corner keeps the clear air of the world.
@@ -132,7 +198,7 @@ local function updateCamera(camera)
 end
 ```
 
-A fog whose `maxOpacity` is 0 keeps one camera clear in a world with a fog.
+A fog whose `maxOpacity` is 0 keeps one camera clear of the fog of the world. The volumes belong to the world, so every camera whose `layers` share a bit with those of a volume sees it.
 
 ## Fog in shaders of an app
 
@@ -140,8 +206,8 @@ A surface shader and a raw shader that write their light through the library tak
 
 | Function | What it gives |
 | --- | --- |
-| `vec4 haylen_media_fog(vec3 point)` | The fog and the air between the eye and a point of the world: the light that they scatter and, in its alpha, the share of the light of the point that they let through. |
-| `vec4 haylen_media_sky_fog(vec3 direction)` | The fog between the eye and the background in a direction. |
+| `vec4 haylen_media_fog(vec3 point)` | The fog, its volumes and the air between the eye and a point of the world: the light that they scatter and, in its alpha, the share of the light of the point that they let through. |
+| `vec4 haylen_media_sky_fog(vec3 direction)` | The fog and its volumes between the eye and the background in a direction. |
 
 Both come before the exposure of the view, as `s.emission` and the light of a surface do. The [math of a medium](surfaces.md#the-light-inside-a-medium) joins them with a medium of the shader.
 
@@ -157,4 +223,17 @@ using haylen::lighting3d::Fog3D;
 
 world.setFog(Fog3D::create({.density = 0.15F, .heightFalloff = 0.4F}));
 camera.fog = Fog3D::create({.falloff = Fog3D::Falloff::Linear, .startDistance = 40.0F, .endDistance = 200.0F});
+```
+
+A volume is the plain struct `lighting3d::FogVolume3D` of `haylen/3d/lighting/FogVolume3D.hpp`, which `graphics3d::RenderWorld3D` keeps under a `graphics3d::FogVolumeInstance3D`. The function `Graphics3DPlugin::getFogVolumeType` names the component type, and `setFogVolume` and `getFogVolume` of the plugin work on the volume of a component.
+
+```cpp
+#include "haylen/3d/lighting/FogVolume3D.hpp"
+
+using haylen::lighting3d::FogVolume3D;
+
+const haylen::graphics3d::FogVolumeInstance3D dust = world.addFogVolume({.position = {0.0F, 1.5F, 0.0F}, .size = {8.0F, 3.0F, 8.0F}, .density = 0.05F, .scattering = 1.0F});
+FogVolume3D thicker = world.getFogVolume(dust);
+thicker.density = 0.1F;
+world.setFogVolume(dust, thicker);
 ```

@@ -113,6 +113,7 @@
 #include "haylen/3d/graphics/ViewCells3D.hpp"
 #include "haylen/3d/graphics/Wind3D.hpp"
 #include "haylen/3d/lighting/Fog3D.hpp"
+#include "haylen/3d/lighting/FogVolume3D.hpp"
 #include "haylen/3d/lighting/Light3D.hpp"
 #include "haylen/3d/lighting/LightProbeGrid3D.hpp"
 #include "haylen/3d/lighting/LightProfile3D.hpp"
@@ -574,7 +575,19 @@ struct Renderer3D::State {
         std::unique_ptr<TraceScene3D> scene{};
     };
 
-    // The lights block of the mesh program, laid out under the std140 rules: the position of the camera with the exposure of the view, the count of the lights without a position, which come first, and of those with one, the row of the view matrix that gives the depth of a point along the camera and the row that gives its place to the right of the camera, the settings of logarithmic depth, the numbers that give the distance of a fragment from its position with logarithmic depth, the settings of the clusters of the lights, 1 in the first number of the row of the screen when the effects of the view write the ambient occlusion, and the environment of the view: its reflection intensity, the count of the mip levels of its reflection cube less 1 and 1 when it gives ambient light, the inverse of the rotation of its sky as a quaternion, which takes a direction of the world back into its cube, with the nine spherical harmonics of the illuminance of its ambient light turned with its sky. The third number of the counts is 1 for a view of 8 bits, which keeps its light compressed, and the fourth is 1 for a view whose format holds no light below 0, whose surfaces bring their light into the gamut of sRGB before they write it. The fog of the view follows: its own light in linear light with the number of its falloff, 0 for a view without fog, its density, its height from the origin of the world, how fast it thins out above it and where it starts, the most that it hides, its share over the background, 1 over the meters from its start to its end for a linear one and the share of its light that the environment gives, the direction toward the strongest directional light of the view with the anisotropy, and the light of that light that the fog scatters with the share that it scatters of every light. The place of the grid of the fog closes the block: the cells in a pixel, 0 for a view without one, the place of the corner of the image across its columns and down its rows and the meters that it reaches, and its columns, rows and slices with the slices of each doubling of the distance.
+    // A volume of fog as `haylen_fog3d` of the shader library reads it: the rows that take a point of the world into the volume, whose faces lie at 1 and -1 along each axis, its density, its anisotropy, 1 for an ellipsoid and the cells of its noise in a meter, its own light in linear light with the share of it that the environment gives, how far its fade reaches inward along each axis as a share of half its size with the strength of its noise, the place of its noise, and the share of each color of a light that it scatters.
+    struct FogVolumeRecord {
+        std::array<std::array<float, 4>, 3> rows{};
+        std::array<float, 4> numbers{};
+        std::array<float, 4> light{};
+        std::array<float, 4> fade{};
+        std::array<float, 4> noise{};
+        std::array<float, 4> scattering{};
+
+        [[nodiscard]] bool operator==(const FogVolumeRecord&) const noexcept = default;
+    };
+
+    // The lights block of the mesh program, laid out under the std140 rules: the position of the camera with the exposure of the view, the count of the lights without a position, which come first, and of those with one, the row of the view matrix that gives the depth of a point along the camera and the row that gives its place to the right of the camera, the settings of logarithmic depth, the numbers that give the distance of a fragment from its position with logarithmic depth, the settings of the clusters of the lights, 1 in the first number of the row of the screen when the effects of the view write the ambient occlusion, and the environment of the view: its reflection intensity, the count of the mip levels of its reflection cube less 1 and 1 when it gives ambient light, the inverse of the rotation of its sky as a quaternion, which takes a direction of the world back into its cube, with the nine spherical harmonics of the illuminance of its ambient light turned with its sky. The third number of the counts is 1 for a view of 8 bits, which keeps its light compressed, and the fourth is 1 for a view whose format holds no light below 0, whose surfaces bring their light into the gamut of sRGB before they write it. The fog of the view follows: its own light in linear light with the number of its falloff, 0 for a view without fog, its density, its height from the origin of the world, how fast it thins out above it and where it starts, the most that it hides, its share over the background, 1 over the meters from its start to its end for a linear one and the share of its light that the environment gives, the direction toward the strongest directional light of the view with the anisotropy, and the light of that light that the fog scatters with the share that it scatters of every light. The place of the grid of the fog closes the block: the cells in a pixel, 0 for a view without one, the place of the corner of the image across its columns and down its rows and the meters that it reaches, and its columns, rows and slices with the slices of each doubling of the distance. The air of the view and its volumes of fog close the block: the light of the sun that they glow around with their count, 1 in the first number of the next row for a fog of the view that shows its lights in the grid, and their records.
     struct LightsBlock {
         std::array<float, 4> eye{};
         std::array<float, 4> counts{};
@@ -602,6 +615,9 @@ struct Renderer3D::State {
         std::array<float, 4> airScattered{};
         std::array<std::array<float, 4>, 2> airToward{};
         std::array<std::array<float, 4>, 2> airLight{};
+        std::array<float, 4> fogVolumeSun{};
+        std::array<float, 4> fogVolumeNumbers{};
+        std::array<FogVolumeRecord, RenderWorld3D::kMaxViewFogVolumes> fogVolumes{};
 
         [[nodiscard]] bool operator==(const LightsBlock&) const noexcept = default;
     };
@@ -1151,6 +1167,10 @@ struct Renderer3D::State {
         math::Quat environmentRotation = math::Quat::identity();
         float ambientIntensity = 1.0F;
         std::optional<lighting3d::Fog3D> fog;
+
+        // The volumes of fog that the view shows, and the count of those it leaves out.
+        std::vector<BoxCandidate> fogVolumes;
+        std::size_t fogVolumesCut = 0;
 
         // The grid that the volumetric fog of the view gathers its light in, whether the frame fills it, and whether the view waits for its programs.
         FogGrid3D fogGrid;
@@ -1788,7 +1808,11 @@ struct Renderer3D::State {
 
     static_assert(sizeof(InstanceRecord3D) == kInstanceRecordSize && WrittenCopies3D::kRecordSize == kInstanceRecordSize);
     static_assert(sizeof(ShellRecord) == kInstanceRecordSize + sizeof(float));
-    static_assert(sizeof(LightsBlock) == kLightsBlockSize);
+    static_assert(sizeof(FogVolumeRecord) == kFogVolumeRecordSize && sizeof(LightsBlock) == kLightsBlockSize);
+
+    // Every device holds at least this many bytes in a uniform block, as OpenGL ES 3.0 and WebGL2 promise.
+    static constexpr std::size_t kLeastUniformBlock = 16384;
+    static_assert(kLightsBlockSize <= kLeastUniformBlock);
     static_assert(sizeof(LightRecord) == kLightRecordSize);
 
     // The slots of the uniform blocks of the surface program and of the output program. The material blocks of a surface shader take the other slots, and the standard surface takes `kMaterialBlock`.
@@ -2334,6 +2358,7 @@ struct Renderer3D::State {
     void prepareShadingRates(View& view);
     void measureShadingRates(View& view);
     void planFog(View& view);
+    [[nodiscard]] static float getFogVolumesReach(const View& view);
     [[nodiscard]] static FogGrid3D::Eye makeFogEye(const View& view) noexcept;
     void fillFog(const View& view);
     void bindLights(gpu::Device::Bindings& bindings, const View& view, const graphics::Buffer& lights) const;
@@ -2484,12 +2509,16 @@ struct Renderer3D::State {
     void bindShells(gpu::Device::Bindings& bindings, std::size_t slot, const WorldBuffer& buffer, const Stream& stream, const Draw& draw, const RenderWorld3D::Instances& instances) const;
     void chooseLights(View& view) const;
     void writeFog(View& view, std::size_t globals) const;
+    static void writeFogOptions(View& view);
+    static void writeFogVolumes(View& view);
+    [[nodiscard]] static FogVolumeRecord makeFogVolumeRecord(const lighting3d::FogVolume3D& volume, bool surrounded, double time) noexcept;
     static void writeAir(View& view);
     void chooseDecals(View& view) const;
     static void writeDecal(const RenderWorld3D::DecalOptions& decal, float share, std::span<LightRecord, kDecalRecords> records) noexcept;
     void requestDecalLayers(View& view);
     template <typename Held, typename Options> [[nodiscard]] std::size_t chooseBoxes(View& view, std::span<const Held> held, Options Held::* options, std::size_t most, std::vector<BoxCandidate>& chosen) const;
     void chooseProbes(View& view) const;
+    void chooseFogVolumes(View& view) const;
     [[nodiscard]] static LightRecord makeBoxRecord(math::Vec3 position, const math::Quat& rotation, math::Vec3 size, float blendDistance) noexcept;
     static void writeReflectionProbe(const lighting3d::ReflectionProbe3D& probe, const ReflectionProbes3D::Light& light, std::span<LightRecord, kReflectionProbeRecords> records) noexcept;
     static void writeLightProbeGrid(const lighting3d::LightProbeGrid3D& grid, const LightProbeGrids3D::Light& light, std::span<LightRecord, kLightProbeGridRecords> records) noexcept;
@@ -5821,6 +5850,7 @@ math::Sphere3D Renderer3D::State::getDrawnBounds(const View& view, const RenderW
 void Renderer3D::State::cull(View& view) const {
     chooseDecals(view);
     chooseProbes(view);
+    chooseFogVolumes(view);
     chooseLights(view);
     const bool shadowed = view.shadows.hasTiles();
     const RenderWorld3D::Instances instances = view.world->getInstances();
@@ -5849,7 +5879,7 @@ void Renderer3D::State::cull(View& view) const {
     view.transmissiveDraws = 0;
     view.softDraws = 0;
     view.splatDraws = 0;
-    view.readsTime = false;
+    view.readsTime = std::ranges::any_of(view.fogVolumes, [&view](const BoxCandidate& candidate) { return view.world->getFogVolumes()[candidate.place].volume.isMoving(); });
     view.previousDigest = view.digest;
     view.digest = fold(fold(0, view.world->getLightsVersion()), qualityVersion);
     const ShadowPlanner3D::Shares shares = getShadowShares(view);
@@ -6915,6 +6945,8 @@ void Renderer3D::State::follow(View& view, const View& leader) const {
     view.reflectionProbesCut = leader.reflectionProbesCut;
     view.lightProbeGrids = leader.lightProbeGrids;
     view.lightProbeGridsCut = leader.lightProbeGridsCut;
+    view.fogVolumes = leader.fogVolumes;
+    view.fogVolumesCut = leader.fogVolumesCut;
     view.receiverLayers = leader.receiverLayers;
     view.lightCandidates = leader.lightCandidates;
     view.lightsCut = leader.lightsCut;
@@ -7397,6 +7429,44 @@ void Renderer3D::State::chooseProbes(View& view) const {
     view.lightProbeGridsCut = chooseBoxes(view, view.world->getLightProbeGrids(), &RenderWorld3D::LightProbeGrid::grid, RenderWorld3D::kMaxViewLightProbeGrids, view.lightProbeGrids);
 }
 
+// A view shows the volumes of fog that its camera sees, at most as many as its tier holds: those that cover the most of it.
+void Renderer3D::State::chooseFogVolumes(View& view) const {
+    view.fogVolumes.clear();
+    view.fogVolumesCut = 0;
+    const std::span<const RenderWorld3D::FogVolume> held = view.world->getFogVolumes();
+    if (held.empty() || !view.seesAir || view.prepares) {
+        return;
+    }
+
+    const Camera3D& camera = getSightCamera(view);
+    const math::Frustum3D frustum = math::Frustum3D::fromMatrix(view.planningViewProjection, depth.depthRange);
+    for (std::uint32_t place = 0; place < held.size(); ++place) {
+        const lighting3d::FogVolume3D& volume = held[place].volume;
+        const float radius = volume.getReach();
+        const bool shows = volume.visible && volume.density > 0.0F && (volume.layers & camera.layers) != 0;
+        if (!shows || frustum.classify(math::Sphere3D{.center = volume.position, .radius = radius}) == math::Frustum3D::Containment::Outside) {
+            continue;
+        }
+
+        const float distance = math::Vec3::distance(volume.position, camera.position);
+        view.fogVolumes.push_back({.place = place, .cover = radius / std::max(distance, radius), .turn = held[place].turn});
+    }
+
+    const std::size_t most = deviceSupport.getTier() == Tier3D::Modern ? RenderWorld3D::kMaxViewFogVolumes : RenderWorld3D::kMaxPortableViewFogVolumes;
+    if (view.fogVolumes.size() <= most) {
+        return;
+    }
+
+    // clang-format off
+    view.fogVolumesCut = view.fogVolumes.size() - most;
+    std::ranges::nth_element(view.fogVolumes, view.fogVolumes.begin() + static_cast<std::ptrdiff_t>(most), [](const BoxCandidate& lhs, const BoxCandidate& rhs) {
+        return lhs.cover != rhs.cover ? lhs.cover > rhs.cover : lhs.turn > rhs.turn;
+    });
+    view.fogVolumes.resize(most);
+    std::ranges::sort(view.fogVolumes, {}, &BoxCandidate::turn);
+    // clang-format on
+}
+
 // The box of a probe or a grid as `haylen_place_box` of the shader library reads it: the rows that take a point of the world into the box, in meters from its middle, and half the size of the box with 1 over its blend distance.
 Renderer3D::State::LightRecord Renderer3D::State::makeBoxRecord(math::Vec3 position, const math::Quat& rotation, math::Vec3 size, float blendDistance) noexcept {
     // clang-format off
@@ -7690,7 +7760,7 @@ void Renderer3D::State::writeLights(View& view, std::size_t taken) const {
     buildClusters(view, globals, taken);
 }
 
-// The fog of a view glows around the strongest directional light that the view takes, which its candidates hold first.
+// The fog of a view and its volumes glow around the strongest directional light that the view takes, which its candidates hold first.
 void Renderer3D::State::writeFog(View& view, std::size_t globals) const {
     LightsBlock& block = view.lights;
     block.fogLight = {};
@@ -7705,10 +7775,35 @@ void Renderer3D::State::writeFog(View& view, std::size_t globals) const {
         block.start = {plane->normal.x, plane->normal.y, plane->normal.z, plane->distance};
     }
 
-    if (!view.fog) {
+    writeFogVolumes(view);
+    if (view.fog) {
+        writeFogOptions(view);
+    }
+
+    const float scattering = view.fog ? view.fog->getOptions().scattering : 0.0F;
+    if (scattering == 0.0F && view.fogVolumes.empty()) {
         return;
     }
 
+    const std::span<const lighting3d::Light3D> lights = getLights(view);
+    const auto candidates = std::span(view.lightCandidates).first(globals);
+    // clang-format off
+    const auto sun = std::ranges::find_if(candidates, [lights](const LightCandidate& candidate) { return lights[candidate.place].type == lighting3d::Light3D::Type::Directional; });
+    // clang-format on
+    if (sun == candidates.end()) {
+        return;
+    }
+
+    const lighting3d::Light3D& light = lights[sun->place];
+    const math::Color lit = light.getLinearColor();
+    const float intensity = light.getStandardIntensity() * sun->share * light.fogIntensity;
+    block.fogSun = {-light.direction.x, -light.direction.y, -light.direction.z, block.fogSun[3]};
+    block.fogSunLight = {lit.r * intensity * scattering, lit.g * intensity * scattering, lit.b * intensity * scattering, scattering};
+    block.fogVolumeSun = {lit.r * intensity, lit.g * intensity, lit.b * intensity, block.fogVolumeSun[3]};
+}
+
+void Renderer3D::State::writeFogOptions(View& view) {
+    LightsBlock& block = view.lights;
     const lighting3d::Fog3D::Options& options = view.fog->getOptions();
     const bool linear = options.falloff == lighting3d::Fog3D::Falloff::Linear;
     const math::Color color = options.color.getLinear();
@@ -7718,21 +7813,56 @@ void Renderer3D::State::writeFog(View& view, std::size_t globals) const {
     block.fogLimits = {options.maxOpacity, options.backgroundOpacity, linear ? 1.0F / (options.endDistance - options.startDistance) : 0.0F, block.environment[2] > 0.5F ? options.environment : 0.0F};
     block.fogSun[3] = options.anisotropy;
     block.fogSunLight[3] = options.scattering;
+    block.fogVolumeNumbers[0] = options.volumetric ? 1.0F : 0.0F;
+}
 
-    const std::span<const lighting3d::Light3D> lights = getLights(view);
-    const auto candidates = std::span(view.lightCandidates).first(globals);
-    // clang-format off
-    const auto sun = std::ranges::find_if(candidates, [lights](const LightCandidate& candidate) { return lights[candidate.place].type == lighting3d::Light3D::Type::Directional; });
-    // clang-format on
-    if (sun == candidates.end() || options.scattering == 0.0F) {
-        return;
+void Renderer3D::State::writeFogVolumes(View& view) {
+    LightsBlock& block = view.lights;
+    block.fogVolumeSun = {0.0F, 0.0F, 0.0F, static_cast<float>(view.fogVolumes.size())};
+    block.fogVolumeNumbers = {};
+    block.fogVolumes = {};
+    const bool surrounded = block.environment[2] > 0.5F;
+    for (std::size_t index = 0; index < view.fogVolumes.size(); ++index) {
+        block.fogVolumes[index] = makeFogVolumeRecord(view.world->getFogVolumes()[view.fogVolumes[index].place].volume, surrounded, view.world->getTime());
+    }
+}
+
+Renderer3D::State::FogVolumeRecord Renderer3D::State::makeFogVolumeRecord(const lighting3d::FogVolume3D& volume, bool surrounded, double time) noexcept {
+    const math::Vec3 half = volume.size * 0.5F;
+    const std::array<float, 3> sides{half.x, half.y, half.z};
+    const std::array<math::Vec3, 3> axes{volume.rotation.rotate({1.0F, 0.0F, 0.0F}), volume.rotation.rotate({0.0F, 1.0F, 0.0F}), volume.rotation.rotate({0.0F, 0.0F, 1.0F})};
+    const bool rounded = volume.shape == lighting3d::FogVolume3D::Shape::Ellipsoid;
+    const float cells = 1.0F / volume.noiseSize;
+    const math::Color own = volume.color.getLinear();
+    const math::Color tint = volume.tint.getLinear();
+
+    // A volume without a fade ends within a small share of its size, so its fade divides by no 0.
+    constexpr float kLeastFade = 1e-4F;
+    FogVolumeRecord record{
+        .numbers = {volume.density, volume.anisotropy, rounded ? 1.0F : 0.0F, cells},
+        .light = {own.r * volume.intensity, own.g * volume.intensity, own.b * volume.intensity, surrounded ? volume.environment : 0.0F},
+        .fade = {0.0F, 0.0F, 0.0F, volume.noise},
+        .scattering = {tint.r * volume.scattering, tint.g * volume.scattering, tint.b * volume.scattering, 0.0F},
+    };
+    for (std::size_t axis = 0; axis < axes.size(); ++axis) {
+        const math::Vec3 row = axes[axis] / sides[axis];
+        record.rows[axis] = {row.x, row.y, row.z, -math::Vec3::dot(row, volume.position)};
+        record.fade[axis] = std::clamp(volume.fadeDistance / sides[axis], kLeastFade, 1.0F);
+
+        // The noise repeats after 256 cells, so its place wraps there and keeps its digits in a world that runs for days.
+        constexpr double kPeriod = 256.0;
+        const double moved = static_cast<double>(math::Vec3::dot(axes[axis], volume.noiseVelocity) * cells) * time;
+        record.noise[axis] = static_cast<float>(-std::fmod(moved, kPeriod));
     }
 
-    const lighting3d::Light3D& light = lights[sun->place];
-    const math::Color lit = light.getLinearColor();
-    const float intensity = light.getStandardIntensity() * sun->share * options.scattering * light.fogIntensity;
-    block.fogSun = {-light.direction.x, -light.direction.y, -light.direction.z, options.anisotropy};
-    block.fogSunLight = {lit.r * intensity, lit.g * intensity, lit.b * intensity, options.scattering};
+    // The share of the light of an ellipsoid follows the square of the distance from its middle, whose fade starts as deep as that of its shortest axis.
+    if (rounded) {
+        const float depth = std::clamp(volume.fadeDistance / std::min({half.x, half.y, half.z}), kLeastFade, 1.0F);
+        const float whole = 1.0F - (1.0F - depth) * (1.0F - depth);
+        record.fade = {whole, whole, whole, volume.noise};
+    }
+
+    return record;
 }
 
 // The air of an atmosphere lies over the surfaces of a view as it lies in its sky: the light of the sun and the moon that arrives at the eye, whether or not it dims their light on the surfaces, and the light that the air scattered before, whose mean over every direction the bake of the environment holds.
@@ -7770,16 +7900,25 @@ void Renderer3D::State::writeAir(View& view) {
     }
 }
 
-// A volumetric fog gathers in a grid of the view the light that it scatters and that of the light probes in sight, and any other one is a function of the ray alone. The second eye of a pair that draws in one pass of two views reads the grid of the first, and the picks, the debug views, the views that ready materials, the faces of the reflection probes and the views whose image the world reads take the function. A view that already shows the fog without its grid keeps it until the programs of the grid compiled, and one that starts waits for them.
+// A volumetric fog and the volumes of fog of a view gather in a grid of the view the light that they scatter and that of the light probes in sight, and any other fog is a function of the ray alone. The volumes of a view without a volumetric fog reach as far in the grid as the farthest of them, at most as far as such a fog does by default. The second eye of a pair that draws in one pass of two views reads the grid of the first, and the picks, the debug views, the views that ready materials, the faces of the reflection probes and the views whose image the world reads take the function. A view that already shows the fog without its grid keeps it until the programs of the grid compiled, and one that starts waits for them.
 void Renderer3D::State::planFog(View& view) {
     view.gathersFog = false;
     view.awaitsFog = false;
     const lighting3d::Fog3D::Options fog = view.fog ? view.fog->getOptions() : lighting3d::Fog3D::Options{};
     const bool volumetric = fog.volumetric && (fog.scattering > 0.0F || (fog.environment > 0.0F && !view.lightProbeGrids.empty()));
-    const bool asked = volumetric && !view.picks && view.debugView == DebugView3D::None && !view.prepares && !view.probeFace && !view.feedsWorld && view.eyeLayer != 1;
-    const ViewEffect3D::Support support = asked ? deviceSupport.getSupport(Degradation3D::Kind::VolumetricFog) : ViewEffect3D::Support{};
-    const bool runs = support.state == ViewEffect3D::Support::State::Supported;
-    degradations.add(Degradation3D::Kind::VolumetricFog, runs ? 0 : 1, support.reason, core::Log::Level::Info);
+    // clang-format off
+    const bool probed = !view.lightProbeGrids.empty();
+    const bool clouded = std::ranges::any_of(view.fogVolumes, [&view, probed](const BoxCandidate& candidate) {
+        const lighting3d::FogVolume3D& volume = view.world->getFogVolumes()[candidate.place].volume;
+        return volume.scattering > 0.0F || (volume.environment > 0.0F && probed);
+    });
+    // clang-format on
+    const bool gathers = volumetric || clouded;
+    const bool asked = gathers && !view.picks && view.debugView == DebugView3D::None && !view.prepares && !view.probeFace && !view.feedsWorld && view.eyeLayer != 1;
+    const bool runs = !asked || deviceSupport.getSupport(Degradation3D::Kind::VolumetricFog).state == ViewEffect3D::Support::State::Supported;
+    degradations.add(Degradation3D::Kind::VolumetricFog, !runs && volumetric ? 1 : 0, deviceSupport.getReason(Degradation3D::Kind::VolumetricFog), core::Log::Level::Info);
+    degradations.add(Degradation3D::Kind::FogVolumes, !runs && clouded ? view.fogVolumes.size() : 0, deviceSupport.getReason(Degradation3D::Kind::FogVolumes), core::Log::Level::Info);
+    degradations.add(Degradation3D::Kind::FogVolumesCut, view.fogVolumesCut, "A 3D view shows a bounded number of volumes of fog, those that cover the most of it, so the others do not show. Join small volumes that lie close together into larger ones.");
     if (!asked || !runs) {
         view.fogGrid = {};
         return;
@@ -7805,7 +7944,7 @@ void Renderer3D::State::planFog(View& view) {
         .height = view.height,
         .left = view.tile.x,
         .top = view.tile.y,
-        .reach = fog.volumetricDistance,
+        .reach = volumetric ? fog.volumetricDistance : getFogVolumesReach(view),
         .quality = quality.fog,
         .clusters = clusters,
         .jitters = view.jittered,
@@ -7818,6 +7957,17 @@ void Renderer3D::State::planFog(View& view) {
     view.lights.fogGridSize = place.size;
     view.gathersFog = true;
     stats.uploadedBytes += planned.eyes.size() * FogGrid3D::kEyeBlockSize;
+}
+
+float Renderer3D::State::getFogVolumesReach(const View& view) {
+    constexpr float kNearest = 1.0F;
+    float reach = kNearest;
+    for (const BoxCandidate& candidate : view.fogVolumes) {
+        const lighting3d::FogVolume3D& volume = view.world->getFogVolumes()[candidate.place].volume;
+        reach = std::max(reach, math::Vec3::distance(volume.position, view.camera.position) + volume.getReach());
+    }
+
+    return std::min(reach, lighting3d::Fog3D::Options{}.volumetricDistance);
 }
 
 FogGrid3D::Eye Renderer3D::State::makeFogEye(const View& view) noexcept {
@@ -12460,8 +12610,12 @@ bool Renderer3D::State::showsBackground(const View& view) noexcept {
 
 // The fog of the view lies in front of the background that the view clears to, and never over what another view or the 2D renderer drew behind it.
 bool Renderer3D::State::fogsBackground(const View& view) noexcept {
-    if (!view.fog || view.camera.clear == Camera3D::Clear::None || view.camera.clear == Camera3D::Clear::Depth) {
+    if (view.camera.clear == Camera3D::Clear::None || view.camera.clear == Camera3D::Clear::Depth) {
         return false;
+    }
+
+    if (!view.fog || !view.fogVolumes.empty()) {
+        return !view.fogVolumes.empty();
     }
 
     const lighting3d::Fog3D::Options& options = view.fog->getOptions();
@@ -15223,6 +15377,9 @@ void Renderer3D::findChangedCells(const RenderWorld3D& world, ViewCells3D& cells
         light = State::fold(State::fold(light, fog->getId()), fog->getVersion());
     }
 
+    light = State::fold(light, world.getFogVolumesVersion());
+    moves = moves || std::ranges::any_of(world.getFogVolumes(), [](const RenderWorld3D::FogVolume& held) { return held.volume.visible && held.volume.isMoving(); });
+
     for (const auto& [name, entry] : current.passes) {
         if (entry->isConnected() && !entry->isBlocked()) {
             light = State::fold(State::fold(light, entry->value.material.getId()), entry->value.material.getVersion());
@@ -15707,6 +15864,8 @@ void Renderer3D::reportStats(debug::Counters& counters) const {
     counters.add("lightProbeGrids3D", "3D light probe grids", stats.lightProbeGrids);
     counters.add("lightProbeGridsCut3D", "3D light probe grids cut", stats.lightProbeGridsCut);
     counters.add("lightProbeFaces3D", "3D light probe faces drawn", stats.lightProbeFaces);
+    counters.add("fogVolumes3D", "3D fog volumes", stats.fogVolumes);
+    counters.add("fogVolumesCut3D", "3D fog volumes cut", stats.fogVolumesCut);
     counters.add("shadowCasters3D", "3D shadow casters", stats.shadowCasters);
     counters.add("shadowTiles3D", "3D shadow tiles drawn", stats.shadowTiles);
     counters.add("shadowTilesCached3D", "3D shadow tiles kept", stats.shadowTilesCached);
@@ -15893,6 +16052,8 @@ void Renderer3D::prepare(graphics::FrameComposer&) {
         current.stats.reflectionProbesCut += current.views[index].reflectionProbesCut;
         current.stats.lightProbeGrids += current.views[index].lightProbeGrids.size();
         current.stats.lightProbeGridsCut += current.views[index].lightProbeGridsCut;
+        current.stats.fogVolumes += current.views[index].fogVolumes.size();
+        current.stats.fogVolumesCut += current.views[index].fogVolumesCut;
     }
 
     for (std::size_t index = 0; index < current.viewCount; ++index) {

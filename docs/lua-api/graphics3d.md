@@ -86,6 +86,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics3d.refreshReflectionProbe(component)`](#graphics3drefreshreflectionprobecomponent) | Nothing | [The reflection probe component](#the-reflection-probe-component) |
 | [`graphics3d.setLightProbeGrid(component, options)`](#graphics3dsetlightprobegridcomponent-options) | Nothing | [The light probe grid component](#the-light-probe-grid-component) |
 | [`graphics3d.refreshLightProbeGrid(component)`](#graphics3drefreshlightprobegridcomponent) | Nothing | [The light probe grid component](#the-light-probe-grid-component) |
+| [`graphics3d.setFogVolume(component, options)`](#graphics3dsetfogvolumecomponent-options) | Nothing | [The fog volume component](#the-fog-volume-component) |
 | [`graphics3d.setEnvironment(component, environment)`](#graphics3dsetenvironmentcomponent-environment) | Nothing | [The environment component](#the-environment-component) |
 | [`graphics3d.environment(component)`](#graphics3denvironmentcomponent) | An [`Environment3D`](lighting3d.md#environment3d) or `nil` | [The environment component](#the-environment-component) |
 | [`graphics3d.behavior(component)`](#graphics3dbehaviorcomponent) | A [`Behavior3D`](#behavior3d) | [Behavior3D](#behavior3d) |
@@ -1254,6 +1255,43 @@ The properties of the `lightProbeGrid3d` component, which `node:addComponent('li
 | `clearColor` | Color | black | The color behind the surfaces of a capture in a world without an environment. |
 | `visible` | boolean | `true` | Whether the grid gives its light while its node is on. |
 
+### The fog volume component
+
+The `fogVolume3d` component of a [3D node](nodes.md#component) keeps a [volume of fog](#fogvolumeinstance3d) in the render world of the [world](nodes.md#world) of its tree at the world position and rotation of its node, with its `size` times the world scale of the node, as the [fog guide](../3d/fog.md#volumes-of-nodes) explains. The volume joins the world in the next frame, hides while its node is off or scaled to nothing and leaves with its component. A clone of its node shows the whole volume of its source.
+
+```lua
+local tree = nodes3d.tree(scene.world(self))
+local chimney = tree:add({name = 'chimney', position = m.vec3(0, 4, 0)})
+local smoke = chimney:addComponent('fogVolume3d', {shape = 'ellipsoid', size = m.vec3(2, 3, 2), scattering = 0.5})
+smoke:set('density', 0.4)
+```
+
+#### graphics3d.setFogVolume(component, options)
+
+Gives a [`Component`](nodes.md#component) of the type `fogVolume3d` the volume of the table `options`, which takes the options of [`world:addFogVolume`](#worldaddfogvolumeoptions) with their checks and their defaults. The node gives the `position` and the `rotation` in place of those of the table. A component of another type raises `A volume of fog of a node needs a component of the type "fogVolume3d".`.
+
+#### Fog volume component properties
+
+The properties of the `fogVolume3d` component, which `node:addComponent('fogVolume3d', options)` takes and `component:set` changes, with the meanings and the errors of the properties of a [`FogVolumeInstance3D`](#fogvolumeinstance3d). Tweens animate every number, the `size` and the colors, but not the `noiseVelocity`.
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `shape` | string | `'box'` | `'box'`, or `'ellipsoid'` for the ellipsoid that touches the faces of the box from inside. |
+| `size` | Vec3 | `(4, 4, 4)` | The width, the height and the depth in meters along its own axes, above 0. |
+| `density` | number | `0.2` | The share of the light that each meter takes away where the volume is whole, from 0 to 100. |
+| `fadeDistance` | number | `1` | The meters from the faces inward over which the volume grows whole, 0 or more, at most to its middle. At 0 it ends at its faces. |
+| `color` | Color | `'#B8C4CF'` | The color in sRGB of the light that the volume gives by itself. |
+| `intensity` | number | `1` | The scale of that light, 0 or more. |
+| `environment` | number | `0` | The share of that light that comes from the environment around the volume, from 0 to 1. |
+| `scattering` | number | `0` | The share of the light of the lights that shines through the volume, from 0 to 1. |
+| `tint` | Color | white | The color in sRGB that it gives the light that it scatters. |
+| `anisotropy` | number | `0` | Where that light goes: above 0 on along its way, below 0 back to the light, from -0.95 to 0.95. |
+| `noise` | number | `0` | How much the density changes from place to place, from 0 for an even volume to 1 for one with holes. |
+| `noiseSize` | number | `1` | The size of its puffs in meters, above 0. |
+| `noiseVelocity` | Vec3 | `(0, 0, 0)` | The meters per second that the puffs drift along the axes of the world. |
+| `layers` | integer | every layer | The cameras that see the volume, those whose `layers` share a bit with its own. |
+| `visible` | boolean | `true` | Whether the volume shows. |
+
 ### The camera component
 
 The `camera3d` component of a [3D node](nodes.md#component) holds a [`Camera3D`](#camera3d) at the world position and rotation of its node, which looks along the negative z axis of its node, so a camera that a model places or that rides on a moving node goes where its node goes, as the [cameras guide](../3d/cameras.md#cameras-on-nodes) explains. A new component starts from the camera of `graphics3d.newCamera()`, its projection is a property of the component, and `setCamera` gives it the rest of how its view draws. A model gives every camera of its file such a component, with the projection of the file, and a clone of its node draws with the whole camera of its source.
@@ -1748,6 +1786,8 @@ Returns a table with what the 3D views of the last frame drew and the memory tha
 | `lightProbeGrids` | integer | The grids of light probes that the views took. |
 | `lightProbeGridsCut` | integer | The grids of light probes past the limit of a view. |
 | `lightProbeFaces` | integer | The faces of the captures of light probes that the frame drew. |
+| `fogVolumes` | integer | The volumes of fog that the views showed. |
+| `fogVolumesCut` | integer | The volumes of fog past the limit of a view. |
 | `shadowCasters` | integer | The instances that the shadow maps drew, once for each tile that drew them. |
 | `shadowTiles` | integer | The tiles of the shadow atlas that the frame drew. |
 | `shadowTilesCached` | integer | The tiles of spot and point lights that the atlas kept without a draw. |
@@ -2004,7 +2044,7 @@ Returns what the 3D renderer does on this device, before any view draws. An app 
 
 Each answer is a table with two fields, as `effect:support()` returns it. The `state` is `'supported'`, `'fallback'` where views draw something close in its place, or `'unsupported'` where they leave it out. The `reason` is a sentence that says what the device lacks, and an empty string for `'supported'`.
 
-The kinds of `features` are `colorFormat`, `environment`, `reflectionProbes`, `lightProbeGrids`, `samples`, `sampleResolve`, `transparency`, `transmission`, `transmissionBlur`, `stencil`, `splats`, `outlines`, `autoExposure`, `shadows`, `shadowAtlas`, `shadowEdges`, `shadowFilter`, `shadowTransmittance`, `screenShadows`, `caustics`, `anchors`, `sceneDepth`, `variableRateShading`, `volumetricFog` and `pathTracing`. The [performance guide](../3d/performance.md#what-a-device-draws-with-less) explains each one. The answers hold for cameras that name no color format and no count of samples.
+The kinds of `features` are `colorFormat`, `environment`, `reflectionProbes`, `lightProbeGrids`, `samples`, `sampleResolve`, `transparency`, `transmission`, `transmissionBlur`, `stencil`, `splats`, `outlines`, `autoExposure`, `shadows`, `shadowAtlas`, `shadowEdges`, `shadowFilter`, `shadowTransmittance`, `screenShadows`, `caustics`, `anchors`, `sceneDepth`, `variableRateShading`, `volumetricFog`, `fogVolumes` and `pathTracing`. The [performance guide](../3d/performance.md#what-a-device-draws-with-less) explains each one. The answers hold for cameras that name no color format and no count of samples.
 
 The effects and the antialiasings are the ones of the renderer and the ones that the app and its plugins added, while they are connected.
 
@@ -4394,7 +4434,7 @@ A path outside `shaders/` or without the extension raises `A material graph save
 
 ## RenderWorld3D
 
-What the 3D renderer draws: mesh instances placed in the world in meters, the lights that light them, the decals that lie on them, the reflection probes that they mirror and the grids of light probes that hold the light around them. The renderer keeps the data of each instance on the GPU and sends only what changed since the frame before. Its properties `size`, the count of its instances, `lightCount`, the count of its lights, `decalCount`, the count of its decals, `reflectionProbeCount`, the count of its reflection probes, `lightProbeGridCount`, the count of its grids of light probes, `occluderCount`, the count of its occluders, `lodGroupCount`, the count of its groups of levels of detail, and `clipGroupCount`, the count of its clip groups, read. The property `origin`, a [`DVec3`](math.md#dvec3), reads the place in the world that the zero of its positions stands for, which is the [origin](nodes3d.md#treeorigin) of the tree of 3D nodes of its scene. Everything in the render world moves with it. These properties read and write:
+What the 3D renderer draws: mesh instances placed in the world in meters, the lights that light them, the decals that lie on them, the reflection probes that they mirror, the grids of light probes that hold the light around them and the volumes of fog that lie in front of them. The renderer keeps the data of each instance on the GPU and sends only what changed since the frame before. Its properties `size`, the count of its instances, `lightCount`, the count of its lights, `decalCount`, the count of its decals, `reflectionProbeCount`, the count of its reflection probes, `lightProbeGridCount`, the count of its grids of light probes, `fogVolumeCount`, the count of its volumes of fog, `occluderCount`, the count of its occluders, `lodGroupCount`, the count of its groups of levels of detail, and `clipGroupCount`, the count of its clip groups, read. The property `origin`, a [`DVec3`](math.md#dvec3), reads the place in the world that the zero of its positions stands for, which is the [origin](nodes3d.md#treeorigin) of the tree of 3D nodes of its scene. Everything in the render world moves with it. These properties read and write:
 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -4861,6 +4901,30 @@ Removes a grid of light probes of the world. The grid then reads `valid` as `fal
 ```lua
 world:removeLightProbeGrid(hall)
 print(hall.valid) -- false
+```
+
+### world:addFogVolume(options)
+
+Adds a [`FogVolumeInstance3D`](#fogvolumeinstance3d), a volume of smoke, steam, dust or mist with a place and a size, as the [fog guide](../3d/fog.md#volumes-of-fog) explains, and returns it. The table `options` is optional and takes every property of a volume, with its checks. An unknown key raises `Unknown option "<key>".`
+
+```lua
+local m = require('haylen.math')
+local graphics3d = require('haylen.graphics3d')
+local nodes = require('haylen.nodes')
+
+local nodesWorld = nodes.newWorld()
+local world = graphics3d.renderWorld(nodesWorld)
+local dust = world:addFogVolume({position = m.vec3(0, 1.5, 0), size = m.vec3(8, 3, 8), density = 0.05, scattering = 1})
+print(world.fogVolumeCount) -- 1
+```
+
+### world:removeFogVolume(volume)
+
+Removes a volume of fog of the world. The volume then reads `valid` as `false`, and its other properties raise `The volume of fog is not in this render world, since it was removed or belongs to another world.` A volume of another world raises `This volume of fog belongs to another render world.`
+
+```lua
+world:removeFogVolume(dust)
+print(dust.valid) -- false
 ```
 
 ### world:addOccluder(options)
@@ -5915,6 +5979,39 @@ Captures the world again, whatever the `update` of the grid is, such as after a 
 
 ```lua
 hall:refresh()
+```
+
+## FogVolumeInstance3D
+
+A volume of fog of a render world, such as smoke, steam or dust, which keeps its world alive, as the [fog guide](../3d/fog.md#volumes-of-fog) explains. Its properties read and write the world, and `valid` only reads:
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `shape` | string | `'box'` | `'box'`, or `'ellipsoid'` for the ellipsoid that touches the faces of the box from inside. |
+| `position` | `Vec3` | `(0, 0, 0)` | The middle of the volume in meters. A position that is not finite raises `The position of a volume of fog must hold finite numbers.` |
+| `rotation` | `Quat` | identity | The turn of the volume, kept at a length of 1. A quaternion of length 0 or that is not finite raises `The rotation of a volume of fog must be a finite quaternion longer than 0.` |
+| `size` | `Vec3` | `(4, 4, 4)` | The width, the height and the depth in meters along its own axes, above 0. Another value raises `The size of a volume of fog must be a finite width, height and depth in meters above 0.` |
+| `density` | number | `0.2` | The share of the light that each meter takes away where the volume is whole, from 0 to 100. |
+| `fadeDistance` | number | `1` | The meters from the faces inward over which the volume grows whole, 0 or more, at most to its middle. At 0 it ends at its faces. Another value raises `The fade distance of a volume of fog must be a finite number of meters of 0 or more.` |
+| `color` | `Color` | `'#B8C4CF'` | The color in sRGB of the light that the volume gives by itself. |
+| `intensity` | number | `1` | The scale of that light, 0 or more. A wrong value of either raises `The color of a volume of fog must hold finite numbers, and its intensity must be a finite number of 0 or more.` |
+| `environment` | number | `0` | The share of that light that comes from the environment around the volume, from 0 to 1. |
+| `scattering` | number | `0` | The share of the light of the lights that shines through the volume, from 0 to 1. |
+| `tint` | `Color` | white | The color in sRGB that it gives the light that it scatters. A color that is not finite raises `The tint of a volume of fog must hold finite numbers.` |
+| `anisotropy` | number | `0` | Where that light goes: above 0 on along its way, below 0 back to the light, from -0.95 to 0.95. |
+| `noise` | number | `0` | How much the density changes from place to place, from 0 for an even volume to 1 for one with holes. |
+| `noiseSize` | number | `1` | The size of its puffs in meters, above 0. |
+| `noiseVelocity` | `Vec3` | `(0, 0, 0)` | The meters per second that the puffs drift along the axes of the world. A wrong value of either raises `The noise size of a volume of fog must be a finite number of meters above 0, and its noise velocity must hold finite numbers.` |
+| `layers` | integer | every layer | The cameras that see the volume, those whose `layers` share a bit with its own. |
+| `visible` | boolean | `true` | Whether the volume shows. |
+| `valid` | boolean | | Whether it is still in its world. |
+
+A `density`, an `environment`, a `scattering`, an `anisotropy` or a `noise` out of its range raises a sentence with its name and its range, such as `The density of a volume of fog must be a number from 0 to 100.` Two handles of one volume of one world are `==`.
+
+```lua
+local smoke = world:addFogVolume({shape = 'ellipsoid', position = m.vec3(0, 6, 0), size = m.vec3(3, 5, 3), scattering = 0.4})
+smoke.density = 0.5
+smoke.noise = 0.8
 ```
 
 ## OccluderInstance3D
@@ -7795,6 +7892,17 @@ Returns the value of a uniform of the shader, zero until it is set, or the textu
 | `The light of a grid of light probes takes from 1 to 8 bounces.` | Raised by [LightProbeGridInstance3D](#lightprobegridinstance3d), as its section explains. |
 | `The near plane of a grid of light probes must be above 0 meters and its far plane a finite distance beyond it.` | Raised by [LightProbeGridInstance3D](#lightprobegridinstance3d), as its section explains. |
 | `The clear color of a grid of light probes must hold finite numbers.` | Raised by [LightProbeGridInstance3D](#lightprobegridinstance3d), as its section explains. |
+| `The volume of fog is not in this render world, since it was removed or belongs to another world.` | Raised by the properties of a [FogVolumeInstance3D](#fogvolumeinstance3d) that left its world. |
+| `This volume of fog belongs to another render world.` | Raised by `world:removeFogVolume`, as its section explains. |
+| `A volume of fog of a node needs a component of the type "fogVolume3d".` | Raised by `graphics3d.setFogVolume`, as its section explains. |
+| `The <option> of a volume of fog must be a number from <least> to <most>.` | Raised by [FogVolumeInstance3D](#fogvolumeinstance3d) for a density, a share of the environment, a scattering, an anisotropy or a noise out of its range. |
+| `The position of a volume of fog must hold finite numbers.` | Raised by [FogVolumeInstance3D](#fogvolumeinstance3d), as its section explains. |
+| `The rotation of a volume of fog must be a finite quaternion longer than 0.` | Raised by [FogVolumeInstance3D](#fogvolumeinstance3d), as its section explains. |
+| `The size of a volume of fog must be a finite width, height and depth in meters above 0.` | Raised by [FogVolumeInstance3D](#fogvolumeinstance3d), as its section explains. |
+| `The fade distance of a volume of fog must be a finite number of meters of 0 or more.` | Raised by [FogVolumeInstance3D](#fogvolumeinstance3d), as its section explains. |
+| `The color of a volume of fog must hold finite numbers, and its intensity must be a finite number of 0 or more.` | Raised by [FogVolumeInstance3D](#fogvolumeinstance3d), as its section explains. |
+| `The tint of a volume of fog must hold finite numbers.` | Raised by [FogVolumeInstance3D](#fogvolumeinstance3d), as its section explains. |
+| `The noise size of a volume of fog must be a finite number of meters above 0, and its noise velocity must hold finite numbers.` | Raised by [FogVolumeInstance3D](#fogvolumeinstance3d), as its section explains. |
 | `The occluder is not in this render world, since it was removed or belongs to another world.` | Raised by `world:removeOccluder`, as its section explains. |
 | `This occluder belongs to another render world.` | Raised by `world:removeOccluder`, as its section explains. |
 | `A mesh of a node needs a component of the type "mesh3d".` | Raised by `graphics3d.setMesh`, `graphics3d.setMorphWeights`, `graphics3d.morphWeights`, `graphics3d.setAttributes`, `graphics3d.attributes`, `graphics3d.setBatch`, `graphics3d.clearBatch` and `graphics3d.batch`, as their sections explain. |

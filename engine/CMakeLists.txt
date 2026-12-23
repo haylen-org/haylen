@@ -209,6 +209,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/tiled/World.cpp
   src/3d/lighting/Environment3D.cpp
   src/3d/lighting/Fog3D.cpp
+  src/3d/lighting/FogVolume3D.cpp
   src/3d/lighting/IesReader3D.cpp
   src/3d/lighting/Light3D.cpp
   src/3d/lighting/LightHarmonics3D.cpp
@@ -1772,6 +1773,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/FaceSorter3D.cpp
     src/3d/graphics/Features3D.cpp
     src/3d/graphics/FogGrid3D.cpp
+    src/3d/graphics/FogVolumeComponent3D.cpp
     src/3d/graphics/FlashReduction3D.cpp
     src/3d/graphics/FlyControl3D.cpp
     src/3d/graphics/FollowControl3D.cpp

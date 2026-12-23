@@ -39,6 +39,7 @@
 #include "haylen/3d/graphics/VolumeData3D.hpp"
 #include "haylen/3d/graphics/Water3D.hpp"
 #include "haylen/3d/lighting/Environment3D.hpp"
+#include "haylen/3d/lighting/FogVolume3D.hpp"
 #include "haylen/3d/lighting/Light3D.hpp"
 #include "haylen/3d/lighting/LightProbeGrid3D.hpp"
 #include "haylen/3d/lighting/ReflectionProbe3D.hpp"
@@ -65,6 +66,7 @@ class BillboardKit3D;
 class CameraComponent3D;
 class DecalComponent3D;
 class EnvironmentComponent3D;
+class FogVolumeComponent3D;
 class GuiPanelComponent3D;
 class GuiPanels3D;
 class LightComponent3D;
@@ -264,6 +266,11 @@ class Graphics3DPlugin final : public core::Plugin {
     [[nodiscard]] lighting3d::LightProbeGrid3D getLightProbeGrid(const nodes::Component& component) const;
     void refreshLightProbeGrid(const nodes::Component& component) const;
 
+    // The `fogVolume3d` component type, and the volume of fog of a component of it in the render world of its tree, which lies around the node, turns with it and grows with its world scale. Each throws `std::invalid_argument` for a component of another type and with the errors of `RenderWorld3D::addFogVolume`, and as `nodes::Component` does once its node is gone.
+    [[nodiscard]] std::shared_ptr<const nodes::ComponentType> getFogVolumeType() const noexcept;
+    void setFogVolume(const nodes::Component& component, const lighting3d::FogVolume3D& volume) const;
+    [[nodiscard]] lighting3d::FogVolume3D getFogVolume(const nodes::Component& component) const;
+
     // The `camera3d` component type, and the camera of a component of it, at the world position and rotation of its node, which a view draws with. A new component starts from the camera of `makeCamera`. Throws `std::invalid_argument` for a component of another type, and as `nodes::Component` does once its node is gone.
     [[nodiscard]] std::shared_ptr<const nodes::ComponentType> getCameraType() const noexcept;
     void setCamera(const nodes::Component& component, Camera3D camera) const;
@@ -452,6 +459,7 @@ class Graphics3DPlugin final : public core::Plugin {
     void checkDecalComponent(const nodes::Component& component) const;
     void checkReflectionProbeComponent(const nodes::Component& component) const;
     void checkLightProbeGridComponent(const nodes::Component& component) const;
+    void checkFogVolumeComponent(const nodes::Component& component) const;
     void checkCameraComponent(const nodes::Component& component) const;
     void checkRunning() const;
 
@@ -491,6 +499,7 @@ class Graphics3DPlugin final : public core::Plugin {
     std::shared_ptr<ReflectionProbeComponent3D> reflectionProbe;
     std::shared_ptr<LightProbeGridComponent3D> lightProbeGrid;
     std::shared_ptr<TimeOfDayComponent3D> timeOfDay;
+    std::shared_ptr<FogVolumeComponent3D> fogVolume;
     std::shared_ptr<CameraComponent3D> camera;
     std::shared_ptr<BillboardKit3D> billboards;
     std::shared_ptr<StrokeKit3D> strokes;

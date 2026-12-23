@@ -19,6 +19,7 @@
 #include "haylen/3d/animation/Skeleton3D.hpp"
 #include "haylen/3d/animation/Skin3D.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
+#include "haylen/3d/graphics/FogVolumeInstance3D.hpp"
 #include "haylen/3d/graphics/LightProbeGridInstance3D.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
@@ -28,6 +29,7 @@
 #include "haylen/3d/graphics/ReflectionProbeInstance3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/graphics/WrittenCopies3D.hpp"
+#include "haylen/3d/lighting/FogVolume3D.hpp"
 #include "haylen/3d/lighting/Light3D.hpp"
 #include "haylen/3d/lighting/LightProbeGrid3D.hpp"
 #include "haylen/3d/lighting/LightProfile3D.hpp"
@@ -574,6 +576,53 @@ TEST_F(RenderWorld3DTest, RefusesReflectionProbesThatCannotCapture) {
     }
 
     EXPECT_EQ(world.getReflectionProbeCount(), 0U);
+}
+
+// A volume of fog keeps its handle while others leave, its old handle never names the volume that takes its slot, options that it already holds keep the version of the volumes, and it stays in place as the origin of the world moves.
+TEST_F(RenderWorld3DTest, KeepsFogVolumesWithStableHandles) {
+    const FogVolumeInstance3D smoke = world.addFogVolume({.rotation = {0.0F, 0.0F, 0.0F, 2.0F}});
+    const FogVolumeInstance3D steam = world.addFogVolume({.position = {5.0F, 0.0F, 0.0F}, .density = 0.4F});
+    EXPECT_EQ(world.getFogVolume(smoke).rotation, math::Quat::identity());
+    world.removeFogVolume(smoke);
+    ASSERT_EQ(world.getFogVolumeCount(), 1U);
+    EXPECT_FALSE(world.containsFogVolume(smoke));
+    EXPECT_FLOAT_EQ(world.getFogVolume(steam).density, 0.4F);
+
+    const std::uint64_t version = world.getFogVolumesVersion();
+    world.setFogVolume(steam, world.getFogVolume(steam));
+    EXPECT_EQ(world.getFogVolumesVersion(), version);
+    world.setFogVolume(steam, {.position = {5.0F, 0.0F, 0.0F}, .density = 0.6F});
+    EXPECT_GT(world.getFogVolumesVersion(), version);
+    world.setOrigin({4.0, 0.0, 0.0});
+    EXPECT_EQ(world.getFogVolume(steam).position, (math::Vec3{1.0F, 0.0F, 0.0F}));
+
+    const FogVolumeInstance3D next = world.addFogVolume({});
+    EXPECT_NE(next, smoke);
+    EXPECT_THROW(world.setFogVolume(smoke, {}), std::invalid_argument);
+}
+
+TEST_F(RenderWorld3DTest, RefusesFogVolumesWithValuesOutOfTheirRange) {
+    constexpr float kNan = std::numeric_limits<float>::quiet_NaN();
+    const std::array<lighting3d::FogVolume3D, 13> refused{{
+        {.position = {kNan, 0.0F, 0.0F}},
+        {.rotation = {0.0F, 0.0F, 0.0F, 0.0F}},
+        {.size = {1.0F, 0.0F, 1.0F}},
+        {.density = -0.1F},
+        {.fadeDistance = -1.0F},
+        {.color = {.r = kNan, .g = 0.0F, .b = 0.0F, .a = 1.0F}},
+        {.intensity = -1.0F},
+        {.environment = 1.5F},
+        {.scattering = 1.5F},
+        {.tint = {.r = 0.0F, .g = kNan, .b = 0.0F, .a = 1.0F}},
+        {.anisotropy = 1.0F},
+        {.noise = 1.5F},
+        {.noiseSize = 0.0F},
+    }};
+    for (std::size_t index = 0; index < refused.size(); ++index) {
+        EXPECT_THROW(static_cast<void>(world.addFogVolume(refused[index])), std::invalid_argument) << index;
+    }
+
+    EXPECT_EQ(world.getFogVolumeCount(), 0U);
 }
 
 // A grid of light probes keeps its handle while others leave, takes a refused change without losing its options, and its old handle never names the grid that takes its slot.

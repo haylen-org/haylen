@@ -90,7 +90,7 @@ float haylen_media_endless(float height, float climb, vec2 fall) {
 }
 @end
 
-// The fog of a view as a function of the ray, which a stage pastes in with `@include_block haylen_fog3d` after `haylen_view_lights3d` of `haylen/3d/draw3d.glsl`, whose block holds its numbers, and `haylen_media3d`.
+// The fog of a view and its volumes of fog as a function of the ray, which a stage pastes in with `@include_block haylen_fog3d` after `haylen_view_lights3d` of `haylen/3d/draw3d.glsl`, whose block holds its numbers, and `haylen_media3d`.
 @block haylen_fog3d
 #ifndef HAYLEN_CASTER
 // The share of the light behind the fog that it lets through, by the meters of a fog as dense as at its height that the ray crosses past its start.
@@ -149,14 +149,231 @@ vec3 haylen_fog_color(vec3 direction) {
     return haylen_fog_own(haylen_fog_around(direction)) + haylen_fog_sun_light.rgb * haylen_media_phase(dot(direction, haylen_fog_sun.xyz), haylen_fog_sun.w);
 }
 
-// The fog between the eye and the background of the view in a direction, as the light that it scatters and the share of the background that it lets through.
+// The most volumes of fog that a view of each tier holds, and the parts that a ray through them splits into.
+#ifdef HAYLEN_STORAGE_BUFFERS
+const int kHaylenFogVolumes = 32;
+#else
+const int kHaylenFogVolumes = 8;
+#endif
+const int kHaylenFogParts = 8;
+
+// The distance of a ray without an end, past every volume.
+const float kHaylenFogEndless = 1e7;
+
+// Each volume of fog holds eight rows, which start at eight times its place: the three rows that take a point of the world into the volume, whose faces lie at 1 and -1 along each axis, its density, its anisotropy, 1 for an ellipsoid and 0 for a box, and how many cells of its noise lie in a meter, its own light with the share of it that the environment gives, how far its fade reaches inward along each axis, as a share of half its size, with the strength of its noise, the place of its noise, and the share of each color of a light that it scatters.
+int haylen_volume_count() {
+    return int(haylen_fog_volume_sun.w + 0.5);
+}
+
+// A ray of the world inside a volume, where it starts and how far it goes in a meter.
+void haylen_volume_ray(int row, vec3 from, vec3 direction, out vec3 origin, out vec3 along) {
+    mat3 turn = mat3(haylen_fog_volumes[row].xyz, haylen_fog_volumes[row + 1].xyz, haylen_fog_volumes[row + 2].xyz);
+    origin = from * turn + vec3(haylen_fog_volumes[row].w, haylen_fog_volumes[row + 1].w, haylen_fog_volumes[row + 2].w);
+    along = direction * turn;
+}
+
+// The meters where a ray enters and leaves the shape of a volume that shrank to a share of its size along each axis. A ray that misses it leaves before it enters, and the middle of the two then lies where it comes nearest.
+vec2 haylen_volume_crossing(vec3 origin, vec3 along, vec3 reach, bool rounded) {
+    if (rounded) {
+        float squared = max(dot(along, along), 1e-12);
+        float middle = -dot(origin, along) / squared;
+        vec3 nearest = origin + along * middle;
+        float inside = (reach.x * reach.x - dot(nearest, nearest)) / squared;
+        float half_length = sqrt(max(inside, 0.0));
+        return inside > 0.0 ? vec2(middle - half_length, middle + half_length) : vec2(middle + 1e-4, middle - 1e-4);
+    }
+
+    vec3 slope = vec3(abs(along.x) < 1e-7 ? 1e-7 : along.x, abs(along.y) < 1e-7 ? 1e-7 : along.y, abs(along.z) < 1e-7 ? 1e-7 : along.z);
+    vec3 middle = -origin / slope;
+    vec3 half_length = abs(reach / slope);
+    vec3 enters = middle - half_length;
+    vec3 leaves = middle + half_length;
+    return vec2(max(max(enters.x, enters.y), enters.z), min(min(leaves.x, leaves.y), leaves.z));
+}
+
+// How whole a volume is at a point inside it, from 0 at its faces to 1 past its fade.
+float haylen_volume_share(vec3 place, vec3 fade, bool rounded) {
+    vec3 share = rounded ? vec3(clamp((1.0 - dot(place, place)) / fade.x, 0.0, 1.0), 1.0, 1.0) : clamp((1.0 - abs(place)) / fade, 0.0, 1.0);
+    share = share * share * (3.0 - 2.0 * share);
+    return share.x * share.y * share.z;
+}
+
+// The meters of the whole volume that a part of a ray in its fade is worth, by the rule of Gauss of three places, which is exact while the ray crosses the fade of one pair of faces.
+float haylen_volume_fade(vec3 origin, vec3 along, float near, float far, vec3 fade, bool rounded) {
+    float middle = (near + far) * 0.5;
+    float half_length = (far - near) * 0.5;
+    if (half_length <= 0.0) {
+        return 0.0;
+    }
+
+    float aside = half_length * 0.7745966692;
+    float share = haylen_volume_share(origin + along * middle, fade, rounded) * 0.8888888889;
+    share += (haylen_volume_share(origin + along * (middle - aside), fade, rounded) + haylen_volume_share(origin + along * (middle + aside), fade, rounded)) * 0.5555555556;
+    return share * half_length;
+}
+
+float haylen_volume_cell(uvec3 cell) {
+    uint value = (cell.x & 255u) | ((cell.y & 255u) << 8u) | ((cell.z & 255u) << 16u);
+    value = (value ^ (value >> 13u)) * 0x5BD1E995u;
+    value = (value ^ (value >> 15u)) * 0x27D4EB2Fu;
+    return float((value ^ (value >> 16u)) & 65535u) / 65535.0;
+}
+
+// Smooth noise from 0 to 1, which repeats after 256 cells.
+float haylen_volume_noise(vec3 point) {
+    vec3 first = floor(point);
+    vec3 share = point - first;
+    share = share * share * (3.0 - 2.0 * share);
+    uvec3 cell = uvec3(ivec3(first));
+    float sum = 0.0;
+    for (int corner = 0; corner < 8; ++corner) {
+        uvec3 step_to = uvec3(uint(corner) & 1u, (uint(corner) >> 1u) & 1u, uint(corner) >> 2u);
+        vec3 weight = mix(1.0 - share, share, vec3(step_to));
+        sum += haylen_volume_cell(cell + step_to) * (weight.x * weight.y * weight.z);
+    }
+    return sum;
+}
+
+// How much denser the noise makes a volume along a part of a ray, whose mean is 1, from some samples of two sizes of puffs. Puffs smaller than the way between two samples fade to their mean, so a long ray shows no grain.
+float haylen_volume_puffs(int row, vec3 origin, vec3 along, vec2 span, int samples) {
+    float strength = haylen_fog_volumes[row + 5].w;
+    if (strength <= 0.0) {
+        return 1.0;
+    }
+
+    vec3 fade = haylen_fog_volumes[row + 5].xyz;
+    bool rounded = haylen_fog_volumes[row + 3].z > 0.5;
+    float cells = haylen_fog_volumes[row + 3].w;
+    vec3 meters = vec3(1.0 / length(haylen_fog_volumes[row].xyz), 1.0 / length(haylen_fog_volumes[row + 1].xyz), 1.0 / length(haylen_fog_volumes[row + 2].xyz)) * cells;
+    float stride = (span.y - span.x) / float(samples);
+    vec2 kept = clamp(2.0 - vec2(2.0, 4.0) * stride * cells, 0.0, 1.0) * vec2(2.0, 1.0);
+    vec2 sum = vec2(0.0);
+    for (int index = 0; index < samples; ++index) {
+        vec3 place = origin + along * (span.x + (float(index) + 0.5) * stride);
+        vec3 cell = place * meters + haylen_fog_volumes[row + 6].xyz;
+        float puff = (haylen_volume_noise(cell) - 0.5) * kept.x + (haylen_volume_noise(cell * 2.0 + 0.37) - 0.5) * kept.y;
+        float share = haylen_volume_share(place, fade, rounded) + 1e-4;
+        sum += vec2(max(1.0 + strength * puff, 0.0), 1.0) * share;
+    }
+    return sum.x / sum.y;
+}
+
+// How much of the light a volume takes away along the part of a ray that lies in it, as the logarithm of the share that passes.
+float haylen_volume_thickness(int row, vec3 origin, vec3 along, vec2 span, int samples) {
+    vec4 numbers = haylen_fog_volumes[row + 3];
+    vec3 fade = haylen_fog_volumes[row + 5].xyz;
+    bool rounded = numbers.z > 0.5;
+    vec2 whole = haylen_volume_crossing(origin, along, rounded ? vec3(sqrt(max(1.0 - fade.x, 0.0))) : 1.0 - fade, rounded);
+    whole = whole.x > whole.y ? vec2((whole.x + whole.y) * 0.5) : whole;
+    whole = clamp(whole, span.xx, span.yy);
+    float meters = whole.y - whole.x + haylen_volume_fade(origin, along, span.x, whole.x, fade, rounded) + haylen_volume_fade(origin, along, whole.y, span.y, fade, rounded);
+    return numbers.x * meters * haylen_volume_puffs(row, origin, along, span, samples);
+}
+
+// The light of a volume itself where it hides everything, with its share of the light around it.
+vec3 haylen_volume_own(int row, vec3 around) {
+    vec4 light = haylen_fog_volumes[row + 4];
+    return light.rgb * mix(vec3(1.0), around, light.a);
+}
+
+// The part of a ray between two distances from which on and up to which it lies in volumes, which ends before it starts for a ray that meets none.
+vec2 haylen_volumes_span(vec3 from, vec3 direction, float near, float far) {
+    vec2 all = vec2(far, near);
+    int count = haylen_volume_count();
+    for (int index = 0; index < kHaylenFogVolumes; ++index) {
+        if (index >= count) {
+            break;
+        }
+
+        vec3 origin;
+        vec3 along;
+        haylen_volume_ray(index * 8, from, direction, origin, along);
+        vec2 span = haylen_volume_crossing(origin, along, vec3(1.0), haylen_fog_volumes[index * 8 + 3].z > 0.5);
+        span = vec2(max(span.x, near), min(span.y, far));
+        if (span.x < span.y) {
+            all = vec2(min(all.x, span.x), max(all.y, span.y));
+        }
+    }
+    return all;
+}
+
+// The light that the fog of the world lets through up to a distance of a ray, for a fog that hides a share of what it hides.
+float haylen_fog_left(vec3 from, vec3 direction, float meters, float opacity) {
+    return 1.0 - (1.0 - haylen_fog_through(from + direction * meters, direction, meters)) * opacity;
+}
+
+// The fog of the world and the volumes between two distances of a ray, where the fog of the world lets the share `last` through up to the second one. The part of the ray that lies in volumes splits into eight, and each volume and the fog of the world give each part what of them lies in it, so whatever lies in front dims what lies behind it, and the order of the volumes never shows.
+vec4 haylen_fog_crossed(vec3 from, vec3 direction, float near, float far, float opacity, float last) {
+    bool misty = haylen_fog_light.a > 0.5;
+    vec3 light = misty ? haylen_fog_color(direction) : vec3(0.0);
+    float before = misty && near > 0.0 ? haylen_fog_left(from, direction, near, opacity) : 1.0;
+    vec4 gathered = vec4(0.0, 0.0, 0.0, 1.0);
+    if (haylen_fog_volume_sun.w > 0.5) {
+        float start = max(near, haylen_view_reach(from, direction));
+        vec2 inside = haylen_volumes_span(from, direction, start, far);
+        if (inside.x < inside.y) {
+            vec4 parts[kHaylenFogParts];
+            for (int part = 0; part < kHaylenFogParts; ++part) {
+                parts[part] = vec4(0.0);
+            }
+
+            float width = (inside.y - inside.x) / float(kHaylenFogParts);
+            vec3 around = haylen_environment_irradiance(direction) * 0.318309886;
+            int count = haylen_volume_count();
+            for (int index = 0; index < kHaylenFogVolumes; ++index) {
+                if (index >= count) {
+                    break;
+                }
+
+                int row = index * 8;
+                vec3 origin;
+                vec3 along;
+                haylen_volume_ray(row, from, direction, origin, along);
+                vec2 span = haylen_volume_crossing(origin, along, vec3(1.0), haylen_fog_volumes[row + 3].z > 0.5);
+                span = vec2(max(span.x, inside.x), min(span.y, inside.y));
+                if (span.x >= span.y) {
+                    continue;
+                }
+
+                float phase = haylen_media_phase(dot(direction, haylen_fog_sun.xyz), haylen_fog_volumes[row + 3].y);
+                vec3 shown = haylen_volume_own(row, around) + haylen_fog_volumes[row + 7].rgb * haylen_fog_volume_sun.rgb * phase;
+                vec4 thickness = vec4(shown, 1.0) * (haylen_volume_thickness(row, origin, along, span, 10) / (span.y - span.x));
+                for (int part = 0; part < kHaylenFogParts; ++part) {
+                    float first = inside.x + width * float(part);
+                    parts[part] += thickness * max(min(span.y, first + width) - max(span.x, first), 0.0);
+                }
+            }
+
+            if (misty) {
+                float passes = min(haylen_fog_left(from, direction, inside.x, opacity) / max(before, 1e-6), 1.0);
+                gathered = vec4(light * (1.0 - passes), passes);
+                before *= passes;
+            }
+
+            for (int part = 0; part < kHaylenFogParts; ++part) {
+                vec4 thickness = parts[part];
+                if (misty) {
+                    float passes = clamp(haylen_fog_left(from, direction, inside.x + width * float(part + 1), opacity) / max(before, 1e-6), 1e-6, 1.0);
+                    thickness += vec4(light, 1.0) * -log(passes);
+                    before *= passes;
+                }
+                gathered = haylen_media_join(gathered, vec4(thickness.rgb * haylen_media_mean(thickness.a), exp(-thickness.a)));
+            }
+        }
+    }
+
+    float passes = min(last / max(before, 1e-6), 1.0);
+    return haylen_media_join(gathered, vec4(light * (1.0 - passes), passes));
+}
+
+// The fog between the eye and the background of the view in a direction, as the light that it scatters and the share of the background that it lets through. The fog of the world hides its share of the background, and the volumes all that they cover.
 vec4 haylen_media_sky_fog(vec3 direction) {
-    if (haylen_fog_light.a < 0.5) {
+    if (haylen_fog_light.a < 0.5 && haylen_fog_volume_sun.w < 0.5) {
         return vec4(0.0, 0.0, 0.0, 1.0);
     }
 
-    float hidden = (1.0 - haylen_fog_endless(direction)) * haylen_fog_limits.y;
-    return vec4(haylen_fog_color(direction) * hidden, 1.0 - hidden);
+    float last = 1.0 - (1.0 - haylen_fog_endless(direction)) * haylen_fog_limits.y;
+    return haylen_fog_crossed(haylen_lights_eye(), direction, 0.0, kHaylenFogEndless, haylen_fog_limits.y, last);
 }
 #endif
 @end
@@ -203,29 +420,27 @@ vec4 haylen_fog_gathered(vec2 pixel, int eye, float meters) {
 
 // Whether the view has fog or air in front of its surfaces.
 bool haylen_has_fog() {
-    return haylen_fog_light.a > 0.5 || haylen_fog_grid.x > 0.0 || haylen_air_gas.w > 0.0;
+    return haylen_fog_light.a > 0.5 || haylen_fog_volume_sun.w > 0.5 || haylen_fog_grid.x > 0.0 || haylen_air_gas.w > 0.0;
 }
 
 // The fog alone along the ray of a pixel, as `haylen_fog_ray` takes it.
 vec4 haylen_fog_between(vec3 point, vec3 direction, float meters, vec2 pixel, int eye) {
     vec4 front = vec4(0.0, 0.0, 0.0, 1.0);
-    float before = 1.0;
+    float reach = 0.0;
 #ifdef HAYLEN_STORAGE_BUFFERS
     if (haylen_fog_grid.x > 0.0) {
-        float reach = haylen_fog_grid.w;
+        reach = haylen_fog_grid.w;
         front = haylen_fog_gathered(pixel, eye, min(meters, reach));
         if (meters <= reach) {
             return front;
         }
-        before = haylen_fog_through(point - direction * (meters - reach), direction, reach);
     }
 #endif
-    if (haylen_fog_light.a < 0.5) {
+    if (haylen_fog_light.a < 0.5 && haylen_fog_volume_sun.w < 0.5) {
         return front;
     }
 
-    float passes = min(haylen_fog_through(point, direction, meters) / max(before, 1e-6), 1.0);
-    return haylen_media_join(front, vec4(haylen_fog_color(direction) * (1.0 - passes), passes));
+    return haylen_media_join(front, haylen_fog_crossed(point - direction * meters, direction, reach, meters, 1.0, haylen_fog_through(point, direction, meters)));
 }
 
 // The fog and the air behind it along the ray of a pixel of an eye that the view sees in a direction and that ends at a point of the world after some meters, as the light that they scatter and the share of the light of the point that they let through.
@@ -250,15 +465,24 @@ vec4 haylen_fog_ray(vec3 point, vec3 direction, float meters, vec2 pixel, int ey
     return haylen_media_join(fog, haylen_air_ray(air, from + direction * start, direction, meters - start));
 }
 
-// The fog between the eye and the background of the view, as much of it as the fog lays over the background. The sky already holds its air.
+// The fog between the eye and the background of the view, as much of it as the fog lays over the background. The sky already holds its air. The grid holds the fog of the world and the volumes together, so the volumes take the part of its light that they take of what it hides.
 vec4 haylen_fog_background(vec3 direction, vec2 pixel, int eye) {
 #ifdef HAYLEN_STORAGE_BUFFERS
     if (haylen_fog_grid.x > 0.0) {
         float reach = haylen_fog_grid.w;
-        float before = haylen_fog_through(haylen_lights_eye() + direction * reach, direction, reach);
-        float passes = min(haylen_fog_endless(direction) / max(before, 1e-6), 1.0);
-        vec4 fog = haylen_media_join(haylen_fog_gathered(pixel, eye, reach), vec4(haylen_fog_color(direction) * (1.0 - passes), passes));
-        return vec4(fog.rgb * haylen_fog_limits.y, 1.0 - (1.0 - fog.a) * haylen_fog_limits.y);
+        float opacity = haylen_fog_light.a > 0.5 ? haylen_fog_limits.y : 1.0;
+        vec3 from = haylen_lights_eye();
+        vec4 front = haylen_fog_gathered(pixel, eye, reach);
+        if (opacity < 1.0) {
+            float misty = haylen_fog_through(from + direction * reach, direction, reach);
+            float clouded = haylen_fog_volume_sun.w > 0.5 ? clamp(front.a / max(misty, 1e-6), 1e-6, 1.0) : 1.0;
+            float whole = -log(clamp(misty, 1e-6, 1.0)) - log(clouded);
+            float share = whole > 1e-5 ? -log(clouded) / whole : 0.0;
+            front = vec4(front.rgb * mix(opacity, 1.0, share), (1.0 - (1.0 - misty) * opacity) * clouded);
+        }
+
+        float last = 1.0 - (1.0 - haylen_fog_endless(direction)) * opacity;
+        return haylen_media_join(front, haylen_fog_crossed(from, direction, reach, kHaylenFogEndless, opacity, last));
     }
 #endif
     return haylen_media_sky_fog(direction);

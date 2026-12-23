@@ -19,6 +19,7 @@
 #include "3d/graphics/ClipGroupComponent3D.hpp"
 #include "3d/graphics/DecalComponent3D.hpp"
 #include "3d/graphics/EnvironmentComponent3D.hpp"
+#include "3d/graphics/FogVolumeComponent3D.hpp"
 #include "3d/graphics/GuiPanelComponent3D.hpp"
 #include "3d/graphics/GuiPanels3D.hpp"
 #include "3d/graphics/LightComponent3D.hpp"
@@ -211,6 +212,7 @@ void Graphics3DPlugin::start(core::Engine& engine) {
     reflectionProbe = std::make_shared<ReflectionProbeComponent3D>(engine.getTypes(), mesh);
     lightProbeGrid = std::make_shared<LightProbeGridComponent3D>(engine.getTypes(), mesh);
     timeOfDay = std::make_shared<TimeOfDayComponent3D>(engine.getTypes(), light);
+    fogVolume = std::make_shared<FogVolumeComponent3D>(engine.getTypes(), mesh);
     camera = std::make_shared<CameraComponent3D>(engine.getTypes(), [this] { return makeCamera(); });
     behavior = std::make_shared<BehaviorComponent3D>(engine.getTypes(), renderer, behaviorOperations);
     billboards = std::make_shared<BillboardKit3D>(engine.getGraphics(), *shaders);
@@ -245,6 +247,7 @@ void Graphics3DPlugin::start(core::Engine& engine) {
         plugin->getComponentTypes().add(reflectionProbe);
         plugin->getComponentTypes().add(lightProbeGrid);
         plugin->getComponentTypes().add(timeOfDay);
+        plugin->getComponentTypes().add(fogVolume);
         plugin->getComponentTypes().add(camera);
         plugin->getComponentTypes().add(behavior);
         plugin->getComponentTypes().add(sprites);
@@ -1075,6 +1078,26 @@ void Graphics3DPlugin::refreshLightProbeGrid(const nodes::Component& component) 
 void Graphics3DPlugin::checkLightProbeGridComponent(const nodes::Component& component) const {
     if (component.getType() != lightProbeGrid) {
         throw std::invalid_argument("A grid of light probes of a node needs a component of the type \"lightProbeGrid3d\".");
+    }
+}
+
+std::shared_ptr<const nodes::ComponentType> Graphics3DPlugin::getFogVolumeType() const noexcept {
+    return fogVolume;
+}
+
+void Graphics3DPlugin::setFogVolume(const nodes::Component& component, const lighting3d::FogVolume3D& value) const {
+    checkFogVolumeComponent(component);
+    FogVolumeComponent3D::Pool::set(component, value);
+}
+
+lighting3d::FogVolume3D Graphics3DPlugin::getFogVolume(const nodes::Component& component) const {
+    checkFogVolumeComponent(component);
+    return FogVolumeComponent3D::Pool::get(component);
+}
+
+void Graphics3DPlugin::checkFogVolumeComponent(const nodes::Component& component) const {
+    if (component.getType() != fogVolume) {
+        throw std::invalid_argument("A volume of fog of a node needs a component of the type \"fogVolume3d\".");
     }
 }
 
