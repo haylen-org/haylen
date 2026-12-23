@@ -20,26 +20,29 @@ class MatchRecorder final {
     static constexpr std::array<char, 4> kMark{'H', 'Y', 'M', 'R'};
     static constexpr std::uint8_t kVersion = 1;
 
-    struct Setup {
-        double time = 0.0;
+    // What the head tells of the peer.
+    struct Head {
         std::uint32_t localPlayer = 0;
         Peer::Role role = Peer::Role::Member;
         std::uint64_t maxReliableSize = 0;
         std::uint64_t maxUnreliableSize = 0;
-        std::size_t maxBytes = 0;
     };
 
-    explicit MatchRecorder(const Setup& setup);
+    MatchRecorder(double time, std::size_t most) noexcept : maxBytes(most), startTime(time) {}
 
-    // Adds an event that the peer heard at a time, or a message that it sent. Past the bytes of the setup the recording takes nothing more.
+    // Adds an event that the peer heard at a time, or a message that it sent. Past its most bytes the recording takes nothing more.
     void addEvent(double time, const Peer::Event& event);
     void addSent(double time, std::uint32_t player, Peer::Channel channel, std::span<const std::byte> data);
 
-    [[nodiscard]] std::vector<std::byte> finish(double time);
+    // Ends the recording and returns its bytes. The head comes only now, since a client learns the ID of its player once it joined.
+    [[nodiscard]] std::vector<std::byte> finish(double time, const Head& head);
 
   private:
     // The most bytes of a record besides those of its message.
     static constexpr std::size_t kMaxRecordHead = 32;
+
+    // The most bytes of the head: the mark, the version, the role, the player and the two sizes.
+    static constexpr std::size_t kMaxHead = 31;
 
     // Starts a record, or tells that the recording is full.
     [[nodiscard]] bool begin(Record record, double time, std::size_t size);

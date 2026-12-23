@@ -42,11 +42,7 @@ void PeerWatch::update(double seconds) {
         peer->flush();
     }
 
-    // A receiver runs code of the app, which may end more recordings.
-    for (Ended& ended : std::exchange(endedRecordings, {})) {
-        ended.receiver(std::move(ended.recording));
-    }
-
+    handOverRecordings();
     const double passed = time - measured;
     if (passed < kMeasureInterval) {
         return;
@@ -55,6 +51,13 @@ void PeerWatch::update(double seconds) {
     measured = time;
     for (const std::unique_ptr<WatchedPeer>& peer : peers) {
         peer->measure(passed);
+    }
+}
+
+// A receiver runs code of the app, which may end more recordings.
+void PeerWatch::handOverRecordings() {
+    for (Ended& ended : std::exchange(endedRecordings, {})) {
+        ended.receiver(ended.localPlayer, std::move(ended.recording));
     }
 }
 
@@ -71,16 +74,24 @@ void PeerWatch::readConnections(std::vector<Connection>& connections) const {
     }
 }
 
-void PeerWatch::startRecording(const PeerClient& peer, std::size_t maxBytes, RecordingEnded ended) {
-    requirePeer(peer).startRecording(maxBytes, std::move(ended));
+void PeerWatch::startRecording(const PeerClient& peer, std::size_t maxBytes, RecordingEnded ended, Recorder recorder) {
+    requirePeer(peer).startRecording(recorder, maxBytes, std::move(ended));
 }
 
 std::vector<std::byte> PeerWatch::stopRecording(const PeerClient& peer) {
     return requirePeer(peer).stopRecording();
 }
 
-bool PeerWatch::isRecording(const PeerClient& peer) const {
-    return requirePeer(peer).isRecording();
+void PeerWatch::stopRecordings(Recorder recorder) {
+    for (const std::unique_ptr<WatchedPeer>& peer : peers) {
+        peer->endRecording(recorder);
+    }
+
+    handOverRecordings();
+}
+
+bool PeerWatch::isRecording(const PeerClient& peer, Recorder recorder) const {
+    return requirePeer(peer).isRecording(recorder);
 }
 
 void PeerWatch::forEachPeer(core::FunctionRef<void(const PeerClient& peer)> visitor) const {

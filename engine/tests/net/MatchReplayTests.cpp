@@ -12,6 +12,7 @@
 #include "haylen/net/LocalNetwork.hpp"
 #include "haylen/net/MatchReplay.hpp"
 #include "haylen/net/PeerWatch.hpp"
+#include "haylen/test/FakeNetPeer.hpp"
 #include "net/PeerHarness.hpp"
 #include "support/ContractFailure.hpp"
 
@@ -40,7 +41,7 @@ class MatchReplayTest : public ::testing::Test {
     // Plays a match in which the client says a word in each of its steps and the server answers, and then leaves.
     void play(std::size_t maxBytes = PeerWatch::kMaxRecording) {
         peers.push_back(watch->watch(network->addPeer(Peer::Role::Server)));
-        watch->startRecording(peers[0].getClient(), maxBytes, [this](std::vector<std::byte> bytes) { ended = std::move(bytes); });
+        watch->startRecording(peers[0].getClient(), maxBytes, [this](std::uint32_t, std::vector<std::byte> bytes) { ended = std::move(bytes); });
         peers.push_back(network->addPeer(Peer::Role::Client));
         for (const std::string_view word : {"One", "Two"}) {
             step(0.5);
@@ -95,6 +96,17 @@ TEST_F(MatchReplayTest, PlaysWhatThePeerHeardAndSentAtTheSameTimes) {
     std::vector<std::string> sent;
     replay->receiveSent([&sent](const MatchReplay::Sent& message) { sent.emplace_back(reinterpret_cast<const char*>(message.data.data()), message.data.size()); });
     EXPECT_EQ(sent, (std::vector<std::string>{"Yes", "Yes"}));
+}
+
+// A client that records from the start learns its ID only once it joined.
+TEST_F(MatchReplayTest, PlaysAsThePlayerThatThePeerBecame) {
+    test::FakeNetPeer transport;
+    peers.push_back(watch->watch(Peer(transport.getClient())));
+    watch->startRecording(peers[0].getClient());
+    transport.answers.getLocalPlayer = [] { return 7U; };
+    const std::shared_ptr<MatchReplay> replay = MatchReplay::create(watch->stopRecording(peers[0].getClient()));
+    EXPECT_EQ(replay->addPeer().getLocalPlayer(), 7U);
+    peers.clear();
 }
 
 TEST_F(MatchReplayTest, StartsAgainWithAnotherPeer) {

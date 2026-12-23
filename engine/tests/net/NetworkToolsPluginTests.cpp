@@ -129,6 +129,24 @@ TEST_F(NetworkToolsPluginTest, WritesTheRecordingOnceItStops) {
     EXPECT_GT(MatchReplay::create(readRecording())->getLength(), 0.0);
 }
 
+TEST_F(NetworkToolsPluginTest, LeavesTheRecordingOfTheAppAlone) {
+    static_cast<void>(run("network record"));
+    watch().startRecording(peers[0].getClient());
+    frame();
+    static_cast<void>(run("network record"));
+    EXPECT_GT(MatchReplay::create(readRecording())->getLength(), 0.0);
+    EXPECT_GT(MatchReplay::create(watch().stopRecording(peers[0].getClient()))->getLength(), 0.0);
+}
+
+// A peer that came to carry the session of a lobby while the tool recorded it.
+TEST_F(NetworkToolsPluginTest, StopsTheRecordingOfAPeerThatCarriesAnotherSession) {
+    static_cast<void>(run("network record"));
+    watch().setCarrier(peers[0]);
+    static_cast<void>(run("network record"));
+    EXPECT_FALSE(watch().isRecording(peers[0].getClient(), PeerWatch::Recorder::Tools));
+    EXPECT_FALSE(readRecording().empty());
+}
+
 TEST_F(NetworkToolsPluginTest, EditsTheConditionsInTheInspector) {
     tools().getInspector().set(debug::Inspector::splitPath("network.conditions.latency"), "0.25");
     EXPECT_DOUBLE_EQ(watch().getConditions().latency, 0.25);

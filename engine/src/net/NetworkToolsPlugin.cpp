@@ -52,10 +52,8 @@ void NetworkToolsPlugin::start(core::Engine& engine) {
     // clang-format on
 }
 
-// The peers that the app destroyed as it stopped hand over their recordings before the ones that still play.
 void NetworkToolsPlugin::stop(core::Engine&) {
     if (recording) {
-        getWatch().update(getWatch().getTime());
         setRecording(false);
     }
 
@@ -88,24 +86,15 @@ void NetworkToolsPlugin::setRecording(bool value) {
     }
 
     recording = false;
-    PeerWatch& watch = getWatch();
-    // clang-format off
-    watch.forEachPeer([this, &watch](const PeerClient& peer) {
-        if (watch.isRecording(peer)) {
-            save(peer.getLocalPlayer(), watch.stopRecording(peer));
-        }
-    });
-    // clang-format on
+    getWatch().stopRecordings(PeerWatch::Recorder::Tools);
 }
 
-// A peer that the app records itself stays with the app.
 void NetworkToolsPlugin::startRecordings() {
     PeerWatch& watch = getWatch();
     // clang-format off
     watch.forEachPeer([this, &watch](const PeerClient& peer) {
-        if (!watch.isRecording(peer)) {
-            const std::uint32_t player = peer.getLocalPlayer();
-            watch.startRecording(peer, PeerWatch::kMaxRecording, [this, player](std::vector<std::byte> bytes) { save(player, std::move(bytes)); });
+        if (!watch.isRecording(peer, PeerWatch::Recorder::Tools)) {
+            watch.startRecording(peer, PeerWatch::kMaxRecording, [this](std::uint32_t player, std::vector<std::byte> bytes) { save(player, std::move(bytes)); }, PeerWatch::Recorder::Tools);
         }
     });
     // clang-format on

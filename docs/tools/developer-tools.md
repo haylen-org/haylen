@@ -568,7 +568,7 @@ inspect network.replicators.1.objects.7.fields
 
 ### Recording a match
 
-A recording keeps what one peer heard and sent, with the time of each event, so a match that went wrong plays again as often as you need. The console command `network record` records every peer of the app and, run once more, writes each one as a file of the folder `match-recordings` of the storage of the app, whose name the log prints. A peer that leaves the match while it records writes its file too. A script records one peer with [`peer:startRecording`](../lua-api/net.md#peerstartrecordingoptions), such as a dedicated server that keeps its last matches.
+A recording keeps what one peer heard and sent, with the time of each event, so a match that went wrong plays again as often as you need. The console command `network record` records every peer of the app and, run once more, writes each one as a file of the folder `match-recordings` of the storage of the app, whose name the log prints. A peer that leaves the match while it records writes its file too. A script records one peer with [`peer:startRecording`](../lua-api/net.md#peerstartrecordingoptions), such as a dedicated server that keeps its last matches. The command and the script each keep a recording of their own, so neither ends the one of the other.
 
 A replay is a peer without a network. The code of the match runs on it as on any peer, and the clock moves only when the app says so. A match with rollback also reads the input of the player who recorded it from `replay:receiveSent`.
 

@@ -2579,7 +2579,7 @@ These messages are raised by the functions and methods. Each one has the code `i
 | `A local network needs a loss from 0 up to below 1.` | The option `loss` of `net.newLocalNetwork` is out of its range. |
 | `The conditions of a network need a latency and a jitter of 0 seconds or more.` | The value `latency` or `jitter` of `net.setConditions` is negative or not finite. |
 | `The conditions of a network need a loss from 0 up to below 1.` | The value `loss` of `net.setConditions` is out of its range. |
-| `This peer records already. Stop its recording before another one starts.` | The method `peer:startRecording` ran twice, or the console command `network record` records the match. |
+| `This peer records already. Stop its recording before another one starts.` | The method `peer:startRecording` ran twice for one peer. |
 | `This peer records nothing. Start a recording before it stops.` | The method `peer:stopRecording` ran without a recording. |
 | `The tools of the network do not follow this peer.` | The peer of a replay cannot record. |
 | `These bytes are no recording of a match, or they are damaged. Play the bytes that "stopRecording" of a peer returned.` | The function `net.newReplay` got other bytes, or a file that lost a part. The code is `badData`. |

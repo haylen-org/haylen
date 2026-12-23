@@ -51,8 +51,10 @@ void WatchedPeer::send(std::uint32_t player, PeerClient::Channel channel, std::s
         }
     }
 
-    if (recorder) {
-        recorder->addSent(watch->getTime(), player, channel, data);
+    for (const Recording& recording : recordings) {
+        if (recording.writer) {
+            recording.writer->addSent(watch->getTime(), player, channel, data);
+        }
     }
 }
 
@@ -110,8 +112,10 @@ void WatchedPeer::hear(const PeerClient::Event& event) {
         forget(event.player);
     }
 
-    if (recorder) {
-        recorder->addEvent(watch->getTime(), event);
+    for (const Recording& recording : recordings) {
+        if (recording.writer) {
+            recording.writer->addEvent(watch->getTime(), event);
+        }
     }
 }
 
@@ -196,10 +200,8 @@ void WatchedPeer::disconnect(std::uint32_t player) {
 // Removing the peer destroys this object, so the watch stays alive in a local until the removal returns.
 void WatchedPeer::release() noexcept {
     const std::shared_ptr<PeerWatch> held = watch;
-    if (recorder && recordingEnded) {
-        held->endedRecordings.push_back({.recording = recorder->finish(held->getTime()), .receiver = std::move(recordingEnded)});
-    }
-
+    endRecording(PeerWatch::Recorder::App);
+    endRecording(PeerWatch::Recorder::Tools);
     held->remove(*this);
 }
 
@@ -245,28 +247,45 @@ void WatchedPeer::readConnections(std::vector<PeerWatch::Connection>& connection
     }
 }
 
-void WatchedPeer::startRecording(std::size_t maxBytes, PeerWatch::RecordingEnded ended) {
-    if (recorder) {
+void WatchedPeer::startRecording(PeerWatch::Recorder recorder, std::size_t maxBytes, PeerWatch::RecordingEnded ended) {
+    Recording& recording = recordings[static_cast<std::size_t>(recorder)];
+    if (recording.writer) {
         throw std::logic_error("This peer records already. Stop its recording before another one starts.");
     }
 
     const double now = watch->getTime();
-    recorder = std::make_unique<MatchRecorder>(MatchRecorder::Setup{.time = now, .localPlayer = getLocalPlayer(), .role = getRole(), .maxReliableSize = getMaxMessageSize(Peer::Channel::ReliableOrdered), .maxUnreliableSize = getMaxMessageSize(Peer::Channel::Unreliable), .maxBytes = maxBytes});
-    recordingEnded = std::move(ended);
+    recording = {.writer = std::make_unique<MatchRecorder>(now, maxBytes), .ended = std::move(ended)};
     for (const auto& [player, link] : links) {
         if (link.joined) {
-            recorder->addEvent(now, {.kind = Peer::EventKind::Joined, .player = player});
+            recording.writer->addEvent(now, {.kind = Peer::EventKind::Joined, .player = player});
         }
     }
 }
 
 std::vector<std::byte> WatchedPeer::stopRecording() {
-    if (!recorder) {
+    Recording& recording = recordings[static_cast<std::size_t>(PeerWatch::Recorder::App)];
+    if (!recording.writer) {
         throw std::logic_error("This peer records nothing. Start a recording before it stops.");
     }
 
-    const std::unique_ptr<MatchRecorder> ended = std::move(recorder);
-    return ended->finish(watch->getTime());
+    return finish(recording);
+}
+
+void WatchedPeer::endRecording(PeerWatch::Recorder recorder) {
+    Recording& recording = recordings[static_cast<std::size_t>(recorder)];
+    if (!recording.writer) {
+        return;
+    }
+
+    std::vector<std::byte> bytes = finish(recording);
+    if (recording.ended) {
+        watch->endedRecordings.push_back({.localPlayer = getLocalPlayer(), .recording = std::move(bytes), .receiver = std::move(recording.ended)});
+    }
+}
+
+std::vector<std::byte> WatchedPeer::finish(Recording& recording) {
+    const std::unique_ptr<MatchRecorder> ended = std::move(recording.writer);
+    return ended->finish(watch->getTime(), {.localPlayer = getLocalPlayer(), .role = getRole(), .maxReliableSize = getMaxMessageSize(Peer::Channel::ReliableOrdered), .maxUnreliableSize = getMaxMessageSize(Peer::Channel::Unreliable)});
 }
 
 } // namespace haylen::net

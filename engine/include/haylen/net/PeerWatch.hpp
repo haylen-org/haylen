@@ -34,8 +34,11 @@ class PeerWatch final : public std::enable_shared_from_this<PeerWatch> {
         double receivedRate = 0.0;
     };
 
-    // Receives the bytes of a recording that ended without a call, since its peer left the match.
-    using RecordingEnded = std::function<void(std::vector<std::byte> recording)>;
+    // Who records a peer. The app and the tools each keep a recording of their own, so neither ends the one of the other.
+    enum class Recorder : std::uint8_t { App, Tools };
+
+    // Receives the bytes of a recording that ended without `stopRecording`, with the ID of the player of its peer.
+    using RecordingEnded = std::function<void(std::uint32_t localPlayer, std::vector<std::byte> recording)>;
 
     // The most bytes of a recording unless its caller gives another bound.
     static constexpr std::size_t kMaxRecording = std::size_t{64} * 1024 * 1024;
@@ -75,13 +78,16 @@ class PeerWatch final : public std::enable_shared_from_this<PeerWatch> {
     // Fills the list with the connection of every peer to every player it reaches, in the storage that the list holds.
     void readConnections(std::vector<Connection>& connections) const;
 
-    // Starts recording what a watched peer hears and sends, up to the bytes, past which the recording takes nothing more and the log warns. The players that the peer reaches already join at the start of the recording. When the peer is destroyed before `stopRecording`, the next update hands the recording to `ended`, or drops it without one. Throws `std::invalid_argument` for a peer that the watch does not follow and `std::logic_error` for one that it records already.
-    void startRecording(const PeerClient& peer, std::size_t maxBytes = kMaxRecording, RecordingEnded ended = {});
+    // Starts recording what a watched peer hears and sends, up to the bytes, past which the recording takes nothing more and the log warns. The players that the peer reaches already join at the start of the recording. When the peer is destroyed before `stopRecording`, the next update hands the recording to `ended`, or drops it without one. Throws `std::invalid_argument` for a peer that the watch does not follow and `std::logic_error` for one that the same recorder records already.
+    void startRecording(const PeerClient& peer, std::size_t maxBytes = kMaxRecording, RecordingEnded ended = {}, Recorder recorder = Recorder::App);
 
-    // Ends the recording of a peer and returns its bytes, which a `MatchReplay` plays. Throws `std::logic_error` for a peer that the watch does not record.
+    // Ends the recording that the app makes of a peer and returns its bytes, which a `MatchReplay` plays. Throws `std::logic_error` for a peer that the app does not record.
     [[nodiscard]] std::vector<std::byte> stopRecording(const PeerClient& peer);
 
-    [[nodiscard]] bool isRecording(const PeerClient& peer) const;
+    // Ends every recording of a recorder, those of the peers that carry another session too, and hands each one to its `ended`.
+    void stopRecordings(Recorder recorder);
+
+    [[nodiscard]] bool isRecording(const PeerClient& peer, Recorder recorder = Recorder::App) const;
 
     // Visits every followed peer that carries no other session.
     void forEachPeer(core::FunctionRef<void(const PeerClient& peer)> visitor) const;
@@ -91,6 +97,7 @@ class PeerWatch final : public std::enable_shared_from_this<PeerWatch> {
 
     // A recording that waits for the next update.
     struct Ended {
+        std::uint32_t localPlayer = 0;
         std::vector<std::byte> recording;
         RecordingEnded receiver;
     };
@@ -100,6 +107,7 @@ class PeerWatch final : public std::enable_shared_from_this<PeerWatch> {
     [[nodiscard]] WatchedPeer* findPeer(const PeerClient& peer) const noexcept;
     [[nodiscard]] WatchedPeer& requirePeer(const PeerClient& peer) const;
     void remove(const WatchedPeer& peer) noexcept;
+    void handOverRecordings();
 
     std::vector<std::unique_ptr<WatchedPeer>> peers;
     std::vector<Ended> endedRecordings;

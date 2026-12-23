@@ -6,15 +6,6 @@
 
 namespace haylen::net {
 
-MatchRecorder::MatchRecorder(const Setup& setup) : maxBytes(setup.maxBytes), startTime(setup.time) {
-    writer.writeBytes(std::as_bytes(std::span(kMark)));
-    writer.writeInteger(kVersion);
-    writer.writeInteger(static_cast<std::uint8_t>(setup.role));
-    writer.writeVarint(setup.localPlayer);
-    writer.writeVarint(setup.maxReliableSize);
-    writer.writeVarint(setup.maxUnreliableSize);
-}
-
 void MatchRecorder::addEvent(double time, const Peer::Event& event) {
     if (event.kind == Peer::EventKind::Received) {
         if (begin(Record::Received, time, event.data.size())) {
@@ -42,7 +33,7 @@ bool MatchRecorder::begin(Record record, double time, std::size_t size) {
         return false;
     }
 
-    if (record != Record::End && writer.size() + size + 2 * kMaxRecordHead > maxBytes) {
+    if (record != Record::End && kMaxHead + writer.size() + size + 2 * kMaxRecordHead > maxBytes) {
         full = true;
         core::Log::warning("The recording of the match reached its {} bytes and ends there. Give it a larger bound to record longer.", maxBytes);
         return false;
@@ -57,11 +48,19 @@ bool MatchRecorder::begin(Record record, double time, std::size_t size) {
 }
 
 // A full recording ends at its last record, since nothing tells what followed.
-std::vector<std::byte> MatchRecorder::finish(double time) {
+std::vector<std::byte> MatchRecorder::finish(double time, const Head& head) {
     const double end = full ? startTime + static_cast<double>(lastTime) / 1000000.0 : time;
     full = false;
     static_cast<void>(begin(Record::End, end, 0));
-    const std::span<const std::byte> bytes = writer.getBytes();
+    core::ByteWriter recording;
+    recording.writeBytes(std::as_bytes(std::span(kMark)));
+    recording.writeInteger(kVersion);
+    recording.writeInteger(static_cast<std::uint8_t>(head.role));
+    recording.writeVarint(head.localPlayer);
+    recording.writeVarint(head.maxReliableSize);
+    recording.writeVarint(head.maxUnreliableSize);
+    recording.writeBytes(writer.getBytes());
+    const std::span<const std::byte> bytes = recording.getBytes();
     return {bytes.begin(), bytes.end()};
 }
 

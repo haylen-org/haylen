@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <map>
@@ -38,8 +39,8 @@ class WatchedPeer final : public PeerProvider {
         return carrier;
     }
 
-    [[nodiscard]] bool isRecording() const noexcept {
-        return recorder != nullptr;
+    [[nodiscard]] bool isRecording(PeerWatch::Recorder recorder) const noexcept {
+        return recordings[static_cast<std::size_t>(recorder)].writer != nullptr;
     }
 
     [[nodiscard]] bool hasWaiting() const noexcept {
@@ -50,8 +51,11 @@ class WatchedPeer final : public PeerProvider {
     void flush();
     void measure(double seconds);
     void readConnections(std::vector<PeerWatch::Connection>& connections);
-    void startRecording(std::size_t maxBytes, PeerWatch::RecordingEnded ended);
+    void startRecording(PeerWatch::Recorder recorder, std::size_t maxBytes, PeerWatch::RecordingEnded ended);
     [[nodiscard]] std::vector<std::byte> stopRecording();
+
+    // Ends the recording of a recorder, if there is one, and leaves its bytes to the watch, which hands them over.
+    void endRecording(PeerWatch::Recorder recorder);
 
   private:
     // What the peer knows of a player that joined.
@@ -79,11 +83,18 @@ class WatchedPeer final : public PeerProvider {
         HaylenSink events;
     };
 
+    // A recording of this peer while its writer exists.
+    struct Recording {
+        std::unique_ptr<MatchRecorder> writer;
+        PeerWatch::RecordingEnded ended;
+    };
+
     // Whether the messages go through the simulated network, which they do until the last one that waits arrived.
     [[nodiscard]] bool isSimulating() const noexcept;
     [[nodiscard]] static double smooth(double last, double value) noexcept;
     void addSimulated(PeerClient::Stats& stats) const noexcept;
     [[nodiscard]] std::optional<PeerClient::Stats> findStats(std::uint32_t player);
+    [[nodiscard]] std::vector<std::byte> finish(Recording& recording);
     static void forward(void* user, const void* item);
     void hear(const PeerClient::Event& event);
     void forget(std::uint32_t player);
@@ -96,8 +107,7 @@ class WatchedPeer final : public PeerProvider {
     DelayLine outbound;
     PeerEvents ready;
     std::map<std::uint32_t, Link> links;
-    std::unique_ptr<MatchRecorder> recorder;
-    PeerWatch::RecordingEnded recordingEnded;
+    std::array<Recording, 2> recordings;
     bool carrier = false;
 };
 
