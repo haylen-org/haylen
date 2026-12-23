@@ -28,10 +28,64 @@ WorldCells3D::WorldCells3D(nodes::NodesPlugin& nodesPlugin, assets::Manager& man
     }
 
     const NodeProperties3D properties{.name = "cells"};
-    root = value.parent.isValid() ? target.add(value.parent, properties) : target.add(properties);
+    if (value.parent.isValid()) {
+        root = target.add(value.parent, properties);
+    } else {
+        root = target.add(properties);
+        base = target.getOrigin();
+    }
+
+    // clang-format off
+    shifting = target.originShifting.connect([this] {
+        if (root.isValid()) {
+            heldPosition = root.getPosition();
+        }
+    });
+    shifted = target.originShifted.connect([this](const OriginShift3D& shift) { followOrigin(shift); }, {.priority = NodeTree3D::kCellsPriority});
+    // clang-format on
 }
 
-WorldCells3D::~WorldCells3D() = default;
+WorldCells3D::~WorldCells3D() {
+    shifting.disconnect();
+    shifted.disconnect();
+}
+
+// A state that the tree went back to brings the nodes as they stood, so only the point that the root stands for is found again. A root under a node of the app moves with that node.
+void WorldCells3D::followOrigin(const OriginShift3D& shift) {
+    if (!root.isValid() || root.getParent().isValid()) {
+        return;
+    }
+
+    base += unturn(root.getRotation(), shift.offset);
+    if (shift.restored) {
+        return;
+    }
+
+    root.setPosition(heldPosition);
+    for (const std::unique_ptr<Entry>& entry : entries) {
+        if (entry->place.isValid()) {
+            entry->place.setPosition(getPlace(*entry));
+        }
+    }
+}
+
+math::DVec3 WorldCells3D::unturn(math::Quat rotation, math::DVec3 offset) noexcept {
+    if (rotation == math::Quat{}) {
+        return offset;
+    }
+
+    const double x = -static_cast<double>(rotation.x);
+    const double y = -static_cast<double>(rotation.y);
+    const double z = -static_cast<double>(rotation.z);
+    const double w = rotation.w;
+    const double scale = 2.0 / (x * x + y * y + z * z + w * w);
+
+    // clang-format off
+    const auto cross = [x, y, z](math::DVec3 value) { return math::DVec3{y * value.z - z * value.y, z * value.x - x * value.z, x * value.y - y * value.x}; };
+    // clang-format on
+    const math::DVec3 across = cross(offset);
+    return offset + (across * w + cross(across)) * scale;
+}
 
 // Everything that the call still needs is local, since a listener of a node that goes may let go of the cells.
 void WorldCells3D::destroy() {
@@ -124,7 +178,7 @@ void WorldCells3D::add(Cell cell) {
 
     auto entry = std::make_unique<Entry>();
     cell.rotation = cell.rotation.getNormalized();
-    entry->area = cell.bounds.transformed(math::Mat4::compose(cell.position, cell.rotation, {1.0F, 1.0F, 1.0F}));
+    entry->area = cell.bounds.transformed(math::Mat4::compose({}, cell.rotation, {1.0F, 1.0F, 1.0F}));
     entry->cell = std::move(cell);
     places.emplace(entry->cell.name, entries.size());
     entries.push_back(std::move(entry));
@@ -325,10 +379,12 @@ void WorldCells3D::conclude() {
     }
 }
 
-float WorldCells3D::measure(const math::Box3D& area) const noexcept {
+float WorldCells3D::measure(const Entry& entry) const noexcept {
+    const math::Vec3 place = getPlace(entry);
     float nearest = std::numeric_limits<float>::infinity();
     for (const math::Vec3 viewer : localViewers) {
-        nearest = std::min(nearest, (area.clamp(viewer) - viewer).getLengthSquared());
+        const math::Vec3 from = viewer - place;
+        nearest = std::min(nearest, (entry.area.clamp(from) - from).getLengthSquared());
     }
 
     return std::sqrt(nearest);
@@ -341,7 +397,7 @@ bool WorldCells3D::isInReach(float distance, float reach, bool loaded) const noe
 void WorldCells3D::advance(Entry& entry, float deltaSeconds) {
     using Stage = Part::Stage;
     forgetLost(entry);
-    entry.distance = measure(entry.area);
+    entry.distance = measure(entry);
 
     const bool farHeld = entry.far.stage == Stage::Building || entry.far.stage == Stage::Standing;
     const bool farNear = entry.cell.farPrefab && levelsType && isInReach(entry.distance, options.farDistance, farHeld);
@@ -573,7 +629,7 @@ void WorldCells3D::openPlace(Entry& entry) {
     const std::shared_ptr<nodes::NodeTree> held = tree.lock();
     auto& nodes = static_cast<NodeTree3D&>(*held);
     if (!entry.place.isValid()) {
-        entry.place = nodes.add(root, {.name = entry.cell.name, .position = entry.cell.position, .rotation = entry.cell.rotation});
+        entry.place = nodes.add(root, {.name = entry.cell.name, .position = getPlace(entry), .rotation = entry.cell.rotation});
         if (levelsType) {
             // A group needs a size above 0 to hold a second level, and this one is smaller than anything that a view shows.
             const float size = std::max(entry.cell.farScreenSize, 1e-6F);

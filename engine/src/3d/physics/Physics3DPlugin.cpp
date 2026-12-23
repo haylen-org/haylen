@@ -129,7 +129,7 @@ std::shared_ptr<World> Physics3DPlugin::createWorld(nodes::World& world, const W
 std::shared_ptr<World> Physics3DPlugin::createWorld(nodes::World& world, const WorldSettings& settings, Backend& backend) {
     const std::shared_ptr<nodes3d::NodeTree3D> tree = world.getTree<nodes3d::NodeTree3D>();
     auto made = std::make_shared<World>(settings, backend, &running->getJobs());
-    world.setPart(kWorldPart, std::make_unique<WorldPart3D>(made));
+    world.setPart(kWorldPart, std::make_unique<WorldPart3D>(made, *tree));
     worlds.add(made);
     worldsService->add(made);
     treeWorlds->attach(tree, made);

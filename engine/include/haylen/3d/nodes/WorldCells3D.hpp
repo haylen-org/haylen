@@ -14,6 +14,8 @@
 #include <vector>
 
 #include "haylen/3d/nodes/Node3D.hpp"
+#include "haylen/3d/nodes/OriginShift3D.hpp"
+#include "haylen/core/Connection.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/FunctionRef.hpp"
 #include "haylen/core/Json.hpp"
@@ -21,6 +23,7 @@
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/Signal.hpp"
 #include "haylen/math/Box3D.hpp"
+#include "haylen/math/DVec3.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "haylen/nodes/Component.hpp"
@@ -39,7 +42,7 @@ namespace haylen::nodes3d {
 
 class NodeTree3D;
 
-// The cells of a world too large to stand at once, such as the districts of a city, each a prefab in its place that loads as a viewer comes near and leaves as every viewer goes away. A cell builds over frames through `NodesPlugin::instantiateAsync`, which first brings content that is not on the device, and shows a light prefab of its own, its far view, until its nodes stand and once they left. The two change places through a component of the type `lodGroup3d`, so they fade into each other and nothing pops in, and an app without that type, such as a dedicated server, streams the nodes alone, without far views. The distances are in meters from a viewer to the bounds of a cell, and all cells lie in the space of one root node, which the app may move and turn but not scale. The end of the cells emits nothing, so an app that saves what changed in them first updates without a viewer, which tells of every cell that leaves while its nodes still stand. Every call runs on the frame thread, and code of the app runs only once a call finished its own work.
+// The cells of a world too large to stand at once, such as the districts of a city, each a prefab in its place that loads as a viewer comes near and leaves as every viewer goes away. A cell builds over frames through `NodesPlugin::instantiateAsync`, which first brings content that is not on the device, and shows a light prefab of its own, its far view, until its nodes stand and once they left. The two change places through a component of the type `lodGroup3d`, so they fade into each other and nothing pops in, and an app without that type, such as a dedicated server, streams the nodes alone, without far views. The distances are in meters from a viewer to the bounds of a cell, and all cells lie in the space of one root node, which the app may move and turn but not scale. Without a parent that space is the world, whose places are of 64 bits, so the root stays near the origin of the tree as it moves and the cells take the difference, and a cell a thousand kilometers away stands as exactly as one at zero. The end of the cells emits nothing, so an app that saves what changed in them first updates without a viewer, which tells of every cell that leaves while its nodes still stand. Every call runs on the frame thread, and code of the app runs only once a call finished its own work.
 class WorldCells3D final {
   public:
     // A cell in the space of the root. The prefabs are files that `Prefab::of` names or prefabs made in code, and a cell without a far prefab shows nothing until its nodes stand. The bounds are in the space of the cell, around everything that it holds.
@@ -47,7 +50,7 @@ class WorldCells3D final {
         std::string name{};
         std::shared_ptr<const nodes::Prefab> prefab{};
         std::shared_ptr<const nodes::Prefab> farPrefab{};
-        math::Vec3 position{};
+        math::DVec3 position{};
         math::Quat rotation{};
         math::Box3D bounds{};
 
@@ -81,7 +84,7 @@ class WorldCells3D final {
         // The seconds that the nodes stay once the far view shows again, at least the longest `lodFadeDuration` of the cameras.
         float fadeDuration = 0.25F;
 
-        // The node that holds the cells, or the root of the tree for an invalid one.
+        // The node that holds the cells, whose space then has the precision of its floats, or the root of the tree for an invalid one.
         Node3D parent{};
     };
 
@@ -136,7 +139,7 @@ class WorldCells3D final {
     // The names of the cells, in the order they were added until one is removed, whose place the last one takes.
     [[nodiscard]] std::vector<std::string> getNames() const;
 
-    // Starts what comes into reach of a viewer, nearest first, lets go what left the reach of them all, and moves the fades and the retries on by the seconds. The viewers are points in the world, such as the cameras of a split screen, and without any every cell starts to unload. Throws `std::invalid_argument` for a viewer that is not finite or negative seconds, and `std::logic_error` once the root is gone.
+    // Starts what comes into reach of a viewer, nearest first, lets go what left the reach of them all, and moves the fades and the retries on by the seconds. The viewers are points in the space of the tree, such as the cameras of a split screen, and without any every cell starts to unload. Throws `std::invalid_argument` for a viewer that is not finite or negative seconds, and `std::logic_error` once the root is gone.
     void update(std::span<const math::Vec3> viewers, float deltaSeconds);
 
     // The state of a cell, and the root of its nodes while they stand, or an invalid node. Throws `std::invalid_argument` for a name that no cell has.
@@ -197,7 +200,7 @@ class WorldCells3D final {
     struct Entry {
         Cell cell{};
 
-        // The bounds in the space of the root, and their distance to the nearest viewer of the last update.
+        // The bounds around the position of the cell on the axes of the root, and their distance to the nearest viewer of the last update.
         math::Box3D area{};
         float distance = std::numeric_limits<float>::infinity();
         State state = State::Unloaded;
@@ -247,7 +250,18 @@ class WorldCells3D final {
     void conclude();
 
     // Measures the distance of the bounds of a cell to the nearest viewer.
-    [[nodiscard]] float measure(const math::Box3D& area) const noexcept;
+    [[nodiscard]] float measure(const Entry& entry) const noexcept;
+
+    // Where the cell stands from the root.
+    [[nodiscard]] math::Vec3 getPlace(const Entry& entry) const noexcept {
+        return (entry.cell.position - base).toVec3();
+    }
+
+    // Puts the root back near the origin that moved and the cells that stand at what is left of their places.
+    void followOrigin(const OriginShift3D& shift);
+
+    // Turns an offset of the tree to the axes of the root in 64 bits.
+    [[nodiscard]] static math::DVec3 unturn(math::Quat rotation, math::DVec3 offset) noexcept;
     [[nodiscard]] bool isInReach(float distance, float reach, bool loaded) const noexcept;
 
     // Moves the parts of a cell on by the seconds, without starting a load.
@@ -287,6 +301,10 @@ class WorldCells3D final {
     Options options;
     Node3D root;
 
+    // The point in the space of the cells that the root stands for, and where the root stood before the origin of the tree moves.
+    math::DVec3 base;
+    math::Vec3 heldPosition;
+
     // The `lodGroup3d` type of the last update, or null in an app without it.
     std::shared_ptr<const nodes::ComponentType> levelsType;
 
@@ -310,6 +328,8 @@ class WorldCells3D final {
     std::vector<Waiting> waiting;
     bool working = false;
     core::LifetimeSource lifetime;
+    core::Connection shifting;
+    core::Connection shifted;
 };
 
 } // namespace haylen::nodes3d

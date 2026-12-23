@@ -1066,6 +1066,10 @@ print(#memory:records(), memory:strongest().target) -- 2 2
 
 Forget one target, which returns whether the perception knew it, or every target. The next update reports each one as `'forgotten'`.
 
+### perception:shiftOrigin(offset)
+
+Takes `offset`, a `Vec3`, away from the place of every target it remembers and every event it keeps. A perception that the app feeds with positions of 3D nodes moves this way in a listener of [`originShifted`](events.md#3d-nodes), while the perceptions of the senses of a physics world move by themselves. An offset that is not finite raises `The offset of the origin of a perception must be a vector of three finite numbers.`.
+
 ### Perception properties
 
 | Property | Type | Meaning |
@@ -1123,6 +1127,7 @@ Forget one target, which returns whether the perception knew it, or every target
 | `The strength of a stimulus of a perception must be a number from 0 to 1.` | The method `perception:report` got a strength out of range. |
 | `The position of a stimulus of a perception must be a vector of finite numbers.` | The method `perception:report` got a position that is not finite. |
 | `The target of a stimulus is a whole number, or a body of the physics world whose senses publish into the perception.` | The method `perception:report`, `perception:find` or `perception:forget` got a target of another kind. |
+| `The offset of the origin of a perception must be a vector of three finite numbers.` | The method `perception:shiftOrigin` got an offset that is not finite. |
 | `A perception updates by a finite time of at least 0 seconds.` | The method `perception:update` got a negative time. |
 | `A perception serves the senses of one physics world.` | A sight or a hearing of one world got a perception that the senses of another world publish into. |
 | `The perception has no event "<name>". Its events are "perceived", "lost" and "forgotten".` | The method `perception:on` names an event that a perception lacks. |

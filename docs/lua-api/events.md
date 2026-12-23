@@ -260,6 +260,20 @@ end)
 scene.push({name = 'title'})
 ```
 
+#### 3D nodes
+
+| Event | When | Value |
+| --- | --- | --- |
+| `originShifted` | The origin of a tree of 3D nodes moved, through [`tree:shiftOrigin`](nodes3d.md#treeshiftoriginoffset), `tree:followOrigin`, a plugin or a saved state that the tree went back to. The nodes, the bodies and the rest of the engine stand at their new positions already, so the listener moves the positions that the app keeps itself, as the [guide](../3d/world-cells.md#worlds-of-many-kilometers) lists. | `{tree, world, origin, offset, restored}`, where `tree` is the `key` of the tree, `world` the number of its world, `origin` the new origin and `offset` how far it moved, both a `DVec3`, and `restored` tells whether a saved state brought the origin back, whose other saved parts bring their own positions back. |
+
+```lua
+events.on('originShifted', function(event)
+    if event.tree == self.tree.key then
+        self.camera.position = self.camera.position - event.offset:toVec3()
+    end
+end, {owner = self})
+```
+
 #### Window and screen
 
 | Event | When | Value |

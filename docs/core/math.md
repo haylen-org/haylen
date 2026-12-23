@@ -142,7 +142,7 @@ local asDirection = m.vec4(offset, 0)
 print(asPoint.w, asDirection.w) -- 1.0 0.0
 ```
 
-A `Vec3` holds each number in 32 bits, which keeps the millimeters within some kilometers of zero and loses them beyond. A [`DVec3`](../lua-api/math.md#dvec3) holds the three numbers in 64 bits, for the places of a world of many kilometers. The world keeps such a place as a `DVec3`, and what draws or moves near the player is a `Vec3` relative to an origin near it.
+A `Vec3` holds each number in 32 bits, which keeps the millimeters within some kilometers of zero and loses them beyond. A [`DVec3`](../lua-api/math.md#dvec3) holds the three numbers in 64 bits, for the places of a world of many kilometers. The world keeps such a place as a `DVec3`, and what draws or moves near the player is a `Vec3` relative to an [origin](../3d/world-cells.md#worlds-of-many-kilometers) near it.
 
 ```lua
 local m = require('haylen.math')

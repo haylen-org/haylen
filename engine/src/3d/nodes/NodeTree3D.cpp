@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <bit>
+#include <cmath>
 #include <cstddef>
 #include <stdexcept>
 #include <string>
@@ -158,6 +159,112 @@ void NodeTree3D::readTransforms(std::span<const Node3D> nodes, std::span<float> 
         node[5] = slot.worldRotation.z;
         node[6] = slot.worldRotation.w;
     }
+}
+
+// The positions move in 64 bits, so each one rounds once, to the float nearest to where it now lies. A node under a parent moves with it, unless it takes no position from the parent, whose own position is a place of the tree too.
+void NodeTree3D::shiftOrigin(math::DVec3 offset) {
+    checkThread();
+    if (!offset.isFinite()) {
+        throw std::invalid_argument("The offset of the origin of a 3D node tree must be a vector of three finite numbers.");
+    }
+
+    if (!originHold.empty()) {
+        throw std::logic_error("The origin of a 3D node tree cannot move while " + std::string(originHold) + ". Move it from the update of a scene, a timer or a fixed step.");
+    }
+
+    if (offset.isZero()) {
+        return;
+    }
+
+    originShifting.emit();
+    origin += offset;
+    for (std::uint32_t index = 0; index < slots.size(); ++index) {
+        if (isAlive(index) && isPlaced(index)) {
+            movePlaced(index, offset);
+        }
+    }
+
+    announceOrigin({.origin = origin, .offset = offset, .restored = false});
+}
+
+void NodeTree3D::movePlaced(std::uint32_t index, const math::DVec3& offset) {
+    slots[index].position = (math::DVec3::fromVec3(slots[index].position) - offset).toVec3();
+    markChanged(index);
+}
+
+void NodeTree3D::moveFromOrigin(std::uint32_t index, const math::DVec3& asked) {
+    if (asked != origin && isPlaced(index)) {
+        movePlaced(index, origin - asked);
+    }
+}
+
+void NodeTree3D::announceOrigin(const OriginShift3D& shift) {
+    const HeldOrigin held(*this, "it tells its listeners of a move");
+    originShifted.emitToAll(shift);
+}
+
+void NodeTree3D::followOrigin(const Node3D& node, const OriginFollow3D& options) {
+    checkThread();
+    static_cast<void>(check(node));
+    if (!(options.step > 0.0F) || !std::isfinite(options.step)) {
+        throw std::invalid_argument("The step by which the origin of a 3D node tree moves must be a finite number above zero.");
+    }
+
+    if (!(options.distance >= options.step) || !std::isfinite(options.distance)) {
+        throw std::invalid_argument("The distance at which the origin of a 3D node tree follows a node must be a finite number of at least one step.");
+    }
+
+    followed = node.getKey();
+    follow = options;
+}
+
+void NodeTree3D::stopFollowingOrigin() noexcept {
+    followed = 0;
+    follow = {};
+}
+
+// A node past the distance of at least one step is more than half a step away on one axis, so the origin always moves.
+void NodeTree3D::followNode() {
+    const Node3D node = getFollowedNode();
+    if (!node.isValid()) {
+        return;
+    }
+
+    const math::DVec3 position = math::DVec3::fromVec3(node.getWorldPosition());
+    if (!position.isFinite() || position.getLength() <= static_cast<double>(follow.distance)) {
+        return;
+    }
+
+    const auto step = static_cast<double>(follow.step);
+    shiftOrigin({std::round(position.x / step) * step, std::round(position.y / step) * step, std::round(position.z / step) * step});
+}
+
+void NodeTree3D::saveTree(State& state) const {
+    state.space = {.origin = origin, .followed = followed, .distance = follow.distance, .step = follow.step};
+}
+
+// The nodes took the positions of the state already, which stand around the origin of the state.
+void NodeTree3D::restoreTree(const State& state) {
+    followed = state.space.followed;
+    follow = {.distance = state.space.distance, .step = state.space.step};
+    const math::DVec3 offset = state.space.origin - origin;
+    if (offset.isZero()) {
+        return;
+    }
+
+    origin = state.space.origin;
+    announceOrigin({.origin = origin, .offset = offset, .restored = true});
+}
+
+// A tree that never moved its origin hashes as its nodes alone.
+void NodeTree3D::mixTree(core::Fnv1a<std::uint64_t>& hash) const noexcept {
+    if (origin.isZero()) {
+        return;
+    }
+
+    hash.mix(std::bit_cast<std::uint64_t>(origin.x));
+    hash.mix(std::bit_cast<std::uint64_t>(origin.y));
+    hash.mix(std::bit_cast<std::uint64_t>(origin.z));
 }
 
 void NodeTree3D::saveLocal(std::uint32_t index, std::span<std::uint32_t> words) const noexcept {

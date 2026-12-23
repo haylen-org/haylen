@@ -91,6 +91,9 @@ class Perception final {
     bool forget(std::uint64_t target);
     void clear();
 
+    // Moves the places of every record and event to an origin moved by the offset, so each position is smaller by it, as the world around the agent moves with the origin of a 3D node tree. The senses of a physics world move the perceptions that they publish into. Throws `std::invalid_argument` for an offset that is not finite.
+    void shiftOrigin(math::Vec3 offset);
+
     // The seconds that the updates added up.
     [[nodiscard]] float getTime() const noexcept {
         return time;

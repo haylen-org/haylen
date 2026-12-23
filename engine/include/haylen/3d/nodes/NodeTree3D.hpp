@@ -6,11 +6,16 @@
 #include <memory>
 #include <span>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "haylen/3d/nodes/Inheritance3D.hpp"
 #include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/3d/nodes/NodeProperties3D.hpp"
+#include "haylen/3d/nodes/OriginFollow3D.hpp"
+#include "haylen/3d/nodes/OriginShift3D.hpp"
+#include "haylen/core/Signal.hpp"
+#include "haylen/math/DVec3.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
@@ -19,6 +24,8 @@
 namespace haylen::nodes3d {
 
 // A retained tree of 3D nodes whose local transforms compose into world transforms, so children follow their parents, with visibility and enabled states that subtrees inherit. The hierarchy, names, tags, data, events, components and the update of world state are those of `nodes::NodeTree`.
+//
+// The positions of the tree are floats around its origin, a point of the world in 64 bits, which starts at zero and which a world of many kilometers keeps near its camera, so nothing shakes far from zero. The origin moves with everything that stands in the tree: the nodes, the physics world, the render world, the sounds and whatever listens to `originShifted`.
 class NodeTree3D final : public nodes::NodeTree {
     struct Passkey {
         explicit Passkey() = default;
@@ -59,7 +66,74 @@ class NodeTree3D final : public nodes::NodeTree {
     // Copies the world position and rotation of each node into seven floats of the values.
     void readTransforms(std::span<const Node3D> nodes, std::span<float> values);
 
+    // Keeps the origin where it is while it lives, such as while the components of the tree run, so no position that a run read changes under it. The reason completes the sentence of the failure of a shift, such as `its components run`, and the tree and the reason outlive it.
+    class HeldOrigin final {
+      public:
+        HeldOrigin(NodeTree3D& tree, std::string_view reason) noexcept : nodes(tree), previous(std::exchange(tree.originHold, reason)) {}
+        ~HeldOrigin() {
+            nodes.originHold = previous;
+        }
+
+        HeldOrigin(const HeldOrigin&) = delete;
+        HeldOrigin& operator=(const HeldOrigin&) = delete;
+
+      private:
+        NodeTree3D& nodes;
+        std::string_view previous;
+    };
+
+    // The point of the world that the zero of the tree stands for.
+    [[nodiscard]] math::DVec3 getOrigin() const noexcept {
+        return origin;
+    }
+
+    // Converts between a position in the space of the tree, as `Node3D::getWorldPosition` gives it, and its place in the world, which no move of the origin changes and which a save or a message to another player holds.
+    [[nodiscard]] math::DVec3 toGlobal(math::Vec3 position) const noexcept {
+        return origin + math::DVec3::fromVec3(position);
+    }
+    [[nodiscard]] math::Vec3 toLocal(math::DVec3 place) const noexcept {
+        return (place - origin).toVec3();
+    }
+
+    // Moves the origin by the offset, so every position in the tree is smaller by it while everything keeps its place in the world, then tells `originShifted`. Throws `std::invalid_argument` for an offset that is not finite, and `std::logic_error` before it moves anything while the components of the tree run, inside a step of its physics world and from a listener of the move itself, which code of a scene, a timer and a listener of any other event are free of.
+    void shiftOrigin(math::DVec3 offset);
+
+    // Keeps the origin near the node from now on: `followNode` moves it by whole steps once the node is farther away than the distance. While the node is gone the origin stays, and it follows on once a saved state brings the node back. Throws `std::logic_error` for a node that is gone or of another tree and `std::invalid_argument` for a step that is not above zero or a distance under a step.
+    void followOrigin(const Node3D& node, const OriginFollow3D& follow);
+    void stopFollowingOrigin() noexcept;
+
+    // The node that the origin follows, or an invalid one, and how it follows it.
+    [[nodiscard]] Node3D getFollowedNode() const {
+        return followed != 0 ? findByKey(followed) : Node3D{};
+    }
+    [[nodiscard]] const OriginFollow3D& getOriginFollow() const noexcept {
+        return follow;
+    }
+
+    // Moves the origin near the node that it follows when the node went too far, as `NodesPlugin` does for the trees that run at the start of every fixed step.
+    void followNode();
+
+    // Emits before the origin moves, so a listener that cannot move now, such as a physics world inside its step, refuses the move by throwing `std::logic_error`.
+    core::Signal<> originShifting;
+
+    // Emits every move of the origin once the nodes have their new positions, before `NodesPlugin` publishes it as the event `OriginShifted`. The parts of the engine that hold positions of the tree listen here at the priorities of `kPhysicsPriority` and the rest.
+    core::Signal<const OriginShift3D&> originShifted;
+
+    // The order in which what follows the tree hears a move: the nodes that hold cells of the world, the physics world, the render world, the other parts of the engine and the event of the app.
+    static constexpr int kCellsPriority = 4000;
+    static constexpr int kPhysicsPriority = 3000;
+    static constexpr int kRenderPriority = 2000;
+    static constexpr int kPartPriority = 1000;
+    static constexpr int kPublishPriority = -1000;
+
   protected:
+    [[nodiscard]] math::DVec3 getSpaceOrigin() const noexcept override {
+        return origin;
+    }
+    void moveFromOrigin(std::uint32_t index, const math::DVec3& asked) override;
+    void saveTree(State& state) const override;
+    void restoreTree(const State& state) override;
+    void mixTree(core::Fnv1a<std::uint64_t>& hash) const noexcept override;
     void resetSlot(std::uint32_t index) override;
     void copySlot(std::uint32_t source, std::uint32_t copy) override;
     void moveSlot(std::uint32_t index, std::int32_t parent, bool keepWorld) override;
@@ -122,7 +196,24 @@ class NodeTree3D final : public nodes::NodeTree {
 
     void updateNode(std::uint32_t index) noexcept;
 
+    // Whether the local position of the node is a position in the space of the tree.
+    [[nodiscard]] bool isPlaced(std::uint32_t index) const noexcept {
+        return parents[index] == kNone || !slots[index].inheritance.position;
+    }
+    void movePlaced(std::uint32_t index, const math::DVec3& offset);
+
+    // Tells what follows the tree of a move, during which no other move starts.
+    void announceOrigin(const OriginShift3D& shift);
+
     std::vector<Slot> slots;
+    math::DVec3 origin;
+
+    // The key of the node that the origin follows, or 0 for none, and how it follows it.
+    std::uint64_t followed = 0;
+    OriginFollow3D follow;
+
+    // Why the origin cannot move now, or empty while it can.
+    std::string_view originHold;
 };
 
 } // namespace haylen::nodes3d

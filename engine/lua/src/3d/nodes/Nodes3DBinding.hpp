@@ -46,6 +46,8 @@ class Nodes3DBinding final {
   private:
     static constexpr std::array<std::string_view, 11> kPropertyFields{"position", "rotation", "scale", "visible", "layers", "static", "frustumCulling", "renderOrder", "inheritPosition", "inheritRotation", "inheritScale"};
 
+    static constexpr std::array<std::string_view, 2> kFollowFields{"distance", "step"};
+
     static void emplaceTree(lua_State* L, const std::shared_ptr<haylen::nodes::NodeTree>& tree);
     static void emplaceNode(lua_State* L, const haylen::nodes::Node& node);
     [[nodiscard]] static haylen::nodes::Node* testNode(lua_State* L, int index);
@@ -61,6 +63,7 @@ class Nodes3DBinding final {
     static int treeNewNodeList(lua_State* L);
     static int treeWriteTransforms(lua_State* L);
     static int treeReadTransforms(lua_State* L);
+    static int treeFollowOrigin(lua_State* L);
 
     template <bool haylen::nodes3d::Inheritance3D::* Part> static int nodeGetInherit(lua_State* L);
     template <bool haylen::nodes3d::Inheritance3D::* Part> static int nodeSetInherit(lua_State* L);

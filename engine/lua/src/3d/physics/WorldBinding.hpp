@@ -134,7 +134,6 @@ class WorldBinding final {
     static int isDestroyed(lua_State* L);
     static int stats(lua_State* L);
     static int stateHash(lua_State* L);
-    static int shiftOrigin(lua_State* L);
     static int save(lua_State* L);
     static int restore(lua_State* L);
     static int encode(lua_State* L);

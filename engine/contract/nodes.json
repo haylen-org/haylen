@@ -1,7 +1,7 @@
 {
   "context": "nodes",
   "documentation": "The nodes of the engine, which the built-in plugin `haylen.nodes` provides: the one registry of the component types that the nodes of both dimensions hold, where the built-in types and the types of plugins register alike and where saved scenes and scripts find them by name. A type of a plugin receives the nodes of its components as objects of the registered type of the nodes of their dimension, `Node2D` with its transform in 2D and `Node3D` in 3D, whose properties `haylen.core.Types` reads and writes.",
-  "luaModules": ["haylen.nodes", "haylen.nodes2d"],
+  "luaModules": ["haylen.nodes", "haylen.nodes2d", "haylen.nodes3d"],
   "enums": [
     {
       "name": "Phase",
@@ -53,6 +53,68 @@
           "errors": ["stale"],
           "parameters": [
             {"name": "component", "type": "handle<ComponentType>", "documentation": "The handle of the type."}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Origins3D",
+      "kind": "singleton",
+      "documentation": "The origins of the trees of 3D nodes of the worlds of the engine: the point of the world in 64 bits that the zero of each tree stands for, which moves near the camera of a world of many kilometers together with the nodes, the bodies, the meshes and the sounds, so nothing shakes far from zero. A tree is named by its key, the property `tree` of the registered type `Node3D`.",
+      "lua": {"reason": "A script reaches the origin of a tree through the tree itself, with `tree.origin`, `tree:shiftOrigin`, `tree:followOrigin`, `tree:toGlobal` and `tree:toLocal` of `haylen.nodes3d`, and hears its moves as the event `originShifted` of `haylen.events`."},
+      "events": [
+        {
+          "name": "OriginShifted",
+          "documentation": "The origin of a tree of 3D nodes moved. The nodes, the physics world, the render world, the sounds of the nodes and the listener stand at their new positions already, so a listener moves the positions that it keeps itself, such as the camera of a view, an emitter or a target, by taking the offset away from them.",
+          "fields": [
+            {"name": "tree", "type": "u64", "documentation": "The key of the tree."},
+            {"name": "world", "type": "u32", "documentation": "The number of the world of the tree."},
+            {"name": "origin", "type": "dvec3", "documentation": "The place of the origin in the world now, in meters."},
+            {"name": "offset", "type": "dvec3", "documentation": "How far the origin moved, by which every position in the space of the tree is smaller."},
+            {"name": "restored", "type": "bool", "documentation": "Whether the tree went back to a saved state that stood at another origin, whose other saved parts bring their own positions back."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "getOrigin",
+          "documentation": "Reads the origin of a tree. A position of the tree added to it is a place in the world, which no move of the origin changes.",
+          "thread": "frame",
+          "errors": ["notFound"],
+          "parameters": [
+            {"name": "tree", "type": "u64", "documentation": "The key of the tree."}
+          ],
+          "returns": {"type": "dvec3", "documentation": "The place of the origin in the world, in meters."}
+        },
+        {
+          "name": "shift",
+          "documentation": "Moves the origin of a tree by an offset, so every position in the tree is smaller by it while everything keeps its place in the world, and publishes `OriginShifted`. It fails with `failed` while the components of the tree run, inside a step of its physics world and from a listener of the event.",
+          "thread": "frame",
+          "errors": ["notFound", "invalid", "failed"],
+          "parameters": [
+            {"name": "tree", "type": "u64", "documentation": "The key of the tree."},
+            {"name": "offset", "type": "dvec3", "documentation": "The offset in meters."}
+          ]
+        },
+        {
+          "name": "follow",
+          "documentation": "Keeps the origin of a tree near one of its nodes from now on: at the start of a fixed step in which the node is farther from the origin than the distance, the origin moves to it by whole steps on each axis. The origin stays while the node is gone.",
+          "thread": "frame",
+          "errors": ["notFound", "invalid"],
+          "parameters": [
+            {"name": "tree", "type": "u64", "documentation": "The key of the tree."},
+            {"name": "node", "type": "u64", "documentation": "The key of the node, the property `key` of the registered type `Node3D`."},
+            {"name": "distance", "type": "f32", "documentation": "How far the node goes from the origin before the origin moves, at least one step, in meters."},
+            {"name": "step", "type": "f32", "documentation": "The step of the moves, above zero, in meters. What repeats over the world with a period that divides the step, such as the tile of a texture, stays in place."}
+          ]
+        },
+        {
+          "name": "unfollow",
+          "documentation": "Leaves the origin of a tree where it is from now on.",
+          "thread": "frame",
+          "errors": ["notFound"],
+          "parameters": [
+            {"name": "tree", "type": "u64", "documentation": "The key of the tree."}
           ]
         }
       ]

@@ -26,11 +26,6 @@ void QueryJobs3D::run() {
     }
 }
 
-bool QueryJobs3D::isDone() {
-    const std::scoped_lock lock(mutex);
-    return finishedChunks == chunkCount;
-}
-
 void QueryJobs3D::finish() {
     run();
     std::unique_lock lock(mutex);

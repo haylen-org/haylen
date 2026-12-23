@@ -1743,7 +1743,7 @@ print(position, -velocity, position == m.vec3(1, 2, -2)) -- Vec3(1.0, 2.0, -2.0)
 
 ## DVec3
 
-A `DVec3` is a 3D point whose `x`, `y` and `z` hold 64 bits each, as the numbers of Lua do, while a [`Vec3`](#vec3) holds 32. It keeps a place in a world of many kilometers, where a `Vec3` has lost the millimeters and then the centimeters. Nodes, bodies and cameras are `Vec3` near an origin of this type, and only the places of the whole world are `DVec3`. Make one with `m.dvec3`.
+A `DVec3` is a 3D point whose `x`, `y` and `z` hold 64 bits each, as the numbers of Lua do, while a [`Vec3`](#vec3) holds 32. It keeps a place in a world of many kilometers, where a `Vec3` has lost the millimeters and then the centimeters. Nodes, bodies and cameras are `Vec3` near an [origin](nodes3d.md#treeorigin) of this type, and only the places of the whole world are `DVec3`. Make one with `m.dvec3`.
 
 | Property | Type | Access | Meaning |
 | --- | --- | --- | --- |

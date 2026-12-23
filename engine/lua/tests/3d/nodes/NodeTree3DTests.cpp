@@ -211,4 +211,34 @@ TEST(Nodes3DTest, RollsBackTheDataTablesOfItsNodesThroughTheSnapshots) {
     EXPECT_EQ(fixture.lua("return tostring(rawequal(base.data, held)) .. ' ' .. held.health .. ' ' .. tostring(held.poisoned) .. ' ' .. crate.data.coins .. ' ' .. crate.data.bag.gem .. ' ' .. tostring(snapshots.save(0) == saved)"), "true 10 nil 3 1 true");
 }
 
+TEST(Nodes3DTest, MovesTheOriginOfATreeWithItsPhysicsWorld) {
+    test::LuaFixture fixture;
+    // clang-format off
+    fixture.runLua(R"(
+        m = require('haylen.math')
+        events = require('haylen.events')
+        physics3d = require('haylen.physics3d')
+        nodesWorld = require('haylen.nodes').newWorld()
+        tree = require('haylen.nodes3d').tree(nodesWorld)
+        world = physics3d.world(nodesWorld, {gravity = {0, 0, 0}})
+        ball = world:addBody({shape = physics3d.newSphere(0.5), position = {2000, 2, 500}, linearVelocity = {3, 0, 0}})
+        ship = tree:add({position = {2000, 0, 500}})
+        heard = {}
+        events.on('originShifted', function(event) heard[#heard + 1] = event end)
+        tree:shiftOrigin(m.dvec3(1920, 0, 512))
+    )");
+    // clang-format on
+    EXPECT_EQ(fixture.lua("return string.format('%s %.1f %.1f %.1f %.1f', tostring(tree.origin), ship.x, ship.z, ball.x, ball.linearVelocity.x)"), "DVec3(1920.0, 0.0, 512.0) 80.0 -12.0 80.0 3.0");
+    EXPECT_EQ(fixture.lua("local event = heard[1] return #heard .. ' ' .. tostring(event.tree == tree.key) .. ' ' .. tostring(event.origin == tree.origin) .. ' ' .. event.offset.x .. ' ' .. tostring(event.restored)"), "1 true true 1920.0 false");
+    EXPECT_EQ(fixture.lua("return tostring(tree:toGlobal(ship.worldPosition)) .. ' ' .. tostring(tree:toLocal({2000, 0, 500}) == ship.worldPosition)"), "DVec3(2000.0, 0.0, 500.0) true");
+
+    fixture.runLua("tree:followOrigin(ship, {distance = 100, step = 50}) ship.x = 130");
+    fixture.frames(3);
+    EXPECT_EQ(fixture.lua("return tree.origin.x .. ' ' .. ship.x .. ' ' .. #heard"), "2070.0 -20.0 2");
+    fixture.runLua("tree:followOrigin(nil) ship.x = 500");
+    fixture.frames(3);
+    EXPECT_EQ(fixture.lua("return ship.x .. ' ' .. #heard"), "500.0 2");
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(tree.shiftOrigin, tree, {0 / 0, 0, 0}) return message:match('The offset.*')"), "The offset of the origin of a 3D node tree must be a vector of three finite numbers.");
+}
+
 } // namespace haylen::lua::nodes3d

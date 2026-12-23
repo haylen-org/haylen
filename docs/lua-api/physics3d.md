@@ -433,14 +433,6 @@ Returns an integer that hashes the whole state that the steps advance, bit for b
 local hash = world:stateHash()
 ```
 
-### world:shiftOrigin(offset)
-
-Moves the origin of the world to the point at the `offset`, a `Vec3` or a table of three numbers. Every body, soft body, character and joint moves by the opposite of the offset without waking or changing its velocity, and the transforms that interpolation blends, the last hits of rays and shape casts, the places of force fields and the targets of grabbers move with them, with the fixed points of pulleys. A state saved before the shift holds the places from before it. The app moves its nodes and cameras by the same offset, as the [physics guide](../3d/physics.md#moving-the-origin) explains. An offset that is not finite raises `The offset of the origin of a 3D physics world must be a vector of three finite numbers.`
-
-```lua
-world:shiftOrigin(camera.position)
-```
-
 ### world:save([state])
 
 Saves the state of the world into a new [`WorldState3D`](#worldstate3d), or into the `WorldState3D` it is given, and returns it: every body, soft body, joint and vehicle with the contacts that its steps advance, every character with its place, turn and velocity and every articulation with the coordinates and velocities of its tree. Saving into the same state again reuses its memory. The time of a force field and what the step hooks of the app keep stay out of it, and the app keeps them next to the state. A world also joins [`haylen.snapshots`](snapshots.md) as a part with `snapshots.add(name, world)`, which saves it at every step of a simulation this way.
@@ -3029,7 +3021,6 @@ Destroys the joint. Destroying a destroyed joint does nothing.
 | `Body transforms need live bodies of this world.` | Raised by `world:readTransforms`, as its section explains. |
 | `Body transforms take seven floats for each body.` | Raised by `world:readTransforms`, as its section explains. |
 | `Only a 3D physics world made with "interpolate" blends the transforms of its bodies.` | Raised by `world:readTransforms`, as its section explains. |
-| `The offset of the origin of a 3D physics world must be a vector of three finite numbers.` | Raised by `world:shiftOrigin`, as its section explains. |
 | `The state of the 3D physics world was saved from a world that holds other bodies, soft bodies, joints, vehicles, characters or articulations. Restore it into a world that holds the same ones, made in the same order.` | Raised by `world:restore`, as its section explains. |
 | `No 3D physics world saved into this state. Save it with "save" before restoring it.` | Raised by `world:restore`, as its section explains. |
 | `The portable state of a 3D world is damaged or was not made by this version of Haylen.` | Raised by `world:decode`, as its section explains. |

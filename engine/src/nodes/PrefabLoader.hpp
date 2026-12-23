@@ -36,7 +36,7 @@ class PrefabLoader final {
     static void requireTarget(const NodeTree& tree, const Node& parent, Dimension dimension);
 
     // Builds under the parent, or at the root of the tree for an invalid one, once `requireTarget` accepted both. The types outlive the loader.
-    PrefabLoader(std::shared_ptr<NodeTree> owner, const Node& under, std::shared_ptr<const PrefabNode> description, const ComponentTypes& registry, Root rootState);
+    PrefabLoader(std::shared_ptr<NodeTree> owner, const Node& under, std::shared_ptr<const PrefabNode> description, const ComponentTypes& registry, Root rootState, const math::DVec3& askedOrigin);
 
     // Checks or builds the next node and returns whether every node stands. Throws `std::invalid_argument` naming the node for a key, a value or a component that the tree does not take, and as the components do, and takes the nodes that it made away first.
     bool advance();
@@ -101,6 +101,9 @@ class PrefabLoader final {
     std::shared_ptr<const PrefabNode> plan;
     const ComponentTypes& types;
     Root state;
+
+    // The origin of the tree when the build was asked for, around which the description places its nodes.
+    math::DVec3 origin;
     std::vector<Check> checks;
     std::vector<Build> builds;
     std::vector<ComponentType::Asset> assets;

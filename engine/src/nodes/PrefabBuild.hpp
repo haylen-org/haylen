@@ -69,6 +69,7 @@ class PrefabBuild final {
     std::vector<Load> loads;
     std::vector<MissingNode> missing;
     std::unique_ptr<PrefabLoader> loader;
+    math::DVec3 origin;
     bool started = false;
     bool ended = false;
 };

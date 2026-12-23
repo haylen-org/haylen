@@ -371,6 +371,7 @@ A tree joins the [snapshots](../lua-api/snapshots.md) of a simulation as a part,
 
 - A component that went, or that moved in the list of its type, comes back from the defaults of its type with the saved values of its properties. The state that a component keeps beyond its properties joins the snapshots through a part of its own, such as an animator, and the state that a component of Lua keeps in tables joins through `snapshots.addTable`.
 - A tree that joins from Lua also keeps the `data` table of every node under the key of the node, so a node that comes back finds its table again and a table that changed after the step takes its values back in place. A `data` table holds what a table of `snapshots.addTable` holds, so a value that a restore cannot make again, such as a node or a function, fails the save with the error of `snapshots.addTable`, whose path starts with the key of the node.
+- The state holds the [origin](world-cells.md#worlds-of-many-kilometers) of the tree and the node that it follows. A tree that goes back over a move of the origin tells `originShifted` with `restored` set to `true`, and its physics world, a part of its own, goes back to its bodies at that origin too.
 - A tree whose nodes and components stay the same saves and restores without allocating, once its states grew.
 
 ```lua

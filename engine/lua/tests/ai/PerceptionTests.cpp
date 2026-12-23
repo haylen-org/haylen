@@ -49,6 +49,7 @@ TEST_F(PerceptionTest, ForgetsOnRequestAndChangesItsOptions) {
     fixture.runLua("perception = ai.newPerception() perception:report({target = 3}) perception:update(0)");
 
     EXPECT_EQ(lua("return tostring(perception:forget(3)) .. ' ' .. tostring(perception:forget(3))"), "true false");
+    EXPECT_EQ(lua("perception:report({target = 5, position = {100, 0, 8}}) perception:update(0) perception:shiftOrigin({96, 0, 0}) local place = perception:find(5).position perception:clear() return place.x .. ' ' .. place.z"), "4.0 8.0");
     EXPECT_EQ(lua("perception.forgetAfter = 2 perception.maxRecords = 4 return perception.forgetAfter .. ' ' .. perception.maxRecords"), "2.0 4");
     EXPECT_NE(lua("perception.maxRecords = 0").find("The option \"maxRecords\" of a perception must be a whole number from 1 to 4096."), std::string::npos);
     EXPECT_NE(lua("ai.newPerception({memory = 3})").find("Unknown option \"memory\"."), std::string::npos);

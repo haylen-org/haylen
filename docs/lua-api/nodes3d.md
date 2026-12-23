@@ -48,6 +48,7 @@ scene.push({
 
 | Property | Type | Access | Meaning |
 | --- | --- | --- | --- |
+| `key` | integer | read | A number that names the tree among every tree of the process, which events carry. |
 | `size` | integer | read | The number of nodes. |
 | `updatedCount` | integer | read | The nodes that the last update with changes to apply computed again, which a read of world state also counts. |
 | `componentCount` | integer | read | The components of every node of the tree. |
@@ -209,6 +210,54 @@ for index = 1, #flock do
     places[index * 7 - 5] = places[index * 7 - 5] + math.sin(index) * 0.1
 end
 tree:writeTransforms(flock, places)
+```
+
+### tree.origin
+
+The place in the world, a [`DVec3`](math.md#dvec3), that the zero of the tree stands for. It starts at zero. The positions of nodes, bodies and cameras are 32-bit numbers around it, so a world of many kilometers moves the origin along with the player, as the [guide](../3d/world-cells.md#worlds-of-many-kilometers) explains.
+
+### tree:shiftOrigin(offset)
+
+Moves the origin by `offset`, a `DVec3`, a `Vec3` or a table of three numbers. Every node keeps its place in the world, so its position in the tree becomes smaller by the offset, and the physics world of the tree and its cells move along. The event [`originShifted`](events.md#engine-events) then tells the app. An offset that is not finite raises `The offset of the origin of a 3D node tree must be a vector of three finite numbers.`.
+
+A shift happens at once, from the update of a scene, a timer, a listener of another event or before and after a step of the physics world. Everywhere else a position is in use, so the call raises an error that says why:
+
+- `The origin of a 3D node tree cannot move while its components run. Move it from the update of a scene, a timer or a fixed step.`
+- `The origin of a 3D node tree cannot move while it tells its listeners of a move. Move it from the update of a scene, a timer or a fixed step.`
+- `The origin of a 3D node tree cannot move inside a step of its physics world. Move it before or after the step.`
+
+```lua
+tree:shiftOrigin({1024, 0, -512})
+print(tree.origin) -- DVec3(1024.0, 0.0, -512.0) in a tree that never moved before
+```
+
+### tree:followOrigin(node, options)
+
+Keeps the origin near a node, such as the player, from now on. At the start of a fixed step in which the node is farther from the origin than `distance`, the origin moves to the node by whole steps. Calling it again follows another node, and `tree:followOrigin(nil)` leaves the origin where it is. It is off until the app calls it.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `distance` | number | `1024` | How far the node goes before the origin moves, in meters, at least one step. |
+| `step` | number | `64` | The origin moves by whole multiples of this on each axis, in meters. |
+
+A node that is destroyed leaves the origin where it is, until the app follows another one or a saved state brings the node back.
+
+```lua
+tree:followOrigin(player, {distance = 2000})
+```
+
+### tree:toGlobal(position)
+
+Returns the place in the world, a `DVec3`, of a position in the space of the tree, such as the `worldPosition` of a node. A save, a map and a message to another player hold this place, since no move of the origin changes it.
+
+### tree:toLocal(place)
+
+Returns the position in the space of the tree, a `Vec3`, of a place in the world, a `DVec3`.
+
+```lua
+local place = tree:toGlobal(player.worldPosition)
+tree:shiftOrigin({4096, 0, 0})
+print(tree:toLocal(place) == player.worldPosition) -- true
 ```
 
 ### tree:raycast(ray, options)
@@ -513,7 +562,7 @@ scene.push({
 | Property | Type | Access | Meaning |
 | --- | --- | --- | --- |
 | `loadDistance`, `farDistance`, `unloadMargin`, `maxLoads`, `retryDelay`, `fadeDuration` | number | read and write | The options, which the next update takes. |
-| `root` | Node3D | read | The node that holds the cells, which the app may move and turn but not scale, or `nil` once the cells were destroyed. |
+| `root` | Node3D | read | The node that holds the cells, which the app may move and turn but not scale, or `nil` once the cells were destroyed. It stays near the origin of the tree as the origin moves, and the cells under it take the difference. |
 | `cellCount` | integer | read | The number of cells, in every state. |
 | `progress` | number | read | The share from `0` to `1` of what is in reach of the viewers of the last update that stands or failed. |
 | `destroyed` | boolean | read | Whether the cells ended. |
@@ -528,7 +577,7 @@ Adds a cell, which the next update may load. The table `cell` takes these keys, 
 | `prefab` | string or [`Prefab`](nodes.md#prefab) | | The nodes of the cell: the path of a `.prefab` file, which the cell reads as it loads, or a prefab. |
 | `bounds` | Box3D | | The box around everything that the cell holds, in the space of the cell. |
 | `farPrefab` | string or [`Prefab`](nodes.md#prefab) | none | A light prefab that shows while the nodes do not. It needs the plugin of 3D graphics, and an app without that plugin shows none. |
-| `position` | Vec3 | `(0, 0, 0)` | The place of the cell in the space of `cells.root`. |
+| `position` | DVec3 | `(0, 0, 0)` | The place of the cell in the world, or in the space of the `parent` of the cells. |
 | `rotation` | Quat | no rotation | The rotation of the cell, normalized as it is set. |
 | `overrides` | table | none | What the nodes change of the prefab, as [`tree:instantiate`](nodes.md#treeinstantiateprefab-options) takes it. |
 | `group` | string | none | A [preload group](assets.md#preload-groups) that loads before the nodes. |
@@ -627,6 +676,12 @@ end
 | `This list of nodes belongs to another 3D node tree.` | Raised by `tree:writeTransforms` and `tree:readTransforms`, as their section explains. |
 | `This 3D node belongs to another 3D node tree.` | Raised when a node joins a `NodeList3D`, as its section explains. |
 | `The 3D node was destroyed.` | Raised when a destroyed node joins a `NodeList3D`, as its section explains. |
+| `The offset of the origin of a 3D node tree must be a vector of three finite numbers.` | Raised by `tree:shiftOrigin`. |
+| `The origin of a 3D node tree cannot move while its components run. Move it from the update of a scene, a timer or a fixed step.` | Raised by `tree:shiftOrigin` from the code of a component. |
+| `The origin of a 3D node tree cannot move while it tells its listeners of a move. Move it from the update of a scene, a timer or a fixed step.` | Raised by `tree:shiftOrigin` from a listener of `originShifted`. |
+| `The origin of a 3D node tree cannot move inside a step of its physics world. Move it before or after the step.` | Raised by `tree:shiftOrigin` from a step hook. |
+| `The step by which the origin of a 3D node tree moves must be a finite number above zero.` | Raised by `tree:followOrigin` for its `step`. |
+| `The distance at which the origin of a 3D node tree follows a node must be a finite number of at least one step.` | Raised by `tree:followOrigin` for its `distance`. |
 | `The transforms of 3D nodes take seven floats for each node.` | Raised by `tree:writeTransforms`, as its section explains. |
 | `A node under a parent scaled to nothing has no local position for a world position.` | Raised by [Properties](#properties), as its section explains. |
 | `A node cannot move under itself or under one of its descendants.` | Raised by `node:reparent`, as its section explains. |

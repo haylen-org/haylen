@@ -79,12 +79,15 @@ class Senses3D final {
 
     void requireLive() const;
     void step(float deltaSeconds);
+    void shift(math::Vec3 offset);
+    void collectPerceptions();
     void look();
     void listen();
     void addPerception(ai::Perception& perception);
 
     World& world;
     std::uint64_t hook = 0;
+    std::uint64_t originHook = 0;
     std::vector<Sight3D*> sights;
     std::vector<Hearing3D*> hearings;
     std::vector<Noise> noises;

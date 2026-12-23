@@ -12,7 +12,9 @@
 
 namespace haylen::nodes {
 
-PrefabBuild::PrefabBuild(NodesPlugin& plugin, assets::Manager& manager, std::shared_ptr<const Prefab> source, std::weak_ptr<NodeTree> target, NodesPlugin::InstanceOptions values, NodesPlugin::InstanceCallback callback) : nodes(plugin), assets(manager), prefab(std::move(source)), tree(std::move(target)), options(std::move(values)), done(std::move(callback)) {}
+PrefabBuild::PrefabBuild(NodesPlugin& plugin, assets::Manager& manager, std::shared_ptr<const Prefab> source, std::weak_ptr<NodeTree> target, NodesPlugin::InstanceOptions values, NodesPlugin::InstanceCallback callback) : nodes(plugin), assets(manager), prefab(std::move(source)), tree(std::move(target)), options(std::move(values)), done(std::move(callback)) {
+    origin = tree.lock()->getSpaceOrigin();
+}
 
 PrefabBuild::Progress PrefabBuild::advance() {
     if (ended) {
@@ -107,7 +109,7 @@ void PrefabBuild::resolve() {
     std::vector<MissingNode> found;
     std::vector<MissingNode>* const lost = options.onMissing ? &found : nullptr;
     std::shared_ptr<const PrefabNode> plan = PrefabResolver::instantiate(prefab->getContent(kinds, lost), options.overrides, kinds, lost);
-    loader = std::make_unique<PrefabLoader>(tree.lock(), options.parent, std::move(plan), nodes.getComponentTypes(), PrefabLoader::Root::OffUntilComplete);
+    loader = std::make_unique<PrefabLoader>(tree.lock(), options.parent, std::move(plan), nodes.getComponentTypes(), PrefabLoader::Root::OffUntilComplete, origin);
     missing = std::move(found);
 }
 

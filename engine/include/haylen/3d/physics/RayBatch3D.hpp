@@ -1,12 +1,14 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <span>
 #include <vector>
 
 #include "haylen/3d/physics/RaycastHit3D.hpp"
 #include "haylen/math/Ray3D.hpp"
+#include "haylen/math/Vec3.hpp"
 
 namespace haylen::physics3d {
 
@@ -53,9 +55,15 @@ class RayBatch3D final {
     void requireIdle() const;
     void requireHits() const;
 
+    // Moves the rays and their hits to an origin moved by the offset.
+    void shift(math::Vec3 offset) noexcept;
+
     std::vector<math::Ray3D> rays;
     std::vector<std::optional<RaycastHit3D>> hits;
     bool casting = false;
+
+    // How many casts in the background the batch took, which tells one from the next.
+    std::uint64_t casts = 0;
 };
 
 } // namespace haylen::physics3d

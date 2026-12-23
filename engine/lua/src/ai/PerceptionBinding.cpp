@@ -286,7 +286,7 @@ void PerceptionBinding::addFunctions(lua_State* L) {
 }
 
 void PerceptionBinding::install(lua_State* L) {
-    lua::ClassBuilder<haylen::ai::Perception>(L).function("report", &lua::Binding::native<&report>).function("update", &lua::Binding::native<&update>).function("on", &lua::Binding::native<&on>).function("records", &lua::Binding::native<&records>).function("find", &lua::Binding::native<&find>).function("strongest", &lua::Binding::native<&strongest>).function("forget", &lua::Binding::native<&forget>).function("clear", &lua::Binding::native<&clear>).property("time", &lua::Binding::native<&time>).property("count", &lua::Binding::native<&count>).property("forgetAfter", &lua::Binding::native<&getForgetAfter>, &lua::Binding::native<&setForgetAfter>).property("maxRecords", &lua::Binding::native<&getMaxRecords>, &lua::Binding::native<&setMaxRecords>).install();
+    lua::ClassBuilder<haylen::ai::Perception>(L).function("report", &lua::Binding::native<&report>).function("shiftOrigin", &lua::Binding::method<&haylen::ai::Perception::shiftOrigin>).function("update", &lua::Binding::native<&update>).function("on", &lua::Binding::native<&on>).function("records", &lua::Binding::native<&records>).function("find", &lua::Binding::native<&find>).function("strongest", &lua::Binding::native<&strongest>).function("forget", &lua::Binding::native<&forget>).function("clear", &lua::Binding::native<&clear>).property("time", &lua::Binding::native<&time>).property("count", &lua::Binding::native<&count>).property("forgetAfter", &lua::Binding::native<&getForgetAfter>, &lua::Binding::native<&setForgetAfter>).property("maxRecords", &lua::Binding::native<&getMaxRecords>, &lua::Binding::native<&setMaxRecords>).install();
 }
 
 } // namespace haylen::lua::ai

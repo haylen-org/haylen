@@ -20,6 +20,7 @@
 #include "haylen/core/Json.hpp"
 #include "haylen/core/ProcessMode.hpp"
 #include "haylen/core/Signal.hpp"
+#include "haylen/math/DVec3.hpp"
 #include "haylen/nodes/ComponentStore.hpp"
 #include "haylen/nodes/Dimension.hpp"
 #include "haylen/nodes/Node.hpp"
@@ -54,7 +55,16 @@ class NodeTree : public std::enable_shared_from_this<NodeTree> {
             std::shared_ptr<const PrefabNode> origin{};
         };
 
+        // The space of a 3D tree: the place of its origin in the world, the key of the node that the origin follows, or 0 for none, and the distance and the step it follows with.
+        struct Space {
+            math::DVec3 origin{};
+            std::uint64_t followed = 0;
+            float distance = 0.0F;
+            float step = 0.0F;
+        };
+
         std::vector<Entry> nodes{};
+        Space space{};
 
         // The local state of the dimension of each node in the order of `nodes`, the same count of words for every node, with floats as their bits.
         std::vector<std::uint32_t> local{};
@@ -191,6 +201,7 @@ class NodeTree : public std::enable_shared_from_this<NodeTree> {
     friend class ComponentStore;
     friend class Node;
     friend class NodeSerializer;
+    friend class PrefabBuild;
     friend class PrefabLoader;
 
     static constexpr std::int32_t kNone = -1;
@@ -241,6 +252,19 @@ class NodeTree : public std::enable_shared_from_this<NodeTree> {
 
     // Gives the node the local state of its words, and returns whether it changed.
     virtual bool restoreLocal(std::uint32_t index, std::span<const std::uint32_t> words) noexcept = 0;
+
+    // The place in the world that the zero of the tree stands for, which only the origin of a 3D tree moves away from zero.
+    [[nodiscard]] virtual math::DVec3 getSpaceOrigin() const noexcept {
+        return {};
+    }
+
+    // Moves a new node, whose description holds its position in the space around the given origin, to the space of the tree, whose origin may have moved since a build over frames was asked for.
+    virtual void moveFromOrigin(std::uint32_t, const math::DVec3&) {}
+
+    // Writes what the dimension keeps for the whole tree into a state, takes it back once every node has its local state, and mixes it into the hash of the tree. A dimension that keeps nothing does nothing.
+    virtual void saveTree(State&) const {}
+    virtual void restoreTree(const State&) {}
+    virtual void mixTree(core::Fnv1a<std::uint64_t>&) const noexcept {}
 
     // Throws `std::logic_error` when another thread than the one of the frames changes the tree, before it reads anything of it.
     static void checkThread() {

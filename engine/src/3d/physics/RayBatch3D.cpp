@@ -62,6 +62,18 @@ const std::optional<RaycastHit3D>& RayBatch3D::getHit(std::size_t index) const {
     return hits[index];
 }
 
+void RayBatch3D::shift(math::Vec3 offset) noexcept {
+    for (math::Ray3D& ray : rays) {
+        ray.origin -= offset;
+    }
+
+    for (std::optional<RaycastHit3D>& hit : hits) {
+        if (hit) {
+            hit->hit.point -= offset;
+        }
+    }
+}
+
 void RayBatch3D::readHits(std::span<float> values) const {
     requireHits();
     if (values.size() < hits.size() * kHitFloats) {

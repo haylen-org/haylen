@@ -155,15 +155,51 @@ An empty list is not a pause. It puts every cell out of reach at once, as [the r
 
 ## Worlds of many kilometers
 
-The cells hang under one node, `cells.root`, and their places are relative to it. A world that [moves its origin](physics.md#moving-the-origin) with the player moves that node by the same offset, and every cell moves along, the ones that load later too:
+The positions of nodes, bodies and cameras are 32-bit numbers, which hold about seven digits. Ten kilometers from zero they move in steps of a millimeter, and a hundred kilometers from zero everything visibly shakes. So a large world has an origin: a place in the world, kept in 64 bits, that the zero of the tree of nodes stands for. The app keeps the origin near the player, and every position stays small.
+
+One call does it for the whole world:
 
 ```lua
-self.physics:shiftOrigin(offset)
-self.cells.root.position = self.cells.root.position - offset
-self.eye = self.eye - offset
+local tree = nodes3d.tree(scene.world(self))
+tree:followOrigin(self.player)
 ```
 
-The app may move and turn the root, but not scale it, since the distances of the cells are meters of the world.
+From then on, whenever the player is more than a kilometer from the origin, the origin moves to the player at the start of a fixed step, by whole steps of 64 meters. Nothing moves on the screen: every node keeps its place in the world, and only the numbers change. A game that knows a better moment, such as a tunnel or a loading screen, calls `tree:shiftOrigin(offset)` itself.
+
+The `position` of a cell is a place in the world, a [`DVec3`](../lua-api/math.md#dvec3), so a cell stands as exactly a thousand kilometers away as at zero:
+
+```lua
+self.cells:add({name = 'island', prefab = 'islands/north.prefab', position = m.dvec3(1500000, 0, -420000), bounds = bounds})
+```
+
+### What the app moves itself
+
+The nodes, the cells and the physics world move with the origin. A position that the app keeps in a variable of its own does not, so the app moves it in a listener of `originShifted`, or keeps it as a place in the world:
+
+```lua
+events.on('originShifted', function(event)
+    local offset = event.offset:toVec3()
+    self.camera.position = self.camera.position - offset
+    self.target = self.target - offset
+end, {owner = self})
+```
+
+| What | How it moves |
+| --- | --- |
+| Nodes, bodies, joints, characters, vehicles, ray batches and senses | With the origin. |
+| Prefabs that `tree:instantiateAsync` and the cells still build | With the origin. They stand at the place that the app asked for. |
+| A camera, a target or a waypoint that the app keeps | The app takes the offset away. |
+| A tween, a timeline or a behavior that drives the position of a root node to a fixed goal | The app starts it again with the new goal, or moves a child of a node that stands still. |
+| A [navigation mesh](navigation.md) and an index of `haylen.spatial3d` | They stay in a space of their own. The app keeps a node at the place of their zero and converts with `node:toLocal` and `node:toWorld`. |
+| A save, a map and a message to another player | They hold places in the world, from `tree:toGlobal(position)`, which `tree:toLocal(place)` turns back. |
+
+Two players whose origins differ see the same world to a fraction of a millimeter and not to the last bit, so a game with [rollback](nodes.md#rolling-a-tree-back) shifts every player at the same step. It calls `tree:shiftOrigin` inside its step function, from the simulated position of the player, instead of `tree:followOrigin`, which runs once for each step of the engine and not again for the steps that the game plays again. A saved state of the tree and of its physics world knows its origin, so the game goes back over a shift.
+
+One world has one origin. Players a hundred kilometers apart on one server need a world of nodes for each area, because the origin stands near one of them only.
+
+A saved description of nodes holds the positions of its roots around the origin, so an app that saves roots writes `tree.origin` next to them and moves a new tree there before it loads them.
+
+The app may move and turn the root of the cells, but not scale it, since the distances of the cells are meters of the world.
 
 ## What it costs
 

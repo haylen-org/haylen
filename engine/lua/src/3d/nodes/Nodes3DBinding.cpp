@@ -2,6 +2,7 @@
 
 #include <array>
 #include <initializer_list>
+#include <optional>
 #include <span>
 #include <utility>
 #include <vector>
@@ -10,6 +11,7 @@
 #include "3d/nodes/WorldCells3DBinding.hpp"
 #include "core/FloatBufferBinding.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
+#include "haylen/3d/nodes/OriginFollow3D.hpp"
 #include "haylen/core/FloatBuffer.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
@@ -92,7 +94,6 @@ int Nodes3DBinding::add(lua_State* L) {
     return NodeBinding::add(L, haylen::nodes::Dimension::ThreeD, &buildNode);
 }
 
-// Moves many nodes from a float buffer with `writeTransforms(nodes, buffer[, first])`, seven floats for each node from the position `first`.
 // Makes a list of nodes of the tree with `newNodeList([nodes])`, filled from an array of its nodes.
 int Nodes3DBinding::treeNewNodeList(lua_State* L) {
     static_cast<void>(checkTree(L, 1));
@@ -100,6 +101,7 @@ int Nodes3DBinding::treeNewNodeList(lua_State* L) {
     return 1;
 }
 
+// Moves many nodes from a float buffer with `writeTransforms(nodes, buffer[, first])`, seven floats for each node from the position `first`.
 int Nodes3DBinding::treeWriteTransforms(lua_State* L) {
     NodeTree3D& tree = checkTree(L, 1);
     const std::span<const Node3D> nodes = NodeList3D::read(L, 2, 1, "This list of nodes belongs to another 3D node tree.");
@@ -117,6 +119,25 @@ int Nodes3DBinding::treeReadTransforms(lua_State* L) {
     const lua_Integer first = luaL_optinteger(L, 4, 1);
     luaL_argcheck(L, first >= 1 && static_cast<std::size_t>(first) <= values.size() + 1, 4, "the first position is outside the buffer");
     tree.readTransforms(nodes, values.subspan(static_cast<std::size_t>(first - 1)));
+    return 0;
+}
+
+// Keeps the origin near a node with `followOrigin(node[, {distance = 1024, step = 64}])`, or leaves it where it is with `followOrigin(nil)`.
+int Nodes3DBinding::treeFollowOrigin(lua_State* L) {
+    NodeTree3D& tree = checkTree(L, 1);
+    luaL_checkany(L, 2);
+    if (lua_isnil(L, 2)) {
+        tree.stopFollowingOrigin();
+        return 0;
+    }
+
+    haylen::nodes3d::OriginFollow3D follow;
+    if (const std::optional<lua::Options> fields = lua::Options::find(L, 3, {kFollowFields})) {
+        fields->read("distance", follow.distance);
+        fields->read("step", follow.step);
+    }
+
+    tree.followOrigin(checkNode(L, 2), follow);
     return 0;
 }
 
@@ -156,7 +177,8 @@ void Nodes3DBinding::install(lua_State* L) {
 
     lua::ClassBuilder<NodeTree3D> trees(L);
     NodeBinding::addTreeMembers(trees);
-    trees.function("add", &lua::Binding::native<&add>).function("newNodeList", &lua::Binding::native<&treeNewNodeList>).function("writeTransforms", &lua::Binding::native<&treeWriteTransforms>).function("readTransforms", &lua::Binding::native<&treeReadTransforms>).install();
+    trees.function("add", &lua::Binding::native<&add>).function("newNodeList", &lua::Binding::native<&treeNewNodeList>).function("writeTransforms", &lua::Binding::native<&treeWriteTransforms>).function("readTransforms", &lua::Binding::native<&treeReadTransforms>);
+    trees.property("origin", &lua::Binding::method<&NodeTree3D::getOrigin>).function("toGlobal", &lua::Binding::method<&NodeTree3D::toGlobal>).function("toLocal", &lua::Binding::method<&NodeTree3D::toLocal>).function("shiftOrigin", &lua::Binding::method<&NodeTree3D::shiftOrigin>).function("followOrigin", &lua::Binding::native<&treeFollowOrigin>).install();
     NodeList3D::install(L);
     WorldCells3DBinding::install(L);
 

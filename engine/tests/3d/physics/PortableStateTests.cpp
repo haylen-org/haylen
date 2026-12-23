@@ -23,8 +23,8 @@ class PhysicsPortableState3DTest : public ::testing::Test {
     // The places of the header of a state: its version, its gravity, its count of bodies and the type of its first body.
     static constexpr std::size_t kVersionAt = 4;
     static constexpr std::size_t kGravityAt = 8;
-    static constexpr std::size_t kBodyCountAt = 20;
-    static constexpr std::size_t kFirstBodyAt = 28;
+    static constexpr std::size_t kBodyCountAt = 44;
+    static constexpr std::size_t kFirstBodyAt = 52;
 
     static std::vector<std::byte> save(test::PortableStates3D& scene) {
         std::vector<std::byte> bytes;
@@ -139,7 +139,7 @@ TEST_F(PhysicsPortableState3DTest, RefusesDamagedStatesAndKeepsTheWorld) {
     EXPECT_EQ(second.restore(misnamed), Problem::Structure);
 
     std::vector<std::byte> newer = bytes;
-    writeUnsigned(newer, kVersionAt, 2);
+    writeUnsigned(newer, kVersionAt, 3);
     EXPECT_EQ(second.restore(newer), Problem::Version);
 
     std::vector<std::byte> longer = bytes;

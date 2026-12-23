@@ -151,4 +151,20 @@ void Perception::clear() {
     }
 }
 
+void Perception::shiftOrigin(math::Vec3 offset) {
+    if (!offset.isFinite()) {
+        throw std::invalid_argument("The offset of the origin of a perception must be a vector of three finite numbers.");
+    }
+
+    for (Record& record : records) {
+        record.position -= offset;
+    }
+
+    for (std::vector<Event>* changes : {&pending, &events}) {
+        for (Event& change : *changes) {
+            change.record.position -= offset;
+        }
+    }
+}
+
 } // namespace haylen::ai

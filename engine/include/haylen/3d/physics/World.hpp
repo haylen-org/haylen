@@ -33,6 +33,7 @@
 #include "haylen/debug/DebugDrawClient.hpp"
 #include "haylen/debug/ObjectCounter.hpp"
 #include "haylen/math/Box3D.hpp"
+#include "haylen/math/DVec3.hpp"
 #include "haylen/math/Ray3D.hpp"
 #include "haylen/math/Sphere3D.hpp"
 #include "haylen/math/Vec3.hpp"
@@ -156,8 +157,19 @@ class World final {
     std::uint64_t addDestroyHook(std::function<void()> hook);
     void removeDestroyHook(std::uint64_t id);
 
-    // Moves the origin of the world to the point at the offset: every body, soft body, character and joint moves by the opposite of the offset without waking or changing its velocity, the transforms that interpolation keeps move with them, and the origin hooks move the points that helpers keep in the world, such as the place of a force field. A world that reaches far from its origin moves it back near the camera, since floats lose precision far from it, and the app moves its nodes and cameras by the same offset. Throws `std::invalid_argument` for an offset that is not finite, and `std::logic_error` once the world is destroyed.
+    // Moves the origin of the world to the point at the offset: every body, soft body, character and joint moves by the opposite of the offset without waking or changing its velocity, the transforms that interpolation keeps move with them, and the origin hooks move the points that helpers keep in the world, such as the place of a force field. A world that reaches far from its origin moves it back near the camera, since floats lose precision far from it, and the physics world of a `nodes::World` moves with the origin of its 3D tree, through `nodes3d::NodeTree3D::shiftOrigin`. Throws `std::invalid_argument` for an offset that is not finite, and `std::logic_error` inside a step and once the world is destroyed.
     void shiftOrigin(math::Vec3 offset);
+
+    // The place of the origin in 64 bits, which every shift moves, and the move to another place, which does nothing for the place where the origin is.
+    [[nodiscard]] math::DVec3 getOrigin() const noexcept {
+        return origin;
+    }
+    void setOrigin(math::DVec3 value);
+
+    // Whether the world runs a step now, whose hooks cannot move the origin.
+    [[nodiscard]] bool isStepping() const noexcept {
+        return stepping;
+    }
 
     // Adds a function that the world calls with the offset of every shift of its origin, once the bodies moved, and returns its id for `removeOriginHook`. Throws `std::logic_error` once the world is destroyed.
     std::uint64_t addOriginHook(OriginHook hook);
@@ -346,6 +358,32 @@ class World final {
         std::size_t base;
     };
 
+    // Marks that the world runs a step while it lives, inside the step of a hook too.
+    class SteppingScope final {
+      public:
+        explicit SteppingScope(bool& flag) noexcept : running(flag), previous(std::exchange(flag, true)) {}
+        ~SteppingScope() {
+            running = previous;
+        }
+
+        SteppingScope(const SteppingScope&) = delete;
+        SteppingScope& operator=(const SteppingScope&) = delete;
+
+      private:
+        bool& running;
+        bool previous;
+    };
+
+    // A batch of rays that the workers cast, whose hits reach the app at the next frame, and which moves with the origin until then.
+    struct PendingRead {
+        std::shared_ptr<QueryJobs3D> jobs;
+        std::shared_ptr<RayBatch3D> batch;
+        std::uint64_t cast = 0;
+
+        // Whether the hits of this cast still wait for the app.
+        [[nodiscard]] bool isWaiting() const noexcept;
+    };
+
     // A vertex of a soft body that follows a point of a body, in the space of the body.
     struct SoftAttachment {
         Simulation::SoftBodyId softBody = 0;
@@ -488,7 +526,9 @@ class World final {
     std::vector<Simulation::BodyId> ignoredIds;
 
     // The batches that read the world in the background, which every change finishes first.
-    std::vector<std::shared_ptr<QueryJobs3D>> pendingReads;
+    std::vector<PendingRead> pendingReads;
+    math::DVec3 origin;
+    bool stepping = false;
 
     std::vector<ContactEvent3D> contactBegins;
     std::vector<ContactEvent3D> contactPersists;

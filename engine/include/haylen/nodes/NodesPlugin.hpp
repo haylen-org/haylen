@@ -23,6 +23,10 @@
 #include "haylen/nodes/PrefabKinds.hpp"
 #include "haylen/nodes/World.hpp"
 
+namespace haylen::nodes3d {
+class Origins3DService;
+}
+
 namespace haylen::nodes {
 
 class ComponentTypesService;
@@ -30,7 +34,7 @@ class NodeObjects;
 class Prefab;
 class PrefabBuild;
 
-// Holds the registry of the component types of the nodes of both dimensions, where built-in types and the types of plugins register, registers the `prefab` asset type for `.prefab` files, which are checked on a worker thread and load the prefabs that they name first, the `listener2d` and `listener3d` component types, which place the listener of the mixer while one runs, and the `sound3d` component type, which plays a sound at a 3D node, and runs the trees of the worlds that it makes: their components in the fixed steps, before the scenes update and after them, by the process mode of each tree while their world is not paused, and then the update of each tree on the job system, so the world state of every node is current before anything draws. Plugins of every language add component types through `haylen.nodes.ComponentTypes`, whose components receive their nodes as objects of the registered types `Node2D` and `Node3D`.
+// Holds the registry of the component types of the nodes of both dimensions, where built-in types and the types of plugins register, registers the `prefab` asset type for `.prefab` files, which are checked on a worker thread and load the prefabs that they name first, the `listener2d` and `listener3d` component types, which place the listener of the mixer while one runs, and the `sound3d` component type, which plays a sound at a 3D node, and runs the trees of the worlds that it makes: their components in the fixed steps, before the scenes update and after them, by the process mode of each tree while their world is not paused, and then the update of each tree on the job system, so the world state of every node is current before anything draws. Plugins of every language add component types through `haylen.nodes.ComponentTypes`, whose components receive their nodes as objects of the registered types `Node2D` and `Node3D`. The origins of the 3D trees that follow a node move at the start of every fixed step, and `haylen.nodes.Origins3D` publishes every move.
 class NodesPlugin final : public core::Plugin {
   public:
     static constexpr std::string_view kService = "haylen.nodes.Nodes";
@@ -47,6 +51,7 @@ class NodesPlugin final : public core::Plugin {
     void start(core::Engine& engine) override;
     void stop(core::Engine& engine) override;
     void buildPrefabs(core::Engine& engine, const core::Plugin::StageContext& context);
+    void followOrigins(core::Engine& engine, const core::Plugin::StageContext& context);
     void fixedUpdate(core::Engine& engine, const core::Plugin::StageContext& context);
     void update(core::Engine& engine, const core::Plugin::StageContext& context);
     void moveNodes(core::Engine& engine, const core::Plugin::StageContext& context);
@@ -163,8 +168,11 @@ class NodesPlugin final : public core::Plugin {
     void run(Phase phase, float seconds);
     void updateTrees(core::Engine& engine);
 
-    // Makes an empty tree of the dimension for a world.
-    [[nodiscard]] std::shared_ptr<NodeTree> createTree(Dimension dimension) const;
+    // Makes an empty tree of the dimension for the world with the number.
+    [[nodiscard]] std::shared_ptr<NodeTree> createTree(Dimension dimension, std::uint32_t world) const;
+
+    // Runs the components of the type in the tree, whose origin stays where it is meanwhile.
+    static void runType(NodeTree& tree, const ComponentType& type, Phase phase, float seconds);
 
     // Whether a component of a tree of the world that runs moves by itself.
     [[nodiscard]] bool isAnimating(const World& world) const;
@@ -191,6 +199,9 @@ class NodesPlugin final : public core::Plugin {
     std::unique_ptr<NodeObjects> objects2D;
     std::unique_ptr<NodeObjects> objects3D;
     std::unique_ptr<ComponentTypesService> componentTypesService;
+    std::unique_ptr<nodes3d::Origins3DService> originsService;
+    HaylenObject typesObject{};
+    HaylenObject eventsObject{};
 };
 
 } // namespace haylen::nodes

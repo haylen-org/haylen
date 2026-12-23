@@ -11,12 +11,15 @@
 
 #include "haylen/2d/nodes/Node2D.hpp"
 #include "haylen/2d/nodes/NodeTree2D.hpp"
+#include "haylen/3d/nodes/Node3D.hpp"
+#include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/Variant.hpp"
 #include "haylen/math/Vec2.hpp"
+#include "haylen/math/Vec3.hpp"
 #include "haylen/nodes/MissingNode.hpp"
 #include "haylen/nodes/Node.hpp"
 #include "haylen/nodes/NodeSerializer.hpp"
@@ -297,6 +300,20 @@ TEST_F(PrefabTest, SaysWhatIsWrongWithTheUseOfAPrefab) {
 
         EXPECT_EQ(tree->size(), 0U) << text;
     }
+}
+
+// A tower far down the road stands in its place although the origin moved to it while its prefab still loaded.
+TEST_F(PrefabTest, BuildsInThePlaceThatItWasAskedForAfterTheOriginMoved) {
+    setFile("tower.prefab", R"({"dimension": 3, "name": "tower", "position": [1000, 0, 0], "children": [{"name": "flag", "position": [0, 8, 0]}, {"name": "sign", "position": [1004, 0, 0], "inheritPosition": false}]})");
+    const std::shared_ptr<nodes3d::NodeTree3D> place = world->getTree<nodes3d::NodeTree3D>();
+    std::optional<nodes3d::Node3D> tower;
+    getNodes().instantiateAsync(std::make_shared<const Prefab>(Prefab::of("tower.prefab", Dimension::ThreeD)), place, {}, [&tower](const Node& root, const std::string&) { tower = nodes3d::Node3D::from(root); });
+    place->shiftOrigin({1000.0, 0.0, 0.0});
+    ASSERT_TRUE(fixture.frameUntil([&tower] { return tower.has_value(); }));
+    ASSERT_TRUE(tower->isValid());
+    EXPECT_EQ(tower->getWorldPosition().x, 0.0F);
+    EXPECT_EQ(place->find("tower/flag").getWorldPosition(), (math::Vec3{0.0F, 8.0F, 0.0F}));
+    EXPECT_EQ(place->find("tower/sign").getWorldPosition().x, 4.0F);
 }
 
 } // namespace haylen::nodes

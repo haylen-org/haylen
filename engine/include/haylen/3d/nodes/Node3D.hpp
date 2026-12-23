@@ -29,10 +29,13 @@ class Node3D final : public nodes::Node {
     // Returns the 3D handle of a node of a 3D tree, or an invalid handle for an invalid node. Throws `std::invalid_argument` for a node of another dimension.
     [[nodiscard]] static Node3D from(const nodes::Node& node);
 
-    // Describes the handle to the type registry as the type `Node3D` with its name, whether it is on and its transform and visibility as properties, through which the component types of plugins move their nodes.
+    // Describes the handle to the type registry as the type `Node3D` with its keys, its name, whether it is on and its transform and visibility as properties, through which the component types of plugins move their nodes.
     static void describe(core::TypeBuilder<Node3D>& type);
 
     [[nodiscard]] NodeTree3D& getTree() const;
+
+    // The key of the tree, `nodes::NodeTree::getKey`.
+    [[nodiscard]] std::uint64_t getTreeKey() const;
 
     // The local transform in meters, relative to the parent by the parts the node inherits. A rotation is normalized as it is set, and one without a length throws `std::invalid_argument`.
     [[nodiscard]] math::Vec3 getPosition() const;

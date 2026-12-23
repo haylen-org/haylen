@@ -186,6 +186,7 @@ scene.push({
 
 | Property | Type | Access | Meaning |
 | --- | --- | --- | --- |
+| `key` | integer | read | A number that names the tree among every tree of the process, which events carry. |
 | `size` | integer | read | The number of nodes. |
 | `updatedCount` | integer | read | The nodes that the last update with changes to apply computed again, which a read of world state also counts. |
 | `componentCount` | integer | read | The components of every node of the tree. |

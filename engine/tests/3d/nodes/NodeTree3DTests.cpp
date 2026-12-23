@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <limits>
 #include <memory>
 #include <span>
 #include <stdexcept>
@@ -12,10 +13,12 @@
 
 #include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
+#include "haylen/3d/nodes/OriginShift3D.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/StatePart.hpp"
 #include "haylen/core/TypeRegistry.hpp"
+#include "haylen/math/DVec3.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Quat.hpp"
@@ -578,6 +581,106 @@ TEST_F(NodeTree3DTest, ReplaysALateCommandFromTheSnapshotsToTheHashAndKeysOfATre
     nodes::NodeTree::State state;
     onTime.tree->save(state);
     EXPECT_THROW(NodeTree3D::create()->restore(state), std::invalid_argument);
+}
+
+// A ship far from zero shakes no more once the origin stands near it: everything keeps its place in the world while its numbers get small, and what stands under a node moves with that node alone.
+TEST_F(NodeTree3DTest, MovesItsOriginWithEveryNodeInItsPlace) {
+    const std::shared_ptr<NodeTree3D> tree = NodeTree3D::create();
+    const Node3D ship = tree->add({.position = {500000.0F, 4.0F, -250000.0F}, .rotation = turn(math::Vec3::up(), 1.0F)});
+    const Node3D mast = tree->add(ship, {.position = {0.0F, 12.0F, 0.5F}});
+    const Node3D buoy = tree->add(ship, {.position = {500010.0F, 0.0F, -250000.0F}, .inheritance = {.position = false}});
+    std::vector<OriginShift3D> heard;
+    static_cast<void>(tree->originShifted.connect([&heard](const OriginShift3D& shift) { heard.push_back(shift); }));
+
+    const math::DVec3 offset{500000.25, 0.0, -250000.0};
+    tree->shiftOrigin(offset);
+    EXPECT_EQ(tree->getOrigin(), offset);
+    expectNear(ship.getPosition(), {-0.25F, 4.0F, 0.0F});
+    EXPECT_EQ(mast.getPosition(), (math::Vec3{0.0F, 12.0F, 0.5F}));
+    expectNear(mast.getWorldPosition(), ship.toWorld({0.0F, 12.0F, 0.5F}));
+    expectNear(buoy.getWorldPosition(), {9.75F, 0.0F, 0.0F});
+    EXPECT_NEAR(math::DVec3::distance(tree->toGlobal(ship.getWorldPosition()), {500000.0, 4.0, -250000.0}), 0.0, 1e-4);
+    expectNear(tree->toLocal({500001.25, 0.0, -250000.0}), {1.0F, 0.0F, 0.0F});
+    ASSERT_EQ(heard.size(), 1U);
+    EXPECT_EQ(heard.front().origin, offset);
+    EXPECT_EQ(heard.front().offset, offset);
+    EXPECT_FALSE(heard.front().restored);
+    EXPECT_THROW(tree->shiftOrigin({std::numeric_limits<double>::infinity(), 0.0, 0.0}), std::invalid_argument);
+}
+
+// A shift that comes where a position is in use fails before it moves anything.
+TEST_F(NodeTree3DTest, RefusesToMoveItsOriginWhileSomethingUsesItsPositions) {
+    const std::shared_ptr<NodeTree3D> tree = NodeTree3D::create();
+    const Node3D node = tree->add({.position = {100.0F, 0.0F, 0.0F}});
+    {
+        const NodeTree3D::HeldOrigin held(*tree, "its components run");
+        EXPECT_THROW(tree->shiftOrigin({64.0, 0.0, 0.0}), std::logic_error);
+    }
+
+    int refused = 0;
+    // clang-format off
+    static_cast<void>(tree->originShifted.connect([&tree, &refused](const OriginShift3D&) {
+        EXPECT_THROW(tree->shiftOrigin({64.0, 0.0, 0.0}), std::logic_error);
+        ++refused;
+    }));
+    // clang-format on
+    tree->shiftOrigin({64.0, 0.0, 0.0});
+    EXPECT_EQ(refused, 1);
+    EXPECT_EQ(node.getPosition().x, 36.0F);
+}
+
+// The origin stays while its node is near or gone, and moves by whole steps so a texture that repeats over the world stays in its place.
+TEST_F(NodeTree3DTest, KeepsItsOriginNearTheNodeThatItFollows) {
+    const std::shared_ptr<NodeTree3D> tree = NodeTree3D::create();
+    Node3D walker = tree->add({.position = {90.0F, 0.0F, 0.0F}});
+    EXPECT_THROW(tree->followOrigin(walker, {.distance = 8.0F, .step = 16.0F}), std::invalid_argument);
+    tree->followOrigin(walker, {.distance = 100.0F, .step = 16.0F});
+    tree->followNode();
+    EXPECT_TRUE(tree->getOrigin().isZero());
+
+    walker.setPosition({90.0F, 0.0F, -90.0F});
+    tree->followNode();
+    EXPECT_EQ(tree->getOrigin(), (math::DVec3{96.0, 0.0, -96.0}));
+    expectNear(walker.getPosition(), {-6.0F, 0.0F, 6.0F});
+
+    nodes::NodeTree::State state;
+    tree->save(state);
+    walker.destroy();
+    tree->followNode();
+    EXPECT_FALSE(tree->getFollowedNode().isValid());
+    EXPECT_EQ(tree->getOrigin().x, 96.0);
+
+    tree->restore(state);
+    EXPECT_EQ(tree->getFollowedNode(), walker);
+    tree->stopFollowingOrigin();
+    walker.setPosition({900.0F, 0.0F, 0.0F});
+    tree->followNode();
+    EXPECT_EQ(tree->getOrigin().x, 96.0);
+}
+
+// A game that rolls back over a shift stands where it stood, origin and all, and plays on to the same state.
+TEST_F(NodeTree3DTest, RollsBackOverAMoveOfItsOrigin) {
+    const std::shared_ptr<NodeTree3D> tree = NodeTree3D::create();
+    Node3D car = tree->add({.position = {2000.3F, 0.0F, 0.0F}});
+    nodes::NodeTree::State state;
+    tree->save(state);
+    const std::uint64_t before = tree->computeStateHash();
+    OriginShift3D heard;
+    static_cast<void>(tree->originShifted.connect([&heard](const OriginShift3D& shift) { heard = shift; }));
+
+    tree->shiftOrigin({1984.0, 0.0, 0.0});
+    car.setPosition({17.0F, 0.0F, 0.0F});
+    const std::uint64_t after = tree->computeStateHash();
+    tree->restore(state);
+    EXPECT_TRUE(tree->getOrigin().isZero());
+    EXPECT_EQ(car.getWorldPosition().x, 2000.3F);
+    EXPECT_EQ(tree->computeStateHash(), before);
+    EXPECT_TRUE(heard.restored);
+    EXPECT_EQ(heard.offset.x, -1984.0);
+
+    tree->shiftOrigin({1984.0, 0.0, 0.0});
+    car.setPosition({17.0F, 0.0F, 0.0F});
+    EXPECT_EQ(tree->computeStateHash(), after);
 }
 
 } // namespace haylen::nodes3d

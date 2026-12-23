@@ -23,6 +23,7 @@ Senses3D::Senses3D(World& owner) : world(owner) {
     }
 
     hook = world.addStepHook(World::StepPhase::After, [this](float deltaSeconds) { step(deltaSeconds); });
+    originHook = world.addOriginHook([this](math::Vec3 offset) { shift(offset); });
 }
 
 Senses3D::~Senses3D() {
@@ -35,7 +36,9 @@ void Senses3D::destroy() noexcept {
     }
 
     world.removeStepHook(hook);
+    world.removeOriginHook(originHook);
     hook = 0;
+    originHook = 0;
     for (Sight3D* sight : sights) {
         sight->senses = nullptr;
     }
@@ -78,18 +81,37 @@ void Senses3D::addPerception(ai::Perception& perception) {
 
 // Every perception of a sense keeps the clock of the world, so it forgets on time while its senses rest.
 void Senses3D::step(float deltaSeconds) {
+    collectPerceptions();
+    look();
+    listen();
+    for (ai::Perception* perception : perceptions) {
+        perception->update(deltaSeconds);
+    }
+}
+
+// What the agents remember moves with the bodies, and so do the noises that the next step hears.
+void Senses3D::shift(math::Vec3 offset) {
+    collectPerceptions();
+    for (ai::Perception* perception : perceptions) {
+        perception->shiftOrigin(offset);
+    }
+
+    for (Noise& noise : noises) {
+        noise.position -= offset;
+    }
+
+    for (Sight3D* sight : sights) {
+        sight->eyePoint -= offset;
+    }
+}
+
+void Senses3D::collectPerceptions() {
     perceptions.clear();
     for (const Sight3D* sight : sights) {
         addPerception(*sight->options.perception);
     }
     for (const Hearing3D* hearing : hearings) {
         addPerception(*hearing->options.perception);
-    }
-
-    look();
-    listen();
-    for (ai::Perception* perception : perceptions) {
-        perception->update(deltaSeconds);
     }
 }
 

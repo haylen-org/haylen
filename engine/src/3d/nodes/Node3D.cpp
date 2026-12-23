@@ -23,6 +23,8 @@ void Node3D::describe(core::TypeBuilder<Node3D>& type) {
     const core::TypeDescriptor::Flags inspected{.inspect = true};
     type.name("Node3D");
     type.validity<&Node3D::isValid>();
+    type.property<&Node3D::getKey>("key");
+    type.property<&Node3D::getTreeKey>("tree");
     type.property<&Node3D::getName, &Node3D::setName>("name", {.flags = inspected});
     type.property<&Node3D::isEnabled, &Node3D::setEnabled>("enabled", {.flags = inspected});
     type.property<&Node3D::getPosition, &Node3D::setPosition>("position", {.flags = inspected});
@@ -44,6 +46,10 @@ std::shared_ptr<NodeTree3D> Node3D::changeTree() const {
 
 NodeTree3D& Node3D::getTree() const {
     return *lockTree();
+}
+
+std::uint64_t Node3D::getTreeKey() const {
+    return lockTree()->getKey();
 }
 
 math::Vec3 Node3D::getPosition() const {

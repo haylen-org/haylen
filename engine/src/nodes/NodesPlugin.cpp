@@ -13,18 +13,22 @@
 #include "2d/nodes/NodeObjects2D.hpp"
 #include "3d/nodes/ListenerComponent3D.hpp"
 #include "3d/nodes/NodeObjects3D.hpp"
+#include "3d/nodes/Origins3DService.hpp"
 #include "3d/nodes/SoundComponent3D.hpp"
 #include "haylen/2d/nodes/NodeTree2D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/audio/MixerClient.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/EventsClient.hpp"
 #include "haylen/core/FrameClock.hpp"
 #include "haylen/core/Frames.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Stages.hpp"
+#include "haylen/core/TypesClient.hpp"
 #include "haylen/nodes/ComponentTypesClient.hpp"
 #include "haylen/nodes/NodeSerializer.hpp"
+#include "haylen/nodes/Origins3DClient.hpp"
 #include "haylen/nodes/Prefab.hpp"
 #include "nodes/ComponentTypesService.hpp"
 #include "nodes/NodeObjects.hpp"
@@ -34,7 +38,7 @@
 
 namespace haylen::nodes {
 
-NodesPlugin::NodesPlugin() : componentTypesService(std::make_unique<ComponentTypesService>(*this)) {}
+NodesPlugin::NodesPlugin() : componentTypesService(std::make_unique<ComponentTypesService>(*this)), originsService(std::make_unique<nodes3d::Origins3DService>(*this)) {}
 
 NodesPlugin::~NodesPlugin() = default;
 
@@ -43,10 +47,14 @@ void NodesPlugin::define(core::PluginDefinition& definition) {
     definition.setName("Nodes");
     definition.provide(*this);
     definition.provide(ComponentTypesClient::kName, componentTypesService->getObject());
+    definition.provide(Origins3DClient::kName, originsService->getObject());
+    definition.require(core::TypesClient::kName, typesObject);
+    definition.require(core::EventsClient::kName, eventsObject);
     definition.require(audio::MixerClient::kName, mixerObject, core::PluginDefinition::Need::Optional);
     definition.hook<&NodesPlugin::requestFrames>(core::Stages::kPlatform);
     definition.hook<&NodesPlugin::buildPrefabs>(core::Stages::kPreUpdate);
-    definition.hook<&NodesPlugin::fixedUpdate>(core::Stages::kFixedUpdate);
+    definition.hook<&NodesPlugin::followOrigins>(core::Stages::kFixedUpdate, {.before = {"haylen.tweens", "haylen.scenes", "haylen.lua"}, .after = {}});
+    definition.hook<&NodesPlugin::fixedUpdate>(core::Stages::kFixedUpdate, {.before = {}, .after = {"haylen.scenes"}});
     definition.hook<&NodesPlugin::update>(core::Stages::kUpdate);
     definition.hook<&NodesPlugin::moveNodes>(core::Stages::kLateUpdate);
     definition.hook<&NodesPlugin::placeFollowers>(core::Stages::kLateUpdate, {.before = {}, .after = {"haylen.scenes", "haylen.lua"}});
@@ -59,6 +67,7 @@ void NodesPlugin::start(core::Engine& engine) {
     objects2D = std::make_unique<nodes2d::NodeObjects2D>(engine.getTypes());
     objects3D = std::make_unique<nodes3d::NodeObjects3D>(engine.getTypes());
     componentTypesService->start(engine, *objects2D, *objects3D);
+    originsService->start(core::TypesClient(typesObject), core::EventsClient(eventsObject));
 
     addPrefabs(engine.getAssets());
 
@@ -181,12 +190,14 @@ void NodesPlugin::buildPrefabs(core::Engine&, const core::Plugin::StageContext&)
 }
 
 // The trees of an engine save the assets of their components by the ids of the package of the engine.
-std::shared_ptr<NodeTree> NodesPlugin::createTree(Dimension dimension) const {
+std::shared_ptr<NodeTree> NodesPlugin::createTree(Dimension dimension, std::uint32_t world) const {
     std::shared_ptr<NodeTree> tree;
     if (dimension == Dimension::TwoD) {
         tree = nodes2d::NodeTree2D::create();
     } else {
-        tree = nodes3d::NodeTree3D::create();
+        const std::shared_ptr<nodes3d::NodeTree3D> tree3D = nodes3d::NodeTree3D::create();
+        originsService->watch(*tree3D, world);
+        tree = tree3D;
     }
 
     tree->getComponents().setAssetIds(assetIds);
@@ -252,6 +263,17 @@ bool NodesPlugin::isAnimating(const World& world) const {
     return false;
 }
 
+// The origins move before anything of the step runs, so the tweens, the scenes, the physics and the components of one step all see one origin, and a step that plays again moves them at the same place.
+void NodesPlugin::followOrigins(core::Engine&, const core::Plugin::StageContext&) {
+    // clang-format off
+    forEachTree(true, [this](NodeTree& tree) {
+        if (tree.getDimension() == Dimension::ThreeD && clock->canProcess(tree.getProcessMode())) {
+            static_cast<nodes3d::NodeTree3D&>(tree).followNode();
+        }
+    });
+    // clang-format on
+}
+
 void NodesPlugin::fixedUpdate(core::Engine&, const core::Plugin::StageContext& context) {
     const float stepSeconds = context.step;
     run(Phase::FixedUpdate, stepSeconds);
@@ -295,13 +317,23 @@ void NodesPlugin::run(Phase phase, float seconds) {
         // clang-format off
         forEachTree(true, [this, &type, phase, seconds](NodeTree& tree) {
             if (clock->canProcess(tree.getProcessMode())) {
-                tree.getComponents().run(*type, phase, seconds);
+                runType(tree, *type, phase, seconds);
             }
         });
         // clang-format on
 
         type->finishPhase(phase, seconds);
     }
+}
+
+void NodesPlugin::runType(NodeTree& tree, const ComponentType& type, Phase phase, float seconds) {
+    if (tree.getDimension() != Dimension::ThreeD) {
+        tree.getComponents().run(type, phase, seconds);
+        return;
+    }
+
+    const nodes3d::NodeTree3D::HeldOrigin held(static_cast<nodes3d::NodeTree3D&>(tree), "its components run");
+    tree.getComponents().run(type, phase, seconds);
 }
 
 } // namespace haylen::nodes

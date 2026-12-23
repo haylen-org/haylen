@@ -75,25 +75,13 @@ The limits of a world keep its memory bounded. A step that finds more pairs of t
 
 ## Moving the origin
 
-A float holds about seven digits, so a world loses precision far from its origin: a kilometer away, a position keeps about a tenth of a millimeter, and ten kilometers away bodies start to jitter and contacts lose their grip. An open world keeps its bodies near the origin by moving the origin with the player. When the camera goes past a distance from the origin, such as a kilometer, the app calls `world:shiftOrigin` with the position of the camera and moves its nodes and cameras by the same offset, so everything keeps its place relative to the rest and the coordinates stay small. The shift moves every body, soft body, character and joint without waking them or changing their velocities, the transforms that interpolation blends, the last hits of rays and shape casts, the places of force fields and the targets of grabbers. The nodes that a body component moves follow their bodies, and the bodies that follow their nodes take the new places of their nodes at the next step, so a scene shifts its world and its nodes in the same frame. A state that `world:save` made before a shift holds the places from before it, so a game with rollback shifts the origin at the same step on every player and restores no state saved before the shift.
+A float holds about seven digits, so a world loses precision far from its origin: a kilometer away, a position keeps about a tenth of a millimeter, and ten kilometers away bodies start to jitter and contacts lose their grip. An open world keeps its bodies near the origin by moving the origin along with the player. The physics world of a world of nodes stands at the origin of its tree of 3D nodes and moves with it, so the app calls [`tree:followOrigin`](../lua-api/nodes3d.md#treefolloworiginnode-options) once, or [`tree:shiftOrigin`](../lua-api/nodes3d.md#treeshiftoriginoffset) when it suits the game:
 
 ```lua
-local kShiftDistance = 1000
-
-function Scene:update()
-    local offset = self.camera.position
-    if offset:length() < kShiftDistance then
-        return
-    end
-
-    self.world:shiftOrigin(offset)
-    for _, node in ipairs(self.root:children()) do
-        node.position = node.position - offset
-    end
-end
+tree:followOrigin(player, {distance = 1000})
 ```
 
-A world that loads in parts moves the root of its cells the same way, as the [world cells guide](world-cells.md#worlds-of-many-kilometers) shows.
+The shift moves every body, soft body, character and joint without waking them or changing their velocities, the transforms that interpolation blends, the last hits of rays and shape casts, the rays that a batch still casts, the contacts of the last step, the places of force fields, the targets of grabbers and what the senses remember. It happens between two steps, never inside one. A state that `world:save` made knows the origin that it stood at, so a game with rollback goes back over a shift. The [world cells guide](world-cells.md#worlds-of-many-kilometers) shows the whole recipe of a large world, with what the app moves itself.
 
 ## Determinism
 

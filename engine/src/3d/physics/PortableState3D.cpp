@@ -1,6 +1,7 @@
 #include "3d/physics/PortableState3D.hpp"
 
 #include <algorithm>
+#include <array>
 #include <bit>
 #include <cmath>
 #include <memory>
@@ -19,10 +20,27 @@ void PortableState3D::save(const World& world, std::vector<std::byte>& bytes) {
 }
 
 void PortableState3D::restore(World& world, std::span<const std::byte> bytes) {
-    const Contents contents = read(bytes);
+    Contents contents = read(bytes);
+    moveTo(world.getOrigin(), contents);
     const Parts parts = collect(world.getSimulation());
     check(world, parts, contents);
     apply(world, parts, contents);
+}
+
+// The places of the bodies in the state stand around the origin of the world that wrote it, such as the one of a server that follows another player.
+void PortableState3D::moveTo(math::DVec3 origin, Contents& contents) {
+    if (contents.origin == origin) {
+        return;
+    }
+
+    for (BodyEntry& body : contents.bodies) {
+        body.transform.position = (contents.origin + math::DVec3::fromVec3(body.transform.position) - origin).toVec3();
+        if (!body.transform.position.isFinite()) {
+            throw PortableStateError3D(PortableStateError3D::Problem::Value);
+        }
+    }
+
+    contents.origin = origin;
 }
 
 // Characters and vehicles own the bodies they made or took, so only the bodies of the app and the joints that hold them alone belong to the state.
@@ -58,6 +76,7 @@ PortableState3D::Contents PortableState3D::capture(const World& world, const Par
     const Simulation& simulation = world.getSimulation();
     Contents contents;
     contents.gravity = world.getGravity();
+    contents.origin = world.getOrigin();
     contents.bodies.reserve(parts.bodies.size());
     for (const Simulation::BodyId id : parts.bodies) {
         contents.bodies.push_back(captureBody(simulation, id));
@@ -166,6 +185,7 @@ void PortableState3D::write(const Contents& contents, std::vector<std::byte>& by
     Writer writer(bytes);
     writer.writeUnsigned(kVersion);
     writer.writeVector(contents.gravity);
+    writer.writePlace(contents.origin);
     writer.writeUnsigned(static_cast<std::uint32_t>(contents.bodies.size()));
     writer.writeUnsigned(static_cast<std::uint32_t>(contents.joints.size()));
     for (const BodyEntry& body : contents.bodies) {
@@ -277,6 +297,7 @@ PortableState3D::Contents PortableState3D::read(std::span<const std::byte> bytes
 
     Contents contents;
     contents.gravity = reader.readVector();
+    contents.origin = reader.readPlace();
     const std::size_t bodyCount = reader.readUnsigned();
     const std::size_t jointCount = reader.readUnsigned();
     if (bodyCount > reader.getRemaining() / kBodyBytes || jointCount > (reader.getRemaining() - bodyCount * kBodyBytes) / kJointBytes) {
@@ -649,6 +670,14 @@ void PortableState3D::Writer::writeVector(math::Vec3 value) {
     writeFloat(value.z);
 }
 
+void PortableState3D::Writer::writePlace(math::DVec3 value) {
+    for (const double number : {value.x, value.y, value.z}) {
+        const auto bits = std::bit_cast<std::uint64_t>(number);
+        writeUnsigned(static_cast<std::uint32_t>(bits & 0xFFFFFFFFU));
+        writeUnsigned(static_cast<std::uint32_t>(bits >> 32U));
+    }
+}
+
 void PortableState3D::Writer::writeRotation(const math::Quat& value) {
     writeFloat(value.x);
     writeFloat(value.y);
@@ -707,6 +736,22 @@ math::Vec3 PortableState3D::Reader::readVector() {
     const float y = readFloat();
     const float z = readFloat();
     return {x, y, z};
+}
+
+math::DVec3 PortableState3D::Reader::readPlace() {
+    std::array<double, 3> numbers{};
+    for (double& number : numbers) {
+        const std::uint64_t low = readUnsigned();
+        const std::uint64_t high = readUnsigned();
+        number = std::bit_cast<double>(low | (high << 32U));
+    }
+
+    const math::DVec3 place{numbers[0], numbers[1], numbers[2]};
+    if (!place.isFinite()) {
+        throw PortableStateError3D(PortableStateError3D::Problem::Value);
+    }
+
+    return place;
 }
 
 math::Quat PortableState3D::Reader::readRotation() {

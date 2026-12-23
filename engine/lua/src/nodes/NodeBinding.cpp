@@ -543,6 +543,11 @@ int NodeBinding::treeClear(lua_State* L) {
     return 0;
 }
 
+int NodeBinding::treeKey(lua_State* L) {
+    lua_pushinteger(L, static_cast<lua_Integer>(checkTree(L, 1).getKey()));
+    return 1;
+}
+
 int NodeBinding::treeSize(lua_State* L) {
     lua::Stack::push(L, checkTree(L, 1).size());
     return 1;

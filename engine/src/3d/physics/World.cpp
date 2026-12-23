@@ -248,18 +248,23 @@ Simulation& World::changeSimulation() {
     return simulated;
 }
 
+bool World::PendingRead::isWaiting() const noexcept {
+    return batch->casting && batch->casts == cast;
+}
+
 void World::finishReads() {
-    for (const std::shared_ptr<QueryJobs3D>& reads : pendingReads) {
-        reads->finish();
+    for (const PendingRead& read : pendingReads) {
+        read.jobs->finish();
     }
 
-    pendingReads.clear();
+    std::erase_if(pendingReads, [](const PendingRead& read) { return !read.isWaiting(); });
 }
 
 // A hook before the step may start a batch of queries, so the step finishes the reads after the hooks. The articulations solve after every hook before the step, so the pushes that those hooks give the bodies that carry them reach their trees in the same step, and their islands go in the order they were made.
 void World::step(float deltaSeconds) {
     checkLive();
     checkStepTime(deltaSeconds);
+    const SteppingScope scope(stepping);
     runHooks(StepPhase::Before, deltaSeconds);
     if (simulation == nullptr) {
         return;
@@ -415,7 +420,26 @@ void World::shiftOrigin(math::Vec3 offset) {
         throw std::invalid_argument("The offset of the origin of a 3D physics world must be a vector of three finite numbers.");
     }
 
+    if (stepping) {
+        throw std::logic_error("The origin of a 3D physics world cannot move inside a step of the world. Move it before or after the step.");
+    }
+
     changeSimulation().shiftOrigin(offset);
+    origin += math::DVec3::fromVec3(offset);
+    for (const PendingRead& read : pendingReads) {
+        if (read.isWaiting()) {
+            read.batch->shift(offset);
+        }
+    }
+
+    for (std::vector<ContactEvent3D>* contacts : {&contactBegins, &contactPersists, &contactEnds, &contactHits}) {
+        for (ContactEvent3D& contact : *contacts) {
+            for (ContactPoint3D& point : contact.points) {
+                point.point -= offset;
+            }
+        }
+    }
+
     for (Motion& motion : motions) {
         motion.previous.position -= offset;
         motion.current.position -= offset;
@@ -430,6 +454,19 @@ void World::shiftOrigin(math::Vec3 offset) {
 
         hook(offset);
     }
+}
+
+// The simulation moves by floats, which hold a move of whole meters exactly up to thousands of kilometers, so a longer or a finer one takes a few moves until nothing is left.
+void World::setOrigin(math::DVec3 value) {
+    if (!value.isFinite()) {
+        throw std::invalid_argument("The origin of a 3D physics world must be a point of three finite numbers.");
+    }
+
+    for (math::Vec3 offset = (value - origin).toVec3(); offset != math::Vec3{} && simulation != nullptr; offset = (value - origin).toVec3()) {
+        shiftOrigin(offset);
+    }
+
+    origin = value;
 }
 
 // A hook may add, remove or run hooks and destroy the world, so the phase runs a snapshot of them, holding each one while it runs, and stops once the world is gone.
@@ -665,6 +702,7 @@ void World::save(WorldState3D& state) const {
     checkLive();
     const Simulation& simulated = getSimulation();
     state.layout = simulated.computeLayoutHash();
+    state.origin = origin;
     state.bytes.clear();
     simulated.saveState(state.bytes);
     state.velocities.clear();
@@ -693,6 +731,8 @@ void World::restore(const WorldState3D& state) {
         throw std::invalid_argument("The state of the 3D physics world was saved from a world that holds other bodies, soft bodies, joints, vehicles, characters or articulations. Restore it into a world that holds the same ones, made in the same order.");
     }
 
+    // What helpers keep in the world moves to the origin of the state with the bodies, which then take their places of the state.
+    setOrigin(state.origin);
     if (!changeSimulation().restoreState(state.bytes)) {
         throw std::logic_error("Haylen hit an internal error while it restored the state of a 3D physics world. Please report it.");
     }
@@ -1061,9 +1101,10 @@ void World::raycastBatchAsync(const std::shared_ptr<RayBatch3D>& batch, const Ph
 
     const math::Box3D bounds = prepareBatch(*batch);
     const Simulation::QueryFilter resolved = resolveFilter(filter);
-    std::erase_if(pendingReads, [](const std::shared_ptr<QueryJobs3D>& reads) { return reads->isDone(); });
+    std::erase_if(pendingReads, [](const PendingRead& read) { return !read.isWaiting(); });
     auto ignored = std::make_shared<const std::vector<Simulation::BodyId>>(resolved.ignored.begin(), resolved.ignored.end());
     batch->casting = true;
+    ++batch->casts;
 
     // clang-format off
     std::function<void()> deliver = [batch, completion = std::move(completion)] {
@@ -1084,7 +1125,7 @@ void World::raycastBatchAsync(const std::shared_ptr<RayBatch3D>& batch, const Ph
     };
     // clang-format on
     auto reads = std::make_shared<QueryJobs3D>(batch->size(), kBatchChunk, std::move(chunk), std::move(end));
-    pendingReads.push_back(reads);
+    pendingReads.push_back({.jobs = reads, .batch = batch, .cast = batch->casts});
     const std::size_t workers = std::min(jobs->getWorkerCount(), (batch->size() + kBatchChunk - 1) / kBatchChunk);
     for (std::size_t worker = 0; worker < workers; ++worker) {
         jobs->schedule([reads] { reads->run(); });

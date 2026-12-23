@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <vector>
 
+#include "haylen/math/DVec3.hpp"
 #include "haylen/math/Vec3.hpp"
 
 namespace haylen::physics3d {
@@ -23,6 +24,7 @@ class WorldState3D final {
 
     std::vector<std::byte> bytes;
     std::uint64_t layout = 0;
+    math::DVec3 origin;
     std::vector<math::Vec3> velocities;
     std::vector<float> articulations;
 };

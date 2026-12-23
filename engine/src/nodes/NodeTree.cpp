@@ -743,6 +743,7 @@ void NodeTree::save(State& state) const {
     }
 
     components.saveState(state.components);
+    saveTree(state);
     state.generations.resize(slotCount);
     for (std::size_t slot = 0; slot < slotCount; ++slot) {
         state.generations[slot] = links[slot].generation;
@@ -785,6 +786,7 @@ void NodeTree::restore(const State& state) {
     }
 
     components.restoreState(state.components);
+    restoreTree(state);
 }
 
 // A state that `save` wrote names every node once, below the slots it counts, with the generation that it keeps for the slot, after its parent.
@@ -920,6 +922,7 @@ std::uint64_t NodeTree::computeStateHash() const {
     }
 
     components.mixState(hash);
+    mixTree(hash);
     hash.mix(static_cast<std::uint64_t>(slotCount));
     for (const std::int32_t slot : freeSlots) {
         hash.mix(static_cast<std::uint64_t>(slot));

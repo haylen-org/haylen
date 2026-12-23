@@ -21,7 +21,7 @@ std::shared_ptr<NodeTree> World::getTree(Dimension dimension) {
     std::shared_ptr<NodeTree>& tree = trees[indexOf(dimension)];
     if (!tree) {
         checkLive();
-        tree = plugin->createTree(dimension);
+        tree = plugin->createTree(dimension, number);
     }
 
     return tree;

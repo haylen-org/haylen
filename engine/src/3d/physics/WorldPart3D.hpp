@@ -1,18 +1,22 @@
 #pragma once
 
 #include <memory>
-#include <utility>
 
+#include "haylen/core/Connection.hpp"
 #include "haylen/nodes/World.hpp"
+
+namespace haylen::nodes3d {
+class NodeTree3D;
+}
 
 namespace haylen::physics3d {
 
 class World;
 
-// The physics world of a world of nodes, which the part destroys as it goes.
+// The physics world that a world of nodes keeps, which stands at the origin of its 3D tree, moves with it and ends with the world.
 class WorldPart3D final : public nodes::World::Part {
   public:
-    explicit WorldPart3D(std::shared_ptr<World> held) noexcept : world(std::move(held)) {}
+    WorldPart3D(std::shared_ptr<World> held, nodes3d::NodeTree3D& tree);
     ~WorldPart3D() override;
 
     WorldPart3D(const WorldPart3D&) = delete;
@@ -24,6 +28,8 @@ class WorldPart3D final : public nodes::World::Part {
 
   private:
     std::shared_ptr<World> world;
+    core::Connection shifting;
+    core::Connection shifted;
 };
 
 } // namespace haylen::physics3d

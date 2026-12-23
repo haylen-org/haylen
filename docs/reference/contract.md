@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 274 of the contract.
+The engine follows version 275 of the contract.
 
 ## The context ai
 
@@ -6296,7 +6296,7 @@ In Lua: the module `haylen.net` reaches it.
 
 The nodes of the engine, which the built-in plugin `haylen.nodes` provides: the one registry of the component types that the nodes of both dimensions hold, where the built-in types and the types of plugins register alike and where saved scenes and scripts find them by name. A type of a plugin receives the nodes of its components as objects of the registered type of the nodes of their dimension, `Node2D` with its transform in 2D and `Node3D` in 3D, whose properties `haylen.core.Types` reads and writes.
 
-The Lua modules that bind the context through its clients, whose names follow the verbs of the Lua API: `haylen.nodes`, `haylen.nodes2d`.
+The Lua modules that bind the context through its clients, whose names follow the verbs of the Lua API: `haylen.nodes`, `haylen.nodes2d`, `haylen.nodes3d`.
 
 #### The enum `Phase` of nodes
 
@@ -6361,6 +6361,31 @@ What a component type holds and when it runs.
 | `dimensions` | `list<u32>` | The dimensions whose nodes take the type, each 2 or 3. |
 | `phases` | `list<enum<Phase>>` | The phases of the frame that the type runs its components in. |
 | `group` | `string` | The group of the type, such as `drawable2d` for what a 2D node shows, of which a node holds at most one component, or empty for a type of no group. |
+
+### `haylen.nodes.Origins3D`
+
+A singleton service. The origins of the trees of 3D nodes of the worlds of the engine: the point of the world in 64 bits that the zero of each tree stands for, which moves near the camera of a world of many kilometers together with the nodes, the bodies, the meshes and the sounds, so nothing shakes far from zero. A tree is named by its key, the property `tree` of the registered type `Node3D`. The C++ layer calls it through `nodes::Origins3DClient` and implements it through `nodes::Origins3DProvider`.
+
+In Lua: A script reaches the origin of a tree through the tree itself, with `tree.origin`, `tree:shiftOrigin`, `tree:followOrigin`, `tree:toGlobal` and `tree:toLocal` of `haylen.nodes3d`, and hears its moves as the event `originShifted` of `haylen.events`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `getOrigin(tree: u64)` | `dvec3` | `frame` | `notFound` | Reads the origin of a tree. A position of the tree added to it is a place in the world, which no move of the origin changes. |
+| `shift(tree: u64, offset: dvec3)` | Nothing | `frame` | `notFound`, `invalid`, `failed` | Moves the origin of a tree by an offset, so every position in the tree is smaller by it while everything keeps its place in the world, and publishes `OriginShifted`. It fails with `failed` while the components of the tree run, inside a step of its physics world and from a listener of the event. |
+| `follow(tree: u64, node: u64, distance: f32, step: f32)` | Nothing | `frame` | `notFound`, `invalid` | Keeps the origin of a tree near one of its nodes from now on: at the start of a fixed step in which the node is farther from the origin than the distance, the origin moves to it by whole steps on each axis. The origin stays while the node is gone. |
+| `unfollow(tree: u64)` | Nothing | `frame` | `notFound` | Leaves the origin of a tree where it is from now on. |
+
+#### The event `Origins3D.OriginShifted` of nodes
+
+The origin of a tree of 3D nodes moved. The nodes, the physics world, the render world, the sounds of the nodes and the listener stand at their new positions already, so a listener moves the positions that it keeps itself, such as the camera of a view, an emitter or a target, by taking the offset away from them.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `tree` | `u64` | The key of the tree. |
+| `world` | `u32` | The number of the world of the tree. |
+| `origin` | `dvec3` | The place of the origin in the world now, in meters. |
+| `offset` | `dvec3` | How far the origin moved, by which every position in the space of the tree is smaller. |
+| `restored` | `bool` | Whether the tree went back to a saved state that stood at another origin, whose other saved parts bring their own positions back. |
 
 ## The context particles2d
 

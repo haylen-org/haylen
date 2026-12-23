@@ -18,7 +18,7 @@ namespace haylen::nodes {
 
 Node PrefabLoader::load(NodeTree& tree, const Node& parent, std::shared_ptr<const PrefabNode> description, Dimension dimension, const ComponentTypes& types) {
     requireTarget(tree, parent, dimension);
-    PrefabLoader loader(tree.shared_from_this(), parent, std::move(description), types, Root::AsDescribed);
+    PrefabLoader loader(tree.shared_from_this(), parent, std::move(description), types, Root::AsDescribed, tree.getSpaceOrigin());
     while (!loader.advance()) {}
 
     return loader.getRoot();
@@ -34,7 +34,7 @@ void PrefabLoader::requireTarget(const NodeTree& tree, const Node& parent, Dimen
     }
 }
 
-PrefabLoader::PrefabLoader(std::shared_ptr<NodeTree> owner, const Node& under, std::shared_ptr<const PrefabNode> description, const ComponentTypes& registry, Root rootState) : tree(std::move(owner)), plan(std::move(description)), types(registry), state(rootState) {
+PrefabLoader::PrefabLoader(std::shared_ptr<NodeTree> owner, const Node& under, std::shared_ptr<const PrefabNode> description, const ComponentTypes& registry, Root rootState, const math::DVec3& askedOrigin) : tree(std::move(owner)), plan(std::move(description)), types(registry), state(rootState), origin(askedOrigin) {
     checks.push_back({.node = plan.get(), .path = DescriptionReader::pathOf(plan->keys, {})});
     builds.push_back({.node = plan.get(), .parent = under.isValid() ? under : Node{}});
 }
@@ -165,6 +165,7 @@ void PrefabLoader::buildNode(const PrefabNode& node, const Node& parent) {
     const std::uint32_t index = tree->insert(above, {.name = name, .enabled = !held && node.keys.value("enabled", true), .tags = tags, .data = values, .origin = getOrigin(node)});
     tree->readLocal(index, node.keys);
     tree->markChanged(index);
+    tree->moveFromOrigin(index, origin);
 
     const Node made = tree->handle(static_cast<std::int32_t>(index));
     setRoot(made);
@@ -206,6 +207,12 @@ void PrefabLoader::buildAsset(const PrefabNode& node, const Node& parent) {
     }
 
     adopt(node, made, content, placed);
+    for (const auto& [entry, live] : placed) {
+        if (live.isValid()) {
+            tree->moveFromOrigin(live.getIndex(), origin);
+        }
+    }
+
     held.announce();
 }
 

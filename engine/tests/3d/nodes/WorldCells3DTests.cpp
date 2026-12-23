@@ -18,6 +18,8 @@
 #include "haylen/core/EnumNames.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/math/Math.hpp"
+#include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "haylen/nodes/Dimension.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
@@ -223,6 +225,38 @@ TEST_F(WorldCells3DTest, LetsListenersChangeTheCellsThatAnUpdateWalks) {
     cells->update({}, 0.0F);
     EXPECT_EQ(cells, nullptr);
     EXPECT_EQ(tree->size(), 0U);
+}
+
+// An island eight thousand kilometers away stands to the millimeter once the origin is near it, in cells that the app turned too, and a rollback over a move of the origin finds it again.
+TEST_F(WorldCells3DTest, StandsFarFromZeroAsExactlyAsAtZero) {
+    Node3D root = cells->getRoot();
+    root.setRotation(math::Quat::fromAxisAngle(math::Vec3::up(), math::Math::kPi / 2.0F));
+    cells->add({.name = "island", .prefab = of("market.prefab"), .position = {0.0, 0.0, 8000000.125}, .bounds = kBounds});
+    tree->shiftOrigin({8000000.0, 0.0, 0.0});
+    cells->update(std::array{math::Vec3{}}, 0.1F);
+    ASSERT_TRUE(settle());
+
+    // clang-format off
+    const auto expectPlace = [this](math::Vec3 place) {
+        const math::Vec3 stands = cells->getNode("island").getWorldPosition();
+        EXPECT_TRUE(math::Vec3::approximately(stands, place, 1e-3F)) << stands.x << " " << stands.y << " " << stands.z;
+    };
+    // clang-format on
+
+    // The quaternion of a right angle turns in 32 bits, so the test takes the place that it gives.
+    const math::Vec3 first = cells->getNode("island").getWorldPosition();
+    EXPECT_LT(first.getLength(), 2.0F);
+    nodes::NodeTree::State state;
+    tree->save(state);
+    tree->shiftOrigin({64.0, 0.0, 32.0});
+    expectPlace(first - math::Vec3{64.0F, 0.0F, 32.0F});
+    tree->shiftOrigin({-8000064.0, 0.0, -32.0});
+    tree->shiftOrigin({8000000.0, 0.0, 0.0});
+    expectPlace(first);
+    tree->shiftOrigin({1000.0, 0.0, 0.0});
+    tree->restore(state);
+    tree->shiftOrigin({64.0, 0.0, 32.0});
+    expectPlace(first - math::Vec3{64.0F, 0.0F, 32.0F});
 }
 
 } // namespace haylen::nodes3d

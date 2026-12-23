@@ -25,9 +25,6 @@ class QueryJobs3D final {
     // Runs the chunks that no thread claimed yet and waits for those that other threads run, so nothing of the batch reads the world once it returns.
     void finish();
 
-    // Tells whether every chunk ended.
-    [[nodiscard]] bool isDone();
-
   private:
     std::size_t count = 0;
     std::size_t chunkSize = 1;

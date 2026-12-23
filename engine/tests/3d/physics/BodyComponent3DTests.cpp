@@ -13,6 +13,7 @@
 #include "haylen/3d/physics/BodyEvents3D.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
 #include "haylen/3d/physics/Physics3DPlugin.hpp"
+#include "haylen/3d/physics/RaycastHit3D.hpp"
 #include "haylen/3d/physics/World.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/Variant.hpp"
@@ -180,6 +181,36 @@ TEST_F(BodyComponent3DTest, TellsWhatItsBodyMeets) {
     ASSERT_EQ(visitors.size(), 1U);
     EXPECT_EQ(visitors.front(), crate.getNode());
     EXPECT_THROW(BodyEvents3D(tree->add({}).addComponent(physics().getVehicleWheelType())), std::invalid_argument);
+}
+
+// The bodies of a tree move with its origin, so a crate at rest far from zero rests on, and no step of the world has its bodies moved under it.
+TEST_F(BodyComponent3DTest, MovesItsBodiesWithTheOriginOfTheTree) {
+    const nodes::Component crate = addBody({150.0F, 1.0F, 0.0F}, {{"shape", "box"}, {"size", {1.0F, 1.0F, 1.0F}}});
+    run(180);
+    const nodes3d::Node3D node = nodes3d::Node3D::from(crate.getNode());
+    const math::Vec3 rest = node.getWorldPosition();
+    tree->shiftOrigin({128.0, 0.0, 0.0});
+    EXPECT_EQ(world->getOrigin().x, 128.0);
+
+    run(60);
+    EXPECT_TRUE(math::Vec3::approximately(node.getWorldPosition(), rest - math::Vec3{128.0F, 0.0F, 0.0F}, 1e-3F));
+    const std::optional<RaycastHit3D> ground = world->raycast({.origin = {22.0F, 5.0F, 3.0F}, .length = 10.0F});
+    ASSERT_TRUE(ground.has_value());
+    EXPECT_NEAR(ground->hit.point.y, 0.0F, 1e-3F);
+
+    bool refused = false;
+    // clang-format off
+    world->addStepHook(World::StepPhase::Before, [this, &refused](float) {
+        try {
+            tree->shiftOrigin({64.0, 0.0, 0.0});
+        } catch (const std::logic_error&) {
+            refused = true;
+        }
+    });
+    // clang-format on
+    world->step(static_cast<float>(kStep));
+    EXPECT_TRUE(refused);
+    EXPECT_EQ(tree->getOrigin().x, 128.0);
 }
 
 } // namespace haylen::physics3d

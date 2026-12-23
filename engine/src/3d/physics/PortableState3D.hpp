@@ -13,6 +13,7 @@
 #include "haylen/3d/physics/Joint.hpp"
 #include "haylen/3d/physics/PortableStateError3D.hpp"
 #include "haylen/3d/physics/Simulation.hpp"
+#include "haylen/math/DVec3.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
 
@@ -20,7 +21,7 @@ namespace haylen::physics3d {
 
 class World;
 
-// The portable state of a 3D world in the format of Haylen, which `World::encode` writes and `World::decode` reads. It starts with a signature and the version of the format and lists the gravity, the bodies that the app added and the joints between them, each value little-endian in records whose layout the type of each joint decides, so no update of the physics library changes it. The reader treats every byte as hostile.
+// The portable state of a 3D world in the format of Haylen, which `World::encode` writes and `World::decode` reads. It starts with a signature and the version of the format and lists the gravity, the origin that the places of the bodies stand around, the bodies that the app added and the joints between them, each value little-endian in records whose layout the type of each joint decides, so no update of the physics library changes it. The reader treats every byte as hostile.
 class PortableState3D final {
   public:
     static void save(const World& world, std::vector<std::byte>& bytes);
@@ -83,6 +84,7 @@ class PortableState3D final {
 
     struct Contents {
         math::Vec3 gravity{};
+        math::DVec3 origin{};
         std::vector<BodyEntry> bodies;
         std::vector<JointEntry> joints;
     };
@@ -109,6 +111,7 @@ class PortableState3D final {
         void writeUnsigned(std::uint32_t value);
         void writeFloat(float value);
         void writeVector(math::Vec3 value);
+        void writePlace(math::DVec3 value);
         void writeRotation(const math::Quat& value);
         void writeSpring(const Joint::Spring& value);
         void writeMotor(const Joint::Motor& value);
@@ -126,6 +129,7 @@ class PortableState3D final {
         [[nodiscard]] std::uint32_t readUnsigned();
         [[nodiscard]] float readFloat();
         [[nodiscard]] math::Vec3 readVector();
+        [[nodiscard]] math::DVec3 readPlace();
         [[nodiscard]] math::Quat readRotation();
         [[nodiscard]] Joint::Spring readSpring();
         [[nodiscard]] Joint::Motor readMotor();
@@ -144,7 +148,7 @@ class PortableState3D final {
     };
 
     static constexpr std::array<std::byte, 4> kSignature{std::byte{'H'}, std::byte{'P'}, std::byte{'W'}, std::byte{'3'}};
-    static constexpr std::uint32_t kVersion = 1;
+    static constexpr std::uint32_t kVersion = 2;
 
     // The bytes of a body, and the fewest bytes of a joint, a fixed joint without a second body.
     static constexpr std::size_t kBodyBytes = 128;
@@ -168,6 +172,8 @@ class PortableState3D final {
 
     [[nodiscard]] static Parts collect(const Simulation& simulation);
 
+    // Moves the places of the bodies of the state to another origin.
+    static void moveTo(math::DVec3 origin, Contents& contents);
     [[nodiscard]] static Contents capture(const World& world, const Parts& parts);
     [[nodiscard]] static BodyEntry captureBody(const Simulation& simulation, Simulation::BodyId id);
     [[nodiscard]] static JointEntry captureJoint(const World& world, const Simulation& simulation, const JointPlace& place);
