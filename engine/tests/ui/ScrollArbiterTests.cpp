@@ -67,8 +67,9 @@ class ScrollArbiterTest : public ::testing::Test, public test::UiFixture {
         return mount(R"({"kind": "scroll", "id": "page", "width": 600, "height": 360, "children": [{"kind": "list", "id": "rows", "draggable": true, "items": [)" + items + "]}]}");
     }
 
+    // A page taller than its view that bounces at its ends, since a trackpad stops at them by default on the systems that do the same.
     std::shared_ptr<Gui> mountLongPage() {
-        return mount(R"({"kind": "scroll", "id": "page", "width": 600, "height": 400, "children": [{"kind": "column", "id": "content", "children": [{"kind": "spacer", "height": 4000}]}]})");
+        return mount(R"({"kind": "scroll", "id": "page", "scrollPhysics": "bounce", "width": 600, "height": 400, "children": [{"kind": "column", "id": "content", "children": [{"kind": "spacer", "height": 4000}]}]})");
     }
 };
 
