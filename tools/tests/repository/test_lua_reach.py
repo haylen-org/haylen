@@ -88,6 +88,7 @@ class LuaReachTest:
             "haylen/gpu/SurfaceTurn.hpp": "The GPU devices turn the passes of a turned swapchain with it.",
             "haylen/gpu/WindowTransactions.hpp": "The platform hands the GPU devices the transactions of its window with it.",
             "haylen/graphics/ColorLut.hpp": "Lua loads a color table as the asset type `colorLut`.",
+            "haylen/graphics/ComponentTextures.hpp": "The component types of the engine and of C++ plugins load the textures that they name with it, and Lua names a texture by its path in the component.",
             "haylen/graphics/ExternalTextures.hpp": "Lua draws an external texture through the texture of a video or a stream.",
             "haylen/graphics/ShaderPackageError.hpp": "A shader package that the engine refuses reaches Lua as the sentence of its error.",
             "haylen/graphics/TextureResource.hpp": "Renderers bind the GPU objects of a texture, and Lua holds the texture.",

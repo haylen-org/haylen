@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string_view>
@@ -141,6 +142,9 @@ class RenderWorld3D final {
         float minDistance = 0.0F;
         float maxDistance = std::numeric_limits<float>::infinity();
         float lodBias = 1.0F;
+
+        // Whether the cameras skip the instance once its sphere lies out of their sight or behind an occluder. An instance whose shader draws it away from its sphere, such as a sign that keeps its size on the screen at any distance, turns it off.
+        bool culled = true;
         std::optional<Outline> outline{};
 
         // Whether the skin of the mesh bends the instance by dual quaternions instead of matrices, which keeps the volume of twisted joints, such as a wrist or a shoulder, and holds no scale of the joints.
@@ -221,6 +225,7 @@ class RenderWorld3D final {
         std::span<const std::uint8_t> teleported;
         std::span<const math::Vec2> drawDistances;
         std::span<const float> lodBiases;
+        std::span<const std::uint8_t> culled;
         std::span<const Batch> batches;
         std::span<const std::vector<float>> palettes;
         std::span<const std::vector<float>> morphWeights;
@@ -243,7 +248,38 @@ class RenderWorld3D final {
         }
     };
 
+    // A thing that keeps instances of its own in a world, such as a `Sprite3D`, a `Text3D` or an effect of a plugin, which one world holds at a time. The world asks it to bring its instances up to date before the views of a frame draw it, so its setters only note what changed and a part that holds still costs one call.
+    class Part {
+      public:
+        virtual ~Part() = default;
+
+        Part(const Part&) = delete;
+        Part& operator=(const Part&) = delete;
+
+        // Adds, changes or removes its instances in the world that holds it. It runs on the frame thread, once for each view that draws the world, and what it leaves as it is must cost nothing.
+        virtual void prepare(RenderWorld3D& world) = 0;
+
+        // Takes its instances out of the world, which lets go of it or ends.
+        virtual void leave(RenderWorld3D& world) noexcept = 0;
+
+        [[nodiscard]] bool isInWorld() const noexcept {
+            return holder != nullptr;
+        }
+        [[nodiscard]] bool isInWorld(const RenderWorld3D& world) const noexcept {
+            return holder == &world;
+        }
+
+      protected:
+        Part() = default;
+
+      private:
+        friend class RenderWorld3D;
+
+        const RenderWorld3D* holder = nullptr;
+    };
+
     RenderWorld3D() = default;
+    ~RenderWorld3D();
     RenderWorld3D(const RenderWorld3D&) = delete;
     RenderWorld3D& operator=(const RenderWorld3D&) = delete;
 
@@ -286,6 +322,7 @@ class RenderWorld3D final {
 
     // Throws also for a bias that is not a finite number above 0.
     void setLodBias(MeshInstance3D instance, float value);
+    void setCulled(MeshInstance3D instance, bool value);
 
     // Bends an instance of a skinned mesh by a palette: one affine matrix for each joint of the skin of its mesh, from the space of the mesh before the skin bends it into the space of the mesh in the pose, as `animation3d::Skin3D::computePalette` writes them, or 12 floats for each joint that hold the first three rows of its matrix, as `animation3d::Skin3D::writeRows` writes them and a float buffer shared with Lua holds them. The mesh takes the first matrices, one for each of its joints, so a palette of a whole skin bends a mesh whose vertices name only its first joints. An instance takes the identity for each joint when it is added or takes another mesh, which shows the mesh as it was made. Allocates nothing. Throws also for a mesh without a skin, fewer matrices than the joints of its skin, and values that are not finite.
     void setPalette(MeshInstance3D instance, std::span<const math::Mat4> value);
@@ -319,6 +356,7 @@ class RenderWorld3D final {
     [[nodiscard]] bool isVisible(MeshInstance3D instance) const;
     [[nodiscard]] math::Vec2 getDrawDistance(MeshInstance3D instance) const;
     [[nodiscard]] float getLodBias(MeshInstance3D instance) const;
+    [[nodiscard]] bool isCulled(MeshInstance3D instance) const;
     [[nodiscard]] bool hasDualQuaternions(MeshInstance3D instance) const;
     [[nodiscard]] const std::optional<Outline>& getOutline(MeshInstance3D instance) const;
 
@@ -365,7 +403,22 @@ class RenderWorld3D final {
     // The sphere around the instance in the world, which culling reads. The sphere of an instance of a skinned mesh follows the spheres of its joints in its palette, and morph weights grow it by the farthest that their targets move a vertex.
     [[nodiscard]] const math::Sphere3D& getBounds(MeshInstance3D instance) const;
 
+    // Throws `std::invalid_argument` for a transform that is not finite, as `add` does, for a part that checks one before it joins a world.
+    static void checkTransform(const math::Mat4& value);
+
     [[nodiscard]] Instances getInstances() const noexcept;
+
+    // Adds a part, whose instances show from the next view that draws the world. Throws `std::invalid_argument` for no part and for a part that a world already holds.
+    void addPart(std::shared_ptr<Part> part);
+
+    // Takes a part and its instances out of the world, and does nothing for a part that the world does not hold.
+    void removePart(const Part& part) noexcept;
+    [[nodiscard]] std::size_t getPartCount() const noexcept {
+        return parts.size();
+    }
+
+    // Brings the instances of every part up to date, which the renderer does before it draws the world.
+    void prepareParts();
 
     // Adds a light, whose direction the world keeps at a length of 1. Throws `std::invalid_argument` for a color, an intensity, a position or a range that is not finite, an intensity below 0, a range of 0 or less, a direction of length 0, a cone whose inner angle is below 0 or not below its outer angle, or whose outer angle passes a right angle or reaches it in a spot light that casts shadows, a count of cascades outside 1 to 4, a shadow distance that is not a finite number above 0, biases that are not finite numbers of 0 or more, a source radius that is not a finite number of 0 or more, a source angle outside 0 to `kMaxSourceAngle`, a blur outside 0 to `kMaxShadowBlur`, a shadow intensity outside 0 to 1, a shadow plane whose normal or distance is not finite or whose normal has a length of 0, a profile of a light that is no point light, a width axis of a light with a profile that is not finite or lies along its direction and a profile past the `kMaxLightProfiles` different profiles that the lights of the world shine by, and keeps the normal of the shadow plane at a length of 1 and the width axis of a light with a profile across its direction at a length of 1.
     LightInstance3D addLight(const LightOptions& options);
@@ -528,7 +581,6 @@ class RenderWorld3D final {
     void resetDeformation(std::uint32_t place);
     [[nodiscard]] std::uint32_t placeSkinned(MeshInstance3D instance, std::size_t joints) const;
     void placeDeformation(std::uint32_t place);
-    static void checkTransform(const math::Mat4& value);
     static void checkCustomData(math::Vec4 value);
     [[nodiscard]] static bool isFinite(const math::Mat4& value) noexcept;
 
@@ -555,6 +607,7 @@ class RenderWorld3D final {
     std::vector<std::uint8_t> stencils;
     std::vector<std::uint8_t> castsShadows;
     std::vector<std::uint8_t> shadowOnly;
+    std::vector<std::uint8_t> culled;
     std::vector<std::uint8_t> visible;
     std::vector<std::uint8_t> teleported;
     std::vector<math::Vec2> drawDistances;
@@ -589,6 +642,8 @@ class RenderWorld3D final {
 
     // The places that changed.
     Places changed;
+
+    std::vector<std::shared_ptr<Part>> parts;
 
     double time = 0.0;
     float timeScale = 1.0F;

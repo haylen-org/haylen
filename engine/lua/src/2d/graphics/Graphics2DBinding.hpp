@@ -77,8 +77,6 @@ class Graphics2DBinding final {
     static constexpr std::array<std::string_view, 22> kPostProcessFields{"tint", "saturation", "brightness", "contrast", "vignetteStrength", "vignetteRadius", "vignetteSoftness", "fade", "distortion", "chromaticAberration", "pixelate", "blur", "bloomStrength", "bloomThreshold", "bloomRadius", "colorLut", "colorLutStrength", "colorVision", "correctColorVision", "grain", "dither", "materials"};
     static constexpr std::array<std::string_view, 4> kMetaballFields{"color", "outlineColor", "outlineWidth", "threshold"};
     static constexpr std::array<std::string_view, 1> kMeshFields{"fadeEdges"};
-    static constexpr std::array<std::string_view, 1> kTextColorFields{"colors"};
-    static constexpr std::array<std::string_view, 3> kTextColorRunFields{"from", "to", "color"};
     static constexpr std::array<std::string_view, 4> kDrawFields{"scaleX", "scaleY", "partColors", "effect"};
     static constexpr std::array<std::string_view, 4> kNineSliceFields{"source", "borders", "pieces", "fill"};
     static constexpr std::array<std::string_view, 1> kNineSliceDrawFields{"borderScale"};
@@ -107,9 +105,6 @@ class Graphics2DBinding final {
 
     // Assigns every field of the options table at index to the userdata on top of the stack through its properties, so each one is validated like a later assignment.
     static void assignFields(lua_State* L, int options);
-
-    // Reads the option `colors` of a style table of `drawText`, a list of `{from, to, color}` ranges of code points.
-    static void readTextColors(lua_State* L, int index, std::vector<haylen::text::ColorRun>& colors);
 
     static int newSprite(lua_State* L);
     static int newSpriteBatch(lua_State* L);

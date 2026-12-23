@@ -456,7 +456,6 @@ class Renderer2D final : public graphics::FrameSource {
     void validateRange(const CanvasOptions& options) const;
     static void checkViewport(const Camera& camera);
     void requireBlendedColor(const graphics::RenderTarget& target) const;
-    static void requireOrderedColors(std::span<const text::ColorRun> colors);
     static void requirePathStyle(const text::Style& style);
     static void syncFonts(const text::Layout& layout);
     [[nodiscard]] static math::Vec2 getPathMiddle(const text::Layout& layout, const TextPath2D& path, math::Vec2 scale) noexcept;

@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "3d/graphics/Antialiasings3DService.hpp"
+#include "3d/graphics/BillboardKit3D.hpp"
 #include "3d/graphics/CameraComponent3D.hpp"
 #include "3d/graphics/EnvironmentComponent3D.hpp"
 #include "3d/graphics/LightComponent3D.hpp"
@@ -23,6 +24,8 @@
 #include "3d/graphics/Passes3DService.hpp"
 #include "3d/graphics/PostEffects3DService.hpp"
 #include "3d/graphics/RenderWorldPart3D.hpp"
+#include "3d/graphics/SpriteComponent3D.hpp"
+#include "3d/graphics/TextComponent3D.hpp"
 #include "3d/graphics/ToneMappings3DService.hpp"
 #include "haylen/3d/animation/Animation3DPlugin.hpp"
 #include "haylen/3d/animation/Clip3D.hpp"
@@ -58,6 +61,7 @@
 #include "haylen/platform/Accessibility.hpp"
 #include "haylen/platform/Displays.hpp"
 #include "haylen/platform/Window.hpp"
+#include "haylen/text/FontLibrary.hpp"
 #include "haylen/ui/ComponentRegistry.hpp"
 #include "haylen/ui/Ui.hpp"
 #include "haylen/ui/tools/FilePreviews.hpp"
@@ -87,6 +91,7 @@ void Graphics3DPlugin::define(core::PluginDefinition& definition) {
     definition.require(animation3d::Animation3DPlugin::kService, animationObject, core::PluginDefinition::Need::Optional);
     definition.require(animation::TracksClient::kName, tracksObject, core::PluginDefinition::Need::Optional);
     definition.require(ui::Ui::kService, uiObject, core::PluginDefinition::Need::Optional);
+    definition.require(text::FontLibrary::kService, fontsObject, core::PluginDefinition::Need::Optional);
     definition.hook<&Graphics3DPlugin::requestFrames>(core::Stages::kPlatform);
     definition.hook<&Graphics3DPlugin::beginFrame>(core::Stages::kPreUpdate, {.before = {"haylen.text", "haylen.video"}, .after = {}});
     definition.hook<&Graphics3DPlugin::syncMeshes>(core::Stages::kPrepareRender);
@@ -143,12 +148,23 @@ void Graphics3DPlugin::start(core::Engine& engine) {
     environment = std::make_shared<EnvironmentComponent3D>(engine.getTypes(), mesh);
     light = std::make_shared<LightComponent3D>(engine.getTypes(), mesh, engine.getAssets());
     camera = std::make_shared<CameraComponent3D>(engine.getTypes(), settings.camera);
+    billboards = std::make_shared<BillboardKit3D>(engine.getGraphics(), *shaders);
+    sprites = std::make_shared<SpriteComponent3D>(engine.getTypes(), mesh, billboards, engine.getAssets());
+    fonts = engine.findService<text::FontLibrary>();
+    if (fonts != nullptr) {
+        texts = std::make_shared<TextComponent3D>(engine.getTypes(), mesh, billboards, engine.getAssets(), *fonts);
+    }
+
     meshPicks = renderer.addPickSource("mesh", *mesh, getLifetime());
     if (nodes::NodesPlugin* plugin = engine.findService<nodes::NodesPlugin>()) {
         plugin->getComponentTypes().add(mesh);
         plugin->getComponentTypes().add(environment);
         plugin->getComponentTypes().add(light);
         plugin->getComponentTypes().add(camera);
+        plugin->getComponentTypes().add(sprites);
+        if (texts) {
+            plugin->getComponentTypes().add(texts);
+        }
     }
 
     copies = std::make_unique<ModelCopies3D>(ModelInstancer3D::Types{.mesh = mesh, .animator = animators, .boneAttachment = boneAttachments, .camera = camera, .light = light});
@@ -345,6 +361,11 @@ void Graphics3DPlugin::stop(core::Engine& engine) {
         engine.getFrameComposer().removeSource(renderer);
     }
 
+    // A sprite or a text that a script holds past the end of the plugin draws no more.
+    if (billboards) {
+        billboards->stop();
+    }
+
     renderer.setPicking(nullptr);
     renderer.stop();
     shaders.reset();
@@ -384,11 +405,14 @@ bool Graphics3DPlugin::isMoving() const {
 }
 
 const Shaders3D& Graphics3DPlugin::getShaders() const {
-    if (!shaders) {
-        throw std::logic_error("The shaders of 3D exist only while their plugin runs.");
-    }
-
+    checkRunning();
     return *shaders;
+}
+
+void Graphics3DPlugin::checkRunning() const {
+    if (!shaders) {
+        throw std::logic_error("The 3D graphics run only between the start and the stop of their plugin.");
+    }
 }
 
 void Graphics3DPlugin::syncMeshes(core::Engine&, const core::Plugin::StageContext&) {
@@ -537,6 +561,44 @@ void Graphics3DPlugin::checkCameraComponent(const nodes::Component& component) c
     if (component.getType() != camera) {
         throw std::invalid_argument("A camera of a node needs a component of the type \"camera3d\".");
     }
+}
+
+std::shared_ptr<Sprite3D> Graphics3DPlugin::createSprite(Sprite3D::Options options) const {
+    checkRunning();
+    return std::make_shared<Sprite3D>(billboards, std::move(options));
+}
+
+std::shared_ptr<Text3D> Graphics3DPlugin::createText(Text3D::Options options) const {
+    checkRunning();
+    if (fonts == nullptr) {
+        throw std::logic_error("Text in the world needs the plugin \"haylen.text\". Take it out of \"engine.remove\" in \"haylen.json\" to use it.");
+    }
+
+    return std::make_shared<Text3D>(billboards, fonts->getDefaultFamily(), std::move(options));
+}
+
+std::shared_ptr<const nodes::ComponentType> Graphics3DPlugin::getSpriteType() const noexcept {
+    return sprites;
+}
+
+void Graphics3DPlugin::setTexture(const nodes::Component& component, const graphics::Texture& texture) const {
+    if (component.getType() != sprites) {
+        throw std::invalid_argument("A texture of a node needs a component of the type \"sprite3d\".");
+    }
+
+    SpriteComponent3D::setTexture(component, texture);
+}
+
+std::shared_ptr<const nodes::ComponentType> Graphics3DPlugin::getTextType() const noexcept {
+    return texts;
+}
+
+void Graphics3DPlugin::setFamily(const nodes::Component& component, std::shared_ptr<text::FontFamily> family) const {
+    if (!texts || component.getType() != texts) {
+        throw std::invalid_argument("A font of a node needs a component of the type \"text3d\".");
+    }
+
+    TextComponent3D::setFamily(component, std::move(family));
 }
 
 std::optional<nodes3d::Node3D> Graphics3DPlugin::findNode(const RenderWorld3D& world, MeshInstance3D instance) const {

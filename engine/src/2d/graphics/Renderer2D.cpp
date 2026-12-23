@@ -661,7 +661,7 @@ void Renderer2D::drawText(text::FontFamily& family, std::string_view content, ma
 
 // The fonts of the layout upload the glyphs it added before its instances draw.
 void Renderer2D::drawText(const text::Layout& layout, math::Vec2 position, const text::Style& style, std::span<const text::ColorRun> colors, const DrawOrder& order) {
-    requireOrderedColors(colors);
+    text::ColorRun::check(colors);
     if (!state->accepts(order)) {
         return;
     }
@@ -687,7 +687,7 @@ void Renderer2D::drawTextOnPath(text::FontFamily& family, std::string_view conte
 
 void Renderer2D::drawTextOnPath(const text::Layout& layout, const TextPath2D& path, const text::Style& style, std::span<const text::ColorRun> colors, const DrawOrder& order) {
     requirePathStyle(style);
-    requireOrderedColors(colors);
+    text::ColorRun::check(colors);
     if (!state->accepts(order)) {
         return;
     }
@@ -707,15 +707,6 @@ void Renderer2D::drawRichTextOnPath(text::RichText& richText, const TextPath2D& 
     syncFonts(frame);
     state->painter.paintRichTextOnPath(frame, path, state->getTextTarget(), scale, tint);
     state->addText(order, getPathMiddle(frame, path, scale).y);
-}
-
-void Renderer2D::requireOrderedColors(std::span<const text::ColorRun> colors) {
-    for (std::size_t index = 0; index < colors.size(); ++index) {
-        const bool ordered = colors[index].begin <= colors[index].end && (index == 0 || colors[index - 1].end <= colors[index].begin);
-        if (!ordered) {
-            throw std::invalid_argument("The colors of a text are ranges that each end after they begin and follow each other in the order of the text without overlapping.");
-        }
-    }
 }
 
 void Renderer2D::requirePathStyle(const text::Style& style) {

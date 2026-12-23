@@ -151,7 +151,7 @@ TEST_F(Graphics2DTest, ColorsTheRangesOfAText) {
     EXPECT_EQ(std::stoi(lua("return graphics2d.stats().sprites")), plain);
     EXPECT_EQ(render("local laid = require('haylen.text').layout(nil, 'local x', {size = 24}) graphics2d.beginScreen() graphics2d.drawText(laid, 0, 0, {colors = {{from = 0, to = 5, color = '#FFC8861E'}}, layer = 1})"), "nil");
 
-    EXPECT_NE(render("graphics2d.beginScreen() graphics2d.drawText(nil, 'Hi', 0, 0, {colors = '#FF000000'})").find("The option \"colors\" of \"drawText\" is a list of ranges"), std::string::npos);
+    EXPECT_NE(render("graphics2d.beginScreen() graphics2d.drawText(nil, 'Hi', 0, 0, {colors = '#FF000000'})").find("The option \"colors\" of a text is a list of ranges"), std::string::npos);
     EXPECT_NE(render("graphics2d.beginScreen() graphics2d.drawText(nil, 'Hi', 0, 0, {colors = {{from = 0, to = 2, colour = '#FF000000'}}})").find("Unknown option \"colour\"."), std::string::npos);
     EXPECT_NE(render("graphics2d.beginScreen() graphics2d.drawText(nil, 'Hi', 0, 0, {colors = {{from = 0, to = 2}, {from = 1, to = 2}}})").find("The colors of a text are ranges"), std::string::npos);
 }

@@ -57,6 +57,7 @@
 #include "haylen/text/FontLibrary.hpp"
 #include "math/Polygon2DBinding.hpp"
 #include "nodes/ComponentBinding.hpp"
+#include "text/ColorRunReader.hpp"
 #include "text/FontBinding.hpp"
 #include "text/LayoutBinding.hpp"
 
@@ -662,18 +663,18 @@ int Graphics2DBinding::drawText(lua_State* L) {
     std::vector<haylen::text::ColorRun> colors;
     if (const haylen::text::Layout* layout = lua::Userdata::test<const haylen::text::Layout>(L, 1)) {
         const haylen::math::Vec2 at{lua::Stack::read<float>(L, 2), lua::Stack::read<float>(L, 3)};
-        const haylen::text::Style paint = lua::TypeConverter::readTextStyle(L, 4, {lua::TypeConverter2D::kDrawOrderFields, kTextColorFields});
-        const haylen::graphics2d::DrawOrder order = lua::TypeConverter2D::readDrawOrder(L, 4, {lua::TypeConverter::kTextStyleFields, kTextColorFields});
-        readTextColors(L, 4, colors);
+        const haylen::text::Style paint = lua::TypeConverter::readTextStyle(L, 4, {lua::TypeConverter2D::kDrawOrderFields, lua::text::ColorRunReader::kFields});
+        const haylen::graphics2d::DrawOrder order = lua::TypeConverter2D::readDrawOrder(L, 4, {lua::TypeConverter::kTextStyleFields, lua::text::ColorRunReader::kFields});
+        lua::text::ColorRunReader::read(L, 4, colors);
         getRenderer(L).drawText(*layout, at, paint, colors, order);
         return 0;
     }
 
     const std::string_view content = lua::Stack::read<std::string_view>(L, 2);
     const haylen::math::Vec2 position{lua::Stack::read<float>(L, 3), lua::Stack::read<float>(L, 4)};
-    const haylen::text::Style style = lua::TypeConverter::readTextStyle(L, 5, {lua::TypeConverter2D::kDrawOrderFields, kTextColorFields});
-    const haylen::graphics2d::DrawOrder order = lua::TypeConverter2D::readDrawOrder(L, 5, {lua::TypeConverter::kTextStyleFields, kTextColorFields});
-    readTextColors(L, 5, colors);
+    const haylen::text::Style style = lua::TypeConverter::readTextStyle(L, 5, {lua::TypeConverter2D::kDrawOrderFields, lua::text::ColorRunReader::kFields});
+    const haylen::graphics2d::DrawOrder order = lua::TypeConverter2D::readDrawOrder(L, 5, {lua::TypeConverter::kTextStyleFields, lua::text::ColorRunReader::kFields});
+    lua::text::ColorRunReader::read(L, 5, colors);
     haylen::text::FontFamily* family = lua::Userdata::test<haylen::text::FontFamily>(L, 1);
     const std::shared_ptr<const haylen::text::Layout> laid = family != nullptr ? family->layout(content, style) : fontArgument(L, 1).layout(content, style);
     getRenderer(L).drawText(*laid, position, style, colors, order);
@@ -685,63 +686,22 @@ int Graphics2DBinding::drawTextOnPath(lua_State* L) {
     std::vector<haylen::text::ColorRun> colors;
     if (const haylen::text::Layout* layout = lua::Userdata::test<const haylen::text::Layout>(L, 1)) {
         const haylen::graphics2d::TextPath2D& path = lua::Userdata::check<haylen::graphics2d::TextPath2D>(L, 2);
-        const haylen::text::Style paint = lua::TypeConverter::readTextStyle(L, 3, {lua::TypeConverter2D::kDrawOrderFields, kTextColorFields});
-        const haylen::graphics2d::DrawOrder order = lua::TypeConverter2D::readDrawOrder(L, 3, {lua::TypeConverter::kTextStyleFields, kTextColorFields});
-        readTextColors(L, 3, colors);
+        const haylen::text::Style paint = lua::TypeConverter::readTextStyle(L, 3, {lua::TypeConverter2D::kDrawOrderFields, lua::text::ColorRunReader::kFields});
+        const haylen::graphics2d::DrawOrder order = lua::TypeConverter2D::readDrawOrder(L, 3, {lua::TypeConverter::kTextStyleFields, lua::text::ColorRunReader::kFields});
+        lua::text::ColorRunReader::read(L, 3, colors);
         getRenderer(L).drawTextOnPath(*layout, path, paint, colors, order);
         return 0;
     }
 
     const std::string_view content = lua::Stack::read<std::string_view>(L, 2);
     const haylen::graphics2d::TextPath2D& path = lua::Userdata::check<haylen::graphics2d::TextPath2D>(L, 3);
-    const haylen::text::Style style = lua::TypeConverter::readTextStyle(L, 4, {lua::TypeConverter2D::kDrawOrderFields, kTextColorFields});
-    const haylen::graphics2d::DrawOrder order = lua::TypeConverter2D::readDrawOrder(L, 4, {lua::TypeConverter::kTextStyleFields, kTextColorFields});
-    readTextColors(L, 4, colors);
+    const haylen::text::Style style = lua::TypeConverter::readTextStyle(L, 4, {lua::TypeConverter2D::kDrawOrderFields, lua::text::ColorRunReader::kFields});
+    const haylen::graphics2d::DrawOrder order = lua::TypeConverter2D::readDrawOrder(L, 4, {lua::TypeConverter::kTextStyleFields, lua::text::ColorRunReader::kFields});
+    lua::text::ColorRunReader::read(L, 4, colors);
     haylen::text::FontFamily* family = lua::Userdata::test<haylen::text::FontFamily>(L, 1);
     const std::shared_ptr<const haylen::text::Layout> laid = family != nullptr ? family->layout(content, style) : fontArgument(L, 1).layout(content, style);
     getRenderer(L).drawTextOnPath(*laid, path, style, colors, order);
     return 0;
-}
-
-void Graphics2DBinding::readTextColors(lua_State* L, int index, std::vector<haylen::text::ColorRun>& colors) {
-    if (lua_type(L, index) != LUA_TTABLE) {
-        return;
-    }
-
-    lua_getfield(L, index, "colors");
-    if (lua_isnil(L, -1)) {
-        lua_pop(L, 1);
-        return;
-    }
-
-    if (lua_type(L, -1) != LUA_TTABLE) {
-        throw std::invalid_argument("The option \"colors\" of \"drawText\" is a list of ranges such as \"{from = 0, to = 5, color = '#FFC8861E'}\".");
-    }
-
-    const auto count = static_cast<std::size_t>(lua_rawlen(L, -1));
-    colors.resize(count);
-    for (std::size_t item = 0; item < count; ++item) {
-        lua_rawgeti(L, -1, static_cast<lua_Integer>(item + 1));
-        if (lua_type(L, -1) != LUA_TTABLE) {
-            throw std::invalid_argument("Every range of the option \"colors\" of \"drawText\" is a table such as \"{from = 0, to = 5, color = '#FFC8861E'}\".");
-        }
-
-        haylen::text::ColorRun& run = colors[item];
-        // clang-format off
-        lua::Table::readFields(L, -1, kTextColorRunFields, {}, [L, &run](std::string_view key) {
-            if (key == "from") {
-                lua::Table::readValue(L, key, run.begin);
-            } else if (key == "to") {
-                lua::Table::readValue(L, key, run.end);
-            } else {
-                lua::Table::readValue(L, key, run.color);
-            }
-        });
-        // clang-format on
-        lua_pop(L, 1);
-    }
-
-    lua_pop(L, 1);
 }
 
 // Measures text with the same font or family and style table `drawText` takes, whose draw order keys change nothing, so the size is the block `drawText` covers.

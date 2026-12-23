@@ -64,7 +64,7 @@ class RenderWorld3DBinding final {
     // The morph weights of calls from Lua, which every call reuses.
     inline static std::vector<float> weights;
 
-    static constexpr std::array<std::string_view, 15> kInstanceFields{"mesh", "materials", "transform", "tint", "customData", "layers", "stencil", "castsShadows", "shadowOnly", "visible", "minDistance", "maxDistance", "lodBias", "dualQuaternions", "outline"};
+    static constexpr std::array<std::string_view, 16> kInstanceFields{"mesh", "materials", "transform", "tint", "customData", "layers", "stencil", "castsShadows", "shadowOnly", "visible", "minDistance", "maxDistance", "lodBias", "culled", "dualQuaternions", "outline"};
     static constexpr std::array<std::string_view, 3> kOutlineFields{"color", "width", "hiddenOpacity"};
     static constexpr std::array<std::string_view, 2> kRaycastFields{"layers", "hidden"};
     static constexpr std::array<std::string_view, 1> kTransformFields{"scale"};
@@ -87,6 +87,7 @@ class RenderWorld3DBinding final {
     static int getMaxDistance(lua_State* L);
     static int setMaxDistance(lua_State* L);
     template <typename Handle, auto Contains> static int contains(lua_State* L);
+    static int containsThing(lua_State* L);
     [[nodiscard]] static std::span<const haylen::graphics3d::MeshInstance3D> readInstances(lua_State* L, int index);
     static int newInstanceList(lua_State* L);
     [[nodiscard]] static std::span<const float> readPlaces(lua_State* L, int index, std::size_t instances, std::size_t floats);

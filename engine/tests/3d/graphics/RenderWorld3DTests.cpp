@@ -11,6 +11,7 @@
 #include <span>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "gpu/NullDevice.hpp"
@@ -86,6 +87,28 @@ class RenderWorld3DTest : public ::testing::Test {
         std::ranges::sort(places);
         return places;
     }
+
+    // A part that shows one instance, places it once and counts its calls.
+    class Beacon final : public RenderWorld3D::Part {
+      public:
+        Beacon(Mesh3D shownMesh, Material3D shownMaterial) : mesh(std::move(shownMesh)), material(std::move(shownMaterial)) {}
+
+        void prepare(RenderWorld3D& holder) override {
+            ++prepared;
+            if (!instance) {
+                instance = holder.add({.mesh = mesh, .materials = {material}});
+            }
+        }
+
+        void leave(RenderWorld3D& holder) noexcept override {
+            holder.remove(*std::exchange(instance, std::nullopt));
+        }
+
+        Mesh3D mesh;
+        Material3D material;
+        std::optional<MeshInstance3D> instance;
+        int prepared = 0;
+    };
 
     core::JobSystem jobs{[](const std::string& error) { ADD_FAILURE() << error; }};
     graphics::Device device{std::make_unique<gpu::NullDevice>(), jobs};
@@ -780,6 +803,36 @@ TEST_F(RenderWorld3DTest, RefusesPalettesAndWeightsItsMeshCannotTake) {
     EXPECT_THROW(world.setMorphWeights(morphed, std::array{std::numeric_limits<float>::infinity()}), std::invalid_argument);
     EXPECT_EQ(world.getPalette(skinned)[3], 0.0F);
     EXPECT_EQ(world.getMorphWeights(morphed)[0], 0.0F);
+}
+
+// A part keeps its instances in the one world that holds it, which prepares it and takes them out when the part leaves or the world ends.
+TEST_F(RenderWorld3DTest, HoldsPartsThatKeepInstancesOfTheirOwn) {
+    const auto beacon = std::make_shared<Beacon>(mesh, material);
+    world.addPart(beacon);
+    EXPECT_TRUE(beacon->isInWorld(world));
+    EXPECT_EQ(world.size(), 0U);
+    world.prepareParts();
+    world.prepareParts();
+    EXPECT_EQ(beacon->prepared, 2);
+    EXPECT_EQ(world.size(), 1U);
+
+    {
+        RenderWorld3D other;
+        EXPECT_THROW(other.addPart(beacon), std::invalid_argument);
+        EXPECT_THROW(world.addPart(nullptr), std::invalid_argument);
+        other.removePart(*beacon);
+        EXPECT_TRUE(beacon->isInWorld(world));
+
+        world.removePart(*beacon);
+        EXPECT_EQ(world.size(), 0U);
+        EXPECT_EQ(world.getPartCount(), 0U);
+        other.addPart(beacon);
+        other.prepareParts();
+        EXPECT_TRUE(beacon->isInWorld(other));
+    }
+
+    EXPECT_FALSE(beacon->isInWorld());
+    EXPECT_FALSE(beacon->instance.has_value());
 }
 
 } // namespace haylen::graphics3d

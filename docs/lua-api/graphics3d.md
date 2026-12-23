@@ -47,6 +47,9 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics3d.removeParameters(name)`](#graphics3dremoveparametersname) | A boolean | [Surface shaders](#surface-shaders) |
 | [`graphics3d.newImpostorMesh()`](#graphics3dnewimpostormesh) | A new mesh on the GPU | [Surface shaders](#surface-shaders) |
 | [`graphics3d.renderWorld(world)`](#graphics3drenderworldworld) | The render world of a world | [RenderWorld3D](#renderworld3d) |
+| [`graphics3d.newTextPath(curve, options)`](#graphics3dnewtextpathcurve-options) | A curve that a text follows | [TextPath3D](#textpath3d) |
+| [`graphics3d.setTexture(component, texture)`](#graphics3dsettexturecomponent-texture) | Nothing | [The sprite component](#the-sprite-component) |
+| [`graphics3d.setFont(component, font)`](#graphics3dsetfontcomponent-font) | Nothing | [The text component](#the-text-component) |
 | [`graphics3d.setMesh(component, mesh, materials)`](#graphics3dsetmeshcomponent-mesh-materials) | Nothing | [The mesh component](#the-mesh-component) |
 | [`graphics3d.setMorphWeights(component, weights)`](#graphics3dsetmorphweightscomponent-weights) | Nothing | [The mesh component](#the-mesh-component) |
 | [`graphics3d.morphWeights(component)`](#graphics3dmorphweightscomponent) | A list of numbers | [The mesh component](#the-mesh-component) |
@@ -563,6 +566,100 @@ The properties of the `mesh3d` component, which `node:addComponent('mesh3d', opt
 | `visible` | boolean | `true` | Whether the instance shows while its node is visible. |
 | `lodBias` | number | `1` | How early the instance takes its finer levels of detail. |
 | `dualQuaternions` | boolean | `false` | Whether the skin of the mesh bends the instance by dual quaternions. |
+
+### The sprite component
+
+The `sprite3d` component of a [3D node](nodes.md#component) shows a [`Sprite3D`](#sprite3d) at the world transform of its node in the render world of the [world](nodes.md#world) of its tree, as the [billboards guide](../3d/billboards.md#on-nodes) explains. The sprite leaves the render world while its node is off, and a component without a texture shows nothing. A clone of its node shows the same picture.
+
+```lua
+local tree = nodes3d.tree(scene.world(self))
+local pine = tree:add({name = 'pine', position = m.vec3(4, 0, -3)})
+local sprite = pine:addComponent('sprite3d', {texture = 'trees/pine.png', pivot = m.vec2(0.5, 1), billboard = 'cylindrical'})
+sprite:set('color', {r = 0.8, g = 1, b = 0.8, a = 1})
+```
+
+#### graphics3d.setTexture(component, texture)
+
+Shows the `Texture` `texture` in a [`Component`](nodes.md#component) of the type `sprite3d`, such as a texture that the app made itself. A texture that loaded from the package saves by its path. A component of another type raises `A texture of a node needs a component of the type "sprite3d".`.
+
+#### Sprite component properties
+
+The properties of the `sprite3d` component, which `node:addComponent('sprite3d', options)` takes and `component:set` changes, with the meanings and the errors of the options of [`world:addSprite`](#worldaddspriteoptions). Tweens animate `size`, `rotation` and `color`.
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `texture` | string | `''` | The package path of the picture, or `''` for none. |
+| `filter` | string | `'linear'` | The filter of the texture, `'nearest'` or `'linear'`. |
+| `wrap` | string | `'clamp'` | How the texture goes on past its edges, as in [`assets.texture`](assets.md). |
+| `source` | Vec4 | zero | The part of the texture that shows, its `x`, `y`, width and height in pixels, and all of it for a size of 0. |
+| `offset` | Vec2 | zero | Where the source sits in the original picture of a trimmed frame, in pixels. |
+| `originalSize` | Vec2 | zero | The size of the original picture of a trimmed frame, and that of the source for 0. |
+| `size` | Vec2 | zero | The size of the picture in pixels, which stretches it, and its own along a side of 0. |
+| `pivot` | Vec2 | `(0.5, 0.5)` | The point of the picture that lies at the node, from the top left to the bottom right. |
+| `rotation` | number | `0` | The turn around the pivot in radians, counter-clockwise as the viewer sees it. |
+| `flipHorizontal` | boolean | `false` | Whether the picture mirrors from left to right. |
+| `flipVertical` | boolean | `false` | Whether the picture mirrors from top to bottom. |
+| `color` | Color | white | The color that multiplies the picture. |
+| `alphaMode` | string | `'blend'` | How its alpha draws, as that of a material. |
+| `alphaCutoff` | number | `0.5` | The least alpha that shows with the alpha mode `'mask'`. |
+| `billboard` | string | `'none'` | How it turns toward the camera: `'none'`, `'spherical'` or `'cylindrical'`. |
+| `screenSize` | boolean | `false` | Whether a pixel covers a point of the screen at any distance. |
+| `pixelsPerMeter` | number | `100` | The pixels in one meter. |
+| `depthTest` | boolean | `true` | Whether what stands in front hides it. |
+| `lit` | boolean | `false` | Whether the lights of the world reach it. |
+| `toneMapped` | boolean | `true` | Whether the exposure and the tone mapping of the view reach its colors. |
+| `renderOrder` | integer | `0` | Its order among the surfaces that blend, as that of a material. |
+| `layers` | integer | every layer | The layers whose cameras see it. |
+| `castsShadows` | boolean | `false` | Whether it casts shadows. |
+| `visible` | boolean | `true` | Whether it shows while its node is on. |
+
+### The text component
+
+The `text3d` component of a [3D node](nodes.md#component) shows a [`Text3D`](#text3d) at the world transform of its node in the render world of the [world](nodes.md#world) of its tree, as the [billboards guide](../3d/billboards.md#on-nodes) explains. The text leaves the render world while its node is off. An app without the plugin `haylen.text` has no such component.
+
+```lua
+local label = hero:add({name = 'label', position = m.vec3(0, 1.9, 0)})
+local text = label:addComponent('text3d', {text = 'Ada', size = 22, billboard = 'spherical', screenSize = true})
+text:set('text', 'Ada, level 2')
+```
+
+#### graphics3d.setFont(component, font)
+
+Draws a [`Component`](nodes.md#component) of the type `text3d` in `font`, a `Font` or a `FontFamily` that the app made itself, which saving the node leaves out. A component of another type raises `A font of a node needs a component of the type "text3d".`.
+
+#### Text component properties
+
+The properties of the `text3d` component, which `node:addComponent('text3d', options)` takes and `component:set` changes, with the meanings and the errors of the [text style](graphics2d.md#text-style) and of the options of [`world:addText`](#worldaddtextoptions). Tweens animate `size` and the colors, widths and offsets of the paint.
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `font` | string | `''` | The package path of the font, or `''` for the default font. |
+| `text` | string | `''` | The text. |
+| `size` | number | `32` | The size of the font in pixels. |
+| `color` | Color | white | The color of the text. |
+| `outlineWidth` | number | `0` | The width of the outline in pixels. |
+| `outlineColor` | Color | black | The color of the outline. |
+| `shadowOffset` | Vec2 | zero | How far the shadow falls, in pixels to the right and down. |
+| `shadowColor` | Color | transparent | The color of the shadow. |
+| `shadowBlur` | number | `0` | How soft the shadow is, in pixels. |
+| `align` | string | `'start'` | The alignment of the lines. |
+| `maxWidth` | number | `0` | The width in pixels that the lines wrap at, or 0 for none. |
+| `maxHeight` | number | `0` | The height in pixels that the text shrinks into, or 0 for none. |
+| `minScale` | number | `1` | The least share of its size that the text shrinks to. |
+| `wrap` | boolean | `true` | Whether the lines wrap at `maxWidth`. |
+| `lineSpacing` | number | `1.2` | The distance between lines as a multiple of their height. |
+| `lineHeight` | string | `'natural'` | How tall the lines are, `'natural'` or `'uniform'`. |
+| `anchor` | Vec2 | `(0.5, 0.5)` | The point of the block of the text that lies at the node, from the top left to the bottom right. |
+| `billboard` | string | `'none'` | How it turns toward the camera: `'none'`, `'spherical'` or `'cylindrical'`. |
+| `screenSize` | boolean | `false` | Whether a pixel covers a point of the screen at any distance. |
+| `pixelsPerMeter` | number | `100` | The pixels in one meter. |
+| `depthTest` | boolean | `true` | Whether what stands in front hides it. |
+| `lit` | boolean | `false` | Whether the lights of the world reach it. |
+| `toneMapped` | boolean | `true` | Whether the exposure and the tone mapping of the view reach its colors. |
+| `renderOrder` | integer | `0` | Its order among the surfaces that blend, as that of a material. |
+| `layers` | integer | every layer | The layers whose cameras see it. |
+| `castsShadows` | boolean | `false` | Whether it casts shadows. |
+| `visible` | boolean | `true` | Whether it shows while its node is on. |
 
 ### The environment component
 
@@ -2541,9 +2638,25 @@ local crate = world:add({mesh = mesh, materials = {graphics3d.newMaterial()}, tr
 print(world:contains(crate)) -- true
 ```
 
+### world:addSprite(options)
+
+Adds a [`Sprite3D`](#sprite3d) and returns it. The table `options` takes every property of a sprite, and `texture` is required. An unknown key raises `Unknown option "<key>".`, and a value that no sprite takes raises one of the errors of [Sprite3D](#sprite3d).
+
+```lua
+local pine = world:addSprite({texture = assets.texture('trees/pine.png'), pivot = m.vec2(0.5, 1), billboard = 'cylindrical', transform = m.compose({4, 0, -3})})
+```
+
+### world:addText(options)
+
+Adds a [`Text3D`](#text3d) and returns it. The table `options` takes every property of a text and `style`, its [text style](graphics2d.md#text-style). An unknown key raises `Unknown option "<key>".`, a value that no text takes raises one of the errors of [Text3D](#text3d), and an app without the plugin `haylen.text` raises `Text in the world needs the plugin "haylen.text". Take it out of "engine.remove" in "haylen.json" to use it.`.
+
+```lua
+local sign = world:addText({text = 'Harbor', style = {size = 40, color = '#FFFFE9A8'}, transform = m.compose({0, 2.3, 0})})
+```
+
 ### world:remove(instance)
 
-Removes an instance of the world. The instance then reads `valid` as `false`, and its other properties raise `The mesh instance is not in this render world, since it was removed or belongs to another world.` An instance of another world raises `This mesh instance belongs to another render world.`
+Removes an instance, a [`Sprite3D`](#sprite3d) or a [`Text3D`](#text3d) of the world. A sprite or a text of another world raises `This sprite or text belongs to another render world.`. The instance then reads `valid` as `false`, and its other properties raise `The mesh instance is not in this render world, since it was removed or belongs to another world.` An instance of another world raises `This mesh instance belongs to another render world.`
 
 ```lua
 local m = require('haylen.math')
@@ -2588,7 +2701,7 @@ end
 
 ### world:contains(instance)
 
-Returns whether the instance is in this world.
+Returns whether the mesh instance, the [`Sprite3D`](#sprite3d) or the [`Text3D`](#text3d) is in this world.
 
 ```lua
 local m = require('haylen.math')
@@ -2815,6 +2928,7 @@ A mesh placed in a render world, which keeps its world alive. Its properties rea
 | `minDistance` | number | `0` | The distance from the camera in meters, from the center of its `bounds`, under which it does not draw. |
 | `maxDistance` | number | `math.huge` | The distance from the camera in meters, from the center of its `bounds`, past which it does not draw. |
 | `lodBias` | number | `1` | The factor of the share of the view that it covers when the renderer picks its level of detail, above 0, so a bias above 1 keeps the finer levels longer, as [levels of detail](../3d/render-worlds.md#draw-distances-and-levels-of-detail) explains. |
+| `culled` | boolean | `true` | Whether cameras skip it once its `bounds` lie out of their sight or behind an [occluder](../3d/render-worlds.md#occluders). An instance whose shader draws it away from its bounds, such as a sign that keeps its size on the screen at any distance, turns it off. |
 | `dualQuaternions` | boolean | `false` | Whether the skin of its mesh bends it by dual quaternions instead of matrices, which keeps the volume of twisted joints and holds no scale of the joints, as [skinned and morphed instances](../3d/render-worlds.md#skinned-and-morphed-instances) explains. |
 | `outline` | table or `nil` | `nil` | The [outline](../3d/rendering.md#outlines) around its silhouette in every view that sees it: `true` for the defaults, or a table of `color`, white by default, `width` in points of the screen, `2` by default, above 0 and at most 32, and `hiddenOpacity`, the share of its alpha where the instance lies behind other surfaces, `0.35` by default. It reads as that table or `nil`, and `false` or `nil` removes it. |
 | `lodLevel` | integer | | The level of detail that it drew with last, `0` for the mesh itself and `n` for the item `n` of the `lods` of its mesh. |
@@ -2868,6 +2982,129 @@ local palette = collections.newFloatBuffer(12 * mesh.jointCount)
 figure:readPalette(palette)
 figure:setPalette(palette)
 figure.morphWeights = {0.25, 1}
+```
+
+## Sprite3D
+
+A picture in the world, a texture or a frame of a sprite sheet on a flat quad, which [`world:addSprite`](#worldaddspriteoptions) adds to a render world and which keeps its world alive, as the [billboards guide](../3d/billboards.md) explains. Its properties read and write the sprite, and `worldSize` and `valid` only read:
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `texture` | `Texture` | required | The picture. Another kind of texture than a flat one raises `A sprite of 3D needs a flat texture.`. |
+| `frame` | table or `Rect2D` | all of the texture | The part of the texture that shows: a `Rect2D` in its pixels, or a table with `source`, and `offset`, `originalSize` and `pivot` in pixels for a trimmed frame, as [`animation:frameData`](animation2d.md#animframedataindex) returns it, whose other keys the sprite leaves out. It reads as such a table. The `pivot` of a frame takes the place of that of the sprite and mirrors with the flips. |
+| `size` | `Vec2` | zero | The size of the picture in pixels, which stretches it, and its own along a side of 0. |
+| `pivot` | `Vec2` | `(0.5, 0.5)` | The point of the picture that lies at the origin of the transform, from the top left at 0 to the bottom right at 1. |
+| `rotation` | number | `0` | The turn around the pivot in radians, counter-clockwise as the viewer sees it. |
+| `flipHorizontal` | boolean | `false` | Whether the picture mirrors from left to right. |
+| `flipVertical` | boolean | `false` | Whether the picture mirrors from top to bottom. |
+| `alphaMode` | string | `'blend'` | How its alpha draws, as the `alphaMode` of a [`Material3D`](#material3d). |
+| `alphaCutoff` | number | `0.5` | The least alpha that shows with the alpha mode `'mask'`. |
+| `color` | `Color` | white | The color that multiplies the picture. |
+| `transform` | `Mat4` | identity | Its world matrix. |
+| `billboard` | string | `'none'` | How it turns toward the camera: `'none'`, `'spherical'` or `'cylindrical'`. |
+| `screenSize` | boolean | `false` | Whether a pixel covers a point of the screen at any distance. |
+| `pixelsPerMeter` | number | `100` | The pixels in one meter. |
+| `depthTest` | boolean | `true` | Whether what stands in front hides it. |
+| `lit` | boolean | `false` | Whether the lights of the world reach it. |
+| `toneMapped` | boolean | `true` | Whether the exposure and the tone mapping of the view reach its colors. |
+| `renderOrder` | integer | `0` | Its order among the surfaces that blend, as that of a material. |
+| `layers` | integer | every layer | The layers whose cameras see it. |
+| `castsShadows` | boolean | `false` | Whether it casts shadows. |
+| `visible` | boolean | `true` | Whether it shows. |
+| `worldSize` | `Vec2` | | The width and the height of the picture in meters before its transform, or in points of the screen with `screenSize`. |
+| `valid` | boolean | | Whether it is still in its world. |
+
+Two values of one sprite are `==`. A value that a property refuses leaves the sprite as it was. A `frame` of another type raises `The "frame" of a sprite of 3D is a rectangle of its texture or a table with "source", such as a frame of "animation:frameData".`, a source outside the texture raises `The source of the frame of a sprite of 3D must lie inside its texture.`, and the other numbers raise `The offset of the frame of a sprite of 3D must be finite, and its original size and the size of the sprite must be finite numbers of 0 or more.`, `The pivot and the rotation of a sprite of 3D must be finite numbers.`, `The alpha cutoff of a sprite of 3D must be from 0 to 1.` and `The pixels per meter of a sprite or a text of 3D must be a finite number above 0.`.
+
+```lua
+local coin = world:addSprite({texture = coins, frame = m.rect2d(0, 0, 64, 64), pixelsPerMeter = 128, billboard = 'spherical'})
+coin.frame = m.rect2d(64, 0, 64, 64)
+print(coin.worldSize) -- Vec2(0.5, 0.5)
+```
+
+## Text3D
+
+Text in the world, which [`world:addText`](#worldaddtextoptions) adds to a render world and which keeps its world alive, as the [billboards guide](../3d/billboards.md#text-in-the-world) explains. Its properties read and write the text, and `worldSize` and `valid` only read:
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `text` | string | `''` | The text. |
+| `font` | `Font`, `FontFamily` or `nil` | `nil` | What draws the text, and the default font of the engine for `nil`. It reads as a `FontFamily`. |
+| `richText` | [`RichText`](graphics2d.md#richtext) or `nil` | `nil` | A rich text that shows in place of the text, its font and its style. |
+| `path` | [`TextPath3D`](#textpath3d) or `nil` | `nil` | The curve that the text follows, in the space of its transform. The text takes a copy, and a read returns a copy. |
+| `anchor` | `Vec2` | `(0.5, 0.5)` | The point of the block of the text that lies at the origin of the transform, from the top left at 0 to the bottom right at 1. A text along a path has no use for it. |
+| `color` | `Color` | white | The color that multiplies every color of the text. |
+| `transform` | `Mat4` | identity | Its world matrix. |
+| `billboard` | string | `'none'` | How it turns toward the camera: `'none'`, `'spherical'` or `'cylindrical'`. |
+| `screenSize` | boolean | `false` | Whether a pixel covers a point of the screen at any distance. |
+| `pixelsPerMeter` | number | `100` | The pixels in one meter. |
+| `depthTest` | boolean | `true` | Whether what stands in front hides it. |
+| `lit` | boolean | `false` | Whether the lights of the world reach it. |
+| `toneMapped` | boolean | `true` | Whether the exposure and the tone mapping of the view reach its colors. |
+| `renderOrder` | integer | `0` | Its order among the surfaces that blend, as that of a material. |
+| `layers` | integer | every layer | The layers whose cameras see it. |
+| `castsShadows` | boolean | `false` | Whether it casts shadows. |
+| `visible` | boolean | `true` | Whether it shows. |
+| `worldSize` | `Vec2` | | The width and the height of the block of the text in meters before its transform, or in points of the screen with `screenSize`. |
+| `valid` | boolean | | Whether it is still in its world. |
+
+Two values of one text are `==`. A value that a property refuses leaves the text as it was: an anchor that is not finite raises `The anchor of a text of 3D must be finite.`, and a path together with a `billboard` mode or a `screenSize` raises `A text along a path stays on its curve, so it faces no camera and keeps no size on the screen.`.
+
+### text:setStyle(style)
+
+Gives the text the [text style](graphics2d.md#text-style) `style` in place of all of the style it has, with its `colors`. Every length of the style is in pixels. A style with an `anchor`, a `rotation`, a `scale` or a `pixelSnap` raises `The style of a text of 3D takes no anchor, rotation, scale or pixel snap. Use the anchor and the transform of the text instead.`.
+
+```lua
+local score = world:addText({text = '0', style = {size = 48}, transform = m.compose({0, 3, 0})})
+score.text = '100'
+score:setStyle({size = 64, color = '#FFFFC93C', outlineWidth = 4, outlineColor = '#FF241733'})
+```
+
+## TextPath3D
+
+A curve of the world that a [`Text3D`](#text3d) follows, as the [billboards guide](../3d/billboards.md#text-along-a-curve) explains.
+
+### graphics3d.newTextPath(curve, options)
+
+Returns a new path along `curve`, a [`Spline3D`](math.md#spline3d), a [`CurvePath3D`](math.md#curvepath3d) or a [`ParametricCurve3D`](math.md#parametriccurve3d) of `haylen.math`, in meters. Another value raises `A text path of 3D follows a curve of "haylen.math", such as one of "spline3d", "curvePath3d" or "helix".`, and an unknown option raises `Unknown option "<key>".`.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `up` | `Vec3` | `(0, 1, 0)` | The side that the normals of the curve turn toward, where the tops of the letters point. |
+| `alignment` | string | `'start'` | Where the text sits: `'start'`, `'center'` or `'end'` of the curve. |
+| `offset` | number | `0` | The meters that the text moves along the curve. |
+| `distance` | number | `0` | The meters that the text lifts off the curve along its normals. |
+
+```lua
+local arch = graphics3d.newTextPath(m.spline3d({{-2, 0, 0}, {0, 1, 0}, {2, 0, 0}}), {alignment = 'center', distance = 0.05})
+world:addText({text = 'Harbor', style = {size = 40}, path = arch})
+```
+
+### Text path properties
+
+| Property | Type | Access | Meaning |
+| --- | --- | --- | --- |
+| `length` | number | read | The length of the curve in meters. |
+| `closed` | boolean | read | Whether the curve closes, so the text goes on around. |
+| `alignment` | string | read and write | Where the text sits: `'start'`, `'center'` or `'end'`. |
+| `offset` | number | read and write | The meters that the text moves along the curve. A value that is not finite raises `The offset of the path of a text of 3D must be a finite number of meters.`. |
+| `distance` | number | read and write | The meters that the text lifts off the curve. A value that is not finite raises `The distance of a text of 3D from its path must be a finite number of meters.`. |
+
+### textPath:frame(distance)
+
+Returns the frame of the curve at the distance in meters along it as `{position, tangent, normal, binormal}`, four `Vec3`. A closed curve goes around as often as the distance does, and an open one answers its first or last frame past its ends.
+
+```lua
+local middle = arch:frame(arch.length / 2)
+world:add({mesh = lantern, materials = {glow}, transform = m.compose(middle.position)})
+```
+
+### textPath:textStart(width)
+
+Returns the distance along the curve where a text as wide as `width` in meters starts, by the alignment and the offset of the path, so an app places its own things next to the text.
+
+```lua
+local start = arch:frame(arch:textStart(sign.worldSize.x))
 ```
 
 ## LightInstance3D
@@ -4214,6 +4451,23 @@ camera.effects = {'ambientOcclusion', 'wideBounce'}
 | `The camera of an XR session draws the eyes that the runtime gives, so it takes no stereo.` | Raised by `graphics3d.renderSession`, as its section explains. |
 | `The frame of the XR session has more views than the 3D renderer draws.` | Raised by `graphics3d.renderSession`, as its section explains. |
 | `The XR runtime "<runtime>" hands images of the graphics API "<api>", while the app draws through "<api>".` | Raised by `graphics3d.renderSession`, as its section explains. |
+| `A sprite of 3D needs a flat texture.` | Raised by [Sprite3D](#sprite3d), as its section explains. |
+| `The "frame" of a sprite of 3D is a rectangle of its texture or a table with "source", such as a frame of "animation:frameData".` | Raised by [Sprite3D](#sprite3d), as its section explains. |
+| `The source of the frame of a sprite of 3D must lie inside its texture.` | Raised by [Sprite3D](#sprite3d), as its section explains. |
+| `The offset of the frame of a sprite of 3D must be finite, and its original size and the size of the sprite must be finite numbers of 0 or more.` | Raised by [Sprite3D](#sprite3d), as its section explains. |
+| `The pivot and the rotation of a sprite of 3D must be finite numbers.` | Raised by [Sprite3D](#sprite3d), as its section explains. |
+| `The alpha cutoff of a sprite of 3D must be from 0 to 1.` | Raised by [Sprite3D](#sprite3d), as its section explains. |
+| `The pixels per meter of a sprite or a text of 3D must be a finite number above 0.` | Raised by [Sprite3D](#sprite3d), as its section explains. |
+| `The anchor of a text of 3D must be finite.` | Raised by [Text3D](#text3d), as its section explains. |
+| `A text along a path stays on its curve, so it faces no camera and keeps no size on the screen.` | Raised by [Text3D](#text3d), as its section explains. |
+| `The style of a text of 3D takes no anchor, rotation, scale or pixel snap. Use the anchor and the transform of the text instead.` | Raised by [Text3D](#text3d), as its section explains. |
+| `Text in the world needs the plugin "haylen.text". Take it out of "engine.remove" in "haylen.json" to use it.` | Raised by `world:addText`, as its section explains. |
+| `This sprite or text belongs to another render world.` | Raised by `world:remove`, as its section explains. |
+| `A text path of 3D follows a curve of "haylen.math", such as one of "spline3d", "curvePath3d" or "helix".` | Raised by `graphics3d.newTextPath`, as its section explains. |
+| `The offset of the path of a text of 3D must be a finite number of meters.` | Raised by [TextPath3D](#textpath3d), as its section explains. |
+| `The distance of a text of 3D from its path must be a finite number of meters.` | Raised by [TextPath3D](#textpath3d), as its section explains. |
+| `A texture of a node needs a component of the type "sprite3d".` | Raised by `graphics3d.setTexture`, as its section explains. |
+| `A font of a node needs a component of the type "text3d".` | Raised by `graphics3d.setFont`, as its section explains. |
 | `The point that a 3D anchor follows must be finite.` | Raised by [Anchor3D](#anchor3d), as its section explains. |
 | `The width of the leader of a 3D anchor must be a finite number above 0.` | Raised by [Anchor3D](#anchor3d), as its section explains. |
 | `The offset and the pivot of a 3D anchor must be finite.` | Raised by [Anchor3D](#anchor3d), as its section explains. |

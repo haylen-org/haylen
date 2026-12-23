@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <span>
 
 #include "haylen/math/Color.hpp"
 
@@ -11,6 +12,9 @@ struct ColorRun {
     std::size_t begin = 0;
     std::size_t end = 0;
     math::Color color = math::Color::white();
+
+    // Throws `std::invalid_argument` for runs that end before they begin, overlap or do not follow each other in the order of the text.
+    static void check(std::span<const ColorRun> runs);
 
     friend bool operator==(const ColorRun&, const ColorRun&) = default;
 };

@@ -70,7 +70,12 @@ class Gradient final {
     }
 
     // The straight color at a position from 0 to 1 along the gradient, the first or last color past its stops.
-    [[nodiscard]] math::Color getColor(float at) const noexcept;
+    [[nodiscard]] math::Color getColor(float at) const noexcept {
+        return getColor(stops, at);
+    }
+
+    // The same for ordered stops that something else keeps, such as a `text::Gradient`, of which there is at least one.
+    [[nodiscard]] static math::Color getColor(std::span<const Stop> ordered, float at) noexcept;
 
     // Replaces the pixels of the area inside the image with the gradient laid over the whole area.
     void paint(Image& image, const Image::Area& area) const;

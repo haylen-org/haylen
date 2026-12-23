@@ -16,6 +16,47 @@
 
 namespace haylen::graphics3d {
 
+// The parts leave while the arrays of the world still live, so each one can take its instances out as it does from a world that goes on.
+RenderWorld3D::~RenderWorld3D() {
+    while (!parts.empty()) {
+        const std::shared_ptr<Part> last = parts.back();
+        removePart(*last);
+    }
+}
+
+void RenderWorld3D::addPart(std::shared_ptr<Part> part) {
+    if (!part) {
+        throw std::invalid_argument("A render world needs a part to add.");
+    }
+
+    if (part->holder != nullptr) {
+        throw std::invalid_argument("A render world already holds this part. Remove it there before another world takes it.");
+    }
+
+    parts.push_back(std::move(part));
+    parts.back()->holder = this;
+}
+
+void RenderWorld3D::removePart(const Part& part) noexcept {
+    const auto found = std::ranges::find(parts, &part, &std::shared_ptr<Part>::get);
+    if (found == parts.end()) {
+        return;
+    }
+
+    const std::shared_ptr<Part> removed = std::move(*found);
+    parts.erase(found);
+    removed->leave(*this);
+    removed->holder = nullptr;
+}
+
+// A part may add or remove parts as it prepares, so the loop reaches each one by its place and keeps it alive.
+void RenderWorld3D::prepareParts() {
+    for (std::size_t index = 0; index < parts.size(); ++index) {
+        const std::shared_ptr<Part> part = parts[index];
+        part->prepare(*this);
+    }
+}
+
 MeshInstance3D RenderWorld3D::add(const InstanceOptions& options) {
     if (!options.mesh.isValid()) {
         throw std::invalid_argument("A mesh instance needs a mesh.");
@@ -42,6 +83,7 @@ MeshInstance3D RenderWorld3D::add(const InstanceOptions& options) {
     stencils.push_back(options.stencil);
     castsShadows.push_back(options.castsShadows ? 1 : 0);
     shadowOnly.push_back(options.shadowOnly ? 1 : 0);
+    culled.push_back(options.culled ? 1 : 0);
     visible.push_back(options.visible ? 1 : 0);
     teleported.push_back(0);
     drawDistances.push_back({options.minDistance, options.maxDistance});
@@ -100,6 +142,7 @@ void RenderWorld3D::remove(MeshInstance3D instance) {
     stencils.pop_back();
     castsShadows.pop_back();
     shadowOnly.pop_back();
+    culled.pop_back();
     visible.pop_back();
     teleported.pop_back();
     drawDistances.pop_back();
@@ -280,6 +323,10 @@ void RenderWorld3D::setCastsShadows(MeshInstance3D instance, bool value) {
 
 void RenderWorld3D::setShadowOnly(MeshInstance3D instance, bool value) {
     shadowOnly[placeOf(instance)] = value ? 1 : 0;
+}
+
+void RenderWorld3D::setCulled(MeshInstance3D instance, bool value) {
+    culled[placeOf(instance)] = value ? 1 : 0;
 }
 
 void RenderWorld3D::setVisible(MeshInstance3D instance, bool value) {
@@ -550,6 +597,10 @@ bool RenderWorld3D::isCastingShadows(MeshInstance3D instance) const {
     return castsShadows[placeOf(instance)] != 0;
 }
 
+bool RenderWorld3D::isCulled(MeshInstance3D instance) const {
+    return culled[placeOf(instance)] != 0;
+}
+
 bool RenderWorld3D::isShadowOnly(MeshInstance3D instance) const {
     return shadowOnly[placeOf(instance)] != 0;
 }
@@ -658,7 +709,7 @@ const math::Sphere3D& RenderWorld3D::getBounds(MeshInstance3D instance) const {
 }
 
 RenderWorld3D::Instances RenderWorld3D::getInstances() const noexcept {
-    return {.meshes = meshes, .materials = materials, .transforms = transforms, .scales = scales, .bounds = bounds, .tints = tints, .customData = customData, .layers = layers, .stencils = stencils, .castsShadows = castsShadows, .shadowOnly = shadowOnly, .visible = visible, .slots = instanceSlots.slotOfPlace, .generations = instanceSlots.generationOfSlot, .teleported = teleported, .drawDistances = drawDistances, .lodBiases = lodBiases, .batches = batches, .palettes = palettes, .morphWeights = morphWeights, .deformVersions = deformVersions, .dualQuaternions = dualQuaternions, .outlines = outlines, .splats = splats};
+    return {.meshes = meshes, .materials = materials, .transforms = transforms, .scales = scales, .bounds = bounds, .tints = tints, .customData = customData, .layers = layers, .stencils = stencils, .castsShadows = castsShadows, .shadowOnly = shadowOnly, .visible = visible, .slots = instanceSlots.slotOfPlace, .generations = instanceSlots.generationOfSlot, .teleported = teleported, .drawDistances = drawDistances, .lodBiases = lodBiases, .culled = culled, .batches = batches, .palettes = palettes, .morphWeights = morphWeights, .deformVersions = deformVersions, .dualQuaternions = dualQuaternions, .outlines = outlines, .splats = splats};
 }
 
 LightInstance3D RenderWorld3D::addLight(const LightOptions& options) {
@@ -971,6 +1022,7 @@ void RenderWorld3D::moveInstance(std::uint32_t from, std::uint32_t to) noexcept 
     stencils[to] = stencils[from];
     castsShadows[to] = castsShadows[from];
     shadowOnly[to] = shadowOnly[from];
+    culled[to] = culled[from];
     visible[to] = visible[from];
     teleported[to] = teleported[from];
     drawDistances[to] = drawDistances[from];

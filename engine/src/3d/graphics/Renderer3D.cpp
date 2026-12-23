@@ -4021,7 +4021,8 @@ void Renderer3D::State::cull(View& view) const {
         }
 
         const math::Sphere3D& bounds = instances.bounds[place];
-        if (frustum.classify(bounds) == math::Frustum3D::Containment::Outside) {
+        const bool culled = instances.culled[place] != 0;
+        if (culled && frustum.classify(bounds) == math::Frustum3D::Containment::Outside) {
             ++view.culled;
             continue;
         }
@@ -4034,7 +4035,7 @@ void Renderer3D::State::cull(View& view) const {
         }
 
         // clang-format off
-        if (std::ranges::any_of(view.occluderVolumes, [&bounds](const OcclusionVolume3D& volume) { return volume.hides(bounds); })) {
+        if (culled && std::ranges::any_of(view.occluderVolumes, [&bounds](const OcclusionVolume3D& volume) { return volume.hides(bounds); })) {
             ++view.occlusionCulled;
             continue;
         }
@@ -4624,7 +4625,7 @@ void Renderer3D::State::placeDepth(View& view) const {
     view.block.depthRow = {-matrix[2], -matrix[6], -matrix[10], -matrix[14]};
     view.block.previousViewProjection = (applyJitter(view.previousSteadyProjection, view.jitter, view.width, view.height) * view.previousViewMatrix).values;
     view.block.previousDepthRow = {-previous[2], -previous[6], -previous[10], -previous[14]};
-    view.block.pixels = {static_cast<float>(view.width), static_cast<float>(view.height), 0.0F, 0.0F};
+    view.block.pixels = {static_cast<float>(view.width), static_cast<float>(view.height), getViewPixelsPerPoint(view), 0.0F};
 
     // The camera and its axes, which the rows of the view matrix hold, keep the times of the world that the upload of the frame gives them.
     const math::Vec3 eye = view.camera.position;
@@ -9685,6 +9686,12 @@ void Renderer3D::closeEntry() {}
 void Renderer3D::prepare(graphics::FrameComposer&) {
     State& current = *state;
     current.drawing = false;
+
+    // The parts of the worlds place their instances first, which may make meshes and write textures that the frame uploads next.
+    for (std::size_t index = 0; index < current.viewCount; ++index) {
+        current.views[index].world->prepareParts();
+    }
+
     for (std::size_t index = 0; index < current.viewCount; ++index) {
         State::View& view = current.views[index];
         current.claimBuffer(view);

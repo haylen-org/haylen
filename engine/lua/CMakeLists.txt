@@ -275,6 +275,7 @@ set(HAYLEN_LUA_SOURCES
   src/storage/PreferencesBinding.cpp
   src/storage/StorageBinding.cpp
   src/text/BufferBinding.cpp
+  src/text/ColorRunReader.cpp
   src/text/DocumentBinding.cpp
   src/text/FontBinding.cpp
   src/text/HighlighterBinding.cpp
@@ -409,6 +410,7 @@ haylen_add_plugin_module(haylen.animation3d PLUGIN haylen.animation3d CLASS hayl
 haylen_add_plugin_module(haylen.graphics3d PLUGIN haylen.graphics3d CLASS haylen::lua::modules::Graphics3DModule HEADER haylen/lua/modules/Graphics3DModule.hpp SOURCES
   src/3d/graphics/AmbientOcclusion3DBinding.cpp
   src/3d/graphics/Anchor3DBinding.cpp
+  src/3d/graphics/Billboard3DBinding.cpp
   src/3d/graphics/Bloom3DBinding.cpp
   src/3d/graphics/Camera3DBinding.cpp
   src/3d/graphics/CameraComponent3DBinding.cpp
@@ -439,7 +441,10 @@ haylen_add_plugin_module(haylen.graphics3d PLUGIN haylen.graphics3d CLASS haylen
   src/3d/graphics/ScreenReflections3DBinding.cpp
   src/3d/graphics/Smaa3DBinding.cpp
   src/3d/graphics/Splats3DBinding.cpp
+  src/3d/graphics/Sprite3DBinding.cpp
   src/3d/graphics/TemporalAntialiasing3DBinding.cpp
+  src/3d/graphics/Text3DBinding.cpp
+  src/3d/graphics/TextPath3DBinding.cpp
   src/3d/graphics/ViewEffect3DBinding.cpp
   src/3d/graphics/ViewGizmo3DBinding.cpp
   src/3d/graphics/XrControllers3DBinding.cpp

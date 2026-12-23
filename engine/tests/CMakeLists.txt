@@ -145,6 +145,12 @@ set(HAYLEN_TEST_SOURCES
   3d/graphics/SurfaceShaders3DTests.cpp
   3d/graphics/RenderWorld3DTests.cpp
   3d/graphics/SceneTransition3DTests.cpp
+  3d/graphics/Sprite3DTests.cpp
+  3d/graphics/SpriteComponent3DTests.cpp
+  3d/graphics/Text3DTests.cpp
+  3d/graphics/TextComponent3DTests.cpp
+  3d/graphics/TextMesher3DTests.cpp
+  3d/graphics/TextPath3DTests.cpp
   3d/graphics/XrControllers3DTests.cpp
   3d/graphics/XrHands3DTests.cpp
   3d/lighting/Environment3DTests.cpp

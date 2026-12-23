@@ -310,6 +310,33 @@ graphics3d.setMesh(crate:addComponent('mesh3d'), graphics3d.newMesh(graphics3d.p
 
 In C++, `Graphics3DPlugin::getRenderWorld` gives a `nodes::World` its render world, `Graphics3DPlugin::getMeshType` names the component type and `Graphics3DPlugin::setMesh` gives a component its mesh.
 
+## Things with instances of their own
+
+A sprite, a text or an effect of a plugin needs more than one place in a world: it makes its own meshes and materials and changes them as it plays. In C++ such a thing is a `RenderWorld3D::Part`, which `RenderWorld3D::addPart` adds to one world at a time. Before a view draws the world, the world asks each part to bring its instances up to date in `prepare`, and a part that leaves takes its instances out in `leave`. So its setters only note what changed, and a part that holds still costs one call. The [sprites and texts](billboards.md) of the engine are such parts, and a plugin writes its own the same way.
+
+```cpp
+class Beacon final : public haylen::graphics3d::RenderWorld3D::Part {
+  public:
+    explicit Beacon(haylen::graphics3d::RenderWorld3D::InstanceOptions value) : options(std::move(value)) {}
+
+    void prepare(haylen::graphics3d::RenderWorld3D& holder) override {
+        if (!holder.contains(instance)) {
+            instance = holder.add(options);
+        }
+    }
+
+    void leave(haylen::graphics3d::RenderWorld3D& holder) noexcept override {
+        if (holder.contains(instance)) {
+            holder.remove(instance);
+        }
+    }
+
+  private:
+    haylen::graphics3d::RenderWorld3D::InstanceOptions options;
+    haylen::graphics3d::MeshInstance3D instance;
+};
+```
+
 ## Lights of nodes
 
 A lamp on a cart, a torch in a hand or the headlights of a car ride on their nodes through the `light3d` component, so no code moves a light each frame. The component holds the options of a light as its properties, such as its `type`, `color`, `intensity` and `range`, and before each frame draws, the engine places its light in the render world of the tree at the node: at the world position of the node, shining along the negative z axis of the node, the way a spot light of a glTF file points. The render world keeps the version of a light that holds still, so a still lamp costs no work. A node that goes off turns its light dark, and the light leaves with its component, its node or its world. A model places every light of the `KHR_lights_punctual` and `EXT_lights_ies` extensions of its file this way, as the [models guide](models.md#cameras-and-lights-of-a-file) explains.

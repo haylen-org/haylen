@@ -53,6 +53,9 @@ class Curve3DBinding final {
     // Sets `spline3d`, `ellipse3d`, `arc3d`, `arcThrough3d`, `curvePath3d`, `helix`, `torusKnot`, `lissajous3d`, `nurbsSurface` and `nurbsVolume` on the module table at the top of the stack.
     static void addFunctions(lua_State* L);
 
+    // Pushes a frame of a curve as a table with `position`, `tangent`, `normal` and `binormal`.
+    static void pushFrame(lua_State* L, const haylen::math::CurveFrame3D& frame);
+
   private:
     static constexpr std::array<std::string_view, 7> kSplineFields{"kind", "closed", "alpha", "tension", "weights", "knots", "degree"};
     static constexpr std::array<std::string_view, 1> kPathFields{"closed"};

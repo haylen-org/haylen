@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <span>
 #include <vector>
 
 #include "haylen/core/EnumTable.hpp"
@@ -12,6 +13,7 @@
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
+#include "haylen/text/ColorRun.hpp"
 #include "haylen/text/Gradient.hpp"
 #include "haylen/text/RichTextDocument.hpp"
 
@@ -134,6 +136,12 @@ struct Layout {
 
     // The families of the fonts the looks of rich text point to, which stay alive as long as the layout. A layout of plain text points to the fonts of the font or family that made it, which must outlive it.
     std::vector<std::shared_ptr<FontFamily>> families;
+
+    // The box of the line that holds the glyph, or the whole block for a glyph outside every line, which the gradients of the text run across.
+    [[nodiscard]] math::Rect2D getLineBox(const Glyph& glyph) const noexcept;
+
+    // The color of the run that covers the character of a glyph of plain text, or the fallback where no run does. The runs follow each other in the order of the text.
+    [[nodiscard]] math::Color getColor(const Glyph& glyph, std::span<const ColorRun> runs, math::Color fallback) const noexcept;
 };
 
 } // namespace haylen::text

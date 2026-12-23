@@ -36,6 +36,7 @@
 #include "haylen/3d/graphics/AmbientOcclusion3D.hpp"
 #include "haylen/3d/graphics/Anchor3D.hpp"
 #include "haylen/3d/graphics/Bend3D.hpp"
+#include "haylen/3d/graphics/Billboard3D.hpp"
 #include "haylen/3d/graphics/Bloom3D.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/3d/graphics/Fur3D.hpp"
@@ -5781,6 +5782,101 @@ TEST_P(GpuRenderer3DTest, SortsThousandsOfSplatsByTheirDistance) {
         camera.lookAt({0.0F, 0.0F, 0.0F});
         expectColor(readScene(), kSize / 2, kSize / 2, {.r = blended.x / alpha, .g = blended.y / alpha, .b = blended.z / alpha, .a = 1.0F});
     }
+}
+
+// The four colors of a picture tell how it lies on the screen: a sprite that turned away shows its back, while one that faces the camera shows its picture upright from every side, leans as its transform leans to the side and mirrors with a negative scale.
+TEST_P(GpuRenderer3DTest, FacesTheCameraWithSprites) {
+    using Mode = graphics3d::Billboard3D::Mode;
+    using Corners = std::array<math::Color, 4>;
+    constexpr math::Color kRed{.r = 1.0F, .g = 0.0F, .b = 0.0F, .a = 1.0F};
+    constexpr math::Color kGreen{.r = 0.0F, .g = 1.0F, .b = 0.0F, .a = 1.0F};
+    constexpr math::Color kBlue{.r = 0.0F, .g = 0.0F, .b = 1.0F, .a = 1.0F};
+    constexpr math::Color kYellow{.r = 1.0F, .g = 1.0F, .b = 0.0F, .a = 1.0F};
+    graphics::Image picture(2, 2);
+    picture.setPixel(0, 0, kRed);
+    picture.setPixel(1, 0, kGreen);
+    picture.setPixel(0, 1, kBlue);
+    picture.setPixel(1, 1, kYellow);
+    const graphics::Texture texture = fixture->engine().getGraphics().createTexture(picture, {.filter = graphics::Texture::Filter::Nearest});
+
+    // Reads the middles of the top left, top right, bottom left and bottom right quarters of a sprite 2 meters wide and tall.
+    // clang-format off
+    const auto expectCorners = [&](Mode mode, const math::Quat& rotation, math::Vec3 scale, const Corners& expected) {
+        world = std::make_shared<graphics3d::RenderWorld3D>();
+        world->addPart(fixture->engine().getService<graphics3d::Graphics3DPlugin>().createSprite({.texture = texture, .size = {200.0F, 200.0F}, .billboard = {.mode = mode}, .transform = math::Mat4::compose({}, rotation, scale)}));
+        const graphics::Image image = readScene();
+        for (std::size_t corner = 0; corner < expected.size(); ++corner) {
+            SCOPED_TRACE(std::format("mode {}, corner {}", core::EnumNames<Mode>::name(mode), corner));
+            expectColor(image, kSize / 2 + (corner % 2 == 0 ? -7 : 7), kSize / 2 + (corner < 2 ? -7 : 7), expected[corner]);
+        }
+    };
+    // clang-format on
+    const math::Quat still = math::Quat::identity();
+    const math::Quat away = math::Quat::fromAxisAngle({0.0F, 1.0F, 0.0F}, math::Math::kPi);
+    const math::Quat aside = math::Quat::fromAxisAngle({0.0F, 1.0F, 0.0F}, math::Math::kPi * 0.5F);
+    const math::Quat lean = math::Quat::fromAxisAngle({0.0F, 0.0F, 1.0F}, math::Math::kPi * 0.5F);
+    const math::Quat awayAndDown = away * math::Quat::fromAxisAngle({1.0F, 0.0F, 0.0F}, 0.5F);
+    constexpr math::Vec3 kWhole{1.0F, 1.0F, 1.0F};
+    constexpr math::Vec3 kMirrored{-1.0F, 1.0F, 1.0F};
+    const Corners upright{kRed, kGreen, kBlue, kYellow};
+    const Corners mirrored{kGreen, kRed, kYellow, kBlue};
+    expectCorners(Mode::None, still, kWhole, upright);
+    expectCorners(Mode::None, still, kMirrored, mirrored);
+    expectCorners(Mode::None, aside, kWhole, {math::Color::black(), math::Color::black(), math::Color::black(), math::Color::black()});
+    for (const Mode mode : {Mode::Spherical, Mode::Cylindrical}) {
+        expectCorners(mode, still, kWhole, upright);
+        expectCorners(mode, away, kWhole, upright);
+        expectCorners(mode, aside, kWhole, upright);
+        expectCorners(mode, still, kMirrored, mirrored);
+    }
+
+    expectCorners(Mode::Spherical, awayAndDown, kWhole, upright);
+    expectCorners(Mode::Spherical, lean, kWhole, {kGreen, kYellow, kRed, kBlue});
+}
+
+// A sprite that the lights reach shows its lit side toward the camera and the light beside it, however it turned and whether its transform mirrors it.
+TEST_P(GpuRenderer3DTest, LightsTheSideOfASpriteThatTheCameraSees) {
+    using Mode = graphics3d::Billboard3D::Mode;
+    for (const Mode mode : {Mode::None, Mode::Spherical, Mode::Cylindrical}) {
+        for (const float turn : {0.0F, math::Math::kPi}) {
+            for (const float side : {1.0F, -1.0F}) {
+                SCOPED_TRACE(std::format("mode {}, turn {}, side {}", core::EnumNames<Mode>::name(mode), turn, side));
+                const math::Mat4 transform = math::Mat4::compose({}, math::Quat::fromAxisAngle({0.0F, 1.0F, 0.0F}, turn), {side, 1.0F, 1.0F});
+                world = std::make_shared<graphics3d::RenderWorld3D>();
+                world->addPart(fixture->engine().getService<graphics3d::Graphics3DPlugin>().createSprite({.texture = makeFlat(kGray), .size = {200.0F, 200.0F}, .billboard = {.mode = mode, .lit = true}, .transform = transform}));
+                static_cast<void>(world->addLight({.intensity = math::Math::kPi, .direction = {0.0F, 0.0F, -1.0F}}));
+                EXPECT_GT(readLight(readScene(), kSize / 2, kSize / 2), 0.1F);
+            }
+        }
+    }
+}
+
+// A text of a screen size covers as many pixels from near as from far, and one in meters covers a quarter of them from twice as far.
+TEST_P(GpuRenderer3DTest, KeepsTheSizeOfTextOnTheScreen) {
+    // clang-format off
+    const auto countLit = [&](bool screenSize, float distance) {
+        world = std::make_shared<graphics3d::RenderWorld3D>();
+        const float size = screenSize ? 40.0F : 150.0F;
+        world->addPart(fixture->engine().getService<graphics3d::Graphics3DPlugin>().createText({.text = "H", .style = {.size = size}, .billboard = {.mode = graphics3d::Billboard3D::Mode::Spherical, .screenSize = screenSize}}));
+        camera.position = {0.0F, 0.0F, distance};
+        const graphics::Image image = readScene();
+        int count = 0;
+        for (int y = 0; y < kSize; ++y) {
+            for (int x = 0; x < kSize; ++x) {
+                count += image.getPixel(x, y).g > 0.5F ? 1 : 0;
+            }
+        }
+
+        return static_cast<float>(count);
+    };
+    // clang-format on
+    const float close = countLit(true, 3.0F);
+    EXPECT_GT(close, 100.0F);
+    EXPECT_NEAR(countLit(true, 12.0F), close, close * 0.1F);
+
+    const float wide = countLit(false, 2.0F);
+    EXPECT_GT(wide, 100.0F);
+    EXPECT_NEAR(countLit(false, 4.0F), wide * 0.25F, wide * 0.08F);
 }
 
 INSTANTIATE_TEST_SUITE_P(Devices, GpuRenderer3DTest, ::testing::ValuesIn(test::GpuFixture::getTestedApis()), test::GpuFixture::nameApi);

@@ -21,20 +21,27 @@
 #include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/3d/graphics/Shaders3D.hpp"
 #include "haylen/3d/graphics/Splats3D.hpp"
+#include "haylen/3d/graphics/Sprite3D.hpp"
+#include "haylen/3d/graphics/Text3D.hpp"
 #include "haylen/3d/lighting/Environment3D.hpp"
 #include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/3d/nodes/NodeProperties3D.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
+#include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Mat4.hpp"
+#include "haylen/text/FontFamily.hpp"
 
 namespace haylen::graphics3d {
+class BillboardKit3D;
 class CameraComponent3D;
 class EnvironmentComponent3D;
 class LightComponent3D;
 class MeshComponent3D;
+class SpriteComponent3D;
+class TextComponent3D;
 } // namespace haylen::graphics3d
 
 namespace haylen::core {
@@ -51,6 +58,10 @@ namespace haylen::nodes3d {
 class NodeTree3D;
 }
 
+namespace haylen::text {
+class FontLibrary;
+}
+
 namespace haylen::graphics3d {
 
 class Antialiasings3DService;
@@ -62,7 +73,7 @@ class Passes3DService;
 class PostEffects3DService;
 class ToneMappings3DService;
 
-// Owns the 3D renderer of the engine and the shader packages of 3D that the app declares the features of in the `graphics3d` section of `haylen.json`, which it reads before any Lua runs with the camera that the cameras of the app start from, and provides the renderer as the source-only service `haylen.graphics3d.Renderer3D`, which C++ code and plugins find with `engine.getService<graphics3d::Renderer3D>()`, adds it to the frame composer as a source of the frame, so the views of 3D take their places among the canvases of 2D, offers the scene transitions of 3D to the scene manager by their names, and provides `haylen.graphics3d.Materials3D`, `haylen.graphics3d.Parameters3D`, `haylen.graphics3d.Passes3D`, `haylen.graphics3d.PostEffects3D`, `haylen.graphics3d.ToneMappings3D` and `haylen.graphics3d.Antialiasings3D`, through which plugins of every language add materials, parameters that materials share, passes, effects of the post chain, tone mappings and antialiasing methods to the renderer. It keeps the render world of each `nodes::World` that asks for one, registers the `mesh3d` component type of 3D nodes, whose instances show in the render world of the world of their tree, the `light3d` component type, whose lights shine in that render world, the `camera3d` component type, whose cameras ride on their nodes, and the `environment3d` component type, whose environment surrounds that render world, and loads the glTF files of the package as the asset type `model3d`, whose models it places in trees of 3D nodes and shows in the model views of the UI, the kind `modelView3d`, which file previews show the files of that type with.
+// Owns the 3D renderer of the engine and the shader packages of 3D that the app declares the features of in the `graphics3d` section of `haylen.json`, which it reads before any Lua runs with the camera that the cameras of the app start from, and provides the renderer as the source-only service `haylen.graphics3d.Renderer3D`, which C++ code and plugins find with `engine.getService<graphics3d::Renderer3D>()`, adds it to the frame composer as a source of the frame, so the views of 3D take their places among the canvases of 2D, offers the scene transitions of 3D to the scene manager by their names, and provides `haylen.graphics3d.Materials3D`, `haylen.graphics3d.Parameters3D`, `haylen.graphics3d.Passes3D`, `haylen.graphics3d.PostEffects3D`, `haylen.graphics3d.ToneMappings3D` and `haylen.graphics3d.Antialiasings3D`, through which plugins of every language add materials, parameters that materials share, passes, effects of the post chain, tone mappings and antialiasing methods to the renderer. It keeps the render world of each `nodes::World` that asks for one, registers the `mesh3d` component type of 3D nodes, whose instances show in the render world of the world of their tree, the `light3d` component type, whose lights shine in that render world, the `camera3d` component type, whose cameras ride on their nodes, and the `sprite3d` and `text3d` component types, whose sprites and texts show in that render world, the `environment3d` component type, whose environment surrounds that render world, and loads the glTF files of the package as the asset type `model3d`, whose models it places in trees of 3D nodes and shows in the model views of the UI, the kind `modelView3d`, which file previews show the files of that type with.
 class Graphics3DPlugin final : public core::Plugin {
   public:
     static constexpr std::string_view kService = "haylen.graphics3d.Graphics3D";
@@ -155,6 +166,18 @@ class Graphics3DPlugin final : public core::Plugin {
     // Makes a camera control of a kind that a plugin adds to `haylen.graphics3d.CameraControls3D`, by the name of the kind, with the settings of the app, a JSON object. Throws `core::ContractError` for a name that no kind holds and for settings that the kind refuses.
     [[nodiscard]] std::unique_ptr<PluginCameraControl3D> createCameraControl(std::string_view name, const Camera3D& from, const std::string& controlSettings = "{}") const;
 
+    // Make a sprite and a text of the world, which show once `RenderWorld3D::addPart` adds them to a render world, and which draw no more once the plugin stops. Throw as the constructors of `Sprite3D` and `Text3D` do, `std::logic_error` before the plugin starts and after it stops, and, for a text, when the app leaves out the plugin `haylen.text`.
+    [[nodiscard]] std::shared_ptr<Sprite3D> createSprite(Sprite3D::Options options) const;
+    [[nodiscard]] std::shared_ptr<Text3D> createText(Text3D::Options options) const;
+
+    // The `sprite3d` component type, and showing a texture in a component of it, which saving names by the package path it loaded from. Throws `std::invalid_argument` for a component of another type, and as `nodes::Component` does once its node is gone.
+    [[nodiscard]] std::shared_ptr<const nodes::ComponentType> getSpriteType() const noexcept;
+    void setTexture(const nodes::Component& component, const graphics::Texture& texture) const;
+
+    // The `text3d` component type, null in an app that leaves out the plugin `haylen.text`, and drawing a component of it in a family made in code, which saving leaves out. Throws `std::invalid_argument` for a component of another type or no family, and as `nodes::Component` does once its node is gone.
+    [[nodiscard]] std::shared_ptr<const nodes::ComponentType> getTextType() const noexcept;
+    void setFamily(const nodes::Component& component, std::shared_ptr<text::FontFamily> family) const;
+
     // Places a model in a tree under a root node of the properties, a child of the parent or a root of the tree for an invalid parent, named after the file of the model when the properties name nothing, as `ModelInstancer3D` describes, and returns the root. Every instance shares the meshes, materials and clips of the model, and follows its file when hot reload reads it again, as `ModelCopies3D` describes. Throws `std::logic_error` for a model with a skeleton or animations when the app leaves out the plugin `haylen.animation3d`, and as `nodes3d::NodeTree3D::add` does, leaving the tree as it was.
     nodes3d::Node3D instantiate(const Model3D& model, nodes3d::NodeTree3D& tree, const nodes3d::Node3D& parent, nodes3d::NodeProperties3D properties);
 
@@ -195,6 +218,7 @@ class Graphics3DPlugin final : public core::Plugin {
     void checkEnvironmentComponent(const nodes::Component& component) const;
     void checkLightComponent(const nodes::Component& component) const;
     void checkCameraComponent(const nodes::Component& component) const;
+    void checkRunning() const;
 
     // A view that adapts its exposure keeps moving it, a capture draws over several frames and a view waits for the shader packages of 3D to read, so an app that redraws on change keeps drawing while one does.
     [[nodiscard]] bool isMoving() const;
@@ -216,6 +240,10 @@ class Graphics3DPlugin final : public core::Plugin {
     std::shared_ptr<EnvironmentComponent3D> environment;
     std::shared_ptr<LightComponent3D> light;
     std::shared_ptr<CameraComponent3D> camera;
+    std::shared_ptr<BillboardKit3D> billboards;
+    std::shared_ptr<SpriteComponent3D> sprites;
+    std::shared_ptr<TextComponent3D> texts;
+    const text::FontLibrary* fonts = nullptr;
     std::shared_ptr<const nodes::ComponentType> animators;
     std::shared_ptr<const nodes::ComponentType> boneAttachments;
     core::Connection meshPicks;
@@ -227,6 +255,7 @@ class Graphics3DPlugin final : public core::Plugin {
     HaylenObject animationObject{};
     HaylenObject tracksObject{};
     HaylenObject uiObject{};
+    HaylenObject fontsObject{};
     HaylenHandle materialTrackHandle = 0;
     // Whether the swapchains of the GPU device hold extended range, which the device settles when it is made.
     bool extendedRange = false;

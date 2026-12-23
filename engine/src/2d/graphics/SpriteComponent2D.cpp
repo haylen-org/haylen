@@ -3,9 +3,9 @@
 #include <array>
 #include <utility>
 
-#include "2d/graphics/NodeTextures2D.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/nodes/Placement2D.hpp"
+#include "haylen/graphics/ComponentTextures.hpp"
 #include "haylen/math/Geometry2D.hpp"
 #include "haylen/math/Transform2D.hpp"
 #include "haylen/nodes/ComponentStore.hpp"
@@ -72,7 +72,7 @@ void SpriteComponent2D::Pool::apply(std::size_t index) {
     const Settings& settings = entry.settings;
     Sprite& sprite = entry.sprite;
     const graphics::Texture shown = sprite.texture;
-    NodeTextures2D::resolve(assets, sprite.texture, settings.texture, settings.filter, settings.wrap);
+    graphics::ComponentTextures::resolve(assets, sprite.texture, settings.texture, settings.filter, settings.wrap);
     const math::Rect2D source{settings.source.x, settings.source.y, settings.source.z, settings.source.w};
 
     // An outline belongs to the source of the frame that set it, so another source or texture draws its rectangle.
@@ -108,7 +108,7 @@ void SpriteComponent2D::Pool::setSprite(std::size_t index, const Sprite& value) 
 }
 
 void SpriteComponent2D::Pool::describeSprite(const Sprite& sprite, Settings& settings) {
-    NodeTextures2D::describe(sprite.texture, settings.texture, settings.filter, settings.wrap);
+    graphics::ComponentTextures::describe(sprite.texture, settings.texture, settings.filter, settings.wrap);
     settings.source = {sprite.source.x, sprite.source.y, sprite.source.width, sprite.source.height};
     settings.position = sprite.position;
     settings.size = sprite.size;

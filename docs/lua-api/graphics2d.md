@@ -1390,7 +1390,7 @@ A wrong `gradient` raises one of these errors:
 | `A text with a gradient does not take a material.` | The draw also has a `material`. |
 | `Unknown option "<key>".` | The table has another key. |
 
-A `colors` that is not a list of tables raises `The option "colors" of "drawText" is a list of ranges such as "{from = 0, to = 5, color = '#FFC8861E'}".`, a range that is not a table raises `Every range of the option "colors" of "drawText" is a table such as "{from = 0, to = 5, color = '#FFC8861E'}".`, and ranges that end before they begin, overlap or go out of order raise `The colors of a text are ranges that each end after they begin and follow each other in the order of the text without overlapping.`.
+A `colors` that is not a list of tables raises `The option "colors" of a text is a list of ranges such as "{from = 0, to = 5, color = '#FFC8861E'}".`, a range that is not a table raises `Every range of the option "colors" of a text is a table such as "{from = 0, to = 5, color = '#FFC8861E'}".`, and ranges that end before they begin, overlap or go out of order raise `The colors of a text are ranges that each end after they begin and follow each other in the order of the text without overlapping.`.
 
 A `size`, `maxWidth`, `maxHeight`, `minScale` or `lineSpacing` that is not a finite number raises `Text needs a finite size, maximum width, maximum height, minimum scale and line spacing.`. A `minScale` out of range raises `The "minScale" of a text style is a share of its size above 0 and at most 1.`.
 
@@ -4443,7 +4443,7 @@ print(path:textStart(80))
 
 ## RichText
 
-A `RichText` is BBCode markup laid out with a font family. It caches its layout for its width and scale, runs its effects and its typewriter reveal as `text:update(dt)` advances, and draws the moment it has reached. The [text guide](../graphics/text.md#markup) lists every tag and explains the effects and the reveal.
+A `RichText` is BBCode markup laid out with a font family. It caches its layout for its width and scale, runs its effects and its typewriter reveal as `text:update(dt)` advances, and draws the moment it has reached. The [text guide](../graphics/text.md#markup) lists every tag and explains the effects and the reveal. A [text of the world](graphics3d.md#text3d) shows one in 3D too, and two values of one rich text are `==`.
 
 ### graphics2d.newRichText(markup, options)
 

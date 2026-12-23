@@ -229,6 +229,8 @@ TEST_F(Shaders3DTest, ReadsTheFeaturesOfHaylenJson) {
     EXPECT_EQ(declared.findMissingPackage("occlusion3d"), "screenEffects");
     EXPECT_EQ(declared.findMissingPackage("mesh3d"), std::nullopt);
     EXPECT_EQ(declared.findMissingPackage("trail3d"), "vertexColors");
+    EXPECT_EQ(declared.findMissingPackage("text3d"), "vertexColors");
+    EXPECT_EQ(declared.findMissingPackage("sprite3d"), std::nullopt);
     EXPECT_EQ(Features3D::readSection(core::Json::parse(R"({"features": ["vertexColors"]})")).findMissingPackage("trail3d"), "materialTextures");
     EXPECT_THROW(static_cast<void>(declared.findMissingPackage("missing3d")), std::invalid_argument);
 

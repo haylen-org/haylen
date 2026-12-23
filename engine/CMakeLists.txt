@@ -122,7 +122,6 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/graphics/MeshBuffer2D.cpp
   src/2d/graphics/NineSlice.cpp
   src/2d/graphics/NodeDrawer2D.cpp
-  src/2d/graphics/NodeTextures2D.cpp
   src/2d/graphics/Parallax.cpp
   src/2d/graphics/PixelCanvas.cpp
   src/2d/graphics/MeshFringe.cpp
@@ -531,6 +530,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/graphics/ImageOutline.cpp
   src/graphics/KtxTexture.cpp
   src/graphics/BasisTexture.cpp
+  src/graphics/ComponentTextures.cpp
   src/graphics/NativeInteropService.cpp
   src/graphics/OutputTapsService.cpp
   src/graphics/PresenterService.cpp
@@ -875,6 +875,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/text/CaseFolding.cpp
   src/text/ChangeSet.cpp
   src/text/ColorGlyphImage.cpp
+  src/text/ColorRun.cpp
   src/text/DistanceField.cpp
   src/text/Document.cpp
   src/text/Effect.cpp
@@ -887,6 +888,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/text/HighlightRules.cpp
   src/text/History.cpp
   src/text/KeyframeEffect.cpp
+  src/text/Layout.cpp
   src/text/LayoutBuilder.cpp
   src/text/LayoutCache.cpp
   src/text/LineDiff.cpp
@@ -1515,6 +1517,9 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/AnchorProbes3D.cpp
     src/3d/graphics/Antialiasings3DService.cpp
     src/3d/graphics/Bend3D.cpp
+    src/3d/graphics/Billboard3D.cpp
+    src/3d/graphics/BillboardInstance3D.cpp
+    src/3d/graphics/BillboardKit3D.cpp
     src/3d/graphics/Bloom3D.cpp
     src/3d/graphics/Camera3D.cpp
     src/3d/graphics/CameraControl3D.cpp
@@ -1607,9 +1612,15 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/SplatSorter3D.cpp
     src/3d/graphics/Splats3D.cpp
     src/3d/graphics/SpzReader3D.cpp
+    src/3d/graphics/Sprite3D.cpp
+    src/3d/graphics/SpriteComponent3D.cpp
     src/3d/graphics/SurfaceMask3D.cpp
     src/3d/graphics/TangentSpace3D.cpp
     src/3d/graphics/TemporalAntialiasing3D.cpp
+    src/3d/graphics/Text3D.cpp
+    src/3d/graphics/TextComponent3D.cpp
+    src/3d/graphics/TextMesher3D.cpp
+    src/3d/graphics/TextPath3D.cpp
     src/3d/graphics/TilePlace3D.cpp
     src/3d/graphics/ToneMappings3DService.cpp
     src/3d/graphics/ViewGizmo3D.cpp
@@ -1829,7 +1840,7 @@ haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/2d/particles2d.glsl" S
 if(HAYLEN_PLUGIN_GRAPHICS3D)
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/mesh3d.glsl")
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/weighted3d.glsl")
-  foreach(surface bend3d terrain3d water3d foliage3d fur3d impostor3d particle3d trail3d)
+  foreach(surface bend3d terrain3d water3d foliage3d fur3d impostor3d particle3d trail3d sprite3d text3d)
     haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/${surface}.glsl")
   endforeach()
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/splat3d.glsl")

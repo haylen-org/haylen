@@ -58,6 +58,11 @@ class RichText final {
     // Returns the layout of this moment, with the effects applied and the characters the reveal has not reached hidden.
     [[nodiscard]] const Layout& getFrame();
 
+    // Grows with every layout that `getFrame` returns anew, so what keeps the shapes of a frame, such as a text of 3D, makes them again only then.
+    [[nodiscard]] std::uint64_t getFrameRevision() const noexcept {
+        return frameRevision;
+    }
+
     // Return the payload of the link or the text of the hint under a point of the text block.
     [[nodiscard]] std::optional<std::string> getLinkAt(math::Vec2 point);
     [[nodiscard]] std::optional<std::string> getHintAt(math::Vec2 point);
@@ -126,6 +131,7 @@ class RichText final {
     std::optional<std::size_t> visibleCharacters;
     std::uint64_t builds = 0;
     std::uint64_t framedGeneration = 0;
+    std::uint64_t frameRevision = 0;
     float revealClock = 0.0F;
     float time = 0.0F;
     bool frameDirty = true;

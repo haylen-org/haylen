@@ -56,16 +56,16 @@ void Gradient::setRadius(math::Vec2 value) {
 }
 
 // A hard stop, two stops at one offset, switches to the later color there.
-math::Color Gradient::getColor(float at) const noexcept {
-    if (!(at > stops.front().offset)) {
-        return stops.front().color;
+math::Color Gradient::getColor(std::span<const Stop> ordered, float at) noexcept {
+    if (!(at > ordered.front().offset)) {
+        return ordered.front().color;
     }
 
-    if (at >= stops.back().offset) {
-        return stops.back().color;
+    if (at >= ordered.back().offset) {
+        return ordered.back().color;
     }
 
-    const auto next = std::ranges::upper_bound(stops, at, {}, &Stop::offset);
+    const auto next = std::ranges::upper_bound(ordered, at, {}, &Stop::offset);
     const Stop& to = *next;
     const Stop& from = *(next - 1);
     const float share = (at - from.offset) / (to.offset - from.offset);

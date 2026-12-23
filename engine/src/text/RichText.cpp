@@ -414,6 +414,7 @@ const Layout& RichText::getFrame() {
     }
 
     framedGeneration = current.generation;
+    ++frameRevision;
     frameDirty = false;
     return frame;
 }

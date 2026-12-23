@@ -22,17 +22,9 @@
 #include "haylen/text/RichTextRegistry.hpp"
 #include "haylen/text/TextPlugin.hpp"
 #include "runtime/Owners.hpp"
+#include "text/RichTextType.hpp"
 
 struct lua_State;
-
-namespace haylen::lua {
-
-template <> struct Type<haylen::text::RichText> {
-    static constexpr const char* kName = "haylen.RichText";
-    using Storage = std::shared_ptr<haylen::text::RichText>;
-};
-
-} // namespace haylen::lua
 
 namespace haylen::lua::graphics2d {
 

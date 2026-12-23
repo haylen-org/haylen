@@ -7,6 +7,8 @@
 
 #include "haylen/graphics/Gradient.hpp"
 #include "haylen/math/Color.hpp"
+#include "haylen/math/Rect2D.hpp"
+#include "haylen/math/Vec2.hpp"
 
 namespace haylen::text {
 
@@ -24,6 +26,19 @@ class Gradient final {
 
     // Spreads the colors evenly from 0 to 1.
     [[nodiscard]] static Gradient fromColors(std::span<const math::Color> colors, float gradientAngle = kDown);
+
+    // How the gradient runs over an area, such as the box of a line: its position at a point is `base + dot(point, slope)`, which reaches 0 and 1 at the corners of the area furthest along its direction, and 0.5 everywhere on an area without an extent along it.
+    struct Line {
+        math::Vec2 slope{};
+        float base = 0.5F;
+    };
+
+    [[nodiscard]] Line getLine(const math::Rect2D& area) const noexcept;
+
+    // The color at a position, as `graphics::Gradient::getColor` blends the stops.
+    [[nodiscard]] math::Color getColor(float position) const noexcept {
+        return graphics::Gradient::getColor(getStops(), position);
+    }
 
     [[nodiscard]] std::span<const Stop> getStops() const noexcept {
         return {stops.data(), count};

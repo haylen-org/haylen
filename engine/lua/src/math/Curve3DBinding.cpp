@@ -491,20 +491,23 @@ void Curve3DBinding::pushClosest(lua_State* L, const haylen::math::Spline3D::Clo
     lua_setfield(L, -2, "distance");
 }
 
-// Pushes the frames as a list of tables with `position`, `tangent`, `normal` and `binormal`.
+void Curve3DBinding::pushFrame(lua_State* L, const haylen::math::CurveFrame3D& frame) {
+    lua_createtable(L, 0, 4);
+    lua::Stack::push(L, frame.position);
+    lua_setfield(L, -2, "position");
+    lua::Stack::push(L, frame.tangent);
+    lua_setfield(L, -2, "tangent");
+    lua::Stack::push(L, frame.normal);
+    lua_setfield(L, -2, "normal");
+    lua::Stack::push(L, frame.binormal);
+    lua_setfield(L, -2, "binormal");
+}
+
+// Pushes the frames as a list of such tables.
 void Curve3DBinding::pushFrames(lua_State* L, std::span<const haylen::math::CurveFrame3D> frames) {
     lua_createtable(L, static_cast<int>(frames.size()), 0);
     for (std::size_t index = 0; index < frames.size(); ++index) {
-        const haylen::math::CurveFrame3D& frame = frames[index];
-        lua_createtable(L, 0, 4);
-        lua::Stack::push(L, frame.position);
-        lua_setfield(L, -2, "position");
-        lua::Stack::push(L, frame.tangent);
-        lua_setfield(L, -2, "tangent");
-        lua::Stack::push(L, frame.normal);
-        lua_setfield(L, -2, "normal");
-        lua::Stack::push(L, frame.binormal);
-        lua_setfield(L, -2, "binormal");
+        pushFrame(L, frames[index]);
         lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
     }
 }

@@ -49,8 +49,10 @@
 #include "haylen/debug/Counters.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
+#include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/RenderTarget.hpp"
 #include "haylen/graphics/Shader.hpp"
+#include "haylen/graphics/Texture.hpp"
 #include "haylen/math/DualQuat.hpp"
 #include "haylen/math/Plane3D.hpp"
 #include "haylen/math/Quat.hpp"
@@ -417,6 +419,23 @@ TEST_F(Renderer3DTest, SkipsWhatTheCameraCannotSee) {
     EXPECT_EQ(stats.instances, 1U);
     EXPECT_EQ(stats.culled, 1U);
     EXPECT_EQ(getGpu().getLastFrame().passes[0].draws, 1);
+}
+
+// An instance that no sphere of the world holds draws wherever it lies, and the parts of a world place their instances before the views of the frame cull them.
+TEST_F(Renderer3DTest, DrawsWhatTheWorldCannotBound) {
+    const MeshInstance3D behind = addAt({0.0F, 0.0F, 20.0F}, Material3D::create());
+    world->setCulled(behind, false);
+    const graphics::Texture picture = fixture.engine().getGraphics().createTexture(graphics::Image(4, 4));
+    world->addPart(fixture.engine().getService<Graphics3DPlugin>().createSprite({.texture = picture}));
+    renderWorldEachFrame();
+    fixture.frames(1);
+    EXPECT_EQ(getRenderer().getStats().instances, 2U);
+    EXPECT_EQ(getRenderer().getStats().culled, 0U);
+
+    world->setCulled(behind, true);
+    fixture.frames(1);
+    EXPECT_EQ(getRenderer().getStats().instances, 1U);
+    EXPECT_EQ(getRenderer().getStats().culled, 1U);
 }
 
 // A viewport that reaches past the screen keeps the view of its whole part and draws what lies on the screen, and a view wholly off the screen draws nothing.

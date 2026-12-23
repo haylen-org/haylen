@@ -99,8 +99,6 @@ class TextPainter final {
     void addColorGlyph(const text::Layout::Glyph& glyph, SpriteInstance instance);
     void paintPlainGlyphs(const text::Layout& layout, const text::Style& style, std::span<const text::ColorRun> colors, Layer layer);
 
-    // The color of the run that covers the character of a glyph, or the color of the style where no run does.
-    [[nodiscard]] static math::Color getFillColor(const text::Layout& layout, const text::Layout::Glyph& glyph, const text::Style& style, std::span<const text::ColorRun> colors) noexcept;
     void paintBoxes(const text::Layout& layout, bool underText, math::Color tint);
     void paintBoxOnPath(const math::Rect2D& rect, math::Color color);
     void paintGlows(const text::Layout& layout);

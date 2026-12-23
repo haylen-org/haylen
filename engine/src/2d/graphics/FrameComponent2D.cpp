@@ -3,9 +3,9 @@
 #include <stdexcept>
 #include <utility>
 
-#include "2d/graphics/NodeTextures2D.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/nodes/Placement2D.hpp"
+#include "haylen/graphics/ComponentTextures.hpp"
 #include "haylen/math/Insets.hpp"
 #include "haylen/nodes/ComponentStore.hpp"
 #include "haylen/nodes/NodeTree.hpp"
@@ -68,7 +68,7 @@ void FrameComponent2D::Pool::apply(std::size_t index) {
         throw std::invalid_argument("The pieces of a frame component are nine rectangles, row by row from the top-left corner.");
     }
 
-    NodeTextures2D::resolve(assets, entry.slice.texture, settings.texture, settings.filter, settings.wrap);
+    graphics::ComponentTextures::resolve(assets, entry.slice.texture, settings.texture, settings.filter, settings.wrap);
     cut(entry);
 }
 
@@ -110,7 +110,7 @@ void FrameComponent2D::Pool::run(nodes::Phase, const Batch&) {}
 void FrameComponent2D::Pool::setTexture(std::size_t index, const graphics::Texture& value) {
     Entry& entry = entries[index];
     entry.slice.texture = value;
-    NodeTextures2D::describe(value, entry.settings.texture, entry.settings.filter, entry.settings.wrap);
+    graphics::ComponentTextures::describe(value, entry.settings.texture, entry.settings.filter, entry.settings.wrap);
     cut(entry);
 }
 

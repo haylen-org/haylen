@@ -38,6 +38,13 @@ Gradient Gradient::fromColors(std::span<const math::Color> colors, float gradien
     return Gradient(std::span(spread.data(), colors.size()), gradientAngle);
 }
 
+Gradient::Line Gradient::getLine(const math::Rect2D& area) const noexcept {
+    const math::Vec2 direction{std::cos(angle), std::sin(angle)};
+    const float extent = std::fabs(area.width * direction.x) + std::fabs(area.height * direction.y);
+    const math::Vec2 slope = extent > 0.0F ? direction / extent : math::Vec2{};
+    return {.slope = slope, .base = 0.5F - math::Vec2::dot(area.getCenter(), slope)};
+}
+
 void Gradient::setAngle(float value) {
     if (!std::isfinite(value)) {
         throw std::invalid_argument("The angle of a text gradient must be a finite number of radians.");

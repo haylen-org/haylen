@@ -1,0 +1,205 @@
+#include "haylen/3d/graphics/Text3D.hpp"
+
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <span>
+#include <stdexcept>
+#include <utility>
+
+#include "3d/graphics/BillboardInstance3D.hpp"
+#include "3d/graphics/BillboardKit3D.hpp"
+#include "3d/graphics/TextMesher3D.hpp"
+#include "haylen/text/Font.hpp"
+#include "haylen/text/Layout.hpp"
+
+namespace haylen::graphics3d {
+
+struct Text3D::State {
+    State(std::shared_ptr<BillboardKit3D> sharedKit, std::shared_ptr<text::FontFamily> defaultFamily);
+
+    // The layout of this moment, with whether it is another one than the mesh shows, which the frame of a rich text counts and a plain text tells by the layout it holds.
+    [[nodiscard]] const text::Layout& takeLayout(bool& changed);
+    void buildMesh(const text::Layout& layout);
+    [[nodiscard]] bool fitsMesh() const;
+
+    std::shared_ptr<BillboardKit3D> kit;
+    std::shared_ptr<text::FontFamily> family;
+    Options options;
+    TextMesher3D mesher;
+    std::shared_ptr<const text::Layout> laid;
+    std::uint64_t richRevision = 0;
+    Mesh3D mesh;
+    std::vector<std::uint32_t> indices;
+    std::vector<TextMesher3D::Batch> batches;
+    std::vector<std::shared_ptr<const Material3D>> materials;
+    BillboardInstance3D instance;
+
+    // Whether the vertices, and whether only the instance, no longer match the options.
+    bool reshaped = true;
+    bool moved = true;
+};
+
+Text3D::State::State(std::shared_ptr<BillboardKit3D> sharedKit, std::shared_ptr<text::FontFamily> defaultFamily) : kit(std::move(sharedKit)), family(std::move(defaultFamily)), mesher([held = kit](const graphics::VectorImage& image) { return held->getPicture(image); }) {}
+
+const text::Layout& Text3D::State::takeLayout(bool& changed) {
+    if (options.richText) {
+        const text::Layout& frame = options.richText->getFrame();
+        changed = richRevision != options.richText->getFrameRevision();
+        richRevision = options.richText->getFrameRevision();
+        laid.reset();
+        return frame;
+    }
+
+    const std::shared_ptr<text::FontFamily>& drawn = options.family ? options.family : family;
+    std::shared_ptr<const text::Layout> next = drawn->layout(options.text, options.style);
+    changed = next != laid;
+    laid = std::move(next);
+    return *laid;
+}
+
+// A mesh takes the vertices of another text in place while its triangles and its batches stay the same, as those of a text that moves or fades do.
+bool Text3D::State::fitsMesh() const {
+    return mesh.isValid() && mesh.getVertexCount() == mesher.getData().getVertexCount() && std::ranges::equal(batches, mesher.getBatches()) && indices == mesher.getData().indices;
+}
+
+void Text3D::State::buildMesh(const text::Layout& layout) {
+    for (const text::Layout::Look& look : layout.looks) {
+        look.font->sync();
+    }
+
+    const TextMesher3D::Placement placement{.pixelSize = options.billboard.getPixelSize(), .anchor = options.anchor, .path = options.path ? &*options.path : nullptr};
+    if (options.richText) {
+        mesher.buildRichText(layout, placement);
+    } else {
+        mesher.buildText(layout, options.style, options.colors, placement);
+    }
+
+    // The next materials join before the old ones leave, so a material that both share stays.
+    std::vector<std::shared_ptr<const Material3D>> next;
+    next.reserve(mesher.getBatches().size());
+    for (const TextMesher3D::Batch& batch : mesher.getBatches()) {
+        next.push_back(kit->getTextMaterial(options.billboard, batch.look));
+    }
+
+    materials = std::move(next);
+    if (mesher.getBatches().empty()) {
+        mesh = {};
+        indices.clear();
+        batches.clear();
+        return;
+    }
+
+    if (fitsMesh()) {
+        kit->updateMesh(mesh, mesher.getData());
+    } else {
+        mesh = kit->createMesh(mesher.getData());
+        indices = mesher.getData().indices;
+        batches.assign(mesher.getBatches().begin(), mesher.getBatches().end());
+    }
+
+    const math::Box3D box = mesher.getBox();
+    mesh.setBounds(options.billboard.isTurning() ? Billboard3D::getTurningBounds(box) : box);
+}
+
+Text3D::Text3D(std::shared_ptr<BillboardKit3D> sharedKit, std::shared_ptr<text::FontFamily> defaultFamily, Options value) : state(std::make_unique<State>(std::move(sharedKit), std::move(defaultFamily))) {
+    check(value);
+    state->options = std::move(value);
+}
+
+Text3D::~Text3D() = default;
+
+const Text3D::Options& Text3D::getOptions() const noexcept {
+    return state->options;
+}
+
+void Text3D::check(const Options& value) {
+    const text::Style& style = value.style;
+    if (style.anchor != math::Vec2{} || style.rotation != 0.0F || style.scale != math::Vec2{1.0F, 1.0F} || style.pixelSnap) {
+        throw std::invalid_argument("The style of a text of 3D takes no anchor, rotation, scale or pixel snap. Use the anchor and the transform of the text instead.");
+    }
+
+    if (value.path && value.billboard.isTurning()) {
+        throw std::invalid_argument("A text along a path stays on its curve, so it faces no camera and keeps no size on the screen.");
+    }
+
+    text::ColorRun::check(value.colors);
+    if (!value.anchor.isFinite()) {
+        throw std::invalid_argument("The anchor of a text of 3D must be finite.");
+    }
+
+    value.billboard.check();
+    RenderWorld3D::checkTransform(value.transform);
+}
+
+void Text3D::setOptions(Options value) {
+    check(value);
+    state->options = std::move(value);
+    state->reshaped = true;
+}
+
+void Text3D::setText(std::string value) {
+    state->options.text = std::move(value);
+}
+
+void Text3D::setTransform(const math::Mat4& value) {
+    RenderWorld3D::checkTransform(value);
+    state->options.transform = value;
+    state->moved = true;
+}
+
+void Text3D::setColor(math::Color value) {
+    state->options.color = value;
+    state->moved = true;
+}
+
+math::Vec2 Text3D::getSize() {
+    const Options& options = state->options;
+    const math::Vec2 pixels = options.richText ? options.richText->getSize() : (options.family ? options.family : state->family)->measure(options.text, options.style);
+    return pixels * options.billboard.getPixelSize();
+}
+
+// Asking for the layout again costs one look into the cache of the family, which hands another one once a font of the system or a changed font file arrives.
+void Text3D::prepare(RenderWorld3D& world) {
+    State& current = *state;
+    if (!current.kit->isRunning() || !current.options.billboard.visible) {
+        current.instance.remove(world);
+        current.moved = true;
+        return;
+    }
+
+    bool changed = false;
+    const text::Layout& layout = current.takeLayout(changed);
+    const bool built = changed || current.reshaped;
+    if (built) {
+        current.buildMesh(layout);
+        current.reshaped = false;
+    }
+
+    if (!built && !current.moved) {
+        return;
+    }
+
+    current.moved = false;
+    if (!current.mesh.isValid()) {
+        current.instance.remove(world);
+        return;
+    }
+
+    RenderWorld3D::InstanceOptions shown;
+    shown.mesh = current.mesh;
+    for (const std::shared_ptr<const Material3D>& material : current.materials) {
+        shown.materials.push_back(*material);
+    }
+
+    shown.transform = current.options.transform;
+    shown.tint = current.options.color;
+    current.instance.show(world, current.options.billboard, std::move(shown));
+}
+
+void Text3D::leave(RenderWorld3D& world) noexcept {
+    state->instance.remove(world);
+    state->moved = true;
+}
+
+} // namespace haylen::graphics3d
