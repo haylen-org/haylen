@@ -151,6 +151,10 @@ The two eyes draw side by side into the window, each with a vertical field of vi
 
 The simulator composes no layers, which the 3D renderer then draws into the views, takes no frame rate, view scale or foveation, since the window paces and sizes its views, and its controllers have no motors.
 
+## A complete app
+
+The sample [`samples/xr/sculpture-gallery`](../../samples/xr/sculpture-gallery/README.md) brings the parts of these guides together: a flat mode with the ways into XR in its bar, controllers and hands, GUIs on panels of the world, a teleport on a navigation mesh, turns in steps, and a mode that shows one piece in the room of the person.
+
 ## C++
 
 C++ reaches XR through the service `xr::Xr`, which `Engine::getService<xr::Xr>()` returns. The function `requestSession` takes the options of the session, the owner and the function that receives the answer, a session or the refusal with its sentence. The function `checkRequest` throws `std::invalid_argument` for a second immersive session while one is open, since the person sees one immersive world at a time.

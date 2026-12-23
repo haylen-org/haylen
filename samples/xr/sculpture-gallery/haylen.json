@@ -1,0 +1,41 @@
+{
+    "name": "Haylen Gallery",
+    "identifier": "com.haylen.app.gallery",
+    "version": "1.0.0",
+    "category": "entertainment",
+    "orientation": "any",
+    "window": {
+        "title": "Haylen Gallery",
+        "width": 1280,
+        "height": 820,
+        "resizable": true,
+        "maxPixelDensity": 0,
+        "statusBar": "dark"
+    },
+    "design": {
+        "width": 1280,
+        "height": 820,
+        "scaling": "none"
+    },
+    "ui": {
+        "scaleMode": "physical"
+    },
+    "splash": {
+        "background": "#FFF3EFE8"
+    },
+    "clearColor": "#FFF3EFE8",
+    "graphics3d": {
+        "features": ["shadows", "screenEffects", "stereoViews", "materialExtensions"]
+    },
+    "xr": {
+        "modes": ["immersiveVr", "immersiveAr"],
+        "optional": ["handTracking"],
+        "referenceSpace": "localFloor",
+        "openXr": true
+    },
+    "platforms": {
+        "visionos": {
+            "minimumSystemVersion": "26.0"
+        }
+    }
+}
