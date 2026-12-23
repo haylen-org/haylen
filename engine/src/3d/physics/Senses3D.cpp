@@ -93,7 +93,7 @@ void Senses3D::step(float deltaSeconds) {
 void Senses3D::shift(math::Vec3 offset) {
     collectPerceptions();
     for (ai::Perception* perception : perceptions) {
-        perception->shiftOrigin(offset);
+        perception->shiftOrigin(math::DVec3::fromVec3(offset));
     }
 
     for (Noise& noise : noises) {

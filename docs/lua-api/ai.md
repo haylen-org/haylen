@@ -1068,7 +1068,7 @@ Forget one target, which returns whether the perception knew it, or every target
 
 ### perception:shiftOrigin(offset)
 
-Takes `offset`, a `Vec3`, away from the place of every target it remembers and every event it keeps. A perception that the app feeds with positions of 3D nodes moves this way in a listener of [`originShifted`](events.md#3d-nodes), while the perceptions of the senses of a physics world move by themselves. An offset that is not finite raises `The offset of the origin of a perception must be a vector of three finite numbers.`.
+Takes `offset`, a `DVec3` such as `event.offset`, away from the place of every target it remembers and every event it keeps. A perception that the app feeds with positions of 3D nodes moves this way in a listener of [`originShifted`](events.md#3d-nodes), while the perceptions of the senses of a physics world move by themselves. An offset that is not finite raises `The offset of the origin of a perception must be a vector of three finite numbers.`.
 
 ### Perception properties
 

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `619b0dfc082818df3f6a9a102455c4d7eb6b01fb6c49165c8958b79fd1f0584c`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `572afcbcc740113ad1ca1400176adee4614d5f7875c729554209bace44e178cc`.
 #pragma once
 
 #include <cstdint>
@@ -8,6 +8,7 @@
 #include "haylen/contract/c/HaylenGraphics3D.h"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
+#include "haylen/math/DVec3.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec3.hpp"
@@ -143,6 +144,12 @@ class CameraControl3DClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->attach(self, control, &poseValue, failure.getError());
         failure.check(code, kName, "attach");
+    }
+
+    void shiftOrigin(std::uint64_t control, haylen::math::DVec3 offset) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->shiftOrigin(self, control, haylen::core::ContractValues::toC(offset), failure.getError());
+        failure.check(code, kName, "shiftOrigin");
     }
 
     [[nodiscard]] CameraControl3DClient::Pose update(std::uint64_t control, const CameraControl3DClient::Pose& pose, const CameraControl3DClient::Input& input, float deltaTime) const {

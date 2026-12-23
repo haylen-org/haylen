@@ -204,6 +204,10 @@ std::optional<MeshInstance3D> Points3D::findInside(const RenderWorld3D& world, c
     return current.body.findInside(world, current.options.draw, current.getCount(), [&current](std::size_t index) { return current.getPiece(index); }, frustum, options);
 }
 
+void Points3D::shiftOrigin(const math::DVec3& offset) {
+    setTransform(offset.rebase(state->options.transform));
+}
+
 void Points3D::leave(RenderWorld3D& world) noexcept {
     state->body.leave(world);
     state->changed = true;

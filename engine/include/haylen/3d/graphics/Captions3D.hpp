@@ -10,6 +10,7 @@
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/Lifetime.hpp"
+#include "haylen/math/DVec3.hpp"
 #include "haylen/math/Vec3.hpp"
 
 namespace haylen::graphics3d {
@@ -77,6 +78,7 @@ class Captions3D final : public RenderWorld3D::Part {
     [[nodiscard]] bool owns(MeshInstance3D instance) const noexcept override;
     void see(const RenderWorld3D::View& view) override;
     void prepare(RenderWorld3D& world) override;
+    void shiftOrigin(const math::DVec3& offset) override;
     void leave(RenderWorld3D& world) noexcept override;
 
   private:

@@ -50,6 +50,7 @@ void WorldPointers3D::noticeView(const RenderWorld3D::View& view) {
     kept.camera = view.camera;
     kept.destination = view.destination;
     kept.order = *view.screenOrder;
+    kept.origin = view.world->getOrigin();
 }
 
 // The views lie from the bottom to the top, in their order and then in the order that they drew in, so the first one from the end that a point lies in is the one that the person sees there.
@@ -63,6 +64,17 @@ void WorldPointers3D::settle() {
     std::stable_sort(shown.slots.begin(), shown.slots.begin() + static_cast<std::ptrdiff_t>(shown.count), [](const ScreenView& first, const ScreenView& second) { return first.order < second.order; });
     followPresses();
     followHover();
+}
+
+void WorldPointers3D::followOrigins() {
+    for (std::size_t index = 0; index < shown.count; ++index) {
+        ScreenView& view = shown.slots[index];
+        const std::shared_ptr<RenderWorld3D> world = view.world.lock();
+        if (world && world->getOrigin() != view.origin) {
+            view.camera.shiftOrigin(world->getOrigin() - view.origin);
+            view.origin = world->getOrigin();
+        }
+    }
 }
 
 // A press whose ray stayed the same met nothing new, since what a press does follows its ray alone.
@@ -199,6 +211,7 @@ std::shared_ptr<RenderWorld3D> WorldPointers3D::continuePress(std::size_t index,
 
 std::shared_ptr<RenderWorld3D> WorldPointers3D::cast(const ui::PointerEvent& event) {
     using Kind = ui::PointerEvent::Kind;
+    followOrigins();
     const math::Vec2 point = engine->getService<graphics::Viewport>().toDesign(event.framebufferPosition);
     const auto press = std::ranges::find_if(presses, [&event](const Press& entry) { return entry.event.device == event.device && entry.event.id == event.id; });
     if (press != presses.end()) {

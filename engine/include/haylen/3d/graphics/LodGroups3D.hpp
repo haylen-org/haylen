@@ -8,6 +8,7 @@
 
 #include "haylen/3d/graphics/LodGroup3D.hpp"
 #include "haylen/core/FunctionRef.hpp"
+#include "haylen/math/DVec3.hpp"
 #include "haylen/math/Sphere3D.hpp"
 
 namespace haylen::graphics3d {
@@ -97,6 +98,9 @@ class LodGroups3D final {
 
     // Notes that the bounds of the instance of a slot changed.
     void move(std::uint32_t instance) noexcept;
+
+    // Moves the spheres of the groups to an origin moved by the offset.
+    void shiftOrigin(const math::DVec3& offset) noexcept;
 
     // Brings the order of the groups, and the spheres of those whose members moved, up to date with the bounds of the instances, by their slots.
     void update(core::FunctionRef<const math::Sphere3D&(std::uint32_t)> getBounds);

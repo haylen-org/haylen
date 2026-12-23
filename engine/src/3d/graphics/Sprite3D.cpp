@@ -202,6 +202,10 @@ std::optional<MeshInstance3D> Sprite3D::findInside(const RenderWorld3D& world, c
     return state->instance.findInside(world, state->options.billboard, state->getQuad(), frustum, options);
 }
 
+void Sprite3D::shiftOrigin(const math::DVec3& offset) {
+    setTransform(offset.rebase(state->options.transform));
+}
+
 void Sprite3D::leave(RenderWorld3D& world) noexcept {
     state->instance.remove(world);
     state->changed = true;

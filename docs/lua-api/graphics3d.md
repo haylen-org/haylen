@@ -2002,6 +2002,16 @@ local camera = graphics3d.newCamera({position = m.vec3(4, 3, 4)})
 camera:lookAt(m.vec3(0, 0, 0))
 ```
 
+### camera:shiftOrigin(offset)
+
+Moves the position of the camera, its oblique plane and the screen of a `'screen'` projection to an origin moved by `offset`, a [`DVec3`](math.md#dvec3), so the camera shows what it showed. A camera that the app places itself moves this way in a listener of [`originShifted`](events.md#3d-nodes). The camera of a `camera3d` component follows its node.
+
+```lua
+events.on('originShifted', function(event)
+    self.camera:shiftOrigin(event.offset)
+end, {owner = self})
+```
+
 ### camera:updateParameters(name, values)
 
 Updates the parameters of the views of the camera of the collection `name`, which the uniform blocks `view_<name>` of shaders read, with the values of [`graphics3d.setParameters`](#graphics3dsetparametersname-values). The uniforms that `values` leaves out keep their values. The property `parameters` of the camera holds every collection.
@@ -2253,6 +2263,16 @@ camera:lookAt(m.vec3(0, 0, 0))
 orbit:attach()
 ```
 
+### control:shiftOrigin(offset)
+
+Moves the points that the control keeps, such as its target, its position, its bounds and its rail, and its camera to an origin moved by `offset`, a [`DVec3`](math.md#dvec3), as in a listener of [`originShifted`](events.md#3d-nodes). The control moves its camera too, so the app does not call `camera:shiftOrigin` as well.
+
+```lua
+events.on('originShifted', function(event)
+    self.orbit:shiftOrigin(event.offset)
+end, {owner = self})
+```
+
 ### control:lookFrom(direction)
 
 Eases an orbit control to the side of its target that the `Vec3` `direction` points to, looking back at the target, such as along an axis that a [view gizmo](#viewgizmo3d) picks, within the pitch limits of the orbit. A direction straight up or down keeps the turn around the vertical. A direction that is not finite or has a length of 0 raises `The direction that an orbit control looks from must be finite with a length above 0.`, and another control raises `Only an orbit control looks from a side of its target. Use "graphics3d.newOrbitControl" to turn a camera to an axis.`
@@ -2482,6 +2502,17 @@ orbit:update(dt)
 if glide and not glide.finished then
     glide:apply(camera, dt)
 end
+```
+
+### transition:shiftOrigin(offset)
+
+Moves the place that the transition starts from to an origin moved by `offset`, a [`DVec3`](math.md#dvec3), beside the control and its camera, as in a listener of [`originShifted`](events.md#3d-nodes).
+
+```lua
+events.on('originShifted', function(event)
+    orbit:shiftOrigin(event.offset)
+    glide:shiftOrigin(event.offset)
+end, {owner = self})
 ```
 
 ## Mesh3D
@@ -3803,7 +3834,7 @@ A path outside `shaders/` or without the extension raises `A material graph save
 
 ## RenderWorld3D
 
-What the 3D renderer draws: mesh instances placed in the world in meters, the lights that light them and the decals that lie on them. The renderer keeps the data of each instance on the GPU and sends only what changed since the frame before. Its properties `size`, the count of its instances, `lightCount`, the count of its lights, `decalCount`, the count of its decals, `occluderCount`, the count of its occluders, and `lodGroupCount`, the count of its groups of levels of detail, read, and these properties read and write:
+What the 3D renderer draws: mesh instances placed in the world in meters, the lights that light them and the decals that lie on them. The renderer keeps the data of each instance on the GPU and sends only what changed since the frame before. Its properties `size`, the count of its instances, `lightCount`, the count of its lights, `decalCount`, the count of its decals, `occluderCount`, the count of its occluders, and `lodGroupCount`, the count of its groups of levels of detail, read. The property `origin`, a [`DVec3`](math.md#dvec3), reads the place in the world that the zero of its positions stands for, which is the [origin](nodes3d.md#treeorigin) of the tree of 3D nodes of its scene. Everything in the render world moves with it. These properties read and write:
 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |

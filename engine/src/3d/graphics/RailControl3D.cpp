@@ -66,4 +66,12 @@ void RailControl3D::update(Camera3D& camera, const Input& input, float deltaTime
     camera.rotation = turn;
 }
 
+void RailControl3D::shiftOrigin(const math::DVec3& offset) {
+    rail.shiftOrigin(offset);
+    position = offset.rebase(position);
+    if (options.target) {
+        options.target = offset.rebase(*options.target);
+    }
+}
+
 } // namespace haylen::graphics3d

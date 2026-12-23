@@ -151,18 +151,18 @@ void Perception::clear() {
     }
 }
 
-void Perception::shiftOrigin(math::Vec3 offset) {
+void Perception::shiftOrigin(const math::DVec3& offset) {
     if (!offset.isFinite()) {
         throw std::invalid_argument("The offset of the origin of a perception must be a vector of three finite numbers.");
     }
 
     for (Record& record : records) {
-        record.position -= offset;
+        record.position = offset.rebase(record.position);
     }
 
     for (std::vector<Event>* changes : {&pending, &events}) {
         for (Event& change : *changes) {
-            change.record.position -= offset;
+            change.record.position = offset.rebase(change.record.position);
         }
     }
 }

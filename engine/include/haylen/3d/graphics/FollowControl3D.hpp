@@ -4,6 +4,7 @@
 #include <optional>
 
 #include "haylen/3d/graphics/CameraControl3D.hpp"
+#include "haylen/math/DVec3.hpp"
 #include "haylen/math/Ray3D.hpp"
 
 namespace haylen::graphics3d {
@@ -37,6 +38,7 @@ class FollowControl3D final : public CameraControl3D {
 
     void attach(const Camera3D& camera) override;
     void update(Camera3D& camera, const Input& input, float deltaTime) override;
+    void shiftOrigin(const math::DVec3& offset) override;
 
     [[nodiscard]] math::Vec3 getTarget() const noexcept {
         return options.target;

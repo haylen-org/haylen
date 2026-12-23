@@ -169,6 +169,15 @@ void LodGroups3D::move(std::uint32_t instance) noexcept {
     }
 }
 
+void LodGroups3D::shiftOrigin(const math::DVec3& offset) noexcept {
+    for (Group& group : groups) {
+        group.bounds.center = offset.rebase(group.bounds.center);
+        if (group.options.bounds) {
+            group.options.bounds->center = offset.rebase(group.options.bounds->center);
+        }
+    }
+}
+
 void LodGroups3D::markMoved(std::uint32_t slot) noexcept {
     groups[slot].moved = true;
     moved = true;

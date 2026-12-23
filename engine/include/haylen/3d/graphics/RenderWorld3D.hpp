@@ -29,6 +29,7 @@
 #include "haylen/core/FrameThread.hpp"
 #include "haylen/core/FunctionRef.hpp"
 #include "haylen/graphics/Texture.hpp"
+#include "haylen/math/DVec3.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Frustum3D.hpp"
 #include "haylen/math/Mat4.hpp"
@@ -354,6 +355,9 @@ class RenderWorld3D final {
         // Whether a pointer that the part took, or its wheel for an event of that kind, belongs to the part alone, so the controls of cameras and the gameplay leave it. The default keeps every pointer it took, and a part that only listens, such as nodes that hear clicks, answers false.
         [[nodiscard]] virtual bool isUsingPointer(const ui::PointerEvent& event) const;
 
+        // Hears that the origin of the world moved by the offset, before anything draws there, and moves the positions that it keeps itself, such as with `math::DVec3::rebase`. The world moves the instances of every part. The default does nothing.
+        virtual void shiftOrigin(const math::DVec3& offset);
+
         // Takes its instances out of the world, which lets go of it or ends.
         virtual void leave(RenderWorld3D& world) noexcept = 0;
 
@@ -377,6 +381,12 @@ class RenderWorld3D final {
     ~RenderWorld3D();
     RenderWorld3D(const RenderWorld3D&) = delete;
     RenderWorld3D& operator=(const RenderWorld3D&) = delete;
+
+    // The place in the world that the zero of its positions stands for, which the render world of a scene takes from the 3D node tree. Another origin moves everything that the world holds, its instances, lights, decals, occluders, levels of detail and parts, so each one stays where it is, and the views keep what they gathered over the last frames. Throws `std::invalid_argument` for an origin that is not finite.
+    [[nodiscard]] const math::DVec3& getOrigin() const noexcept {
+        return origin;
+    }
+    void setOrigin(const math::DVec3& value);
 
     // Adds an instance. Throws `std::invalid_argument` for an invalid mesh, no material, an invalid material or a transform that is not finite.
     MeshInstance3D add(const InstanceOptions& options);
@@ -878,6 +888,7 @@ class RenderWorld3D final {
     // The hits of the last pointer, whose storage the next one reuses.
     std::vector<Hit> pointed;
 
+    math::DVec3 origin{};
     double time = 0.0;
     float timeScale = 1.0F;
     std::optional<lighting3d::Environment3D> environment{};

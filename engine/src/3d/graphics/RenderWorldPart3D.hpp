@@ -1,18 +1,26 @@
 #pragma once
 
 #include <memory>
-#include <utility>
 
+#include "haylen/core/Connection.hpp"
 #include "haylen/nodes/World.hpp"
+
+namespace haylen::nodes3d {
+class NodeTree3D;
+}
 
 namespace haylen::graphics3d {
 
 class RenderWorld3D;
 
-// The render world of a world of nodes, whose instances the tree of the world leaves as its nodes go.
+// The render world of a world of nodes, which stands at the origin of its 3D tree and moves with it, and whose instances the tree leaves as its nodes go.
 class RenderWorldPart3D final : public nodes::World::Part {
   public:
-    explicit RenderWorldPart3D(std::shared_ptr<RenderWorld3D> held) noexcept : world(std::move(held)) {}
+    RenderWorldPart3D(std::shared_ptr<RenderWorld3D> held, nodes3d::NodeTree3D& tree);
+    ~RenderWorldPart3D() override;
+
+    RenderWorldPart3D(const RenderWorldPart3D&) = delete;
+    RenderWorldPart3D& operator=(const RenderWorldPart3D&) = delete;
 
     [[nodiscard]] const std::shared_ptr<RenderWorld3D>& getWorld() const noexcept {
         return world;
@@ -20,6 +28,7 @@ class RenderWorldPart3D final : public nodes::World::Part {
 
   private:
     std::shared_ptr<RenderWorld3D> world;
+    core::Connection shifted;
 };
 
 } // namespace haylen::graphics3d

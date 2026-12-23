@@ -17,6 +17,7 @@
 #include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/input/MouseButton.hpp"
+#include "haylen/math/DVec3.hpp"
 #include "haylen/math/Ray3D.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "haylen/nodes/ComponentType.hpp"
@@ -75,6 +76,7 @@ class NodePointers3D final : public RenderWorld3D::Part {
     [[nodiscard]] bool takesPointers(MeshInstance3D instance) const override;
     bool handlePointer(const ui::PointerEvent& event, const math::Ray3D& ray, const RenderWorld3D::Hit* hit) override;
     [[nodiscard]] bool isUsingPointer(const ui::PointerEvent& event) const override;
+    void shiftOrigin(const math::DVec3& offset) override;
     void leave(RenderWorld3D& holder) noexcept override;
 
   private:
@@ -198,6 +200,9 @@ class NodePointers3D final : public RenderWorld3D::Part {
     [[nodiscard]] static Pointer3D::Event describe(const Contact& contact, Kind kind, const nodes3d::Node3D& node, const RenderWorld3D::Hit* hit);
     [[nodiscard]] static Pointer3D::Event describe(const Contact& contact, const Pinch& fingers, Kind kind);
 
+    // Moves the places of an event to an origin moved by the offset.
+    static void rebase(Pointer3D::Event& event, const math::DVec3& offset) noexcept;
+
     // Hands the listeners the events and lets every one hear them, then throws the first failure of a listener.
     void emit(Events& events);
 
@@ -214,6 +219,9 @@ class NodePointers3D final : public RenderWorld3D::Part {
 
     // The storage of the events, which the call that emits takes for itself, since a listener may cast a pointer of its own.
     Events storage;
+
+    // How far the origin of the world moved since the start, by which an event that waits behind a listener that moved it takes the move.
+    math::DVec3 shifted{};
     bool hearing = false;
     bool left = false;
 };

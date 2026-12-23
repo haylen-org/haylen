@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `dab60a501dfad9f38baf3b4477eca6aae6ec2fb5713a2e0a74fdab351d868c04`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `ef1ec2afc0e7254066ade0fb27a468960c74804c9c1756f7e24e77e4229f848d`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -381,6 +381,8 @@ typedef struct HaylenGraphics3DCameraControl3DTable {
     HaylenResult (*create)(void* self, const HaylenGraphics3DCameraControl3DPose* pose, const HaylenGraphics3DCameraControl3DOptions* options, uint64_t* result, HaylenError* error);
     // Takes a new place and turn of the camera of a control as its own, such as after the app placed the camera.
     HaylenResult (*attach)(void* self, uint64_t control, const HaylenGraphics3DCameraControl3DPose* pose, HaylenError* error);
+    // Moves the points of the world that a control keeps, such as its position, to an origin moved by the offset, so each one becomes smaller by it, as the origin of a tree of 3D nodes moves.
+    HaylenResult (*shiftOrigin)(void* self, uint64_t control, HaylenDVec3 offset, HaylenError* error);
     // Moves the camera of a control by the input of the frame.
     HaylenResult (*update)(void* self, uint64_t control, const HaylenGraphics3DCameraControl3DPose* pose, const HaylenGraphics3DCameraControl3DInput* input, float deltaTime, HaylenGraphics3DCameraControl3DPose* result, HaylenError* error);
     // Lets go of a control that its app no longer holds.

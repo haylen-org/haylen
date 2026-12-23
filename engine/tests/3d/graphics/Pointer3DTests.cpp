@@ -24,6 +24,7 @@
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/input/Input.hpp"
+#include "haylen/math/DVec3.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec3.hpp"
@@ -177,6 +178,20 @@ TEST_F(Pointer3DTest, DragsItsNodeAlongAnAxis) {
 }
 
 // The app aims with a locked mouse, whose movements turn the view and never end what the aim holds.
+TEST_F(Pointer3DTest, GoesOnWithADragAsTheOriginOfTheTreeMoves) {
+    static_cast<void>(listen({{"drag", "axis"}, {"direction", {1.0, 0.0, 0.0}}}));
+    mouse(Type::MouseMove, kFront);
+    mouse(Type::MouseDown, kFront);
+    mouse(Type::MouseMove, {1.0F, 0.0F, 0.5F});
+    constexpr math::DVec3 kOffset{640.0, 0.0, -64.0};
+    nodesWorld->getTree<nodes3d::NodeTree3D>()->shiftOrigin(kOffset);
+    camera.shiftOrigin(kOffset);
+    mouse(Type::MouseMove, kOffset.rebase(math::Vec3{2.0F, 0.0F, 0.5F}));
+    EXPECT_NEAR(crate.getWorldPosition().x, -638.0F, 1e-2F);
+    EXPECT_NEAR(findLast(Kind::Drag).travel.x, 2.0F, 1e-2F);
+    EXPECT_NEAR(findLast(Kind::Drag).point.x, -638.0F, 1e-2F);
+}
+
 TEST_F(Pointer3DTest, KeepsTheDragOfAnAimWhileTheLockedMouseMoves) {
     static_cast<void>(listen({{"drag", "view"}}));
     getEngine().getWindow().setMouseMode(platform::Window::MouseMode::Locked, {}, {});

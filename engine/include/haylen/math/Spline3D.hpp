@@ -11,6 +11,7 @@
 
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/math/CurveFrame3D.hpp"
+#include "haylen/math/DVec3.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Vec3.hpp"
 
@@ -106,6 +107,9 @@ class Spline3D final {
     [[nodiscard]] Vec3 getTangentAtDistance(float distance) const;
     [[nodiscard]] float getParameterAtDistance(float distance) const noexcept;
     [[nodiscard]] ClosestPoint getClosestPoint(Vec3 point) const noexcept;
+
+    // Moves every point of the curve to an origin moved by the offset, so its shape and its lengths stay.
+    void shiftOrigin(const DVec3& offset) noexcept;
 
     // Returns `count` points spread evenly over the parameter, both ends included. Throws `std::invalid_argument` for more than 16777216 points.
     [[nodiscard]] std::vector<Vec3> sample(std::size_t count) const;

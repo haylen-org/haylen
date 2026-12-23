@@ -51,6 +51,47 @@ void RenderWorld3D::removePart(const Part& part) noexcept {
     removed->holder = nullptr;
 }
 
+// Every holder moves by the offset at once, and an instance composes its matrix again at the next `writeTransforms`, whose floats name another place now.
+void RenderWorld3D::setOrigin(const math::DVec3& value) {
+    checkThread();
+    if (!value.isFinite()) {
+        throw std::invalid_argument("The origin of a render world must be a point of three finite numbers.");
+    }
+
+    const math::DVec3 offset = value - origin;
+    if (offset.isZero()) {
+        return;
+    }
+
+    origin = value;
+    for (std::uint32_t place = 0; place < transforms.size(); ++place) {
+        transforms[place] = offset.rebase(transforms[place]);
+        placements[place].factor = 0.0F;
+        placeInstance(place);
+        changed.add(place);
+    }
+
+    for (lighting3d::Light3D& light : lights) {
+        light.position = offset.rebase(light.position);
+        light.shadowPlane = offset.rebase(light.shadowPlane);
+    }
+
+    ++lightsVersion;
+    for (Decal& decal : decals) {
+        decal.options.position = offset.rebase(decal.options.position);
+    }
+
+    for (std::size_t place = 0; place < occluders.size(); ++place) {
+        occluders[place].transform = offset.rebase(occluders[place].transform);
+        placedOccluders[place] = placeOccluder(occluders[place]);
+    }
+
+    lodGroups.shiftOrigin(offset);
+    for (const std::shared_ptr<Part>& part : parts) {
+        part->shiftOrigin(offset);
+    }
+}
+
 // A part may add or remove parts as it prepares, so the loop reaches each one by its place and keeps it alive.
 void RenderWorld3D::prepareParts() {
     for (std::size_t index = 0; index < parts.size(); ++index) {
@@ -105,6 +146,8 @@ void RenderWorld3D::seeParts(const View& view) {
 }
 
 void RenderWorld3D::Part::see(const View&) {}
+
+void RenderWorld3D::Part::shiftOrigin(const math::DVec3&) {}
 
 bool RenderWorld3D::Part::owns(MeshInstance3D) const noexcept {
     return false;
@@ -905,14 +948,14 @@ bool RenderWorld3D::missesSphere(const math::Ray3D& ray, const math::Sphere3D& s
 
 std::optional<RenderWorld3D::Hit> RenderWorld3D::hitMesh(std::uint32_t place, const math::Mat4& transform, const math::Ray3D& ray, float reach) const {
     const math::Mat4 inverse = transform.getAffineInverse();
-    const math::Vec3 origin = inverse.apply(ray.origin);
+    const math::Vec3 start = inverse.apply(ray.origin);
     const math::Vec3 end = inverse.apply(std::isfinite(reach) ? ray.at(reach) : ray.origin + ray.direction);
-    const math::Vec3 span = end - origin;
+    const math::Vec3 span = end - start;
     if (span.getLengthSquared() <= 0.0F) {
         return std::nullopt;
     }
 
-    const math::Ray3D local{origin, span.getNormalized(), std::isfinite(reach) ? span.getLength() : std::numeric_limits<float>::infinity()};
+    const math::Ray3D local{start, span.getNormalized(), std::isfinite(reach) ? span.getLength() : std::numeric_limits<float>::infinity()};
     const std::optional<Mesh3D::Hit> found = meshes[place].raycast(local, {.palette = palettes[place], .morphWeights = morphWeights[place], .dualQuaternions = dualQuaternions[place] != 0});
     if (!found) {
         return std::nullopt;

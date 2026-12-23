@@ -7,6 +7,7 @@
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/math/Color.hpp"
+#include "haylen/math/DVec3.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Ray3D.hpp"
 #include "haylen/math/Vec2.hpp"
@@ -85,6 +86,7 @@ class GuiPanel3D final : public RenderWorld3D::Part {
     [[nodiscard]] bool takesPointers(MeshInstance3D instance) const noexcept override;
     bool handlePointer(const ui::PointerEvent& event, const math::Ray3D& ray, const RenderWorld3D::Hit* hit) override;
     void prepare(RenderWorld3D& world) override;
+    void shiftOrigin(const math::DVec3& offset) override;
     void leave(RenderWorld3D& world) noexcept override;
 
   private:

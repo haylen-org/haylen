@@ -256,6 +256,10 @@ std::optional<MeshInstance3D> Lines3D::findInside(const RenderWorld3D& world, co
     return current.body.findInside(world, current.options.draw, current.segments.size(), [&current](std::size_t index) { return current.getPiece(index); }, frustum, options);
 }
 
+void Lines3D::shiftOrigin(const math::DVec3& offset) {
+    setTransform(offset.rebase(state->options.transform));
+}
+
 void Lines3D::leave(RenderWorld3D& world) noexcept {
     state->body.leave(world);
     state->changed = true;

@@ -15,6 +15,7 @@
 #include "haylen/3d/graphics/OrbitControl3D.hpp"
 #include "haylen/3d/graphics/RailControl3D.hpp"
 #include "haylen/math/Box3D.hpp"
+#include "haylen/math/DVec3.hpp"
 #include "haylen/math/Ray3D.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Sphere3D.hpp"
@@ -344,6 +345,50 @@ TEST_F(CameraControl3DTest, ControlsAtRestHoldTheCameraStillThroughFramesOfVaryi
     RailControl3D rail{path, {.speed = 2.0F}};
     rail.attach(riding);
     expectHoldsStill(rail, riding, {.move = {0.0F, 0.0F, -1.0F}}, "The rail control kept moving.");
+}
+
+// A control that moves to another origin with its camera shows the same picture as one that stayed, in the middle of its motion, for every point that the controls keep.
+TEST_F(CameraControl3DTest, GoOnWithoutAJumpAsTheOriginMoves) {
+    constexpr math::DVec3 kOffset{64.0, 8.0, -128.0};
+    // clang-format off
+    const auto expectSteady = [&](CameraControl3D& stayed, CameraControl3D& moved, const std::string& what) {
+        const CameraControl3D::Input input{.rotate = {7.0F, 3.0F}, .pan = {2.0F, -1.0F}, .zoom = 0.1F, .move = {0.3F, 0.0F, -1.0F}};
+        Camera3D still = facingOrigin();
+        Camera3D shifted = facingOrigin();
+        stayed.attach(still);
+        moved.attach(shifted);
+        for (int frame = 0; frame < 40; ++frame) {
+            if (frame == 5) {
+                shifted.shiftOrigin(kOffset);
+                moved.shiftOrigin(kOffset);
+            }
+
+            stayed.update(still, input, kFrame);
+            moved.update(shifted, input, kFrame);
+        }
+
+        EXPECT_LT(math::Vec3::distance(kOffset.rebase(still.position), shifted.position), 1e-3F) << what;
+        EXPECT_LT(math::Vec3::distance(still.getForward(), shifted.getForward()), 1e-4F) << what;
+    };
+    // clang-format on
+
+    const OrbitControl3D::Options orbit{.target = {0.3F, 0.7F, -0.2F}, .targetBounds = math::Box3D{{-0.5F, 0.0F, -0.5F}, {0.5F, 1.0F, 0.5F}}};
+    OrbitControl3D orbitStayed{orbit};
+    OrbitControl3D orbitMoved{orbit};
+    expectSteady(orbitStayed, orbitMoved, "orbit");
+    const FlyControl3D::Options walk{.mode = FlyControl3D::Mode::FirstPerson, .bobHeight = 0.05F};
+    FlyControl3D walkStayed{walk};
+    FlyControl3D walkMoved{walk};
+    expectSteady(walkStayed, walkMoved, "fly");
+    const FollowControl3D::Options follow{.target = {0.4F, 1.1F, -0.6F}, .distance = 4.0F};
+    FollowControl3D followStayed{follow};
+    FollowControl3D followMoved{follow};
+    expectSteady(followStayed, followMoved, "follow");
+    const math::Spline3D path{{{0.0F, 0.0F, 0.0F}, {1.0F, 0.5F, -5.0F}, {0.0F, 1.0F, -10.0F}}};
+    const RailControl3D::Options watch{.target = math::Vec3{1.0F, 2.0F, -6.0F}};
+    RailControl3D railStayed{path, watch};
+    RailControl3D railMoved{path, watch};
+    expectSteady(railStayed, railMoved, "rail");
 }
 
 // A pan that runs far keeps the target on the edge of its bounds, so the scene never leaves the view, while the camera still turns and zooms freely.

@@ -237,6 +237,16 @@ void OrbitControl3D::update(Camera3D& camera, const Input& input, float deltaTim
     place(camera);
 }
 
+void OrbitControl3D::shiftOrigin(const math::DVec3& offset) {
+    for (math::Vec3* point : {&goalTarget, &target, &options.target}) {
+        *point = offset.rebase(*point);
+    }
+
+    if (options.targetBounds) {
+        options.targetBounds = math::Box3D{.min = offset.rebase(options.targetBounds->min), .max = offset.rebase(options.targetBounds->max)};
+    }
+}
+
 void OrbitControl3D::place(Camera3D& camera) const {
     if (camera.projection == Camera3D::Projection::Orthographic) {
         camera.orthographicSize = spread * distance;

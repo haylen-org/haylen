@@ -1788,6 +1788,17 @@ local place = m.dvec3(9000000.25, 10, 0)
 print((place - {9000000, 0, 0}):toVec3()) -- Vec3(0.25, 10.0, 0.0)
 ```
 
+### dvec3:rebase(value)
+
+Returns a position, a transform or a plane as it stands from an origin that moved by this `DVec3`, so it lies where it was in the world. It takes a `Vec3`, a `Mat4`, whose translation alone moves, or a `Plane3D`. A listener of [`originShifted`](events.md#3d-nodes) moves this way what the app keeps in numbers of 32 bits near the origin.
+
+```lua
+local m = require('haylen.math')
+
+local offset = m.dvec3(4096, 0, 0)
+print(offset:rebase({4100, 2, 0})) -- Vec3(4.0, 2.0, 0.0)
+```
+
 ### dvec3:length()
 
 Returns the distance from zero.
@@ -5564,6 +5575,18 @@ Returns points `spacing` world units apart along the curve from its start, plus 
 local m = require('haylen.math')
 
 print(#m.spline3d({{0, 0, 0}, {20, 0, 0}}, {kind = 'linear'}):sampleByDistance(4)) -- 6
+```
+
+### spline:shiftOrigin(offset)
+
+Moves every point of the curve to an origin moved by `offset`, a [`DVec3`](#dvec3), such as a rail of the app in a listener of [`originShifted`](events.md#3d-nodes). The shape and the length stay.
+
+```lua
+local m = require('haylen.math')
+
+local rail = m.spline3d({{4096, 0, 0}, {4106, 0, 0}}, {kind = 'linear'})
+rail:shiftOrigin({4096, 0, 0})
+print(rail:point(1)) -- Vec3(10.0, 0.0, 0.0)
 ```
 
 ### spline:frames(count, options)

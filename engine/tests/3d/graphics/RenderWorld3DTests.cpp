@@ -29,6 +29,7 @@
 #include "haylen/3d/lighting/LightProfile3D.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/graphics/Device.hpp"
+#include "haylen/math/DVec3.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Ray3D.hpp"
@@ -106,6 +107,10 @@ class RenderWorld3DTest : public ::testing::Test {
             }
         }
 
+        void shiftOrigin(const math::DVec3& offset) override {
+            shifted += offset;
+        }
+
         void leave(RenderWorld3D& shownWorld) noexcept override {
             shownWorld.remove(*std::exchange(instance, std::nullopt));
         }
@@ -113,6 +118,7 @@ class RenderWorld3DTest : public ::testing::Test {
         Mesh3D mesh;
         Material3D material;
         std::optional<MeshInstance3D> instance;
+        math::DVec3 shifted{};
         int prepared = 0;
     };
 
@@ -236,6 +242,39 @@ TEST_F(RenderWorld3DTest, KeepsOccludersWhereTheyLieInTheWorld) {
     EXPECT_EQ(world.getOccluders()[0].transform, math::Mat4::identity());
     EXPECT_THROW(static_cast<void>(world.addOccluder({.size = {0.0F, 1.0F}})), std::invalid_argument);
     EXPECT_THROW(world.setOccluder(first, {}), std::invalid_argument);
+}
+
+// Everything that the world holds stays where it is as its origin moves, and floats handed over again place an instance anew, since they name another place now.
+TEST_F(RenderWorld3DTest, KeepsWhatItHoldsInPlaceAsItsOriginMoves) {
+    const std::array<float, RenderWorld3D::kTransformFloats> floats{4100.0F, 2.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F};
+    const std::array instances{addAt(0.0F)};
+    world.writeTransforms(instances, floats, {});
+    const LightInstance3D lamp = world.addLight({.type = lighting3d::Light3D::Type::Point, .position = {4097.0F, 3.0F, 0.0F}, .shadowPlane = {.normal = {1.0F, 0.0F, 0.0F}, .distance = 4090.0F}});
+    const DecalInstance3D stain = world.addDecal({.position = {4098.0F, 0.0F, 0.0F}});
+    const OccluderInstance3D wall = world.addOccluder({.transform = placedAt(4099.0F)});
+    const LodGroup3D house = world.addLodGroup({.screenSizes = {0.2F}, .bounds = math::Sphere3D{{4101.0F, 0.0F, 0.0F}, 5.0F}});
+    const auto beacon = std::make_shared<Beacon>(mesh, material);
+    world.addPart(beacon);
+    const std::uint64_t lightsVersion = world.getLightsVersion();
+    world.clearChanged();
+
+    world.setOrigin({4096.0, 0.0, 0.0});
+    EXPECT_EQ(world.getOrigin(), (math::DVec3{4096.0, 0.0, 0.0}));
+    EXPECT_EQ(world.getTransform(instances[0]).getTranslation(), (math::Vec3{4.0F, 2.0F, 0.0F}));
+    EXPECT_NEAR(world.getBounds(instances[0]).center.x, 4.0F, 1e-3F);
+    EXPECT_EQ(world.getChanged().size(), 1U);
+    EXPECT_EQ(world.getLight(lamp).position, (math::Vec3{1.0F, 3.0F, 0.0F}));
+    EXPECT_FLOAT_EQ(world.getLight(lamp).shadowPlane.distance, -6.0F);
+    EXPECT_NE(world.getLightsVersion(), lightsVersion);
+    EXPECT_EQ(world.getDecal(stain).position, (math::Vec3{2.0F, 0.0F, 0.0F}));
+    EXPECT_EQ(world.getOccluder(wall).transform, placedAt(3.0F));
+    EXPECT_EQ(world.getOccluders()[0].bounds.center, (math::Vec3{3.0F, 0.0F, 0.0F}));
+    EXPECT_EQ(world.getLodGroupBounds(house).center, (math::Vec3{5.0F, 0.0F, 0.0F}));
+    EXPECT_EQ(beacon->shifted, (math::DVec3{4096.0, 0.0, 0.0}));
+
+    world.writeTransforms(instances, floats, {});
+    EXPECT_EQ(world.getTransform(instances[0]).getTranslation(), (math::Vec3{4100.0F, 2.0F, 0.0F}));
+    EXPECT_THROW(world.setOrigin({std::numeric_limits<double>::infinity(), 0.0, 0.0}), std::invalid_argument);
 }
 
 TEST_F(RenderWorld3DTest, PlacesTheSphereOfTheMeshByTheTransform) {

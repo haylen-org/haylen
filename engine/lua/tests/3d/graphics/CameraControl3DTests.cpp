@@ -7,6 +7,7 @@
 #include "haylen/3d/graphics/CameraControls3DClient.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/Engine.hpp"
+#include "haylen/math/DVec3.hpp"
 #include "haylen/test/FakeGraphics3DCameraControl3D.hpp"
 #include "support/LuaFixture.hpp"
 
@@ -69,6 +70,7 @@ TEST_F(CameraControl3DTest, RailShakeAndTransitionMoveTheCamera) {
 
     fixture.runLua("transition = graphics3d.newCameraTransition(camera, {duration = 0.5}) for _ = 1, 40 do transition:apply(camera, 1 / 60) end");
     EXPECT_EQ(lua("return tostring(transition.finished) .. ' ' .. transition.progress"), "true 1.0");
+    EXPECT_EQ(lua("local from = graphics3d.newCamera({position = {4, 0, 0}}) local glide = graphics3d.newCameraTransition(from) from:shiftOrigin({64, 0, 0}) glide:shiftOrigin({64, 0, 0}) glide:apply(from, 0) return from.position.x"), "-60.0");
     EXPECT_EQ(lua("return string.format('%.2f', graphics3d.framingDistance(camera, m.sphere3d(m.vec3(0, 0, 0), 1), 1, 0))"), "2.00");
 }
 
@@ -128,6 +130,13 @@ TEST_F(CameraControl3DTest, AControlOfAPluginMovesTheCameraByItsName) {
     fixture.runLua("dolly = graphics3d.newCameraControl('film-set.Dolly', camera, {height = 2, target = m.vec3(1, 2, 3)}) dolly:update(1 / 60, {move = m.vec3(0, 0, 1)})");
     EXPECT_EQ(settings, "{\"height\":2}");
     EXPECT_EQ(lua("return string.format('%.0f %.0f %.0f %.0f', camera.position.x, camera.position.y, camera.position.z, dolly.target.x)"), "1 2 4 1");
+
+    haylen::math::DVec3 told;
+    dolly.answers.shiftOrigin = [&told](std::uint64_t, const haylen::math::DVec3& offset) { told = offset; };
+    fixture.runLua("dolly:shiftOrigin({64, 0, 0})");
+    EXPECT_EQ(told, (haylen::math::DVec3{64.0, 0.0, 0.0}));
+    EXPECT_EQ(lua("return camera.position.x .. ' ' .. dolly.target.x"), "-63.0 -63.0");
+    fixture.runLua("dolly:shiftOrigin({-64, 0, 0})");
 
     controls.remove(added);
     fixture.runLua("dolly.target = nil dolly:update(1 / 60, {move = m.vec3(5, 5, 5)})");

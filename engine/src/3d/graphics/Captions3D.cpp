@@ -356,6 +356,12 @@ void Captions3D::prepare(RenderWorld3D& world) {
     state->panel.prepare(world);
 }
 
+void Captions3D::shiftOrigin(const math::DVec3& offset) {
+    State& current = *state;
+    current.options.point = offset.rebase(current.options.point);
+    current.panel.shiftOrigin(offset);
+}
+
 void Captions3D::leave(RenderWorld3D& world) noexcept {
     state->panel.leave(world);
 }

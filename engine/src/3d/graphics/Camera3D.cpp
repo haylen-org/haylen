@@ -231,6 +231,14 @@ void Camera3D::lookAt(math::Vec3 target, math::Vec3 up) {
     rotation = math::Quat::lookRotation(direction, up);
 }
 
+void Camera3D::shiftOrigin(const math::DVec3& offset) noexcept {
+    position = offset.rebase(position);
+    screen = {.lowerLeft = offset.rebase(screen.lowerLeft), .lowerRight = offset.rebase(screen.lowerRight), .upperLeft = offset.rebase(screen.upperLeft)};
+    if (obliquePlane) {
+        obliquePlane = offset.rebase(*obliquePlane);
+    }
+}
+
 math::Vec3 Camera3D::getForward() const {
     return getOrientation().rotate(math::Vec3::forward());
 }

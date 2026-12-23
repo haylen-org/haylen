@@ -720,7 +720,7 @@ std::shared_ptr<RenderWorld3D> Graphics3DPlugin::getRenderWorld(nodes::World& wo
 
     const std::shared_ptr<nodes3d::NodeTree3D> tree = world.getTree<nodes3d::NodeTree3D>();
     auto made = std::make_shared<RenderWorld3D>();
-    world.setPart(kWorldPart, std::make_unique<RenderWorldPart3D>(made));
+    world.setPart(kWorldPart, std::make_unique<RenderWorldPart3D>(made, *tree));
     mesh->attach(tree, made);
     return made;
 }

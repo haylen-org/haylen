@@ -8,6 +8,7 @@
 
 #include "haylen/3d/graphics/CameraControl3D.hpp"
 #include "haylen/core/EnumTable.hpp"
+#include "haylen/math/DVec3.hpp"
 
 namespace haylen::graphics3d {
 
@@ -44,6 +45,7 @@ class FlyControl3D final : public CameraControl3D {
 
     void attach(const Camera3D& camera) override;
     void update(Camera3D& camera, const Input& input, float deltaTime) override;
+    void shiftOrigin(const math::DVec3& offset) override;
 
     [[nodiscard]] float getSpeed() const noexcept {
         return options.speed;

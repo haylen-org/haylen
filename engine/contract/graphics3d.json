@@ -2082,6 +2082,27 @@
           ]
         },
         {
+          "name": "shiftOrigin",
+          "documentation": "Moves the points of the world that a control keeps, such as its position, to an origin moved by the offset, so each one becomes smaller by it, as the origin of a tree of 3D nodes moves.",
+          "thread": "frame",
+          "errors": [
+            "failed",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "control",
+              "type": "u64",
+              "documentation": "The control."
+            },
+            {
+              "name": "offset",
+              "type": "dvec3",
+              "documentation": "How far the origin moved."
+            }
+          ]
+        },
+        {
           "name": "update",
           "documentation": "Moves the camera of a control by the input of the frame.",
           "thread": "frame",

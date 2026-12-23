@@ -89,6 +89,9 @@ class CameraControl3DBinding final {
 
     static int update(lua_State* L);
     static int attach(lua_State* L);
+
+    // Moves the control and its camera to an origin moved by the offset with `shiftOrigin(offset)`.
+    static int shiftOrigin(lua_State* L);
     static int getTarget(lua_State* L);
     static int setTarget(lua_State* L);
 

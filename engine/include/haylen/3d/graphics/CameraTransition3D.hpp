@@ -1,6 +1,7 @@
 #pragma once
 
 #include "haylen/3d/graphics/Camera3D.hpp"
+#include "haylen/math/DVec3.hpp"
 #include "haylen/math/Easing.hpp"
 
 namespace haylen::graphics3d {
@@ -19,6 +20,11 @@ class CameraTransition3D final {
 
     // Moves the time of the transition on and blends the camera from the start into its place.
     void apply(Camera3D& camera, float deltaTime);
+
+    // Moves the place that the transition starts from to an origin moved by the offset.
+    void shiftOrigin(const math::DVec3& offset) noexcept {
+        position = offset.rebase(position);
+    }
 
     [[nodiscard]] bool isFinished() const noexcept {
         return time >= options.duration;

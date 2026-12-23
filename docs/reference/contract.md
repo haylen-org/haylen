@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 275 of the contract.
+The engine follows version 276 of the contract.
 
 ## The context ai
 
@@ -3815,6 +3815,7 @@ In Lua: A script that moves a camera by rules of its own sets the camera in its 
 | --- | --- | --- | --- | --- |
 | `create(pose: struct<Pose>, options: struct<Options>)` | `u64` | `frame` | `invalid`, `failed`, `unsupported` | Makes a control for a camera. Fails with `invalid` for settings that the kind does not take. |
 | `attach(control: u64, pose: struct<Pose>)` | Nothing | `frame` | `failed`, `unsupported` | Takes a new place and turn of the camera of a control as its own, such as after the app placed the camera. |
+| `shiftOrigin(control: u64, offset: dvec3)` | Nothing | `frame` | `failed`, `unsupported` | Moves the points of the world that a control keeps, such as its position, to an origin moved by the offset, so each one becomes smaller by it, as the origin of a tree of 3D nodes moves. |
 | `update(control: u64, pose: struct<Pose>, input: struct<Input>, deltaTime: f32)` | `struct<Pose>` | `frame` | `failed`, `unsupported` | Moves the camera of a control by the input of the frame. |
 | `destroy(control: u64)` | Nothing | `frame` | None | Lets go of a control that its app no longer holds. |
 

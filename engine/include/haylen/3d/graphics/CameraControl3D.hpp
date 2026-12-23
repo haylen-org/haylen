@@ -5,6 +5,7 @@
 
 #include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/math/Box3D.hpp"
+#include "haylen/math/DVec3.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Sphere3D.hpp"
@@ -52,6 +53,9 @@ class CameraControl3D {
 
     // Moves the camera by the input of the frame over its time in seconds.
     virtual void update(Camera3D& camera, const Input& input, float deltaTime) = 0;
+
+    // Moves the points of the world that the control keeps, such as its target and its position, to an origin moved by the offset. The camera moves with `Camera3D::shiftOrigin`.
+    virtual void shiftOrigin(const math::DVec3& offset) = 0;
 
     // Gathers the input of the frame: a left drag, or the mouse alone with `rotateWithoutButton`, or one finger rotates, a right or middle drag or two fingers pan, the wheel and a pinch zoom, the keys W, A, S and D or the arrows with Q and E move, Z and C or the shoulder buttons roll, either Shift goes faster, the left stick of the gamepad and its pad move, the right stick rotates, the triggers zoom and the left stick pressed goes faster.
     [[nodiscard]] static Input readInput(const input::Input& devices, const ReadOptions& options, float deltaTime);

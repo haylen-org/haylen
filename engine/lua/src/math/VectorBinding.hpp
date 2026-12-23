@@ -85,6 +85,7 @@ class VectorBinding final {
     static int vec3Unpack(lua_State* L);
     static int dvec3Scale(lua_State* L);
     static int dvec3Unpack(lua_State* L);
+    static int dvec3Rebase(lua_State* L);
     static int vec4Unpack(lua_State* L);
 };
 

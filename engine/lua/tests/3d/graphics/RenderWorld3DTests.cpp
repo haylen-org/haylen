@@ -501,6 +501,7 @@ TEST_F(RenderWorld3DTest, NodesShowTheirMeshesInTheWorldOfTheirTree) {
     EXPECT_NE(lua("graphics3d.setMesh(crate:component('mesh3d'), mesh, {})").find("A mesh component needs at least one material"), std::string::npos);
     EXPECT_NE(lua("graphics3d.setMesh(tree:add({}):addComponent('mesh3d'), material, {material})").find("haylen.Mesh3D"), std::string::npos);
 
+    EXPECT_EQ(lua("tree:shiftOrigin({64, 0, 0}) return world.origin.x"), "64.0");
     fixture.runLua("nodesWorld:destroy()");
     fixture.frames(1);
     EXPECT_EQ(lua("return world.size"), "0");

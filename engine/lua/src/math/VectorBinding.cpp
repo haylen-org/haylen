@@ -4,6 +4,9 @@
 
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Userdata.hpp"
+#include "haylen/math/Mat4.hpp"
+#include "haylen/math/Plane3D.hpp"
 #include "math/NumberText.hpp"
 
 namespace haylen::lua::math {
@@ -88,6 +91,19 @@ int VectorBinding::dvec3Unpack(lua_State* L) {
     return 3;
 }
 
+int VectorBinding::dvec3Rebase(lua_State* L) {
+    const haylen::math::DVec3 offset = lua::Stack::read<haylen::math::DVec3>(L, 1);
+    if (const auto* transform = lua::Userdata::test<haylen::math::Mat4>(L, 2)) {
+        lua::Stack::push(L, offset.rebase(*transform));
+    } else if (const auto* plane = lua::Userdata::test<haylen::math::Plane3D>(L, 2)) {
+        lua::Stack::push(L, offset.rebase(*plane));
+    } else {
+        lua::Stack::push(L, offset.rebase(lua::Stack::read<haylen::math::Vec3>(L, 2)));
+    }
+
+    return 1;
+}
+
 int VectorBinding::vec4Unpack(lua_State* L) {
     const haylen::math::Vec4 value = lua::Stack::read<haylen::math::Vec4>(L, 1);
     lua::Stack::push(L, value.x);
@@ -107,7 +123,7 @@ void VectorBinding::install(lua_State* L) {
     // The components are properties and no fields, since a tween of a field writes a float.
     lua::ClassBuilder<DVec3> precise(L);
     precise.property("x", &lua::Binding::getField<&DVec3::x>, &lua::Binding::setField<&DVec3::x>).property("y", &lua::Binding::getField<&DVec3::y>, &lua::Binding::setField<&DVec3::y>).property("z", &lua::Binding::getField<&DVec3::z>, &lua::Binding::setField<&DVec3::z>);
-    precise.method<&DVec3::toVec3>("toVec3").method<&DVec3::getLength>("length").method<&DVec3::isZero>("isZero").method<&DVec3::isFinite>("isFinite").function("distance", &lua::Binding::function<&DVec3::distance>).function("unpack", &lua::Binding::native<&dvec3Unpack>);
+    precise.method<&DVec3::toVec3>("toVec3").method<&DVec3::getLength>("length").method<&DVec3::isZero>("isZero").method<&DVec3::isFinite>("isFinite").function("distance", &lua::Binding::function<&DVec3::distance>).function("unpack", &lua::Binding::native<&dvec3Unpack>).function("rebase", &lua::Binding::native<&dvec3Rebase>);
     precise.meta("__add", &lua::Binding::native<&add<DVec3>>).meta("__sub", &lua::Binding::native<&subtract<DVec3>>).meta("__mul", &lua::Binding::native<&dvec3Scale>).meta("__unm", &lua::Binding::native<&negate<DVec3>>).meta("__eq", &lua::Binding::native<&equal<DVec3>>).meta("__tostring", &lua::Binding::native<&dvec3ToString>).install();
 
     lua::ClassBuilder<Vec4>(L).field<&Vec4::x>("x").field<&Vec4::y>("y").field<&Vec4::z>("z").field<&Vec4::w>("w").method<&Vec4::getXyz>("xyz").method<&Vec4::getLength>("length").method<&Vec4::getLengthSquared>("lengthSquared").method<&Vec4::isZero>("isZero").method<&Vec4::isFinite>("isFinite").function("normalized", &lua::Binding::function<&normalized<Vec4>>).function("dot", &lua::Binding::function<&Vec4::dot>).function("distance", &lua::Binding::function<&Vec4::distance>).function("distanceSquared", &lua::Binding::function<&Vec4::distanceSquared>).function("lerp", &lua::Binding::function<&Vec4::lerp>).function("min", &lua::Binding::function<&Vec4::min>).function("max", &lua::Binding::function<&Vec4::max>).function("approximately", &lua::Binding::function<&approximately<Vec4>>).function("unpack", &lua::Binding::native<&vec4Unpack>).meta("__add", &lua::Binding::native<&add<Vec4>>).meta("__sub", &lua::Binding::native<&subtract<Vec4>>).meta("__mul", &lua::Binding::native<&multiply<Vec4>>).meta("__div", &lua::Binding::native<&divide<Vec4>>).meta("__unm", &lua::Binding::native<&negate<Vec4>>).meta("__eq", &lua::Binding::native<&equal<Vec4>>).meta("__tostring", &lua::Binding::native<&vec4ToString>).install();

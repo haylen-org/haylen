@@ -117,6 +117,29 @@ void NodePointers3D::see(const RenderWorld3D::View& view) {
     }
 }
 
+// A drag goes on from the place where its node stood and the point that the person grabbed.
+void NodePointers3D::shiftOrigin(const math::DVec3& offset) {
+    shifted += offset;
+    for (Contact& contact : contacts) {
+        contact.ray.origin = offset.rebase(contact.ray.origin);
+        contact.point = offset.rebase(contact.point);
+        if (!contact.press) {
+            continue;
+        }
+
+        Press& press = *contact.press;
+        press.ray.origin = offset.rebase(press.ray.origin);
+        press.grab = offset.rebase(press.grab);
+        if (press.drag) {
+            press.drag->origin = offset.rebase(press.drag->origin);
+        }
+    }
+
+    for (Pinch& fingers : pinches) {
+        fingers.middle = offset.rebase(fingers.middle);
+    }
+}
+
 void NodePointers3D::leave(RenderWorld3D&) noexcept {
     left = true;
 }
@@ -597,11 +620,24 @@ void NodePointers3D::cancel(const PointerTarget3D& target) {
     emit(events);
 }
 
+void NodePointers3D::rebase(Pointer3D::Event& event, const math::DVec3& offset) noexcept {
+    event.ray.origin = offset.rebase(event.ray.origin);
+    event.point = offset.rebase(event.point);
+    if (event.hit) {
+        event.hit->point = offset.rebase(event.hit->point);
+    }
+}
+
 void NodePointers3D::emit(Events& events) {
     std::exception_ptr failure;
-    for (const Pending& pending : events) {
+    const math::DVec3 stood = shifted;
+    for (Pending& pending : events) {
         if (!pending.target->alive) {
             continue;
+        }
+
+        if (shifted != stood) {
+            rebase(pending.event, shifted - stood);
         }
 
         try {

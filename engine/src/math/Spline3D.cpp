@@ -332,6 +332,14 @@ Spline3D::ClosestPoint Spline3D::getClosestPoint(Vec3 point) const noexcept {
     return Curve3DHelper::findClosest(*this, point, lengths.size() - 1);
 }
 
+void Spline3D::shiftOrigin(const DVec3& offset) noexcept {
+    for (std::vector<Vec3>* moved : {&points, &controls}) {
+        for (Vec3& point : *moved) {
+            point = offset.rebase(point);
+        }
+    }
+}
+
 std::vector<Vec3> Spline3D::sample(std::size_t count) const {
     return Curve3DHelper::sample(*this, count);
 }

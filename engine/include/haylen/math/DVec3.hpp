@@ -6,6 +6,9 @@
 
 namespace haylen::math {
 
+struct Mat4;
+struct Plane3D;
+
 // A 3D point in numbers of 64 bits, which keep far below a millimeter over the whole width of a solar system, such as a place in a world of many kilometers, whose nodes, bodies and cameras are `Vec3` near an origin of this type.
 struct DVec3 {
     double x = 0.0;
@@ -51,6 +54,13 @@ struct DVec3 {
     [[nodiscard]] bool isFinite() const noexcept {
         return std::isfinite(x) && std::isfinite(y) && std::isfinite(z);
     }
+
+    // A point, a transform and a plane as they stand from an origin that moved by this offset, so each one lies where it was in the world.
+    [[nodiscard]] constexpr Vec3 rebase(Vec3 position) const noexcept {
+        return (fromVec3(position) - *this).toVec3();
+    }
+    [[nodiscard]] Mat4 rebase(const Mat4& transform) const noexcept;
+    [[nodiscard]] Plane3D rebase(const Plane3D& plane) const noexcept;
 
     [[nodiscard]] static double distance(DVec3 lhs, DVec3 rhs) noexcept {
         return (lhs - rhs).getLength();

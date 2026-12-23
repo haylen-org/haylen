@@ -7,6 +7,7 @@
 #include "haylen/3d/graphics/CameraControl3D.hpp"
 #include "haylen/3d/graphics/CameraControl3DClient.hpp"
 #include "haylen/core/Lifetime.hpp"
+#include "haylen/math/DVec3.hpp"
 #include "haylen/math/Vec3.hpp"
 
 namespace haylen::graphics3d {
@@ -20,6 +21,7 @@ class PluginCameraControl3D final : public CameraControl3D {
 
     void attach(const Camera3D& camera) override;
     void update(Camera3D& camera, const Input& input, float deltaTime) override;
+    void shiftOrigin(const math::DVec3& offset) override;
 
     // The point that the control looks at or follows, or nothing. What the kind does with it is its own choice.
     [[nodiscard]] std::optional<math::Vec3> getTarget() const noexcept {

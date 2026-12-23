@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `f0b817028848092079fcebb9a22311155e5a699e25529d5c9ff2885e12073300`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `d1676ce7c630e493787fc17d01b1d69b0006a693e56dce26c79d4df5c1fe0d5b`.
 #pragma once
 
 #include <functional>
@@ -15,6 +15,7 @@ class FakeGraphics3DCameraControl3D final : public haylen::graphics3d::CameraCon
     struct Answers {
         std::function<std::uint64_t(const haylen::graphics3d::CameraControl3DClient::Pose& pose, const haylen::graphics3d::CameraControl3DClient::Options& options)> create;
         std::function<void(std::uint64_t control, const haylen::graphics3d::CameraControl3DClient::Pose& pose)> attach;
+        std::function<void(std::uint64_t control, haylen::math::DVec3 offset)> shiftOrigin;
         std::function<haylen::graphics3d::CameraControl3DClient::Pose(std::uint64_t control, const haylen::graphics3d::CameraControl3DClient::Pose& pose, const haylen::graphics3d::CameraControl3DClient::Input& input, float deltaTime)> update;
         std::function<void(std::uint64_t control)> destroy;
     };
@@ -34,6 +35,13 @@ class FakeGraphics3DCameraControl3D final : public haylen::graphics3d::CameraCon
         calls.emplace_back("attach");
         if (answers.attach) {
             answers.attach(control, pose);
+        }
+    }
+
+    void shiftOrigin(std::uint64_t control, haylen::math::DVec3 offset) override {
+        calls.emplace_back("shiftOrigin");
+        if (answers.shiftOrigin) {
+            answers.shiftOrigin(control, offset);
         }
     }
 

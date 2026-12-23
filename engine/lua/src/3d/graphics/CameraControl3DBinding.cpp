@@ -29,6 +29,7 @@
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
+#include "haylen/math/DVec3.hpp"
 #include "haylen/platform/Accessibility.hpp"
 #include "math/Curve3DBinding.hpp"
 
@@ -322,6 +323,15 @@ int CameraControl3DBinding::attach(lua_State* L) {
     Control3D& control = check(L);
     lua::Userdata::pushField(L, 1, "camera");
     control.control->attach(lua::Userdata::check<Camera3D>(L, -1));
+    return 0;
+}
+
+int CameraControl3DBinding::shiftOrigin(lua_State* L) {
+    const Control3D& control = check(L);
+    const auto offset = lua::Stack::read<haylen::math::DVec3>(L, 2);
+    lua::Userdata::pushField(L, 1, "camera");
+    lua::Userdata::check<Camera3D>(L, -1).shiftOrigin(offset);
+    control.control->shiftOrigin(offset);
     return 0;
 }
 
@@ -637,9 +647,9 @@ int CameraControl3DBinding::framing(lua_State* L) {
 }
 
 void CameraControl3DBinding::install(lua_State* L) {
-    lua::ClassBuilder<Control3D>(L).property("target", &lua::Binding::native<&getTarget>, &lua::Binding::native<&setTarget>).property("follow", &lua::Binding::native<&getFollow>, &lua::Binding::native<&setFollow>).property("targetBounds", &lua::Binding::native<&getTargetBounds>, &lua::Binding::native<&setTargetBounds>).property("distance", &lua::Binding::native<&getDistance>, &lua::Binding::native<&setDistance>).property("armLength", &lua::Binding::native<&getArmLength>).property("speed", &lua::Binding::native<&getSpeed>).property("position", &lua::Binding::native<&getPosition>, &lua::Binding::native<&setPosition>).property("view", &lua::Binding::native<&getView>, &lua::Binding::native<&setView>).property("camera", &lua::Binding::native<&getCamera>).function("update", &lua::Binding::native<&update>).function("attach", &lua::Binding::native<&attach>).function("lookFrom", &lua::Binding::native<&lookFrom>).function("frame", &lua::Binding::native<&frame>).install();
+    lua::ClassBuilder<Control3D>(L).property("target", &lua::Binding::native<&getTarget>, &lua::Binding::native<&setTarget>).property("follow", &lua::Binding::native<&getFollow>, &lua::Binding::native<&setFollow>).property("targetBounds", &lua::Binding::native<&getTargetBounds>, &lua::Binding::native<&setTargetBounds>).property("distance", &lua::Binding::native<&getDistance>, &lua::Binding::native<&setDistance>).property("armLength", &lua::Binding::native<&getArmLength>).property("speed", &lua::Binding::native<&getSpeed>).property("position", &lua::Binding::native<&getPosition>, &lua::Binding::native<&setPosition>).property("view", &lua::Binding::native<&getView>, &lua::Binding::native<&setView>).property("camera", &lua::Binding::native<&getCamera>).function("update", &lua::Binding::native<&update>).function("attach", &lua::Binding::native<&attach>).function("shiftOrigin", &lua::Binding::native<&shiftOrigin>).function("lookFrom", &lua::Binding::native<&lookFrom>).function("frame", &lua::Binding::native<&frame>).install();
     lua::ClassBuilder<CameraShake3D>(L).property("trauma", &lua::Binding::native<&getTrauma>, &lua::Binding::native<&setTrauma>).function("addTrauma", &lua::Binding::native<&addTrauma>).function("apply", &lua::Binding::native<&applyShake>).install();
-    lua::ClassBuilder<CameraTransition3D>(L).property("finished", &lua::Binding::native<&getFinished>).property("progress", &lua::Binding::native<&getProgress>).function("apply", &lua::Binding::native<&applyTransition>).install();
+    lua::ClassBuilder<CameraTransition3D>(L).property("finished", &lua::Binding::native<&getFinished>).property("progress", &lua::Binding::native<&getProgress>).function("apply", &lua::Binding::native<&applyTransition>).method<&CameraTransition3D::shiftOrigin>("shiftOrigin").install();
 }
 
 } // namespace haylen::lua::graphics3d

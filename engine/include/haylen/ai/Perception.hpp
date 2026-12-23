@@ -10,6 +10,7 @@
 
 #include "haylen/ai/PerceptionChange.hpp"
 #include "haylen/ai/Sense.hpp"
+#include "haylen/math/DVec3.hpp"
 #include "haylen/math/Vec3.hpp"
 
 namespace haylen::ai {
@@ -92,7 +93,7 @@ class Perception final {
     void clear();
 
     // Moves the places of every record and event to an origin moved by the offset, so each position is smaller by it, as the world around the agent moves with the origin of a 3D node tree. The senses of a physics world move the perceptions that they publish into. Throws `std::invalid_argument` for an offset that is not finite.
-    void shiftOrigin(math::Vec3 offset);
+    void shiftOrigin(const math::DVec3& offset);
 
     // The seconds that the updates added up.
     [[nodiscard]] float getTime() const noexcept {

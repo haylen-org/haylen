@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `55b30c4af7459488f42df770627dee476d13e3e0fdbcdd2740e617f5ee817400`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `343dcde7141eaa469faf5eb326c5813ed0b82a37c53363f7aac3f599f6024def`.
 #pragma once
 
 #include <cstdint>
@@ -9,6 +9,8 @@
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
+#include "haylen/core/ContractValues.hpp"
+#include "haylen/math/DVec3.hpp"
 
 namespace haylen::graphics3d {
 
@@ -41,6 +43,7 @@ class CameraControl3DProvider {
 
     [[nodiscard]] virtual std::uint64_t create(const CameraControl3DClient::Pose& pose, const CameraControl3DClient::Options& options) = 0;
     virtual void attach(std::uint64_t control, const CameraControl3DClient::Pose& pose) = 0;
+    virtual void shiftOrigin(std::uint64_t control, haylen::math::DVec3 offset) = 0;
     [[nodiscard]] virtual CameraControl3DClient::Pose update(std::uint64_t control, const CameraControl3DClient::Pose& pose, const CameraControl3DClient::Input& input, float deltaTime) = 0;
     virtual void destroy(std::uint64_t control) noexcept = 0;
 
@@ -67,6 +70,10 @@ class CameraControl3DProvider {
         // clang-format on
     }
 
+    static HaylenResult shiftOriginEntry(void* self, uint64_t control, HaylenDVec3 offset, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, CameraControl3DClient::kName, "shiftOrigin", {}}, [&] { static_cast<CameraControl3DProvider*>(self)->shiftOrigin(control, haylen::core::ContractValues::fromC(offset)); });
+    }
+
     static HaylenResult updateEntry(void* self, uint64_t control, const HaylenGraphics3DCameraControl3DPose* pose, const HaylenGraphics3DCameraControl3DInput* input, float deltaTime, HaylenGraphics3DCameraControl3DPose* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, CameraControl3DClient::kName, "update", {{pose == nullptr ? nullptr : &pose->header, HAYLEN_GRAPHICS3D_CAMERA_CONTROL3D_POSE_TYPE, "haylen.graphics3d.CameraControl3D.Pose"}, {input == nullptr ? nullptr : &input->header, HAYLEN_GRAPHICS3D_CAMERA_CONTROL3D_INPUT_TYPE, "haylen.graphics3d.CameraControl3D.Input"}}}, [&] {
@@ -82,7 +89,7 @@ class CameraControl3DProvider {
     }
 
     [[nodiscard]] static const HaylenGraphics3DCameraControl3DTable& getTable() noexcept {
-        static constexpr HaylenGraphics3DCameraControl3DTable table{.create = &CameraControl3DProvider::createEntry, .attach = &CameraControl3DProvider::attachEntry, .update = &CameraControl3DProvider::updateEntry, .destroy = &CameraControl3DProvider::destroyEntry};
+        static constexpr HaylenGraphics3DCameraControl3DTable table{.create = &CameraControl3DProvider::createEntry, .attach = &CameraControl3DProvider::attachEntry, .shiftOrigin = &CameraControl3DProvider::shiftOriginEntry, .update = &CameraControl3DProvider::updateEntry, .destroy = &CameraControl3DProvider::destroyEntry};
         return table;
     }
 };

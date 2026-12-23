@@ -46,6 +46,16 @@ void PluginCameraControl3D::update(Camera3D& camera, const Input& input, float d
     camera.fieldOfView = pose.fieldOfView;
 }
 
+void PluginCameraControl3D::shiftOrigin(const math::DVec3& offset) {
+    if (target) {
+        target = offset.rebase(*target);
+    }
+
+    if (!lifetime.isEnded()) {
+        kind.shiftOrigin(control, offset);
+    }
+}
+
 CameraControl3DClient::Pose PluginCameraControl3D::getPose(const Camera3D& camera) noexcept {
     CameraControl3DClient::Pose pose;
     pose.position = camera.position;

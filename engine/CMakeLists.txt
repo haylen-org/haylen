@@ -685,6 +685,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/math/CurveFlattener.cpp
   src/math/CurvePath3D.cpp
   src/math/ColorSpace.cpp
+  src/math/DVec3.cpp
   src/math/DualQuat.cpp
   src/math/Cylindrical.cpp
   src/math/Delaunay2D.cpp
@@ -1839,6 +1840,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/RailControl3D.cpp
     src/3d/graphics/RenderSettings3D.cpp
     src/3d/graphics/RenderWorld3D.cpp
+    src/3d/graphics/RenderWorldPart3D.cpp
     src/3d/graphics/Renderer3D.cpp
     src/3d/graphics/RepeatSizes3D.cpp
     src/3d/graphics/SceneTransition3D.cpp

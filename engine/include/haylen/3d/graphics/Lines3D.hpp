@@ -13,6 +13,7 @@
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Color.hpp"
+#include "haylen/math/DVec3.hpp"
 #include "haylen/math/Frustum3D.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Ray3D.hpp"
@@ -74,6 +75,7 @@ class Lines3D final : public RenderWorld3D::Part {
     [[nodiscard]] std::optional<RenderWorld3D::Hit> raycast(const RenderWorld3D& world, const math::Ray3D& ray, const RenderWorld3D::RaycastOptions& options) const override;
     [[nodiscard]] std::optional<MeshInstance3D> findInside(const RenderWorld3D& world, const math::Frustum3D& frustum, const RenderWorld3D::FrustumOptions& options) const override;
     void prepare(RenderWorld3D& world) override;
+    void shiftOrigin(const math::DVec3& offset) override;
     void leave(RenderWorld3D& world) noexcept override;
 
   private:

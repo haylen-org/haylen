@@ -59,6 +59,11 @@ void FlyControl3D::update(Camera3D& camera, const Input& input, float deltaTime)
     camera.rotation = turn;
 }
 
+void FlyControl3D::shiftOrigin(const math::DVec3& offset) {
+    position = offset.rebase(position);
+    walkedTo = offset.rebase(walkedTo);
+}
+
 math::Quat FlyControl3D::turnFreely(const Input& input, float blend, float deltaTime) {
     const math::Quat yaw = math::Quat::fromAxisAngle(goalTurn.rotate(math::Vec3::up()), -input.rotate.x * options.rotateSpeed);
     const math::Quat pitch = math::Quat::fromAxisAngle(goalTurn.rotate(math::Vec3::right()), -input.rotate.y * options.rotateSpeed);

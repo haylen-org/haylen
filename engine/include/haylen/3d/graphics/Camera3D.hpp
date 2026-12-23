@@ -19,6 +19,7 @@
 #include "haylen/gpu/Device.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Color.hpp"
+#include "haylen/math/DVec3.hpp"
 #include "haylen/math/Frustum3D.hpp"
 #include "haylen/math/Mat3.hpp"
 #include "haylen/math/Mat4.hpp"
@@ -399,6 +400,9 @@ class Camera3D final {
 
     // Turns the camera to look at the point with its up axis as close to `up` as it can. Throws `std::invalid_argument` for a point at the position of the camera or an up axis along the view.
     void lookAt(math::Vec3 target, math::Vec3 up = math::Vec3::up());
+
+    // Moves the position, the oblique plane and the screen of a screen projection to an origin moved by the offset, so the camera shows what it showed, such as in a listener of `nodes3d::NodeTree3D::originShifted` that keeps a camera of its own.
+    void shiftOrigin(const math::DVec3& offset) noexcept;
 
     [[nodiscard]] math::Vec3 getForward() const;
     [[nodiscard]] math::Vec3 getRight() const;

@@ -9,6 +9,7 @@
 #include "haylen/3d/graphics/CameraControl3D.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Box3D.hpp"
+#include "haylen/math/DVec3.hpp"
 #include "haylen/math/Math.hpp"
 
 namespace haylen::graphics3d {
@@ -47,6 +48,7 @@ class OrbitControl3D final : public CameraControl3D {
 
     void attach(const Camera3D& camera) override;
     void update(Camera3D& camera, const Input& input, float deltaTime) override;
+    void shiftOrigin(const math::DVec3& offset) override;
 
     // The goal of the target and of the distance, which the camera eases toward, and setting them moves the goal.
     [[nodiscard]] math::Vec3 getTarget() const noexcept {

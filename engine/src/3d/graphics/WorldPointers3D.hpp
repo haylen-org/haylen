@@ -9,6 +9,7 @@
 #include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/core/Lifetime.hpp"
+#include "haylen/math/DVec3.hpp"
 #include "haylen/math/Ray3D.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
@@ -73,6 +74,9 @@ class WorldPointers3D final {
         Camera3D camera;
         math::Rect2D destination{};
         int order = 0;
+
+        // The origin of the world that the camera stands at.
+        math::DVec3 origin{};
     };
 
     // The views of a frame in slots that the next frame reuses.
@@ -115,6 +119,8 @@ class WorldPointers3D final {
     bool hear(const ui::PointerEvent& event);
     [[nodiscard]] bool isKept(ui::PointerEvent::Kind kind, bool held) const;
 
+    // Moves the cameras of the views that show to the origins that their worlds took since, so a pointer casts where the person sees it.
+    void followOrigins();
     void followPresses();
     void followHover();
     void lookUnder(math::Vec2 point);

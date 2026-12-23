@@ -188,7 +188,7 @@ void NodeTree3D::shiftOrigin(math::DVec3 offset) {
 }
 
 void NodeTree3D::movePlaced(std::uint32_t index, const math::DVec3& offset) {
-    slots[index].position = (math::DVec3::fromVec3(slots[index].position) - offset).toVec3();
+    slots[index].position = offset.rebase(slots[index].position);
     markChanged(index);
 }
 

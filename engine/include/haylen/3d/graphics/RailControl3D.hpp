@@ -3,6 +3,7 @@
 #include <optional>
 
 #include "haylen/3d/graphics/CameraControl3D.hpp"
+#include "haylen/math/DVec3.hpp"
 #include "haylen/math/Spline3D.hpp"
 
 namespace haylen::graphics3d {
@@ -23,6 +24,7 @@ class RailControl3D final : public CameraControl3D {
 
     void attach(const Camera3D& camera) override;
     void update(Camera3D& camera, const Input& input, float deltaTime) override;
+    void shiftOrigin(const math::DVec3& offset) override;
 
     // The meters along the rail where the camera goes, which a closed rail wraps and an open one keeps within its ends.
     [[nodiscard]] float getDistance() const noexcept {

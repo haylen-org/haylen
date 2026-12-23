@@ -252,6 +252,10 @@ std::optional<MeshInstance3D> Text3D::findInside(const RenderWorld3D& world, con
     return state->instance.findInside(world, billboard, state->block, frustum, options);
 }
 
+void Text3D::shiftOrigin(const math::DVec3& offset) {
+    setTransform(offset.rebase(state->options.transform));
+}
+
 void Text3D::leave(RenderWorld3D& world) noexcept {
     state->instance.remove(world);
     state->moved = true;
