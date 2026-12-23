@@ -75,7 +75,7 @@ const ComputeProgram& ComputePrograms::get(std::size_t program) {
 }
 
 // Each binding takes its resource by its name, since the compiler leaves out of a program the bindings that it never reads.
-ComputeProgram::Dispatch ComputePrograms::bind(const ComputeProgram& program, std::initializer_list<Named> named) const {
+ComputeProgram::Dispatch ComputePrograms::bind(const ComputeProgram& program, std::span<const Named> named) const {
     ComputeProgram::Dispatch made;
     const std::vector<ComputeProgram::Binding>& bindings = program.getBindings(device);
     for (std::size_t slot = 0; slot < bindings.size(); ++slot) {
@@ -93,13 +93,17 @@ void ComputePrograms::dispatch(const ComputeProgram& program, std::initializer_l
 }
 
 void ComputePrograms::dispatch(const ComputeProgram& program, std::initializer_list<Named> named, const std::array<int, 3>& groups) {
+    dispatch(program, std::span(named.begin(), named.size()), groups);
+}
+
+void ComputePrograms::dispatch(const ComputeProgram& program, std::span<const Named> named, const std::array<int, 3>& groups) {
     ComputeProgram::Dispatch made = bind(program, named);
     made.groups = groups;
     composer.dispatch(program, made);
 }
 
 void ComputePrograms::dispatch(const ComputeProgram& program, std::initializer_list<Named> named, const Buffer& arguments, std::size_t offset) {
-    ComputeProgram::Dispatch made = bind(program, named);
+    ComputeProgram::Dispatch made = bind(program, std::span(named.begin(), named.size()));
     made.indirect = arguments;
     made.indirectOffset = offset;
     composer.dispatch(program, made);

@@ -216,7 +216,7 @@ TEST_F(Procedural3DTest, MeltsBallsThatMove) {
     EXPECT_EQ(lua("return still.mesh.drawRange.indexCount"), "0");
     EXPECT_NE(lua("still:update({{radius = 0}})").find("The ball 1 of the metaballs needs a finite position and strength and a radius above 0."), std::string::npos);
     EXPECT_NE(lua("still:update({{size = 1}})").find("Unknown option \"size\"."), std::string::npos);
-    EXPECT_NE(lua("procedural3d.newMetaballMesh({maxTriangles = 0})").find("The mesh of metaballs holds from 1 to 1048576 triangles."), std::string::npos);
+    EXPECT_NE(lua("procedural3d.newMetaballMesh({maxTriangles = 0})").find("The mesh of the metaballs holds from 1 to 1048576 triangles."), std::string::npos);
 }
 
 // A program grows an oak in a job and a bush from rules, gives them bark and leaves, and takes the thick wood for a body.

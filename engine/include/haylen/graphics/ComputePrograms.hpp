@@ -79,6 +79,7 @@ class ComputePrograms final {
     // Runs the program in the frame with the resources by the names of its bindings, where the resources that the program does not read stay out, in the workgroups or in those that the indirect arguments hold at the offset in bytes.
     void dispatch(const ComputeProgram& program, std::initializer_list<Named> named, int groups);
     void dispatch(const ComputeProgram& program, std::initializer_list<Named> named, const std::array<int, 3>& groups);
+    void dispatch(const ComputeProgram& program, std::span<const Named> named, const std::array<int, 3>& groups);
     void dispatch(const ComputeProgram& program, std::initializer_list<Named> named, const Buffer& arguments, std::size_t offset);
 
     // Writes the uniform block of one dispatch of the frame and returns where it lies, in a buffer that grows as the frame needs.
@@ -103,7 +104,7 @@ class ComputePrograms final {
 
     void load();
     [[nodiscard]] std::string getProgramName(std::string_view name) const;
-    [[nodiscard]] ComputeProgram::Dispatch bind(const ComputeProgram& program, std::initializer_list<Named> named) const;
+    [[nodiscard]] ComputeProgram::Dispatch bind(const ComputeProgram& program, std::span<const Named> named) const;
 
     Device& device;
     FrameComposer& composer;

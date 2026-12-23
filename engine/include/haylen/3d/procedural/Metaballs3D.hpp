@@ -69,9 +69,6 @@ class Metaballs3D final {
     // The samples that the walk of marching cubes reads.
     class Samples;
 
-    // The layers of cells that one job of the walk takes, the same on every machine, so the vertices come in the same order.
-    static constexpr int kSlabLayers = 8;
-
     [[nodiscard]] float getReach(const Ball& ball) const noexcept {
         return ball.radius * options.reach;
     }
@@ -88,7 +85,6 @@ class Metaballs3D final {
 
     void sampleLayer(std::span<const Ball> balls, int z);
     void closeRim(int z);
-    void buildSlab(std::span<const Ball> balls, int slab);
 
     // The colors of the balls at each vertex, weighted by their pulls.
     void paint(std::span<const Ball> balls, Geometry3D& slab) const;

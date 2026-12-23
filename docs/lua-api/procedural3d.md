@@ -1402,7 +1402,7 @@ A `MeshData3D` whose attributes, indices or submeshes do not fit together raises
 | `Metaballs take at most 1024 balls, not <count>.` | Too many balls. |
 | `The ball <place> of the metaballs needs a finite position and strength and a radius above 0.` | A ball with a `radius` of 0 or below, or with a number that is not finite. |
 | `A buffer of balls holds 8 numbers for each one, its x, y, z, radius, strength, red, green and blue, and this one holds <count>.` | A `FloatBuffer` whose length is no multiple of 8. |
-| `The mesh of metaballs holds from 1 to 1048576 triangles.` | A `maxTriangles` out of its range. |
+| `The mesh of the metaballs holds from 1 to 1048576 triangles.` | A `maxTriangles` out of its range. |
 | `A distance field needs at least 2 samples along each axis.` | A `width`, `height` or `depth` below 2. |
 | `A distance field holds up to 33554432 samples. Split a larger world into several fields, or make the spacing larger.` | Too many samples together. |
 | `The spacing of a distance field must be above 0 and finite, and its origin finite.` | A `spacing` that is not above 0. |

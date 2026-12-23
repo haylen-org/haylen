@@ -7,7 +7,7 @@
 #include <format>
 #include <stdexcept>
 
-#include "3d/procedural/MarchingCubes3D.hpp"
+#include "3d/procedural/MarchingSlabs3D.hpp"
 #include "haylen/core/JobSystem.hpp"
 
 namespace haylen::procedural3d {
@@ -121,43 +121,23 @@ Metaballs3D::Range Metaballs3D::findRange(float center, float distance, float or
 }
 
 void Metaballs3D::build(std::span<const Ball> balls, core::JobSystem& jobs, Geometry3D& surface) {
-    surface.positions.clear();
-    surface.normals.clear();
-    surface.colors.clear();
-    surface.indices.clear();
     const std::optional<Cells> found = findCells(balls);
     if (!found) {
+        MarchingSlabs3D::clear(surface);
         return;
     }
 
     active = *found;
     values.resize(getIndex(active.end.x, active.end.y, active.end.z) + 1);
     const auto layers = static_cast<std::size_t>(active.end.z - active.first.z);
-    const std::size_t count = (layers + kSlabLayers - 1) / kSlabLayers;
-    slabs.resize(std::max(slabs.size(), count));
-
     // clang-format off
     jobs.parallelFor(0, layers + 1, 1, [this, balls](std::size_t first, std::size_t end) {
         for (std::size_t layer = first; layer < end; ++layer) {
             sampleLayer(balls, active.first.z + static_cast<int>(layer));
         }
     });
-    jobs.parallelFor(0, count, 1, [this, balls](std::size_t first, std::size_t end) {
-        for (std::size_t slab = first; slab < end; ++slab) {
-            buildSlab(balls, static_cast<int>(slab));
-        }
-    });
     // clang-format on
-
-    for (const Geometry3D& slab : std::span(slabs).first(count)) {
-        const auto base = static_cast<std::uint32_t>(surface.positions.size());
-        surface.positions.insert(surface.positions.end(), slab.positions.begin(), slab.positions.end());
-        surface.normals.insert(surface.normals.end(), slab.normals.begin(), slab.normals.end());
-        surface.colors.insert(surface.colors.end(), slab.colors.begin(), slab.colors.end());
-        for (const std::uint32_t index : slab.indices) {
-            surface.indices.push_back(base + index);
-        }
-    }
+    MarchingSlabs3D::build(Samples(*this), active, jobs, slabs, surface, [this, balls](Geometry3D& slab) { paint(balls, slab); });
 }
 
 // The value of a sample is the threshold less the pulls of the balls, so it lies below zero inside them as a distance does.
@@ -200,18 +180,6 @@ void Metaballs3D::closeRim(int z) {
             }
         }
     }
-}
-
-void Metaballs3D::buildSlab(std::span<const Ball> balls, int slab) {
-    Cells part = active;
-    part.first.z = active.first.z + slab * kSlabLayers;
-    part.end.z = std::min(part.first.z + kSlabLayers, active.end.z);
-    Geometry3D& geometry = slabs[static_cast<std::size_t>(slab)];
-    geometry.positions.clear();
-    geometry.normals.clear();
-    geometry.indices.clear();
-    MarchingCubes3D(Samples(*this), part, 0.0F, geometry).build();
-    paint(balls, geometry);
 }
 
 void Metaballs3D::paint(std::span<const Ball> balls, Geometry3D& slab) const {
