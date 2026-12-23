@@ -484,6 +484,7 @@ int GraphicsBinding::capabilities(lua_State* L) {
     setField(L, "indirectBuffers", device.indirectBuffers);
     setField(L, "multiDrawIndirect", device.multiDrawIndirect);
     setField(L, "indirectDrawCount", device.indirectDrawCount);
+    setField(L, "indirectFirstInstance", device.indirectFirstInstance);
     setField(L, "nativeBundles", device.nativeBundles);
     setField(L, "subgroups", device.subgroups);
     setField(L, "compute", device.compute);

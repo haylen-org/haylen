@@ -170,6 +170,7 @@ void Device::readCapabilities() {
     capabilities.maxFragmentStorageBuffers = static_cast<int>(kMaxStorageBuffers);
     capabilities.maxStorageBufferSize = std::size_t{D3D11_REQ_RESOURCE_SIZE_IN_MEGABYTES_EXPRESSION_A_TERM} * 1024 * 1024;
     capabilities.indirectBuffers = true;
+    capabilities.indirectFirstInstance = true;
     capabilities.externalImages = true;
     capabilities.maxUniformBlockSize = kMaxBlockSize;
 

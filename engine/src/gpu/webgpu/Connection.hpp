@@ -52,8 +52,8 @@ class Connection final {
 
   private:
     // The optional features that the device turns on where the adapter has them: timing the GPU, filtering and blending 32-bit float images, the depth format with a 32-bit float and stencil, rendering the packed float format, the families of compressed formats and the subgroup functions of shaders.
-    static constexpr std::array<WGPUFeatureName, 9> kOptionalFeatures{
-        WGPUFeatureName_TimestampQuery, WGPUFeatureName_Float32Filterable, WGPUFeatureName_Float32Blendable, WGPUFeatureName_Depth32FloatStencil8, WGPUFeatureName_RG11B10UfloatRenderable, WGPUFeatureName_TextureCompressionBC, WGPUFeatureName_TextureCompressionETC2, WGPUFeatureName_TextureCompressionASTC, WGPUFeatureName_Subgroups,
+    static constexpr std::array<WGPUFeatureName, 10> kOptionalFeatures{
+        WGPUFeatureName_TimestampQuery, WGPUFeatureName_Float32Filterable, WGPUFeatureName_Float32Blendable, WGPUFeatureName_Depth32FloatStencil8, WGPUFeatureName_RG11B10UfloatRenderable, WGPUFeatureName_TextureCompressionBC, WGPUFeatureName_TextureCompressionETC2, WGPUFeatureName_TextureCompressionASTC, WGPUFeatureName_Subgroups, WGPUFeatureName_IndirectFirstInstance,
     };
 
     static std::unique_ptr<Connection> pending;

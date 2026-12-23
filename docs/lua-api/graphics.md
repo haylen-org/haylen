@@ -90,6 +90,7 @@ Returns a table of what the GPU device of this app can do, as the [RHI guide](..
 | `indirectBuffers` | boolean | Whether buffers take the usage `'indirect'`. OpenGL ES 3.0 and WebGL2 have none. |
 | `multiDrawIndirect` | boolean | Whether one indirect draw of the engine runs its records as one command of the graphics API, which Direct3D 12, Vulkan with that feature and OpenGL 4.3 do. |
 | `indirectDrawCount` | boolean | Whether the GPU writes how many records an indirect draw of the engine runs, which Direct3D 12, Vulkan 1.2 and OpenGL 4.6 offer. |
+| `indirectFirstInstance` | boolean | Whether the records of an indirect draw of the engine start their instances at another one than 0, which Metal, Direct3D and OpenGL 4.3 do, as Vulkan, WebGPU and OpenGL ES do with a feature or an extension. |
 | `nativeBundles` | boolean | Whether the parts of frames that the engine records once run as commands that the graphics API recorded, which WebGPU offers, while other devices make the recorded calls again. |
 | `compute` | boolean | Whether the device runs [compute programs](#computeprogram). Metal, Direct3D, Vulkan, WebGPU, OpenGL 4.3 and OpenGL ES 3.1 have them, while OpenGL ES 3.0 and WebGL2 have none. |
 | `maxComputeStorageBuffers` | integer | The most storage buffers that a compute program reads and writes, 0 without compute programs. |

@@ -225,7 +225,7 @@ device.drawIndirect({.arguments = arguments, .count = 2});
 
 The contract keeps to what every graphics API takes:
 
-- The first instance of every record is 0, since OpenGL ES and WebGPU read no other.
+- The first instance of every record is 0 on a device without `Capabilities::indirectFirstInstance`, such as OpenGL ES without `GL_EXT_base_instance` and a browser whose WebGPU lacks the feature `indirect-first-instance`. A device with it moves the reads of the vertex buffers that step once for each instance to that instance.
 - The index buffer of an indexed draw sits at offset 0 of the bindings, since OpenGL reads indices from the start of their buffer, and the first index of each record counts from there.
 - The offsets and the stride are multiples of 4, and a stride is never shorter than a record.
 - The pass draws one view, since Metal draws each instance once for each view of a pass of two views.
@@ -756,6 +756,7 @@ The graphics device of the renderers makes the textures that compute programs wr
 | `indirectBuffers` | Whether buffers take the usage `indirect`, the arguments of [indirect draws](#indirect-draws) and dispatches. |
 | `multiDrawIndirect` | Whether one indirect draw runs its records as one command of the graphics API. |
 | `indirectDrawCount` | Whether an indirect draw reads how many records it draws from a buffer that the GPU wrote. |
+| `indirectFirstInstance` | Whether the records of indirect draws start their instances at another one than 0. |
 | `nativeBundles` | Whether a [bundle](#bundles) runs as commands that the graphics API recorded once, instead of the calls it recorded. |
 | `compute` | Whether the device runs [compute programs](#compute), makes storage images and opens compute passes. |
 | `maxComputeStorageBuffers` | The most storage buffers that a compute stage reads and writes, at most `kMaxStorageBuffers`. |
@@ -966,6 +967,7 @@ The matrix lists what each device reports. "From the GPU" means that the device 
 | Indirect buffers | Every Mac and the A9 and later | Yes | Yes | Yes | From OpenGL ES 3.1 | No | Yes |
 | Indirect records in one command | No | On Direct3D 12 | With the feature `multiDrawIndirect` | Yes | With `GL_EXT_multi_draw_indirect` | No | No |
 | Count of indirect draws from the GPU | No | On Direct3D 12 | On Vulkan 1.2 with the feature `drawIndirectCount`, or with `VK_KHR_draw_indirect_count` | On OpenGL 4.6 or with `GL_ARB_indirect_parameters` | No | No | No |
+| First instance of indirect records | Where it has indirect buffers | Yes | With the feature `drawIndirectFirstInstance` | Yes | With `GL_EXT_base_instance` | No | With the feature `indirect-first-instance` |
 | Bundles recorded by the graphics API | No | No | No | No | No | No | Render bundles |
 | Largest uniform block | The largest buffer of the GPU | 65536 bytes | From the GPU, as `maxUniformBufferRange` | From the GPU, as `GL_MAX_UNIFORM_BLOCK_SIZE` | From the GPU, as `GL_MAX_UNIFORM_BLOCK_SIZE` | From the GPU, as `GL_MAX_UNIFORM_BLOCK_SIZE` | From the adapter, at most 65536 bytes |
 | GPU timing | Yes | Yes | Where the queue writes timestamps | Yes | With `GL_EXT_disjoint_timer_query` | With `EXT_disjoint_timer_query_webgl2` | With the feature `timestamp-query` |

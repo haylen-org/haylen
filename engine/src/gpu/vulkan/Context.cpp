@@ -307,6 +307,7 @@ void Context::createDevice(DeviceRequestList& requests) {
     enabledFeatures.textureCompressionETC2 = supported.features.textureCompressionETC2;
     enabledFeatures.textureCompressionASTC_LDR = supported.features.textureCompressionASTC_LDR;
     enabledFeatures.multiDrawIndirect = supported.features.multiDrawIndirect;
+    enabledFeatures.drawIndirectFirstInstance = supported.features.drawIndirectFirstInstance;
     VkPhysicalDeviceVulkan12Features enabledVulkan12{};
     enabledVulkan12.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES;
     enabledVulkan12.drawIndirectCount = drawIndirectCount ? VK_TRUE : VK_FALSE;

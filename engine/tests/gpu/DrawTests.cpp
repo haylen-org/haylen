@@ -299,6 +299,19 @@ TEST_P(GpuDrawTest, DrawsIndirectRecordsAsTheDrawsThatNameTheirCounts) {
         EXPECT_EQ(counted.bytes, first.bytes);
     }
 
+    // A record that starts its instances at the second one draws that instance alone.
+    if (capabilities().indirectFirstInstance) {
+        const std::array<std::uint32_t, 4> laterRecord{3, 1, 0, 1};
+        const Device::Buffer later = device().makeBuffer({.data = std::as_bytes(std::span(laterRecord)), .usage = {.indirect = true}, .label = "haylen-test-later-record"});
+        beginPass();
+        applyInstances(scene);
+        device().drawIndirect({.arguments = later});
+        const Pixels second = finish();
+        EXPECT_TRUE(isNear(second.at(6, 7), {0.0F, 0.0F, 1.0F, 1.0F}));
+        EXPECT_TRUE(isNear(second.at(0, 1), math::Color::black()));
+        device().destroy(later);
+    }
+
     for (const Device::Buffer buffer : {scene.corner, scene.offsets, scene.corners, scene.indices, plain, indexed, count}) {
         device().destroy(buffer);
     }

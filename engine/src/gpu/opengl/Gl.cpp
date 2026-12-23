@@ -124,6 +124,7 @@ void Gl::readFeatures() {
         features.compute = true;
         features.drawIndirect = true;
         features.multiDrawIndirect = true;
+        features.baseInstance = true;
         features.indirectDrawCount = version >= 46 || hasExtension("GL_ARB_indirect_parameters");
         suffixes.indirectDrawCount = version >= 46 ? "" : "ARB";
         features.multiview = hasExtension("GL_OVR_multiview2");
@@ -172,6 +173,7 @@ void Gl::readFeatures() {
     features.drawIndirect = version >= 31;
     features.multiDrawIndirect = version >= 31 && hasExtension("GL_EXT_multi_draw_indirect");
     suffixes.multiDrawIndirect = "EXT";
+    features.baseInstance = version >= 31 && hasExtension("GL_EXT_base_instance");
     features.textureView = hasExtension("GL_EXT_texture_view") || hasExtension("GL_OES_texture_view");
     suffixes.textureView = hasExtension("GL_EXT_texture_view") ? "EXT" : "OES";
 

@@ -201,6 +201,7 @@ void Device::readCapabilities() {
     capabilities.indirectBuffers = true;
     capabilities.multiDrawIndirect = true;
     capabilities.indirectDrawCount = true;
+    capabilities.indirectFirstInstance = true;
     capabilities.externalImages = true;
     capabilities.maxUniformBlockSize = static_cast<std::size_t>(D3D12_REQ_CONSTANT_BUFFER_ELEMENT_COUNT) * 16;
 

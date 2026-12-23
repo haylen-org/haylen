@@ -211,6 +211,7 @@ void Device::fillCapabilities() {
     capabilities.indirectBuffers = true;
     capabilities.multiDrawIndirect = context->getEnabledFeatures().multiDrawIndirect == VK_TRUE;
     capabilities.indirectDrawCount = context->hasDrawIndirectCount();
+    capabilities.indirectFirstInstance = context->getEnabledFeatures().drawIndirectFirstInstance == VK_TRUE;
     capabilities.maxUniformBlockSize = limits.maxUniformBufferRange;
 
     // Every Vulkan device runs compute shaders on the queue that the device draws with, and reads the storage images it writes.

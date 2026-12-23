@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `76e8b9cb28bbaf025edd949b3e9c67f5804e5fb1515d1488ad7f70cce0409a06`.
+// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `62dbd55a11b5b57b4a9fc68b496f7b833e858e4269a4e101069bae6b4484ad85`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -171,6 +171,7 @@ typedef struct HaylenGpuDeviceCapabilities {
     bool indirectBuffers;
     bool multiDrawIndirect;
     bool indirectDrawCount;
+    bool indirectFirstInstance;
     bool nativeBundles;
     bool compute;
     int32_t maxComputeStorageBuffers;

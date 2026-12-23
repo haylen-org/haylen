@@ -328,10 +328,11 @@ class Gl final {
         bool multisampledTextures = false;
         // Whether programs run compute stages, write storage buffers and images through image units and dispatch workgroups, which OpenGL 4.3 and OpenGL ES 3.1 bring.
         bool compute = false;
-        // Whether draws read their arguments from buffers, which OpenGL 4.3 and OpenGL ES 3.1 bring, whether one command reads many records of them, which OpenGL 4.3 and `GL_EXT_multi_draw_indirect` of OpenGL ES bring, and whether a count in a buffer tells how many of them it reads, which OpenGL 4.6 and `GL_ARB_indirect_parameters` bring.
+        // Whether draws read their arguments from buffers, which OpenGL 4.3 and OpenGL ES 3.1 bring, whether one command reads many records of them, which OpenGL 4.3 and `GL_EXT_multi_draw_indirect` of OpenGL ES bring, whether a count in a buffer tells how many of them it reads, which OpenGL 4.6 and `GL_ARB_indirect_parameters` bring, and whether a record starts its instances at another one than 0, which OpenGL 4.2 and `GL_EXT_base_instance` of OpenGL ES bring.
         bool drawIndirect = false;
         bool multiDrawIndirect = false;
         bool indirectDrawCount = false;
+        bool baseInstance = false;
         // Whether renderbuffers take their storage from images of EGL, such as the buffers that the compositor of Android shows.
         bool eglImage = false;
         // Whether framebuffers draw several views at once into layers of an array texture, through `GL_OVR_multiview2` or the extension `OVR_multiview2` of WebGL2.

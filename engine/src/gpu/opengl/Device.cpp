@@ -278,6 +278,7 @@ void Device::readCapabilities() {
     capabilities.indirectBuffers = features.drawIndirect;
     capabilities.multiDrawIndirect = features.multiDrawIndirect;
     capabilities.indirectDrawCount = features.indirectDrawCount;
+    capabilities.indirectFirstInstance = features.drawIndirect && features.baseInstance;
     gl.getIntegerv(Gl::kMaxUniformBlockSize, &value);
     capabilities.maxUniformBlockSize = static_cast<std::size_t>(value);
 }

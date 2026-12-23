@@ -154,6 +154,7 @@ gpu::Device::Capabilities Device::describeCapabilities(const Connection& connect
     result.maxFragmentStorageBuffers = result.maxVertexStorageBuffers;
     result.maxStorageBufferSize = static_cast<std::size_t>(limits.maxStorageBufferBindingSize);
     result.indirectBuffers = true;
+    result.indirectFirstInstance = connection.hasFeature(WGPUFeatureName_IndirectFirstInstance);
     result.nativeBundles = true;
     result.maxUniformBlockSize = static_cast<std::size_t>(std::min<std::uint64_t>(limits.maxUniformBufferBindingSize, UploadRing::kMaxBlockSize));
     result.subgroups = connection.hasFeature(WGPUFeatureName_Subgroups);

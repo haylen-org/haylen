@@ -556,6 +556,9 @@ class Device {
         bool multiDrawIndirect = false;
         bool indirectDrawCount = false;
 
+        // Whether the records of indirect draws start their instances at another one than 0, which moves the reads of the vertex buffers that step once for each instance. OpenGL ES without `GL_EXT_base_instance`, a GPU of Vulkan without `drawIndirectFirstInstance` and a browser without the feature `indirect-first-instance` read 0 alone.
+        bool indirectFirstInstance = false;
+
         // Whether a bundle runs as commands that the graphics API recorded once, which WebGPU does through its render bundles, while the other devices run the recorded calls again in each pass that runs the bundle, with the same pixels.
         bool nativeBundles = false;
 
@@ -949,7 +952,7 @@ class Device {
         friend bool operator==(const ComputeBindings&, const ComputeBindings&) = default;
     };
 
-    // The draws that one call of `drawIndirect` reads from a buffer of the usage `indirect` that is no stream: `count` records of arguments from `offset` on, each `stride` bytes after the one before it, or right after it for a stride of 0. A record of a pipeline without indices holds four 32-bit counts, the vertices, the instances, the first vertex and the first instance, in `kDrawArgumentsSize` bytes, and a record of a pipeline with indices holds five, the indices, the instances, the first index, a signed base added to each index and the first instance, in `kIndexedDrawArgumentsSize` bytes. The first instance of every record is 0, since OpenGL ES and WebGPU read no other, and the first index counts from the start of the index buffer, whose offset in the bindings is 0, since OpenGL reads no other. With a count buffer, a 32-bit count at `countOffset` of a buffer of the usage `indirect` that is no stream tells how many of the records the call draws, at most `count`, on a device with `indirectDrawCount`. The offsets and the stride are multiples of 4.
+    // The draws that one call of `drawIndirect` reads from a buffer of the usage `indirect` that is no stream: `count` records of arguments from `offset` on, each `stride` bytes after the one before it, or right after it for a stride of 0. A record of a pipeline without indices holds four 32-bit counts, the vertices, the instances, the first vertex and the first instance, in `kDrawArgumentsSize` bytes, and a record of a pipeline with indices holds five, the indices, the instances, the first index, a signed base added to each index and the first instance, in `kIndexedDrawArgumentsSize` bytes. The first instance of every record is 0 on a device without `indirectFirstInstance`, and the first index counts from the start of the index buffer, whose offset in the bindings is 0, since OpenGL reads no other. With a count buffer, a 32-bit count at `countOffset` of a buffer of the usage `indirect` that is no stream tells how many of the records the call draws, at most `count`, on a device with `indirectDrawCount`. The offsets and the stride are multiples of 4.
     struct IndirectDraws {
         Buffer arguments{};
         std::size_t offset = 0;

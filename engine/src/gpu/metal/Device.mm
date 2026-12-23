@@ -408,6 +408,7 @@ gpu::Device::Capabilities Device::Native::describe(id<MTLDevice> metal) {
     made.maxFragmentStorageBuffers = static_cast<int>(kMaxStorageBuffers);
     made.maxStorageBufferSize = static_cast<std::size_t>(metal.maxBufferLength);
     made.indirectBuffers = [metal supportsFamily:MTLGPUFamilyApple3] || !apple;
+    made.indirectFirstInstance = made.indirectBuffers;
 
     // Every Metal GPU runs compute kernels, reads the storage textures it writes in one 32-bit channel from the read and write textures of tier 1 on, and runs as many threadgroups as a dispatch names.
     const MTLSize threads = metal.maxThreadsPerThreadgroup;
