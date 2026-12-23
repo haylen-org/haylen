@@ -1,5 +1,6 @@
 #include "3d/graphics/LightComponent3D.hpp"
 
+#include <algorithm>
 #include <memory>
 #include <utility>
 
@@ -70,6 +71,23 @@ void LightComponent3D::setLight(const nodes::Component& component, const RenderW
     const auto [pool, index] = locate(component);
     pool.at(index).settings.light = light;
     pool.apply(index);
+}
+
+std::optional<LightInstance3D> LightComponent3D::getInstance(const nodes::Component& component) {
+    const auto [pool, index] = locate(component);
+    return pool.at(index).instance;
+}
+
+nodes3d::Node3D LightComponent3D::findNode(nodes3d::NodeTree3D& tree, LightInstance3D instance) const {
+    nodes::ComponentStore& components = tree.getComponents();
+    for (std::size_t place = 0; place < components.getColumnCount(); ++place) {
+        const nodes::ComponentPool& pool = components.getColumn(place).pool;
+        if (&pool.getType() == this) {
+            return static_cast<const Pool&>(pool).findNode(instance);
+        }
+    }
+
+    return {};
 }
 
 // The store makes pools only for the trees of the dimensions that the type supports, which is 3D alone.
@@ -146,6 +164,11 @@ void LightComponent3D::Pool::place(Entry& entry, bool active) {
     }
 
     entry.instance = attached->addLight(placed);
+}
+
+nodes3d::Node3D LightComponent3D::Pool::findNode(LightInstance3D instance) const noexcept {
+    const auto found = std::ranges::find(entries, instance, &Entry::instance);
+    return found != entries.end() ? found->node : nodes3d::Node3D{};
 }
 
 void LightComponent3D::Pool::releaseAll() {

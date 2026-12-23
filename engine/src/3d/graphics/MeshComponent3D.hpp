@@ -175,6 +175,9 @@ class MeshComponent3D final : public nodes::ComponentType, public Renderer3D::Pi
     // Places an instance of a node at the transform of the node in the space that its parent and what it inherits make, which the app edits as its position, rotation and scale.
     bool place(const RenderWorld3D& world, MeshInstance3D instance, debug::Picking::Placement3D& placement) const override;
 
+    // What a component of this type holds, until a component of its pool goes. Throws as `nodes::ComponentStore::locate` does.
+    [[nodiscard]] static const Entry& getEntry(const nodes::Component& component);
+
     // Gives a component of this type its mesh and materials, as `Pool::setMesh` does. Throws as `nodes::ComponentStore::locate` does.
     static void setMesh(const nodes::Component& component, Mesh3D mesh, std::vector<Material3D> materials);
 

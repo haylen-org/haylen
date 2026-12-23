@@ -10,7 +10,7 @@
 
 namespace haylen::nodes {
 
-World::World(NodesPlugin& owner, Passkey) : plugin(&owner) {}
+World::World(NodesPlugin& owner, std::uint32_t worldNumber, Passkey) : plugin(&owner), number(worldNumber) {}
 
 World::~World() {
     endParts();

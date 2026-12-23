@@ -339,8 +339,8 @@ class Renderer3D final : public graphics::FrameSource {
     // The debug drawings of the debug plugin, which the 3D plugin hands the renderer as it starts, or none without the plugin. The renderer adds its drawers there and removes them before it ends.
     void setDrawings(debug::DrawingsClient value);
 
-    // Hands the debug drawing of every view of the frame to the drawers of the debug drawings that are on, through `haylen.debug.Drawings`, so the drawers of the renderer and of plugins fill it in meters. The 3D plugin calls it once in every frame after the app drew, in the stage `overlay`. A view that has lines draws them over its image, and while a line tests its depth, the view keeps the depth of its surfaces in a G-buffer, where the device samples it and the app keeps the feature `screenEffects` or `transmission`, and otherwise draws its lines over every surface and the log says once why. Throws `std::logic_error` outside the drawing of a frame.
-    void drawDebug();
+    // Hands the debug drawing of every view of the frame to the drawers of the debug drawings that are on, through `haylen.debug.Drawings`, so the drawers of the renderer and of plugins fill it in meters, and then to `mark`, which marks what the person selected in the inspector whichever drawings are on, unless it is empty. The 3D plugin calls it once in every frame after the app drew, in the stage `overlay`. A view that has lines draws them over its image, and while a line tests its depth, the view keeps the depth of its surfaces in a G-buffer, where the device samples it and the app keeps the feature `screenEffects` or `transmission`, and otherwise draws its lines over every surface and the log says once why. Throws `std::logic_error` outside the drawing of a frame.
+    void drawDebug(const DebugDrawer& mark);
 
     // The camera of the first view of the world that the last frame drew on the screen or into the eyes of an XR session, or null for a world that no such view showed.
     [[nodiscard]] const ActiveView* findActiveView(const RenderWorld3D& world) const noexcept;

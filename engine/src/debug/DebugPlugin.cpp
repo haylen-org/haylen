@@ -13,6 +13,7 @@
 #include "debug/ConsoleCommandsService.hpp"
 #include "debug/ConsoleService.hpp"
 #include "debug/DrawingsService.hpp"
+#include "debug/FrameInspector.hpp"
 #include "debug/GuiCommands.hpp"
 #include "debug/InspectorRootsService.hpp"
 #include "debug/InspectorService.hpp"
@@ -116,6 +117,7 @@ void DebugPlugin::start(core::Engine& engine) {
 
     statsWindow = std::make_shared<debug::StatsWindow>(engine, *this);
     inspectorWindow = std::make_shared<debug::InspectorWindow>(*this, inspector, development);
+    inspector.addRoot(std::string(FrameInspector::kName), std::make_shared<FrameInspector>(engine.getFrameComposer()), getLifetime());
     builtInWindows.push_back(addWindow(statsWindow, getLifetime()));
     builtInWindows.push_back(addWindow(inspectorWindow, getLifetime()));
 

@@ -10,12 +10,13 @@
 
 namespace haylen::graphics3d {
 
-void DebugDraw3D::begin(math::Vec3 cameraRight, math::Vec3 cameraUp) noexcept {
+void DebugDraw3D::begin(math::Vec3 cameraRight, math::Vec3 cameraUp, std::weak_ptr<RenderWorld3D> viewWorld) noexcept {
     lines.clear();
     labels.clear();
     text.clear();
     right = cameraRight;
     up = cameraUp;
+    world = std::move(viewWorld);
     depthTest = true;
     full = false;
 }
@@ -54,14 +55,27 @@ void DebugDraw3D::drawBox(const math::Box3D& box, math::Color color, const Style
     drawBox(center, (box.max - box.min) * 0.5F, math::Quat::identity(), color, style);
 }
 
-// The corners count the sign of each half size in the bits of their index, so two corners share an edge when their indices differ in one bit.
 void DebugDraw3D::drawBox(math::Vec3 center, math::Vec3 halfExtents, const math::Quat& rotation, math::Color color, const Style& style) noexcept {
-    std::array<math::Vec3, 8> corners{};
+    Corners corners{};
     for (std::size_t index = 0; index < corners.size(); ++index) {
         const math::Vec3 corner{(index & 1U) != 0 ? halfExtents.x : -halfExtents.x, (index & 2U) != 0 ? halfExtents.y : -halfExtents.y, (index & 4U) != 0 ? halfExtents.z : -halfExtents.z};
         corners[index] = center + rotation.rotate(corner);
     }
 
+    drawEdges(corners, color, style);
+}
+
+void DebugDraw3D::drawBox(const math::Box3D& box, const math::Mat4& transform, math::Color color, const Style& style) noexcept {
+    Corners corners{};
+    for (std::size_t index = 0; index < corners.size(); ++index) {
+        const math::Vec4 corner = transform * math::Vec4{(index & 1U) != 0 ? box.max.x : box.min.x, (index & 2U) != 0 ? box.max.y : box.min.y, (index & 4U) != 0 ? box.max.z : box.min.z, 1.0F};
+        corners[index] = math::Vec3{corner.x, corner.y, corner.z} * (1.0F / corner.w);
+    }
+
+    drawEdges(corners, color, style);
+}
+
+void DebugDraw3D::drawEdges(const Corners& corners, math::Color color, const Style& style) noexcept {
     for (std::size_t index = 0; index < corners.size(); ++index) {
         for (std::size_t bit = 1; bit < corners.size(); bit <<= 1U) {
             if ((index & bit) == 0) {

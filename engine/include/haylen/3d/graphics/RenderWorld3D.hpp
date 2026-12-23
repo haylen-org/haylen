@@ -553,6 +553,12 @@ class RenderWorld3D final {
         return lights;
     }
 
+    // The handle of the light at a place of `getLights`, which must be below its size.
+    [[nodiscard]] LightInstance3D getLightAt(std::size_t place) const noexcept {
+        const std::uint32_t slot = lightSlots.slotOfPlace[place];
+        return {.slot = slot, .generation = lightSlots.generationOfSlot[slot]};
+    }
+
     // The different profiles that the lights of the world shine by, in the order of their first light, and the place of a profile among them, or none for a profile that no light shines by.
     [[nodiscard]] std::span<const LightProfile3D> getLightProfiles() const noexcept {
         return lightProfiles;

@@ -73,6 +73,9 @@ class LightComponent3D final : public nodes::ComponentType {
             return entries[index];
         }
 
+        // The node whose light shines as the instance, or an invalid node when no component of the pool holds it.
+        [[nodiscard]] nodes3d::Node3D findNode(LightInstance3D instance) const noexcept;
+
       private:
         void releaseAll();
         void release(Entry& entry);
@@ -94,6 +97,12 @@ class LightComponent3D final : public nodes::ComponentType {
     // The options of the light of a component of this type, and the options that it shines with from now on, with the errors of `RenderWorld3D::addLight`. Its position, direction and width axis come from the node. Throws as `nodes::ComponentStore::locate` does.
     [[nodiscard]] static RenderWorld3D::LightOptions getLight(const nodes::Component& component);
     static void setLight(const nodes::Component& component, const RenderWorld3D::LightOptions& light);
+
+    // The light of a component of this type in the render world of its tree, or nothing before it first shines. Throws as `getLight` does.
+    [[nodiscard]] static std::optional<LightInstance3D> getInstance(const nodes::Component& component);
+
+    // The node of the tree whose light shines as the instance in the render world of the tree, or an invalid node when none holds it.
+    [[nodiscard]] nodes3d::Node3D findNode(nodes3d::NodeTree3D& tree, LightInstance3D instance) const;
 
     [[nodiscard]] std::string_view getName() const noexcept override {
         return "light3d";

@@ -53,6 +53,7 @@ class LightComponent3D;
 class MeshComponent3D;
 class SpriteComponent3D;
 class TextComponent3D;
+class WorldInspector3D;
 } // namespace haylen::graphics3d
 
 namespace haylen::core {
@@ -331,6 +332,7 @@ class Graphics3DPlugin final : public core::Plugin {
     text::FontLibrary* fonts = nullptr;
     std::shared_ptr<GuiPanels3D> panels;
     std::shared_ptr<GuiPanelComponent3D> guiPanels;
+    std::shared_ptr<WorldInspector3D> worldInspector;
     std::shared_ptr<const nodes::ComponentType> animators;
     std::shared_ptr<const nodes::ComponentType> boneAttachments;
     core::Connection meshPicks;

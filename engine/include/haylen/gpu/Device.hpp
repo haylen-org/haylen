@@ -1287,6 +1287,21 @@ template <> struct EnumNames<haylen::gpu::Device::BufferUpdate> : EnumTable<hayl
     }};
 };
 
+template <> struct EnumNames<haylen::gpu::Device::Load> : EnumTable<haylen::gpu::Device::Load> {
+    static constexpr auto kNames = std::to_array<Entry>({
+        {"clear", haylen::gpu::Device::Load::Clear},
+        {"keep", haylen::gpu::Device::Load::Keep},
+        {"dontCare", haylen::gpu::Device::Load::DontCare},
+    });
+};
+
+template <> struct EnumNames<haylen::gpu::Device::Store> : EnumTable<haylen::gpu::Device::Store> {
+    static constexpr auto kNames = std::to_array<Entry>({
+        {"store", haylen::gpu::Device::Store::Store},
+        {"discard", haylen::gpu::Device::Store::Discard},
+    });
+};
+
 template <> struct EnumNames<haylen::gpu::Device::BlendFactor> : EnumTable<haylen::gpu::Device::BlendFactor> {
     static constexpr std::array<Entry, 13> kNames{{
         {"zero", Value::Zero},

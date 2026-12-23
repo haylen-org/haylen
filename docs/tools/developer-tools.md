@@ -213,7 +213,7 @@ class PathsPlugin final : public core::Plugin, public debug::DrawerProvider {
 
 ## The inspector
 
-The inspector is a window that lists the values of the running app as a tree and lets you change them while it runs. Its roots are the scenes of the stack, the autoloads, the global table, the values that the app hands it with [`debug.watch`](../lua-api/debug.md#debugwatchname-value) and what the pick on the screen selected. An object of the engine, such as a sprite or a camera, lists its properties. A number, a boolean, a string, a vector or a color edits in place, and the edit goes through the same setter as Lua, so a value that the setter refuses is refused with its message.
+The inspector is a window that lists the values of the running app as a tree and lets you change them while it runs. Its roots are the scenes of the stack, the autoloads, the global table, the values that the app hands it with [`debug.watch`](../lua-api/debug.md#debugwatchname-value) what the pick on the screen selected, the passes of the last frame and the worlds of 3D. An object of the engine, such as a sprite or a camera, lists its properties. A number, a boolean, a string, a vector or a color edits in place, and the edit goes through the same setter as Lua, so a value that the setter refuses is refused with its message.
 
 So the inspector suits tuning. Watch the table of the player, open the inspector and change its jump height while you play, until the jump feels right, then copy the value into the code.
 
@@ -234,6 +234,8 @@ end
 
 scene.push(Play)
 ```
+
+The root `worlds3d` opens the scene of 3D the same way. Under a world stand its nodes as a tree, each with its place, its components and its children, and its mesh instances and lights, those of nodes and those that the app added itself. A mesh shows what it costs, its triangles, its attributes and its levels of detail, and a material shows its options, its textures and the uniforms of its shader, so a color or a roughness changes while the scene plays. The row that you select marks itself in the view, so a name in a long tree leads to the object at once. The root `frame` answers another question, which passes the last frame drew and what the render graph shared or left out, without a GPU capture. The [reference](../lua-api/debug.md#worlds-of-3d-in-the-inspector) lists every path of both.
 
 The console reaches the same values as text, which suits a device without a pointer: `inspect watched.player` lists them, and `set watched.player.speed 300` changes one.
 

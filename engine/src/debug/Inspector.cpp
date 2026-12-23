@@ -189,4 +189,11 @@ bool Inspector::readNumbers(std::string_view text, std::span<float> values) noex
     return true;
 }
 
+std::optional<std::uint32_t> Inspector::readIndex(std::string_view key) noexcept {
+    std::uint32_t number = 0;
+    const char* const last = key.data() + key.size();
+    const auto [end, error] = std::from_chars(key.data(), last, number);
+    return error == std::errc{} && end == last ? std::optional(number) : std::nullopt;
+}
+
 } // namespace haylen::debug

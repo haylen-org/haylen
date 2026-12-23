@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <memory>
 #include <string_view>
 #include <vector>
@@ -53,6 +54,11 @@ class NodesPlugin final : public core::Plugin {
 
     // Makes a world, whose trees the plugin runs while something else holds the world, such as the scene that owns it.
     [[nodiscard]] std::shared_ptr<World> createWorld();
+
+    // Visits every world that lives in the order they were made, such as a tool that lists them.
+    template <typename Visit> void forEachWorld(Visit visit) {
+        worlds.forEach(visit);
+    }
 
     // Visits every tree of the worlds that live, and only those of the worlds that are not paused when `running` asks for it, such as a plugin that carries a changed asset into the components of every tree. The visit holds the tree, so a component that destroys its world finishes its run.
     template <typename Visit> void forEachTree(bool running, Visit visit) {
@@ -126,6 +132,7 @@ class NodesPlugin final : public core::Plugin {
     std::vector<std::shared_ptr<const ComponentType>> phaseTypes;
     HaylenObject mixerObject{};
     core::LiveObjects<World> worlds;
+    std::uint32_t worldCount = 0;
 
     // The objects that lend the nodes of each dimension to the component types of plugins, which register the types of the nodes as the plugin starts.
     std::unique_ptr<NodeObjects> objects2D;

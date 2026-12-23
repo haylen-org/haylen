@@ -172,6 +172,7 @@ set(HAYLEN_TEST_SOURCES
   3d/graphics/TextMesher3DTests.cpp
   3d/graphics/TextPath3DTests.cpp
   3d/graphics/VertexAnimation3DTests.cpp
+  3d/graphics/WorldInspector3DTests.cpp
   3d/graphics/XrControllers3DTests.cpp
   3d/graphics/XrHands3DTests.cpp
   3d/lighting/Environment3DTests.cpp

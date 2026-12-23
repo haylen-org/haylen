@@ -27,12 +27,13 @@ class DebugDraw3DBinding final {
 
   private:
     static constexpr std::array<std::string_view, 2> kStyleFields{"thickness", "depthTest"};
-    static constexpr std::array<std::string_view, 3> kBoxFields{"thickness", "depthTest", "rotation"};
+    static constexpr std::array<std::string_view, 4> kBoxFields{"thickness", "depthTest", "rotation", "transform"};
     static constexpr std::array<std::string_view, 1> kTextFields{"size"};
 
     [[nodiscard]] static haylen::graphics3d::DebugDraw3D& check(lua_State* L);
     [[nodiscard]] static haylen::graphics3d::DebugDraw3D::Style readStyle(lua_State* L, int index, lua::Table::FieldNames accepted);
 
+    static int getWorld(lua_State* L);
     static int line(lua_State* L);
     static int box(lua_State* L);
     static int sphere(lua_State* L);

@@ -83,7 +83,7 @@ void NodesPlugin::stop(core::Engine&) {
 }
 
 std::shared_ptr<World> NodesPlugin::createWorld() {
-    auto world = std::make_shared<World>(*this, World::Passkey{});
+    auto world = std::make_shared<World>(*this, ++worldCount, World::Passkey{});
     worlds.add(world);
     return world;
 }

@@ -4427,13 +4427,15 @@ A thickness that is not above 0 raises `The option "thickness" of a debug drawin
 | Method | Draws |
 | --- | --- |
 | `draw:line(from, to, color, options)` | A line between two points. |
-| `draw:box(center, halfExtents, color, options)` | The twelve edges of a box, along the axes of the world unless the option `rotation`, a `Quat`, turns it. |
+| `draw:box(center, halfExtents, color, options)` | The twelve edges of a box, along the axes of the world unless the option `rotation`, a `Quat`, turns it, or the option `transform`, a `Mat4`, takes each of its corners, such as the box of a mesh through the transform of its instance. Both together raise `A box of a debug drawing of 3D takes the option "rotation" or the option "transform", not both. Turn the box in the matrix of "transform".` |
 | `draw:sphere(center, radius, color, options)` | Three circles of a sphere around its axes. |
 | `draw:circle(center, normal, radius, color, options)` | A circle in the plane that the normal faces. |
 | `draw:capsule(from, to, radius, color, options)` | A capsule between the centers of its caps, with a circle at each cap, four sides and the half circles of the caps. |
 | `draw:cylinder(from, to, radius, color, options)` | A cylinder between the centers of its ends, with a circle at each end and four sides. |
 | `draw:arrow(from, to, color, options)` | A line with a head at its end. |
 | `draw:text(position, text, color, options)` | A label of the text centered above the point, in a dark panel over every surface, which takes the option `size`, the size of the text in points of the screen, `14` by default and above 0, in place of `thickness` and `depthTest`. |
+
+The read-only property `draw.world` is the `RenderWorld3D` that the view shows, so a drawer draws only what belongs to it when an app shows several worlds, or `nil` once the world is gone.
 
 A label shows only in a view on the screen, where the renderer projects its point through the camera of the view, and a label behind the camera or outside the view shows nothing. Labels always draw over every surface, so a drawer that labels only what the camera sees tests it itself, such as with `world:raycast`. A size that is not above 0 raises `The option "size" of a label of a debug drawing of 3D must be a number of points above 0.`
 

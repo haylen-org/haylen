@@ -1,11 +1,13 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <memory>
 #include <optional>
 #include <span>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -41,6 +43,24 @@ class FrameComposer final : public debug::StatsSource {
         std::size_t passes = 0;
         std::size_t drawCalls = 0;
         std::size_t uploadedBytes = 0;
+    };
+
+    // A pass that the last frame ran through the composer, in the order of the GPU, for the tools that show the frame: its label, the debug groups around it from the outermost, joined with slashes, whether it computes, the swapchain it drew into when it names no image, its views, and what it began and ended each of its images with.
+    struct PassInfo {
+        struct Attachment {
+            gpu::Device::Load load = gpu::Device::Load::Clear;
+            gpu::Device::Store store = gpu::Device::Store::Store;
+            bool resolves = false;
+        };
+
+        std::string label;
+        std::string group;
+        bool compute = false;
+        std::optional<int> surface;
+        int views = 1;
+        std::array<Attachment, gpu::Device::kMaxColorTargets> colors{};
+        std::size_t colorCount = 0;
+        std::optional<Attachment> depth;
     };
 
     // The image of an output that the frame drew, with the surface that shows it and its size in pixels.
@@ -104,6 +124,9 @@ class FrameComposer final : public debug::StatsSource {
     void beginPass(const gpu::Device::PassDesc& desc);
     void endPass();
     [[nodiscard]] bool isPassOpen() const noexcept;
+
+    // The passes of the last frame that rendered, or those so far of the frame that renders, whose storage the next frame reuses.
+    [[nodiscard]] std::span<const PassInfo> getPasses() const noexcept;
 
     // Runs a dispatch of a compute program in the frame, in the order of the calls, once the textures and buffers that the frame writes reached the GPU and before the passes of its entries, which see what it wrote. The composer keeps the program and the resources of the dispatch until the frame ends. Throws what `ComputeProgram::check` throws, and `std::logic_error` once the frame renders.
     void dispatch(const ComputeProgram& program, const ComputeProgram::Dispatch& dispatch);
@@ -188,6 +211,7 @@ class FrameComposer final : public debug::StatsSource {
     void copy(const RenderTarget& image, const math::Rect2D& area, const FramePass& pass, bool over, Texture::Filter filter);
     [[nodiscard]] gpu::Device::Pipeline getCopyPipeline(const FramePass& pass, bool over);
     void pushPendingGroups();
+    [[nodiscard]] PassInfo& recordPass(std::string_view label);
     void closeFailedFrame();
     void finishFrame() noexcept;
 

@@ -9575,7 +9575,7 @@ std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& wor
     view.peak = view.onScreen ? screenHeadroom : 1.0F;
     view.wideGamut = view.onScreen && screenColorSpace == graphics::Texture::ColorSpace::DisplayP3 && camera.outputColorSpace == graphics::Texture::ColorSpace::Srgb;
     const std::array<float, 16>& rows = sight.viewMatrix.values;
-    view.debug->begin({rows[0], rows[4], rows[8]}, {rows[1], rows[5], rows[9]});
+    view.debug->begin({rows[0], rows[4], rows[8]}, {rows[1], rows[5], rows[9]}, world);
     view.tileFrame = sight.tileFrame;
     view.lockedExposure = sight.lockedExposure;
     view.measuresWhole = sight.measuresWhole;
@@ -11624,7 +11624,7 @@ void Renderer3D::setDrawings(debug::DrawingsClient value) {
 }
 
 // A drawer whose owner ended leaves the drawings before they fill the views of the frame, and a capture draws no debug drawing.
-void Renderer3D::drawDebug() {
+void Renderer3D::drawDebug(const DebugDrawer& mark) {
     State& current = *state;
     if (!current.drawing) {
         throw std::logic_error("The debug drawings of 3D views draw only while the frame draws.");
@@ -11658,6 +11658,9 @@ void Renderer3D::drawDebug() {
         current.filling = view.debug.get();
         try {
             current.drawings.draw(view.debug->getClient());
+            if (mark) {
+                mark(*view.debug);
+            }
         } catch (...) {
             current.filling = nullptr;
             throw;

@@ -5,7 +5,9 @@
 #include <cmath>
 #include <format>
 #include <functional>
+#include <span>
 #include <stdexcept>
+#include <string>
 #include <string_view>
 #include <utility>
 
@@ -126,6 +128,10 @@ struct FrameComposer::State {
     std::vector<gpu::Device::ImageWrite> frameWrites;
     std::vector<QueuedDispatch> dispatches;
     std::vector<DebugGroup> debugGroups;
+
+    // The passes of the frame, which keep the storage of their names, and how many of them the frame ran.
+    std::vector<PassInfo> passes;
+    std::size_t passCount = 0;
 
     // The image the screen draws into while an entry reads what lies under it, and the image of the visible area that the frame reads back, with the reads it answers and the ones that wait for the next frame.
     RenderTarget screenImage;
@@ -305,11 +311,52 @@ void FrameComposer::beginPass(const gpu::Device::PassDesc& desc) {
     pushPendingGroups();
     state->device.getGpu().beginPass(desc);
     state->passOpen = true;
+
+    PassInfo& pass = recordPass(desc.label);
+    pass.views = desc.views;
+    pass.colorCount = desc.colors.size();
+    std::ranges::transform(desc.colors, pass.colors.begin(), [](const gpu::Device::ColorAttachment& color) { return PassInfo::Attachment{.load = color.load, .store = color.store, .resolves = color.resolve.isValid()}; });
+    if (const std::optional<gpu::Device::DepthStencilAttachment>& depth = desc.depthStencil) {
+        pass.depth = PassInfo::Attachment{.load = depth->depthLoad, .store = depth->depthStore, .resolves = depth->resolve.isValid()};
+    }
+
+    // The swapchain of a surface is the one color of a pass without images.
+    if (desc.colors.empty() && !desc.depthStencil) {
+        pass.surface = desc.surface;
+        pass.colors.front() = {.load = desc.load};
+        pass.colorCount = 1;
+    }
 }
 
 void FrameComposer::endPass() {
     state->device.getGpu().endPass();
     state->passOpen = false;
+}
+
+std::span<const FrameComposer::PassInfo> FrameComposer::getPasses() const noexcept {
+    return std::span(state->passes).first(state->passCount);
+}
+
+FrameComposer::PassInfo& FrameComposer::recordPass(std::string_view label) {
+    State& current = *state;
+    if (current.passCount == current.passes.size()) {
+        current.passes.emplace_back();
+    }
+
+    PassInfo& pass = current.passes[current.passCount++];
+    pass.label = label;
+    pass.group.clear();
+    for (const State::DebugGroup& group : current.debugGroups) {
+        pass.group += pass.group.empty() ? "" : "/";
+        pass.group += group.name;
+    }
+
+    pass.compute = false;
+    pass.surface.reset();
+    pass.views = 1;
+    pass.colorCount = 0;
+    pass.depth.reset();
+    return pass;
 }
 
 bool FrameComposer::isPassOpen() const noexcept {
@@ -329,6 +376,7 @@ void FrameComposer::dispatch(const ComputeProgram& program, const ComputeProgram
 void FrameComposer::beginComputePass(std::string_view label) {
     state->device.getGpu().beginComputePass(label);
     state->computePassOpen = true;
+    recordPass(label).compute = true;
 }
 
 void FrameComposer::endComputePass() {
@@ -440,6 +488,7 @@ void FrameComposer::endFrame(bool transparent) {
 
 void FrameComposer::prepareFrame() {
     State& current = *state;
+    current.passCount = 0;
     current.presenter.mark(PresenterClient::FrameMarker::RenderSubmitStart, current.frameNumber);
     visitSources([](FrameSource& source) { source.closeEntry(); });
     while (!current.openCaptures.empty()) {

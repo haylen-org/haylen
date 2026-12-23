@@ -36,6 +36,7 @@
 #include "3d/graphics/TextComponent3D.hpp"
 #include "3d/graphics/ToneMappings3DService.hpp"
 #include "3d/graphics/VideoTrack3D.hpp"
+#include "3d/graphics/WorldInspector3D.hpp"
 #include "haylen/3d/animation/Animation3DPlugin.hpp"
 #include "haylen/3d/animation/Clip3D.hpp"
 #include "haylen/3d/gltf/Reader.hpp"
@@ -201,6 +202,11 @@ void Graphics3DPlugin::start(core::Engine& engine) {
 
         if (guiPanels) {
             plugin->getComponentTypes().add(guiPanels);
+        }
+
+        if (debug::DebugPlugin* debug = engine.findService<debug::DebugPlugin>()) {
+            worldInspector = std::make_shared<WorldInspector3D>(*plugin, engine.getTypes(), mesh, light);
+            debug->getInspector().addRoot(std::string(WorldInspector3D::kName), worldInspector, getLifetime());
         }
     }
 
@@ -456,6 +462,7 @@ void Graphics3DPlugin::stop(core::Engine& engine) {
 
     copies.reset();
     videos.reset();
+    worldInspector.reset();
     meshPicks.disconnect();
     passesService->stop();
     postEffectsService->stop();
@@ -496,7 +503,7 @@ void Graphics3DPlugin::beginFrame(core::Engine& engine, const core::Plugin::Stag
 
 // The debug drawings fill the views that the app drew before the captures add views of their own, and post the labels of the views on the screen before the debug plugin draws them. A frame whose views or captures wait for the shader packages of 3D shows without them, and a frame whose environment waits for the light of its first bake shows it without its ambient light, so either is incomplete and the splash screen stays.
 void Graphics3DPlugin::renderOverlay(core::Engine& engine, const core::Plugin::StageContext&) {
-    renderer.drawDebug();
+    renderer.drawDebug(worldInspector ? Renderer3D::DebugDrawer([this](DebugDraw3D& draw) { worldInspector->mark(draw); }) : nullptr);
     renderer.drawCaptures();
     if (panels && engine.isDrawing() && !panels->endViews()) {
         engine.getFrames().markIncomplete();

@@ -6,7 +6,9 @@
 #include <optional>
 #include <stdexcept>
 #include <string_view>
+#include <utility>
 
+#include "3d/graphics/RenderWorld3DBinding.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Options.hpp"
@@ -79,15 +81,42 @@ int DebugDraw3DBinding::line(lua_State* L) {
     return 0;
 }
 
-// Draws a box with `draw:box(center, halfExtents, color[, {thickness, depthTest, rotation}])`, along the axes of the world unless a rotation turns it.
-int DebugDraw3DBinding::box(lua_State* L) {
-    DebugDraw3D& draw = check(L);
-    math::Quat rotation = math::Quat::identity();
-    if (const std::optional<lua::Options> fields = lua::Options::find(L, 5, {kBoxFields})) {
-        fields->read("rotation", rotation);
+// The world that the view shows, as `draw.world`.
+int DebugDraw3DBinding::getWorld(lua_State* L) {
+    std::shared_ptr<haylen::graphics3d::RenderWorld3D> world = check(L).getWorld();
+    if (world) {
+        lua::Userdata::emplace<haylen::graphics3d::RenderWorld3D>(L, std::move(world));
+    } else {
+        lua_pushnil(L);
     }
 
-    draw.drawBox(lua::Stack::read<math::Vec3>(L, 2), lua::Stack::read<math::Vec3>(L, 3), rotation, lua::Stack::read<math::Color>(L, 4), readStyle(L, 5, kBoxFields));
+    return 1;
+}
+
+// Draws a box with `draw:box(center, halfExtents, color[, {thickness, depthTest, rotation, transform}])`, along the axes of the world unless a rotation turns it or a matrix takes its corners.
+int DebugDraw3DBinding::box(lua_State* L) {
+    DebugDraw3D& draw = check(L);
+    std::optional<math::Quat> rotation;
+    std::optional<math::Mat4> transform;
+    if (const std::optional<lua::Options> fields = lua::Options::find(L, 5, {kBoxFields})) {
+        fields->read("rotation", rotation);
+        fields->read("transform", transform);
+    }
+
+    if (rotation && transform) {
+        throw std::runtime_error("A box of a debug drawing of 3D takes the option \"rotation\" or the option \"transform\", not both. Turn the box in the matrix of \"transform\".");
+    }
+
+    const math::Vec3 center = lua::Stack::read<math::Vec3>(L, 2);
+    const math::Vec3 halfExtents = lua::Stack::read<math::Vec3>(L, 3);
+    const math::Color color = lua::Stack::read<math::Color>(L, 4);
+    const DebugDraw3D::Style style = readStyle(L, 5, kBoxFields);
+    if (transform) {
+        draw.drawBox({center - halfExtents, center + halfExtents}, *transform, color, style);
+    } else {
+        draw.drawBox(center, halfExtents, rotation.value_or(math::Quat::identity()), color, style);
+    }
+
     return 0;
 }
 
@@ -145,6 +174,7 @@ int DebugDraw3DBinding::text(lua_State* L) {
 void DebugDraw3DBinding::install(lua_State* L) {
     // clang-format off
     lua::ClassBuilder<Target>(L)
+        .property("world", &lua::Binding::native<&getWorld>)
         .function("line", &lua::Binding::native<&line>)
         .function("box", &lua::Binding::native<&box>)
         .function("sphere", &lua::Binding::native<&sphere>)

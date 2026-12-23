@@ -493,6 +493,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/debug/WindowFrame.cpp
   src/debug/WindowsService.cpp
   src/debug/DrawingsService.cpp
+  src/debug/FrameInspector.cpp
   src/debug/GuiCommands.cpp
   src/debug/Inspector.cpp
   src/debug/InspectorRootsService.cpp
@@ -1638,6 +1639,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/LightComponent3D.cpp
     src/3d/graphics/LightClusters3D.cpp
     src/3d/graphics/LightCulling3D.cpp
+    src/3d/graphics/LightDrawing3D.cpp
     src/3d/graphics/LightProfile3D.cpp
     src/3d/graphics/LightShafts3D.cpp
     src/3d/graphics/LightmapSeams3D.cpp
@@ -1651,6 +1653,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/MeshComponent3D.cpp
     src/3d/graphics/MeshData3D.cpp
     src/3d/graphics/MeshDeformation3D.cpp
+    src/3d/graphics/MeshInspector3D.cpp
     src/3d/graphics/MeshPool3D.cpp
     src/3d/graphics/MeshTools3D.cpp
     src/3d/graphics/Model3D.cpp
@@ -1739,6 +1742,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/ViewLight3D.cpp
     src/3d/graphics/WaterExclusions3D.cpp
     src/3d/graphics/WaterWaves3D.cpp
+    src/3d/graphics/WorldInspector3D.cpp
     src/3d/graphics/Wind3D.cpp
     src/3d/graphics/XrControllers3D.cpp
     src/3d/graphics/XrHands3D.cpp

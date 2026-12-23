@@ -301,7 +301,7 @@ class Blur final {
 };
 ```
 
-The function [`graphics.renderGraph()`](../lua-api/graphics.md#graphicsrendergraph) returns the description of the graph that compiled last, its passes with the passes of the device they run in and its images with the images of the device they take, which `RenderGraph::getDescription` gives in C++.
+The function [`graphics.renderGraph()`](../lua-api/graphics.md#graphicsrendergraph) returns the description of the graph that compiled last, its passes with the passes of the device they run in and its images with the images of the device they take, which `RenderGraph::getDescription` gives in C++. The root `frame` of the [inspector](../lua-api/debug.md#the-frame-in-the-inspector) shows the same graph while the app runs, next to every pass of the device that the last frame drew, which `FrameComposer::getPasses` returns in C++.
 
 ## Pixel density
 

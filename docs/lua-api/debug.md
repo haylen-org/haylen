@@ -243,7 +243,7 @@ print(table.concat(debug.drawings(), ', '))
 
 #### debug.drawingNames()
 
-Returns the names of every drawing that the engine and the app know, `bounds2d`, `physics2d` and the names of the drawers added with `debug.addDrawer`, in the order of their names.
+Returns the names of every drawing that the engine and the app know, those of the table above and those of the drawers that the app and its plugins added, in the order of their names.
 
 ```lua
 local debug = require('haylen.debug')
@@ -906,6 +906,8 @@ The inspector lists the values of the running app by paths of keys from its root
 | `autoloads` | The tables of the [autoloads](haylen.md#haylenautoloads) by name. |
 | `globals` | The global table. |
 | `selected` | What the [pick on the screen](#picking-on-the-screen) selected, a sprite, a node of 2D or 3D or a mesh instance of 3D, or `nil`. It holds it weakly. |
+| `frame` | The passes of the last frame and its render graph, which nothing edits, as [the frame in the inspector](#the-frame-in-the-inspector) describes. |
+| `worlds3d` | Every world with nodes of 3D, with its nodes, components, mesh instances, meshes, materials and lights, as [worlds of 3D in the inspector](#worlds-of-3d-in-the-inspector) describes. |
 | `objects` | The native objects that C++ code watches with `DebugPlugin::watch`, each with the properties that its registered type marks `inspect`, as [the guide of types](../core/types.md#inspecting-an-object) describes. |
 
 A table lists its keys, at most 200 of them, in order, integer keys first, and describes itself by how many values it holds, such as `3 values`, after its `name` when it holds a string under that key, such as `play, 6 values` for a scene. An object of a bound type, such as a camera, a sprite or a body, lists the properties that its type declares, which the engine records for every type, those of plugins too. A path joins keys with dots, such as `watched.player.items.2`, where a key that reads as an integer names the item of a sequence. Numbers, booleans and strings are editable, the vectors, the rotations and the colors of native objects are too, as their numbers apart by commas or the color as `#AARRGGBB`, and so are the matrices and the transforms of 3D, as their numbers apart by commas: the 16 numbers of a matrix column by column, such as `set watched.crate.transform "1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 4, 5, 6, 1"` in the console, and the 10 numbers of a transform, its position, its rotation as a quaternion `x, y, z, w` and its scale. An edit goes through the same setter that Lua uses, with its checks, so `set watched.camera.minZoom -1` fails with the error of the camera.
@@ -913,6 +915,47 @@ A table lists its keys, at most 200 of them, in order, integer keys first, and d
 The inspector window shows the roots as rows of a table, with the scenes open. A tap or a click on the name of a row opens the values it holds below it. A boolean shows a check box, a color shows a swatch that opens a picker, a vector shows a field for each of its numbers, and a number or a string shows a field, which sets the value once Enter confirms it or the field lets go of the focus. A line at the top of the window says what the window holds and that an edit changes the value of the app at once, which the app shows where it reads that value. After an edit, the line says what it set, such as `Set "watched.player.speed" to 300.`, or shows the error of a setter that refused it. The open rows read their values again four times per second, so the window follows the app as it runs.
 
 The window opens with F2, which `debug.setInspectorKey` changes, with the key `i` in the terminal of `haylen app run`, which reaches a phone or a TV too, with the console command `inspector` or with `debug.setInspectorVisible(true)`. It moves by its title bar and resizes by its corner, with the mouse or a finger, stays inside the safe area, and scrolls under a finger that drags its rows. It follows the console: it is on in development runs and with `"debug": {"console": true}` in `haylen.json`. The console commands `inspect` and `set` reach the same values as text. Nothing of the inspector runs while its window is closed.
+
+#### Worlds of 3D in the inspector
+
+The root `worlds3d` lists every world that holds nodes of 3D by a number that the world keeps, such as `worlds3d.1`:
+
+| Key of a world | Holds |
+| --- | --- |
+| `nodes` | The nodes at the top of its tree, each under its name and its index, such as `Boat#12`. A node lists its position, its rotation, its scale and its other properties, its components by the names of their types, such as `mesh3d`, and then its children. A dot in a name shows as `_`, since dots part the keys of a path. |
+| `instances` | The mesh instances of its render world, by number. An instance of a node names the node under `node`, where its values are edited. An instance that the app added itself lists its position and the values of the component `mesh3d`. Both list the level of detail that draws and, for a batch, its copies. |
+| `lights` | The lights of its render world, by number, with the node of a light or the values of the component `light3d`. |
+| `decals`, `occluders` | How many decals and occluders the render world holds. |
+| `time`, `timeScale` | The time of the render world in seconds and how fast it runs, which the inspector edits. |
+
+An instance and the component `mesh3d` of a node also list what they draw:
+
+| Key | Holds |
+| --- | --- |
+| `mesh` | The counts of vertices, indices and triangles, the box, the joints and the morph targets, each attribute with its bytes and its place in the vertex, such as the texture coordinates, each submesh with its triangles and its material, and each level of detail with the size on the screen where it takes over. |
+| `materials` | Each material with its options, its textures with their size and format, and the uniforms of its own shader with the group, the range and the unit that the shader gives them. A material belongs to every instance that draws with it, so an edit shows in all of them. |
+
+```lua
+local debug = require('haylen.debug')
+
+for _, entry in ipairs(debug.inspect('worlds3d')) do
+    print('World ' .. entry.key .. ' holds ' .. entry.value)
+end
+```
+
+The row that the person selects in the window marks itself in every view of its world, through every surface: a node shows its three axes with its mesh and its light, an instance the box of its mesh, and a light its shape. A path whose node, instance or world is gone raises an error that says so.
+
+#### The frame in the inspector
+
+The root `frame` shows how the last frame reached the GPU:
+
+| Path | Holds |
+| --- | --- |
+| `frame.passes` | The passes of the device in the order they ran. Each one lists its debug group, such as the view of 3D that it belongs to, its label, whether it draws into the window, another output or images, its views, and how each color and the depth load and store, such as `clear, store`. |
+| `frame.renderGraph.passes` | The passes of the [render graph](../graphics/rendering.md#the-render-graph) with the pass of the device that ran each one, or the reason it left the frame. |
+| `frame.renderGraph.images` | The images of the graph with their size, their format and the image of the device that each one took. |
+
+The counts next to them tell how many passes and images of the device the graph needed and how many bytes its images take, on their own and shared. The function [`graphics.renderGraph()`](graphics.md#graphicsrendergraph) returns the same graph as a table.
 
 #### debug.watch(name, value)
 
@@ -960,7 +1003,7 @@ Returns the values at a path of the inspector, such as `'watched.player'`, or it
 | `unit` | The unit of a property of a native object, such as `meters`, or `nil`. |
 | `options` | The names of the values of an enum property of a native object, in order, or `nil`. |
 
-A missing root raises `The inspector has no root "<name>". Its roots are "watched", "scenes", "autoloads", "globals", "selected" and "objects".`. A missing native object raises `The inspector watches no object named "<name>".`. A path through a value that holds nothing raises `The value at "<path>" is of the type "<type>", which holds no "<key>".`. A path that ends at a value with nothing to list raises `The value at "<path>" is of the type "<type>", which holds nothing to list.`.
+A missing root raises `The inspector has no root "<name>". The console command "inspect" lists its roots.`. A missing native object raises `The inspector watches no object named "<name>".`. A path through a value that holds nothing raises `The value at "<path>" is of the type "<type>", which holds no "<key>".`. A path that ends at a value with nothing to list raises `The value at "<path>" is of the type "<type>", which holds nothing to list.`.
 
 ```lua
 local debug = require('haylen.debug')

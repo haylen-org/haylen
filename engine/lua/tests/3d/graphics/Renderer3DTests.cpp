@@ -357,7 +357,9 @@ TEST_F(Renderer3DTest, DrawsTheShapesOfTheDebugDrawers) {
             calls = calls + 1
             kept = draw
             draw:line(m.vec3(0, 0, 0), m.vec3(1, 0, 0), m.color(1, 0, 0, 1))
+            sameWorld = draw.world == world
             draw:box(m.vec3(0, 0, 0), m.vec3(1, 1, 1), m.color(0, 1, 0, 1), {rotation = m.quat(), depthTest = false})
+            draw:box(m.vec3(0, 0, 0), m.vec3(1, 1, 1), m.color(0, 1, 0, 1), {transform = m.mat4()})
             draw:sphere(m.vec3(0, 0, 0), 1, m.color(0, 0, 1, 1), {thickness = 3})
             draw:circle(m.vec3(0, 0, 0), m.vec3(0, 1, 0), 1, m.color(1, 1, 1, 1))
             draw:capsule(m.vec3(0, 0, 0), m.vec3(0, 2, 0), 0.5, m.color(1, 1, 1, 1))
@@ -372,7 +374,7 @@ TEST_F(Renderer3DTest, DrawsTheShapesOfTheDebugDrawers) {
 
     fixture.runLua("debugging.setDrawing('shapes', true)");
     EXPECT_EQ(render("graphics3d.render(world, camera)"), "nil");
-    EXPECT_EQ(lua("return tostring(calls)"), "1");
+    EXPECT_EQ(lua("return calls .. ' ' .. tostring(sameWorld)"), "1 true");
 
     // The lines draw at once, and those that test their depth draw the surface into a G-buffer too.
     EXPECT_EQ(getStats().drawCalls, plain + 2);
@@ -389,7 +391,8 @@ TEST_F(Renderer3DTest, DrawsTheShapesOfTheDebugDrawers) {
             local _, rotation = pcall(draw.sphere, draw, m.vec3(0, 0, 0), 1, m.color(1, 1, 1, 1), {rotation = m.quat()})
             local _, thickness = pcall(draw.line, draw, m.vec3(0, 0, 0), m.vec3(1, 0, 0), m.color(1, 1, 1, 1), {thickness = 0})
             local _, size = pcall(draw.text, draw, m.vec3(0, 0, 0), 'Spawn', m.color(1, 1, 1, 1), {size = -1})
-            optionErrors = rotation .. ' ' .. thickness .. ' ' .. size
+            local _, turns = pcall(draw.box, draw, m.vec3(0, 0, 0), m.vec3(1, 1, 1), m.color(1, 1, 1, 1), {rotation = m.quat(), transform = m.mat4()})
+            optionErrors = rotation .. ' ' .. thickness .. ' ' .. size .. ' ' .. turns
         end)
         debugging.setDrawing('options', true)
     )");
@@ -399,6 +402,7 @@ TEST_F(Renderer3DTest, DrawsTheShapesOfTheDebugDrawers) {
     EXPECT_NE(errors.find("Unknown option \"rotation\"."), std::string::npos);
     EXPECT_NE(errors.find("The option \"thickness\" of a debug drawing of 3D must be a number of points above 0."), std::string::npos);
     EXPECT_NE(errors.find("The option \"size\" of a label of a debug drawing of 3D must be a number of points above 0."), std::string::npos);
+    EXPECT_NE(errors.find("A box of a debug drawing of 3D takes the option \"rotation\" or the option \"transform\", not both."), std::string::npos);
 }
 
 // A camera names its tone mapping, which a shader of the app adds under a name of its own and which leaves with its owner, reads the settings of its tone mapping and writes its colors in its output color space, and a shader that is no tone mapping or a name that one holds are refused.

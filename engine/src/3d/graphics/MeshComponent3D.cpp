@@ -86,6 +86,12 @@ bool MeshComponent3D::place(const RenderWorld3D& world, MeshInstance3D instance,
     return true;
 }
 
+const MeshComponent3D::Entry& MeshComponent3D::getEntry(const nodes::Component& component) {
+    const nodes::Node& node = component.getNode();
+    const nodes::ComponentStore::Place place = node.getTree().getComponents().locate(node, *component.getType());
+    return static_cast<const Pool&>(place.pool).at(place.index);
+}
+
 void MeshComponent3D::setMesh(const nodes::Component& component, Mesh3D mesh, std::vector<Material3D> materials) {
     const nodes::Node& node = component.getNode();
     const nodes::ComponentStore::Place place = node.getTree().getComponents().locate(node, *component.getType());
@@ -99,9 +105,7 @@ void MeshComponent3D::setSplats(const nodes::Component& component, Splats3D spla
 }
 
 const std::optional<Splats3D>& MeshComponent3D::getSplats(const nodes::Component& component) {
-    const nodes::Node& node = component.getNode();
-    const nodes::ComponentStore::Place place = node.getTree().getComponents().locate(node, *component.getType());
-    return static_cast<const Pool&>(place.pool).at(place.index).splats;
+    return getEntry(component).splats;
 }
 
 void MeshComponent3D::setSkin(const nodes::Component& component, std::shared_ptr<const animation3d::Skin3D> skin) {
@@ -123,9 +127,7 @@ void MeshComponent3D::setAttributes(const nodes::Component& component, std::vect
 }
 
 std::span<const math::Vec4> MeshComponent3D::getAttributes(const nodes::Component& component) {
-    const nodes::Node& node = component.getNode();
-    const nodes::ComponentStore::Place place = node.getTree().getComponents().locate(node, *component.getType());
-    return static_cast<const Pool&>(place.pool).at(place.index).attributes;
+    return getEntry(component).attributes;
 }
 
 void MeshComponent3D::setCopies(const nodes::Component& component, std::optional<Copies3D> copies) {
@@ -135,15 +137,11 @@ void MeshComponent3D::setCopies(const nodes::Component& component, std::optional
 }
 
 const std::optional<Copies3D>& MeshComponent3D::getCopies(const nodes::Component& component) {
-    const nodes::Node& node = component.getNode();
-    const nodes::ComponentStore::Place place = node.getTree().getComponents().locate(node, *component.getType());
-    return static_cast<const Pool&>(place.pool).at(place.index).copies;
+    return getEntry(component).copies;
 }
 
 std::span<const float> MeshComponent3D::getMorphWeights(const nodes::Component& component) {
-    const nodes::Node& node = component.getNode();
-    const nodes::ComponentStore::Place place = node.getTree().getComponents().locate(node, *component.getType());
-    return static_cast<const Pool&>(place.pool).at(place.index).weights;
+    return getEntry(component).weights;
 }
 
 // The store makes pools only for the trees of the dimensions that the type supports, which is 3D alone.

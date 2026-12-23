@@ -161,7 +161,7 @@ TypeInspector::Watched& TypeInspector::at(std::string_view name) {
 
 Inspector::Provider& TypeInspector::requireScripts(std::span<const std::string> path) const {
     if (scripts == nullptr) {
-        throw std::invalid_argument(std::format("The inspector has no root \"{}\". Its root is \"{}\", since none of the code of the app runs as scripts.", path.front(), kRoot));
+        throw std::invalid_argument(std::format("The inspector has no root \"{}\". The console command \"inspect\" lists its roots.", path.front()));
     }
 
     return *scripts;

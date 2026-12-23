@@ -17,7 +17,6 @@
 #include <fast_float/fast_float.h>
 
 #include "debug/PickRegistry.hpp"
-#include "haylen/debug/TypeInspector.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
@@ -238,7 +237,7 @@ void ScriptInspector::pushRoot(lua_State* L, std::string_view name) {
     } else if (name == "selected") {
         PickRegistry::pushSelected(L);
     } else {
-        throw std::invalid_argument(std::format("The inspector has no root \"{}\". Its roots are \"watched\", \"scenes\", \"autoloads\", \"globals\", \"selected\" and \"{}\".", name, haylen::debug::TypeInspector::kRoot));
+        throw std::invalid_argument(std::format("The inspector has no root \"{}\". The console command \"inspect\" lists its roots.", name));
     }
 }
 

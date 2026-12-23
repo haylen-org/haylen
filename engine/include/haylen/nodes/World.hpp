@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -35,11 +36,16 @@ class World final {
     // The dimensions of the trees of a world, in the order that the trees run.
     static constexpr std::array<Dimension, 2> kDimensions{Dimension::TwoD, Dimension::ThreeD};
 
-    World(NodesPlugin& owner, Passkey);
+    World(NodesPlugin& owner, std::uint32_t worldNumber, Passkey);
     ~World();
 
     World(const World&) = delete;
     World& operator=(const World&) = delete;
+
+    // The number of the world among the worlds of its engine, from 1 in the order they were made, which never repeats, so tools name a world by it.
+    [[nodiscard]] std::uint32_t getNumber() const noexcept {
+        return number;
+    }
 
     // Returns the tree of the dimension, which the world makes the first time it is asked for. Throws `std::logic_error` once the world is destroyed.
     [[nodiscard]] std::shared_ptr<NodeTree> getTree(Dimension dimension);
@@ -101,6 +107,7 @@ class World final {
     }
 
     NodesPlugin* plugin = nullptr;
+    std::uint32_t number = 0;
     std::array<std::shared_ptr<NodeTree>, kDimensions.size()> trees{};
     std::vector<Entry> parts;
     core::LifetimeSource lifetime;

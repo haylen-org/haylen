@@ -129,6 +129,9 @@ class Inspector final {
 
     // Reads as many finite numbers as `values` holds, apart by commas and inside parentheses or not, and returns `false` for any other text.
     [[nodiscard]] static bool readNumbers(std::string_view text, std::span<float> values) noexcept;
+
+    // Reads a key of digits alone, such as the place of an item that counts from 1, or returns nothing for any other key.
+    [[nodiscard]] static std::optional<std::uint32_t> readIndex(std::string_view key) noexcept;
 };
 
 } // namespace haylen::debug

@@ -97,7 +97,7 @@ class TypeInspectorTest : public ::testing::Test {
 };
 
 TEST_F(TypeInspectorTest, ListsTheInspectedPropertiesOfWatchedObjects) {
-    EXPECT_EQ(describe(""), "objects:objects:1 object:open");
+    EXPECT_TRUE(describe("").ends_with(" worlds3d:worlds3d:Empty:open objects:objects:1 object:open")) << describe("");
     EXPECT_EQ(describe("objects"), "probe:TestProbe::open");
     EXPECT_EQ(describe("objects.probe"), "alive:boolean:true:edit mode:enum:pausable:edit name:string:Scout:edit offset:vec3:(0, 0.3, 0):edit position:vec2:(1, 2.5) speed:number:2.5:edit tint:color:(1, 1, 1, 1):edit");
 
@@ -162,7 +162,7 @@ TEST_F(TypeInspectorTest, ForgetsObjectsWhoseLifetimeEnded) {
 
     probe.lifetime.end();
     EXPECT_EQ(describe("objects"), "");
-    EXPECT_EQ(describe(""), "objects:objects:Empty:open");
+    EXPECT_TRUE(describe("").ends_with(" objects:objects:Empty:open")) << describe("");
     EXPECT_THROW(inspector().watch("probe", fixture.engine().getTypes().get<Probe>(), &probe, probe.lifetime.getLifetime()), std::invalid_argument);
 
     Probe other;

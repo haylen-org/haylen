@@ -293,12 +293,13 @@ TEST_F(DebugServicesTest, ListsAndEditsTheRootOfAPluginInTheInspectorUntilItsOwn
     TypeInspector& inspector = fixture.engine().getService<DebugPlugin>().getInspector();
     Inspector::Listing listing;
 
+    // The roots of the engine, "frame" and "worlds3d", come before those of plugins.
     inspector.list({}, listing);
-    ASSERT_EQ(listing.entries.size(), 2U);
-    EXPECT_EQ(listing.entries[0].key, "tiny");
-    EXPECT_EQ(listing.entries[0].value, "1 value");
-    EXPECT_TRUE(listing.entries[0].expandable);
-    EXPECT_EQ(listing.entries[1].key, TypeInspector::kRoot);
+    ASSERT_EQ(listing.entries.size(), 4U);
+    EXPECT_EQ(listing.entries[2].key, "tiny");
+    EXPECT_EQ(listing.entries[2].value, "1 value");
+    EXPECT_TRUE(listing.entries[2].expandable);
+    EXPECT_EQ(listing.entries[3].key, TypeInspector::kRoot);
 
     inspector.list(Inspector::splitPath("tiny"), listing);
     ASSERT_EQ(listing.entries.size(), 1U);
@@ -322,8 +323,8 @@ TEST_F(DebugServicesTest, ListsAndEditsTheRootOfAPluginInTheInspectorUntilItsOwn
 
     lifetimes.end(owner);
     inspector.list({}, listing);
-    ASSERT_EQ(listing.entries.size(), 1U);
-    EXPECT_EQ(listing.entries[0].key, TypeInspector::kRoot);
+    ASSERT_EQ(listing.entries.size(), 3U);
+    EXPECT_EQ(listing.entries[2].key, TypeInspector::kRoot);
     EXPECT_THROW(roots.remove(root), core::ContractError);
 }
 
