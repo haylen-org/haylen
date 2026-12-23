@@ -127,6 +127,45 @@ void RenderWorld3D::prepareParts() {
             placeInstance(place);
         }
     }
+
+    followBounds();
+}
+
+// A mesh takes new bounds without its world, so its instances take their spheres again. The world walks through every instance only once a mesh that already stands in a world changed its bounds for the first time, and through the instances of such meshes alone from then on.
+void RenderWorld3D::followBounds() {
+    const std::uint64_t changes = Mesh3D::getBoundsChanges();
+    if (boundsChanges == changes) {
+        return;
+    }
+
+    if (placedBoundsChanges != Mesh3D::getPlacedBoundsChanges()) {
+        placedBoundsChanges = Mesh3D::getPlacedBoundsChanges();
+        for (std::uint32_t place = 0; place < meshes.size(); ++place) {
+            noteBounds(place);
+        }
+    }
+
+    for (const std::uint32_t place : rebounded.list) {
+        if (meshes[place].getBoundsChange() <= boundsChanges) {
+            continue;
+        }
+
+        if (batches[place].batched) {
+            placeBatch(place);
+        } else {
+            placeInstance(place);
+        }
+    }
+
+    boundsChanges = changes;
+}
+
+void RenderWorld3D::noteBounds(std::uint32_t place) {
+    if (meshes[place].getBoundsChange() > 0) {
+        rebounded.add(place);
+    } else {
+        rebounded.remove(place);
+    }
 }
 
 RenderWorld3D::ContourReach RenderWorld3D::ContourReach::join(const Material3D& material) const noexcept {
@@ -372,9 +411,12 @@ MeshInstance3D RenderWorld3D::add(const InstanceOptions& options) {
     splats.emplace_back();
     changed.entryOfPlace.push_back(Places::kAbsent);
     deformed.entryOfPlace.push_back(Places::kAbsent);
+    rebounded.entryOfPlace.push_back(Places::kAbsent);
     attributed.entryOfPlace.push_back(Places::kAbsent);
     holdScale(place, options.transform);
     resetDeformation(place);
+    options.mesh.notePlaced();
+    noteBounds(place);
     bounds[place] = placeBounds(getLocalBounds(place), options.transform);
     if (!options.attributes.empty()) {
         placeAttributes(place);
@@ -401,11 +443,13 @@ void RenderWorld3D::remove(MeshInstance3D instance) {
     attributesVersion += attributed.list.empty() ? 0U : 1U;
     changed.remove(place);
     deformed.remove(place);
+    rebounded.remove(place);
     attributed.remove(place);
     if (place != last) {
         const bool holdsAttributes = attributed.entryOfPlace[last] != Places::kAbsent;
         changed.remove(last);
         deformed.remove(last);
+        rebounded.remove(last);
         attributed.remove(last);
         moveInstance(last, place);
         changed.add(place);
@@ -413,6 +457,7 @@ void RenderWorld3D::remove(MeshInstance3D instance) {
             deformed.add(place);
         }
 
+        noteBounds(place);
         if (holdsAttributes) {
             attributed.add(place);
         }
@@ -449,6 +494,7 @@ void RenderWorld3D::remove(MeshInstance3D instance) {
     splats.pop_back();
     changed.entryOfPlace.pop_back();
     deformed.entryOfPlace.pop_back();
+    rebounded.entryOfPlace.pop_back();
     attributed.entryOfPlace.pop_back();
     instanceSlots.release(instance.slot);
 }
@@ -561,6 +607,8 @@ void RenderWorld3D::setMesh(MeshInstance3D instance, const Mesh3D& value) {
     splatsCount -= splats[place] ? 1U : 0U;
     splats[place].reset();
     resetDeformation(place);
+    value.notePlaced();
+    noteBounds(place);
     if (batches[place].batched) {
         placeBatch(place);
         return;

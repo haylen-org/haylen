@@ -847,6 +847,8 @@ class RenderWorld3D final {
     [[nodiscard]] math::Sphere3D getLocalBounds(std::uint32_t place) const noexcept;
     void placeInstance(std::uint32_t place) noexcept;
     void placeBatch(std::uint32_t place);
+    void followBounds();
+    void noteBounds(std::uint32_t place);
     void placeAttributes(std::uint32_t place);
     [[nodiscard]] static math::Sphere3D carrySphere(std::span<const float> rows, const Mesh3D::JointBounds& joint, float reach) noexcept;
     void resetDeformation(std::uint32_t place);
@@ -879,6 +881,8 @@ class RenderWorld3D final {
     std::vector<ContourReach> contours;
     std::uint32_t contourChanges = 0;
     std::uint32_t jointBoundsChanges = 0;
+    std::uint64_t boundsChanges = 0;
+    std::uint64_t placedBoundsChanges = 0;
     std::vector<math::Color> tints;
     std::vector<math::Vec4> customData;
     std::vector<std::vector<math::Vec4>> attributes;
@@ -902,6 +906,9 @@ class RenderWorld3D final {
     std::vector<std::uint8_t> dualQuaternions;
     std::uint32_t lastDeformVersion = 0;
     Places deformed;
+
+    // The instances whose mesh took other bounds than those it was made with.
+    Places rebounded;
     std::vector<std::optional<Outline>> outlines;
     std::size_t outlinedCount = 0;
     std::vector<std::optional<Splats3D>> splats;

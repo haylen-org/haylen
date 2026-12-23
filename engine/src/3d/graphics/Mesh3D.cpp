@@ -53,6 +53,8 @@ struct Mesh3D::State final : graphics::Device::Content {
     std::vector<MeshData3D::Lod> lods;
     math::Box3D box;
     math::Sphere3D sphere;
+    std::uint64_t boundsChange = 0;
+    bool placed = false;
     RepeatSizes3D repeatSizes;
     std::optional<DrawRange> drawRange;
     std::unique_ptr<MeshPicking3D> picking;
@@ -98,11 +100,15 @@ struct Mesh3D::State final : graphics::Device::Content {
     // The numbers taken so far, from any thread that makes meshes.
     static std::atomic<std::uint32_t> lastId;
     static std::atomic<std::uint32_t> jointBoundsChanges;
+    static std::atomic<std::uint64_t> boundsChanges;
+    static std::atomic<std::uint64_t> placedBoundsChanges;
 };
 
 debug::ObjectCounter& Mesh3D::State::counter = *new debug::ObjectCounter("Mesh3D", debug::ObjectCounter::Kind::Native);
 std::atomic<std::uint32_t> Mesh3D::State::lastId{0};
 std::atomic<std::uint32_t> Mesh3D::State::jointBoundsChanges{0};
+std::atomic<std::uint64_t> Mesh3D::State::boundsChanges{0};
+std::atomic<std::uint64_t> Mesh3D::State::placedBoundsChanges{0};
 
 Mesh3D Mesh3D::create(graphics::Device& device, const MeshData3D& data, const Options& options) {
     data.validate();
@@ -761,6 +767,22 @@ std::uint32_t Mesh3D::getJointBoundsChanges() noexcept {
     return State::jointBoundsChanges.load(std::memory_order_relaxed);
 }
 
+std::uint64_t Mesh3D::getBoundsChanges() noexcept {
+    return State::boundsChanges.load(std::memory_order_relaxed);
+}
+
+std::uint64_t Mesh3D::getBoundsChange() const noexcept {
+    return state->boundsChange;
+}
+
+std::uint64_t Mesh3D::getPlacedBoundsChanges() noexcept {
+    return State::placedBoundsChanges.load(std::memory_order_relaxed);
+}
+
+void Mesh3D::notePlaced() const noexcept {
+    state->placed = true;
+}
+
 std::size_t Mesh3D::countBytes() const noexcept {
     std::size_t bytes = state->deformationBytes;
     for (const graphics::Buffer& buffer : state->buffers) {
@@ -792,7 +814,15 @@ void Mesh3D::setBounds(const math::Box3D& box) {
     }
 
     const std::array<math::Vec3, 2> corners{box.min, box.max};
-    std::tie(state->box, state->sphere) = MeshData3D::computeBounds(corners);
+    const auto [measured, sphere] = MeshData3D::computeBounds(corners);
+    if (measured == state->box && sphere == state->sphere) {
+        return;
+    }
+
+    state->box = measured;
+    state->sphere = sphere;
+    State::placedBoundsChanges += state->placed && state->boundsChange == 0 ? 1U : 0U;
+    state->boundsChange = ++State::boundsChanges;
 }
 
 const std::optional<Mesh3D::DrawRange>& Mesh3D::getDrawRange() const noexcept {

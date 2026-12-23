@@ -253,7 +253,7 @@ class Mesh3D final {
     // The image of floats, `kDeformationWidth` texels wide, that holds the skin and the morph targets, or no image for a mesh without them.
     [[nodiscard]] gpu::Device::Image getDeformationImage() const noexcept;
 
-    // Gives the bounds of the vertices, such as after an update moved them out of the bounds the mesh was made with.
+    // Gives the bounds of the vertices, such as after an update moved them out of the bounds the mesh was made with. The instances of the mesh take them when the next frame draws their world.
     void setBounds(const math::Box3D& box);
 
     [[nodiscard]] const std::optional<DrawRange>& getDrawRange() const noexcept;
@@ -316,6 +316,12 @@ class Mesh3D final {
 
     // How many times a level that arrived grew the spheres of the joints of any mesh, so a world places its posed instances again only once one did.
     [[nodiscard]] static std::uint32_t getJointBoundsChanges() noexcept;
+
+    // How many times `setBounds` changed the bounds of any mesh, that count at the last change of this one, or 0 before its first, and how many meshes changed their bounds for the first time after an instance took them. A world follows the instances of the meshes that changed and looks for others only once the last count grew.
+    [[nodiscard]] static std::uint64_t getBoundsChanges() noexcept;
+    [[nodiscard]] std::uint64_t getBoundsChange() const noexcept;
+    [[nodiscard]] static std::uint64_t getPlacedBoundsChanges() noexcept;
+    void notePlaced() const noexcept;
 
     // Takes the finest level that the draws asked for since the last call, or none.
     [[nodiscard]] std::optional<std::uint32_t> takeRequest() const noexcept;

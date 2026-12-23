@@ -483,6 +483,22 @@ TEST_F(Renderer3DTest, DrawsWhatTheWorldCannotBound) {
     EXPECT_EQ(getRenderer().getStats().culled, 1U);
 }
 
+// Vertices that leave the bounds of a mesh bring new ones through `setBounds`, which every instance that already stands in the world takes, a batch too, so none of them vanishes at the edge of the view.
+TEST_F(Renderer3DTest, DrawsAnInstanceWhoseMeshGrowsIntoTheView) {
+    Mesh3D grown = Mesh3D::create(fixture.engine().getGraphics(), Primitives3D::box({}), {.dynamic = true});
+    const Material3D material = Material3D::create();
+    static_cast<void>(world->add({.mesh = grown, .materials = {material}, .transform = placedAt({0.0F, 0.0F, 20.0F})}));
+    const MeshInstance3D batched = world->add({.mesh = grown, .materials = {material}});
+    world->setBatch(batched, std::array{placedAt({0.0F, 0.0F, 20.0F}), placedAt({1.0F, 0.0F, 20.0F})});
+    renderWorldEachFrame();
+    fixture.frames(1);
+    EXPECT_EQ(getRenderer().getStats().culled, 2U);
+
+    grown.setBounds({{-1.0F, -1.0F, -30.0F}, {1.0F, 1.0F, 1.0F}});
+    fixture.frames(1);
+    EXPECT_EQ(getRenderer().getStats().culled, 0U);
+}
+
 // A viewport that reaches past the screen keeps the view of its whole part and draws what lies on the screen, and a view wholly off the screen draws nothing.
 TEST_F(Renderer3DTest, DrawsThePartOfAViewportOnTheScreen) {
     static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));

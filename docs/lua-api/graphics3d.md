@@ -2826,7 +2826,7 @@ mesh:updateIndices({1, 3, 2})
 
 ### mesh:setBounds(box)
 
-Gives the mesh the `Box3D` around its vertices, and the sphere around that box, such as after an update moved its vertices out of the bounds it had. A box that is not finite or whose largest corner lies below its smallest corner raises `The bounds of a mesh must be a finite box whose largest corner lies on no axis below its smallest corner.`
+Gives the mesh the `Box3D` around its vertices, and the sphere around that box, such as after an update moved its vertices out of the bounds it had. The instances of the mesh take it when the next frame draws their world. A box that is not finite or whose largest corner lies below its smallest corner raises `The bounds of a mesh must be a finite box whose largest corner lies on no axis below its smallest corner.`
 
 ```lua
 local m = require('haylen.math')
