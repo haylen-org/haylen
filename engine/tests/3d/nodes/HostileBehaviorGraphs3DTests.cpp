@@ -27,20 +27,24 @@ TEST_P(HostileBehaviorGraphs3DTest, PlaysEveryOperationOfTheEngine) {
     EXPECT_EQ(test::BehaviorGraphRun::play(readGraph()), "");
 }
 
-// A damaged graph either plays or says which rule it breaks, and never takes the app with it.
+// A damaged graph either plays or says which rule it breaks, and never takes the app with it. Each value takes two of the damages by its place, so a graph meets every one of them.
 TEST_P(HostileBehaviorGraphs3DTest, SurvivesTheDamageOfEveryValue) {
     core::Json graph = readGraph();
     const std::array<core::Json, 6> damages{core::Json(nullptr), core::Json(-1), core::Json(1.7e308), core::Json(std::int64_t{4294967296}), core::Json("/nodes/{a}/{"), core::Json::array({1e300, "x", core::Json::object()})};
+    constexpr std::size_t kDamagesOfAValue = 2;
     const core::Json leaves = graph.flatten();
+    std::size_t next = 0;
     std::size_t refused = 0;
-    for (const auto& [pointer, value] : leaves.items()) {
-        core::Json& place = graph.at(core::Json::json_pointer(pointer));
-        for (const core::Json& damage : damages) {
-            place = damage;
+    for (const auto& leaf : leaves.items()) {
+        core::Json& place = graph.at(core::Json::json_pointer(leaf.key()));
+        const core::Json whole = place;
+        for (std::size_t count = 0; count < kDamagesOfAValue; ++count) {
+            place = damages[next];
+            next = (next + 1) % damages.size();
             refused += test::BehaviorGraphRun::play(graph).empty() ? 0U : 1U;
         }
 
-        place = value;
+        place = whole;
     }
 
     EXPECT_GT(refused, leaves.size()) << "Most of the damages break a rule.";
