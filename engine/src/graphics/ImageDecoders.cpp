@@ -31,34 +31,13 @@ core::Connection ImageDecoders::add(std::shared_ptr<const ImageDecoder> decoder,
         }
     }
 
-    auto entry = std::make_shared<Entry>();
-    entry->decoder = std::move(decoder);
-    entry->owner = std::move(owner);
-
-    const std::scoped_lock lock(mutex);
-    std::erase_if(entries, [](const std::shared_ptr<Entry>& added) { return !added->isConnected(); });
-    entries.push_back(entry);
-    return core::Connection(entry);
-}
-
-std::vector<std::shared_ptr<const ImageDecoder>> ImageDecoders::getAnswering() const {
-    std::vector<std::shared_ptr<const ImageDecoder>> answering;
-    const std::scoped_lock lock(mutex);
-    for (auto entry = entries.rbegin(); entry != entries.rend(); ++entry) {
-        if ((*entry)->isConnected() && !(*entry)->isBlocked()) {
-            answering.push_back((*entry)->decoder);
-        }
-    }
-
-    return answering;
+    return decoders.add(std::move(decoder), std::move(owner));
 }
 
 // The formats that Haylen knows and reads in another way get a sentence of their own, unless a decoder of a plugin reads them.
 std::shared_ptr<const ImageDecoder> ImageDecoders::find(std::span<const std::uint8_t> encoded, std::string_view file) const {
-    for (std::shared_ptr<const ImageDecoder>& decoder : getAnswering()) {
-        if (decoder->recognizes(encoded)) {
-            return std::move(decoder);
-        }
+    if (std::shared_ptr<const ImageDecoder> decoder = decoders.findLast([&](const ImageDecoder& added) { return added.recognizes(encoded); })) {
+        return decoder;
     }
 
     if (Image::hasSignature(encoded, 4, "ftypavif") || Image::hasSignature(encoded, 4, "ftypavis")) {
@@ -128,13 +107,15 @@ void ImageDecoders::checkDecoded(const ImageDecoder::Decoded& decoded, const Ima
 
 std::vector<std::string> ImageDecoders::getExtensions() const {
     std::vector<std::string> extensions;
-    for (const std::shared_ptr<const ImageDecoder>& decoder : getAnswering()) {
-        for (const std::string_view extension : decoder->getExtensions()) {
+    // clang-format off
+    decoders.forEachFromLast([&extensions](const ImageDecoder& decoder) {
+        for (const std::string_view extension : decoder.getExtensions()) {
             if (std::ranges::find(extensions, extension) == extensions.end()) {
                 extensions.emplace_back(extension);
             }
         }
-    }
+    });
+    // clang-format on
 
     return extensions;
 }

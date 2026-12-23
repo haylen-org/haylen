@@ -14,7 +14,7 @@
 
 namespace haylen::core {
 
-// The items that the engine, an app and its plugins add to a part of the engine, such as the shapers of text, each until its owner ends or its connection is disconnected. The frame thread adds, and any thread may walk the list meanwhile, which allocates nothing. The revision grows whenever an item starts or stops answering, so what was made with the items is made again.
+// The items that the engine, an app and its plugins add to a part of the engine, such as the shapers of text or the decoders of images, each until its owner ends or its connection is disconnected. The frame thread adds, and any thread may walk the list meanwhile, which allocates nothing. The revision grows whenever an item starts or stops answering, so what was made with the items is made again.
 template <typename Item> class OwnedList final {
   public:
     OwnedList() = default;
@@ -47,6 +47,16 @@ template <typename Item> class OwnedList final {
         for (const std::shared_ptr<Entry>& entry : *walked) {
             if (entry->isAnswering()) {
                 function(*entry->item);
+            }
+        }
+    }
+
+    // Calls the function with each item that answers, the item added last first.
+    template <std::invocable<Item&> Function> void forEachFromLast(Function&& function) const {
+        const std::shared_ptr<const Entries> walked = getEntries();
+        for (auto entry = walked->rbegin(); entry != walked->rend(); ++entry) {
+            if ((*entry)->isAnswering()) {
+                function(*(*entry)->item);
             }
         }
     }

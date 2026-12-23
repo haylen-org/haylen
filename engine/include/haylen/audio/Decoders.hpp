@@ -1,8 +1,6 @@
 #pragma once
 
-#include <atomic>
 #include <memory>
-#include <mutex>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -10,6 +8,7 @@
 #include "haylen/audio/Decoder.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Lifetime.hpp"
+#include "haylen/core/OwnedList.hpp"
 
 namespace haylen::io {
 class PackageReader;
@@ -40,32 +39,7 @@ class Decoders final {
     [[nodiscard]] std::vector<std::string> getExtensions() const;
 
   private:
-    // A decoder with the link of its connection, whose state the frame thread changes while other threads find decoders.
-    struct Entry final : core::Connection::Link {
-        std::shared_ptr<const Decoder> decoder;
-        core::Lifetime owner;
-        std::atomic<bool> connected = true;
-        std::atomic<bool> blocked = false;
-
-        void disconnect() override {
-            connected.store(false, std::memory_order_release);
-        }
-        [[nodiscard]] bool isConnected() const noexcept override {
-            return connected.load(std::memory_order_acquire) && !owner.isEnded();
-        }
-        void setBlocked(bool value) override {
-            blocked.store(value, std::memory_order_release);
-        }
-        [[nodiscard]] bool isBlocked() const noexcept override {
-            return blocked.load(std::memory_order_acquire);
-        }
-    };
-
-    // The decoders that answer now, the decoder added last first.
-    [[nodiscard]] std::vector<std::shared_ptr<const Decoder>> getAnswering() const;
-
-    mutable std::mutex mutex;
-    std::vector<std::shared_ptr<Entry>> entries;
+    core::OwnedList<const Decoder> decoders;
 };
 
 } // namespace haylen::audio

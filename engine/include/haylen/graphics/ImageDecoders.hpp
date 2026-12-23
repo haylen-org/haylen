@@ -1,9 +1,7 @@
 #pragma once
 
-#include <atomic>
 #include <cstdint>
 #include <memory>
-#include <mutex>
 #include <span>
 #include <string>
 #include <string_view>
@@ -11,6 +9,7 @@
 
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Lifetime.hpp"
+#include "haylen/core/OwnedList.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/ImageDecoder.hpp"
 
@@ -45,35 +44,10 @@ class ImageDecoders final {
     [[nodiscard]] std::vector<std::string> getExtensions() const;
 
   private:
-    // A decoder with the link of its connection, whose state the frame thread changes while other threads decode.
-    struct Entry final : core::Connection::Link {
-        std::shared_ptr<const ImageDecoder> decoder;
-        core::Lifetime owner;
-        std::atomic<bool> connected = true;
-        std::atomic<bool> blocked = false;
-
-        void disconnect() override {
-            connected.store(false, std::memory_order_release);
-        }
-        [[nodiscard]] bool isConnected() const noexcept override {
-            return connected.load(std::memory_order_acquire) && !owner.isEnded();
-        }
-        void setBlocked(bool value) override {
-            blocked.store(value, std::memory_order_release);
-        }
-        [[nodiscard]] bool isBlocked() const noexcept override {
-            return blocked.load(std::memory_order_acquire);
-        }
-    };
-
-    // The decoders that answer now, the decoder added last first.
-    [[nodiscard]] std::vector<std::shared_ptr<const ImageDecoder>> getAnswering() const;
-
     // Throws `std::runtime_error` when the decoded pixels are not those of the size that the decoder measured.
     static void checkDecoded(const ImageDecoder::Decoded& decoded, const ImageDecoder::Size& size, std::string_view file);
 
-    mutable std::mutex mutex;
-    std::vector<std::shared_ptr<Entry>> entries;
+    core::OwnedList<const ImageDecoder> decoders;
 };
 
 } // namespace haylen::graphics
