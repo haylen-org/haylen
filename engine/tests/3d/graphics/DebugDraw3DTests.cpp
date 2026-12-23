@@ -186,14 +186,14 @@ TEST_F(DebugDraw3DTest, DrawsTheLabelsThatTheCameraSeesOverTheScreen) {
     ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
 }
 
-// The lines that code draws between frames show with no debug drawing on, those without a duration in one frame and the others until their seconds are over.
+// The lines that code draws between frames show with no debug drawing on, those without a duration in one frame and the others until their seconds are over. They test no depth, for which a view draws its surfaces once more.
 TEST_F(DebugDraw3DTest, KeepsTheLinesOfCodeForTheirDuration) {
     fixture.frames(1);
     const int plain = countInstances();
 
     DebugDraw3D& draw = getRenderer().getDebugDraw();
-    draw.drawLine({}, {1.0F, 0.0F, 0.0F}, math::Color::white(), {});
-    draw.drawLine({}, {0.0F, 1.0F, 0.0F}, math::Color::white(), {.duration = 0.25F});
+    draw.drawLine({}, {1.0F, 0.0F, 0.0F}, math::Color::white(), {.depthTest = false});
+    draw.drawLine({}, {0.0F, 1.0F, 0.0F}, math::Color::white(), {.depthTest = false, .duration = 0.25F});
     fixture.frames(1, 0.1);
     EXPECT_EQ(countInstances(), plain + 2);
 

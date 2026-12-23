@@ -418,11 +418,12 @@ TEST_F(Model3DTest, KeepsEightInfluencesOfASkin) {
     }
 }
 
-// The coordinates of a wireframe split the vertices of a mesh, whose skin weights and contour normals beside its data follow the vertices they came from.
+// The coordinates of a wireframe split the vertices of a mesh where an odd number of triangles meets, as at the corners of an icosahedron, whose skin weights and contour normals beside its data follow the vertices they came from.
 TEST_F(Model3DTest, MovesTheWeightsAndTheContourNormalsWithTheVerticesThatTheCoordinatesSplit) {
     ModelData3D data;
     ModelData3D::Mesh& mesh = data.meshes.emplace_back();
-    mesh.data = Primitives3D::box({.tangents = false});
+    mesh.data = Primitives3D::icosphere({.subdivisions = 0, .tangents = false});
+    mesh.data.normals.clear();
     mesh.contourNormals = mesh.data.makeContourNormals();
     const std::size_t vertices = mesh.data.getVertexCount();
     std::vector<std::uint16_t> joints(vertices * 8, 0);
@@ -793,8 +794,9 @@ TEST_F(Model3DTest, PaintsTheProceduralGraphsOfItsMaterials) {
     EXPECT_EQ(checkers.getPixel(8, 8), math::Color::fromRgba8(0, 0, 255));
     EXPECT_EQ(checkers.getPixel(24, 8), math::Color::fromRgba8(255, 0, 0));
 
+    // A graph reads an image of the type of a color as light, so half of the values 200 and 100 of sRGB are the plain values 74 and 16.
     const ModelData3D::Material& cloth = data.materials[1];
-    EXPECT_EQ(data.textures.at(cloth.metallicRoughnessTexture.value()).image.getImage().getPixel(8, 8), math::Color::fromRgba8(0, 100, 50));
+    EXPECT_EQ(data.textures.at(cloth.metallicRoughnessTexture.value()).image.getImage().getPixel(8, 8), math::Color::fromRgba8(0, 74, 16));
     ASSERT_TRUE(cloth.maps.has_value());
     EXPECT_EQ(cloth.maps->width, 64);
     EXPECT_LT(cloth.maps->pixels[0], 4);

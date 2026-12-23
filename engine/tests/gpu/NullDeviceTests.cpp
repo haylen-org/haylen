@@ -494,6 +494,10 @@ TEST_F(NullDeviceTest, AppliesAPipelineOfAQueueOnlyOnceItCompiled) {
     EXPECT_NO_THROW(device.applyPipeline(later));
     device.endPass();
     device.commit();
+
+    // A pipeline that compiled stays ready while the device holds those that come after it.
+    device.holdPipelines(true);
+    EXPECT_FALSE(device.isPipelineCompiling(later));
 }
 
 // A draw samples no attachment of its own pass, takes images of the type and kind of its texture slots, and reads the bindings and every uniform block that came after its pipeline.

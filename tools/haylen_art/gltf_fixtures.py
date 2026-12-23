@@ -948,7 +948,7 @@ class GltfFixtures:
 
     @staticmethod
     def procedural_file(files: dict) -> None:
-        """Adds three cubes whose textures come from graphs of `KHR_texture_procedurals`: a floor whose base color is a checker of red and blue in 4 squares along each side, a cloth whose graph in the form of lists gives half of the values of an image as its metal and roughness and whose clearcoat grows rougher from left to right, and a world whose graph reads the position of the surface, which no texture shows, so its image of one gray pixel shows in its place."""
+        """Adds three cubes whose textures come from graphs of `KHR_texture_procedurals`: a floor whose base color is a checker of red and blue in 4 squares along each side, a cloth whose graph in the form of lists gives half of the light of an image as its metal and roughness and whose clearcoat grows rougher from left to right, and a world whose graph reads the position of the surface, which no texture shows, so its image of one gray pixel shows in its place."""
         builder = GltfBuilder()
         builder.document["extensionsUsed"] = ["EXT_texture_procedurals_mx_1_39", "KHR_materials_clearcoat", "KHR_texture_procedurals"]
         gray = Image.blank(1, 1)

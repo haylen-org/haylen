@@ -789,7 +789,6 @@ TEST_F(RenderWorld3DTest, RefusesDrawDistancesOutOfOrderAndBiasesAtOrBelowZero) 
     EXPECT_FLOAT_EQ(world.getLodBias(instance), 2.0F);
 }
 
-// The bounds of a batched instance hold every copy, placed in the space of the instance, and each change of the copies grows the revision of the batch.
 // The sphere of a group follows the members of its first level, through the groups inside it, and a ray meets only what the group shows up close.
 TEST_F(RenderWorld3DTest, MeasuresAGroupOfLevelsByTheMembersOfItsFirstLevel) {
     const LodGroup3D block = world.addLodGroup({.screenSizes = {0.2F}});
@@ -797,6 +796,10 @@ TEST_F(RenderWorld3DTest, MeasuresAGroupOfLevelsByTheMembersOfItsFirstLevel) {
     const MeshInstance3D wall = addAt(-10.0F);
     const MeshInstance3D roof = addAt(10.0F);
     const MeshInstance3D joined = addAt(500.0F);
+    for (const MeshInstance3D member : {wall, roof, joined}) {
+        world.setMesh(member, makeDeformed(false, false));
+    }
+
     world.joinLodGroup(wall, {.group = house});
     world.joinLodGroup(roof, {.group = block});
     world.joinLodGroup(joined, {.group = block, .level = 1});
@@ -881,6 +884,7 @@ TEST_F(RenderWorld3DTest, KeepsTheOutlinesOfItsInstancesAndCountsThem) {
     EXPECT_EQ(world.size(), 2U);
 }
 
+// The bounds of a batched instance hold every copy, placed in the space of the instance, and each change of the copies grows the revision of the batch.
 TEST_F(RenderWorld3DTest, BoundsEveryCopyOfABatchAndCountsItsChanges) {
     const MeshInstance3D instance = addAt(10.0F);
     const std::vector<math::Mat4> copies{placedAt(-5.0F), placedAt(5.0F)};

@@ -471,7 +471,7 @@ TEST_F(Renderer3DTest, DrawsTheObjectsOfADrawingThatCodeFills) {
         white = m.color(1, 1, 1, 1)
         origin = m.vec3(0, 0, 0)
         up = m.vec3(0, 1, 0)
-        kept = graphics3d.newMesh({positions = {m.vec3(-1, -1, 0), m.vec3(1, -1, 0), m.vec3(0, 1, 0)}, normals = {m.vec3(0, 0, 1), m.vec3(0, 0, 1), m.vec3(0, 0, 1)}, indices = {1, 2, 3}}, {keepData = true})
+        kept = graphics3d.newMesh({positions = {m.vec3(-1, -1, 0), m.vec3(1, -1, 0), m.vec3(0, 1, 0)}, normals = {m.vec3(0, 0, 1), m.vec3(0, 0, 1), m.vec3(0, 0, 1)}, indices = {1, 2, 3}, keepData = true})
         skeleton = animation3d.newSkeleton({{name = 'root'}, {name = 'arm', parent = 1, position = m.vec3(0, 1, 0)}})
         pose = animation3d.newPose(skeleton)
         pose:computeModelMatrices()

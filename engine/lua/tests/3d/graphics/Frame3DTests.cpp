@@ -55,6 +55,7 @@ class Frame3DTest : public ::testing::Test {
                 self.view:addLight({type = 'directional', direction = m.vec3(0, -1, -1), castsShadows = true})
                 self.camera = graphics3d.newCamera({position = m.vec3(0, 40, 5)})
                 self.camera.effects = {'ambientOcclusion'}
+                self.camera.post = {effects = {'bloom'}}
                 self.map = graphics.newRenderTarget(32, 32)
                 self.mapCamera = graphics2d.newCamera()
                 ui.mount(ui.label{text = 'Falling'}, {owner = self})

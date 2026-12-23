@@ -13,6 +13,7 @@
 
 #include "haylen/audio/Audio.hpp"
 #include "haylen/audio/Mixer.hpp"
+#include "haylen/audio/Tap.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/graphics/VideoPlugin.hpp"
 #include "haylen/io/PackageReader.hpp"
@@ -51,13 +52,16 @@ class Model3DTest : public ::testing::Test {
         float horn = 0.0F;
     };
 
-    // Mixes a tenth of a second, which holds a whole number of periods of every tone, and measures the tones in its left channel.
+    // Plays seven frames of the app, which mix more than a tenth of a second, and measures the tones in the left channel of the first tenth, which holds a whole number of periods of every tone.
     [[nodiscard]] Tones hear() {
         haylen::audio::Mixer& mixer = fixture.engine().getService<haylen::audio::Audio>().getMixer();
         const std::size_t frames = mixer.getSampleRate() / 10;
         const std::size_t channels = mixer.getChannels();
+        const std::shared_ptr<haylen::audio::Tap> tap = mixer.tapMaster(mixer.getSampleRate());
+        fixture.frames(7);
         std::vector<float> samples(frames * channels);
-        mixer.render(samples);
+        EXPECT_EQ(tap->read(samples), frames);
+        tap->close();
 
         // clang-format off
         const auto measure = [&samples, frames, channels](double periods) {

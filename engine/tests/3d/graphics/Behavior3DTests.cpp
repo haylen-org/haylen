@@ -164,7 +164,7 @@ TEST_F(Behavior3DTest, RefusesWhatItsGraphLacks) {
     EXPECT_THROW(behavior.setProperty("/nodes/1/translation", Value::fromFloat(1.0)), std::invalid_argument);
     EXPECT_THROW(behavior.setProperty("/nodes.length", Value::fromInt(1)), std::invalid_argument);
     EXPECT_THROW(behavior.setGraph("garden"), std::invalid_argument);
-    EXPECT_THROW(Behavior3D(tree->add({}, {}).addComponent(graphics().getMeshType())), std::invalid_argument);
+    EXPECT_THROW(Behavior3D(tree->add({}).addComponent(graphics().getMeshType())), std::invalid_argument);
 }
 
 // The materials of a file belong to every copy of its model, so a copy whose graph moves one takes a material of its own.
@@ -272,7 +272,7 @@ TEST_F(Behavior3DTest, TellsWhyAGraphDoesNotRun) {
     EXPECT_THROW(behavior.emit("door:open"), std::logic_error);
     EXPECT_TRUE(behavior.getEvents().empty());
 
-    const nodes3d::Node3D stray = tree->add({}, {});
+    const nodes3d::Node3D stray = tree->add({});
     const Behavior3D lonely(stray.addComponent(graphics().getBehaviorType()));
     EXPECT_NE(lonely.getProblem().find("is no root of a copy of a model with behavior graphs."), std::string::npos) << lonely.getProblem();
     ASSERT_EQ(app.engine().getError(), nullptr) << app.engine().getError()->what();

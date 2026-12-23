@@ -63,7 +63,7 @@ TEST_F(GuiPanel3DTest, ShowsAGuiThatRaysPress) {
     EXPECT_EQ(lua("return tostring(world:point(aim(panel, 80, 30), 'down'))"), "true");
     fixture.frames(1);
     EXPECT_EQ(lua("return tostring(world:point(aim(panel, 80, 30), 'up'))"), "true");
-    fixture.frames(1);
+    fixture.frames(2);
     EXPECT_EQ(lua("return table.concat(clicks, ' ') .. ' ' .. tostring(panel.surface.focused)"), "open true");
     EXPECT_EQ(lua("return tostring(world:point(aim(panel, 300, 150), 'down')) .. ' ' .. tostring(world:point(aim(panel, 80, 30), 'down', {layers = 0}))"), "false false");
     EXPECT_NE(lua("world:point(aim(panel, 80, 30), 'press')").find("unknown value 'press'"), std::string::npos);

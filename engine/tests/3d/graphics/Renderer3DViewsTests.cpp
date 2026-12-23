@@ -320,7 +320,9 @@ TEST_F(Renderer3DViewsTest, LightsTheViewsOfAnArSessionWithTheLightOfTheRoom) {
     const std::size_t still = getRenderer().getStats().uploadedBytes;
     lux = 800.0F;
     fixture.frames(1);
-    EXPECT_GE(getRenderer().getStats().uploadedBytes, still + 2 * Renderer3D::kLightsBlockSize);
+
+    // Both eyes draw in one pass of two views, which reads one block of the lights.
+    EXPECT_GE(getRenderer().getStats().uploadedBytes, still + Renderer3D::kLightsBlockSize);
 
     options.lightEstimate = false;
     fixture.frames(4);

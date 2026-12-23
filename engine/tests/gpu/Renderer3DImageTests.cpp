@@ -3344,10 +3344,10 @@ TEST_P(GpuRenderer3DTest, ShowsTheLookOfEachStylizedEffect) {
     EXPECT_GT(changed, kSize);
 }
 
-// The effects of cells draw a view of a lit ball in cells: the pixelation in squares of one color, the posterization in the steps of its levels, the halftone in dots of its ink on its paper and the characters in their ink on their paper.
+// The effects of cells draw a view of a brightly lit ball, whose dots of ink leave paper between them, in cells: the pixelation in squares of one color, the posterization in the steps of its levels, the halftone in dots of its ink on its paper and the characters in their ink on their paper.
 TEST_P(GpuRenderer3DTest, DrawsTheStylizedEffectsOfCells) {
     addLit(makeSphere(1.2F), math::Mat4::identity());
-    static_cast<void>(world->addLight({.direction = math::Vec3{0.3F, -0.6F, -1.0F}.getNormalized()}));
+    static_cast<void>(world->addLight({.intensity = 2.0F * math::Math::kPi, .direction = math::Vec3{0.3F, -0.6F, -1.0F}.getNormalized()}));
     // clang-format off
     const auto readWith = [this](std::string_view name, graphics3d::PostSettings3D settings) {
         camera.post.effects = {{.name = std::string(name), .settings = std::move(settings)}};
@@ -3407,6 +3407,9 @@ TEST_P(GpuRenderer3DTest, LeavesATrailBehindALightThatGoesAway) {
         }, frames), kSize / 2, kSize / 2);
     };
     // clang-format on
+
+    // The wall shows once the pipelines of the view compiled, so the light that goes away is there first.
+    EXPECT_NEAR(readLight(readScene(), kSize / 2, kSize / 2), 1.0F, 0.01F);
     const float early = leave(4);
     EXPECT_GT(early, 0.5F);
     EXPECT_LT(leave(24), early);
@@ -5358,8 +5361,9 @@ TEST_P(GpuRenderer3DTest, ShowsTheLookOfEachReadyMaterial) {
     EXPECT_GT(colors.getPixel(2, kMiddle).b, colors.getPixel(2, kMiddle).r + 0.3F);
     EXPECT_GT(colors.getPixel(kSize - 3, kMiddle).r, colors.getPixel(kSize - 3, kMiddle).b + 0.3F);
 
-    // A dissolve takes nothing at 0, everything at 1 and a part of the wall between them.
+    // A dissolve takes nothing at 0, everything at 1 and a part of the wall between them, here with a noise large enough for the pixels of this small image.
     graphics3d::Material3D dissolve = graphics3d::MaterialPresets3D::create(Preset::Dissolve, shaders);
+    dissolve.set("dissolve_size", 1.0F);
     dissolve.set("dissolve_amount", 0.0F);
     EXPECT_EQ(countBright(show(dissolve)), kPixels);
     dissolve.set("dissolve_amount", 0.5F);
@@ -5383,7 +5387,8 @@ TEST_P(GpuRenderer3DTest, ShowsTheLookOfEachReadyMaterial) {
     expectColor(opened, 2, 2, math::Color::white());
     camera.parameters.remove("see_through");
 
-    // The ring of a hit lights the shield around its point.
+    // The ring of a hit lights the shield around its point, at one moment that the frames of the test hold.
+    world->setTimeScale(0.0F);
     world->setTime(1.1);
     graphics3d::Material3D shield = graphics3d::MaterialPresets3D::create(Preset::Shield, shaders);
     const float calm = show(shield).getPixel(kMiddle, kMiddle).r;

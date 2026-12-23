@@ -1262,7 +1262,7 @@ TEST_F(Renderer3DTest, CopiesTheTexturesOfDecalsWhenTheyChange) {
     // clang-format off
     const auto countCopies = [this] {
         const std::vector<std::string> groups = getPassGroups();
-        return std::ranges::count_if(groups, [](const std::string& group) { return group.find("haylen-decals3d-copy") != std::string::npos; });
+        return std::ranges::count_if(groups, [](const std::string& group) { return group == "haylen-decals3d"; });
     };
     // clang-format on
     graphics::Device& graphics = fixture.engine().getGraphics();
@@ -2636,9 +2636,10 @@ TEST_F(Renderer3DTest, DrawsTheOutlinesOfInstancesOnlyWhileAnyHasOne) {
 // The mask of an outlined instance holds every shell of its coat, so the outline surrounds the strands of its fur and not its skin alone.
 TEST_F(Renderer3DTest, OutlinesTheWholeCoatOfAnInstance) {
     const graphics3d::Shaders3D& shaders = fixture.engine().getService<graphics3d::Graphics3DPlugin>().getShaders();
-    const Material3D coat = Material3D::create({.shells = 8, .shader = shaders.getSurface("fur")});
-    static_cast<void>(addAt({-1.0F, 0.0F, 0.0F}, coat));
-    world->setOutline(addAt({1.0F, 0.0F, 0.0F}, coat), RenderWorld3D::Outline{});
+    const Material3D coat = Material3D::create({.alphaMode = Material3D::AlphaMode::Mask, .shells = 8, .shader = shaders.getSurface("fur")});
+    const Mesh3D body = Mesh3D::create(fixture.engine().getGraphics(), Primitives3D::box({}));
+    static_cast<void>(world->add({.mesh = body, .materials = {coat}, .transform = placedAt({-1.0F, 0.0F, 0.0F})}));
+    static_cast<void>(world->add({.mesh = body, .materials = {coat}, .transform = placedAt({1.0F, 0.0F, 0.0F}), .outline = RenderWorld3D::Outline{}}));
     renderWorldEachFrame();
     fixture.frames(2);
     ASSERT_EQ(fixture.engine().getError(), nullptr);
