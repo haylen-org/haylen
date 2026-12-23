@@ -435,6 +435,9 @@ struct RendererState {
     // Returns the name in its package of the program, its version for lit canvases and its variant of the features.
     [[nodiscard]] static std::string_view getProgramName(Program program, bool lit, std::uint8_t features);
 
+    // Returns the features of the variant of the batch program that reads the fewest textures and still holds a count of them.
+    [[nodiscard]] static std::uint8_t getBatchFeatures(std::size_t textures) noexcept;
+
     // Returns the pipeline of a material for the program it replaces, which lives with the material's shader, and the program with its bind slots.
     [[nodiscard]] gpu::Device::Pipeline getMaterialPipeline(MaterialResource& material, Program program, std::uint8_t blend, PassTarget2D target, const PassLayout2D& layout);
     [[nodiscard]] const graphics::Shader::Program& getMaterialProgram(MaterialResource& material, Program program, PassTarget2D target);
@@ -499,7 +502,11 @@ struct RendererState {
     static const std::array<std::string_view, 32> kBoxVariants;
     static const std::array<std::string_view, 4> kBoxShadowVariants;
 
+    // The variants of the batch program by the features that `getBatchFeatures` returns, from the one of the most textures, the second half lit.
+    static const std::array<std::string_view, 6> kBatchVariants;
+
     [[nodiscard]] const graphics::Shader::Program& getProgram(Program program, bool lit, std::uint8_t features);
+    gpu::Device::Pipeline addPipeline(Program program, std::uint8_t blend, PassTarget2D target, const PassLayout2D& layout, std::uint8_t features);
     [[nodiscard]] static std::uint64_t pipelineKey(Program program, std::uint8_t blend, PassTarget2D target, const PassLayout2D& layout, std::uint8_t features = 0) noexcept;
     [[nodiscard]] static gpu::Device::Blend lightBlend(std::uint8_t blend) noexcept;
     [[nodiscard]] static std::size_t materialVariant(Program program, PassTarget2D target);

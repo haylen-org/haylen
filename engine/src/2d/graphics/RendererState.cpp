@@ -37,7 +37,7 @@ const std::array<RendererState::ProgramSource, RendererState::kProgramCount> Ren
     {.package = 12, .program = "filter", .lit = ""},
     {.package = 8, .program = "effect", .lit = "effect_lit"},
     {.package = 9, .program = "shape", .lit = "shape_lit"},
-    {.package = 0, .program = "sprite_batch", .lit = "sprite_batch_lit"},
+    {.package = 0, .program = "sprite_batch8", .lit = "sprite_batch8_lit"},
     {.package = 10, .program = "backdrop", .lit = ""},
     {.package = 1, .program = "text_gradient", .lit = "text_gradient_lit"},
     {.package = 11, .program = "glass", .lit = ""},
@@ -63,6 +63,7 @@ const std::array<std::string_view, 32> RendererState::kBoxVariants{
 };
 
 const std::array<std::string_view, 4> RendererState::kBoxShadowVariants{"box_shadow", "box_shape_shadow", "box_shadow_lit", "box_shape_shadow_lit"};
+const std::array<std::string_view, 6> RendererState::kBatchVariants{"sprite_batch8", "sprite_batch4", "sprite_batch2", "sprite_batch8_lit", "sprite_batch4_lit", "sprite_batch2_lit"};
 // clang-format on
 
 // The vertex layouts below read these records at fixed offsets.
@@ -1353,7 +1354,7 @@ void RendererState::loadPrograms() {
     }
 }
 
-// The box programs name a variant for each set of their features, the image blends and the backdrops of groups one with the color matrix of a filter and one without, and every other program has one.
+// The box programs name a variant for each set of their features, the batches one for each number of textures, the image blends and the backdrops of groups one with the color matrix of a filter and one without, and every other program has one.
 std::string_view RendererState::getProgramName(Program program, bool lit, std::uint8_t features) {
     const std::size_t half = lit ? 1U : 0U;
     if (program == Program::Box) {
@@ -1362,6 +1363,10 @@ std::string_view RendererState::getProgramName(Program program, bool lit, std::u
 
     if (program == Program::BoxShadow) {
         return kBoxShadowVariants[half * 2U + ((features & BoxInstance::kShapeFeature) != 0 ? 1U : 0U)];
+    }
+
+    if (program == Program::Batch) {
+        return kBatchVariants[half * kBatchVariants.size() / 2 + features];
     }
 
     if ((features & BlendDraw::kFilteredFeature) != 0 && program == Program::ImageBlend) {
@@ -1384,6 +1389,14 @@ std::string_view RendererState::getProgramName(Program program, bool lit, std::u
     return lit ? source.lit : source.program;
 }
 
+std::uint8_t RendererState::getBatchFeatures(std::size_t textures) noexcept {
+    if (textures <= 2) {
+        return 2;
+    }
+
+    return textures <= 4 ? 1 : 0;
+}
+
 const graphics::Shader::Program& RendererState::getProgram(Program program, bool lit, std::uint8_t features) {
     const ProgramSource& source = kPrograms[static_cast<std::size_t>(program)];
     return packages[source.package].getProgram(device, getProgramName(program, lit, features));
@@ -1395,11 +1408,24 @@ gpu::Device::Pipeline RendererState::getPipeline(Program program, std::uint8_t b
         return found->second.get();
     }
 
+    // The variants of a batch come together, so a batch that gains a texture while the app plays finds its pipeline made.
+    if (program == Program::Batch) {
+        for (std::uint8_t variant = 0; variant < kBatchVariants.size() / 2; ++variant) {
+            addPipeline(program, blend, target, layout, variant);
+        }
+
+        return pipelines.at(key).get();
+    }
+
+    return addPipeline(program, blend, target, layout, features);
+}
+
+gpu::Device::Pipeline RendererState::addPipeline(Program program, std::uint8_t blend, PassTarget2D target, const PassLayout2D& layout, std::uint8_t features) {
     const bool lit = target == PassTarget2D::LitScene;
     const ProgramSource& source = kPrograms[static_cast<std::size_t>(program)];
     const graphics::Shader::Program& made = getProgram(program, lit, features);
     graphics::GpuObject<gpu::Device::Pipeline> created = makePipeline(packages[source.package], getProgramName(program, lit, features), made.program.get(), program, blend, target, layout, "haylen-pipeline", features);
-    return pipelines.emplace(key, std::move(created)).first->second.get();
+    return pipelines.insert_or_assign(pipelineKey(program, blend, target, layout, features), std::move(created)).first->second.get();
 }
 
 // The variants of a material follow `Material::kVariants`: a kind of draw, each also lit.

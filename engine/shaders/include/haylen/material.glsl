@@ -197,14 +197,18 @@ void main() {
 layout(binding=0) uniform texture2D sprite_texture;
 layout(binding=0) uniform sampler sprite_sampler;
 #ifdef HAYLEN_BATCH
-// The textures of a batch after its first, which share the sampler of the first one.
+// The textures of a batch after its first, which share the sampler of the first one. The sprite program of the engine declares no more than its batch draws, two with `HAYLEN_BATCH_2` and four with `HAYLEN_BATCH_4`, because a modest GPU runs every branch that reads one of them.
 layout(binding=25) uniform texture2D sprite_texture_1;
+#ifndef HAYLEN_BATCH_2
 layout(binding=26) uniform texture2D sprite_texture_2;
 layout(binding=27) uniform texture2D sprite_texture_3;
+#ifndef HAYLEN_BATCH_4
 layout(binding=28) uniform texture2D sprite_texture_4;
 layout(binding=29) uniform texture2D sprite_texture_5;
 layout(binding=30) uniform texture2D sprite_texture_6;
 layout(binding=31) uniform texture2D sprite_texture_7;
+#endif
+#endif
 #endif
 
 in vec2 uv;
@@ -365,12 +369,14 @@ vec4 haylen_texture_grad(vec2 point, vec2 slopeX, vec2 slopeY) {
     if (index == 1) {
         return textureGrad(sampler2D(sprite_texture_1, sprite_sampler), point, slopeX, slopeY);
     }
+#ifndef HAYLEN_BATCH_2
     if (index == 2) {
         return textureGrad(sampler2D(sprite_texture_2, sprite_sampler), point, slopeX, slopeY);
     }
     if (index == 3) {
         return textureGrad(sampler2D(sprite_texture_3, sprite_sampler), point, slopeX, slopeY);
     }
+#ifndef HAYLEN_BATCH_4
     if (index == 4) {
         return textureGrad(sampler2D(sprite_texture_4, sprite_sampler), point, slopeX, slopeY);
     }
@@ -383,6 +389,8 @@ vec4 haylen_texture_grad(vec2 point, vec2 slopeX, vec2 slopeY) {
     if (index == 7) {
         return textureGrad(sampler2D(sprite_texture_7, sprite_sampler), point, slopeX, slopeY);
     }
+#endif
+#endif
     return textureGrad(sampler2D(sprite_texture, sprite_sampler), point, slopeX, slopeY);
 #else
     if (haylen_texture_form > 0.5) {
@@ -414,12 +422,14 @@ vec2 haylen_texture_size() {
     if (index == 1) {
         return vec2(textureSize(sampler2D(sprite_texture_1, sprite_sampler), 0));
     }
+#ifndef HAYLEN_BATCH_2
     if (index == 2) {
         return vec2(textureSize(sampler2D(sprite_texture_2, sprite_sampler), 0));
     }
     if (index == 3) {
         return vec2(textureSize(sampler2D(sprite_texture_3, sprite_sampler), 0));
     }
+#ifndef HAYLEN_BATCH_4
     if (index == 4) {
         return vec2(textureSize(sampler2D(sprite_texture_4, sprite_sampler), 0));
     }
@@ -432,6 +442,8 @@ vec2 haylen_texture_size() {
     if (index == 7) {
         return vec2(textureSize(sampler2D(sprite_texture_7, sprite_sampler), 0));
     }
+#endif
+#endif
 #endif
     return vec2(textureSize(sampler2D(sprite_texture, sprite_sampler), 0));
 }

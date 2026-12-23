@@ -458,7 +458,7 @@ TEST_P(GpuRenderer2DTest, DrawsATextureOfDisplayP3AsTheSameColorsOfSrgb) {
     EXPECT_LE(largest, 1);
 }
 
-// A batch of eight textures in one draw call, whose last texture takes slot 31. The Metal device binds that slot at a compact index, since the Apple TV 4K of the first generation binds only the texture indices 0 to 30.
+// Batches of every number of textures, each in one draw call, where the last texture of the largest takes slot 31. The Metal device binds that slot at a compact index, since the Apple TV 4K of the first generation binds only the texture indices 0 to 30.
 TEST_P(GpuRenderer2DTest, DrawsBatchesThatReachEveryTextureOfTheBatch) {
     const std::array<math::Color, graphics2d::SpriteData::kMaxTextures> colors{math::Color::fromHex(0xFF0000FFU), math::Color::fromHex(0x00FF00FFU), math::Color::fromHex(0x0000FFFFU), math::Color::fromHex(0xFFFF00FFU), math::Color::fromHex(0xFF00FFFFU), math::Color::fromHex(0x00FFFFFFU), math::Color::fromHex(0xFFFFFFFFU), math::Color::fromHex(0xFF8000FFU)};
     std::vector<graphics::Texture> textures;
@@ -470,18 +470,20 @@ TEST_P(GpuRenderer2DTest, DrawsBatchesThatReachEveryTextureOfTheBatch) {
         data.push_back({.texture = static_cast<std::uint8_t>(index)});
     }
 
-    std::optional<graphics::Image> image;
-    // clang-format off
-    readScene("batch", [&](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
-        renderer.beginTarget(into, topLeft(), {.clear = math::Color::black()});
-        renderer.drawBatch(textures, sprites, data);
-    }, image);
-    // clang-format on
-    ASSERT_TRUE(image.has_value());
+    for (std::size_t count = 2; count <= colors.size(); ++count) {
+        std::optional<graphics::Image> image;
+        // clang-format off
+        readScene("batch", [&](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
+            renderer.beginTarget(into, topLeft(), {.clear = math::Color::black()});
+            renderer.drawBatch(std::span(textures).first(count), std::span(sprites).first(count), std::span(data).first(count));
+        }, image);
+        // clang-format on
+        ASSERT_TRUE(image.has_value());
 
-    for (std::size_t index = 0; index < colors.size(); ++index) {
-        const math::Vec2 center = cellCenter(index);
-        EXPECT_EQ(image->getPixel(static_cast<int>(center.x), static_cast<int>(center.y)).toHex(), colors[index].toHex()) << "The sprite of the texture " << index << " drew the wrong color.";
+        for (std::size_t index = 0; index < count; ++index) {
+            const math::Vec2 center = cellCenter(index);
+            EXPECT_EQ(image->getPixel(static_cast<int>(center.x), static_cast<int>(center.y)).toHex(), colors[index].toHex()) << "The sprite of the texture " << index << " of " << count << " drew the wrong color.";
+        }
     }
 }
 

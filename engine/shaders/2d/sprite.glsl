@@ -1,3 +1,7 @@
+// A batch draws with the variant of the smallest number of textures that holds its own, since each texture it could read costs a modest GPU in every pixel.
+@feature batch2 HAYLEN_BATCH HAYLEN_BATCH_2
+@feature batch4 HAYLEN_BATCH HAYLEN_BATCH_4
+@feature batch8 HAYLEN_BATCH
 @include haylen/material.glsl
 
 @fs sprite_fs
@@ -21,4 +25,4 @@ void main() {
 @end
 
 @program sprite haylen_vs sprite_fs
-@variants sprite [batch] [lit]
+@variants sprite [batch2|batch4|batch8] [lit]

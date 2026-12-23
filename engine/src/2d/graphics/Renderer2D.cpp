@@ -445,6 +445,7 @@ template <typename SpriteAt, typename PartsAt, typename DataAt> void Renderer2D:
 
     const bool batched = !recolored && (several || (hasData && order.material.isValid()));
     const Program program = recolored ? Program::Recolor : (batched ? Program::Batch : Program::Sprite);
+    const std::uint8_t features = batched && !order.material.isValid() ? RendererState::getBatchFeatures(textures.size()) : 0;
     const std::size_t stride = recolored || batched ? 2 : 1;
     const std::span<const graphics::Texture> listed = batched ? textures : std::span<const graphics::Texture>{};
     graphics::TextureResource* first = textures.front().getResource().get();
@@ -458,11 +459,13 @@ template <typename SpriteAt, typename PartsAt, typename DataAt> void Renderer2D:
     if (state->getCanvas().options.sort == SortMode::Y) {
         for (std::size_t index = 0; index < count; ++index) {
             DrawItem& item = state->addItem(program, order, first, spriteAt(index).position.y, listed);
+            item.features = features;
             item.first = begin + static_cast<std::uint32_t>(index * stride);
             item.count = static_cast<std::uint32_t>(stride);
         }
     } else {
         DrawItem& item = state->addItem(program, order, first, spriteAt(0).position.y, listed);
+        item.features = features;
         item.first = begin;
         item.count = static_cast<std::uint32_t>(count * stride);
     }
