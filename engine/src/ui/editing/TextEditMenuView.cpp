@@ -4,6 +4,7 @@
 #include <array>
 #include <cstddef>
 #include <optional>
+#include <string_view>
 
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Context.hpp"
@@ -39,11 +40,11 @@ void TextEditMenuView::draw(const math::Rect2D& screen) {
     const float padding = context.getMetric(Theme::Metric::MenuPadding);
     const float rowPadding = context.getMetric(Theme::Metric::RowPadding);
     const float height = context.getMetric(Theme::Metric::ListRowHeight) * 0.75F;
-    std::array<float, kLabels.size()> widths{};
+    std::array<float, kTexts.size()> widths{};
     float total = 0.0F;
     float widest = 0.0F;
     for (std::size_t index = 0; index < menu.commands.size(); ++index) {
-        const std::string_view label = kLabels[static_cast<std::size_t>(menu.commands[index])];
+        const std::string_view label = context.getText(kTexts[static_cast<std::size_t>(menu.commands[index])]);
         widths[index] = Typography::measure(context, Theme::Font::Body, label).x + rowPadding * 2.0F;
         total += widths[index];
         widest = std::max(widest, widths[index]);
@@ -64,13 +65,14 @@ void TextEditMenuView::draw(const math::Rect2D& screen) {
     float along = 0.0F;
     for (std::size_t index = 0; index < menu.commands.size(); ++index) {
         const platform::TextInput::EditCommand command = menu.commands[index];
-        const std::string_view label = kLabels[static_cast<std::size_t>(command)];
+        const EngineTexts::Id text = kTexts[static_cast<std::size_t>(command)];
+        const std::string_view label = context.getText(text);
         const math::Vec2 start{frame.x + padding, frame.y + padding};
         const math::Rect2D laid = menu.atPoint ? math::Rect2D{start.x, start.y + height * static_cast<float>(index), widest, height} : math::Rect2D{start.x + along, start.y, widths[index], height};
         const math::Rect2D item = context.mirror(laid, frame);
         along += widths[index];
 
-        const Widgets::Interaction state = Widgets::interactRegion(context, layer, regions[static_cast<std::size_t>(command)], item, context.getId(label));
+        const Widgets::Interaction state = Widgets::interactRegion(context, layer, regions[static_cast<std::size_t>(command)], item, context.getId(core::EnumNames<EngineTexts::Id>::name(text)));
         context.getAccessibility().addButton(context, state.id, item, label);
         ListRow::paintHighlight(painter, context, item, state.state, false, rowRadii);
         Typography::drawAligned(painter, context, Theme::Font::Body, item, context.getColor(Theme::Color::Text), label, Alignment::Center);

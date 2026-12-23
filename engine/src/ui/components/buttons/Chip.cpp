@@ -58,7 +58,7 @@ void Chip::render(Context& context, const math::Rect2D& bounds) {
         const math::Rect2D press = rightToLeft ? math::Rect2D::fromMinMax(box.getMin(), {cross.getRight(), box.getBottom()}) : math::Rect2D::fromMinMax({cross.x, box.y}, box.getMax());
         const Widgets::Interaction removal = Widgets::interact(context, press, radius, "##remove");
         removeState = removal.state;
-        context.getAccessibility().addPart(context, removal.id, press, platform::AccessibilityElement::Role::Button, "Remove", 0);
+        context.getAccessibility().addPart(context, removal.id, press, platform::AccessibilityElement::Role::Button, context.getText(EngineTexts::Id::Remove), 0);
         if (removal.clicked) {
             context.emit(*this, Removed{});
         }

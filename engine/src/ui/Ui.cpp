@@ -469,9 +469,9 @@ void Ui::beginFrame(core::Engine& engine, const core::Plugin::StageContext&) {
 
     // The groups of the mirror of the outputs take their label from the texts of the app, as the language changes.
     const std::uint64_t texts = context->getTextRevision();
-    if (catalogs.isPresent() && mirrorTexts != texts) {
+    if (mirrorTexts != texts) {
         mirrorTexts = texts;
-        accessibility.setOutputMirrorLabel(catalogs.has(kOutputMirrorKey) ? catalogs.getText(kOutputMirrorKey, core::Variant{}) : platform::Accessibility::kOutputMirrorLabel);
+        accessibility.setOutputMirrorLabel(context->getText(ui::EngineTexts::Id::OutputMirror));
     }
 
     tree.setEnabled(accessibility.isTreeWanted());

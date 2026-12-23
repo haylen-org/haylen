@@ -124,7 +124,7 @@ void PresentationView::followRegions(Presentation& presentation, const Presentat
         const ItemStack::Id item = context.getId("##grabber");
         context.popId();
         AccessibilityTree& tree = context.getAccessibility();
-        tree.addButton(context, item, reach, "Sheet grabber");
+        tree.addButton(context, item, reach, context.getText(EngineTexts::Id::SheetGrabber));
         const bool pressed = clicked || tree.takePress(item);
         if (pressed && !presentation.dragging) {
             requests.cycled = presentation.weak_from_this();

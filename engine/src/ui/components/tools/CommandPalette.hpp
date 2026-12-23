@@ -14,6 +14,7 @@
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Component.hpp"
+#include "haylen/ui/EngineTexts.hpp"
 #include "haylen/ui/InteractionState.hpp"
 #include "haylen/ui/KindBuilder.hpp"
 #include "haylen/ui/editing/TextValue.hpp"
@@ -112,7 +113,7 @@ class CommandPalette final : public Component {
     std::string query;
     std::vector<std::string> recent;
     int recentLimit = 5;
-    TextValue placeholder{.literal = "Type a command"};
+    TextValue placeholder = EngineTexts::toValue(EngineTexts::Id::CommandPlaceholder);
 
     // The place of each command by its id, which the recent commands find theirs in.
     std::map<std::string, std::size_t, std::less<>> places;

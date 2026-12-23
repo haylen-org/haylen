@@ -14,6 +14,7 @@
 
 #include "haylen/core/Utf8.hpp"
 #include "haylen/input/VirtualInput.hpp"
+#include "haylen/localization/Catalog.hpp"
 #include "haylen/text/FontFamily.hpp"
 #include "haylen/text/RichTextRegistry.hpp"
 #include "haylen/ui/Backend.hpp"
@@ -361,13 +362,33 @@ std::string_view Context::getText(const TextValue& value) {
     // A text keeps its translation until the catalog changes, so a text that the frame before drew reaches no catalog and allocates nothing.
     const std::uint64_t revision = getTextRevision();
     if (value.translation.revision != revision) {
-        value.translation.text.assign(catalogs.isPresent() ? catalogs.getText(value.key, value.arguments) : std::string_view(value.key));
+        translate(value);
         value.translation.revision = revision;
     }
 
     std::string& translated = getFrameText();
     translated.assign(value.translation.text);
     return translated;
+}
+
+// A key of the UI itself that the app never wrote shows its English text, and any other missing key shows as it is.
+void Context::translate(const TextValue& value) const {
+    std::string& text = value.translation.text;
+    if (catalogs.isPresent() && catalogs.has(value.key)) {
+        text.assign(catalogs.getText(value.key, value.arguments));
+    } else if (const std::optional<std::string_view> english = EngineTexts::findDefault(value.key)) {
+        text = localization::Catalog::format(*english, value.arguments);
+    } else {
+        text.assign(catalogs.isPresent() ? catalogs.getText(value.key, value.arguments) : std::string_view(value.key));
+    }
+}
+
+std::optional<std::string> Context::findTranslation(std::string_view key) const {
+    if (!catalogs.isPresent() || !catalogs.has(key)) {
+        return std::nullopt;
+    }
+
+    return std::string(catalogs.getText(key, {}));
 }
 
 std::u32string_view Context::getFrameCodePoints(std::string_view text) {

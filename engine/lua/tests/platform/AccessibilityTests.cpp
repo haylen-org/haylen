@@ -138,7 +138,7 @@ TEST(AccessibilityTest, TurnsTheMirrorOfTheOutputsOnAndOffAndLabelsItInTheLangua
     // clang-format off
     fixture.runLua(R"(
         localization = require('haylen.localization')
-        localization.add('pt-BR', {haylen = {accessibility = {outputMirror = 'Na tela externa'}}})
+        localization.add('pt-BR', {haylen = {ui = {outputMirror = 'Na tela externa'}}})
         localization.setLanguage('pt-BR')
     )");
     // clang-format on

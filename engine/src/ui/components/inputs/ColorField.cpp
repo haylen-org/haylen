@@ -80,7 +80,7 @@ void ColorField::render(Context& context, const math::Rect2D&) {
     const bool pressed = pick(parts);
     const bool typed = type(context, parts.text);
     followValue();
-    context.getAccessibility().addValuePart(context, entryItem, parts.text, platform::AccessibilityElement::Role::TextField, "Color", entry, platform::AccessibilityElement::Activate);
+    context.getAccessibility().addValuePart(context, entryItem, parts.text, platform::AccessibilityElement::Role::TextField, context.getText(EngineTexts::Id::Color), entry, platform::AccessibilityElement::Activate);
     if (stepped || pressed || typed) {
         invalidatePaint();
         context.emit(*this, Changed{.value = value.toHex()});
@@ -203,9 +203,8 @@ bool ColorField::describeChannels(Context& context, const Parts& parts) {
         context.getFocus().addTarget(item, *areas[index]);
 
         const auto channel = static_cast<Channel>(index);
-        std::string& shown = context.getFrameText();
-        writeChannel(shown, channel, getChannel(channel));
-        context.getAccessibility().addValuePart(context, item, *areas[index], platform::AccessibilityElement::Role::Slider, kChannelLabels[index], shown, platform::AccessibilityElement::Increment | platform::AccessibilityElement::Decrement);
+        const std::string_view shown = describeChannel(context, channel);
+        context.getAccessibility().addValuePart(context, item, *areas[index], platform::AccessibilityElement::Role::Slider, context.getText(kChannelTexts[index]), shown, platform::AccessibilityElement::Increment | platform::AccessibilityElement::Decrement);
     }
 
     const std::optional<FocusDirection> direction = takeFocusDirection(context);
@@ -267,16 +266,25 @@ void ColorField::setChannel(Channel channel, float share) noexcept {
     }
 }
 
-void ColorField::writeChannel(std::string& written, Channel channel, float share) {
-    written.clear();
+// The text of the hue keeps its translation until the degrees change, so a picker that rests translates nothing.
+std::string_view ColorField::describeChannel(Context& context, Channel channel) {
+    const float share = getChannel(channel);
     if (channel == Channel::Hue) {
-        Typography::appendNumber(written, std::round(share * 360.0F), 0);
-        written.append(" degrees");
-        return;
+        const int degrees = static_cast<int>(std::round(share * 360.0F));
+        if (degrees != describedDegrees) {
+            describedDegrees = degrees;
+            hueText.arguments = core::Variant::fromMap({{"count", core::Variant::fromInteger(degrees)}});
+            hueText.translation.revision = 0;
+        }
+
+        return context.getText(hueText);
     }
 
-    Typography::appendNumber(written, std::round(share * 100.0F), 0);
-    written.append("%");
+    std::string& shown = context.getFrameText();
+    shown.clear();
+    Typography::appendNumber(shown, std::round(share * 100.0F), 0);
+    shown.append("%");
+    return shown;
 }
 
 bool ColorField::commitPicked() {

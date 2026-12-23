@@ -261,7 +261,7 @@ std::optional<DatePicker::Date> DatePicker::drawCalendar(Context& context) {
             context.playSound(Theme::Sound::Step);
         }
 
-        tree.addPart(context, item, *area, Element::Role::Button, step < 0 ? "Previous month" : "Next month", enabled ? 0 : Element::Disabled);
+        tree.addPart(context, item, *area, Element::Role::Button, context.getText(step < 0 ? EngineTexts::Id::PreviousMonth : EngineTexts::Id::NextMonth), enabled ? 0 : Element::Disabled);
     }
 
     nameMonth(context);

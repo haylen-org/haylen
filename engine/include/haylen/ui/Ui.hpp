@@ -104,8 +104,6 @@ class Ui final {
     Ui& operator=(Ui&&) = delete;
 
     static constexpr std::string_view kService = "haylen.ui.Ui";
-    // The key of the texts of the app that labels the group of each output in the mirror of the outputs, in the language of the app.
-    static constexpr std::string_view kOutputMirrorKey = "haylen.accessibility.outputMirror";
 
     // Starts the UI in an engine with the lifetime of the plugin that runs it, which owns what the UI registers, and the native views of the platform, which an absent client leaves to the placeholders of the nodes, and stops it.
     void start(core::Engine& engine, core::Lifetime lifetime, platform::NativeViewsClient nativeViewsClient, localization::FormatterClient formatter);

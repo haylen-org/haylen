@@ -2,10 +2,10 @@
 
 #include <array>
 #include <memory>
-#include <string_view>
 
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
+#include "haylen/ui/EngineTexts.hpp"
 #include "ui/editing/TextSession.hpp"
 
 namespace haylen::ui {
@@ -23,8 +23,8 @@ class TextEditMenuView final {
     void draw(const math::Rect2D& screen);
 
   private:
-    // The labels of the commands, in the order of their values.
-    static constexpr std::array<std::string_view, 4> kLabels{"Cut", "Copy", "Paste", "Select All"};
+    // The texts of the commands, in the order of their values.
+    static constexpr std::array<EngineTexts::Id, 4> kTexts{EngineTexts::Id::Cut, EngineTexts::Id::Copy, EngineTexts::Id::Paste, EngineTexts::Id::SelectAll};
 
     // Returns the frame of the menu of the size inside the screen: centered above the target of a row, or below it where the room above runs out, and hanging from the point of a column toward the end of the UI, or toward its start where the room runs out.
     [[nodiscard]] math::Rect2D place(const math::Rect2D& screen, math::Vec2 size, const TextSession::EditMenu& menu) const;
@@ -32,7 +32,7 @@ class TextEditMenuView final {
     Context& context;
     GuiLayer& layer;
     TextSession& session;
-    std::array<std::shared_ptr<PointerRegion>, kLabels.size()> regions;
+    std::array<std::shared_ptr<PointerRegion>, kTexts.size()> regions;
 };
 
 } // namespace haylen::ui

@@ -12,9 +12,11 @@
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Component.hpp"
+#include "haylen/ui/EngineTexts.hpp"
 #include "haylen/ui/FocusDirection.hpp"
 #include "haylen/ui/ItemStack.hpp"
 #include "haylen/ui/KindBuilder.hpp"
+#include "haylen/ui/editing/TextValue.hpp"
 #include "haylen/ui/layout/Constraints.hpp"
 #include "ui/Popup.hpp"
 #include "ui/editing/EditableText.hpp"
@@ -76,7 +78,7 @@ class ColorField final : public Component {
     };
 
     static constexpr std::size_t kChannelCount = 4;
-    static constexpr std::array<std::string_view, kChannelCount> kChannelLabels{"Saturation", "Brightness", "Hue", "Opacity"};
+    static constexpr std::array<EngineTexts::Id, kChannelCount> kChannelTexts{EngineTexts::Id::Saturation, EngineTexts::Id::Brightness, EngineTexts::Id::Hue, EngineTexts::Id::Opacity};
     static constexpr std::array<const char*, kChannelCount> kChannelItems{"##saturation", "##brightness", "##hue", "##opacity"};
 
     // A step of the focus or of a screen reader moves the hue by degrees and the other channels by a share of their range.
@@ -104,7 +106,7 @@ class ColorField final : public Component {
     [[nodiscard]] std::optional<Channel> getFocusedChannel(ItemStack::Id focused) const noexcept;
     [[nodiscard]] float getChannel(Channel channel) const noexcept;
     void setChannel(Channel channel, float share) noexcept;
-    static void writeChannel(std::string& written, Channel channel, float share);
+    [[nodiscard]] std::string_view describeChannel(Context& context, Channel channel);
 
     // Takes the color of the hue, saturation, value and opacity of the picker, and returns whether the color changed.
     bool commitPicked();
@@ -123,6 +125,8 @@ class ColorField final : public Component {
     bool alpha = true;
     Popup popup{"##picker"};
     math::Color::Hsv picked{};
+    TextValue hueText = EngineTexts::toValue(EngineTexts::Id::Degrees);
+    std::optional<int> describedDegrees;
     std::array<ItemStack::Id, kChannelCount> channelItems{};
     math::Color pickedColor = math::Color::white();
     std::string entry;

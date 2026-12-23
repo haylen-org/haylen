@@ -33,6 +33,7 @@
 #include "haylen/text/Direction.hpp"
 #include "haylen/ui/Alignment.hpp"
 #include "haylen/ui/Component.hpp"
+#include "haylen/ui/EngineTexts.hpp"
 #include "haylen/ui/EventQueue.hpp"
 #include "haylen/ui/GuiHandover.hpp"
 #include "haylen/ui/ItemStack.hpp"
@@ -395,6 +396,14 @@ class Context final {
 
     // Returns the text a value shows: its literal, or its key translated into the current language, which the context keeps until the next frame begins.
     [[nodiscard]] std::string_view getText(const TextValue& value);
+
+    // Returns a text of the UI itself in the current language, or in English while the catalog lacks its key, which the context keeps until the next frame begins.
+    [[nodiscard]] std::string_view getText(EngineTexts::Id id) {
+        return getText(engineTexts[static_cast<std::size_t>(id)]);
+    }
+
+    // Returns the text that the catalog holds for a key, or nothing for a key that it lacks.
+    [[nodiscard]] std::optional<std::string> findTranslation(std::string_view key) const;
 
     // Returns a number that changes whenever a translated text may read another way, such as with the language or with texts that a source delivers, which code that keeps a translation compares.
     [[nodiscard]] std::uint64_t getTextRevision() const noexcept {
@@ -780,6 +789,9 @@ class Context final {
     [[nodiscard]] float alignHorizontally(Alignment alignment, float start, float available, float size) const noexcept;
 
   private:
+    // Fills the translation of a value with a key from the catalog.
+    void translate(const TextValue& value) const;
+
     [[nodiscard]] EventQueue& requireEventQueue() const;
     [[nodiscard]] const EventRedirect* findRedirect(const Component& component) const noexcept;
     [[nodiscard]] static const std::string& getRedirectId(const EventRedirect& into);
@@ -839,6 +851,7 @@ class Context final {
     DragSession& drag;
     ItemStack& items;
     localization::CatalogsClient catalogs;
+    std::array<TextValue, EngineTexts::kCount> engineTexts = EngineTexts::toValues();
     const input::Input& input;
     core::JobSystem& jobs;
     Sources sources;

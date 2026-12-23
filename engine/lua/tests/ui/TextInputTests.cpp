@@ -1169,6 +1169,37 @@ TEST_F(TextInputTest, ShowsTheEditMenuOfTheUiAtARightClickWhereTheSystemHasNone)
     EXPECT_EQ(getPublished().selectionStart, 10);
 }
 
+// The texts that the UI writes by itself read in the language of the app once its catalog holds their keys, and in English until then.
+TEST_F(TextInputTest, WritesTheTextsOfTheUiInTheLanguageOfTheApp) {
+    fixture.device().setNativeTextInput(false);
+    fixture.device().setAccessibilityTreeWanted(true);
+    // clang-format off
+    auto gui = mount(R"({"kind": "column", "children": [
+        {"kind": "textField", "id": "name", "value": "Red fox", "width": 400},
+        {"kind": "chip", "id": "tag", "text": "Fox", "removable": true},
+        {"kind": "keyCapture", "id": "jump", "placeholder": "Jump", "value": "key:leftShift"}
+    ]})");
+    // clang-format on
+    const haylen::math::Rect2D name = test::LuaUiFixture::getComponent(*gui, "name").getBounds();
+    click(toFramebuffer({name.getRight() - 8.0F, name.getCenter().y}), haylen::input::MouseButton::Right);
+    EXPECT_NO_THROW(static_cast<void>(findElement("Select All")));
+    EXPECT_NO_THROW(static_cast<void>(findElement("Remove")));
+    EXPECT_EQ(findElement("Jump").value, "Left shift");
+
+    // clang-format off
+    fixture.runLua(R"(
+        local localization = require('haylen.localization')
+        localization.add('pt-BR', {haylen = {ui = {selectAll = 'Selecionar tudo', remove = 'Remover', controls = {key = {leftShift = 'Shift esquerdo'}}}}})
+        localization.setLanguage('pt-BR')
+    )");
+    // clang-format on
+    fixture.frames(2);
+    EXPECT_NO_THROW(static_cast<void>(findElement("Selecionar tudo")));
+    EXPECT_NO_THROW(static_cast<void>(findElement("Remover")));
+    EXPECT_NO_THROW(static_cast<void>(findElement("Paste"))) << "A key that the catalog lacks keeps its English text.";
+    EXPECT_EQ(findElement("Jump").value, "Shift esquerdo");
+}
+
 // A finger held still on a word opens the menu of the UI as a row over the word, and its paste waits for the system to answer the read of the clipboard, so a read that the person refuses pastes nothing.
 TEST_F(TextInputTest, ShowsTheEditMenuOfTheUiOverTheWordAFingerHolds) {
     fixture.device().setNativeTextInput(false);

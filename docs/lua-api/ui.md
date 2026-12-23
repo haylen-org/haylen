@@ -1383,7 +1383,7 @@ While it listens, it keeps every input from the rest of the UI and from the game
 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `value` | string | `''` | The binding. It shows in words for people, in the case of a sentence, such as `Left shift` for `'key:leftShift'`, `1` for `'key:digit1'`, `Left X +` for `'axis:leftX+'` and `D-pad up` for `'button:dpadUp'`. A face button shows the letter or the shape that the first connected gamepad prints on it, such as `Button A` for `'button:south'`, and its place, such as `Button south`, while the [labels of the gamepad](input.md#inputgamepadlabelsindex) are unknown. |
+| `value` | string | `''` | The binding. It shows in words for people, in the case of a sentence, such as `Left shift` for `'key:leftShift'`, `1` for `'key:digit1'`, `Left X +` for `'axis:leftX+'` and `D-pad up` for `'button:dpadUp'`. A face button shows the letter or the shape that the first connected gamepad prints on it, such as `Button A` for `'button:south'`, and its place, such as `Button south`, while the [labels of the gamepad](input.md#inputgamepadlabelsindex) are unknown. The names are in English until the app [translates them](../core/localization.md#names-of-controls). |
 | `placeholder` | text | none | The text shown while there is no binding. |
 | `prompt` | text | `'…'` | The text shown while it listens. |
 | `sources` | list of strings | every source | The kinds of input it takes: `'key'`, `'mouse'`, `'button'` and `'axis'`. It ignores the others and goes on listening. |
@@ -2176,7 +2176,7 @@ The palette takes the focus through its field, which edits once it has the focus
 | `query` | string | `''` | The text of the field, which the list matches. The person types it afterwards. |
 | `recent` | list of strings | empty | The ids of the commands that ran last, the newest first, at most 50 and at most `recentLimit`. Ids that no command has stay and show nothing. The person changes it by running commands. |
 | `recentLimit` | integer from 0 to 50 | `5` | How many ids `recent` keeps. |
-| `placeholder` | text | `'Type a command'` | What the empty field shows, which screen readers read as the name of the palette. |
+| `placeholder` | text | `{key = 'haylen.ui.commandPlaceholder'}` | What the empty field shows, which screen readers read as the name of the palette. It reads `Type a command` until the app [translates it](../core/localization.md#texts-of-the-interface). |
 
 A command is a table with an `id` unique in the palette, a `text` that its row shows and that the query matches, and an optional `group` text, `shortcut` string and `enabled` boolean, `true` by default.
 
@@ -2473,7 +2473,7 @@ A file preview shows a file of the package with the view of its asset type, so a
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `file` | string | `''` | The file, a path of the package `content/` folder. |
-| `noPreviewText` | text | `'This file has no preview.'` | What the preview says under the name of a file whose type has no view. |
+| `noPreviewText` | text | `{key = 'haylen.ui.noPreview'}` | What the preview says under the name of a file whose type has no view. It reads `This file has no preview.` until the app [translates it](../core/localization.md#texts-of-the-interface). |
 
 ```lua
 local ui = require('haylen.ui')
@@ -5019,7 +5019,7 @@ The tables of properties name these types.
 
 | Type | Accepted values |
 | --- | --- |
-| text | A string, a number, or a translation such as `{key = 'menu.play', args = {n = 2}}`. [`haylen.localization`](localization.md) translates it every time the text draws, so a language change shows at once. Whole numbers show without decimals. |
+| text | A string, a number, or a translation such as `{key = 'menu.play', args = {n = 2}}`. [`haylen.localization`](localization.md) translates it every time the text draws, so a language change shows at once. Whole numbers show without decimals. The few texts that the interface writes by itself, such as the commands of the edit menu, have [keys of their own](../core/localization.md#texts-of-the-interface). |
 | color | A string `'#RRGGBB'` or `'#AARRGGBB'`, such as `'#FF2E7D32'`. |
 | theme color | The name of a [theme color role](#theme-colors), such as `'accent'` or `'textMuted'`. |
 | length | A non-negative number, or `'auto'` to let the content decide. |

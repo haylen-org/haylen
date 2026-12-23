@@ -21,11 +21,7 @@ std::string KeyCapture::describeBinding(std::string_view binding, input::Gamepad
     const std::size_t separator = binding.find(':');
     const std::optional<Prefix> prefix = core::EnumNames<Prefix>::fromName(binding.substr(0, separator));
     std::string name(separator == std::string_view::npos ? std::string_view{} : binding.substr(separator + 1));
-    std::string sign;
-    if (!name.empty() && (name.back() == '+' || name.back() == '-')) {
-        sign = std::string(" ") + name.back();
-        name.pop_back();
-    }
+    const std::string sign = takeSign(name);
 
     // A digit key reads as the number on its key. Otherwise a word starts at each capital letter and at a number after a word, and the name reads in the case of a sentence, so `leftShift` reads Left shift, `keypad0` reads Keypad 0, `f12` stays F12, a word of one letter keeps its capital, such as Left X, and the buttons of the directional pad read D-pad, such as D-pad up.
     if (constexpr std::string_view digit = "digit"; prefix == Prefix::Key && name.starts_with(digit)) {
@@ -60,6 +56,31 @@ std::string KeyCapture::describeBinding(std::string_view binding, input::Gamepad
     }
 
     return toInnerWords(label + sign);
+}
+
+std::string KeyCapture::getTextKey(std::string_view binding, input::GamepadLabels labels) {
+    const std::size_t separator = binding.find(':');
+    const std::string_view prefix = binding.substr(0, separator);
+    std::string name(separator == std::string_view::npos ? std::string_view{} : binding.substr(separator + 1));
+    static_cast<void>(takeSign(name));
+    if (prefix == core::EnumNames<Prefix>::name(Prefix::Button)) {
+        if (std::optional<std::string> face = getFaceLabel(name, labels)) {
+            name = std::move(*face);
+            name.front() = static_cast<char>(std::tolower(static_cast<unsigned char>(name.front())));
+        }
+    }
+
+    return std::string(EngineTexts::kControlPrefix).append(prefix).append(".").append(name);
+}
+
+std::string KeyCapture::takeSign(std::string& name) {
+    if (name.empty() || (name.back() != '+' && name.back() != '-')) {
+        return {};
+    }
+
+    std::string sign = std::string(" ") + name.back();
+    name.pop_back();
+    return sign;
 }
 
 // Lowers the capital that starts each word after the first, except a word of one letter, such as the X of Left X, which names an axis or a key.
@@ -208,8 +229,8 @@ void KeyCapture::render(Context& context, const math::Rect2D&) {
         }
     }
 
-    // The field takes a value only as it stops listening, and the text of a binding changes with the labels of the gamepad.
-    const bool described = !value.empty() && refreshBindingText(context.getInput());
+    // The field takes a value only as it stops listening, and the text of a binding changes with the labels of the gamepad and the texts of the app.
+    const bool described = !value.empty() && refreshBindingText(context);
     if (described || capturing != wasCapturing) {
         invalidatePaint();
     }
@@ -307,15 +328,24 @@ void KeyCapture::finish(Context& context, const std::string& binding) {
     context.emit(*this, Changed{.value = value});
 }
 
-bool KeyCapture::refreshBindingText(const input::Input& devices) {
-    const input::GamepadLabels labels = getLabels(devices);
-    if (value == describedValue && labels == describedLabels) {
+bool KeyCapture::refreshBindingText(Context& context) {
+    const input::GamepadLabels labels = getLabels(context.getInput());
+    const std::uint64_t texts = context.getTextRevision();
+    if (value == describedValue && labels == describedLabels && texts == describedTexts) {
         return false;
     }
 
-    bindingText = describeBinding(value, labels);
+    // The app names the control in its own language, and a control that it does not name keeps its English name.
+    if (std::optional<std::string> translated = context.findTranslation(getTextKey(value, labels))) {
+        std::string control = value;
+        bindingText = translated->append(takeSign(control));
+    } else {
+        bindingText = describeBinding(value, labels);
+    }
+
     describedValue = value;
     describedLabels = labels;
+    describedTexts = texts;
     return true;
 }
 

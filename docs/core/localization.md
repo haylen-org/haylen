@@ -258,9 +258,56 @@ local localization = require('haylen.localization')
 local intro = assets.load(localization.assetPath('voice/intro.ogg'))
 ```
 
+## Texts of the interface
+
+The interface writes a few texts by itself, such as the commands of the edit menu and the names that screen readers read for buttons without a text. Each one has a key of the catalog. It shows in English until the texts of the app hold the key, so an app in another language adds these keys to its language files. A missing key is no mistake and writes nothing to the log.
+
+| Key | English text | Where it appears |
+| --- | --- | --- |
+| `haylen.ui.brightness` | `Brightness` | Screen readers read it for the brightness of the picker of a `colorField`. |
+| `haylen.ui.close` | `Close` | Screen readers read it for the close button of a message. |
+| `haylen.ui.color` | `Color` | Screen readers read it for the field of text in the picker of a `colorField`. |
+| `haylen.ui.commandPlaceholder` | `Type a command` | The empty field of a `commandPalette` shows it. |
+| `haylen.ui.copy` | `Copy` | The edit menu of a text field shows it where the system has no edit menu. |
+| `haylen.ui.cut` | `Cut` | The edit menu of a text field shows it where the system has no edit menu. |
+| `haylen.ui.degrees` | `{count} degrees` | Screen readers read it for the value of the hue in the picker of a `colorField`. It may be a plural form. |
+| `haylen.ui.hue` | `Hue` | Screen readers read it for the hue of the picker of a `colorField`. |
+| `haylen.ui.nextMonth` | `Next month` | Screen readers read it for a button of the calendar of a `datePicker`. |
+| `haylen.ui.noPreview` | `This file has no preview.` | A `filePreview` shows it under the name of a file whose type has no view. |
+| `haylen.ui.opacity` | `Opacity` | Screen readers read it for the opacity of the picker of a `colorField`. |
+| `haylen.ui.outputMirror` | `On the external display` | Screen readers read it on iPhones and iPads for the elements of another display. |
+| `haylen.ui.paste` | `Paste` | The edit menu of a text field shows it where the system has no edit menu. |
+| `haylen.ui.previousMonth` | `Previous month` | Screen readers read it for a button of the calendar of a `datePicker`. |
+| `haylen.ui.remove` | `Remove` | Screen readers read it for the cross of a `chip`. |
+| `haylen.ui.saturation` | `Saturation` | Screen readers read it for the saturation of the picker of a `colorField`. |
+| `haylen.ui.selectAll` | `Select All` | The edit menu of a text field shows it where the system has no edit menu. |
+| `haylen.ui.sheetGrabber` | `Sheet grabber` | Screen readers read it for the grabber of a sheet. |
+
+```json
+{
+    "haylen": {
+        "ui": {
+            "cut": "Recortar",
+            "copy": "Copiar",
+            "paste": "Colar",
+            "selectAll": "Selecionar tudo",
+            "degrees": {"one": "{count} grau", "other": "{count} graus"}
+        }
+    }
+}
+```
+
+### Names of controls
+
+A [`keyCapture`](../lua-api/ui.md#uikeycaptureproperties) names the key or the button that the person picked, such as `Left shift`. The key of each name is `haylen.ui.controls.` with the binding, whose colon becomes a dot, such as `haylen.ui.controls.key.leftShift`, `haylen.ui.controls.mouse.right` and `haylen.ui.controls.button.dpadUp`. The binding of an axis goes without its sign, such as `haylen.ui.controls.axis.leftX`, and the field writes the sign after the name. A face button of a gamepad goes by what the gamepad prints on it, such as `haylen.ui.controls.button.a` and `haylen.ui.controls.button.cross`, and by its place, such as `haylen.ui.controls.button.south`, while its labels are unknown. A control without a key keeps its English name, so an app translates only the controls that its players use.
+
+In C++, `haylen::ui::EngineTexts` of `haylen/ui/EngineTexts.hpp` lists these texts, and a component of a plugin that needs one, such as a close button, takes it with `getText(haylen::ui::EngineTexts::Id::Close)` of its `ui::Context`.
+
+The debug windows, the inspector and the error screen speak to the developer and stay in English.
+
 ## Testing the translations
 
-The function `localization.setPseudo(true)` turns every text of the catalog into an accented, longer text between guillemets. Labels that cut their text, buttons that outgrow their space and fonts that lack a letter show at once, before the first translation exists. A text without the guillemets never went through the catalog. The tests of the category `LOC` of the test project show every part of this guide working on each platform.
+The function `localization.setPseudo(true)` turns every text of the catalog into an accented, longer text between guillemets. Labels that cut their text, buttons that outgrow their space and fonts that lack a letter show at once, before the first translation exists. A text without the guillemets never went through the catalog, such as a [text of the interface](#texts-of-the-interface) whose key the app lacks. The tests of the category `LOC` of the test project show every part of this guide working on each platform.
 
 ## From C++
 

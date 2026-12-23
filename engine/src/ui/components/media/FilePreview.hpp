@@ -7,6 +7,7 @@
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Component.hpp"
+#include "haylen/ui/EngineTexts.hpp"
 #include "haylen/ui/KindBuilder.hpp"
 #include "haylen/ui/editing/TextValue.hpp"
 #include "haylen/ui/layout/Constraints.hpp"
@@ -38,7 +39,7 @@ class FilePreview final : public Component {
     [[nodiscard]] core::Json makeFallback() const;
 
     std::string file;
-    TextValue noPreviewText{.literal = "This file has no preview."};
+    TextValue noPreviewText = EngineTexts::toValue(EngineTexts::Id::NoPreview);
 
     const FilePreviews* previews = nullptr;
 };

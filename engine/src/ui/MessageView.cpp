@@ -360,7 +360,7 @@ void MessageView::drawParts(Painter& painter, Message& message, const Layout& la
     message.closeRegion->setInterest({.tap = true});
     const Widgets::Interaction pressed = Widgets::interactRegion(context, layer, message.closeRegion, area, context.getId("##close"));
     const ItemStack::Id item = pressed.id;
-    tree.addButton(context, item, area, "Close");
+    tree.addButton(context, item, area, context.getText(EngineTexts::Id::Close));
     if (!Widgets::closeImage(painter, context, area, pressed.state)) {
         Widgets::cross(painter, area.getCenter(), area.height * 0.28F, context.getMetric(Theme::Metric::StrokeWidth), colors.ink.withAlpha(colors.ink.a * (pressed.isHovered() ? 1.0F : 0.75F)));
     }
