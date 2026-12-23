@@ -2103,6 +2103,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** medium
 - **Complexity:** 7
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
+- **Progress:** No `main`: os pipelines compilados ficam guardados entre as partidas do app em Vulkan, Direct3D 12, Direct3D 11 e OpenGL, e o Metal e os navegadores guardam os seus sozinhos. Falta a preparação de uma cena antes da hora, `graphics3d.prepareAsync`, que está escrita e ainda não foi enviada.
 
 #### Description
 
