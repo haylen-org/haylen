@@ -3792,7 +3792,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** medium
 - **Complexity:** 8
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** No `main`: a exportação pelo Blender para USDZ, FBX, OBJ, STL e PLY, e a gravação de um documento glTF como um só GLB, em C++, em Lua e na ferramenta de modelos. Em correção: a textura WebP que o build converteu para KTX2 sai com o nome errado no arquivo gravado. Falta: exportar uma árvore de nós, a quantização e a compressão opcionais, `graphics.writeImage` e `graphics3d.writeSvg`.
+- **Progress:** No `main`: a exportação pelo Blender para USDZ, FBX, OBJ, STL e PLY, e a gravação de um documento glTF como um só GLB, em C++, em Lua e na ferramenta de modelos. Falta: ler texturas de volta da GPU, exportar uma árvore de nós, a quantização e a compressão opcionais, `graphics.writeImage` e `graphics3d.writeSvg`.
 
 #### Description
 
