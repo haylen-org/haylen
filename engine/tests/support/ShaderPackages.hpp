@@ -15,10 +15,10 @@ class ShaderPackages final {
   public:
     // The numbers of the targets as the format gives them.
     static constexpr std::uint8_t kMetalMacos = 0;
-    static constexpr std::uint8_t kGlsl430 = 4;
-    static constexpr std::uint8_t kGlsl300es = 5;
-    static constexpr std::uint8_t kSpirv = 8;
-    static constexpr std::uint8_t kPort = 9;
+    static constexpr std::uint8_t kGlsl430 = 5;
+    static constexpr std::uint8_t kGlsl300es = 6;
+    static constexpr std::uint8_t kSpirv = 9;
+    static constexpr std::uint8_t kPort = 10;
 
     ShaderPackages() = delete;
 
