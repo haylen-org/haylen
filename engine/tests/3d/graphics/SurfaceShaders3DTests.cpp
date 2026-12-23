@@ -46,6 +46,7 @@
 #include "haylen/math/Spline3D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec3.hpp"
+#include "haylen/platform/Window.hpp"
 #include "support/DrawingScene.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/MaterialShaders.hpp"
@@ -579,6 +580,24 @@ TEST_F(SurfaceShaders3DTest, GivesASurfaceThatWritesItsDepthTheDepthAndTheEyeOfE
 
     EXPECT_TRUE(seenFromCamera);
     EXPECT_TRUE(seenFromSun);
+}
+
+// An app that redraws on change draws every frame while a view shows a surface that moves with the time of its world, such as water, and rests once the time of the world stands.
+TEST_F(SurfaceShaders3DTest, KeepsAnAppThatRedrawsOnChangeDrawing) {
+    world->add({.mesh = makeQuad(), .materials = {makeMaterial("water")}});
+    renderWorldEachFrame();
+    fixture.engine().setRedraw(platform::Window::Redraw::OnChange);
+    fixture.frames(10);
+    const std::uint64_t before = getGpu().getCommittedFrames();
+    fixture.frames(20);
+    EXPECT_EQ(getGpu().getCommittedFrames(), before + 20);
+
+    world->setTimeScale(0.0F);
+    fixture.frames(10);
+    const std::uint64_t rested = getGpu().getCommittedFrames();
+    fixture.frames(20);
+    EXPECT_EQ(getGpu().getCommittedFrames(), rested);
+    ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
 }
 
 } // namespace haylen::graphics3d

@@ -28,6 +28,7 @@
 #include "haylen/math/Noise2D.hpp"
 #include "haylen/math/PoissonDisk3D.hpp"
 #include "haylen/math/Random.hpp"
+#include "haylen/math/WaveSpectrum3D.hpp"
 
 namespace haylen::procedural3d {
 
@@ -218,6 +219,25 @@ class GeneratorHashes3DTest : public ::testing::Test {
         }
         return hash.getValue();
     }
+
+    // The long waves of a sea and the height of the water that floats on them.
+    static std::uint64_t hashSea() {
+        const math::WaveSpectrum3D sea({.direction = {3.0F, 4.0F}, .windSpeed = 11.0F, .fetch = 60000.0F, .spread = 0.3F, .seed = 23});
+        core::Fnv1a<std::uint64_t> hash;
+        mix(hash, {sea.getHeight(), sea.getDetailHeight(), sea.getDetailWavelength()});
+        for (const math::GerstnerWaves3D::Wave& wave : sea.getWaves().getWaves()) {
+            mix(hash, {wave.direction.x, wave.direction.y, wave.wavelength});
+            mix(hash, {wave.amplitude, wave.steepness, wave.phase});
+        }
+        for (int place = 0; place < 200; ++place) {
+            const auto step = static_cast<float>(place);
+            const math::GerstnerWaves3D::Sample sample = sea.getWaves().sample({step * 1.7F, step * -0.9F}, step * 0.25F);
+            mix(hash, sample.height);
+            mix(hash, sample.normal);
+            mix(hash, sample.velocity);
+        }
+        return hash.getValue();
+    }
 };
 
 TEST_F(GeneratorHashes3DTest, EveryGeneratorMakesTheSameContentOnEveryPlatform) {
@@ -235,6 +255,7 @@ TEST_F(GeneratorHashes3DTest, EveryGeneratorMakesTheSameContentOnEveryPlatform) 
         {"poissonPoints", 14449569768481244521U, [] { return hashPoissonPoints(); }},
         {"scatter", 17758116603083315317U, [] { return hashScatter(); }},
         {"randomPlaces", 10640086064328489547U, [] { return hashRandomPlaces(); }},
+        {"sea", 7865114958043554404U, [] { return hashSea(); }},
     };
     // clang-format on
     for (const Generator& generator : generators) {

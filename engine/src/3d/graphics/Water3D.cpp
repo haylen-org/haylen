@@ -4,6 +4,7 @@
 #include <cmath>
 #include <format>
 #include <stdexcept>
+#include <string_view>
 #include <utility>
 
 #include "3d/graphics/WaterDetail3D.hpp"
@@ -16,6 +17,9 @@ struct Water3D::State {
     // Moves the short waves to the time, and returns whether the water draws them.
     [[nodiscard]] bool moveDetail(double time);
     void writeDetail(bool drawn);
+
+    // Lets go of the short waves with their images, which the material holds too.
+    void dropDetail();
 
     std::shared_ptr<WaterKit3D> kit;
     Options options;
@@ -73,6 +77,7 @@ void Water3D::setWaves(math::GerstnerWaves3D value) {
     WaterUniforms3D::checkWaves(value);
     state->options.waves = std::move(value);
     state->options.spectrum.reset();
+    state->dropDetail();
     state->changed = true;
 }
 
@@ -80,7 +85,9 @@ void Water3D::setSpectrum(std::optional<math::WaveSpectrum3D> value) {
     state->options.waves = value ? value->getWaves() : math::GerstnerWaves3D{};
     state->options.spectrum = std::move(value);
     state->changed = true;
-    if (state->options.spectrum && state->detail) {
+    if (!state->options.spectrum) {
+        state->dropDetail();
+    } else if (state->detail) {
         state->detail->setSpectrum(*state->options.spectrum);
     }
 }
@@ -150,6 +157,17 @@ bool Water3D::State::moveDetail(double time) {
 
     detail->advance(time, options.foamLife);
     return true;
+}
+
+void Water3D::State::dropDetail() {
+    if (!detail) {
+        return;
+    }
+
+    detail.reset();
+    for (const std::string_view name : {"water_displacement", "water_displacement_before", "water_slopes"}) {
+        options.material->setTexture(name, {});
+    }
 }
 
 void Water3D::State::writeDetail(bool drawn) {

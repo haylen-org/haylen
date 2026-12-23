@@ -1427,7 +1427,7 @@ end
 
 #### graphics3d.settling()
 
-Returns `true` when a view of the last frame still adapts its exposure or runs an effect whose images change while the view holds still, such as a temporal antialiasing, so the picture keeps changing for a few frames after the scene stopped.
+Returns `true` when a view of the last frame still adapts its exposure or runs an effect whose images change while the view holds still, such as a temporal antialiasing, so the picture keeps changing for a few frames after the scene stopped. It also returns `true` while a view draws a surface that [moves with the time of its world](../3d/surfaces.md#the-time-of-a-world), such as water or grass, unless the `timeScale` of the world is 0.
 
 ```lua
 local graphics3d = require('haylen.graphics3d')

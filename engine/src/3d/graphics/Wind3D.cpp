@@ -1,10 +1,10 @@
 #include "haylen/3d/graphics/Wind3D.hpp"
 
 #include <cmath>
+#include <numbers>
 #include <stdexcept>
 
 #include "haylen/3d/graphics/Renderer3D.hpp"
-#include "haylen/math/Math.hpp"
 
 namespace haylen::graphics3d {
 
@@ -35,8 +35,8 @@ void Wind3D::shiftOrigin(const math::DVec3& offset) noexcept {
     }
 
     phase.x = turnPhase(phase.x, offset, getAlong() / gustLength, 1.0);
-    phase.y = turnPhase(phase.y, offset, kLeafFlutter, static_cast<double>(math::Math::kTau));
-    phase.z = turnPhase(phase.z, offset, kFurFlutter, static_cast<double>(math::Math::kTau));
+    phase.y = turnPhase(phase.y, offset, kLeafFlutter, 2.0 * std::numbers::pi);
+    phase.z = turnPhase(phase.z, offset, kFurFlutter, 2.0 * std::numbers::pi);
 }
 
 float Wind3D::turnPhase(float phase, const math::DVec3& offset, math::Vec3 rate, double period) noexcept {

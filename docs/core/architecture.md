@@ -677,6 +677,7 @@ A plugin whose drawing moves by itself asks for the next frame with `engine.getF
 | `content` | The update screen shows the progress of the content that the start waits for. |
 | `debug` | The statistics, the inspector or a trace show. |
 | `graphics` | An external texture holds a frame that it did not upload yet. |
+| `graphics3d` | A view adapts its exposure, runs an effect whose images still change or draws a surface that moves with the running time of its world, such as water or grass, or the renderer still reads shaders, compiles pipelines, bakes an environment or captures. |
 | `jobs` | Lua jobs wait for the next frame. |
 | `net` | A WebSocket or a TCP socket has bytes that wait to be written to the network, so code that sends no faster than the connection carries sees its buffered amount fall. |
 | `nodes` | A component of a tree that it runs moves by itself, such as the particles of a 2D node that live or an animator of 2D or 3D nodes that plays, as its pool answers through `nodes::ComponentPool::isAnimating`. |

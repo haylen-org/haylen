@@ -13944,7 +13944,8 @@ void Renderer3D::endFrame() noexcept {
             current.finishCaptureFrame(view);
         }
 
-        current.settling = current.settling || view.adapts || view.settling || State::changesLevels(view) || (view.outline.isPulsing() && !current.reducedMotion);
+        const bool flows = view.readsTime && view.world && view.world->getTimeScale() > 0.0F;
+        current.settling = current.settling || flows || view.adapts || view.settling || State::changesLevels(view) || (view.outline.isPulsing() && !current.reducedMotion);
         if (view.stillFrames > 0 && !view.picks) {
             ++current.stats.stillViews;
         }

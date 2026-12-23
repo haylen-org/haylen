@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstddef>
+#include <numbers>
 #include <span>
 
 #include "haylen/3d/graphics/Material3D.hpp"
@@ -9,7 +10,6 @@
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/math/DVec3.hpp"
 #include "haylen/math/GerstnerWaves3D.hpp"
-#include "haylen/math/Math.hpp"
 #include "haylen/math/Obb3D.hpp"
 #include "haylen/math/Vec2.hpp"
 
@@ -35,7 +35,7 @@ class WaterUniforms3D final {
   private:
     static constexpr std::size_t kRowsPerWave = 2;
     static constexpr std::size_t kRowsPerBox = 3;
-    static constexpr double kTurn = static_cast<double>(math::Math::kTau);
+    static constexpr double kTurn = 2.0 * std::numbers::pi;
 
     // The ripples and the octaves of the foam of the shader: how fast the phase of each ripple turns along `x` and `z`, and how many cells of noise lie in the size of a ripple.
     static constexpr std::array<math::Vec2, 4> kRipples{{{1.7F, 0.0F}, {0.0F, 2.3F}, {3.1F, 3.1F}, {2.7F, -2.7F}}};
