@@ -6676,7 +6676,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** medium
 - **Complexity:** 7
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** Os campos de distância com marching cubes e surface nets, os voxels com o preenchimento em segundo plano, a erosão, as peças em 3D e o espalhamento de objetos por malhas e terrenos estão na `main` e foram lidos, com as cinco correções da leitura. Faltam as booleanas, com a Manifold 4.0.0 num plugin opcional que só pesa no app que o usa, as metaballs, as árvores, as texturas procedurais, os quarteirões de cidade e três páginas do projeto de testes.
+- **Progress:** Os campos de distância com marching cubes e surface nets, os voxels com o preenchimento em segundo plano, a erosão, as peças em 3D, o espalhamento de objetos por malhas e terrenos e as booleanas estão na `main` e foram lidos. As booleanas unem, cortam e intersectam malhas fechadas com `procedural3d.combine` e `combineAsync`, pela Manifold 4.0.0 no plugin opcional `haylen.procedural3d.manifold`, que só pesa no app que o usa, e um plugin pode trazer a sua. Os geradores foram testados fora da engine em arm64 e x86-64, e os testes dentro da engine e em Lua ainda não rodaram. Faltam a booleana assada pelo comando `haylen app bake boolean`, as metaballs, as árvores, as texturas procedurais, os quarteirões de cidade e três páginas do projeto de testes.
 
 #### Description
 
