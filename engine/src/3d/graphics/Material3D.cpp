@@ -104,6 +104,7 @@ void Material3D::describe(core::TypeBuilder<Material3D>& type) {
     describeOption<&Options::fadeEnd>(type, "fadeEnd", {.unit = "meters", .group = "Alpha", .hint = "The distance from the camera where the surface is gone."});
     describeOption<&Options::softDistance>(type, "softDistance", {.unit = "meters", .group = "Alpha", .hint = "The distance over which a blended surface of a surface shader fades where it meets the surfaces behind it."});
     describeOption<&Options::doubleSided>(type, "doubleSided", {.group = "Alpha", .hint = "Whether the back faces draw too."});
+    describeOption<&Options::singlePass>(type, "singlePass", {.group = "Alpha", .hint = "Whether a double-sided blended surface draws both of its faces in one draw."});
     describeOption<&Options::shadowFaces>(type, "shadowFaces", {.group = "Alpha", .hint = "Which faces cast the shadows of the lights."});
     describeOption<&Options::overlay>(type, "overlay", {.group = "Alpha", .hint = "Whether the surface draws over everything in front of it."});
     describeOption<&Options::toneMapped>(type, "toneMapped", {.group = "Render", .hint = "Whether the light of the surface takes the exposure, the grading and the tone mapping of its view."});
@@ -458,6 +459,7 @@ void Material3D::followWireframe() const {
         .renderOrder = options.renderOrder,
         .reactive = false,
         .doubleSided = options.doubleSided || options.wireframeOnly,
+        .singlePass = true,
         .overlay = options.overlay,
         .toneMapped = options.toneMapped,
         .shader = state->wireframe.isValid() ? state->wireframe.getOptions().shader : graphics::Shader{},

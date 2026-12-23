@@ -1408,14 +1408,15 @@ TEST_F(Renderer3DTest, SharesOneProgramBetweenMaterialsWithDifferentTextures) {
     EXPECT_EQ(getGpu().getLastFrame().passes[0].draws, 3);
 }
 
-// A double-sided blended surface draws twice, its back faces and then its front faces, a blended surface whose depth draws first draws its depth and then its color, and a hashed surface draws with the masked ones before the background, writes the G-buffer and casts its shadow, while a blended surface casts into the transmittance map.
+// A double-sided blended surface draws twice, its back faces and then its front faces, or once with both faces where its material asks for a single pass, a blended surface whose depth draws first draws its depth and then its color, and a hashed surface draws with the masked ones before the background, writes the G-buffer and casts its shadow, while a blended surface casts into the transmittance map.
 TEST_F(Renderer3DTest, DrawsBlendedSurfacesByTheirFacesAndTheirDepthAndHashedOnesWithTheMaskedOnes) {
     static_cast<void>(addAt({-1.0F, 0.0F, 0.0F}, Material3D::create({.alphaMode = Material3D::AlphaMode::Blend, .doubleSided = true})));
     static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create({.alphaMode = Material3D::AlphaMode::Blend, .depthWrite = Material3D::DepthWrite::Prepass})));
     static_cast<void>(addAt({1.0F, 0.0F, 0.0F}, Material3D::create({.alphaMode = Material3D::AlphaMode::Blend, .depthWrite = Material3D::DepthWrite::Prepass, .doubleSided = true})));
+    static_cast<void>(addAt({0.0F, 1.0F, 0.0F}, Material3D::create({.alphaMode = Material3D::AlphaMode::Blend, .doubleSided = true, .singlePass = true})));
     renderWorldEachFrame();
     fixture.frames(1);
-    EXPECT_EQ(getGpu().getLastFrame().passes[0].draws, 6);
+    EXPECT_EQ(getGpu().getLastFrame().passes[0].draws, 7);
 
     world = std::make_shared<RenderWorld3D>();
     static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create({.alphaMode = Material3D::AlphaMode::Hashed})));

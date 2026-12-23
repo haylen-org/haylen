@@ -379,6 +379,9 @@ class Material3D final {
         // Whether the back faces draw too, which a surface seen from both sides, such as a leaf, needs. A blended surface of a view that sorts its blended surfaces draws its back faces before its front faces, so its far side shows through its near side.
         bool doubleSided = false;
 
+        // Whether a double-sided blended surface draws both of its faces in one draw, which halves the draws of a surface that never covers itself, such as a flat sheet, a sprite or a ribbon that faces the camera, whose order needs no second draw.
+        bool singlePass = false;
+
         // The faces of the surface that cast shadows, by default those it draws.
         ShadowFaces shadowFaces = ShadowFaces::Auto;
 

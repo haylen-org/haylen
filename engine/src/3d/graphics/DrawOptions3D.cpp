@@ -18,6 +18,7 @@ Material3D::Options DrawOptions3D::makeMaterial(const graphics::Shader& shader, 
     options.depthWrite = translucent || !depthTest ? Material3D::DepthWrite::Never : Material3D::DepthWrite::Always;
     options.renderOrder = renderOrder;
     options.doubleSided = true;
+    options.singlePass = true;
     options.overlay = !depthTest;
     options.toneMapped = toneMapped;
     options.shader = shader;

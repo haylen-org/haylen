@@ -140,6 +140,7 @@ Material3D VertexAnimation3D::makeMaterial(const graphics::Shader& surface, cons
     options.dither = look.dither;
     options.reactive = look.reactive;
     options.doubleSided = look.doubleSided;
+    options.singlePass = look.singlePass;
     options.shadowFaces = look.shadowFaces;
     options.overlay = look.overlay;
     options.toneMapped = look.toneMapped;

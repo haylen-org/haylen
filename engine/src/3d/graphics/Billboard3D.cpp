@@ -25,6 +25,7 @@ Material3D::Options Billboard3D::makeMaterial(const graphics::Shader& shader) co
     options.alphaMode = Material3D::AlphaMode::Blend;
     options.renderOrder = renderOrder;
     options.doubleSided = true;
+    options.singlePass = true;
     options.overlay = !depthTest;
     options.toneMapped = toneMapped;
     options.shader = shader;

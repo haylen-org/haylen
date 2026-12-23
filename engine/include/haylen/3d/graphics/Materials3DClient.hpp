@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `4e19f1db184626eb60e8dfb0bc406927dc163a7208bc7132a1d0c0403d07e809`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `874e0e36b315a9902e18414b4b56697178a67d9156b7d7b2a92766721bd54f1b`.
 #pragma once
 
 #include <array>
@@ -262,6 +262,7 @@ class Materials3DClient final {
         Materials3DClient::AlphaMode alphaMode{};
         float alphaCutoff{};
         bool doubleSided{};
+        bool singlePass{};
         Materials3DClient::Blend blend{};
         Materials3DClient::BlendEquation blendEquation{};
         Materials3DClient::DepthTest depthTest{};
@@ -297,6 +298,7 @@ class Materials3DClient final {
             result.alphaMode = static_cast<std::uint32_t>(value.alphaMode);
             result.alphaCutoff = value.alphaCutoff;
             result.doubleSided = value.doubleSided;
+            result.singlePass = value.singlePass;
             result.blend = static_cast<std::uint32_t>(value.blend);
             result.blendEquation = Materials3DClient::BlendEquation::toC(value.blendEquation);
             result.depthTest = static_cast<std::uint32_t>(value.depthTest);
@@ -331,6 +333,7 @@ class Materials3DClient final {
             result.alphaMode = static_cast<Materials3DClient::AlphaMode>(value.alphaMode);
             result.alphaCutoff = value.alphaCutoff;
             result.doubleSided = value.doubleSided;
+            result.singlePass = value.singlePass;
             result.blend = static_cast<Materials3DClient::Blend>(value.blend);
             result.blendEquation = Materials3DClient::BlendEquation::fromC(value.blendEquation);
             result.depthTest = static_cast<Materials3DClient::DepthTest>(value.depthTest);

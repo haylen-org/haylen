@@ -41,6 +41,7 @@ HaylenHandle Materials3DService::create(HaylenOwner owner, const Materials3DClie
     made.alphaMode = core::ContractEnums::convert<Material3D::AlphaMode>(options.alphaMode, "alpha mode");
     made.alphaCutoff = options.alphaCutoff;
     made.doubleSided = options.doubleSided;
+    made.singlePass = options.singlePass;
     made.blend = core::ContractEnums::convert<Material3D::Blend>(options.blend, "blend");
     made.blendEquation = {
         .colorOperation = core::ContractEnums::convert<gpu::Device::BlendOperation>(options.blendEquation.colorOperation, "blend operation"),

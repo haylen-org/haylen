@@ -695,6 +695,11 @@
               "documentation": "Whether the back faces of the surface draw too."
             },
             {
+              "name": "singlePass",
+              "type": "bool",
+              "documentation": "Whether a double-sided blended surface draws both of its faces in one draw, for a surface that never covers itself, such as a flat sheet."
+            },
+            {
               "name": "blend",
               "type": "enum<Blend>",
               "documentation": "How a blended surface lays its light over what lies behind it, which a surface of another alpha mode keeps `normal`."

@@ -338,7 +338,7 @@ void SessionViews3D::buildLayer(DrawnLayer& entry, const xr::Layer& layer, float
             continue;
         }
 
-        const Material3D::Options surface{.model = Material3D::Model::Unlit, .baseColorTexture = target.getTexture(), .imageLayout = imageLayout, .alphaMode = Material3D::AlphaMode::Blend, .doubleSided = true};
+        const Material3D::Options surface{.model = Material3D::Model::Unlit, .baseColorTexture = target.getTexture(), .imageLayout = imageLayout, .alphaMode = Material3D::AlphaMode::Blend, .doubleSided = true, .singlePass = true};
         entry.instances.push_back(layerWorld->add({.mesh = mesh, .materials = {Material3D::create(surface)}, .castsShadows = false}));
     }
 

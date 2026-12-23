@@ -600,3 +600,17 @@ Transmissive surfaces draw with programs of their own, which read the copy, the 
 ### Two-sided transparency
 
 A blended material with `doubleSided` draws its back faces first and then its front faces, so the far side of a closed shape, such as a glass ball or a bottle, lies under its near side in every frame, whatever the order of its triangles. A blended surface whose depth draws first draws its color once, since only its nearest layer shows.
+
+That order takes two draws for each surface. A surface that never covers itself, such as a pane of glass, a poster or a ribbon that faces the camera, looks the same in one draw, so give its material `singlePass`. Sprites, texts, lines, points, trails and the particles without materials of their own already draw that way.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+-- A flat pane shows both of its sides in one draw.
+local pane = graphics3d.newMaterial({
+    baseColor = {r = 0.6, g = 0.8, b = 0.9, a = 0.3},
+    alphaMode = 'blend',
+    doubleSided = true,
+    singlePass = true,
+})
+```

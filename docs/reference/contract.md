@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 279 of the contract.
+The engine follows version 280 of the contract.
 
 ## The context ai
 
@@ -4095,6 +4095,7 @@ How a material draws.
 | `alphaMode` | `enum<AlphaMode>` | How the alpha of the surface draws. |
 | `alphaCutoff` | `f32` | The alpha from 0 to 1 that a masked surface draws from. |
 | `doubleSided` | `bool` | Whether the back faces of the surface draw too. |
+| `singlePass` | `bool` | Whether a double-sided blended surface draws both of its faces in one draw, for a surface that never covers itself, such as a flat sheet. |
 | `blend` | `enum<Blend>` | How a blended surface lays its light over what lies behind it, which a surface of another alpha mode keeps `normal`. |
 | `blendEquation` | `struct<BlendEquation>` | The equation that the blend `custom` blends by. |
 | `depthTest` | `enum<DepthTest>` | The test of depth of the surface in every pass of a view that draws it. |

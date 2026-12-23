@@ -9143,12 +9143,12 @@ void Renderer3D::State::drawView(const View& view) {
 
         MeshState meshState = getMeshState(view, draw, material, pass == DrawPass::Added);
 
-        // A blended surface that draws its depth first draws its color only where that depth is its own, on its nearest layer, and a double-sided blended surface draws its back faces before its front faces.
+        // A blended surface that draws its depth first draws its color only where that depth is its own, on its nearest layer, and a double-sided blended surface draws its back faces before its front faces unless it takes a single pass.
         if (queue == Queue::Blend && options.depthWrite == Material3D::DepthWrite::Prepass && drawQueue != Queue::Overlay) {
             drawDepthSurface(view, draw, getViewBits(view), true, meshState.adds, applied);
             meshState.depthTest = DepthTest::Equal;
             meshState.writesDepth = false;
-        } else if (queue == Queue::Blend && options.doubleSided) {
+        } else if (queue == Queue::Blend && options.doubleSided && !options.singlePass) {
             meshState.faces = Faces::Back;
             drawSurface(view, draw, meshState, applied);
             meshState.faces = Faces::Front;
@@ -9219,7 +9219,7 @@ void Renderer3D::State::drawUntoned(View& view) {
         if (getDrawQueue(draw) == Queue::Overlay) {
             meshState.depthTest = DepthTest::Always;
             meshState.writesDepth = false;
-        } else if (getQueue(material) == Queue::Blend && options.doubleSided) {
+        } else if (getQueue(material) == Queue::Blend && options.doubleSided && !options.singlePass) {
             meshState.faces = Faces::Back;
             drawSurface(view, draw, meshState, applied);
             meshState.faces = Faces::Front;

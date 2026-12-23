@@ -58,6 +58,7 @@ std::shared_ptr<const graphics3d::Material3D> ParticleKit3D::getMaterial(const L
     options.softDistance = look.softDistance;
     options.renderOrder = look.renderOrder;
     options.doubleSided = true;
+    options.singlePass = true;
     options.shader = shaders->get(ribbon ? "trail3d" : "particle3d");
     graphics3d::Material3D material = graphics3d::Material3D::create(options);
 
