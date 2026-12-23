@@ -125,7 +125,7 @@ Hits slower than 30 units per second only stop a particle against the surface, s
 
 #### Sub-emitters
 
-The `subEmitters` key takes a list of sub-emitters. Each spawns the particles of another effect where the particles of this emitter are born, die, hit something or, at a rate, while they live. Every sub-emitter keeps one emitter for all its particles, which updates, scales and draws with its parent. It ignores the rate, bursts, delay, prewarm, light and local space of its effect.
+The `subEmitters` key takes a list of sub-emitters. Each spawns the particles of another effect where the particles of this emitter are born, die, hit something or, at a rate, while they live. Every sub-emitter keeps one emitter for all its particles, which updates, scales, turns and draws with its parent and hits the physics world and the distance field of its parent where its effect collides with them. It ignores the rate, bursts, delay, prewarm, light and local space of its effect.
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -598,7 +598,7 @@ bolt:setShapePoints({{0, -300}, {40, -200}, {-20, -100}, {30, 0}})
 
 ### emitter:setCollisionWorld(world, filter)
 
-Gives the `world` collision type the shapes of a physics world of [`haylen.physics2d`](physics2d.md). The optional table `filter` takes `mask`, the categories of the shapes that particles hit, every category by default, as the [query filters](physics2d.md#query-filters) of a world take it: a whole number of 32 bits, or a list of such numbers, which it joins into one mask. Another value raises `The option "mask" of the world collision of an emitter takes whole numbers of 32 bits.`, and another key raises `Unknown option "<key>".`. The value `nil` removes the world. Each update casts the move of every particle through the world in one batch, on the job system of the world for large emitters. The emitter keeps the world alive while it uses it.
+Gives the `world` collision type the shapes of a physics world of [`haylen.physics2d`](physics2d.md). The optional table `filter` takes `mask`, the categories of the shapes that particles hit, every category by default, as the [query filters](physics2d.md#query-filters) of a world take it: a whole number of 32 bits, or a list of such numbers, which it joins into one mask. Another value raises `The option "mask" of the world collision of an emitter takes whole numbers of 32 bits.`, and another key raises `Unknown option "<key>".`. The value `nil` removes the world. Each update casts the move of every particle through the world in one batch, on the job system of the world for large emitters. The emitter keeps the world alive while it uses it, and its sub-emitters take the same world and mask.
 
 ```lua
 local graphics = require('haylen.graphics')
@@ -615,7 +615,7 @@ water:setCollisionWorld(world, {mask = 1})
 
 ### emitter:setCollisionField(field)
 
-Gives the `field` collision type a [`DistanceField2D`](graphics2d.md#distancefield2d) of `haylen.graphics2d`, whose shapes the particles touch at their contact size. The value `nil` removes the field. The emitter keeps the field alive while it uses it and reads the last build of the field, so a field that builds again every frame moves the surfaces that the particles hit.
+Gives the `field` collision type a [`DistanceField2D`](graphics2d.md#distancefield2d) of `haylen.graphics2d`, whose shapes the particles touch at their contact size. The value `nil` removes the field. The sub-emitters take the same field. The emitter keeps the field alive while it uses it and reads the last build of the field, so a field that builds again every frame moves the surfaces that the particles hit.
 
 ```lua
 local graphics = require('haylen.graphics')

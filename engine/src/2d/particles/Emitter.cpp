@@ -444,6 +444,8 @@ void Emitter::prepareSubEmitters(const std::vector<EmitterConfig::SubEmitter>& p
         made->emitting = false;
         made->inheritsColor = sub.inheritColor;
         made->prepare();
+        made->setCollisionWorld(collisionWorld, collisionMask);
+        made->setCollisionField(collisionField);
         kept[index] = std::move(made);
     }
 
@@ -532,12 +534,20 @@ void Emitter::setCollisionWorld(std::shared_ptr<physics2d::World2D> world, std::
     if (gpuParticles) {
         gpuParticles->setCollisionWorld(collisionWorld.get(), collisionMask);
     }
+
+    for (const std::unique_ptr<Emitter>& child : children) {
+        child->setCollisionWorld(collisionWorld, mask);
+    }
 }
 
 void Emitter::setCollisionField(std::shared_ptr<const graphics2d::DistanceField2D> field) {
     collisionField = std::move(field);
     if (gpuParticles) {
         gpuParticles->setCollisionField(collisionField.get());
+    }
+
+    for (const std::unique_ptr<Emitter>& child : children) {
+        child->setCollisionField(collisionField);
     }
 }
 
@@ -756,7 +766,7 @@ void Emitter::spawnParticle(math::Vec2 origin, math::Vec2 inherited, math::Color
 }
 
 void Emitter::burst(std::size_t count) {
-    scaleChildren();
+    placeChildren();
     if (gpuParticles) {
         placeOnGpu();
         gpuParticles->burst({.count = count, .from = position, .to = position, .inherited = velocity * config.inheritVelocity}, getCycleProgress(), static_cast<std::uint32_t>(random.nextU64()));
@@ -787,22 +797,23 @@ void Emitter::trigger(std::size_t subEmitter, std::size_t index, float lived) {
     child.spawn(count, at, at, inherited, tint, 0.0F, lived);
 }
 
-// The sizes, speeds and forces of the sub-emitters scale with this emitter.
-void Emitter::scaleChildren() noexcept {
+// The sub-emitters scale and turn with this emitter.
+void Emitter::placeChildren() noexcept {
     for (const std::unique_ptr<Emitter>& child : children) {
         child->scale = scale;
-        child->scaleChildren();
+        child->rotation = rotation;
+        child->placeChildren();
     }
 }
 
 void Emitter::update(float deltaSeconds) {
-    scaleChildren();
+    placeChildren();
     prewarm();
     step(deltaSeconds, nullptr);
 }
 
 void Emitter::update(float deltaSeconds, core::JobSystem& jobs) {
-    scaleChildren();
+    placeChildren();
     prewarm();
     step(deltaSeconds, &jobs);
 }

@@ -242,7 +242,7 @@ local circle = particles2d.newEmitter({texture = assets.texture('effects/rune.pn
 
 A sub-emitter spawns the particles of another effect at the particles of its emitter. It can spawn them where particles are born, where they die, where they hit something, or at a rate while they live. A raindrop that splashes where it dies is a sub-emitter, and so is a firework that bursts into sparks.
 
-Each sub-emitter keeps one emitter for all its particles. It takes the scale of its parent, updates with it, before it, and draws with it, after it. So a rain of thousands of drops that splash costs two emitters, not thousands, and the particles that a parent spawns in it start at the moment that spawned them. A living particle fires the `alive` trigger at moments spread over each update, where the particle was at each moment, so a fast rocket leaves a smooth trail of smoke, not a clump every frame.
+Each sub-emitter keeps one emitter for all its particles. It takes the scale and the rotation of its parent, so its effect turns with it. It hits the physics world, with its mask, or the distance field of its parent when its own effect collides with `world` or `field`. It updates with its parent, before it, and draws with it, after it. So a rain of thousands of drops that splash costs two emitters, not thousands, and the particles that a parent spawns in it start at the moment that spawned them. A living particle fires the `alive` trigger at moments spread over each update, where the particle was at each moment, so a fast rocket leaves a smooth trail of smoke, not a clump every frame.
 
 ```lua
 local graphics = require('haylen.graphics')

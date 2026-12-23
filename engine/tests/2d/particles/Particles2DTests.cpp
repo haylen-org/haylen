@@ -947,6 +947,27 @@ TEST_F(Particles2DTest, SubEmittersTakeTheScaleOfTheirParent) {
     EXPECT_EQ(drawFrame({&emitter}).sprites, 2U);
 }
 
+// The spark flies up in its own effect, so it reaches the wall and dies only when it turns with its parent and hits the world of its parent.
+TEST_F(Particles2DTest, SubEmittersTurnWithTheirParentAndHitItsWorld) {
+    constexpr float kQuarterTurn = 1.5707964F;
+    using Collision = EmitterConfig::Collision;
+    auto world = std::make_shared<physics2d::World2D>(physics2d::WorldSettings2D{}, backend);
+    static_cast<void>(world->addBody({.type = physics2d::Body2D::Type::Static, .shape = physics2d::CollisionShape2D::make(physics2d::CollisionShape2D::Box{{20.0F, 400.0F}}), .position = {100.0F, 0.0F}}));
+    const auto spark = std::make_shared<EmitterConfig>(EmitterConfig{.texture = texture(), .rate = 0.0F, .lifetime = {10.0F, 10.0F}, .speed = {400.0F, 400.0F}, .direction = -kQuarterTurn, .spread = 0.0F, .collision = {.type = Collision::Type::World, .result = Collision::Result::Die}});
+    Emitter emitter({.texture = texture(), .rate = 0.0F, .lifetime = {10.0F, 10.0F}, .speed = {0.0F, 0.0F}, .subEmitters = {{.config = spark, .trigger = EmitterConfig::SubEmitter::Trigger::Birth}}});
+    emitter.setCollisionWorld(world);
+    emitter.rotation = kQuarterTurn;
+    emitter.burst(1);
+    emitter.update(0.05F);
+    EXPECT_EQ(drawFrame({&emitter}).sprites, 2U);
+
+    for (int step = 0; step < 10; ++step) {
+        emitter.update(0.05F);
+    }
+
+    EXPECT_EQ(drawFrame({&emitter}).sprites, 1U);
+}
+
 TEST_F(Particles2DTest, BoundsTheCyclesOfABurstAndTheCellsOfAFrameGrid) {
     EXPECT_THROW(Emitter({.texture = texture(), .bursts = {{.time = 0.0F, .count = {1, 1}, .cycles = 65537}}}), std::invalid_argument);
     EXPECT_NO_THROW(Emitter({.texture = texture(), .bursts = {{.time = 0.0F, .count = {1, 1}, .cycles = 65536}}}));

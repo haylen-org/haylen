@@ -101,13 +101,13 @@ class Emitter final {
     // Replaces the points of the polygon and polyline shapes, such as the path of a bolt that changes every frame.
     void setShapePoints(std::vector<math::Vec2> points);
 
-    // Gives world collision the shapes of a physics world whose categories the mask holds, or none, and keeps the world alive while it uses it.
+    // Gives world collision the shapes of a physics world whose categories the mask holds, or none, and keeps the world alive while it uses it. The sub-emitters take the same.
     void setCollisionWorld(std::shared_ptr<physics2d::World2D> world, std::uint32_t mask = ~std::uint32_t{0});
 
-    // Gives field collision the shapes of a distance field in world coordinates, or none, and keeps the field alive while it uses it. The particles read the field on the threads of the step, so it builds again only between steps.
+    // Gives field collision the shapes of a distance field in world coordinates, or none, and keeps the field alive while it uses it. The sub-emitters take the same. The particles read the field on the threads of the step, so it builds again only between steps.
     void setCollisionField(std::shared_ptr<const graphics2d::DistanceField2D> field);
 
-    // The position, scale and rotation apply to particles as they are born: the scale multiplies the spawn area, speeds, sizes, gravity and accelerations, and the rotation turns the direction, the spawn area and the particles. The scale reaches the sub-emitters too.
+    // The position, scale and rotation apply to particles as they are born: the scale multiplies the spawn area, speeds, sizes, gravity and accelerations, and the rotation turns the direction, the spawn area and the particles. The scale and the rotation reach the sub-emitters too.
     math::Vec2 position{};
     float scale = 1.0F;
     float rotation = 0.0F;
@@ -202,7 +202,7 @@ class Emitter final {
 
     void prewarm();
     void step(float deltaSeconds, core::JobSystem* jobs);
-    void scaleChildren() noexcept;
+    void placeChildren() noexcept;
 
     // Makes the views of the arrays that the modules change, over the memory that the arrays keep for `maxParticles`, so an update makes none.
     void prepareModuleViews();
