@@ -39,7 +39,7 @@ graphics::Texture MapTexture3D::create(graphics::Device& device, const Layers& l
     const std::span<const std::byte> bytes = std::as_bytes(std::span(layers.pixels));
     const std::span<const std::byte> level = bytes;
     const graphics::Device::TextureData data{.type = gpu::Device::TextureType::Array, .width = layers.width, .height = layers.height, .layers = layers.count, .format = gpu::Device::PixelFormat::Rgba8, .levels = std::span(&level, 1)};
-    graphics::Texture::Options options{.filter = graphics::Texture::Filter::Linear, .mipmaps = true, .colorSpace = graphics::Texture::ColorSpace::Linear};
+    graphics::Texture::Options options{.filter = graphics::Texture::Filter::Linear, .mipmaps = true, .anisotropy = layers.anisotropy, .colorSpace = graphics::Texture::ColorSpace::Linear};
     options.setWrap(graphics::Texture::Wrap::Repeat);
     return device.createTexture(data, options);
 }

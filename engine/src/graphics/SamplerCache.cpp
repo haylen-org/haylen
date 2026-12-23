@@ -6,6 +6,8 @@
 #include <stdexcept>
 #include <string_view>
 
+#include "haylen/graphics/TextureAssetOptions.hpp"
+
 namespace haylen::graphics {
 
 SamplerCache::~SamplerCache() {
@@ -62,10 +64,7 @@ void SamplerCache::check(const Texture::Options& options) const {
     const gpu::Device::Capabilities& capabilities = gpu->getCapabilities();
     const std::string_view api = core::EnumNames<gpu::Api>::name(gpu->getApi());
     const int anisotropy = options.getAnisotropy(capabilities.maxAnisotropy);
-    if (anisotropy < 1 || anisotropy > capabilities.maxAnisotropy) {
-        throw std::invalid_argument(std::format("The texture option \"anisotropy\" takes from 1 to {} samples on this device, not {}.", capabilities.maxAnisotropy, anisotropy));
-    }
-
+    TextureAssetOptions::checkAnisotropy(anisotropy, capabilities.maxAnisotropy);
     if (anisotropy > 1 && !options.takesAnisotropy()) {
         throw std::invalid_argument("Anisotropic filtering takes the filter \"linear\", also for \"minFilter\" and \"mipFilter\", and mipmaps.");
     }

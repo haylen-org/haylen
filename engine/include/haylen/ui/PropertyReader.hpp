@@ -52,6 +52,7 @@ class PropertyReader final {
     void read(std::string_view key, Invalidation what, float& out, float minimum = std::numeric_limits<float>::lowest(), float maximum = std::numeric_limits<float>::max());
     void read(std::string_view key, Invalidation what, double& out, double minimum = std::numeric_limits<double>::lowest(), double maximum = std::numeric_limits<double>::max());
     void read(std::string_view key, Invalidation what, int& out, int minimum = std::numeric_limits<int>::min(), int maximum = std::numeric_limits<int>::max());
+    void read(std::string_view key, Invalidation what, std::optional<int>& out, int minimum = std::numeric_limits<int>::min(), int maximum = std::numeric_limits<int>::max());
     void read(std::string_view key, Invalidation what, std::optional<float>& out, float minimum = std::numeric_limits<float>::lowest(), float maximum = std::numeric_limits<float>::max());
     void read(std::string_view key, Invalidation what, math::Color& out);
     void read(std::string_view key, Invalidation what, std::optional<math::Color>& out);

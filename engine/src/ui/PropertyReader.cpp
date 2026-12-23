@@ -145,6 +145,16 @@ void PropertyReader::read(std::string_view key, Invalidation what, int& out, int
     }
 }
 
+void PropertyReader::read(std::string_view key, Invalidation what, std::optional<int>& out, int minimum, int maximum) {
+    if (!has(key)) {
+        return;
+    }
+
+    int value = 0;
+    read(key, what, value, minimum, maximum);
+    out = value;
+}
+
 void PropertyReader::read(std::string_view key, Invalidation what, std::optional<float>& out, float minimum, float maximum) {
     if (!has(key)) {
         return;

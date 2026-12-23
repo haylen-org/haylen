@@ -27,6 +27,7 @@
 #include "haylen/3d/gltf/AccessorReader.hpp"
 #include "haylen/3d/gltf/Document.hpp"
 #include "haylen/3d/gltf/ReadError.hpp"
+#include "haylen/graphics/TextureAssetOptions.hpp"
 #include "haylen/math/Color.hpp"
 
 namespace haylen::graphics3d {
@@ -49,6 +50,10 @@ ModelData3D ModelData3D::fromGltf(const gltf::Document& document, const gpu::Dev
         data.soundNotes = std::move(sounds.notes);
     }
 
+    if (options.anisotropy) {
+        data.setAnisotropy(*options.anisotropy, device.maxAnisotropy);
+    }
+
     data.readShapes(document, options, &device);
     data.readBehaviors(document);
     data.keepData = options.keepData;
@@ -62,6 +67,22 @@ ModelData3D ModelData3D::fromGltf(const gltf::Document& document, const gpu::Dev
     }
 
     return data;
+}
+
+// A texture that a sampler of the file reads without blending or without mipmaps keeps its one sample.
+void ModelData3D::setAnisotropy(int anisotropy, int most) {
+    graphics::TextureAssetOptions::checkAnisotropy(anisotropy, most);
+    for (Texture& texture : textures) {
+        if (texture.options.takesAnisotropy()) {
+            texture.options.anisotropy = anisotropy;
+        }
+    }
+
+    for (Material& material : materials) {
+        if (material.maps) {
+            material.maps->anisotropy = anisotropy;
+        }
+    }
 }
 
 ModelData3D ModelData3D::fromGltfWithoutImages(const gltf::Document& document) {

@@ -56,13 +56,14 @@ class MeshStream3D;
 // A glTF document as the data of a model on the CPU, which a worker builds and `Model3D::create` turns into meshes, textures and materials on the frame thread: the textures decoded for their samplers, the materials, the meshes, the nodes of the scene that the file shows, and the skeleton, skins and clips that move them.
 class ModelData3D final {
   public:
-    // How a document becomes a model: whether its meshes take the normals of `MeshData3D::makeContourNormals`, whether the meshes that `Model3D` makes of it keep their data on the CPU, whether `mergeStaticMeshes` joins those that never move, the options of `addBarycentrics` for meshes that take their coordinates, the texels along each side of one repeat of the texture coordinates that its procedural graphs paint, and the decoders that read its sounds, or none for a model without them.
+    // How a document becomes a model: whether its meshes take the normals of `MeshData3D::makeContourNormals`, whether the meshes that `Model3D` makes of it keep their data on the CPU, whether `mergeStaticMeshes` joins those that never move, the options of `addBarycentrics` for meshes that take their coordinates, the texels along each side of one repeat of the texture coordinates that its procedural graphs paint, the most samples of anisotropic filtering of its textures whose filters are all linear and that have mipmaps, or none for the most that the device takes, and the decoders that read its sounds, or none for a model without them.
     struct Options {
         bool contours = true;
         bool keepData = false;
         bool mergeStatic = false;
         std::optional<MeshTools3D::BarycentricOptions> barycentrics{};
         int proceduralSize = 1024;
+        std::optional<int> anisotropy{};
         const audio::Decoders* soundDecoders = nullptr;
     };
 
@@ -280,6 +281,7 @@ class ModelData3D final {
     static constexpr float kLightReachIlluminance = 0.01F;
 
     // Reads everything but the materials, where a mesh whose finer levels stay in the file reads them later as the options and the device read the first ones.
+    void setAnisotropy(int anisotropy, int most);
     void readShapes(const gltf::Document& document, const Options& options, const gpu::Device::Capabilities* device);
     void readNodes(const gltf::Document& document);
     [[nodiscard]] static bool isSimulated(const gltf::Node& node);

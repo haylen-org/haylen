@@ -1,6 +1,7 @@
 #include "haylen/graphics/TextureAssetOptions.hpp"
 
 #include <algorithm>
+#include <format>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -52,15 +53,7 @@ Texture::Options TextureAssetOptions::read(const core::Json& options) {
         result.mipmaps = value.get<bool>();
     }
 
-    if (options.contains("anisotropy")) {
-        const core::Json& value = options.at("anisotropy");
-        if (!value.is_number_integer()) {
-            throw std::invalid_argument("The texture option \"anisotropy\" must be a whole number, not " + core::JsonValidator::quote(value) + ".");
-        }
-
-        result.anisotropy = value.get<int>();
-    }
-
+    result.anisotropy = readAnisotropy(options);
     result.lodBias = readLevel(options, "lodBias", result.lodBias);
     result.minLod = readLevel(options, "minLod", result.minLod);
     result.maxLod = readLevel(options, "maxLod", result.maxLod);
@@ -86,6 +79,25 @@ Texture::Options TextureAssetOptions::read(const core::Json& options) {
     }
 
     return result;
+}
+
+std::optional<int> TextureAssetOptions::readAnisotropy(const core::Json& options) {
+    const auto value = options.find("anisotropy");
+    if (value == options.end()) {
+        return std::nullopt;
+    }
+
+    if (!value->is_number_integer()) {
+        throw std::invalid_argument("The texture option \"anisotropy\" must be a whole number, not " + core::JsonValidator::quote(*value) + ".");
+    }
+
+    return value->get<int>();
+}
+
+void TextureAssetOptions::checkAnisotropy(int anisotropy, int most) {
+    if (anisotropy < 1 || anisotropy > most) {
+        throw std::invalid_argument(std::format("The texture option \"anisotropy\" takes from 1 to {} samples on this device, not {}.", most, anisotropy));
+    }
 }
 
 core::Json TextureAssetOptions::write(Texture::Options options) {

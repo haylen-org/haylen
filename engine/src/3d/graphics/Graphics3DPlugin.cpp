@@ -91,6 +91,7 @@
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/ImageDecoders.hpp"
 #include "haylen/graphics/Texture.hpp"
+#include "haylen/graphics/TextureAssetOptions.hpp"
 #include "haylen/graphics/TextureImage.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/input/GestureRecognizer.hpp"
@@ -381,11 +382,16 @@ void Graphics3DPlugin::addModelType(core::Engine& engine) {
     engine.getAssets().addType<Model3D, ModelLoad, Model3D>({
         .name = "model3d",
         .extensions = {".glb", ".gltf"},
-        .options = {"keepData", "mergeStatic", "barycentrics", "edgeAngle", "proceduralSize", "stream"},
+        .options = {"keepData", "mergeStatic", "barycentrics", "edgeAngle", "proceduralSize", "anisotropy", "stream"},
         .normalize = [](const core::Json& options) {
             const ModelData3D::Options read = readModelOptions(options, {});
             const MeshTools3D::BarycentricOptions edges = read.barycentrics.value_or(MeshTools3D::BarycentricOptions{});
-            return core::Json{{"keepData", read.keepData}, {"mergeStatic", read.mergeStatic}, {"barycentrics", read.barycentrics.has_value()}, {"edgeAngle", edges.edgeAngle}, {"proceduralSize", read.proceduralSize}, {"stream", readsInRanges(options)}};
+            core::Json normalized{{"keepData", read.keepData}, {"mergeStatic", read.mergeStatic}, {"barycentrics", read.barycentrics.has_value()}, {"edgeAngle", edges.edgeAngle}, {"proceduralSize", read.proceduralSize}, {"stream", readsInRanges(options)}};
+            if (read.anisotropy) {
+                normalized["anisotropy"] = *read.anisotropy;
+            }
+
+            return normalized;
         },
         .decode = [capabilities = device.getGpu().getCapabilities(), &decoders, sounds, features = settings.features](assets::Manager::Request& request) {
             const gltf::Document document = readDocument(request);
@@ -535,6 +541,7 @@ ModelData3D::Options Graphics3DPlugin::readModelOptions(const core::Json& option
     reader.readInto("keepData", read.keepData);
     reader.readInto("mergeStatic", read.mergeStatic);
     reader.readInto("proceduralSize", read.proceduralSize);
+    read.anisotropy = graphics::TextureAssetOptions::readAnisotropy(options);
     bool barycentrics = false;
     reader.readInto("barycentrics", barycentrics);
     MeshTools3D::BarycentricOptions edges;

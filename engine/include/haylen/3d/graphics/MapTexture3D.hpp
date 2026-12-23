@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <vector>
 
@@ -20,6 +21,9 @@ class MapTexture3D final {
         int height = 0;
         int count = 0;
         std::vector<std::uint8_t> pixels{};
+
+        // The most samples of anisotropic filtering of the texture, as `graphics::Texture::Options` takes them.
+        std::optional<int> anisotropy{};
     };
 
     // Throws `std::invalid_argument` for no images or an empty one.

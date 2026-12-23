@@ -518,7 +518,7 @@ Texture Device::createTexture(const TextureData& data, Texture::Options options)
 }
 
 // The half floats of a prepared image hold the colors of sRGB of an image of Display P3 or the linear light of an image of high dynamic range, with every mip level they were prepared with, and the levels of a KTX2 file hold its kind of texture in its format, whose color space the options may name.
-// The device chose the format of a KTX2 file, so a file of one level in a format whose mipmaps the GPU does not generate, as no GPU does for compressed blocks, draws with that level alone.
+// The device chose the format of a KTX2 file, so a file of one level in a format whose mipmaps the GPU does not generate, as no GPU does for compressed blocks, draws with that level alone, which anisotropic filtering has no levels to choose from.
 Texture Device::createTexture(const TextureImage& image, Texture::Options options) {
     if (image.getFormat() == gpu::Device::PixelFormat::Rgba8 && image.getFileLevels().empty()) {
         return createTexture(image.getImage(), options);
@@ -533,6 +533,7 @@ Texture Device::createTexture(const TextureImage& image, Texture::Options option
 
         if (image.getFileLevels().size() == 1 && !state->gpu->getCapabilities().getFormat(image.getFormat()).mipmaps) {
             options.mipmaps = false;
+            options.anisotropy = 1;
         }
 
         options.colorSpace = options.colorSpace.value_or(image.getColorSpace());

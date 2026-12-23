@@ -126,6 +126,7 @@ class ModelView3D final : public ui::Component {
     void draw(ui::Context& context, const math::Rect2D& bounds, const CameraControl3D::Input& input);
 
     std::string model;
+    std::optional<int> anisotropy;
     std::string animation;
     math::Color background = kBackground;
     ui::TextValue text;
@@ -136,6 +137,7 @@ class ModelView3D final : public ui::Component {
 
     // The model of the world, the world with its render world, the root of the model in it, the sphere around it once placed, and the clip that plays.
     std::string shown;
+    std::optional<int> shownAnisotropy;
     std::optional<assets::Handle<Model3D>> loading;
     std::shared_ptr<nodes::World> world;
     std::shared_ptr<RenderWorld3D> renderWorld;

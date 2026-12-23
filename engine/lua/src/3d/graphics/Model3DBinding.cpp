@@ -77,6 +77,7 @@ int Model3DBinding::createAsync(lua_State* L) {
         fields.read("barycentrics", barycentrics);
         fields.read("edgeAngle", edges.edgeAngle);
         fields.read("proceduralSize", options.proceduralSize);
+        fields.read("anisotropy", options.anisotropy);
     }
 
     if (barycentrics && !engine.getGraphics().leavesOut(haylen::graphics3d::Features3D::kWireframes)) {

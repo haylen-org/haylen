@@ -54,6 +54,7 @@ void ModelView3D::describe(ui::KindBuilder<ModelView3D>& builder) {
     const core::TypeDescriptor::Flags inspected{.inspect = true};
     builder.name("ModelView3D");
     builder.property<&ModelView3D::model>("model", {.invalidation = ui::Invalidation::kPaint, .flags = inspected});
+    builder.property<&ModelView3D::anisotropy>("anisotropy", {.invalidation = ui::Invalidation::kPaint, .flags = inspected});
     builder.property<&ModelView3D::animation>("animation", {.flags = inspected});
     builder.property<&ModelView3D::background>("background", {.invalidation = ui::Invalidation::kPaint, .flags = inspected});
     builder.property<&ModelView3D::text>("text", {.invalidation = ui::Invalidation::kAccessibility});
@@ -76,7 +77,7 @@ ui::GestureInterest ModelView3D::getGestureInterest(const ui::PointerEvent&) con
 }
 
 void ModelView3D::render(ui::Context& context, const math::Rect2D& bounds) {
-    if (model != shown) {
+    if (model != shown || anisotropy != shownAnisotropy) {
         show(context);
     }
 
@@ -116,6 +117,7 @@ void ModelView3D::render(ui::Context& context, const math::Rect2D& bounds) {
 void ModelView3D::show(ui::Context& context) {
     release();
     shown = model;
+    shownAnisotropy = anisotropy;
     if (model.empty()) {
         invalidatePaint();
         return;
@@ -129,7 +131,8 @@ void ModelView3D::show(ui::Context& context) {
     camera.fieldOfView = kFieldOfView;
     camera.clear = Camera3D::Clear::Depth;
 
-    loading = engine.getAssets().loadAsync<Model3D>("model3d", model, {.cancellation = getLifetime()});
+    const core::Json options = anisotropy ? core::Json{{"anisotropy", *anisotropy}} : core::Json::object();
+    loading = engine.getAssets().loadAsync<Model3D>("model3d", model, {.options = options, .cancellation = getLifetime()});
     // clang-format off
     loading->onDone([&context](const assets::Handle<Model3D>&) {
         context.requestFrame();

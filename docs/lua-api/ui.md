@@ -2455,6 +2455,7 @@ A press of the mouse, a pen or a finger turns the camera around the model as it 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `model` | string | `''` | The glTF file, a path of the package `content/` folder, such as `'models/chair.glb'`. |
+| `anisotropy` | integer | the `maxAnisotropy` of the device | The most samples of anisotropic filtering of the textures of the model, as the option of the asset type [`model3d`](assets.md#asset-types). |
 | `animation` | string | `''` | The animation of the model that plays in a loop, or `''` for its first one. |
 | `background` | color | `'#FF2A2F38'` | The opaque color behind the model, a dark slate by default. A color that lets what lies behind the view show through raises an error. |
 | `text` | text | none | What the model is, which screen readers read. |

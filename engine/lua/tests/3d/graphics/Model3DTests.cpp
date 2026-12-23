@@ -379,4 +379,13 @@ TEST_F(Model3DTest, JoinsTheMeshesThatNeverMove) {
     EXPECT_EQ(lua("return joined .. ' ' .. #assets.load('pair.glb', nil, {mergeStatic = true}).meshes .. ' ' .. #assets.load('pair.glb').meshes"), "1 1 2");
 }
 
+// The option `anisotropy` reaches the texture of a slot and the map texture of the layers in both ways of loading, two loads with different values keep textures of their own, and samples past the device fail as those of a texture do.
+TEST_F(Model3DTest, SamplesTheTexturesOfAModelByItsAnisotropy) {
+    fixture.runLua("async.spawn(function() made = graphics3d.newModelAsync(assets.bytes('texture-basisu.glb'), {anisotropy = 2}):await() end)");
+    ASSERT_TRUE(fixture.frameUntil([this] { return lua("return made ~= nil") == "true"; }));
+    fixture.runLua("function samples(model) local material = model.materials[1] return material.baseColorTexture.anisotropy .. ' ' .. material.mapTexture.anisotropy end");
+    EXPECT_EQ(lua("local few, most = assets.load('texture-basisu.glb', nil, {anisotropy = 4}), assets.load('texture-basisu.glb') return samples(few) .. ' ' .. samples(most) .. ' ' .. samples(made)"), "4 4 16 16 2 2");
+    EXPECT_NE(lua("return assets.load('texture-basisu.glb', nil, {anisotropy = 32})").find("The texture option \"anisotropy\" takes from 1 to 16 samples on this device, not 32."), std::string::npos);
+}
+
 } // namespace haylen::lua::graphics3d
