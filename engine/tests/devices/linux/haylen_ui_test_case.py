@@ -1,0 +1,72 @@
+from accessible_tree import AccessibleTree
+from desktop_ui_test_case import DesktopUiTestCase
+from window_picture import WindowPicture
+from x_display import XDisplay
+
+
+class HaylenUiTestCase(DesktopUiTestCase):
+    """The base of the UI tests of a Haylen app on Linux, which "haylen app test <app> --target linux" runs on an X11 display and a session bus of their own, so they reach nothing of the desktop of the person. The tests read the elements of the app through AT-SPI, as its screen readers do, and press the mouse and the keys through the extension XTEST of the display."""
+
+    def connect(self) -> None:
+        self.display = XDisplay()
+        self.tree = AccessibleTree()
+
+    def teardown_method(self) -> None:
+        super().teardown_method()
+        self.tree.close()
+        self.display.close()
+
+    def find_window(self) -> AccessibleTree.Element | None:
+        return self.tree.window(self.process.pid)
+
+    def element(self, name: str) -> AccessibleTree.Element | None:
+        return next((element for element, found in self.tree.walk(self.window) if found == name), None)
+
+    def names(self) -> list[str]:
+        return [name for _, name in self.tree.walk(self.window) if name]
+
+    def has_focus(self, element: AccessibleTree.Element) -> bool:
+        return self.tree.is_focused(element)
+
+    def point(self, name: str) -> tuple[int, int]:
+        """The middle of the element with the name, in the pixels of the screen."""
+        left, top, width, height = self.tree.bounds(self.wait_for(name))
+        return left + width // 2, top + height // 2
+
+    def click(self, name: str) -> None:
+        self.display.move(*self.point(name))
+        self.display.press_button(XDisplay.LEFT_BUTTON)
+
+    def wheel(self, name: str, notches: int) -> None:
+        """Turns the mouse wheel over the middle of the element with the name by notches, where positive notches scroll the content up, as the wheel of a person does."""
+        self.display.move(*self.point(name))
+        for _ in range(abs(notches)):
+            self.display.press_button(XDisplay.WHEEL_UP if notches > 0 else XDisplay.WHEEL_DOWN)
+
+    def press(self, key: str, *modifiers: str) -> None:
+        """Presses a key once by its name of X11, such as "Return", "BackSpace" or "a", with the modifier keys held around it, such as "Control_L"."""
+        for modifier in modifiers:
+            self.display.key(modifier, True)
+        self.display.key(key, True)
+        self.display.key(key, False)
+        for modifier in reversed(modifiers):
+            self.display.key(modifier, False)
+
+    def type_keys(self, text: str) -> None:
+        """Types the letters and digits of the text with their keys, one press each, as a keyboard does without Shift."""
+        for character in text:
+            assert character.isascii() and character.isalnum(), f'The text "{text}" holds "{character}", which has no key of its own.'
+            self.press(character.lower())
+
+    def hold_until(self, key: str, name: str, timeout: float = DesktopUiTestCase.TIMEOUT) -> None:
+        """Holds a key down until the app shows an element with the name, as a person holds a key while they watch what it does, and lets it go. The X11 server repeats a held key by itself, as it does for the keys of a person."""
+        self.display.key(key, True)
+        try:
+            self.wait_for(name, timeout)
+        finally:
+            self.display.key(key, False)
+
+    def save_screenshot(self, name: str) -> None:
+        """Saves a picture of the window of the app, never the whole screen, as a PNG named after the text in the folder of the screenshots of the run."""
+        left, top, width, height = self.tree.bounds(self.window)
+        WindowPicture.save(name, self.display.pixels(left, top, width, height), width, height)

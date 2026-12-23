@@ -1,6 +1,6 @@
 name: Desktop Devices
 
-# The tests of the apps on the desktops, which show whether a change broke a case of one system rather than prove a feature of the engine: the test project on the headless player and on Metal, the starter apps of Linux, Windows and macOS with their installers and protected releases, the engine part of the demo plugin from its binaries, and the UI tests of the Mac. The workflow runs only by hand, when a change touches what it covers.
+# The tests of the apps on the desktops, which show whether a change broke a case of one system rather than prove a feature of the engine: the test project on the headless player and on Metal, the starter apps of Linux, Windows and macOS with their installers and protected releases, the engine part of the demo plugin from its binaries, and the UI tests of the Mac and of Linux. The workflow runs only by hand, when a change touches what it covers.
 on:
   workflow_dispatch:
 
@@ -170,6 +170,40 @@ jobs:
           product=$(uv run --locked python -c 'import json, sys; product = json.load(sys.stdin)["result"]["product"]; print(*product["auxiliary"], product["path"])' < build/tests-prebuilt.json)
           read -r player native plugins package <<< "$product"
           "$(dirname "$player")/haylen-headless" --native "$native" --plugins "$plugins" "$package" --frames 6000 -- --test PLG-030
+      - name: Report the compiler cache
+        uses: ./.github/actions/compiler-cache
+        if: always()
+      - name: Save the caches
+        uses: ./.github/actions/caches
+
+  # The UI tests of the test project as a Linux app, on an X server and a session bus that the run starts for them, where the drivers of Mesa draw in software.
+  linux-ui:
+    name: Linux UI Tests
+    needs: linux-sdk
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+      - name: Set up the build
+        uses: ./.github/actions/build-environment
+        with:
+          engine-packages: "true"
+          packages: xvfb xauth dbus at-spi2-core libxtst6 mesa-vulkan-drivers libvulkan1 libegl-mesa0 libgl1-mesa-dri
+      - name: Take the Linux SDK
+        uses: ./.github/actions/sdk
+        with:
+          name: linux-sdk
+      - name: UI tests of the Linux app
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app test samples/tests --target linux
+      - name: Keep the screenshots of the UI tests
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: linux-ui-results
+          path: build/apps/*/ui-tests/linux
+          retention-days: 3
+          if-no-files-found: ignore
       - name: Report the compiler cache
         uses: ./.github/actions/compiler-cache
         if: always()

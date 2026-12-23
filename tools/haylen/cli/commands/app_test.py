@@ -10,7 +10,7 @@ from haylen.model.ui_test_request import UiTestRequest
 
 class AppTestCommand(Command):
     PATH = ("app", "test")
-    HELP = 'Build an app for a target, verify it and run its UI tests through the backend of the target: the Swift tests of its folder "ui-tests/apple" on an Apple simulator or device or on this Mac as a macOS or a Mac Catalyst app, the Kotlin tests of its folder "ui-tests/android" on Android, or the Python tests of its folder "ui-tests/windows" on this Windows machine. The app builds for the device that the tests run on.'
+    HELP = 'Build an app for a target, verify it and run its UI tests through the backend of the target: the Swift tests of its folder "ui-tests/apple" on an Apple simulator or device or on this Mac as a macOS or a Mac Catalyst app, the Kotlin tests of its folder "ui-tests/android" on Android, the Python tests of its folder "ui-tests/windows" or "ui-tests/linux" on this Windows or Linux machine, or the JavaScript tests of its folder "ui-tests/web" in a headless browser. The app builds for the device that the tests run on.'
 
     def configure(self, parser: argparse.ArgumentParser) -> None:
         Arguments.add_product(parser, target_required=True)

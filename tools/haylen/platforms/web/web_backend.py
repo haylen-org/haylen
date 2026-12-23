@@ -22,6 +22,7 @@ from haylen.model.product_folders import ProductFolders
 from haylen.model.resolved_product import ResolvedProduct
 from haylen.model.start_check_request import StartCheckRequest
 from haylen.model.target import Target
+from haylen.model.ui_test_request import UiTestRequest
 from haylen.model.verification_report import VerificationReport
 from haylen.native.symbol_files import SymbolFiles
 from haylen.pipeline.generated_tree import GeneratedTree
@@ -34,6 +35,7 @@ from haylen.platforms.web.web_prebuild import WebPrebuild
 from haylen.platforms.web.web_project import WebProject
 from haylen.platforms.web.web_runtime import WebRuntime
 from haylen.platforms.web.web_site import WebSite
+from haylen.platforms.web.web_ui_tests import WebUiTests
 from haylen.platforms.web.web_verifier import WebVerifier
 from haylen.resolution.toolchain_requirements import ToolchainRequirements
 from haylen.toolchains.build_tools import BuildTools
@@ -57,7 +59,7 @@ class WebBackend(PlatformBackend):
             release_profile=WebPlatform.RELEASE_PROFILE,
             description="A site that runs the app in a browser through WebGPU or WebGL2.",
         )
-        operations = frozenset({Operation.PREPARE, Operation.BUILD, Operation.VERIFY, Operation.PREBUILD, Operation.RUN, Operation.CHECK})
+        operations = frozenset({Operation.PREPARE, Operation.BUILD, Operation.VERIFY, Operation.PREBUILD, Operation.RUN, Operation.TEST, Operation.CHECK})
         return PlatformDescription(
             name=WebBackend.NAME,
             contract=Contract.BACKEND,
@@ -130,6 +132,9 @@ class WebBackend(PlatformBackend):
 
     def run(self, product: BuildProduct, launch: LaunchRequest) -> None:
         WebLauncher(self.context).run(product, launch)
+
+    def test(self, request: UiTestRequest, build: Callable[[tuple[str, ...] | None], BuildProduct]) -> Mapping[str, object]:
+        return WebUiTests(self.context).run(request, build)
 
     def check(self, request: StartCheckRequest, build: Callable[[tuple[str, ...] | None], BuildProduct]) -> Mapping[str, object]:
         return WebAppCheck(self.context).run(request, build)

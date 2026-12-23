@@ -10,7 +10,7 @@ from haylen.core.tooling_context import ToolingContext
 
 
 class UiTestRun:
-    """Runs the tests of a built UI test runner, such as `xcodebuild test-without-building` or the instrumentation of Android, printing their output as it comes and returning its lines. The runner writes into a file that the run reads as it grows, which never blocks the run, so the run keeps two bounds while the runner prints nothing. The runner must start its first test within a bounded time, which a line of its output tells, so a runner that never connects, such as one that waits for a debugger, ends the run with a sentence that says so. A runner that prints nothing for longer than any test may run is stuck, such as xcodebuild while its test runner app hangs, since that app enforces the time of each test itself, so the run stops it and names the test it was running or the last test that ended. A run that answers the tests hands each line to `answer` as it comes, such as the request of a test to turn the emulator, which only the computer that runs the tests can serve."""
+    """Runs the tests of a built UI test runner, such as `xcodebuild test-without-building` or the instrumentation of Android, printing their output as it comes and returning its lines. The runner writes into a file that the run reads as it grows, which never blocks the run, so the run keeps two bounds while the runner prints nothing. The runner must start its first test within a bounded time, which a line of its output tells, so a runner that never connects, such as one that waits for a debugger, ends the run with a sentence that says so. A runner that prints nothing for longer than any test may run is stuck, such as xcodebuild while its test runner app hangs, since that app enforces the time of each test itself, so the run stops it and names the test it was running or the last test that ended. A run that answers the tests hands each line to `answer` as it comes, such as the request of a test to turn the emulator, which only the computer that runs the tests can serve. A runner of its own `session` ends with every process it started, such as the display and the bus that the tests of Linux run on."""
 
     START_SECONDS = 300
     # The longest that a runner may print nothing, longer than the 600 seconds that xcodebuild lets one test run before it ends the test, so a runner that stays silent past it is stuck.
@@ -32,11 +32,12 @@ class UiTestRun:
         ),
     )
 
-    def __init__(self, context: ToolingContext, started: re.Pattern[str] = STARTED, answer: Callable[[str], None] | None = None) -> None:
+    def __init__(self, context: ToolingContext, started: re.Pattern[str] = STARTED, answer: Callable[[str], None] | None = None, session: bool = False) -> None:
         self.context = context
         self.terminal = context.terminal
         self.started = started
         self.answer = answer
+        self.session = session
         self.lines: list[str] = []
         self.pending = b""
         self.test: str | None = None
@@ -51,7 +52,7 @@ class UiTestRun:
         with tempfile.TemporaryDirectory(prefix="haylen-ui-tests-") as folder:
             output = Path(folder) / UiTestRun.OUTPUT_FILE
             with output.open("wb") as sink, output.open("rb") as source:
-                process = self.context.process.spawn(parts, env=dict(environment), output=sink)
+                process = self.context.process.spawn(parts, env=dict(environment), output=sink, session=self.session)
                 try:
                     code = self.follow(process, source, start_seconds, quiet_seconds)
                 except BaseException:

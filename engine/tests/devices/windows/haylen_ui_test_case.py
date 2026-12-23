@@ -1,20 +1,15 @@
 import ctypes
-import os
-import struct
-import subprocess
 import time
-import zlib
 from ctypes import wintypes
-from pathlib import Path
 
 import comtypes.client
+from desktop_ui_test_case import DesktopUiTestCase
+from window_picture import WindowPicture
 
 
-class HaylenUiTestCase:
-    """The base of the UI tests of a Haylen app on Windows. The command "haylen app test <app> --target windows" builds the app and names its executable in `HAYLEN_UI_APP`, and each test starts it again with the launch arguments of its class. The GUIs of the app expose their components through UI Automation, each element named by the text it shows, and the tests press the mouse and the keys through `SendInput`, which reach the window in front as the input of a person does."""
+class HaylenUiTestCase(DesktopUiTestCase):
+    """The base of the UI tests of a Haylen app on Windows, which "haylen app test <app> --target windows" runs. The tests read the elements of the app through UI Automation and press the mouse and the keys through `SendInput`, which reach the window in front as the input of a person does."""
 
-    TIMEOUT = 60.0
-    POLL = 0.25
     # The time before the first repeat of a held key and between two repeats, the defaults of the keyboard settings of Windows.
     FIRST_REPEAT_SECONDS = 0.5
     REPEAT_SECONDS = 0.033
@@ -41,8 +36,6 @@ class HaylenUiTestCase:
     GA_ROOT = 2
     # The process sees the screen in physical pixels, as UI Automation reports the bounds of elements, so a click lands where an element is at any scale of the display.
     DPI_AWARENESS_PER_MONITOR_V2 = -4
-
-    launch_arguments: tuple[str, ...] = ()
 
     class MouseInput(ctypes.Structure):
         _fields_ = [("dx", wintypes.LONG), ("dy", wintypes.LONG), ("mouseData", wintypes.DWORD), ("dwFlags", wintypes.DWORD), ("time", wintypes.DWORD), ("dwExtraInfo", ctypes.c_size_t)]
@@ -76,7 +69,7 @@ class HaylenUiTestCase:
             ("biClrImportant", wintypes.DWORD),
         ]
 
-    def setup_method(self) -> None:
+    def connect(self) -> None:
         self.user32 = ctypes.WinDLL("user32", use_last_error=True)
         self.kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
         self.gdi32 = ctypes.WinDLL("gdi32", use_last_error=True)
@@ -87,16 +80,6 @@ class HaylenUiTestCase:
 
         self.uia = UIAutomationClient
         self.automation = comtypes.client.CreateObject(UIAutomationClient.CUIAutomation, interface=UIAutomationClient.IUIAutomation)
-        executable = os.environ.get("HAYLEN_UI_APP")
-        assert executable, 'Run the UI tests with "haylen app test <app> --target windows", which names the app they drive.'
-        arguments = ["--", *self.launch_arguments] if self.launch_arguments else []
-        self.process = subprocess.Popen([executable, *arguments], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        self.window = self.wait_for_window()
-
-    def teardown_method(self) -> None:
-        if self.process.poll() is None:
-            self.process.terminate()
-            self.process.wait(HaylenUiTestCase.TIMEOUT)
 
     def declare(self) -> None:
         """Gives the functions of Windows that the tests call the types of their arguments, so handles keep their 64 bits."""
@@ -139,58 +122,23 @@ class HaylenUiTestCase:
         gdi32.DeleteObject.argtypes = (wintypes.HGDIOBJ,)
         gdi32.DeleteDC.argtypes = (wintypes.HDC,)
 
-    def wait_until(self, message: str, condition, timeout: float = TIMEOUT) -> None:
-        """Checks the condition four times a second until it holds, and fails with the message when it never does."""
-        deadline = time.monotonic() + timeout
-        while not condition():
-            assert time.monotonic() < deadline, message
-            assert self.process.poll() is None, f"The app ended with the status {self.process.returncode} while the test waited. {message}"
-            time.sleep(HaylenUiTestCase.POLL)
-
-    def wait_for_window(self):
-        """The element of the window of the app, once UI Automation lists it."""
+    def find_window(self):
         condition = self.automation.CreatePropertyCondition(self.uia.UIA_ProcessIdPropertyId, self.process.pid)
-        deadline = time.monotonic() + HaylenUiTestCase.TIMEOUT
-        while True:
-            window = self.automation.GetRootElement().FindFirst(self.uia.TreeScope_Children, condition)
-            if window:
-                return window
-            assert self.process.poll() is None, f"The app ended with the status {self.process.returncode} before its window showed."
-            assert time.monotonic() < deadline, f"The app shows no window after {HaylenUiTestCase.TIMEOUT:g} seconds."
-            time.sleep(HaylenUiTestCase.POLL)
+        window = self.automation.GetRootElement().FindFirst(self.uia.TreeScope_Children, condition)
+        return window if window else None
 
     def element(self, name: str):
-        """The first element of the window of the app whose name is the text, or None."""
         condition = self.automation.CreatePropertyCondition(self.uia.UIA_NamePropertyId, name)
         found = self.window.FindFirst(self.uia.TreeScope_Descendants, condition)
         return found if found else None
 
-    def wait_for(self, name: str, timeout: float = TIMEOUT):
-        """Waits until the window of the app shows an element with the name, and returns it."""
-        deadline = time.monotonic() + timeout
-        while True:
-            element = self.element(name)
-            if element is not None:
-                return element
-            assert self.process.poll() is None, f'The app ended with the status {self.process.returncode} while the test waited for "{name}".'
-            assert time.monotonic() < deadline, f'The app shows no "{name}" after {timeout:g} seconds. It shows {self.describe()}.'
-            time.sleep(HaylenUiTestCase.POLL)
-
-    def wait_for_start(self, prefix: str, timeout: float = TIMEOUT) -> str:
-        """Waits until the window of the app shows an element whose name starts with the text, such as the line of a check that ends with a value the test does not know, and returns its name."""
-        found: list[str] = []
-        self.wait_until(f'The app shows nothing that starts with "{prefix}". It shows {self.describe()}.', lambda: self.collect_start(prefix, found), timeout)
-        return found[0]
-
-    def collect_start(self, prefix: str, found: list[str]) -> bool:
-        """Whether an element of the window has a name that starts with the text, which joins the list."""
+    def names(self) -> list[str]:
         elements = self.window.FindAll(self.uia.TreeScope_Descendants, self.automation.CreateTrueCondition())
-        for index in range(elements.Length):
-            name = elements.GetElement(index).CurrentName
-            if name and name.startswith(prefix):
-                found.append(name)
-                return True
-        return False
+        names = [elements.GetElement(index).CurrentName for index in range(elements.Length)]
+        return [name for name in names if name]
+
+    def has_focus(self, element) -> bool:
+        return bool(element.CurrentHasKeyboardFocus)
 
     def wheel(self, name: str, notches: int) -> None:
         """Turns the mouse wheel over the middle of the element with the name by notches, where positive notches scroll the content up, as the wheel of a person does."""
@@ -198,16 +146,6 @@ class HaylenUiTestCase:
         self.user32.SetCursorPos((bounds.left + bounds.right) // 2, (bounds.top + bounds.bottom) // 2)
         turn = (notches * HaylenUiTestCase.WHEEL_DELTA) & 0xFFFFFFFF
         self.send(HaylenUiTestCase.INPUT_MOUSE, HaylenUiTestCase.MouseInput(mouseData=turn, dwFlags=HaylenUiTestCase.MOUSEEVENTF_WHEEL))
-
-    def describe(self) -> str:
-        """The names of the elements of the window, so a wait that fails tells what the app showed."""
-        names = []
-        elements = self.window.FindAll(self.uia.TreeScope_Descendants, self.automation.CreateTrueCondition())
-        for index in range(elements.Length):
-            name = elements.GetElement(index).CurrentName
-            if name:
-                names.append(f'"{name}"')
-        return ", ".join(names) or "nothing"
 
     def send(self, kind: int, event: ctypes.Structure) -> None:
         field = "mi" if kind == HaylenUiTestCase.INPUT_MOUSE else "ki"
@@ -226,16 +164,6 @@ class HaylenUiTestCase:
         self.user32.SetCursorPos(point.x, point.y)
         for flag in (HaylenUiTestCase.MOUSEEVENTF_LEFTDOWN, HaylenUiTestCase.MOUSEEVENTF_LEFTUP):
             self.send(HaylenUiTestCase.INPUT_MOUSE, HaylenUiTestCase.MouseInput(dwFlags=flag))
-
-    def wait_for_focus(self, name: str) -> None:
-        """Waits until the element with the name takes the keyboard focus, such as the field that a screen focuses when it opens, a few frames after it shows."""
-        element = self.wait_for(name)
-        self.wait_until(f'The element "{name}" does not take the keyboard focus.', lambda: bool(element.CurrentHasKeyboardFocus), 10)
-
-    def start_typing(self, name: str) -> None:
-        """Clicks the field with the name and waits until it takes the keyboard focus, which the keys that the test types then reach."""
-        self.click(name)
-        self.wait_for_focus(name)
 
     def owns(self, window: int) -> bool:
         """Whether the top-level window belongs to the process of the app."""
@@ -277,7 +205,7 @@ class HaylenUiTestCase:
             assert character.isascii() and character.isalnum(), f'The text "{text}" holds "{character}", which has no key of its own.'
             self.press(ord(character.upper()))
 
-    def hold_until(self, code: int, name: str, timeout: float = TIMEOUT) -> None:
+    def hold_until(self, code: int, name: str, timeout: float = DesktopUiTestCase.TIMEOUT) -> None:
         """Holds a virtual key down until the app shows an element with the name, as a person holds a key while they watch what it does, and lets it go. A keyboard sends a held key as a key down again for each repeat, which Windows marks as a repeat since the key is already down, after the delay and at the rate of the keyboard settings."""
         deadline = time.monotonic() + timeout
         self.key(code, True)
@@ -342,24 +270,4 @@ class HaylenUiTestCase:
             self.gdi32.DeleteObject(bitmap)
             self.gdi32.DeleteDC(memory)
             self.user32.ReleaseDC(None, screen)
-        folder = Path(os.environ["HAYLEN_UI_OUTPUT"])
-        folder.mkdir(parents=True, exist_ok=True)
-        (folder / f"{name}.png").write_bytes(HaylenUiTestCase.png(pixels.raw, width, height))
-
-    @staticmethod
-    def png(bgra: bytes, width: int, height: int) -> bytes:
-        """Encodes pixels of blue, green, red and an unused byte as an RGB PNG."""
-        rows = bytearray()
-        for y in range(height):
-            row = bgra[y * width * 4 : (y + 1) * width * 4]
-            rgb = bytearray(width * 3)
-            rgb[0::3], rgb[1::3], rgb[2::3] = row[2::4], row[1::4], row[0::4]
-            rows += b"\0" + rgb
-        header = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
-        chunks = [HaylenUiTestCase.chunk(b"IHDR", header), HaylenUiTestCase.chunk(b"IDAT", zlib.compress(bytes(rows))), HaylenUiTestCase.chunk(b"IEND", b"")]
-        return b"\x89PNG\r\n\x1a\n" + b"".join(chunks)
-
-    @staticmethod
-    def chunk(kind: bytes, data: bytes) -> bytes:
-        """A chunk of a PNG file: its length, its kind, its data and the checksum of the kind and the data."""
-        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+        WindowPicture.save(name, pixels.raw, width, height)

@@ -127,6 +127,8 @@ Checks that the backend of the target runs UI tests, then builds the SDK that th
 | `android` | The Kotlin tests of `ui-tests/android` on the device of `--device`, the only one connected or an emulator that the command starts. |
 | `android` with a [companion](../tools/distribution.md#companion-apps) | Then the Kotlin tests of `ui-tests/wearos` on the Wear OS watch of `--watch`, or the only one that adb reaches, which drive the Wear OS app. |
 | `windows` | The Python tests of `ui-tests/windows` on this Windows machine, which takes no `--device`. |
+| `linux` | The Python tests of `ui-tests/linux` on this Linux machine, on a display and a session bus that live for the run alone, which takes no `--device`. |
+| `web` | The JavaScript tests of `ui-tests/web` in a headless Chrome of this machine, which takes no `--device`. |
 
 | Option | Meaning |
 | --- | --- |
