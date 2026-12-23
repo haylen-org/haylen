@@ -24,6 +24,38 @@
  
  /// Prototype for a pre-continuous callback. This is called when a time of impact event is computed
  /// in continuous collision. This function can be used to skip the event. Unlike the pre-solve
+--- a/src/body.c
++++ b/src/body.c
+@@ -2036,6 +2036,29 @@ void b2Body_EnableContactRecycling( b2BodyId bodyId, bool flag )
+ 	body->flags |= newFlag;
+ 
+ 	b2SyncBodyFlags( world, body );
++
++	// A contact takes the recycling flag of its bodies when it is created, so a new flag of a body reaches the contacts it has.
++	int contactKey = body->headContactKey;
++	while ( contactKey != B2_NULL_INDEX )
++	{
++		int contactId = contactKey >> 1;
++		int edgeIndex = contactKey & 1;
++		b2Contact* contact = b2Array_Get( world->contacts, contactId );
++		contactKey = contact->edges[edgeIndex].nextKey;
++
++		b2Body* other = b2Array_Get( world->bodies, contact->edges[edgeIndex ^ 1].bodyId );
++		b2ContactSim* contactSim = b2GetContactSim( world, contact );
++		if ( flag && ( other->flags & b2_bodyEnableContactRecycling ) != 0 )
++		{
++			contact->flags |= b2_contactRecycleFlag;
++			contactSim->simFlags |= b2_contactRecycleFlag;
++		}
++		else
++		{
++			contact->flags &= ~b2_contactRecycleFlag;
++			contactSim->simFlags &= ~b2_contactRecycleFlag;
++		}
++	}
+ }
+ 
+ bool b2Body_IsContactRecyclingEnabled( b2BodyId bodyId )
 --- a/src/contact.c
 +++ b/src/contact.c
 @@ -612,7 +612,10 @@

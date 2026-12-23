@@ -150,12 +150,20 @@ void BodyParts2D::buildPart(const CollisionShape2D& shape, math::Vec2 position, 
     }
 
     for (const b2ShapeId part : parts) {
-        if (material.oneWay) {
-            simulation.oneWayShapes[b2StoreShapeId(part)] = {.direction = material.oneWay->getNormalized().rotated(rotation)};
-        }
-
-        b2Shape_EnablePreSolveEvents(part, simulation.needsPreSolve(material.oneWay.has_value()));
+        applyOneWay(part, material, rotation);
     }
+}
+
+// Box2D skips the pre-solve callback of a contact it recycles, so the contacts of a body with a one-way part never recycle, and the platform decides about each of them in every step.
+void BodyParts2D::applyOneWay(b2ShapeId part, const Material2D& material, float rotation) {
+    if (material.oneWay) {
+        simulation.oneWayShapes[b2StoreShapeId(part)] = {.direction = material.oneWay->getNormalized().rotated(rotation)};
+        b2Body_EnableContactRecycling(b2LoadBodyId(id), false);
+    } else {
+        simulation.oneWayShapes.erase(b2StoreShapeId(part));
+    }
+
+    b2Shape_EnablePreSolveEvents(part, simulation.needsPreSolve(material.oneWay.has_value()));
 }
 
 // Pieces thinner than the collision margin of Box2D add nothing to the collision.
@@ -266,13 +274,7 @@ void BodyParts2D::update() {
         b2Shape_EnableHitEvents(part, record.events.hit);
         b2Shape_EnableSensorEvents(part, record.events.sensor);
 
-        if (material.oneWay) {
-            simulation.oneWayShapes[b2StoreShapeId(part)] = {.direction = material.oneWay->getNormalized().rotated(rotation)};
-        } else {
-            simulation.oneWayShapes.erase(b2StoreShapeId(part));
-        }
-
-        b2Shape_EnablePreSolveEvents(part, simulation.needsPreSolve(material.oneWay.has_value()));
+        applyOneWay(part, material, rotation);
     }
 
     b2Body_UpdateMassFromShapes(b2LoadBodyId(id));

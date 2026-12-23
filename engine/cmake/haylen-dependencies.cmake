@@ -307,7 +307,7 @@ CPMAddPackage(
   DOWNLOAD_ONLY YES
 )
 
-# Box2D recycles the contacts of shapes that barely moved with the material they had, so a patch makes a new material of a shape reach its contacts in the next step, another one finds the points that lie on a diagonal of a polygon inside it, a third one lets the pre-solve callback change the friction and restitution of a contact and makes the pre-solve flag of a shape reach the contacts it has, and the last two write the snapshot of a world into the memory of the caller and read it back into the memory that the world already holds, keeping the largest size it reached.
+# Box2D recycles the contacts of shapes that barely moved with the material they had, so a patch makes a new material of a shape reach its contacts in the next step, another one finds the points that lie on a diagonal of a polygon inside it, a third one lets the pre-solve callback change the friction and restitution of a contact and makes the pre-solve flag of a shape and the recycling flag of a body reach the contacts they have, and the last two write the snapshot of a world into the memory of the caller and read it back into the memory that the world already holds, keeping the largest size it reached.
 set(box2d_patches "${CMAKE_CURRENT_LIST_DIR}/patches/box2d-material-contacts.patch" "${CMAKE_CURRENT_LIST_DIR}/patches/box2d-point-in-polygon.patch" "${CMAKE_CURRENT_LIST_DIR}/patches/box2d-contact-listeners.patch" "${CMAKE_CURRENT_LIST_DIR}/patches/box2d-snapshot-in-place.patch" "${CMAKE_CURRENT_LIST_DIR}/patches/box2d-snapshot-restore-in-place.patch")
 set(box2d_hash ffec747b27a2267016f8d0240d658c82d187fb2271fa0f69fcbe53fbc067180d)
 haylen_patched_package_key(box2d_cache_key ${box2d_hash} ${box2d_patches})

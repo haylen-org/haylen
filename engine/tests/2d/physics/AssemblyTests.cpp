@@ -355,4 +355,20 @@ TEST_F(Assembly2DTest, DropThroughPassesOnePlatform) {
     EXPECT_THROW(hero.dropThrough(-1.0F), std::invalid_argument);
 }
 
+TEST_F(Assembly2DTest, DropsThroughAFloorThatBecomesOneWayUnderABodyAtRest) {
+    Body2D floor = world.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(CollisionShape2D::Box{{200.0F, 8.0F}})});
+    Body2D hero = world.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Capsule{{0.0F, -10.0F}, {0.0F, 10.0F}, 8.0F}), .position = {0.0F, -30.0F}, .locks = {.rotation = true}});
+    simulate(1.0F);
+    hero.dropThrough(0.2F);
+    simulate(0.5F);
+    EXPECT_NEAR(hero.getPosition().y, -22.0F, 2.0F);
+
+    floor.setMaterial({.oneWay = math::Vec2{0.0F, -1.0F}});
+    simulate(0.5F);
+    EXPECT_NEAR(hero.getPosition().y, -22.0F, 2.0F);
+    hero.dropThrough(0.2F);
+    simulate(0.5F);
+    EXPECT_GT(hero.getPosition().y, 30.0F);
+}
+
 } // namespace haylen::physics2d
