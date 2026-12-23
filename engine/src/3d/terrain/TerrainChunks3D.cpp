@@ -71,15 +71,18 @@ void TerrainChunks3D::prepare(graphics3d::RenderWorld3D& world) {
     if (!changing) {
         aim();
     }
-    seen = TerrainMorph3D::packViewers(viewers);
-    viewers.clear();
-
     if (changing) {
         upload();
     }
+
+    // The viewers may have moved on while the chunks built, so the chunks of where they are now start in the frame that shows them.
     if (changing && std::ranges::all_of(next, [](const Piece& piece) { return piece.mesh.isValid(); })) {
         swap(world);
+        aim();
     }
+    seen = TerrainMorph3D::packViewers(viewers);
+    viewers.clear();
+
     if (changing && shown.empty()) {
         services.frames.markIncomplete();
     }
