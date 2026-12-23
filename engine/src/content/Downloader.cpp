@@ -78,11 +78,13 @@ std::uint64_t Downloader::fetch(std::shared_ptr<const ShardSet> shardSet, std::s
 
         found->second.chunk = chunk;
         found->second.shard = reference.shardId;
-        auto [shard, created] = shards.try_emplace(reference.shardId);
-        if (created) {
-            shard->second.reference = reference;
-            shard->second.url = locate(reference);
-            shard->second.keys = std::shared_ptr<const KeyRing>(shardSet, &shardSet->getKeys());
+
+        // A shard that failed before takes the address and the keys of the content that asks for it now.
+        Shard& shard = shards[reference.shardId];
+        if (!shard.index && !shard.indexing && shard.queued.empty()) {
+            shard.reference = reference;
+            shard.url = locate(reference);
+            shard.keys = std::shared_ptr<const KeyRing>(shardSet, &shardSet->getKeys());
         }
 
         if (inStore) {
@@ -91,7 +93,7 @@ std::uint64_t Downloader::fetch(std::shared_ptr<const ShardSet> shardSet, std::s
             continue;
         }
 
-        shard->second.queued.push_back(chunk.storedId);
+        shard.queued.push_back(chunk.storedId);
         touched.insert(reference.shardId);
     }
 
@@ -300,7 +302,6 @@ void Downloader::failShard(const Digest& shardId, const Error& error) {
         fail(storedId, error);
     }
 
-    shards.erase(shardId);
     dropUnwanted();
 }
 
@@ -542,7 +543,7 @@ void Downloader::finishTransfer(const std::shared_ptr<Transfer>& transfer, std::
         }
 
         found->second.transferring = false;
-        if (!found->second.requests.empty() && shards.contains(found->second.shard)) {
+        if (!found->second.requests.empty()) {
             shards.at(found->second.shard).queued.push_back(found->first);
             touched.insert(found->second.shard);
         }
@@ -574,13 +575,13 @@ void Downloader::finishWholeTransfer(const Transfer& transfer, std::optional<Err
         found->second.transferring = false;
         if (stopped) {
             fail(storedId, *stopped);
-        } else if (shards.contains(found->second.shard)) {
+        } else {
             shards.at(found->second.shard).queued.push_back(storedId);
         }
     }
 
-    if (shards.contains(transfer.shard) && shards.at(transfer.shard).index) {
-        plan(shards.at(transfer.shard));
+    if (Shard& shard = shards.at(transfer.shard); shard.index) {
+        plan(shard);
     }
 
     dropUnwanted();
@@ -829,7 +830,7 @@ void Downloader::rejected(const Digest& storedId, const Error& error) {
     }
 
     Wanted& record = found->second;
-    if (!record.resumed || record.requests.empty() || !shards.contains(record.shard)) {
+    if (!record.resumed || record.requests.empty()) {
         fail(storedId, error);
         return;
     }
