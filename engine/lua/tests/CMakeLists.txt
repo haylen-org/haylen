@@ -230,6 +230,7 @@ set(HAYLEN_LUA_TEST_SOURCES
   net/PeerToolsTests.cpp
   net/StateReplicatorTests.cpp
   nodes/ComponentTests.cpp
+  nodes/InterpolationTests.cpp
   nodes/WorldTests.cpp
   platform/AccessibilityTests.cpp
   platform/AmbientTests.cpp

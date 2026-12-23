@@ -359,6 +359,36 @@ local door = tree:add({name = 'door', components = {text2d = {text = 'Door'}}})
 tween.to(door, 0.5, {x = 120, color = '#FFFFC040'})
 ```
 
+## Smooth motion of the fixed step
+
+The code in `fixedUpdate` runs at a fixed rate, such as 60 times in a second, while a display may draw 144 frames in that second. A node that only moves in the steps then stands still in some frames and jumps in others, which the eye sees as a shake.
+
+Set `interpolate` on such a node. Each frame then draws it between the place where the last step found it and the place where the step left it, by the time that passed since. The motion is even at any frame rate, and the node shows at most one step behind.
+
+- The local transform, such as `position` and `rotation`, always holds what the step gave it, so the steps compute the same at every frame rate. The world state, such as `worldPosition`, holds the drawn place outside the steps, and the children of the node follow it.
+- A part that something changes between the steps, such as in `update` or by a tween, shows at once.
+- The method `node:resetInterpolation()` draws the node where it stands until the next step begins. Call it when a step puts the node somewhere else instead of moving it there, such as at the start of a new round, so no frame draws it on the way.
+- A node that a physics body moves needs no `interpolate`, since the `body2d` of a world that interpolates places its node between the steps itself.
+
+```lua
+local nodes2d = require('haylen.nodes2d')
+local scene = require('haylen.scene')
+
+local Race = {}
+
+function Race.load(self)
+    self.car = nodes2d.tree(scene.world(self)):add({name = 'car', interpolate = true, components = {sprite2d = {texture = 'images/car.png'}}})
+end
+
+function Race.fixedUpdate(self, step)
+    self.car.x = self.car.x + 240 * step
+    if self.car.x > 1280 then
+        self.car.x = 0
+        self.car:resetInterpolation()
+    end
+end
+```
+
 ## Nodes with particles
 
 A node shows particles of [`haylen.particles2d`](particles.md) through a `particles2d` component, whose `effect` is the package path of a `.particles` file. The functions `particles2d.setEffect(component, effect)` and `particles2d.setEmitter(component, options)` play an effect or one emitter that code made instead. The node places the particles. They spawn where the node is, turned and scaled with it, and the engine advances them every frame while their node is on, so you do not update them yourself. A clone of the node plays particles of its own.

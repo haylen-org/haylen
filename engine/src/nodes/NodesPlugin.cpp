@@ -55,8 +55,9 @@ void NodesPlugin::define(core::PluginDefinition& definition) {
     definition.require(audio::MixerClient::kName, mixerObject, core::PluginDefinition::Need::Optional);
     definition.hook<&NodesPlugin::requestFrames>(core::Stages::kPlatform);
     definition.hook<&NodesPlugin::buildPrefabs>(core::Stages::kPreUpdate);
-    definition.hook<&NodesPlugin::followOrigins>(core::Stages::kFixedUpdate, {.before = {"haylen.tweens", "haylen.scenes", "haylen.lua"}, .after = {}});
+    definition.hook<&NodesPlugin::beginStep>(core::Stages::kFixedUpdate, {.before = {"haylen.tweens", "haylen.scenes", "haylen.lua"}, .after = {}});
     definition.hook<&NodesPlugin::fixedUpdate>(core::Stages::kFixedUpdate, {.before = {}, .after = {"haylen.scenes"}});
+    definition.hook<&NodesPlugin::blendSteps>(core::Stages::kUpdate, {.before = {"haylen.timers", "haylen.tweens", "haylen.scenes", "haylen.lua", "haylen.animation2d", "haylen.animation3d", "haylen.ui"}, .after = {}});
     definition.hook<&NodesPlugin::update>(core::Stages::kUpdate);
     definition.hook<&NodesPlugin::moveNodes>(core::Stages::kLateUpdate);
     definition.hook<&NodesPlugin::placeFollowers>(core::Stages::kLateUpdate, {.before = {}, .after = {"haylen.scenes", "haylen.lua"}});
@@ -236,7 +237,7 @@ bool NodesPlugin::isAnimating(const World& world) const {
 
     for (const Dimension dimension : World::kDimensions) {
         const std::shared_ptr<NodeTree> tree = world.findTree(dimension);
-        if (tree && clock->canProcess(tree->getProcessMode()) && tree->getComponents().isAnimating()) {
+        if (tree && clock->canProcess(tree->getProcessMode()) && (tree->isBlending() || tree->getComponents().isAnimating())) {
             return true;
         }
     }
@@ -244,12 +245,29 @@ bool NodesPlugin::isAnimating(const World& world) const {
     return false;
 }
 
-// The origins move before anything of the step runs, so the tweens, the scenes, the physics and the components of one step all see one origin, and a step that plays again moves them at the same place.
-void NodesPlugin::followOrigins(core::Engine&, const core::Plugin::StageContext&) {
+// The nodes that draw between the steps go back to where the last step left them before anything of the step reads them. The origins move before anything of the step runs, so the tweens, the scenes, the physics and the components of one step all see one origin, and a step that plays again moves them at the same place.
+void NodesPlugin::beginStep(core::Engine&, const core::Plugin::StageContext&) {
     // clang-format off
     forEachTree(true, [this](NodeTree& tree) {
-        if (tree.getDimension() == Dimension::ThreeD && clock->canProcess(tree.getProcessMode())) {
+        if (!clock->canProcess(tree.getProcessMode())) {
+            return;
+        }
+
+        tree.beginStep();
+        if (tree.getDimension() == Dimension::ThreeD) {
             static_cast<nodes3d::NodeTree3D&>(tree).followNode();
+        }
+    });
+    // clang-format on
+}
+
+// The nodes take their places between the steps before anything of the update reads or moves them, also in the frames without a step.
+void NodesPlugin::blendSteps(core::Engine&, const core::Plugin::StageContext&) {
+    const auto share = static_cast<float>(clock->getInterpolation());
+    // clang-format off
+    forEachTree(true, [this, share](NodeTree& tree) {
+        if (clock->canProcess(tree.getProcessMode())) {
+            tree.blendSteps(share);
         }
     });
     // clang-format on

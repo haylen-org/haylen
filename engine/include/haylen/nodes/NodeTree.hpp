@@ -154,6 +154,13 @@ class NodeTree : public std::enable_shared_from_this<NodeTree> {
     // Copies the tree into the state of a step. Once the state grew to the size of the tree, it allocates nothing for a tree whose nodes kept their names, tags and data, unless a property of a component holds text or a list.
     void save(State& state) const;
 
+    // Draws the nodes that ask for it with `interpolate` between the fixed steps, as `NodesPlugin` does for the trees that run: `beginStep` places every node where its local state says as a step begins, and `blendSteps` places the nodes that the last step moved at the share, from 0 to 1, of the way that the step moved them, before anything of the update runs.
+    virtual void beginStep() = 0;
+    virtual void blendSteps(float share) = 0;
+
+    // Whether a node draws between two steps, so the next frame draws it farther on its way.
+    [[nodiscard]] virtual bool isBlending() const noexcept = 0;
+
     // Takes the tree back to a state that `save` copied from it, so the steps after it play again with the same keys: the nodes that the state lacks go, deepest first, through the listeners of their going, the nodes that went since come back under their keys with their name, tags, data and the components of their types, and every node takes its parent, its place among its siblings, whether it is on and its local state, without events. Every component takes the values of its properties marked `serialize` where they differ, and a component that went, or whose place in its pool changed, comes back from the defaults of its type with those values, so a component whose state its values do not carry joins the snapshots through a part of its own. The data tables of Lua of the nodes that come back start empty. Throws `std::invalid_argument` for a state that this tree did not save, before it changes anything.
     void restore(const State& state);
 
@@ -254,7 +261,7 @@ class NodeTree : public std::enable_shared_from_this<NodeTree> {
     virtual void saveLocal(std::uint32_t index, std::span<std::uint32_t> words) const noexcept = 0;
 
     // Gives the node the local state of its words, and returns whether it changed.
-    virtual bool restoreLocal(std::uint32_t index, std::span<const std::uint32_t> words) noexcept = 0;
+    virtual bool restoreLocal(std::uint32_t index, std::span<const std::uint32_t> words) = 0;
 
     // The place in the world that the zero of the tree stands for, which only the origin of a 3D tree moves away from zero.
     [[nodiscard]] virtual math::DVec3 getSpaceOrigin() const noexcept {

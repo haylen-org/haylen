@@ -21,6 +21,9 @@ struct NodeProperties2D {
     int layer = 0;
     float depth = 0.0F;
     float sortOffset = 0.0F;
+
+    // Whether the frames draw the node between the fixed steps, as `Node2D::setInterpolating` tells.
+    bool interpolate = false;
     std::vector<std::string> tags{};
 
     // The data of the app, which a clone copies.

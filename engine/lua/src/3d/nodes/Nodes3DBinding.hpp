@@ -44,7 +44,7 @@ class Nodes3DBinding final {
     [[nodiscard]] static haylen::nodes3d::NodeProperties3D readProperties(lua_State* L, int index, std::initializer_list<lua::Table::FieldNames> extraFields);
 
   private:
-    static constexpr std::array<std::string_view, 11> kPropertyFields{"position", "rotation", "scale", "visible", "layers", "static", "frustumCulling", "renderOrder", "inheritPosition", "inheritRotation", "inheritScale"};
+    static constexpr std::array<std::string_view, 12> kPropertyFields{"position", "rotation", "scale", "visible", "layers", "static", "frustumCulling", "renderOrder", "inheritPosition", "inheritRotation", "inheritScale", "interpolate"};
 
     static constexpr std::array<std::string_view, 2> kFollowFields{"distance", "step"};
 

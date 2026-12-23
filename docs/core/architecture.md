@@ -551,7 +551,8 @@ A frame that steps physics, plays animations and draws a 3D world, 2D canvases a
 | --- | --- | --- |
 | Input | `haylen.stage.input` | The action map, the touches and the gestures take the input of the frame. An XR session places its headset and hands before them. |
 | Loads | `haylen.stage.preUpdate` | Assets that finished decoding become GPU objects, tasks and promises resume, and the renderers begin their frame. |
-| Physics | `haylen.stage.fixedUpdate` | For each fixed step, the origins of the 3D trees follow their nodes and `fixedUpdate` of the scene runs, where the app steps its physics worlds with `world:step(seconds)`. The tweens of the fixed step follow, and then the components of the phase `fixedUpdate`. |
+| Physics | `haylen.stage.fixedUpdate` | For each fixed step, the nodes that interpolate go back to where the last step left them, the origins of the 3D trees follow their nodes and `fixedUpdate` of the scene runs, where the app steps its physics worlds with `world:step(seconds)`. The tweens of the fixed step follow, and then the components of the phase `fixedUpdate`. |
+| Step motion | `haylen.stage.update` | The nodes that interpolate take their places between the last two steps, before anything else of the stage. |
 | Animation | `haylen.stage.update` | Timers and tweens advance, and the animators play their clips, layers and modifiers on their poses. |
 | Scene | `haylen.stage.update` | The `update` of the scene runs last in the stage, so it reads the poses of this frame. |
 | Movers | `haylen.stage.lateUpdate` | The components of the phase `lateUpdate` move their nodes: the attachments to bones, and then the bodies and the vehicles, blended between the last two steps in a world that interpolates. |

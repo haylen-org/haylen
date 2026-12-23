@@ -78,6 +78,38 @@ local muzzle = cannon:toWorld(m.vec3(0, 0, -1.5))
 print(muzzle, cannon.worldRotation)
 ```
 
+## Smooth motion of the fixed step
+
+The code in `fixedUpdate` runs at a fixed rate, such as 60 times in a second, while a display may draw 144 frames in that second. A node that only moves in the steps then stands still in some frames and jumps in others, which the eye sees as a shake.
+
+Set `interpolate` on such a node. Each frame then draws it between the place where the last step found it and the place where the step left it, by the time that passed since. The motion is even at any frame rate, and the node shows at most one step behind.
+
+- The local transform, such as `position` and `rotation`, always holds what the step gave it, so the steps compute the same at every frame rate. The world state, such as `worldPosition`, holds the drawn place outside the steps, and the children of the node follow it.
+- A part that something changes between the steps, such as in `update` or by a tween, shows at once.
+- The method `node:resetInterpolation()` draws the node where it stands until the next step begins. Call it when a step puts the node somewhere else instead of moving it there, such as at the start of a new round, so no frame draws it on the way.
+- A node that a physics body moves needs no `interpolate`, since the `body3d` of a world that interpolates places its node between the steps itself.
+
+```lua
+local m = require('haylen.math')
+local nodes3d = require('haylen.nodes3d')
+local scene = require('haylen.scene')
+
+local Flight = {}
+
+function Flight.load(self)
+    self.drone = nodes3d.tree(scene.world(self)):add({name = 'drone', interpolate = true})
+end
+
+function Flight.fixedUpdate(self, step)
+    self.drone.rotation = m.fromAxisAngle(m.up(), step) * self.drone.rotation
+    self.drone.x = self.drone.x + 4 * step
+    if self.drone.x > 40 then
+        self.drone.x = 0
+        self.drone:resetInterpolation()
+    end
+end
+```
+
 ## Which parts of the parent a node takes
 
 A node takes the position, the rotation and the scale of its parent by default. Turn off `inheritPosition`, `inheritRotation` or `inheritScale` to leave one out. A part that the node does not take is a part of the world: with `inheritRotation` off, the node keeps its own rotation in the world however its parent turns.

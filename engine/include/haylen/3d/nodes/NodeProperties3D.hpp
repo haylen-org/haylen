@@ -26,6 +26,9 @@ struct NodeProperties3D {
     bool frustumCulling = true;
     int renderOrder = 0;
     Inheritance3D inheritance{};
+
+    // Whether the frames draw the node between the fixed steps, as `Node3D::setInterpolating` tells.
+    bool interpolate = false;
     std::vector<std::string> tags{};
 
     // The data of the app, where the `extras` of a glTF node arrive.

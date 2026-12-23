@@ -51,6 +51,7 @@ void NodeTree3D::setLocal(std::uint32_t index, const NodeProperties3D& propertie
     slot.renderOrder = properties.renderOrder;
     slot.inheritance = properties.inheritance;
     slot.visible = properties.visible;
+    setInterpolating(index, properties.interpolate);
     slot.isStatic = properties.isStatic;
     slot.frustumCulling = properties.frustumCulling;
 }
@@ -94,12 +95,13 @@ void NodeTree3D::updateRange(std::size_t begin, std::size_t end) noexcept {
 // A node that takes every part of its parent multiplies the matrices, which keeps the shear of a parent scaled differently on each axis. One that leaves a part out builds its matrix from the parts it takes.
 void NodeTree3D::updateNode(std::uint32_t index) noexcept {
     Slot& slot = slots[index];
+    const math::Transform3D shown = getShownPlacement(index);
     const bool on = enabled[index] != 0;
     const std::int32_t above = parents[index];
     if (above == kNone) {
-        slot.world = math::Mat4::compose(slot.position, slot.rotation, slot.scale);
-        slot.worldRotation = slot.rotation;
-        slot.worldScale = slot.scale;
+        slot.world = shown.toMatrix();
+        slot.worldRotation = shown.rotation;
+        slot.worldScale = shown.scale;
         slot.worldEnabled = on;
         slot.worldVisible = slot.visible && on;
         return;
@@ -108,15 +110,47 @@ void NodeTree3D::updateNode(std::uint32_t index) noexcept {
     const Slot& parent = slots[static_cast<std::size_t>(above)];
     slot.worldEnabled = on && parent.worldEnabled;
     slot.worldVisible = slot.visible && slot.worldEnabled && parent.worldVisible;
-    slot.worldRotation = slot.inheritance.rotation ? parent.worldRotation * slot.rotation : slot.rotation;
-    slot.worldScale = slot.inheritance.scale ? parent.worldScale * slot.scale : slot.scale;
+    slot.worldRotation = slot.inheritance.rotation ? parent.worldRotation * shown.rotation : shown.rotation;
+    slot.worldScale = slot.inheritance.scale ? parent.worldScale * shown.scale : shown.scale;
     if (slot.inheritance.isFull()) {
-        slot.world = parent.world * math::Mat4::compose(slot.position, slot.rotation, slot.scale);
+        slot.world = parent.world * shown.toMatrix();
         return;
     }
 
-    const math::Vec3 position = slot.inheritance.position ? parent.world.apply(slot.position) : slot.position;
+    const math::Vec3 position = slot.inheritance.position ? parent.world.apply(shown.position) : shown.position;
     slot.world = math::Mat4::compose(position, slot.worldRotation, slot.worldScale);
+}
+
+// A node that goes leaves its place behind until a step begins or another node takes its slot.
+void NodeTree3D::beginStep() {
+    steps.begin([this](std::uint32_t index) { return getPlacement(index); }, [this](std::uint32_t index) { markChanged(index); });
+}
+
+void NodeTree3D::blendSteps(float share) {
+    steps.blend(share, [this](std::uint32_t index) { return getPlacement(index); }, [this](std::uint32_t index) { markChanged(index); });
+}
+
+math::Transform3D NodeTree3D::getPlacement(std::uint32_t index) const noexcept {
+    const Slot& slot = slots[index];
+    return {.position = slot.position, .rotation = slot.rotation, .scale = slot.scale};
+}
+
+math::Transform3D NodeTree3D::getShownPlacement(std::uint32_t index) const noexcept {
+    const math::Transform3D local = getPlacement(index);
+    return slots[index].interpolate ? steps.getShown(index, local) : local;
+}
+
+void NodeTree3D::setInterpolating(std::uint32_t index, bool value) {
+    if (slots[index].interpolate == value) {
+        return;
+    }
+
+    slots[index].interpolate = value;
+    if (value) {
+        steps.add(index);
+    } else {
+        steps.remove(index);
+    }
 }
 
 void NodeTree3D::writeTransforms(std::span<const Node3D> nodes, std::span<const float> values) {
@@ -189,6 +223,7 @@ void NodeTree3D::shiftOrigin(math::DVec3 offset) {
 
 void NodeTree3D::movePlaced(std::uint32_t index, const math::DVec3& offset) {
     slots[index].position = offset.rebase(slots[index].position);
+    steps.movePositions(index, [&offset](math::Vec3 position) { return offset.rebase(position); });
     markChanged(index);
 }
 
@@ -289,10 +324,11 @@ void NodeTree3D::saveLocal(std::uint32_t index, std::span<std::uint32_t> words) 
     flags |= slot.inheritance.position ? kInheritPositionFlag : 0U;
     flags |= slot.inheritance.rotation ? kInheritRotationFlag : 0U;
     flags |= slot.inheritance.scale ? kInheritScaleFlag : 0U;
+    flags |= slot.interpolate ? kInterpolateFlag : 0U;
     words[12] = flags;
 }
 
-bool NodeTree3D::restoreLocal(std::uint32_t index, std::span<const std::uint32_t> words) noexcept {
+bool NodeTree3D::restoreLocal(std::uint32_t index, std::span<const std::uint32_t> words) {
     std::array<std::uint32_t, kLocalWords> current{};
     saveLocal(index, current);
     if (std::ranges::equal(current, words)) {
@@ -311,6 +347,7 @@ bool NodeTree3D::restoreLocal(std::uint32_t index, std::span<const std::uint32_t
     slot.isStatic = (flags & kStaticFlag) != 0;
     slot.frustumCulling = (flags & kFrustumCullingFlag) != 0;
     slot.inheritance = {.position = (flags & kInheritPositionFlag) != 0, .rotation = (flags & kInheritRotationFlag) != 0, .scale = (flags & kInheritScaleFlag) != 0};
+    setInterpolating(index, (flags & kInterpolateFlag) != 0);
     return true;
 }
 
@@ -320,6 +357,7 @@ void NodeTree3D::resetSlot(std::uint32_t index) {
     }
 
     slots[index] = Slot{};
+    steps.remove(index);
 }
 
 void NodeTree3D::copySlot(std::uint32_t source, std::uint32_t copy) {
@@ -332,6 +370,7 @@ void NodeTree3D::copySlot(std::uint32_t source, std::uint32_t copy) {
     to.renderOrder = from.renderOrder;
     to.inheritance = from.inheritance;
     to.visible = from.visible;
+    setInterpolating(copy, from.interpolate);
     to.isStatic = from.isStatic;
     to.frustumCulling = from.frustumCulling;
 }
@@ -354,6 +393,7 @@ void NodeTree3D::moveSlot(std::uint32_t index, std::int32_t parent, bool keepWor
     }
 
     relink(index, parent);
+    steps.settle(index);
     if (keepWorld) {
         setWorldPosition(index, worldPosition);
         setWorldRotation(index, worldRotation);
@@ -423,6 +463,7 @@ NodeProperties3D NodeTree3D::readProperties(const core::Json& description, std::
                 .rotation = DescriptionReader::flag(description, "inheritRotation", defaults.inheritance.rotation, path),
                 .scale = DescriptionReader::flag(description, "inheritScale", defaults.inheritance.scale, path),
             },
+        .interpolate = DescriptionReader::flag(description, "interpolate", defaults.interpolate, path),
     };
 }
 
@@ -464,6 +505,7 @@ void NodeTree3D::writeLocal(std::uint32_t index, core::Json& description, const 
     put("inheritPosition", slot.inheritance.position, before.inheritance.position);
     put("inheritRotation", slot.inheritance.rotation, before.inheritance.rotation);
     put("inheritScale", slot.inheritance.scale, before.inheritance.scale);
+    put("interpolate", slot.interpolate, before.interpolate);
 }
 
 } // namespace haylen::nodes3d

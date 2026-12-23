@@ -27,6 +27,7 @@ A [description](nodes.md#descriptions) of 2D nodes names the `dimension` `2` at 
 | `visible` | boolean | `true` | Whether the node and its descendants show. |
 | `layer` | integer | `0` | Added to the layers of the ancestors. |
 | `depth`, `sortOffset` | number | `0` | Added to the depth and the sort offset of what the node shows. |
+| `interpolate` | boolean | `false` | Whether the frames draw the node between the fixed steps, for a node that `fixedUpdate` moves, as [smooth motion of the fixed step](../2d/nodes.md#smooth-motion-of-the-fixed-step) explains. |
 
 ```json
 {
@@ -198,7 +199,7 @@ Adds a node at the root, after the roots the tree already has, and returns its [
 
 | Key | Type | Meaning |
 | --- | --- | --- |
-| `name`, `x`, `y`, `rotation`, `scaleX`, `scaleY`, `color`, `visible`, `layer`, `depth`, `sortOffset` | | The local state, as in a [description](#descriptions-of-2d-nodes). |
+| `name`, `x`, `y`, `rotation`, `scaleX`, `scaleY`, `color`, `visible`, `layer`, `depth`, `sortOffset`, `interpolate` | | The local state, as in a [description](#descriptions-of-2d-nodes). |
 | `enabled` | boolean | Whether the node and its descendants are on, `true` by default. |
 | `tags` | list of strings | The tags of the node, which [`tree:findTagged`](#treefindtaggedtag) finds. |
 | `components` | table | The options of each [component](#components-of-2d-nodes) by the name of its type. |
@@ -413,6 +414,7 @@ The properties `position`, `x`, `y`, `rotation`, `scale`, `scaleX`, `scaleY`, `c
 | `enabled` | boolean | read and write | Whether the node and its descendants are on. A node that is off is hidden too, and its components rest. |
 | `layer` | integer | read and write | Added to the layers of the ancestors. |
 | `depth`, `sortOffset` | number | read and write | Added to the depth and the sort offset of what the node shows. |
+| `interpolate` | boolean | read and write | Whether the frames draw the node between the fixed steps, as [smooth motion of the fixed step](../2d/nodes.md#smooth-motion-of-the-fixed-step) explains. The local transform always holds what the step gave it. |
 | `worldTransform` | Transform2D | read | The transform that places the node in the world. |
 | `worldPosition` | Vec2 | read and write | The position in the world. |
 | `worldRotation` | number | read and write | The rotation in the world. |
@@ -515,6 +517,10 @@ Returns the [description](nodes.md#descriptions) of the node and its descendants
 ### Components of a node
 
 The methods `node:addComponent`, `node:component`, `node:components`, `node:removeComponent`, `node:saveComponents` and `node:loadComponents` add, find, remove, save and load the [components](nodes.md#component) of a node, as `haylen.nodes` describes.
+
+### node:resetInterpolation()
+
+Draws a node with `interpolate` where it stands until the next fixed step begins, for a step that puts the node somewhere else instead of moving it there. It does nothing for a node without `interpolate`.
 
 ### node:destroy()
 

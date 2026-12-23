@@ -18,8 +18,10 @@
 #include "haylen/math/DVec3.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Quat.hpp"
+#include "haylen/math/Transform3D.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "haylen/nodes/NodeTree.hpp"
+#include "haylen/nodes/StepBlend.hpp"
 
 namespace haylen::nodes3d {
 
@@ -126,6 +128,12 @@ class NodeTree3D final : public nodes::NodeTree {
     static constexpr int kPartPriority = 1000;
     static constexpr int kPublishPriority = -1000;
 
+    void beginStep() override;
+    void blendSteps(float share) override;
+    [[nodiscard]] bool isBlending() const noexcept override {
+        return steps.isBlending();
+    }
+
   protected:
     [[nodiscard]] math::DVec3 getSpaceOrigin() const noexcept override {
         return origin;
@@ -148,7 +156,7 @@ class NodeTree3D final : public nodes::NodeTree {
         return kLocalWords;
     }
     void saveLocal(std::uint32_t index, std::span<std::uint32_t> words) const noexcept override;
-    bool restoreLocal(std::uint32_t index, std::span<const std::uint32_t> words) noexcept override;
+    bool restoreLocal(std::uint32_t index, std::span<const std::uint32_t> words) override;
 
   private:
     friend class Node3D;
@@ -163,8 +171,9 @@ class NodeTree3D final : public nodes::NodeTree {
     static constexpr std::uint32_t kInheritPositionFlag = 8U;
     static constexpr std::uint32_t kInheritRotationFlag = 16U;
     static constexpr std::uint32_t kInheritScaleFlag = 32U;
+    static constexpr std::uint32_t kInterpolateFlag = 64U;
 
-    static constexpr std::array<std::string_view, 11> kLocalKeys{"position", "rotation", "scale", "visible", "layers", "static", "frustumCulling", "renderOrder", "inheritPosition", "inheritRotation", "inheritScale"};
+    static constexpr std::array<std::string_view, 12> kLocalKeys{"position", "rotation", "scale", "visible", "layers", "static", "frustumCulling", "renderOrder", "inheritPosition", "inheritRotation", "inheritScale", "interpolate"};
 
     // The state that an update reads and writes for every node, next to each other.
     struct Slot {
@@ -182,6 +191,7 @@ class NodeTree3D final : public nodes::NodeTree {
         bool worldEnabled = true;
         bool isStatic = false;
         bool frustumCulling = true;
+        bool interpolate = false;
     };
 
     // Reads the local state of a description into the properties of a node, with the errors of `checkLocal`.
@@ -196,6 +206,11 @@ class NodeTree3D final : public nodes::NodeTree {
 
     void updateNode(std::uint32_t index) noexcept;
 
+    // The local placement of the node, and where it draws in the space of its parent.
+    [[nodiscard]] math::Transform3D getPlacement(std::uint32_t index) const noexcept;
+    [[nodiscard]] math::Transform3D getShownPlacement(std::uint32_t index) const noexcept;
+    void setInterpolating(std::uint32_t index, bool value);
+
     // Whether the local position of the node is a position in the space of the tree.
     [[nodiscard]] bool isPlaced(std::uint32_t index) const noexcept {
         return parents[index] == kNone || !slots[index].inheritance.position;
@@ -206,6 +221,9 @@ class NodeTree3D final : public nodes::NodeTree {
     void announceOrigin(const OriginShift3D& shift);
 
     std::vector<Slot> slots;
+
+    // Where the nodes that interpolate draw between the fixed steps.
+    nodes::StepBlend<math::Transform3D> steps;
     math::DVec3 origin;
 
     // The key of the node that the origin follows, or 0 for none, and how it follows it.

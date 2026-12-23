@@ -170,6 +170,22 @@ void Node2D::setSortOffset(float value) {
     owner->markChanged(index);
 }
 
+bool Node2D::isInterpolating() const {
+    return lockTree()->slots[index].interpolate;
+}
+
+void Node2D::setInterpolating(bool value) {
+    const std::shared_ptr<NodeTree2D> owner = changeTree();
+    owner->setInterpolating(index, value);
+    owner->markChanged(index);
+}
+
+void Node2D::resetInterpolation() {
+    const std::shared_ptr<NodeTree2D> owner = changeTree();
+    owner->steps.settle(index);
+    owner->markChanged(index);
+}
+
 Node2D Node2D::getParent() const {
     return Node2D{Node::getParent()};
 }

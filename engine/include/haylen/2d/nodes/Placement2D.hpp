@@ -12,6 +12,11 @@ struct Placement2D {
     math::Vec2 scale{1.0F, 1.0F};
 
     [[nodiscard]] static Placement2D of(const math::Transform2D& transform) noexcept;
+
+    [[nodiscard]] constexpr bool operator==(const Placement2D&) const noexcept = default;
+
+    // Interpolates the position and the scale in a straight line and the rotation along the shorter way.
+    [[nodiscard]] static Placement2D lerp(const Placement2D& from, const Placement2D& to, float t) noexcept;
 };
 
 } // namespace haylen::nodes2d

@@ -52,8 +52,9 @@ class NodesPlugin final : public core::Plugin, private core::OwnedEntries<Compon
     void start(core::Engine& engine) override;
     void stop(core::Engine& engine) override;
     void buildPrefabs(core::Engine& engine, const core::Plugin::StageContext& context);
-    void followOrigins(core::Engine& engine, const core::Plugin::StageContext& context);
+    void beginStep(core::Engine& engine, const core::Plugin::StageContext& context);
     void fixedUpdate(core::Engine& engine, const core::Plugin::StageContext& context);
+    void blendSteps(core::Engine& engine, const core::Plugin::StageContext& context);
     void update(core::Engine& engine, const core::Plugin::StageContext& context);
     void moveNodes(core::Engine& engine, const core::Plugin::StageContext& context);
     void placeFollowers(core::Engine& engine, const core::Plugin::StageContext& context);

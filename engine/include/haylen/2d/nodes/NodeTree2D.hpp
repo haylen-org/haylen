@@ -10,11 +10,13 @@
 
 #include "haylen/2d/nodes/Node2D.hpp"
 #include "haylen/2d/nodes/NodeProperties2D.hpp"
+#include "haylen/2d/nodes/Placement2D.hpp"
 #include "haylen/2d/nodes/WorldState2D.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Transform2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/nodes/NodeTree.hpp"
+#include "haylen/nodes/StepBlend.hpp"
 
 namespace haylen::nodes2d {
 
@@ -65,6 +67,12 @@ class NodeTree2D final : public nodes::NodeTree {
     // Copies the world position and rotation of each node into three floats of the values.
     void readTransforms(std::span<const Node2D> nodes, std::span<float> values);
 
+    void beginStep() override;
+    void blendSteps(float share) override;
+    [[nodiscard]] bool isBlending() const noexcept override {
+        return steps.isBlending();
+    }
+
   protected:
     void resetSlot(std::uint32_t index) override;
     void copySlot(std::uint32_t source, std::uint32_t copy) override;
@@ -80,16 +88,19 @@ class NodeTree2D final : public nodes::NodeTree {
         return kLocalWords;
     }
     void saveLocal(std::uint32_t index, std::span<std::uint32_t> words) const noexcept override;
-    bool restoreLocal(std::uint32_t index, std::span<const std::uint32_t> words) noexcept override;
+    bool restoreLocal(std::uint32_t index, std::span<const std::uint32_t> words) override;
 
   private:
     friend class Node2D;
 
-    // The words of the local state of one node in a saved state: the position, the rotation, the scale, the color, the layer, the depth, the sort offset and whether it is visible.
+    // The words of the local state of one node in a saved state: the position, the rotation, the scale, the color, the layer, the depth, the sort offset and the flags `kVisibleFlag` and `kInterpolateFlag`.
     static constexpr std::size_t kLocalWords = 13;
     static_assert(kLocalWords <= kMaxLocalWords);
 
-    static constexpr std::array<std::string_view, 10> kLocalKeys{"x", "y", "rotation", "scaleX", "scaleY", "color", "visible", "layer", "depth", "sortOffset"};
+    static constexpr std::uint32_t kVisibleFlag = 1U;
+    static constexpr std::uint32_t kInterpolateFlag = 2U;
+
+    static constexpr std::array<std::string_view, 11> kLocalKeys{"x", "y", "rotation", "scaleX", "scaleY", "color", "visible", "layer", "depth", "sortOffset", "interpolate"};
 
     // The state that an update reads and writes for every node, next to each other.
     struct Slot {
@@ -101,6 +112,7 @@ class NodeTree2D final : public nodes::NodeTree {
         float depth = 0.0F;
         float sortOffset = 0.0F;
         bool visible = true;
+        bool interpolate = false;
         WorldState2D world{};
     };
 
@@ -113,7 +125,15 @@ class NodeTree2D final : public nodes::NodeTree {
     void setWorldTransform(std::uint32_t index, const math::Transform2D& value);
     void updateNode(std::uint32_t index) noexcept;
 
+    // The local placement of the node, and where it draws in the space of its parent.
+    [[nodiscard]] Placement2D getPlacement(std::uint32_t index) const noexcept;
+    [[nodiscard]] Placement2D getShownPlacement(std::uint32_t index) const noexcept;
+    void setInterpolating(std::uint32_t index, bool value);
+
     std::vector<Slot> slots;
+
+    // Where the nodes that interpolate draw between the fixed steps.
+    nodes::StepBlend<Placement2D> steps;
 };
 
 } // namespace haylen::nodes2d

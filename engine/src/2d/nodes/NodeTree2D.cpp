@@ -8,7 +8,6 @@
 #include <stdexcept>
 #include <string>
 
-#include "haylen/2d/nodes/Placement2D.hpp"
 #include "haylen/core/JsonNumber.hpp"
 #include "nodes/DescriptionReader.hpp"
 
@@ -48,6 +47,7 @@ void NodeTree2D::setLocal(std::uint32_t index, const NodeProperties2D& propertie
     slot.scale = properties.scale;
     slot.color = properties.color;
     slot.visible = properties.visible;
+    setInterpolating(index, properties.interpolate);
     slot.layer = properties.layer;
     slot.depth = properties.depth;
     slot.sortOffset = properties.sortOffset;
@@ -97,7 +97,8 @@ void NodeTree2D::updateNode(std::uint32_t index) noexcept {
     Slot& slot = slots[index];
     WorldState2D& world = slot.world;
     const bool on = enabled[index] != 0;
-    const math::Transform2D local = math::Transform2D::compose(slot.position, slot.rotation, slot.scale);
+    const Placement2D shown = getShownPlacement(index);
+    const math::Transform2D local = math::Transform2D::compose(shown.position, shown.rotation, shown.scale);
     world.depth = slot.depth;
     world.sortOffset = slot.sortOffset;
 
@@ -117,6 +118,38 @@ void NodeTree2D::updateNode(std::uint32_t index) noexcept {
     world.layer = parent.layer + slot.layer;
     world.enabled = on && parent.enabled;
     world.visible = slot.visible && world.enabled && parent.visible;
+}
+
+// A node that goes leaves its place behind until a step begins or another node takes its slot.
+void NodeTree2D::beginStep() {
+    steps.begin([this](std::uint32_t index) { return getPlacement(index); }, [this](std::uint32_t index) { markChanged(index); });
+}
+
+void NodeTree2D::blendSteps(float share) {
+    steps.blend(share, [this](std::uint32_t index) { return getPlacement(index); }, [this](std::uint32_t index) { markChanged(index); });
+}
+
+Placement2D NodeTree2D::getPlacement(std::uint32_t index) const noexcept {
+    const Slot& slot = slots[index];
+    return {.position = slot.position, .rotation = slot.rotation, .scale = slot.scale};
+}
+
+Placement2D NodeTree2D::getShownPlacement(std::uint32_t index) const noexcept {
+    const Placement2D local = getPlacement(index);
+    return slots[index].interpolate ? steps.getShown(index, local) : local;
+}
+
+void NodeTree2D::setInterpolating(std::uint32_t index, bool value) {
+    if (slots[index].interpolate == value) {
+        return;
+    }
+
+    slots[index].interpolate = value;
+    if (value) {
+        steps.add(index);
+    } else {
+        steps.remove(index);
+    }
 }
 
 void NodeTree2D::writeTransforms(std::span<const Node2D> nodes, std::span<const float> values) {
@@ -168,10 +201,10 @@ void NodeTree2D::saveLocal(std::uint32_t index, std::span<std::uint32_t> words) 
     words[9] = std::bit_cast<std::uint32_t>(slot.layer);
     words[10] = std::bit_cast<std::uint32_t>(slot.depth);
     words[11] = std::bit_cast<std::uint32_t>(slot.sortOffset);
-    words[12] = slot.visible ? 1U : 0U;
+    words[12] = (slot.visible ? kVisibleFlag : 0U) | (slot.interpolate ? kInterpolateFlag : 0U);
 }
 
-bool NodeTree2D::restoreLocal(std::uint32_t index, std::span<const std::uint32_t> words) noexcept {
+bool NodeTree2D::restoreLocal(std::uint32_t index, std::span<const std::uint32_t> words) {
     std::array<std::uint32_t, kLocalWords> current{};
     saveLocal(index, current);
     if (std::ranges::equal(current, words)) {
@@ -186,7 +219,8 @@ bool NodeTree2D::restoreLocal(std::uint32_t index, std::span<const std::uint32_t
     slot.layer = std::bit_cast<int>(words[9]);
     slot.depth = std::bit_cast<float>(words[10]);
     slot.sortOffset = std::bit_cast<float>(words[11]);
-    slot.visible = words[12] != 0;
+    slot.visible = (words[12] & kVisibleFlag) != 0;
+    setInterpolating(index, (words[12] & kInterpolateFlag) != 0);
     return true;
 }
 
@@ -196,6 +230,7 @@ void NodeTree2D::resetSlot(std::uint32_t index) {
     }
 
     slots[index] = Slot{};
+    steps.remove(index);
 }
 
 void NodeTree2D::copySlot(std::uint32_t source, std::uint32_t copy) {
@@ -206,6 +241,7 @@ void NodeTree2D::copySlot(std::uint32_t source, std::uint32_t copy) {
     to.scale = from.scale;
     to.color = from.color;
     to.visible = from.visible;
+    setInterpolating(copy, from.interpolate);
     to.layer = from.layer;
     to.depth = from.depth;
     to.sortOffset = from.sortOffset;
@@ -215,6 +251,7 @@ void NodeTree2D::copySlot(std::uint32_t source, std::uint32_t copy) {
 void NodeTree2D::moveSlot(std::uint32_t index, std::int32_t parent, bool keepWorld) {
     if (!keepWorld) {
         relink(index, parent);
+        steps.settle(index);
         return;
     }
 
@@ -225,6 +262,7 @@ void NodeTree2D::moveSlot(std::uint32_t index, std::int32_t parent, bool keepWor
     }
 
     relink(index, parent);
+    steps.settle(index);
     setWorldTransform(index, world);
 }
 
@@ -264,6 +302,7 @@ NodeProperties2D NodeTree2D::readProperties(const core::Json& description, std::
         .layer = DescriptionReader::integer(description, "layer", 0, path),
         .depth = DescriptionReader::number(description, "depth", 0.0F, path),
         .sortOffset = DescriptionReader::number(description, "sortOffset", 0.0F, path),
+        .interpolate = DescriptionReader::flag(description, "interpolate", false, path),
     };
 }
 
@@ -304,6 +343,9 @@ void NodeTree2D::writeLocal(std::uint32_t index, core::Json& description, const 
 
     put("depth", slot.depth, before.depth);
     put("sortOffset", slot.sortOffset, before.sortOffset);
+    if (slot.interpolate != before.interpolate) {
+        description["interpolate"] = slot.interpolate;
+    }
 }
 
 } // namespace haylen::nodes2d

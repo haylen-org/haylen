@@ -180,6 +180,22 @@ void Node3D::setInheritance(Inheritance3D value) {
     owner->markChanged(index);
 }
 
+bool Node3D::isInterpolating() const {
+    return lockTree()->slots[index].interpolate;
+}
+
+void Node3D::setInterpolating(bool value) {
+    const std::shared_ptr<NodeTree3D> owner = changeTree();
+    owner->setInterpolating(index, value);
+    owner->markChanged(index);
+}
+
+void Node3D::resetInterpolation() {
+    const std::shared_ptr<NodeTree3D> owner = changeTree();
+    owner->steps.settle(index);
+    owner->markChanged(index);
+}
+
 Node3D Node3D::getParent() const {
     return Node3D{Node::getParent()};
 }

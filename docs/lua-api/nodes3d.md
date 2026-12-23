@@ -71,6 +71,7 @@ Adds a node at the root, after the roots the tree already has, and returns its [
 | `frustumCulling` | boolean | `true` | Whether the node may be left out when it seems outside the view. |
 | `renderOrder` | integer | `0` | Nodes of lower orders draw first. |
 | `inheritPosition`, `inheritRotation`, `inheritScale` | boolean | `true` | Which parts of the world transform of the parent the node takes. |
+| `interpolate` | boolean | `false` | Whether the frames draw the node between the fixed steps, for a node that `fixedUpdate` moves, as [smooth motion of the fixed step](../3d/nodes.md#smooth-motion-of-the-fixed-step) explains. |
 | `tags` | list of strings | none | The tags of the node, which [`tree:findTagged`](#treefindtaggedtag) finds. |
 | `data` | table | a new table | The table that [`node.data`](#node3d) returns. |
 | `children` | list | none | Properties tables of children, added in order. |
@@ -358,6 +359,7 @@ The properties `position`, `x`, `y`, `z`, `rotation`, `scale`, `worldPosition` a
 | `frustumCulling` | boolean | read and write | Whether the node may be left out when it seems outside the view. |
 | `renderOrder` | integer | read and write | Nodes of lower orders draw first. |
 | `inheritPosition`, `inheritRotation`, `inheritScale` | boolean | read and write | Which parts of the world transform of the parent the node takes. A part it does not take is a part of the world. |
+| `interpolate` | boolean | read and write | Whether the frames draw the node between the fixed steps, as [smooth motion of the fixed step](../3d/nodes.md#smooth-motion-of-the-fixed-step) explains. The local transform always holds what the step gave it. |
 | `parent` | Node3D or nil | read | The parent, or `nil` at the root. The method [`node:reparent`](#nodereparentparent-options) moves the node under another parent. |
 | `childCount` | integer | read | The number of children. |
 | `path` | string | read | The names from the root, such as `'robot/arm'`. |
@@ -473,6 +475,10 @@ print(muzzle, gun:toLocal(muzzle))
 ### node:lookAt(target, up)
 
 Turns the node in the world so its forward axis, negative `z`, points at the `Vec3` `target`, with its up axis as close to `up`, `m.up()` unless the call names another, as it can. A target at the place of the node, which a point within the rounding of `vec3:approximately` counts as, raises `A node cannot look at a target at its own place in the world. Give it a target away from the node.`, and a target straight along `up` from the node raises the error of [`m.lookRotation`](math.md#mlookrotationdirection-up).
+
+### node:resetInterpolation()
+
+Draws a node with `interpolate` where it stands until the next fixed step begins, for a step that puts the node somewhere else instead of moving it there. It does nothing for a node without `interpolate`.
 
 ### node:destroy()
 

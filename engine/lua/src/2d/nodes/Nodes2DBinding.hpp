@@ -39,7 +39,7 @@ class Nodes2DBinding final {
     static void install(lua_State* L);
 
   private:
-    static constexpr std::array<std::string_view, 10> kPropertyFields{"x", "y", "rotation", "scaleX", "scaleY", "color", "visible", "layer", "depth", "sortOffset"};
+    static constexpr std::array<std::string_view, 11> kPropertyFields{"x", "y", "rotation", "scaleX", "scaleY", "color", "visible", "layer", "depth", "sortOffset", "interpolate"};
 
     static void emplaceTree(lua_State* L, const std::shared_ptr<haylen::nodes::NodeTree>& tree);
     static void emplaceNode(lua_State* L, const haylen::nodes::Node& node);

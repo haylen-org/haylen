@@ -58,6 +58,13 @@ class Node2D final : public nodes::Node {
     [[nodiscard]] float getSortOffset() const;
     void setSortOffset(float value);
 
+    // Whether the frames draw the node between where the last fixed step found it and where it left it, by the time that passed since, so a node that `fixedUpdate` moves is smooth at any frame rate, at most one step behind. The local transform always holds what the step gave it, the world state holds where the node draws outside the steps, and a part that something changes between the steps shows at once.
+    [[nodiscard]] bool isInterpolating() const;
+    void setInterpolating(bool value);
+
+    // Draws the node where it stands until the next step begins, for a node that a step puts somewhere else instead of moving it there.
+    void resetInterpolation();
+
     // The hierarchy of `nodes::Node` with 2D handles. A node that moves with `keepWorld` keeps its world position, rotation and scale.
     [[nodiscard]] Node2D getParent() const;
     [[nodiscard]] std::vector<Node2D> getChildren() const;
