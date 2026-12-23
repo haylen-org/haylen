@@ -343,17 +343,37 @@ MotionSet::Progress MotionSet::stepCurve(const Transition& transition, float act
     return {.running = time < 1.0F, .switched = time >= 0.5F};
 }
 
-// The spring pulls each number toward its target by its stiffness, holds it back by its damping and moves it by its mass, in steps short enough that a stiff spring stays stable, and rests once every number is close to its target and almost still. What has no number switches once the numbers covered half of their way.
+// The motion of a damped spring over the time in closed form, so a spring of any stiffness, damping and mass comes to its target at any frame rate. A spring whose damping stops it before it swings back moves by two decays, and one that swings back by a wave that decays.
+MotionSet::SpringStep MotionSet::makeSpringStep(const Theme::SpringValues& spring, double time) noexcept {
+    constexpr double kCritical = 1e-8;
+    const double pull = static_cast<double>(spring.stiffness) / spring.mass;
+    const double decay = static_cast<double>(spring.damping) / (2.0 * spring.mass);
+    const double swing = pull - decay * decay;
+    double kept = std::exp(-decay * time);
+    double carried = kept * time;
+    if (swing > pull * kCritical) {
+        const double speed = std::sqrt(swing);
+        carried = kept * std::sin(speed * time) / speed;
+        kept *= std::cos(speed * time);
+    } else if (swing < -pull * kCritical) {
+        const double speed = std::sqrt(-swing);
+        const double slow = std::exp(-pull / (decay + speed) * time);
+        const double fast = std::exp(-(decay + speed) * time);
+        kept = (slow + fast) * 0.5;
+        carried = (slow - fast) * 0.5 / speed;
+    }
+
+    return {.offsetFromOffset = kept + decay * carried, .offsetFromVelocity = carried, .velocityFromOffset = -pull * carried, .velocityFromVelocity = kept - decay * carried};
+}
+
+// The spring pulls each number toward its target by its stiffness, holds it back by its damping and moves it by its mass, and rests once every number is close to its target and almost still. What has no number switches once the numbers covered half of their way.
 MotionSet::Progress MotionSet::stepSpring(const Transition& transition, float time, std::span<const float> start, std::span<const float> end, std::span<float> value, std::span<float> velocity) noexcept {
-    const Theme::SpringValues& spring = transition.spring;
-    const int steps = std::max(1, static_cast<int>(std::ceil(time / kSpringStep)));
-    const float stepTime = time / static_cast<float>(steps);
-    for (int count = 0; count < steps; ++count) {
-        for (std::size_t index = 0; index < value.size(); ++index) {
-            const float force = -spring.stiffness * (value[index] - end[index]) - spring.damping * velocity[index];
-            velocity[index] += force / spring.mass * stepTime;
-            value[index] += velocity[index] * stepTime;
-        }
+    const SpringStep step = makeSpringStep(transition.spring, time);
+    for (std::size_t index = 0; index < value.size(); ++index) {
+        const double offset = static_cast<double>(value[index]) - end[index];
+        const double speed = velocity[index];
+        value[index] = static_cast<float>(end[index] + step.offsetFromOffset * offset + step.offsetFromVelocity * speed);
+        velocity[index] = static_cast<float>(step.velocityFromOffset * offset + step.velocityFromVelocity * speed);
     }
 
     bool resting = true;

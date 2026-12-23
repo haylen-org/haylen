@@ -118,6 +118,18 @@ TEST_F(MotionTest, KeepsTheSpeedOfASpringWhoseTargetChangesTwice) {
     EXPECT_FLOAT_EQ(getTranslateX(*gui, "box"), 100.0F);
 }
 
+// A spring of a small mass and one that its damping holds back strongly come to their target like any other.
+TEST_F(MotionTest, BringsSpringsOfAnyValuesToTheirTarget) {
+    for (const std::string_view spring : {R"("transition": {"spring": {"stiffness": 300, "damping": 30, "mass": 0.05}})", R"("transition": {"spring": {"stiffness": 400000, "damping": 40}})", R"("transition": {"spring": {"stiffness": 100, "damping": 20}})"}) {
+        auto gui = mount(R"({"kind": "column", "padding": 200, "children": [{"kind": "label", "id": "box", "text": "Box", "style": {)" + std::string(spring) + "}}]}");
+        frames(2);
+        gui->setStyle("box", core::Json::parse(R"({"transform": {"translateX": 100}, )" + std::string(spring) + "}"));
+        frames(kSettleFrames * 3);
+        EXPECT_FLOAT_EQ(getTranslateX(*gui, "box"), 100.0F) << spring;
+        EXPECT_EQ(gui->getMotionCount(), 0U) << spring;
+    }
+}
+
 // A node with a look to disappear to stays on the screen after it left its GUI until it got there.
 TEST_F(MotionTest, KeepsADisappearingNodeUntilItsMotionEnds) {
     // clang-format off

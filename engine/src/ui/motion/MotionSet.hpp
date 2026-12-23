@@ -35,9 +35,6 @@ class MotionSet final {
     static constexpr float kRestDistance = 0.001F;
     static constexpr float kRestSpeed = 0.01F;
 
-    // The longest step of the integration of a spring, in seconds, which keeps stiff springs stable at any frame rate.
-    static constexpr float kSpringStep = 1.0F / 240.0F;
-
     MotionSet() = default;
     MotionSet(const MotionSet&) = delete;
     MotionSet& operator=(const MotionSet&) = delete;
@@ -106,6 +103,14 @@ class MotionSet final {
         bool switched = false;
     };
 
+    // How the offset of a spring from its target and its velocity after a step come from those before it.
+    struct SpringStep {
+        double offsetFromOffset = 1.0;
+        double offsetFromVelocity = 0.0;
+        double velocityFromOffset = 0.0;
+        double velocityFromVelocity = 1.0;
+    };
+
     // One property of one part, with its numbers in the number lists of the slot. A channel of a style property of the kind names its place among the style properties of the kind, and `property` names the value of every style that moves only without one.
     struct Channel {
         std::uint16_t part = 0;
@@ -169,6 +174,7 @@ class MotionSet final {
     static void addChannel(Slot& slot, Channel channel, std::span<const float> from, std::span<const float> to);
     [[nodiscard]] static Progress step(const Transition& transition, float& elapsed, std::span<const float> start, std::span<const float> end, std::span<float> value, std::span<float> velocity, float delta) noexcept;
     [[nodiscard]] static Progress stepCurve(const Transition& transition, float active, std::span<const float> start, std::span<const float> end, std::span<float> value, std::span<float> velocity, float delta) noexcept;
+    [[nodiscard]] static SpringStep makeSpringStep(const Theme::SpringValues& spring, double time) noexcept;
     [[nodiscard]] static Progress stepSpring(const Transition& transition, float time, std::span<const float> start, std::span<const float> end, std::span<float> value, std::span<float> velocity) noexcept;
     static void scatterChannel(Slot& slot, const Channel& channel);
     static void markNode(Slot& slot, const Channel& channel);
