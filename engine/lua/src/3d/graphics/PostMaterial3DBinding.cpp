@@ -2,10 +2,8 @@
 
 #include <lua.hpp>
 
-#include <algorithm>
 #include <memory>
 #include <span>
-#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
@@ -25,28 +23,6 @@
 namespace haylen::lua::graphics3d {
 
 using haylen::graphics3d::PostMaterial3D;
-
-void PostMaterial3DBinding::readValues(lua_State* L, int index, const haylen::graphics::Shader& shader, haylen::graphics::ShaderValues& values, std::span<const std::string_view> skipped) {
-    const int table = lua_absindex(L, index);
-    lua_pushnil(L);
-    while (lua_next(L, table) != 0) {
-        if (lua_type(L, -2) != LUA_TSTRING) {
-            throw std::runtime_error("Option tables only accept string keys.");
-        }
-
-        const std::string_view name = lua_tostring(L, -2);
-        if (std::ranges::find(skipped, name) == skipped.end()) {
-            const lua::graphics::ShaderValueBinding::Value value = lua::graphics::ShaderValueBinding::read(L, -1, shader, name);
-            if (value.texture) {
-                values.setTexture(shader, name, value.image);
-            } else {
-                values.set(shader, name, value.numbers);
-            }
-        }
-
-        lua_pop(L, 1);
-    }
-}
 
 std::vector<PostMaterial3D::Pass> PostMaterial3DBinding::readPasses(lua_State* L, int index) {
     std::vector<PostMaterial3D::Pass> passes;
@@ -87,7 +63,7 @@ int PostMaterial3DBinding::create(lua_State* L) {
     auto material = std::make_shared<PostMaterial3D>(engine.getGraphics(), std::move(options));
     if (hasOptions) {
         haylen::graphics::ShaderValues values;
-        readValues(L, 2, material->getOptions().shader, values, kOptionFields);
+        lua::graphics::ShaderValueBinding::readValues(L, 2, material->getOptions().shader, values, kOptionFields);
         material->setValues(std::move(values));
     }
 
@@ -102,26 +78,20 @@ PostMaterial3D::Settings PostMaterial3DBinding::readSettings(lua_State* L, int i
     }
 
     luaL_checktype(L, index, LUA_TTABLE);
-    readValues(L, index, settings.shader, settings.values, std::span<const std::string_view>());
+    lua::graphics::ShaderValueBinding::readValues(L, index, settings.shader, settings.values, std::span<const std::string_view>());
     return settings;
-}
-
-void PostMaterial3DBinding::pushValue(lua_State* L, const haylen::graphics::Shader& shader, const haylen::graphics::ShaderValues& values, std::string_view name) {
-    const bool texture = shader.findTexture(name) != nullptr;
-    const std::vector<float> numbers = texture ? std::vector<float>() : values.get(shader, name);
-    lua::graphics::ShaderValueBinding::push(L, shader, name, texture ? values.getTexture(shader, name) : haylen::graphics::Texture{}, numbers);
 }
 
 void PostMaterial3DBinding::pushSettings(lua_State* L, const PostMaterial3D::Settings& settings) {
     const haylen::graphics::Shader& shader = settings.shader;
     lua_createtable(L, 0, static_cast<int>(shader.getUniforms().size() + shader.getTextures().size()));
     for (const haylen::graphics::Shader::Uniform& uniform : shader.getUniforms()) {
-        pushValue(L, shader, settings.values, uniform.name);
+        lua::graphics::ShaderValueBinding::push(L, shader, settings.values, uniform.name);
         lua_setfield(L, -2, uniform.name.c_str());
     }
 
     for (const haylen::graphics::Shader::TextureSlot& texture : shader.getTextures()) {
-        pushValue(L, shader, settings.values, texture.name);
+        lua::graphics::ShaderValueBinding::push(L, shader, settings.values, texture.name);
         lua_setfield(L, -2, texture.name.c_str());
     }
 }
@@ -141,7 +111,7 @@ int PostMaterial3DBinding::set(lua_State* L) {
 
 int PostMaterial3DBinding::get(lua_State* L) {
     const PostMaterial3D& material = lua::Userdata::check<PostMaterial3D>(L, 1);
-    pushValue(L, material.getOptions().shader, material.getValues(), lua::Stack::read<std::string_view>(L, 2));
+    lua::graphics::ShaderValueBinding::push(L, material.getOptions().shader, material.getValues(), lua::Stack::read<std::string_view>(L, 2));
     return 1;
 }
 

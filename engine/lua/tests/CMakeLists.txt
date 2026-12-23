@@ -187,6 +187,7 @@ set(HAYLEN_LUA_TEST_SOURCES
   graphics/ImageFiltersTests.cpp
   graphics/ImagePaletteTests.cpp
   graphics/VectorImageTests.cpp
+  graphics/TextureSimulationTests.cpp
   graphics/VideoTests.cpp
   input/GamepadMotionTests.cpp
   input/GestureTests.cpp

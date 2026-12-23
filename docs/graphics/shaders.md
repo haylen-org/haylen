@@ -259,6 +259,131 @@ class Ripple final {
 
 Every capability of the engine works on a device without compute, such as OpenGL ES 3.0 and WebGL2, and a part of the engine that runs compute programs where a device has them does the same work another way elsewhere, as its guide says. The 3D renderer lists the lights of the clusters of its views through the compute programs of `clusters3d` on a device with compute and on the CPU elsewhere, with the same lists, as the [lights of 3D](../3d/lighting.md#the-lights-that-a-view-takes) describe. It bends the skinned and morphed instances that cast shadows through the compute program of `preskin3d` once for every pose on a device with compute and storage buffers in its vertex stages, and in the vertex stage of every shadow map elsewhere, as [skinned and morphed instances](../3d/render-worlds.md#skinned-and-morphed-instances) describe. It also tests the copies of large batches and runs through the compute programs of `culling3d` on a device with compute and indirect draws, and draws them whole elsewhere, as [culling on the GPU](../3d/performance.md#culling-on-the-gpu) describes.
 
+## Simulations in textures
+
+A simulation that keeps its numbers in textures runs in fragment programs, so it also works where no compute program runs, such as WebGL2 and OpenGL ES 3.0. The function `graphics.newTextureSimulation` in Lua, or the class `graphics::TextureSimulation` in C++, keeps each state of the simulation, such as the positions and the velocities of particles, in a pair of textures of floats of the same size. Each texel is one element, such as one particle or one point of a cloth or of water. A step draws the program of each state over one texture of its pair, while every program reads what all the states held before the step from the other ones. Then the pairs trade places, so the texture that the simulation hands out always shows the last step.
+
+A program of a simulation pairs the vertex stage `screen_vs` of `haylen/screen.glsl`, which covers the texture, with a fragment stage that writes one color. A texture of the shader with the name of a state reads that state, and `texelFetch` at `gl_FragCoord` reads the texel of the element that the stage draws:
+
+```glsl
+@include haylen/screen.glsl
+
+@block springs
+layout(binding=0) uniform spring_params {
+    vec4 spring;
+};
+
+@sample_type position unfilterable_float
+layout(binding=0) uniform texture2D position;
+@sampler_type position_sampler nonfiltering
+layout(binding=0) uniform sampler position_sampler;
+@sample_type velocity unfilterable_float
+layout(binding=1) uniform texture2D velocity;
+@sampler_type velocity_sampler nonfiltering
+layout(binding=1) uniform sampler velocity_sampler;
+
+out vec4 frag_state;
+
+vec4 read_position() {
+    return texelFetch(sampler2D(position, position_sampler), ivec2(gl_FragCoord.xy), 0);
+}
+
+vec4 read_velocity() {
+    return texelFetch(sampler2D(velocity, velocity_sampler), ivec2(gl_FragCoord.xy), 0);
+}
+@end
+
+@fs position_fs
+@include_block springs
+void main() {
+    frag_state = read_position() + read_velocity() * spring.x;
+}
+@end
+
+@fs velocity_fs
+@include_block springs
+void main() {
+    frag_state = read_velocity() - read_position() * spring.y * spring.x;
+}
+@end
+
+@program position screen_vs position_fs
+@program velocity screen_vs velocity_fs
+```
+
+The states hold 32-bit floats unless their `format` says otherwise, and most phones sample those without a filter alone, which is what the tags `@sample_type` and `@sampler_type` declare. A state that a draw samples between its texels, such as the height of water, takes the format `rgba16Float` with the filter `linear` and a shader without the two tags.
+
+```lua
+local assets = require("haylen.assets")
+local graphics = require("haylen.graphics")
+local scene = require("haylen.scene")
+
+local Springs = {}
+
+function Springs.load(self)
+    self.simulation = graphics.newTextureSimulation(assets.shader("shaders/springs.shader"), {
+        width = 64, height = 64,
+        states = {position = {}, velocity = {}},
+        spring = {1 / 60, 9, 0, 0},
+    })
+    local places = {}
+    for _ = 1, 64 * 64 do
+        places[#places + 1] = string.pack("<ffff", math.random() * 2 - 1, math.random() * 2 - 1, 0, 1)
+    end
+    self.simulation:write("position", graphics.newTexture(64, 64, {format = "rgba32Float", levels = {table.concat(places)}, filter = "nearest"}))
+end
+
+function Springs.update(self)
+    self.simulation:step()
+end
+
+if graphics.formatSupport("rgba32Float").render then
+    scene.push(Springs)
+end
+```
+
+The same step in C++ goes through the frame composer of the engine:
+
+```cpp
+#include <array>
+#include <utility>
+
+#include "haylen/core/Engine.hpp"
+#include "haylen/graphics/FrameComposer.hpp"
+#include "haylen/graphics/Shader.hpp"
+#include "haylen/graphics/Texture.hpp"
+#include "haylen/graphics/TextureSimulation.hpp"
+
+// Bodies on springs, one in each texel of the two states.
+class Springs final {
+  public:
+    Springs(haylen::core::Engine& engine, haylen::graphics::Shader shader) : simulation(engine.getFrameComposer(), {.shader = std::move(shader), .width = 64, .height = 64, .states = {{.name = "position"}, {.name = "velocity"}}}) {}
+
+    void update(haylen::core::Engine& engine, float seconds) {
+        simulation.set("spring", std::array{seconds, 9.0F, 0.0F, 0.0F});
+        simulation.step(engine.getFrameComposer());
+    }
+
+    const haylen::graphics::Texture& getPositions() const {
+        return simulation.getTexture("position");
+    }
+
+  private:
+    haylen::graphics::TextureSimulation simulation;
+};
+```
+
+A draw reads a state like any texture, in its fragment stage and in its vertex stage. A [raw shader of 3D](../3d/raw-shaders.md) that takes the texture of the positions places each vertex or each instance where its texel says, so points and meshes follow the simulation without a number crossing back to the CPU:
+
+```glsl
+vec3 place = texelFetch(sampler2D(places, places_sampler), ivec2(uv0), 0).xyz;
+gl_Position = haylen_raw_clip((haylen_raw_model() * vec4(position + place, 1.0)).xyz, (haylen_raw_previous_model() * vec4(position + place, 1.0)).xyz);
+```
+
+A step can name the states that it updates and a program for each one, with `programs` in Lua and `TextureSimulation::Update` in C++. That suits a solver that repeats one program, such as the pressure of a fluid, and a state that needs what another state holds after the step, as waves do when the height reads the new velocity: step the velocity alone, then the height alone.
+
+The steps run on the GPU in the order of the calls, before the dispatches and every pass of the frame, with the uniforms as they were at each call. A step never waits for the GPU. A device draws into textures of floats when `graphics.formatSupport` tells `render` and `sample` for the format, which WebGL2 and OpenGL ES do through the extension `EXT_color_buffer_float`. Where it is missing, making the simulation fails with the code `unsupported` and a sentence that says so.
+
 ## Compiling
 
 The tooling compiles every `.glsl` file under `content/shaders/` that declares an `@program`, every surface shader of 3D, a file that includes `haylen/3d/surface3d.glsl` or one of the libraries of particles, skies and fog on it, `haylen/3d/particles3d.glsl`, `haylen/3d/skydome3d.glsl` and `haylen/3d/fog3d.glsl`, whose library declares the program, as the [surface shaders guide](../3d/surfaces.md) explains, and every raw shader of 3D, a file that includes `haylen/3d/raw3d.glsl` and declares the program `raw3d`, as the [raw shaders guide](../3d/raw-shaders.md) explains. It also compiles every `.materialgraph` file there, a [material graph](../3d/material-graphs.md), into the package of its name. It leaves the other files alone, since the sources include them. Every preparation of an app, which `app prepare`, `app build`, `app run` and `app package` start with, the protected releases of the `content` commands and the package of `app serve` compile the shaders that changed, and the development server of `haylen app run` compiles a shader again as soon as its source or a file it includes is saved and sends the package to the running app, so no command compiles shaders by hand. A folder that the desktop player runs directly holds no compiled shader, so an app with shaders of its own runs through `haylen app run`, which plays the package with them.

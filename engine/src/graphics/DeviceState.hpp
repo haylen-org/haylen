@@ -118,7 +118,7 @@ struct DeviceState {
         return GpuObject<Handle>(graveyard, handle);
     }
 
-  private:
+    // Creates a texture that passes draw into, with the sampling of the options, which the caller settled.
     [[nodiscard]] Texture createTargetTexture(int width, int height, gpu::Device::PixelFormat format, gpu::Device::ImageKind kind, Texture::Options options);
 };
 

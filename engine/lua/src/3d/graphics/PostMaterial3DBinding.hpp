@@ -2,7 +2,6 @@
 
 #include <array>
 #include <memory>
-#include <span>
 #include <string_view>
 #include <vector>
 
@@ -34,16 +33,12 @@ class PostMaterial3DBinding final {
     static constexpr std::array<std::string_view, 2> kOptionFields{"stage", "passes"};
     static constexpr std::array<std::string_view, 2> kPassFields{"features", "scale"};
 
-    // Reads the values of the uniforms and textures of the shader by name from the table at the index into `values`, skipping the keys `skipped`.
-    static void readValues(lua_State* L, int index, const haylen::graphics::Shader& shader, haylen::graphics::ShaderValues& values, std::span<const std::string_view> skipped);
-
     // Reads the list of the option `passes` of the table at the index, each a table of the `features` of its variant and its `scale`.
     [[nodiscard]] static std::vector<haylen::graphics3d::PostMaterial3D::Pass> readPasses(lua_State* L, int index);
 
     // Reads the values that a camera gives the material from the table at the index, which start from the values of the material, and pushes them as a table of every uniform and every texture that they set.
     [[nodiscard]] static haylen::graphics3d::PostMaterial3D::Settings readSettings(lua_State* L, int index, const haylen::graphics3d::PostMaterial3D& material);
     static void pushSettings(lua_State* L, const haylen::graphics3d::PostMaterial3D::Settings& settings);
-    static void pushValue(lua_State* L, const haylen::graphics::Shader& shader, const haylen::graphics::ShaderValues& values, std::string_view name);
 
     // Sets a uniform or texture of the shader with `material:set(name, value)`, as a material of 3D takes it, and reads it with `material:get(name)`.
     static int set(lua_State* L);

@@ -8,6 +8,7 @@
 
 #include "core/EmbeddedFiles.hpp"
 #include "gpu/ImageInfo.hpp"
+#include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/TextureResource.hpp"
 #include "haylen/math/Rect2D.hpp"
 
@@ -102,22 +103,40 @@ RenderTarget TextureReads::drawLayer(Device& device, const Texture& texture, Dev
     return target;
 }
 
-// The targets hold 8 bits whatever the texture does, so one pipeline serves each kind of texture for its bytes and one for its floats. The program is made the first time that an app reads such a texture, since most apps read none.
+// The image holds the texels in linear order as the sampler hands them over, so nothing takes the curve of sRGB back.
+void TextureReads::copy(FrameComposer& composer, const Texture& source, gpu::Device::Image image, gpu::Device::PixelFormat format, std::shared_ptr<const void> owner) {
+    Device& device = composer.getDevice();
+    FrameComposer::ImagePass pass{.image = image, .width = source.getWidth(), .height = source.getHeight(), .pipeline = getPipeline(device, kCopyKey + static_cast<std::uint64_t>(format), getProgramName(gpu::Device::TextureType::Flat, false), format, 1), .label = "haylen-texture-copy", .owner = std::move(owner)};
+    pass.bindings.textures[kImageSlot] = source.getResource()->getImage();
+    pass.bindings.samplers[kSamplerSlot] = device.getSampler({.filter = Texture::Filter::Nearest, .mipmaps = true});
+
+    const PlaceParams params{};
+    const TurnParams turn{.turn = {1.0F, 0.0F, 0.0F, 1.0F}};
+    const std::array<FrameComposer::ImagePass::Block, 2> blocks{{{.slot = kPlaceBlock, .bytes = std::as_bytes(std::span(&params, 1))}, {.slot = kTurnBlock, .bytes = std::as_bytes(std::span(&turn, 1))}}};
+    composer.addImagePass(std::move(pass), blocks, std::span(&source, 1));
+}
+
+// The targets hold 8 bits whatever the texture does, so one pipeline serves each kind of texture for its bytes and one for its floats.
 gpu::Device::Pipeline TextureReads::getPipeline(Device& device, gpu::Device::TextureType type, bool floats) {
+    const std::uint64_t key = static_cast<std::uint64_t>(type) * 2 + (floats ? 1 : 0);
+    return getPipeline(device, key, getProgramName(type, floats), gpu::Device::PixelFormat::Rgba8, floats ? kChannels : 1);
+}
+
+// The program is made the first time that an app reads or copies such a texture, since most apps read none.
+gpu::Device::Pipeline TextureReads::getPipeline(Device& device, std::uint64_t key, std::string_view program, gpu::Device::PixelFormat format, std::size_t colors) {
     if (!shader) {
         shader = Shader::parse(core::EmbeddedFiles::getTexelsShader());
     }
 
-    const std::uint64_t key = static_cast<std::uint64_t>(type) * 2 + (floats ? 1 : 0);
     if (const gpu::Device::Pipeline found = shader->findPipeline(key); found.isValid()) {
         return found;
     }
 
-    std::array<gpu::Device::ColorTarget, kChannels> colors{};
-    colors.fill({.format = gpu::Device::PixelFormat::Rgba8});
-    const Shader::Program& program = shader->getProgram(device, getProgramName(type, floats));
-    GpuObject<gpu::Device::Pipeline> made = device.own(device.getGpu().makePipeline({.program = program.program.get(), .colors = std::span(colors).first(floats ? kChannels : 1), .label = "haylen-texture-read"}));
-    return shader->keepPipeline(key, std::move(made));
+    std::array<gpu::Device::ColorTarget, kChannels> targets{};
+    targets.fill({.format = format});
+    const Shader::Program& made = shader->getProgram(device, program);
+    GpuObject<gpu::Device::Pipeline> pipeline = device.own(device.getGpu().makePipeline({.program = made.program.get(), .colors = std::span(targets).first(colors), .label = "haylen-texture-read"}));
+    return shader->keepPipeline(key, std::move(pipeline));
 }
 
 } // namespace haylen::graphics

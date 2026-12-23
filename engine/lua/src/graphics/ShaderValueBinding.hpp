@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "haylen/graphics/Shader.hpp"
+#include "haylen/graphics/ShaderValues.hpp"
 #include "haylen/graphics/Texture.hpp"
 
 namespace haylen::lua::graphics {
@@ -31,6 +32,12 @@ class ShaderValueBinding final {
 
     // Pushes a texture or `nil` for a texture of the shader, and for a uniform a number, `Vec2`, `Vec3` or `Color` for a single `float`, `int`, `vec2`, `vec3` or `vec4` and a list of its numbers for the others.
     static void push(lua_State* L, const haylen::graphics::Shader& shader, std::string_view name, const haylen::graphics::Texture& image, std::span<const float> numbers);
+
+    // Reads the values of the table at the index by the names of the uniforms and textures of the shader into `values`, besides the keys of `skipped`, which the table holds for something else.
+    static void readValues(lua_State* L, int index, const haylen::graphics::Shader& shader, haylen::graphics::ShaderValues& values, std::span<const std::string_view> skipped);
+
+    // Pushes the value that `values` hold for the uniform or the texture of the name.
+    static void push(lua_State* L, const haylen::graphics::Shader& shader, const haylen::graphics::ShaderValues& values, std::string_view name);
 
   private:
     [[nodiscard]] static const haylen::graphics::Shader::Uniform& findUniform(const haylen::graphics::Shader& shader, std::string_view name);

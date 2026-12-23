@@ -16,6 +16,7 @@
 namespace haylen::graphics {
 
 class Device;
+class TextureSimulation;
 class TextureUploads;
 struct DeviceState;
 
@@ -107,9 +108,14 @@ class TextureResource final {
         return viewed != nullptr ? viewed->target : target;
     }
 
+    // Whether the texture shows a state of a `TextureSimulation`, whose image changes with each step.
+    [[nodiscard]] bool isSimulated() const noexcept {
+        return simulated;
+    }
+
     // Whether the colors of the texture are multiplied by their alpha, as canvases leave them in the image of a render target, while any other texture holds its colors as they are.
     [[nodiscard]] bool isPremultiplied() const noexcept {
-        return isTarget() && !isStorage();
+        return isTarget() && !isStorage() && !isSimulated();
     }
     [[nodiscard]] std::string_view getLabel() const noexcept {
         return label;
@@ -122,6 +128,7 @@ class TextureResource final {
 
   private:
     friend class Device;
+    friend class TextureSimulation;
     friend class TextureUploads;
     friend struct DeviceState;
 
@@ -144,6 +151,7 @@ class TextureResource final {
     bool filterable = true;
     bool target = false;
     bool storage = false;
+    bool simulated = false;
     int baseMipLevel = 0;
     std::uint64_t revision = 0;
     gpu::Device::TextureType type = gpu::Device::TextureType::Flat;

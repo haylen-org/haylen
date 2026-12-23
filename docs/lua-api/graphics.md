@@ -2093,6 +2093,90 @@ scene.push({
 | `workgroupSize` | table | read | The invocations of one workgroup along each axis, `{x, y, z}`, as the source declares them. |
 | `bindings` | table | read | The bindings of the program, each as `{name = 'heights', kind = 'storageImage', writable = true, readable = false, textureKind = 'flat', format = 'rgba16Float'}`. The `kind` is `'uniformBuffer'`, `'storageBuffer'`, `'storageImage'` or `'texture'`, a buffer has the `size` of its fixed part and the `stride` of the elements of its array in bytes, a storage image or a texture has its `textureKind`, and a storage image has its `format`. |
 
+## TextureSimulation
+
+A `TextureSimulation`, named `haylen.TextureSimulation` in messages, keeps the states of a simulation in textures of floats that the fragment programs of a [`Shader`](#shader) step, such as the positions and velocities of particles, the points of a cloth or the height of water. It runs on every device that draws into textures of floats, WebGL2 and OpenGL ES 3.0 among them, which run no compute programs. The [shader guide](../graphics/shaders.md#simulations-in-textures) explains how the programs read the states and how draws show them. Two values of the same simulation are equal with `==`.
+
+### graphics.newTextureSimulation(shader, options)
+
+Returns a simulation whose states start at zero. A device that does not draw into the format of a state raises an error with the code `unsupported`, whose message names the format and what the driver lacks, such as the extension `EXT_color_buffer_float` of WebGL2 and OpenGL ES. Ask [`graphics.formatSupport`](#graphicsformatsupportformat) for a format whose `render` and `sample` are true to know it before.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `width`, `height` | integer | required | The size of every state in texels, up to `graphics.maxTextureSize()`. |
+| `states` | table | required | One to eight states by their names, each a table with the options below. A texture of the shader with the name of a state reads that state. |
+| any other name | number, table, color or `Texture` | zero, or a white texture | The value of a uniform or a texture of the shader, as a material takes it. |
+
+Each state takes the [options of a texture](#graphicsnewtexturewidth-height-options) that say how it samples, such as `filter` and `wrap`, and these:
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `program` | string | the name of the state | The program of the shader that steps the state. |
+| `format` | string | `'rgba32Float'` | The format of the texels. Many devices sample `'rgba32Float'` with the `'nearest'` filter alone, while `'rgba16Float'` also takes `'linear'`. |
+
+```lua
+local assets = require('haylen.assets')
+local graphics = require('haylen.graphics')
+
+local made, simulation = pcall(graphics.newTextureSimulation, assets.shader('shaders/springs.shader'), {
+    width = 64, height = 64,
+    states = {position = {}, velocity = {}},
+    spring = {1 / 60, 9, 0, 0},
+})
+if not made then
+    print(simulation.code, simulation.message)
+end
+```
+
+### simulation:step(options)
+
+Steps every state once, or `count` times when `options` is a number. The programs of a step all read the states as the step before left them, with the uniforms and textures as they are at the call. The steps of a frame run in the order of the calls, before the dispatches and the passes of the frame, so every draw of the frame shows the last step.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `count` | integer | `1` | How many steps to take, from 1 to 1024. |
+| `programs` | table | every state with its own program | The states to step and the program of each, such as `{pressure = 'jacobi'}`. The other states keep what they hold. |
+
+```lua
+simulation:step()
+simulation:step(4)
+simulation:step({count = 20, programs = {pressure = 'jacobi'}})
+```
+
+### simulation:write(state, texture)
+
+Copies a flat texture of colors of the size of the simulation into the state, in the order of the steps, such as the places where particles start.
+
+```lua
+local starts = graphics.newTexture(64, 64, {format = 'rgba32Float', levels = {bytes}, filter = 'nearest'})
+simulation:write('position', starts)
+```
+
+### simulation:texture(state)
+
+Returns the texture that shows the last step of the state. It stays the same texture from step to step, so a material takes it once.
+
+```lua
+water:set('heights', simulation:texture('height'))
+```
+
+### simulation:set(name, value) and simulation:get(name)
+
+Set and return the value of a uniform or a texture of the shader, which the steps from then on read. A field of the name does the same, such as `simulation.spring = {1 / 60, 4, 0, 0}`. The texture of a state is not set this way, and [`simulation:write`](#simulationwritestate-texture) fills it.
+
+```lua
+simulation:set('spring', {1 / 60, 4, 0, 0})
+print(simulation:get('spring')[2])
+```
+
+### Properties
+
+| Property | Type | Access | Meaning |
+| --- | --- | --- | --- |
+| `width`, `height` | integer | read | The size of every state in texels. |
+| `shader` | `Shader` | read | The shader whose programs step the states. |
+| `states` | table | read | The states by their names, each as `{program = 'velocity', format = 'rgba32Float'}`. |
+
 ## VectorImage
 
 A `VectorImage` is an SVG document read into curves, or the colors of a color glyph of a font, which draws sharp at any size with [`graphics2d.drawVector`](graphics2d.md#graphics2ddrawvectorimage-x-y-options). Load one from a `.svg` file with `assets.vectorImage(path)` or `assets.load(path)`, or make one with `graphics.newVectorImage`, and take the image of a color glyph from the `image` of [`font:glyph`](#fontglyphcharacter). The [rendering guide](../2d/graphics.md#vector-images) lists the parts of SVG that the engine reads and explains how it rasterizes them. Two images compare equal with `==` when they are the same image. A file that changes on disk loads anew the next time the app asks for it, and the images the app holds keep their document.
@@ -2292,6 +2376,14 @@ These messages come from the functions and methods of the module.
 | `The font has no glyph with index <index>.` | The index of `font:glyphByIndex` is past the glyphs of a TrueType font. |
 | `The glyph is larger than the largest font atlas the device can hold.` | A glyph cannot fit any atlas. |
 | `The font atlas exceeded the maximum texture size.` | The atlas of a TrueType font is full and cannot grow. |
+| `The graphics API "<api>" of this device draws into no texture of the format "<format>", which the state "<state>" of the simulation takes. ...` | The device does not draw into the format of a state of `graphics.newTextureSimulation`, an error with the code `unsupported`. |
+| `The "states" of "graphics.newTextureSimulation" name each state with a table of its options, such as {position = {}, velocity = {}}.` | The `states` are missing or hold something else. |
+| `The shader "<shader>" holds no program "<program>", which steps a state of the simulation. ...` | A state or a step names a program that the shader lacks. |
+| `The program "<program>" of the shader "<shader>" steps no state of a simulation. ...` | The program is a compute program, reads the attributes of a mesh or a storage buffer, or writes more than one color. |
+| `The simulation has no state "<state>".` | A step, `simulation:write` or `simulation:texture` names another state. |
+| `The texture "<name>" of the shader "<shader>" reads the state of that name. Fill the state from a texture with "write".` | A value of the simulation takes the name of a state. |
+| `The state "<state>" of the simulation takes a flat texture of colors of <width> by <height> pixels.` | The texture of `simulation:write` has another kind or size. |
+| `A simulation takes from 1 to 1024 steps in one call, not <count>.` | The count of `simulation:step` is out of range. |
 | `The bytes are not an SVG document with a size. Give its root element a view box, or a width and a height.` | The text of `graphics.newVectorImage` is not an SVG document with a size. |
 | `A bitmap font has no outlines. Use a TrueType or an OpenType font.` | A text of `font:outlines` or `family:outlines` takes a bitmap font. |
 | `The tolerance of the outlines of a text must be a finite number of 0 or more.` | The `tolerance` of `font:outlines` or `family:outlines` is negative or not finite. |

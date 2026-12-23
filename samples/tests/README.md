@@ -441,7 +441,7 @@ The scene stack with every transition effect, custom effects, loading with progr
 
 #### Shaders (SHD)
 
-Custom fragment shaders compiled into ".shader" files: materials on sprites and text, uniforms from tweens and textures, post-processing chains and hot reload. The tests are in `source/categories/shaders/`. The code `SHD-008` is retired and never used again, since the other tests draw the shaders of the library.
+Custom fragment shaders compiled into ".shader" files: materials on sprites and text, uniforms from tweens and textures, post-processing chains, hot reload and a simulation in fragment programs. The tests are in `source/categories/shaders/`. The code `SHD-008` is retired and never used again, since the other tests draw the shaders of the library.
 
 | Code | Test | What it shows | Unsupported on |
 | --- | --- | --- | --- |
@@ -452,6 +452,7 @@ Custom fragment shaders compiled into ".shader" files: materials on sprites and 
 | `SHD-005` | Shaders on text | Rainbow, dissolve and flash materials on text drawn from its distance field. |  |
 | `SHD-006` | Hot reload | How a development run recompiles and reloads a shader while the app keeps running. |  |
 | `SHD-007` | Shader load time | Every shader of the category loaded in the background and drawn at once, with the time of the files and of the first frame on the graphics API of the platform. |  |
+| `SHD-009` | Simulation by textures | Water whose height and velocity live in two float textures that fragment programs step, with both states shown beside the pool, on every graphics API that draws into float textures. |  |
 
 #### Video (VID)
 

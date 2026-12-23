@@ -307,6 +307,9 @@ class Device final {
     // A shader makes its programs on the GPU device with the graveyard of the device.
     friend class Shader;
 
+    // A simulation makes the images of its states and copies textures into them.
+    friend class TextureSimulation;
+
     // Notes that the shader decodes code of its package, which `followShaderCode` lets go of later.
     void keepShaderCode(const ShaderResource& shader);
 

@@ -149,6 +149,7 @@ set(HAYLEN_LUA_SOURCES
   src/graphics/ImageBinding.cpp
   src/graphics/ScriptedGizmoHandle.cpp
   src/graphics/ShaderValueBinding.cpp
+  src/graphics/TextureSimulationBinding.cpp
   src/graphics/VideoBinding.cpp
   src/input/ActionMapBinding.cpp
   src/input/ActionSourceBinding.cpp

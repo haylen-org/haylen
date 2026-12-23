@@ -53,6 +53,19 @@ struct FrameComposer::State {
         ComputeProgram::Dispatch dispatch;
     };
 
+    // A pass over an image that the frame draws before its dispatches, with the range of its uniform blocks in the list of the blocks of every pass, whose bytes lie in one storage.
+    struct QueuedImagePass {
+        ImagePass pass;
+        std::size_t blockBegin = 0;
+        std::size_t blockEnd = 0;
+    };
+
+    struct QueuedBlock {
+        int slot = 0;
+        std::size_t offset = 0;
+        std::size_t size = 0;
+    };
+
     struct Presentation {
         RenderTarget target;
         int surface = 0;
@@ -127,6 +140,10 @@ struct FrameComposer::State {
     std::vector<FrameComposer*> joined;
     std::vector<gpu::Device::ImageWrite> frameWrites;
     std::vector<QueuedDispatch> dispatches;
+    std::vector<QueuedImagePass> imagePasses;
+    std::vector<QueuedBlock> imagePassBlocks;
+    std::vector<std::byte> imagePassBytes;
+    std::vector<Texture> imagePassTextures;
     std::vector<DebugGroup> debugGroups;
 
     // The passes of the frame, which keep the storage of their names, and how many of them the frame ran.
@@ -373,6 +390,22 @@ void FrameComposer::dispatch(const ComputeProgram& program, const ComputeProgram
     current.dispatches.push_back({.program = program, .dispatch = dispatch});
 }
 
+void FrameComposer::addImagePass(ImagePass pass, std::span<const ImagePass::Block> blocks, std::span<const Texture> textures) {
+    State& current = *state;
+    if (current.submitting) {
+        throw std::logic_error("The frame renders, so it takes no more passes over images. Step a simulation while the app updates or draws the frame.");
+    }
+
+    const std::size_t begin = current.imagePassBlocks.size();
+    for (const ImagePass::Block& block : blocks) {
+        current.imagePassBlocks.push_back({.slot = block.slot, .offset = current.imagePassBytes.size(), .size = block.bytes.size()});
+        current.imagePassBytes.insert(current.imagePassBytes.end(), block.bytes.begin(), block.bytes.end());
+    }
+
+    current.imagePassTextures.insert(current.imagePassTextures.end(), textures.begin(), textures.end());
+    current.imagePasses.push_back({.pass = std::move(pass), .blockBegin = begin, .blockEnd = current.imagePassBlocks.size()});
+}
+
 void FrameComposer::beginComputePass(std::string_view label) {
     state->device.getGpu().beginComputePass(label);
     state->computePassOpen = true;
@@ -386,6 +419,35 @@ void FrameComposer::endComputePass() {
 
 bool FrameComposer::isComputePassOpen() const noexcept {
     return state->computePassOpen;
+}
+
+// Every pixel of the image takes what the pass draws, so the pass loads nothing of what the image held.
+void FrameComposer::runImagePasses() {
+    State& current = *state;
+    gpu::Device& gpu = current.device.getGpu();
+    for (const State::QueuedImagePass& queued : current.imagePasses) {
+        const ImagePass& pass = queued.pass;
+        const bool draws = pass.pipeline.isValid();
+        const gpu::Device::ColorAttachment color{.image = pass.image, .load = draws ? gpu::Device::Load::DontCare : gpu::Device::Load::Clear};
+        beginPass({.colors = std::span(&color, 1), .label = pass.label});
+        if (draws) {
+            const math::Rect2D area{0.0F, 0.0F, static_cast<float>(pass.width), static_cast<float>(pass.height)};
+            gpu.applyViewport(area);
+            gpu.applyScissor(area);
+            gpu.applyPipeline(pass.pipeline);
+            gpu.applyBindings(pass.bindings);
+
+            for (std::size_t index = queued.blockBegin; index < queued.blockEnd; ++index) {
+                const State::QueuedBlock& block = current.imagePassBlocks[index];
+                gpu.applyUniforms(block.slot, std::span<const std::byte>(current.imagePassBytes).subspan(block.offset, block.size));
+            }
+
+            gpu.draw(0, 3, 1);
+            ++current.stats.drawCalls;
+        }
+
+        endPass();
+    }
 }
 
 // The dispatches of the frame run in one compute pass, and each one is checked again, since a shader may take new contents between the call and the frame.
@@ -526,6 +588,7 @@ void FrameComposer::renderFrame() {
 
         current.submitting = true;
         renderJoined();
+        runImagePasses();
         runDispatches();
         renderOffscreen();
         current.device.drawTextureReads();
@@ -967,6 +1030,10 @@ void FrameComposer::finishFrame() noexcept {
     current.presentations.clear();
     current.imageWrites.clear();
     current.dispatches.clear();
+    current.imagePasses.clear();
+    current.imagePassBlocks.clear();
+    current.imagePassBytes.clear();
+    current.imagePassTextures.clear();
     current.cutsWindow = false;
 }
 

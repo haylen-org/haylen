@@ -27,6 +27,7 @@ set(haylen_gpu_test_sources
   "${haylen_tests_dir}/gpu/ShaderPackageTests.cpp"
   "${haylen_tests_dir}/gpu/SurfaceTests.cpp"
   "${haylen_tests_dir}/gpu/TextureReadTests.cpp"
+  "${haylen_tests_dir}/gpu/TextureSimulationTests.cpp"
   "${haylen_tests_dir}/gpu/TextureTests.cpp"
   "${haylen_tests_dir}/gpu/XrSessionTests.cpp"
   "${haylen_tests_dir}/gpu/support/CompressedBlocks.cpp"
@@ -120,6 +121,9 @@ haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/gpu/shaders/g
 # The raw shaders of the image tests of 3D compile into the variants that the raw library declares, or that their sources declare, the way the tooling compiles the raw shaders of apps.
 haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/data/shaders/raw-pattern.glsl" SYMBOL getRawPatternShader)
 haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/gpu/shaders/raw-sphere.glsl" SYMBOL getRawSphereShader)
+# The simulation of the tests steps in fragment programs, and the raw shader beside it places the vertices of a mesh by one of its states.
+haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/data/shaders/simulation.glsl" SYMBOL getSimulationShader)
+haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/gpu/shaders/raw-states.glsl" SYMBOL getRawStatesShader)
 # The tone mapping of the image tests of 3D compiles into the eight variants of a tone mapping that the shader library declares, the way the tooling compiles the tone mappings of apps.
 haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/data/shaders/soft-tone.glsl" SYMBOL getSoftToneShader)
 # The post materials of the image tests of 3D compile into their programs and the variants that their sources declare, the way the tooling compiles the post materials of apps.

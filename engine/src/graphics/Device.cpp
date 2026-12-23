@@ -472,6 +472,10 @@ void Device::validateView(const Texture& texture, const TextureView& view) const
         throw std::invalid_argument("A view shows a range of a texture, not of another view.");
     }
 
+    if (viewed->isSimulated()) {
+        throw std::invalid_argument("The texture of a state of a simulation has no views, since each step shows another image in it. Sample the texture itself.");
+    }
+
     const gpu::Device::TextureType type = viewed->type;
     const bool faces = view.type == gpu::Device::TextureType::Array && (type == gpu::Device::TextureType::Cube || type == gpu::Device::TextureType::CubeArray);
     if (view.type != type && !faces) {

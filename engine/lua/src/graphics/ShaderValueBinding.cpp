@@ -115,4 +115,32 @@ void ShaderValueBinding::push(lua_State* L, const haylen::graphics::Shader& shad
     }
 }
 
+void ShaderValueBinding::readValues(lua_State* L, int index, const haylen::graphics::Shader& shader, haylen::graphics::ShaderValues& values, std::span<const std::string_view> skipped) {
+    const int table = lua_absindex(L, index);
+    lua_pushnil(L);
+    while (lua_next(L, table) != 0) {
+        if (lua_type(L, -2) != LUA_TSTRING) {
+            throw std::runtime_error("Option tables only accept string keys.");
+        }
+
+        const std::string_view name = lua_tostring(L, -2);
+        if (std::ranges::find(skipped, name) == skipped.end()) {
+            const Value value = read(L, -1, shader, name);
+            if (value.texture) {
+                values.setTexture(shader, name, value.image);
+            } else {
+                values.set(shader, name, value.numbers);
+            }
+        }
+
+        lua_pop(L, 1);
+    }
+}
+
+void ShaderValueBinding::push(lua_State* L, const haylen::graphics::Shader& shader, const haylen::graphics::ShaderValues& values, std::string_view name) {
+    const bool texture = shader.findTexture(name) != nullptr;
+    const std::vector<float> numbers = texture ? std::vector<float>() : values.get(shader, name);
+    push(L, shader, name, texture ? values.getTexture(shader, name) : haylen::graphics::Texture{}, numbers);
+}
+
 } // namespace haylen::lua::graphics

@@ -1,0 +1,66 @@
+#include <gtest/gtest.h>
+
+#include <cstdint>
+#include <map>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "gpu/NullDevice.hpp"
+#include "support/LuaFixture.hpp"
+#include "support/MaterialShaders.hpp"
+
+namespace haylen::lua::graphics {
+
+// Scripts make simulations of a shader, step them by a count or by the programs of their states and read the texture of each state.
+class TextureSimulationTest : public ::testing::Test {
+  protected:
+    [[nodiscard]] static std::map<std::string, std::string> makeFiles() {
+        const std::vector<std::uint8_t> compiled = test::MaterialShaders::read("simulation");
+        return {{"content/shaders/simulation.shader", std::string(compiled.begin(), compiled.end())}};
+    }
+
+    // clang-format off
+    static constexpr const char* kMake = R"(
+        graphics = require('haylen.graphics')
+        shader = require('haylen.assets').shader('shaders/simulation.shader')
+        made, failure = pcall(graphics.newTextureSimulation, shader, {width = 8, height = 4, spring = {0.1, 2, 0, 0}, states = {position = {format = 'rgba16Float'}, velocity = {}}})
+    )";
+    // clang-format on
+};
+
+TEST_F(TextureSimulationTest, StepsAndReadsItsStates) {
+    test::LuaFixture fixture{makeFiles()};
+    fixture.runLua(kMake);
+    fixture.frames(1);
+    // clang-format off
+    fixture.runLua(R"(
+        simulation = failure
+        simulation.spring = {0.2, 2, 0, 0}
+        simulation:step(3)
+        simulation:step({count = 2, programs = {velocity = 'halt'}})
+    )");
+    // clang-format on
+    const std::size_t idle = fixture.device().getGpu().getLastFrame().passes.size();
+    fixture.frames(1);
+
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+    EXPECT_EQ(fixture.device().getGpu().getLastFrame().passes.size(), idle - 2 + 8) << "Three steps of two states and two of one, without the clears of the frame before.";
+    EXPECT_EQ(fixture.lua("local t = simulation:texture('position') return t.width .. ' ' .. t.height .. ' ' .. t.format .. ' ' .. simulation.states.velocity.format .. ' ' .. string.format('%.1f', simulation.spring[1])"), "8 4 rgba16Float rgba32Float 0.2");
+    EXPECT_NE(fixture.lua("return select(2, pcall(simulation.step, simulation, {programs = {color = 'halt'}}))").find("has no state \"color\""), std::string::npos);
+}
+
+TEST_F(TextureSimulationTest, AnswersUnsupportedWithoutFloatTargets) {
+    // clang-format off
+    const auto makeDevice = []() -> std::unique_ptr<haylen::gpu::Device> {
+        haylen::gpu::Device::Capabilities capabilities = haylen::gpu::NullDevice::getDefaultCapabilities();
+        capabilities.getFormat(haylen::gpu::Device::PixelFormat::Rgba32Float).render = false;
+        return std::make_unique<haylen::gpu::NullDevice>(haylen::gpu::Language::None, capabilities, haylen::gpu::Api::OpenGlEs);
+    };
+    // clang-format on
+    test::LuaFixture fixture{makeFiles(), nullptr, {.gpuDevice = makeDevice}};
+    fixture.runLua(kMake);
+    EXPECT_EQ(fixture.lua("return tostring(made) .. ' ' .. failure.code .. ' ' .. tostring(failure.message:find('EXT_color_buffer_float', 1, true) ~= nil)"), "false unsupported true");
+}
+
+} // namespace haylen::lua::graphics

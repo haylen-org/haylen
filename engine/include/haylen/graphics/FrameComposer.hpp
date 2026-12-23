@@ -70,6 +70,23 @@ class FrameComposer final : public debug::StatsSource {
         math::Vec2 size;
     };
 
+    // A pass that draws one triangle over a whole image of the device with a pipeline and what it reads, such as a step of a simulation. A pass without a pipeline clears the image to zeros, and any other keeps nothing of what the image held. The owner keeps the image and the images of the bindings that no texture holds.
+    struct ImagePass {
+        // The bytes of a uniform block of the pipeline and its slot, which the composer copies.
+        struct Block {
+            int slot = 0;
+            std::span<const std::byte> bytes;
+        };
+
+        gpu::Device::Image image{};
+        int width = 0;
+        int height = 0;
+        gpu::Device::Pipeline pipeline{};
+        gpu::Device::Bindings bindings{};
+        std::string_view label{};
+        std::shared_ptr<const void> owner{};
+    };
+
     FrameComposer(Device& device, core::JobSystem& jobs);
     ~FrameComposer();
 
@@ -130,6 +147,9 @@ class FrameComposer final : public debug::StatsSource {
 
     // Runs a dispatch of a compute program in the frame, in the order of the calls, once the textures and buffers that the frame writes reached the GPU and before the passes of its entries, which see what it wrote. The composer keeps the program and the resources of the dispatch until the frame ends. Throws what `ComputeProgram::check` throws, and `std::logic_error` once the frame renders.
     void dispatch(const ComputeProgram& program, const ComputeProgram::Dispatch& dispatch);
+
+    // Draws a pass over an image in the frame, in the order of the calls, once the textures and buffers that the frame writes reached the GPU and before its dispatches and the passes of its entries, which see what it drew. The composer keeps the owner of the pass and the textures until the frame ends, and the label stays valid until then. Throws `std::logic_error` once the frame renders.
+    void addImagePass(ImagePass pass, std::span<const ImagePass::Block> blocks, std::span<const Texture> textures);
 
     // Begins and ends a compute pass for a source, which ends a compute pass left open when the frame fails.
     void beginComputePass(std::string_view label);
@@ -194,6 +214,7 @@ class FrameComposer final : public debug::StatsSource {
     void writeImages();
     void gatherWrites(std::vector<gpu::Device::ImageWrite>& writes);
     void renderJoined();
+    void runImagePasses();
     void runDispatches();
     void renderOffscreen();
     void renderCapture(std::size_t index);

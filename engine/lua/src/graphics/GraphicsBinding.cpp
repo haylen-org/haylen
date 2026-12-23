@@ -17,6 +17,7 @@
 
 #include "graphics/ComputeProgramBinding.hpp"
 #include "graphics/ImageBinding.hpp"
+#include "graphics/TextureSimulationBinding.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/LifetimeSource.hpp"
@@ -1003,6 +1004,7 @@ int GraphicsBinding::open(lua_State* L) {
         {"newTexture", &lua::Binding::native<&newTexture>},
         {"newStorageTexture", &lua::Binding::native<&newStorageTexture>},
         {"newComputeProgram", &lua::Binding::native<&ComputeProgramBinding::newComputeProgram>},
+        {"newTextureSimulation", &lua::Binding::native<&TextureSimulationBinding::newTextureSimulation>},
         {"dispatch", &lua::Binding::native<&ComputeProgramBinding::dispatch>},
         {"newRenderTarget", &lua::Binding::native<&newRenderTarget>},
         {"newVectorImage", &lua::Binding::native<&newVectorImage>},
@@ -1101,6 +1103,7 @@ void GraphicsBinding::install(lua_State* L) {
     lua::ClassBuilder<haylen::graphics::Shader>(L).property("name", &lua::Binding::native<&shaderName>).property("uniforms", &lua::Binding::native<&shaderUniforms>).property("textures", &lua::Binding::native<&shaderTextures>).property("storageBuffers", &lua::Binding::native<&shaderStorageBuffers>).property("readUniforms", &lua::Binding::native<&shaderReadUniforms>).property("properties", &lua::Binding::native<&shaderProperties>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<haylen::graphics::Shader>>).install();
     lua::ClassBuilder<haylen::graphics::VectorImage>(L).property("width", &lua::Binding::native<&vectorWidth>).property("height", &lua::Binding::native<&vectorHeight>).function("rasterizeAsync", &lua::Binding::native<&rasterizeVector>).function("rasterizeImageAsync", &lua::Binding::native<&rasterizeVectorImage>).function("areas", &lua::Binding::native<&vectorAreas>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<haylen::graphics::VectorImage>>).install();
     ComputeProgramBinding::install(L);
+    TextureSimulationBinding::install(L);
     lua::text::FontBinding::install(L);
     lua::Binding::preload(L, "haylen.graphics", &lua::Binding::native<&open>);
 }
