@@ -177,6 +177,7 @@ TEST_F(Model3DTest, ReadsTheDataOfTheMeshesOfAModelThatKeepsIt) {
     ASSERT_TRUE(fixture.frameUntil([this] { return lua("return done") == "true"; }));
     EXPECT_EQ(lua("return kept:data().vertexCount == plain.vertexCount and fromBytes:data().vertexCount == plain.vertexCount"), "true");
     EXPECT_EQ(lua("return tostring(kept.keepData) .. ' ' .. tostring(plain.keepData)"), "true false");
+    EXPECT_EQ(lua("local lined = assets.load('character.glb', nil, {keepData = true, barycentrics = true}).meshes[1]:data() return #lined:attribute('barycentric') == lined.vertexCount and lined.indexCount == kept.indexCount and not kept:data():attribute('barycentric')"), "true");
     EXPECT_NE(lua("plain:data()").find("The mesh keeps no data on the CPU. Make it, or load its model, with the option \"keepData\" to read its data."), std::string::npos);
     EXPECT_NE(lua("assets.load('character.glb', nil, {keepDatas = true})").find("keepDatas"), std::string::npos);
 }

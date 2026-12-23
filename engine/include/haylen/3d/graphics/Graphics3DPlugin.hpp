@@ -273,8 +273,15 @@ class Graphics3DPlugin final : public core::Plugin {
         SplatData3D::Axes axes = SplatData3D::Axes::RightUpBack;
     };
 
-    // Whether a load of a model asks its meshes to keep their data on the CPU.
-    [[nodiscard]] static bool readKeepData(const core::Json& options);
+    // The options that a load of a model takes: whether its meshes keep their data on the CPU, and whether they take barycentric coordinates, whose edges draw no line below the angle.
+    struct ModelOptions {
+        bool keepData = false;
+        bool barycentrics = false;
+        float edgeAngle = 0.0F;
+    };
+
+    [[nodiscard]] static ModelOptions readModelOptions(const core::Json& options);
+    static void applyModelOptions(ModelData3D& data, const core::Json& options, const Features3D& features);
     [[nodiscard]] static SplatOptions readSplatOptions(const core::Json& options);
     static void warnOfSkippedParts(const ModelData3D& data);
     void checkMeshComponent(const nodes::Component& component) const;

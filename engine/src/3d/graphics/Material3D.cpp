@@ -27,14 +27,19 @@ struct Material3D::State {
     std::uint32_t packedVersion = 0;
     std::uint32_t packedShader = 0;
 
-    // Whether the variants of the surface shader draw in shells, read again once the material or its shader changed, so a frame asks for it without allocating.
+    // Whether the variants of the shader draw in shells and read the barycentric coordinates of the mesh, read again once the material or its shader changed, so a frame asks for them without allocating.
     bool drawsShells = false;
-    std::uint32_t shellsVersion = 0;
-    std::uint32_t shellsShader = 0;
+    bool readsBarycentrics = false;
+    std::uint32_t featuresVersion = 0;
+    std::uint32_t featuresShader = 0;
 
     // The material of the contour with the version of the options that it follows.
     Material3D contour;
     std::uint32_t contourVersion = 0;
+
+    // The material of the lines of the wireframe, which follows the options at once, with the version of the options that its shader and uniforms follow.
+    Material3D wireframe;
+    std::uint32_t wireframeVersion = 0;
 
     void pack();
 
@@ -67,7 +72,9 @@ Material3D Material3D::create(const Options& options) {
     auto made = std::make_shared<State>();
     made->options = options;
     made->id = ++State::lastId;
-    return Material3D(std::move(made));
+    Material3D material(std::move(made));
+    material.followWireframe();
+    return material;
 }
 
 Material3D Material3D::create() {
@@ -119,6 +126,10 @@ void Material3D::describe(core::TypeBuilder<Material3D>& type) {
     describeOption<&Options::contourWidth>(type, "contourWidth", {.group = "Contour", .hint = "The width of the line around the surface and the edges of its parts, in its unit, and 0 for none."});
     describeOption<&Options::contourUnit>(type, "contourUnit", {.group = "Contour", .hint = "Whether the width counts meters, so the line thins with the distance, or points of the screen."});
     describeOption<&Options::contourColor>(type, "contourColor", {.group = "Contour", .hint = "The color of the line, which no light changes."});
+
+    describeOption<&Options::wireframeWidth>(type, "wireframeWidth", {.unit = "points", .group = "Wireframe", .hint = "The width of the lines along the edges of the triangles, and 0 for none."});
+    describeOption<&Options::wireframeColor>(type, "wireframeColor", {.group = "Wireframe", .hint = "The color of the lines with its alpha, which no light changes."});
+    describeOption<&Options::wireframeOnly>(type, "wireframeOnly", {.group = "Wireframe", .hint = "Whether the lines draw alone, from both sides, without the surface."});
 
     describeOption<&Options::imageLayout>(type, "imageLayout", {.group = "Projection", .hint = "Whether each eye reads the whole of every texture or its half of a stereo image, side by side or top and bottom."});
     describeOption<&Options::projection>(type, "projection", {.group = "Projection", .hint = "Whether the textures read the texture coordinates of the mesh or the planes of the world or of the mesh."});
@@ -290,6 +301,7 @@ void Material3D::takeOptions(const Options& value) {
 
     state->options = value;
     ++state->version;
+    followWireframe();
 }
 
 void Material3D::assign(const Material3D& source) {
@@ -319,13 +331,29 @@ int Material3D::getShells() const {
         return 0;
     }
 
-    if (state->shellsVersion != state->version || state->shellsShader != shader.getVersion()) {
-        state->drawsShells = drawsShells(shader);
-        state->shellsVersion = state->version;
-        state->shellsShader = shader.getVersion();
+    readFeatures(shader);
+    return state->drawsShells ? state->options.shells : 0;
+}
+
+bool Material3D::readsBarycentrics() const {
+    const graphics::Shader& shader = state->options.shader;
+    if (!shader.isValid()) {
+        return false;
     }
 
-    return state->drawsShells ? state->options.shells : 0;
+    readFeatures(shader);
+    return state->readsBarycentrics;
+}
+
+void Material3D::readFeatures(const graphics::Shader& shader) const {
+    if (state->featuresVersion == state->version && state->featuresShader == shader.getVersion()) {
+        return;
+    }
+
+    state->drawsShells = declares(shader, kShellsFeature);
+    state->readsBarycentrics = declares(shader, kBarycentricFeature);
+    state->featuresVersion = state->version;
+    state->featuresShader = shader.getVersion();
 }
 
 bool Material3D::hasContour() const noexcept {
@@ -385,9 +413,85 @@ const Material3D& Material3D::getContour() const noexcept {
     return state->contour;
 }
 
-bool Material3D::drawsShells(const graphics::Shader& shader) {
+bool Material3D::hasWireframe() const noexcept {
+    return state->options.wireframeWidth > 0.0F;
+}
+
+bool Material3D::drawsSurface() const noexcept {
+    return !(state->options.wireframeOnly && hasWireframe());
+}
+
+const Material3D& Material3D::getWireframe() const noexcept {
+    return state->wireframe;
+}
+
+// The lines lie on the triangles of the surface, so a surface that hides what lies at its own depth lets them draw there, one step of the depth nearer. They blend in the order of the surface where its stencil lets it draw, and leave the depth and the stencil to it.
+void Material3D::followWireframe() const {
+    const Options& options = state->options;
+    if (options.wireframeWidth == 0.0F) {
+        return;
+    }
+
+    std::optional<Stencil> stencil = options.stencil;
+    if (stencil) {
+        stencil->writeMask = 0;
+    }
+
+    DepthTest test = options.depthTest;
+    if (test == DepthTest::Nearer) {
+        test = DepthTest::NearerOrEqual;
+    } else if (test == DepthTest::Farther) {
+        test = DepthTest::FartherOrEqual;
+    }
+
+    const float step = test == DepthTest::NearerOrEqual ? 1.0F : 0.0F;
+    const Options lines{
+        .model = Model::Unlit,
+        .alphaMode = AlphaMode::Blend,
+        .depthWrite = DepthWrite::Never,
+        .depthTest = test,
+        .depthBias = options.depthBias + step,
+        .depthBiasSlope = options.depthBiasSlope + step,
+        .colorWrite = options.colorWrite,
+        .stencil = stencil,
+        .renderOrder = options.renderOrder,
+        .reactive = false,
+        .doubleSided = options.doubleSided || options.wireframeOnly,
+        .overlay = options.overlay,
+        .toneMapped = options.toneMapped,
+        .shader = state->wireframe.isValid() ? state->wireframe.getOptions().shader : graphics::Shader{},
+    };
+    if (state->wireframe.isValid()) {
+        state->wireframe.setOptions(lines);
+    } else {
+        state->wireframe = create(lines);
+    }
+}
+
+void Material3D::prepareWireframe(const graphics::Shader& shader) const {
+    Material3D& lines = state->wireframe;
+    if (state->wireframeVersion == state->version && lines.getOptions().shader == shader) {
+        return;
+    }
+
+    if (lines.getOptions().shader != shader) {
+        Options shaded = lines.getOptions();
+        shaded.shader = shader;
+        lines.setOptions(shaded);
+    }
+
+    const Options& options = state->options;
+    const math::Color color = options.wireframeColor.getLinear();
+    const bool fades = options.fadeStart != options.fadeEnd;
+    lines.set("wire_shape", std::array<float, 4>{options.wireframeWidth, 0.0F, 0.0F, 0.0F});
+    lines.set("wire_color", std::array<float, 4>{color.r, color.g, color.b, color.a});
+    lines.set("wire_fade", std::array<float, 4>{options.fadeStart, fades ? 1.0F / (options.fadeEnd - options.fadeStart) : 0.0F, 0.0F, 0.0F});
+    state->wireframeVersion = state->version;
+}
+
+bool Material3D::declares(const graphics::Shader& shader, std::string_view feature) {
     const std::vector<std::string_view> features = shader.getFeatures();
-    return std::ranges::find(features, kShellsFeature) != features.end();
+    return std::ranges::find(features, feature) != features.end();
 }
 
 const graphics::Shader& Material3D::getValuedShader() const {
@@ -575,11 +679,12 @@ void Material3D::check(const Options& options) {
         throw std::invalid_argument(std::format("The shells of a material must be a whole number from 1 to {}.", kMaxShells));
     }
 
-    if (options.shells > 1 && !(options.shader.isValid() && drawsShells(options.shader))) {
+    if (options.shells > 1 && !(options.shader.isValid() && declares(options.shader, kShellsFeature))) {
         throw std::invalid_argument("Only a material whose surface shader draws in shells, such as the fur of \"graphics3d.surfaceShader\", takes more than one shell. Give it such a shader, or set its shells to 1.");
     }
 
     checkContour(options);
+    checkWireframe(options);
     checkTexture(options.baseColorTexture, "base color");
     checkTexture(options.metallicRoughnessTexture, "metallic and roughness");
     checkTexture(options.normalTexture, "normal");
@@ -621,6 +726,33 @@ void Material3D::checkContour(const Options& options) {
     const bool cuts = options.alphaMode == AlphaMode::Mask || options.alphaMode == AlphaMode::Hashed;
     if (cuts && (options.alphaMap.layer >= 0 || options.heightMap.layer >= 0 || options.projection != Projection::Uv || options.stochasticTiling || options.imageLayout != ImageLayout3D::Mono)) {
         throw std::invalid_argument("The contour of a masked or a hashed material is cut by the alpha of its base color texture along the texture coordinates, so the material takes no alpha map, height map, projection, stochastic tiling or stereo image. Leave them out, or set its contour width to 0.");
+    }
+}
+
+// The lines draw the mesh again without the shader and the displacement of its surface, so a surface that they move takes none.
+void Material3D::checkWireframe(const Options& options) {
+    if (!(std::isfinite(options.wireframeWidth) && options.wireframeWidth >= 0.0F)) {
+        throw std::invalid_argument("The wireframe width of a material must be a finite number of 0 or more.");
+    }
+
+    if (!isFinite(options.wireframeColor)) {
+        throw std::invalid_argument("The wireframe color of a material must hold finite numbers.");
+    }
+
+    if (options.wireframeOnly && options.contourWidth > 0.0F) {
+        throw std::invalid_argument("A material that draws its wireframe alone has no surface for a contour to surround. Set its contour width to 0, or draw the wireframe over the surface.");
+    }
+
+    if (options.wireframeWidth == 0.0F) {
+        return;
+    }
+
+    if (options.shader.isValid()) {
+        throw std::invalid_argument("Only the standard surface draws a wireframe, since a shader of its own may move the vertices away from the lines. Set the wireframe width of the material to 0, or draw the lines in its shader, which reads the coordinates of the triangles with the feature \"barycentric\".");
+    }
+
+    if (options.displacementMap.layer >= 0) {
+        throw std::invalid_argument("A displacement map moves the surface away from its wireframe, so a material with a wireframe takes none. Raise the mesh itself with \"displace\" of its data, or set the wireframe width to 0.");
     }
 }
 

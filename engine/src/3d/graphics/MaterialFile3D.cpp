@@ -113,6 +113,9 @@ void MaterialFile3D::readOptions(const core::JsonReader& file) {
     file.readInto("contourWidth", options.contourWidth);
     file.readInto("contourUnit", options.contourUnit);
     file.readInto("contourColor", options.contourColor);
+    file.readInto("wireframeWidth", options.wireframeWidth);
+    file.readInto("wireframeColor", options.wireframeColor);
+    file.readInto("wireframeOnly", options.wireframeOnly);
     file.readInto("flatShading", options.flatShading);
     file.readInto("dither", options.dither);
     file.readInto("reactive", options.reactive);

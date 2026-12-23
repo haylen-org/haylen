@@ -91,6 +91,17 @@ class MeshTools3D final {
         std::vector<std::uint8_t> triangles{};
     };
 
+    // An edge whose two faces meet at less than the angle in radians draws no line, such as the diagonal that splits a flat quad for a small angle, while an angle of 0 draws every edge.
+    struct BarycentricOptions {
+        float edgeAngle = 0.0F;
+    };
+
+    // The mesh with its barycentric coordinates and the vertex of the mesh before it that each of its vertices copies, which moves the data that lives beside a mesh, such as the skin weights of 8 influences.
+    struct WithBarycentrics {
+        MeshData3D mesh{};
+        std::vector<std::uint32_t> sources{};
+    };
+
     // The points to sample and the seed that makes the same points again. A point lands on a triangle by the share of its area, times the mean of the weights of its corners when there are weights, one for each vertex, such as the density of grass painted into a channel of the colors.
     struct SampleOptions {
         std::size_t count = 100;
@@ -167,7 +178,7 @@ class MeshTools3D final {
         float smoothingAngle = 0.35F;
     };
 
-    // Joins the meshes, each placed by the transform at its place, or as it is past the transforms. The joined mesh has every attribute that one of them has, with a normal along `+y`, a tangent along `+x`, texture coordinates of 0 and a white color for the vertices of the meshes that lack one, and keeps the submeshes of each mesh, whose material slots follow the slots of the meshes before it, so the materials of the joined mesh are those of each mesh one after another. Throws `std::invalid_argument` for no meshes, more transforms than meshes, a mesh with joints next to one without, or more vertices than `kMaxVertices`. The levels of detail and the morph targets stay behind.
+    // Joins the meshes, each placed by the transform at its place, or as it is past the transforms. The joined mesh has every attribute that one of them has, with a normal along `+y`, a tangent along `+x`, texture coordinates of 0, a white color and barycentric coordinates without lines for the vertices of the meshes that lack one, and keeps the submeshes of each mesh, whose material slots follow the slots of the meshes before it, so the materials of the joined mesh are those of each mesh one after another. Throws `std::invalid_argument` for no meshes, more transforms than meshes, a mesh with joints next to one without, or more vertices than `kMaxVertices`. The levels of detail and the morph targets stay behind.
     [[nodiscard]] static MeshData3D merge(std::span<const MeshData3D> meshes, std::span<const math::Mat4> transforms);
 
     // Throws `std::invalid_argument` also for a tolerance that is not a finite number of 0 or more.
@@ -205,6 +216,9 @@ class MeshTools3D final {
 
     // Splits the edges longer than the length in meters at their middles until none is longer, and the triangles around them with them, so no crack opens. Throws `std::invalid_argument` also for a length that is not a finite number above 0.
     [[nodiscard]] static MeshData3D tessellate(const MeshData3D& mesh, float maxEdgeLength);
+
+    // Gives the corners of each triangle, of every level of detail, the coordinates that the wireframe of a material and the shaders of apps find the edges with, splitting only the vertices whose triangles do not agree on theirs. The tools that make other triangles, `simplify`, `generateLods`, `subdivide` and `tessellate`, take the coordinates out, so a mesh takes them last. Throws `std::invalid_argument` also for an angle outside 0 to pi.
+    [[nodiscard]] static WithBarycentrics addBarycentrics(const MeshData3D& mesh, const BarycentricOptions& options);
 
     // Throws `std::invalid_argument` also for more points than `kMaxVertices`, weights of another count than the vertices, a weight that is not a finite number of 0 or more, or a surface without area or weight.
     [[nodiscard]] static std::vector<Sample> samplePoints(const MeshData3D& mesh, const SampleOptions& options);
@@ -252,6 +266,9 @@ class MeshTools3D final {
     [[nodiscard]] static std::vector<MeshData3D::Submesh> getRanges(const MeshData3D& mesh);
     [[nodiscard]] static std::vector<std::byte> packVertices(const MeshData3D& mesh, std::size_t& stride);
     [[nodiscard]] static bool isLightmapSeam(const MeshData3D& mesh, const std::array<std::uint32_t, 2>& first, const std::array<std::uint32_t, 2>& second, float leastCosine) noexcept;
+    [[nodiscard]] static std::vector<std::uint8_t> findFlatEdges(const MeshData3D& mesh, float edgeAngle);
+    [[nodiscard]] static std::array<std::uint32_t, 3> getCornerBits(const std::array<std::size_t, 3>& order, std::uint8_t flatSides) noexcept;
+    [[nodiscard]] static std::uint64_t getCornerKey(std::uint32_t vertex, std::uint32_t bits) noexcept;
     static void checkLightmap(const Lightmap& lightmap);
     static void checkLightmap(const MeshData3D& mesh, const Lightmap& lightmap);
     [[nodiscard]] static MeshData3D poseVertices(const MeshData3D& mesh, std::span<const float> morphWeights, const animation3d::SkinWeights3D* skin, std::span<const math::Mat4> palette);

@@ -96,7 +96,7 @@ The block `haylen_raw3d_vertex` declares the block of the view, the data of the 
 | `haylen_raw_eye()` | `vec3` | The position of the camera of the view. |
 | `haylen_raw_clip(world_position, previous_world_position)` | `vec4` | The position in clip space of a point of the world, which the stage writes into `gl_Position`. It takes the point of the frame before for the motion of the G-buffer, so a vertex that does not move passes its point twice. |
 
-The stage reads the attributes of the mesh under their names, `position`, `normal`, `tangent`, `uv0` and `color`, and only those that it declares. A mesh that lacks one of them raises `The shader "<name>" reads the attribute "<attribute>", which the mesh lacks. Read only the attributes that the mesh has, or give the mesh that attribute.` at its first draw.
+The stage reads the attributes of the mesh under their names, `position`, `normal`, `tangent`, `uv0` and `color`, and only those that it declares. A mesh that lacks one of them raises `The shader "<name>" reads the attribute "<attribute>", which the mesh lacks. Read only the attributes that the mesh has, or give the mesh that attribute.` at its first draw. The attribute `barycentric` also takes the feature `(barycentric)` in each `@variants raw3d` line, as the [edges of the triangles](surfaces.md#edges-of-the-triangles) of a surface shader do.
 
 ## The fragment stage
 

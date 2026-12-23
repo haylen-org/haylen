@@ -459,16 +459,19 @@ std::size_t MeshData3D::getCount(Semantic semantic) const noexcept {
     case Semantic::Joints:
         return joints.size();
     case Semantic::Weights:
+        return weights.size();
+    case Semantic::Barycentric:
         break;
     }
 
-    return weights.size();
+    return barycentrics.size();
 }
 
 std::size_t MeshData3D::getComponentCount(Semantic semantic) noexcept {
     switch (semantic) {
     case Semantic::Position:
     case Semantic::Normal:
+    case Semantic::Barycentric:
         return 3;
     case Semantic::Uv0:
     case Semantic::Uv1:
@@ -519,10 +522,12 @@ std::array<float, 4> MeshData3D::getValue(Semantic semantic, std::size_t vertex)
     case Semantic::Joints:
         return {static_cast<float>(joints[vertex][0]), static_cast<float>(joints[vertex][1]), static_cast<float>(joints[vertex][2]), static_cast<float>(joints[vertex][3])};
     case Semantic::Weights:
+        return {weights[vertex].x, weights[vertex].y, weights[vertex].z, weights[vertex].w};
+    case Semantic::Barycentric:
         break;
     }
 
-    return {weights[vertex].x, weights[vertex].y, weights[vertex].z, weights[vertex].w};
+    return {barycentrics[vertex].x, barycentrics[vertex].y, barycentrics[vertex].z};
 }
 
 void MeshData3D::setValue(Semantic semantic, std::size_t vertex, const std::array<float, 4>& value) noexcept {
@@ -549,10 +554,13 @@ void MeshData3D::setValue(Semantic semantic, std::size_t vertex, const std::arra
         joints[vertex] = {static_cast<std::uint16_t>(value[0]), static_cast<std::uint16_t>(value[1]), static_cast<std::uint16_t>(value[2]), static_cast<std::uint16_t>(value[3])};
         return;
     case Semantic::Weights:
+        weights[vertex] = {value[0], value[1], value[2], value[3]};
+        return;
+    case Semantic::Barycentric:
         break;
     }
 
-    weights[vertex] = {value[0], value[1], value[2], value[3]};
+    barycentrics[vertex] = {value[0], value[1], value[2]};
 }
 
 void MeshData3D::resizeAttribute(Semantic semantic, std::size_t count) {
@@ -579,10 +587,13 @@ void MeshData3D::resizeAttribute(Semantic semantic, std::size_t count) {
         joints.resize(count);
         return;
     case Semantic::Weights:
+        weights.resize(count);
+        return;
+    case Semantic::Barycentric:
         break;
     }
 
-    weights.resize(count);
+    barycentrics.resize(count);
 }
 
 void MeshData3D::checkFinite() const {
@@ -602,6 +613,7 @@ void MeshData3D::checkFinite() const {
     check(uv1, "uv1");
     check(colors, "color");
     check(weights, "weights");
+    check(barycentrics, "barycentric");
 }
 
 bool MeshData3D::isFinite(math::Vec2 value) noexcept {
@@ -676,6 +688,7 @@ void MeshData3D::splitCorners(std::span<const CornerValue> corners, bool tangent
     remap(colors);
     remap(joints);
     remap(weights);
+    remap(barycentrics);
     for (MorphTarget& target : morphTargets) {
         remap(target.positions);
         remap(target.normals);

@@ -330,6 +330,9 @@ void Mesh3DBinding::readAttribute(lua_State* L, int value, MeshData3D::Semantic 
     case MeshData3D::Semantic::Color:
         lua::Stack::readInto(L, value, data.colors);
         return;
+    case MeshData3D::Semantic::Barycentric:
+        lua::Stack::readInto(L, value, data.barycentrics);
+        return;
     case MeshData3D::Semantic::Joints:
         readJoints(L, value, data);
         return;

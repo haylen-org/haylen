@@ -28,6 +28,7 @@
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/Model3D.hpp"
 #include "haylen/3d/graphics/ModelData3D.hpp"
+#include "haylen/3d/graphics/Primitives3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/lighting/Environment3D.hpp"
 #include "haylen/3d/nodes/Node3D.hpp"
@@ -341,6 +342,33 @@ TEST_F(Model3DTest, KeepsEightInfluencesOfASkin) {
         const std::string name = flat ? "flat-fan.glb" : "fan.glb";
         app.package().setFile("content/" + name, test::GltfFiles::glb(file));
         EXPECT_TRUE(load(name).getMeshes()[0].isSkinned());
+    }
+}
+
+// The coordinates of a wireframe split the vertices of a mesh, whose skin weights and contour normals beside its data follow the vertices they came from.
+TEST_F(Model3DTest, MovesTheWeightsAndTheContourNormalsWithTheVerticesThatTheCoordinatesSplit) {
+    ModelData3D data;
+    ModelData3D::Mesh& mesh = data.meshes.emplace_back();
+    mesh.data = Primitives3D::box({.tangents = false});
+    mesh.contourNormals = mesh.data.makeContourNormals();
+    const std::size_t vertices = mesh.data.getVertexCount();
+    std::vector<std::uint16_t> joints(vertices * 8, 0);
+    std::vector<float> weights(vertices * 8, 0.0F);
+    for (std::size_t vertex = 0; vertex < vertices; ++vertex) {
+        joints[vertex * 8] = static_cast<std::uint16_t>(vertex);
+        weights[vertex * 8] = 1.0F;
+    }
+
+    mesh.skinWeights = animation3d::SkinWeights3D(8, joints, weights, vertices);
+    const std::vector<math::Vec3> before = mesh.data.positions;
+    data.addBarycentrics({});
+    ASSERT_GT(mesh.data.getVertexCount(), vertices);
+    ASSERT_EQ(mesh.skinWeights->getVertexCount(), mesh.data.getVertexCount());
+    ASSERT_EQ(mesh.contourNormals->size(), mesh.data.getVertexCount());
+    for (std::size_t vertex = 0; vertex < mesh.data.getVertexCount(); ++vertex) {
+        const math::Vec3 position = mesh.data.positions[vertex];
+        EXPECT_EQ(position, before[mesh.skinWeights->getJoints()[vertex * 8]]);
+        EXPECT_NEAR(math::Vec3::dot((*mesh.contourNormals)[vertex], position.getNormalized()), 1.0F, 1.0e-5F);
     }
 }
 

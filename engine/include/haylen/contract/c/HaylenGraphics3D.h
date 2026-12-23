@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `5b554408e986cbb14be1e88a43b1c5d149ee0cf9130f2bc9c033cfa4adcacf06`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `dab60a501dfad9f38baf3b4477eca6aae6ec2fb5713a2e0a74fdab351d868c04`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -277,6 +277,9 @@ typedef struct HaylenGraphics3DMaterials3DOptions {
     float contourWidth;
     uint32_t contourUnit;
     HaylenColor contourColor;
+    float wireframeWidth;
+    HaylenColor wireframeColor;
+    bool wireframeOnly;
 } HaylenGraphics3DMaterials3DOptions;
 
 // The id of the type of `HaylenGraphics3DMaterials3DOptions`, the hash of `haylen.graphics3d.Materials3D.Options`.

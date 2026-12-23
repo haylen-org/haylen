@@ -95,7 +95,7 @@ std::uint32_t ShadowPlanner3D::getCasterBits(const Mesh3D& mesh, const Material3
 
 ShadowPlanner3D::Cast ShadowPlanner3D::getCast(const Material3D& material) const noexcept {
     const Material3D::Options& options = material.getOptions();
-    if (options.overlay || options.model == Material3D::Model::ShadowOnly) {
+    if (options.overlay || options.model == Material3D::Model::ShadowOnly || !material.drawsSurface()) {
         return Cast::None;
     }
 

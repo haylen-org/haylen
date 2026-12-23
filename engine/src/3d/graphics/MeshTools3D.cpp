@@ -205,6 +205,7 @@ void MeshTools3D::copyVertex(const MeshData3D& from, std::uint32_t vertex, MeshD
     copy(from.colors, to.colors);
     copy(from.joints, to.joints);
     copy(from.weights, to.weights);
+    copy(from.barycentrics, to.barycentrics);
     for (std::size_t target = 0; target < from.morphTargets.size(); ++target) {
         copy(from.morphTargets[target].positions, to.morphTargets[target].positions);
         copy(from.morphTargets[target].normals, to.morphTargets[target].normals);
@@ -292,7 +293,7 @@ bool MeshTools3D::attributesMatch(const MeshData3D& mesh, std::uint32_t lhs, std
     };
     // clang-format on
 
-    if (!near(mesh.normals, lhs, rhs) || !near(mesh.tangents, lhs, rhs) || !near(mesh.uv0, lhs, rhs) || !near(mesh.uv1, lhs, rhs) || !near(mesh.weights, lhs, rhs)) {
+    if (!near(mesh.normals, lhs, rhs) || !near(mesh.tangents, lhs, rhs) || !near(mesh.uv0, lhs, rhs) || !near(mesh.uv1, lhs, rhs) || !near(mesh.weights, lhs, rhs) || !near(mesh.barycentrics, lhs, rhs)) {
         return false;
     }
 
@@ -341,6 +342,7 @@ MeshData3D MeshTools3D::merge(std::span<const MeshData3D> meshes, std::span<cons
     const bool uv0 = anyHas(meshes, MeshData3D::Semantic::Uv0);
     const bool uv1 = anyHas(meshes, MeshData3D::Semantic::Uv1);
     const bool colors = anyHas(meshes, MeshData3D::Semantic::Color);
+    const bool barycentrics = anyHas(meshes, MeshData3D::Semantic::Barycentric);
     std::uint32_t materialBase = 0;
     for (std::size_t index = 0; index < meshes.size(); ++index) {
         const MeshData3D& mesh = meshes[index];
@@ -370,6 +372,9 @@ MeshData3D MeshTools3D::merge(std::span<const MeshData3D> meshes, std::span<cons
             }
             if (colors) {
                 result.colors.push_back(mesh.colors.empty() ? math::Color{} : mesh.colors[vertex]);
+            }
+            if (barycentrics) {
+                result.barycentrics.push_back(mesh.barycentrics.empty() ? math::Vec3{1.0F, 1.0F, 1.0F} : mesh.barycentrics[vertex]);
             }
             if (!mesh.joints.empty()) {
                 result.joints.push_back(mesh.joints[vertex]);
@@ -495,6 +500,7 @@ std::vector<std::byte> MeshTools3D::packVertices(const MeshData3D& mesh, std::si
     add(mesh.colors);
     add(mesh.joints);
     add(mesh.weights);
+    add(mesh.barycentrics);
     for (const MeshData3D::MorphTarget& target : mesh.morphTargets) {
         add(target.positions);
         add(target.normals);
@@ -680,6 +686,7 @@ MeshTools3D::Simplified MeshTools3D::simplify(const MeshData3D& mesh, const Simp
 
     result.mesh = gather(mesh, kept);
     result.mesh.indices = std::move(indices);
+    result.mesh.barycentrics.clear();
     result.mesh.submeshes = std::move(submeshes);
     result.mesh.recomputeBounds();
     return result;
@@ -704,6 +711,7 @@ MeshData3D MeshTools3D::generateLods(const MeshData3D& mesh, const LodOptions& o
     result.indices = getIndices(mesh);
     result.submeshes = mesh.getSubmeshes();
     result.lods.clear();
+    result.barycentrics.clear();
     const unsigned int flags = options.lockBorder ? static_cast<unsigned int>(meshopt_SimplifyLockBorder) : 0U;
     const auto* positions = reinterpret_cast<const float*>(mesh.positions.data());
 
@@ -899,6 +907,7 @@ MeshData3D MeshTools3D::subdivideOnce(const MeshData3D& mesh, Subdivision scheme
     result.indices.clear();
     result.submeshes.clear();
     result.lods.clear();
+    result.barycentrics.clear();
     for (std::uint32_t vertex = 0; vertex < result.positions.size(); ++vertex) {
         result.positions[vertex] = moved[topology.positionIds[vertex]];
     }
@@ -980,6 +989,7 @@ MeshData3D MeshTools3D::tessellate(const MeshData3D& mesh, float maxEdgeLength) 
     result.indices.clear();
     result.submeshes.clear();
     result.lods.clear();
+    result.barycentrics.clear();
     for (const MeshData3D::Submesh& submesh : mesh.getSubmeshes()) {
         const auto firstIndex = static_cast<std::uint32_t>(result.indices.size());
         for (std::uint32_t corner = 0; corner < submesh.indexCount; ++corner) {
@@ -1052,6 +1062,133 @@ MeshData3D MeshTools3D::tessellate(const MeshData3D& mesh, float maxEdgeLength) 
 
     result.recomputeBounds();
     return result;
+}
+
+// The sides of the triangles whose two faces meet within the angle, one bit for each side from a corner to the next. Each level of detail looks at its own triangles, since the levels lie over each other.
+std::vector<std::uint8_t> MeshTools3D::findFlatEdges(const MeshData3D& mesh, float edgeAngle) {
+    std::vector<std::uint8_t> flat(mesh.getIndexCount() / 3, 0);
+    if (edgeAngle <= 0.0F) {
+        return flat;
+    }
+
+    std::vector<std::vector<MeshData3D::Submesh>> levels{mesh.getSubmeshes()};
+    for (const MeshData3D::Lod& lod : mesh.lods) {
+        levels.push_back(lod.submeshes);
+    }
+
+    const float threshold = std::cos(edgeAngle);
+    for (const std::vector<MeshData3D::Submesh>& level : levels) {
+        std::vector<std::uint32_t> corners{};
+        std::vector<std::uint32_t> places{};
+        for (const MeshData3D::Submesh& submesh : level) {
+            for (std::uint32_t corner = submesh.firstIndex; corner < submesh.firstIndex + submesh.indexCount; ++corner) {
+                corners.push_back(mesh.getCorner(corner));
+                places.push_back(corner / 3);
+            }
+        }
+
+        const Topology topology(mesh, corners);
+        std::vector<math::Vec3> faces{};
+        faces.reserve(topology.triangles.size());
+        for (const std::array<std::uint32_t, 3>& triangle : topology.triangles) {
+            const math::Vec3 from = mesh.positions[triangle[0]];
+            const math::Vec3 face = math::Vec3::cross(mesh.positions[triangle[1]] - from, mesh.positions[triangle[2]] - from);
+            faces.push_back(face.isZero() ? face : face.getNormalized());
+        }
+
+        for (std::size_t triangle = 0; triangle < topology.triangles.size(); ++triangle) {
+            for (std::size_t side = 0; side < 3; ++side) {
+                const std::uint32_t from = topology.positionIds[topology.triangles[triangle][side]];
+                const std::uint32_t to = topology.positionIds[topology.triangles[triangle][(side + 1) % 3]];
+                if (from == to) {
+                    continue;
+                }
+
+                const Topology::Edge& edge = topology.getEdge(from, to);
+                if (edge.count == 2 && math::Vec3::dot(faces[edge.triangles[0]], faces[edge.triangles[1]]) > threshold) {
+                    flat[places[triangle * 3]] |= static_cast<std::uint8_t>(1U << side);
+                }
+            }
+        }
+    }
+
+    return flat;
+}
+
+// Each triangle takes the order of its three coordinates that splits the fewest vertices, since a vertex keeps one value for every triangle that agrees on it.
+MeshTools3D::WithBarycentrics MeshTools3D::addBarycentrics(const MeshData3D& mesh, const BarycentricOptions& options) {
+    mesh.validate();
+    if (!(options.edgeAngle >= 0.0F && options.edgeAngle <= math::Math::kPi)) {
+        throw std::invalid_argument("The edge angle of the barycentric coordinates of a mesh must be an angle from 0 to pi radians.");
+    }
+
+    // The coordinate that is 1 at each corner of a triangle, in every order.
+    static constexpr std::array<std::array<std::size_t, 3>, 6> kOrders{{{0, 1, 2}, {1, 2, 0}, {2, 0, 1}, {0, 2, 1}, {2, 1, 0}, {1, 0, 2}}};
+    const std::vector<std::uint8_t> flat = findFlatEdges(mesh, options.edgeAngle);
+    std::unordered_map<std::uint64_t, std::uint32_t> made{};
+    made.reserve(mesh.getVertexCount());
+    std::vector<bool> named(mesh.getVertexCount(), false);
+    std::vector<std::uint32_t> indices{};
+    indices.reserve(mesh.getIndexCount());
+    std::vector<std::uint32_t> sources{};
+    std::vector<math::Vec3> values{};
+    for (std::size_t triangle = 0; triangle < flat.size(); ++triangle) {
+        const std::array<std::uint32_t, 3> vertices{mesh.getCorner(triangle * 3), mesh.getCorner(triangle * 3 + 1), mesh.getCorner(triangle * 3 + 2)};
+        std::array<std::uint32_t, 3> best{};
+        int fewest = std::numeric_limits<int>::max();
+        for (const std::array<std::size_t, 3>& order : kOrders) {
+            const std::array<std::uint32_t, 3> bits = getCornerBits(order, flat[triangle]);
+            int splits = 0;
+            for (std::size_t corner = 0; corner < 3; ++corner) {
+                splits += named[vertices[corner]] && !made.contains(getCornerKey(vertices[corner], bits[corner])) ? 1 : 0;
+            }
+
+            if (splits < fewest) {
+                fewest = splits;
+                best = bits;
+            }
+        }
+
+        for (std::size_t corner = 0; corner < 3; ++corner) {
+            const auto [found, added] = made.try_emplace(getCornerKey(vertices[corner], best[corner]), static_cast<std::uint32_t>(sources.size()));
+            if (added) {
+                named[vertices[corner]] = true;
+                sources.push_back(vertices[corner]);
+                values.push_back({static_cast<float>(best[corner] & 1U), static_cast<float>(best[corner] >> 1U & 1U), static_cast<float>(best[corner] >> 2U & 1U)});
+            }
+
+            indices.push_back(found->second);
+        }
+    }
+    checkCount(sources.size(), "mesh with barycentric coordinates");
+
+    WithBarycentrics result{.mesh = gather(mesh, sources), .sources = std::move(sources)};
+    result.mesh.barycentrics = std::move(values);
+    result.mesh.indices = std::move(indices);
+    result.mesh.submeshes = mesh.submeshes;
+    result.mesh.lods = mesh.lods;
+    result.mesh.recomputeBounds();
+    return result;
+}
+
+// The coordinates of the three corners of a triangle as bits. The coordinate of a corner is 0 along the side across from it, and 1 at every corner for a side that no line draws.
+std::array<std::uint32_t, 3> MeshTools3D::getCornerBits(const std::array<std::size_t, 3>& order, std::uint8_t flatSides) noexcept {
+    std::array<std::uint32_t, 3> bits{};
+    for (std::size_t corner = 0; corner < 3; ++corner) {
+        const std::uint32_t coordinate = 1U << order[corner];
+        bits[corner] |= coordinate;
+        const std::size_t next = (corner + 1) % 3;
+        if ((flatSides >> next & 1U) != 0) {
+            bits[next] |= coordinate;
+            bits[(corner + 2) % 3] |= coordinate;
+        }
+    }
+
+    return bits;
+}
+
+std::uint64_t MeshTools3D::getCornerKey(std::uint32_t vertex, std::uint32_t bits) noexcept {
+    return static_cast<std::uint64_t>(vertex) << 3U | bits;
 }
 
 std::vector<MeshTools3D::Sample> MeshTools3D::samplePoints(const MeshData3D& mesh, const SampleOptions& options) {
@@ -1707,7 +1844,7 @@ MeshTools3D::ByteSize MeshTools3D::getByteSize(const MeshData3D& mesh) {
     // clang-format on
 
     ByteSize size{};
-    size.cpu = bytes(mesh.positions) + bytes(mesh.normals) + bytes(mesh.tangents) + bytes(mesh.uv0) + bytes(mesh.uv1) + bytes(mesh.colors) + bytes(mesh.joints) + bytes(mesh.weights) + bytes(mesh.indices) + bytes(mesh.submeshes);
+    size.cpu = bytes(mesh.positions) + bytes(mesh.normals) + bytes(mesh.tangents) + bytes(mesh.uv0) + bytes(mesh.uv1) + bytes(mesh.colors) + bytes(mesh.joints) + bytes(mesh.weights) + bytes(mesh.barycentrics) + bytes(mesh.indices) + bytes(mesh.submeshes);
     for (const MeshData3D::MorphTarget& target : mesh.morphTargets) {
         size.cpu += bytes(target.positions) + bytes(target.normals) + bytes(target.tangents);
     }

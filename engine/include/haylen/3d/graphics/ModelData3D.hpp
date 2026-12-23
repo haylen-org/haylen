@@ -18,6 +18,7 @@
 #include "haylen/3d/graphics/MapTexture3D.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
+#include "haylen/3d/graphics/MeshTools3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/graphics/SplatData3D.hpp"
 #include "haylen/core/Json.hpp"
@@ -174,6 +175,9 @@ class ModelData3D final {
 
     // Builds the model without its textures, its maps, its environment and the normals of its contours, so no image of the file decodes, as tools that work on its shapes need, such as `VertexAnimationBaker3D`. Its meshes, nodes, skins and clips are those of `fromGltf`, and it throws as `fromGltf` does.
     [[nodiscard]] static ModelData3D fromGltfWithoutImages(const gltf::Document& document);
+
+    // Gives every mesh of triangles the coordinates of `MeshTools3D::addBarycentrics`, which the wireframes of materials take, with its morph targets, its skin weights and the normals of its contours.
+    void addBarycentrics(const MeshTools3D::BarycentricOptions& options);
 
     // The projection of a camera of a file, a light of `KHR_lights_punctual` and the light of a profile that a node places by `EXT_lights_ies`, as the nodes of a model take them.
     [[nodiscard]] static Camera readCamera(const gltf::Camera& camera);

@@ -42,6 +42,7 @@ class MeshTools3DBinding final {
     static constexpr std::array<std::string_view, 5> kLodFields{"levels", "ratio", "maxError", "screenSize", "lockBorder"};
     static constexpr std::array<std::string_view, 3> kMeshletFields{"maxVertices", "maxTriangles", "coneWeight"};
     static constexpr std::array<std::string_view, 2> kSubdivideFields{"scheme", "iterations"};
+    static constexpr std::array<std::string_view, 1> kBarycentricFields{"edgeAngle"};
     static constexpr std::array<std::string_view, 3> kSampleFields{"count", "seed", "weights"};
     static constexpr std::array<std::string_view, 2> kBendFields{"offset", "stretch"};
     static constexpr std::array<std::string_view, 5> kStrokeFields{"brush", "center", "radius", "strength", "direction"};
@@ -59,6 +60,7 @@ class MeshTools3DBinding final {
     [[nodiscard]] static std::vector<haylen::graphics3d::MeshData3D> readMeshes(lua_State* L, int index);
     [[nodiscard]] static haylen::graphics3d::MeshTools3D::WeldOptions readWeld(lua_State* L, int index, std::span<const std::string_view> extra);
     [[nodiscard]] static haylen::graphics3d::MeshTools3D::SimplifyOptions readSimplify(lua_State* L, int index, std::span<const std::string_view> extra);
+    [[nodiscard]] static haylen::graphics3d::MeshTools3D::BarycentricOptions readBarycentric(lua_State* L, int index, std::span<const std::string_view> extra);
     [[nodiscard]] static Subdivide readSubdivide(lua_State* L, int index, std::span<const std::string_view> extra);
     [[nodiscard]] static haylen::graphics3d::MeshTools3D::UnwrapOptions readUnwrap(lua_State* L, int index, std::span<const std::string_view> extra);
     static int pushData(lua_State* L, haylen::graphics3d::MeshData3D data);
@@ -83,6 +85,7 @@ class MeshTools3DBinding final {
     static int buildMeshlets(lua_State* L);
     static int subdivide(lua_State* L);
     static int tessellate(lua_State* L);
+    static int addBarycentrics(lua_State* L);
     static int samplePoints(lua_State* L);
     static int convexHull(lua_State* L);
     static int bend(lua_State* L);
@@ -103,6 +106,7 @@ class MeshTools3DBinding final {
     static int optimizeAsync(lua_State* L);
     static int subdivideAsync(lua_State* L);
     static int tessellateAsync(lua_State* L);
+    static int addBarycentricsAsync(lua_State* L);
     static int convexHullAsync(lua_State* L);
     static int bendAsync(lua_State* L);
     static int unwrapAsync(lua_State* L);

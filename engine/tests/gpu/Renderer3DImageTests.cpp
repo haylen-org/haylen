@@ -12,6 +12,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <numbers>
 #include <optional>
 #include <set>
 #include <span>
@@ -6218,6 +6219,47 @@ TEST_P(GpuRenderer3DTest, CutsAndThinsTheContourByTheAlphaOfItsSurface) {
     expectAt(thinned, 0.66F, math::Color::black());
     expectAt(thinned, 0.25F, math::Color::white());
     expectAt(thinned, -0.66F, red);
+}
+
+// The lines of a white square run along its sides and the diagonal of its two triangles, as wide in points at every distance, and lie over the square or show the background between them, while an angle of the edges leaves the diagonal of the flat square out.
+TEST_P(GpuRenderer3DTest, DrawsTheWireframeOfASurfaceAsWideAtEveryDistance) {
+    graphics3d::MeshData3D square;
+    square.positions = {{-1.0F, -1.0F, 0.0F}, {1.0F, -1.0F, 0.0F}, {1.0F, 1.0F, 0.0F}, {-1.0F, 1.0F, 0.0F}};
+    square.indices = {0, 1, 2, 0, 2, 3};
+    constexpr float kWidth = 4.0F;
+
+    // clang-format off
+    const auto readSquare = [&](float edgeAngle, bool only, float distance) {
+        const graphics3d::Mesh3D mesh = graphics3d::Mesh3D::create(fixture->engine().getGraphics(), graphics3d::MeshTools3D::addBarycentrics(square, {.edgeAngle = edgeAngle}).mesh);
+        const graphics3d::Material3D lined = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .wireframeWidth = kWidth, .wireframeColor = {.r = 1.0F, .g = 0.0F, .b = 0.0F, .a = 1.0F}, .wireframeOnly = only});
+        world = std::make_shared<graphics3d::RenderWorld3D>();
+        static_cast<void>(world->add({.mesh = mesh, .materials = {lined}, .transform = math::Mat4::compose({0.0F, 0.0F, 4.0F - distance}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})}));
+        return readScene();
+    };
+    // clang-format on
+    for (const float distance : {4.0F, 6.0F}) {
+        const graphics::Image image = readSquare(0.0F, false, distance);
+        float covered = 0.0F;
+        for (int x = kSize / 2 - 5; x < kSize / 2 + 5; ++x) {
+            const math::Color pixel = image.getPixel(x, kSize / 2).getLinear();
+            covered += pixel.r - pixel.g;
+        }
+
+        EXPECT_NEAR(covered, kWidth * std::numbers::sqrt2_v<float>, 0.5F) << distance;
+    }
+
+    const math::Rect2D destination{0.0F, 0.0F, static_cast<float>(kSize), static_cast<float>(kSize)};
+    const math::Vec3 inside = camera.project({0.4F, -0.4F, 0.0F}, destination);
+    const math::Vec3 side = camera.project({0.4F, -0.93F, 0.0F}, destination);
+    const math::Color line{.r = 1.0F, .g = 0.0F, .b = 0.0F, .a = 1.0F};
+    for (const bool only : {false, true}) {
+        SCOPED_TRACE(only);
+        const math::Color between = only ? math::Color::black() : math::Color::white();
+        const graphics::Image image = readSquare(0.1F, only, 4.0F);
+        expectColor(image, static_cast<int>(inside.x), static_cast<int>(inside.y), between);
+        expectColor(image, kSize / 2, kSize / 2, between);
+        expectColor(image, static_cast<int>(side.x), static_cast<int>(side.y), line);
+    }
 }
 
 // A floor that shows only shadows turns black under the cube that floats over it and shows the color behind it beside the cube.

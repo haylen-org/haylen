@@ -88,6 +88,10 @@ class Mesh3D final {
     static constexpr gpu::Device::VertexFormat kContourNormalFormat = gpu::Device::VertexFormat::Short4Normalized;
     static constexpr int kContourNormalStride = 8;
 
+    // The format and the bytes of the coordinates of a vertex in the buffer of `getBarycentrics`.
+    static constexpr gpu::Device::VertexFormat kBarycentricFormat = gpu::Device::VertexFormat::UByte4Normalized;
+    static constexpr int kBarycentricStride = 4;
+
     // Where an attribute lies in the vertex buffers, in the format the programs read.
     struct Attribute {
         MeshData3D::Semantic semantic = MeshData3D::Semantic::Position;
@@ -163,6 +167,9 @@ class Mesh3D final {
     // The normals that a contour of the mesh moves its vertices out along, one for each vertex, or an invalid buffer for a mesh whose contours follow its own normals.
     [[nodiscard]] const graphics::Buffer& getContourNormals() const noexcept;
 
+    // The barycentric coordinates of the data, one for each vertex, in a vertex buffer that only the wireframes of materials and the shaders that read them take, or an invalid buffer for a mesh without them.
+    [[nodiscard]] const graphics::Buffer& getBarycentrics() const noexcept;
+
     // Casts the ray, in the space of the mesh, against the triangles of its first level, and returns the nearest hit. Throws `std::logic_error` for a mesh that is not pickable.
     [[nodiscard]] std::optional<Hit> raycast(const math::Ray3D& ray) const;
 
@@ -217,7 +224,7 @@ class Mesh3D final {
     // Throws `std::invalid_argument` for a range past the indices or of triangles that are not whole.
     void setDrawRange(const std::optional<DrawRange>& value);
 
-    // Writes the attributes of the vertices of the data from the vertex at `firstVertex`, before the passes of the frame. The data holds the attributes of the mesh, for as many vertices as its positions. Throws `std::logic_error` for a mesh that is not dynamic and `std::invalid_argument` for data with other attributes, values that are not finite or vertices past the end of the mesh.
+    // Writes the attributes of the vertices of the data from the vertex at `firstVertex`, before the passes of the frame. The data holds the attributes of the mesh, for as many vertices as its positions, and the barycentric coordinates of a mesh with some stay as they are for data without them. Throws `std::logic_error` for a mesh that is not dynamic and `std::invalid_argument` for data with other attributes, values that are not finite or vertices past the end of the mesh.
     void updateVertices(graphics::Device& device, const MeshData3D& data, std::uint32_t firstVertex);
 
     // Writes indices from the index at `firstIndex`, before the passes of the frame. Throws `std::logic_error` for a mesh that is not dynamic and `std::invalid_argument` for indices past the end of the mesh or that name a vertex past its last one.
@@ -248,6 +255,8 @@ class Mesh3D final {
     [[nodiscard]] KeptData& changeKeptData() const;
     void buildDeformation(graphics::Device& device, const MeshData3D& data, const Options& options) const;
     void buildContourNormals(graphics::Device& device, const MeshData3D& data, const Options& options) const;
+    void buildBarycentrics(graphics::Device& device, const MeshData3D& data, const Options& options) const;
+    void packBarycentrics(const MeshData3D& data) const;
     void buildShadowVolume(graphics::Device& device, const MeshData3D& data, const Options& options) const;
 
     std::shared_ptr<State> state;

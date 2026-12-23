@@ -107,6 +107,7 @@ TEST_F(MeshTools3DTest, GivesUpTheSlowToolsWhenTheOwnerOrTheCancellationEndsFirs
             optimizeAsync = function(options) return tools.optimizeAsync(box, options) end,
             subdivideAsync = function(options) return tools.subdivideAsync(box, options) end,
             tessellateAsync = function(options) return tools.tessellateAsync(box, 0.25, options) end,
+            addBarycentricsAsync = function(options) return tools.addBarycentricsAsync(box, options) end,
             convexHullAsync = function(options) return tools.convexHullAsync({m.vec3(0, 0, 0), m.vec3(1, 0, 0), m.vec3(0, 1, 0), m.vec3(0, 0, 1)}, options) end,
             bendAsync = function(options) return tools.bendAsync(box, rail, options) end,
             unwrapAsync = function(options) return tools.unwrapAsync(box, options) end,
@@ -123,6 +124,7 @@ TEST_F(MeshTools3DTest, GivesUpTheSlowToolsWhenTheOwnerOrTheCancellationEndsFirs
 
     EXPECT_EQ(check.settle(), "");
     EXPECT_EQ(fixture.engine().getError(), nullptr);
+    EXPECT_EQ(lua("local lined, sources = tools.addBarycentrics(box, {edgeAngle = 0.1}) return #sources == lined.vertexCount * 4 and #lined:attribute('barycentric') == lined.vertexCount"), "true");
     EXPECT_NE(lua("tools.weldAsync(box, {owners = {}})").find("Unknown option \"owners\"."), std::string::npos);
     EXPECT_NE(lua("tools.optimizeAsync(box, {owners = {}})").find("Unknown option \"owners\"."), std::string::npos);
 }

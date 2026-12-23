@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `81177e54ae683f35e32dbb4e5c9b6ab2956cdbb9df852ba1cfc0ba448a4a6732`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `4e19f1db184626eb60e8dfb0bc406927dc163a7208bc7132a1d0c0403d07e809`.
 #pragma once
 
 #include <array>
@@ -278,6 +278,9 @@ class Materials3DClient final {
         float contourWidth{};
         Materials3DClient::ContourUnit contourUnit{};
         haylen::math::Color contourColor{};
+        float wireframeWidth{};
+        haylen::math::Color wireframeColor{};
+        bool wireframeOnly{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenGraphics3DMaterials3DOptions toC(const Options& value) noexcept {
@@ -311,6 +314,9 @@ class Materials3DClient final {
             result.contourWidth = value.contourWidth;
             result.contourUnit = static_cast<std::uint32_t>(value.contourUnit);
             result.contourColor = haylen::core::ContractValues::toC(value.contourColor);
+            result.wireframeWidth = value.wireframeWidth;
+            result.wireframeColor = haylen::core::ContractValues::toC(value.wireframeColor);
+            result.wireframeOnly = value.wireframeOnly;
             return result;
         }
         [[nodiscard]] static Options fromC(const HaylenGraphics3DMaterials3DOptions& value) noexcept {
@@ -341,6 +347,9 @@ class Materials3DClient final {
             result.contourWidth = value.contourWidth;
             result.contourUnit = static_cast<Materials3DClient::ContourUnit>(value.contourUnit);
             result.contourColor = haylen::core::ContractValues::fromC(value.contourColor);
+            result.wireframeWidth = value.wireframeWidth;
+            result.wireframeColor = haylen::core::ContractValues::fromC(value.wireframeColor);
+            result.wireframeOnly = value.wireframeOnly;
             result.next = value.header.next;
             return result;
         }

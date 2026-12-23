@@ -264,7 +264,7 @@ TEST_F(Shaders3DTest, ReadsTheFeaturesOfHaylenJson) {
     };
     // clang-format on
     EXPECT_EQ(error(R"({"features": "shadows"})"), "The value of \"graphics3d.features\" in \"haylen.json\" must be a list of the features of 3D the app draws with, such as [\"shadows\", \"materialTextures\"], or [] for an app without 3D.");
-    EXPECT_EQ(error(R"({"features": ["shadow"]})"), "Item 1 of \"graphics3d.features\" in \"haylen.json\" must be one of \"alphaMask\", \"contours\", \"displayModels\", \"logarithmicDepth\", \"materialDisplacement\", \"materialExtensions\", \"materialTextures\", \"morphTargets\", \"outlines\", \"screenEffects\", \"shadows\", \"simpleModels\", \"skinning\", \"softShadows\", \"stereoViews\", \"transmission\", \"transparentViews\", \"vertexColors\" and \"weightedTransparency\".");
+    EXPECT_EQ(error(R"({"features": ["shadow"]})"), "Item 1 of \"graphics3d.features\" in \"haylen.json\" must be one of \"alphaMask\", \"contours\", \"displayModels\", \"logarithmicDepth\", \"materialDisplacement\", \"materialExtensions\", \"materialTextures\", \"morphTargets\", \"outlines\", \"screenEffects\", \"shadows\", \"simpleModels\", \"skinning\", \"softShadows\", \"stereoViews\", \"transmission\", \"transparentViews\", \"vertexColors\", \"weightedTransparency\" and \"wireframes\".");
     EXPECT_EQ(error(R"({"features": ["shadows", "shadows"]})"), "The feature \"shadows\" appears twice in \"graphics3d.features\" in \"haylen.json\".");
 }
 

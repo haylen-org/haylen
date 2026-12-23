@@ -97,6 +97,7 @@ struct MeshPool3D::State {
     std::vector<graphics::Buffer> buffers;
     graphics::Buffer indexBuffer;
     graphics::Buffer contourNormals;
+    graphics::Buffer barycentrics;
     std::string label;
 
     mutable std::mutex mutex;
@@ -126,6 +127,10 @@ struct MeshPool3D::State {
 
         if (contourNormals.isValid()) {
             contourNormals = grow(device, contourNormals, std::size_t{capacity} * Mesh3D::kContourNormalStride, false);
+        }
+
+        if (barycentrics.isValid()) {
+            barycentrics = grow(device, barycentrics, std::size_t{capacity} * Mesh3D::kBarycentricStride, false);
         }
 
         buffers = std::move(grown);
@@ -174,6 +179,19 @@ void MeshPool3D::Block::writeContourNormals(graphics::Device& device, std::span<
     device.writeBuffer(state->contourNormals, std::size_t{firstVertex} * Mesh3D::kContourNormalStride, normals);
 }
 
+const graphics::Buffer& MeshPool3D::Block::getBarycentrics() const noexcept {
+    return state->barycentrics;
+}
+
+void MeshPool3D::Block::writeBarycentrics(graphics::Device& device, std::uint32_t vertex, std::span<const std::byte> values) const {
+    if (!state->barycentrics.isValid()) {
+        const std::scoped_lock lock(state->mutex);
+        state->barycentrics = state->grow(device, {}, std::size_t{state->vertexRanges.capacity} * Mesh3D::kBarycentricStride, false);
+    }
+
+    device.writeBuffer(state->barycentrics, (std::size_t{firstVertex} + vertex) * Mesh3D::kBarycentricStride, values);
+}
+
 std::uint32_t MeshPool3D::Block::getPoolId() const noexcept {
     return state->id;
 }
@@ -185,6 +203,10 @@ MeshPool3D MeshPool3D::create(graphics::Device& device, const Options& options) 
     state->label = options.label.empty() ? "haylen-mesh-pool3d" : std::string(options.label);
     for (const MeshData3D::Semantic semantic : options.attributes) {
         const std::string_view name = core::EnumNames<MeshData3D::Semantic>::name(semantic);
+        if (semantic == MeshData3D::Semantic::Barycentric) {
+            throw std::invalid_argument("The attributes of a mesh pool take no \"barycentric\", since the pool holds the coordinates of each mesh that brings some. Leave it out.");
+        }
+
         if (std::ranges::find(Mesh3D::kAttributes, semantic) == Mesh3D::kAttributes.end()) {
             throw std::invalid_argument(std::format("A mesh pool takes no \"{}\", since a skinned mesh keeps buffers of its own. Make such a mesh without a pool.", name));
         }

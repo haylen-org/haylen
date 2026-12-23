@@ -76,6 +76,7 @@ The vertex hook takes a `HaylenVertex` and changes the fields it wants to change
 | `tint` | `vec4` | The tint of the instance in linear light. |
 | `custom_data` | `vec4` | The [custom data](#custom-data-of-instances) of the instance, or of the copy of a batch that gives each one its own. |
 | `shell` | `float` | The place of the copy among the [shells](#shells) of its material, from 0 on the skin to 1 on the outermost shell, in the variants of `shells`, and 0 elsewhere. |
+| `barycentric` | `vec3` | The [barycentric coordinates](#edges-of-the-triangles) of the vertex in the variants of `barycentric`, and 1 in all three elsewhere. |
 | `time` | `float` | The time of the world in seconds, or its time in the frame before. |
 | `eye`, `right`, `up` | `vec3` | The position of the camera and its right and up axes in the world. |
 | `previous` | `bool` | Whether this is the vertex of the frame before. |
@@ -95,6 +96,7 @@ The surface hook takes a `HaylenFragment`, which only reads, and fills a `Haylen
 | `uv1` | `vec2` | The second texture coordinates, as the vertex hook left them. |
 | `color` | `vec4` | The color of the vertices in linear light. |
 | `custom0`, `custom1` | `vec4` | The two values that the vertex hook wrote. |
+| `barycentric` | `vec3` | The [barycentric coordinates](#edges-of-the-triangles) of the point in the variants of `barycentric`, and 1 in all three elsewhere. |
 | `tint` | `vec4` | The tint of the instance in linear light. |
 | `view_direction` | `vec3` | The direction from the point to the camera. |
 | `ray_direction` | `vec3` | The direction in which the pass sees the point, from the camera of a view or from the light of a shadow map, along which a shape that a ray marches through lies. |
@@ -242,7 +244,7 @@ The options of the material still decide how the surface draws: its model, lit o
 
 The contract declares the variants of a source that declares none of its own: unlit and lit surfaces with or without texture coordinates, vertex colors, a mask, normals and tangents, shadows with the soft filters of their lights and the light of the screen, transmission, the G-buffer with its motion, weighted transparency, the shadow maps with the moments of the variance filters and the transmittance of transparent surfaces, soft surfaces, the blended surfaces of views that clear only their depth, skinned and morphed meshes, the mask of [outlines](rendering.md#outlines) and every one of them again for the passes that draw both eyes of an XR session at once, but the shadow maps, whose casters of planar shadows they take without the moments and the transmittance. The renderer picks the variant of each draw by its mesh, its material and its view, so a source compiles everything it may need once, except the variants of the [features of 3D](rendering.md#features-of-3d) that the app leaves out, which the tooling never compiles.
 
-A source that only draws some of them declares them with `@variants surface3d`, as the surfaces of the engine do, so its package stays small. The features of the contract are `gbuffer`, `caster`, `reveal`, `lit`, `extensions`, `normal`, `tangent`, `uv`, `color`, `mask`, `shadows`, `pcss`, `moments`, `transmittance`, `caustics`, `occlusion`, `transmission`, `additive`, `motion`, `logdepth`, `soft`, `skin`, `morph`, `preskinned`, `outline`, `stereo`, `fragdepth`, `coverage`, `lighting` and `shells`, and each one defines its macro, such as `HAYLEN_UV`, which the hooks test to read what only some meshes have. The variants of `transmission`, `transmittance` and `reveal` cut the alpha of a masked or hashed material without `mask`, so a source leaves `mask` out of their lines. The feature `stereo` draws the two eyes of an [XR session](../xr/rendering.md#drawing-a-session) in one pass of two views, where `ray_direction`, the lights, the light of the screen, the depth that a soft surface fades over and the light behind a transmissive surface follow the eye that draws each pixel, so a source that leaves it out of its `@variants surface3d` lines, or whose variants take `fragdepth`, draws each eye in a pass of its own. The function `haylen_draw_eye_index()` gives the eye that sees each pixel, 0 for the left and 1 for the right, the eye of its view in a pass of two views and the [`stereoEye`](cameras.md#panoramas-around-the-view) of the camera otherwise, so a shader that reads a stereo image picks the half of that eye. The features `pcss` and `moments` read the [soft shadow filters](lighting.md#shadow-filters) of the lights of a view, which a lit surface with `shadows` takes whenever one of those lights uses them, and `moments` with `caster` writes the moments of the variance filters, so a source that leaves them out of its `@variants surface3d` lines draws no lit surface in such a view. The feature `transmittance` with `caster` writes what a blended or transmissive surface lets through into the [transmittance map](lighting.md#shadows-of-transparent-surfaces), so a source of such a surface that leaves it out of its `@variants surface3d` lines raises the sentence of a missing variant at its first shadow, unless its instances set `castsShadows` to `false`. The feature `caustics` with `caster` and `transmittance` brightens that light where a volume focuses it, for a material with [caustics](lighting.md#caustics), and the contract declares its variants with the normals and tangents of the mesh, which bend the light. A caster variant takes the normals and tangents of the mesh where the source declares them with `caster`, as the trail, whose strip turns along its tangents, does, and leaves them out otherwise. The features `skin` and `morph` bend and move the vertices of a [skinned or morphed mesh](meshes.md#skinned-and-morphed-meshes) before the vertex hook runs, in every pass, so a surface shader of an app draws such meshes in their pose without code of its own, and a source that leaves them out of its `@variants surface3d` lines draws no such mesh:
+A source that only draws some of them declares them with `@variants surface3d`, as the surfaces of the engine do, so its package stays small. The features of the contract are `gbuffer`, `caster`, `reveal`, `lit`, `extensions`, `normal`, `tangent`, `uv`, `color`, `mask`, `shadows`, `pcss`, `moments`, `transmittance`, `caustics`, `occlusion`, `transmission`, `additive`, `motion`, `logdepth`, `soft`, `skin`, `morph`, `preskinned`, `outline`, `stereo`, `fragdepth`, `coverage`, `lighting`, `shells` and `barycentric`, and each one defines its macro, such as `HAYLEN_UV`, which the hooks test to read what only some meshes have. The variants of `transmission`, `transmittance` and `reveal` cut the alpha of a masked or hashed material without `mask`, so a source leaves `mask` out of their lines. The feature `stereo` draws the two eyes of an [XR session](../xr/rendering.md#drawing-a-session) in one pass of two views, where `ray_direction`, the lights, the light of the screen, the depth that a soft surface fades over and the light behind a transmissive surface follow the eye that draws each pixel, so a source that leaves it out of its `@variants surface3d` lines, or whose variants take `fragdepth`, draws each eye in a pass of its own. The function `haylen_draw_eye_index()` gives the eye that sees each pixel, 0 for the left and 1 for the right, the eye of its view in a pass of two views and the [`stereoEye`](cameras.md#panoramas-around-the-view) of the camera otherwise, so a shader that reads a stereo image picks the half of that eye. The features `pcss` and `moments` read the [soft shadow filters](lighting.md#shadow-filters) of the lights of a view, which a lit surface with `shadows` takes whenever one of those lights uses them, and `moments` with `caster` writes the moments of the variance filters, so a source that leaves them out of its `@variants surface3d` lines draws no lit surface in such a view. The feature `transmittance` with `caster` writes what a blended or transmissive surface lets through into the [transmittance map](lighting.md#shadows-of-transparent-surfaces), so a source of such a surface that leaves it out of its `@variants surface3d` lines raises the sentence of a missing variant at its first shadow, unless its instances set `castsShadows` to `false`. The feature `caustics` with `caster` and `transmittance` brightens that light where a volume focuses it, for a material with [caustics](lighting.md#caustics), and the contract declares its variants with the normals and tangents of the mesh, which bend the light. A caster variant takes the normals and tangents of the mesh where the source declares them with `caster`, as the trail, whose strip turns along its tangents, does, and leaves them out otherwise. The features `skin` and `morph` bend and move the vertices of a [skinned or morphed mesh](meshes.md#skinned-and-morphed-meshes) before the vertex hook runs, in every pass, so a surface shader of an app draws such meshes in their pose without code of its own, and a source that leaves them out of its `@variants surface3d` lines draws no such mesh:
 
 ```glsl
 // Water takes the normals of its grid, blends or transmits the light behind it, and draws in the revealage of weighted transparency, the G-buffer and the shadow maps.
@@ -342,6 +344,33 @@ local snow = graphics3d.newMaterial({shader = assets.shader('shaders/snow.shader
 ```
 
 Every shell draws the triangles of the mesh again, so the cost grows with the shells and with the pixels they cover. Fewer shells do for a mesh that is small on the screen. A material of a shader without the feature takes 1 shell alone. The mesh reaches past its bounds by the distance that the hook moves its shells, so an app grows the bounds with [`mesh:setBounds`](../lua-api/graphics3d.md#meshsetboundsbox), or the renderer leaves the mesh out while its shells still show at the edge of a view.
+
+## Edges of the triangles
+
+A source that declares the feature `barycentric` in each of its `@variants surface3d` lines reads in `f.barycentric` where a point lies in its triangle. Each of the three coordinates is 1 at one corner and falls to 0 on the side across from it, so the smallest one tells how near the closest edge is. The mesh takes the coordinates from [`meshTools.addBarycentrics`](../lua-api/graphics3d.md#mesh-tools) or from the option `barycentrics` of its model. This surface glows along the edges:
+
+```glsl
+@include haylen/3d/surface3d.glsl
+
+@block surface_vertex
+void haylen_vertex(inout HaylenVertex v) {}
+@end
+
+@block surface_fragment
+void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
+    vec3 near = f.barycentric / max(fwidth(f.barycentric), vec3(1e-6));
+    float edge = 1.0 - clamp(min(min(near.x, near.y), near.z) - 1.0, 0.0, 1.0);
+    s.base_color = vec3(0.02);
+    s.emission = vec3(0.1, 0.8, 1.0) * edge;
+}
+@end
+
+@variants surface3d (barycentric) (lit) [normal] [shadows] [occlusion]
+@variants surface3d (barycentric) (gbuffer) [normal] [motion]
+@variants surface3d (barycentric) (caster)
+```
+
+A mesh without the coordinates raises `The shader "<name>" reads the barycentric coordinates of its mesh, which the mesh lacks. Give them to the data of the mesh with "meshTools.addBarycentrics", or load its model with the option "barycentrics".` at its first draw.
 
 ## Coverage and light hooks
 

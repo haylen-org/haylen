@@ -14,6 +14,7 @@ A mesh is a set of triangles in meters. Its vertices hold attributes, and its in
 | `uv0` | `uv0` | `Vec2` | The first texture coordinates, from `(0, 0)` at the top-left of a texture. |
 | `uv1` | `uv1` | `Vec2` | The second texture coordinates, such as those of a light map. |
 | `color` | `colors` | `Color` | A linear color for each vertex. |
+| `barycentric` | `barycentrics` | `Vec3` | The place of the vertex in its triangles, which the [wireframes](materials.md#wireframes) of materials read, as `meshTools.addBarycentrics` gives it. |
 
 A mesh has an attribute for every vertex or for none of them.
 
@@ -251,6 +252,7 @@ The table [`graphics3d.meshTools`](../lua-api/graphics3d.md#mesh-tools) changes 
 | Clean a mesh: join vertices that repeat, give each corner a vertex of its own or share them again, split it by material and turn a strip into a list. | `weld`, `deindex`, `reindex`, `splitSubmeshes`, `stripToList` |
 | Make a mesh cheaper to draw: fewer triangles, levels of detail, an order of triangles that the GPU reads faster and the clusters of mesh shaders. | `simplify`, `generateLods`, `optimize`, `buildMeshlets` |
 | Make a mesh rounder or finer. | `subdivide`, `tessellate` |
+| Give the triangles the coordinates of a [wireframe](materials.md#wireframes), as the last step, since the tools that make other triangles take them out. | `addBarycentrics` |
 | Place things on a surface, such as grass on a hill or rocks on a beach. | `samplePoints` |
 | Wrap points in a solid, such as the collider of a rock. | `convexHull` |
 | Shape a mesh: bend it along a curve, such as a pipe or a road, or sculpt it with brushes. A mesh that moves along its curve bends on the GPU instead, with the [bend surface](surfaces.md#bending-along-a-curve). | `bend`, `sculpt`, `undo` |

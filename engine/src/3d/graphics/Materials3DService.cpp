@@ -67,6 +67,9 @@ HaylenHandle Materials3DService::create(HaylenOwner owner, const Materials3DClie
     made.contourWidth = options.contourWidth;
     made.contourUnit = core::ContractEnums::convert<Material3D::ContourUnit>(options.contourUnit, "contour unit");
     made.contourColor = options.contourColor;
+    made.wireframeWidth = options.wireframeWidth;
+    made.wireframeColor = options.wireframeColor;
+    made.wireframeOnly = options.wireframeOnly;
 
     try {
         return materials.add(Material3D::create(made), engine->getKernel().getLifetimes().toLifetime(owner));

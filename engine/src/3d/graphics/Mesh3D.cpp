@@ -68,6 +68,11 @@ struct Mesh3D::State {
 
     // Whether the pool of the mesh holds the normals of its contours.
     bool pooledContour = false;
+
+    // The barycentric coordinates of the mesh, or whether its pool holds them, and their bytes for each update of a dynamic mesh.
+    graphics::Buffer barycentrics;
+    bool pooledBarycentrics = false;
+    std::vector<std::array<std::uint8_t, kBarycentricStride>> stagedBarycentrics;
     Deformation deformation;
     std::vector<JointBounds> jointBounds;
     std::vector<float> morphReaches;
@@ -149,6 +154,7 @@ Mesh3D Mesh3D::create(graphics::Device& device, const MeshData3D& data, const Op
 
     mesh.buildDeformation(device, data, options);
     mesh.buildContourNormals(device, data, options);
+    mesh.buildBarycentrics(device, data, options);
     if (options.shadowVolume) {
         mesh.buildShadowVolume(device, data, options);
     }
@@ -306,6 +312,40 @@ void Mesh3D::buildContourNormals(graphics::Device& device, const MeshData3D& dat
     state->contourNormals = device.createBuffer(std::as_bytes(std::span(packed)), {.usage = {.vertex = true}, .label = options.label});
 }
 
+const graphics::Buffer& Mesh3D::getBarycentrics() const noexcept {
+    return state->pooledBarycentrics ? state->block->getBarycentrics() : state->barycentrics;
+}
+
+void Mesh3D::buildBarycentrics(graphics::Device& device, const MeshData3D& data, const Options& options) const {
+    if (data.barycentrics.empty() || device.leavesOut(Features3D::kWireframes)) {
+        return;
+    }
+
+    packBarycentrics(data);
+    const std::span<const std::byte> bytes = std::as_bytes(std::span(state->stagedBarycentrics));
+    if (state->block) {
+        state->block->writeBarycentrics(device, 0, bytes);
+        state->pooledBarycentrics = true;
+    } else {
+        const graphics::Buffer::Update update = options.dynamic ? graphics::Buffer::Update::Dynamic : graphics::Buffer::Update::Immutable;
+        state->barycentrics = device.createBuffer(bytes, {.usage = {.vertex = true}, .update = update, .label = options.label});
+    }
+
+    if (!options.dynamic) {
+        state->stagedBarycentrics = {};
+    }
+}
+
+void Mesh3D::packBarycentrics(const MeshData3D& data) const {
+    constexpr float kLargest = std::numeric_limits<std::uint8_t>::max();
+    state->stagedBarycentrics.resize(data.barycentrics.size());
+    for (std::size_t vertex = 0; vertex < data.barycentrics.size(); ++vertex) {
+        const math::Vec3 value = data.barycentrics[vertex];
+        const std::array<float, 3> shares{std::clamp(value.x, 0.0F, 1.0F), std::clamp(value.y, 0.0F, 1.0F), std::clamp(value.z, 0.0F, 1.0F)};
+        state->stagedBarycentrics[vertex] = {static_cast<std::uint8_t>(std::lround(shares[0] * kLargest)), static_cast<std::uint8_t>(std::lround(shares[1] * kLargest)), static_cast<std::uint8_t>(std::lround(shares[2] * kLargest)), 0};
+    }
+}
+
 // A shadow volume follows the triangles that the mesh was made with, so a mesh whose vertices move on the GPU or through updates keeps none.
 void Mesh3D::buildShadowVolume(graphics::Device& device, const MeshData3D& data, const Options& options) const {
     if (options.dynamic || isSkinned() || hasMorphTargets()) {
@@ -454,6 +494,10 @@ gpu::Device::IndexType Mesh3D::getIndexType() const noexcept {
 }
 
 bool Mesh3D::has(MeshData3D::Semantic semantic) const noexcept {
+    if (semantic == MeshData3D::Semantic::Barycentric) {
+        return getBarycentrics().isValid();
+    }
+
     return state->vertices.has(semantic);
 }
 
@@ -563,6 +607,11 @@ void Mesh3D::updateVertices(graphics::Device& device, const MeshData3D& data, st
         }
     }
 
+    const bool barycentrics = data.has(MeshData3D::Semantic::Barycentric);
+    if (barycentrics && !has(MeshData3D::Semantic::Barycentric)) {
+        throw std::invalid_argument("An update of the vertices of a mesh brings barycentric coordinates, which the mesh lacks. Make the mesh with them, or leave them out of the update.");
+    }
+
     const std::size_t count = data.getVertexCount();
     if (static_cast<std::size_t>(firstVertex) + count > state->vertexCount) {
         throw std::invalid_argument(std::format("An update of {} vertices from the vertex {} reaches past the {} vertices of the mesh.", count, firstVertex, state->vertexCount));
@@ -591,6 +640,7 @@ void Mesh3D::updateVertices(graphics::Device& device, const MeshData3D& data, st
         std::ranges::copy(data.uv0, kept.uv0.begin() + first);
         std::ranges::copy(data.uv1, kept.uv1.begin() + first);
         std::ranges::copy(data.colors, kept.colors.begin() + first);
+        std::ranges::copy(data.barycentrics, kept.barycentrics.begin() + first);
     }
 
     packVertices(data, state->staged);
@@ -598,6 +648,16 @@ void Mesh3D::updateVertices(graphics::Device& device, const MeshData3D& data, st
     const std::size_t first = static_cast<std::size_t>(state->block ? state->block->getFirstVertex() : 0U) + firstVertex;
     for (std::size_t buffer = 0; buffer < state->staged.size(); ++buffer) {
         device.writeBuffer(written[buffer], static_cast<std::size_t>(strides[buffer]) * first, state->staged[buffer]);
+    }
+
+    if (barycentrics) {
+        packBarycentrics(data);
+        const std::span<const std::byte> bytes = std::as_bytes(std::span(state->stagedBarycentrics));
+        if (state->block) {
+            state->block->writeBarycentrics(device, firstVertex, bytes);
+        } else {
+            device.writeBuffer(state->barycentrics, static_cast<std::size_t>(firstVertex) * kBarycentricStride, bytes);
+        }
     }
 
     ++state->version;
@@ -715,6 +775,7 @@ void Mesh3D::writeValue(const MeshData3D& data, MeshData3D::Semantic semantic, s
     }
     case MeshData3D::Semantic::Joints:
     case MeshData3D::Semantic::Weights:
+    case MeshData3D::Semantic::Barycentric:
         return;
     }
 }

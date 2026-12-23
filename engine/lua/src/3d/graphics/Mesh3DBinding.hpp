@@ -52,7 +52,7 @@ class Mesh3DBinding final {
     static void pushSubmeshes(lua_State* L, std::span<const haylen::graphics3d::MeshData3D::Submesh> submeshes);
 
     // The keys of the attributes, in the order of `kSemantics`, and of the rest of the data of a mesh.
-    static constexpr std::array<std::string_view, 6> kAttributeFields{"positions", "normals", "tangents", "uv0", "uv1", "colors"};
+    static constexpr std::array<std::string_view, 7> kAttributeFields{"positions", "normals", "tangents", "uv0", "uv1", "colors", "barycentrics"};
     static constexpr std::array<std::string_view, 8> kDataFields{"vertices", "indices", "indexType", "submeshes", "lods", "generateNormals", "generateTangents", "removeDegenerateTriangles"};
 
     // The keys of the joints and the weights of a skin, which a mesh takes when it is made and an update of its vertices does not.
@@ -80,7 +80,7 @@ class Mesh3DBinding final {
     };
 
     static constexpr std::array<haylen::graphics3d::MeshData3D::Semantic, 2> kSkinSemantics{haylen::graphics3d::MeshData3D::Semantic::Joints, haylen::graphics3d::MeshData3D::Semantic::Weights};
-    static constexpr std::array<haylen::graphics3d::MeshData3D::Semantic, 6> kSemantics{haylen::graphics3d::MeshData3D::Semantic::Position, haylen::graphics3d::MeshData3D::Semantic::Normal, haylen::graphics3d::MeshData3D::Semantic::Tangent, haylen::graphics3d::MeshData3D::Semantic::Uv0, haylen::graphics3d::MeshData3D::Semantic::Uv1, haylen::graphics3d::MeshData3D::Semantic::Color};
+    static constexpr std::array<haylen::graphics3d::MeshData3D::Semantic, 7> kSemantics{haylen::graphics3d::MeshData3D::Semantic::Position, haylen::graphics3d::MeshData3D::Semantic::Normal, haylen::graphics3d::MeshData3D::Semantic::Tangent, haylen::graphics3d::MeshData3D::Semantic::Uv0, haylen::graphics3d::MeshData3D::Semantic::Uv1, haylen::graphics3d::MeshData3D::Semantic::Color, haylen::graphics3d::MeshData3D::Semantic::Barycentric};
     static constexpr std::array<std::string_view, 12> kOptionFields{"dynamic", "pickable", "keepData", "shadowVolume", "contour", "layout", "indexType", "label", "drawRange", "skinWeights", "morphTargets", "pool"};
 
     // Makes the mesh of the data with the options of the table at the index and pushes it.

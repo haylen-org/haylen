@@ -773,6 +773,21 @@
               "name": "contourColor",
               "type": "color",
               "documentation": "The color of the line, which no light changes."
+            },
+            {
+              "name": "wireframeWidth",
+              "type": "f32",
+              "documentation": "The width in points of the screen of the lines along the edges of the triangles of a mesh with barycentric coordinates, and 0 for no lines."
+            },
+            {
+              "name": "wireframeColor",
+              "type": "color",
+              "documentation": "The color of the lines of the wireframe with its alpha, which no light changes."
+            },
+            {
+              "name": "wireframeOnly",
+              "type": "bool",
+              "documentation": "Whether the wireframe draws alone, from both sides, without the surface and its shadows."
             }
           ]
         }

@@ -26,7 +26,7 @@ namespace haylen::graphics3d {
 // The vertices and triangles of a mesh on the CPU, in meters, which a `Mesh3D` takes to the GPU. Each attribute of the vertices lives in an array of its own, as many values as positions, and an attribute without values is one the mesh does not have. The triangles take the indices three by three, or the vertices in order when the mesh has no indices, with front faces that run counter-clockwise. Submeshes split the triangles into ranges, each drawn with the material of its slot, and the levels of detail after the first hold submeshes of their own over the same indices. The fields take any value, and `validate` checks them with a sentence for what is wrong.
 class MeshData3D final {
   public:
-    // The attributes of a vertex: its position, normal and tangent, whose `w` is the handedness of the bitangent, two sets of texture coordinates, a linear color, and the four joints and weights of a skin.
+    // The attributes of a vertex: its position, normal and tangent, whose `w` is the handedness of the bitangent, two sets of texture coordinates, a linear color, the four joints and weights of a skin, and the barycentric coordinates of the corners of the triangles, which wireframes read.
     enum class Semantic : std::uint8_t {
         Position,
         Normal,
@@ -36,6 +36,7 @@ class MeshData3D final {
         Color,
         Joints,
         Weights,
+        Barycentric,
     };
 
     // How the bytes of vertices hold the values of an attribute, each a size that the GPU reads. `Full` keeps them as the mesh does, floats of 32 bits and joints of 16 bits. `Half` holds floats of 16 bits, for positions, texture coordinates and colors. `Short` and `Byte` hold integers of 16 and 8 bits that stand for -1 to 1 in normals and tangents and for 0 to 1 in texture coordinates, colors and weights, where joints of `Byte` count up to 255. `Packed` holds a normal or a tangent in 10 bits for each axis and 2 bits for the handedness, from 0 for -1 to the most for 1. `Octahedral` folds a normal onto an octahedron, two integers of 16 bits.
@@ -93,6 +94,9 @@ class MeshData3D final {
     std::vector<math::Color> colors{};
     std::vector<std::array<std::uint16_t, 4>> joints{};
     std::vector<math::Vec4> weights{};
+
+    // How far each vertex lies from the three edges of its triangles, from 0 on an edge to 1 at the corner across from it, or 1 at every corner of a triangle for an edge that no wireframe draws, which `MeshTools3D::addBarycentrics` gives.
+    std::vector<math::Vec3> barycentrics{};
     std::vector<std::uint32_t> indices{};
     std::vector<Submesh> submeshes{};
     std::vector<MorphTarget> morphTargets{};
@@ -171,7 +175,7 @@ class MeshData3D final {
 
   private:
     // The vertex format of each attribute, in the order of `Semantic`, in each format, in the order of `Format`.
-    static constexpr std::array<std::array<std::optional<gpu::Device::VertexFormat>, 6>, 8> kVertexFormats{{
+    static constexpr std::array<std::array<std::optional<gpu::Device::VertexFormat>, 6>, 9> kVertexFormats{{
         {gpu::Device::VertexFormat::Float3, gpu::Device::VertexFormat::Half4},
         {gpu::Device::VertexFormat::Float3, std::nullopt, gpu::Device::VertexFormat::Short4Normalized, gpu::Device::VertexFormat::Byte4Normalized, gpu::Device::VertexFormat::UInt1010102Normalized, gpu::Device::VertexFormat::Short2Normalized},
         {gpu::Device::VertexFormat::Float4, std::nullopt, gpu::Device::VertexFormat::Short4Normalized, gpu::Device::VertexFormat::Byte4Normalized, gpu::Device::VertexFormat::UInt1010102Normalized},
@@ -180,6 +184,7 @@ class MeshData3D final {
         {gpu::Device::VertexFormat::Float4, gpu::Device::VertexFormat::Half4, gpu::Device::VertexFormat::UShort4Normalized, gpu::Device::VertexFormat::UByte4Normalized},
         {gpu::Device::VertexFormat::UShort4, std::nullopt, std::nullopt, gpu::Device::VertexFormat::UByte4},
         {gpu::Device::VertexFormat::Float4, std::nullopt, gpu::Device::VertexFormat::UShort4Normalized, gpu::Device::VertexFormat::UByte4Normalized},
+        {gpu::Device::VertexFormat::Float3, std::nullopt, gpu::Device::VertexFormat::UShort4Normalized, gpu::Device::VertexFormat::UByte4Normalized},
     }};
 
     // The sum of the normals and heights of the vertices at one position, which a displacement moves together.
@@ -218,7 +223,7 @@ class MeshData3D final {
 namespace haylen::core {
 
 template <> struct EnumNames<haylen::graphics3d::MeshData3D::Semantic> : EnumTable<haylen::graphics3d::MeshData3D::Semantic> {
-    static constexpr std::array<Entry, 8> kNames{{{"position", Value::Position}, {"normal", Value::Normal}, {"tangent", Value::Tangent}, {"uv0", Value::Uv0}, {"uv1", Value::Uv1}, {"color", Value::Color}, {"joints", Value::Joints}, {"weights", Value::Weights}}};
+    static constexpr std::array<Entry, 9> kNames{{{"position", Value::Position}, {"normal", Value::Normal}, {"tangent", Value::Tangent}, {"uv0", Value::Uv0}, {"uv1", Value::Uv1}, {"color", Value::Color}, {"joints", Value::Joints}, {"weights", Value::Weights}, {"barycentric", Value::Barycentric}}};
 };
 
 template <> struct EnumNames<haylen::graphics3d::MeshData3D::Format> : EnumTable<haylen::graphics3d::MeshData3D::Format> {

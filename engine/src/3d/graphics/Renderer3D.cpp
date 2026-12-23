@@ -132,6 +132,13 @@ struct Renderer3D::State {
         std::uint64_t turn = 0;
     };
 
+    // What a draw shows of its material: its surface, its contour, the back faces of the mesh moved out along its normals, or its wireframe, the lines along the edges of the triangles.
+    enum class Part : std::uint8_t {
+        Surface,
+        Contour,
+        Wireframe,
+    };
+
     // A submesh of an instance that a view draws, with the key it sorts by, whose highest bits hold its queue, and the slot of the handle of its instance, which keeps its place in the order of draws of equal keys for as long as the instance lives. A draw of a run of instances that share the submesh, its level of detail, the mesh and the material draws every one of them, whose records lie one after another in the stream of instances of the view from the first. A draw of a pass of the views names the pass among those of its view counted from 1, and draws with the material of the pass.
     struct Draw {
         std::uint64_t key = 0;
@@ -147,8 +154,7 @@ struct Renderer3D::State {
         std::uint32_t shells = 0;
         std::uint32_t firstShell = 0;
 
-        // Whether the draw shows the contour of its material, the back faces of the mesh moved out along its normals.
-        bool contour = false;
+        Part part = Part::Surface;
 
         // The arguments of the draws of the meshes of one pool that share a material, which the device reads from the arguments of the stream: the first of the draws holds their count with the place of its own arguments, and each later one is joined to it, so it draws alone only in a pass that takes no indirect draws.
         std::uint32_t arguments = 0;
@@ -1550,7 +1556,7 @@ struct Renderer3D::State {
     // The vertex buffers and attributes of a pipeline of a mesh: those of the mesh, and the stream of the records of the instances after them.
     struct VertexInputs {
         std::array<gpu::Device::VertexBufferLayout, gpu::Device::kMaxVertexBuffers> layouts{};
-        std::array<gpu::Device::VertexAttribute, kInputs.size() + kInstanceInputs.size() + 2> attributes{};
+        std::array<gpu::Device::VertexAttribute, kInputs.size() + kInstanceInputs.size() + 3> attributes{};
         std::size_t bufferCount = 0;
         std::size_t attributeCount = 0;
     };
@@ -1576,6 +1582,8 @@ struct Renderer3D::State {
     [[nodiscard]] static Queue getDrawQueue(const Draw& draw) noexcept;
 
     // The material that a draw of a view draws with: the material of its submesh, or the material of the pass that it draws for.
+    [[nodiscard]] static const Material3D& getPartedMaterial(const View& view, const RenderWorld3D::Instances& instances, const Draw& draw) noexcept;
+    [[nodiscard]] static bool coversMask(const View& view, const RenderWorld3D::Instances& instances, const Draw& draw) noexcept;
     [[nodiscard]] static const Material3D& getDrawMaterial(const View& view, const RenderWorld3D::Instances& instances, const Draw& draw) noexcept;
 
     // The bits that pick the pipeline of a submesh: the variant of the program, whether back faces draw, how the mesh lays out its vertices, which attributes it has and the size of its indices.
@@ -1603,7 +1611,7 @@ struct Renderer3D::State {
     [[nodiscard]] static std::uint32_t getFirstCopy(const Draw& draw, const RenderWorld3D::Instances& instances) noexcept;
 
     // Binds the vertex and index buffers of the mesh, the records that the draw draws, those of its run of instances in the stream of the view, of its instance in the stream of its world or of the copies of its batch, and the deformation images of a skinned or morphed mesh, and returns how many copies the draw draws.
-    [[nodiscard]] int bindMesh(gpu::Device::Bindings& bindings, const Mesh3D& mesh, const WorldBuffer& buffer, const Stream& stream, const Draw& draw, const RenderWorld3D::Instances& instances, bool joins = false) const;
+    [[nodiscard]] int bindMesh(gpu::Device::Bindings& bindings, const Mesh3D& mesh, const Material3D& material, const WorldBuffer& buffer, const Stream& stream, const Draw& draw, const RenderWorld3D::Instances& instances, bool joins = false) const;
     void drawRange(const Stream& stream, const Draw& draw, const IndexRange& range, int copies, bool joins);
     [[nodiscard]] int bindInstanceIndices(gpu::Device::Bindings& bindings, std::size_t slot, const WorldBuffer& buffer, const Stream& stream, const Draw& draw, const RenderWorld3D::Instances& instances) const;
 
@@ -1736,7 +1744,8 @@ struct Renderer3D::State {
     void takePasses(View& view) const;
     void listDraw(View& view, const Draw& draw, const RenderWorld3D::Instances& instances, const Material3D& material) const;
     static void listContour(View& view, const Draw& draw, const RenderWorld3D::Instances& instances);
-    void prepareContours(const View& view) const;
+    void listWireframe(View& view, const Draw& draw, const RenderWorld3D::Instances& instances, const Material3D& material, Queue queue, float distance) const;
+    void prepareLines(const View& view) const;
     static void takeReflectionEnvironment(View& view, const lighting3d::Environment3D& environment);
     void prepareReflectionEnvironments(View& view);
     [[nodiscard]] bool writeReflectionEnvironments(View& view);
@@ -2030,6 +2039,9 @@ struct Renderer3D::State {
 
     // The surface of the contours of materials, which `Material3D::prepareContour` takes.
     std::optional<graphics::Shader> contourShader;
+
+    // The surface of the wireframes of materials, which `Material3D::prepareWireframe` takes.
+    std::optional<graphics::Shader> wireShader;
     std::optional<graphics::Shader> resolveShader;
     std::optional<graphics::Shader> exposureShader;
     std::optional<graphics::Shader> historyShader;
@@ -2194,10 +2206,28 @@ Renderer3D::State::Queue Renderer3D::State::getDrawQueue(const Draw& draw) noexc
     return static_cast<Queue>(draw.key >> 62U);
 }
 
-const Material3D& Renderer3D::State::getDrawMaterial(const View& view, const RenderWorld3D::Instances& instances, const Draw& draw) noexcept {
+// The material of the instance or of the pass whose part a draw shows.
+const Material3D& Renderer3D::State::getPartedMaterial(const View& view, const RenderWorld3D::Instances& instances, const Draw& draw) noexcept {
     const std::uint32_t slot = instances.meshes[draw.place].getSubmeshes(draw.level)[draw.submesh].material;
-    const Material3D& material = draw.pass != 0 ? view.passes[draw.pass - 1].material : getMaterial(instances.materials[draw.place], slot);
-    return draw.contour ? material.getContour() : material;
+    return draw.pass != 0 ? view.passes[draw.pass - 1].material : getMaterial(instances.materials[draw.place], slot);
+}
+
+const Material3D& Renderer3D::State::getDrawMaterial(const View& view, const RenderWorld3D::Instances& instances, const Draw& draw) noexcept {
+    const Material3D& material = getPartedMaterial(view, instances, draw);
+    if (draw.part == Part::Surface) {
+        return material;
+    }
+
+    return draw.part == Part::Contour ? material.getContour() : material.getWireframe();
+}
+
+// The masks of outlines and effects take each surface of an instance once, without the passes that draw it again, its contour and the wireframe over it, while a wireframe that draws alone stands for the surface that it leaves out.
+bool Renderer3D::State::coversMask(const View& view, const RenderWorld3D::Instances& instances, const Draw& draw) noexcept {
+    if (draw.pass != 0 || draw.part == Part::Contour) {
+        return false;
+    }
+
+    return draw.part == Part::Surface || !getPartedMaterial(view, instances, draw).drawsSurface();
 }
 
 // Textures reach the standard surface only from a mesh with texture coordinates, or along the projection of a material that projects them, normals and the textures past the base color only a lit surface, and tangents only those textures and the layers that read texture coordinates. The textures past the base color read the base color texture too, a white one for a material without it. The maps and the flakes of the layers read the texture coordinates too. A lit surface that projects its textures on a mesh without texture coordinates reads every texture of its material, so its programs stay few. A surface that transmits in its view reads the shadows and the light of the screen of its view whatever they hold, and all its textures once it has one, so the programs of transmission stay few, and they cut its alpha without a mask. A surface shader of its own takes every attribute that its mesh has, lit or unlit, since its hooks may read any of them, and tangents with normals.
@@ -2434,8 +2464,9 @@ bool Renderer3D::State::isMirrored(const Draw& draw) noexcept {
 
 // A contour draws the back faces of its mesh, which are the front faces of the mesh turned around, as those of a mirrored copy are, so a mirrored copy turns them twice. Its normals come from their own buffer where the mesh keeps one.
 std::uint64_t Renderer3D::State::getDrawBits(const Draw& draw, const Mesh3D& mesh) noexcept {
-    const std::uint64_t turned = isMirrored(draw) != draw.contour ? kMirroredBit : 0U;
-    return turned | (draw.contour && mesh.getContourNormals().isValid() ? kNormalBit | kContourNormalsBit : 0U);
+    const bool contour = draw.part == Part::Contour;
+    const std::uint64_t turned = isMirrored(draw) != contour ? kMirroredBit : 0U;
+    return turned | (contour && mesh.getContourNormals().isValid() ? kNormalBit | kContourNormalsBit : 0U);
 }
 
 gpu::Device::FrontFace Renderer3D::State::getFrontFace(std::uint64_t bits) noexcept {
@@ -2447,7 +2478,7 @@ std::uint32_t Renderer3D::State::getFirstCopy(const Draw& draw, const RenderWorl
     return isMirrored(draw) ? instances.getCopyCount(draw.place, false) : 0U;
 }
 
-int Renderer3D::State::bindMesh(gpu::Device::Bindings& bindings, const Mesh3D& mesh, const WorldBuffer& buffer, const Stream& stream, const Draw& draw, const RenderWorld3D::Instances& instances, bool joins) const {
+int Renderer3D::State::bindMesh(gpu::Device::Bindings& bindings, const Mesh3D& mesh, const Material3D& material, const WorldBuffer& buffer, const Stream& stream, const Draw& draw, const RenderWorld3D::Instances& instances, bool joins) const {
     const std::span<const graphics::Buffer> vertexBuffers = mesh.getVertexBuffers();
     for (std::size_t index = 0; index < vertexBuffers.size(); ++index) {
         bindings.vertexBuffers[index] = vertexBuffers[index].getGpuBuffer();
@@ -2464,8 +2495,17 @@ int Renderer3D::State::bindMesh(gpu::Device::Bindings& bindings, const Mesh3D& m
     bindings.textures[InstanceAttributes3D::kSlot] = attributes.isValid() ? attributes : device.getWhiteTexture().getResource()->getImage();
     bindings.samplers[Deformations3D::kSamplerSlot] = device.getSampler({.filter = graphics::Texture::Filter::Nearest});
     std::size_t records = vertexBuffers.size();
-    if (draw.contour && mesh.getContourNormals().isValid()) {
+    if (draw.part == Part::Contour && mesh.getContourNormals().isValid()) {
         bindings.vertexBuffers[records] = mesh.getContourNormals().getGpuBuffer();
+        ++records;
+    }
+
+    if (material.readsBarycentrics()) {
+        if (!mesh.getBarycentrics().isValid()) {
+            throw std::invalid_argument(std::format("The shader \"{}\" reads the barycentric coordinates of its mesh, which the mesh lacks. Give them to the data of the mesh with \"meshTools.addBarycentrics\", or load its model with the option \"barycentrics\".", material.getOptions().shader.getName()));
+        }
+
+        bindings.vertexBuffers[records] = mesh.getBarycentrics().getGpuBuffer();
         ++records;
     }
 
@@ -2640,7 +2680,7 @@ std::optional<std::string> Renderer3D::State::findVariant(const graphics::Shader
         }
     }
 
-    // A source whose variants write the depth of the points that its hook moves writes it in every pass, a source whose variants cut its points by its coverage hook cuts them in every pass, a source whose variants draw in shells draws them in every pass, and a source whose variants reflect the lights by its light hook does so wherever it is lit.
+    // A source whose variants write the depth of the points that its hook moves writes it in every pass, a source whose variants cut its points by its coverage hook cuts them in every pass, a source whose variants draw in shells draws them in every pass, a source whose variants read the barycentric coordinates of the mesh reads them in every pass, and a source whose variants reflect the lights by its light hook does so wherever it is lit.
     if (std::ranges::find(declared, kFragmentDepth) != declared.end()) {
         asked.push_back(kFragmentDepth);
     }
@@ -2649,6 +2689,9 @@ std::optional<std::string> Renderer3D::State::findVariant(const graphics::Shader
     }
     if (std::ranges::find(declared, Material3D::kShellsFeature) != declared.end()) {
         asked.push_back(Material3D::kShellsFeature);
+    }
+    if (std::ranges::find(declared, Material3D::kBarycentricFeature) != declared.end()) {
+        asked.push_back(Material3D::kBarycentricFeature);
     }
     if (std::ranges::find(declared, kLightingFeature) != declared.end() && std::ranges::find(asked, "lit") != asked.end()) {
         asked.push_back(kLightingFeature);
@@ -3214,6 +3257,11 @@ void Renderer3D::State::loadShaders() {
     if (shaders.getFeatures().has(Features3D::kContours)) {
         contourShader = shaders.get("contour3d");
         librarySurfaces.push_back(*contourShader);
+    }
+
+    if (shaders.getFeatures().has(Features3D::kWireframes)) {
+        wireShader = shaders.get("wire3d");
+        librarySurfaces.push_back(*wireShader);
     }
 
     for (const auto& [name, package] : Shaders3D::kSurfaces) {
@@ -4206,16 +4254,40 @@ void Renderer3D::State::listContour(View& view, const Draw& draw, const RenderWo
         if (instances.getCopyCount(draw.place, mirrored) != 0) {
             view.draws.push_back(draw);
             view.draws.back().key = (draw.key & ~(std::uint64_t{kLitBit} << kPipelineShift)) | (std::uint64_t{kTangentBit} << kPipelineShift) | (mirrored ? ShadowPlanner3D::kMirroredKey : 0U);
-            view.draws.back().contour = true;
+            view.draws.back().part = Part::Contour;
         }
     }
 }
 
-// The views cull in parallel, so the materials of the contours that they list take their changes after it, on the frame thread.
-void Renderer3D::State::prepareContours(const View& view) const {
+// The lines of a surface blend in its place of the order of the view, after it.
+void Renderer3D::State::listWireframe(View& view, const Draw& draw, const RenderWorld3D::Instances& instances, const Material3D& material, Queue queue, float distance) const {
+    const Material3D& lines = material.getWireframe();
+    const Mesh3D& mesh = instances.meshes[draw.place];
+    Draw drawn = draw;
+    drawn.key = makeKey(queue == Queue::Overlay ? queue : Queue::Blend, getPipelineBits(mesh, lines, false, false), mesh, lines, distance);
+    drawn.part = Part::Wireframe;
+    listDraw(view, drawn, instances, lines);
+}
+
+// The views cull in parallel, so the materials of the contours and the wireframes that they list take their changes after it, on the frame thread.
+void Renderer3D::State::prepareLines(const View& view) const {
     const RenderWorld3D::Instances instances = view.world->getInstances();
     for (const Draw& draw : view.draws) {
-        if (!draw.contour) {
+        if (draw.part == Part::Surface) {
+            continue;
+        }
+
+        const Material3D& material = getPartedMaterial(view, instances, draw);
+        if (draw.part == Part::Wireframe) {
+            if (!wireShader) {
+                throw std::invalid_argument(Features3D::describeMissing(Features3D::kWireframes));
+            }
+
+            if (!instances.meshes[draw.place].getBarycentrics().isValid()) {
+                throw std::invalid_argument("The wireframe of a material finds the edges of the triangles by the barycentric coordinates of the mesh it draws, which the mesh lacks. Give them to the data of the mesh with \"meshTools.addBarycentrics\", load its model with the option \"barycentrics\", or set the wireframe width of the material to 0.");
+            }
+
+            material.prepareWireframe(*wireShader);
             continue;
         }
 
@@ -4228,8 +4300,6 @@ void Renderer3D::State::prepareContours(const View& view) const {
             throw std::invalid_argument("The contour of a material moves the vertices of the mesh it draws out along their normals, which the mesh lacks. Give the mesh normals, or set the contour width of the material to 0.");
         }
 
-        const std::uint32_t slot = mesh.getSubmeshes(draw.level)[draw.submesh].material;
-        const Material3D& material = draw.pass != 0 ? view.passes[draw.pass - 1].material : getMaterial(instances.materials[draw.place], slot);
         material.prepareContour(*contourShader);
     }
 }
@@ -4436,11 +4506,19 @@ void Renderer3D::State::listInstance(View& view, const RenderWorld3D::Instances&
     view.lodDraws += level > 0 ? 1U : 0U;
     for (std::uint32_t submesh = 0; submesh < submeshes.size(); ++submesh) {
         const Material3D& material = getMaterial(materials, submeshes[submesh].material);
-        const std::uint64_t key = makeKey(getDrawQueue(material), getPipelineBits(mesh, material, shadowed, false), mesh, material, distance);
+        const Queue queue = getDrawQueue(material);
+        const std::uint64_t key = makeKey(queue, getPipelineBits(mesh, material, shadowed, false), mesh, material, distance);
         const Draw draw{.key = key, .place = place, .submesh = submesh, .level = level, .order = instances.slots[place]};
-        listDraw(view, draw, instances, material);
+        if (material.drawsSurface() || instances.splats[place]) {
+            listDraw(view, draw, instances, material);
+        }
+
         if (material.hasContour() && !instances.splats[place]) {
             listContour(view, draw, instances);
+        }
+
+        if (material.hasWireframe() && !instances.splats[place]) {
+            listWireframe(view, draw, instances, material, queue, distance);
         }
     }
 
@@ -4464,9 +4542,16 @@ void Renderer3D::State::listInstance(View& view, const RenderWorld3D::Instances&
             }
 
             const Draw draw{.key = key, .place = place, .submesh = submesh, .level = level, .order = instances.slots[place], .pass = pass + 1};
-            listDraw(view, draw, instances, taken.material);
+            if (taken.material.drawsSurface()) {
+                listDraw(view, draw, instances, taken.material);
+            }
+
             if (taken.material.hasContour() && !taken.overlay) {
                 listContour(view, draw, instances);
+            }
+
+            if (taken.material.hasWireframe()) {
+                listWireframe(view, draw, instances, taken.material, queue, distance);
             }
         }
     }
@@ -4586,7 +4671,7 @@ void Renderer3D::State::collectOccluders(View& view, const RenderWorld3D::Instan
 
         const Material3D& material = getDrawMaterial(view, instances, draw);
         const Material3D::Options& options = material.getOptions();
-        const bool plain = draw.pass == 0 && !draw.contour && draw.shells == 0 && !instances.batches[draw.place].batched && !instances.splats[draw.place];
+        const bool plain = draw.pass == 0 && draw.part == Part::Surface && draw.shells == 0 && !instances.batches[draw.place].batched && !instances.splats[draw.place];
         if (!plain || draw.copies >= InstanceCulling3D::kMinCopies || isUntoned(material) || !writesDepth(options) || options.depthTest != Material3D::DepthTest::Nearer || options.stencil) {
             continue;
         }
@@ -4657,7 +4742,7 @@ void Renderer3D::State::listCulling(View& view, const RenderWorld3D::Instances& 
 
 // How many copies of a draw the GPU may cull: those of a batch or of a run, but none of a draw in shells, of a contour, of a cloud, of the joined draws of a pool or of a mesh that bends, whose copies reach past the sphere of the mesh as it was made.
 std::uint32_t Renderer3D::State::getCullingCopies(const Draw& draw, const RenderWorld3D::Instances& instances) {
-    if (draw.shells > 0 || draw.contour || draw.joined > 0 || draw.follows || instances.splats[draw.place] || getDeformBits(instances.meshes[draw.place]) != 0) {
+    if (draw.shells > 0 || draw.part == Part::Contour || draw.joined > 0 || draw.follows || instances.splats[draw.place] || getDeformBits(instances.meshes[draw.place]) != 0) {
         return 0;
     }
 
@@ -4702,7 +4787,7 @@ void Renderer3D::State::gatherCasters(View& view, std::size_t tile, std::span<co
     }
 }
 
-// Draws of equal keys keep the order of their instances. A blended instance draws its submeshes together, in their order, and the other draws of equal keys go by level of detail and submesh first, so the instances that share a submesh at one level, a mesh and a material lie next to each other.
+// Draws of equal keys keep the order of their instances. A blended instance draws its submeshes together, in their order, each with its wireframe right after it, and the other draws of equal keys go by level of detail and submesh first, so the instances that share a submesh at one level, a mesh and a material lie next to each other.
 void Renderer3D::State::sortDraws(std::vector<Draw>& draws) {
     // clang-format off
     std::ranges::sort(draws, [](const Draw& lhs, const Draw& rhs) {
@@ -4712,7 +4797,11 @@ void Renderer3D::State::sortDraws(std::vector<Draw>& draws) {
 
         const bool blended = (lhs.key >> 62U) >= static_cast<std::uint64_t>(Queue::Blend);
         if (blended) {
-            return lhs.order != rhs.order ? lhs.order < rhs.order : lhs.submesh < rhs.submesh;
+            if (lhs.order != rhs.order) {
+                return lhs.order < rhs.order;
+            }
+
+            return lhs.submesh != rhs.submesh ? lhs.submesh < rhs.submesh : lhs.part < rhs.part;
         }
 
         if (lhs.level != rhs.level) {
@@ -5076,7 +5165,7 @@ bool Renderer3D::State::isPooled(const Draw& draw, const RenderWorld3D::Instance
 bool Renderer3D::State::sharesPool(const Draw& draw, const Draw& first, const RenderWorld3D::Instances& instances, std::uint32_t decalLayers) {
     const Mesh3D& mesh = instances.meshes[draw.place];
     const Mesh3D& firstMesh = instances.meshes[first.place];
-    if (mesh.getPoolId() != firstMesh.getPoolId() || draw.pass != first.pass || draw.contour != first.contour || getDrawBits(draw, mesh) != getDrawBits(first, firstMesh)) {
+    if (mesh.getPoolId() != firstMesh.getPoolId() || draw.pass != first.pass || draw.part != first.part || getDrawBits(draw, mesh) != getDrawBits(first, firstMesh)) {
         return false;
     }
 
@@ -5124,7 +5213,7 @@ bool Renderer3D::State::sharesDraw(const Draw& draw, const Draw& run, const Rend
         return false;
     }
 
-    if (draw.pass != run.pass || draw.contour != run.contour) {
+    if (draw.pass != run.pass || draw.part != run.part) {
         return false;
     }
 
@@ -6717,7 +6806,7 @@ void Renderer3D::State::drawCaster(CasterPass& pass, const Draw& caster) {
     }
 
     gpu::Device::Bindings bindings;
-    const int copies = bindMesh(bindings, mesh, buffers[pass.view->buffer], *pass.stream, caster, pass.instances, joins);
+    const int copies = bindMesh(bindings, mesh, material, buffers[pass.view->buffer], *pass.stream, caster, pass.instances, joins);
     const Material3D::Options& options = material.getOptions();
     if (material.hasShader()) {
         bindMaterialTextures(bindings, material);
@@ -6930,7 +7019,7 @@ void Renderer3D::State::drawDepthSurface(const View& view, const Draw& draw, std
     }
 
     gpu::Device::Bindings bindings;
-    const int copies = bindMesh(bindings, mesh, buffers[view.buffer], getStream(view), draw, instances, joins);
+    const int copies = bindMesh(bindings, mesh, material, buffers[view.buffer], getStream(view), draw, instances, joins);
     bindings.uniformBuffers[kLightsBlock] = {.buffer = view.lightsBuffer.getGpuBuffer()};
     if (material.hasShader()) {
         bindMaterialTextures(bindings, material);
@@ -6981,7 +7070,7 @@ void Renderer3D::State::collectOutlines(View& view) {
     const Stream& stream = getStream(view);
     const math::Mat4 steady = view.steadyProjection * view.viewMatrix;
     for (const Draw& draw : view.draws) {
-        if (draw.pass != 0 || draw.contour) {
+        if (!coversMask(view, instances, draw)) {
             continue;
         }
 
@@ -7115,7 +7204,7 @@ void Renderer3D::State::drawMaskSurface(const View& view, const MaskView& mask, 
     }
 
     gpu::Device::Bindings bindings;
-    const int copies = bindMesh(bindings, mesh, buffers[view.buffer], getStream(view), draw, instances);
+    const int copies = bindMesh(bindings, mesh, material, buffers[view.buffer], getStream(view), draw, instances);
     bindings.uniformBuffers[kLightsBlock] = {.buffer = view.lightsBuffer.getGpuBuffer()};
     bindings.textures[kViewDepthSlot] = view.surfaceDepths[view.depthIndex].get();
     bindings.samplers[kViewDepthSamplerSlot] = device.getSampler({.filter = graphics::Texture::Filter::Nearest});
@@ -7205,7 +7294,7 @@ void Renderer3D::State::collectPostMasks(View& view) {
         pass.jittered = jittered;
         pass.draws.clear();
         for (const Draw& draw : view.draws) {
-            if (draw.pass != 0 || draw.contour) {
+            if (!coversMask(view, instances, draw)) {
                 continue;
             }
 
@@ -7560,7 +7649,7 @@ void Renderer3D::State::drawScreenShadows(View& view) {
     }
 }
 
-// Every instance that casts shadows with a mesh that keeps a shadow volume draws its volume, each copy of a batch with its own matrix, away from a directional light by its shadow distance and from a spot or point light by its range, which a spot or point light skips for an instance that lies past it. The first eye of a pair that draws both eyes in one pass draws each volume for both eyes through the matrix and the row of each eye.
+// Every instance that casts shadows with a mesh that keeps a shadow volume draws its volume unless its materials show their wireframes alone, each copy of a batch with its own matrix, away from a directional light by its shadow distance and from a spot or point light by its range, which a spot or point light skips for an instance that lies past it. The first eye of a pair that draws both eyes in one pass draws each volume for both eyes through the matrix and the row of each eye.
 void Renderer3D::State::drawShadowVolumes(const View& view, const RenderWorld3D::LightOptions& light) {
     gpu::Device& gpu = device.getGpu();
     const bool positional = light.type != RenderWorld3D::LightType::Directional;
@@ -7579,7 +7668,7 @@ void Renderer3D::State::drawShadowVolumes(const View& view, const RenderWorld3D:
     const RenderWorld3D::Instances instances = view.world->getInstances();
     for (std::size_t place = 0; place < instances.meshes.size(); ++place) {
         const std::optional<Mesh3D::ShadowVolume>& volume = instances.meshes[place].getShadowVolume();
-        if (!volume || !ShadowPlanner3D::isCasting(instances, place)) {
+        if (!volume || !ShadowPlanner3D::isCasting(instances, place) || std::ranges::none_of(instances.materials[place], &Material3D::drawsSurface)) {
             continue;
         }
 
@@ -8249,10 +8338,10 @@ gpu::Device::DepthStencilAttachment Renderer3D::State::getViewDepth(const View& 
     return attachment;
 }
 
-// A blended surface that writes no depth takes the weighted transparency of a view that weighs, while one that writes its depth, or whose alpha comes from the shadows that fall on it, which the revealage cannot read, needs its place in the order and draws sorted in the pass of the view, as overlays do after the weighted surfaces.
+// A blended surface that writes no depth takes the weighted transparency of a view that weighs, while one that writes its depth, or whose alpha comes from the shadows that fall on it, which the revealage cannot read, needs its place in the order and draws sorted in the pass of the view, as wireframes do too, and as overlays do after the weighted surfaces.
 bool Renderer3D::State::isWeighted(const View& view, const RenderWorld3D::Instances& instances, const Draw& draw, const Material3D& material) noexcept {
     const Material3D::Options& options = material.getOptions();
-    return view.weighs && options.toneMapped && getQueue(material) == Queue::Blend && getDrawQueue(draw) != Queue::Overlay && !isCloud(instances, draw) && !writesDepth(options) && !Material3D::isTransmissive(options) && options.model != Material3D::Model::ShadowOnly && RenderState::of(options).isDefault();
+    return view.weighs && draw.part != Part::Wireframe && options.toneMapped && getQueue(material) == Queue::Blend && getDrawQueue(draw) != Queue::Overlay && !isCloud(instances, draw) && !writesDepth(options) && !Material3D::isTransmissive(options) && options.model != Material3D::Model::ShadowOnly && RenderState::of(options).isDefault();
 }
 
 // A pass that names tags draws the submeshes whose material holds one of them.
@@ -8447,7 +8536,7 @@ void Renderer3D::State::drawRevealage(const View& view, const Draw& draw, Applie
     }
 
     gpu::Device::Bindings bindings;
-    const int copies = bindMesh(bindings, mesh, buffers[view.buffer], getStream(view), draw, instances);
+    const int copies = bindMesh(bindings, mesh, material, buffers[view.buffer], getStream(view), draw, instances);
     bindings.uniformBuffers[kLightsBlock] = {.buffer = view.lightsBuffer.getGpuBuffer()};
     const Material3D::Options& options = material.getOptions();
     if (material.hasShader()) {
@@ -8634,7 +8723,7 @@ void Renderer3D::State::drawSurface(const View& view, const Draw& draw, const Me
 
     applyStencilReference(view, material, applied);
     gpu::Device::Bindings bindings;
-    const int copies = bindMesh(bindings, mesh, buffers[view.buffer], getStream(view), draw, instances, joins);
+    const int copies = bindMesh(bindings, mesh, material, buffers[view.buffer], getStream(view), draw, instances, joins);
     const ReflectionEnvironment* reflection = findReflectionEnvironment(view, material);
     bindings.uniformBuffers[kLightsBlock] = {.buffer = (reflection != nullptr ? reflection->buffer : view.lightsBuffer).getGpuBuffer()};
     const gpu::Device::Sampler clusterSampler = device.getSampler({.filter = graphics::Texture::Filter::Nearest});
@@ -8750,6 +8839,20 @@ Renderer3D::State::VertexInputs Renderer3D::State::getVertexInputs(const graphic
         ++records;
     }
 
+    // A shader that takes the feature reads the barycentric coordinates from the buffer of their own, which `bindMesh` binds for every draw of its materials, so a program that reads them takes the feature.
+    const std::vector<std::string_view> features = shader.getFeatures();
+    const std::optional<int> barycentric = shader.findAttribute(device, program, Material3D::kBarycentricFeature);
+    if (std::ranges::find(features, Material3D::kBarycentricFeature) != features.end()) {
+        inputs.layouts[records] = {.stride = Mesh3D::kBarycentricStride};
+        if (barycentric) {
+            inputs.attributes[inputs.attributeCount++] = {.location = *barycentric, .buffer = static_cast<int>(records), .offset = 0, .format = Mesh3D::kBarycentricFormat};
+        }
+
+        ++records;
+    } else if (barycentric) {
+        throw std::invalid_argument(std::format("The shader \"{}\" reads the attribute \"barycentric\" without the feature that binds it. Write \"(barycentric)\" in each of its \"@variants\" lines.", shader.getName()));
+    }
+
     // A raw shader reads the attributes it declares, which the mesh has to give, while a surface reads the second texture coordinates of a mesh without them from its first ones.
     const bool sharesCoordinates = !mesh.has(MeshData3D::Semantic::Uv1) && getProgram(shader) == Material3D::kSurfaceProgram;
     for (const auto& [semantic, name] : kInputs) {
@@ -8787,7 +8890,6 @@ Renderer3D::State::VertexInputs Renderer3D::State::getVertexInputs(const graphic
         return inputs;
     }
 
-    const std::vector<std::string_view> features = shader.getFeatures();
     const bool shells = std::ranges::find(features, Material3D::kShellsFeature) != features.end();
     inputs.layouts[records] = {.stride = static_cast<int>(shells ? sizeof(ShellRecord) : kInstanceRecordSize), .perInstance = true};
     for (std::size_t row = 0; row < kInstanceInputs.size(); ++row) {
@@ -10911,7 +11013,7 @@ void Renderer3D::prepare(graphics::FrameComposer&) {
 
     for (std::size_t index = 0; index < current.viewCount; ++index) {
         if (current.views[index].leader == index) {
-            current.prepareContours(current.views[index]);
+            current.prepareLines(current.views[index]);
         }
     }
 

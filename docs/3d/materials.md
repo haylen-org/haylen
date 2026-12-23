@@ -173,6 +173,25 @@ The line needs a normal at each vertex. Where a mesh has hard edges, its faces k
 
 The alpha of the vertex colors thins the line of an opaque surface, from the full width at 1 to none at 0, so an artist paints where the ink swells and where it fades. A masked or a hashed surface cuts its line where the alpha of its base color texture cuts the surface. Only the standard surface with the alpha mode `'opaque'`, `'mask'` or `'hashed'` takes a contour, without transmission, overlay or displacement map, and another material raises the sentence that says so. The [outline](rendering.md#outlines) of an instance is a different tool: a mark of constant width around the whole silhouette of one instance, such as a selection.
 
+### Wireframes
+
+A wireframe shows how a model is made, as a hologram, a scan or a debug view does. The option `wireframeWidth` of a material draws smooth lines along the edges of the triangles of its mesh, as wide in points of the screen at every distance. The lines find the edges by the barycentric coordinates of the mesh, so the mesh takes them first:
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local ball = graphics3d.meshTools.addBarycentrics(graphics3d.primitives.icosphere({radius = 0.6}))
+local mesh = graphics3d.newMesh(ball)
+local studied = graphics3d.newMaterial({baseColor = {0.9, 0.9, 0.95, 1}, wireframeWidth = 1.5, wireframeColor = {0.1, 0.2, 0.4, 1}})
+local hologram = graphics3d.newMaterial({wireframeWidth = 2, wireframeColor = {0.3, 0.9, 1, 0.8}, wireframeOnly = true})
+```
+
+A model takes the coordinates as it loads, with the option `barycentrics = true` of [`assets.load`](../lua-api/assets.md#asset-types) and of [`graphics3d.newModelAsync`](../lua-api/graphics3d.md#graphics3dnewmodelasyncbytes-options). A flat face of a box is two triangles, whose diagonal shows as a line too. The option `edgeAngle` leaves out the edges whose two faces meet at less than that angle in radians, so `edgeAngle = 0.1` shows a box as its twelve sides.
+
+The lines lie over the surface, and `wireframeOnly = true` draws them alone, from both sides, so what lies behind the mesh shows between them. A surface that draws its lines alone casts no shadow. No light and no tint of an instance changes the color of the lines, whose alpha blends them, and they fade with the [fade](#distance-fade) of the surface. They follow the skin, the morph targets and the mirrored copies of the mesh, and cost one more blended draw. The coordinates take 4 bytes for each vertex, and a mesh splits some of its vertices for them.
+
+A wireframe shows every triangle, also the parts that an alpha mask cuts out of the surface. Only the standard surface without a displacement map takes one, and a surface shader draws lines of its own, as [edges of the triangles](surfaces.md#edges-of-the-triangles) shows. An app that draws no wireframe leaves `wireframes` out of its [features of 3D](rendering.md#features-of-3d), and then no mesh and no model keeps the coordinates. The test `M3D-007` of the [test project](../../samples/tests/README.md) draws a knot, a box and a globe with their lines.
+
 ### Environment mapping
 
 An unlit surface and the models `'lambert'` and `'blinnPhong'` reflect no sky by themselves. The option `environmentMapping` lays the sky of the view, or that of the `reflectionEnvironment` of the material, on their color: `'reflection'` along the mirrored view, as on chrome or a polished floor, and `'refraction'` along the view bent by `ior`, as through a glass ball. The option `environmentBlend` multiplies the color with that sky by `'multiply'`, mixes the two by `'mix'` or adds the sky by `'add'`, each as far as `environmentStrength` goes, and `roughness` blurs the sky. A view without an environment leaves the color as it is.

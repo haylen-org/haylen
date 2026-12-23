@@ -26,7 +26,7 @@ A model loads like every asset, by its path in the content folder, and the exten
 
 A model of bytes in memory, such as a file that the app downloads, comes from `graphics3d.newModelAsync`, which reads a GLB file, or a `.gltf` file whose buffers and images are all `data:` URIs, on the workers. Its option `name` names the model in messages and in its property `file`.
 
-The data of a model leaves the CPU once its meshes are on the GPU. An app that reads the vertices later, or exports the model with changes of its own, loads it with the option `keepData = true`, which both ways of loading take, and pays for it with about as much memory as the meshes take on the GPU.
+The data of a model leaves the CPU once its meshes are on the GPU. An app that reads the vertices later, or exports the model with changes of its own, loads it with the option `keepData = true`, which both ways of loading take, and pays for it with about as much memory as the meshes take on the GPU. The option `barycentrics = true` gives the meshes the coordinates that the [wireframe](materials.md#wireframes) of a material reads, and `edgeAngle` leaves out the edges of flat faces.
 
 ```lua
 local async = require('async')

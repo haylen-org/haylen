@@ -60,6 +60,10 @@ class MeshPool3D final {
         [[nodiscard]] const graphics::Buffer& getContourNormals() const noexcept;
         void writeContourNormals(graphics::Device& device, std::span<const std::byte> normals) const;
 
+        // The barycentric coordinates of the meshes of the pool, in the format of `Mesh3D::kBarycentricFormat` at the places of their vertices, which the pool holds from the first mesh that brings some on, and which a mesh writes from one of its vertices on.
+        [[nodiscard]] const graphics::Buffer& getBarycentrics() const noexcept;
+        void writeBarycentrics(graphics::Device& device, std::uint32_t vertex, std::span<const std::byte> values) const;
+
       private:
         std::shared_ptr<State> state;
         std::uint32_t firstVertex = 0;

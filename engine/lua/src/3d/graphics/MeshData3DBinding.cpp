@@ -69,6 +69,9 @@ int MeshData3DBinding::attribute(lua_State* L) {
     case MeshData3D::Semantic::Color:
         lua::Stack::push(L, data.colors);
         break;
+    case MeshData3D::Semantic::Barycentric:
+        lua::Stack::push(L, data.barycentrics);
+        break;
     case MeshData3D::Semantic::Weights:
         lua::Stack::push(L, data.weights);
         break;

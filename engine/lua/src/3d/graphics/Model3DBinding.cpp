@@ -62,20 +62,29 @@ int Model3DBinding::createAsync(lua_State* L) {
     auto bytes = std::make_shared<const std::vector<std::uint8_t>>(given.begin(), given.end());
     std::string name = "model.glb";
     bool keepData = false;
+    bool barycentrics = false;
+    haylen::graphics3d::MeshTools3D::BarycentricOptions edges;
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);
         const lua::Options fields(L, 2, {kAsyncFields, lua::Promise::kTieOptions});
         fields.read("name", name);
         fields.read("keepData", keepData);
+        fields.read("barycentrics", barycentrics);
+        fields.read("edgeAngle", edges.edgeAngle);
     }
 
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
+    barycentrics = barycentrics && !engine.getGraphics().leavesOut(haylen::graphics3d::Features3D::kWireframes);
     const lua::Promise promise(engine);
     // clang-format off
-    engine.getJobs().run([bytes, name, keepData, capabilities = engine.getGraphics().getGpu().getCapabilities(), &decoders = engine.getService<haylen::graphics::ImageDecoders>(), contours = !engine.getGraphics().leavesOut(haylen::graphics3d::Features3D::kContours)] {
+    engine.getJobs().run([bytes, name, keepData, barycentrics, edges, capabilities = engine.getGraphics().getGpu().getCapabilities(), &decoders = engine.getService<haylen::graphics::ImageDecoders>(), contours = !engine.getGraphics().leavesOut(haylen::graphics3d::Features3D::kContours)] {
         const haylen::gltf::Document document = haylen::gltf::Reader::read(*bytes, name);
         auto data = std::make_shared<ModelData3D>(ModelData3D::fromGltf(document, capabilities, decoders, contours));
         data->keepData = keepData;
+        if (barycentrics) {
+            data->addBarycentrics(edges);
+        }
+
         return data;
     }, [promise, &engine](haylen::core::JobSystem::Result<std::shared_ptr<ModelData3D>> result) {
         if (!result.isOk()) {

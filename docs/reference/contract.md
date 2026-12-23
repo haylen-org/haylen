@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 260 of the contract.
+The engine follows version 261 of the contract.
 
 ## The context ai
 
@@ -4090,6 +4090,9 @@ How a material draws.
 | `contourWidth` | `f32` | The width of the line that the back faces of the mesh draw around the surface and along the edges of its parts, and 0 for no line. |
 | `contourUnit` | `enum<ContourUnit>` | What the width of the line counts. |
 | `contourColor` | `color` | The color of the line, which no light changes. |
+| `wireframeWidth` | `f32` | The width in points of the screen of the lines along the edges of the triangles of a mesh with barycentric coordinates, and 0 for no lines. |
+| `wireframeColor` | `color` | The color of the lines of the wireframe with its alpha, which no light changes. |
+| `wireframeOnly` | `bool` | Whether the wireframe draws alone, from both sides, without the surface and its shadows. |
 
 ### `haylen.graphics3d.Parameters3D`
 

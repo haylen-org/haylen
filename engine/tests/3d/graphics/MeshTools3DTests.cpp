@@ -410,6 +410,47 @@ TEST_F(MeshTools3DTest, PosesAMeshWithTheWeightsBesideIt) {
     EXPECT_THROW(static_cast<void>(MeshTools3D::pose(cube(), {}, beside, palette)), std::invalid_argument);
 }
 
+// Every triangle keeps its corners and the data of their vertices, and each coordinate falls from 1 at its corner to 0 along the side across from it, while the diagonal of a flat face, which draws no line for an angle above 0, keeps its coordinate at 1.
+TEST_F(MeshTools3DTest, GivesTheCornersOfEachTriangleTheirBarycentricCoordinates) {
+    MeshData3D mesh = cube();
+    MeshData3D::MorphTarget target{.name = "grown"};
+    for (std::size_t vertex = 0; vertex < mesh.getVertexCount(); ++vertex) {
+        target.positions.push_back({static_cast<float>(vertex), 0.0F, 0.0F});
+    }
+
+    mesh.morphTargets.push_back(target);
+    for (const float angle : {0.0F, 0.1F}) {
+        SCOPED_TRACE(angle);
+        const MeshTools3D::WithBarycentrics made = MeshTools3D::addBarycentrics(mesh, {.edgeAngle = angle});
+        ASSERT_EQ(made.mesh.barycentrics.size(), made.mesh.getVertexCount());
+        ASSERT_EQ(made.mesh.getIndexCount(), mesh.getIndexCount());
+        for (std::size_t vertex = 0; vertex < made.sources.size(); ++vertex) {
+            EXPECT_EQ(made.mesh.morphTargets[0].positions[vertex], target.positions[made.sources[vertex]]);
+        }
+
+        for (std::size_t first = 0; first < mesh.getIndexCount(); first += 3) {
+            math::Vec3 sums;
+            std::vector<math::Vec3> hidden;
+            for (std::size_t corner = first; corner < first + 3; ++corner) {
+                const std::uint32_t vertex = made.mesh.getCorner(corner);
+                EXPECT_EQ(made.sources[vertex], mesh.getCorner(corner));
+                const math::Vec3 coordinates = made.mesh.barycentrics[vertex];
+                sums = sums + coordinates;
+                if (coordinates.x + coordinates.y + coordinates.z > 1.5F) {
+                    hidden.push_back(made.mesh.positions[vertex]);
+                }
+            }
+
+            const std::multiset<float> counted{sums.x, sums.y, sums.z};
+            EXPECT_EQ(counted, angle == 0.0F ? (std::multiset<float>{1.0F, 1.0F, 1.0F}) : (std::multiset<float>{1.0F, 1.0F, 3.0F}));
+            ASSERT_EQ(hidden.size(), angle == 0.0F ? 0U : 2U);
+            if (hidden.size() == 2) {
+                EXPECT_NEAR(math::Vec3::distance(hidden[0], hidden[1]), std::sqrt(2.0F), 1e-5F);
+            }
+        }
+    }
+}
+
 TEST_F(MeshTools3DTest, AnEncodedLightmapGivesItsLightBack) {
     std::vector<float> texels{4.0F, 1.0F, 0.25F, 1.0F, 0.0F, 0.0F, 0.0F, 1.0F};
     const graphics::Image image = MeshTools3D::encodeLightmap({.width = 2, .height = 1, .texels = texels}, 8.0F);
