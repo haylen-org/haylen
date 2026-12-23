@@ -103,7 +103,7 @@ layout(binding=5) uniform sampler cloud_noise_sampler;
 layout(location=0) out vec4 frag_clouds;
 layout(location=1) out vec4 frag_meters;
 
-// How many times the wisps repeat along a period of the billows, how far the billows move the edge of a cloud, how much of a cloud the wisps eat at the full erosion, and the share of the light past which the march ends.
+// How many times the wisps repeat along a period of the billows, how far the billows move the edge of a cloud, how much of a cloud the wisps eat at the full erosion, and the share of the light at which the march ends.
 const float kWisps = 8.0;
 const float kBillowFray = 0.34;
 const float kEaten = 0.5;
@@ -270,13 +270,17 @@ void main() {
         through *= exp(-share * densest * stride);
     }
 
-    float hidden = 1.0 - through;
-    if (hidden <= 1e-3) {
+    float taken = 1.0 - through;
+    if (taken <= 1e-3) {
         return;
     }
 
+    // The march ends before the cloud lets nothing through, and the disk of the sun shines through the least rest, so the share that shows reaches 0 where the march ends and the light of the steps grows with it.
+    float hidden = 1.0 - max(through - kOpaque, 0.0) / (1.0 - kOpaque);
+    float grown = hidden / taken;
+
     // The light and the air of the middle of what the pixel shows, as the flat form of the layer takes them.
-    float middle = weighed / hidden;
+    float middle = weighed / taken;
     float height = haylen_air_height(air, eye, direction.y, middle);
     vec3 gathered = vec3(0.0);
     for (int body = 0; body < 2; ++body) {
@@ -299,7 +303,7 @@ void main() {
 
     // The clouds give way to the flat form of their layer, which the sky draws behind them.
     float shown = 1.0 - smoothstep(kCloudNear, kCloudFar, middle);
-    frag_clouds = vec4((sky * veil * hidden + front * gathered * cloud_color[layer].rgb) * shown, hidden * shown);
+    frag_clouds = vec4((sky * veil * hidden + front * gathered * grown * cloud_color[layer].rgb) * shown, hidden * shown);
     frag_meters = vec4(middle, surface, 0.0, 0.0);
 }
 @end
