@@ -599,7 +599,13 @@ EditableText::Result EditableText::update(Context& context, const math::Rect2D& 
     const std::optional<math::Vec2> began = pointer.hasAnyBegun() ? position : std::nullopt;
     const TargetId target = context.getFocus().getFocusedTarget();
     const bool pressedOutside = began && !bounds.contains(*began) && !session.isOnEditingControl(*began);
+    // The keys and the text that came before it in the frame still reach the text.
+    bool submitted = false;
+    bool cancelled = false;
     if (editingNow && (pressedOutside || (target != 0 && target != id))) {
+        applySteps(context, submitted, cancelled);
+        steps.clear();
+        note(context, session.takeLastEdit(id, editing, changedThisFrame, now));
         end(context);
     }
 
@@ -642,8 +648,6 @@ EditableText::Result EditableText::update(Context& context, const math::Rect2D& 
     origin = getOrigin(view.getSize(), area, scroll, rightToLeft, multiline, options.centered);
 
     // The presses apply before the keys, and the native field and the edit menus after both, as the platform answers the field that the UI published.
-    bool submitted = false;
-    bool cancelled = false;
     if (editingNow) {
         press(context, bounds, pressed, menuPoint, menuStarts);
         applySteps(context, submitted, cancelled);

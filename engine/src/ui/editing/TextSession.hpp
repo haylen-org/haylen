@@ -166,6 +166,9 @@ class TextSession final {
     // Keeps the field being edited in step with the native field as it draws, once the field applied what the person did to it in the frame, which `changed` tells: applies an edit of the native field that answers the current revision, the cancel that brings back the text the field had when it took the focus, and the paste and the command of an edit menu that wait for it. Returns what they changed, with the text that a cut or a copy hands the clipboard.
     TextEditing::Result synchronize(ItemStack::Id id, TextEditing& editing, bool changed, double time);
 
+    // Applies the edit of the native field that still waits to a field whose editing ends in this frame, such as the letters typed just before Tab, unless the field changed its text itself.
+    TextEditing::Result takeLastEdit(ItemStack::Id id, TextEditing& editing, bool changed, double time);
+
     // Records that the player pressed the focused field, which the platform hears as a change of the field, so a field whose keyboard hid shows it again, as a tap on a native field does.
     void notePress() noexcept {
         pressed = true;
@@ -271,6 +274,9 @@ class TextSession final {
     static std::uint64_t lastRevision;
 
     [[nodiscard]] static TextEditing::Command toCommand(platform::TextInput::EditCommand command) noexcept;
+
+    // Puts the text and the selection that the native field reported into the window of the field.
+    [[nodiscard]] TextEditing::Result takeEdit(TextEditing& editing, const platform::TextInput::Edit& edit, double time) const;
 
     // Carries out the paste and the command of an edit menu that wait for the field being edited.
     [[nodiscard]] TextEditing::Result runCommand(TextEditing& editing, double time);

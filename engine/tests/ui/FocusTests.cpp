@@ -486,6 +486,27 @@ TEST_F(FocusTest, TabsFromFieldToFieldWhileTyping) {
     EXPECT_EQ(findLastEvent("change").value, (core::Json{{"value", "cd"}}));
 }
 
+// A keyboard that types faster than the frames come, such as a scanner of codes that ends each code with Tab, loses no letter of the field that the Tab leaves.
+TEST_F(FocusTest, KeepsTheLettersTypedInTheFrameThatTabLeavesTheField) {
+    // clang-format off
+    auto gui = mount(R"({"kind": "column", "padding": 20, "children": [
+        {"kind": "textField", "id": "code"},
+        {"kind": "textField", "id": "amount"}
+    ]})");
+    // clang-format on
+    gui->command(getUi().getContext(), "code", "focus", core::Json::object());
+    frames(2);
+    for (const char32_t character : std::u32string_view(U"A17")) {
+        getFixture().handleEvent({.type = platform::Event::Type::Character, .character = character});
+    }
+
+    key(input::Key::Tab);
+    frames();
+    EXPECT_TRUE(isFocused(*gui, "amount"));
+    EXPECT_EQ(findLastEvent("change").id, "code");
+    EXPECT_EQ(findLastEvent("change").value, (core::Json{{"value", "A17"}}));
+}
+
 TEST_F(FocusTest, TakesAcceptFromTheActionMapWhenTheAppRemapsIt) {
     getEngine().getService<input::ActionMaps>().getDefault()->load(core::Json::parse(R"({"actions": [{"name": "uiAccept", "type": "button", "bindings": ["key:x"]}]})"));
     auto gui = mount(R"({"kind": "column", "children": [{"kind": "button", "id": "play", "text": "Play", "autofocus": true}]})");

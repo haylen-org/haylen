@@ -183,9 +183,7 @@ TextEditing::Result TextSession::synchronize(ItemStack::Id id, TextEditing& edit
     std::optional<std::string> typed;
     if (pending) {
         if (!activated && !changed && pending->revision == revision) {
-            const auto start = static_cast<std::size_t>(std::max(0, pending->selectionStart));
-            const auto end = static_cast<std::size_t>(std::max(0, pending->selectionEnd));
-            result = editing.take(pending->text, start, end, window, time);
+            result = takeEdit(editing, *pending, time);
             compositionStart = pending->compositionStart;
             compositionEnd = pending->compositionEnd;
             typed = std::move(pending->text);
@@ -221,6 +219,21 @@ TextEditing::Result TextSession::synchronize(ItemStack::Id id, TextEditing& edit
     }
 
     return result;
+}
+
+TextEditing::Result TextSession::takeLastEdit(ItemStack::Id id, TextEditing& editing, bool changed, double time) {
+    if (id != active || changed || !pending || pending->revision != revision) {
+        return {};
+    }
+
+    const platform::TextInput::Edit edit = *std::exchange(pending, std::nullopt);
+    return takeEdit(editing, edit, time);
+}
+
+TextEditing::Result TextSession::takeEdit(TextEditing& editing, const platform::TextInput::Edit& edit, double time) const {
+    const auto start = static_cast<std::size_t>(std::max(0, edit.selectionStart));
+    const auto end = static_cast<std::size_t>(std::max(0, edit.selectionEnd));
+    return editing.take(edit.text, start, end, window, time);
 }
 
 // The field refused a part of what the platform typed, such as the characters past its limit, so the text that it kept reaches the platform as a change of the UI once no composition runs.
@@ -272,10 +285,6 @@ bool TextSession::isNearWindowEdge(const text::Document& document, const text::S
 void TextSession::receivePaste(std::uint64_t field, std::string value) {
     if (field != active) {
         return;
-    }
-
-    if (options.keyboard != platform::TextInput::Keyboard::Multiline) {
-        std::erase_if(value, [](char character) { return character == '\n' || character == '\r'; });
     }
 
     pasted = std::move(value);

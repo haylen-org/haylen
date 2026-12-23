@@ -1160,7 +1160,8 @@ TEST_F(TextInputTest, ShowsTheEditMenuOfTheUiAtARightClickWhereTheSystemHasNone)
     EXPECT_EQ(fixture.device().getClipboard(), "Red fox");
     EXPECT_EQ(getLastEvent(), R"(name:change {"value":""})");
 
-    fixture.device().setClipboard("Blue whale", [](haylen::platform::SystemAnswer) {});
+    // A line break becomes a space in a field of one line, as it does with the paste of the keys.
+    fixture.device().setClipboard("Blue\nwhale", [](haylen::platform::SystemAnswer) {});
     click(end, haylen::input::MouseButton::Right);
     click(findElement("Paste").bounds.getCenter());
     EXPECT_TRUE(getInput().isEditing());
