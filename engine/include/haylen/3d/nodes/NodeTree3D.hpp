@@ -39,7 +39,7 @@ class NodeTree3D final : public nodes::NodeTree {
     // The floats of one node in `writeTransforms` and `readTransforms`: the position and the rotation as `x`, `y`, `z` and `w`.
     static constexpr std::size_t kTransformFloats = 7;
 
-    explicit NodeTree3D(Passkey) {}
+    explicit NodeTree3D(Passkey);
     ~NodeTree3D() override;
 
     NodeTree3D(const NodeTree3D&) = delete;

@@ -17,6 +17,11 @@ std::shared_ptr<NodeTree2D> NodeTree2D::create() {
     return std::make_shared<NodeTree2D>(Passkey{});
 }
 
+// A node that goes takes its places between the steps along.
+NodeTree2D::NodeTree2D(Passkey) {
+    removed.connect([this](const nodes::Node& node) { setInterpolating(node.getIndex(), false); });
+}
+
 // The components go before the transforms, so a pool that reads its nodes as it goes still finds them.
 NodeTree2D::~NodeTree2D() {
     getComponents().clear();
@@ -120,7 +125,6 @@ void NodeTree2D::updateNode(std::uint32_t index) noexcept {
     world.visible = slot.visible && world.enabled && parent.visible;
 }
 
-// A node that goes leaves its place behind until a step begins or another node takes its slot.
 void NodeTree2D::beginStep() {
     steps.begin([this](std::uint32_t index) { return getPlacement(index); }, [this](std::uint32_t index) { markChanged(index); });
 }
@@ -230,7 +234,6 @@ void NodeTree2D::resetSlot(std::uint32_t index) {
     }
 
     slots[index] = Slot{};
-    steps.remove(index);
 }
 
 void NodeTree2D::copySlot(std::uint32_t source, std::uint32_t copy) {

@@ -17,6 +17,11 @@ std::shared_ptr<NodeTree3D> NodeTree3D::create() {
     return std::make_shared<NodeTree3D>(Passkey{});
 }
 
+// A node that goes takes its places between the steps along.
+NodeTree3D::NodeTree3D(Passkey) {
+    removed.connect([this](const nodes::Node& node) { setInterpolating(node.getIndex(), false); });
+}
+
 // The components go before the transforms, so a pool that reads its nodes as it goes still finds them.
 NodeTree3D::~NodeTree3D() {
     getComponents().clear();
@@ -121,7 +126,6 @@ void NodeTree3D::updateNode(std::uint32_t index) noexcept {
     slot.world = math::Mat4::compose(position, slot.worldRotation, slot.worldScale);
 }
 
-// A node that goes leaves its place behind until a step begins or another node takes its slot.
 void NodeTree3D::beginStep() {
     steps.begin([this](std::uint32_t index) { return getPlacement(index); }, [this](std::uint32_t index) { markChanged(index); });
 }
@@ -357,7 +361,6 @@ void NodeTree3D::resetSlot(std::uint32_t index) {
     }
 
     slots[index] = Slot{};
-    steps.remove(index);
 }
 
 void NodeTree3D::copySlot(std::uint32_t source, std::uint32_t copy) {

@@ -32,7 +32,7 @@ class NodeTree2D final : public nodes::NodeTree {
     // The floats of one node in `writeTransforms` and `readTransforms`: `x`, `y` and the rotation.
     static constexpr std::size_t kTransformFloats = 3;
 
-    explicit NodeTree2D(Passkey) {}
+    explicit NodeTree2D(Passkey);
     ~NodeTree2D() override;
 
     NodeTree2D(const NodeTree2D&) = delete;
