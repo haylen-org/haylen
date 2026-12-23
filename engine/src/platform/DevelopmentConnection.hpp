@@ -3,8 +3,10 @@
 #include <chrono>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -52,13 +54,16 @@ class DevelopmentConnection final {
 
     [[nodiscard]] static bool isBatch(const core::Json& message);
 
+    // Runs what reads the values of a message and returns them, or warns with the reason and returns nothing for a message with a wrong one.
+    template <typename Read> [[nodiscard]] static std::optional<std::invoke_result_t<Read&>> readMessage(Read&& read);
+
     // The failure of a shader that the server could not compile, as a syntax error of the source file of the package at the line of its first error.
     [[nodiscard]] static core::AppError readShaderError(const core::JsonReader& reader);
 
     void sendHello();
     void sendReloadRules();
     void receive(std::string_view data, bool binary);
-    void submitLine(const core::JsonReader& message);
+    void submitLine(std::string line, core::Json id);
     void listCommands();
     void apply();
 

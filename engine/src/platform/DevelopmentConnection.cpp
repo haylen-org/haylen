@@ -7,9 +7,11 @@
 #include <limits>
 #include <optional>
 #include <span>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <tuple>
+#include <type_traits>
 #include <utility>
 
 #include "haylen/core/Log.hpp"
@@ -133,7 +135,12 @@ void DevelopmentConnection::receive(std::string_view data, bool binary) {
     }
 
     const core::JsonReader reader = core::JsonReader::fromSubject(message, "message of the development server");
-    const std::string type = reader.readText("type", "");
+    const std::optional<std::string> named = readMessage([&] { return reader.readText("type", ""); });
+    if (!named) {
+        return;
+    }
+
+    const std::string& type = *named;
     if (type == "debug" && message.contains("message")) {
         if (DevelopmentSession::Extension* debugger = session.getDebugger()) {
             debugger->receive(message.at("message"));
@@ -148,7 +155,10 @@ void DevelopmentConnection::receive(std::string_view data, bool binary) {
     }
 
     if (type == "shaderError") {
-        session.addBuildResult(readShaderError(reader));
+        if (std::optional<core::AppError> error = readMessage([&] { return readShaderError(reader); })) {
+            session.addBuildResult(std::move(error));
+        }
+
         return;
     }
 
@@ -158,7 +168,10 @@ void DevelopmentConnection::receive(std::string_view data, bool binary) {
     }
 
     if (type == "console") {
-        submitLine(reader);
+        if (std::optional<std::string> line = readMessage([&] { return reader.readText("line", ""); })) {
+            submitLine(std::move(*line), message.contains("id") ? message.at("id") : core::Json());
+        }
+
         return;
     }
 
@@ -185,12 +198,20 @@ void DevelopmentConnection::receive(std::string_view data, bool binary) {
     }
 }
 
+// A value of another kind than the message takes leaves out that message alone, so a mistake of the server never stops the app.
+template <typename Read> std::optional<std::invoke_result_t<Read&>> DevelopmentConnection::readMessage(Read&& read) {
+    try {
+        return read();
+    } catch (const std::invalid_argument& error) {
+        core::Log::warning("The development server sent a message that this engine does not know. {}", error.what());
+        return std::nullopt;
+    }
+}
+
 // The developer types a line of the console on the machine that runs the development server, and the result goes back with the identifier of the line. The output of a command of the app may hold bytes that are not UTF-8, which the server receives replaced.
-void DevelopmentConnection::submitLine(const core::JsonReader& message) {
-    const std::optional<core::JsonReader> found = message.find("id");
-    core::Json id = found ? found->getValue() : core::Json();
+void DevelopmentConnection::submitLine(std::string line, core::Json id) {
     // clang-format off
-    consoleRelay.submit(message.readText("line", ""), [this, id = std::move(id)](const debug::Console::Result& result) {
+    consoleRelay.submit(std::move(line), [this, id = std::move(id)](const debug::Console::Result& result) {
         if (socket->getState() == net::WebSocket::State::Open) {
             socket->send(core::Json{{"type", "consoleResult"}, {"id", id}, {"ok", result.ok}, {"output", result.output}}.dump(-1, ' ', false, core::Json::error_handler_t::replace));
         }
