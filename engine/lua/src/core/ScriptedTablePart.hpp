@@ -80,6 +80,9 @@ class ScriptedTablePart final : public haylen::core::SnapshotPartProvider {
     static void skipValue(haylen::core::ByteReader& reader);
     [[nodiscard]] static Tag readTag(haylen::core::ByteReader& reader);
 
+    // Reads the length and the bytes of a text, which stays valid while the bytes that the reader reads do.
+    [[nodiscard]] static std::string_view readText(haylen::core::ByteReader& reader);
+
     void writeTable(lua_State* L, int index, haylen::core::ByteWriter& bytes, std::size_t depth);
     void writeValue(lua_State* L, int index, haylen::core::ByteWriter& bytes, std::size_t depth);
     void readTable(lua_State* L, int index, haylen::core::ByteReader& reader);

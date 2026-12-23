@@ -150,6 +150,12 @@ ScriptedTablePart::Tag ScriptedTablePart::readTag(haylen::core::ByteReader& read
     return static_cast<Tag>(reader.readInteger<std::uint8_t>());
 }
 
+std::string_view ScriptedTablePart::readText(haylen::core::ByteReader& reader) {
+    const auto size = static_cast<std::size_t>(reader.readVarint());
+    const std::span<const std::byte> text = reader.readBytes(size);
+    return {reinterpret_cast<const char*>(text.data()), text.size()};
+}
+
 ScriptedTablePart::Key ScriptedTablePart::decodeKey(haylen::core::ByteReader& reader) {
     const Tag tag = readTag(reader);
     if (tag == Tag::Integer) {
@@ -161,8 +167,7 @@ ScriptedTablePart::Key ScriptedTablePart::decodeKey(haylen::core::ByteReader& re
     }
 
     if (tag == Tag::Text) {
-        const std::span<const std::byte> text = reader.readBytes(reader.readVarint());
-        return {.tag = tag, .text = std::string_view(reinterpret_cast<const char*>(text.data()), text.size())};
+        return {.tag = tag, .text = readText(reader)};
     }
 
     return {.tag = tag};
@@ -176,7 +181,7 @@ void ScriptedTablePart::skipValue(haylen::core::ByteReader& reader) {
         reader.skip(8);
         return;
     case Tag::Text:
-        reader.skip(reader.readVarint());
+        static_cast<void>(readText(reader));
         return;
     case Tag::Vec2:
         reader.skip(8);
@@ -406,8 +411,8 @@ void ScriptedTablePart::pushValue(lua_State* L, haylen::core::ByteReader& reader
         lua_pushnumber(L, reader.readDouble());
         return;
     case Tag::Text: {
-        const std::span<const std::byte> text = reader.readBytes(reader.readVarint());
-        lua_pushlstring(L, reinterpret_cast<const char*>(text.data()), text.size());
+        const std::string_view text = readText(reader);
+        lua_pushlstring(L, text.data(), text.size());
         return;
     }
     case Tag::Vec2: {
