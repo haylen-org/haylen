@@ -7349,7 +7349,7 @@ gpu::Device::Pipeline Renderer3D::State::getRevealPipeline(const graphics::Shade
     }
 
     const std::string name = getVariant(shader, bits, Pass::Reveal);
-    const graphics::Shader::Program& program = shader.getProgram(device, name);
+    const graphics::Shader::Program& program = shader.getProgram(device, name, getViews(view));
     const VertexInputs inputs = getVertexInputs(shader, name, mesh);
     using Factor = gpu::Device::BlendFactor;
     const Factor source = reactive ? Factor::One : Factor::Zero;
@@ -7415,7 +7415,7 @@ void Renderer3D::State::layWeighted(const View& view) {
         }
 
         const std::optional<std::string> name = weightedShader->findVariant("weighted3d", std::span(features).first(count));
-        const graphics::Shader::Program& program = weightedShader->getProgram(device, name.value());
+        const graphics::Shader::Program& program = weightedShader->getProgram(device, name.value(), getViews(view));
         pipeline = weightedShader->keepPipeline(key, device.own(gpu.makePipeline({.program = program.program.get(), .colors = std::span(colors.data(), adds ? 2 : 1), .depthStencil = depthStencil, .sampleCount = view.samples, .label = "haylen-weighted3d"})));
     }
 
