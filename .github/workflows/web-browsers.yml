@@ -74,7 +74,7 @@ jobs:
         with:
           name: web-sdk
       - name: Build the dynamic runtime
-        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} sdk build --target web --dynamic-runtime
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} sdk build --keep-going --target web --dynamic-runtime
       - name: Hand the SDK with the dynamic runtime to the other jobs
         uses: ./.github/actions/sdk
         with:
@@ -130,7 +130,7 @@ jobs:
       - name: Run the test of the engine part on its binaries
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app check build/tests-prebuilt --target web --until-quit -- --run-all --test PLG-030
       - name: Check a plugin that the page loads at run time
-        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --target web --dynamic-runtime
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --keep-going --target web --dynamic-runtime
       - name: Keep the logs of the failed pages
         if: failure()
         uses: actions/upload-artifact@v7
@@ -168,7 +168,7 @@ jobs:
         with:
           name: web-sdk
       - name: Run the clipboard check in Firefox
-        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --target web --browser firefox
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --keep-going --target web --browser firefox
       - name: Keep the logs of the failed pages
         if: failure()
         uses: actions/upload-artifact@v7

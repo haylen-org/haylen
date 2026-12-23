@@ -140,7 +140,7 @@ jobs:
       - name: UI test of the engine part on its binaries on the iOS simulator
         run: lockf -t 2700 "$HOME/haylen-batch/simulator.lock" uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app test build/tests-prebuilt --target ios-simulator --device "iPhone 18 Pro" --ui-test EnginePartTests
       - name: Run the clipboard check of the web in Safari of the iOS simulator
-        run: lockf -t 2700 "$HOME/haylen-batch/simulator.lock" uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --target web --browser safari --device "iPhone 18 Pro"
+        run: lockf -t 2700 "$HOME/haylen-batch/simulator.lock" uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --keep-going --target web --browser safari --device "iPhone 18 Pro"
       - name: Keep the results of the UI tests
         if: failure()
         uses: actions/upload-artifact@v7
@@ -174,7 +174,7 @@ jobs:
       - name: Make the folder of the lock of the simulators
         run: mkdir -p "$HOME/haylen-batch"
       - name: GPU tests on the iOS simulator
-        run: lockf -t 2700 "$HOME/haylen-batch/simulator.lock" uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --gpu --target ios-simulator --device "iPhone 18 Pro"
+        run: lockf -t 2700 "$HOME/haylen-batch/simulator.lock" uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --keep-going --gpu --target ios-simulator --device "iPhone 18 Pro"
       - name: Save the stages of the shaders
         uses: ./.github/actions/shader-stages
         if: always()

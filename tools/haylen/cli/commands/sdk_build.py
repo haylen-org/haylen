@@ -22,6 +22,7 @@ class SdkBuildCommand(Command):
             help="A target whose engine to build, which repeats. Every target must belong to one engine port.",
         )
         Arguments.add_config(parser, "the SDK", Configuration.RELEASE.value)
+        Arguments.add_keep_going(parser)
         parser.add_argument(
             "--architecture",
             action="append",

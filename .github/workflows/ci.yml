@@ -122,19 +122,19 @@ jobs:
       - name: Start a Wayland compositor
         uses: ./.github/actions/wayland-compositor
       - name: Shaders
-        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine build --cmake-target haylen-shader-packages
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine build --keep-going --cmake-target haylen-shader-packages
       - name: Save the stages of the shaders
         uses: ./.github/actions/shader-stages
         if: always()
       - name: Engine tests
-        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --keep-going
       - name: Dependencies of cached objects
         if: env.SCCACHE_ENDPOINT != '' && runner.os != 'Windows'
         run: uv run --locked pytest -m compiler_cache tools/tests/repository/test_compiler_cache_trees.py tools/tests/repository/test_contract_header_dependencies.py --verbose
       - name: GPU tests on Vulkan
-        run: xvfb-run --auto-servernum uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --gpu --graphics-api vulkan
+        run: xvfb-run --auto-servernum uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --keep-going --gpu --graphics-api vulkan
       - name: GPU tests on OpenGL
-        run: xvfb-run --auto-servernum uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --gpu --graphics-api openGl
+        run: xvfb-run --auto-servernum uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --keep-going --gpu --graphics-api openGl
       - name: Report the compiler cache
         uses: ./.github/actions/compiler-cache
         if: always()
@@ -156,14 +156,14 @@ jobs:
           shaders: macos-debug
           save-tools: sccache shader-compiler
       - name: Shaders
-        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine build --cmake-target haylen-shader-packages
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine build --keep-going --cmake-target haylen-shader-packages
       - name: Save the stages of the shaders
         uses: ./.github/actions/shader-stages
         if: always()
       - name: Engine tests
-        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --keep-going
       - name: GPU tests on Metal
-        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --gpu --graphics-api metal
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --keep-going --gpu --graphics-api metal
       - name: Print the crash reports
         uses: ./.github/actions/crash-reports
         if: failure() && runner.os == 'macOS'
@@ -194,20 +194,20 @@ jobs:
           if (-not (Test-Path "$env:SystemRoot\System32\d3d12SDKLayers.dll")) { Add-WindowsCapability -Online -Name Tools.Graphics.DirectX~~~~0.0.1.0 }
           if (-not (Test-Path "$env:SystemRoot\System32\d3d12SDKLayers.dll")) { throw "The Graphics Tools of Windows did not install the debug layer of Direct3D." }
       - name: Shaders
-        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine build --cmake-target haylen-shader-packages
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine build --keep-going --cmake-target haylen-shader-packages
       - name: Save the stages of the shaders
         uses: ./.github/actions/shader-stages
         if: always()
       - name: Engine tests
-        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --keep-going
       - name: GPU tests on Direct3D 12
         env:
           HAYLEN_TEST_GPU_SOFTWARE: "1"
-        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --gpu --graphics-api direct3D12
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --keep-going --gpu --graphics-api direct3D12
       - name: GPU tests on Direct3D 11
         env:
           HAYLEN_TEST_GPU_SOFTWARE: "1"
-        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --gpu --graphics-api direct3D11
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --keep-going --gpu --graphics-api direct3D11
       - name: Report the compiler cache
         uses: ./.github/actions/compiler-cache
         if: always()
@@ -231,12 +231,12 @@ jobs:
       - name: Set up the browser
         uses: ./.github/actions/browser
       - name: GPU tests on WebGPU
-        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --gpu --target web --graphics-api webGpu
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --keep-going --gpu --target web --graphics-api webGpu
       - name: Save the stages of the shaders
         uses: ./.github/actions/shader-stages
         if: always()
       - name: GPU tests on WebGL2
-        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --gpu --target web --graphics-api webGl2
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --keep-going --gpu --target web --graphics-api webGl2
       - name: Report the compiler cache
         uses: ./.github/actions/compiler-cache
         if: always()
@@ -273,7 +273,7 @@ jobs:
       - name: Set up the browser
         uses: ./.github/actions/browser
       - name: Check the pages
-        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --target web --shard ${{ matrix.shard }}
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --keep-going --target web --shard ${{ matrix.shard }}
       - name: Keep the logs of the failed pages
         if: failure()
         uses: actions/upload-artifact@v7
@@ -321,12 +321,12 @@ jobs:
       - name: Start a Wayland compositor
         uses: ./.github/actions/wayland-compositor
       - name: Shaders
-        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine build --cmake-target haylen-shader-packages --sanitizer ${{ matrix.sanitizer }}
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine build --keep-going --cmake-target haylen-shader-packages --sanitizer ${{ matrix.sanitizer }}
       - name: Save the stages of the shaders
         uses: ./.github/actions/shader-stages
         if: always()
       - name: Engine tests
-        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --sanitizer ${{ matrix.sanitizer }} --shard ${{ matrix.shard }}
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --keep-going --sanitizer ${{ matrix.sanitizer }} --shard ${{ matrix.shard }}
       - name: Report the compiler cache
         uses: ./.github/actions/compiler-cache
         if: always()
@@ -422,7 +422,7 @@ jobs:
           HAYLEN_JOBS: ${{ env.JOBS }}
         run: uv run --locked pytest -m port tools/tests/extensions --verbose
       - name: Port under ThreadSanitizer
-        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --port --sanitizer thread
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --keep-going --port --sanitizer thread
       - name: Report the compiler cache
         uses: ./.github/actions/compiler-cache
         if: always()
@@ -446,7 +446,7 @@ jobs:
           engine-packages: "true"
           packages: ${{ env.MESA_PACKAGES }}
       - name: Prove the support of glTF
-        run: xvfb-run --auto-servernum uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --gltf --config Release
+        run: xvfb-run --auto-servernum uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --keep-going --gltf --config Release
       - name: Report the compiler cache
         uses: ./.github/actions/compiler-cache
         if: always()

@@ -58,15 +58,24 @@ class Process:
     def expired(name: str, seconds: float) -> BuildError:
         return BuildError(f'The command "{name}" did not end within {seconds:g} seconds, so it was stopped.')
 
-    def run(self, command: Sequence[object], *, cwd: Path = Repository.ROOT, env: Mapping[str, str] | None = None, stream: bool = False, seconds: float | None = None) -> None:
-        """Runs a command and fails with an error that names it when it fails, or when it runs longer than the seconds of a bound that a check gives it."""
+    def run(
+        self,
+        command: Sequence[object],
+        *,
+        cwd: Path = Repository.ROOT,
+        env: Mapping[str, str] | None = None,
+        stream: bool = False,
+        seconds: float | None = None,
+        read: Callable[[str], None] | None = None,
+    ) -> None:
+        """Runs a command and fails with an error that names it when it fails, or when it runs longer than the seconds of a bound that a check gives it. With `read`, for a command without a bound, every line of its output also goes there."""
         parts = [str(part) for part in command]
         name = Path(parts[0]).name
         if not (stream or self.terminal.verbose):
-            self.run_quietly(parts, cwd, env, name, seconds)
+            self.run_quietly(parts, cwd, env, name, seconds, read)
             return
 
-        code = self.stream(parts, cwd=cwd, env=env, seconds=seconds)
+        code = self.stream(parts, cwd=cwd, env=env, seconds=seconds) if read is None else self.follow(parts, cwd, env, read)
         if code < 0:
             raise BuildError(f'The command "{name}" was stopped by the signal {-code}.')
         if code != 0:
@@ -86,12 +95,26 @@ class Process:
             raise Process.expired(Path(parts[0]).name, error.timeout) from error
         return completed.returncode
 
+    def follow(self, parts: list[str], cwd: Path, env: Mapping[str, str] | None, read: Callable[[str], None]) -> int:
+        """Runs a command whose lines print in the terminal as they come and also go to `read`, and returns its exit status."""
+        self.terminal.command(parts)
+        try:
+            process = subprocess.Popen(parts, cwd=cwd, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
+        except FileNotFoundError as error:
+            raise Process.missing(parts[0]) from error
+        with process:
+            for line in process.stdout:
+                self.terminal.stdout.write(line)
+                self.terminal.stdout.flush()
+                read(line)
+            return process.wait()
+
     @staticmethod
     def stop(process: subprocess.Popen, expired: threading.Event) -> None:
         expired.set()
         process.kill()
 
-    def run_quietly(self, parts: list[str], cwd: Path, env: Mapping[str, str] | None, name: str, seconds: float | None) -> None:
+    def run_quietly(self, parts: list[str], cwd: Path, env: Mapping[str, str] | None, name: str, seconds: float | None, read: Callable[[str], None] | None = None) -> None:
         log_path = self.terminal.log
         log_path.parent.mkdir(parents=True, exist_ok=True)
         tail: collections.deque[str] = collections.deque(maxlen=Process.FAILURE_LINES)
@@ -122,6 +145,8 @@ class Process:
                     for line in process.stdout:
                         log.write(line)
                         tail.append(line.rstrip("\n"))
+                        if read is not None:
+                            read(line)
                         if line.strip():
                             self.terminal.progress(line)
                     code = process.wait()

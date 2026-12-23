@@ -43,6 +43,7 @@ class EngineTestCommand(Command):
             help="The target that the tests build for and run on, this machine by default. The web, Android, the Apple simulators, Mac Catalyst and Apple devices run the GPU tests, and the web also its checks.",
         )
         Arguments.add_config(parser, "the build tree", Configuration.DEBUG.value, EngineTree.CONFIGURATIONS)
+        Arguments.add_keep_going(parser)
         parser.add_argument("--sanitizer", choices=EngineTree.SANITIZERS, help="Build in a tree of its own with AddressSanitizer and UndefinedBehaviorSanitizer, or with ThreadSanitizer.")
         parser.add_argument(
             "--cmake-target",

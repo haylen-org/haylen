@@ -17,7 +17,7 @@ runs:
 
     - name: Build the slice
       shell: bash
-      run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} sdk build --target ${{ inputs.slice }} --output build/slices/${{ inputs.slice }}
+      run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} sdk build --keep-going --target ${{ inputs.slice }} --output build/slices/${{ inputs.slice }}
 
     - name: Save the stages of the shaders
       uses: ./.github/actions/shader-stages

@@ -34,7 +34,7 @@ class Application:
         # The OpenSSL build that Varn adds runs as many jobs as `CMAKE_BUILD_PARALLEL_LEVEL` named when its tree was configured, so every build keeps to its `--jobs` without it.
         os.environ.pop("CMAKE_BUILD_PARALLEL_LEVEL", None)
         clock = Clock()
-        session = CommandSession(ToolingContext(terminal, Process(terminal, clock), clock, arguments.jobs, os.environ), arguments.json)
+        session = CommandSession(ToolingContext(terminal, Process(terminal, clock), clock, arguments.jobs, os.environ, arguments.keep_going), arguments.json)
 
         try:
             result = command.run(arguments, session)
@@ -77,7 +77,7 @@ class Application:
         )
         parser.add_argument("--version", action="version", version=f"Haylen {Repository.engine_version()}", help="Show the version of the engine and exit.")
         Application.global_options(parser, argparse.SUPPRESS)
-        parser.set_defaults(verbose=False, json=False, jobs=Host.default_jobs())
+        parser.set_defaults(verbose=False, json=False, jobs=Host.default_jobs(), keep_going=False)
         common = argparse.ArgumentParser(add_help=False)
         Application.global_options(common, argparse.SUPPRESS)
 

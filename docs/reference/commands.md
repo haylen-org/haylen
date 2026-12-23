@@ -531,10 +531,10 @@ Result: `devices`, each with `backend`, `identifier`, `name`, `kind`, `system`, 
 ### sdk build
 
 ```sh
-haylen sdk build --target <name> [--target <name>...] [--config Debug|Release] [--architecture <name>...] [--dynamic-runtime] [--output <folder>]
+haylen sdk build --target <name> [--target <name>...] [--config Debug|Release] [--architecture <name>...] [--dynamic-runtime] [--output <folder>] [--keep-going]
 ```
 
-Builds the engine for one or more targets with the engine port that serves them, and installs the SDK that apps build against. It is the command that compiles the engine for apps, and the app commands that build run it themselves for an SDK that is missing or stale. Every target must belong to one port, the configuration is `Release` by default, and the SDK goes to `build/sdk/<port>-<configuration>/` unless `--output` names another folder. Building a target later adds its slice to an SDK of the same engine sources and configuration. With `--dynamic-runtime`, the engine port builds instead the slice of its dynamic runtime, which only the web has: the player of a web editor, which loads the engine parts of plugins, as [loading the engine parts of plugins](../tools/build.md#loading-the-engine-parts-of-plugins) describes. No app build takes that slice, and `plugin package --target web` needs it.
+Builds the engine for one or more targets with the engine port that serves them, and installs the SDK that apps build against. It is the command that compiles the engine for apps, and the app commands that build run it themselves for an SDK that is missing or stale. Every target must belong to one port, the configuration is `Release` by default, and the SDK goes to `build/sdk/<port>-<configuration>/` unless `--output` names another folder. Building a target later adds its slice to an SDK of the same engine sources and configuration. With `--dynamic-runtime`, the engine port builds instead the slice of its dynamic runtime, which only the web has: the player of a web editor, which loads the engine parts of plugins, as [loading the engine parts of plugins](../tools/build.md#loading-the-engine-parts-of-plugins) describes. No app build takes that slice, and `plugin package --target web` needs it. With `--keep-going`, the build goes on after a failed source, as [`engine build`](#engine-build) describes, and a build that failed still installs no SDK.
 
 | Target | SDK |
 | --- | --- |
@@ -677,11 +677,13 @@ Result: `tree`.
 ### engine build
 
 ```sh
-haylen engine build [--config] [--sanitizer] [--xcode] [--cmake-target <cmake target>...]
+haylen engine build [--config] [--sanitizer] [--xcode] [--cmake-target <cmake target>...] [--keep-going]
 haylen engine build --compiler gcc [--config]
 ```
 
 Configures the tree when it needs it and builds every CMake target, or each one that `--cmake-target` names. The option takes CMake targets, so it has a name of its own, and `--target` names the targets of apps and SDKs in every other command.
+
+A build stops soon after its first failed source. With `--keep-going`, which is off by default, it goes on with everything that the failed step does not hold back, so one run reports the errors of every source that it reaches, and the error at the end names each failed source once, or the output of a step that compiles none, such as a shader package. The sources of the engine wait for the shader packages of their tree, so while a package fails, those sources do not compile. The command still fails, and `engine test` then runs no test. The option acts on the trees that Ninja builds, which are those of the engine and of its SDKs on every platform. A tree of Xcode, which `--xcode` and the tests on an Apple device make, and the steps of Gradle in the build of the Android SDK stop as their tools do. The check of GCC always goes on and takes no such option.
 
 With `--compiler gcc` it compiles every source of every target of the engine with the GCC of this Linux machine and warnings as errors instead, in a tree of its own and without linking, as [the check of GCC](../tools/testing.md#the-check-of-gcc) describes. It takes `--config` alone and runs on Linux alone.
 
@@ -690,7 +692,7 @@ Result: `tree` and `targets`, or with `--compiler` `tree`, `compiler` and `confi
 ### engine test
 
 ```sh
-haylen engine test [--target <target>] [--config Debug|Release|RelWithDebInfo] [--sanitizer address|thread] [--cmake-target <cmake target>] [--shard <index>/<count>] [--gpu] [--graphics-api <api>] [--device <identifier>] [--browser chrome|firefox|safari] [--dynamic-runtime] [--libraries] [--port] [--gltf]
+haylen engine test [--target <target>] [--config Debug|Release|RelWithDebInfo] [--sanitizer address|thread] [--cmake-target <cmake target>] [--shard <index>/<count>] [--gpu] [--graphics-api <api>] [--device <identifier>] [--browser chrome|firefox|safari] [--dynamic-runtime] [--libraries] [--port] [--gltf] [--keep-going]
 ```
 
 Builds and runs the engine tests of this machine by default. The [testing guide](../tools/testing.md#running-the-tests) explains each mode.
@@ -710,6 +712,7 @@ Builds and runs the engine tests of this machine by default. The [testing guide]
 | `--libraries` | With `--target android`, runs the tests of the Android libraries of the engine instead: the tests of `src/test` on the Java of this machine and the instrumented tests of `src/androidTest` on the device of `--device` or on an emulator that it starts. Gradle installs the test app, runs it and uninstalls it. |
 | `--port` | Builds the engine with the test port and plays its app instead. |
 | `--gltf` | Runs [the proof of glTF](../tools/testing.md#the-proof-of-gltf) instead, on this machine, with `--config` and `--graphics-api` alone. Its first run downloads the official sample models of glTF, more than a gigabyte, and their validator into `.tools/`. |
+| `--keep-going` | Lets the build before the tests go on after a failed source and name every one at its end, as [`engine build`](#engine-build) describes. A failed build runs no test. |
 
 Result: the build tree with what ran, which depends on what the command ran:
 

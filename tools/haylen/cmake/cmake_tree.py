@@ -4,7 +4,9 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from types import MappingProxyType
 
+from haylen.cmake.failed_steps import FailedSteps
 from haylen.cmake.toolchain_identity import ToolchainIdentity
+from haylen.core.errors.build_error import BuildError
 from haylen.core.folders import Folders
 from haylen.core.host import Host
 from haylen.core.repository import Repository
@@ -63,8 +65,26 @@ class CMakeTree:
         self.configure([emcmake, *command], env)
         (self.folder / Emscripten.MARKER).write_text(Emscripten.VERSION, encoding="utf-8")
 
-    def build(self, targets: Sequence[str], configuration: str) -> None:
-        self.context.process.run(["cmake", "--build", self.folder, "--config", configuration, "--target", *targets, "--parallel", str(self.context.jobs)], env=self.environment(None))
+    def build(self, targets: Sequence[str], configuration: str, *arguments: str) -> None:
+        """Builds the targets, or every one of the tree without a name, with the arguments of its native build tool. With "--keep-going" a tree of Ninja builds everything that no failed step stops and then fails with the name of each one, while the build tools of the other generators stop as they do by themselves."""
+        command: list[object] = ["cmake", "--build", self.folder, "--config", configuration, "--parallel", str(self.context.jobs)]
+        if targets:
+            command += ["--target", *targets]
+        if not self.context.keep_going or not (self.folder / "build.ninja").is_file():
+            native = ["--", *arguments] if arguments else []
+            self.context.process.run([*command, *native], env=self.environment(None))
+            return
+
+        failed = FailedSteps(self.folder)
+        try:
+            self.context.process.run([*command, "--", "-k", "0", *arguments], env=self.environment(None), read=failed.read)
+        except BuildError as error:
+            names = failed.names()
+            if not names:
+                raise
+            place = "the output above" if self.context.terminal.verbose else f"`{Repository.shown(self.context.terminal.log)}`"
+            message = f'The build in `{Repository.shown(self.folder)}` went on to its end, and {len(names)} of its steps failed, which follow. Search {place} for "FAILED:" to see why.'
+            raise BuildError(message, details="\n".join(names)) from error
 
     def install(self, component: str, prefix: Path, configuration: str) -> None:
         self.context.process.run(["cmake", "--install", self.folder, "--config", configuration, "--component", component, "--prefix", prefix], env=self.environment(None))

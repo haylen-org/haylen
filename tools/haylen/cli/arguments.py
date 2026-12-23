@@ -50,6 +50,14 @@ class Arguments:
         parser.add_argument(option, default=default, choices=choices, help=f'The configuration of {subject}, "{default}" by default.')
 
     @staticmethod
+    def add_keep_going(parser: argparse.ArgumentParser) -> None:
+        parser.add_argument(
+            "--keep-going",
+            action="store_true",
+            help="Let the build go on after a step that failed, such as the compile of a source, and name every step that failed at the end, where the build tree uses Ninja. The command still fails, and nothing that needs the build runs.",
+        )
+
+    @staticmethod
     def add_device(parser: argparse.ArgumentParser) -> None:
         parser.add_argument("--device", help='The identifier of the simulator, emulator or device, which "haylen devices" lists. The default device of the target otherwise.')
 

@@ -94,12 +94,7 @@ class EngineTree:
     def build(self, targets: Sequence[str], configuration: str, *arguments: str) -> None:
         names = ", ".join(f'"{target}"' for target in targets) if targets else "the engine"
         self.context.terminal.step(f"Building {names} in `{Repository.shown(self.folder)}`")
-        command: list[object] = ["cmake", "--build", self.folder, "--config", configuration, "--parallel", str(self.context.jobs)]
-        if targets:
-            command += ["--target", *targets]
-        if arguments:
-            command += ["--", *arguments]
-        self.context.process.run(command)
+        self.tree.build(targets, configuration, *arguments)
 
     def binary(self, name: str) -> Path:
         return self.folder / "bin" / Host.executable(name)

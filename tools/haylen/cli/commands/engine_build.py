@@ -1,6 +1,7 @@
 import argparse
 from collections.abc import Mapping
 
+from haylen.cli.arguments import Arguments
 from haylen.cli.command import Command
 from haylen.cli.command_session import CommandSession
 from haylen.cli.commands.engine_configure import EngineConfigureCommand
@@ -16,6 +17,7 @@ class EngineBuildCommand(Command):
     def configure(self, parser: argparse.ArgumentParser) -> None:
         EngineConfigureCommand.add_tree(parser)
         parser.add_argument("--cmake-target", action="append", dest="targets", help='A CMake target to build, such as "haylen-tests", which repeats. Every target by default.')
+        Arguments.add_keep_going(parser)
         parser.add_argument(
             "--compiler",
             choices=(GccCheck.SUFFIX,),
@@ -24,7 +26,7 @@ class EngineBuildCommand(Command):
 
     def run(self, arguments: argparse.Namespace, session: CommandSession) -> Mapping[str, object]:
         if arguments.compiler:
-            if arguments.targets or arguments.sanitizer or arguments.xcode:
+            if arguments.targets or arguments.sanitizer or arguments.xcode or arguments.keep_going:
                 raise InvalidOptionError('The option "--compiler" compiles every target of the engine of this machine with another compiler, so it takes "--config" alone.')
             return GccCheck(session.context).run(arguments.config)
 
