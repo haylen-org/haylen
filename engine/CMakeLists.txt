@@ -951,6 +951,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/platform/WindowRequestsService.cpp
   src/platform/WindowPlacement.cpp
   src/plugins/BuiltInPlugins.cpp
+  src/procedural/ScatterTypes.cpp
   src/procedural/TileRules.cpp
   src/procedural/TileSolver.cpp
   src/scenes/EffectsService.cpp

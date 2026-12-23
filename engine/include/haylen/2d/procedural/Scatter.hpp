@@ -11,6 +11,7 @@
 #include "haylen/2d/procedural/Region.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Vec2.hpp"
+#include "haylen/procedural/ScatterTypes.hpp"
 
 namespace haylen::math {
 class Random;
@@ -29,11 +30,7 @@ class Scatter final {
     };
 
     // A layer gives its type weights to the points whose biome value lies between its minimum and maximum. Points outside every layer are dropped.
-    struct Layer {
-        float minimum = -1.0F;
-        float maximum = 1.0F;
-        std::vector<float> weights;
-    };
+    using Layer = procedural::ScatterTypes::Layer;
 
     // The density map returns 0 to 1 at a point. The methods `Random` and `Grid` keep each point with that probability, and `Poisson` spaces points from `spacing` where the map is 1 to `maximumSpacing` where it is 0, so `Poisson` with a density map needs a `maximumSpacing` of at least the spacing. Layers need a biome function, such as fractal noise.
     struct Options {

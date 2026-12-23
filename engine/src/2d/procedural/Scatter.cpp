@@ -9,7 +9,7 @@
 #include "haylen/math/Math.hpp"
 #include "haylen/math/PoissonDisk2D.hpp"
 #include "haylen/math/Random.hpp"
-#include "haylen/math/WeightedChoice.hpp"
+#include "haylen/procedural/ScatterTypes.hpp"
 
 namespace haylen::procedural2d {
 
@@ -108,28 +108,12 @@ std::vector<Scatter::Point> Scatter::generate(const Region& region, const Option
         throw std::invalid_argument("Scatter layers need a biome function.");
     }
 
-    std::optional<math::WeightedChoice> types;
-    if (!options.weights.empty()) {
-        types.emplace(options.weights);
-    }
-
-    std::vector<math::WeightedChoice> layerTypes;
-    for (const Layer& layer : options.layers) {
-        layerTypes.emplace_back(layer.weights);
-    }
-
+    const procedural::ScatterTypes types(options.weights, options.layers);
     std::vector<Point> result;
     for (const math::Vec2 position : place(region, options, random)) {
-        if (options.layers.empty()) {
-            result.push_back({position, types ? static_cast<std::uint32_t>(types->pick(random)) : 0U});
-            continue;
-        }
-
-        const float value = options.biome(position);
-        const auto layer = std::find_if(options.layers.begin(), options.layers.end(), [value](const Layer& candidate) { return value >= candidate.minimum && value <= candidate.maximum; });
-        if (layer != options.layers.end()) {
-            const auto index = static_cast<std::size_t>(layer - options.layers.begin());
-            result.push_back({position, static_cast<std::uint32_t>(layerTypes[index].pick(random))});
+        const float value = options.layers.empty() ? 0.0F : options.biome(position);
+        if (const std::optional<std::uint32_t> type = types.pick(value, random)) {
+            result.push_back({position, *type});
         }
     }
 
