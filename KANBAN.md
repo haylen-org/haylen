@@ -4852,7 +4852,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** medium
 - **Complexity:** 5
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** A neblina por distância e por altura, com a luz do sol e do céu, e a opção de cada material estão escritas e lidas em um ramo local, com a luz das superfícies separada em blocos que outros programas leem. Em escrita: a neblina volumétrica com as luzes e os volumes. Entra na `main` junto com o próximo formato do compilador de shaders.
+- **Progress:** A neblina por distância e por altura, a neblina volumétrica com as sombras, as lâmpadas e os feixes de luz, e a opção de cada material estão escritas e lidas em um ramo local. Em escrita: o ar do céu sobre as superfícies, depois os volumes de neblina (`FogVolume3D`) e os volumes de dados (`Volume3D`). Entra na `main` junto com o próximo formato do compilador de shaders. Nenhum teste rodou ainda.
 
 #### Description
 
@@ -6764,7 +6764,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** medium
 - **Complexity:** 7
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** Todo o código está na `main` e foi lido linha a linha: campos de distância, voxels, erosão, peças, espalhamento, booleanas, metaballs, árvores, texturas de ruído, cidades com ruas, lotes e prédios, e a separação de uma malha em suas partes. Faltam as páginas `PRC-002`, `PRC-003` e `PRC-004`, suas imagens e os testes no M4.
+- **Progress:** Todo o código está na `main` e foi lido linha a linha: campos de distância, voxels, erosão, peças, espalhamento, booleanas, metaballs, árvores, texturas de ruído, cidades com ruas, lotes e prédios, e a separação de uma malha em suas partes. As páginas `PRC-002` a `PRC-005` estão escritas e lidas em um ramo local e entram na `main` depois de vistas as suas imagens, que saem com o próximo player do M4, junto com os testes.
 
 #### Description
 
