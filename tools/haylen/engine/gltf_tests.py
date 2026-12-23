@@ -1,11 +1,13 @@
 import functools
 import posixpath
+import shutil
 import xml.etree.ElementTree
 from collections.abc import Callable
 from pathlib import Path
 from typing import ClassVar
 
 from haylen.cmake.engine_tree import EngineTree
+from haylen.content.gltf_references import GltfReferences
 from haylen.content.model_conversion import ModelConversion
 from haylen.content.model_metadata import ModelMetadata
 from haylen.content.model_tool import ModelTool
@@ -88,7 +90,7 @@ class GltfTests:
         return [case.get("name", "") for case in cases if case.find("failure") is not None]
 
     def prepare(self, tool: ModelTool, samples: GltfSamples, output: Path) -> None:
-        """Prepares the first file of each model with the model tool, besides those that the engine refuses."""
+        """Prepares the first file of each model with the model tool, besides those that the engine refuses, with the images that it names beside it, as the package of an app holds them."""
         self.context.terminal.step("Preparing the sample models of glTF with the model tool")
         for model in samples.models():
             file = model.files[0]
@@ -96,7 +98,15 @@ class GltfTests:
                 continue
             target = output / posixpath.dirname(file) / "model.glb"
             target.parent.mkdir(parents=True)
-            self.attempt(functools.partial(tool.prepare, samples.folder, file, target, GltfTests.PROFILE))
+            self.attempt(functools.partial(GltfTests.prepare_model, tool, samples, file, target, output))
+
+    @staticmethod
+    def prepare_model(tool: ModelTool, samples: GltfSamples, file: str, target: Path, output: Path) -> None:
+        tool.prepare(samples.folder, file, target, GltfTests.PROFILE)
+        for image in GltfReferences.paths(GltfReferences.read(target), file, "images"):
+            place = output / image
+            place.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(samples.content / image, place)
 
     def convert(self, samples: GltfSamples, output: Path) -> bool:
         """Converts the samples of the archived extension through Blender, and a model into each format that Haylen exports and back, and tells whether this machine has the Blender that does it."""
