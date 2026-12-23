@@ -88,6 +88,10 @@ void MessagePackReader::readExtension(Value& value, std::uint64_t length) {
     value.kind = Kind::Extension;
     value.extension = reader.readInteger<std::int8_t>();
     value.bytes = readSpan(length);
+    if (value.extension == MessagePackTimestamp::kType) {
+        value.kind = Kind::Timestamp;
+        value.timestamp = MessagePackTimestamp::read(value.bytes);
+    }
 }
 
 MessagePackReader::Value MessagePackReader::read() {

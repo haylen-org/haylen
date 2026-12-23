@@ -8,7 +8,6 @@
 #include <stdexcept>
 #include <string>
 
-#include "haylen/core/MessagePackReader.hpp"
 #include "haylen/core/MessagePackWriter.hpp"
 #include "haylen/lua/Bytes.hpp"
 #include "haylen/lua/JsonConverter.hpp"
@@ -17,9 +16,9 @@
 
 namespace haylen::lua::net {
 
-void MessagePackCodec::push(lua_State* L, std::span<const std::byte> bytes, const MessagePackExtensions& extensions, const DecodeOptions& options) {
+void MessagePackCodec::push(lua_State* L, std::span<const std::byte> bytes, const Codec& codec, const DecodeOptions& options) {
     haylen::core::MessagePackReader reader(bytes);
-    pushValue(L, {.reader = reader, .extensions = extensions, .options = options});
+    pushValue(L, {.reader = reader, .codec = codec, .options = options});
 }
 
 void MessagePackCodec::pushValue(lua_State* L, const Decoding& decoding) {
@@ -56,12 +55,25 @@ void MessagePackCodec::pushValue(lua_State* L, const Decoding& decoding) {
         pushMap(L, decoding, value.count);
         return;
     case haylen::core::MessagePackReader::Kind::Extension:
-        if (!decoding.extensions.pushDecoded(L, value.extension, value.bytes)) {
-            throw std::invalid_argument(std::format("The bytes hold an extension of type {}, which no MessagePack extension of the app decodes. Add one with \"net.addMessagePackExtension\".", value.extension));
-        }
-
+    case haylen::core::MessagePackReader::Kind::Timestamp:
+        pushExtension(L, decoding, value);
         return;
     }
+}
+
+// A timestamp becomes a `haylen.MessagePackTimestamp` unless an extension of the codec decodes the type -1 itself.
+void MessagePackCodec::pushExtension(lua_State* L, const Decoding& decoding, const haylen::core::MessagePackReader::Value& value) {
+    const MessagePackExtensions* extensions = decoding.codec.extensions;
+    if (extensions != nullptr && extensions->pushDecoded(L, decoding.codec.index, value.extension, value.bytes)) {
+        return;
+    }
+
+    if (value.kind == haylen::core::MessagePackReader::Kind::Timestamp) {
+        lua::Userdata::emplace<haylen::core::MessagePackTimestamp>(L, value.timestamp);
+        return;
+    }
+
+    throw std::invalid_argument(std::format("The bytes hold an extension of type {}, which no extension of the codec decodes. Decode them with a codec of \"net.newMessagePack\" whose \"extensions\" decode the type.", value.extension));
 }
 
 // An array carries the array marker of Varn, as the arrays of `json.decode` do, so it encodes back to an array even when it is empty.
@@ -95,8 +107,13 @@ void MessagePackCodec::refuse(const char* reason) {
     throw std::invalid_argument(std::string("The value cannot be encoded as MessagePack: ") + reason + ".");
 }
 
-void MessagePackCodec::write(lua_State* L, int index, const MessagePackExtensions& extensions, haylen::core::MessagePackWriter& writer) {
-    writeValue(L, lua_absindex(L, index), {.extensions = extensions, .writer = writer}, 0);
+void MessagePackCodec::write(lua_State* L, int index, const Codec& codec, haylen::core::MessagePackWriter& writer) {
+    writeValue(L, lua_absindex(L, index), {.codec = codec, .writer = writer}, 0);
+}
+
+bool MessagePackCodec::writeExtension(lua_State* L, int index, const Encoding& encoding) {
+    const MessagePackExtensions* extensions = encoding.codec.extensions;
+    return extensions != nullptr && extensions->write(L, encoding.codec.index, index, encoding.writer);
 }
 
 void MessagePackCodec::writeValue(lua_State* L, int index, const Encoding& encoding, int depth) {
@@ -122,7 +139,7 @@ void MessagePackCodec::writeValue(lua_State* L, int index, const Encoding& encod
         return;
     }
     case LUA_TTABLE:
-        if (!encoding.extensions.write(L, index, encoding.writer)) {
+        if (!writeExtension(L, index, encoding)) {
             writeTable(L, index, encoding, depth + 1);
         }
 
@@ -133,8 +150,13 @@ void MessagePackCodec::writeValue(lua_State* L, int index, const Encoding& encod
             return;
         }
 
-        if (!encoding.extensions.write(L, index, encoding.writer)) {
-            refuse("it holds a userdata that no MessagePack extension of the app encodes");
+        if (const auto* timestamp = lua::Userdata::test<haylen::core::MessagePackTimestamp>(L, index)) {
+            encoding.writer.writeTimestamp(*timestamp);
+            return;
+        }
+
+        if (!writeExtension(L, index, encoding)) {
+            refuse("it holds a userdata that no extension of the codec encodes");
         }
 
         return;

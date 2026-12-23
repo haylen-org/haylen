@@ -12,6 +12,7 @@
 
 #include "haylen/core/MessagePack.hpp"
 #include "haylen/core/MessagePackReader.hpp"
+#include "haylen/core/MessagePackTimestamp.hpp"
 #include "haylen/core/MessagePackWriter.hpp"
 
 namespace haylen::core {
@@ -114,6 +115,39 @@ TEST_F(MessagePackReaderTest, ReadsBackWhatTheWriterWrites) {
     EXPECT_EQ(map.kind, MessagePackReader::Kind::Map);
     EXPECT_EQ(map.count, 0U);
     EXPECT_TRUE(reader.isAtEnd());
+}
+
+// A timestamp takes the shortest of its three forms: 4 bytes for whole seconds that fit 32 bits, 8 bytes for seconds that fit 34 bits with nanoseconds, and 12 bytes for an instant before 1970 or beyond them.
+TEST_F(MessagePackReaderTest, ReadsAndWritesTimestampsInTheirThreeForms) {
+    const std::vector<MessagePackTimestamp> instants{MessagePackTimestamp(1700000000), MessagePackTimestamp(1700000000, 500000000), MessagePackTimestamp(-1, 999999999), MessagePackTimestamp(std::int64_t{1} << 34)};
+    MessagePackWriter writer;
+    for (const MessagePackTimestamp& instant : instants) {
+        writer.writeTimestamp(instant);
+    }
+
+    const std::vector<std::byte> message = copyOf(writer);
+    EXPECT_EQ(std::vector<std::byte>(message.begin(), message.begin() + 6), bytesOf({0xD6, 0xFF, 0x65, 0x53, 0xF1, 0x00}));
+    EXPECT_EQ(std::vector<std::byte>(message.begin() + 6, message.begin() + 16), bytesOf({0xD7, 0xFF, 0x77, 0x35, 0x94, 0x00, 0x65, 0x53, 0xF1, 0x00}));
+    EXPECT_EQ(std::vector<std::byte>(message.begin() + 16, message.begin() + 31), bytesOf({0xC7, 0x0C, 0xFF, 0x3B, 0x9A, 0xC9, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF}));
+    EXPECT_EQ(message.size(), 46U);
+
+    MessagePackReader reader(message);
+    for (const MessagePackTimestamp& instant : instants) {
+        const MessagePackReader::Value value = reader.read();
+        EXPECT_EQ(value.kind, MessagePackReader::Kind::Timestamp);
+        EXPECT_EQ(value.extension, MessagePackTimestamp::kType);
+        EXPECT_EQ(value.timestamp, instant);
+    }
+
+    EXPECT_TRUE(reader.isAtEnd());
+    EXPECT_LT(MessagePackTimestamp(-1, 999999999), MessagePackTimestamp(0));
+}
+
+// The specification refuses a timestamp of another size than its forms and one with more nanoseconds than a second holds.
+TEST_F(MessagePackReaderTest, RefusesTimestampsOutsideTheirForms) {
+    EXPECT_EQ(refusal(bytesOf({0xD5, 0xFF, 0x00, 0x01})), "The bytes are not valid MessagePack: a timestamp of 2 bytes is none of its forms of 4, 8 and 12 bytes.");
+    EXPECT_EQ(refusal(bytesOf({0xD7, 0xFF, 0xFF, 0xFF, 0xFF, 0xFC, 0x00, 0x00, 0x00, 0x00})), "The bytes are not valid MessagePack: a timestamp holds 1073741823 nanoseconds, above 999999999.");
+    EXPECT_THROW(MessagePackTimestamp(0, 1000000000), std::invalid_argument);
 }
 
 // A read checks the bytes it needs before it takes them, so a count that the message cannot hold fails before a decoder reserves room for it.

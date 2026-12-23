@@ -258,6 +258,7 @@ int NetBinding::addPeer(lua_State* L) {
 
 void NetBinding::install(lua_State* L) {
     lua::ClassBuilder<haylen::net::WebSocket>(L).function("send", &lua::Binding::native<&send>).function("sendBinary", &lua::Binding::native<&sendBinary>).function("ping", &lua::Binding::native<&ping>).function("close", &lua::Binding::native<&close>).function("on", &lua::Binding::native<&on>).function("addPeer", &lua::Binding::native<&addPeer>).property("state", &getState).property("url", &getUrl).property("protocol", &getProtocol).property("attempt", &getAttempt).property("bufferedAmount", &getBufferedAmount).property("roundTrip", &getRoundTrip).install();
+    MessagePackBinding::install(L);
     PeerBinding::install(L);
     LobbyBinding::install(L);
     CommandHistoryBinding::install(L);

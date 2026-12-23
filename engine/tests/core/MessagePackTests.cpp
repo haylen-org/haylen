@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "haylen/core/MessagePack.hpp"
+#include "haylen/core/MessagePackTimestamp.hpp"
 
 namespace haylen::core {
 
@@ -55,6 +56,9 @@ TEST_F(MessagePackTest, CarriesExtensionsAsBinaryValuesOfTheirType) {
     const std::vector<std::byte> timestamp = bytesOf({0xD6, 0xFF, 0x00, 0x00, 0x00, 0x01});
     EXPECT_EQ(MessagePack::decode(timestamp).get_binary().subtype(), 0xFFU);
     EXPECT_EQ(MessagePack::encode(MessagePack::decode(timestamp)), timestamp);
+    EXPECT_EQ(MessagePackTimestamp::fromJson(MessagePack::decode(timestamp)), MessagePackTimestamp(1));
+    EXPECT_EQ(MessagePack::encode(MessagePackTimestamp(1).toJson()), timestamp);
+    EXPECT_FALSE(MessagePackTimestamp::fromJson(decoded).has_value());
 }
 
 TEST_F(MessagePackTest, RefusesBrokenAndHostileMessages) {

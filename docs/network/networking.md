@@ -377,7 +377,21 @@ socket:on('message', function(data, binary)
 end)
 ```
 
-A large message is checked off the frame thread with `net.decodeMessagePackAsync(bytes)`, which returns a promise. A server that sends values of its own, such as times or IDs, gives them an extension type, and [`net.addMessagePackExtension`](../lua-api/net.md#netaddmessagepackextensiontype-options) turns the bytes of each type into a value of the app and back. An unsigned 64-bit ID above `math.maxinteger` is refused unless the decode reads it with `largeIntegers = 'signed'`.
+A large message is checked off the frame thread with `net.decodeMessagePackAsync(bytes)`, which returns a promise. The timestamp of MessagePack, the extension of type `-1` that many servers write their times with, reads and writes as a [`MessagePackTimestamp`](../lua-api/net.md#messagepacktimestamp) everywhere. A server that sends other values of its own, such as IDs, gives them an extension type, and a codec of [`net.newMessagePack`](../lua-api/net.md#netnewmessagepackoptions) turns the bytes of each type into a value of the app and back, with extensions that belong to that codec alone, so each plugin and the app keep their own. An unsigned 64-bit ID above `math.maxinteger` is refused unless the decode reads it with `largeIntegers = 'signed'`.
+
+In C++, `core::MessagePack` of `haylen/core/MessagePack.hpp` turns MessagePack into JSON values and back, and `core::MessagePackReader` and `core::MessagePackWriter` read and write a message value by value without a tree. The reader hands every extension with its type, so each decoder of C++ reads the types it knows, and it reads the timestamp of type `-1` as the `core::MessagePackTimestamp` of `haylen/core/MessagePackTimestamp.hpp`, whose seconds and nanoseconds `MessagePackWriter::writeTimestamp` writes in the shortest of its three forms.
+
+```cpp
+haylen::core::MessagePackWriter writer;
+writer.writeMap(1);
+writer.writeText("sent");
+writer.writeTimestamp(haylen::core::MessagePackTimestamp(1700000000, 250000000));
+
+haylen::core::MessagePackReader reader(writer.getBytes());
+const std::uint32_t entries = reader.read().count;
+const std::span<const std::byte> key = reader.read().bytes;
+const haylen::core::MessagePackTimestamp sent = reader.read().timestamp;
+```
 
 The protocol of a game server often has binary messages of its own. A byte writer of [`haylen.collections`](../lua-api/collections.md#byte-writers-and-readers) builds one field by field, and a byte reader reads one without a string for each field, with integers of fixed and of variable length in either byte order. The benchmark of the [network architecture guide](architecture.md#performance-goals) measures how long Lua takes to decode the state of a match each way.
 

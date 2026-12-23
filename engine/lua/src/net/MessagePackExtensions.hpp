@@ -1,14 +1,15 @@
 #pragma once
 
+#include <array>
+#include <bitset>
 #include <cstddef>
 #include <cstdint>
-#include <memory>
 #include <span>
-#include <vector>
+#include <string_view>
 
-#include "haylen/core/Connection.hpp"
-#include "haylen/lua/Reference.hpp"
-#include "runtime/Owners.hpp"
+#include "haylen/lua/Type.hpp"
+
+struct lua_State;
 
 namespace haylen::core {
 class MessagePackWriter;
@@ -16,67 +17,45 @@ class MessagePackWriter;
 
 namespace haylen::lua::net {
 
-// The extensions of MessagePack that the app adds with `net.addMessagePackExtension`, each a type from -128 to 127 with a function that decodes the bytes of the type into a value, a function that encodes the values of a metatable into bytes, or both. An extension ends with its connection or its owner, and the module of the network lets go of every extension when the app stops, while the Lua state is still open.
+// The extensions of MessagePack of one codec that `net.newMessagePack` makes, the userdata `haylen.MessagePack`, each a type from -128 to 127 with a function that decodes the bytes of the type into a value, a function that encodes the values of a metatable into bytes, or both. The functions and the metatables live in the user value of the codec, so a function that refers back to the codec never keeps it alive, and two codecs with the same type never meet. An extension of type -1 decodes the timestamps of its codec instead of the engine.
 class MessagePackExtensions final {
   public:
-    // The functions of an extension, either of which may be empty, and the index of the metatable of the values it encodes, which is 0 without an encoder.
-    struct Functions {
-        std::shared_ptr<const lua::Owners::Function> decode;
-        std::shared_ptr<const lua::Owners::Function> encode;
-        int metatable = 0;
-    };
+    // Reads the list of extensions at index into the codec at `codec`, which is new and holds none. Throws `std::invalid_argument` for an entry without a function, for a type out of range and for a type or a metatable that two entries name.
+    void read(lua_State* L, int codec, int list);
 
-    MessagePackExtensions() = default;
-    ~MessagePackExtensions();
+    [[nodiscard]] bool decodes(std::int8_t type) const noexcept {
+        return decoders.test(toIndex(type));
+    }
 
-    MessagePackExtensions(const MessagePackExtensions&) = delete;
-    MessagePackExtensions& operator=(const MessagePackExtensions&) = delete;
+    // Pushes the value that the extension of the type decodes from the bytes and returns `true`, or pushes nothing and returns `false` when no extension of the codec decodes the type.
+    [[nodiscard]] bool pushDecoded(lua_State* L, int codec, std::int8_t type, std::span<const std::byte> bytes) const;
 
-    // Throws `std::invalid_argument` when another extension already decodes the type or encodes the metatable.
-    [[nodiscard]] haylen::core::Connection add(lua_State* L, std::int8_t type, Functions functions);
-
-    // Pushes the value that the extension of the type decodes from the bytes and returns `true`, or pushes nothing and returns `false` when no extension decodes the type.
-    [[nodiscard]] bool pushDecoded(lua_State* L, std::int8_t type, std::span<const std::byte> bytes) const;
-
-    // Writes the value at index as the extension that encodes the values of its metatable and returns `true`, or writes nothing and returns `false` when no extension encodes it.
-    [[nodiscard]] bool write(lua_State* L, int index, haylen::core::MessagePackWriter& writer) const;
-
-    void clear() noexcept;
+    // Writes the value at index as the extension that encodes the values of its metatable and returns `true`, or writes nothing and returns `false` when no extension of the codec encodes it.
+    [[nodiscard]] bool write(lua_State* L, int codec, int index, haylen::core::MessagePackWriter& writer) const;
 
   private:
-    class Extension final : public haylen::core::Connection::Link {
-      public:
-        Extension(lua_State* L, std::int8_t value, Functions functions);
+    static constexpr std::array<std::string_view, 4> kEntryOptions{"type", "decode", "encode", "metatable"};
+    static constexpr const char* kDecoders = "decoders";
+    static constexpr const char* kEncoders = "encoders";
+    static constexpr const char* kTypes = "types";
 
-        void disconnect() override;
-        [[nodiscard]] bool isConnected() const noexcept override {
-            return connected;
-        }
-        void setBlocked(bool value) override {
-            blocked = value;
-        }
-        [[nodiscard]] bool isBlocked() const noexcept override {
-            return blocked;
-        }
+    [[nodiscard]] static std::size_t toIndex(std::int8_t type) noexcept {
+        return static_cast<std::uint8_t>(type);
+    }
 
-        [[nodiscard]] bool isActive() const noexcept {
-            return connected && !blocked;
-        }
+    void readEntry(lua_State* L, int tables, int entry);
 
-        std::int8_t type = 0;
-        std::shared_ptr<const lua::Owners::Function> decode;
-        std::shared_ptr<const lua::Owners::Function> encode;
-        lua::Reference metatable;
-
-      private:
-        bool connected = true;
-        bool blocked = false;
-    };
-
-    [[nodiscard]] const Extension* findDecoder(std::int8_t type) const noexcept;
-    [[nodiscard]] const Extension* findEncoder(lua_State* L, int metatable) const;
-
-    std::vector<std::shared_ptr<Extension>> extensions;
+    std::bitset<256> decoders;
+    std::size_t encoders = 0;
 };
 
 } // namespace haylen::lua::net
+
+namespace haylen::lua {
+
+template <> struct Type<net::MessagePackExtensions> {
+    static constexpr const char* kName = "haylen.MessagePack";
+    using Storage = net::MessagePackExtensions;
+};
+
+} // namespace haylen::lua

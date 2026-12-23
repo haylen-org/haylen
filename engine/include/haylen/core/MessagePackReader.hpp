@@ -6,10 +6,11 @@
 #include <string_view>
 
 #include "haylen/core/ByteReader.hpp"
+#include "haylen/core/MessagePackTimestamp.hpp"
 
 namespace haylen::core {
 
-// Reads the values of a MessagePack message one at a time, in the order they appear, without building a tree, so a decoder makes its own values straight from the bytes. An array or a map gives its count, and its items follow it, the key and the value of each entry of a map in turn. Every read checks the bytes it needs first and throws `std::invalid_argument` with `The bytes are not valid MessagePack: <reason>.`, and a container that claims more items than its bytes could hold fails before a decoder reserves room for them.
+// Reads the values of a MessagePack message one at a time, in the order they appear, without building a tree, so a decoder makes its own values straight from the bytes. An array or a map gives its count, and its items follow it, the key and the value of each entry of a map in turn. Every read checks the bytes it needs first and throws `std::invalid_argument` with `The bytes are not valid MessagePack: <reason>.`, and a container that claims more items than its bytes could hold fails before a decoder reserves room for them. The extension of type -1 is the timestamp of MessagePack, which the reader reads in all three of its forms and refuses in any other.
 class MessagePackReader final {
   public:
     enum class Kind : std::uint8_t {
@@ -23,9 +24,10 @@ class MessagePackReader final {
         Array,
         Map,
         Extension,
+        Timestamp,
     };
 
-    // One value: `integer` holds an integer that fits in 64 signed bits and `unsignedInteger` one above them, `number` a float of 32 or 64 bits, `bytes` the bytes of a text, a binary value or an extension, which stay valid while the message does, `count` the items of an array or the entries of a map, and `extension` the type of an extension.
+    // One value: `integer` holds an integer that fits in 64 signed bits and `unsignedInteger` one above them, `number` a float of 32 or 64 bits, `bytes` the bytes of a text, a binary value or an extension, which stay valid while the message does, `count` the items of an array or the entries of a map, `extension` the type of an extension, and `timestamp` the instant of the extension of type -1, the timestamp of MessagePack, whose bytes `bytes` holds as well.
     struct Value {
         Kind kind = Kind::Nil;
         bool boolean = false;
@@ -35,6 +37,7 @@ class MessagePackReader final {
         std::span<const std::byte> bytes{};
         std::uint32_t count = 0;
         std::int8_t extension = 0;
+        MessagePackTimestamp timestamp{};
     };
 
     explicit MessagePackReader(std::span<const std::byte> bytes) noexcept : reader(bytes, ByteOrder::Big) {}

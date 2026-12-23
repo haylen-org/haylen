@@ -1,5 +1,6 @@
 #include "haylen/core/MessagePackWriter.hpp"
 
+#include <array>
 #include <bit>
 #include <limits>
 #include <stdexcept>
@@ -156,6 +157,11 @@ void MessagePackWriter::writeExtension(std::int8_t type, std::span<const std::by
 
     writer.writeInteger(type);
     writer.writeBytes(data);
+}
+
+void MessagePackWriter::writeTimestamp(const MessagePackTimestamp& value) {
+    std::array<std::byte, 12> storage{};
+    writeExtension(MessagePackTimestamp::kType, value.write(storage));
 }
 
 } // namespace haylen::core

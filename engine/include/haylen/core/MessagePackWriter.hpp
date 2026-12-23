@@ -6,6 +6,7 @@
 #include <string_view>
 
 #include "haylen/core/ByteWriter.hpp"
+#include "haylen/core/MessagePackTimestamp.hpp"
 
 namespace haylen::core {
 
@@ -22,6 +23,9 @@ class MessagePackWriter final {
     void writeArray(std::uint32_t count);
     void writeMap(std::uint32_t count);
     void writeExtension(std::int8_t type, std::span<const std::byte> data);
+
+    // Writes the extension of type -1 in the shortest of its forms that holds the instant.
+    void writeTimestamp(const MessagePackTimestamp& value);
 
     void clear() noexcept {
         writer.clear();

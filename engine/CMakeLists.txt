@@ -429,6 +429,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/core/Log.cpp
   src/core/MessagePack.cpp
   src/core/MessagePackReader.cpp
+  src/core/MessagePackTimestamp.cpp
   src/core/MessagePackWriter.cpp
   src/core/MotionRegistry.cpp
   src/core/Names.cpp

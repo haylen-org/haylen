@@ -51,7 +51,7 @@ print(net.openSocketCount()) -- 1
 
 ### net.encodeMessagePack(value)
 
-Encodes a Lua value as MessagePack, a compact binary form of JSON values, and returns its bytes as a string. The engine writes the bytes straight from the Lua value, each number and length in its shortest form. A table with consecutive integer keys from `1`, or with the array marker of `json.array` or of a decoded array, becomes an array. Any other table becomes a map whose keys keep their types, so the key `5` stays an integer. Integers keep all their 64 bits and other numbers become 64-bit floats. A `haylen.Bytes` value becomes a MessagePack binary value, and a table or userdata whose metatable an [extension](#netaddmessagepackextensiontype-options) encodes becomes that extension.
+Encodes a Lua value as MessagePack, a compact binary form of JSON values, and returns its bytes as a string. The engine writes the bytes straight from the Lua value, each number and length in its shortest form. A table with consecutive integer keys from `1`, or with the array marker of `json.array` or of a decoded array, becomes an array. Any other table becomes a map whose keys keep their types, so the key `5` stays an integer. Integers keep all their 64 bits and other numbers become 64-bit floats. A `haylen.Bytes` value becomes a MessagePack binary value, and a [`MessagePackTimestamp`](#messagepacktimestamp) becomes the timestamp of MessagePack. The function writes no other extension, which a [codec](#netnewmessagepackoptions) with extensions of its own writes.
 
 Functions, threads, other userdata, tables that contain themselves and tables nested deeper than 128 levels raise an error that starts with `The value cannot be encoded as MessagePack:`, such as `The value cannot be encoded as MessagePack: it holds a function, which MessagePack cannot hold.`.
 
@@ -66,7 +66,7 @@ end)
 
 ### net.decodeMessagePack(bytes, options)
 
-Decodes one MessagePack value from a string of bytes on the frame thread and returns it as a Lua value, which the engine builds straight from the bytes. Maps become tables whose keys keep their types, and arrays become sequences with the array marker of `json.array`, so they encode back to arrays even when they are empty. A `nil` becomes a missing value, texts and binary values become strings, and an extension becomes the value that its [extension](#netaddmessagepackextensiontype-options) decodes. The bytes must hold exactly one value. The decoder checks the whole message before it builds a value, so hostile bytes never make it reserve more memory than the message holds.
+Decodes one MessagePack value from a string of bytes on the frame thread and returns it as a Lua value, which the engine builds straight from the bytes. Maps become tables whose keys keep their types, and arrays become sequences with the array marker of `json.array`, so they encode back to arrays even when they are empty. A `nil` becomes a missing value, texts and binary values become strings, and the timestamp of MessagePack, the extension of type `-1`, becomes a [`MessagePackTimestamp`](#messagepacktimestamp) in all three of its forms. Any other extension needs a [codec](#netnewmessagepackoptions) whose extensions decode its type. The bytes must hold exactly one value. The decoder checks the whole message before it builds a value, so hostile bytes never make it reserve more memory than the message holds.
 
 A Lua integer holds 64 signed bits, so an unsigned integer above `math.maxinteger` has no Lua form. The decode refuses it with an error that names it, unless the option `largeIntegers` asks for the signed integer of the same 64 bits, as an ID of a server that the app only compares and sends back needs.
 
@@ -74,7 +74,7 @@ A Lua integer holds 64 signed bits, so an unsigned integer above `math.maxintege
 | --- | --- | --- | --- |
 | `largeIntegers` | string | `'refuse'` | What an unsigned integer above `math.maxinteger` becomes: `'refuse'` raises `The bytes hold the integer <value>, above 9223372036854775807, the largest Lua integer. ...`, and `'signed'` reads the negative integer of the same 64 bits, so `18446744073709551615` reads as `-1`. |
 
-Bytes that end early, hold more bytes after their value, claim more items than they hold or nest deeper than 128 levels raise an error. Its message starts with `The bytes are not valid MessagePack:` and says what is wrong, such as `The bytes are not valid MessagePack: bytes follow its value.`. A map with a `nil` key or a key that is not a number raises `The bytes hold a map with a nil key, which a Lua table cannot hold.` or its sibling, and an extension that no extension of the app decodes raises `The bytes hold an extension of type <type>, which no MessagePack extension of the app decodes. Add one with "net.addMessagePackExtension".`.
+Bytes that end early, hold more bytes after their value, claim more items than they hold or nest deeper than 128 levels raise an error. Its message starts with `The bytes are not valid MessagePack:` and says what is wrong, such as `The bytes are not valid MessagePack: bytes follow its value.`. A map with a `nil` key or a key that is not a number raises `The bytes hold a map with a nil key, which a Lua table cannot hold.` or its sibling, and an extension that no extension of the codec decodes raises `The bytes hold an extension of type <type>, which no extension of the codec decodes. Decode them with a codec of "net.newMessagePack" whose "extensions" decode the type.`. A timestamp of another size than its forms of 4, 8 and 12 bytes, or with more than `999999999` nanoseconds, raises a sentence that starts with `The bytes are not valid MessagePack:`.
 
 ```lua
 local net = require('haylen.net')
@@ -89,7 +89,7 @@ end)
 
 ### net.decodeMessagePackAsync(bytes, options)
 
-Decodes like [`net.decodeMessagePack`](#netdecodemessagepackbytes-options) and checks the whole message on the task pool, so a large message that is broken never holds up a frame. Lua values live on the frame thread, so the engine then builds the value there once, where the decoders of the extensions run, and the promise resolves with it, or rejects with the same message. The engine copies the bytes before the call returns, so the app may change or drop them at once. The web build runs the task when the frame polls its event loop, since the browser build has one thread.
+Decodes like [`net.decodeMessagePack`](#netdecodemessagepackbytes-options) and checks the whole message on the task pool, so a large message that is broken never holds up a frame. Lua values live on the frame thread, so the engine then builds the value there once, where the decoders of the extensions of a codec run, and the promise resolves with it, or rejects with the same message. The engine copies the bytes before the call returns, so the app may change or drop them at once. The web build runs the task when the frame polls its event loop, since the browser build has one thread.
 
 The optional table `options` takes:
 
@@ -111,25 +111,32 @@ async.spawn(function()
 end)
 ```
 
-### net.addMessagePackExtension(type, options)
+### net.newMessagePack(options)
 
-Adds an extension of MessagePack, a type from `-128` to `127` that a server or a format gives values of its own, such as `-1`, the timestamp of MessagePack, and returns its [`Connection`](signal.md#connection). The extension decodes the bytes of its type into a value, encodes the values of a metatable into bytes, or both, on the frame thread. It ends when its connection disconnects or its owner ends, and a blocked connection keeps its type and its metatable while the extension rests.
+Makes a [`MessagePack`](#messagepack) codec with extensions of its own, each a type from `-128` to `127` that a server or a format gives values of its own, and returns it. Its methods encode and decode like the functions of the module and run its extensions on the frame thread. The extensions belong to the codec alone, so each plugin and the app keep their own codec, and two codecs with the same type never meet. An extension of type `-1` decodes the timestamps of its codec instead of the [`MessagePackTimestamp`](#messagepacktimestamp) of the engine, such as into an instant of the `datetime` module of Varn.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
+| `extensions` | list of tables | none | The extensions of the codec. |
+
+Each extension is a table with these keys:
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `type` | integer | none | The type of the extension, from `-128` to `127`. |
 | `decode` | function | none | `decode(bytes, type)` returns the value of the bytes of an extension of the type, which takes its place in the decoded value. |
 | `encode` | function | none | `encode(value)` returns the string of bytes of a value whose metatable is `metatable`. |
 | `metatable` | table | none | The metatable of the values that `encode` encodes. It comes with `encode`. |
-| `owner` | table or userdata | the [default owner](events.md#owners) | Ends the extension when the owner ends. |
 
-An extension takes `decode`, `encode` with `metatable`, or all three. One extension decodes a type, and one encodes the values of a metatable, so a second one raises `The MessagePack extension of type <type> already has a decoder. Disconnect it before another one decodes the type.` or `Another MessagePack extension already encodes the values of this metatable. Disconnect it before another one encodes them.`. An `encode` that returns no string raises `The encoder of the MessagePack extension of type <type> returned no string of bytes.`.
+An extension takes `decode`, `encode` with `metatable`, or all three. One extension of a codec decodes a type, and one encodes the values of a metatable, so a second one raises `Two MessagePack extensions of one codec decode the type <type>. Give each type one decoder.` or `Two MessagePack extensions of one codec encode the values of one metatable. Give each metatable one encoder.`. An `encode` that returns no string raises `The encoder of the MessagePack extension of type <type> returned no string of bytes.`.
 
 ```lua
 local net = require('haylen.net')
 
 local Point = {}
 
-net.addMessagePackExtension(7, {
+local codec = net.newMessagePack({extensions = {{
+    type = 7,
     metatable = Point,
     encode = function(point)
         return string.pack('>i2i2', point.x, point.y)
@@ -138,10 +145,22 @@ net.addMessagePackExtension(7, {
         local x, y = string.unpack('>i2i2', bytes)
         return setmetatable({x = x, y = y}, Point)
     end,
-})
+}}})
 
-local packed = net.encodeMessagePack({at = setmetatable({x = 3, y = -4}, Point)})
-print(net.decodeMessagePack(packed).at.y) -- -4
+local packed = codec:encode({at = setmetatable({x = 3, y = -4}, Point)})
+print(codec:decode(packed).at.y) -- -4
+```
+
+### net.messagePackTimestamp(seconds, nanoseconds)
+
+Makes a [`MessagePackTimestamp`](#messagepacktimestamp), the instant of the timestamp of MessagePack, from the integer `seconds` since the start of 1970 in UTC, which may be negative, and the integer `nanoseconds` within the second, from `0` to `999999999`, which defaults to `0`. Nanoseconds outside that range raise `A MessagePack timestamp holds from 0 to 999999999 nanoseconds, and <value> is outside that range.`.
+
+```lua
+local net = require('haylen.net')
+
+local sent = net.messagePackTimestamp(os.time(), 250000000)
+local packed = net.encodeMessagePack({sent = sent})
+print(net.decodeMessagePack(packed).sent == sent) -- true
 ```
 
 ### net.newLocalNetwork(options)
@@ -749,6 +768,63 @@ The `closed` and `disconnected` events report the code of the closing handshake.
 | `3000` to `4999` | Codes that the app and its server define. The method `close()` accepts them. |
 
 Other codes that a server sends, such as `1008` or `1011`, reach the events as they are.
+
+## MessagePack
+
+A `MessagePack`, named `haylen.MessagePack` in messages, is the codec that [`net.newMessagePack`](#netnewmessagepackoptions) makes, with extensions of its own. Its methods take the same values and options as the functions of the module, and write and read the extensions of the codec besides.
+
+### codec:encode(value)
+
+Encodes a Lua value as [`net.encodeMessagePack`](#netencodemessagepackvalue) does, and writes a table or userdata whose metatable an extension of the codec encodes as that extension.
+
+```lua
+local packed = codec:encode({at = setmetatable({x = 3, y = -4}, Point)})
+```
+
+### codec:decode(bytes, options)
+
+Decodes one value as [`net.decodeMessagePack`](#netdecodemessagepackbytes-options) does, with the same options, and turns an extension whose type an extension of the codec decodes into the value of its `decode`.
+
+```lua
+local value = codec:decode(packed, {largeIntegers = 'signed'})
+```
+
+### codec:decodeAsync(bytes, options)
+
+Decodes as [`net.decodeMessagePackAsync`](#netdecodemessagepackasyncbytes-options) does, with the same options, and runs the decoders of the extensions of the codec on the frame thread. The promise holds the codec until it settles.
+
+```lua
+local async = require('async')
+
+async.spawn(function()
+    local value = codec:decodeAsync(packed):await()
+    print(value.at.x) -- 3
+end)
+```
+
+## MessagePackTimestamp
+
+A `MessagePackTimestamp`, named `haylen.MessagePackTimestamp` in messages, is the instant of the timestamp of MessagePack, the extension of type `-1` of its specification, which [`net.messagePackTimestamp`](#netmessagepacktimestampseconds-nanoseconds) makes and every decode of a timestamp returns. Every encode writes it in the shortest of its three forms that holds it: 4 bytes for whole seconds from `0` to `4294967295`, 8 bytes for seconds from `0` to `17179869183` with nanoseconds, and 12 bytes for every other instant. Two timestamps compare with `==`, `<` and `<=` by their seconds and then their nanoseconds, and `tostring` writes `MessagePackTimestamp(<seconds>, <nanoseconds>)`.
+
+### Properties
+
+#### timestamp.seconds
+
+Read-only integer with the seconds since the start of 1970 in UTC, which are negative before it.
+
+```lua
+local datetime = require('datetime')
+
+print(datetime.fromUnix(timestamp.seconds):iso())
+```
+
+#### timestamp.nanoseconds
+
+Read-only integer with the nanoseconds within the second, from `0` to `999999999`.
+
+```lua
+local millis = timestamp.seconds * 1000 + timestamp.nanoseconds // 1000000
+```
 
 ## LocalNetwork
 
@@ -1492,17 +1568,22 @@ These messages are raised by the functions and methods.
 | `bad argument #1 to 'close' (integer out of range)` | The code of `socket:close` is beyond the 32-bit integers. |
 | `A WebSocket close reason fits in 123 bytes.` | The reason of `socket:close` is longer. |
 | `The type "haylen.WebSocket" has no member "<name>".` | The code read a member that a socket does not have. |
-| `The bytes are not valid MessagePack: <problem>.` | The bytes of `net.decodeMessagePack` or `net.decodeMessagePackAsync` are broken. |
+| `The bytes are not valid MessagePack: <problem>.` | The bytes of `net.decodeMessagePack`, `net.decodeMessagePackAsync` or a method of a codec are broken, such as a timestamp of another size than its forms. |
 | `The bytes hold the integer <value>, above 9223372036854775807, the largest Lua integer. Decode with the option "largeIntegers" set to "signed" to read the negative integer of the same 64 bits.` | A decode met an unsigned integer that no Lua integer holds, and its option `largeIntegers` is `'refuse'`. |
 | `The bytes hold a map with a nil key, which a Lua table cannot hold.` | A decoded map has a `nil` key. |
 | `The bytes hold a map with a key that is not a number, which a Lua table cannot hold.` | A decoded map has a key of NaN. |
-| `The bytes hold an extension of type <type>, which no MessagePack extension of the app decodes. Add one with "net.addMessagePackExtension".` | A decoded message holds an extension whose type has no decoder. |
-| `The value cannot be encoded as MessagePack: <problem>.` | The value of `net.encodeMessagePack` holds what MessagePack cannot hold, nests deeper than 128 levels, or a table changed while it was encoded. |
-| `The type of a MessagePack extension is an integer from -128 to 127.` | The type of `net.addMessagePackExtension` is out of range. |
-| `A MessagePack extension takes a "decode" function, an "encode" function with its "metatable", or both.` | `net.addMessagePackExtension` got neither function. |
-| `A MessagePack extension that encodes takes the "encode" function with the "metatable" of the values it encodes.` | `net.addMessagePackExtension` got `encode` without `metatable`, or the other way. |
-| `The MessagePack extension of type <type> already has a decoder. Disconnect it before another one decodes the type.` | Another extension decodes the type. |
-| `Another MessagePack extension already encodes the values of this metatable. Disconnect it before another one encodes them.` | Another extension encodes the values of the metatable. |
+| `The bytes hold an extension of type <type>, which no extension of the codec decodes. Decode them with a codec of "net.newMessagePack" whose "extensions" decode the type.` | A decoded message holds an extension whose type has no decoder in the codec. |
+| `The value cannot be encoded as MessagePack: <problem>.` | The value of `net.encodeMessagePack` or `codec:encode` holds what MessagePack cannot hold, nests deeper than 128 levels, or a table changed while it was encoded. |
+| `The type of a MessagePack extension is an integer from -128 to 127.` | An extension of `net.newMessagePack` has no type or one out of range. |
+| `A MessagePack extension takes a "decode" function, an "encode" function with its "metatable", or both.` | An extension of `net.newMessagePack` has neither function. |
+| `A MessagePack extension that encodes takes the "encode" function with the "metatable" of the values it encodes.` | An extension of `net.newMessagePack` has `encode` without `metatable`, or the other way. |
+| `Two MessagePack extensions of one codec decode the type <type>. Give each type one decoder.` | Two extensions of a codec decode the type. |
+| `Two MessagePack extensions of one codec encode the values of one metatable. Give each metatable one encoder.` | Two extensions of a codec encode the values of the metatable. |
+| `Item <index> of the MessagePack extensions is no table. Give each extension as a table with its "type" and its functions.` | The list `extensions` of `net.newMessagePack` holds another value. |
+| `The "extensions" of a MessagePack codec are a list of tables, one for each extension.` | The option `extensions` of `net.newMessagePack` is no table. |
+| `The "<key>" of the MessagePack extension of type <type> is no function.` | The key `decode` or `encode` of an extension holds another value. |
+| `The "metatable" of the MessagePack extension of type <type> is no table.` | The key `metatable` of an extension holds another value. |
+| `A MessagePack timestamp holds from 0 to 999999999 nanoseconds, and <value> is outside that range.` | The nanoseconds of `net.messagePackTimestamp` are out of range. |
 | `The encoder of the MessagePack extension of type <type> returned no string of bytes.` | The `encode` function of an extension returned another value. |
 | `This platform has no WebTransport client, so the WebTransport sessions of the engine cannot connect.` | The function `net.newWebTransportSession` ran without `fallbackUrl` in a browser without WebTransport or on a platform without QUIC. |
 | `The WebTransport address "<url>" must start with "https://".` | The option `url` of `net.newWebTransportSession` has another scheme or is missing. |

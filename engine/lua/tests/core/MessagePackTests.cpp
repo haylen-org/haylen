@@ -64,23 +64,25 @@ TEST(MessagePackTest, KeepsTheKeysAndTheIntegersOfMessages) {
     EXPECT_NE(fixture.lua("return refused").find("18446744073709551615"), std::string::npos);
 }
 
-// The extensions that the app adds decode their types and encode the values of their metatables on the frame thread, on both paths of the decode, until their connection or their owner ends.
-TEST(MessagePackTest, DecodesAndEncodesTheExtensionsThatTheAppAdds) {
+// The extensions of a codec decode their types and encode the values of their metatables on the frame thread, on both paths of the decode, and belong to their codec alone, so two codecs with the same type never meet.
+TEST(MessagePackTest, DecodesAndEncodesTheExtensionsOfEachCodec) {
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(
         net = require('haylen.net')
         Point = {}
-        connection = net.addMessagePackExtension(7, {
+        points = net.newMessagePack({extensions = {{
+            type = 7,
             metatable = Point,
             encode = function(point) return string.pack('>i2i2', point.x, point.y) end,
             decode = function(bytes, type) local x, y = string.unpack('>i2i2', bytes) return setmetatable({x = x, y = y, type = type}, Point) end,
-        })
-        packed = net.encodeMessagePack({at = setmetatable({x = 3, y = -4}, Point)})
-        local value = net.decodeMessagePack(packed)
+        }}})
+        sizes = net.newMessagePack({extensions = {{type = 7, decode = function(bytes) return #bytes end}}})
+        packed = points:encode({at = setmetatable({x = 3, y = -4}, Point)})
+        local value = points:decode(packed)
         first = value.at.x .. ' ' .. value.at.y .. ' ' .. value.at.type .. ' ' .. tostring(getmetatable(value.at) == Point)
         require('async').spawn(function()
-            local later = net.decodeMessagePackAsync(packed):await()
+            local later = points:decodeAsync(packed):await()
             awaited = later.at.x .. ' ' .. tostring(getmetatable(later.at) == Point)
         end)
     )");
@@ -88,28 +90,36 @@ TEST(MessagePackTest, DecodesAndEncodesTheExtensionsThatTheAppAdds) {
 
     EXPECT_EQ(fixture.lua("return first"), "3 -4 7 true");
     EXPECT_EQ(fixture.lua("return #packed .. ' ' .. packed:byte(5)"), "10 214");
+    EXPECT_EQ(fixture.lua("return sizes:decode(packed).at"), "4");
     ASSERT_TRUE(fixture.frameUntil([&fixture] { return fixture.lua("return tostring(awaited ~= nil)") == "true"; }));
     EXPECT_EQ(fixture.lua("return awaited"), "3 true");
 
-    EXPECT_NE(fixture.lua("net.addMessagePackExtension(7, {decode = print})").find("The MessagePack extension of type 7 already has a decoder."), std::string::npos);
-    EXPECT_NE(fixture.lua("net.addMessagePackExtension(8, {metatable = Point, encode = print})").find("Another MessagePack extension already encodes the values of this metatable."), std::string::npos);
-    EXPECT_NE(fixture.lua("net.addMessagePackExtension(200, {decode = print})").find("The type of a MessagePack extension is an integer from -128 to 127."), std::string::npos);
-    EXPECT_NE(fixture.lua("net.addMessagePackExtension(9, {encode = print})").find("takes the \"encode\" function with the \"metatable\""), std::string::npos);
-    EXPECT_NE(fixture.lua("net.addMessagePackExtension(9, {owner = {}})").find("A MessagePack extension takes a \"decode\" function"), std::string::npos);
+    // A codec without the type, and the functions of the module, refuse the extension, and the values of the metatable stay plain tables there.
+    EXPECT_NE(fixture.lua("net.decodeMessagePack(packed)").find("The bytes hold an extension of type 7, which no extension of the codec decodes."), std::string::npos);
+    EXPECT_EQ(fixture.lua("return sizes:decode(sizes:encode(setmetatable({x = 1}, Point))).x"), "1");
 
-    // Once the connection ends, the type is unknown again and the values of the metatable are plain tables.
-    fixture.runLua("connection:disconnect()");
-    EXPECT_NE(fixture.lua("net.decodeMessagePack(packed)").find("The bytes hold an extension of type 7, which no MessagePack extension of the app decodes."), std::string::npos);
-    EXPECT_EQ(fixture.lua("return net.decodeMessagePack(net.encodeMessagePack(setmetatable({x = 1}, Point))).x"), "1");
+    EXPECT_NE(fixture.lua("net.newMessagePack({extensions = {{type = 7, decode = print}, {type = 7, decode = print}}})").find("Two MessagePack extensions of one codec decode the type 7."), std::string::npos);
+    EXPECT_NE(fixture.lua("net.newMessagePack({extensions = {{type = 8, metatable = Point, encode = print}, {type = 9, metatable = Point, encode = print}}})").find("Two MessagePack extensions of one codec encode the values of one metatable."), std::string::npos);
+    EXPECT_NE(fixture.lua("net.newMessagePack({extensions = {{type = 200, decode = print}}})").find("The type of a MessagePack extension is an integer from -128 to 127."), std::string::npos);
+    EXPECT_NE(fixture.lua("net.newMessagePack({extensions = {{type = 9, encode = print}}})").find("takes the \"encode\" function with the \"metatable\""), std::string::npos);
+    EXPECT_NE(fixture.lua("net.newMessagePack({extensions = {{type = 9}}})").find("A MessagePack extension takes a \"decode\" function"), std::string::npos);
+    EXPECT_NE(fixture.lua("net.newMessagePack({extensions = {{type = 9, decode = print, owner = {}}}})").find("Unknown option \"owner\"."), std::string::npos);
+    EXPECT_NE(fixture.lua("net.newMessagePack({extensions = {5}})").find("Item 1 of the MessagePack extensions is no table."), std::string::npos);
+    fixture.runLua("Broken = {} broken = net.newMessagePack({extensions = {{type = 3, metatable = Broken, encode = function() return 5 end}}})");
+    EXPECT_NE(fixture.lua("broken:encode(setmetatable({}, Broken))").find("The encoder of the MessagePack extension of type 3 returned no string of bytes."), std::string::npos);
+}
 
-    // An extension of an owner ends with it, and an encoder that returns no bytes fails the encode.
-    fixture.runLua("owner = {} net.addMessagePackExtension(-1, {decode = function(bytes) return #bytes end, owner = owner})");
-    EXPECT_EQ(fixture.lua("return net.decodeMessagePack('\\214\\255\\0\\0\\0\\1')"), "4");
-    fixture.runLua("owner = nil collectgarbage() collectgarbage()");
-    fixture.frames(2);
-    EXPECT_NE(fixture.lua("net.decodeMessagePack('\\214\\255\\0\\0\\0\\1')").find("of type -1, which no MessagePack extension"), std::string::npos);
-    fixture.runLua("Broken = {} net.addMessagePackExtension(3, {metatable = Broken, encode = function() return 5 end})");
-    EXPECT_NE(fixture.lua("net.encodeMessagePack(setmetatable({}, Broken))").find("The encoder of the MessagePack extension of type 3 returned no string of bytes."), std::string::npos);
+// Every codec reads and writes the timestamp of MessagePack in its three forms as a `haylen.MessagePackTimestamp`, unless an extension of the codec decodes the type -1 itself.
+TEST(MessagePackTest, ReadsAndWritesTheTimestampOfMessagePack) {
+    test::LuaFixture fixture;
+    fixture.runLua("net = require('haylen.net') instant = net.messagePackTimestamp(1700000000, 500000000)");
+    EXPECT_EQ(fixture.lua("local packed = net.encodeMessagePack({at = instant}) local value = net.decodeMessagePack(packed).at return #packed .. ' ' .. value.seconds .. ' ' .. value.nanoseconds .. ' ' .. tostring(value == instant)"), "14 1700000000 500000000 true");
+    EXPECT_EQ(fixture.lua("return net.decodeMessagePack('\\214\\255\\0\\0\\0\\1').seconds"), "1");
+    EXPECT_EQ(fixture.lua("local value = net.decodeMessagePack(net.encodeMessagePack(net.messagePackTimestamp(-1))) return value.seconds .. ' ' .. value.nanoseconds"), "-1 0");
+    EXPECT_EQ(fixture.lua("return tostring(net.messagePackTimestamp(-1, 5) < net.messagePackTimestamp(0)) .. ' ' .. tostring(instant)"), "true MessagePackTimestamp(1700000000, 500000000)");
+    EXPECT_NE(fixture.lua("net.messagePackTimestamp(0, 1000000000)").find("A MessagePack timestamp holds from 0 to 999999999 nanoseconds, and 1000000000 is outside that range."), std::string::npos);
+    EXPECT_NE(fixture.lua("net.decodeMessagePack('\\213\\255\\0\\1')").find("a timestamp of 2 bytes is none of its forms of 4, 8 and 12 bytes."), std::string::npos);
+    EXPECT_EQ(fixture.lua("return net.newMessagePack({extensions = {{type = -1, decode = function(bytes) return #bytes end}}}):decode('\\214\\255\\0\\0\\0\\1')"), "4");
 }
 
 // A decode on the task pool gives its call up when the owner ends or the cancellation is cancelled first, and the app goes on.
