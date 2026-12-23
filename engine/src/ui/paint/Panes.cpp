@@ -93,8 +93,9 @@ void Panes::takeGroup(const void* group, std::vector<const Pane*>& taken) {
         }
     }
 
+    // The order of each pane is its own, so this sort keeps the order they began in without the buffer that a stable sort allocates.
     // clang-format off
-    std::ranges::stable_sort(taken, [](const Pane* lhs, const Pane* rhs) {
+    std::ranges::sort(taken, [](const Pane* lhs, const Pane* rhs) {
         return std::tie(lhs->stack, lhs->rank, lhs->order) < std::tie(rhs->stack, rhs->rank, rhs->order);
     });
     // clang-format on
