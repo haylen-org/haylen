@@ -110,6 +110,7 @@ class Render3DBenchmark final {
         measureInstances3D(engine, frames);
         measureMeshes3D(engine, frames);
         measureMaterials3D(engine, frames);
+        measureCuts3D(engine, frames);
         measureSpots3D(engine, frames);
         measureWater3D(engine, frames);
         measureCrowd3D(engine, frames);
@@ -1327,6 +1328,25 @@ class Render3DBenchmark final {
         }};
         for (const auto& [options, name] : layers) {
             world->setMaterials(pane, {graphics3d::Material3D::create(options)});
+            // clang-format off
+            frames.measure(name, [world, camera](core::Engine& current) {
+                current.getService<haylen::graphics3d::Renderer3D>().render(world, camera);
+            });
+            // clang-format on
+        }
+    }
+
+    // A ball whose near half a plane takes away, so its opening covers the whole screen, first with the inside of its mesh and then with a cap over it, so the difference is the count of the faces of the mesh and the face of the cap.
+    static void measureCuts3D(core::Engine& engine, BenchmarkFrames& frames) {
+        const graphics3d::Mesh3D ball = graphics3d::Mesh3D::create(engine.getGraphics(), graphics3d::Primitives3D::sphere({.radius = 30.0F, .widthSegments = 128, .heightSegments = 64}));
+        graphics3d::Camera3D camera;
+        camera.position = {0.0F, 0.0F, 6.0F};
+        camera.samples = 1;
+        for (const auto& [capped, name] : {std::pair{false, "3D view, a cut body"}, std::pair{true, "3D view, a cut body with its cap"}}) {
+            const auto world = std::make_shared<graphics3d::RenderWorld3D>();
+            const graphics3d::Material3D material = graphics3d::Material3D::create({.roughness = 1.0F, .doubleSided = true, .clipPlanes = {{.normal = {0.0F, 0.0F, -1.0F}}}, .clipCap = {.closes = capped}});
+            static_cast<void>(world->add({.mesh = ball, .materials = {material}}));
+            addDaylight(*world);
             // clang-format off
             frames.measure(name, [world, camera](core::Engine& current) {
                 current.getService<haylen::graphics3d::Renderer3D>().render(world, camera);
