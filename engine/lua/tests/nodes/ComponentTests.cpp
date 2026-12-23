@@ -1,7 +1,9 @@
 #include <gtest/gtest.h>
 
+#include <format>
 #include <memory>
 #include <string>
+#include <string_view>
 
 #include "haylen/core/Engine.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
@@ -78,7 +80,10 @@ TEST(NodeComponentTest, RunsComponentTypesOfLuaOncePerPhase) {
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return tostring(first:component('wobble')) .. ' ' .. trees[1].componentCount .. ' ' .. trees[2].componentCount"), "nil 0 0");
     EXPECT_EQ(fixture.lua("again = nodes.addComponentType({name = 'wobble', dimensions = {3}, properties = {speed = 1, label = ''}, run = wobble}) again:disconnect() return tostring(again.connected)"), "false");
-    EXPECT_NE(fixture.lua("nodes.addComponentType({name = 'wobble', properties = {speed = true}, run = wobble})").find("holds other properties than the type of the name that the app added before"), std::string::npos);
+    for (const std::string_view properties : {"{speed = true}", "{speed = {default = 1, range = {min = 0, max = 9}}, label = ''}"}) {
+        EXPECT_NE(fixture.lua(std::format("nodes.addComponentType({{name = 'wobble', properties = {}, run = wobble}})", properties)).find("holds other properties than the type of the name that the app added before"), std::string::npos);
+    }
+
     EXPECT_NE(fixture.lua("nodes.addComponentType({name = 'Wobble', run = wobble})").find("needs a \"name\" of letters and digits that starts with a lowercase letter"), std::string::npos);
     EXPECT_NE(fixture.lua("nodes.addComponentType({name = 'still'})").find("needs a function to call"), std::string::npos);
     EXPECT_NE(fixture.lua("nodes.addComponentType({name = 'still', properties = {list = {}}, run = wobble})").find("takes a boolean, a number, a string, a vector, a quaternion or a color"), std::string::npos);
@@ -119,9 +124,13 @@ TEST(NodeComponentTest, RunsTheHooksOfEachComponent) {
                 calls[#calls + 1] = self.node.name .. '.' .. name .. (seconds and seconds > 0 and '+' or '')
             end
         end
+        properties = {health = 10}
+        for index = 1, 40 do
+            properties['mark' .. index] = index
+        end
         guards = nodes.addComponentType({
             name = 'guard',
-            properties = {health = 10},
+            properties = properties,
             start = note('start'), stop = note('stop'), fixedUpdate = note('fixedUpdate'), update = note('update'), lateUpdate = note('lateUpdate'), afterTransforms = note('afterTransforms'),
             methods = {
                 hurt = function(self, amount)

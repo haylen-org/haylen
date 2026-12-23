@@ -117,22 +117,28 @@ void ComponentScript::copyEvents(lua_State* L, const std::string& typeName) {
 }
 
 void ComponentScript::checkNames(lua_State* L, int methods, const std::string& typeName, std::span<const PropertySlots::Property> properties) {
-    const bool holdsMethods = lua_istable(L, methods);
     for (const std::string_view field : kSelfFields) {
-        const bool method = holdsMethods && lua_getfield(L, methods, field.data()) != LUA_TNIL;
-        if (method) {
+        if (holdsMethod(L, methods, field.data())) {
             throw std::invalid_argument(std::format("The method \"{}\" of the component type \"{}\" takes the name of a field of \"self\". Give it another name.", field, typeName));
         }
     }
 
     for (const PropertySlots::Property& property : properties) {
-        const bool taken = property.name == kSelfFields[0] || property.name == kSelfFields[1] || (holdsMethods && lua_getfield(L, methods, property.name.c_str()) != LUA_TNIL);
+        const bool taken = property.name == kSelfFields[0] || property.name == kSelfFields[1] || holdsMethod(L, methods, property.name.c_str());
         if (taken) {
             throw std::invalid_argument(std::format("The property \"{}\" of the component type \"{}\" takes the name of a field or a method of \"self\". Give it another name.", property.name, typeName));
         }
     }
+}
 
-    lua_settop(L, methods);
+bool ComponentScript::holdsMethod(lua_State* L, int methods, const char* name) {
+    if (!lua_istable(L, methods)) {
+        return false;
+    }
+
+    const bool held = lua_getfield(L, methods, name) != LUA_TNIL;
+    lua_pop(L, 1);
+    return held;
 }
 
 void ComponentScript::pushMetatable(lua_State* L, int methods) {

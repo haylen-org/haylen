@@ -120,12 +120,22 @@ TypeDescriptor::Range PropertySlots::readRange(lua_State* L, int index) {
     return range;
 }
 
+bool PropertySlots::isSame(const TypeDescriptor::Property& held, const Property& property) {
+    if (held.getName() != property.name || held.getKind() != property.defaultValue.getKind()) {
+        return false;
+    }
+
+    const TypeDescriptor::PropertyOptions& options = property.options;
+    const bool sameValues = held.getChoices() == options.choices && held.getRange() == options.range && held.getFlags().asset == options.flags.asset;
+    return sameValues && held.getUnit() == options.unit && held.getGroup() == options.group && held.getHint() == options.hint;
+}
+
 const TypeDescriptor& PropertySlots::describe(haylen::core::TypeRegistry& registry, std::string name, std::span<const Property> properties, const Owner& owner) {
     if (const TypeDescriptor* known = registry.find(name)) {
         const std::span<const TypeDescriptor::Property> held = known->getProperties();
         bool same = known->getOrigin() == TypeDescriptor::Origin::Script && held.size() == properties.size();
         for (std::size_t index = 0; same && index < held.size(); ++index) {
-            same = held[index].getName() == properties[index].name && held[index].getKind() == properties[index].defaultValue.getKind() && held[index].getChoices() == properties[index].options.choices;
+            same = isSame(held[index], properties[index]);
         }
 
         if (!same) {

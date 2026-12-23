@@ -75,6 +75,7 @@ class ComponentScript final {
 
     // Throws when a method or a property takes a name that `self` holds already.
     static void checkNames(lua_State* L, int methods, const std::string& typeName, std::span<const PropertySlots::Property> properties);
+    [[nodiscard]] static bool holdsMethod(lua_State* L, int methods, const char* name);
     static void pushMetatable(lua_State* L, int methods);
     static int getHooks(lua_State* L);
 

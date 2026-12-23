@@ -38,7 +38,7 @@ class PropertySlots final {
     // Reads a table that maps the names of the properties to their default values, or to tables with the `default` and the description of a property, `{default, range = {min, max, step}, options, unit, group, hint, asset}`, in the order of their names, so the type is the same however Lua orders the table.
     [[nodiscard]] static std::vector<Property> read(lua_State* L, int index, const Owner& owner);
 
-    // Returns the type named `name` with a slot for each property, which a type of the same name and properties that a script added before, such as by a module that reloads, already registered. Throws `std::invalid_argument` for a name of a type of the engine and for a type of the name that holds other properties or other choices of a text.
+    // Returns the type named `name` with a slot for each property, which a type of the same name and properties that a script added before, such as by a module that reloads, already registered. Throws `std::invalid_argument` for a name of a type of the engine and for a type of the name whose properties differ in more than their default values.
     [[nodiscard]] static const haylen::core::TypeDescriptor& describe(haylen::core::TypeRegistry& registry, std::string name, std::span<const Property> properties, const Owner& owner);
 
   private:
@@ -49,6 +49,9 @@ class PropertySlots final {
     [[nodiscard]] static Property readProperty(lua_State* L, std::string_view name, const Owner& owner);
     [[nodiscard]] static haylen::core::Variant readDefault(lua_State* L, std::string_view name, const Owner& owner);
     [[nodiscard]] static haylen::core::TypeDescriptor::Range readRange(lua_State* L, int index);
+
+    // Whether a property of a registered type is the one that the script describes, besides its default value, which the registry does not keep.
+    [[nodiscard]] static bool isSame(const haylen::core::TypeDescriptor::Property& held, const Property& property);
 
     [[nodiscard]] static std::array<std::size_t, kMaxProperties> makeSlots() noexcept;
     [[nodiscard]] static haylen::core::Variant readSlot(const void* context, const void* object);
