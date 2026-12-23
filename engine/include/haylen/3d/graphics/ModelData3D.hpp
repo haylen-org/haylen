@@ -74,6 +74,15 @@ class ModelData3D final {
         std::string label{};
     };
 
+    // The impostor that a material of the file draws: its views along each side of their square grid, whether they hold the upper half alone, the middle and the radius of the sphere of the model that it shows, and the texture of its normals and depths by its place among the textures, as `gltf::Material::Impostor` describes them.
+    struct Impostor {
+        std::uint32_t views = 0;
+        bool hemisphere = false;
+        math::Vec3 center{};
+        float radius = 0.0F;
+        std::optional<std::size_t> normalDepthTexture{};
+    };
+
     // A material of the file: its options without their textures, the texture of each slot by its place among the textures, the layers of its map texture, one for each image that its maps read, and the sets of texture coordinates of the file that the first and the second set of the meshes that draw with it hold, which are the sets 0 and 1 unless a texture reads a set past them.
     struct Material {
         Material3D::Options options{};
@@ -84,6 +93,7 @@ class ModelData3D final {
         std::optional<std::size_t> emissiveTexture{};
         std::optional<MapTexture3D::Layers> maps{};
         std::array<std::uint32_t, 2> coordinateSets{0, 1};
+        std::optional<Impostor> impostor{};
     };
 
     // A mesh of the file, every primitive of triangles a submesh of it with the material of its slot by its place among the materials, or none for the default material of glTF, and the material of each slot in each variant of the materials of the file, the joints and weights of its skin in its vertices, or in `skinWeights` with 8 influences for a mesh whose file gives its vertices more than one set of joints, the morph weights that its nodes start from and its name, with the gaussian splats of its primitives of `KHR_gaussian_splatting` in one cloud, as `GltfSplats3D` reads them. A mesh of splats alone holds no submeshes.

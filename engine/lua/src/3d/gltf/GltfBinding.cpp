@@ -1058,6 +1058,16 @@ void GltfBinding::fillMaterialLayers(lua_State* L, int graph, const haylen::gltf
         lua_setfield(L, -2, "volume");
     }
 
+    if (material.impostor) {
+        lua_createtable(L, 0, 5);
+        set(L, "views", material.impostor->views);
+        set(L, "hemisphere", material.impostor->hemisphere);
+        set(L, "center", material.impostor->center);
+        set(L, "radius", material.impostor->radius);
+        setTextureInfo(L, graph, "normalDepthTexture", material.impostor->normalDepthTexture);
+        lua_setfield(L, -2, "impostor");
+    }
+
     set(L, "unlit", material.unlit);
 }
 

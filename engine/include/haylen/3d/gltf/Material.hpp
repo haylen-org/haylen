@@ -122,6 +122,18 @@ struct Material {
         math::Vec3 attenuationColor{1.0F, 1.0F, 1.0F};
     };
 
+    // The impostor of `HAYLEN_impostor`, which `haylen app bake impostors` writes: a material that shows a model from every side on one flat mesh through the views of its textures, which hold as many views along each side as `views`, taken over the whole sphere around the model or over its upper half. The center and the radius in meters of the sphere around the model lie in the space of the mesh, and the texture holds the normal of each point in that space in its colors and in its alpha how far the point stands toward the view, from the back of the sphere at 0 to its front at 1.
+    struct Impostor {
+        static constexpr std::uint32_t kMinViews = 2;
+        static constexpr std::uint32_t kMaxViews = 64;
+
+        std::uint32_t views = kMinViews;
+        bool hemisphere = false;
+        math::Vec3 center{0.0F, 0.0F, 0.0F};
+        float radius = 1.0F;
+        TextureInfo normalDepthTexture{};
+    };
+
     std::string name;
     math::Vec4 baseColorFactor{1.0F, 1.0F, 1.0F, 1.0F};
     std::optional<TextureInfo> baseColorTexture;
@@ -155,11 +167,12 @@ struct Material {
     std::optional<Retroreflection> retroreflection;
     std::optional<float> dispersion;
 
-    // The strength that multiplies the emission of `KHR_materials_emissive_strength`, the index of refraction of `KHR_materials_ior`, the transmission and the volume, and whether the surface shows its base color without light by `KHR_materials_unlit`.
+    // The strength that multiplies the emission of `KHR_materials_emissive_strength`, the index of refraction of `KHR_materials_ior`, the transmission and the volume, the views of an impostor, and whether the surface shows its base color without light by `KHR_materials_unlit`.
     std::optional<float> emissiveStrength;
     std::optional<float> ior;
     std::optional<Transmission> transmission;
     std::optional<Volume> volume;
+    std::optional<Impostor> impostor;
     bool unlit = false;
 
     // The materials of the lower levels of detail of `MSFT_lod`, each simpler than the one before it, which the levels of detail of a node take, or none.

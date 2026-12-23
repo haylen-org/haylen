@@ -288,7 +288,7 @@ void Graphics3DPlugin::addModelType(core::Engine& engine) {
                 prefabs->reload(request.path);
             }
         },
-        .upload = [&device](ModelLoad& load, const assets::Manager::Request&) { return load.upload.step(device); },
+        .upload = [this, &device](ModelLoad& load, const assets::Manager::Request&) { return load.upload.step(device, getShaders()); },
     }, getLifetime());
     // clang-format on
 }
@@ -415,9 +415,9 @@ Graphics3DPlugin::SplatOptions Graphics3DPlugin::readSplatOptions(const core::Js
     return read;
 }
 
-Model3D Graphics3DPlugin::createModel(graphics::Device& device, const ModelData3D& data) {
+Model3D Graphics3DPlugin::createModel(graphics::Device& device, const ModelData3D& data) const {
     warnOfSkippedParts(data);
-    return Model3D::create(device, data);
+    return Model3D::create(device, getShaders(), data);
 }
 
 void Graphics3DPlugin::warnOfSkippedParts(const ModelData3D& data) {

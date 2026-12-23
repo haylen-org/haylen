@@ -16,7 +16,7 @@
 
 namespace haylen::graphics3d {
 
-XrRuntimeModels3D::XrRuntimeModels3D(graphics::Device& graphics, core::JobSystem& pool, const graphics::ImageDecoders& decoders, std::shared_ptr<RenderWorld3D> target) : device(graphics), jobs(pool), imageDecoders(decoders), world(std::move(target)) {}
+XrRuntimeModels3D::XrRuntimeModels3D(graphics::Device& graphics, core::JobSystem& pool, const graphics::ImageDecoders& decoders, const Shaders3D& shaders, std::shared_ptr<RenderWorld3D> target) : device(graphics), jobs(pool), imageDecoders(decoders), packages(shaders), world(std::move(target)) {}
 
 XrRuntimeModels3D::~XrRuntimeModels3D() {
     lifetime.end();
@@ -96,7 +96,7 @@ void XrRuntimeModels3D::start(xr::Session& session, const xr::Session::Model& mo
             return;
         }
 
-        finish(id, Model3D::create(device, **result.value));
+        finish(id, Model3D::create(device, packages, **result.value));
     }, {.owner = lifetime.getLifetime()});
     // clang-format on
 }

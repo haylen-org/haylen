@@ -15,6 +15,7 @@ core::Json MaterialWriter::write(const Material& material, ObjectWriter& objects
     writer.writeSurfaceLayers();
     writer.writeValues();
     writer.writeTransmissionLayers();
+    writer.writeImpostor();
     if (core::Json* lod = ObjectWriter::open(writer.extensions, FormatNames::kLod, !material.lods.empty())) {
         (*lod)["ids"] = material.lods;
     }
@@ -137,6 +138,17 @@ void MaterialWriter::writeValues() {
     }
 
     static_cast<void>(ObjectWriter::open(extensions, "KHR_materials_unlit", material.unlit));
+}
+
+void MaterialWriter::writeImpostor() {
+    if (core::Json* layer = ObjectWriter::open(extensions, "HAYLEN_impostor", material.impostor.has_value())) {
+        const Material::Impostor& impostor = *material.impostor;
+        (*layer)["views"] = impostor.views;
+        ObjectWriter::set(*layer, "hemisphere", impostor.hemisphere, false);
+        (*layer)["center"] = ObjectWriter::numbers(impostor.center);
+        (*layer)["radius"] = ObjectWriter::number(impostor.radius);
+        setTexture(*layer, "normalDepthTexture", impostor.normalDepthTexture);
+    }
 }
 
 void MaterialWriter::setTexture(core::Json& object, std::string_view key, const std::optional<Material::TextureInfo>& texture) {

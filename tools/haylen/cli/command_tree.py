@@ -2,6 +2,7 @@ from typing import ClassVar
 
 from haylen.cli.commands.app_bake_collision import AppBakeCollisionCommand
 from haylen.cli.commands.app_bake_fracture import AppBakeFractureCommand
+from haylen.cli.commands.app_bake_impostors import AppBakeImpostorsCommand
 from haylen.cli.commands.app_bake_vertex_animation import AppBakeVertexAnimationCommand
 from haylen.cli.commands.app_build import AppBuildCommand
 from haylen.cli.commands.app_capture import AppCaptureCommand
@@ -59,7 +60,7 @@ class CommandTree:
 
     GROUPS: ClassVar[dict[tuple[str, ...], str]] = {
         ("app",): "Create an app, and prepare, build, verify, run, test and package it for a target, and import and export its models through Blender.",
-        ("app", "bake"): "Bake the assets of an app ahead of time, such as the convex hulls of the colliders of its models and the pieces that they break into.",
+        ("app", "bake"): "Bake the assets of an app ahead of time, such as the convex hulls of the colliders of its models, their pieces and their impostors.",
         (
             "engine",
         ): "Configure, build, test, benchmark, fuzz, measure, format and clean the engine itself, generate its plugin contract, check its commit messages, and check that other projects consume it.",
@@ -96,6 +97,7 @@ class CommandTree:
         AppZipCommand,
         AppBakeCollisionCommand,
         AppBakeFractureCommand,
+        AppBakeImpostorsCommand,
         AppBakeVertexAnimationCommand,
         AppImportCommand,
         AppExportCommand,

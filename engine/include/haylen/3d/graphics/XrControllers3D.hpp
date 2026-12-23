@@ -34,6 +34,7 @@ class Device;
 
 namespace haylen::graphics3d {
 
+class Shaders3D;
 class XrRuntimeModels3D;
 
 // The controllers and the rays of the sources of input of an XR session in a 3D world, whose rays tell their listeners what they point at and press, so an object of the world reacts to them, and reach the parts of the world that take pointers, such as the GUIs of a `GuiPanel3D`, as pens that hover, press with the trigger or the pinch of a hand, and scroll as they drag. A controller that a hand holds shows the model that the runtime draws for it where the runtime has one, a file of glTF that loads on the task pool and whose nodes move and hide as the runtime tells, and otherwise the model of a controller made for Haylen at its grip, whose trigger, squeeze, thumbstick and buttons move and light up with their state, and every source casts its ray from its aim into the pickable meshes of the world, which a beam shows up to the first mesh it meets, or up to its length, with a dot where it meets one. A tracked hand takes no model of a controller, and a source that points with the head or a finger on a screen shows only its dot. The meshes are unlit, cast no shadow, take the layers of the options and are not pickable, so the rays and the raycasts of the world never meet them. The camera places the space of the session in the world, as `Renderer3D::renderSession` does.
@@ -99,7 +100,7 @@ class XrControllers3D final {
     static constexpr float kButtonTravel = 0.0015F;
 
     // Throws as `Options::check` does.
-    XrControllers3D(graphics::Device& device, core::JobSystem& jobs, const graphics::ImageDecoders& decoders, std::shared_ptr<RenderWorld3D> world, const Options& options);
+    XrControllers3D(graphics::Device& device, core::JobSystem& jobs, const graphics::ImageDecoders& decoders, const Shaders3D& shaders, std::shared_ptr<RenderWorld3D> world, const Options& options);
     ~XrControllers3D();
 
     XrControllers3D(const XrControllers3D&) = delete;

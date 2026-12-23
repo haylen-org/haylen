@@ -1,6 +1,7 @@
 #include "haylen/3d/graphics/Model3D.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <memory>
 #include <optional>
@@ -13,6 +14,7 @@
 
 #include "haylen/3d/gltf/Document.hpp"
 #include "haylen/3d/graphics/MapTexture3D.hpp"
+#include "haylen/3d/graphics/Shaders3D.hpp"
 #include "haylen/graphics/Device.hpp"
 
 namespace haylen::graphics3d {
@@ -42,9 +44,9 @@ struct Model3D::State {
     std::vector<std::string> behaviors;
 };
 
-Model3D Model3D::create(graphics::Device& device, const ModelData3D& data) {
+Model3D Model3D::create(graphics::Device& device, const Shaders3D& shaders, const ModelData3D& data) {
     Upload upload(data, device.getGpu().getCapabilities());
-    while (!upload.step(device)) {}
+    while (!upload.step(device, shaders)) {}
 
     return upload.finish();
 }
@@ -61,7 +63,7 @@ Model3D::Upload::Upload(const ModelData3D& source, const gpu::Device::Capabiliti
 }
 
 // The textures come first, since the materials take them, and the materials before the meshes, whose slots take the materials.
-bool Model3D::Upload::step(graphics::Device& device) {
+bool Model3D::Upload::step(graphics::Device& device, const Shaders3D& shaders) {
     if (textures < data->textures.size()) {
         const ModelData3D::Texture& texture = data->textures[textures];
         if (texture.video) {
@@ -76,7 +78,7 @@ bool Model3D::Upload::step(graphics::Device& device) {
     }
 
     if (materials < data->materials.size()) {
-        made->materials.push_back(makeMaterial(device, data->materials[materials]));
+        made->materials.push_back(makeMaterial(device, shaders, data->materials[materials]));
         ++materials;
         return false;
     }
@@ -94,7 +96,7 @@ bool Model3D::Upload::step(graphics::Device& device) {
     return meshes == data->meshes.size();
 }
 
-Material3D Model3D::Upload::makeMaterial(graphics::Device& device, const ModelData3D::Material& material) const {
+Material3D Model3D::Upload::makeMaterial(graphics::Device& device, const Shaders3D& shaders, const ModelData3D::Material& material) const {
     const auto texture = [this](const std::optional<std::size_t>& index) { return index ? made->textures[*index] : graphics::Texture{}; };
     Material3D::Options options = material.options;
     options.baseColorTexture = texture(material.baseColorTexture);
@@ -102,11 +104,37 @@ Material3D Model3D::Upload::makeMaterial(graphics::Device& device, const ModelDa
     options.normalTexture = texture(material.normalTexture);
     options.occlusionTexture = texture(material.occlusionTexture);
     options.emissiveTexture = texture(material.emissiveTexture);
+    if (material.impostor) {
+        return makeImpostor(shaders, options, *material.impostor, texture(material.impostor->normalDepthTexture));
+    }
+
     if (material.maps) {
         options.mapTexture = MapTexture3D::create(device, *material.maps);
     }
 
     return Material3D::create(options);
+}
+
+Material3D Model3D::Upload::makeImpostor(const Shaders3D& shaders, const Material3D::Options& look, const ModelData3D::Impostor& impostor, const graphics::Texture& normalDepth) {
+    Material3D material = Material3D::create({.model = look.model, .alphaMode = look.alphaMode, .alphaCutoff = look.alphaCutoff, .doubleSided = look.doubleSided, .shader = shaders.get("octahedral3d")});
+    const auto encoded = [](const graphics::Texture& texture) { return texture.isValid() && texture.isSampledEncoded() ? 1.0F : 0.0F; };
+    const float views = static_cast<float>(impostor.views);
+    const float hemisphere = impostor.hemisphere ? 1.0F : 0.0F;
+    const math::Color color = look.baseColor.getLinear();
+    const math::Color light = look.emissiveColor.getLinear();
+    material.set("octahedral_sphere", std::array<float, 4>{impostor.center.x, impostor.center.y, impostor.center.z, impostor.radius});
+    material.set("octahedral_grid", std::array<float, 4>{views, hemisphere, 0.0F, 0.0F});
+    material.set("octahedral_color", std::array<float, 4>{color.r, color.g, color.b, color.a});
+    material.set("octahedral_emission", std::array<float, 4>{light.r * look.emissiveStrength, light.g * look.emissiveStrength, light.b * look.emissiveStrength, 0.0F});
+    material.set("octahedral_surface", std::array<float, 4>{look.metallic, look.roughness, 0.0F, 0.0F});
+    material.set("octahedral_views", std::array<float, 4>{views, hemisphere, encoded(look.baseColorTexture), encoded(look.emissiveTexture)});
+    for (const auto& [name, texture] : std::to_array<std::pair<std::string_view, graphics::Texture>>({{"octahedral_colors", look.baseColorTexture}, {"octahedral_normals", normalDepth}, {"octahedral_surfaces", look.metallicRoughnessTexture}, {"octahedral_emissions", look.emissiveTexture}})) {
+        if (texture.isValid()) {
+            material.setTexture(name, texture);
+        }
+    }
+
+    return material;
 }
 
 // A mesh of splats alone holds no triangles, so it has no mesh on the GPU, and only its cloud draws.

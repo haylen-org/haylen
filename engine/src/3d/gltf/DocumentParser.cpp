@@ -1031,6 +1031,23 @@ void DocumentParser::readMaterialLayers(Material& material, const std::string& o
         material.volume = volume;
     }
 
+    if (const core::Json* object = findObject(extensions, "HAYLEN_impostor", owner)) {
+        const std::string layerOwner = Diagnostics::key("HAYLEN_impostor", owner);
+        Material::Impostor impostor;
+        impostor.views = static_cast<std::uint32_t>(readInteger(require(*object, "views", layerOwner), "views", layerOwner, Material::Impostor::kMinViews, Material::Impostor::kMaxViews));
+        impostor.hemisphere = find(*object, "hemisphere") != nullptr && readBool(*object, "hemisphere", layerOwner);
+        const std::vector<float> center = readFloats(*object, "center", layerOwner, 3);
+        impostor.center = {center[0], center[1], center[2]};
+        impostor.radius = readFloat(require(*object, "radius", layerOwner), "radius", layerOwner);
+        if (!(impostor.radius > 0.0F)) {
+            diagnostics.invalid(Problem::InvalidValue, Diagnostics::key("radius", layerOwner) + " is not above 0");
+        }
+
+        static_cast<void>(require(*object, "normalDepthTexture", layerOwner));
+        impostor.normalDepthTexture = readTextureInfo(*object, "normalDepthTexture", layerOwner).value();
+        material.impostor = std::move(impostor);
+    }
+
     material.unlit = findObject(extensions, "KHR_materials_unlit", owner) != nullptr;
 
     // The scatter takes the place of the diffuse transmission and changes the light of a lit surface, so a material uses neither beside it.

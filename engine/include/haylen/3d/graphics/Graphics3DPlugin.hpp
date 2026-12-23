@@ -276,7 +276,7 @@ class Graphics3DPlugin final : public core::Plugin {
     void runBehaviors(core::Engine& engine, const core::Plugin::StageContext& context);
 
     // Makes the model of the data that a worker read, on the frame thread, as `Model3D::create` does, and warns once of the primitives of points and lines and of the channels of animations that the model leaves out.
-    [[nodiscard]] static Model3D createModel(graphics::Device& device, const ModelData3D& data);
+    [[nodiscard]] Model3D createModel(graphics::Device& device, const ModelData3D& data) const;
 
   private:
     // A model that a worker read and that the frame thread makes in steps.

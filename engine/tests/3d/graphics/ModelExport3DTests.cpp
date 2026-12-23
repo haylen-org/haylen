@@ -104,7 +104,7 @@ class ModelExport3DTest : public ::testing::Test {
     [[nodiscard]] Placed writeAndPlace(const Placed& source, const ModelExport3D& options = {}) {
         const graphics::ImageDecoders decoders;
         const gltf::Document document = write(source, options);
-        return place(Graphics3DPlugin::createModel(app.engine().getGraphics(), ModelData3D::fromGltf(document, app.engine().getGraphics().getGpu().getCapabilities(), decoders, {})));
+        return place(graphics().createModel(app.engine().getGraphics(), ModelData3D::fromGltf(document, app.engine().getGraphics().getGpu().getCapabilities(), decoders, {})));
     }
 
     [[nodiscard]] RenderWorld3D::Instances getInstances(const Placed& placed) {

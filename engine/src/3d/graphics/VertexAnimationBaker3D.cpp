@@ -7,50 +7,27 @@
 #include <stdexcept>
 #include <utility>
 
-#include "haylen/3d/animation/Skin3D.hpp"
+#include "3d/graphics/ModelShape3D.hpp"
+#include "haylen/3d/animation/Pose3D.hpp"
+#include "haylen/3d/animation/PoseSampler3D.hpp"
 
 namespace haylen::graphics3d {
 
 VertexAnimationData3D VertexAnimationBaker3D::bake(const ModelData3D& model, const Options& options) {
-    return VertexAnimationBaker3D(model, options).run();
+    ModelShape3D shape(model, options.node);
+    return VertexAnimationBaker3D(model, options, shape).run();
 }
 
-VertexAnimationBaker3D::VertexAnimationBaker3D(const ModelData3D& source, const Options& settings) : model(source), options(settings), states(source.nodes.size()) {
+VertexAnimationBaker3D::VertexAnimationBaker3D(const ModelData3D& source, const Options& settings, ModelShape3D& parts) : model(source), options(settings), shape(parts) {
     if (!std::isfinite(options.framesPerSecond) || options.framesPerSecond <= 0.0F) {
         throw std::invalid_argument("A vertex animation bakes at a finite number of frames per second above 0.");
-    }
-    if (model.skeleton) {
-        pose.emplace(model.skeleton);
     }
 }
 
 VertexAnimationData3D VertexAnimationBaker3D::run() {
-    rest();
-    if (options.node.empty()) {
-        for (const std::size_t root : model.scenes.at(model.scene).roots) {
-            collectParts(root);
-        }
-    } else {
-        const auto found = std::ranges::find(model.nodes, options.node, &ModelData3D::Node::name);
-        if (found == model.nodes.end()) {
-            throw std::invalid_argument(std::format("The model \"{}\" has no node named \"{}\".", model.file, options.node));
-        }
-
-        const auto node = static_cast<std::size_t>(found - model.nodes.begin());
-        origin = states[node].matrix.getTranslation();
-        collectParts(node);
-    }
-    if (parts.empty()) {
-        throw std::invalid_argument(options.node.empty() ? std::format("The model \"{}\" shows no mesh to bake.", model.file) : std::format("The node \"{}\" of the model \"{}\" holds no mesh to bake.", options.node, model.file));
-    }
-
     // The frames are counted before the first one bakes, so clips that do not fit fail at once.
     const std::vector<std::shared_ptr<const animation3d::Clip3D>> clips = pickClips();
-    std::size_t vertices = 0;
-    for (const Part& part : parts) {
-        vertices += model.meshes[part.mesh].data.getVertexCount();
-    }
-
+    const std::size_t vertices = shape.getVertexCount();
     std::size_t frames = 0;
     for (const std::shared_ptr<const animation3d::Clip3D>& clip : clips) {
         frames += countFrames(*clip, std::ranges::find(options.heldClips, clip->getName()) == options.heldClips.end());
@@ -68,23 +45,6 @@ VertexAnimationData3D VertexAnimationBaker3D::run() {
     }
 
     return VertexAnimationData3D::fromFrames(*joined, sequences, std::move(materials));
-}
-
-void VertexAnimationBaker3D::collectParts(std::size_t node) {
-    const ModelData3D::Node& source = model.nodes[node];
-    // A mesh of splats alone has no triangles to move.
-    if (source.mesh && model.meshes[*source.mesh].data.getVertexCount() > 0) {
-        if (source.copies.empty()) {
-            parts.push_back({.node = node, .mesh = *source.mesh});
-        }
-        for (const math::Mat4& copy : source.copies) {
-            parts.push_back({.node = node, .mesh = *source.mesh, .copy = copy});
-        }
-    }
-
-    for (const std::size_t child : source.children) {
-        collectParts(child);
-    }
 }
 
 std::vector<std::shared_ptr<const animation3d::Clip3D>> VertexAnimationBaker3D::pickClips() const {
@@ -143,6 +103,7 @@ VertexAnimationData3D::Sequence VertexAnimationBaker3D::bakeClip(const std::shar
     std::vector<std::size_t> cursors(clip->getTracks().size());
     std::optional<animation3d::PoseSampler3D> sampler;
     std::vector<std::size_t> boneCursors;
+    std::optional<animation3d::Pose3D>& pose = shape.getPose();
     if (pose) {
         sampler.emplace(clip, model.skeleton);
         boneCursors.resize(sampler->getBoundTrackCount());
@@ -150,7 +111,7 @@ VertexAnimationData3D::Sequence VertexAnimationBaker3D::bakeClip(const std::shar
 
     for (std::size_t frame = 0; frame < frames; ++frame) {
         const float time = steps > 0 ? duration * static_cast<float>(frame) / static_cast<float>(steps) : 0.0F;
-        rest();
+        shape.rest();
         clip->sample(time, values, cursors);
         move(tracks, values);
         if (pose) {
@@ -158,10 +119,10 @@ VertexAnimationData3D::Sequence VertexAnimationBaker3D::bakeClip(const std::shar
             pose->computeModelMatrices();
         }
 
-        MeshData3D mesh = join();
+        MeshData3D mesh = shape.join(options.tangents);
         sequence.frames.push_back(VertexAnimationData3D::Frame::fromMesh(mesh));
         if (!joined) {
-            joinSlots(mesh);
+            materials = shape.joinSlots(mesh);
             joined = std::move(mesh);
         }
     }
@@ -192,29 +153,10 @@ std::vector<VertexAnimationBaker3D::NodeTrack> VertexAnimationBaker3D::bindTrack
     return bound;
 }
 
-void VertexAnimationBaker3D::rest() {
-    for (std::size_t index = 0; index < states.size(); ++index) {
-        const ModelData3D::Node& node = model.nodes[index];
-        NodeState& state = states[index];
-        state.transform = node.transform;
-        state.visible = node.visible;
-        state.weights = node.weights;
-        if (state.weights.empty() && node.mesh) {
-            state.weights = model.meshes[*node.mesh].weights;
-        }
-    }
-
-    placeAll();
-    if (pose) {
-        pose->setRest();
-        pose->computeModelMatrices();
-    }
-}
-
 void VertexAnimationBaker3D::move(std::span<const NodeTrack> tracks, std::span<const float> values) {
     for (const NodeTrack& track : tracks) {
         const std::span<const float> value = values.subspan(track.offset, track.count);
-        NodeState& state = states[track.node];
+        ModelShape3D::NodeState& state = shape.getState(track.node);
         switch (track.kind) {
         case NodeTrack::Kind::Position:
             state.transform.position = {value[0], value[1], value[2]};
@@ -234,119 +176,7 @@ void VertexAnimationBaker3D::move(std::span<const NodeTrack> tracks, std::span<c
         }
     }
 
-    placeAll();
-}
-
-// The nodes of every scene take their place, since the node that bakes may stand outside the scene that the file shows.
-void VertexAnimationBaker3D::placeAll() {
-    for (std::size_t node = 0; node < model.nodes.size(); ++node) {
-        if (!model.nodes[node].parent) {
-            place(node, math::Mat4::identity(), true);
-        }
-    }
-}
-
-void VertexAnimationBaker3D::place(std::size_t node, const math::Mat4& parent, bool shown) {
-    NodeState& state = states[node];
-    state.matrix = parent * state.transform.toMatrix();
-    state.shown = shown && state.visible;
-    for (const std::size_t child : model.nodes[node].children) {
-        place(child, state.matrix, state.shown);
-    }
-}
-
-// A mesh of a skin stands where its joints carry it, whatever its node does. A part that the clip hides shrinks to one point, whose triangles draw nothing.
-MeshData3D VertexAnimationBaker3D::join() const {
-    std::vector<MeshData3D> meshes;
-    std::vector<math::Mat4> transforms;
-    meshes.reserve(parts.size());
-    transforms.reserve(parts.size());
-    const math::Mat4 toOrigin = math::Mat4::compose(-origin, math::Quat::identity(), {1.0F, 1.0F, 1.0F});
-    for (const Part& part : parts) {
-        const NodeState& state = states[part.node];
-        const bool skinned = model.nodes[part.node].skin.has_value();
-        const math::Mat4 matrix = skinned ? math::Mat4::identity() : state.matrix;
-        meshes.push_back(posePart(part));
-        transforms.push_back(toOrigin * (part.copy ? matrix * *part.copy : matrix));
-    }
-
-    MeshData3D result = MeshTools3D::merge(meshes, transforms);
-    std::size_t first = 0;
-    for (std::size_t index = 0; index < parts.size(); ++index) {
-        const std::size_t count = meshes[index].getVertexCount();
-        if (!states[parts[index].node].shown) {
-            const auto begin = result.positions.begin() + static_cast<std::ptrdiff_t>(first);
-            std::fill_n(begin, count, states[parts[index].node].matrix.getTranslation() - origin);
-        }
-
-        first += count;
-    }
-
-    return result;
-}
-
-MeshData3D VertexAnimationBaker3D::posePart(const Part& part) const {
-    const ModelData3D::Mesh& mesh = model.meshes[part.mesh];
-    const MeshData3D& source = mesh.data;
-    const std::optional<std::size_t> skin = model.nodes[part.node].skin;
-    std::vector<math::Mat4> palette;
-    if (skin) {
-        const animation3d::Skin3D& bound = *model.skins[*skin];
-        const std::size_t joints = bound.getJointCount();
-
-        // The weights beside a mesh count the joints of the largest skin that bends it.
-        palette.resize(mesh.skinWeights ? std::max(joints, mesh.skinWeights->getJointCount()) : joints);
-        bound.computePalette(*pose, std::span(palette).first(joints));
-    }
-
-    // A node that gives fewer weights than its mesh has targets leaves the others at zero.
-    std::vector<float> weights = states[part.node].weights;
-    weights.resize(source.morphTargets.size());
-    MeshData3D posed = skin && mesh.skinWeights ? MeshTools3D::pose(source, weights, *mesh.skinWeights, palette) : MeshTools3D::pose(source, weights, palette);
-    posed.lods.clear();
-    if (!options.tangents) {
-        posed.tangents.clear();
-    }
-
-    return posed;
-}
-
-void VertexAnimationBaker3D::joinSlots(MeshData3D& mesh) {
-    // The slots of the joined mesh are those of the meshes of the parts, one after another.
-    std::vector<std::optional<std::size_t>> slots;
-    for (const Part& part : parts) {
-        const ModelData3D::Mesh& source = model.meshes[part.mesh];
-        std::size_t count = 0;
-        for (const MeshData3D::Submesh& submesh : source.data.getSubmeshes()) {
-            count = std::max(count, static_cast<std::size_t>(submesh.material) + 1);
-        }
-        for (std::size_t slot = 0; slot < count; ++slot) {
-            slots.push_back(slot < source.materials.size() ? source.materials[slot] : std::nullopt);
-        }
-    }
-
-    std::vector<std::uint32_t> indices;
-    std::vector<MeshData3D::Submesh> submeshes;
-    indices.reserve(mesh.indices.size());
-    for (const MeshData3D::Submesh& submesh : mesh.submeshes) {
-        if (std::ranges::find(materials, slots.at(submesh.material)) == materials.end()) {
-            materials.push_back(slots.at(submesh.material));
-        }
-    }
-    for (std::size_t slot = 0; slot < materials.size(); ++slot) {
-        const auto first = static_cast<std::uint32_t>(indices.size());
-        for (const MeshData3D::Submesh& submesh : mesh.submeshes) {
-            if (slots.at(submesh.material) == materials[slot]) {
-                const auto begin = mesh.indices.begin() + static_cast<std::ptrdiff_t>(submesh.firstIndex);
-                indices.insert(indices.end(), begin, begin + static_cast<std::ptrdiff_t>(submesh.indexCount));
-            }
-        }
-
-        submeshes.push_back({.firstIndex = first, .indexCount = static_cast<std::uint32_t>(indices.size()) - first, .material = static_cast<std::uint32_t>(slot)});
-    }
-
-    mesh.indices = std::move(indices);
-    mesh.submeshes = std::move(submeshes);
+    shape.placeAll();
 }
 
 } // namespace haylen::graphics3d

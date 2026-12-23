@@ -25,7 +25,7 @@ print(string.format('%d draw calls with %d changes of pipeline and %d tiles of s
 | --- | --- |
 | Copies of one mesh, such as trees, stones or crates | One [batch](surfaces.md#batches), which draws every copy in one call, or instances that share a mesh and a material. |
 | Many different small meshes | A [pool of meshes](../lua-api/graphics3d.md#meshpool3d), whose meshes share their buffers, so their draws need no change between them. |
-| Triangles far from the camera | [Levels of detail and draw distances](#draw-distances-and-levels-of-detail), [groups](#groups-of-levels) for the many parts of one place, and [impostors](surfaces.md#impostors) for whole trees and buildings. |
+| Triangles far from the camera | [Levels of detail and draw distances](#draw-distances-and-levels-of-detail), [groups](#groups-of-levels) for the many parts of one place, and baked [impostors](surfaces.md#impostors) for whole trees and buildings. |
 | Surfaces that others hide, such as the rooms of a building | [Occluders](#occluders), and the [culling on the GPU](#culling-on-the-gpu) for large batches. |
 | Moving instances | [Bulk moves](#moving-many-instances) from a float buffer, or the [crowds](surfaces.md#crowds) whose clips play in the vertex stage. |
 | Lights that cast shadows | A shorter `shadowDistance`, fewer `shadowCascades`, casters that hold still, whose tiles the [atlas](lighting.md#how-a-view-draws-shadows) keeps, and `castsShadows = false` on small things. |

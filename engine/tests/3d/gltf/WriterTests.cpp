@@ -206,7 +206,8 @@ TEST_F(WriterTest, KeepsEveryLayerOfAMaterial) {
             }
         },
         {"extensions": {"KHR_materials_unlit": {}}},
-        {"extensions": {"KHR_materials_scatter": {"scatterStrengthFactor": 0.75, "scatterStrengthTexture": {"index": 0}, "multiscatterColorFactor": [0.1, 0.4, 0.9], "multiscatterColorTexture": {"index": 0}, "scatterAnisotropy": -0.5}}}
+        {"extensions": {"KHR_materials_scatter": {"scatterStrengthFactor": 0.75, "scatterStrengthTexture": {"index": 0}, "multiscatterColorFactor": [0.1, 0.4, 0.9], "multiscatterColorTexture": {"index": 0}, "scatterAnisotropy": -0.5}}},
+        {"extensions": {"HAYLEN_impostor": {"views": 12, "hemisphere": true, "center": [0.5, 1, -2], "radius": 2.5, "normalDepthTexture": {"index": 0}}}}
     ])");
     // clang-format on
     file.document["textures"] = {core::Json::object()};

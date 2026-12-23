@@ -96,7 +96,7 @@ int Model3DBinding::createAsync(lua_State* L) {
         }
 
         try {
-            const Model3D model = haylen::graphics3d::Graphics3DPlugin::createModel(engine.getGraphics(), **result.value);
+            const Model3D model = engine.getService<haylen::graphics3d::Graphics3DPlugin>().createModel(engine.getGraphics(), **result.value);
             promise.resolveWith([model](lua_State* state) { push(state, model); });
         } catch (const std::exception& failure) {
             promise.reject(failure.what());

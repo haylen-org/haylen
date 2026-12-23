@@ -22,6 +22,7 @@ class ModelTool final {
     void dispatch(std::span<const std::string> arguments);
     void runCollision(common::CommandLine& arguments);
     void runFracture(common::CommandLine& arguments);
+    void runImpostors(common::CommandLine& arguments);
     void runPrepare(common::CommandLine& arguments);
     void runTexture(common::CommandLine& arguments);
     void runVertexAnimation(common::CommandLine& arguments);

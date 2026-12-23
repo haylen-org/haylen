@@ -79,6 +79,12 @@ ModelData3D::Material GltfMaterial3D::readMaterial(std::size_t material) {
         readLayers(source, made, owner);
     }
 
+    if (source.impostor) {
+        const gltf::Material::Impostor& impostor = *source.impostor;
+        const Slot slot = readSlot(impostor.normalDepthTexture, graphics::Texture::ColorSpace::Linear, owner, kFlatNormal);
+        made.impostor = {.views = impostor.views, .hemisphere = impostor.hemisphere, .center = impostor.center, .radius = impostor.radius, .normalDepthTexture = slot.texture};
+    }
+
     for (std::uint32_t place = 0; place < coordinates.size(); ++place) {
         made.coordinateSets[place] = coordinates[place].value_or(place);
     }

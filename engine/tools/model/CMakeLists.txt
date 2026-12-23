@@ -61,6 +61,11 @@ add_library(haylen-model-tool STATIC
   GltfFileWriter.cpp
   GltfRepacker.cpp
   ImagePreparer.cpp
+  ImpostorBaker.cpp
+  ImpostorFile.cpp
+  ImpostorModel.cpp
+  ImpostorRasterizer.cpp
+  ImpostorViews.cpp
   ModelMetadata.cpp
   ModelPreparer.cpp
   ModelTool.cpp

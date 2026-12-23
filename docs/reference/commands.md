@@ -11,7 +11,7 @@ haylen plugin add|update|remove|list|new|package
 haylen project inspect
 haylen sdk build|join|list
 haylen app new|prepare|build|verify|run|test|check|package|sign|zip|serve|capture
-haylen app bake collision|fracture|vertex-animation
+haylen app bake collision|fracture|impostors|vertex-animation
 haylen app import|export
 haylen serve [folder]
 haylen content build|verify|inspect|diff|publish|compact|keys
@@ -229,6 +229,16 @@ haylen app bake fracture [app] --model <file> --node <name> [--output <file>] [-
 Splits the convex hull of the mesh of the node named by `--node` in a glTF file of the content of the app into the pieces that it breaks into, the cells of random points inside it, and writes them into the file, as the [3D physics guide](../3d/physics.md#fracture) describes. Each piece is a mesh with flat normals and the material of the mesh of the node, and a root node of a scene of its own named after the node, which nothing that shows the scenes of the file shows and which `physics3d.piecesFromGltf` reads. It writes the model itself unless `--output` names another file of the content of the same form. The option `--pieces`, from 2 to 256, is 12 by default, `--seed`, 1 by default, splits the node another way, and `--min-piece-millimeters`, 50 by default, leaves out the cells thinner than it. A node that the file lacks, a node without a mesh or a file that already holds the pieces of the node fails with a sentence that says what to change. The model tool reads the options of both bakes through the types `CollisionBake` and `FractureBake` of its [type registry](../core/types.md), which give each option its default, its unit, its hint and its range, so a value outside the range, such as 300 pieces, fails with a sentence that names the option and its range.
 
 Result: `model`, `node`, `output`, the file it wrote, and `report`, the lines of the model tool.
+
+### app bake impostors
+
+```sh
+haylen app bake impostors [app] --model <file> [--output <file>] [--node <name>] [--views <count>] [--view-size <pixels>] [--hemisphere]
+```
+
+Bakes a glTF file of the content of the app, such as `models/tree.glb`, into its impostor, a GLB file that shows the model from every side on two triangles, for the copies that stand far from the camera, as the [guide of surfaces](../3d/surfaces.md#impostors) describes. It writes the file beside the model, `models/tree-impostor.glb`, unless `--output` names another `.glb` file of the content, and the model stays as it is. The option `--node` bakes the node of that name with everything under it instead of the whole model. The option `--views`, from 2 to 64 and 12 by default, gives the views along each side of their square grid, and `--view-size`, from 16 to 1024 and 128 by default, the pixels along each side of a view, whose images together span at most 16384 pixels. The option `--hemisphere` bakes the views from above the horizon alone, for a model that no camera sees from below. A model outside the content, one that shows no triangle, an output that is the model itself or an option out of its range fails with a sentence that says what to change.
+
+Result: `model`, `output`, the file it wrote, and `report`, the lines of the model tool.
 
 ### app bake vertex-animation
 

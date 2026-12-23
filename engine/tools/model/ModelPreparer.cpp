@@ -166,6 +166,9 @@ std::string ModelPreparer::findReason(const gltf::Document& document, std::size_
                 }
             }
         }
+        if (primitive.material && document.materials[*primitive.material].impostor) {
+            return "it holds the views of an impostor, whose flat mesh keeps the box of the model";
+        }
         if (gltf::Mesh::Attribute::find(primitive.attributes, "JOINTS_0") && findJointCount(document, mesh) == 0) {
             return "its joints belong to no skin of a node";
         }

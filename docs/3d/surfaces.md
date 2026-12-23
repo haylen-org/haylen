@@ -851,7 +851,42 @@ Characters near the camera that blend clips, look at things or hold objects keep
 
 ### Impostors
 
-An impostor stands in for a far model, such as a tree of a forest, with an atlas of views of the model taken around it. The function `graphics3d.newImpostorMesh()` makes its quad, from `-0.5` to `0.5` along `x` and from `0` to `1` along `y`, and the matrix of each copy gives its width with its `x` axis and its height with its `y` axis. An app renders the views of the atlas itself, such as through `graphics3d.captureAsync` with a camera that turns around the model, and draws the near models and the far impostors as two batches that a distance splits.
+An impostor stands in for a far model, such as a tree of a forest. It shows pictures of the model on two triangles, so a tree of a hundred thousand triangles costs almost nothing once it is small on the screen. The command [`haylen app bake impostors`](../reference/commands.md#app-bake-impostors) bakes one from a glTF file of the app:
+
+```sh
+haylen app bake impostors my-app --model models/tree.glb
+```
+
+The command writes `models/tree-impostor.glb` beside the model, and an app loads it as a model like any other. The file holds views of the model from every side, 12 along each side of a square grid by default, with the color, the normal, the depth, the roughness and the light of its own at every pixel. The surface shader of the engine blends the three views nearest to the direction of the camera and moves each one to the depth that it saw, so the tree turns without a jump, takes the light and the shadows of the world, casts a shadow of its own and stands at the right place behind and before what is around it.
+
+A [group of levels](performance.md#groups-of-levels) shows the model up close and its impostor from far away:
+
+```lua
+local oak = tree:add({name = 'oak'}) -- The variable `tree` is the node tree of the world.
+oak:addComponent('lodGroup3d', {screenSizes = {0.15}})
+assets.load('models/tree.glb'):instantiate(oak)
+local far = assets.load('models/tree-impostor.glb'):instantiate(oak)
+far:addComponent('lodGroup3d', {lodGroupLevel = 1}) -- The impostor shows once the tree covers less than 15 percent of the view.
+```
+
+The trees that no camera comes near need no model at all, and a [batch](#batches) draws them all in one call:
+
+```lua
+local impostor = assets.load('models/tree-impostor.glb')
+local forest = world:add({mesh = impostor.meshes[1], materials = impostor.materials})
+world:setBatch(forest, copies) -- The matrix of each tree places, turns and scales it as it does the model.
+```
+
+- `--view-size` gives the pixels along each side of a view, 128 by default. A good size is what the model spans on the screen where the impostor takes over, and more only costs memory. The images span the views times this size, 1536 pixels by default.
+- `--views` gives the views along each side of the grid. More views turn the model in smaller steps, which a model with thin or deep parts needs, such as a crane.
+- `--hemisphere` keeps the views from above the horizon alone, so the same count of views lies closer together. It fits a model that no camera sees from below, such as a house on the ground.
+- `--node` bakes one node of the file with everything under it, for a file that holds many models.
+
+An impostor shows the model at rest, so a character that moves takes a [vertex animation](#crowds) instead. A part that lets light through, such as glass, covers the share of the pixels that its alpha gives. The profiles of `models` and `textures` of `haylen.json` encode the images of an impostor as they do those of any model, and an app that lists its [features of 3D](rendering.md#features-of-3d) keeps `alphaMask` for its outline.
+
+#### An atlas of your own
+
+The surface `'impostor'` draws an atlas of views that the app makes itself, taken in a circle around a model that stands upright. The function `graphics3d.newImpostorMesh()` makes its quad, from `-0.5` to `0.5` along `x` and from `0` to `1` along `y`, and the matrix of each copy gives its width with its `x` axis and its height with its `y` axis. The app renders the views of the atlas, such as through `graphics3d.captureAsync` with a camera that turns around the model, and draws the near models and the far impostors as two batches that a distance splits.
 
 ## From C++
 

@@ -86,7 +86,7 @@ The package `tools/haylen` holds layers that depend on each other in one directi
 | `native/` | The native libraries of the desktops, xcframeworks, ELF files, symbol maps and the maps of the folders of the machine that the compiles of apps write. |
 | `sdk/`, `shaders/` | The installed SDKs, their builds and the choice of the slice of each target, and the shaders of apps. |
 | `resolution/` | The resolution of an app into an immutable project for one target: its plugins with `haylen.lock`, the merge of their contributions and the static linking of native libraries. |
-| `content/` | Protected releases, their keys, the content tool, and the model tool, which prepares the textures and models of apps and bakes collision hulls and fractures. |
+| `content/` | Protected releases, their keys, the content tool, and the model tool, which prepares the textures and models of apps and bakes collision hulls, fractures, impostors and vertex animations. |
 | `pipeline/` | The one pipeline of prepare, build, verify, run, package, sign, the UI tests and the start checks, with the preparation of generated projects, the generic verification and what the UI tests of every backend share, such as the runs on AWS Device Farm. |
 | `development/` | The development server of runs. |
 | `engine/` | The trees, tests, benchmarks, fuzzers, coverage and format of the engine itself, with what its checks share with the backends, such as the headless browser of the web and the Android device of a test run. No module of it imports a backend. |

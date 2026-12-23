@@ -64,6 +64,9 @@ void ImagePreparer::findUses() {
         addUse(material.metallicRoughnessTexture, &Uses::values);
         addUse(material.occlusionTexture, &Uses::values);
         addUse(material.normalTexture, &Uses::directions);
+        if (material.impostor) {
+            addUse(material.impostor->normalDepthTexture, &Uses::values);
+        }
         if (material.clearcoat) {
             addUse(material.clearcoat->texture, &Uses::pixels);
             addUse(material.clearcoat->roughnessTexture, &Uses::pixels);

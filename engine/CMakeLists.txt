@@ -1743,6 +1743,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/Model3D.cpp
     src/3d/graphics/ModelData3D.cpp
     src/3d/graphics/ModelMerger3D.cpp
+    src/3d/graphics/ModelShape3D.cpp
     src/3d/graphics/ModelInstancer3D.cpp
     src/3d/graphics/ModelCopies3D.cpp
     src/3d/graphics/ModelPrefabs3D.cpp
@@ -2068,7 +2069,7 @@ haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/2d/particles2d.glsl" S
 if(HAYLEN_PLUGIN_GRAPHICS3D)
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/mesh3d.glsl")
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/weighted3d.glsl")
-  foreach(surface bend3d terrain3d water3d foliage3d fur3d contour3d impostor3d particle3d trail3d vertexanimation3d sprite3d text3d wire3d retro3d)
+  foreach(surface bend3d terrain3d water3d foliage3d fur3d contour3d impostor3d octahedral3d particle3d trail3d vertexanimation3d sprite3d text3d wire3d retro3d)
     haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/${surface}.glsl")
   endforeach()
   foreach(material effects3d energy3d)

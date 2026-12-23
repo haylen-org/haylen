@@ -10,17 +10,14 @@
 #include <vector>
 
 #include "haylen/3d/animation/Clip3D.hpp"
-#include "haylen/3d/animation/Pose3D.hpp"
-#include "haylen/3d/animation/PoseSampler3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
 #include "haylen/3d/graphics/MeshTools3D.hpp"
 #include "haylen/3d/graphics/ModelData3D.hpp"
 #include "haylen/3d/graphics/VertexAnimationData3D.hpp"
-#include "haylen/math/Mat4.hpp"
-#include "haylen/math/Transform3D.hpp"
-#include "haylen/math/Vec3.hpp"
 
 namespace haylen::graphics3d {
+
+class ModelShape3D;
 
 // Bakes the clips of a model into a vertex animation: every mesh of the model joined into one, moved at each frame by the skeleton, the morph targets and the nodes that the clips animate, so a crowd of the model plays them in its vertex stage. It works on the CPU alone and takes long enough to belong on a worker or in the build of an app.
 class VertexAnimationBaker3D final {
@@ -39,22 +36,6 @@ class VertexAnimationBaker3D final {
     [[nodiscard]] static VertexAnimationData3D bake(const ModelData3D& model, const Options& options);
 
   private:
-    // A mesh that a node shows, or one of its copies by its matrix in the space of the node.
-    struct Part {
-        std::size_t node = 0;
-        std::size_t mesh = 0;
-        std::optional<math::Mat4> copy{};
-    };
-
-    // The state of a node in the frame that bakes: its transform relative to its parent, its morph weights, whether its clip shows it, its matrix in the space of the model and whether it and every node above it show.
-    struct NodeState {
-        math::Transform3D transform{};
-        std::vector<float> weights{};
-        bool visible = true;
-        math::Mat4 matrix{};
-        bool shown = true;
-    };
-
     // A track of a clip that moves a node, by the first of its numbers in a sample.
     struct NodeTrack {
         enum class Kind : std::uint8_t {
@@ -71,34 +52,20 @@ class VertexAnimationBaker3D final {
         std::size_t count = 0;
     };
 
-    VertexAnimationBaker3D(const ModelData3D& source, const Options& settings);
+    VertexAnimationBaker3D(const ModelData3D& source, const Options& settings, ModelShape3D& parts);
 
     [[nodiscard]] VertexAnimationData3D run();
-    void collectParts(std::size_t node);
     [[nodiscard]] std::vector<std::shared_ptr<const animation3d::Clip3D>> pickClips() const;
     [[nodiscard]] std::size_t countFrames(const animation3d::Clip3D& clip, bool loop) const;
     [[nodiscard]] VertexAnimationData3D::Sequence bakeClip(const std::shared_ptr<const animation3d::Clip3D>& clip);
     [[nodiscard]] std::vector<NodeTrack> bindTracks(const animation3d::Clip3D& clip) const;
 
-    // Puts every node at rest and then where the numbers of a sample of the clip move it.
-    void rest();
+    // Moves the nodes, which are at rest, where the numbers of a sample of the clip place them.
     void move(std::span<const NodeTrack> tracks, std::span<const float> values);
-    void placeAll();
-    void place(std::size_t node, const math::Mat4& parent, bool shown);
-
-    // Joins the parts where the nodes and the pose have them now.
-    [[nodiscard]] MeshData3D join() const;
-    [[nodiscard]] MeshData3D posePart(const Part& part) const;
-
-    // Draws the triangles of the same material of the model through one slot, which costs one draw, and names the material of each slot.
-    void joinSlots(MeshData3D& mesh);
 
     const ModelData3D& model;
     const Options& options;
-    std::vector<Part> parts;
-    std::vector<NodeState> states;
-    std::optional<animation3d::Pose3D> pose;
-    math::Vec3 origin{};
+    ModelShape3D& shape;
 
     // The joined mesh of the first frame, whose triangles, coordinates and colors every frame shares.
     std::optional<MeshData3D> joined;

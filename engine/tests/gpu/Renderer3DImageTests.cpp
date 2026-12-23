@@ -321,7 +321,7 @@ class GpuRenderer3DTest : public ::testing::TestWithParam<Api> {
     }
 
     // A sphere of the radius with its normals, and with texture coordinates that run around it and down it when asked, made of rings from the top to the bottom, whose triangles run counter-clockwise seen from outside.
-    [[nodiscard]] graphics3d::Mesh3D makeSphere(float radius, bool withCoordinates = false) {
+    [[nodiscard]] static graphics3d::MeshData3D getSphereData(float radius, bool withCoordinates = false) {
         constexpr std::uint32_t kRings = 24;
         constexpr std::uint32_t kSegments = 48;
         graphics3d::MeshData3D data;
@@ -346,7 +346,69 @@ class GpuRenderer3DTest : public ::testing::TestWithParam<Api> {
             }
         }
 
-        return graphics3d::Mesh3D::create(fixture->engine().getGraphics(), data);
+        return data;
+    }
+
+    [[nodiscard]] graphics3d::Mesh3D makeSphere(float radius, bool withCoordinates = false) {
+        return graphics3d::Mesh3D::create(fixture->engine().getGraphics(), getSphereData(radius, withCoordinates));
+    }
+
+    // The color in linear light of a ball of 1 meter at a point of its surface, which differs at every point.
+    [[nodiscard]] static math::Color getBallColor(math::Vec3 point) {
+        return {point.x * 0.4F + 0.5F, point.y * 0.4F + 0.5F, point.z * 0.4F + 0.5F, 1.0F};
+    }
+
+    // The direction from the middle of a model toward the eye of a view of its impostor, whose views lie in a square grid over the octahedron.
+    [[nodiscard]] static math::Vec3 getViewDirection(int column, int row, int views) {
+        const float across = static_cast<float>(column) / static_cast<float>(views - 1) * 2.0F - 1.0F;
+        const float down = static_cast<float>(row) / static_cast<float>(views - 1) * 2.0F - 1.0F;
+        const float height = 1.0F - std::abs(across) - std::abs(down);
+        if (height >= 0.0F) {
+            return math::Vec3{across, height, down}.getNormalized();
+        }
+
+        return math::Vec3{std::copysign(1.0F - std::abs(down), across), height, std::copysign(1.0F - std::abs(across), down)}.getNormalized();
+    }
+
+    // The model of a file that holds the impostor of the ball, with the colors, the normals and the depths of every view.
+    [[nodiscard]] static graphics3d::ModelData3D getBallImpostor() {
+        constexpr int kViews = 12;
+        constexpr int kViewSize = 48;
+        constexpr float kRadius = static_cast<float>(kViewSize) / static_cast<float>(kViewSize - 2);
+        graphics::Image colors(kViews * kViewSize, kViews * kViewSize);
+        graphics::Image normals(kViews * kViewSize, kViews * kViewSize);
+        for (int y = 0; y < colors.getHeight(); ++y) {
+            for (int x = 0; x < colors.getWidth(); ++x) {
+                const math::Vec3 toward = getViewDirection(x / kViewSize, y / kViewSize, kViews);
+                const math::Vec3 level{toward.z, 0.0F, -toward.x};
+                const math::Vec3 right = level.getLength() > 1.0e-4F ? level.getNormalized() : math::Vec3::right();
+                const math::Vec3 up = math::Vec3::cross(toward, right);
+                const float across = ((static_cast<float>(x % kViewSize) + 0.5F) / static_cast<float>(kViewSize) * 2.0F - 1.0F) * kRadius;
+                const float above = (1.0F - (static_cast<float>(y % kViewSize) + 0.5F) / static_cast<float>(kViewSize) * 2.0F) * kRadius;
+                const float distance = std::hypot(across, above);
+                const float height = std::sqrt(std::max(1.0F - distance * distance, 0.0F));
+                const math::Vec3 point = (right * across + up * above) / std::max(distance, 1.0F) + toward * height;
+                const math::Color color = math::Color::fromLinear(getBallColor(point));
+                colors.setPixel(x, y, {color.r, color.g, color.b, distance < 1.0F ? 1.0F : 0.0F});
+                normals.setPixel(x, y, {point.x * 0.5F + 0.5F, point.y * 0.5F + 0.5F, point.z * 0.5F + 0.5F, height / kRadius * 0.5F + 0.5F});
+            }
+        }
+
+        graphics::Texture::Options options{.filter = graphics::Texture::Filter::Linear, .mipmaps = true, .colorSpace = graphics::Texture::ColorSpace::Srgb};
+        graphics3d::ModelData3D model;
+        model.textures.push_back({.image = graphics::TextureImage::prepare(std::move(colors), options), .options = options});
+        options.colorSpace = graphics::Texture::ColorSpace::Linear;
+        model.textures.push_back({.image = graphics::TextureImage::prepare(std::move(normals), options), .options = options});
+        model.materials.push_back({.options = {.metallic = 0.0F, .roughness = 1.0F, .alphaMode = graphics3d::Material3D::AlphaMode::Mask, .doubleSided = true}, .baseColorTexture = 0, .impostor = graphics3d::ModelData3D::Impostor{.views = kViews, .radius = kRadius, .normalDepthTexture = 1}});
+
+        graphics3d::ModelData3D::Mesh& mesh = model.meshes.emplace_back();
+        mesh.data.positions = {{-1.0F, -1.0F, -1.0F}, {1.0F, -1.0F, 1.0F}, {1.0F, 1.0F, 1.0F}, {-1.0F, 1.0F, -1.0F}};
+        mesh.data.normals.assign(4, {0.0F, 0.0F, 1.0F});
+        mesh.data.uv0 = {{0.0F, 1.0F}, {1.0F, 1.0F}, {1.0F, 0.0F}, {0.0F, 0.0F}};
+        mesh.data.indices = {0, 1, 2, 0, 2, 3};
+        mesh.data.submeshes = {{.indexCount = 6}};
+        mesh.materials = {0};
+        return model;
     }
 
     // A cube of the size without normals, which a lit material draws with the normal of each face.
@@ -5592,6 +5654,44 @@ TEST_P(GpuRenderer3DTest, ShowsTheFrameOfAnImpostorThatFacesTheCamera) {
         camera.position = {0.0F, 1.0F, z};
         camera.lookAt({0.0F, 1.0F, 0.0F});
         expectColor(readScene(), kSize / 2, kSize / 2, expected);
+    }
+}
+
+// The impostor that a model file holds looks like the model from every side: its outline, its colors, its light and the place where it stands behind and before other surfaces, such as a wall that cuts through it.
+TEST_P(GpuRenderer3DTest, DrawsTheImpostorOfAModelFileLikeTheModel) {
+    graphics::Device& graphics = fixture->engine().getGraphics();
+    graphics3d::MeshData3D ball = getSphereData(1.0F);
+    for (const math::Vec3 position : ball.positions) {
+        ball.colors.push_back(getBallColor(position));
+    }
+
+    const graphics3d::Mesh3D mesh = graphics3d::Mesh3D::create(graphics, ball);
+    const graphics3d::Material3D paint = graphics3d::Material3D::create({.metallic = 0.0F, .roughness = 1.0F});
+    const graphics3d::Model3D impostor = fixture->engine().getService<haylen::graphics3d::Graphics3DPlugin>().createModel(graphics, getBallImpostor());
+    static_cast<void>(world->addLight({.intensity = math::Math::kPi, .direction = math::Vec3{-0.3F, 0.3F, -1.0F}.getNormalized()}));
+    addAt(makeTriangle(), 0.5F, {1.0F, 0.0F, 0.0F, 1.0F});
+
+    for (const math::Vec3 side : {math::Vec3{0.0F, 0.0F, 1.0F}, math::Vec3{1.0F, 0.6F, 0.8F}, math::Vec3{-0.3F, -1.0F, 0.2F}}) {
+        camera.position = side.getNormalized() * 4.0F;
+        camera.lookAt({});
+        const graphics3d::MeshInstance3D model = world->add({.mesh = mesh, .materials = {paint}});
+        const graphics::Image expected = readScene();
+        world->remove(model);
+        const graphics3d::MeshInstance3D copy = world->add({.mesh = impostor.getMeshes()[0], .materials = {impostor.getMeshMaterials(0)[0]}});
+        const graphics::Image actual = readScene();
+        world->remove(copy);
+
+        int different = 0;
+        for (int y = 0; y < kSize; ++y) {
+            for (int x = 0; x < kSize; ++x) {
+                const math::Color first = expected.getPixel(x, y).getLinear();
+                const math::Color second = actual.getPixel(x, y).getLinear();
+                different += std::max({std::abs(first.r - second.r), std::abs(first.g - second.g), std::abs(first.b - second.b)}) > 0.1F ? 1 : 0;
+            }
+        }
+
+        // The ball covers about 650 pixels, whose edge alone may differ.
+        EXPECT_LT(different, 130) << "from " << side.x << ", " << side.y << ", " << side.z;
     }
 }
 

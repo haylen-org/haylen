@@ -9,6 +9,7 @@
 
 #include "3d/graphics/Camera3DBinding.hpp"
 #include "3d/graphics/RenderWorld3DBinding.hpp"
+#include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/graphics/ImageDecoders.hpp"
 #include "haylen/lua/Binding.hpp"
@@ -40,7 +41,7 @@ int XrControllers3DBinding::create(lua_State* L) {
     }
 
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
-    lua::Userdata::emplace<XrControllers3D>(L, std::make_shared<XrControllers3D>(engine.getGraphics(), engine.getJobs(), engine.getService<haylen::graphics::ImageDecoders>(), world, options));
+    lua::Userdata::emplace<XrControllers3D>(L, std::make_shared<XrControllers3D>(engine.getGraphics(), engine.getJobs(), engine.getService<haylen::graphics::ImageDecoders>(), engine.getService<haylen::graphics3d::Graphics3DPlugin>().getShaders(), world, options));
     lua::Userdata::setField(L, -1, "world", 1);
     return 1;
 }

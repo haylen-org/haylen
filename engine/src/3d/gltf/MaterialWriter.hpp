@@ -21,6 +21,7 @@ class MaterialWriter final {
     void writeSurfaceLayers();
     void writeValues();
     void writeTransmissionLayers();
+    void writeImpostor();
     void setTexture(core::Json& object, std::string_view key, const std::optional<Material::TextureInfo>& texture);
 
     // Sets a texture with the one number that its slot adds, such as the scale of a normal texture.

@@ -97,7 +97,7 @@ void ModelMerger3D::visit(std::size_t node, std::size_t scene, const math::Mat4&
     }
 }
 
-// A joined mesh holds no skin, morph targets or levels of detail, and it draws in one place of the order of its view, so the surfaces that let light through stay apart. A mesh whose materials change with the variants of the file stays too.
+// A joined mesh holds no skin, morph targets or levels of detail, and it draws in one place of the order of its view, so the surfaces that let light through stay apart, and an impostor keeps the space of its own mesh that its views lie in. A mesh whose materials change with the variants of the file stays too.
 bool ModelMerger3D::isMergeable(const ModelData3D::Node& node) const {
     if (!node.mesh || node.skin || !node.copies.empty() || nodesOfMeshes[*node.mesh] != 1) {
         return false;
@@ -115,8 +115,9 @@ bool ModelMerger3D::isMergeable(const ModelData3D::Node& node) const {
             return false;
         }
 
-        const Material3D::Options& options = model.materials[*material].options;
-        return options.alphaMode == Material3D::AlphaMode::Blend || options.transmission > 0.0F;
+        const ModelData3D::Material& held = model.materials[*material];
+        const Material3D::Options& options = held.options;
+        return held.impostor || options.alphaMode == Material3D::AlphaMode::Blend || options.transmission > 0.0F;
     });
     // clang-format on
     return opaque && std::ranges::all_of(mesh.variantMaterials, [&mesh](const std::vector<std::optional<std::size_t>>& variant) { return variant == mesh.materials; });
