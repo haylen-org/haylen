@@ -24,10 +24,7 @@ Updater::Updater(std::shared_ptr<ReleasePackage> releasePackage, core::JobSystem
 
 Updater::~Updater() {
     stopping->store(true);
-
-    for (const std::shared_ptr<Transport::Transfer>& transfer : transfers) {
-        transfer->cancel();
-    }
+    lifetime.end();
 
     if (download) {
         downloader.cancel(*download);
@@ -308,7 +305,9 @@ void Updater::commit(const UpdateOffer& offer, std::function<void(std::optional<
 }
 
 void Updater::cancel() {
-    for (const std::shared_ptr<Transport::Transfer>& transfer : transfers) {
+    // A transport may end a transfer inside its cancel, whose answer may start another check.
+    const std::vector<std::shared_ptr<Transport::Transfer>> running = transfers;
+    for (const std::shared_ptr<Transport::Transfer>& transfer : running) {
         transfer->cancel();
     }
 

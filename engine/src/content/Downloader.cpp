@@ -20,13 +20,6 @@ Downloader::Downloader(core::JobSystem& jobSystem, Transport& contentTransport, 
     }
 }
 
-Downloader::~Downloader() {
-    for (const std::shared_ptr<Transfer>& transfer : activeTransfers) {
-        transfer->abandoned = true;
-        transfer->handle->cancel();
-    }
-}
-
 std::vector<Catalog::Chunk> Downloader::findMissing(const ShardSet& shards, std::span<const Catalog::Chunk> chunks) {
     std::unordered_set<Digest, Digest::Hash> listed;
     std::vector<Catalog::Chunk> missing;
@@ -968,8 +961,9 @@ void Downloader::complete(std::uint64_t id, std::optional<Error> failure) {
 void Downloader::dropUnwanted() {
     std::erase_if(wanted, [](const auto& record) { return record.second.requests.empty() && !record.second.transferring; });
 
-    // A request whose records nobody waits for anymore stops, so it downloads nothing that no one needs.
-    for (const std::shared_ptr<Transfer>& transfer : activeTransfers) {
+    // A request whose records nobody waits for anymore stops, so it downloads nothing that no one needs. A transfer that a transport ends inside its cancel leaves the active ones at once.
+    const std::vector<std::shared_ptr<Transfer>> running = activeTransfers;
+    for (const std::shared_ptr<Transfer>& transfer : running) {
         // clang-format off
         const bool needed = std::any_of(transfer->records.begin() + static_cast<std::ptrdiff_t>(transfer->current), transfer->records.end(), [this](const auto& record) {
             const auto found = wanted.find(record.first);

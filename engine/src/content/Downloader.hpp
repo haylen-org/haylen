@@ -82,7 +82,7 @@ class Downloader final {
     };
 
     Downloader(core::JobSystem& jobSystem, Transport& contentTransport, std::shared_ptr<LocalStore> localStore);
-    ~Downloader();
+    ~Downloader() = default;
 
     Downloader(const Downloader&) = delete;
     Downloader& operator=(const Downloader&) = delete;
