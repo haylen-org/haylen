@@ -121,6 +121,7 @@ class Renderer3D final : public graphics::FrameSource {
         std::size_t lightProbeGrids = 0;
         std::size_t lightProbeGridsCut = 0;
         std::size_t lightProbeFaces = 0;
+        std::size_t lightProbeRays = 0;
         std::size_t fogVolumes = 0;
         std::size_t fogVolumesCut = 0;
         std::size_t shadowCasters = 0;

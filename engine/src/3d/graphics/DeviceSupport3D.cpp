@@ -5,6 +5,7 @@
 
 #include "3d/graphics/EnvironmentBaker3D.hpp"
 #include "3d/graphics/FogGrid3D.hpp"
+#include "3d/graphics/LightProbeGrids3D.hpp"
 #include "3d/graphics/PathTracer3D.hpp"
 #include "3d/graphics/SceneDepthPass3D.hpp"
 #include "3d/graphics/ScreenShadows3D.hpp"
@@ -155,6 +156,8 @@ std::string_view DeviceSupport3D::getReason(Kind kind) const noexcept {
         return "This device samples no depth image of 3D views or draws into no images of one float, so what simulates on the GPU, such as the particles that collide with the depth of a view, passes through what the view shows.";
     case Kind::VariableRateShading:
         return !ShadingRates3D::runs(capabilities) ? "This device shades no tiles of a view at rates of their own, which only Direct3D 12 and Vulkan do, on the GPUs that hold those rates in an image, so the 3D views whose cameras ask for variable rate shading shade every pixel." : "This device samples no depth image of 3D views or draws into no images of half floats, which hold the motion that variable rate shading follows, so the 3D views whose cameras ask for it shade every pixel.";
+    case Kind::LightProbeGridRays:
+        return "This device lacks compute programs that read 8 storage buffers, or storage buffers in the stages of its surfaces, so the grids of light probes of 3D whose \"update\" is \"live\" capture the world by their interval instead of following it.";
     case Kind::VolumetricFog:
         return "This device runs no compute programs, so a volumetric fog of 3D glows around the sun alone, without the shadows and the lamps in it.";
     case Kind::FogVolumes:
@@ -264,6 +267,8 @@ bool DeviceSupport3D::runs(Kind kind) const noexcept {
         return tier == Tier3D::Modern;
     case Kind::VariableRateShading:
         return ShadingRates3D::runs(capabilities) && samplesDepth() && capabilities.getFormat(ViewEffect3D::kMotionFormat).render;
+    case Kind::LightProbeGridRays:
+        return LightProbeGrids3D::canFollow(capabilities);
     case Kind::VolumetricFog:
     case Kind::FogVolumes:
         return FogGrid3D::runs(capabilities);
@@ -300,6 +305,8 @@ std::optional<DeviceSupport3D::Kind> DeviceSupport3D::getBase(Kind kind) noexcep
         return Kind::Shadows;
     case Kind::Caustics:
         return Kind::ShadowTransmittance;
+    case Kind::LightProbeGridRays:
+        return Kind::LightProbeGrids;
     default:
         return std::nullopt;
     }
@@ -315,6 +322,7 @@ bool DeviceSupport3D::hasFallback(Kind kind) const noexcept {
     case Kind::ShadowEdges:
     case Kind::ShadowFilter:
     case Kind::Anchors:
+    case Kind::LightProbeGridRays:
     case Kind::VolumetricFog:
     case Kind::FogVolumes:
         return true;

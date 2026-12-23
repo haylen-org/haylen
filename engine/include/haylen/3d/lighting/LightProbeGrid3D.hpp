@@ -6,7 +6,7 @@
 #include <optional>
 
 #include "haylen/3d/lighting/LightProbes3D.hpp"
-#include "haylen/3d/lighting/ReflectionProbe3D.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
@@ -15,8 +15,13 @@ namespace haylen::lighting3d {
 
 // A grid of light probes of a 3D world: the light that reaches the places of a box from every side, such as the light that the red wall of a room throws onto the floor and the people in it. Each probe holds the light around it, which the renderer captures from the world or which the app baked ahead, and a surface inside the box takes the light between the eight probes around it instead of the ambient light of the world and of its ambient and hemisphere lights. The share of the grid is whole inside the box and fades outside its faces.
 struct LightProbeGrid3D {
-    // When the renderer captures the world again, as for a reflection probe.
-    using Update = ReflectionProbe3D::Update;
+    // When the renderer gathers the light again: a capture once and again when the options change or `refresh` asks for it, by an interval, after the grid moved in the world, or, as `Live`, all the time by rays that each probe sends through the world, so the light follows every lamp, wall and door that changes. A device that traces no rays captures a live grid by its interval.
+    enum class Update : std::uint8_t {
+        Once,
+        Interval,
+        Move,
+        Live,
+    };
 
     // The sides in pixels of the faces of the captures.
     static constexpr int kMinResolution = 8;
@@ -25,6 +30,11 @@ struct LightProbeGrid3D {
     // The most probes that the renderer captures in one frame, and the most times that a capture goes over the grid.
     static constexpr int kMaxProbesPerFrame = 8;
     static constexpr int kMaxBounces = 8;
+
+    // The rays that a probe of a live grid sends each time that the rays go over the grid, and the largest share of its light that it keeps from the time before.
+    static constexpr int kMinRaysPerProbe = 16;
+    static constexpr int kMaxRaysPerProbe = 256;
+    static constexpr float kMaxHysteresis = 0.99F;
 
     // The middle of the box in the world, its rotation, and its size in meters along its own axes. The outer probes lie on the faces of the box.
     math::Vec3 position{};
@@ -59,6 +69,10 @@ struct LightProbeGrid3D {
 
     // How often a capture goes over the grid. The first pass holds the light that the surfaces throw back from the lights, and each later one adds what they throw back from the light of the pass before it, so light comes around one more corner.
     int bounces = 2;
+
+    // The rays that each probe of a live grid sends each time that the rays go over the grid, whose count in a frame the quality of the renderer bounds, and the share of its light that a probe keeps from the time before, from 0 to 0.99, so a higher one holds stiller and follows a change later. A light that jumps, such as a lamp that goes out, takes a larger share of the new light by itself.
+    int raysPerProbe = 64;
+    float hysteresis = 0.9F;
 
     // The instances that take the light of the grid, those whose layers share a bit with its own, and the instances that its captures draw, such as the walls and the furniture alone.
     std::uint32_t layers = 0xFFFFFFFFU;
@@ -96,3 +110,11 @@ struct LightProbeGrid3D {
 };
 
 } // namespace haylen::lighting3d
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::lighting3d::LightProbeGrid3D::Update> : EnumTable<haylen::lighting3d::LightProbeGrid3D::Update> {
+    static constexpr std::array<Entry, 4> kNames{{{"once", Value::Once}, {"interval", Value::Interval}, {"move", Value::Move}, {"live", Value::Live}}};
+};
+
+} // namespace haylen::core

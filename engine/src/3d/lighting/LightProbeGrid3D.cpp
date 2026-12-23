@@ -52,6 +52,14 @@ LightProbeGrid3D LightProbeGrid3D::check(const LightProbeGrid3D& value) {
         throw std::invalid_argument(std::format("The light of a grid of light probes takes from 1 to {} bounces.", kMaxBounces));
     }
 
+    if (value.raysPerProbe < kMinRaysPerProbe || value.raysPerProbe > kMaxRaysPerProbe) {
+        throw std::invalid_argument(std::format("Each probe of a grid of light probes sends from {} to {} rays.", kMinRaysPerProbe, kMaxRaysPerProbe));
+    }
+
+    if (!(value.hysteresis >= 0.0F && value.hysteresis <= kMaxHysteresis)) {
+        throw std::invalid_argument(std::format("The hysteresis of a grid of light probes must be a number from 0 to {}.", kMaxHysteresis));
+    }
+
     if (!(value.nearPlane > 0.0F && value.farPlane > value.nearPlane && std::isfinite(value.farPlane))) {
         throw std::invalid_argument("The near plane of a grid of light probes must be above 0 meters and its far plane a finite distance beyond it.");
     }

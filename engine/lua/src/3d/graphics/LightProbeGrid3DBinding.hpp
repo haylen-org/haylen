@@ -34,7 +34,7 @@ class LightProbeGrid3DBinding final {
     static int refreshLightProbeGrid(lua_State* L);
 
   private:
-    static constexpr std::array<std::string_view, 20> kFields{"position", "rotation", "size", "counts", "blendDistance", "normalBias", "intensity", "priority", "resolution", "update", "updateInterval", "probesPerFrame", "bounces", "layers", "captureLayers", "nearPlane", "farPlane", "clearColor", "visible", "probes"};
+    static constexpr std::array<std::string_view, 22> kFields{"position", "rotation", "size", "counts", "blendDistance", "normalBias", "intensity", "priority", "resolution", "update", "updateInterval", "probesPerFrame", "bounces", "raysPerProbe", "hysteresis", "layers", "captureLayers", "nearPlane", "farPlane", "clearColor", "visible", "probes"};
 
     [[nodiscard]] static haylen::lighting3d::LightProbeGrid3D readOptions(lua_State* L, int index);
 

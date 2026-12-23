@@ -646,7 +646,7 @@ TEST_F(RenderWorld3DTest, KeepsLightProbeGridsWithStableHandles) {
 
 TEST_F(RenderWorld3DTest, RefusesLightProbeGridsThatCannotCapture) {
     constexpr float kNan = std::numeric_limits<float>::quiet_NaN();
-    const std::array<lighting3d::LightProbeGrid3D, 13> refused{{
+    const std::array<lighting3d::LightProbeGrid3D, 15> refused{{
         {.position = {kNan, 0.0F, 0.0F}},
         {.rotation = {0.0F, 0.0F, 0.0F, 0.0F}},
         {.size = {1.0F, 0.0F, 1.0F}},
@@ -659,6 +659,8 @@ TEST_F(RenderWorld3DTest, RefusesLightProbeGridsThatCannotCapture) {
         {.updateInterval = -0.5F},
         {.probesPerFrame = 9},
         {.bounces = 0},
+        {.raysPerProbe = 8},
+        {.hysteresis = 1.0F},
         {.nearPlane = 5.0F, .farPlane = 5.0F},
     }};
     for (std::size_t index = 0; index < refused.size(); ++index) {

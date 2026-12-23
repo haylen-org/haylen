@@ -1812,6 +1812,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/LightLayers3D.cpp
     src/3d/graphics/LightProbeGridComponent3D.cpp
     src/3d/graphics/LightProbeGrids3D.cpp
+    src/3d/graphics/LiveProbes3D.cpp
     src/3d/graphics/LightShafts3D.cpp
     src/3d/graphics/LinearTints3D.cpp
     src/3d/graphics/LightmapSeams3D.cpp
@@ -1907,6 +1908,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/Posterize3D.cpp
     src/3d/graphics/PostMaterial3D.cpp
     src/3d/graphics/Primitives3D.cpp
+    src/3d/graphics/ProbeRays3D.cpp
     src/3d/graphics/ProbeTiles3D.cpp
     src/3d/graphics/Quality3D.cpp
     src/3d/graphics/QualityController3D.cpp
@@ -2345,6 +2347,7 @@ if(HAYLEN_PLUGIN_GRAPHICS3D)
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/culling3d.glsl")
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/pathtrace3d.glsl")
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/tracetextures3d.glsl")
+  haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/lightprobes3d.glsl")
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/resolve3d.glsl")
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/occlusion3d.glsl")
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/denoise3d.glsl")

@@ -1972,6 +1972,59 @@ TEST_F(Renderer3DTest, CapturesAGridOfLightProbesWhenItsUpdateModeSays) {
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
+// A grid of light probes that follows its world lights before the app shows, sends no more rays in a frame than the quality gives, and comes to rest while the world holds still, when a frame sends no ray, asks for no other frame and allocates nothing. A change of the world, of its lights or of the grid sends the rays again.
+TEST_F(Renderer3DTest, FollowsItsWorldWithTheRaysOfAGridUntilTheWorldHoldsStill) {
+    using Update = lighting3d::LightProbeGrid3D::Update;
+    constexpr int kBudget = 2048;
+    getRenderer().setQuality({.lightProbes = {.raysPerFrame = kBudget}});
+    const MeshInstance3D box = addAt({}, Material3D::create());
+    const LightInstance3D lamp = world->addLight({.type = lighting3d::Light3D::Type::Point, .position = {0.0F, 2.0F, 0.0F}, .range = 10.0F});
+    lighting3d::LightProbeGrid3D options{.size = {4.0F, 4.0F, 4.0F}, .counts = {4, 4, 4}, .update = Update::Live};
+    const LightProbeGridInstance3D grid = world->addLightProbeGrid(options);
+    renderWorldEachFrame();
+    ASSERT_TRUE(fixture.frameUntil([this] { return getRenderer().getStats().lightProbeGrids == 1; }));
+    EXPECT_TRUE(getRenderer().isAwaitingProbes());
+    EXPECT_FALSE(fixture.engine().isFrameComplete());
+    ASSERT_TRUE(fixture.frameUntil([this] { return !getRenderer().isAwaitingProbes(); }));
+
+    // clang-format off
+    const auto countRaysToRest = [this] {
+        std::size_t rays = 0;
+        EXPECT_TRUE(fixture.frameUntil([this, &rays] {
+            const std::size_t sent = getRenderer().getStats().lightProbeRays;
+            EXPECT_LE(sent, static_cast<std::size_t>(kBudget));
+            rays += sent;
+            return !getRenderer().isCapturingProbes();
+        }));
+        return rays;
+    };
+    // clang-format on
+    fixture.frames(2);
+    EXPECT_GT(countRaysToRest(), 0U);
+    fixture.frames(4);
+    {
+        const test::AllocationTracker still;
+        fixture.frames(4);
+        EXPECT_EQ(still.getTotal(), 0U);
+    }
+    EXPECT_EQ(getRenderer().getStats().lightProbeRays, 0U);
+    EXPECT_EQ(getRenderer().getStats().lightProbeFaces, 0U);
+
+    world->setTransform(box, placedAt({0.5F, 0.0F, 0.0F}));
+    fixture.frames(1);
+    EXPECT_GT(countRaysToRest(), 0U);
+
+    world->setLight(lamp, {.type = lighting3d::Light3D::Type::Point, .intensity = 0.0F, .position = {0.0F, 2.0F, 0.0F}, .range = 10.0F});
+    fixture.frames(1);
+    EXPECT_GT(countRaysToRest(), 0U);
+
+    options.position = {0.5F, 0.0F, 0.0F};
+    world->setLightProbeGrid(grid, options);
+    fixture.frames(1);
+    EXPECT_GT(countRaysToRest(), 0U);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
 // A view takes at most the grids of light probes that its programs hold, and counts the ones it leaves out.
 TEST_F(Renderer3DTest, TakesTheGridsOfLightProbesThatItSeesUpToItsLimit) {
     static_cast<void>(addAt({}, Material3D::create()));

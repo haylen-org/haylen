@@ -134,6 +134,7 @@ In C++, `Renderer3D::getCapabilities` returns a `graphics3d::Capabilities3D`. Th
 | `reflectionProbeTiles` | The reflection probes that show their captures at a smaller resolution because the probes in sight ask for more room than their pages have. | Probes |
 | `variableRateShading` | The [variable rate shading](rendering.md#variable-rate-shading), which shades every pixel instead. | Views |
 | `lightProbeGrids` | The [grids of light probes](light-probes.md), whose surfaces take the ambient light of the world. | Grids |
+| `lightProbeGridRays` | The rays of the [live grids of light probes](light-probes.md#grids-that-follow-their-world), which capture the world by their interval instead. | Grids |
 | `lightProbeGridTiles` | The grids of light probes that give no light because the pages have no room for them. | Grids |
 | `volumetricFog` | The [volumetric fog](fog.md#shafts-shadows-and-lamps-in-the-fog), which glows around the sun without the shadows and the lamps in it. | Views |
 | `fogVolumes` | The [volumes of fog](fog.md#volumes-of-fog), which glow around the sun without the shadows and the lamps in them. | Volumes |

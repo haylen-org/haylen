@@ -48,6 +48,7 @@
 #include "3d/graphics/LightLayers3D.hpp"
 #include "3d/graphics/LightProbeGrids3D.hpp"
 #include "3d/graphics/LinearTints3D.hpp"
+#include "3d/graphics/LiveProbes3D.hpp"
 #include "3d/graphics/LodLevels3D.hpp"
 #include "3d/graphics/LodPrograms3D.hpp"
 #include "3d/graphics/MaterialBlocks3D.hpp"
@@ -573,8 +574,9 @@ struct Renderer3D::State {
         InstanceAttributes3D attributes{};
         Stream shadowStream{};
 
-        // The scene that the paths of the views of the world meet, which lives while a view traces it.
+        // The scene that the rays of the world meet, which lives while a view traces its paths or sees a grid of light probes that follows the world, with a number that no other scene had.
         std::unique_ptr<TraceScene3D> scene{};
+        std::uint64_t sceneNumber = 0;
     };
 
     // A volume of fog as `haylen_fog3d` of the shader library reads it: the rows that take a point of the world into the volume, whose faces lie at 1 and -1 along each axis, its density, its anisotropy, 1 for an ellipsoid and the cells of its noise in a meter, its own light in linear light with the share of it that the environment gives, how far its fade reaches inward along each axis as a share of half its size with the strength of its noise, the place of its noise, and the share of each color of a light that it scatters.
@@ -1165,6 +1167,9 @@ struct Renderer3D::State {
 
         // The view of a baked impostor that the view draws, whose surfaces give their values in place of their light.
         std::optional<ImpostorBakes3D::Slot> impostor;
+
+        // Whether the view sees a grid of light probes that follows its world.
+        bool seesLiveProbes = false;
         LightsBlock lights;
         std::optional<EnvironmentBaker3D::Bake> environment;
         math::Quat environmentRotation = math::Quat::identity();
@@ -2982,8 +2987,13 @@ struct Renderer3D::State {
     std::vector<std::pair<std::weak_ptr<const RenderWorld3D>, ActiveView>> activeViews;
     std::optional<TraceMeshes3D> traceMeshes;
 
-    // The lights of a world as each view that traces it sees them, while its scene takes them.
+    // The lights of a world as each view that traces it sees them, while its scene takes them, and the worlds of the frame whose grids of light probes follow them.
     std::vector<std::span<const lighting3d::Light3D>> tracedLights;
+    std::vector<LiveProbes3D::World> probeWorlds;
+    std::uint64_t scenesMade = 0;
+
+    // Whether the app showed its first complete frame.
+    bool appShown = false;
     std::vector<WorldBuffer> buffers;
     std::vector<std::uint32_t> changedRecords;
 
@@ -4766,16 +4776,28 @@ void Renderer3D::State::choosePaths(View& view, const Sight& sight) {
     }
 }
 
-// The scenes of the worlds whose views trace paths take what changed in their worlds, with the lights as each of those views sees them, and those of the others leave.
+// The scenes of the worlds whose views trace paths or see grids of light probes that follow them take what changed there, with the lights as each of those views sees them, and those of the others leave. The grids of a world take the lights and the sky as the first view that sees one of them does.
 void Renderer3D::State::updateScenes() {
+    std::string_view untracedReason;
+    probeWorlds.clear();
     for (std::size_t index = 0; index < buffers.size(); ++index) {
         WorldBuffer& buffer = buffers[index];
         tracedLights.clear();
+        const View* seer = nullptr;
         for (View& view : std::span(views).first(viewCount)) {
             if (view.traces && view.buffer == index) {
                 view.lightList = tracedLights.size();
                 tracedLights.push_back(getLights(view));
             }
+
+            if (view.seesLiveProbes && view.buffer == index && seer == nullptr) {
+                seer = &view;
+            }
+        }
+
+        const std::size_t probeLights = tracedLights.size();
+        if (seer != nullptr) {
+            tracedLights.push_back(getLights(*seer));
         }
 
         if (!buffer.drawn || tracedLights.empty()) {
@@ -4789,10 +4811,25 @@ void Renderer3D::State::updateScenes() {
 
         if (!buffer.scene) {
             buffer.scene = std::make_unique<TraceScene3D>(device, composer, jobs, shaders, *traceMeshes);
+            buffer.sceneNumber = ++scenesMade;
         }
 
-        buffer.scene->update(*buffer.world.lock(), tracedLights, buffer.changed, false, frame);
+        const std::shared_ptr<RenderWorld3D> world = buffer.world.lock();
+        buffer.scene->update(*world, tracedLights, seer != nullptr ? buffer.tracedChanged : buffer.changed, seer != nullptr, frame);
+        if (seer != nullptr) {
+            LiveProbes3D::World& probed = probeWorlds.emplace_back(LiveProbes3D::World{.address = world.get(), .scene = buffer.scene.get(), .number = buffer.sceneNumber, .lightList = probeLights, .irradiance = seer->lights.irradiance});
+            if (seer->environment) {
+                const EnvironmentBaker3D::Bake& bake = *seer->environment;
+                probed.sky = LiveProbes3D::Sky{.cube = bake.cube, .turn = getSkyTurn(seer->environmentRotation), .light = seer->ambientIntensity * bake.light, .level = static_cast<float>(bake.levels - 1) * 0.5F, .revision = bake.revision};
+            }
+
+            untracedReason = buffer.scene->getState() == TraceScene3D::State::Unsupported ? std::string_view(buffer.scene->getReason()) : untracedReason;
+        }
     }
+
+    lightProbeGrids.planRays(probeWorlds, quality.lightProbes.raysPerFrame, !appShown);
+    stats.lightProbeRays = static_cast<std::size_t>(lightProbeGrids.getRayCount());
+    degradations.add(Degradation3D::Kind::LightProbeGridRays, lightProbeGrids.countUntraced(), untracedReason, core::Log::Level::Info);
 
     if (traceMeshes) {
         traceMeshes->collect(frame);
@@ -7499,12 +7536,13 @@ void Renderer3D::State::writeReflectionProbe(const lighting3d::ReflectionProbe3D
     records[1].color = {static_cast<float>(light.levels - 1), probe.boxProjection ? 1.0F : 0.0F, static_cast<float>(probe.layers & 0xFFFFU), static_cast<float>(probe.layers >> 16U)};
 }
 
-// The records of a grid of light probes as `haylen_read_grid` of the shader library reads them: its box, the place of its light with the heights that stand over each other there, the counts of its probes, which are 0 for a grid that is dark, with its normal bias, and its intensity and its layers.
+// The records of a grid of light probes as `haylen_read_grid` of the shader library reads them: its box, the place of its light with the heights that stand over each other there, the counts of its probes, which are 0 for a grid that is dark, with its normal bias, its intensity and its layers, and the place of the maps of what its probes see, whose count in a row is 0 for a grid without them.
 void Renderer3D::State::writeLightProbeGrid(const lighting3d::LightProbeGrid3D& grid, const LightProbeGrids3D::Light& light, std::span<LightRecord, kLightProbeGridRecords> records) noexcept {
     records[0] = makeBoxRecord(grid.position, grid.rotation, grid.size, grid.blendDistance);
     records[1].position = {static_cast<float>(light.x), static_cast<float>(light.y), static_cast<float>(light.rows), static_cast<float>(light.layer)};
     records[1].direction = {static_cast<float>(light.counts[0]), static_cast<float>(light.counts[1]), static_cast<float>(light.counts[2]), grid.normalBias};
     records[1].color = {grid.intensity, 0.0F, static_cast<float>(grid.layers & 0xFFFFU), static_cast<float>(grid.layers >> 16U)};
+    records[1].extra = {static_cast<float>(light.maps[0]), static_cast<float>(light.maps[1]), static_cast<float>(light.maps[2]), static_cast<float>(light.maps[3])};
 }
 
 // The probes and the grids of a view take their places on the frame thread, once the view chose them. The records of one without light yet hold no layer, so no surface takes it.
@@ -7520,6 +7558,7 @@ void Renderer3D::State::requestProbes(View& view) {
         record += kReflectionProbeRecords;
     }
 
+    std::size_t captured = 0;
     for (const BoxCandidate& candidate : view.lightProbeGrids) {
         const RenderWorld3D::LightProbeGrid& held = view.world->getLightProbeGrids()[candidate.place];
         if (const std::optional<LightProbeGrids3D::Light> light = lightProbeGrids.request(view.world, held, view.probeFace.has_value())) {
@@ -7527,12 +7566,16 @@ void Renderer3D::State::requestProbes(View& view) {
             view.digest = fold(view.digest, light->revision);
         }
 
+        const bool asksForRays = held.grid.update == lighting3d::LightProbeGrid3D::Update::Live && !held.grid.probes;
+        view.seesLiveProbes = view.seesLiveProbes || (!view.probeFace && lightProbeGrids.isFollowing(*view.world, held));
+        captured += asksForRays && !view.probeFace ? 1U : 0U;
         record += kLightProbeGridRecords;
     }
 
     const bool lights = EnvironmentBaker3D::canBake(device.getGpu().getCapabilities());
     degradations.add(Degradation3D::Kind::ReflectionProbes, lights ? 0 : view.reflectionProbes.size(), deviceSupport.getReason(Degradation3D::Kind::ReflectionProbes));
     degradations.add(Degradation3D::Kind::LightProbeGrids, lights ? 0 : view.lightProbeGrids.size(), deviceSupport.getReason(Degradation3D::Kind::LightProbeGrids));
+    degradations.add(Degradation3D::Kind::LightProbeGridRays, LightProbeGrids3D::canFollow(device.getGpu().getCapabilities()) ? 0 : captured, deviceSupport.getReason(Degradation3D::Kind::LightProbeGridRays), core::Log::Level::Info);
 }
 
 // The records of a decal as `haylen_apply_decal` of the shader library reads them: the rows that take a point of the world into its box, its color with its share, its emission with the scale of its normals, its region, the cosine of its largest angle with the scale of its fade and its layers, and its metallic share and roughness, below 0 for what the surface keeps, before the layers of its textures, which follow once the array gave them.
@@ -13584,6 +13627,7 @@ std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& wor
     view.without = sight.without;
     view.probeFace = sight.probeFace;
     view.impostor = sight.impostor;
+    view.seesLiveProbes = false;
     view.grouped = sight.group != nullptr;
     view.leader = sight.leader.value_or(viewCount);
     view.partner.reset();
@@ -15154,6 +15198,8 @@ void Renderer3D::drawCaptures(bool appShown) {
         throw std::logic_error("The captures of 3D views draw only while the frame draws.");
     }
 
+    current.appShown = appShown;
+
     std::erase_if(current.captures, [](const State::CaptureJob& job) { return job.owner.isEnded(); });
     std::erase_if(current.skies, [](const State::SkyJob& job) { return job.owner.isEnded(); });
     std::erase_if(current.preparations, [](const State::PreparationJob& job) { return job.owner.isEnded(); });
@@ -15872,6 +15918,7 @@ void Renderer3D::reportStats(debug::Counters& counters) const {
     counters.add("lightProbeGrids3D", "3D light probe grids", stats.lightProbeGrids);
     counters.add("lightProbeGridsCut3D", "3D light probe grids cut", stats.lightProbeGridsCut);
     counters.add("lightProbeFaces3D", "3D light probe faces drawn", stats.lightProbeFaces);
+    counters.add("lightProbeRays3D", "3D light probe rays", stats.lightProbeRays);
     counters.add("fogVolumes3D", "3D fog volumes", stats.fogVolumes);
     counters.add("fogVolumesCut3D", "3D fog volumes cut", stats.fogVolumesCut);
     counters.add("shadowCasters3D", "3D shadow casters", stats.shadowCasters);

@@ -1,0 +1,126 @@
+#pragma once
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <span>
+#include <vector>
+
+#include "haylen/3d/graphics/Shaders3D.hpp"
+#include "haylen/gpu/Device.hpp"
+#include "haylen/graphics/Buffer.hpp"
+#include "haylen/graphics/ComputeProgram.hpp"
+#include "haylen/graphics/Shader.hpp"
+
+namespace haylen::graphics {
+class Device;
+class FrameComposer;
+} // namespace haylen::graphics
+
+namespace haylen::graphics3d {
+
+class TraceScene3D;
+
+// The programs of `lightprobes3d.glsl` with what the grids of light probes that follow their worlds share: the runs of the frame, each of which sends the rays of a range of probes and folds what they found into the state of their grid, and the drawing of that state into the pages of the light.
+class ProbeRays3D final {
+  public:
+    // The uniform block of a run, laid out under the std140 rules as `lightprobes3d_params` declares it.
+    struct Settings {
+        std::array<float, 4> skyTurn{0.0F, 0.0F, 0.0F, 1.0F};
+        std::array<float, 4> sky{};
+        std::array<std::int32_t, 4> lights{};
+        std::array<float, 4> middle{};
+        std::array<float, 4> right{};
+        std::array<float, 4> up{};
+        std::array<float, 4> back{};
+        std::array<float, 4> size{};
+        std::array<std::int32_t, 4> counts{};
+        std::array<float, 4> turn{0.0F, 0.0F, 0.0F, 1.0F};
+        std::array<float, 4> shares{};
+        std::array<float, 4> clear{};
+        std::array<std::int32_t, 4> run{};
+        std::array<std::int32_t, 4> pass{};
+        std::array<std::array<float, 4>, 9> irradiance{};
+    };
+
+    // The place of the state of a grid in a page: the corner and the size of its block, the heights in a column of its light or the maps of a row of what its probes see, and the counts of its probes.
+    struct Sheet {
+        int x = 0;
+        int y = 0;
+        int width = 0;
+        int height = 0;
+        int rows = 0;
+        std::array<int, 3> counts{};
+    };
+
+    // The bytes of the state of a probe, and the rays of one dispatch, which a slow GPU follows well within the time after which its driver gives up on it.
+    static constexpr std::size_t kProbeBytes = std::size_t{31} * 16;
+    static constexpr int kMostRunRays = 65536;
+
+    // The texels along each side of the map of what a probe sees, with its border.
+    static constexpr int kMapSide = 10;
+
+    ProbeRays3D(graphics::Device& graphics, const Shaders3D& packages);
+
+    // Whether the programs of the rays compiled, which the first call starts in the background.
+    [[nodiscard]] bool isReady() const;
+
+    // Starts the runs of a frame.
+    void begin() noexcept {
+        runs.clear();
+    }
+
+    // Whether the frame has room for one more run.
+    [[nodiscard]] bool hasRoom() const noexcept {
+        return runs.size() < kMostRuns;
+    }
+
+    // Adds a run through a scene that stands, whose sky is an invalid image for a world without one.
+    void add(const Settings& settings, TraceScene3D& scene, gpu::Device::Image sky, gpu::Device::Buffer state);
+
+    // Writes the blocks of the runs before the passes of the frame.
+    void upload();
+
+    // Sends the rays of the runs in their order, each of which reads the light that those before it folded.
+    void trace(graphics::FrameComposer& composer);
+
+    // Draws the light that shows of every probe, or what the probes of the rows of maps see, into the pass of their page.
+    void drawLight(gpu::Device::Buffer state, const Sheet& sheet);
+    void drawSight(gpu::Device::Buffer state, const Sheet& sheet, int firstRow, int rows);
+
+  private:
+    struct Run {
+        TraceScene3D* scene = nullptr;
+        gpu::Device::Image sky{};
+        gpu::Device::Buffer state{};
+        int rays = 0;
+        int probes = 0;
+    };
+
+    struct PageBlock {
+        std::array<std::int32_t, 4> corner{};
+        std::array<std::int32_t, 4> counts{};
+    };
+
+    static constexpr std::size_t kMostRuns = 128;
+    static constexpr std::size_t kSlotBytes = 2 * gpu::Device::kUniformBufferAlignment;
+    static_assert(sizeof(Settings) <= kSlotBytes, "The block of a run fits its slot.");
+
+    static constexpr std::size_t kRayBytes = 16;
+    static constexpr int kRayGroup = 64;
+    static constexpr std::size_t kHeldSlot = 6;
+    static constexpr std::size_t kRaysSlot = 7;
+
+    void draw(gpu::Device::Pipeline pipeline, gpu::Device::Buffer state, const Sheet& sheet, int firstRow, int rows);
+
+    graphics::Device& device;
+    graphics::Shader shader;
+    graphics::ComputeProgram traceProgram;
+    graphics::ComputeProgram foldProgram;
+    graphics::Buffer params;
+    graphics::Buffer rays;
+    std::vector<Run> runs;
+    std::vector<std::byte> blocks;
+};
+
+} // namespace haylen::graphics3d

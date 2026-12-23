@@ -1,6 +1,7 @@
 // The light of the surfaces of 3D, which `haylen/3d/surface3d.glsl` pastes into the fragment stage of every surface shader with `@include_block haylen_lighting3d`: the lights block of a view with its clusters, the shadows of its lights, the light of its screen and the copy of its light behind transmissive surfaces, and the metallic and roughness model of glTF that reflects them. It reads the header of the lights and the depth image of the view that `haylen_view_lights3d` of `haylen/3d/draw3d.glsl` declares, which the stage pastes before it. A surface shader reaches it through its hook alone, which fills a `HaylenSurface`.
 @include haylen/3d/brdf3d.glsl
 @include haylen/3d/lobes3d.glsl
+@include haylen/3d/probegrid3d.glsl
 
 // The clusters of the lights and the decals of a view, whose words `haylen_lighting3d` describes, for a stage that holds the lights block of the view of `haylen_view_lights3d`: the words of the clusters, the cluster of a pixel and the entries of its list. A device without storage buffers reads them from the data image of the lights.
 @block haylen_cluster_words3d
@@ -74,6 +75,9 @@ int haylen_find_cluster(float depth) {
 
 // The light of the grids of light probes around a point, for a stage that holds `haylen_clusters3d`, the records of the lights through `haylen_light`, the layers of the light and `haylen_layers_reach`, which tells whether the layers of a light reach what the stage lights.
 @block haylen_light_grids3d
+@include_block haylen_probe_octahedron3d
+@include_block haylen_probe_harmonics3d
+
 // A point in the box of a reflection probe or of a grid of light probes, held at its faces, in meters from its middle along its axes, with the share of the light that the box gives there: whole inside the box, shrinking to 0 over the blend distance outside its faces. The record holds the three rows that take a point of the world into the box and the half of its size with 1 over its blend distance.
 vec4 haylen_place_box(int record, vec3 p) {
     vec4 point = vec4(p, 1.0);
@@ -90,7 +94,44 @@ vec2 haylen_grid_place(vec4 corner, vec3 counts, float height, vec2 cell) {
     return corner.xy + vec2(column * 7.0 * counts.x, row * counts.z) + cell + 0.5;
 }
 
-// The light of one grid of light probes for a surface that faces a direction and for one that faces away from it, as illuminance, with the share of the grid as the result. The records of a grid take the places of two lights: its box, the corner of its light in a page in texels with the heights in a column and its layer, the counts of its probes with the distance along the normal of a surface at which it reads the light, and its intensity with its layers. Seven texels hold a probe: the first seven harmonics in their colors, the eighth in the alphas of the first three, the ninth in those of the next three and the weight of the probe in the last one, by which every number is multiplied, so a lookup blends four probes and a probe inside a wall counts for nothing. A grid without counts captures its first light and gives none.
+#ifdef HAYLEN_STORAGE_BUFFERS
+@include_block haylen_probe_sight3d
+
+// The weight of a probe of a grid that follows its world for a point, whose place counts in meters along the axes of the grid from its first probe: its share by the distance along each axis, by what the probe sees toward the point and by the side of the surface that it stands on. The maps of what the probes see lie side by side, ten texels on a side with a border of one, from a corner in a page, so many to a row.
+float haylen_weigh_probe(vec4 maps, vec3 counts, vec3 cell, vec3 probe, vec3 place, vec3 normal) {
+    vec3 near = clamp(1.0 - abs(place / cell - probe), 0.0, 1.0);
+    vec3 way = place - probe * cell;
+    float number = (probe.y * counts.z + probe.z) * counts.x + probe.x;
+    float row = floor((number + 0.5) / maps.z);
+    vec2 texel = maps.xy + vec2(number - row * maps.z, row) * 10.0 + 1.0 + haylen_probe_place(way) * 8.0;
+    vec2 size = vec2(textureSize(sampler2DArray(haylen_light_layers, haylen_linear_sampler), 0).xy);
+    vec2 seen = textureLod(sampler2DArray(haylen_light_layers, haylen_linear_sampler), vec3(texel / size, maps.w), 0.0).rg;
+    return near.x * near.y * near.z * haylen_probe_sight(seen, length(way) / haylen_probe_reach(cell)) * haylen_probe_facing(way, normal);
+}
+
+// The light of the eight probes around a point, each by its weight. One lookup blends the two probes of a row along the x axis.
+void haylen_read_seen_probes(vec4 corner, vec4 maps, vec3 counts, vec3 cell, vec3 place, vec3 normal, out vec4 held[7]) {
+    for (int index = 0; index < 7; ++index) {
+        held[index] = vec4(0.0);
+    }
+
+    vec2 texel = 1.0 / vec2(textureSize(sampler2DArray(haylen_light_layers, haylen_linear_sampler), 0).xy);
+    vec3 first = clamp(floor(place / cell), vec3(0.0), counts - 2.0);
+    for (int row = 0; row < 4; ++row) {
+        vec3 probe = first + vec3(0.0, float(row / 2), float(row % 2));
+        float left = haylen_weigh_probe(maps, counts, cell, probe, place, normal);
+        float right = haylen_weigh_probe(maps, counts, cell, probe + vec3(1.0, 0.0, 0.0), place, normal);
+        float weight = left + right;
+        vec2 start = haylen_grid_place(corner, counts, probe.y, probe.xz + vec2(right / max(weight, 1e-12), 0.0));
+        for (int index = 0; index < 7; ++index) {
+            vec2 across = vec2(float(index) * counts.x, 0.0);
+            held[index] += textureLod(sampler2DArray(haylen_light_layers, haylen_linear_sampler), vec3((start + across) * texel, corner.w), 0.0) * weight;
+        }
+    }
+}
+#endif
+
+// The light of one grid of light probes for a surface that faces a direction and for one that faces away from it, as illuminance, with the share of the grid as the result. The records of a grid take the places of two lights: its box, the corner of its light in a page in texels with the heights in a column and its layer, the counts of its probes with the distance along the normal of a surface at which it reads the light, its intensity with its layers, and for a grid that follows its world the corner of the maps of what its probes see with the maps of a row and their layer, whose count is 0 for any other grid. Seven texels hold a probe, as `haylen_probe_harmonics3d` describes, so a lookup blends four probes and a probe inside a wall counts for nothing. A grid without counts captures its first light and gives none.
 float haylen_read_grid(int record, vec3 p, vec3 surface_normal, vec3 n, out vec3 front, out vec3 back) {
     front = vec3(0.0);
     back = vec3(0.0);
@@ -108,31 +149,39 @@ float haylen_read_grid(int record, vec3 p, vec3 surface_normal, vec3 n, out vec3
     vec4 corner = haylen_light(record + 1, 0);
     vec3 size = haylen_light(record, 3).xyz;
     vec3 cell = clamp(haylen_place_box(record, p + surface_normal * counts.w).xyz / size * 0.5 + 0.5, 0.0, 1.0) * (counts.xyz - 1.0);
-    float height = min(floor(cell.y), counts.y - 2.0);
-    vec2 texel = 1.0 / vec2(textureSize(sampler2DArray(haylen_light_layers, haylen_linear_sampler), 0).xy);
-    vec2 lower = haylen_grid_place(corner, counts.xyz, height, cell.xz) * texel;
-    vec2 upper = haylen_grid_place(corner, counts.xyz, height + 1.0, cell.xz) * texel;
     vec4 held[7];
-    for (int index = 0; index < 7; ++index) {
-        vec2 across = vec2(float(index) * counts.x * texel.x, 0.0);
-        vec4 under = textureLod(sampler2DArray(haylen_light_layers, haylen_linear_sampler), vec3(lower + across, corner.w), 0.0);
-        vec4 over = textureLod(sampler2DArray(haylen_light_layers, haylen_linear_sampler), vec3(upper + across, corner.w), 0.0);
-        held[index] = mix(under, over, cell.y - height);
+    float least = 0.001;
+#ifdef HAYLEN_STORAGE_BUFFERS
+    vec4 maps = haylen_light(record + 1, 3);
+    if (maps.z > 0.5) {
+        vec3 side = 2.0 * size / (counts.xyz - 1.0);
+        vec3 facing = vec3(dot(haylen_light(record, 0).xyz, surface_normal), dot(haylen_light(record, 1).xyz, surface_normal), dot(haylen_light(record, 2).xyz, surface_normal));
+        haylen_read_seen_probes(corner, maps, counts.xyz, side, cell * side, facing, held);
+        least = 1e-6;
+    } else
+#endif
+    {
+        float height = min(floor(cell.y), counts.y - 2.0);
+        vec2 texel = 1.0 / vec2(textureSize(sampler2DArray(haylen_light_layers, haylen_linear_sampler), 0).xy);
+        vec2 lower = haylen_grid_place(corner, counts.xyz, height, cell.xz) * texel;
+        vec2 upper = haylen_grid_place(corner, counts.xyz, height + 1.0, cell.xz) * texel;
+        for (int index = 0; index < 7; ++index) {
+            vec2 across = vec2(float(index) * counts.x * texel.x, 0.0);
+            vec4 under = textureLod(sampler2DArray(haylen_light_layers, haylen_linear_sampler), vec3(lower + across, corner.w), 0.0);
+            vec4 over = textureLod(sampler2DArray(haylen_light_layers, haylen_linear_sampler), vec3(upper + across, corner.w), 0.0);
+            held[index] = mix(under, over, cell.y - height);
+        }
     }
 
     float weight = held[6].a;
-    if (weight < 0.001) {
+    if (weight < least) {
         return 0.0;
     }
 
-    // The harmonics of the first order turn their sign with the direction, and the others keep it. A direction of no length leaves the constant one alone, the mean over every direction.
     vec3 m = vec3(dot(haylen_light(record, 0).xyz, n), dot(haylen_light(record, 1).xyz, n), dot(haylen_light(record, 2).xyz, n));
-    vec3 odd = 0.488603 * (held[1].rgb * m.y + held[2].rgb * m.z + held[3].rgb * m.x);
-    vec3 even = held[0].rgb * 0.282095 + held[4].rgb * (1.092548 * m.x * m.y) + held[5].rgb * (1.092548 * m.y * m.z) + held[6].rgb * (0.315392 * (3.0 * m.z * m.z - dot(m, m)));
-    even += vec3(held[0].a, held[1].a, held[2].a) * (1.092548 * m.x * m.z) + vec3(held[3].a, held[4].a, held[5].a) * (0.546274 * (m.x * m.x - m.y * m.y));
-    float scale = settings.x / weight;
-    front = max(even + odd, vec3(0.0)) * scale;
-    back = max(even - odd, vec3(0.0)) * scale;
+    haylen_probe_light(held, m, front, back);
+    front *= settings.x / weight;
+    back *= settings.x / weight;
     return share;
 }
 
@@ -1302,14 +1351,6 @@ void haylen_apply_decals(vec3 p, vec3 across, vec3 down, vec3 surface_normal, in
 @include_block haylen_light_grids3d
 
 #ifndef HAYLEN_SIMPLE
-// The place of a direction in the square of a level of a probe, from 0 to 1 along each side: the sphere folded over an octahedron around the up axis, whose upper half fills the middle of the square and whose lower half its corners.
-vec2 haylen_probe_place(vec3 direction) {
-    vec3 share = direction / (abs(direction.x) + abs(direction.y) + abs(direction.z));
-    vec2 side = vec2(share.x >= 0.0 ? 1.0 : -1.0, share.z >= 0.0 ? 1.0 : -1.0);
-    vec2 place = share.y >= 0.0 ? share.xz : (1.0 - abs(share.zx)) * side;
-    return place * 0.5 + 0.5;
-}
-
 // The light that a level of a probe holds along a direction. The levels lie as mip levels do in a page: the first at the corner of the probe, and each smaller one to the right of it, under the one before. Every level keeps a border of one texel that holds what lies past its edges, so the lookup blends across the folds of the octahedron.
 vec3 haylen_probe_level(vec4 corner, vec2 place, float level) {
     float side = corner.z * exp2(-level);

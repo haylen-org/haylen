@@ -1,6 +1,6 @@
 # 🔆 3D light probes
 
-This guide explains grids of light probes, which give the surfaces of a place the light that its walls throw back: how to add a grid, when it captures the world, how the light comes around corners, how grids meet, how an app gives a grid light of its own and what a grid costs. The [`haylen.graphics3d` reference](../lua-api/graphics3d.md#lightprobegridinstance3d) lists every property of a grid.
+This guide explains grids of light probes, which give the surfaces of a place the light that its walls throw back: how to add a grid, when it captures the world, how it follows a world that changes, how the light comes around corners, how grids meet, how an app gives a grid light of its own and what a grid costs. The [`haylen.graphics3d` reference](../lua-api/graphics3d.md#lightprobegridinstance3d) lists every property of a grid.
 
 ## Why a grid of probes
 
@@ -45,8 +45,9 @@ The renderer captures the light by itself. It draws six small views of the world
 - With `'once'`, the default, the grid captures the first time a view sees its box and keeps that light. It fits a place whose walls and lamps stay.
 - With `'interval'`, it captures again every `updateInterval` seconds while a view sees its box, and at 0 as soon as the last capture ends. It fits a place whose sun moves or whose lamps change color.
 - With `'move'`, it captures again whenever its place or its turn changed, such as a grid that rides with a ship.
+- With `'live'`, it captures nothing and follows the world all the time, as [the next section](#grids-that-follow-their-world) explains. It fits a place whose doors open, whose lamps go on and off and whose walls move.
 
-In every mode, `grid:refresh()` captures again, and so does a change of what the capture shows, such as `counts`, `captureLayers` or `clearColor`. Nothing else starts a capture of a grid that captures once, so call `refresh` after a lamp went on or a door opened.
+In every mode, `grid:refresh()` gathers the light again, and so does a change of what the capture shows, such as `counts`, `captureLayers` or `clearColor`. Nothing else starts a capture of a grid that captures once, so call `refresh` after a lamp went on or a door opened.
 
 ```lua
 function MyScene:switchLamp()
@@ -58,6 +59,42 @@ end
 A capture draws the world between `nearPlane` and `farPlane` meters from each probe, with the instances whose `layers` share a bit with its `captureLayers`. Leave out what moves, such as the characters, so their light does not stay where they stood. Behind the surfaces it shows the environment of the world, or `clearColor` in a world without one.
 
 A capture spreads over frames. A frame captures `probesPerFrame` probes, 1 by default and 8 at most, and one grid captures at a time: those without light go first, and then the one whose light is the oldest. The new light shows once every probe of a pass has it, so no surface shows half of a capture. Until the app shows its first complete frame, a frame captures 8 probes, and the splash screen and the screens of the navigation wait for the first light of a grid of up to 512 probes. A larger grid shows its light when it is ready, and until then its surfaces take the ambient light of the world.
+
+## Grids that follow their world
+
+A grid whose `update` is `'live'` sends rays from its probes through the world, a share of them in every frame, and lights what the rays meet with the lamps, with the sky, with what glows and with the light that the grid held before. A lamp that goes out, a door that opens or a red box that a person pushes along a white wall then changes the light of the whole room within a few frames, and nothing calls `refresh`.
+
+```lua
+local hall = world:addLightProbeGrid({
+    position = m.vec3(0, 1.5, 0),
+    size = m.vec3(9.6, 2.8, 5.6),
+    counts = {7, 3, 5},
+    update = 'live',
+    raysPerProbe = 128,
+    hysteresis = 0.95,
+})
+```
+
+Two options trade a still light for a quick one:
+
+- With `raysPerProbe`, 64 by default and from 16 to 256, each probe sends that many rays each time that the rays go over the grid. More of them find a small lamp or a narrow door sooner, and the light flickers less while the world moves.
+- With `hysteresis`, 0.9 by default and at most 0.99, a probe keeps that share of its light and takes the rest from the new rays. A higher one holds stiller and follows a change later. A light that jumps, such as a lamp that goes out, takes a larger share of the new light by itself, so a dark room never glows on.
+
+The rays of a frame have one budget, `lightProbes.raysPerFrame` of the [quality](rendering.md), which all the live grids in sight share. The grid of the highest `priority` takes its rays first, and grids of one priority take turns. The room above has 105 probes, so a pass over it takes 6720 rays at the default of 64, and the budget of the `high` quality goes over it in every frame. A grid of 2000 probes takes four frames for a pass and follows its world more slowly.
+
+Once the world holds still, the light settles over about a hundred passes, and then the grid sends no more rays. A still room costs nothing more than one with a grid that captured once, and an app whose `window.redraw` is `onChange` stops drawing. The rays start again with any change of the instances, the materials, the lamps, the sky or the grid.
+
+These rules hold for a live grid:
+
+- Each probe also learns how far it sees in every direction, so a surface takes no light from a probe behind a wall. A thin wall between two rooms keeps their light apart without a higher `normalBias`.
+- The light goes around one more corner in every pass, without a count of bounces. A surface throws back at most nine tenths of the light that falls on it, so a closed white room settles at ten times the light of its lamps instead of growing without an end.
+- Skinned characters and meshes with morph targets take the light of the grid and throw none back, since the rays meet only what holds its shape. Give a character that must color its surroundings a simple box or capsule that moves with it on a layer of `captureLayers` that the camera does not see.
+- Particles, sprites, texts, the fog of a view and the materials that [no path sees](path-tracing.md#what-the-usual-drawing-keeps), such as those with a surface shader, throw nothing back either.
+- The rays go as far as `farPlane` and meet the instances of `captureLayers`, and `clearColor` stands behind them in a world without a sky. The options `resolution`, `probesPerFrame`, `bounces`, `updateInterval` and `nearPlane` belong to captures.
+
+The splash screen and the screens of the navigation wait until the rays went once over each grid in sight of up to 4096 probes, and those first frames send four times the rays, so an app never opens on a dark room that brightens. A larger grid shows its light when it is ready.
+
+The rays need compute programs that read eight storage buffers. On a device without them, such as WebGL2, a live grid captures its world by its `updateInterval` instead, and the [capabilities](performance.md#what-a-device-draws-with-less) and the list `degraded` name `lightProbeGridRays`. Set `probesPerFrame`, `bounces` and `updateInterval` for those devices, since they shape the light there.
 
 ## Light around more corners
 
@@ -129,9 +166,9 @@ A grid lights the fog when its `layers` hold the first layer, so a grid for the 
 
 A capture costs six small views of the world for each probe, spread over the frames that `probesPerFrame` gives it, and nothing once it shows. A smaller `resolution` of the faces, a shorter `farPlane` and fewer `captureLayers` make it cheaper. The light is so soft that faces of 16 or 32 pixels are enough. A grid that captures by an interval keeps costing that much while a view sees it, also in an app whose `window.redraw` is `onChange`, which it keeps drawing.
 
-The light of the grids lies in the pages of the [reflection probes](reflection-probes.md#what-probes-cost), and a probe takes 56 bytes there. The [clusters of the view](lighting.md#the-lights-that-a-view-takes) list the grids, so a surface tests only those near it. A pixel inside a grid reads 14 texels, and a world without grids costs a surface one comparison. When the pages have no room for a grid, its surfaces take the ambient light of the world, and the list `degraded` of [`graphics3d.stats`](../lua-api/graphics3d.md#graphics3dstats) names `lightProbeGridTiles`.
+The light of the grids lies in the pages of the [reflection probes](reflection-probes.md#what-probes-cost), and a probe takes 56 bytes there. The [clusters of the view](lighting.md#the-lights-that-a-view-takes) list the grids, so a surface tests only those near it. A pixel inside a grid reads 14 texels, and a world without grids costs a surface one comparison. A probe of a live grid takes 800 bytes more in those pages and 496 bytes of its own, and a pixel inside such a grid reads 28 texels of light and 8 of distances. When the pages have no room for a grid, its surfaces take the ambient light of the world, and the list `degraded` of [`graphics3d.stats`](../lua-api/graphics3d.md#graphics3dstats) names `lightProbeGridTiles`.
 
-A view takes at most 16 grids, those that cover the most of it. The [statistics](../tools/developer-tools.md#statistics) count them as `lightProbeGrids3D`, those that it left out as `lightProbeGridsCut3D` and the faces that the frame captured as `lightProbeFaces3D`. A device that cannot bake an environment shows no grids, and `degraded` names `lightProbeGrids`.
+A view takes at most 16 grids, those that cover the most of it. The [statistics](../tools/developer-tools.md#statistics) count them as `lightProbeGrids3D`, those that it left out as `lightProbeGridsCut3D` the faces that the frame captured as `lightProbeFaces3D` and the rays that it sent as `lightProbeRays3D`. A device that cannot bake an environment shows no grids, and `degraded` names `lightProbeGrids`.
 
 ## From C++
 

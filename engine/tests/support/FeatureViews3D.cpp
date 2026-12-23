@@ -105,6 +105,7 @@ void FeatureViews3D::addSurfaces() {
     world->setEnvironment(lighting3d::Environment3D::create({.sky = lighting3d::Environment3D::Sky::Color, .resolution = 16}));
     static_cast<void>(world->addReflectionProbe({.resolution = 16}));
     static_cast<void>(world->addLightProbeGrid({.counts = {2, 2, 2}, .resolution = 8, .probesPerFrame = 8, .bounces = 1}));
+    static_cast<void>(world->addLightProbeGrid({.counts = {2, 2, 2}, .resolution = 8, .update = lighting3d::LightProbeGrid3D::Update::Live, .probesPerFrame = 8, .bounces = 1}));
 }
 
 // Three lights from above, whose shadows a map, the moments of a variance filter and stencil volumes keep.

@@ -25,7 +25,7 @@ bool TraceScene3D::canTrace(const gpu::Device::Capabilities& capabilities) noexc
 void TraceScene3D::update(const RenderWorld3D& world, std::span<const std::span<const lighting3d::Light3D>> seenLights, bool changed, bool follows, std::uint64_t frame) {
     if (!canTrace(device.getGpu().getCapabilities())) {
         if (!refused) {
-            refuse(std::format("Path tracing needs a device that runs compute programs with {} storage buffers, and this one does not.", gpu::Device::kMaxStorageBuffers));
+            refuse(std::format("The rays of 3D need a device that runs compute programs with {} storage buffers, and this one does not.", gpu::Device::kMaxStorageBuffers));
         }
 
         return;
@@ -161,7 +161,7 @@ void TraceScene3D::advanceDraft(const RenderWorld3D& world, bool changed, bool f
     }
 
     if (!layMeshes(list, instanceCount, follows)) {
-        refuse("The surfaces of this world take more memory than one buffer of this device holds. Path tracing needs fewer triangles or fewer copies.");
+        refuse("The surfaces of this world take more memory than one buffer of this device holds, so rays cannot meet them. Draw fewer triangles or fewer copies.");
         return;
     }
 
@@ -508,7 +508,7 @@ void TraceScene3D::placeInstances(const RenderWorld3D& world, const Listing& lis
         }
 
         if (!result.isOk()) {
-            refuse(std::format("Path tracing could not arrange the instances of this world. {}", result.error));
+            refuse(std::format("The instances of this world could not be arranged for rays. {}", result.error));
             return;
         }
 
@@ -564,7 +564,7 @@ void TraceScene3D::upload() {
         }
 
         if (draft->tree->depth + deepest > kMaxDepth) {
-            refuse(std::format("The surfaces of this world lie too close together for path tracing, whose rays go through at most {} levels of boxes. Split its largest mesh, or spread or remove the instances that lie on top of each other.", kMaxDepth));
+            refuse(std::format("The surfaces of this world lie too close together for rays, which go through at most {} levels of boxes. Split its largest mesh, or spread or remove the instances that lie on top of each other.", kMaxDepth));
             return;
         }
 
@@ -694,7 +694,7 @@ bool TraceScene3D::writeRecords(std::span<const std::span<const lighting3d::Ligh
         }
 
         if (!textures.setSources(materialRecords.getSources())) {
-            refuse(std::format("The materials of this world read {} textures, and path tracing holds at most {} on this device. Share textures between the materials.", materialRecords.getSources().size(), device.getGpu().getCapabilities().maxArrayLayers));
+            refuse(std::format("The materials of this world read {} textures, and rays read at most {} on this device. Share textures between the materials.", materialRecords.getSources().size(), device.getGpu().getCapabilities().maxArrayLayers));
             return false;
         }
 
@@ -713,7 +713,7 @@ bool TraceScene3D::writeRecords(std::span<const std::span<const lighting3d::Ligh
     }
 
     if (!fits(total)) {
-        refuse("This world has more materials than one buffer of this device holds. Path tracing needs instances that share their materials.");
+        refuse("This world has more materials than one buffer of this device holds, so rays cannot read them. Share materials between its instances.");
         return false;
     }
 

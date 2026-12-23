@@ -1,6 +1,7 @@
 #include "3d/graphics/LightProbeGrids3D.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <functional>
 #include <span>
 #include <tuple>
@@ -8,6 +9,7 @@
 
 #include "3d/graphics/EnvironmentBaker3D.hpp"
 #include "3d/graphics/ScreenPass3D.hpp"
+#include "3d/graphics/TraceScene3D.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/graphics/TextureResource.hpp"
 #include "haylen/math/Rect2D.hpp"
@@ -18,6 +20,7 @@ LightProbeGrids3D::LightProbeGrids3D(graphics::Device& graphics, graphics::Frame
 
 void LightProbeGrids3D::beginFrame(std::uint64_t value) {
     frame = value;
+    rayCount = 0;
     // clang-format off
     std::erase_if(entries, [this](Entry& entry) {
         if (isSeen(entry) || isHeld(entry)) {
@@ -25,6 +28,7 @@ void LightProbeGrids3D::beginFrame(std::uint64_t value) {
         }
 
         release(entry.block);
+        release(entry.maps);
         return true;
     });
     // clang-format on
@@ -35,7 +39,7 @@ void LightProbeGrids3D::beginFrame(std::uint64_t value) {
 
     // A capture that no view looks at any more goes on, so its grid keeps both of its blocks until it ends.
     Entry* entry = find(job->address, job->turn);
-    if (entry == nullptr || entry->grid.probes) {
+    if (entry == nullptr || entry->grid.probes || isFollowing(*entry)) {
         drop();
         return;
     }
@@ -79,7 +83,7 @@ LightProbeGrids3D::Subject LightProbeGrids3D::getSubject(const RenderWorld3D& wo
 // A place moves by less than a millimeter when the origin of its world does, so only a longer way counts as a move.
 bool LightProbeGrids3D::isDue(const Entry& entry) const noexcept {
     using Update = lighting3d::LightProbeGrid3D::Update;
-    if (entry.failed || isRefused(entry) || entry.grid.probes) {
+    if (entry.failed || isRefused(entry) || entry.grid.probes || isFollowing(entry)) {
         return false;
     }
 
@@ -92,6 +96,7 @@ bool LightProbeGrids3D::isDue(const Entry& entry) const noexcept {
     case Update::Once:
         return false;
     case Update::Interval:
+    case Update::Live:
         return clock >= entry.startedAt + static_cast<double>(entry.grid.updateInterval);
     case Update::Move:
         return entry.captured->rotation != entry.subject.rotation || math::DVec3::distance(entry.captured->place, entry.subject.place) > kLeastMove;
@@ -110,7 +115,9 @@ void LightProbeGrids3D::startNext() {
     }
 
     if (next != nullptr) {
-        const bool goesOn = next->block && next->captured && next->captured->isSameBut(next->subject) && next->grid.update == lighting3d::LightProbeGrid3D::Update::Interval;
+        using Update = lighting3d::LightProbeGrid3D::Update;
+        const bool repeats = next->grid.update == Update::Interval || next->grid.update == Update::Live;
+        const bool goesOn = repeats && next->block && next->captured && next->captured->isSameBut(next->subject);
         job = Job{.address = next->address, .turn = next->turn, .subject = next->subject, .startedAt = clock, .passes = goesOn ? 1 : next->subject.bounces};
     }
 }
@@ -227,6 +234,7 @@ void LightProbeGrids3D::settle() {
 // The next pass fills the block that the views read so far, while they read the light of this one.
 void LightProbeGrids3D::finishPass(Entry& entry) {
     std::swap(entry.block, job->block);
+    release(entry.maps);
     ++entry.revision;
     job->next = 0;
     --job->passes;
@@ -275,6 +283,12 @@ std::optional<LightProbeGrids3D::Light> LightProbeGrids3D::request(const std::sh
 
         entry->seenFrame = frame;
         entry->subject = getSubject(*world, held);
+        const bool follows = canFollow(device.getGpu().getCapabilities()) && held.grid.update == lighting3d::LightProbeGrid3D::Update::Live && !held.grid.probes;
+        if (follows && !entry->following) {
+            entry->following.emplace();
+        } else if (!follows) {
+            entry->following.reset();
+        }
     }
 
     // Another block may stand where the block of a grid out of sight was, so a grid asks for its place before anything lands there.
@@ -284,6 +298,10 @@ std::optional<LightProbeGrids3D::Light> LightProbeGrids3D::request(const std::sh
         entry->failed = false;
     }
 
+    if (entry != nullptr && entry->maps && !tiles.use(entry->maps->tile)) {
+        entry->maps.reset();
+    }
+
     if (!captures && entry->grid.probes) {
         followBaked(*entry);
     } else if (!captures && entry->baked) {
@@ -291,9 +309,18 @@ std::optional<LightProbeGrids3D::Light> LightProbeGrids3D::request(const std::sh
         entry->captured.reset();
     }
 
+    if (!captures && isFollowing(*entry)) {
+        showRays(*entry);
+    }
+
     if (entry != nullptr && entry->block) {
         const ProbeTiles3D::Tile& tile = entry->block->tile;
-        return Light{.layer = layers.getPageLayer(tile.page), .x = tile.x, .y = tile.y, .rows = entry->block->rows, .counts = entry->block->counts, .revision = entry->revision};
+        Light light{.layer = layers.getPageLayer(tile.page), .x = tile.x, .y = tile.y, .rows = entry->block->rows, .counts = entry->block->counts, .revision = entry->revision};
+        if (entry->maps) {
+            light.maps = {entry->maps->tile.x, entry->maps->tile.y, entry->maps->perRow, layers.getPageLayer(entry->maps->tile.page)};
+        }
+
+        return light;
     }
 
     const bool capturesItself = captures && job && job->address == world.get() && job->turn == held.turn;
@@ -306,6 +333,7 @@ void LightProbeGrids3D::followBaked(Entry& entry) {
         return;
     }
 
+    release(entry.maps);
     const std::array<int, 3>& counts = probes.getCounts();
     if (!entry.block || entry.block->counts != counts) {
         release(entry.block);
@@ -355,12 +383,28 @@ std::optional<LightProbeGrids3D::Block> LightProbeGrids3D::take(const std::array
     return tile ? std::optional(Block{.tile = *tile, .counts = counts, .rows = rows}) : std::nullopt;
 }
 
+// The maps fill a square of the page as far as its sides allow.
+std::optional<LightProbeGrids3D::Maps> LightProbeGrids3D::takeMaps(const std::array<int, 3>& counts) {
+    const int total = counts[0] * counts[1] * counts[2];
+    const int across = std::clamp(static_cast<int>(std::ceil(std::sqrt(static_cast<float>(total)))), 1, tiles.getPageWidth() / ProbeRays3D::kMapSide);
+    const std::optional<ProbeTiles3D::Tile> tile = tiles.take(across * ProbeRays3D::kMapSide, (total + across - 1) / across * ProbeRays3D::kMapSide);
+    return tile ? std::optional(Maps{.tile = *tile, .perRow = across}) : std::nullopt;
+}
+
 void LightProbeGrids3D::release(std::optional<Block>& block) {
     if (block) {
         tiles.release(block->tile);
     }
 
     block.reset();
+}
+
+void LightProbeGrids3D::release(std::optional<Maps>& maps) {
+    if (maps) {
+        tiles.release(maps->tile);
+    }
+
+    maps.reset();
 }
 
 std::array<int, 2> LightProbeGrids3D::getTexel(const Block& block, std::size_t probe) noexcept {
@@ -374,7 +418,8 @@ bool LightProbeGrids3D::isWaiting() const noexcept {
     // clang-format off
     return EnvironmentBaker3D::canBake(device.getGpu().getCapabilities()) && std::ranges::any_of(entries, [this](const Entry& entry) {
         const auto [across, up, back] = entry.grid.getCounts();
-        return entry.seenFrame == frame && !entry.block && !entry.failed && !isRefused(entry) && across * up * back <= kMaxAwaitedProbes;
+        const bool lit = entry.block || (isFollowing(entry) && entry.following->empty);
+        return entry.seenFrame == frame && !lit && !entry.failed && !isRefused(entry) && across * up * back <= (isFollowing(entry) ? kMaxAwaitedLiveProbes : kMaxAwaitedProbes);
     });
     // clang-format on
 }
@@ -384,7 +429,7 @@ std::size_t LightProbeGrids3D::countRefused() const noexcept {
 }
 
 bool LightProbeGrids3D::isCapturing() const noexcept {
-    return job || std::ranges::any_of(entries, [this](const Entry& entry) { return isSeen(entry) && isDue(entry); });
+    return job || std::ranges::any_of(entries, [this](const Entry& entry) { return isSeen(entry) && (isDue(entry) || isGathering(entry)); });
 }
 
 void LightProbeGrids3D::forget() noexcept {
@@ -392,8 +437,15 @@ void LightProbeGrids3D::forget() noexcept {
     gathers.clear();
     copies.clear();
     studios.clear();
+    lost = true;
+    if (rays) {
+        rays->begin();
+    }
+
     for (Entry& entry : entries) {
         release(entry.block);
+        release(entry.maps);
+        entry.following.reset();
         entry.failed = false;
         entry.refusedAt.reset();
         entry.captured.reset();
@@ -401,8 +453,153 @@ void LightProbeGrids3D::forget() noexcept {
     }
 }
 
+bool LightProbeGrids3D::canFollow(const gpu::Device::Capabilities& capabilities) noexcept {
+    return EnvironmentBaker3D::canBake(capabilities) && capabilities.hasStorageBuffers() && TraceScene3D::canTrace(capabilities);
+}
+
+bool LightProbeGrids3D::isFollowing(const RenderWorld3D& world, const RenderWorld3D::LightProbeGrid& held) noexcept {
+    const Entry* entry = find(&world, held.turn);
+    return entry != nullptr && entry->following.has_value();
+}
+
+bool LightProbeGrids3D::isGathering(const Entry& entry) const noexcept {
+    if (!isFollowing(entry) || isRefused(entry)) {
+        return false;
+    }
+
+    const Following& following = *entry.following;
+    return following.waits || (following.probes && (!following.probes->isResting() || !entry.maps));
+}
+
+std::size_t LightProbeGrids3D::countUntraced() const noexcept {
+    return static_cast<std::size_t>(std::ranges::count_if(entries, [this](const Entry& entry) { return entry.seenFrame == frame && entry.following && entry.following->untraced; }));
+}
+
+// A grid keeps what it shows while the rays gather its first light or the light of other counts, and draws the light of every probe again into a place that it takes anew.
+void LightProbeGrids3D::showRays(Entry& entry) {
+    const Following& following = *entry.following;
+    if (following.empty) {
+        release(entry.block);
+        release(entry.maps);
+        return;
+    }
+
+    if (!following.probes || !following.probes->shows() || isRefused(entry)) {
+        return;
+    }
+
+    const std::array<int, 3>& counts = following.probes->getCounts();
+    if (entry.block && entry.maps && entry.block->counts == counts) {
+        return;
+    }
+
+    release(entry.block);
+    release(entry.maps);
+    entry.block = take(counts);
+    entry.maps = entry.block ? takeMaps(counts) : std::nullopt;
+    if (!entry.maps) {
+        release(entry.block);
+        entry.refusedAt = tiles.getVacancies();
+        return;
+    }
+
+    following.probes->touch();
+    entry.captured.reset();
+    ++entry.revision;
+}
+
+void LightProbeGrids3D::planRays(std::span<const LiveProbes3D::World> worlds, int raysPerFrame, bool first) {
+    if (rays) {
+        rays->begin();
+    }
+
+    lost = lost && isWaiting();
+    served.clear();
+    for (Entry& entry : entries) {
+        if (!entry.following || entry.seenFrame != frame) {
+            continue;
+        }
+
+        const auto world = std::ranges::find(worlds, entry.address, &LiveProbes3D::World::address);
+        if (world == worlds.end()) {
+            continue;
+        }
+
+        const TraceScene3D::State state = world->scene->getState();
+        Following& following = *entry.following;
+        following.untraced = state == TraceScene3D::State::Unsupported;
+        following.empty = state == TraceScene3D::State::Empty;
+        following.waits = state == TraceScene3D::State::Preparing;
+        if (!following.untraced && !following.empty && !isRefused(entry) && world->scene->isStanding()) {
+            served.emplace_back(&entry, &*world);
+        }
+    }
+
+    if (served.empty()) {
+        return;
+    }
+
+    if (!rays) {
+        rays.emplace(device, shaders);
+    }
+
+    if (!rays->isReady()) {
+        for (const auto& [entry, world] : served) {
+            entry->following->waits = true;
+        }
+
+        return;
+    }
+
+    std::ranges::sort(served, {}, [](const auto& place) { return std::tuple(-static_cast<std::int64_t>(place.first->grid.priority), place.first->following->servedFrame, place.first->turn); });
+    const bool hurries = first || lost;
+    const int most = hurries ? raysPerFrame * kFirstRays : raysPerFrame;
+    for (const auto& [entry, world] : served) {
+        std::unique_ptr<LiveProbes3D>& probes = entry->following->probes;
+        if (!probes || probes->getCounts() != entry->grid.counts) {
+            probes = std::make_unique<LiveProbes3D>(device, entry->grid.counts);
+        }
+
+        probes->follow(entry->grid, entry->subject.place, entry->subject.refreshes, *world);
+        const int sent = probes->plan(*rays, most - rayCount, hurries);
+        if (sent > 0) {
+            rayCount += sent;
+            entry->following->servedFrame = frame;
+            ++entry->revision;
+        }
+    }
+
+    rays->upload();
+}
+
+template <typename OpenPage> void LightProbeGrids3D::drawRays(Entry& entry, const OpenPage& openPage) {
+    LiveProbes3D& probes = *entry.following->probes;
+    const LiveProbes3D::Changed changed = probes.takeChanged();
+    if (changed.isEmpty()) {
+        return;
+    }
+
+    const ProbeTiles3D::Tile& light = entry.block->tile;
+    openPage(light.page);
+    rays->drawLight(probes.getState(), {.x = light.x, .y = light.y, .width = light.width, .height = light.height, .rows = entry.block->rows, .counts = entry.block->counts});
+
+    const ProbeTiles3D::Tile& sight = entry.maps->tile;
+    const int perRow = entry.maps->perRow;
+    const int firstRow = changed.first / perRow;
+    openPage(sight.page);
+    rays->drawSight(probes.getState(), {.x = sight.x, .y = sight.y, .width = sight.width, .height = sight.height, .rows = perRow, .counts = entry.block->counts}, firstRow, (changed.end + perRow - 1) / perRow - firstRow);
+}
+
 void LightProbeGrids3D::render() {
-    if (gathers.empty() && copies.empty()) {
+    if (rays) {
+        rays->trace(composer);
+    }
+
+    // clang-format off
+    const auto showsRays = [this](const Entry& entry) { return isFollowing(entry) && entry.following->probes && entry.following->probes->shows() && entry.block && entry.maps && entry.block->counts == entry.following->probes->getCounts(); };
+    // clang-format on
+    const bool drawsRays = std::ranges::any_of(entries, [&showsRays](const Entry& entry) { return showsRays(entry) && entry.following->probes->hasChanged(); });
+    if (gathers.empty() && copies.empty() && !drawsRays) {
         return;
     }
 
@@ -434,6 +631,12 @@ void LightProbeGrids3D::render() {
     for (const Gather& gather : gathers) {
         openPage(gather.block.tile.page);
         draw(gather);
+    }
+
+    for (Entry& entry : entries) {
+        if (showsRays(entry)) {
+            drawRays(entry, openPage);
+        }
     }
 
     composer.endPass();

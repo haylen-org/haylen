@@ -1245,10 +1245,12 @@ The properties of the `lightProbeGrid3d` component, which `node:addComponent('li
 | `intensity` | number | `1` | The scale of the light of the grid, which tweens animate. |
 | `priority` | integer | `0` | Which grid gives its share first where the light of two meets. |
 | `resolution` | integer | `32` | The side in pixels of the faces of the capture of a probe. |
-| `update` | string | `'once'` | `'once'`, `'interval'` or `'move'`. |
+| `update` | string | `'once'` | `'once'`, `'interval'`, `'move'` or `'live'`. |
 | `updateInterval` | number | `0` | The seconds between the captures of `'interval'`. |
 | `probesPerFrame` | integer | `1` | The probes that one frame captures. Until the app shows its first complete frame, a frame captures 8. |
 | `bounces` | integer | `2` | How often a capture goes over the grid. |
+| `raysPerProbe` | integer | `64` | The rays that each probe of a `'live'` grid sends each time that the rays go over the grid. |
+| `hysteresis` | number | `0.9` | The share of its light that a probe of a `'live'` grid keeps from the pass before. |
 | `layers` | integer | every layer | The layers of the instances that take the light of the grid. |
 | `captureLayers` | integer | every layer | The layers of the instances that its captures draw. |
 | `nearPlane` | number | `0.05` | The nearest distance in meters that a capture draws. |
@@ -1788,6 +1790,7 @@ Returns a table with what the 3D views of the last frame drew and the memory tha
 | `lightProbeGrids` | integer | The grids of light probes that the views took. |
 | `lightProbeGridsCut` | integer | The grids of light probes past the limit of a view. |
 | `lightProbeFaces` | integer | The faces of the captures of light probes that the frame drew. |
+| `lightProbeRays` | integer | The rays that the grids of light probes that follow their world sent in the frame. |
 | `fogVolumes` | integer | The volumes of fog that the views showed. |
 | `fogVolumesCut` | integer | The volumes of fog past the limit of a view. |
 | `shadowCasters` | integer | The instances that the shadow maps drew, once for each tile that drew them. |
@@ -2046,7 +2049,7 @@ Returns what the 3D renderer does on this device, before any view draws. An app 
 
 Each answer is a table with two fields, as `effect:support()` returns it. The `state` is `'supported'`, `'fallback'` where views draw something close in its place, or `'unsupported'` where they leave it out. The `reason` is a sentence that says what the device lacks, and an empty string for `'supported'`.
 
-The kinds of `features` are `colorFormat`, `environment`, `reflectionProbes`, `lightProbeGrids`, `samples`, `sampleResolve`, `transparency`, `transmission`, `transmissionBlur`, `stencil`, `splats`, `outlines`, `autoExposure`, `shadows`, `shadowAtlas`, `shadowEdges`, `shadowFilter`, `shadowTransmittance`, `screenShadows`, `caustics`, `anchors`, `sceneDepth`, `variableRateShading`, `volumetricFog`, `fogVolumes` and `pathTracing`. The [performance guide](../3d/performance.md#what-a-device-draws-with-less) explains each one. The answers hold for cameras that name no color format and no count of samples.
+The kinds of `features` are `colorFormat`, `environment`, `reflectionProbes`, `lightProbeGrids`, `lightProbeGridRays`, `samples`, `sampleResolve`, `transparency`, `transmission`, `transmissionBlur`, `stencil`, `splats`, `outlines`, `autoExposure`, `shadows`, `shadowAtlas`, `shadowEdges`, `shadowFilter`, `shadowTransmittance`, `screenShadows`, `caustics`, `anchors`, `sceneDepth`, `variableRateShading`, `volumetricFog`, `fogVolumes` and `pathTracing`. The [performance guide](../3d/performance.md#what-a-device-draws-with-less) explains each one. The answers hold for cameras that name no color format and no count of samples.
 
 The effects and the antialiasings are the ones of the renderer and the ones that the app and its plugins added, while they are connected.
 
@@ -5957,14 +5960,16 @@ A grid of light probes of a render world, which keeps its world alive and gives 
 | `intensity` | number | `1` | The scale of the light of the grid, 0 or more. Another value raises `The intensity of a grid of light probes must be a finite number of 0 or more.` |
 | `priority` | integer | `0` | Which grid gives its share first where the light of two meets: the one of the higher priority, and among grids of one priority the one with the smaller box. |
 | `resolution` | integer | `32` | The side in pixels of the faces of the capture of a probe, a power of 2 from 8 to 64. Another value raises `The resolution of a grid of light probes must be a power of 2 from 8 to 64.` |
-| `update` | string | `'once'` | When the grid captures the world again: `'once'`, never by itself, `'interval'`, every `updateInterval` seconds while a view sees its box, or `'move'`, whenever its place or its turn changed. |
+| `update` | string | `'once'` | When the grid gathers its light again: `'once'`, never by itself, `'interval'`, every `updateInterval` seconds while a view sees its box, `'move'`, whenever its place or its turn changed, or `'live'`, all the time by rays that [follow the world](../3d/light-probes.md#grids-that-follow-their-world), where a device that traces none captures by `updateInterval`. |
 | `updateInterval` | number | `0` | The seconds from the start of a capture to the next one with `'interval'`, 0 or more, where 0 starts the next one as soon as the last one ends. Another value raises `The update interval of a grid of light probes must be a finite number of seconds of 0 or more.` |
 | `probesPerFrame` | integer | `1` | The probes that one frame captures. Until the app shows its first complete frame, a frame captures 8. A count outside 1 to 8 raises `A grid of light probes captures from 1 to 8 probes in a frame.` |
 | `bounces` | integer | `2` | How often a capture goes over the grid, where each pass after the first adds the light that comes around one more corner. A count outside 1 to 8 raises `The light of a grid of light probes takes from 1 to 8 bounces.` |
+| `raysPerProbe` | integer | `64` | The rays that each probe of a `'live'` grid sends each time that the rays go over the grid. A count outside 16 to 256 raises `Each probe of a grid of light probes sends from 16 to 256 rays.` |
+| `hysteresis` | number | `0.9` | The share of its light that a probe of a `'live'` grid keeps from the pass before, so a higher one holds stiller and follows a change later. Another value raises `The hysteresis of a grid of light probes must be a number from 0 to 0.99.` |
 | `layers` | integer | every layer | The layers of the instances that take the light of the grid, as bits. |
-| `captureLayers` | integer | every layer | The layers of the instances that its captures draw, as bits. |
+| `captureLayers` | integer | every layer | The layers of the instances that its captures draw and its rays meet, as bits. |
 | `nearPlane` | number | `0.05` | The nearest distance in meters that a capture draws, above 0. |
-| `farPlane` | number | `100` | The farthest distance in meters that a capture draws. Planes out of order raise `The near plane of a grid of light probes must be above 0 meters and its far plane a finite distance beyond it.` |
+| `farPlane` | number | `100` | The farthest distance in meters that a capture draws or a ray reaches. Planes out of order raise `The near plane of a grid of light probes must be above 0 meters and its far plane a finite distance beyond it.` |
 | `clearColor` | `Color` | black | The color in sRGB behind the surfaces of a capture in a world without an environment. A color that is not finite raises `The clear color of a grid of light probes must hold finite numbers.` |
 | `probes` | [`LightProbes3D`](lighting3d.md#lightprobes3d) or `nil` | `nil` | The light that the grid shows instead of captures of the world. |
 | `visible` | boolean | `true` | Whether the grid gives its light. |
@@ -5980,7 +5985,7 @@ hall.bounces = 3
 
 ### grid:refresh()
 
-Captures the world again, whatever the `update` of the grid is, such as after a lamp went on. The grid keeps its light until the new one shows, and a grid with `probes` keeps theirs.
+Gathers the light of the world again, whatever the `update` of the grid is, such as after a lamp went on. The grid keeps its light until the new one shows, and a grid with `probes` keeps theirs.
 
 ```lua
 hall:refresh()
@@ -7897,6 +7902,8 @@ Returns the value of a uniform of the shader, zero until it is set, or the textu
 | `The update interval of a grid of light probes must be a finite number of seconds of 0 or more.` | Raised by [LightProbeGridInstance3D](#lightprobegridinstance3d), as its section explains. |
 | `A grid of light probes captures from 1 to 8 probes in a frame.` | Raised by [LightProbeGridInstance3D](#lightprobegridinstance3d), as its section explains. |
 | `The light of a grid of light probes takes from 1 to 8 bounces.` | Raised by [LightProbeGridInstance3D](#lightprobegridinstance3d), as its section explains. |
+| `Each probe of a grid of light probes sends from 16 to 256 rays.` | Raised by [LightProbeGridInstance3D](#lightprobegridinstance3d), as its section explains. |
+| `The hysteresis of a grid of light probes must be a number from 0 to 0.99.` | Raised by [LightProbeGridInstance3D](#lightprobegridinstance3d), as its section explains. |
 | `The near plane of a grid of light probes must be above 0 meters and its far plane a finite distance beyond it.` | Raised by [LightProbeGridInstance3D](#lightprobegridinstance3d), as its section explains. |
 | `The clear color of a grid of light probes must hold finite numbers.` | Raised by [LightProbeGridInstance3D](#lightprobegridinstance3d), as its section explains. |
 | `The volume of fog is not in this render world, since it was removed or belongs to another world.` | Raised by the properties of a [FogVolumeInstance3D](#fogvolumeinstance3d) that left its world. |

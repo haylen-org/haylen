@@ -5,11 +5,15 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "3d/graphics/LightLayers3D.hpp"
+#include "3d/graphics/LiveProbes3D.hpp"
 #include "3d/graphics/ProbeFace3D.hpp"
+#include "3d/graphics/ProbeRays3D.hpp"
 #include "3d/graphics/ProbeTiles3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/graphics/Shaders3D.hpp"
@@ -28,22 +32,29 @@
 
 namespace haylen::graphics3d {
 
-// The light of the grids of light probes that the views of the renderer see. One grid captures at a time: the faces of a batch of its probes draw as views of the world, and the frame after them turns their light into spherical harmonics in a block of the pages of the light. Each pass over the grid fills a block beside the one that the views read, which takes its place once it holds every probe, so no surface shows a grid half done. Baked probes fill their block at once.
+// The light of the grids of light probes that the views of the renderer see. One grid captures at a time: the faces of a batch of its probes draw as views of the world, and the frame after them turns their light into spherical harmonics in a block of the pages of the light. Each pass over the grid fills a block beside the one that the views read, which takes its place once it holds every probe, so no surface shows a grid half done. Baked probes fill their block at once. A grid that follows its world takes its light from rays instead, which gather it in a buffer that the frame draws into the block, with maps of what each probe sees beside it, so its light passes through no wall.
 class LightProbeGrids3D final {
   public:
-    // Where a view reads the light of a grid: the layer, the corner of its block, how many heights of probes stand over each other there and the counts of its probes, with a revision that grows with everything that lands there. A grid that captures its first light is dark for its own captures, since the light that its probes would add has not come yet.
+    // Where a view reads the light of a grid: the layer, the corner of its block, how many heights of probes stand over each other there and the counts of its probes, with a revision that grows with everything that lands there, and for a grid that follows its world the corner of the maps of what its probes see with the maps of a row and their layer. A grid that captures its first light is dark for its own captures, since the light that its probes would add has not come yet.
     struct Light {
         int layer = 0;
         int x = 0;
         int y = 0;
         int rows = 0;
         std::array<int, 3> counts{};
+        std::array<int, 4> maps{};
         bool dark = false;
         std::uint32_t revision = 0;
     };
 
     // The largest grid whose first light the first complete frame of the app waits for, in probes.
     static constexpr int kMaxAwaitedProbes = 512;
+
+    // The same for a grid that follows its world, whose rays gather many probes in a frame.
+    static constexpr int kMaxAwaitedLiveProbes = 4096;
+
+    // The rays of a frame count so many times until the app shows its first complete frame.
+    static constexpr int kFirstRays = 4;
 
     LightProbeGrids3D(graphics::Device& graphics, graphics::FrameComposer& frames, const Shaders3D& packages, LightLayers3D& lightLayers, ProbeTiles3D& places) noexcept;
 
@@ -62,10 +73,27 @@ class LightProbeGrids3D final {
     // The light of a grid for a view of the frame, or nothing while it has none. The view of a face of a capture reads the grids too, but keeps none of them in sight.
     [[nodiscard]] std::optional<Light> request(const std::shared_ptr<RenderWorld3D>& world, const RenderWorld3D::LightProbeGrid& held, bool captures);
 
-    // Draws the light of the faces that drew in the frame before, and the light of baked probes, into the blocks of their grids.
+    // Whether the device lights the grids that follow their worlds by rays, where any other one captures them by their interval.
+    [[nodiscard]] static bool canFollow(const gpu::Device::Capabilities& capabilities) noexcept;
+
+    // Whether the grid follows its world, so the rays of the frame need the scene of that world.
+    [[nodiscard]] bool isFollowing(const RenderWorld3D& world, const RenderWorld3D::LightProbeGrid& held) noexcept;
+
+    // Plans the rays of the grids in sight that follow their worlds, at most so many in the frame, those of the highest priority first and then those that waited longest. Runs once the scenes of the worlds are up to date.
+    void planRays(std::span<const LiveProbes3D::World> worlds, int raysPerFrame, bool first);
+
+    // The rays that the frame sends.
+    [[nodiscard]] int getRayCount() const noexcept {
+        return rayCount;
+    }
+
+    // The grids in sight that ask to follow a world whose scene the device cannot hold.
+    [[nodiscard]] std::size_t countUntraced() const noexcept;
+
+    // Sends the rays of the frame, and draws their light, the light of the faces that drew in the frame before and the light of baked probes into the blocks of their grids.
     void render();
 
-    // Whether a grid that a view of the frame sees, of at most `kMaxAwaitedProbes`, has no light yet.
+    // Whether a grid that a view of the frame sees and that is small enough to wait for has no light yet.
     [[nodiscard]] bool isWaiting() const noexcept;
 
     // The grids that views of the frame see without light, since the pages have no room for them.
@@ -76,7 +104,7 @@ class LightProbeGrids3D final {
         clock += seconds;
     }
 
-    // Whether a capture runs or a grid that the last drawn frame saw has one to draw.
+    // Whether a capture runs or a grid that the last drawn frame saw has one to draw or rays to send.
     [[nodiscard]] bool isCapturing() const noexcept;
 
     // Captures every grid again, since its light went with its GPU device.
@@ -123,7 +151,22 @@ class LightProbeGrids3D final {
         int rows = 0;
     };
 
-    // A grid that a view saw: its world, its turn there and its options as the last view saw them, the frame of that view, what it shows now and what its light holds, the time its last capture started, and its block, which holds light once a pass over the grid or its baked probes filled it. A grid that failed waits for other options, and one that found no room in the pages also for a block that leaves them.
+    // The maps of what the probes of a grid see, with the maps of a row.
+    struct Maps {
+        ProbeTiles3D::Tile tile{};
+        int perRow = 0;
+    };
+
+    // The light of a grid that follows its world: its probes once the rays gather them, the frame that sent its last rays, and whether the world gives no surface that a ray meets, holds more than the device traces, or has yet to come.
+    struct Following {
+        std::unique_ptr<LiveProbes3D> probes{};
+        std::uint64_t servedFrame = 0;
+        bool empty = false;
+        bool untraced = false;
+        bool waits = true;
+    };
+
+    // A grid that a view saw: its world, its turn there and its options as the last view saw them, the frame of that view, what it shows now and what its light holds, the time its last capture started, and its block, which holds light once a pass over the grid or its baked probes filled it. A grid that failed waits for other options, and one that found no room in the pages also for a block that leaves them. The block of a grid that follows its world has maps beside it.
     struct Entry {
         std::weak_ptr<RenderWorld3D> world{};
         const RenderWorld3D* address = nullptr;
@@ -135,6 +178,8 @@ class LightProbeGrids3D final {
         std::optional<lighting3d::LightProbes3D> baked{};
         double startedAt = 0.0;
         std::optional<Block> block{};
+        std::optional<Maps> maps{};
+        std::optional<Following> following{};
         bool failed = false;
         std::optional<std::uint64_t> refusedAt{};
         std::uint32_t revision = 0;
@@ -183,6 +228,14 @@ class LightProbeGrids3D final {
     [[nodiscard]] Entry* find(const RenderWorld3D* world, std::uint64_t turn) noexcept;
     [[nodiscard]] static Subject getSubject(const RenderWorld3D& world, const RenderWorld3D::LightProbeGrid& held) noexcept;
 
+    // Whether rays light the grid of an entry.
+    [[nodiscard]] bool isFollowing(const Entry& entry) const noexcept {
+        return entry.following && !entry.following->untraced;
+    }
+
+    // Whether the rays of a grid have light to gather, or wait for a scene to gather it from.
+    [[nodiscard]] bool isGathering(const Entry& entry) const noexcept;
+
     // Whether the grid has something new to capture.
     [[nodiscard]] bool isDue(const Entry& entry) const noexcept;
 
@@ -210,13 +263,21 @@ class LightProbeGrids3D final {
 
     // Fills the block of a grid with its baked probes.
     void followBaked(Entry& entry);
+
+    // Gives the light of the rays its block and its maps once it shows.
+    void showRays(Entry& entry);
     [[nodiscard]] std::optional<Block> take(const std::array<int, 3>& counts);
+    [[nodiscard]] std::optional<Maps> takeMaps(const std::array<int, 3>& counts);
     void release(std::optional<Block>& block);
+    void release(std::optional<Maps>& maps);
 
     // The first texel of a probe in its page, whose other texels follow at steps of the count of the probes along the x axis.
     [[nodiscard]] static std::array<int, 2> getTexel(const Block& block, std::size_t probe) noexcept;
     void draw(const Gather& gather);
     void draw(const Copy& copy);
+
+    // Draws the light of the rays that the frame gathered into the block and the maps of its grid, in the passes that `openPage` opens.
+    template <typename OpenPage> void drawRays(Entry& entry, const OpenPage& openPage);
 
     graphics::Device& device;
     graphics::FrameComposer& composer;
@@ -229,6 +290,12 @@ class LightProbeGrids3D final {
     std::optional<Job> job;
     std::vector<Gather> gathers;
     std::vector<Copy> copies;
+    std::optional<ProbeRays3D> rays;
+    std::vector<std::pair<Entry*, const LiveProbes3D::World*>> served;
+    int rayCount = 0;
+
+    // Whether a lost device took the light of the grids, which the rays then gather again as they do before the app shows.
+    bool lost = false;
     std::uint64_t frame = 0;
     double clock = 0.0;
 };
