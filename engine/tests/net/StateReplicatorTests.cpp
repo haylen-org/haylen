@@ -419,6 +419,24 @@ TEST_F(StateReplicatorTest, TellsWhichPlayersReceiveAnObject) {
     EXPECT_THROW(static_cast<void>(server.isRelevant(next, 9)), std::invalid_argument);
 }
 
+TEST_F(StateReplicatorTest, TellsWhetherAPlayerHoldsTheNewestState) {
+    Match match({.latency = 0.05}, 1);
+    StateReplicator& server = match.getServer();
+    const std::uint32_t object = server.addObject(0);
+    server.setValue(object, kPosition, at(10.0F, 0.0F));
+    match.run(4);
+    EXPECT_FALSE(server.isConfirmed(object, 2));
+    match.run(20);
+    EXPECT_TRUE(server.isConfirmed(object, 2));
+
+    server.setValue(object, kPosition, at(20.0F, 0.0F));
+    match.run(4);
+    EXPECT_FALSE(server.isConfirmed(object, 2));
+    match.run(20);
+    EXPECT_TRUE(server.isConfirmed(object, 2));
+    EXPECT_EQ(match.getClient().state.getNewestValue(object, kPosition), server.getValue(object, kPosition));
+}
+
 TEST_F(StateReplicatorTest, TellsOnlyTheOwnerWhatIsItsOwn) {
     Match match({}, 2);
     StateReplicator& server = match.getServer();

@@ -248,6 +248,10 @@ bool StateReplicator::isRelevant(std::uint32_t object, std::uint32_t player) con
     return getLink(player).isSending(getObject(object).id);
 }
 
+bool StateReplicator::isConfirmed(std::uint32_t object, std::uint32_t player) const {
+    return getLink(player).isConfirmed(getObject(object));
+}
+
 std::vector<std::uint32_t> StateReplicator::getObjects() const {
     std::vector<std::uint32_t> result;
     result.reserve(objects->size());

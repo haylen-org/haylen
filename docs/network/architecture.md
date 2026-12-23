@@ -648,7 +648,7 @@ void Match::send(StateReplicator& state, haylen::net::Peer& peer, std::uint64_t 
 }
 ```
 
-`getValueAt`, `state:valueAt` in Lua, looks at a time in the past, such as the place of a target in the step that a player saw when it fired, which a server that checks the shot compares with. `getNewestValue` reads the newest state that arrived, from which a client that predicts its own moves starts.
+`getValueAt`, `state:valueAt` in Lua, looks at a time in the past, such as the place of a target in the step that a player saw when it fired, which a server that checks the shot compares with. `getNewestValue` reads the newest state that arrived, from which a client that predicts its own moves starts. An object that rests sends nothing more, so `isConfirmed`, `state:isConfirmed` in Lua, tells the server which clients hold the newest state of an object, and a client that hears it corrects an object that it moved on alone.
 
 The packets name the description of the types by its hash, and `getHash` lets two players compare it as they meet, since players of two versions of a game that describe their objects differently cannot read each other. A server hands every packet of a client to `read`, which checks each value against its field and refuses a damaged packet with the code `badData` without a change, and a client writes only the fields that the server lets an owner write, only on its own objects. The game still checks those values as it checks any input of a player.
 

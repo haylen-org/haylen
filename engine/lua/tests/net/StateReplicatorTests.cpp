@@ -191,6 +191,7 @@ TEST_F(StateReplicatorTest, LooksBackAndMeasuresItsPackets) {
         between = server:valueAt(unit, 'position', 2.5).x
         newest = client:newestValue(unit, 'position').x
         newestStep = client:newestStep(unit)
+        confirmed = server:isConfirmed(unit, 2)
         stats = server:stats(2)
 
         server:setViewpoint(2, m.vec2(500, 0))
@@ -205,7 +206,7 @@ TEST_F(StateReplicatorTest, LooksBackAndMeasuresItsPackets) {
     )");
     // clang-format on
 
-    EXPECT_EQ(fixture.lua("return string.format('%.2f %.2f %d', between, newest, newestStep)"), "2.50 5.00 5");
+    EXPECT_EQ(fixture.lua("return string.format('%.2f %.2f %d %s', between, newest, newestStep, confirmed)"), "2.50 5.00 5 true");
     EXPECT_EQ(fixture.lua("return tostring(stats.sentBytes > 0) .. ' ' .. stats.sentPackets .. ' ' .. stats.sentObjects .. ' ' .. stats.rejectedPackets .. ' ' .. stats.waitingObjects"), "true 5 5 0 0");
     EXPECT_EQ(fixture.lua("return tostring(leaving) .. ' ' .. tostring(relevant) .. ' ' .. tostring(away) .. ' ' .. tostring(back)"), "true false false true");
 }

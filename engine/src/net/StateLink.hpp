@@ -79,6 +79,9 @@ class StateLink final {
     // Whether the object travels to the player since the step that was written last.
     [[nodiscard]] bool isSending(std::uint32_t object) const noexcept;
 
+    // Whether the player confirmed the newest state of the object that this link knows of.
+    [[nodiscard]] bool isConfirmed(const StateObject& object) const noexcept;
+
     // The most bits of a packet besides the values of one object.
     static constexpr std::size_t kOverheadBits = 230;
 

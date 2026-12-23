@@ -31,6 +31,10 @@ bool StateLink::isSending(std::uint32_t object) const noexcept {
     return slot && *slot < sendings.size() && sendings[*slot].id == object;
 }
 
+bool StateLink::isConfirmed(const StateObject& object) const noexcept {
+    return isSending(object.id) && sendings[*context.objects.findSlot(object.id)].confirmedVersion == object.version;
+}
+
 StateLayout::Fields StateLink::getSent(const StateObject& object, bool whole) const noexcept {
     return context.authority ? object.layout->getSent(object.owner == player, whole) : object.layout->getOwnerWritten();
 }

@@ -1801,8 +1801,18 @@ Returns whether the object travels to the player as of the last step that `state
 ```lua
 for _, player in ipairs(clients) do
     if state:isRelevant(door, player) then
-        peer:send(player, 'reliable', opened)
+        peer:send(player, opened)
     end
+end
+```
+
+### state:isConfirmed(object, player)
+
+Returns whether the player confirmed the state of the object as of the last step that `state:write` wrote for it, so what the player holds is what the object is now. An object that rests sends nothing more once it is confirmed, so a player that predicts it learns from the authority that its newest state still counts, and corrects itself when it moved the object on alone.
+
+```lua
+if state:isConfirmed(ball, player) then
+    resting[#resting + 1] = ball
 end
 ```
 
