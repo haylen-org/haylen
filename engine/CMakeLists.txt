@@ -521,6 +521,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/graphics/HdrImage.cpp
   src/graphics/ImageDecoders.cpp
   src/graphics/ImageDecodersService.cpp
+  src/graphics/ImageComparison.cpp
   src/graphics/ImageFilters.cpp
   src/graphics/ImagePalette.cpp
   src/graphics/ImagePlaceholder.cpp

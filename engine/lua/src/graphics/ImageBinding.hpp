@@ -13,6 +13,7 @@
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Gradient.hpp"
 #include "haylen/graphics/Image.hpp"
+#include "haylen/graphics/ImageComparison.hpp"
 #include "haylen/graphics/ImageFilters.hpp"
 #include "haylen/lua/Promise.hpp"
 #include "haylen/lua/Type.hpp"
@@ -76,6 +77,7 @@ class ImageBinding final {
 
     // The farthest that the corner or the size of an area of an image reaches, so their sums stay whole numbers.
     static constexpr float kMaxAreaPixels = 1073741824.0F;
+    static constexpr std::array<std::string_view, 2> kCompareFields{"tolerance", "share"};
     static constexpr std::array<std::string_view, 1> kDecodeFields{"maxSize"};
     static constexpr std::array<std::string_view, 2> kPlaceholderFields{"columns", "rows"};
     static constexpr std::array<std::string_view, 7> kGradientFields{"kind", "stops", "colors", "angle", "center", "radius", "dither"};
@@ -126,6 +128,13 @@ class ImageBinding final {
     static int pixelate(lua_State* L);
     static int outline(lua_State* L);
     static int applyAsync(lua_State* L);
+
+    // Compares the image with a reference with `image:compare(reference, {tolerance, share})`, and on the task pool with `image:compareAsync(reference, {tolerance, share, owner, cancel})`, which returns a promise of the same table. The method `image:difference(reference)` shows where the two differ.
+    static int compare(lua_State* L);
+    static int compareAsync(lua_State* L);
+    static int difference(lua_State* L);
+    [[nodiscard]] static haylen::graphics::ImageComparison::Tolerance readTolerance(lua_State* L, int index, std::span<const std::string_view> extraFields = {});
+    static void pushComparison(lua_State* L, const haylen::graphics::ImageComparison::Result& result);
 
     [[nodiscard]] static haylen::graphics::ImageFilters::Adjustment readAdjustment(lua_State* L, int index);
     // Reads an effect of `applyAsync`, a table with the name of its `effect` and its options, as a step that applies it.

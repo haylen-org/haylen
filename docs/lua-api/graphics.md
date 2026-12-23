@@ -1252,6 +1252,65 @@ async.spawn(function()
 end)
 ```
 
+### image:compare(reference, options)
+
+Compares the image with a reference and returns a table, such as to check that an app still draws the picture that a test keeps of it. Colors compare as they show, scaled by their alpha, so the color of a transparent pixel never differs. Images of different sizes differ in every pixel. The table `options` is optional:
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `tolerance` | integer from 0 to 255 | `2` | How far a channel of a pixel may lie from the reference, in steps of a byte, which leaves room for what GPUs round apart. |
+| `share` | number from 0 to 1 | `0` | The share of the pixels that may lie further, such as `0.001` for the few pixels of an edge that two GPUs cover apart. |
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `matches` | boolean | Whether no more pixels than the `share` lie further than the `tolerance`. |
+| `differing` | integer | How many pixels lie further than the `tolerance`. |
+| `share` | number | Their share of all pixels, from 0 to 1. |
+| `largest` | integer | The largest difference of any channel, from 0 to 255. |
+| `area` | Rect2D or `nil` | The smallest area that holds every pixel that lies further, or `nil` without one. |
+
+```lua
+local assets = require('haylen.assets')
+local graphics = require('haylen.graphics')
+
+local reference = graphics.decodeImage(assets.bytes('references/badge.png'))
+local drawn = graphics.newImage(reference.width, reference.height, '#FF1B2A3A')
+local result = drawn:compare(reference, {tolerance = 4, share = 0.001})
+if not result.matches then
+    print(result.differing .. ' pixels differ, by up to ' .. result.largest .. '.')
+end
+```
+
+### image:compareAsync(reference, options)
+
+Compares the images on the task pool and returns a promise that resolves with the table of [`image:compare`](#imagecomparereference-options), so large images hold no frame up. The options also take an `owner` and a `cancel`, and the promise rejects with the code `cancelled` when either ends first. Neither image may change until the promise settles.
+
+```lua
+local async = require('async')
+local assets = require('haylen.assets')
+local graphics = require('haylen.graphics')
+
+async.spawn(function()
+    local reference = graphics.decodeImageAsync(assets.bytes('references/menu.png')):await()
+    local screen = graphics.captureScreenAsync():await()
+    print(screen:compareAsync(reference, {tolerance = 4, owner = self}):await().matches)
+end)
+```
+
+### image:difference(reference)
+
+Returns an opaque image that shows each pixel in the gray of its largest difference from the reference, so what differs stands out on black. The images have the same size.
+
+```lua
+local graphics = require('haylen.graphics')
+
+local before = graphics.newImage(32, 32, '#FF000000')
+local after = before:clone()
+after:setPixel(4, 4, '#FFFFFFFF')
+local difference = after:difference(before)
+print(difference:pixel(4, 4).r)
+```
+
 ### image:palette(count)
 
 Returns up to `count` colors of the visible pixels, 8 by default and from 1 to 64, the most common first. Each entry is `{color, population}`, where `population` is the share of the pixels the color stands for. An image without visible pixels returns an empty list. The colors come from a median cut over a sample of at most 64 pixels per side, so a large image costs what a small one does. A count out of range raises `A palette has from 1 to 64 colors, not <count>.`.
@@ -2062,4 +2121,6 @@ These messages come from the functions and methods of the module.
 | `The bytes are not an SVG document with a size. Give its root element a view box, or a width and a height.` | The text of `graphics.newVectorImage` is not an SVG document with a size. |
 | `A vector image rasterizes at a positive scale whose raster fits the maximum texture size of the device.` | The scale of `vectorImage:rasterizeAsync` is not positive or too large. |
 | `A vector image rasterizes into an image at a positive scale whose raster has at most 16384 pixels on a side.` | The scale of `vectorImage:rasterizeImageAsync` is not positive or too large. |
+| `The tolerance of a comparison of images needs a difference of a channel from 0 to 255 and a share of the pixels from 0 to 1.` | An option of `image:compare` or `image:compareAsync` is out of range. |
+| `An image of <width> by <height> pixels has no difference to show against a reference of <width> by <height>. Give two images of the same size.` | The images of `image:difference` have different sizes. |
 | `Unknown option "<key>".` | An options table has a key that the function does not take. |

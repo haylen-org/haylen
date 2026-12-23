@@ -657,6 +657,65 @@ int ImageBinding::applyAsync(lua_State* L) {
     return 1;
 }
 
+haylen::graphics::ImageComparison::Tolerance ImageBinding::readTolerance(lua_State* L, int index, std::span<const std::string_view> extraFields) {
+    haylen::graphics::ImageComparison::Tolerance tolerance;
+    if (!lua_isnoneornil(L, index)) {
+        const lua::Options fields(L, index, {kCompareFields, extraFields});
+        fields.read("tolerance", tolerance.channel);
+        fields.read("share", tolerance.share);
+    }
+
+    return tolerance;
+}
+
+// The area is `nil` when every pixel lies within the tolerance.
+void ImageBinding::pushComparison(lua_State* L, const haylen::graphics::ImageComparison::Result& result) {
+    lua_createtable(L, 0, 5);
+    lua::Stack::push(L, result.matches);
+    lua_setfield(L, -2, "matches");
+    lua_pushinteger(L, static_cast<lua_Integer>(result.differing));
+    lua_setfield(L, -2, "differing");
+    lua::Stack::push(L, result.share);
+    lua_setfield(L, -2, "share");
+    lua::Stack::push(L, result.largest);
+    lua_setfield(L, -2, "largest");
+    if (result.differing > 0) {
+        lua::Stack::push(L, haylen::math::Rect2D{static_cast<float>(result.area.x), static_cast<float>(result.area.y), static_cast<float>(result.area.width), static_cast<float>(result.area.height)});
+        lua_setfield(L, -2, "area");
+    }
+}
+
+int ImageBinding::compare(lua_State* L) {
+    const haylen::graphics::Image& image = lua::Userdata::check<haylen::graphics::Image>(L, 1);
+    const haylen::graphics::Image& reference = lua::Userdata::check<haylen::graphics::Image>(L, 2);
+    pushComparison(L, haylen::graphics::ImageComparison::compare(image, reference, readTolerance(L, 3)));
+    return 1;
+}
+
+int ImageBinding::compareAsync(lua_State* L) {
+    const std::shared_ptr<const haylen::graphics::Image> image = lua::Userdata::checkShared<haylen::graphics::Image>(L, 1);
+    const std::shared_ptr<const haylen::graphics::Image> reference = lua::Userdata::checkShared<haylen::graphics::Image>(L, 2);
+    const haylen::graphics::ImageComparison::Tolerance tolerance = readTolerance(L, 3, lua::Promise::kTieOptions);
+    haylen::core::Engine& engine = lua::Runtime::getEngine(L);
+    const lua::Promise promise(engine);
+    const auto cancellation = std::make_shared<haylen::core::LifetimeSource>();
+    // clang-format off
+    engine.getJobs().run([image, reference, tolerance] {
+        return haylen::graphics::ImageComparison::compare(*image, *reference, tolerance);
+    }, [promise](haylen::core::JobSystem::Result<haylen::graphics::ImageComparison::Result> result) {
+        promise.settle(std::move(result), &pushComparison);
+    }, {.owner = cancellation->getLifetime()});
+    // clang-format on
+    promise.tie(L, 3, "image:compareAsync", [cancellation] { cancellation->end(); });
+    promise.push(L);
+    return 1;
+}
+
+int ImageBinding::difference(lua_State* L) {
+    push(L, haylen::graphics::ImageComparison::makeDifference(lua::Userdata::check<haylen::graphics::Image>(L, 1), lua::Userdata::check<haylen::graphics::Image>(L, 2)));
+    return 1;
+}
+
 int ImageBinding::decodePlaceholder(lua_State* L) {
     push(L, haylen::graphics::ImagePlaceholder::decode(lua::Stack::read<std::string_view>(L, 1), lua::Stack::read<int>(L, 2), lua::Stack::read<int>(L, 3)));
     return 1;
@@ -701,6 +760,9 @@ void ImageBinding::install(lua_State* L) {
         .function("pixelate", &lua::Binding::native<&pixelate>)
         .function("outline", &lua::Binding::native<&outline>)
         .function("applyAsync", &lua::Binding::native<&applyAsync>)
+        .function("compare", &lua::Binding::native<&compare>)
+        .function("compareAsync", &lua::Binding::native<&compareAsync>)
+        .function("difference", &lua::Binding::native<&difference>)
         .property("width", &width)
         .property("height", &height)
         .install();
