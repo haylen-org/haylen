@@ -22,7 +22,7 @@ class TerrainTiles3DTest : public ::testing::Test {
     static void placeWanted(TerrainTiles3D& tiles, const TerrainTiles3D::Changes& changes) {
         const std::vector<TerrainTiles3D::Key> wanted = changes.wanted;
         for (const TerrainTiles3D::Key key : wanted) {
-            auto terrain = std::make_shared<Terrain3D>(tiles.getTileOptions(key));
+            auto terrain = std::make_shared<Terrain3D>(tiles.makeTileOptions(key));
             terrain->setHeights(std::vector<float>(17 * 17, static_cast<float>(key.column)));
             tiles.place(key, std::move(terrain));
         }
@@ -76,21 +76,21 @@ TEST_F(TerrainTiles3DTest, MovesWithItsTilesAsItsPositionChanges) {
     placeWanted(tiles, tiles.update({8.0F, 0.0F, 8.0F}));
     const std::vector<TerrainTiles3D::Key> wanted = tiles.update({24.0F, 0.0F, 8.0F}).wanted;
     ASSERT_FALSE(wanted.empty());
-    auto late = std::make_shared<Terrain3D>(tiles.getTileOptions(wanted.front()));
+    auto late = std::make_shared<Terrain3D>(tiles.makeTileOptions(wanted.front()));
 
     tiles.setPosition({-64.0F, 2.0F, 0.0F});
     EXPECT_EQ(tiles.getHeight(-64.0F + 20.0F, 4.0F), 3.0F);
     EXPECT_FALSE(tiles.getHeight(20.0F, 4.0F).has_value());
 
     const Terrain3D& placed = tiles.place(wanted.front(), std::move(late));
-    EXPECT_EQ(placed.getOptions().position, tiles.getTileOptions(wanted.front()).position);
+    EXPECT_EQ(placed.getOptions().position, tiles.makeTileOptions(wanted.front()).position);
 }
 
 TEST_F(TerrainTiles3DTest, RefusesTilesItDoesNotWaitFor) {
     TerrainTiles3D tiles(makeOptions());
     tiles.update({8.0F, 0.0F, 8.0F});
-    EXPECT_THROW(tiles.place({5, 5}, std::make_shared<Terrain3D>(tiles.getTileOptions({5, 5}))), std::invalid_argument);
-    EXPECT_THROW(tiles.place({0, 0}, std::make_shared<Terrain3D>(tiles.getTileOptions({1, 0}))), std::invalid_argument);
+    EXPECT_THROW(tiles.place({5, 5}, std::make_shared<Terrain3D>(tiles.makeTileOptions({5, 5}))), std::invalid_argument);
+    EXPECT_THROW(tiles.place({0, 0}, std::make_shared<Terrain3D>(tiles.makeTileOptions({1, 0}))), std::invalid_argument);
     EXPECT_THROW(tiles.place({0, 0}, nullptr), std::invalid_argument);
     EXPECT_THROW(TerrainTiles3D({.tile = makeOptions().tile, .loadRadius = 30.0F, .unloadRadius = 10.0F}), std::invalid_argument);
     EXPECT_THROW(TerrainTiles3D({.tile = makeOptions().tile, .loadRadius = 10.0F, .unloadRadius = 10000.0F}), std::invalid_argument);

@@ -229,7 +229,7 @@ TEST_F(TerrainComponent3DTest, FollowsTheTilesThatTheAppStreams) {
     const nodes::Component ground = add({}, {{"collider", true}});
     terrains().setTiles(ground, tiles);
     for (const TerrainTiles3D::Key key : tiles->update({8.0F, 0.0F, 8.0F}).wanted) {
-        tiles->place(key, std::make_shared<Terrain3D>(tiles->getTileOptions(key)));
+        tiles->place(key, std::make_shared<Terrain3D>(tiles->makeTileOptions(key)));
     }
 
     lookUntilCovered({8.0F, 2.0F, 8.0F}, 16.0F * 16.0F);

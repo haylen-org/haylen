@@ -36,33 +36,29 @@ void TerrainTiles3D::setPosition(math::Vec3 value) {
     moved.position = value;
     Terrain3D::check(moved);
 
-    if (!waiting.empty()) {
-        stood.push_back(options.tile.position);
-    }
-
     options.tile = moved;
     for (const Slot& slot : slots) {
-        slot.terrain->setPosition(getTileOptions(slot.key).position);
+        slot.terrain->setPosition(getPlace(slot.key));
     }
 }
 
-Terrain3D::Options TerrainTiles3D::getTileOptions(Key key) const noexcept {
+Terrain3D::Options TerrainTiles3D::makeTileOptions(Key key) noexcept {
     Terrain3D::Options tile = options.tile;
-    tile.position = getPlace(options.tile.position, key);
+    tile.position = getPlace(key);
+    if (const auto wanted = std::ranges::find(waiting, key, &Waiting::key); wanted != waiting.end()) {
+        wanted->place = tile.position;
+    }
+
     return tile;
 }
 
-math::Vec3 TerrainTiles3D::getPlace(math::Vec3 grid, Key key) const noexcept {
-    return grid + math::Vec3{static_cast<float>(key.column) * options.tile.size, 0.0F, static_cast<float>(key.row) * options.tile.size};
-}
-
-bool TerrainTiles3D::isMadeFor(Key key, math::Vec3 position) const noexcept {
-    return position == getPlace(options.tile.position, key) || std::ranges::any_of(stood, [&](math::Vec3 grid) { return position == getPlace(grid, key); });
+math::Vec3 TerrainTiles3D::getPlace(Key key) const noexcept {
+    return options.tile.position + math::Vec3{static_cast<float>(key.column) * options.tile.size, 0.0F, static_cast<float>(key.row) * options.tile.size};
 }
 
 // The distance on x and z from the viewer to the square of a tile.
 float TerrainTiles3D::getDistance(Key key, math::Vec3 viewer) const noexcept {
-    const math::Vec3 corner = getTileOptions(key).position;
+    const math::Vec3 corner = getPlace(key);
     const float x = std::clamp(viewer.x, corner.x, corner.x + options.tile.size) - viewer.x;
     const float z = std::clamp(viewer.z, corner.z, corner.z + options.tile.size) - viewer.z;
     return std::sqrt(x * x + z * z);
@@ -82,13 +78,10 @@ const TerrainTiles3D::Changes& TerrainTiles3D::update(math::Vec3 viewer) {
         }
     }
     for (std::size_t index = waiting.size(); index-- > 0;) {
-        if (getDistance(waiting[index], viewer) > options.unloadRadius) {
-            changes.released.push_back(waiting[index]);
+        if (getDistance(waiting[index].key, viewer) > options.unloadRadius) {
+            changes.released.push_back(waiting[index].key);
             waiting.erase(waiting.begin() + static_cast<std::ptrdiff_t>(index));
         }
-    }
-    if (waiting.empty()) {
-        stood.clear();
     }
 
     const float size = options.tile.size;
@@ -104,7 +97,7 @@ const TerrainTiles3D::Changes& TerrainTiles3D::update(math::Vec3 viewer) {
                 continue;
             }
 
-            waiting.push_back(key);
+            waiting.push_back({.key = key, .place = getPlace(key)});
             changes.wanted.push_back(key);
         }
     }
@@ -119,7 +112,7 @@ const TerrainTiles3D::Changes& TerrainTiles3D::update(math::Vec3 viewer) {
 }
 
 bool TerrainTiles3D::isWanted(Key key) const noexcept {
-    return std::ranges::find(waiting, key) != waiting.end();
+    return std::ranges::find(waiting, key, &Waiting::key) != waiting.end();
 }
 
 // Copies onto the edges of the new tile the samples of the edges that its placed neighbors share with it.
@@ -157,26 +150,22 @@ Terrain3D& TerrainTiles3D::place(Key key, std::shared_ptr<Terrain3D> terrain) {
         throw std::invalid_argument("A tile of terrain tiles takes a terrain.");
     }
 
-    const auto wanted = std::ranges::find(waiting, key);
+    const auto wanted = std::ranges::find(waiting, key, &Waiting::key);
     if (wanted == waiting.end()) {
         throw std::invalid_argument(std::format("The terrain tiles do not wait for the tile at column {} and row {}, which is placed or was let go while it loaded.", key.column, key.row));
     }
 
-    const Terrain3D::Options expected = getTileOptions(key);
+    const Terrain3D::Options& expected = options.tile;
     const Terrain3D::Options& given = terrain->getOptions();
     const bool same = given.resolution == expected.resolution && given.size == expected.size && given.height == expected.height && given.chunkCells == expected.chunkCells && given.layers == expected.layers && given.densityMaps == expected.densityMaps;
-    if (!same || !isMadeFor(key, given.position)) {
+    if (!same || given.position != wanted->place) {
         throw std::invalid_argument("The terrain of a tile takes the options that the tiles give it.");
     }
 
     // The grid may have moved while the tile loaded, so the tile stands where its place is now.
-    terrain->setPosition(expected.position);
+    terrain->setPosition(getPlace(key));
     shareEdges(key, *terrain);
     waiting.erase(wanted);
-    if (waiting.empty()) {
-        stood.clear();
-    }
-
     slots.push_back(Slot{.key = key, .terrain = std::move(terrain)});
     refreshTiles();
     return *slots.back().terrain;

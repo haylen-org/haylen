@@ -67,8 +67,8 @@ int TerrainTiles3DBinding::update(lua_State* L) {
 
 // Makes the terrain of a tile with `newTile(column, row)`, with the options of its place, which the app fills and places.
 int TerrainTiles3DBinding::newTile(lua_State* L) {
-    const TerrainTiles3D& tiles = lua::Userdata::check<TerrainTiles3D>(L, 1);
-    lua::Userdata::emplace<Terrain3D>(L, std::make_shared<Terrain3D>(tiles.getTileOptions(readKey(L, 2))));
+    TerrainTiles3D& tiles = lua::Userdata::check<TerrainTiles3D>(L, 1);
+    lua::Userdata::emplace<Terrain3D>(L, std::make_shared<Terrain3D>(tiles.makeTileOptions(readKey(L, 2))));
     return 1;
 }
 
