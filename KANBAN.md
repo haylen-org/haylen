@@ -6639,7 +6639,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** medium
 - **Complexity:** 7
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** Os campos de distância com marching cubes e surface nets, os voxels, a erosão e as peças em 3D estão na `main` e foram lidos. O espalhamento está escrito e passa pelas checagens, e cinco correções pequenas da leitura vêm depois dele, como o raio que procura blocos de muito longe. Faltam metaballs e as booleanas, com a Manifold 4.0.0 num plugin opcional, que só pesa no app que o usa.
+- **Progress:** Os campos de distância com marching cubes e surface nets, os voxels, a erosão, as peças em 3D e o espalhamento de objetos por malhas e terrenos estão na `main` e foram lidos. Cinco correções pequenas da leitura estão nas checagens. Faltam as booleanas, com a Manifold 4.0.0 num plugin opcional que só pesa no app que o usa, as metaballs, as árvores, as texturas procedurais, os quarteirões de cidade e três páginas do projeto de testes.
 
 #### Description
 
