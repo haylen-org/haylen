@@ -503,6 +503,7 @@ set(HAYLEN_TEST_SOURCES
   math/Voronoi2DTests.cpp
   math/VectorTests.cpp
   math/WaveSpectrum3DTests.cpp
+  model/BakedSkyTests.cpp
   model/BooleanBakerTests.cpp
   model/ClipPreparerTests.cpp
   model/CollisionBakerTests.cpp

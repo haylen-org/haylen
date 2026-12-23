@@ -144,13 +144,13 @@ math::Vec3 BakedSky::readFaces(const std::array<Image, 6>& faces, math::Vec3 dir
     math::Vec2 place{};
     if (length.x >= length.y && length.x >= length.z) {
         face = direction.x > 0.0F ? 0 : 1;
-        place = {(direction.x > 0.0F ? -direction.z : direction.z) / length.x, -direction.y / length.x};
+        place = {(direction.x > 0.0F ? direction.z : -direction.z) / length.x, -direction.y / length.x};
     } else if (length.y >= length.z) {
         face = direction.y > 0.0F ? 2 : 3;
-        place = {direction.x / length.y, (direction.y > 0.0F ? direction.z : -direction.z) / length.y};
+        place = {-direction.x / length.y, (direction.y > 0.0F ? direction.z : -direction.z) / length.y};
     } else {
         face = direction.z > 0.0F ? 4 : 5;
-        place = {(direction.z > 0.0F ? direction.x : -direction.x) / length.z, -direction.y / length.z};
+        place = {(direction.z > 0.0F ? -direction.x : direction.x) / length.z, -direction.y / length.z};
     }
 
     const Image& image = faces[face];

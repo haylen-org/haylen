@@ -36,7 +36,7 @@ class BakedSky final {
     // Takes a panorama that wraps around the scene, its middle along the negative z axis and its top row straight up, whose light the intensity scales.
     BakedSky(Image panorama, math::Vec3 intensity);
 
-    // Takes the faces of a cube in the order +X, -X, +Y, -Y, +Z and -Z, each as one looks at it from the middle of the cube, turned by a rotation, whose light the intensity scales.
+    // Takes the faces of a cube in the order +X, -X, +Y, -Y, +Z and -Z, each what a camera at the middle of the cube sees along that axis with its up along +Y, or along -Z for +Y and +Z for -Y, turned by a rotation, whose light the intensity scales.
     BakedSky(const std::array<Image, 6>& faces, const math::Quat& rotation, math::Vec3 intensity);
 
     // Whether the sky gives no light at all.
