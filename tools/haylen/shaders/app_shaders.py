@@ -6,6 +6,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import ClassVar
 
+from haylen.cmake.shader_stages import ShaderStages
 from haylen.core.errors.shader_error import ShaderError
 from haylen.core.file_stamps import FileStamps
 from haylen.core.host import Host
@@ -269,8 +270,17 @@ class AppShaders:
         port = self.port_arguments(port_tool) if port_tool is not None else []
         # A graph, a surface, a sky or a raw shader leaves out the variants of the features of 3D that the app does not draw with, as the content tool keeps the shaders of 3D of the engine.
         without = [part for feature in self.features.left_out for part in ("--without", feature)] if AppShaders.is_3d(source) else []
-        stages = ["--cache", str(ShaderCompiler.stages(self.context))]
-        command = [str(ShaderCompiler.path(self.context)), str(source.resolve()), "--output", str(output.resolve()), "--include", str(AppShaders.LIBRARY), *stages, *port, *without]
+        command = [
+            str(ShaderCompiler.path(self.context)),
+            str(source.resolve()),
+            "--output",
+            str(output.resolve()),
+            "--include",
+            str(AppShaders.LIBRARY),
+            *ShaderStages.app_arguments(self.context),
+            *port,
+            *without,
+        ]
         compiled = self.context.process.attempt(command, seconds=AppShaders.COMPILE_SECONDS)
         if compiled.code != 0:
             output_text = f"{compiled.text}{compiled.error_text}".strip()

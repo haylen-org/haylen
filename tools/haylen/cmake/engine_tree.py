@@ -2,6 +2,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 from haylen.cmake.cmake_tree import CMakeTree
+from haylen.cmake.shader_stages import ShaderStages
 from haylen.core.host import Host
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
@@ -83,7 +84,7 @@ class EngineTree:
 
     def configure(self, command: Sequence[object], env: Mapping[str, str] | None = None) -> None:
         self.context.terminal.step(f"Configuring the engine in `{Repository.shown(self.folder)}`")
-        self.tree.configure(command, env)
+        self.tree.configure([*command, *ShaderStages.engine_options(self.tree)], env)
 
     def ensure(self, command: Sequence[object], env: Mapping[str, str] | None = None) -> None:
         """Configures the tree when it was never configured, its configure failed or another tool configured it, and starts it again from nothing when other compilers or another toolchain configured it."""

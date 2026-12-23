@@ -2,6 +2,7 @@ import shutil
 from typing import ClassVar
 
 from haylen.cmake.cmake_tree import CMakeTree
+from haylen.cmake.shader_stages import ShaderStages
 from haylen.core.errors.build_error import BuildError
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.folders import Folders
@@ -111,7 +112,14 @@ class AndroidPort(EnginePort):
         if not tree.configured or tree.cache_value("HAYLEN_SHADERC") != compiler.as_posix():
             self.context.terminal.step(f'Configuring the engine for "{abi}" in `{Repository.shown(tree.folder)}`')
             command: list[object] = ["cmake", "-S", Repository.ENGINE, "-B", tree.folder, "-G", "Ninja", f"-DCMAKE_BUILD_TYPE={configuration}", f"-DHAYLEN_SHADERC={compiler.as_posix()}"]
-            command += ["-DHAYLEN_BUILD_PLAYER=ON", "-DHAYLEN_BUILD_SDK=ON", "-DHAYLEN_BUILD_TESTS=OFF", "-DHAYLEN_BUILD_BENCHMARKS=OFF", "-DHAYLEN_BUILD_TOOLS=OFF"]
+            command += [
+                "-DHAYLEN_BUILD_PLAYER=ON",
+                "-DHAYLEN_BUILD_SDK=ON",
+                "-DHAYLEN_BUILD_TESTS=OFF",
+                "-DHAYLEN_BUILD_BENCHMARKS=OFF",
+                "-DHAYLEN_BUILD_TOOLS=OFF",
+                *ShaderStages.engine_options(tree),
+            ]
             command += ndk.cmake_options(abi)
             tree.configure(command, env=self.context.environment)
 

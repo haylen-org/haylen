@@ -1,6 +1,7 @@
 from pathlib import Path
 
 from haylen.cmake.cmake_tree import CMakeTree
+from haylen.cmake.shader_stages import ShaderStages
 from haylen.core.errors.build_error import BuildError
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
@@ -38,6 +39,7 @@ class EngineSdkTree:
             "-DHAYLEN_BUILD_PLAYER=ON",
             "-DHAYLEN_BUILD_TESTS=OFF",
             "-DHAYLEN_BUILD_BENCHMARKS=OFF",
+            *ShaderStages.engine_options(self.tree),
             *options,
         ]
 

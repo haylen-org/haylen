@@ -2,6 +2,7 @@ import json
 from urllib.parse import urlencode
 
 from haylen.cmake.engine_tree import EngineTree
+from haylen.cmake.shader_stages import ShaderStages
 from haylen.core.errors.build_error import BuildError
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
@@ -27,7 +28,7 @@ class WebGpuTests:
         tree.tree.clear_for(None)
         if not tree.is_current() or Emscripten.is_stale(tree.folder):
             self.context.terminal.step(f"Configuring the GPU tests of the web in `{Repository.shown(tree.folder)}`")
-            tree.tree.configure_for_web(tree.command(configuration, "-G", "Ninja", *EngineTree.ONLY_TESTS))
+            tree.tree.configure_for_web(tree.command(configuration, "-G", "Ninja", *EngineTree.ONLY_TESTS, *ShaderStages.engine_options(tree.tree)))
         tree.build([DesktopGpuTests.TARGET], configuration)
 
         output = tree.folder / "gpu-test-output"

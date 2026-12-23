@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 
+from haylen.cmake.shader_stages import ShaderStages
 from haylen.core.errors.build_error import BuildError
 from haylen.core.errors.shader_error import ShaderError
 from haylen.core.host import Host
@@ -266,7 +267,7 @@ class AppShadersTest:
             recorded.clear()
             AppShaders(fixture.context, AppShadersTest.EVERY_FEATURE).compile(shaders / f"{name}.glsl", shaders / f"{name}.shader", None, "", "content/shaders/test.glsl")
             assert recorded[recorded.index("--include") + 1] == str(AppShaders.LIBRARY)
-            assert recorded[recorded.index("--cache") + 1] == str(ShaderCompiler.stages(fixture.context))
+            assert recorded[recorded.index("--cache") : recorded.index("--cache") + 4] == ShaderStages.app_arguments(fixture.context)
             assert "--variant" not in recorded
         with pytest.raises(BuildError, match=re.escape('"haylen_post3d_vs" from "haylen/3d/post3d.glsl"')):
             AppShaders(fixture.context, AppShadersTest.EVERY_FEATURE).compile(shaders / "other.glsl", shaders / "other.shader", None, "", "content/shaders/test.glsl")

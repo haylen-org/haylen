@@ -14,7 +14,6 @@ class ShaderCompiler:
     VARIABLE = "HAYLEN_SHADER_COMPILER"
     SCRIPT = Repository.ENGINE / "cmake" / "haylen-shader-compiler.cmake"
     PIN = Repository.ENGINE / "cmake" / "haylen-shader-compiler.json"
-    STAGES = "haylen-shader-stages"
     # The compiler that this command found, which the script of the engine looks up once per command.
     found: ClassVar[dict[str, Path]] = {}
 
@@ -28,11 +27,6 @@ class ShaderCompiler:
     def source_cache(context: ToolingContext) -> Path:
         """The folder of the sources of the dependencies, which every tree shares."""
         return Path(context.environment.get("CPM_SOURCE_CACHE", str(Repository.ROOT / ".cache" / "cpm")))
-
-    @staticmethod
-    def stages(context: ToolingContext) -> Path:
-        """The folder where the compiler keeps every stage that it compiled, which the builds of the engine share with the apps."""
-        return ShaderCompiler.source_cache(context) / ShaderCompiler.STAGES
 
     @staticmethod
     def identity(context: ToolingContext) -> bytes:
