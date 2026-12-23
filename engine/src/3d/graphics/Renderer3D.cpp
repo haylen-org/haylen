@@ -1441,6 +1441,9 @@ struct Renderer3D::State {
         bool shadows = false;
         bool transmittance = false;
         bool planar = false;
+
+        // The position of the light with 1, or the direction that it shines along with 0, in a pass that flattens the world onto a plane, whose matrix has no inverse. The matrix of every other pass gives its eye.
+        std::optional<std::array<float, 4>> ray{};
         Applied applied{};
     };
 
@@ -1580,8 +1583,10 @@ struct Renderer3D::State {
     [[nodiscard]] std::optional<std::string> findVariant(const graphics::Shader& shader, std::uint64_t bits, Pass pass, std::vector<std::string_view>& asked) const;
     void checkLibrary(const graphics::Shader& shader, std::string_view variant) const;
 
-    // Applies the draw block and the material blocks that the program of the pipeline declares: the block of the standard surface, or the blocks that a material of a surface shader holds.
-    void applyMaterial(gpu::Device::Pipeline pipeline, const Material3D& material, AlphaDraw alpha, float noise, const View& view, const std::array<float, 16>& viewProjection, const std::array<float, 4>& outline = {}, std::uint32_t receiver = kEveryLayer);
+    [[nodiscard]] std::array<float, 4> getRay(const std::array<float, 16>& viewProjection) const;
+
+    // Applies the draw block and the material blocks that the program of the pipeline declares: the block of the standard surface, or the blocks that a material of a surface shader holds. A pass whose matrix has no inverse names its eye in `ray`.
+    void applyMaterial(gpu::Device::Pipeline pipeline, const Material3D& material, AlphaDraw alpha, float noise, const View& view, const std::array<float, 16>& viewProjection, const std::array<float, 4>& outline = {}, std::uint32_t receiver = kEveryLayer, const std::optional<std::array<float, 4>>& ray = std::nullopt);
     [[nodiscard]] std::span<const std::byte> packParameters(const graphics::Shader& shader, std::size_t block, const View* view);
     void forgetParameters() noexcept;
     [[nodiscard]] static bool isSoft(const Material3D& material) noexcept;
@@ -2635,7 +2640,7 @@ std::string Renderer3D::State::getProgram(const graphics::Shader& shader) {
 }
 
 // The draw block and the blocks of the material go to the slots that the program of the pipeline declares, the blocks of a surface shader of its own in the order of the blocks of the shader, which the bytes of the material follow. The draw block takes the rows of the matrix of the pass that give the w of a point and its depth in the framebuffer, which a device whose clip space runs from -1 to 1 takes to the range from 0 to 1 of the framebuffer, and the eye of the pass, the point that the matrix takes to a w of 0 in the middle of the clip space, which for a pass of parallel rays lies at infinity along the direction in which its depth grows away from it, with the position of each eye of a pass of two views, and the eyes that the cameras of the views of the pass see for. The cutoff of a material that is not masked is 0, so the programs that cut every material by its alpha cut it nowhere.
-void Renderer3D::State::applyMaterial(gpu::Device::Pipeline pipeline, const Material3D& material, AlphaDraw alpha, float noise, const View& view, const std::array<float, 16>& viewProjection, const std::array<float, 4>& outline, std::uint32_t receiver) {
+void Renderer3D::State::applyMaterial(gpu::Device::Pipeline pipeline, const Material3D& material, AlphaDraw alpha, float noise, const View& view, const std::array<float, 16>& viewProjection, const std::array<float, 4>& outline, std::uint32_t receiver, const std::optional<std::array<float, 4>>& ray) {
     gpu::Device& gpu = device.getGpu();
     const Material3D::Options& options = material.getOptions();
     const auto declared = programBlocks.find(pipeline.id);
@@ -2650,19 +2655,9 @@ void Renderer3D::State::applyMaterial(gpu::Device::Pipeline pipeline, const Mate
             }
         }
 
-        const math::Vec4 eye = math::Mat4{viewProjection}.getInverse() * math::Vec4{0.0F, 0.0F, 1.0F, 0.0F};
-        const bool parallel = clipW[0] == 0.0F && clipW[1] == 0.0F && clipW[2] == 0.0F;
-        std::array<float, 4> ray{};
-        if (parallel) {
-            const math::Vec3 along = eye.getXyz().getNormalized() * (depth.reversedDepth ? -1.0F : 1.0F);
-            ray = {along.x, along.y, along.z, 0.0F};
-        } else {
-            ray = {eye.x / eye.w, eye.y / eye.w, eye.z / eye.w, 1.0F};
-        }
-
         const Camera3D::Eye secondEye = view.eyeLayer == 0 ? views[*view.partner].camera.stereoEye : view.camera.stereoEye;
         const float cutoff = options.alphaMode == Material3D::AlphaMode::Mask ? options.alphaCutoff : 0.0F;
-        DrawBlock block{.settings = {cutoff, options.softDistance, static_cast<float>(alpha), noise}, .eye = view.block.eye, .time = view.block.time, .depth = view.depthNumbers, .outline = outline, .clipDepth = clipDepth, .clipW = clipW, .ray = ray};
+        DrawBlock block{.settings = {cutoff, options.softDistance, static_cast<float>(alpha), noise}, .eye = view.block.eye, .time = view.block.time, .depth = view.depthNumbers, .outline = outline, .clipDepth = clipDepth, .clipW = clipW, .ray = ray ? *ray : getRay(viewProjection)};
         block.eyeSides = {static_cast<float>(view.camera.stereoEye), static_cast<float>(secondEye), 0.0F, 0.0F};
         const bool premultiplied = options.alphaMode == Material3D::AlphaMode::Blend && options.blend == Material3D::Blend::Premultiplied;
         block.material = {premultiplied ? 1.0F : 0.0F, options.flatShading ? 1.0F : 0.0F, options.dither ? 1.0F : 0.0F, 0.0F};
@@ -2700,6 +2695,18 @@ void Renderer3D::State::applyMaterial(gpu::Device::Pipeline pipeline, const Mate
 
         offset += block.size;
     }
+}
+
+// The eye of a pass with 1, or the direction that a pass of parallel rays looks along with 0, which its matrix gives through its inverse.
+std::array<float, 4> Renderer3D::State::getRay(const std::array<float, 16>& viewProjection) const {
+    const math::Vec4 eye = math::Mat4{viewProjection}.getInverse() * math::Vec4{0.0F, 0.0F, 1.0F, 0.0F};
+    const bool parallel = viewProjection[3] == 0.0F && viewProjection[7] == 0.0F && viewProjection[11] == 0.0F;
+    if (parallel) {
+        const math::Vec3 along = eye.getXyz().getNormalized() * (depth.reversedDepth ? -1.0F : 1.0F);
+        return {along.x, along.y, along.z, 0.0F};
+    }
+
+    return {eye.x / eye.w, eye.y / eye.w, eye.z / eye.w, 1.0F};
 }
 
 // A block of parameters packs once in a frame for the scene or for a view, whatever the draws that read it.
@@ -6542,7 +6549,7 @@ void Renderer3D::State::drawCaster(CasterPass& pass, const Draw& caster) {
 
     if (pass.applied.material != &material || pass.applied.version != material.getVersion()) {
         const AlphaDraw alpha = getCasterAlphaDraw(options, pass.transmittance);
-        applyMaterial(pipeline, material, alpha, pass.alphaNoise, *pass.view, pass.viewBlock.viewProjection);
+        applyMaterial(pipeline, material, alpha, pass.alphaNoise, *pass.view, pass.viewBlock.viewProjection, {}, kEveryLayer, pass.ray);
         pass.applied.material = &material;
         pass.applied.version = material.getVersion();
     }
@@ -7432,7 +7439,8 @@ void Renderer3D::State::drawPlanarCasters(View& view, const RenderWorld3D::Light
     const bool positional = light.type != RenderWorld3D::LightType::Directional;
     const math::Vec4 source = positional ? math::Vec4::fromVec3(light.position, 1.0F) : math::Vec4::fromVec3(-light.direction, 0.0F);
     const math::Mat4 flattening = ScreenShadows3D::getFlattening(light.shadowPlane, source);
-    CasterPass pass{.format = *screenStencilFormat, .samples = 1, .label = "haylen-screenshadows3d-planar", .view = &view, .stream = &getStream(view), .viewBlock = view.block, .instances = view.world->getInstances(), .alphaNoise = std::max(view.alphaNoise, 0.0F), .shadows = true, .planar = true};
+    const math::Vec3 seen = positional ? light.position : light.direction.getNormalized();
+    CasterPass pass{.format = *screenStencilFormat, .samples = 1, .label = "haylen-screenshadows3d-planar", .view = &view, .stream = &getStream(view), .viewBlock = view.block, .instances = view.world->getInstances(), .alphaNoise = std::max(view.alphaNoise, 0.0F), .shadows = true, .planar = true, .ray = std::array{seen.x, seen.y, seen.z, positional ? 1.0F : 0.0F}};
     pass.viewBlock.viewProjection = (math::Mat4{view.block.viewProjection} * flattening).values;
     if (view.eyeLayer == 0) {
         pass.stereoBlock = view.stereoBlock;
