@@ -18,6 +18,7 @@
 #include "haylen/3d/gltf/Node.hpp"
 #include "haylen/animation/Interpolation.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/math/Vec4.hpp"
 
 namespace haylen::graphics3d {
 
@@ -339,7 +340,7 @@ std::size_t ModelClips3D::writeSampler(const animation3d::Track3D& source, const
             const std::size_t first = (key * (cubic ? 3 : 1) + slot) * held;
             float length = 1.0F;
             if (value && track.getType() == Type::Quat) {
-                length = std::hypot(std::hypot(values[first], values[first + 1]), std::hypot(values[first + 2], values[first + 3]));
+                length = math::Vec4{values[first], values[first + 1], values[first + 2], values[first + 3]}.getLength();
             }
 
             for (std::size_t component = 0; component < taken; ++component) {

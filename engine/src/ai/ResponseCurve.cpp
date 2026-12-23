@@ -2,8 +2,9 @@
 
 #include <algorithm>
 #include <array>
-#include <cmath>
 #include <stdexcept>
+
+#include "haylen/math/Math.hpp"
 
 namespace haylen::ai {
 
@@ -23,19 +24,19 @@ float ResponseCurve::evaluate(float input) const {
         value = slope * x + offset;
         break;
     case Shape::Polynomial:
-        value = slope * std::pow(std::max(x, 0.0F), exponent) + offset;
+        value = slope * math::Math::pow(std::max(x, 0.0F), exponent) + offset;
         break;
     case Shape::Logistic:
-        value = exponent / (1.0F + std::exp(-slope * x)) + offset;
+        value = exponent / (1.0F + math::Math::exp(-slope * x)) + offset;
         break;
     case Shape::Logit: {
         // The logit is infinite at both ends, so the input stays just inside them.
         const float inside = std::clamp(x, 1e-4F, 1.0F - 1e-4F);
-        value = slope * std::log(inside / (1.0F - inside)) / 5.0F + 0.5F + offset;
+        value = slope * static_cast<float>(math::Math::log(inside / (1.0F - inside))) / 5.0F + 0.5F + offset;
         break;
     }
     case Shape::Normal:
-        value = slope * std::exp(-exponent * x * x) + offset;
+        value = slope * math::Math::exp(-exponent * x * x) + offset;
         break;
     case Shape::Added:
         break;

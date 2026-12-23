@@ -7,6 +7,7 @@
 #include <numbers>
 
 #include "haylen/math/Geometry2D.hpp"
+#include "haylen/math/Math.hpp"
 
 namespace haylen::navigation2d::delaunay {
 
@@ -34,7 +35,7 @@ math::Vec2 TautPath2D::tangentDirection(math::Vec2 from, math::Vec2 to, float of
 
     const float distance = toward.getLength();
     const float sine = distance > std::fabs(offset) ? offset / distance : std::copysign(1.0F, offset);
-    return toward.getNormalized().rotated(-std::asin(sine));
+    return toward.getNormalized().rotated(-math::Math::asin(sine));
 }
 
 float TautPath2D::findBlockedSide(const Barrier& barrier, math::Vec2 end, math::Vec2 direction) noexcept {
@@ -193,7 +194,9 @@ bool TautPath2D::isShorter(math::Vec2 previous, math::Vec2 corner, math::Vec2 ne
     // The gain is compared in doubles, whose rounding stays far below the share of the way that counts as shorter.
     // clang-format off
     const auto measure = [](math::Vec2 from, math::Vec2 to) {
-        return std::hypot(static_cast<double>(to.x) - static_cast<double>(from.x), static_cast<double>(to.y) - static_cast<double>(from.y));
+        const double x = static_cast<double>(to.x) - static_cast<double>(from.x);
+        const double y = static_cast<double>(to.y) - static_cast<double>(from.y);
+        return std::sqrt(x * x + y * y);
     };
     // clang-format on
     double around = 0.0;
@@ -379,7 +382,7 @@ void TautPath2D::widen(const NavGraph2D& graph, const NavQueryFilter2D& filter, 
 void TautPath2D::collectCorners(const Turn& turn, math::Vec2 in, float angle, int count) {
     corners.clear();
     const float slice = angle / static_cast<float>(count);
-    const float reach = turn.side * turn.radius / std::cos(slice * 0.5F);
+    const float reach = turn.side * turn.radius / math::Math::cos(slice * 0.5F);
     for (int part = 0; part < count; ++part) {
         corners.push_back(turn.corner - in.rotated(slice * (static_cast<float>(part) + 0.5F)).getPerpendicular() * reach);
     }
@@ -403,7 +406,7 @@ void TautPath2D::bend(const NavGraph2D& graph, const NavQueryFilter2D& filter, N
         const Turn& turn = turns[index];
         const math::Vec2 in = getLeg(index, index).direction;
         const math::Vec2 out = getLeg(index + 1, index + 1).direction;
-        float angle = std::atan2(math::Vec2::cross(in, out), math::Vec2::dot(in, out));
+        float angle = math::Math::atan2(math::Vec2::cross(in, out), math::Vec2::dot(in, out));
         if (angle * turn.side < 0.0F && math::Vec2::dot(in, out) < 0.0F) {
             angle += turn.side * std::numbers::pi_v<float> * 2.0F;
         }

@@ -81,7 +81,13 @@ std::int32_t ConstrainedTriangulation::weld(const Point& point) {
     for (std::int64_t x = qx - 1; x <= qx + 1; ++x) {
         for (std::int64_t y = qy - 1; y <= qy + 1; ++y) {
             const auto found = weldIndex.find(keyOf(x, y));
-            if (found != weldIndex.end() && std::hypot(pointAt(found->second).x - point.x, pointAt(found->second).y - point.y) <= 2.0 * tolerance) {
+            if (found == weldIndex.end()) {
+                continue;
+            }
+
+            const double apartX = pointAt(found->second).x - point.x;
+            const double apartY = pointAt(found->second).y - point.y;
+            if (apartX * apartX + apartY * apartY <= 4.0 * tolerance * tolerance) {
                 return found->second;
             }
         }
@@ -109,8 +115,9 @@ void ConstrainedTriangulation::intersect(std::size_t first, std::size_t second) 
     };
     // clang-format on
 
-    const double scale = std::max({std::hypot(r.x, r.y), std::hypot(s.x, s.y), tolerance});
-    if (std::fabs(denominator) > 1e-12 * scale * scale) {
+    const double lengthR = r.x * r.x + r.y * r.y;
+    const double lengthS = s.x * s.x + s.y * s.y;
+    if (std::fabs(denominator) > 1e-12 * std::max({lengthR, lengthS, tolerance * tolerance})) {
         const double t = (offset.x * s.y - offset.y * s.x) / denominator;
         const double u = (offset.x * r.y - offset.y * r.x) / denominator;
         const double slack = 1e-9;
@@ -125,12 +132,9 @@ void ConstrainedTriangulation::intersect(std::size_t first, std::size_t second) 
     }
 
     // Parallel segments only meet when they lie on one line, where each one is cut at the ends of the other that fall inside it.
-    if (std::fabs(offset.x * r.y - offset.y * r.x) > tolerance * std::hypot(r.x, r.y)) {
+    if (std::fabs(offset.x * r.y - offset.y * r.x) > tolerance * std::sqrt(lengthR)) {
         return;
     }
-
-    const double lengthR = r.x * r.x + r.y * r.y;
-    const double lengthS = s.x * s.x + s.y * s.y;
 
     for (const std::int32_t vertex : {pieces[second].start, pieces[second].end}) {
         const double t = ((pointAt(vertex).x - p.x) * r.x + (pointAt(vertex).y - p.y) * r.y) / lengthR;

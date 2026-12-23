@@ -180,7 +180,7 @@ void AgentComponent3D::placeNode(Agent& agent, float deltaSeconds) {
     agent.placed = agent.node.getWorldPosition();
 
     const math::Vec3 velocity = crowd.getVelocity(agent.id);
-    const float speed = std::hypot(velocity.x, velocity.z);
+    const float speed = math::Vec2{velocity.x, velocity.z}.getLength();
     if (agent.settings.turnSpeed <= 0.0F || speed < agent.settings.maxSpeed * kTurningSpeed) {
         return;
     }

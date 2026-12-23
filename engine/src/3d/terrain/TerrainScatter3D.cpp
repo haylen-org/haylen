@@ -5,6 +5,7 @@
 #include <format>
 #include <stdexcept>
 
+#include "haylen/math/Math.hpp"
 #include "haylen/math/Random.hpp"
 
 namespace haylen::terrain3d {

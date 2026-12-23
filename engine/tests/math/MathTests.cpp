@@ -85,6 +85,26 @@ TEST(MathTest, ExponentialReachesInfinityAndZeroAtTheEndsOfTheFloats) {
     EXPECT_TRUE(std::isnan(Math::exp(std::numeric_limits<float>::quiet_NaN())));
 }
 
+// A base below 0 takes whole exponents alone, so its other powers are not a number, as in the C library.
+TEST(MathTest, PowerRoundsToTheNearestFloatForEveryBase) {
+    for (const float base : {-7.5F, -1.0F, 0.0F, 0.003F, 0.8F, 1.0F, 2.0F, 900.0F}) {
+        for (const float exponent : {-3.0F, -0.5F, 0.0F, 0.25F, 0.8F, 2.0F, 5.0F}) {
+            const auto expected = static_cast<float>(std::pow(static_cast<double>(base), static_cast<double>(exponent)));
+            const float power = Math::pow(base, exponent);
+            EXPECT_TRUE(power == expected || (std::isnan(power) && std::isnan(expected))) << base << " ^ " << exponent << " is " << power;
+        }
+    }
+}
+
+TEST(MathTest, DoubleFormsKeepThePrecisionOfADouble) {
+    for (int step = -200; step <= 200; ++step) {
+        const double value = 0.173 * step;
+        EXPECT_NEAR(Math::sin(value), std::sin(value), 4e-16) << value;
+        EXPECT_NEAR(Math::cos(value), std::cos(value), 4e-16) << value;
+        EXPECT_NEAR(Math::atan2(value, 3.7), std::atan2(value, 3.7), 4e-16) << value;
+    }
+}
+
 TEST(MathTest, ScalarHelpers) {
     EXPECT_FLOAT_EQ(Math::lerp(0.0F, 10.0F, 0.25F), 2.5F);
     EXPECT_FLOAT_EQ(Math::inverseLerp(0.0F, 10.0F, 2.5F), 0.25F);

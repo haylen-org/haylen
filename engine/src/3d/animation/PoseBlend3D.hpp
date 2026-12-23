@@ -2,6 +2,7 @@
 
 #include <cmath>
 
+#include "haylen/math/Math.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
 
@@ -34,7 +35,7 @@ class PoseBlend3D final {
   private:
     // A ratio raised to the share grows a scale evenly, and a mirrored axis, a ratio below zero, flips from half the share on, since no scale lies between a side and its mirror.
     [[nodiscard]] static float scaleRatio(float ratio, float share) noexcept {
-        const float grown = std::pow(std::abs(ratio), share);
+        const float grown = math::Math::pow(std::abs(ratio), share);
         return ratio < 0.0F && share >= 0.5F ? -grown : grown;
     }
 };

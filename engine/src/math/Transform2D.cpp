@@ -1,23 +1,23 @@
 #include "haylen/math/Transform2D.hpp"
 
-#include <cmath>
 #include <stdexcept>
 
+#include "haylen/math/Math.hpp"
 #include "math/MatrixHelper.hpp"
 
 namespace haylen::math {
 
 Transform2D Transform2D::rotation(float radians) noexcept {
-    const float sine = std::sin(radians);
-    const float cosine = std::cos(radians);
+    const float sine = Math::sin(radians);
+    const float cosine = Math::cos(radians);
     return {cosine, sine, -sine, cosine, 0.0F, 0.0F};
 }
 
 Transform2D Transform2D::compose(Vec2 position, float angle, Vec2 scale, Vec2 skew) noexcept {
-    const float sineX = std::sin(angle + skew.y);
-    const float cosineX = std::cos(angle + skew.y);
-    const float sineY = std::sin(angle + skew.x);
-    const float cosineY = std::cos(angle + skew.x);
+    const float sineX = Math::sin(angle + skew.y);
+    const float cosineX = Math::cos(angle + skew.y);
+    const float sineY = Math::sin(angle + skew.x);
+    const float cosineY = Math::cos(angle + skew.x);
     return {cosineX * scale.x, sineX * scale.x, -sineY * scale.y, cosineY * scale.y, position.x, position.y};
 }
 

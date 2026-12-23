@@ -96,8 +96,8 @@ void InfluenceMap::stamp(math::Vec2 center, float strength, float radius, Fallof
 }
 
 void InfluenceMap::propagate(float decay, float momentum) {
-    const float straight = std::exp(-decay);
-    const float diagonal = std::exp(-decay * std::numbers::sqrt2_v<float>);
+    const float straight = math::Math::exp(-decay);
+    const float diagonal = math::Math::exp(-decay * std::numbers::sqrt2_v<float>);
     scratch.resize(values.size());
 
     for (int row = 0; row < height; ++row) {

@@ -10,6 +10,7 @@
 
 #include "3d/navigation/recast/LayerCodec.hpp"
 #include "3d/navigation/recast/PolygonValidator.hpp"
+#include "haylen/math/Math.hpp"
 
 namespace haylen::navigation3d::recast {
 
@@ -115,7 +116,7 @@ void TileAssembler::mark(dtTileCacheLayer& voxels, const TileLayer& layer, const
     const std::array<float, 3> halfExtents = {std::fabs(obstacle.halfExtents.x) + reach, std::fabs(obstacle.halfExtents.y) + rise * 0.5F, std::fabs(obstacle.halfExtents.z) + reach};
 
     // The turn travels as half the cosine of the yaw and minus half its sine, the form the marking of Detour takes.
-    const std::array<float, 2> turn = {-0.5F * std::sin(obstacle.yaw), 0.5F * std::cos(obstacle.yaw)};
+    const std::array<float, 2> turn = {-0.5F * math::Math::sin(obstacle.yaw), 0.5F * math::Math::cos(obstacle.yaw)};
     dtMarkBoxArea(voxels, layer.min.data(), settings.cellSize, settings.cellHeight, center.data(), halfExtents.data(), turn.data(), 0);
 }
 

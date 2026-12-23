@@ -6,34 +6,42 @@
 
 namespace haylen::math {
 
-// The functions compute in double precision with additions, multiplications and divisions alone, which IEEE 754 rounds the same way everywhere, and the engine compiles without contracting them into fused operations, so every platform reaches the same float.
+// The functions compute in double precision with additions, multiplications and divisions alone, which IEEE 754 rounds the same way everywhere, and the engine compiles without contracting them into fused operations, so every platform reaches the same number.
 float Math::sin(float angle) noexcept {
+    return static_cast<float>(sin(static_cast<double>(angle)));
+}
+
+double Math::sin(double angle) noexcept {
     std::int64_t quarters = 0;
     const double reduced = reduce(angle, quarters);
     switch (quarters & 3) {
     case 0:
-        return static_cast<float>(sinNearZero(reduced));
+        return sinNearZero(reduced);
     case 1:
-        return static_cast<float>(cosNearZero(reduced));
+        return cosNearZero(reduced);
     case 2:
-        return static_cast<float>(-sinNearZero(reduced));
+        return -sinNearZero(reduced);
     default:
-        return static_cast<float>(-cosNearZero(reduced));
+        return -cosNearZero(reduced);
     }
 }
 
 float Math::cos(float angle) noexcept {
+    return static_cast<float>(cos(static_cast<double>(angle)));
+}
+
+double Math::cos(double angle) noexcept {
     std::int64_t quarters = 0;
     const double reduced = reduce(angle, quarters);
     switch (quarters & 3) {
     case 0:
-        return static_cast<float>(cosNearZero(reduced));
+        return cosNearZero(reduced);
     case 1:
-        return static_cast<float>(-sinNearZero(reduced));
+        return -sinNearZero(reduced);
     case 2:
-        return static_cast<float>(-cosNearZero(reduced));
+        return -cosNearZero(reduced);
     default:
-        return static_cast<float>(sinNearZero(reduced));
+        return sinNearZero(reduced);
     }
 }
 
@@ -87,20 +95,24 @@ float Math::acos(float value) noexcept {
 
 // The quadrant of the point turns the arctangent of the ratio of its coordinates, and the axes and the infinities take the angles that the C library gives them.
 float Math::atan2(float y, float x) noexcept {
+    return static_cast<float>(atan2(static_cast<double>(y), static_cast<double>(x)));
+}
+
+double Math::atan2(double y, double x) noexcept {
     static constexpr double kQuarter = 1.57079632679489655800e+00;
     static constexpr double kHalfTurn = 3.14159265358979311600e+00;
 
     if (std::isnan(y) || std::isnan(x)) {
-        return std::numeric_limits<float>::quiet_NaN();
+        return std::numeric_limits<double>::quiet_NaN();
     }
 
     const bool left = std::signbit(x);
-    if (y == 0.0F) {
-        return left ? static_cast<float>(std::copysign(kHalfTurn, static_cast<double>(y))) : y;
+    if (y == 0.0) {
+        return left ? std::copysign(kHalfTurn, y) : y;
     }
 
-    const double up = std::fabs(static_cast<double>(y));
-    const double across = std::fabs(static_cast<double>(x));
+    const double up = std::fabs(y);
+    const double across = std::fabs(x);
     double angle = 0.0;
     if (std::isinf(up) && std::isinf(across)) {
         angle = kQuarter * 0.5;
@@ -110,8 +122,7 @@ float Math::atan2(float y, float x) noexcept {
         angle = atanPositive(up / across);
     }
 
-    const double turned = left ? kHalfTurn - angle : angle;
-    return static_cast<float>(std::copysign(turned, static_cast<double>(y)));
+    return std::copysign(left ? kHalfTurn - angle : angle, y);
 }
 
 // The value moves near one of the points 0, 0.5, 1 and 1.5, or past them to the inverse, whose arctangents are known, and a rational approximation gives the arctangent of the rest.
@@ -165,8 +176,27 @@ double Math::asinRatio(double square) noexcept {
     return numerator / denominator;
 }
 
-// The power splits into whole steps of the natural logarithm of 2, which scale the result exactly, and a remainder within half a step, whose exponential a rational approximation gives.
 float Math::exp(float power) noexcept {
+    return expToFloat(power);
+}
+
+// The power is the exponential of the exponent times the logarithm of the base, and a base below 0 takes its sign from whether the exponent is odd.
+float Math::pow(float base, float exponent) noexcept {
+    if (exponent == 0.0F || base == 1.0F) {
+        return 1.0F;
+    }
+    if (base < 0.0F && std::trunc(exponent) != exponent) {
+        return std::numeric_limits<float>::quiet_NaN();
+    }
+
+    const double magnitude = std::fabs(static_cast<double>(base));
+    const float result = expToFloat(static_cast<double>(exponent) * log(magnitude));
+    const bool odd = std::fmod(std::fabs(exponent), 2.0F) == 1.0F;
+    return base < 0.0F && odd ? -result : result;
+}
+
+// The power splits into whole steps of the natural logarithm of 2, which scale the result exactly, and a remainder within half a step, whose exponential a rational approximation gives.
+float Math::expToFloat(double power) noexcept {
     static constexpr double kLn2High = 6.93147180369123816490e-01;
     static constexpr double kLn2Low = 1.90821492927058770002e-10;
     static constexpr double kInverseLn2 = 1.44269504088896338700e+00;
@@ -176,11 +206,11 @@ float Math::exp(float power) noexcept {
     static constexpr double kP4 = -1.65339022054652515390e-06;
     static constexpr double kP5 = 4.13813679705723846039e-08;
     // Beyond these powers the float result is infinite or zero.
-    static constexpr float kOverflow = 88.8F;
-    static constexpr float kUnderflow = -104.0F;
+    static constexpr double kOverflow = 88.8;
+    static constexpr double kUnderflow = -104.0;
 
     if (std::isnan(power)) {
-        return power;
+        return std::numeric_limits<float>::quiet_NaN();
     }
     if (power > kOverflow) {
         return std::numeric_limits<float>::infinity();
@@ -189,9 +219,8 @@ float Math::exp(float power) noexcept {
         return 0.0F;
     }
 
-    const double value = power;
-    const double steps = std::nearbyint(value * kInverseLn2);
-    const double high = value - steps * kLn2High;
+    const double steps = std::nearbyint(power * kInverseLn2);
+    const double high = power - steps * kLn2High;
     const double low = steps * kLn2Low;
     const double remainder = high - low;
     const double square = remainder * remainder;

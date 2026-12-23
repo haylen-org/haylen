@@ -47,7 +47,7 @@ NavObstacle3D ObstacleComponent3D::toMesh(const Obstacle& obstacle, const WorldM
 }
 
 float ObstacleComponent3D::getTravel(const NavObstacle3D& from, const NavObstacle3D& to) noexcept {
-    const float reach = to.shape == NavObstacle3D::Shape::Box ? std::hypot(to.halfExtents.x, to.halfExtents.z) : 0.0F;
+    const float reach = to.shape == NavObstacle3D::Shape::Box ? math::Vec2{to.halfExtents.x, to.halfExtents.z}.getLength() : 0.0F;
     return math::Vec3::distance(from.position, to.position) + std::fabs(math::Math::wrapAngle(to.yaw - from.yaw)) * reach;
 }
 

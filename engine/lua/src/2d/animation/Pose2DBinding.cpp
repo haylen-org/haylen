@@ -1,6 +1,5 @@
 #include "2d/animation/Pose2DBinding.hpp"
 
-#include <cmath>
 #include <format>
 #include <optional>
 #include <stdexcept>
@@ -20,6 +19,7 @@
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
+#include "haylen/math/Math.hpp"
 #include "modules/Animation2DModule.hpp"
 
 namespace haylen::lua::animation2d {
@@ -108,7 +108,7 @@ int Pose2DBinding::bone(lua_State* L) {
         {"scaleY", local.scale.y},
         {"worldX", world.tx},
         {"worldY", world.ty},
-        {"worldRotation", std::atan2(world.b, world.a)},
+        {"worldRotation", math::Math::atan2(world.b, world.a)},
         {"worldScaleX", haylen::math::Vec2{world.a, world.b}.getLength()},
     }};
 

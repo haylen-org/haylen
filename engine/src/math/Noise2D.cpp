@@ -107,7 +107,7 @@ Noise2D::Cellular Noise2D::worley(float x, float y) const noexcept {
             const std::uint8_t second = hash(column + 101, row + 57);
             const float featureX = floorX + static_cast<float>(offsetX) + (static_cast<float>(first) + 0.5F) / 256.0F;
             const float featureY = floorY + static_cast<float>(offsetY) + (static_cast<float>(second) + 0.5F) / 256.0F;
-            const float distance = std::hypot(featureX - x, featureY - y);
+            const float distance = Vec2{featureX - x, featureY - y}.getLength();
 
             if (distance < result.nearest) {
                 result.second = result.nearest;

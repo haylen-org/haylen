@@ -7,6 +7,7 @@
 #include <stdexcept>
 
 #include "haylen/2d/animation/Pose2D.hpp"
+#include "haylen/math/Math.hpp"
 #include "haylen/math/Vec4.hpp"
 
 namespace haylen::animation2d {
@@ -74,7 +75,7 @@ float Clip2D::mixAngle(float from, float to, float alpha) noexcept {
 
 // A ratio raised to the share grows a scale evenly, and a mirrored axis, a ratio below zero, flips from half the share on, since no scale lies between a side and its mirror.
 float Clip2D::growScale(float ratio, float share) noexcept {
-    const float grown = std::pow(std::abs(ratio), share);
+    const float grown = math::Math::pow(std::abs(ratio), share);
     return ratio < 0.0F && share >= 0.5F ? -grown : grown;
 }
 

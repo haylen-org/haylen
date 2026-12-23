@@ -9,6 +9,7 @@
 #include "haylen/3d/animation/ModifierPose3D.hpp"
 #include "haylen/3d/animation/Skeleton3D.hpp"
 #include "haylen/core/JsonReader.hpp"
+#include "haylen/math/Math.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Segment3D.hpp"
 
@@ -112,7 +113,7 @@ void SpringBones3D::measure(ModifierPose3D& pose) {
 
 // Each point moves by what it kept of its last step, the pull back toward where the clips put it and gravity, then keeps the length of its bone from the point above it and leaves the colliders.
 void SpringBones3D::step(float seconds) {
-    const float keep = std::exp(-settings.damping * seconds);
+    const float keep = math::Math::exp(-settings.damping * seconds);
     const float squared = seconds * seconds;
     swinging = false;
     for (std::size_t index = 0; index < segments.size(); ++index) {

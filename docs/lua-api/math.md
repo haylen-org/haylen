@@ -492,9 +492,9 @@ scene.push({
 })
 ```
 
-#### m.sin(radians), m.cos(radians), m.asin(value), m.acos(value), m.atan2(y, x), m.exp(power) and m.log(value)
+#### m.sin(radians), m.cos(radians), m.asin(value), m.acos(value), m.atan2(y, x), m.exp(power), m.pow(base, exponent) and m.log(value)
 
-Return the sine and the cosine of an angle, the angle whose sine or cosine is a value, the angle of the point `(x, y)` from the positive x axis, from `-m.pi` to `m.pi`, e raised to a power and the natural logarithm of a value, like `math.sin`, `math.cos`, `math.asin`, `math.acos`, `math.atan` with two values, `math.exp` and `math.log`, which come from the C library of each platform and may differ in their last bit from one system to another. These give the same number to the bit on every platform, as a float, and the logarithm as a number of Lua, so a game whose players step the same 3D physics world, such as a game with rollback, computes what it feeds the world with them. The arcsine and the arccosine of a value outside `-1` to `1` and the logarithm of a value below 0 are not a number, and the logarithm of 0 is `-math.huge`. The physics, the easing curves of `m.ease` and of tweens, the motions of tweens, `m.dampFactor`, the angles and rotations of vectors and the quaternions that `m.quat` builds, blends with `slerp` and turns into angles use them too.
+Return the sine and the cosine of an angle, the angle whose sine or cosine is a value, the angle of the point `(x, y)` from the positive x axis, from `-m.pi` to `m.pi`, e raised to a power, a base raised to an exponent and the natural logarithm of a value, like `math.sin`, `math.cos`, `math.asin`, `math.acos`, `math.atan` with two values, `math.exp`, the operator `^` and `math.log`, which come from the C library of each platform and may differ in their last bit from one system to another. These give the same number to the bit on every platform, as a float, and the logarithm as a number of Lua, so a game whose players step the same physics world, such as a game with rollback, computes what it feeds the world with them. The arcsine and the arccosine of a value outside `-1` to `1` and the logarithm of a value below 0 are not a number, and the logarithm of 0 is `-math.huge`. A base below 0 takes only whole exponents, and any other power of it is not a number. The physics, the navigation meshes, the curves and splines, the response curves of `haylen.ai`, the poses, the places of nodes, the easing curves of `m.ease` and of tweens, the motions of tweens, `m.dampFactor`, the angles and rotations of vectors and the quaternions that `m.quat` builds, blends with `slerp` and turns into angles use them too.
 
 ```lua
 local m = require('haylen.math')
@@ -502,6 +502,7 @@ local m = require('haylen.math')
 local heading = 0.25
 local push = m.vec3(m.sin(heading), 0, m.cos(heading)) * 40
 print(m.exp(0)) -- 1.0
+print(m.pow(2, 10)) -- 1024.0
 print(m.log(1)) -- 0.0
 print(m.asin(1)) -- 1.5707963705063
 print(m.atan2(1, 0)) -- 1.5707963705063

@@ -10,6 +10,7 @@
 #include "haylen/3d/animation/ModifierPose3D.hpp"
 #include "haylen/3d/animation/Skeleton3D.hpp"
 #include "haylen/core/JsonReader.hpp"
+#include "haylen/math/Math.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Ray3D.hpp"
 #include "haylen/math/Transform3D.hpp"
@@ -57,7 +58,7 @@ void FootPlacement3D::bind(const Skeleton3D& skeleton) {
 // The places of the feet come from the pose as the clips wrote it, before the hips drop, and each leg then reaches its foot from the hips as they dropped.
 void FootPlacement3D::apply(ModifierPose3D& pose) {
     const float seconds = pose.getDeltaSeconds();
-    const float share = !started || settings.smoothing <= 0.0F ? 1.0F : 1.0F - std::exp(-seconds / settings.smoothing);
+    const float share = !started || settings.smoothing <= 0.0F ? 1.0F : 1.0F - math::Math::exp(-seconds / settings.smoothing);
     float lowest = 0.0F;
     moving = false;
     for (std::size_t index = 0; index < feet.size(); ++index) {

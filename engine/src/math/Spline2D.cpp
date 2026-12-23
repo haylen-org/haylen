@@ -65,7 +65,7 @@ Vec2 Spline2D::evaluate(std::size_t segment, float u) const noexcept {
     return catmullRom(segment, u);
 }
 
-// Evaluates the centripetal curve with the Barry and Goldman pyramid. Open curves extend their ends by mirroring the neighboring point.
+// Evaluates the centripetal curve, whose knots lie apart by the square root of the distance between their points, with the Barry and Goldman pyramid. Open curves extend their ends by mirroring the neighboring point.
 Vec2 Spline2D::catmullRom(std::size_t segment, float u) const noexcept {
     const auto index = static_cast<std::ptrdiff_t>(segment);
     const Vec2 p1 = controlPoint(index);
@@ -73,7 +73,7 @@ Vec2 Spline2D::catmullRom(std::size_t segment, float u) const noexcept {
     const Vec2 p0 = !closed && index == 0 ? p1 * 2.0F - p2 : controlPoint(index - 1);
     const Vec2 p3 = !closed && segment + 1 == segmentCount ? p2 * 2.0F - p1 : controlPoint(index + 2);
 
-    const auto knot = [](Vec2 from, Vec2 to) { return std::max(std::pow(Vec2::distance(from, to), kAlpha), 1e-4F); };
+    const auto knot = [](Vec2 from, Vec2 to) { return std::max(std::sqrt(Vec2::distance(from, to)), 1e-4F); };
     const float t0 = 0.0F;
     const float t1 = t0 + knot(p0, p1);
     const float t2 = t1 + knot(p1, p2);

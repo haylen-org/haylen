@@ -59,7 +59,6 @@ class Spline2D final {
 
   private:
     static constexpr std::size_t kStepsPerSegment = 32;
-    static constexpr float kAlpha = 0.5F;
 
     // Every segment splits at least this many times and at most that many, so a curve that crosses its chord at the middle still bends and no tolerance splits forever.
     static constexpr int kFlattenMinimumDepth = 2;

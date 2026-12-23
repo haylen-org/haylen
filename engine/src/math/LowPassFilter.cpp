@@ -6,6 +6,7 @@
 #include <numbers>
 #include <stdexcept>
 
+#include "haylen/math/Math.hpp"
 #include "haylen/math/SignalFilterHelper.hpp"
 
 namespace haylen::math {
@@ -42,7 +43,7 @@ void LowPassFilter::update(float seconds, std::span<float> values) {
         return;
     }
 
-    const float share = 1.0F - std::exp(-2.0F * std::numbers::pi_v<float> * cutoff * std::max(seconds, 0.0F));
+    const float share = 1.0F - Math::exp(-2.0F * std::numbers::pi_v<float> * cutoff * std::max(seconds, 0.0F));
     for (std::size_t index = 0; index < count; ++index) {
         state[index] += (values[index] - state[index]) * share;
         values[index] = state[index];

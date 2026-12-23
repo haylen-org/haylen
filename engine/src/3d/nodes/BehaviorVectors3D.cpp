@@ -544,14 +544,26 @@ BehaviorVectors3D::Vector BehaviorVectors3D::readVector(const BehaviorValue3D& v
     return {value.numbers[0], value.numbers[1], value.numbers[2]};
 }
 
-// An endless number makes an endless length even next to a `NaN`, as `std::hypot` counts it.
+// An endless number makes an endless length even next to a `NaN`. The numbers scale by a power of 2, which rounds nothing, so the squares of very large and very small ones stay within what a double holds.
 double BehaviorVectors3D::getLength(const BehaviorValue3D& value) noexcept {
-    double length = 0.0;
-    for (std::size_t index = 0; index < BehaviorValue3D::getCount(value.type); ++index) {
-        length = std::hypot(length, value.numbers[index]);
+    const std::size_t count = BehaviorValue3D::getCount(value.type);
+    double largest = 0.0;
+    for (std::size_t index = 0; index < count; ++index) {
+        largest = std::max(largest, std::fabs(value.numbers[index]));
     }
 
-    return length;
+    if (std::isinf(largest)) {
+        return largest;
+    }
+
+    const int exponent = largest > 0.0 ? std::ilogb(largest) : 0;
+    double squares = 0.0;
+    for (std::size_t index = 0; index < count; ++index) {
+        const double scaled = std::scalbn(value.numbers[index], -exponent);
+        squares += scaled * scaled;
+    }
+
+    return std::scalbn(std::sqrt(squares), exponent);
 }
 
 double BehaviorVectors3D::dot(const Vector& left, const Vector& right) noexcept {

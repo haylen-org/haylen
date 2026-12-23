@@ -1,7 +1,6 @@
 #include "2d/navigation/delaunay/NavMeshState2D.hpp"
 
 #include <algorithm>
-#include <cmath>
 #include <exception>
 #include <numbers>
 #include <stdexcept>
@@ -9,6 +8,7 @@
 
 #include "2d/navigation/delaunay/NavMeshBackend2D.hpp"
 #include "haylen/math/Geometry2D.hpp"
+#include "haylen/math/Math.hpp"
 
 namespace haylen::navigation2d::delaunay {
 
@@ -156,7 +156,7 @@ std::vector<math::Vec2> NavMeshState2D::getOutline(const NavObstacle2D& obstacle
         // The sides of the polygon touch the circle, so no part of the circle stays walkable.
         const auto sides = static_cast<float>(SourceGeometry2D::kShapeSegments);
         const float step = std::numbers::pi_v<float> * 2.0F / sides;
-        const float reach = obstacle.radius / std::cos(step * 0.5F);
+        const float reach = obstacle.radius / math::Math::cos(step * 0.5F);
         for (std::size_t index = 0; index < SourceGeometry2D::kShapeSegments; ++index) {
             outline.push_back(obstacle.position + math::Vec2::fromAngle(obstacle.rotation + step * static_cast<float>(index), reach));
         }

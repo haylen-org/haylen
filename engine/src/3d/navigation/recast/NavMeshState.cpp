@@ -379,7 +379,7 @@ math::Box3D NavMeshState::getObstacleBounds(const NavObstacle3D& obstacle) const
     }
 
     // A box turned around the up axis reaches as far as the corners of its footprint at most.
-    const float radius = std::hypot(obstacle.halfExtents.x, obstacle.halfExtents.z) + reach;
+    const float radius = math::Vec2{obstacle.halfExtents.x, obstacle.halfExtents.z}.getLength() + reach;
     const float half = std::fabs(obstacle.halfExtents.y);
     return {obstacle.position - math::Vec3{radius, half + settings.agentHeight, radius}, obstacle.position + math::Vec3{radius, half, radius}};
 }

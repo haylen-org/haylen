@@ -8,6 +8,8 @@
 #include <string>
 #include <utility>
 
+#include "haylen/math/Math.hpp"
+
 namespace haylen::animation2d {
 
 Pose2D::Pose2D(std::shared_ptr<const Skeleton2D> poseSkeleton) : skeleton(std::move(poseSkeleton)) {
@@ -208,13 +210,13 @@ void Pose2D::composeWorlds() {
 }
 
 float Pose2D::worldAngleOf(std::size_t bone) const noexcept {
-    return std::atan2(worlds[bone].b, worlds[bone].a);
+    return math::Math::atan2(worlds[bone].b, worlds[bone].a);
 }
 
 void Pose2D::aimBone(std::size_t bone, float worldAngle, float mix) {
     const std::optional<std::size_t> parent = skeleton->getBones()[bone].parent;
     const math::Transform2D& parentWorld = parent ? worlds[*parent] : worlds[bone];
-    const float parentAngle = parent ? std::atan2(parentWorld.b, parentWorld.a) : rotation;
+    const float parentAngle = parent ? math::Math::atan2(parentWorld.b, parentWorld.a) : rotation;
     const float wanted = worldAngle - parentAngle;
     constexpr float kTurn = std::numbers::pi_v<float> * 2.0F;
     float delta = std::fmod(wanted - bones[bone].rotation, kTurn);
@@ -250,7 +252,7 @@ void Pose2D::solveIk(std::size_t index) {
     const float lower = skeleton->getBones()[second].length * math::Vec2{worlds[second].a, worlds[second].b}.getLength();
     const float reach = std::clamp((target - origin).getLength(), std::fabs(upper - lower), upper + lower);
     const float cosine = upper > 0.0F && reach > 0.0F ? std::clamp((upper * upper + reach * reach - lower * lower) / (2.0F * upper * reach), -1.0F, 1.0F) : 1.0F;
-    const float bend = std::acos(cosine) * (ikBends[index] ? 1.0F : -1.0F);
+    const float bend = math::Math::acos(cosine) * (ikBends[index] ? 1.0F : -1.0F);
     const float toTarget = (target - origin).getAngle();
 
     // The child points from where the parent puts the joint toward the target, measured from the joint the parent ends at.

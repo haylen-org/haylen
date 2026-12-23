@@ -192,7 +192,7 @@ TEST_F(MathTest, ProvidesScalarHelpers) {
     EXPECT_EQ(lua("return m.approximately(m.standardGravity, 9.80665)"), "true");
     EXPECT_EQ(lua("return m.sign(-3) .. ' ' .. m.sign(0) .. ' ' .. m.sign(0.2)"), "-1.0 0.0 1.0");
     EXPECT_EQ(lua("return m.saturate(1.5) .. ' ' .. m.saturate(-2) .. ' ' .. m.saturate(0.25)"), "1.0 0.0 0.25");
-    EXPECT_EQ(lua("return m.sin(0) .. ' ' .. m.cos(0) .. ' ' .. m.exp(0) .. ' ' .. m.asin(0)"), "0.0 1.0 1.0 0.0");
+    EXPECT_EQ(lua("return m.sin(0) .. ' ' .. m.cos(0) .. ' ' .. m.exp(0) .. ' ' .. m.asin(0) .. ' ' .. m.pow(4, 0.5)"), "0.0 1.0 1.0 0.0 2.0");
     EXPECT_EQ(lua("return tostring(m.approximately(m.asin(0.5), m.pi / 6) and m.asin(2) ~= m.asin(2))"), "true");
     EXPECT_EQ(lua("return tostring(m.approximately(m.acos(0.5), m.pi / 3) and m.acos(-1) == m.pi and m.approximately(m.atan2(1, -1), 3 * m.pi / 4))"), "true");
     EXPECT_EQ(lua("return tostring(m.approximately(m.sin(m.pi / 6), 0.5) and m.approximately(m.cos(m.pi / 3), 0.5) and m.approximately(m.exp(1), 2.7182817))"), "true");

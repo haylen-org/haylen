@@ -11,6 +11,7 @@
 
 #include "haylen/3d/graphics/MeshTools3D.hpp"
 #include "haylen/math/Geometry2D.hpp"
+#include "haylen/math/Math.hpp"
 #include "haylen/text/Outlines.hpp"
 
 namespace haylen::graphics3d {
@@ -305,12 +306,12 @@ MeshData3D Primitives3D::roundedBox(const RoundedBoxOptions& options) {
         const float inner = halfSize - options.radius;
         for (int step = 0; step <= options.segments; ++step) {
             const float angle = static_cast<float>(step) / static_cast<float>(options.segments) * math::Math::kHalfPi;
-            values.push_back(-inner - options.radius * std::cos(angle));
+            values.push_back(-inner - options.radius * math::Math::cos(angle));
         }
 
         for (int step = inner > 0.0F ? 0 : 1; step <= options.segments; ++step) {
             const float angle = static_cast<float>(step) / static_cast<float>(options.segments) * math::Math::kHalfPi;
-            values.push_back(inner + options.radius * std::sin(angle));
+            values.push_back(inner + options.radius * math::Math::sin(angle));
         }
 
         return values;
@@ -378,7 +379,7 @@ MeshData3D Primitives3D::sphere(const SphereOptions& options) {
         const float latitude = (v - 0.5F) * math::Math::kPi;
         // The poles take exact points, so the cells around them share them and close without a crack.
         const bool pole = row == 0 || row == options.heightSegments;
-        const math::Vec3 outward = pole ? math::Vec3{0.0F, row == 0 ? -1.0F : 1.0F, 0.0F} : math::Vec3{std::cos(latitude) * std::sin(longitude), std::sin(latitude), std::cos(latitude) * std::cos(longitude)};
+        const math::Vec3 outward = pole ? math::Vec3{0.0F, row == 0 ? -1.0F : 1.0F, 0.0F} : math::Vec3{math::Math::cos(latitude) * math::Math::sin(longitude), math::Math::sin(latitude), math::Math::cos(latitude) * math::Math::cos(longitude)};
         return Grid::Point{.position = outward * options.radius, .normal = options.inward ? -outward : outward, .uv = {u, 1.0F - v}};
     }, true);
     // clang-format on
@@ -411,7 +412,7 @@ MeshData3D Primitives3D::capsule(const CapsuleOptions& options) {
     const auto outlineAt = [&options, middle](int row) {
         if (row <= options.capSegments) {
             const float angle = -math::Math::kHalfPi + static_cast<float>(row) / static_cast<float>(options.capSegments) * math::Math::kHalfPi;
-            const math::Vec2 normal{std::cos(angle), std::sin(angle)};
+            const math::Vec2 normal{math::Math::cos(angle), math::Math::sin(angle)};
             return std::pair{math::Vec2{normal.x * options.radius, normal.y * options.radius - middle}, normal};
         }
 
@@ -421,7 +422,7 @@ MeshData3D Primitives3D::capsule(const CapsuleOptions& options) {
         }
 
         const float angle = static_cast<float>(row - options.capSegments - options.heightSegments) / static_cast<float>(options.capSegments) * math::Math::kHalfPi;
-        const math::Vec2 normal{std::cos(angle), std::sin(angle)};
+        const math::Vec2 normal{math::Math::cos(angle), math::Math::sin(angle)};
         return std::pair{math::Vec2{normal.x * options.radius, normal.y * options.radius + middle}, normal};
     };
     // clang-format on
@@ -435,7 +436,7 @@ MeshData3D Primitives3D::capsule(const CapsuleOptions& options) {
         const bool pole = row == 0 || row == rows;
         const float radial = pole ? 0.0F : point.x;
         const float v = (point.y + options.height * 0.5F) / options.height;
-        return Grid::Point{.position = {radial * std::sin(angle), point.y, radial * std::cos(angle)}, .normal = pole ? math::Vec3{0.0F, normal.y, 0.0F} : math::Vec3{normal.x * std::sin(angle), normal.y, normal.x * std::cos(angle)}, .uv = {u, 1.0F - v}};
+        return Grid::Point{.position = {radial * math::Math::sin(angle), point.y, radial * math::Math::cos(angle)}, .normal = pole ? math::Vec3{0.0F, normal.y, 0.0F} : math::Vec3{normal.x * math::Math::sin(angle), normal.y, normal.x * math::Math::cos(angle)}, .uv = {u, 1.0F - v}};
     }, true);
     // clang-format on
     finish(mesh, options.tangents);
@@ -461,8 +462,8 @@ MeshData3D Primitives3D::cylinder(const CylinderOptions& options) {
         const float v = static_cast<float>(row) / static_cast<float>(options.heightSegments);
         const float angle = arcAngle(0.0F, math::Math::kTau, column, options.radialSegments);
         const float radius = math::Math::lerp(options.bottomRadius, options.topRadius, v);
-        const math::Vec3 normal = math::Vec3{std::sin(angle), slope, std::cos(angle)}.getNormalized();
-        return Grid::Point{.position = {radius * std::sin(angle), -half + v * options.height, radius * std::cos(angle)}, .normal = normal, .uv = {u, 1.0F - v}};
+        const math::Vec3 normal = math::Vec3{math::Math::sin(angle), slope, math::Math::cos(angle)}.getNormalized();
+        return Grid::Point{.position = {radius * math::Math::sin(angle), -half + v * options.height, radius * math::Math::cos(angle)}, .normal = normal, .uv = {u, 1.0F - v}};
     }, true);
     // clang-format on
 
@@ -476,7 +477,7 @@ MeshData3D Primitives3D::cylinder(const CylinderOptions& options) {
             std::vector<math::Vec3> ring;
             for (int column = 0; column <= options.radialSegments; ++column) {
                 const float angle = arcAngle(0.0F, math::Math::kTau, column, options.radialSegments);
-                ring.push_back({radius * std::sin(angle), top ? half : -half, radius * std::cos(angle)});
+                ring.push_back({radius * math::Math::sin(angle), top ? half : -half, radius * math::Math::cos(angle)});
             }
 
             appendFan(mesh, ring, {0.0F, top ? half : -half, 0.0F}, math::Vec3::up(), !top);
@@ -552,7 +553,7 @@ MeshData3D Primitives3D::ring(const RingOptions& options) {
     Grid(mesh, options.thetaSegments, options.radialSegments).build([&options](int column, int row) {
         const float angle = arcAngle(options.thetaStart, options.thetaLength, column, options.thetaSegments);
         const float radius = math::Math::lerp(options.outerRadius, options.innerRadius, static_cast<float>(row) / static_cast<float>(options.radialSegments));
-        const math::Vec3 position{radius * std::sin(angle), 0.0F, radius * std::cos(angle)};
+        const math::Vec3 position{radius * math::Math::sin(angle), 0.0F, radius * math::Math::cos(angle)};
         const math::Vec2 uv{0.5F + position.x / (2.0F * options.outerRadius), 0.5F + position.z / (2.0F * options.outerRadius)};
         return Grid::Point{.position = position, .normal = math::Vec3::up(), .uv = uv};
     }, true);
@@ -577,8 +578,8 @@ MeshData3D Primitives3D::torus(const TorusOptions& options) {
         const float v = static_cast<float>(row) / static_cast<float>(options.radialSegments);
         const float around = arcAngle(0.0F, options.arc, column, options.tubularSegments);
         const float turn = arcAngle(0.0F, math::Math::kTau, row, options.radialSegments);
-        const math::Vec3 radial{std::sin(around), 0.0F, std::cos(around)};
-        const math::Vec3 normal = radial * std::cos(turn) + math::Vec3::up() * std::sin(turn);
+        const math::Vec3 radial{math::Math::sin(around), 0.0F, math::Math::cos(around)};
+        const math::Vec3 normal = radial * math::Math::cos(turn) + math::Vec3::up() * math::Math::sin(turn);
         return Grid::Point{.position = radial * options.radius + normal * options.tube, .normal = normal, .uv = {u, 1.0F - v}};
     }, true);
     // clang-format on
@@ -600,8 +601,8 @@ MeshData3D Primitives3D::torusKnot(const TorusKnotOptions& options) {
     const auto pointAt = [&options](float t) {
         const float angle = t * math::Math::kTau * static_cast<float>(options.p);
         const float twist = static_cast<float>(options.q) / static_cast<float>(options.p) * angle;
-        const float distance = options.radius * (2.0F + std::cos(twist)) * 0.5F;
-        return math::Vec3{distance * std::sin(angle), options.radius * std::sin(twist) * 0.5F, distance * std::cos(angle)};
+        const float distance = options.radius * (2.0F + math::Math::cos(twist)) * 0.5F;
+        return math::Vec3{distance * math::Math::sin(angle), options.radius * math::Math::sin(twist) * 0.5F, distance * math::Math::cos(angle)};
     };
     // clang-format on
 
@@ -619,7 +620,7 @@ MeshData3D Primitives3D::torusKnot(const TorusKnotOptions& options) {
         const math::Vec3 normal = math::Vec3::projectOnPlane(bend.isZero() ? math::Vec3::up() : bend, tangent).getNormalized();
         const math::Vec3 binormal = math::Vec3::cross(tangent, normal);
         const float turn = arcAngle(0.0F, math::Math::kTau, row, options.radialSegments);
-        const math::Vec3 outward = normal * std::cos(turn) - binormal * std::sin(turn);
+        const math::Vec3 outward = normal * math::Math::cos(turn) - binormal * math::Math::sin(turn);
         return Grid::Point{.position = center + outward * options.tube, .normal = outward, .uv = {u, 1.0F - v}};
     }, true);
     // clang-format on
@@ -678,7 +679,7 @@ Primitives3D::Solid Primitives3D::dodecahedronSolid() {
             if (icosahedron.triangles[corner] == vertex) {
                 const auto face = static_cast<std::uint32_t>(corner / 3);
                 const math::Vec3 offset = base.vertices[face] - axis;
-                around.emplace_back(std::atan2(math::Vec3::dot(offset, other), math::Vec3::dot(offset, side)), face);
+                around.emplace_back(math::Math::atan2(math::Vec3::dot(offset, other), math::Vec3::dot(offset, side)), face);
             }
         }
 
@@ -693,8 +694,8 @@ Primitives3D::Solid Primitives3D::dodecahedronSolid() {
 }
 
 math::Vec2 Primitives3D::sphericalUv(math::Vec3 direction) noexcept {
-    const float u = std::atan2(direction.x, direction.z) / math::Math::kTau + 0.5F;
-    const float v = std::acos(std::clamp(direction.y, -1.0F, 1.0F)) / math::Math::kPi;
+    const float u = math::Math::atan2(direction.x, direction.z) / math::Math::kTau + 0.5F;
+    const float v = math::Math::acos(std::clamp(direction.y, -1.0F, 1.0F)) / math::Math::kPi;
     return {u, v};
 }
 
@@ -999,7 +1000,7 @@ MeshData3D Primitives3D::extrude(std::span<const std::vector<math::Vec2>> outlin
     if (beveled) {
         for (int segment = 0; segment < options.bevelSegments; ++segment) {
             const float angle = static_cast<float>(segment) / static_cast<float>(options.bevelSegments) * math::Math::kHalfPi;
-            layers.emplace_back(-options.bevelThickness * std::cos(angle), options.bevelSize * (1.0F - std::sin(angle)));
+            layers.emplace_back(-options.bevelThickness * math::Math::cos(angle), options.bevelSize * (1.0F - math::Math::sin(angle)));
         }
     }
 
@@ -1010,7 +1011,7 @@ MeshData3D Primitives3D::extrude(std::span<const std::vector<math::Vec2>> outlin
     if (beveled) {
         for (int segment = options.bevelSegments - 1; segment >= 0; --segment) {
             const float angle = static_cast<float>(segment) / static_cast<float>(options.bevelSegments) * math::Math::kHalfPi;
-            layers.emplace_back(options.depth + options.bevelThickness * std::cos(angle), options.bevelSize * (1.0F - std::sin(angle)));
+            layers.emplace_back(options.depth + options.bevelThickness * math::Math::cos(angle), options.bevelSize * (1.0F - math::Math::sin(angle)));
         }
     }
 
@@ -1137,7 +1138,7 @@ MeshData3D Primitives3D::lathe(std::span<const math::Vec2> points, const LatheOp
         const float angle = arcAngle(options.phiStart, options.phiLength, column, options.segments);
         const math::Vec2 point = points[static_cast<std::size_t>(row)];
         const float v = lengths.back() > 0.0F ? lengths[static_cast<std::size_t>(row)] / lengths.back() : 0.0F;
-        return Grid::Point{.position = {point.x * std::sin(angle), point.y, point.x * std::cos(angle)}, .normal = {}, .uv = {u, 1.0F - v}};
+        return Grid::Point{.position = {point.x * math::Math::sin(angle), point.y, point.x * math::Math::cos(angle)}, .normal = {}, .uv = {u, 1.0F - v}};
     }, false);
     // clang-format on
     mesh.generateNormals(options.smoothingAngle);
@@ -1152,7 +1153,7 @@ MeshData3D Primitives3D::lathe(std::span<const math::Vec2> points, const LatheOp
             std::vector<math::Vec3> ring;
             for (int column = 0; column <= options.segments; ++column) {
                 const float angle = arcAngle(options.phiStart, options.phiLength, column, options.segments);
-                ring.push_back({end.x * std::sin(angle), end.y, end.x * std::cos(angle)});
+                ring.push_back({end.x * math::Math::sin(angle), end.y, end.x * math::Math::cos(angle)});
             }
 
             // The end that the outline leaves upward faces down, and the one it reaches upward faces up.
@@ -1181,7 +1182,7 @@ MeshData3D Primitives3D::tube(const math::Spline3D& curve, const TubeOptions& op
         const float u = static_cast<float>(column) / static_cast<float>(options.tubularSegments);
         const float v = static_cast<float>(row) / static_cast<float>(options.radialSegments);
         const float turn = arcAngle(0.0F, math::Math::kTau, row, options.radialSegments);
-        const math::Vec3 outward = frame.normal * std::cos(turn) - frame.binormal * std::sin(turn);
+        const math::Vec3 outward = frame.normal * math::Math::cos(turn) - frame.binormal * math::Math::sin(turn);
         return Grid::Point{.position = frame.position + outward * options.radius, .normal = outward, .uv = {u, 1.0F - v}};
     }, true);
     // clang-format on
@@ -1192,7 +1193,7 @@ MeshData3D Primitives3D::tube(const math::Spline3D& curve, const TubeOptions& op
             std::vector<math::Vec3> ring;
             for (int row = options.radialSegments; row >= 0; --row) {
                 const float turn = arcAngle(0.0F, math::Math::kTau, row, options.radialSegments);
-                ring.push_back(frame.position + (frame.normal * std::cos(turn) - frame.binormal * std::sin(turn)) * options.radius);
+                ring.push_back(frame.position + (frame.normal * math::Math::cos(turn) - frame.binormal * math::Math::sin(turn)) * options.radius);
             }
 
             appendFan(mesh, ring, frame.position, frame.tangent, !end);
@@ -1363,7 +1364,7 @@ std::vector<math::Vec3> Primitives3D::edges(const MeshData3D& mesh, float thresh
         }
     }
 
-    const float threshold = std::cos(thresholdAngle);
+    const float threshold = math::Math::cos(thresholdAngle);
     std::vector<math::Vec3> lines;
     for (const auto& [key, normals] : faces) {
         bool sharp = normals.size() == 1;

@@ -8,6 +8,8 @@
 #include <stdexcept>
 #include <string>
 
+#include "haylen/math/Math.hpp"
+
 namespace haylen::navigation3d {
 
 SourceGeometry3D::SourceGeometry3D() : areas{std::string(kGround)}, bounds{math::Vec3{std::numeric_limits<float>::max()}, math::Vec3{std::numeric_limits<float>::lowest()}} {}
@@ -147,7 +149,7 @@ void SourceGeometry3D::addRevolution(math::Vec3 start, math::Vec3 end, std::span
     for (std::size_t ring = 0; ring < offsets.size(); ++ring) {
         for (std::size_t segment = 0; segment < kShapeSegments; ++segment) {
             const float angle = 2.0F * std::numbers::pi_v<float> * static_cast<float>(segment) / static_cast<float>(kShapeSegments);
-            const math::Vec3 around = (side * std::cos(angle) + front * std::sin(angle)) * radii[ring];
+            const math::Vec3 around = (side * math::Math::cos(angle) + front * math::Math::sin(angle)) * radii[ring];
             rings.push_back(addVertex(requireFinite(start + up * offsets[ring] + around, "point of a shape")));
         }
     }
@@ -185,8 +187,8 @@ void SourceGeometry3D::addSphere(const math::Sphere3D& sphere, std::string_view 
     std::array<float, kShapeSegments / 2 - 1> radii{};
     for (std::size_t ring = 0; ring < offsets.size(); ++ring) {
         const float angle = std::numbers::pi_v<float> * static_cast<float>(ring + 1) / static_cast<float>(offsets.size() + 1);
-        offsets[ring] = sphere.radius - std::cos(angle) * sphere.radius;
-        radii[ring] = std::sin(angle) * sphere.radius;
+        offsets[ring] = sphere.radius - math::Math::cos(angle) * sphere.radius;
+        radii[ring] = math::Math::sin(angle) * sphere.radius;
     }
 
     const math::Vec3 center = requireFinite(sphere.center, "center of a sphere");
@@ -209,9 +211,9 @@ void SourceGeometry3D::addCapsule(const math::Capsule3D& capsule, std::string_vi
     std::array<float, kCapRings * 2> radii{};
     for (std::size_t ring = 0; ring < kCapRings; ++ring) {
         const float angle = 0.5F * std::numbers::pi_v<float> * static_cast<float>(ring + 1) / static_cast<float>(kCapRings);
-        offsets[ring] = capsule.radius - std::cos(angle) * capsule.radius;
-        radii[ring] = std::sin(angle) * capsule.radius;
-        offsets[kCapRings * 2 - 1 - ring] = capsule.radius + length + std::cos(angle) * capsule.radius;
+        offsets[ring] = capsule.radius - math::Math::cos(angle) * capsule.radius;
+        radii[ring] = math::Math::sin(angle) * capsule.radius;
+        offsets[kCapRings * 2 - 1 - ring] = capsule.radius + length + math::Math::cos(angle) * capsule.radius;
         radii[kCapRings * 2 - 1 - ring] = radii[ring];
     }
 

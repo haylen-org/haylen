@@ -1,9 +1,10 @@
-# The GPU tests run the conformance suite of the GPU devices and the reference scenes of the 2D and 3D renderers on every device the build compiled, or on the one that `HAYLEN_TEST_GRAPHICS_API` names, with what the devices add to `HAYLEN_GPU_TEST_SOURCES`, `HAYLEN_GPU_TEST_LIBRARIES` and the offscreen contexts of `HAYLEN_GPU_OFFSCREEN_SOURCES` and `HAYLEN_GPU_OFFSCREEN_LIBRARIES`. They need a GPU, so CTest leaves them to `haylen engine test --gpu`. They also run the tests of the determinism of 2D and 3D physics, so every platform they run on, the web and Android among them, checks their hashes.
+# The GPU tests run the conformance suite of the GPU devices and the reference scenes of the 2D and 3D renderers on every device the build compiled, or on the one that `HAYLEN_TEST_GRAPHICS_API` names, with what the devices add to `HAYLEN_GPU_TEST_SOURCES`, `HAYLEN_GPU_TEST_LIBRARIES` and the offscreen contexts of `HAYLEN_GPU_OFFSCREEN_SOURCES` and `HAYLEN_GPU_OFFSCREEN_LIBRARIES`. They need a GPU, so CTest leaves them to `haylen engine test --gpu`. They also run the tests of the determinism of 2D and 3D physics and of what feeds their steps, so every platform they run on, the web and Android among them, checks their hashes.
 haylen_require_every_plugin("The GPU tests")
 set(haylen_tests_dir "${HAYLEN_ENGINE_DIR}/tests")
 set(haylen_gpu_test_sources
   "${haylen_tests_dir}/2d/physics/DeterminismTests.cpp"
   "${haylen_tests_dir}/3d/physics/DeterminismTests.cpp"
+  "${haylen_tests_dir}/core/StepHashesTests.cpp"
   "${haylen_tests_dir}/gpu/BlendTests.cpp"
   "${haylen_tests_dir}/gpu/Brdf3DTests.cpp"
   "${haylen_tests_dir}/gpu/BufferTests.cpp"
@@ -45,6 +46,8 @@ set(haylen_gpu_test_sources
   "${haylen_tests_dir}/support/EngineFixture.cpp"
   "${haylen_tests_dir}/support/Environment.cpp"
   "${haylen_tests_dir}/support/EventLoop.cpp"
+  "${haylen_tests_dir}/support/NavMeshBackends2D.cpp"
+  "${haylen_tests_dir}/support/NavMeshBackends3D.cpp"
   "${haylen_tests_dir}/support/TemporaryDirectory.cpp"
   "${haylen_tests_dir}/support/TestDevice.cpp"
   "${haylen_tests_dir}/support/TestFiles.cpp"

@@ -346,6 +346,7 @@ set(HAYLEN_TEST_SOURCES
   core/SerialQueueTests.cpp
   core/SignalTests.cpp
   core/SnapshotsTests.cpp
+  core/StepHashesTests.cpp
   core/TweenSchedulerTests.cpp
   core/TweenTests.cpp
   core/TypeRegistryTests.cpp

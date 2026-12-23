@@ -1,8 +1,9 @@
 #include "3d/navigation/recast/RandomPoints.hpp"
 
 #include <algorithm>
-#include <cmath>
 #include <numbers>
+
+#include "haylen/math/Math.hpp"
 
 namespace haylen::navigation3d::recast {
 
@@ -38,8 +39,8 @@ RandomPoints::Outline RandomPoints::clip(const Outline& outline, math::Vec2 cent
     for (std::size_t side = 0; side < kCircleSides; ++side) {
         const float from = 2.0F * std::numbers::pi_v<float> * static_cast<float>(side) / static_cast<float>(kCircleSides);
         const float to = 2.0F * std::numbers::pi_v<float> * static_cast<float>(side + 1) / static_cast<float>(kCircleSides);
-        const math::Vec2 a = center + math::Vec2{std::cos(from), std::sin(from)} * radius;
-        const math::Vec2 b = center + math::Vec2{std::cos(to), std::sin(to)} * radius;
+        const math::Vec2 a = center + math::Vec2{math::Math::cos(from), math::Math::sin(from)} * radius;
+        const math::Vec2 b = center + math::Vec2{math::Math::cos(to), math::Math::sin(to)} * radius;
         const math::Vec2 edge = b - a;
 
         Outline kept;

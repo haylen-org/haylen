@@ -1,12 +1,12 @@
 #include "haylen/2d/tiled/MapQuery.hpp"
 
 #include <array>
-#include <cmath>
 #include <numbers>
 #include <stdexcept>
 #include <string>
 
 #include "haylen/2d/spatial/GridRay.hpp"
+#include "haylen/math/Math.hpp"
 #include "haylen/math/RayHit2D.hpp"
 #include "haylen/math/Raycast2D.hpp"
 
@@ -158,7 +158,7 @@ void MapQuery::traceOutline(const Object& object, std::vector<math::Vec2>& point
             const math::Vec2 radii = object.size * 0.5F;
             for (int segment = 0; segment < kCurveSegments; ++segment) {
                 const float angle = tau * static_cast<float>(segment) / static_cast<float>(kCurveSegments);
-                place(origin + radii + math::Vec2{std::cos(angle) * radii.x, std::sin(angle) * radii.y});
+                place(origin + radii + math::Vec2{math::Math::cos(angle) * radii.x, math::Math::sin(angle) * radii.y});
             }
 
             return;

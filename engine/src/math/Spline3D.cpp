@@ -4,6 +4,7 @@
 #include <cmath>
 #include <stdexcept>
 
+#include "haylen/math/Math.hpp"
 #include "math/ArcLength.hpp"
 #include "math/Curve3DHelper.hpp"
 #include "math/NurbsBasis.hpp"
@@ -67,8 +68,8 @@ Spline3D Spline3D::ellipse(Vec3 center, Vec3 xAxis, Vec3 yAxis, float startAngle
     const bool whole = std::fabs(sweep) >= kWholeTurn * (1.0 - kTurnTolerance);
     const auto pieces = static_cast<std::size_t>(std::max(1.0, std::ceil(std::fabs(sweep) / (kWholeTurn / 4.0) - kTurnTolerance)));
     const double step = sweep / static_cast<double>(pieces);
-    const double weight = std::cos(step / 2.0);
-    const auto at = [&](double angle, double reach) { return center + xAxis * static_cast<float>(std::cos(angle) * reach) + yAxis * static_cast<float>(std::sin(angle) * reach); };
+    const double weight = Math::cos(step / 2.0);
+    const auto at = [&](double angle, double reach) { return center + xAxis * static_cast<float>(Math::cos(angle) * reach) + yAxis * static_cast<float>(Math::sin(angle) * reach); };
 
     std::vector<Vec3> controlPoints{at(startAngle, 1.0)};
     Options options{.kind = Kind::Nurbs, .closed = whole, .weights = {1.0F}, .knots = {0.0F, 0.0F, 0.0F}, .degree = 2};
@@ -119,7 +120,7 @@ Spline3D Spline3D::arcThrough(Vec3 start, Vec3 through, Vec3 end) {
     const Vec3 xAxis = start - center;
     const Vec3 yAxis = Vec3::cross(normal.getNormalized(), xAxis);
     const Vec3 toFinish = end - center;
-    const double angle = std::atan2(static_cast<double>(Vec3::dot(toFinish, yAxis)), static_cast<double>(Vec3::dot(toFinish, xAxis)));
+    const double angle = Math::atan2(static_cast<double>(Vec3::dot(toFinish, yAxis)), static_cast<double>(Vec3::dot(toFinish, xAxis)));
     const double turned = angle > 0.0 ? angle : angle + kWholeTurn;
     return ellipse(center, xAxis, yAxis, 0.0F, static_cast<float>(turned));
 }
@@ -166,7 +167,7 @@ void Spline3D::buildCatmullRom() {
         const Vec3 p0 = !closed && segment == 0 ? p1 * 2.0F - p2 : wrappedPoint(index - 1);
         const Vec3 p3 = !closed && segment + 1 == segments ? p2 * 2.0F - p1 : wrappedPoint(index + 2);
 
-        const auto knot = [this](Vec3 from, Vec3 to) { return std::max(std::pow(Vec3::distance(from, to), alpha), 1e-4F); };
+        const auto knot = [this](Vec3 from, Vec3 to) { return std::max(Math::pow(Vec3::distance(from, to), alpha), 1e-4F); };
         const float t1 = knot(p0, p1);
         const float t2 = t1 + knot(p1, p2);
         const float t3 = t2 + knot(p2, p3);

@@ -112,7 +112,7 @@ bool Geometry2D::isConvex(std::span<const Vec2> polygon) noexcept {
         }
 
         winding = turn;
-        turning += std::atan2(turn, Vec2::dot(b - a, c - b));
+        turning += Math::atan2(turn, Vec2::dot(b - a, c - b));
     }
 
     // Turning one way at every vertex adds up to a whole number of turns, and a star such as a pentagram goes around more than once.

@@ -142,7 +142,7 @@ float Grid::estimate(Cell from, Cell to, Heuristic heuristic) const noexcept {
     case Heuristic::Octile:
         return std::max(dx, dy) + (kDiagonalStep - 1.0F) * std::min(dx, dy);
     case Heuristic::Euclidean:
-        return std::hypot(dx, dy);
+        return std::sqrt(dx * dx + dy * dy);
     case Heuristic::Chebyshev:
         break;
     }

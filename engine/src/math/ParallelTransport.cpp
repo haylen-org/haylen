@@ -4,6 +4,7 @@
 #include <array>
 #include <cmath>
 
+#include "haylen/math/Math.hpp"
 #include "haylen/math/Quat.hpp"
 
 namespace haylen::math {
@@ -44,7 +45,7 @@ void ParallelTransport::carry(std::span<CurveFrame3D> frames, Vec3 up, bool clos
     // A closed curve turns its frames a little more at every step, so the twist the loop gathers is gone when it returns to the first frame.
     if (closed && frames.size() > 1) {
         const Vec3 returned = frames.back().normal;
-        const float twist = std::atan2(Vec3::dot(Vec3::cross(returned, frames[0].normal), frames[0].tangent), Vec3::dot(returned, frames[0].normal));
+        const float twist = Math::atan2(Vec3::dot(Vec3::cross(returned, frames[0].normal), frames[0].tangent), Vec3::dot(returned, frames[0].normal));
         for (std::size_t index = 1; index < frames.size(); ++index) {
             const float share = twist * static_cast<float>(index) / static_cast<float>(frames.size() - 1);
             frames[index].normal = Quat::fromAxisAngle(frames[index].tangent, share).rotate(frames[index].normal);

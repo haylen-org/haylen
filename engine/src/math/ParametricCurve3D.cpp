@@ -56,8 +56,8 @@ ParametricCurve3D ParametricCurve3D::helix(const Helix& helix) {
     // clang-format off
     Function evaluate = [spin, widen, rise, radius](float t) {
         const double angle = spin * t;
-        const double cosine = std::cos(angle);
-        const double sine = std::sin(angle);
+        const double cosine = Math::cos(angle);
+        const double sine = Math::sin(angle);
         const double reach = radius + widen * t;
         const Vec3 point{static_cast<float>(reach * cosine), static_cast<float>(rise * t), static_cast<float>(-reach * sine)};
         const Vec3 first{static_cast<float>(widen * cosine - reach * spin * sine), static_cast<float>(rise), static_cast<float>(-(widen * sine + reach * spin * cosine))};
@@ -87,16 +87,16 @@ ParametricCurve3D ParametricCurve3D::torusKnot(const TorusKnot& knot) {
     Function evaluate = [around, through, ring, tube](float t) {
         const double u = around * t;
         const double v = through * t;
-        const double reach = ring + tube * std::cos(v);
-        const double reachFirst = -tube * through * std::sin(v);
-        const double reachSecond = -tube * through * through * std::cos(v);
-        const double cosine = std::cos(u);
-        const double sine = std::sin(u);
-        const Vec3 point{static_cast<float>(reach * cosine), static_cast<float>(tube * std::sin(v)), static_cast<float>(-reach * sine)};
-        const Vec3 first{static_cast<float>(reachFirst * cosine - reach * around * sine), static_cast<float>(tube * through * std::cos(v)), static_cast<float>(-(reachFirst * sine + reach * around * cosine))};
+        const double reach = ring + tube * Math::cos(v);
+        const double reachFirst = -tube * through * Math::sin(v);
+        const double reachSecond = -tube * through * through * Math::cos(v);
+        const double cosine = Math::cos(u);
+        const double sine = Math::sin(u);
+        const Vec3 point{static_cast<float>(reach * cosine), static_cast<float>(tube * Math::sin(v)), static_cast<float>(-reach * sine)};
+        const Vec3 first{static_cast<float>(reachFirst * cosine - reach * around * sine), static_cast<float>(tube * through * Math::cos(v)), static_cast<float>(-(reachFirst * sine + reach * around * cosine))};
         const double secondX = reachSecond * cosine - 2.0 * reachFirst * around * sine - reach * around * around * cosine;
         const double secondZ = -(reachSecond * sine + 2.0 * reachFirst * around * cosine - reach * around * around * sine);
-        const Vec3 second{static_cast<float>(secondX), static_cast<float>(-tube * through * through * std::sin(v)), static_cast<float>(secondZ)};
+        const Vec3 second{static_cast<float>(secondX), static_cast<float>(-tube * through * through * Math::sin(v)), static_cast<float>(secondZ)};
         return Derivatives{.point = point, .first = first, .second = second};
     };
     // clang-format on
@@ -122,8 +122,8 @@ ParametricCurve3D ParametricCurve3D::lissajous(const Lissajous& figure) {
     // clang-format off
     Function evaluate = [amplitude, rate, phase](float t) {
         const Vec3 angle = rate * t + phase;
-        const Vec3 sine{std::sin(angle.x), std::sin(angle.y), std::sin(angle.z)};
-        const Vec3 cosine{std::cos(angle.x), std::cos(angle.y), std::cos(angle.z)};
+        const Vec3 sine{Math::sin(angle.x), Math::sin(angle.y), Math::sin(angle.z)};
+        const Vec3 cosine{Math::cos(angle.x), Math::cos(angle.y), Math::cos(angle.z)};
         return Derivatives{.point = amplitude * sine, .first = amplitude * rate * cosine, .second = -(amplitude * rate * rate * sine)};
     };
     // clang-format on

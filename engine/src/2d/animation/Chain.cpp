@@ -5,6 +5,8 @@
 #include <numeric>
 #include <stdexcept>
 
+#include "haylen/math/Math.hpp"
+
 namespace haylen::animation2d {
 
 Chain::Chain(const Options& options) : points(options.lengths.size() + 1), lengths(options.lengths) {
@@ -84,7 +86,7 @@ math::Vec2 Chain::directionOr(math::Vec2 value, math::Vec2 fallback) {
 }
 
 math::Vec2 Chain::limitBend(math::Vec2 direction, math::Vec2 previous) const noexcept {
-    const float bend = std::atan2(math::Vec2::cross(previous, direction), math::Vec2::dot(previous, direction));
+    const float bend = math::Math::atan2(math::Vec2::cross(previous, direction), math::Vec2::dot(previous, direction));
     if (std::abs(bend) <= maxBend) {
         return direction;
     }

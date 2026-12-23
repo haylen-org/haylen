@@ -535,7 +535,7 @@ float Joints::getValue(JointId id, Joint::Value which) const {
         return getFriction(record);
     case Joint::Value::HalfConeAngle:
         if (record.type == Joint::Type::Cone) {
-            return std::acos(std::clamp(dynamic_cast<const JPH::ConeConstraint&>(constraint).GetCosHalfConeAngle(), -1.0F, 1.0F));
+            return math::Math::acos(std::clamp(dynamic_cast<const JPH::ConeConstraint&>(constraint).GetCosHalfConeAngle(), -1.0F, 1.0F));
         }
 
         return dynamic_cast<const JPH::SwingTwistConstraint&>(constraint).GetNormalHalfConeAngle();
@@ -711,7 +711,7 @@ void Joints::addRows(const Record& record, JointRows3D& reader) {
     case Joint::Type::Cone: {
         const auto& cone = dynamic_cast<const JPH::ConeConstraint&>(*record.constraint);
         reader.lockPoint();
-        reader.limitCone(std::acos(std::clamp(cone.GetCosHalfConeAngle(), -1.0F, 1.0F)));
+        reader.limitCone(math::Math::acos(std::clamp(cone.GetCosHalfConeAngle(), -1.0F, 1.0F)));
         return;
     }
     case Joint::Type::SwingTwist:
