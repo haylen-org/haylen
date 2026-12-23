@@ -56,8 +56,11 @@ class ContractValues final {
             return made;
         }
 
-        // Keeps the provider that a table became, which the storage ends with itself unless `keepUntilEnd` hands it to an owner first.
+        // Keeps the provider that a table became, which the storage ends with itself unless `keepUntilEnd` hands it to an owner first. A provider whose object was released ends as the storage fills up.
         void keepProvider(std::unique_ptr<ScriptedProvider> provider);
+
+        // Returns the provider that the table at the index already became for an interface whose objects nobody releases, or null.
+        [[nodiscard]] ScriptedProvider* findProvider(lua_State* L, int index, std::string_view service) const noexcept;
 
         // Hands every provider that tables became to the owner, which ends them once it ends, so what a registration keeps lives as long as the registration.
         void keepUntilEnd(lua_State* L, HaylenOwner owner);
@@ -80,7 +83,11 @@ class ContractValues final {
         std::vector<std::shared_ptr<void>> lists;
         std::vector<Reference> views;
         std::vector<std::unique_ptr<SinkEntry>> sinks;
+        // How many providers a storage holds before it first looks for finished ones.
+        static constexpr std::size_t kFirstSweep = 16;
+
         std::vector<std::unique_ptr<ScriptedProvider>> providers;
+        std::size_t sweepSize = kFirstSweep;
     };
 
     // Marks the userdata that a call lends to a script, an object of an interface, a sink or an object of a registered type, and makes each one unusable once the call returns, so a script that keeps it gets an error instead of reaching what the caller let go of.

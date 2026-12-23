@@ -1,5 +1,6 @@
 #include "haylen/lua/ContractValues.hpp"
 
+#include <algorithm>
 #include <format>
 #include <optional>
 #include <stdexcept>
@@ -42,7 +43,19 @@ varn_dataview* ContractValues::Storage::keepView(lua_State* L, int index) {
 }
 
 void ContractValues::Storage::keepProvider(std::unique_ptr<ScriptedProvider> provider) {
+    // The bound grows with what is still in use, so the look at every provider costs little for each one that joins.
+    if (providers.size() >= sweepSize) {
+        std::erase_if(providers, [](const std::unique_ptr<ScriptedProvider>& kept) { return kept->isFinished(); });
+        sweepSize = std::max(kFirstSweep, providers.size() * 2);
+    }
+
     providers.push_back(std::move(provider));
+}
+
+ScriptedProvider* ContractValues::Storage::findProvider(lua_State* L, int index, std::string_view service) const noexcept {
+    const void* table = lua_topointer(L, index);
+    const auto found = std::ranges::find_if(providers, [&](const std::unique_ptr<ScriptedProvider>& kept) { return kept->gives(service, table); });
+    return found != providers.end() ? found->get() : nullptr;
 }
 
 // The end action holds the providers, so the kernel lets go of them when the owner ends, at the latest with the owner of the scripts, before their Lua state closes.

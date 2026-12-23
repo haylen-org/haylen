@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `794c7cb4e8584f511a69f48b0c7d71399f6b4277bf1da68e15682e90ba62fb9f`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `a54656b9112b75756f757370f3e61801691fe58940ca939eed491434a61ee799`.
 #pragma once
 
 #include <exception>
@@ -73,6 +73,7 @@ class ScriptedWebSocketConnectionProvider final : public haylen::platform::WebSo
         } catch (const std::exception& failure) {
             reportFailure(failure);
         }
+        finish();
     }
 };
 

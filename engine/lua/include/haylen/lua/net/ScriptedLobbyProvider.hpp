@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `22204c589ba08db6a12cb46eedb0691fd3cfefea69b8bc103dc149d3e20a0999`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `e26612cd2151bb4a895b77024162ee8037b233d79de57ca8f0f78c9e4a146245`.
 #pragma once
 
 #include <exception>
@@ -44,6 +44,7 @@ class ScriptedLobbyProvider final : public haylen::net::LobbyProvider, public ha
         } catch (const std::exception& failure) {
             reportFailure(failure);
         }
+        finish();
     }
 };
 

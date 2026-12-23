@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `6239f9ffdcd7f5dca35348c8edd97459e2946baa9c26065d42ea7404203653ab`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `7caf558a9025959b76b8ae6052e9e3c8b199b73edfd8daaf24f0ae7ac78a641c`.
 #pragma once
 
 #include <exception>
@@ -126,6 +126,7 @@ class ScriptedPeerProvider final : public haylen::net::PeerProvider, public hayl
         } catch (const std::exception& failure) {
             reportFailure(failure);
         }
+        finish();
     }
 
   private:

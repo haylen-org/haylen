@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `1433ba4a570f3b3b7499a31eea6d7eaf255e383bf33c60eaa825e2fa11f85692`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `45a118eb0f66cb23392b6bd7d3a3a10903f0e6465faf03943861954865bd819f`.
 #pragma once
 
 #include <lua.hpp>
@@ -69,6 +69,9 @@ class ScriptedHttpInterceptorsProvider final : public haylen::net::HttpIntercept
             return haylen::net::HttpInterceptorClient(object);
         }
         if (lua_istable(L, index)) {
+            if (haylen::lua::ScriptedProvider* kept = storage.findProvider(L, index, "haylen.net.HttpInterceptor")) {
+                return haylen::net::HttpInterceptorClient(kept->getProvidedObject());
+            }
             auto provider = std::make_unique<haylen::lua::net::ScriptedHttpInterceptorProvider>();
             provider->bindTable(haylen::lua::Reference(L, index));
             const HaylenObject made = provider->getProvidedObject();

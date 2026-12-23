@@ -1,4 +1,4 @@
-from typing import ClassVar
+from typing import Any, ClassVar
 
 from haylen.contract.c_header_writer import CHeaderWriter
 from haylen.contract.contract_description import ContractDescription
@@ -33,9 +33,11 @@ class LuaValues:
         """The folder of the generated classes of a context, relative to the public headers of the Lua layer."""
         return LuaValues.FOLDER if context == "lua" else f"{LuaValues.FOLDER}/{ContractNames.folder(context)}"
 
-    def __init__(self, description: ContractDescription, implementable: set[str]) -> None:
+    def __init__(self, description: ContractDescription, implementable: set[str], *, lasting: bool = False) -> None:
+        """The storage of a class whose values are `lasting` outlives its calls, so a table that it reads again keeps the provider that it became."""
         self.description = description
         self.implementable = implementable
+        self.lasting = lasting
         self.helpers: dict[str, list[str]] = {}
         self.uses: set[str] = {"<lua.hpp>", '"haylen/lua/ContractValues.hpp"', '"haylen/lua/Stack.hpp"'}
 
@@ -276,6 +278,11 @@ class LuaValues:
             self.helpers[f"read{name}"] = lines
         return name
 
+    @staticmethod
+    def releases(holder: dict[str, Any]) -> bool:
+        """Whether whoever receives an object of the interface lets it go once with its function `release`."""
+        return any(function["name"] == "release" and not function["parameters"] for function in holder.get("functions", []))
+
     def object_helper(self, context: str, owner: str | None, parsed: ContractType) -> str:
         """Writes the helper that reads the client of an object of an interface, or a table that becomes a provider of the interface when Lua can implement it, which the storage keeps."""
         entry = self.entry(context, owner, parsed)
@@ -294,8 +301,14 @@ class LuaValues:
         ]
         if qualified in self.implementable:
             self.uses |= {"<memory>", f'"{LuaValues.folder(entry.context)}/{ContractNames.scripted(entry.name)}.hpp"', '"haylen/lua/Reference.hpp"'}
+            lines.append("    if (lua_istable(L, index)) {")
+            if self.lasting and not self.releases(entry.data):
+                lines += [
+                    f'        if (haylen::lua::ScriptedProvider* kept = storage.findProvider(L, index, "{qualified}")) {{',
+                    f"            return {cpp}(kept->getProvidedObject());",
+                    "        }",
+                ]
             lines += [
-                "    if (lua_istable(L, index)) {",
                 f"        auto provider = std::make_unique<{LuaValues.namespace(entry.context)}::{ContractNames.scripted(entry.name)}>();",
                 "        provider->bindTable(haylen::lua::Reference(L, index));",
                 "        const HaylenObject made = provider->getProvidedObject();",

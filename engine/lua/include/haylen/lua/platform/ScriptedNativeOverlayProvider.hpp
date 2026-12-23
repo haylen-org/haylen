@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `2183dcdbe54504945843304c1e32651b6df39c4ea8e459b7888e14bf5e48713d`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `f9539417c73be550fd21efe25bc766e71bf8c567a4f149f6a0aa3a78c2814184`.
 #pragma once
 
 #include <exception>
@@ -62,6 +62,7 @@ class ScriptedNativeOverlayProvider final : public haylen::platform::NativeOverl
         } catch (const std::exception& failure) {
             reportFailure(failure);
         }
+        finish();
     }
 
   private:

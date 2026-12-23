@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `4e5077e4381a483a25f65154e6889bf194a954c2def6135b379e9c4982b663ed`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `fd722a1d987ba7614b904bb74d484e2051bec07d7c3e753e6edcff6d1c205e8e`.
 #pragma once
 
 #include <exception>
@@ -61,6 +61,7 @@ class ScriptedMotionProvider final : public haylen::tweens::MotionProvider, publ
         } catch (const std::exception& failure) {
             reportFailure(failure);
         }
+        finish();
     }
 
   private:

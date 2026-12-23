@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `1fe14485bb2f3ba95c1247d62c8e3f4348f314a974c2bc427c434c67bd52b56a`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `398c3d61debacc51e351c6ed09366dd27183be4d06e3dda5bdc4da12bb7ad60f`.
 #pragma once
 
 #include <exception>
@@ -89,6 +89,7 @@ class ScriptedRecordingProvider final : public haylen::audio::RecordingProvider,
         } catch (const std::exception& failure) {
             reportFailure(failure);
         }
+        finish();
     }
 
   private:

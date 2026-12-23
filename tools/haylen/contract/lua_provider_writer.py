@@ -67,7 +67,7 @@ class LuaProviderWriter:
 
     def provider(self, context: str, category: str, holder: dict[str, Any], implementable: set[str]) -> str:
         name = holder["name"]
-        values = LuaValues(self.description, implementable)
+        values = LuaValues(self.description, implementable, lasting=True)
         values.uses |= {"<string_view>", '"haylen/lua/ScriptedProvider.hpp"', f'"haylen/{ContractNames.folder(context)}/{ContractNames.provider(name)}.hpp"'}
         provider = f"haylen::{context}::{ContractNames.provider(name)}"
         functions = holder.get("functions", [])
@@ -213,6 +213,8 @@ class LuaProviderWriter:
             lines.append(f"{indent}try {{")
             lines += [f"{indent}    {line}" for line in run]
             lines += [f"{indent}}} catch (const std::exception& failure) {{", f"{indent}    reportFailure(failure);", f"{indent}}}"]
+        if name == "release" and not function["parameters"]:
+            lines.append(f"{indent}finish();")
         if returned is not None:
             lines.append(f"{indent}return {local or name + 'Result'};")
         lines.append("    }")

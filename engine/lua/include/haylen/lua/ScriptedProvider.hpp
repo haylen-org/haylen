@@ -2,6 +2,7 @@
 
 #include <lua.hpp>
 
+#include <cstdint>
 #include <exception>
 #include <memory>
 #include <span>
@@ -43,12 +44,19 @@ class ScriptedProvider {
     void bindTable(Reference value) noexcept;
     void unbindTable() noexcept;
 
+    // Whether the provider gives the interface from this table, which `lua_topointer` tells apart, so a table that a script returns again keeps its one provider.
+    [[nodiscard]] bool gives(std::string_view service, const void* value) const noexcept;
+
+    // Whether the caller released the object and nothing of the provider runs or waits any more, so what keeps the provider may end it.
+    [[nodiscard]] bool isFinished() const noexcept;
+
   protected:
     explicit ScriptedProvider(std::string_view service) noexcept : serviceName(service) {}
 
     // Calls the method `function` of the table in a protected call on the main thread of its state, where `body` pushes the arguments, calls `callMethod` and reads the result, so a failure of the method or of the reading of its result throws `core::AppError` with its stack. A table without the method throws `core::ContractError` with `HAYLEN_RESULT_UNSUPPORTED`, so a caller that can do without it goes on.
     template <typename Body> void runMethod(const char* function, Body&& body) const {
         lua_State* L = requireState(function);
+        const Call call(*this);
         bool given = false;
 
         // clang-format off
@@ -73,7 +81,27 @@ class ScriptedProvider {
     // Reports the failure of a function that answers its caller no error, which the error screen shows as a failure of the plugin, while the function answers the empty value of its result.
     void reportFailure(const std::exception& failure) const noexcept;
 
+    // Lets go of the table once the caller released the object, after which no call reaches the provider.
+    void finish() noexcept;
+
   private:
+    // Counts the calls into the table that run, since a script may release an object from inside one of its own methods.
+    class Call final {
+      public:
+        explicit Call(const ScriptedProvider& value) noexcept : provider(value) {
+            ++provider.runningCalls;
+        }
+        ~Call() {
+            --provider.runningCalls;
+        }
+
+        Call(const Call&) = delete;
+        Call& operator=(const Call&) = delete;
+
+      private:
+        const ScriptedProvider& provider;
+    };
+
     // What a call that waits for a promise knows of its answer.
     struct PendingAnswer {
         FailedAnswer failure;
@@ -100,6 +128,8 @@ class ScriptedProvider {
     lua_State* mainState = nullptr;
     // The tasks that wait for the promises of the calls, which end with the table.
     std::vector<std::weak_ptr<Task>> answers;
+    mutable std::uint32_t runningCalls = 0;
+    bool finished = false;
 };
 
 } // namespace haylen::lua

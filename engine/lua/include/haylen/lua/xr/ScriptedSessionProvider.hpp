@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `86f31fe820d4a86e48fc209f73c4bcfb03ef26ab4f0c7499cf2f2563c367bbc4`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `45abef30503fe18d3819b2c9f3964f5bf4c66d7be373629317d3c4721db1f97b`.
 #pragma once
 
 #include <cstddef>
@@ -591,6 +591,7 @@ class ScriptedSessionProvider final : public haylen::xr::SessionProvider, public
         } catch (const std::exception& failure) {
             reportFailure(failure);
         }
+        finish();
     }
 
   private:

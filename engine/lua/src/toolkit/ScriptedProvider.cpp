@@ -40,6 +40,27 @@ void ScriptedProvider::unbindTable() noexcept {
     mainState = nullptr;
 }
 
+bool ScriptedProvider::gives(std::string_view service, const void* value) const noexcept {
+    if (service != serviceName || !table.isValid()) {
+        return false;
+    }
+
+    lua_State* L = table.getState();
+    table.push(L);
+    const bool same = lua_topointer(L, -1) == value;
+    lua_pop(L, 1);
+    return same;
+}
+
+bool ScriptedProvider::isFinished() const noexcept {
+    return finished && runningCalls == 0 && std::ranges::all_of(answers, [](const std::weak_ptr<Task>& answer) { return answer.expired(); });
+}
+
+void ScriptedProvider::finish() noexcept {
+    table.reset();
+    finished = true;
+}
+
 lua_State* ScriptedProvider::requireState(const char* function) const {
     if (!table.isValid()) {
         throw std::runtime_error(std::format("The function \"{}\" of the service \"{}\" was called while the Lua part of the plugin that provides it is not running.", function, serviceName));

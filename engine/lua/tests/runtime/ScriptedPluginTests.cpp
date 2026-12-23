@@ -343,6 +343,66 @@ TEST_F(ScriptedPluginTest, AnswersACallOfTheContractWithAPromise) {
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
+// The motions that a table of a script gives belong to their tweens, so each one leaves with its tween while the one of a tween that plays on stays.
+TEST_F(ScriptedPluginTest, LetsGoOfTheObjectsOfItsTablesAsTheyAreReleased) {
+    // clang-format off
+    test::LuaFixture fixture({
+        {"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "plugins": {"springs": {}}})"},
+        {"plugins/springs/plugin.json", R"({"contract": 1, "id": "springs", "version": "1.0.0", "platforms": ["ios"], "parts": {"lua": {"contributes": ["haylen.tweens.Motions"]}}})"},
+        {"plugins/springs/source/plugin.lua", R"(
+            local Springs = {}
+            made = 0
+            released = 0
+            kept = setmetatable({}, {__mode = 'k'})
+
+            function Springs:make(parameters)
+                local spring = {}
+
+                function spring:evaluate(from, to, progress)
+                    return from + (to - from) * progress
+                end
+
+                function spring:getDistance(from, to)
+                    return math.abs(to - from)
+                end
+
+                function spring:release()
+                    released = released + 1
+                end
+
+                made = made + 1
+                kept[spring] = true
+                return spring
+            end
+
+            return {contributes = {['haylen.tweens.Motions'] = {{name = 'springs.wobble', factory = Springs}}}}
+        )"},
+        {"source/main.lua", R"(
+            local tween = require('haylen.tween')
+            long = {x = 0}
+            tween.to(long, 100, {x = 100}, {ease = 'linear', motion = 'springs.wobble'})
+            for index = 1, 40 do
+                tween.to({x = 0}, 0.1, {x = index}, {motion = 'springs.wobble'})
+            end
+
+            function countKept()
+                collectgarbage()
+                collectgarbage()
+                local count = 0
+                for _ in pairs(kept) do
+                    count = count + 1
+                end
+                return count
+            end
+        )"},
+    });
+    // clang-format on
+    fixture.frames(8, 0.125);
+    ASSERT_EQ(fixture.engine().getError(), nullptr);
+    EXPECT_EQ(fixture.lua("return made .. ' ' .. released .. ' ' .. countKept()"), "41 40 1");
+    EXPECT_EQ(fixture.lua("return tostring(long.x > 0)"), "true");
+}
+
 TEST_F(ScriptedPluginTest, RefusesAFileWithoutATableAServiceNamedAfterAnotherPluginAndAMissingDependency) {
     std::map<std::string, std::string> withoutMaps = package("return {}");
     withoutMaps["haylen.json"] = R"({"name": "Test App", "identifier": "com.haylen.app.tests", "plugins": {"atlas": {}}})";
