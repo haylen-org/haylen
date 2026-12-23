@@ -34,6 +34,13 @@ void ImageView::describe(KindBuilder<ImageView>& builder) {
     builder.property<&ImageView::text>("text", {.invalidation = Invalidation::kAccessibility});
 }
 
+// The pixel under a pointer that rests reports again with its color in a new image.
+void ImageView::completeProperties(const PropertyReader& reader) {
+    if (reader.has("image")) {
+        pointed.reset();
+    }
+}
+
 math::Vec2 ImageView::measureContent(LayoutContext& layout, const Constraints&) {
     return layout.getContext().getImageSize(image);
 }
