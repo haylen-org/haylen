@@ -317,7 +317,8 @@ class Fluid2D::Collider final {
     [[nodiscard]] bool touchRound(const Solid& solid, float reach, math::Vec2 position, math::Vec2 last, math::Vec2& normal, math::Vec2& surface) const {
         const bool point = solid.kind == Kind::Circle;
         const math::Vec2 lastCore = point ? solid.points[0] : closestOnSegment(last, solid.points[0], solid.points[1]);
-        if ((last - lastCore).getLength() >= reach) {
+        // A particle that rests on the solid may stand a rounding error beyond its reach, so it still counts as touching it.
+        if ((last - lastCore).getLength() > reach + kSettled) {
             return sweepRound(solid, reach, last, position, normal, surface);
         }
 
