@@ -30,7 +30,7 @@ void GlxConfig::complete(NativeHandles& handles, GlContext& context) noexcept {
         return;
     }
 
-    const std::array attributes{GLX_FBCONFIG_ID, id, None};
+    const std::array<int, 3> attributes{GLX_FBCONFIG_ID, id, None};
     int count = 0;
     const std::unique_ptr<GLXFBConfig, decltype(&XFree)> configs(chooseConfig(display, XDefaultScreen(display), attributes.data(), &count), &XFree);
     if (configs == nullptr || count < 1) {
