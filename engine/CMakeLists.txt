@@ -931,7 +931,6 @@ set(HAYLEN_ENGINE_SOURCES
   src/platform/System.cpp
   src/platform/SystemInfo.cpp
   src/platform/SystemAnswer.cpp
-  src/platform/SystemColors.cpp
   src/platform/SystemDisplaysService.cpp
   src/platform/SystemStateService.cpp
   src/platform/TextCurve.cpp
