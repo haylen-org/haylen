@@ -92,6 +92,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics3d.captureAsync(world, camera, options)`](#graphics3dcaptureasyncworld-camera-options) | A promise of a table | [Views](#views) |
 | [`graphics3d.capturePanoramaAsync(world, camera, options)`](#graphics3dcapturepanoramaasyncworld-camera-options) | A promise of a table | [Views](#views) |
 | [`graphics3d.captureSkyAsync(world, camera, environment, options)`](#graphics3dcaptureskyasyncworld-camera-environment-options) | A promise of the `Environment3D` | [Views](#views) |
+| [`graphics3d.prepareAsync(world, camera, options)`](#graphics3dprepareasyncworld-camera-options) | A promise | [Views](#views) |
 | [`graphics3d.newAnchor(camera, target, options)`](#graphics3dnewanchorcamera-target-options) | A new anchor | [Anchor3D](#anchor3d) |
 | [`graphics3d.newGizmo(options)`](#graphics3dnewgizmooptions) | A new transform gizmo | [Gizmo3D](#gizmo3d) |
 | [`graphics3d.newViewGizmo(options)`](#graphics3dnewviewgizmooptions) | A new view gizmo | [ViewGizmo3D](#viewgizmo3d) |
@@ -1139,7 +1140,7 @@ print(graphics3d.defaultSamples())
 
 #### graphics3d.capturing()
 
-Returns `true` while a capture of [`graphics3d.captureAsync`](#graphics3dcaptureasyncworld-camera-options) , [`graphics3d.capturePanoramaAsync`](#graphics3dcapturepanoramaasyncworld-camera-options) or [`graphics3d.captureSkyAsync`](#graphics3dcaptureskyasyncworld-camera-environment-options) waits or runs, which keeps an app whose `window.redraw` is `onChange` drawing.
+Returns `true` while a capture of [`graphics3d.captureAsync`](#graphics3dcaptureasyncworld-camera-options), [`graphics3d.capturePanoramaAsync`](#graphics3dcapturepanoramaasyncworld-camera-options) or [`graphics3d.captureSkyAsync`](#graphics3dcaptureskyasyncworld-camera-environment-options), or a preparation of [`graphics3d.prepareAsync`](#graphics3dprepareasyncworld-camera-options), waits or runs, which keeps an app whose `window.redraw` is `onChange` drawing.
 
 ```lua
 local graphics3d = require('haylen.graphics3d')
@@ -1273,6 +1274,28 @@ async.spawn(function()
     local probe = graphics3d.newCamera({position = m.vec3(0, 1.2, 0)})
     car.camera.environment = graphics3d.captureSkyAsync(world, probe, lighting3d.newEnvironment(), {resolution = 128}):await()
 end)
+```
+
+#### graphics3d.prepareAsync(world, camera, options)
+
+Compiles the pipelines that the views of the `RenderWorld3D` need through a `Camera3D` with these settings, and returns a promise that resolves once they are ready, so the first view of the world shows at once, as the [performance guide](../3d/performance.md#a-world-that-is-ready-before-it-shows) explains. It covers every mesh and material of the world, also those of hidden instances and of instances out of sight, and the shadows of the lights that the camera sees. One preparation runs after another. Its owner or its cancellation stops it when they end first, and its promise then rejects with the code `cancelled` and the message `The call "graphics3d.prepareAsync" was cancelled.`.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
+| `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
+
+A world that is no `RenderWorld3D` or a camera that is no `Camera3D` raises an argument error, an unknown option raises `Unknown option "<key>".`, and a camera whose fields cannot draw raises the sentence that `graphics3d.render` raises. A camera with `stereo` raises `The preparation of a 3D world draws one view, so it takes a camera without stereo.`.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+local nodes = require('haylen.nodes')
+local scene = require('haylen.scene')
+
+function Level:load()
+    self:buildLevel()
+    graphics3d.prepareAsync(graphics3d.renderWorld(scene.world(self)), self.camera, {owner = self}):await()
+end
 ```
 
 ### Effects

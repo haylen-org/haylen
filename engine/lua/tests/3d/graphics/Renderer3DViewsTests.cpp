@@ -9,7 +9,7 @@
 
 namespace haylen::lua::graphics3d {
 
-// Draws the views of group cameras, mirrors, refractors, portals and panoramas from Lua, on the headless engine.
+// Draws the views of group cameras, mirrors, refractors, portals and panoramas, and prepares worlds, from Lua, on the headless engine.
 class Renderer3DViewsTest : public ::testing::Test {
   protected:
     void SetUp() override {
@@ -132,6 +132,34 @@ TEST_F(Renderer3DViewsTest, CapturesASkyIntoAnEnvironment) {
     EXPECT_EQ(lua("return done"), "true faces 6 4x4");
     EXPECT_NE(lua("graphics3d.captureSkyAsync(world, camera, garage, {resolution = 0})").find("The resolution of a captured sky must be from 1 to 2048 pixels."), std::string::npos);
     EXPECT_NE(lua("graphics3d.captureSkyAsync(world, camera, garage, {size = 4})").find("Unknown option \"size\"."), std::string::npos);
+}
+
+// A preparation resolves once the pipelines of the world are ready, rejects once it is cancelled, and refuses an option it does not know.
+TEST_F(Renderer3DViewsTest, PreparesAWorldAheadOfItsViews) {
+    // clang-format off
+    fixture.runLua(R"(
+        haylen = require('haylen')
+        async = require('async')
+        async.spawn(function()
+            graphics3d.prepareAsync(world, camera):await()
+            done = 'ready ' .. tostring(graphics3d.capturing())
+        end)
+    )");
+    // clang-format on
+    ASSERT_TRUE(fixture.frameUntil([this] { return lua("return done") != "nil" || fixture.engine().getError() != nullptr; }, std::chrono::seconds(60)));
+    ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
+    EXPECT_EQ(lua("return done"), "ready false");
+
+    // clang-format off
+    fixture.runLua(R"(
+        cancellation = haylen.newCancellation()
+        graphics3d.prepareAsync(world, camera, {cancel = cancellation}):catch(function(failure) code = failure.code end)
+        cancellation:cancel()
+    )");
+    // clang-format on
+    ASSERT_TRUE(fixture.frameUntil([this] { return lua("return code") != "nil"; }, std::chrono::seconds(60)));
+    EXPECT_EQ(lua("return code"), "cancelled");
+    EXPECT_NE(lua("graphics3d.prepareAsync(world, camera, {frames = 4})").find("Unknown option \"frames\"."), std::string::npos);
 }
 
 } // namespace haylen::lua::graphics3d

@@ -15,7 +15,7 @@ struct lua_State;
 
 namespace haylen::lua::graphics3d {
 
-// Installs `haylen.graphics3d` with its cameras, meshes, materials, render worlds, the effects of the screen, ambient occlusions, contact shadows, reflections and global illumination of the screen, the methods of antialiasing, temporal and fast approximate, and the effects of the lens, such as bloom, tells the tier of the renderer with `tier`, gives the surface shaders of the engine with `surfaceShader`, their waves of water with `setWaves` and the boxes that keep their water out with `setWaterExclusions`, their wind with `setWind` and the quad of impostors with `newImpostorMesh`, draws worlds through cameras with `render` and through the subcameras of a group camera with `renderGroup`, captures them into images with `capture`, into panoramas with `capturePanorama` and into the skies of environments with `captureSky`, makes the cameras of mirrors, refractors and portals with `reflect`, `refract` and `throughPortal`, offers effects, methods of antialiasing, effects of the lens and tone mappings to the views of cameras with `addEffect`, `addAntialiasing`, `addPostEffect` and `addToneMapping`, and adds the passes that every view draws with `addPass`.
+// Installs `haylen.graphics3d` with its cameras, meshes, materials, render worlds, the effects of the screen, ambient occlusions, contact shadows, reflections and global illumination of the screen, the methods of antialiasing, temporal and fast approximate, and the effects of the lens, such as bloom, tells the tier of the renderer with `tier`, gives the surface shaders of the engine with `surfaceShader`, their waves of water with `setWaves` and the boxes that keep their water out with `setWaterExclusions`, their wind with `setWind` and the quad of impostors with `newImpostorMesh`, draws worlds through cameras with `render` and through the subcameras of a group camera with `renderGroup`, compiles their pipelines ahead with `prepare`, captures them into images with `capture`, into panoramas with `capturePanorama` and into the skies of environments with `captureSky`, makes the cameras of mirrors, refractors and portals with `reflect`, `refract` and `throughPortal`, offers effects, methods of antialiasing, effects of the lens and tone mappings to the views of cameras with `addEffect`, `addAntialiasing`, `addPostEffect` and `addToneMapping`, and adds the passes that every view draws with `addPass`.
 class Graphics3DBinding final {
   public:
     static void install(lua_State* L);
@@ -52,6 +52,9 @@ class Graphics3DBinding final {
 
     // Draws the world in the six directions of its axes around a camera into the faces of the sky of an environment in the next frame with `captureSkyAsync(world, camera, environment, {resolution, owner, cancel})`, which returns a promise of the environment once it holds them. The owner and the cancellation stop it as they stop a capture.
     static int captureSky(lua_State* L);
+
+    // Compiles the pipelines that the views of the world through a camera with these settings need, such as behind a loading screen, with `prepareAsync(world, camera, {owner, cancel})`, which returns a promise that resolves once they are ready. The owner and the cancellation stop it as they stop a capture.
+    static int prepare(lua_State* L);
     static void settleCapture(const lua::Promise& promise, std::optional<haylen::graphics3d::Renderer3D::Capture> drawn, const std::string& error);
     static void pushCapture(lua_State* L, const std::shared_ptr<haylen::graphics3d::Renderer3D::Capture>& capture);
 

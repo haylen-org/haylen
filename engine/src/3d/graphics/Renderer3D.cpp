@@ -20,6 +20,7 @@
 #include <string>
 #include <string_view>
 #include <unordered_map>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -458,6 +459,9 @@ struct Renderer3D::State {
         graphics::RenderTarget lockedExposure{};
         bool measuresWhole = false;
 
+        // Whether the view draws to compile what the world needs instead of to show it.
+        bool prepares = false;
+
         // For a view of a group camera: the camera of the group, whose sight culls, chooses the lights and plans the shadows for every view of the group, its projection, and the index of the view that leads the group, which the view that leads it leaves empty.
         const Camera3D* group = nullptr;
         math::Mat4 groupProjection{};
@@ -486,6 +490,27 @@ struct Renderer3D::State {
         SkyCallback done{};
         core::Lifetime owner{};
     };
+
+    // A preparation that waits or draws: the world and the camera whose pipelines compile, the target of its views, the number that stands for them as the tile of a capture does, the frames in a row that drew without waiting, the callback and its owner.
+    struct PreparationJob {
+        std::shared_ptr<RenderWorld3D> world{};
+        Camera3D camera{};
+        graphics::RenderTarget target{};
+        std::uint64_t number = 0;
+        int ready = 0;
+        PrepareCallback done{};
+        core::Lifetime owner{};
+    };
+
+    // An instance that stands for every one of its world with the same mesh, materials, layers and shadows in a view that prepares, at one level of detail.
+    struct PreparedInstance {
+        std::uint32_t place = 0;
+        std::uint32_t level = 0;
+    };
+
+    // The side in pixels of the target of a preparation, whose pipelines are those of a view of any size, and the frames it draws once nothing waits, the second of which runs the steps that read the frame before.
+    static constexpr int kPreparedSide = 256;
+    static constexpr int kPreparedFrames = 2;
 
     // The direction that each face of a sky looks along and its up, in the order of the faces of a cube.
     static constexpr std::array<std::pair<math::Vec3, math::Vec3>, 6> kSkyFaces{{{{1.0F, 0.0F, 0.0F}, {0.0F, 1.0F, 0.0F}}, {{-1.0F, 0.0F, 0.0F}, {0.0F, 1.0F, 0.0F}}, {{0.0F, 1.0F, 0.0F}, {0.0F, 0.0F, -1.0F}}, {{0.0F, -1.0F, 0.0F}, {0.0F, 0.0F, 1.0F}}, {{0.0F, 0.0F, 1.0F}, {0.0F, 1.0F, 0.0F}}, {{0.0F, 0.0F, -1.0F}, {0.0F, 1.0F, 0.0F}}}};
@@ -742,6 +767,10 @@ struct Renderer3D::State {
 
         // The instances at the last level of detail of their meshes that draws nothing, whose level the frame keeps as it keeps the level of every draw.
         std::vector<Draw> hiddenLevels;
+
+        // The instances that stand for the others of the world in a view that prepares.
+        bool prepares = false;
+        std::vector<PreparedInstance> prepared;
 
         // The draws of the casters of depth and of the transparent casters of each cascade of the sun of the view, and the stream of the runs of its draws and of those casters.
         std::array<std::vector<Draw>, ShadowPlanner3D::kCascades> casters;
@@ -1644,7 +1673,14 @@ struct Renderer3D::State {
     void drawCapture(CaptureJob& job, graphics::FrameSource& source);
     void readCapture(CaptureJob& job);
     void finishCaptureFrame(View& view);
+    void finishPreparedFrame(const View& view);
     void drawSky(SkyJob& job, graphics::FrameSource& source);
+    void drawPreparation(PreparationJob& job, graphics::FrameSource& source);
+    void drawPreparations(graphics::FrameSource& source);
+    void drawNextSky(graphics::FrameSource& source);
+    void drawNextCapture(graphics::FrameSource& source);
+    void renderView(View& view);
+    void renderPreparation(View& view);
     [[nodiscard]] static Camera3D makeSkyCamera(const Camera3D& camera, std::size_t face);
     void claimBuffer(View& view);
     void prepareTarget(View& view);
@@ -1695,6 +1731,8 @@ struct Renderer3D::State {
 
     [[nodiscard]] static OutputSpace getOutputSpace(graphics::Texture::ColorSpace space) noexcept;
     void cull(View& view) const;
+    void listInstance(View& view, const RenderWorld3D::Instances& instances, std::uint32_t place, std::uint32_t level, bool shadowed) const;
+    void listPrepared(View& view, const RenderWorld3D::Instances& instances, bool shadowed) const;
     void takePasses(View& view) const;
     void listDraw(View& view, const Draw& draw, const RenderWorld3D::Instances& instances, const Material3D& material) const;
     static void listContour(View& view, const Draw& draw, const RenderWorld3D::Instances& instances);
@@ -1774,8 +1812,12 @@ struct Renderer3D::State {
     void preskinCasters();
     void drawShadows(View& view);
     void drawLocalShadows();
+    [[nodiscard]] bool keepsTile(std::size_t index, std::size_t before);
     void drawCasters(const ShadowPlanner3D::Tile& tile, std::span<const Draw> casters, const View& view, const Stream& stream, bool moments);
     void drawCaster(CasterPass& pass, const Draw& caster);
+    [[nodiscard]] std::uint32_t getCasterBits(const CasterPass& pass, const Mesh3D& mesh, const Material3D& material) const noexcept;
+    void prepareCaster(const CasterPass& pass, const Draw& caster);
+    void prepareCasters(const View& view);
     void drawTransmittance(const ShadowPlanner3D::Tile& tile, std::span<const Draw> casters, const View& view, const Stream& stream);
     void drawMomentsTransmittance(const ShadowPlanner3D::Tile& tile, std::span<const Draw> casters, const View& view, const Stream& stream);
     [[nodiscard]] CausticsBlock makeCausticsBlock(const ShadowPlanner3D::Tile& tile) const;
@@ -1980,6 +2022,7 @@ struct Renderer3D::State {
     bool transmittanceWarned = false;
     bool causticsWarned = false;
     bool localDrawn = false;
+    bool preparedShadowsWait = false;
 
     std::optional<graphics::Shader> meshShader;
     // The standard surface and the surface shaders of the engine that the app carries, whose bindings of the shader library every surface shader that the renderer draws declares alike.
@@ -2075,10 +2118,11 @@ struct Renderer3D::State {
     PassEntry::Registry passes;
     debug::Picking* picking = nullptr;
 
-    // The captures in the order they were asked for, the number of the last tile that drew, the skies that wait for their frame, and the owner of the reads of their tiles, which ends with the renderer.
+    // The captures in the order they were asked for, the number of the last tile that drew, the skies that wait for their frame, the preparations in the order they were asked for, and the owner of the reads of their tiles, which ends with the renderer.
     std::vector<CaptureJob> captures;
     std::uint64_t captureNumber = 0;
     std::vector<SkyJob> skies;
+    std::vector<PreparationJob> preparations;
     core::LifetimeSource reading;
 
     // The render targets whose depth a view of the frame wrote, which the first view of the frame clears, and the view, plus 1, whose shadows the atlas holds, which the views of its group read without drawing them again.
@@ -4299,9 +4343,6 @@ void Renderer3D::State::cull(View& view) const {
     chooseLights(view);
     const bool shadowed = view.shadows.hasTiles();
     const RenderWorld3D::Instances instances = view.world->getInstances();
-    const Camera3D& sight = getSightCamera(view);
-    const math::Vec3 eye = sight.position;
-    const math::Vec3 forward = sight.getForward();
     view.draws.clear();
     view.hiddenLevels.clear();
     view.instances = 0;
@@ -4337,8 +4378,14 @@ void Renderer3D::State::cull(View& view) const {
         }
     }
 
-    classify(view, instances);
-    for (std::uint32_t place = 0; place < instances.meshes.size(); ++place) {
+    if (view.prepares) {
+        view.verdicts.clear();
+        listPrepared(view, instances, shadowed);
+    } else {
+        classify(view, instances);
+    }
+
+    for (std::uint32_t place = 0; place < view.verdicts.size(); ++place) {
         const Verdict verdict = view.verdicts[place];
         if (verdict != Verdict::Visible) {
             view.culled += verdict == Verdict::Outside ? 1U : 0U;
@@ -4347,56 +4394,14 @@ void Renderer3D::State::cull(View& view) const {
             continue;
         }
 
-        const math::Sphere3D& bounds = instances.bounds[place];
         const Mesh3D& mesh = instances.meshes[place];
-        const std::vector<Material3D>& materials = instances.materials[place];
-        const float distance = math::Vec3::dot(bounds.center - eye, forward);
-        const float share = getShare(view, bounds, scale);
-        const std::uint32_t level = chooseLevel(mesh.getLods(), share * instances.lodBiases[place], lodLevels[place]);
-        const std::span<const MeshData3D::Submesh> submeshes = mesh.getSubmeshes(level);
-        if (submeshes.empty()) {
+        const std::uint32_t level = chooseLevel(mesh.getLods(), getShare(view, instances.bounds[place], scale) * instances.lodBiases[place], lodLevels[place]);
+        if (mesh.getSubmeshes(level).empty()) {
             view.hiddenLevels.push_back({.place = place, .level = level});
             continue;
         }
 
-        ++view.instances;
-        view.lodDraws += level > 0 ? 1U : 0U;
-        for (std::uint32_t submesh = 0; submesh < submeshes.size(); ++submesh) {
-            const Material3D& material = getMaterial(materials, submeshes[submesh].material);
-            const std::uint64_t key = makeKey(getDrawQueue(material), getPipelineBits(mesh, material, shadowed, false), mesh, material, distance);
-            const Draw draw{.key = key, .place = place, .submesh = submesh, .level = level, .order = instances.slots[place]};
-            listDraw(view, draw, instances, material);
-            if (material.hasContour() && !instances.splats[place]) {
-                listContour(view, draw, instances);
-            }
-        }
-
-        // A cloud of splats draws no submesh that a pass could draw again with its material.
-        if (instances.splats[place]) {
-            continue;
-        }
-
-        // The passes draw the submeshes again with their materials, in the queue of the material or over every surface.
-        for (std::uint32_t pass = 0; pass < view.passes.size(); ++pass) {
-            const ViewPass& taken = view.passes[pass];
-            if ((instances.layers[place] & taken.layers) == 0) {
-                continue;
-            }
-
-            const Queue queue = taken.overlay ? Queue::Overlay : getDrawQueue(taken.material);
-            const std::uint64_t key = makeKey(queue, getPipelineBits(mesh, taken.material, shadowed, false), mesh, taken.material, distance);
-            for (std::uint32_t submesh = 0; submesh < submeshes.size(); ++submesh) {
-                if (!taken.tags.empty() && !sharesTag(getMaterial(materials, submeshes[submesh].material).getOptions().tags, taken.tags)) {
-                    continue;
-                }
-
-                const Draw draw{.key = key, .place = place, .submesh = submesh, .level = level, .order = instances.slots[place], .pass = pass + 1};
-                listDraw(view, draw, instances, taken.material);
-                if (taken.material.hasContour() && !taken.overlay) {
-                    listContour(view, draw, instances);
-                }
-            }
-        }
+        listInstance(view, instances, place, level, shadowed);
     }
 
     sortDraws(view.draws);
@@ -4418,6 +4423,93 @@ void Renderer3D::State::cull(View& view) const {
     }
 
     listCulling(view, instances);
+}
+
+// Lists the draws of an instance at a level of detail that draws something.
+void Renderer3D::State::listInstance(View& view, const RenderWorld3D::Instances& instances, std::uint32_t place, std::uint32_t level, bool shadowed) const {
+    const Mesh3D& mesh = instances.meshes[place];
+    const std::vector<Material3D>& materials = instances.materials[place];
+    const std::span<const MeshData3D::Submesh> submeshes = mesh.getSubmeshes(level);
+    const Camera3D& sight = getSightCamera(view);
+    const float distance = math::Vec3::dot(instances.bounds[place].center - sight.position, sight.getForward());
+    ++view.instances;
+    view.lodDraws += level > 0 ? 1U : 0U;
+    for (std::uint32_t submesh = 0; submesh < submeshes.size(); ++submesh) {
+        const Material3D& material = getMaterial(materials, submeshes[submesh].material);
+        const std::uint64_t key = makeKey(getDrawQueue(material), getPipelineBits(mesh, material, shadowed, false), mesh, material, distance);
+        const Draw draw{.key = key, .place = place, .submesh = submesh, .level = level, .order = instances.slots[place]};
+        listDraw(view, draw, instances, material);
+        if (material.hasContour() && !instances.splats[place]) {
+            listContour(view, draw, instances);
+        }
+    }
+
+    // A cloud of splats draws no submesh that a pass could draw again with its material.
+    if (instances.splats[place]) {
+        return;
+    }
+
+    // The passes draw the submeshes again with their materials, in the queue of the material or over every surface.
+    for (std::uint32_t pass = 0; pass < view.passes.size(); ++pass) {
+        const ViewPass& taken = view.passes[pass];
+        if ((instances.layers[place] & taken.layers) == 0) {
+            continue;
+        }
+
+        const Queue queue = taken.overlay ? Queue::Overlay : getDrawQueue(taken.material);
+        const std::uint64_t key = makeKey(queue, getPipelineBits(mesh, taken.material, shadowed, false), mesh, taken.material, distance);
+        for (std::uint32_t submesh = 0; submesh < submeshes.size(); ++submesh) {
+            if (!taken.tags.empty() && !sharesTag(getMaterial(materials, submeshes[submesh].material).getOptions().tags, taken.tags)) {
+                continue;
+            }
+
+            const Draw draw{.key = key, .place = place, .submesh = submesh, .level = level, .order = instances.slots[place], .pass = pass + 1};
+            listDraw(view, draw, instances, taken.material);
+            if (taken.material.hasContour() && !taken.overlay) {
+                listContour(view, draw, instances);
+            }
+        }
+    }
+}
+
+// A view that prepares draws one instance for all those that share a mesh, materials, layers and shadows, at every level of detail, whether it is hidden, far away or out of sight, so the work follows the assets of the world and never the count of its instances.
+void Renderer3D::State::listPrepared(View& view, const RenderWorld3D::Instances& instances, bool shadowed) const {
+    const std::uint32_t layers = getSightCamera(view).layers;
+    std::unordered_set<std::uint64_t> listed;
+    view.prepared.clear();
+    for (std::uint32_t place = 0; place < instances.meshes.size(); ++place) {
+        const RenderWorld3D::Batch& batch = instances.batches[place];
+        if (batch.batched && batch.shown == 0) {
+            continue;
+        }
+
+        const Mesh3D& mesh = instances.meshes[place];
+        const bool drawn = instances.shadowOnly[place] == 0 && (instances.layers[place] & layers) != 0;
+        const std::array<bool, 5> traits{drawn, instances.castsShadows[place] != 0, instances.outlines[place].has_value(), instances.getCopyCount(place, false) != 0, instances.getCopyCount(place, true) != 0};
+        std::uint64_t key = fold(fold(0, mesh.getId()), instances.layers[place]);
+        for (const bool trait : traits) {
+            key = fold(key, trait ? 1U : 0U);
+        }
+
+        for (const Material3D& material : instances.materials[place]) {
+            key = fold(key, material.getId());
+        }
+
+        if (!listed.insert(key).second) {
+            continue;
+        }
+
+        for (std::uint32_t level = 0; level <= mesh.getLods().size(); ++level) {
+            if (mesh.getSubmeshes(level).empty()) {
+                continue;
+            }
+
+            view.prepared.push_back({.place = place, .level = level});
+            if (drawn) {
+                listInstance(view, instances, place, level, shadowed);
+            }
+        }
+    }
 }
 
 // The jobs of the job system test the instances of a large world, each a span of them, and a small world tests all of its own in the job of its view. An instance that takes no culling skips the tests of the frustum and the occluders.
@@ -5610,10 +5702,14 @@ void Renderer3D::State::cacheShadows() {
             continue;
         }
 
-        // A tile draws through the first view of its world, and the runs of its casters take their records in the stream of the shadows of the world, so the streams of the views keep their places while the tiles stay.
+        // A tile draws through the first view of its world that shows it, or the first that prepares it, and the runs of its casters take their records in the stream of the shadows of the world, so the streams of the views keep their places while the tiles stay.
         std::size_t owner = 0;
         while (views[owner].buffer != entry.buffer) {
             ++owner;
+        }
+
+        for (std::size_t view = owner; views[owner].prepares && view < viewCount; ++view) {
+            owner = views[view].buffer == entry.buffer && !views[view].prepares ? view : owner;
         }
 
         const RenderWorld3D::Instances instances = entry.key.world->getInstances();
@@ -6311,6 +6407,20 @@ bool Renderer3D::State::keepsDepth(const graphics::RenderTarget& target) noexcep
 }
 
 // The tiles of the cache that changed since they last drew draw once in a frame, before the first view reads the atlas, through the first view of their world, with the runs of their casters in the stream of the shadows of the world: the tiles of depths in one pass that keeps the others, the tiles of moments one by one, each with its part of the transmittance map while its moments wait in the images of its side, and then the parts of the transmittance map of the other tiles with transparent casters, whose caustics read the depths of their tiles.
+// Whether every caster of the tile at the index drew since the count of the waiting draws was `before`. The casters that wait in a tile that only a preparation reads hold that preparation alone, so their count leaves the frame.
+bool Renderer3D::State::keepsTile(std::size_t index, std::size_t before) {
+    if (stats.waitingDraws == before) {
+        return true;
+    }
+
+    if (views[localViews[index]].prepares) {
+        preparedShadowsWait = true;
+        stats.waitingDraws = before;
+    }
+
+    return false;
+}
+
 void Renderer3D::State::drawLocalShadows() {
     if (localDrawn) {
         return;
@@ -6332,7 +6442,7 @@ void Renderer3D::State::drawLocalShadows() {
             const std::size_t before = stats.waitingDraws;
             clearTile(entry.tile.pixels);
             drawCasters(entry.tile, localCasters[index], views[localViews[index]], buffers[entry.buffer].shadowStream, false);
-            localComplete[index] = stats.waitingDraws == before ? 1U : 0U;
+            localComplete[index] = keepsTile(index, before) ? 1U : 0U;
             ++stats.shadowTiles;
         }
 
@@ -6345,7 +6455,7 @@ void Renderer3D::State::drawLocalShadows() {
             const std::size_t before = stats.waitingDraws;
             drawMoments(entry.tile, localCasters[index], views[localViews[index]], buffers[entry.buffer].shadowStream);
             drawMomentsTransmittance(entry.tile, localTransparent[index], views[localViews[index]], buffers[entry.buffer].shadowStream);
-            localComplete[index] = stats.waitingDraws == before ? 1U : 0U;
+            localComplete[index] = keepsTile(index, before) ? 1U : 0U;
             ++stats.shadowTiles;
         }
     }
@@ -6360,7 +6470,7 @@ void Renderer3D::State::drawLocalShadows() {
             if (entry.isDirty() && !isMoments(entry.tile.filter) && !entry.tile.transparent.empty()) {
                 const std::size_t before = stats.waitingDraws;
                 drawTransmittance(entry.tile, localTransparent[index], views[localViews[index]], buffers[entry.buffer].shadowStream);
-                localComplete[index] = localComplete[index] != 0 && stats.waitingDraws == before ? 1U : 0U;
+                localComplete[index] = keepsTile(index, before) && localComplete[index] != 0 ? 1U : 0U;
             }
         }
 
@@ -6469,6 +6579,95 @@ bool Renderer3D::State::takesPreskinned(std::uint32_t casterBits) noexcept {
     return (casterBits & kDeformed) != 0 && (casterBits & kBendsItself) == 0;
 }
 
+// The bits of the program that draws a surface into the depths, the moments, the transmittance or the planar shadow of a pass of casters.
+std::uint32_t Renderer3D::State::getCasterBits(const CasterPass& pass, const Mesh3D& mesh, const Material3D& material) const noexcept {
+    std::uint32_t bits = ShadowPlanner3D::getCasterBits(mesh, material, pass.shadows, pass.transmittance);
+    bits |= pass.moments ? ShadowPlanner3D::kMomentsBit : 0U;
+    bits |= pass.planar ? ShadowPlanner3D::kPlanarBit : 0U;
+    bits |= pass.stereoBlock ? ShadowPlanner3D::kStereoBit : 0U;
+    if (pass.caustics && focusesCaustics(material)) {
+        bits |= ShadowPlanner3D::kCausticsBit | (mesh.has(MeshData3D::Semantic::Normal) ? ShadowPlanner3D::kNormalBit : 0U);
+    }
+
+    return pass.shadows && preskinShader && takesPreskinned(bits) ? bits | ShadowPlanner3D::kPreskinnedBit : bits;
+}
+
+// Starts the pipeline of a caster and counts it while it compiles, without a draw, so a preparation touches no shadow that the views show.
+void Renderer3D::State::prepareCaster(const CasterPass& pass, const Draw& caster) {
+    const Mesh3D& mesh = pass.instances.meshes[caster.place];
+    const MeshData3D::Submesh& submesh = mesh.getSubmeshes(caster.level)[caster.submesh];
+    if (!getIndexRange(mesh, submesh)) {
+        return;
+    }
+
+    const Material3D& material = getMaterial(pass.instances.materials[caster.place], submesh.material);
+    static_cast<void>(waitsForPipeline(getCasterPipeline(getSurfaceShader(material), getCasterBits(pass, mesh, material) | getDrawBits(caster, mesh), mesh, pass.format, pass.samples, pass.label)));
+}
+
+// The casters of a world that prepares compile for every kind of shadow map that its lights in sight draw, wherever the casters stand, and for the depth of the occluders of a view that hides copies, with the programs that cull them.
+void Renderer3D::State::prepareCasters(const View& view) {
+    bool depths = false;
+    bool moments = false;
+    const auto take = [&](RenderWorld3D::ShadowFilter filter) { (isMoments(filter) ? moments : depths) = true; };
+    for (std::size_t cascade = 0; cascade < view.shadows.cascadeCount; ++cascade) {
+        take(view.shadows.cascades[cascade].filter);
+    }
+
+    for (const ShadowPlanner3D::Request& request : view.shadows.requests) {
+        if (request.entry) {
+            take(shadowCache.getEntries()[shadowCache.getPlaced(*request.entry)].tile.filter);
+        }
+    }
+
+    const bool hides = cullingShader && hidesCopies(view);
+    if (cullingShader) {
+        for (std::size_t program = 0; program < (hides ? kCullingPrograms.size() : 1); ++program) {
+            static_cast<void>(getCullingPipeline(program));
+        }
+    }
+
+    const RenderWorld3D::Instances instances = view.world->getInstances();
+    CasterPass shadow{.label = "haylen-shadow3d", .view = &view, .viewBlock = view.block, .instances = instances, .shadows = true};
+    CasterPass transmittance{.format = kTransmittanceFormat, .label = "haylen-transmittance3d", .view = &view, .viewBlock = view.block, .instances = instances, .shadows = true, .transmittance = true};
+    const CasterPass occluder{.format = depthFormat, .label = "haylen-occluders3d", .view = &view, .viewBlock = view.block, .instances = instances};
+    shadow.format = shadowFormat.value_or(shadow.format);
+    if (tier == Tier3D::Modern) {
+        transmittance.caustics.emplace();
+    }
+
+    for (const PreparedInstance& prepared : view.prepared) {
+        const std::span<const MeshData3D::Submesh> submeshes = instances.meshes[prepared.place].getSubmeshes(prepared.level);
+        for (std::uint32_t submesh = 0; submesh < submeshes.size(); ++submesh) {
+            const Material3D& material = getMaterial(instances.materials[prepared.place], submeshes[submesh].material);
+            const ShadowPlanner3D::Cast cast = instances.castsShadows[prepared.place] != 0 ? planner.getCast(material) : ShadowPlanner3D::Cast::None;
+            for (const bool mirrored : {false, true}) {
+                if (instances.getCopyCount(prepared.place, mirrored) == 0) {
+                    continue;
+                }
+
+                const Draw caster{.key = mirrored ? ShadowPlanner3D::kMirroredKey : 0U, .place = prepared.place, .submesh = submesh, .level = prepared.level};
+                if (cast == ShadowPlanner3D::Cast::Transmittance && (depths || moments)) {
+                    prepareCaster(transmittance, caster);
+                }
+
+                if (cast == ShadowPlanner3D::Cast::Depth && depths) {
+                    shadow.moments.reset();
+                    prepareCaster(shadow, caster);
+                }
+
+                if (cast == ShadowPlanner3D::Cast::Depth && moments) {
+                    shadow.moments.emplace();
+                    prepareCaster(shadow, caster);
+                }
+
+                if (hides && getDrawQueue(material) == Queue::Opaque && !isUntoned(material) && writesDepth(material.getOptions())) {
+                    prepareCaster(occluder, caster);
+                }
+            }
+        }
+    }
+}
+
 // Draws a submesh of an instance, or a run of instances, with the caster variant of its surface shader, which writes its depth, and the moments of its depth for a pass of moments. A masked or hashed caster reads the alpha of its material. A hashed one casts a shadow against the noise of the texels of the atlas, which spreads its thresholds evenly over every few texels, so the filter of the shadows gathers them into the share of its alpha, and the noise turns with the frames of a view whose antialiasing gathers them, which gathers the shadows of the turns too. A hashed caster of the depth of a target casts against noise that stays on its surface. A skinned or morphed caster bends as its surface does, and reads the positions that a compute program bent for a shadow map, where the device bends them.
 void Renderer3D::State::drawCaster(CasterPass& pass, const Draw& caster) {
     const bool joins = !pass.stereoBlock;
@@ -6480,11 +6679,9 @@ void Renderer3D::State::drawCaster(CasterPass& pass, const Draw& caster) {
     const Mesh3D& mesh = pass.instances.meshes[caster.place];
     const MeshData3D::Submesh& submesh = mesh.getSubmeshes(caster.level)[caster.submesh];
     const Material3D& material = getMaterial(pass.instances.materials[caster.place], submesh.material);
-    const bool focuses = pass.caustics && focusesCaustics(material);
-    const std::uint32_t caustics = focuses ? ShadowPlanner3D::kCausticsBit | (mesh.has(MeshData3D::Semantic::Normal) ? ShadowPlanner3D::kNormalBit : 0U) : 0U;
-    const std::uint32_t passBits = ShadowPlanner3D::getCasterBits(mesh, material, pass.shadows, pass.transmittance) | (pass.moments ? ShadowPlanner3D::kMomentsBit : 0U) | (pass.planar ? ShadowPlanner3D::kPlanarBit : 0U) | (pass.stereoBlock ? ShadowPlanner3D::kStereoBit : 0U) | caustics;
-    const bool preskinned = pass.shadows && preskinShader && takesPreskinned(passBits);
-    const std::uint32_t bits = passBits | (preskinned ? ShadowPlanner3D::kPreskinnedBit : 0U);
+    const std::uint32_t bits = getCasterBits(pass, mesh, material);
+    const bool focuses = (bits & ShadowPlanner3D::kCausticsBit) != 0;
+    const bool preskinned = (bits & ShadowPlanner3D::kPreskinnedBit) != 0;
     if (pass.transmittance && tier != Tier3D::Modern && material.getOptions().caustics && !causticsWarned) {
         causticsWarned = true;
         core::Log::warning("The portable tier of the 3D renderer focuses no caustics, so the transmissive 3D surfaces whose materials ask for them tint their shadows without brightening them.");
@@ -9280,6 +9477,7 @@ std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& wor
     view.tileFrame = sight.tileFrame;
     view.lockedExposure = sight.lockedExposure;
     view.measuresWhole = sight.measuresWhole;
+    view.prepares = sight.prepares;
     view.grouped = sight.group != nullptr;
     view.leader = sight.leader.value_or(viewCount);
     view.partner.reset();
@@ -9967,6 +10165,14 @@ void Renderer3D::State::finishCaptureFrame(View& view) {
     }
 }
 
+// After a frame, a preparation whose view waited for a pipeline counts its frames again. The view belongs to the preparation in front, or to one that a callback of the frame ended.
+void Renderer3D::State::finishPreparedFrame(const View& view) {
+    if (!preparations.empty() && preparations.front().number == view.capture) {
+        PreparationJob& job = preparations.front();
+        job.ready = view.waiting ? 0 : job.ready + 1;
+    }
+}
+
 // The faces of a sky draw in one frame, each a view of a right angle into an image of half floats, and the environment takes them at once, so the bake that reads them in the next frame runs after they drew.
 void Renderer3D::State::drawSky(SkyJob& job, graphics::FrameSource& source) {
     const int side = job.resolution;
@@ -9985,6 +10191,31 @@ void Renderer3D::State::drawSky(SkyJob& job, graphics::FrameSource& source) {
 
     options.sky = lighting3d::Environment3D::Sky::Faces;
     job.environment.setOptions(options);
+}
+
+// A preparation draws the world as a view of a capture does, away from the views of the app, into a small target that nobody reads.
+void Renderer3D::State::drawPreparation(PreparationJob& job, graphics::FrameSource& source) {
+    if (!job.target.isValid()) {
+        job.target = device.createRenderTarget(kPreparedSide, kPreparedSide);
+    }
+
+    constexpr auto kSide = static_cast<float>(kPreparedSide);
+    const auto [format, samples] = checkCamera(job.camera);
+    const Sight sight{
+        .camera = &job.camera,
+        .position = job.camera.position,
+        .width = kPreparedSide,
+        .height = kPreparedSide,
+        .viewMatrix = job.camera.getViewMatrix(),
+        .projection = job.camera.getProjectionMatrix({kSide, kSide}, depth.depthRange, depth.reversedDepth),
+        .area = {0.0F, 0.0F, kSide, kSide},
+        .tile = {.width = kPreparedSide, .height = kPreparedSide, .capture = job.number},
+        .capture = job.number,
+        .prepares = true,
+    };
+    composer.beginCapture(job.target, math::Color::transparent());
+    composer.addEntry(source, addView(job.world, sight, sight.area, samples, format), 0);
+    composer.endCapture();
 }
 
 // A face of a sky looks along an axis of the world from the position of the camera through a square of a right angle, and keeps the light of the world as it is, in an image of half floats without the curve of sRGB.
@@ -10092,7 +10323,47 @@ void Renderer3D::captureSky(std::shared_ptr<RenderWorld3D> world, const Camera3D
     current.shaders.preload();
 }
 
-// A capture or a sky whose owner ended leaves without a word, a sky draws in the frame after it was asked for, and a capture or a sky that cannot draw its step, such as one whose camera names an effect that left since, ends with the sentence that says why.
+void Renderer3D::prepareWorld(std::shared_ptr<RenderWorld3D> world, const Camera3D& camera, PrepareCallback done, core::Lifetime owner) {
+    requireRunning();
+    State& current = *state;
+    if (!world) {
+        throw std::invalid_argument("The preparation of a 3D world needs a render world.");
+    }
+
+    if (camera.stereo) {
+        throw std::invalid_argument("The preparation of a 3D world draws one view, so it takes a camera without stereo.");
+    }
+
+    Camera3D drawn = camera;
+    drawn.viewport = {0.0F, 0.0F, 1.0F, 1.0F};
+    drawn.scissor.reset();
+    static_cast<void>(current.checkCamera(drawn));
+    current.preparations.push_back({.world = std::move(world), .camera = std::move(drawn), .number = ++current.captureNumber, .done = owner.guard(std::move(done)), .owner = owner});
+    current.shaders.preload();
+}
+
+// A preparation ends in the frame after its last view drew, and the next one starts in the same frame.
+void Renderer3D::State::drawPreparations(graphics::FrameSource& source) {
+    if (!preparations.empty() && preparations.front().ready >= kPreparedFrames) {
+        const PrepareCallback done = std::move(preparations.front().done);
+        preparations.erase(preparations.begin());
+        done({});
+    }
+
+    if (preparations.empty()) {
+        return;
+    }
+
+    try {
+        drawPreparation(preparations.front(), source);
+    } catch (const std::invalid_argument& error) {
+        const PrepareCallback done = std::move(preparations.front().done);
+        preparations.erase(preparations.begin());
+        done(error.what());
+    }
+}
+
+// A capture, a sky or a preparation whose owner ended leaves without a word, a sky draws in the frame after it was asked for, and a capture or a sky that cannot draw its step, such as one whose camera names an effect that left since, ends with the sentence that says why.
 void Renderer3D::drawCaptures() {
     State& current = *state;
     if (!current.drawing) {
@@ -10101,38 +10372,49 @@ void Renderer3D::drawCaptures() {
 
     std::erase_if(current.captures, [](const State::CaptureJob& job) { return job.owner.isEnded(); });
     std::erase_if(current.skies, [](const State::SkyJob& job) { return job.owner.isEnded(); });
-    if ((current.captures.empty() && current.skies.empty()) || current.waitsForShaders()) {
+    std::erase_if(current.preparations, [](const State::PreparationJob& job) { return job.owner.isEnded(); });
+    if (!isCapturing() || current.waitsForShaders()) {
         return;
     }
 
-    if (!current.skies.empty()) {
-        State::SkyJob sky = std::move(current.skies.front());
-        current.skies.erase(current.skies.begin());
-        try {
-            current.drawSky(sky, *this);
-        } catch (const std::invalid_argument& error) {
-            sky.done(error.what());
-            return;
-        }
+    current.drawNextSky(*this);
+    current.drawNextCapture(*this);
+    current.drawPreparations(*this);
+}
 
-        sky.done({});
+void Renderer3D::State::drawNextSky(graphics::FrameSource& source) {
+    if (skies.empty()) {
+        return;
     }
 
-    if (current.captures.empty()) {
+    SkyJob sky = std::move(skies.front());
+    skies.erase(skies.begin());
+    try {
+        drawSky(sky, source);
+    } catch (const std::invalid_argument& error) {
+        sky.done(error.what());
+        return;
+    }
+
+    sky.done({});
+}
+
+void Renderer3D::State::drawNextCapture(graphics::FrameSource& source) {
+    if (captures.empty()) {
         return;
     }
 
     try {
-        current.drawCapture(current.captures.front(), *this);
+        drawCapture(captures.front(), source);
     } catch (const std::invalid_argument& error) {
-        const CaptureCallback done = std::move(current.captures.front().done);
-        current.captures.erase(current.captures.begin());
+        const CaptureCallback done = std::move(captures.front().done);
+        captures.erase(captures.begin());
         done(std::nullopt, error.what());
     }
 }
 
 bool Renderer3D::isCapturing() const noexcept {
-    return !state->captures.empty() || !state->skies.empty();
+    return !state->captures.empty() || !state->skies.empty() || !state->preparations.empty();
 }
 
 bool Renderer3D::isReadingShaders() const noexcept {
@@ -10585,6 +10867,7 @@ void Renderer3D::beginFrame(graphics::FrameComposer&) {
     state->drawing = true;
     state->waitedForShaders = false;
     state->localDrawn = false;
+    state->preparedShadowsWait = false;
     state->forgetParameters();
     state->stats = {};
     state->activeViews.clear();
@@ -10651,9 +10934,9 @@ void Renderer3D::prepare(graphics::FrameComposer&) {
         // clang-format on
     }
 
-    // Views cull in parallel and each reads the levels of detail of the frame before, so the levels they chose reach their worlds only once every view culled, in the order of the views, and the views of a group camera keep the levels of the view leading them.
+    // Views cull in parallel and each reads the levels of detail of the frame before, so the levels they chose reach their worlds only once every view culled, in the order of the views, and the views of a group camera keep the levels of the view leading them. A view that prepares draws every level and chooses none.
     for (std::size_t index = 0; index < current.viewCount; ++index) {
-        if (current.views[index].leader == index) {
+        if (current.views[index].leader == index && !current.views[index].prepares) {
             current.keepLevels(current.views[index]);
         }
     }
@@ -10815,48 +11098,68 @@ void Renderer3D::renderOffscreen(graphics::FrameComposer& composer, std::size_t 
     state->decalAtlas.render(state->frame);
     composer.popDebugGroup();
     state->preskinCasters();
+    if (view.prepares) {
+        state->renderPreparation(view);
+    } else {
+        state->renderView(view);
+    }
+}
 
+// The surfaces that a preparation waits for blank no view of the app, so their count leaves the frame with it, while the tiles of spot and point lights that a view of the app reads keep theirs.
+void Renderer3D::State::renderPreparation(View& view) {
+    composer.pushDebugGroup("haylen-shadows3d");
+    drawLocalShadows();
+    composer.popDebugGroup();
+
+    const std::size_t waited = stats.waitingDraws;
+    prepareCasters(view);
+    renderView(view);
+    view.waiting = view.waiting || preparedShadowsWait;
+    stats.waitingDraws = waited;
+}
+
+void Renderer3D::State::renderView(View& view) {
     // The second eye of a pair that the first eye drew in passes of two views shows the second layer of the light that the steps of the first left, and draws only the depth of its target.
     composer.pushDebugGroup("haylen-view3d");
     if (view.eyeLayer == 1) {
-        const State::View& first = state->views[*view.partner];
+        const View& first = views[*view.partner];
         view.light = first.light;
         view.additive = {};
         view.untoned = {};
-        state->drawTargetDepth(view);
+        drawTargetDepth(view);
         composer.popDebugGroup();
-        view.waiting = first.waiting || state->stats.waitingDraws > 0;
+        view.waiting = first.waiting || stats.waitingDraws > 0;
         return;
     }
 
-    state->cullCopies(view);
+    cullCopies(view);
     composer.pushDebugGroup("haylen-shadows3d");
-    state->drawShadows(view);
+    drawShadows(view);
     composer.popDebugGroup();
 
     composer.pushDebugGroup("haylen-gbuffer3d");
-    state->drawSurfaces(view);
-    if (view.anchorCamera != nullptr && state->stats.waitingDraws == 0) {
-        state->anchors.measure({.composer = state->composer, .shaders = state->shaders, .camera = *view.anchorCamera, .depth = view.surfaceDepths[view.depthIndex].get(), .farDepth = state->depth.reversedDepth ? 0.0F : 1.0F, .viewMatrix = view.viewMatrix, .reconstruction = state->makeReconstruction(view)});
+    drawSurfaces(view);
+    if (view.anchorCamera != nullptr && stats.waitingDraws == 0) {
+        anchors.measure({.composer = composer, .shaders = shaders, .camera = *view.anchorCamera, .depth = view.surfaceDepths[view.depthIndex].get(), .farDepth = depth.reversedDepth ? 0.0F : 1.0F, .viewMatrix = view.viewMatrix, .reconstruction = makeReconstruction(view)});
     }
 
-    state->drawOutlines(view);
-    state->drawPostMasks(view);
+    drawOutlines(view);
+    drawPostMasks(view);
     composer.popDebugGroup();
 
     composer.pushDebugGroup("haylen-effects3d");
-    state->runEffects(view);
-    state->drawScreenShadows(view);
+    runEffects(view);
+    drawScreenShadows(view);
     composer.popDebugGroup();
 
     composer.pushDebugGroup("haylen-surfaces3d");
-    state->drawView(view);
-    state->drawReactive(view);
-    state->drawUntoned(view);
+    drawView(view);
+    drawReactive(view);
+    drawUntoned(view);
     composer.popDebugGroup();
 
     // A view of a frame that skipped draws whose pipelines still compile shows nothing, keeps no light, exposure or depth of its target from the frame and starts its history over, so the frame shows no surface missing.
-    if (state->stats.waitingDraws > 0) {
+    if (stats.waitingDraws > 0) {
         view.waiting = true;
         view.drawnFrame = 0;
         composer.popDebugGroup();
@@ -10865,25 +11168,25 @@ void Renderer3D::renderOffscreen(graphics::FrameComposer& composer, std::size_t 
 
     composer.pushDebugGroup("haylen-post3d");
     view.light = view.eyeLayer == 0 ? view.stereoColor.get() : view.target.getTexture().getResource()->getImage();
-    view.additive = state->getAdded(view);
-    state->runPostEffects(view, PostEffect3D::Stage::Scene);
-    state->antialias(view);
-    state->keepLight(view);
+    view.additive = getAdded(view);
+    runPostEffects(view, PostEffect3D::Stage::Scene);
+    antialias(view);
+    keepLight(view);
     if (view.adapts && !view.lockedExposure.isValid()) {
-        state->adaptExposure(view);
+        adaptExposure(view);
     }
 
-    state->runPostEffects(view, PostEffect3D::Stage::Lens);
-    state->rescale(view);
-    state->drawDisplay(view);
-    state->keepColors(view);
+    runPostEffects(view, PostEffect3D::Stage::Lens);
+    rescale(view);
+    drawDisplay(view);
+    keepColors(view);
     composer.popDebugGroup();
 
-    state->drawTargetDepth(view);
+    drawTargetDepth(view);
     composer.popDebugGroup();
 
     // A view whose casters of the depth of its target waited keeps its light and its history, and lands nothing in its target.
-    view.waiting = state->stats.waitingDraws > 0;
+    view.waiting = stats.waitingDraws > 0;
 }
 
 void Renderer3D::setFrameSeconds(float seconds) noexcept {
@@ -11300,7 +11603,9 @@ void Renderer3D::endFrame() noexcept {
     current.settling = false;
     for (std::size_t index = 0; index < current.viewCount; ++index) {
         State::View& view = current.views[index];
-        if (view.capture != 0 && !current.captures.empty() && !view.waiting) {
+        if (view.prepares) {
+            current.finishPreparedFrame(view);
+        } else if (view.capture != 0 && !current.captures.empty() && !view.waiting) {
             current.finishCaptureFrame(view);
         }
 

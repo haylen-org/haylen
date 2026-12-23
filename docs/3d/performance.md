@@ -1,6 +1,6 @@
 # ⚡ 3D performance
 
-This guide explains what a frame of 3D costs and how an app draws more in the same time: how to find what holds a frame up, which tool fits which problem, what a view skips by itself, how far instances draw, how surfaces hide others, how thousands of instances move in one call and what reaches the GPU. The [developer tools guide](../tools/developer-tools.md) shows the statistics, the profiler and the captures of the GPU, and the [benchmarks](../tools/benchmarks.md) measure each part of the engine.
+This guide explains what a frame of 3D costs and how an app draws more in the same time: how to find what holds a frame up, which tool fits which problem, what a view skips by itself, how far instances draw, how surfaces hide others, how thousands of instances move in one call, how a world gets ready before it shows and what reaches the GPU. The [developer tools guide](../tools/developer-tools.md) shows the statistics, the profiler and the captures of the GPU, and the [benchmarks](../tools/benchmarks.md) measure each part of the engine.
 
 ## Finding what holds a frame up
 
@@ -31,7 +31,7 @@ print(string.format('%d draw calls with %d changes of pipeline and %d tiles of s
 | Lights that cast shadows | A shorter `shadowDistance`, fewer `shadowCascades`, casters that hold still, whose tiles the [atlas](lighting.md#how-a-view-draws-shadows) keeps, and `castsShadows = false` on small things. |
 | Pixels | A lower [resolution scale](rendering.md#resolution-scale), a lighter [antialiasing](rendering.md#antialiasing), fewer [effects of the screen](post-processing.md#effects-of-the-screen) and the cheap [models](materials.md#models-of-a-material) `lambert` and `blinnPhong`. |
 | Blended surfaces over each other | The alpha mode `mask` or `hashed`, which hide what lies behind them. |
-| The time of the first draws | The [features](rendering.md#features-of-3d) that the app lists, which leave out the variants that it never draws, and the [pipelines that compile in the background](#pipelines-that-compile-in-the-background). |
+| The time of the first draws | The [features](rendering.md#features-of-3d) that the app lists, which leave out the variants that it never draws, the [pipelines that compile in the background](#pipelines-that-compile-in-the-background), and a [world that is ready before it shows](#a-world-that-is-ready-before-it-shows). |
 
 The key `quality` of the `graphics3d` section of `haylen.json` picks a start for a whole app, as [the camera of the app](rendering.md#the-camera-of-the-app) explains, and an app that offers a choice to the person changes its cameras while it runs:
 
@@ -200,4 +200,35 @@ const graphics3d::Renderer3D& renderer = engine.getService<graphics3d::Renderer3
 if (renderer.isCompilingPipelines()) {
     core::Log::info("The 3D views wait for {} draws whose pipelines compile.", renderer.getStats().waitingDraws);
 }
+```
+
+## A world that is ready before it shows
+
+A loading screen hides the time that a level takes to load, yet the pipelines of its surfaces compile only once a view draws them, so the first view of the level waits after the loading screen left. The same happens later in the game, when an enemy that was hidden steps into sight with a material that nothing drew before. The function [`graphics3d.prepareAsync`](../lua-api/graphics3d.md#graphics3dprepareasyncworld-camera-options) compiles those pipelines ahead, behind the loading screen, and resolves once they are ready.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+local scene = require('haylen.scene')
+
+-- The load hook of a scene may wait, while the loading view of the scene shows.
+function Level:load()
+    self:buildLevel()
+    graphics3d.prepareAsync(graphics3d.renderWorld(scene.world(self)), self.camera, {owner = self}):await()
+end
+```
+
+The renderer draws the world for a few frames into a small image that nobody sees, through a camera with the settings of yours. It draws one instance for each mix of a mesh, its materials, its layers and its shadows, at every level of detail, so the work follows the assets of the level and never the count of its instances. Hidden instances and instances out of sight take part too, so add the enemies that come later to the world, hidden, before you call it. An instance that shows none of its [copies](surfaces.md#batches) takes no part until it shows one.
+
+Three things decide what compiles:
+
+- The camera. Its samples, effects, antialiasing and tone mapping choose the programs, so prepare with the camera that the game draws with, and once for each camera with other settings.
+- The lights. The casters compile for the kinds of shadow maps of the lights that the camera sees, so point the camera at a place that the lights of the level reach.
+- The materials of the world as it is. A material of another kind that arrives later compiles once it draws.
+
+The views of the app, such as the loading screen, draw on meanwhile. In C++, `Renderer3D::prepareWorld` does the same and calls a function once the world is ready.
+
+```cpp
+renderer.prepareWorld(world, camera, [](const std::string& error) {
+    core::Log::info("{}", error.empty() ? "The level is ready." : error);
+}, getLifetime());
 ```

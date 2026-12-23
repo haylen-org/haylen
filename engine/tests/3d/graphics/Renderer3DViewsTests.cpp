@@ -53,7 +53,7 @@
 
 namespace haylen::graphics3d {
 
-// Draws the views of a frame on the null device: group cameras that share one preparation of the world, render targets that keep the depth of their views, mirrors whose material reads their own target, panoramas and skies captured from the world.
+// Draws the views of a frame on the null device: group cameras that share one preparation of the world, render targets that keep the depth of their views, mirrors whose material reads their own target, panoramas and skies captured from the world, and worlds whose pipelines compile before their first view.
 class Renderer3DViewsTest : public ::testing::Test {
   protected:
     void SetUp() override {
@@ -795,6 +795,64 @@ TEST_F(Renderer3DViewsTest, CapturesASkyIntoTheFacesOfAnEnvironment) {
         EXPECT_EQ(face.getHeight(), 8);
         EXPECT_EQ(face.getColorSpace(), graphics::Texture::ColorSpace::Linear);
     }
+}
+
+// A preparation compiles what the views need for every mesh and material of the world, also those that are hidden, far behind the camera or without a place in its sight, and for their shadows, while the views of the app draw on. The first view of the prepared world then waits for no pipeline.
+TEST_F(Renderer3DViewsTest, PreparesTheWholeWorldBeforeItsFirstView) {
+    static_cast<void>(world->addLight({.direction = {0.0F, -1.0F, -1.0F}, .castsShadows = true}));
+    static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Spot, .position = {0.0F, 3.0F, 0.0F}, .range = 10.0F, .castsShadows = true}));
+    static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
+    const MeshInstance3D behind = addAt({0.0F, 0.0F, 500.0F}, Material3D::create({.doubleSided = true}));
+    const MeshInstance3D hidden = addAt({0.0F, 0.0F, 0.0F}, Material3D::create({.baseColor = {.r = 1.0F, .g = 1.0F, .b = 1.0F, .a = 0.5F}, .alphaMode = Material3D::AlphaMode::Blend}));
+    world->setVisible(hidden, false);
+
+    getGpu().holdPipelines(true);
+    std::optional<std::string> answer;
+    const core::LifetimeSource owner;
+    getRenderer().prepareWorld(world, group, [&answer](const std::string& error) { answer = error; }, owner.getLifetime());
+    EXPECT_TRUE(getRenderer().isCapturing());
+    fixture.frames(5);
+    EXPECT_FALSE(answer.has_value());
+    EXPECT_FALSE(getRenderer().isCompilingPipelines());
+    EXPECT_TRUE(fixture.engine().isFrameComplete());
+
+    getGpu().holdPipelines(false);
+    ASSERT_TRUE(fixture.frameUntil([&answer] { return answer.has_value(); }, std::chrono::seconds(60)));
+    EXPECT_EQ(*answer, "");
+    EXPECT_FALSE(getRenderer().isCapturing());
+
+    getGpu().holdPipelines(true);
+    world->setVisible(hidden, true);
+    world->setTransform(behind, math::Mat4::compose({1.0F, 0.0F, 0.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F}));
+    drawEachFrame([this](core::Engine&) { getRenderer().render(world, group); });
+    fixture.frames(2);
+    EXPECT_FALSE(getRenderer().isCompilingPipelines());
+    EXPECT_EQ(getRenderer().getStats().waitingDraws, 0U);
+    EXPECT_EQ(getRenderer().getStats().instances, 3U);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
+// A preparation ends without a word with its owner, and refuses a call without a world and a camera with stereo.
+TEST_F(Renderer3DViewsTest, EndsAPreparationWithItsOwnerAndRefusesWhatItCannotPrepare) {
+    static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
+    getGpu().holdPipelines(true);
+    bool answered = false;
+    const auto answer = [&answered](const std::string&) { answered = true; };
+    core::LifetimeSource owner;
+    getRenderer().prepareWorld(world, group, answer, owner.getLifetime());
+    fixture.frames(2);
+    EXPECT_TRUE(getRenderer().isCapturing());
+
+    owner.end();
+    getGpu().holdPipelines(false);
+    fixture.frames(5);
+    EXPECT_FALSE(getRenderer().isCapturing());
+    EXPECT_FALSE(answered);
+
+    Camera3D stereo = group;
+    stereo.stereo.emplace();
+    EXPECT_EQ(refusal([&] { getRenderer().prepareWorld(nullptr, group, answer); }), "The preparation of a 3D world needs a render world.");
+    EXPECT_EQ(refusal([&] { getRenderer().prepareWorld(world, stereo, answer); }), "The preparation of a 3D world draws one view, so it takes a camera without stereo.");
 }
 
 // A sky refuses a resolution beyond the largest sky, a camera with an oblique plane or a background image, and a world it cannot draw.
