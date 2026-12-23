@@ -44,7 +44,7 @@ The option `sky` picks where the light comes from:
 | `studio` | A soft gray dome with a large softbox above and in front, a strip light on each side and a dim fill behind, so a product shows broad, clean highlights from every side. |
 | `debug` | One color for each face of the cube, so a reflection shows which way each direction of the sky points. |
 
-The `intensity` scales the light of every sky, in the units that the exposure of a view takes, which are nits under a [physical camera](cameras.md#physical-cameras). The `rotation` is a quaternion of length one that turns the whole sky, so the sun of a panorama moves without editing the image and a sky can tilt as well as turn around the up axis. The views turn the sky as they read it, and its ambient light and its reflections turn with it, so a sky that turns slowly over a day bakes nothing. Colors are sRGB, and the textures keep their own color space, linear for an image of high dynamic range and sRGB for a photo.
+The `intensity` scales the light of every sky, in the units that the exposure of a view takes, which are nits under a [physical camera](cameras.md#physical-cameras). The `rotation` is a quaternion of length one that turns the whole sky, so the sun of a panorama moves without editing the image and a sky can tilt as well as turn around the up axis. The views turn the sky as they read it, and its ambient light and its reflections turn with it, so a sky that turns slowly over a day bakes nothing. A new `intensity` [bakes the sky again](#how-the-renderer-bakes-an-environment), besides that of an atmosphere, so an app that fades another sky in every frame moves the `intensity` of its [background](#backgrounds), the `ambientIntensity` and the `reflectionIntensity` instead. Colors are sRGB, and the textures keep their own color space, linear for an image of high dynamic range and sRGB for a photo.
 
 A panorama of high dynamic range, such as a photo of a sky in a Radiance `.hdr` file, keeps the true brightness of the sun and the clouds, so the sun casts a sharp highlight and the sky a soft fill. The asset `texture` loads it as linear half floats. The two edges of the image meet behind the middle without a seam.
 
@@ -56,6 +56,25 @@ local lighting3d = require('haylen.lighting3d')
 
 local harbor = assets.texture('skies/harbor.hdr', {filter = 'linear'})
 world.environment = lighting3d.newEnvironment({sky = 'panorama', texture = harbor})
+```
+
+A `gradient` is the cheapest sky for a game with flat colors, and its three colors can change with the level:
+
+```lua
+world.environment = lighting3d.newEnvironment({
+    sky = 'gradient',
+    gradient = {zenithColor = '#2B4C7E', horizonColor = '#F2B279', groundColor = '#3B3A36'},
+})
+```
+
+A `faces` sky takes a list of six square images of one size, such as those that a tool of skies saved:
+
+```lua
+local faces = {}
+for index, side in ipairs({'right', 'left', 'top', 'bottom', 'back', 'front'}) do
+    faces[index] = assets.texture('skies/bay-' .. side .. '.png', {filter = 'linear'})
+end
+world.environment = lighting3d.newEnvironment({sky = 'faces', faces = faces})
 ```
 
 ### OpenEXR images
@@ -113,11 +132,11 @@ The sky has no sun of its own. The directional lights of the world are its sun a
 | `moon` | The moon. |
 | `none` | Nothing. The light shines on the surfaces alone, as a fill light does. |
 
-The choice reads the light that the app set and never the light that the air dimmed, so a sun that sets stays the sun. Among lights of the same strength, the one whose handle took the earlier place in the world wins, and it keeps that place when other lights leave. A moon that is the only light of its world shows as a sun, since `auto` cannot know, so give it `skyBody = 'moon'`. A world without a directional light has a dark sky, as a planet without a star has.
+The choice reads the light that the app set and never the light that the air dimmed, so a sun that sets stays the sun. Among lights of the same strength, the one whose handle took the earlier place in the world wins, and it keeps that place when other lights leave. Two lights that both name themselves the sun, or the moon, follow the same rule: the brighter one shows. A moon that is the only light of its world shows as a sun, since `auto` cannot know, so give it `skyBody = 'moon'`. A world without a directional light has a dark sky, as a planet without a star has.
 
 The `sourceAngle` of the light is the size of its disk, 0.0093 radians for the sun and the moon of the Earth. A light with a `sourceAngle` of 0 draws no disk and still lights the sky. The disk shows in the background alone. The bake of the ambient light and of the reflections, the faces of [reflection probes](reflection-probes.md) and the skies that a world captures leave it out, because the surfaces already take that light from the light itself, and the highlight of a smooth surface shows it.
 
-A `gradient` sky shows the disks of the sun and the moon too, with a soft glow around the sun, over colors that stay as they are.
+A `gradient` sky shows the disks of the sun and the moon too, with a soft glow around each, over colors that stay as they are.
 
 ### The phases of the moon
 
@@ -265,7 +284,7 @@ end
 
 The other skies hold a picture or colors of their own and take no clouds, so `clouds` over them raises an error. To change such an environment to another sky, set its `clouds` to `nil` first.
 
-**The shadow.** The first layer throws the shapes of its clouds on the world, along the light of the sun and of the moon. The second layer dims that light evenly, by as much as its clouds take on average. The shadow needs no shadow map, so it reaches as far as the camera sees. Three cases take the even light for the first layer too:
+**The shadow.** The first layer that shows, with a `coverage` and a `density` above 0, throws the shapes of its clouds on the world, along the light of the sun and of the moon. A second layer dims that light evenly, by as much as its clouds take on average. The shadow needs no shadow map, so it reaches as far as the camera sees. Three cases take the even light for that layer too:
 
 - A sun lower than about 17 degrees fades the shapes into their mean, because they would stretch without end, and under 6 degrees only the mean is left.
 - A light with a `cookie` of its own keeps the cookie, since a light throws one picture.
@@ -339,7 +358,7 @@ The structure `HaylenSky` tells the function what it draws:
 | `lights` | `bool` | Whether the picture lights surfaces instead of standing behind them, as in the bake of the environment. A sky leaves the disks of its sun and its moon out there, since the lights of the world already give that light. |
 | `sun_direction`, `moon_direction` | `vec3` | The direction toward the sun and the moon of the world, in the space of the sky. |
 | `sun_radius`, `moon_radius` | `float` | The angle from the middle of the disk to its edge in radians. |
-| `sun_light`, `moon_light` | `vec3` | The light that the sun and the moon give a surface that faces them, 0 in a world without them. |
+| `sun_light`, `moon_light` | `vec3` | The light that the sun and the moon give a surface that faces them, as the app set it, 0 in a world without them. The light of the moon is that of a full moon, since only an atmosphere works out its phase. |
 
 The engine draws no sun, moon or stars of its own over a sky shader, so the shader decides how they look, or whether they show at all.
 
@@ -373,7 +392,7 @@ An app whose `window.redraw` is `onChange` draws a frame at every refresh while 
 
 ### When the light of a sky shader follows
 
-The first sky of a view bakes whole before the view shows, so no frame shows surfaces without their light. After that, the background shows a new value in the same frame, and the light follows [through a bake of 7 frames](#what-it-costs) and moves to its new colors over 8 more. These changes start such a bake: a value or a texture that `set` changed, the sun and the moon of the world where the shader reads them, and the time that `lightInterval` names. A change while a bake runs waits for its end, and the next bake takes the newest values, so a value that a tween moves in every frame costs one bake after another and never two at once. A `set` with the value that the uniform already holds bakes nothing. A sun or a moon that jumps, as at a cut, bakes the light whole in one frame, as in an atmosphere.
+The first sky of a view bakes whole before the view shows, so no frame shows surfaces without their light. After that, the background shows a new value in the same frame, and the light follows [through a bake of 7 frames](#what-it-costs) and moves to its new colors over 8 more. These changes start such a bake: a value or a texture that `set` changed, a new `intensity`, the sun and the moon of the world where the shader reads them, and the time that `lightInterval` names. A change while a bake runs waits for its end, and the next bake takes the newest values, so a value that a tween moves in every frame costs one bake after another and never two at once. A `set` with the value that the uniform already holds bakes nothing. A sun or a moon that jumps, as at a cut, bakes the light whole in one frame, as in an atmosphere.
 
 Another shader, or a shader that hot reload compiled again, compiles in the background while the view keeps the sky and the light that it had, those of another environment too. A shader that does not compile leaves the sky as it is, and the log names the mistake.
 
@@ -432,7 +451,27 @@ The option `ambient` picks where the soft light from every side comes from:
 | `hemisphere` | A gradient from the `ambientColor` above to the `groundColor` below, as the open sky over a field. |
 | `harmonics` | The nine spherical harmonics of the `ambientHarmonics`, such as the light of a room that a runtime of augmented reality estimates, which the views of its session take by themselves, as the [guide of augmented reality](../xr/augmented-reality.md#the-light-around-the-person) explains. |
 
-The `ambientIntensity` scales the ambient light and the `reflectionIntensity` scales the reflection, apart from each other and from the background, so an artist can dim the reflections of a scene without darkening it. The ambient light of a `color` or `hemisphere` environment does not take the `intensity` of the sky, so the sky and the fill light of a scene are set apart. The occlusion texture of a material and the ambient occlusion of the screen darken this light in creases, as they darken the light of ambient and hemisphere lights. Inside a room, [light probes](light-probes.md) take its place with the light that the walls throw back.
+The `ambientIntensity` scales the ambient light and the `reflectionIntensity` scales the reflection, apart from each other and from the background, so an artist can dim the reflections of a scene without darkening it. The ambient light of a `color`, `hemisphere` or `harmonics` environment does not take the `intensity` of the sky, so the sky and the fill light of a scene are set apart. The occlusion texture of a material and the ambient occlusion of the screen darken this light in creases, as they darken the light of ambient and hemisphere lights. Inside a room, [light probes](light-probes.md) take its place with the light that the walls throw back.
+
+```lua
+-- A sunset shows in the paint of a car, while an even fill light keeps its dark side readable.
+world.environment = lighting3d.newEnvironment({
+    sky = 'atmosphere',
+    ambient = 'hemisphere',
+    ambientColor = '#9DB8D9',
+    groundColor = '#4A4036',
+    ambientIntensity = 0.6,
+})
+```
+
+The harmonics come from any light that the app adds up in a [`LightHarmonics3D`](../lua-api/lighting3d.md#lightharmonics3d):
+
+```lua
+local room = lighting3d.newLightHarmonics()
+room:addLight(m.vec3(0, 1, 0), m.vec3(1, 0.9, 0.8), 1.5)
+room:addLight(m.vec3(1, 0, 0), m.vec3(0.2, 0.3, 0.6), 0.8)
+world.environment = lighting3d.newEnvironment({sky = 'studio', ambient = 'harmonics', ambientHarmonics = room.colors})
+```
 
 The test `L3D-003` of the [test project](../../samples/tests/README.md) shows four balls, from a mirror to matte plaster, under each kind of sky and each source of colors of the ambient light, with every factor to set.
 
@@ -509,6 +548,13 @@ graphics3d.setEnvironment(day:addComponent('environment3d'), lighting3d.newEnvir
 
 The render world keeps that rotation in its `environmentRotation`, a quaternion, which an app also sets itself, so two worlds that share one environment show its sky turned apart. A camera with an environment of its own takes the `rotation` of that environment alone.
 
+```lua
+local studio = lighting3d.newEnvironment({sky = 'studio'})
+stage.environment = studio
+preview.environment = studio
+preview.environmentRotation = m.fromAxisAngle(m.up(), math.pi / 2)
+```
+
 ## Skies captured from the scene
 
 A sky can come from the scene itself, so a shiny car in a garage reflects the walls, the lamps and the open door around it instead of a sky far away. The function [`graphics3d.captureSkyAsync`](../lua-api/graphics3d.md#graphics3dcaptureskyasyncworld-camera-environment-options) draws the world six times in the next frame from the position of a camera, once along each axis of the world with a field of view of 90 degrees, into images of half floats, and the environment becomes a `faces` sky of those images with its other options as they were. The views of the capture keep the settings of the camera, such as its layers, its clear and its near and far planes, and leave out its turn, its exposure, its post chain with the tone mapping, its effects of the screen and its antialiasing, so the faces hold the light of the world as the views that read the environment take it. The promise answers with the environment once it holds the faces, and the next frame bakes them as it bakes every sky.
@@ -536,7 +582,7 @@ The renderer turns each environment into three things the first time a view draw
 - A cube of the reflection, whose mip levels hold the sky filtered by the reflection of GGX at a roughness that grows with each level, so a surface reads its reflection in one lookup.
 - The ambient light as nine spherical harmonics, a few numbers that describe a blurred sky, which the surfaces read without a texture.
 
-A bake draws a few dozen small passes in one frame. The sky of an atmosphere changes with the sun, the moon and the height of the eye, so its later bakes [spread over several frames](#what-it-costs) instead. The renderer keeps the bake of an environment for as long as a view draws it and lets it go 120 frames after the last view that drew it. A change of the rotation, of the intensities or of the background applies at once without a bake. A change of the ambient light of `color` or `hemisphere` computes its harmonics on the CPU, and a change of the ambient light of the sky reads them back from the GPU a few frames later. While that read waits, the frame counts as incomplete, so the splash screen and a screen of the navigation wait for it.
+A bake draws a few dozen small passes in one frame. The sky of an atmosphere changes with the sun, the moon and the height of the eye, so its later bakes [spread over several frames](#what-it-costs) instead. The renderer keeps the bake of an environment for as long as a view draws it and lets it go 120 frames after the last view that drew it. A change of the rotation, of the `ambientIntensity`, of the `reflectionIntensity` or of the background applies at once without a bake, and so does the `intensity` of an atmosphere, whose cubes hold shares of its light. The `intensity` of every other sky bakes the sky again. A change of the ambient light of `color`, `hemisphere` or `harmonics` computes its harmonics on the CPU, and a change of the ambient light of the sky reads them back from the GPU a few frames later. While that read waits, the frame counts as incomplete, so the splash screen and a screen of the navigation wait for it.
 
 A device that draws, filters or makes the mip levels of no images of half floats draws its views without their environments, and the log says so once.
 
@@ -559,6 +605,21 @@ options.groundColor = haylen::math::Color::fromHex(0x4A4036FF);
 world.setEnvironment(Environment3D::create(options));
 
 const haylen::graphics3d::LightInstance3D sun = world.addLight({.intensity = 10.0F, .direction = {0.3F, -0.6F, 0.7F}, .skyBody = haylen::lighting3d::Light3D::SkyBody::Sun});
+```
+
+The layers of clouds are options too, and a `lighting3d::TimeOfDay3D` of `haylen/3d/lighting/TimeOfDay3D.hpp` tells where the sun, the moon and the stars stand. The function `RenderWorld3D::setLight` turns the light of the sun:
+
+```cpp
+#include "haylen/3d/lighting/TimeOfDay3D.hpp"
+
+const haylen::lighting3d::TimeOfDay3D time({.hour = 18.0F, .latitude = 0.7F});
+haylen::lighting3d::Light3D light = world.getLight(sun);
+light.direction = time.getSunDirection();
+world.setLight(sun, light);
+
+options.clouds[0] = Environment3D::CloudLayer{.coverage = 0.4F, .wind = {12.0F, 3.0F}};
+options.rotation = time.getStarRotation();
+world.setEnvironment(Environment3D::create(options));
 ```
 
 The sky of a shader takes the shader and its values in the same options, and `set` and `setTexture` change them later:
