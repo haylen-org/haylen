@@ -267,7 +267,7 @@ std::size_t Linear::getLineEnd(std::size_t line) const noexcept {
     return line + 1 < lineStarts.size() ? lineStarts[line + 1] : slots.size();
 }
 
-// Growing children share the free length by their factors from the length they start from, every time from the start, so a line that grows again takes the same lengths, and a child that its minimum or maximum size stops keeps that size and leaves the rest to the others.
+// Growing children share the free length by their factors from the length they start from, every time from the start, so a line that grows again takes the same lengths, and a child that its minimum or maximum size stops keeps that size and leaves the rest to the others. While the minimum sizes take more than the maximum sizes give back, only the children at their minimum stop, and the other way around, since the children that stay share another length then and may no longer reach their bound.
 void Linear::grow(std::size_t first, std::size_t last, float available, float spacing) {
     for (std::size_t index = first; index < last; ++index) {
         Slot& slot = slots[index];
@@ -291,7 +291,7 @@ void Linear::grow(std::size_t first, std::size_t last, float available, float sp
         }
 
         const float free = std::max(0.0F, available - used);
-        bool bounded = false;
+        float excess = 0.0F;
         for (std::size_t index = first; index < last; ++index) {
             Slot& slot = slots[index];
             if (!slot.growing) {
@@ -299,8 +299,15 @@ void Linear::grow(std::size_t first, std::size_t last, float available, float sp
             }
 
             slot.length = slot.base + free * slot.child->getCommon().grow / growth;
-            const float allowed = boundLength(*slot.child, slot.length);
-            if (allowed != slot.length) {
+            excess += boundLength(*slot.child, slot.length) - slot.length;
+        }
+
+        bool bounded = false;
+        for (std::size_t index = first; index < last; ++index) {
+            Slot& slot = slots[index];
+            const float allowed = slot.growing ? boundLength(*slot.child, slot.length) : slot.length;
+            const bool stops = excess > 0.0F ? allowed > slot.length : excess < 0.0F ? allowed < slot.length : allowed != slot.length;
+            if (stops) {
                 slot.length = allowed;
                 slot.growing = false;
                 bounded = true;

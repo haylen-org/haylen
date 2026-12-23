@@ -101,6 +101,10 @@ TEST_F(LayoutTest, GrowsChildrenWithinTheirMinimumAndMaximumSizes) {
         {"kind": "row", "width": 1000, "height": 50, "gap": 0, "children": [
             {"kind": "spacer", "id": "one", "grow": 1},
             {"kind": "spacer", "id": "three", "grow": 3}
+        ]},
+        {"kind": "row", "width": 500, "height": 50, "gap": 0, "children": [
+            {"kind": "spacer", "id": "most", "grow": 1, "maxWidth": 100},
+            {"kind": "spacer", "id": "least", "grow": 1, "minWidth": 300}
         ]}
     ]})");
     // clang-format on
@@ -111,6 +115,18 @@ TEST_F(LayoutTest, GrowsChildrenWithinTheirMinimumAndMaximumSizes) {
     EXPECT_EQ(getBounds(*gui, "narrow").width, 400.0F);
     EXPECT_EQ(getBounds(*gui, "one").width, 250.0F);
     EXPECT_EQ(getBounds(*gui, "three").width, 750.0F);
+    EXPECT_EQ(getBounds(*gui, "most").width, 100.0F);
+    EXPECT_EQ(getBounds(*gui, "least").width, 400.0F);
+}
+
+// The help under a small control in a row keeps its line, so it never wraps over what lies under the field.
+TEST_F(LayoutTest, KeepsTheRoomOfTheHelpOfAFormFieldAroundASmallControl) {
+    // clang-format off
+    auto gui = mount(R"({"kind": "column", "width": 900, "children": [{"kind": "row", "children": [
+        {"kind": "formField", "id": "field", "label": "Alerts", "help": "Tells you when a friend joins the island", "children": [{"kind": "toggle", "id": "alerts", "align": "start"}]}
+    ]}]})");
+    // clang-format on
+    EXPECT_GT(getBounds(*gui, "field").width, getBounds(*gui, "alerts").width * 2.0F);
 }
 
 // A node with a fixed size of zero and a grow factor takes the room the others leave, such as a scroll that fills a panel under its title.
