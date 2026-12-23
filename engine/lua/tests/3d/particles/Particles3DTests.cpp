@@ -6,7 +6,7 @@
 
 namespace haylen::lua::particles3d {
 
-// Runs the emitters, trails and fluids of `haylen.particles3d` from Lua on the headless engine.
+// Runs the emitters, trails, fluids and cloths of `haylen.particles3d` from Lua on the headless engine.
 class Particles3DTest : public ::testing::Test {
   protected:
     void SetUp() override {
@@ -212,6 +212,30 @@ TEST_F(Particles3DTest, PoursAFluidThatDrawsAsAMesh) {
 
     EXPECT_NE(lua("particles3d.newFluid({box = {{0, 0, 0}, {1, 0.05, 1}}})").find("at least four times as long as the radius"), std::string::npos);
     EXPECT_NE(lua("particles3d.newFluid():setObstacles({{radius = 0}})").find("The radius of an obstacle of a fluid is above 0."), std::string::npos);
+}
+
+TEST_F(Particles3DTest, HangsAClothThatDrawsAsAMesh) {
+    // clang-format off
+    EXPECT_EQ(lua(R"(
+        local sheet = graphics3d.primitives.plane({widthSegments = 2, depthSegments = 2})
+        local cloth = particles3d.newCloth(sheet, {pinned = {1, 3}, pinnedBox = {{-0.1, -0.1, 0.4}, {0.1, 0.1, 0.6}}, rotation = m.fromAxisAngle(m.right(), m.halfPi), simulation = 'cpu', box = {{-2, -2, -2}, {2, 2, 2}}})
+        cloth:setObstacles({{position = {-1, 0, 0}, tip = {1, 0, 0}, radius = 0.1, velocity = {0, 0, 1}}})
+        cloth.wind, cloth.gusts, cloth.gravity = {0, 0, 5}, 0.5, {0, -4, 0}
+        cloth:setPose({0, 1, 0})
+        cloth:update(1 / 60)
+        world:add({mesh = cloth.mesh, materials = {graphics3d.newMaterial()}})
+
+        local held = cloth.held
+        cloth:release()
+        local released = cloth.held
+        cloth:restart()
+        cloth:update(0)
+        return tostring(held) .. ' ' .. tostring(released) .. ' ' .. tostring(cloth.held) .. ' ' .. cloth.pointCount .. ' ' .. cloth.simulation .. ' ' .. cloth.position.y .. ' ' .. cloth.wind.z .. ' ' .. cloth.gusts .. ' ' .. cloth.gravity.y
+    )"), "true false true 9 cpu 1.0 5.0 0.5 -4.0");
+    // clang-format on
+
+    EXPECT_NE(lua("particles3d.newCloth(graphics3d.primitives.plane())").find("needs a \"box\" to fall in"), std::string::npos);
+    EXPECT_NE(lua("particles3d.newCloth(graphics3d.primitives.plane(), {pinned = {9}})").find("past the last one of its mesh"), std::string::npos);
 }
 
 } // namespace haylen::lua::particles3d

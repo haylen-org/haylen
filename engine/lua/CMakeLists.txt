@@ -561,6 +561,7 @@ haylen_add_plugin_module(haylen.physics3d PLUGIN haylen.physics3d CLASS haylen::
   src/modules/Physics3DModule.cpp
 )
 haylen_add_plugin_module(haylen.particles3d PLUGIN haylen.particles3d CLASS haylen::lua::modules::Particles3DModule HEADER haylen/lua/modules/Particles3DModule.hpp SOURCES
+  src/3d/particles/Cloth3DBinding.cpp
   src/3d/particles/Effect3DBinding.cpp
   src/3d/particles/Emitter3DBinding.cpp
   src/3d/particles/Fluid3DBinding.cpp

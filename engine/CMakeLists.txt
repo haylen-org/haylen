@@ -2125,6 +2125,9 @@ haylen_add_plugin(haylen.physics3d.jolt CLASS haylen::physics3d::jolt::Jolt3DPlu
 )
 haylen_add_plugin(haylen.particles3d CLASS haylen::particles3d::Particles3DPlugin HEADER haylen/3d/particles/Particles3DPlugin.hpp NEEDS haylen.graphics3d haylen.physics3d haylen.procedural3d SOURCES
     src/3d/particles/BirthLog3D.cpp
+    src/3d/particles/Cloth3D.cpp
+    src/3d/particles/ClothShape3D.cpp
+    src/3d/particles/ClothSolver3D.cpp
     src/3d/particles/Effect3D.cpp
     src/3d/particles/EmissionClock3D.cpp
     src/3d/particles/Emitter3D.cpp
@@ -2133,6 +2136,7 @@ haylen_add_plugin(haylen.particles3d CLASS haylen::particles3d::Particles3DPlugi
     src/3d/particles/EmitterView3D.cpp
     src/3d/particles/Fluid3D.cpp
     src/3d/particles/FluidSolver3D.cpp
+    src/3d/particles/GpuCloth3D.cpp
     src/3d/particles/GpuEmitter3D.cpp
     src/3d/particles/GpuFluid3D.cpp
     src/3d/particles/GpuSimulation3D.cpp
@@ -2284,6 +2288,7 @@ if(HAYLEN_PLUGIN_GRAPHICS3D)
   foreach(material effects3d energy3d)
     haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/materials/${material}.glsl")
   endforeach()
+  haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/cloth3d.glsl")
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/fluid3d.glsl")
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/particles3d.glsl")
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/splat3d.glsl")

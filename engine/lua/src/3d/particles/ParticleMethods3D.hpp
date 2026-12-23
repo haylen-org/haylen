@@ -27,7 +27,7 @@
 
 namespace haylen::lua::particles3d {
 
-// The methods and the properties that the emitters, the systems, the trails and the fluids of 3D share in Lua.
+// The methods and the properties that the emitters, the systems, the trails, the fluids and the cloths of 3D share in Lua.
 template <typename T> class ParticleMethods3D final {
   public:
     // Adds what everything that moves and dies has: its place, its clip group, `clear`, `count` and `alive`.

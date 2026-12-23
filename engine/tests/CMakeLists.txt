@@ -280,6 +280,7 @@ set(HAYLEN_TEST_SOURCES
   3d/spatial/KdTreeTests.cpp
   3d/spatial/MeshBvhTests.cpp
   3d/spatial/Spatial3DTests.cpp
+  3d/particles/Cloth3DTests.cpp
   3d/particles/Effect3DTests.cpp
   3d/particles/Emitter3DTests.cpp
   3d/particles/FluidSolver3DTests.cpp

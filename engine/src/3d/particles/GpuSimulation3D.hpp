@@ -113,10 +113,17 @@ class GpuSimulation3D final {
     }
     [[nodiscard]] bool isFluidReady();
 
+    // The programs of `GpuCloth3D`, which every cloth shares, and whether they compiled.
+    [[nodiscard]] graphics::ComputePrograms& getClothPrograms() noexcept {
+        return clothPrograms;
+    }
+    [[nodiscard]] bool isClothReady();
+
     // Lets go of the uniforms of the dispatches of the frame.
     void endFrame() noexcept {
         programs.endFrame();
         fluidPrograms.endFrame();
+        clothPrograms.endFrame();
     }
 
     [[nodiscard]] const graphics::ComputeProgram& getProgram(Program program) {
@@ -172,6 +179,7 @@ class GpuSimulation3D final {
     const graphics3d::Shaders3D& shaders;
     graphics::ComputePrograms programs;
     graphics::ComputePrograms fluidPrograms;
+    graphics::ComputePrograms clothPrograms;
     graphics::ParticleKernels moduleKernels;
     std::vector<Ground> grounds;
     std::vector<Solid> solids;

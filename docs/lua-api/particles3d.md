@@ -1,6 +1,6 @@
 # 📖 `haylen.particles3d`
 
-The module `haylen.particles3d` simulates and draws particle effects in the world: emitters, systems of several emitters, trails, liquids and `.particles3d` effect files. The [particles guide](../3d/particles.md) explains how particles are born, move and look, how effects fit together and what particles cost.
+The module `haylen.particles3d` simulates and draws particle effects in the world: emitters, systems of several emitters, trails, liquids, cloth and `.particles3d` effect files. The [particles guide](../3d/particles.md) explains how particles are born, move and look, how effects fit together and what particles cost.
 
 ```lua
 local particles3d = require('haylen.particles3d')
@@ -21,6 +21,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`particles3d.newHeightField(heights, sampleCount, options)`](#particles3dnewheightfieldheights-samplecount-options) | A ground to fall on | [HeightField3D](#heightfield3d) |
 | [`particles3d.newVectorField(options)`](#particles3dnewvectorfieldoptions) | Vectors on a grid that push or carry particles | [VectorField3D](#vectorfield3d) |
 | [`particles3d.newFluid(options)`](#particles3dnewfluidoptions) | A liquid in a box | [Fluid3D](#fluid3d) |
+| [`particles3d.newCloth(data, options)`](#particles3dnewclothdata-options) | A cloth of a mesh | [Cloth3D](#cloth3d) |
 | [`particles3d.setEffect(component, effect)`](#particles3dseteffectcomponent-effect) | Nothing | [Particles of nodes](#particles-of-nodes) |
 | [`particles3d.setEmitter(component, options)`](#particles3dsetemittercomponent-options) | Nothing | [Particles of nodes](#particles-of-nodes) |
 | [`particles3d.system(component)`](#particles3dsystemcomponent) | The system that a node plays, or `nil` | [Particles of nodes](#particles-of-nodes) |
@@ -333,7 +334,7 @@ local sparks = particles3d.newEmitter(assets.load('effects/sparks.particles3d'),
 
 ### particles3d.support()
 
-Returns a table that says whether the emitters and the liquids whose `simulation` is `'gpu'` run on the GPU of this device: `state`, which is `'supported'`, or `'fallback'` where they simulate on the CPU, `reason`, the sentence that says what the device lacks, empty for a supported one, and `maxParticles`, the most particles that such an emitter holds on this device.
+Returns a table that says whether the emitters, the liquids and the cloths whose `simulation` is `'gpu'` run on the GPU of this device: `state`, which is `'supported'`, or `'fallback'` where they simulate on the CPU, `reason`, the sentence that says what the device lacks, empty for a supported one, and `maxParticles`, the most particles that such an emitter holds on this device.
 
 ```lua
 local particles3d = require('haylen.particles3d')
@@ -806,6 +807,106 @@ pool:setObstacles({{position = {0, 0.3, 0}, radius = 0.2, velocity = {1, 0, 0}}}
 
 Gives the liquid a solid to flow around, a [`DistanceField3D`](procedural3d.md#distancefield3d), or takes it away with `nil`. The option `position`, `{0, 0, 0}` by default, is where the origin of the space of the field stands in the space of the mesh. The liquid follows the later edits of the field. A particle that lies deeper in the solid than the `band` of the field stays there, so fill the liquid beside the solid.
 
+## Cloth3D
+
+A `Cloth3D` turns the vertices and triangles of a mesh into cloth, such as a flag, a curtain, a cape or a tablecloth, whose mesh any material draws. It is for the eyes alone: it lies on moving balls and capsules, a solid and the walls of a box, and pushes none of them. The [guide](../3d/particles.md#cloth) explains how it hangs, what holds it stiff and when a soft body of physics fits better.
+
+### particles3d.newCloth(data, options)
+
+Makes a cloth of a [`MeshData3D`](graphics3d.md#meshdata3d) of at most 262144 vertices, whose triangles, texture coordinates, colors, submeshes and tangents it keeps, with normals of its own. Vertices at one place move as one point, so a seam of the texture coordinates never opens. The optional table `options` takes these keys, in meters and seconds:
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `pinned` | table | none | A list of the vertices that hold the cloth, counting from 1. |
+| `pinnedBox` | [Box3D](math.md) | none | A box around more vertices that hold the cloth, in the data of the mesh, such as the top of a curtain. |
+| `position` | [Vec3](math.md) | `{0, 0, 0}` | Where the cloth starts and its pinned vertices hold it, in the space of its mesh. |
+| `rotation` | [Quat](math.md) | no turn | How the cloth turns there. |
+| `simulation` | string | `'gpu'` | Where the cloth moves: `'gpu'`, or `'cpu'`, where the worker threads move it. A device without the compute programs moves it on the CPU, which the property `simulation` and [`particles3d.support()`](#particles3dsupport) tell. |
+| `substeps` | integer | `8` | The parts of a step, from 1 to 16. More of them stretch the cloth less and cost more. |
+| `iterations` | integer | `2` | The passes over the links between the points in each part, from 1 to 16. |
+| `stiffness` | number | `1` | The share of its stretch that a step takes back, from 0 to 1. |
+| `foldStiffness` | number | `0.1` | The share of its folds that a step flattens, from 0 for silk to 1 for a sheet that hardly bends. |
+| `damping` | number | `0.01` | The share of its speed that a step takes away, from 0 to 1. |
+| `drag` | number | `3` | How hard the air pushes the cloth, about 0.6 divided by the kilograms of a square meter of it. |
+| `gravity` | [Vec3](math.md) | `{0, -9.81, 0}` | The acceleration of the cloth. |
+| `wind` | [Vec3](math.md) | `{0, 0, 0}` | The speed of the air. |
+| `gusts` | number | `0.3` | The share of the wind that its gusts sway to the sides, from 0 to 1. Half as much blows up and down and along the wind. |
+| `gustLength` | number | `2` | The length of a gust. Shorter ones make smaller and faster waves. |
+| `thickness` | number | `0.01` | The distance that the cloth keeps from what it touches. |
+| `friction` | number | `0.5` | The friction of what it touches, at least 0. The cloth lies still on a slope that rises by less than this for each meter across. |
+| `box` | [Box3D](math.md) | none | Walls that the cloth stays inside, such as a floor, and the bounds that views cull it by. A cloth needs it unless each of its vertices hangs from a pinned one. |
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+local m = require('haylen.math')
+local particles3d = require('haylen.particles3d')
+local scene = require('haylen.scene')
+
+scene.push({
+    enter = function(self)
+        local sheet = graphics3d.primitives.plane({size = m.vec2(1.5, 1), widthSegments = 30, depthSegments = 20})
+        self.flag = particles3d.newCloth(sheet, {
+            pinnedBox = {{-0.76, -0.01, -0.51}, {-0.74, 0.01, 0.51}},
+            position = {0, 2, 0},
+            rotation = m.fromAxisAngle(m.right(), m.halfPi),
+            wind = {7, 0, 0},
+        })
+        local material = graphics3d.newMaterial({baseColor = '#C8452FFF', roughness = 0.8, doubleSided = true})
+        graphics3d.renderWorld(scene.world(self)):add({mesh = self.flag.mesh, materials = {material}})
+    end,
+    update = function(self, dt)
+        self.flag:update(dt)
+    end,
+})
+```
+
+### Cloth properties
+
+| Property | Type | Access | Description |
+| --- | --- | --- | --- |
+| `mesh` | [`Mesh3D`](graphics3d.md#mesh3d) | read | The mesh of the cloth, which shows each update by itself. |
+| `position`, `rotation` | [Vec3](math.md), [Quat](math.md) | read | Where the pinned vertices stand, which `setPose` changes. |
+| `gravity` | [Vec3](math.md) | read and write | The acceleration of the cloth. |
+| `wind` | [Vec3](math.md) | read and write | The speed of the air. |
+| `gusts` | number | read and write | The share of the wind that its gusts sway to the sides. |
+| `held` | boolean | read | Whether pinned vertices hold the cloth, `false` after `release`. |
+| `pointCount` | integer | read | The points that move, one for all the vertices at one place. |
+| `simulation` | string | read | Where the cloth moves, `'gpu'` or `'cpu'`. |
+
+### cloth:update(dt)
+
+Moves the cloth by `dt` seconds and gives the mesh its new shape. Call it once in each frame before the frame renders, such as in the `update` of a scene. The cloth moves in steps of 1/60 of a second, at most four in one update, so it slows down in a frame longer than that. It waits in the shape of its mesh while its compute programs compile.
+
+### cloth:setPose(position, rotation)
+
+Moves the pinned vertices, such as a cape with the shoulders that wear it. The next update draws them there, and the rest of the cloth follows. The rotation stays as it is without `rotation`. Call `restart` after a jump to a far place, so the cloth does not fly there.
+
+### cloth:release()
+
+Lets go of the pinned vertices, so the cloth falls until `restart` pins them again. A cloth without a `box` would fall forever, so it raises an error.
+
+### cloth:restart()
+
+Puts the cloth back in the shape of its mesh at its pose, at rest and pinned, in the next update.
+
+### cloth:setObstacles(obstacles)
+
+Places the balls and the capsules that the cloth lies on from the next update on, at most 16, and an empty list takes them away. Each one is a table of `position`, `radius`, which is `0.25` by default, `velocity`, which carries the cloth along, and `tip`, the other end of a capsule, such as an arm or a leg. Call it in each frame that moves them:
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+local m = require('haylen.math')
+local particles3d = require('haylen.particles3d')
+
+local sheet = graphics3d.primitives.plane({size = m.vec2(1.2, 1.2), widthSegments = 32, depthSegments = 32})
+local cover = particles3d.newCloth(sheet, {position = {0, 1.2, 0}, box = {{-2, 0, -2}, {2, 3, 2}}})
+cover:setObstacles({{position = {0, 0.6, 0}, radius = 0.3}, {position = {-0.5, 0.4, 0}, tip = {0.5, 0.4, 0}, radius = 0.1}})
+```
+
+### cloth:setCollisionField(field, options)
+
+Gives the cloth a solid to lie on, a [`DistanceField3D`](procedural3d.md#distancefield3d), or takes it away with `nil`. The option `position`, `{0, 0, 0}` by default, is where the origin of the space of the field stands in the space of the mesh. The cloth follows the later edits of the field. A point that lies deeper in the solid than the `band` of the field stays there, so start the cloth outside of it.
+
 ## Events
 
 ### observed
@@ -944,3 +1045,16 @@ An unknown key raises `Unknown option "<key>".`, a name that is not in its list 
 | `A fluid flows around at most 16 obstacles.` | Raised by `fluid:setObstacles`. |
 | `The radius of an obstacle of a fluid is above 0.` | Raised by `fluid:setObstacles`. |
 | `The time of the update of a fluid is at least 0.` | Raised by `fluid:update`. |
+| `The mesh of a cloth holds at most 262144 vertices.` | Raised by [`particles3d.newCloth`](#particles3dnewclothdata-options). |
+| `The pinned vertices of a cloth name a vertex past the last one of its mesh.` | Raised by [`particles3d.newCloth`](#particles3dnewclothdata-options). |
+| `A cloth with vertices that hang from no pinned one needs a "box" to fall in.` | Raised by [`particles3d.newCloth`](#particles3dnewclothdata-options). |
+| `The "<name>" of a cloth go from 1 to 16.` | Raised by the `substeps` or the `iterations` of [`particles3d.newCloth`](#particles3dnewclothdata-options). |
+| `The "<name>" of a cloth goes from 0 to 1.` | Raised by the `stiffness`, `foldStiffness`, `damping` or `gusts` of a [`Cloth3D`](#cloth3d). |
+| `The "<name>" of a cloth is at least 0.` | Raised by the `drag`, `thickness` or `friction` of [`particles3d.newCloth`](#particles3dnewclothdata-options). |
+| `The "gustLength" of a cloth is above 0.` | Raised by [`particles3d.newCloth`](#particles3dnewclothdata-options). |
+| `The "<name>" of a cloth holds no space, because its first corner lies past its second one.` | Raised by the `box` or the `pinnedBox` of [`particles3d.newCloth`](#particles3dnewclothdata-options). |
+| `The <name> of a cloth needs finite numbers.` | Raised by a vector that a [`Cloth3D`](#cloth3d) takes, which the sentence names. |
+| `A cloth falls forever without a "box" to land in, so its pinned vertices stay. Make the cloth with a "box" to release it.` | Raised by `cloth:release`. |
+| `A cloth lies on at most 16 obstacles.` | Raised by `cloth:setObstacles`. |
+| `The radius of an obstacle of a cloth is above 0.` | Raised by `cloth:setObstacles`. |
+| `The time of the update of a cloth is at least 0.` | Raised by `cloth:update`. |

@@ -1,0 +1,125 @@
+#include <gtest/gtest.h>
+
+#include <array>
+#include <cstddef>
+#include <cstring>
+#include <memory>
+#include <span>
+#include <vector>
+
+#include "haylen/3d/graphics/MeshData3D.hpp"
+#include "haylen/3d/graphics/Primitives3D.hpp"
+#include "haylen/3d/particles/Cloth3D.hpp"
+#include "haylen/3d/particles/EmitterConfig3D.hpp"
+#include "haylen/3d/particles/Particles3DPlugin.hpp"
+#include "haylen/3d/procedural/DistanceField3D.hpp"
+#include "haylen/core/Engine.hpp"
+#include "haylen/math/Math.hpp"
+#include "haylen/math/Quat.hpp"
+#include "haylen/math/Vec3.hpp"
+#include "support/EngineFixture.hpp"
+
+namespace haylen::particles3d {
+
+// The cloths that the CPU moves, as their meshes show them.
+class Cloth3DTest : public ::testing::Test {
+  protected:
+    static constexpr int kSegments = 16;
+
+    [[nodiscard]] static graphics3d::MeshData3D makeSheet() {
+        return graphics3d::Primitives3D::plane({.widthSegments = kSegments, .depthSegments = kSegments});
+    }
+
+    [[nodiscard]] std::shared_ptr<Cloth3D> makeCloth(Cloth3D::Options options) {
+        options.simulation = EmitterConfig3D::Simulation::Cpu;
+        return app.engine().getService<Particles3DPlugin>().makeCloth(sheet, options);
+    }
+
+    static void run(Cloth3D& cloth, int updates) {
+        for (int update = 0; update < updates; ++update) {
+            cloth.update(Cloth3D::kStep);
+        }
+    }
+
+    [[nodiscard]] static std::vector<math::Vec3> readPlaces(const Cloth3D& cloth) {
+        const graphics3d::Mesh3D& mesh = cloth.getMesh();
+        const auto stride = static_cast<std::size_t>(mesh.getStrides().front());
+        std::vector<math::Vec3> places(mesh.getVertexCount());
+        for (std::size_t vertex = 0; vertex < places.size(); ++vertex) {
+            std::memcpy(&places[vertex], mesh.getVertexBytes(0).subspan(vertex * stride).data(), sizeof(math::Vec3));
+        }
+
+        return places;
+    }
+
+    test::EngineFixture app;
+    graphics3d::MeshData3D sheet = makeSheet();
+};
+
+// A sheet that hangs from one of its sides keeps its length and its pins, also while they move, and its bounds hold it.
+TEST_F(Cloth3DTest, HangsWithinItsLengthFromThePinsThatItsPoseMoves) {
+    const math::Quat upright = math::Quat::fromAxisAngle(math::Vec3::right(), math::Math::kHalfPi);
+    const std::shared_ptr<Cloth3D> cloth = makeCloth({.pinnedBox = math::Box3D{{-1.0F, -0.01F, -0.51F}, {1.0F, 0.01F, -0.49F}}, .rotation = upright, .wind = {0.0F, 0.0F, 4.0F}});
+    for (int update = 0; update < 180; ++update) {
+        const math::Vec3 position{math::Math::sin(static_cast<float>(update) * 0.05F), 0.0F, 0.0F};
+        cloth->setPose(position, upright);
+
+        // The odd updates are too short for a step.
+        cloth->update(Cloth3D::kStep * 0.5F);
+        const std::vector<math::Vec3> places = readPlaces(*cloth);
+        for (std::size_t vertex = 0; vertex < places.size(); ++vertex) {
+            const math::Vec3 rest = position + upright.rotate(sheet.positions[vertex]);
+            const math::Vec3 pin{rest.x, 0.5F, 0.0F};
+            ASSERT_TRUE(places[vertex].isFinite());
+            ASSERT_TRUE(cloth->getMesh().getBox().contains(places[vertex]));
+            ASSERT_LT(math::Vec3::distance(places[vertex], pin), sheet.positions[vertex].z + 0.5F + (sheet.positions[vertex].z < -0.49F ? 1.0e-4F : 0.15F));
+        }
+    }
+}
+
+// A sheet without pins falls onto a ball, a solid of distances and the floor of its box, stays out of each of them and comes to rest.
+TEST_F(Cloth3DTest, ComesToRestOnWhatItFallsOn) {
+    constexpr float kRadius = 0.2F;
+    constexpr math::Vec3 kBall{-0.25F, 0.0F, 0.0F};
+    constexpr math::Vec3 kSolid{0.3F, 0.0F, 0.0F};
+    const auto solid = std::make_shared<procedural3d::DistanceField3D>(procedural3d::DistanceField3D::Options{.spacing = 0.02F, .origin = {-0.3F, -0.3F, -0.3F}, .band = kRadius});
+    solid->apply({.shape = {.radius = kRadius}});
+    const std::shared_ptr<Cloth3D> cloth = makeCloth({.position = {0.0F, 0.5F, 0.0F}, .box = math::Box3D{{-2.0F, -0.1F, -2.0F}, {2.0F, 2.0F, 2.0F}}});
+    cloth->setObstacles(std::array{Cloth3D::Obstacle{.position = kBall, .radius = kRadius}});
+    cloth->setCollisionField({.field = solid, .position = kSolid});
+    run(*cloth, 360);
+
+    const std::vector<math::Vec3> before = readPlaces(*cloth);
+    run(*cloth, 30);
+    const std::vector<math::Vec3> places = readPlaces(*cloth);
+    float highest = -1.0F;
+    for (std::size_t vertex = 0; vertex < places.size(); ++vertex) {
+        ASSERT_GT(math::Vec3::distance(places[vertex], kBall), kRadius);
+        ASSERT_GT(math::Vec3::distance(places[vertex], kSolid), kRadius);
+        ASSERT_GE(places[vertex].y, -0.1F);
+        ASSERT_LT(math::Vec3::distance(places[vertex], before[vertex]), 0.02F);
+        highest = std::max(highest, places[vertex].y);
+    }
+
+    EXPECT_NEAR(highest, kRadius, 0.05F);
+}
+
+// A curtain that lets go of its pins falls to the floor, and `restart` hangs it up again as it was made.
+TEST_F(Cloth3DTest, FallsOnceItsPinsLetGoAndStartsAgain) {
+    const std::shared_ptr<Cloth3D> cloth = makeCloth({.pinnedBox = math::Box3D{{-1.0F, -0.01F, -0.51F}, {1.0F, 0.01F, -0.49F}}, .rotation = math::Quat::fromAxisAngle(math::Vec3::right(), math::Math::kHalfPi), .box = math::Box3D{{-2.0F, -1.0F, -2.0F}, {2.0F, 2.0F, 2.0F}}});
+    const std::vector<math::Vec3> made = readPlaces(*cloth);
+    cloth->release();
+    run(*cloth, 120);
+    for (const math::Vec3& place : readPlaces(*cloth)) {
+        ASSERT_LT(place.y, -0.4F);
+    }
+
+    cloth->restart();
+    cloth->update(0.0F);
+    const std::vector<math::Vec3> places = readPlaces(*cloth);
+    for (std::size_t vertex = 0; vertex < places.size(); ++vertex) {
+        ASSERT_LT(math::Vec3::distance(places[vertex], made[vertex]), 1.0e-5F);
+    }
+}
+
+} // namespace haylen::particles3d

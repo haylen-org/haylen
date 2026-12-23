@@ -4,6 +4,7 @@
 #include <bit>
 
 #include "3d/particles/EmitterCheck3D.hpp"
+#include "3d/particles/GpuCloth3D.hpp"
 #include "3d/particles/GpuFluid3D.hpp"
 #include "haylen/3d/graphics/Copies3D.hpp"
 #include "haylen/3d/graphics/Shaders3D.hpp"
@@ -29,7 +30,7 @@ template <typename Name> std::vector<std::string_view> GpuSimulation3D::getNames
     return names;
 }
 
-GpuSimulation3D::GpuSimulation3D(graphics::Device& device, graphics::FrameComposer& composer, const graphics3d::Shaders3D& shaderPackages) : refusal(graphics::ComputePrograms::getRefusal(device.getGpu().getCapabilities(), kNeeds)), shaders(shaderPackages), programs(device, composer, "particles3d", getNames<Program>(), [this] { return shaders.get("particles3d"); }), fluidPrograms(device, composer, "fluid3d", getNames<GpuFluid3D::Program>(), [this] { return shaders.get("fluid3d"); }), moduleKernels(device) {
+GpuSimulation3D::GpuSimulation3D(graphics::Device& device, graphics::FrameComposer& composer, const graphics3d::Shaders3D& shaderPackages) : refusal(graphics::ComputePrograms::getRefusal(device.getGpu().getCapabilities(), kNeeds)), shaders(shaderPackages), programs(device, composer, "particles3d", getNames<Program>(), [this] { return shaders.get("particles3d"); }), fluidPrograms(device, composer, "fluid3d", getNames<GpuFluid3D::Program>(), [this] { return shaders.get("fluid3d"); }), clothPrograms(device, composer, "cloth3d", getNames<GpuCloth3D::Program>(), [this] { return shaders.get("cloth3d"); }), moduleKernels(device) {
     // What moves the particles went with a lost device, so the next emitter that asks for it makes it again.
     // clang-format off
     device.follow({.refill = [this] {
@@ -93,6 +94,13 @@ bool GpuSimulation3D::isFluidReady() {
     const std::array<bool, 2> ready{shaders.isLoaded() && fluidPrograms.isReady(), fluidPrograms.getComposer().getAlgorithms().isReady()};
     waiting = waiting || !ready[0] || !ready[1];
     return ready[0] && ready[1];
+}
+
+bool GpuSimulation3D::isClothReady() {
+    shaders.preload();
+    const bool ready = shaders.isLoaded() && clothPrograms.isReady();
+    waiting = waiting || !ready;
+    return ready;
 }
 
 graphics::Buffer GpuSimulation3D::makeGround(std::span<const std::uint32_t> words) {

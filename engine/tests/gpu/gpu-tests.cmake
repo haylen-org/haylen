@@ -8,6 +8,7 @@ set(haylen_gpu_test_sources
   "${haylen_tests_dir}/gpu/BlendTests.cpp"
   "${haylen_tests_dir}/gpu/Brdf3DTests.cpp"
   "${haylen_tests_dir}/gpu/BufferTests.cpp"
+  "${haylen_tests_dir}/gpu/Cloth3DTests.cpp"
   "${haylen_tests_dir}/gpu/ComputeTests.cpp"
   "${haylen_tests_dir}/gpu/DebugDrawing3DTests.cpp"
   "${haylen_tests_dir}/gpu/DepthStencilTests.cpp"

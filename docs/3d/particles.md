@@ -1,6 +1,6 @@
 # ✨ Particles
 
-This page explains the particles of 3D: emitters that simulate sparks, smoke, dust, rain and magic, the shapes they emit from, their cycles, how particles move, hit things and look over their lives, the observers that act on what happens to them, effect files, the particles of nodes, trails, liquids, the modules of plugins, the simulation on the GPU and what particles cost.
+This page explains the particles of 3D: emitters that simulate sparks, smoke, dust, rain and magic, the shapes they emit from, their cycles, how particles move, hit things and look over their lives, the observers that act on what happens to them, effect files, the particles of nodes, trails, liquids, cloth, the modules of plugins, the simulation on the GPU and what particles cost.
 
 ## What an emitter is
 
@@ -318,6 +318,52 @@ The `radius` decides everything else. Half of it takes eight times as many parti
 
 The compute programs move the particles and build the surface on a device that runs them, so no particle comes back to the CPU. On another device, such as one of WebGL2, the worker threads do the same work, which suits a few thousand particles, and the property `simulation` says `cpu`. The two look alike but do not repeat each other to the bit, so nothing of the rules of a game should depend on where the liquid went. After the GPU lost its content, a liquid there goes on empty, and the app fills it again.
 
+## Cloth
+
+A cloth is a mesh whose vertices hold each other. The function `particles3d.newCloth` makes one of any mesh, such as a plane split into a grid, and every update gives the mesh a new shape: it hangs from its pinned vertices, waves in the wind and drapes over what it falls on. A cape follows its character through `setPose`:
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+local m = require('haylen.math')
+local particles3d = require('haylen.particles3d')
+local scene = require('haylen.scene')
+
+scene.push({
+    enter = function(self)
+        self.time = 0
+        local sheet = graphics3d.primitives.plane({size = m.vec2(0.6, 1), widthSegments = 18, depthSegments = 30})
+        self.upright = m.fromAxisAngle(m.right(), m.halfPi)
+        self.cape = particles3d.newCloth(sheet, {
+            pinnedBox = {{-0.31, -0.01, -0.51}, {0.31, 0.01, -0.49}},
+            position = {0, 1, 0},
+            rotation = self.upright,
+            wind = {0, 0, 2},
+        })
+        local wool = graphics3d.newMaterial({baseColor = '#8E2436FF', roughness = 0.9, doubleSided = true})
+        graphics3d.renderWorld(scene.world(self)):add({mesh = self.cape.mesh, materials = {wool}})
+    end,
+    update = function(self, dt)
+        self.time = self.time + dt
+        local x = math.sin(self.time)
+        self.cape:setPose({x, 1, 0}, self.upright)
+        self.cape:setObstacles({{position = {x, 0.6, -0.2}, tip = {x, 1.4, -0.2}, radius = 0.18, velocity = {math.cos(self.time), 0, 0}}})
+        self.cape:update(dt)
+    end,
+})
+```
+
+The points of the cloth are the places of the vertices, and three kinds of links join them. A link along each side of a triangle keeps its length, one across each two triangles resists folds by `foldStiffness`, and one from each point to the pinned ones nearest to it along the cloth keeps it from ever hanging longer than it is. The last kind holds a long banner as well as a short one, so a cloth with pins needs few passes.
+
+A finer mesh makes finer folds and stretches more, since what pulls at one end takes more links to reach the other. Give such a cloth more `substeps` first, which hold it better than as many more `iterations`. About one vertex for each three centimeters shows the folds of a cape or a flag.
+
+The wind pushes each point along the normal of the cloth, by the speed of the air against it, so a sheet that lies along the wind only flutters by its `gusts`. The gusts are waves that travel with the wind. A light cloth, such as silk, takes a `drag` of 6 or more, and a heavy one, such as leather, about 1.
+
+A cloth is for the eyes. It lies on up to 16 balls and capsules that the app moves, on one [distance field](#distance-fields) and inside the walls of its `box`, and it pushes none of them back. It passes through itself, so thick folds may cross. A cloth that pushes bodies or decides the rules of a game is a [soft body](physics.md) of 3D physics, which the function `physics3d.newCloth` shapes.
+
+Everything that the cloth takes stands in the space of the mesh. Place its instance at the origin of the world and move the cloth with `setPose`, so it swings when its pins move. A cloth whose instance moves, such as a curtain in a train, hangs still in it.
+
+The compute programs move the cloth and write the vertices of its mesh on a device that runs them, and the worker threads do the same work with the same numbers everywhere else, such as on WebGL2, where the property `simulation` says `cpu`. After the GPU lost its content, a cloth there starts again from the shape of its mesh.
+
 ## Modules of plugins
 
 A plugin of any language adds a module of particles to the registry `haylen.particles3d.Modules`, and an emitter or an effect file runs it by its name in `modules`. The module gets the particles of an update as data views that share their memory, the positions, velocities, ages and lifetimes, and changes them in place, such as a wind of the app that blows every effect alike. The [plugin contract](../reference/contract.md) lists its functions.
@@ -436,6 +482,8 @@ A lit particle costs the lights of every pixel it covers, and large particles th
 
 A liquid costs its particles times its `iterations` in each step of 1/60 of a second, and its surface costs the cells of its box in each update, full or empty, so give it the smallest box that holds it.
 
+A cloth costs its points times its `substeps` times its `iterations` in each step of 1/60 of a second, and its vertices once in each update. On the GPU the frame thread only sends a few dispatches for each part of a step, whatever the size of the cloth.
+
 ## From C++
 
 The classes live in `engine/include/haylen/3d/particles/`. The plugin `Particles3DPlugin` makes what draws and what simulates on the GPU, whose support `getSupport` tells, and an `Emitter3D` made without it only simulates on the CPU.
@@ -457,6 +505,6 @@ std::shared_ptr<haylen::particles3d::Emitter3D> addDust(haylen::core::Engine& en
 }
 ```
 
-The method `Particles3DPlugin::makeFluid` makes a `Fluid3D`, whose `getMesh` any instance of a render world draws.
+The method `Particles3DPlugin::makeFluid` makes a `Fluid3D`, whose `getMesh` any instance of a render world draws, and `makeCloth` makes a `Cloth3D` of a `MeshData3D`, whose `getMesh` does the same.
 
 The particles are an optional plugin of the engine, `haylen.particles3d`, on top of `haylen.graphics3d`, `haylen.physics3d` and `haylen.procedural3d`. It needs no backend of physics: an app without one uses every type of collision besides `'world'`.

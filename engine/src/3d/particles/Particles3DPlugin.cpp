@@ -68,6 +68,7 @@ void Particles3DPlugin::stop(core::Engine&) {
     systems.clear();
     trails.clear();
     fluids.clear();
+    cloths.clear();
     kit->stop();
     kit.reset();
     modules->stop();
@@ -166,7 +167,7 @@ Particles3DPlugin::Support Particles3DPlugin::getSupport() const {
 }
 
 bool Particles3DPlugin::isMoving() const {
-    return emitters.any([](const Emitter3D& emitter) { return emitter.isAlive(); }) || systems.any([](const System3D& system) { return system.isAlive(); }) || trails.any([](const Trail3D& trail) { return trail.isAlive(); }) || fluids.any([](const Fluid3D& fluid) { return fluid.getCount() > 0; });
+    return emitters.any([](const Emitter3D& emitter) { return emitter.isAlive(); }) || systems.any([](const System3D& system) { return system.isAlive(); }) || trails.any([](const Trail3D& trail) { return trail.isAlive(); }) || fluids.any([](const Fluid3D& fluid) { return fluid.getCount() > 0; }) || cloths.any([](const Cloth3D&) { return true; });
 }
 
 std::shared_ptr<Emitter3D> Particles3DPlugin::makeEmitter(EmitterConfig3D config, std::uint64_t seed) {
@@ -192,6 +193,13 @@ std::shared_ptr<Fluid3D> Particles3DPlugin::makeFluid(const Fluid3D::Options& op
     auto fluid = std::make_shared<Fluid3D>(options, *jobs, running);
     fluids.add(fluid);
     return fluid;
+}
+
+std::shared_ptr<Cloth3D> Particles3DPlugin::makeCloth(const graphics3d::MeshData3D& data, const Cloth3D::Options& options) {
+    const std::shared_ptr<ParticleKit3D>& running = requireKit();
+    auto cloth = std::make_shared<Cloth3D>(data, options, *jobs, running);
+    cloths.add(cloth);
+    return cloth;
 }
 
 void Particles3DPlugin::setEffect(const nodes::Component& component, std::shared_ptr<const Effect3D> effect) const {
