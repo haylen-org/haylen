@@ -1,0 +1,343 @@
+// The programs that fill the grid of the fog of a view of 3D on a device with compute. The grid splits what the view sees into columns and rows of its image and slices of the distance from the eye. The program `foggrid3d_light` measures in each cell how much of the light a meter of fog takes away and the light that a meter scatters toward the eye, from the fog itself and from every light that reaches the cell, with one lookup of its shadows. The program `foggrid3d_march` then gathers the cells of each column from the eye on, so a surface finds the fog in front of it with a few reads of one slice, as `haylen/3d/media3d.glsl` reads them.
+@include haylen/3d/brdf3d.glsl
+@include haylen/3d/draw3d.glsl
+@include haylen/3d/lighting3d.glsl
+@include haylen/3d/lobes3d.glsl
+@include haylen/3d/media3d.glsl
+@include haylen/3d/tone3d.glsl
+@include haylen/tone.glsl
+
+@feature shadows HAYLEN_SHADOWS
+// The header of the lights knows views of two eyes, whose grids fill one eye after the other, so no program declares the variant.
+@feature stereo HAYLEN_STEREO
+
+@block foggrid3d_params
+// The grid of one eye of the view: the rays of its pixels, as `ViewRays3D` holds them, how many cells lie in a pixel with the place of the corner of the image across the columns and down the rows and the meters that the grid reaches, its columns, rows and slices with the slices of each doubling, the grid of the frame before, how many of its columns and rows span its image with the place of the corner of that image, its columns, rows and slices with the slices of each doubling, the matrix from the world to the clip space of that frame, the eye of that frame with the share of its light that a cell keeps, 0 for none, and the direction that it looked along with 1 for parallel rays, the matrix from the world to the image that the clusters of the lights split, with the size of that image in pixels and the first cell of the eye in this grid and in the one before, the shift of the sample inside its cell with the meters that the grid before reached, and how much brighter the exposure of this frame is than that of the one before.
+layout(binding=0) uniform foggrid3d_params_block {
+    vec4 fog_origin;
+    vec4 fog_origin_across;
+    vec4 fog_origin_down;
+    vec4 fog_direction;
+    vec4 fog_direction_across;
+    vec4 fog_direction_down;
+    vec4 fog_grid;
+    vec4 fog_size;
+    vec4 fog_past_grid;
+    vec4 fog_past_size;
+    mat4 fog_past_clip;
+    vec4 fog_past_eye;
+    vec4 fog_past_forward;
+    mat4 fog_cluster_clip;
+    vec4 fog_cluster_pixels;
+    vec4 fog_shift;
+    vec4 fog_exposure;
+};
+
+uvec2 fog_pack(vec4 value) {
+    return uvec2(packHalf2x16(value.rg), packHalf2x16(value.ba));
+}
+
+vec4 fog_unpack(uvec2 halves) {
+    return vec4(unpackHalf2x16(halves.x), unpackHalf2x16(halves.y));
+}
+@end
+
+@cs foggrid3d_light_cs
+layout(local_size_x=4, local_size_y=4, local_size_z=4) in;
+@include_block foggrid3d_params
+
+// The cells of this frame and those of the frame before: the light that a meter scatters toward the eye, times the exposure of the view, and the share of the light that a meter takes away, as its logarithm.
+layout(binding=2) buffer foggrid3d_cells {
+    uvec2 fog_cells[];
+};
+layout(binding=4) readonly buffer foggrid3d_past_cells {
+    uvec2 fog_past_cells[];
+};
+
+@include_block haylen_brdf3d
+@include_block haylen_gamut3d
+@include_block haylen_srgb
+@include_block haylen_view_lights3d
+@include_block haylen_media3d
+@include_block haylen_fog3d
+@include_block haylen_cluster_words3d
+@include_block haylen_light_records3d
+@include_block haylen_light_profiles3d
+@include_block haylen_light_fade3d
+@include_block haylen_cookie_place3d
+
+layout(binding=9) uniform sampler haylen_linear_sampler;
+layout(binding=13) uniform texture2DArray haylen_decal_layers;
+
+#ifdef HAYLEN_SHADOWS
+layout(binding=7) uniform texture2DArray haylen_light_layers;
+@include_block haylen_shadow_atlas3d
+@include_block haylen_shadow_places3d
+@include_block haylen_sun_cascade3d
+
+// The share of the light of one tile that reaches a point in the air, with one comparison of the depth, which the hardware blends from four texels, tinted by the transparent casters in front of it. The point moves toward the light by the depth bias of the light, as a surface does.
+vec3 fog_shadow(int tile, vec3 p, vec3 l, float distance) {
+    vec4 info = haylen_shadow_tiles[tile];
+    float texel = info.y > 0.0 ? info.x * distance : info.x;
+    vec3 place = haylen_project_shadow(tile, p + l * (info.z * texel));
+    vec4 rect = haylen_shadow_rects[tile];
+    vec2 held = clamp(place.xy, rect.xy, rect.zw);
+    vec3 tint = haylen_shadow_filters[tile].x > kHaylenTransmittanceMode - 0.5 ? haylen_shadow_tint(held, place.z, vec2(0.0)) : vec3(1.0);
+    return tint * textureLod(sampler2DShadow(haylen_shadow_atlas, haylen_shadow_sampler), vec3(held, place.z), 0.0);
+}
+
+// The share of the light of the sun that reaches a point, from the cascade that holds its distance along the camera, faded to full light near the end of the shadows.
+vec3 fog_sun_shadow(int first, vec3 p, vec3 l) {
+    float depth = dot(p - fog_origin.xyz, haylen_shadow_forward.xyz);
+    if (depth >= haylen_shadow_fade.x) {
+        return vec3(1.0);
+    }
+
+    float fade = clamp((haylen_shadow_fade.x - depth) * haylen_shadow_fade.y, 0.0, 1.0);
+    return mix(vec3(1.0), fog_shadow(first + haylen_sun_cascade(depth), p, l, 1.0), fade);
+}
+#endif
+
+// The color that the cookie of a light lets through toward a point, blurred over the width of the cell around the point.
+vec3 fog_cookie(vec4 direction, vec3 p, float width) {
+    vec4 details = haylen_light_details(direction);
+    float layer = mod(details.w, 512.0);
+    if (layer < 0.5) {
+        return vec3(1.0);
+    }
+
+    int record = int(direction.w + 0.5) / 8;
+    int type = haylen_light_type(direction);
+    vec4 row_x = haylen_light(record, 1);
+    vec4 row_y = haylen_light(record, 2);
+    vec4 row_z = haylen_light(record, 3);
+    vec4 here = vec4(p, 1.0);
+    vec3 point = vec3(dot(row_x, here), dot(row_y, here), dot(row_z, here));
+    vec2 place = haylen_cookie_place(type, point);
+
+    // The picture of a directional light spans the same meters everywhere, and that of any other light as many as the point lies away from it, about.
+    float spanned = type == 0 ? 1.0 / max(length(row_x.xyz), 1e-6) : max(length(point) / max(length(row_x.xyz), 1e-6), 1e-4);
+    vec2 size = vec2(textureSize(sampler2DArray(haylen_decal_layers, haylen_linear_sampler), 0).xy);
+    float level = log2(max(width / spanned * max(size.x, size.y), 1.0));
+    vec2 repeats = type == 0 ? vec2(1.0) : (type == 1 ? vec2(1.0, 0.0) : vec2(0.0));
+    vec2 held = mix(clamp(place, 0.0, 1.0), fract(place), repeats);
+    return haylen_decode_srgb(textureLod(sampler2DArray(haylen_decal_layers, haylen_linear_sampler), vec3(held, layer - 1.0), level).rgb);
+}
+
+// The share of the light of a light that the fog scatters, 1 for a light without a record of details.
+float fog_share(vec4 direction) {
+    int record = int(direction.w + 0.5) / 8;
+    return record > 0 ? floor(haylen_light(record, 0).w / 512.0) / 256.0 : 1.0;
+}
+
+// The light of a light with a position that reaches a point in the air, as it would light a surface that faces it, and the direction toward it. The light grows no brighter than at half the size of the cell, so a cell that holds the light itself never outshines the ones around it by the place of its sample.
+vec3 fog_light_near(int index, vec4 direction, vec3 p, float width, float least, out vec3 l) {
+    vec4 place = haylen_light_position(index);
+    vec3 to_light = place.xyz - p;
+    float distance = length(to_light);
+    l = to_light / max(distance, 0.0001);
+    vec4 extra = haylen_light_extra(index);
+    vec4 color = haylen_light_color(index);
+    int type = haylen_light_type(direction);
+    float held = max(distance, least);
+
+    // The luminance of a rectangle or disk light reaches the point over the solid angle of its area, which shines from its lit side alone.
+    if (type >= 5) {
+        float area = 4.0 * length(extra.xyz) * extra.w * (type == 6 ? 0.785398163 : 1.0);
+        float ratio = distance / place.w;
+        float window = clamp(1.0 - ratio * ratio * ratio * ratio, 0.0, 1.0);
+        return color.rgb * (min(area * max(dot(-l, direction.xyz), 0.0) / (held * held), 6.28318531) * window * window);
+    }
+
+    float fade = distance < place.w ? haylen_fade_with_distance(held, place.w) : 0.0;
+    if (type == 2) {
+        float along = clamp((dot(-l, direction.xyz) - extra.x) * extra.y, 0.0, 1.0);
+        fade *= along * along;
+    } else if (extra.x > 0.5) {
+        fade *= haylen_light_profile(int(extra.x + 0.5) - 1, -l, direction.xyz, extra.y);
+    }
+    if (fade <= 0.0) {
+        return vec3(0.0);
+    }
+
+    vec3 light = color.rgb * fade * fog_cookie(direction, p, width);
+#ifdef HAYLEN_SHADOWS
+    int shadow = int(extra.z + 0.5) - 1;
+    if (shadow >= 0) {
+        shadow += type == 1 ? haylen_shadow_face(to_light) : 0;
+        light *= mix(vec3(1.0), fog_shadow(shadow, p, l, distance), color.a);
+    }
+#endif
+    return light;
+}
+
+// The light that the lights of the view scatter toward the eye at a point of a ray, for a medium of an anisotropy. An ambient light has no direction to scatter from, so the color of the fog stands for it.
+vec3 fog_scattered(vec3 p, vec3 ray, float width, float least, float anisotropy) {
+    vec3 light = vec3(0.0);
+    int count = int(haylen_light_counts.x + 0.5);
+    for (int index = 0; index < 2048; ++index) {
+        if (index >= count) {
+            break;
+        }
+
+        vec4 direction = haylen_light_direction(index);
+        float share = fog_share(direction);
+        if (haylen_light_type(direction) != 0 || share <= 0.0) {
+            continue;
+        }
+
+        vec4 color = haylen_light_color(index);
+        vec3 lit = color.rgb * fog_cookie(direction, p, width);
+#ifdef HAYLEN_SHADOWS
+        int shadow = int(haylen_light_extra(index).z + 0.5) - 1;
+        if (shadow >= 0) {
+            lit *= mix(vec3(1.0), fog_sun_shadow(shadow, p, -direction.xyz), color.a);
+        }
+#endif
+        light += lit * (share * haylen_media_phase(dot(ray, -direction.xyz), anisotropy));
+    }
+
+    vec4 clip = fog_cluster_clip * vec4(p, 1.0);
+    vec2 pixel = vec2(clip.w + clip.x, clip.w - clip.y) * 0.5 / max(clip.w, 1e-6) * fog_cluster_pixels.xy;
+    int cluster = haylen_cluster_at(max(pixel, vec2(0.0)), dot(haylen_depth_row, vec4(p, 1.0)));
+    if (cluster < 0) {
+        return light;
+    }
+
+    int first = int(haylen_cluster_word(cluster * 2));
+    int near = int(haylen_cluster_word(cluster * 2 + 1));
+    int known = int(haylen_light_counts.x + haylen_light_counts.y + 0.5);
+    for (int index = 0; index < 2048; ++index) {
+        // What follows the lights of the cluster in its list is no light.
+        int place = index < near ? haylen_cluster_entry(first + index) : known;
+        if (place >= known) {
+            break;
+        }
+
+        vec4 direction = haylen_light_direction(place);
+        float share = fog_share(direction);
+        if (share > 0.0) {
+            vec3 l;
+            vec3 lit = fog_light_near(place, direction, p, width, least, l);
+            light += lit * (share * haylen_media_phase(dot(ray, l), anisotropy));
+        }
+    }
+    return light;
+}
+
+// The light of a point of the world in the frame before, which the grid of that frame holds, with a share of how much of it the grid holds: 1 inside the grid and 0 past its edges.
+vec4 fog_past(vec3 p, out float found) {
+    vec4 clip = fog_past_clip * vec4(p, 1.0);
+    vec3 from = p - fog_past_eye.xyz;
+    float meters = fog_past_forward.w > 0.5 ? dot(from, fog_past_forward.xyz) : length(from);
+    ivec3 size = ivec3(fog_past_size.xyz + 0.5);
+    vec2 image = vec2(clip.w + clip.x, clip.w - clip.y) * 0.5 / max(clip.w, 1e-6);
+    vec3 place = vec3(image * fog_past_grid.xy + fog_past_grid.zw, haylen_media_slice(meters, haylen_media_slices(fog_shift.w, fog_past_size.w))) - 0.5;
+    bool inside = clip.w > 0.0 && all(greaterThanEqual(place, vec3(-0.5))) && all(lessThanEqual(place, vec3(size) - 0.5));
+    found = inside ? 1.0 : 0.0;
+
+    ivec3 corner = clamp(ivec3(floor(place)), ivec3(0), size - 2);
+    vec3 share = clamp(place - vec3(corner), 0.0, 1.0);
+    int cell = int(fog_cluster_pixels.w) + (corner.z * size.y + corner.y) * size.x + corner.x;
+    int area = size.x * size.y;
+    vec4 sum = vec4(0.0);
+    for (int index = 0; index < 8; ++index) {
+        ivec3 offset = ivec3(index & 1, (index >> 1) & 1, index >> 2);
+        vec3 weight = mix(1.0 - share, share, vec3(offset));
+        sum += fog_unpack(fog_past_cells[cell + offset.x + offset.y * size.x + offset.z * area]) * (weight.x * weight.y * weight.z);
+    }
+    return sum;
+}
+
+// The origin and the direction, as long as a meter, of the ray through a place of the grid.
+void fog_ray(vec2 place, out vec3 origin, out vec3 direction) {
+    vec2 pixel = (place - fog_grid.yz) / fog_grid.x;
+    origin = fog_origin.xyz + fog_origin_across.xyz * pixel.x + fog_origin_down.xyz * pixel.y;
+    direction = normalize(fog_direction.xyz + fog_direction_across.xyz * pixel.x + fog_direction_down.xyz * pixel.y);
+}
+
+void main() {
+    ivec3 size = ivec3(fog_size.xyz + 0.5);
+    ivec3 cell = ivec3(gl_GlobalInvocationID);
+    if (any(greaterThanEqual(cell, size))) {
+        return;
+    }
+
+    vec2 slices = haylen_media_slices(fog_grid.w, fog_size.w);
+    float near = haylen_media_depth(float(cell.z), slices);
+    float far = haylen_media_depth(float(cell.z + 1), slices);
+    vec3 origin;
+    vec3 ray;
+    fog_ray(vec2(cell.xy) + 0.5 + fog_shift.xy, origin, ray);
+    float meters = mix(near, far, 0.5 + fog_shift.z);
+    vec3 p = origin + ray * meters;
+
+    // The fog of the view takes away in the cell what its function takes along the ray across it, as if it were even inside the cell.
+    float before = max(haylen_fog_through(origin + ray * near, ray, near), 1e-5);
+    float after = max(haylen_fog_through(origin + ray * far, ray, far), 1e-5);
+    float extinction = max(log(before / after), 0.0) / (far - near);
+    vec4 light = vec4(0.0, 0.0, 0.0, extinction);
+    if (extinction > 0.0) {
+        float forward = dot(p - fog_origin.xyz, haylen_depth_row.xyz);
+        float width = length(fog_direction_across.xyz * forward + fog_origin_across.xyz) / fog_grid.x;
+        float least = 0.5 * pow(width * width * (far - near), 0.333333333);
+        light.rgb = haylen_fog_own(ray);
+        if (haylen_fog_sun_light.w > 0.0) {
+            light.rgb += haylen_fog_sun_light.w * fog_scattered(p, ray, width, least, haylen_fog_sun.w);
+        }
+
+        // A light with an intensity below 0 takes light away, and the fog never goes darker than black.
+        light.rgb = clamp(light.rgb * (extinction * haylen_eye.w), vec3(0.0), vec3(65504.0));
+    }
+
+    if (fog_past_eye.w > 0.0) {
+        vec3 middle_origin;
+        vec3 middle_ray;
+        fog_ray(vec2(cell.xy) + 0.5, middle_origin, middle_ray);
+        float found = 0.0;
+        vec4 past = fog_past(middle_origin + middle_ray * haylen_media_depth(float(cell.z) + 0.5, slices), found);
+        light = mix(light, vec4(past.rgb * fog_exposure.x, past.a), found * fog_past_eye.w);
+    }
+
+    fog_cells[int(fog_cluster_pixels.z) + (cell.z * size.y + cell.y) * size.x + cell.x] = fog_pack(light);
+}
+@end
+
+@cs foggrid3d_march_cs
+layout(local_size_x=8, local_size_y=8) in;
+@include_block foggrid3d_params
+
+layout(binding=2) readonly buffer foggrid3d_cells {
+    uvec2 fog_cells[];
+};
+layout(binding=6) buffer foggrid3d_gathered {
+    uvec2 fog_gathered[];
+};
+
+@include_block haylen_media3d
+
+void main() {
+    ivec3 size = ivec3(fog_size.xyz + 0.5);
+    ivec2 column = ivec2(gl_GlobalInvocationID.xy);
+    if (any(greaterThanEqual(column, size.xy))) {
+        return;
+    }
+
+    vec2 slices = haylen_media_slices(fog_grid.w, fog_size.w);
+    int cell = int(fog_cluster_pixels.z) + column.y * size.x + column.x;
+    float near = 0.0;
+    vec4 gathered = vec4(0.0, 0.0, 0.0, 1.0);
+    for (int slice = 0; slice < size.z; ++slice) {
+        float far = haylen_media_depth(float(slice + 1), slices);
+        vec4 light = fog_unpack(fog_cells[cell]);
+        gathered = haylen_media_step(gathered, light.rgb, 1.0, light.a, far - near);
+        fog_gathered[cell] = fog_pack(min(gathered, vec4(65504.0)));
+        near = far;
+        cell += size.x * size.y;
+    }
+}
+@end
+
+@program foggrid3d_light foggrid3d_light_cs
+@variants foggrid3d_light [shadows]
+@program foggrid3d_march foggrid3d_march_cs

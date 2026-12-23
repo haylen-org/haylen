@@ -356,7 +356,7 @@ int Graphics3DBinding::qualityPreset(lua_State* L) {
 
 // The table holds every value, with an empty name for no antialiasing and 0 for the samples that suit the device, so what `quality` returns gives the same quality back.
 void Graphics3DBinding::pushQuality(lua_State* L, const haylen::graphics3d::Quality3D& value, std::uint32_t budget) {
-    lua_createtable(L, 0, 7);
+    lua_createtable(L, 0, 8);
     lua_createtable(L, 0, 4);
     lua::Stack::push(L, value.shadows.mapSize);
     lua_setfield(L, -2, "mapSize");
@@ -374,6 +374,13 @@ void Graphics3DBinding::pushQuality(lua_State* L, const haylen::graphics3d::Qual
     lua::Stack::push(L, value.reflectionProbes.facesPerFrame);
     lua_setfield(L, -2, "facesPerFrame");
     lua_setfield(L, -2, "reflectionProbes");
+
+    lua_createtable(L, 0, 2);
+    lua::Stack::push(L, value.fog.resolution);
+    lua_setfield(L, -2, "resolution");
+    lua::Stack::push(L, value.fog.slices);
+    lua_setfield(L, -2, "slices");
+    lua_setfield(L, -2, "fog");
 
     lua::Stack::push(L, value.antialiasing);
     lua_setfield(L, -2, "antialiasing");

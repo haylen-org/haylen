@@ -1,6 +1,6 @@
 # 🌫️ 3D fog
 
-This guide covers the fog of a 3D world: the haze that hides what lies far from the eye, the mist that lies low over the ground, the glow around the sun, how surfaces, transparent things and the sky take it, and a fog of one camera alone.
+This guide covers the fog of a 3D world: the haze that hides what lies far from the eye, the mist that lies low over the ground, the glow around the sun, the shafts of light and the lamps in it, how surfaces, transparent things and the sky take it, and a fog of one camera alone.
 
 ## What a fog does
 
@@ -19,7 +19,7 @@ world.fog = lighting3d.newFog({color = '#B8C4CF', density = 0.02})
 
 The `density` is the share of the light that each meter takes away. With `0.02`, a surface 50 meters away keeps about a third of its light, and one 150 meters away about a twentieth. Setting `fog` to `nil` clears the air again.
 
-The fog is one formula that the fragment stage works out for each pixel of each surface, so it keeps no image and runs on every device alike. Only the background takes a draw of its own. A perspective camera measures the fog from its eye, a camera with an `orthographic` projection from its plane, and each eye of a stereo view from its own place.
+The fog is one formula that the fragment stage works out for each pixel of each surface, so it keeps no image and runs on every device alike, and a [volumetric](#shafts-shadows-and-lamps-in-the-fog) one adds what the formula cannot tell. Only the background takes a draw of its own. A perspective camera measures the fog from its eye, a camera with an `orthographic` projection from its plane, and each eye of a stereo view from its own place.
 
 ## How a fog closes with the distance
 
@@ -59,7 +59,42 @@ The fog shines with its `color` times its `intensity`, in the units that the exp
 world.fog = lighting3d.newFog({color = '#FFFFFF', density = 0.03, environment = 1, scattering = 0.8, anisotropy = 0.7})
 ```
 
-The glow has no shadows: the fog shines behind a wall as much as beside it.
+The glow has no shadows: the fog shines behind a wall as much as beside it. The next section adds them.
+
+## Shafts, shadows and lamps in the fog
+
+Think of a dusty attic with one window. The sun draws a bright beam through the air, and the air around the beam stays dark. A `volumetric` fog shows that. It asks at many points between the eye and the scene which light arrives there, with its shadow, so the light itself becomes visible in the air: shafts between trees, the cone of a street lamp, the beam of a torch.
+
+```lua
+local m = require('haylen.math')
+
+world.fog = lighting3d.newFog({
+    color = '#000000',
+    density = 0.05,
+    scattering = 1,
+    anisotropy = 0.5,
+    volumetric = true,
+    volumetricDistance = 60,
+})
+
+world:addLight({type = 'spot', position = m.vec3(0, 5, 0), direction = m.vec3(0, -1, 0), intensity = 400, castsShadows = true, fogIntensity = 2})
+```
+
+Every directional, point, spot, rectangle and disk light of the view shines in it, with its shadow maps, its [cookie](lighting.md#light-cookies) and its [profile](lighting.md#light-profiles). An ambient or hemisphere light has no direction to come from, so the `color` and the `environment` of the fog stand for it. The `fogIntensity` of a light scales its share: `0` keeps a fill light out of the fog.
+
+The fog needs a `scattering` above 0, since a fog that scatters nothing has no light to show. It needs a `density` too, so a clear night with a visible beam takes a thin fog with a black `color`.
+
+### How the grid works
+
+The view cuts the space in front of the camera into a grid: squares of 16 by 16 pixels across the image, and 64 slices along the distance at the quality `high`, thin near the camera and thicker far from it. A compute program works out the light in each cell, and a second one adds the cells up from the eye on. A surface then reads the fog in front of it with a few reads, whatever the count of the lights.
+
+- The grid ends at `volumetricDistance`. Behind it the formula goes on with the glow of the sun, so the fog never stops. A shorter distance gives thinner slices and sharper shafts.
+- A beam narrower than a cell looks soft. The `fog` of the [quality](rendering.md#quality) sets the size of the cells and the count of the slices, and `volumetricFog` of `graphics3d.capabilities().features` tells whether the device runs the grid.
+- With an antialiasing that gathers frames, such as `temporal`, the points move inside their cells in every frame, and each cell keeps most of the light of the frames before. The shafts then show more detail than the cells hold, and a light that moves fast leaves a short trail. Without one nothing moves, so a still view shows the same image in every frame.
+- A stereo view fills a grid for each eye, so the beams have depth. A camera with an `orthographic` projection fills one of parallel rays from its plane.
+- The grid of a view of 1920 by 1080 pixels takes about 13 megabytes at the quality `high`, and four times as many with cells of half the side. A device whose storage buffers hold less gets larger cells.
+
+A device without compute programs, such as one that runs WebGL2, shows the fog of the formula: the same haze and the same glow of the sun, without the shadows and the lamps in it. The log says so once. The faces of [reflection probes](reflection-probes.md), the captures of the sky and the cells of a [model atlas](model-atlases.md) take that fog on every device.
 
 ## Fog and the sky
 

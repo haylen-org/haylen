@@ -540,6 +540,14 @@ class GpuRenderer3DTest : public ::testing::TestWithParam<Api> {
         return capabilities.getFormat(Device::PixelFormat::Rgba32Float).sample && capabilities.getFormat(Device::PixelFormat::Rgba16Float).sample && capabilities.getFormat(Device::PixelFormat::R32Float).sample;
     }
 
+    // Whether the views gather a volumetric fog in a grid, which takes compute and storage buffers.
+    [[nodiscard]] bool gathersFog() const {
+        const std::vector<graphics3d::Capabilities3D::Feature> features = fixture->engine().getService<haylen::graphics3d::Renderer3D>().getCapabilities().features;
+        const auto found = std::ranges::find(features, graphics3d::Degradation3D::Kind::VolumetricFog, &graphics3d::Capabilities3D::Feature::kind);
+        return found != features.end() && found->support.state == graphics3d::ViewEffect3D::Support::State::Supported;
+    }
+
+    static constexpr std::string_view kNoFogGrid = "The device runs no compute programs, which fill the grid of a volumetric fog.";
     static constexpr std::string_view kNoSplats = "The device samples no images of floats or of half floats, which hold the splats of a cloud.";
 
     // Replaces the scene with one that draws the world through the camera into the target, with the 2D of `overlay` after it, in every frame, or in the frames of a count and in none after them, so the frames that wait for a read add no work to the GPU.
@@ -1067,6 +1075,114 @@ TEST_P(GpuRenderer3DTest, KeepsTheHeightOfTheFogWhileTheOriginMovesAndGlowsAroun
     world->setOrigin(origin);
     camera.shiftOrigin(origin);
     EXPECT_NEAR(readLight(readScene(), kSize / 2, kSize / 2), expected, kLightTolerance);
+}
+
+// A fog that gathers its light in a grid shows an even fog, a mist and a linear fog under a sun without shadows as the function of the ray does, in front of a wall and of the background, whether the grid ends in front of the wall or behind it.
+TEST_P(GpuRenderer3DTest, GathersInItsGridTheFogThatItsFunctionGives) {
+    using lighting3d::Fog3D;
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Directional, .intensity = 0.2F, .direction = {0.0F, 0.0F, 1.0F}}));
+    const graphics3d::Material3D blue = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = {.r = 0.0F, .g = 0.0F, .b = 1.0F, .a = 1.0F}});
+    static_cast<void>(world->add({.mesh = makeWall(false), .materials = {blue}, .transform = math::Mat4::compose({}, math::Quat::identity(), {0.1F, 0.1F, 1.0F})}));
+    const math::Color mist = math::Color::fromLinear({.r = 0.3F, .g = 0.1F, .b = 0.0F, .a = 1.0F});
+    const std::array<Fog3D::Options, 4> cases{{
+        {.color = mist, .density = 0.2F},
+        {.color = mist, .density = 0.2F, .height = 0.5F, .heightFalloff = 0.6F, .backgroundOpacity = 0.7F},
+        {.falloff = Fog3D::Falloff::ExponentialSquared, .color = mist, .density = 0.2F, .maxOpacity = 0.8F},
+        {.falloff = Fog3D::Falloff::Linear, .color = mist, .startDistance = 1.0F, .endDistance = 8.0F},
+    }};
+    for (Fog3D::Options options : cases) {
+        options.scattering = 1.0F;
+        world->setFog(Fog3D::create(options));
+        const graphics::Image expected = readScene();
+        for (const float reach : {3.0F, 12.0F}) {
+            SCOPED_TRACE(std::format("A {} fog of a height falloff of {} up to {} meters", core::EnumNames<Fog3D::Falloff>::name(options.falloff), options.heightFalloff, reach));
+            options.volumetric = true;
+            options.volumetricDistance = reach;
+            world->setFog(Fog3D::create(options));
+            const graphics::Image gathered = readScene();
+            for (const auto& [x, y] : std::to_array<std::pair<int, int>>({{kSize / 2, kSize / 2}, {2, 2}, {kSize - 3, kSize / 2}, {kSize / 2, kSize - 3}})) {
+                const math::Color seen = gathered.getPixel(x, y).getLinear();
+                const math::Color wanted = expected.getPixel(x, y).getLinear();
+                EXPECT_NEAR(seen.r, wanted.r, kLightTolerance) << x << ' ' << y;
+                EXPECT_NEAR(seen.g, wanted.g, kLightTolerance) << x << ' ' << y;
+                EXPECT_NEAR(seen.b, wanted.b, kLightTolerance) << x << ' ' << y;
+            }
+        }
+    }
+}
+
+// The air under a roof stays dark while the sun shines through the fog beside it, and a lamp lights the fog around it by its fog intensity alone.
+TEST_P(GpuRenderer3DTest, ShowsShadowsAndLampsInAVolumetricFog) {
+    if (!gathersFog()) {
+        GTEST_SKIP() << kNoFogGrid;
+    }
+
+    constexpr int kLeft = kSize / 4;
+    constexpr int kRight = kSize - kSize / 4;
+    addAt(makeWall(false), 0.0F, math::Color::black());
+    world->setFog(lighting3d::Fog3D::create({.color = math::Color::black(), .density = 0.1F, .scattering = 1.0F, .anisotropy = 0.0F, .volumetric = true, .volumetricDistance = 12.0F}));
+    if (castsShadows()) {
+        constexpr float kSun = 8.0F;
+        const graphics3d::Mesh3D box = graphics3d::Mesh3D::create(fixture->engine().getGraphics(), graphics3d::Primitives3D::box({}));
+        const graphics3d::MeshInstance3D roof = world->add({.mesh = box, .transform = math::Mat4::compose({-5.0F, 4.0F, 2.0F}, math::Quat::identity(), {10.0F, 0.2F, 20.0F})});
+        const graphics3d::LightInstance3D sun = world->addLight({.type = lighting3d::Light3D::Type::Directional, .intensity = kSun, .direction = {0.0F, -1.0F, 0.0F}, .castsShadows = true});
+        const graphics::Image image = readScene();
+        const float open = readLight(image, kRight, kSize / 2);
+        EXPECT_NEAR(open, kSun / (4.0F * math::Math::kPi) * (1.0F - std::exp(-0.4F)), 0.04F);
+        EXPECT_LT(readLight(image, kLeft, kSize / 2), open * 0.2F);
+        world->remove(roof);
+        world->removeLight(sun);
+    }
+
+    lighting3d::Light3D bulb{.type = lighting3d::Light3D::Type::Point, .intensity = 2.0F, .position = {1.0F, 0.0F, 1.0F}, .range = 10.0F};
+    const graphics3d::LightInstance3D lamp = world->addLight(bulb);
+    const graphics::Image lit = readScene();
+    const float near = readLight(lit, kRight, kSize / 2);
+    EXPECT_GT(near, 0.05F);
+    EXPECT_GT(near, readLight(lit, kLeft, kSize / 2) * 2.0F);
+    bulb.fogIntensity = 0.0F;
+    world->setLight(lamp, bulb);
+    EXPECT_NEAR(readLight(readScene(), kRight, kSize / 2), 0.0F, kTolerance);
+}
+
+// A still view of a lamp in a volumetric fog keeps its image to the bit without an antialiasing that jitters, and with one it neither darkens nor moves the light of the fog as the view changes its resolution or the fog the size of its grid.
+TEST_P(GpuRenderer3DTest, KeepsAVolumetricFogStillAndFreeOfFlashes) {
+    if (!gathersFog()) {
+        GTEST_SKIP() << kNoFogGrid;
+    }
+
+    constexpr float kFlash = 0.04F;
+    addAt(makeWall(false), 0.0F, math::Color::black());
+    world->setFog(lighting3d::Fog3D::create({.density = 0.1F, .scattering = 1.0F, .volumetric = true, .volumetricDistance = 12.0F}));
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Point, .intensity = 2.0F, .position = {1.0F, 0.5F, 1.0F}, .range = 10.0F}));
+    camera.samples = 1;
+    expectStillImage("A volumetric fog without an antialiasing that jitters kept changing.");
+
+    camera.antialiasing = "temporal";
+    drawUntilKept();
+    const graphics::Image kept = readTarget(target);
+    // clang-format off
+    const auto expectKept = [&](const std::string& what) {
+        const graphics::Image image = readTarget(target);
+        float largest = 0.0F;
+        for (int y = 0; y < kSize; ++y) {
+            for (int x = 0; x < kSize; ++x) {
+                largest = std::max(largest, std::abs(readLight(image, x, y) - readLight(kept, x, y)));
+            }
+        }
+
+        EXPECT_LT(largest, kFlash) << what;
+    };
+    // clang-format on
+    expectKept("The fog moved between two frames of a still view.");
+    camera.resolutionScale = 0.5F;
+    expectKept("The fog flashed as the resolution of the view changed.");
+    camera.resolutionScale = 1.0F;
+    haylen::graphics3d::Renderer3D& renderer = fixture->engine().getService<haylen::graphics3d::Renderer3D>();
+    haylen::graphics3d::Quality3D quality = renderer.getQuality();
+    quality.fog = {.resolution = 0.125F, .slices = 128};
+    renderer.setQuality(quality);
+    expectKept("The fog flashed as the size of its grid changed.");
 }
 
 // The bytes of a vertex buffer that holds the attributes of each vertex side by side draw as the mesh of the same attributes apart, with indices of either size, with the vertices of the GPU interleaved and with the positions in a buffer of their own.

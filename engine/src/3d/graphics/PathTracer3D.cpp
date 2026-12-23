@@ -76,7 +76,7 @@ void PathTracer3D::update(const Programs& programs, const Frame& frame) {
     };
     if (shown != subject) {
         skyStale = skyStale || shown.sky != subject.sky;
-        rays = makeRays(shown);
+        rays = ViewRays3D::make(shown.viewMatrix, shown.projection, shown.width, shown.height, shown.nearPlane);
         restart();
         restarted = true;
     }
@@ -162,6 +162,7 @@ void PathTracer3D::draw(const Programs& programs, const Target& target) {
     const bool clean = passes == kSmoothPasses;
     gpu::Device::Bindings bindings;
     bindings.uniformBuffers[kLightsBlock] = {.buffer = target.lights};
+    bindings.storageBuffers[kFogStorage] = target.fogCells;
     bindings.storageBuffers[0] = sums.getGpuBuffer();
     bindings.storageBuffers[1] = clean ? smoothed[0].getGpuBuffer() : sums.getGpuBuffer();
     const ShowBlock block{
@@ -246,37 +247,6 @@ void PathTracer3D::writeBlocks(const Frame& frame) {
     }
 
     device.writeBuffer(params, 0, blocks);
-}
-
-// The rays of a perspective leave the eye through the pixels and start on the near plane, and those of an orthographic view run side by side.
-PathTracer3D::Rays PathTracer3D::makeRays(const Subject& shown) {
-    const std::array<float, 16>& rows = shown.projection.values;
-    const math::Mat4 toWorld = shown.viewMatrix.getAffineInverse();
-    const float across = 2.0F / (static_cast<float>(shown.width) * rows[0]);
-    const float down = -2.0F / (static_cast<float>(shown.height) * rows[5]);
-    const bool perspective = rows[11] != 0.0F;
-    const math::Vec3 corner = perspective ? math::Vec3{(rows[8] - 1.0F) / rows[0], (rows[9] + 1.0F) / rows[5], -1.0F} : math::Vec3{(-1.0F - rows[12]) / rows[0], (1.0F - rows[13]) / rows[5], 0.0F};
-    const math::Vec3 first = toWorld.applyVector(corner);
-    const math::Vec3 right = toWorld.applyVector({across, 0.0F, 0.0F});
-    const math::Vec3 below = toWorld.applyVector({0.0F, down, 0.0F});
-    const math::Vec3 forward = toWorld.applyVector({0.0F, 0.0F, -1.0F});
-    const math::Vec3 eye = toWorld.apply(math::Vec3{});
-
-    const float reach = perspective ? shown.nearPlane : 1.0F;
-    const math::Vec3 origin = eye + first * reach + (perspective ? math::Vec3{} : forward * shown.nearPlane);
-    const math::Vec3 direction = perspective ? first : forward;
-    const float turns = perspective ? 1.0F : 0.0F;
-    // clang-format off
-    const auto pack = [](math::Vec3 value) { return std::array<float, 4>{value.x, value.y, value.z, 0.0F}; };
-    // clang-format on
-    return {
-        .origin = pack(origin),
-        .originAcross = pack(right * reach),
-        .originDown = pack(below * reach),
-        .direction = pack(direction),
-        .directionAcross = pack(right * turns),
-        .directionDown = pack(below * turns),
-    };
 }
 
 PathTracer3D::ParamsBlock PathTracer3D::makeBlock(const Frame& frame) const {

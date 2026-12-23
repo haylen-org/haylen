@@ -41,7 +41,7 @@ class SplatDrawer3D final {
         math::Vec3 position{};
     };
 
-    // The view that a pass draws: its eyes, two in a pass of two views, whether its rays run in parallel, its size in pixels, the numbers of its depth and of its logarithmic depth, whose first number is 0 without it, and the block of its lights, which holds its fog and which the part `Color` reads.
+    // The view that a pass draws: its eyes, two in a pass of two views, whether its rays run in parallel, its size in pixels, the numbers of its depth and of its logarithmic depth, whose first number is 0 without it, and the block of its lights, which holds its fog, with the cells of the grid of that fog on the modern tier, which the part `Color` reads.
     struct Look {
         std::array<Eye, 2> eyes{};
         int views = 1;
@@ -51,6 +51,7 @@ class SplatDrawer3D final {
         std::array<float, 4> depthNumbers{};
         std::array<float, 4> logDepth{};
         gpu::Device::Buffer lights{};
+        gpu::Device::Buffer fogCells{};
     };
 
     // The image that a pass draws into, with the format of its depth, and the depth of the G-buffer that the part `Seen` reads and the share of a distance that a splat may lie behind a surface and still count as in sight.
@@ -91,6 +92,7 @@ class SplatDrawer3D final {
     static constexpr int kDrawBlock = 0;
     static constexpr int kSeenBlock = 1;
     static constexpr int kLightsBlock = 3;
+    static constexpr std::size_t kFogStorage = 5;
     static constexpr int kLayBlock = 0;
     static constexpr int kTurnBlock = 1;
     static constexpr std::uint64_t kLayKey = 1ULL << 40U;

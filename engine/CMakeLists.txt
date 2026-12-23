@@ -1771,6 +1771,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/EnvironmentComponent3D.cpp
     src/3d/graphics/FaceSorter3D.cpp
     src/3d/graphics/Features3D.cpp
+    src/3d/graphics/FogGrid3D.cpp
     src/3d/graphics/FlashReduction3D.cpp
     src/3d/graphics/FlyControl3D.cpp
     src/3d/graphics/FollowControl3D.cpp
@@ -1974,6 +1975,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/SoundTrack3D.cpp
     src/3d/graphics/VideoTrack3D.cpp
     src/3d/graphics/ViewCells3D.cpp
+    src/3d/graphics/ViewRays3D.cpp
     src/3d/graphics/ViewFace3D.cpp
     src/3d/graphics/ViewGizmo3D.cpp
     src/3d/graphics/Underwater3D.cpp
@@ -2333,6 +2335,7 @@ if(HAYLEN_PLUGIN_GRAPHICS3D)
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/waterwake3d.glsl")
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/shadowtiles3d.glsl")
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/clusters3d.glsl")
+  haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/foggrid3d.glsl")
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/decals3d.glsl")
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/probe3d.glsl")
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/impostorbake3d.glsl")

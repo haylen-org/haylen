@@ -612,7 +612,12 @@ void main() {
 #else
     vec4 near = to_world * vec4(gl_FragCoord.xy * place.xy + place.zw, 1.0, 1.0);
 #endif
-    vec4 fog = haylen_media_sky_fog(normalize(near.xyz / near.w));
+#ifdef HAYLEN_STEREO
+    int eye = sky_eye;
+#else
+    int eye = 0;
+#endif
+    vec4 fog = haylen_fog_background(normalize(near.xyz / near.w), gl_FragCoord.xy, eye);
     float hidden = 1.0 - fog.a;
     frag_color = vec4(haylen_view_light(fog.rgb / max(hidden, 1e-6)) * hidden, hidden);
 }

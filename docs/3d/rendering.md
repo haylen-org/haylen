@@ -109,6 +109,8 @@ The quality says how much the renderer spends on light and shadow, and what new 
 | `shadows.filter` | `'pcf'` | `'pcf'` | `'pcf'` | The [filter](lighting.md#shadow-filters) of the edges of the shadows, `'pcf'`, `'pcss'`, `'vsm'` or `'evsm'`. |
 | `lights` | the light budget | the light budget | the light budget | The most [lights that one view takes](lighting.md#the-lights-that-a-view-takes), those without a position first and then those that shine strongest at the camera, from 1 to the key `lights` of the section, which makes room for them once and never grows while the app runs. |
 | `reflectionProbes.facesPerFrame` | `1` | `1` | `1` | The faces of the capture of a [reflection probe](reflection-probes.md) that one frame draws, from 1 to 6. |
+| `fog.resolution` | `1/32` | `1/24` | `1/16` | The cells in each pixel of a view along both of its sides in the grid of the [volumetric fog](fog.md#shafts-shadows-and-lamps-in-the-fog), from 1/32 to 1/8. The value `1/16` gives each cell 16 by 16 pixels. `haylen.json` takes the decimal number, such as `0.0625`. |
+| `fog.slices` | `32` | `48` | `64` | The slices of the distance that the volumetric fog reaches, from 32 to 128. |
 | `antialiasing` | none | `'fxaa'` | `'temporal'` | The [antialiasing](#antialiasing) of a new camera, where an empty name, or `null` in `haylen.json`, means none. |
 | `samples` | `1` | `1` | `0` | The samples of each pixel of a new camera, 1, 2, 4 or 8, or 0 for the count that suits the device. |
 | `resolutionScale` | `0.75` | `1` | `1` | The [resolution scale](#resolution-scale) of a new camera. |
@@ -978,6 +980,7 @@ A [GPU capture](../tools/developer-tools.md#gpu-captures) shows the passes of ea
 | --- | --- |
 | `haylen-culling3d` | Test the copies of large batches and runs, and draw the depth of the occluders with its pyramid, on a device that [culls on the GPU](performance.md#culling-on-the-gpu). |
 | `haylen-shadows3d` | Draw the shadow tiles and the moments of the lights that cast shadows. |
+| `haylen-fog3d` | Fill the grid of the [volumetric fog](fog.md#shafts-shadows-and-lamps-in-the-fog) of the view with its light, and gather it from the eye on. |
 | `haylen-paths3d` | Follow the paths of a view that [traces them](path-tracing.md), and smooth its finished image. |
 | `haylen-gbuffer3d` | Draw the thin G-buffer, the occlusion of anchors, the depth that the GPU simulates with, the masks of outlines and the masks of the effects of the lens. |
 | `haylen-effects3d` | Run the effects of the screen, each in a group of its name, such as `ambientOcclusion`, and pick the [shading rates](#variable-rate-shading) of the tiles. |

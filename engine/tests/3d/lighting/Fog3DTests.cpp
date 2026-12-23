@@ -29,7 +29,7 @@ TEST_F(Fog3DTest, SharesItsOptionsBetweenCopiesAndCountsItsChanges) {
 
 TEST_F(Fog3DTest, RefusesOptionsOutOfTheirRangesAndKeepsItsOwn) {
     const float nan = std::numeric_limits<float>::quiet_NaN();
-    const std::array<Fog3D::Options, 10> refused{{
+    const std::array<Fog3D::Options, 11> refused{{
         {.intensity = -1.0F},
         {.environment = 1.5F},
         {.density = nan},
@@ -38,6 +38,7 @@ TEST_F(Fog3DTest, RefusesOptionsOutOfTheirRangesAndKeepsItsOwn) {
         {.startDistance = -1.0F},
         {.maxOpacity = 1.5F},
         {.anisotropy = 1.0F},
+        {.volumetricDistance = 0.0F},
         {.falloff = Fog3D::Falloff::Linear, .startDistance = 10.0F, .endDistance = 10.0F},
         {.falloff = Fog3D::Falloff::Linear, .heightFalloff = 0.1F},
     }};

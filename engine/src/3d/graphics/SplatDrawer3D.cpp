@@ -59,6 +59,7 @@ bool SplatDrawer3D::draw(const SplatOrders3D::Entry& entry, const math::Mat4& mo
 
     if (part == Part::Color) {
         bindings.uniformBuffers[kLightsBlock] = {.buffer = look.lights};
+        bindings.storageBuffers[kFogStorage] = look.fogCells;
     }
 
     if (part == Part::Seen) {

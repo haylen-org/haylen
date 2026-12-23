@@ -24,11 +24,13 @@ Quality3D Quality3D::getPreset(Preset preset) {
     case Preset::Low:
         quality.shadows.mapSize = 512;
         quality.shadows.cascades = 2;
+        quality.fog = {.resolution = Fog::kMinResolution, .slices = Fog::kMinSlices};
         quality.samples = 1;
         quality.resolutionScale = 0.75F;
         break;
     case Preset::Medium:
         quality.shadows.cascades = 3;
+        quality.fog = {.resolution = 1.0F / 24.0F, .slices = 48};
         quality.antialiasing = "fxaa";
         quality.samples = 1;
         break;
@@ -88,6 +90,10 @@ Quality3D Quality3D::read(const core::JsonReader& reader, const Quality3D& start
                 faces->fail(std::format("a whole number from 1 to {}", lighting3d::ReflectionProbe3D::kMaxFacesPerFrame));
             }
         }
+    }
+
+    if (const std::optional<core::JsonReader> values = reader.find("fog")) {
+        quality.readFog(*values);
     }
 
     if (const std::optional<core::JsonReader> name = reader.find("antialiasing")) {
@@ -170,6 +176,20 @@ void Quality3D::readShadows(const core::JsonReader& reader) {
     }
 }
 
+void Quality3D::readFog(const core::JsonReader& reader) {
+    reader.requireObject(Fog::kKeys);
+    if (const std::optional<core::JsonReader> cells = reader.find("resolution")) {
+        fog.resolution = cells->readFloat(Fog::kMinResolution, Fog::kMaxResolution);
+    }
+
+    if (const std::optional<core::JsonReader> count = reader.find("slices")) {
+        fog.slices = count->readWhole<int>();
+        if (fog.slices < Fog::kMinSlices || fog.slices > Fog::kMaxSlices) {
+            count->fail(std::format("a whole number from {} to {}", Fog::kMinSlices, Fog::kMaxSlices));
+        }
+    }
+}
+
 int Quality3D::readSamples(const core::JsonReader& reader) {
     const int count = reader.readWhole<int>();
     if (count != 1 && count != 2 && count != 4 && count != 8) {
@@ -202,6 +222,14 @@ void Quality3D::check(const Features3D& features, std::uint32_t budget) const {
 
     if (reflectionProbes.facesPerFrame < 1 || reflectionProbes.facesPerFrame > lighting3d::ReflectionProbe3D::kMaxFacesPerFrame) {
         throw std::invalid_argument(std::format("The reflection probes of a quality of 3D draw from 1 to {} faces in a frame, not {}.", lighting3d::ReflectionProbe3D::kMaxFacesPerFrame, reflectionProbes.facesPerFrame));
+    }
+
+    if (!(fog.resolution >= Fog::kMinResolution && fog.resolution <= Fog::kMaxResolution)) {
+        throw std::invalid_argument(std::format("The resolution of the fog of a quality of 3D must be a number from {} to {}.", Fog::kMinResolution, Fog::kMaxResolution));
+    }
+
+    if (fog.slices < Fog::kMinSlices || fog.slices > Fog::kMaxSlices) {
+        throw std::invalid_argument(std::format("The fog of a quality of 3D takes from {} to {} slices, not {}.", Fog::kMinSlices, Fog::kMaxSlices, fog.slices));
     }
 
     if (samples != 0 && samples != 1 && samples != 2 && samples != 4 && samples != 8) {

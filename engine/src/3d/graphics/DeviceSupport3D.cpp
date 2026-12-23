@@ -4,6 +4,7 @@
 #include <string>
 
 #include "3d/graphics/EnvironmentBaker3D.hpp"
+#include "3d/graphics/FogGrid3D.hpp"
 #include "3d/graphics/PathTracer3D.hpp"
 #include "3d/graphics/SceneDepthPass3D.hpp"
 #include "3d/graphics/ScreenShadows3D.hpp"
@@ -154,6 +155,8 @@ std::string_view DeviceSupport3D::getReason(Kind kind) const noexcept {
         return "This device samples no depth image of 3D views or draws into no images of one float, so what simulates on the GPU, such as the particles that collide with the depth of a view, passes through what the view shows.";
     case Kind::VariableRateShading:
         return !ShadingRates3D::runs(capabilities) ? "This device shades no tiles of a view at rates of their own, which only Direct3D 12 and Vulkan do, on the GPUs that hold those rates in an image, so the 3D views whose cameras ask for variable rate shading shade every pixel." : "This device samples no depth image of 3D views or draws into no images of half floats, which hold the motion that variable rate shading follows, so the 3D views whose cameras ask for it shade every pixel.";
+    case Kind::VolumetricFog:
+        return "This device runs no compute programs, so a volumetric fog of 3D glows around the sun alone, without the shadows and the lamps in it.";
     case Kind::PathTracing:
         return "This device lacks compute programs that read 8 storage buffers, or storage buffers in its fragment stage, so the 3D views whose cameras trace paths draw their surfaces instead.";
     case Kind::Effect:
@@ -258,6 +261,8 @@ bool DeviceSupport3D::runs(Kind kind) const noexcept {
         return tier == Tier3D::Modern;
     case Kind::VariableRateShading:
         return ShadingRates3D::runs(capabilities) && samplesDepth() && capabilities.getFormat(ViewEffect3D::kMotionFormat).render;
+    case Kind::VolumetricFog:
+        return FogGrid3D::runs(capabilities);
     case Kind::PathTracing:
         return PathTracer3D::runs(capabilities);
     case Kind::Effect:
@@ -305,6 +310,7 @@ bool DeviceSupport3D::hasFallback(Kind kind) const noexcept {
     case Kind::ShadowEdges:
     case Kind::ShadowFilter:
     case Kind::Anchors:
+    case Kind::VolumetricFog:
         return true;
     case Kind::Samples:
         return getDefaultSamples(colorFormat) > 1;

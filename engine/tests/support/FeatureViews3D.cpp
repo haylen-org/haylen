@@ -11,6 +11,7 @@
 #include "haylen/3d/graphics/SplatData3D.hpp"
 #include "haylen/3d/graphics/Splats3D.hpp"
 #include "haylen/3d/lighting/Environment3D.hpp"
+#include "haylen/3d/lighting/Fog3D.hpp"
 #include "haylen/3d/lighting/Light3D.hpp"
 #include "haylen/3d/lighting/ReflectionProbe3D.hpp"
 #include "haylen/core/Engine.hpp"
@@ -84,7 +85,7 @@ void FeatureViews3D::compare(const std::string& name, const Support& support, co
     }
 }
 
-// A floor under a surface of each kind that some device draws with less: a blended one, a transmissive one that focuses caustics, one with a stencil and one with an outline.
+// A floor in a volumetric fog under a surface of each kind that some device draws with less: a blended one, a transmissive one that focuses caustics, one with a stencil and one with an outline.
 void FeatureViews3D::addSurfaces() {
     using graphics3d::Material3D;
     graphics::Device& device = fixture.engine().getGraphics();
@@ -99,6 +100,7 @@ void FeatureViews3D::addSurfaces() {
     static_cast<void>(add({0.0F, 0.0F, 0.0F}, {0.5F, 0.5F, 0.5F}, {.transmission = 1.0F, .refraction = Material3D::Refraction::Sphere, .thickness = 0.5F, .caustics = true}));
     static_cast<void>(add({1.0F, 0.0F, 0.0F}, {0.5F, 0.5F, 0.5F}, {.stencil = Material3D::Stencil{.front = {.pass = gpu::Device::StencilOperation::Replace}, .reference = 1}}));
     static_cast<void>(world->add({.mesh = box, .materials = {Material3D::create()}, .transform = math::Mat4::compose({0.0F, 1.0F, 0.0F}, math::Quat::identity(), {0.5F, 0.5F, 0.5F}), .outline = graphics3d::RenderWorld3D::Outline{}}));
+    world->setFog(lighting3d::Fog3D::create({.scattering = 1.0F, .volumetric = true}));
     world->setEnvironment(lighting3d::Environment3D::create({.sky = lighting3d::Environment3D::Sky::Color, .resolution = 16}));
     static_cast<void>(world->addReflectionProbe({.resolution = 16}));
     static_cast<void>(world->addLightProbeGrid({.counts = {2, 2, 2}, .resolution = 8, .probesPerFrame = 8, .bounces = 1}));

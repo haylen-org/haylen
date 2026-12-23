@@ -28,7 +28,7 @@ class Fog3DBinding final {
     static int create(lua_State* L);
 
   private:
-    static constexpr std::array<std::string_view, 13> kFields{"falloff", "color", "intensity", "environment", "density", "height", "heightFalloff", "startDistance", "endDistance", "maxOpacity", "backgroundOpacity", "scattering", "anisotropy"};
+    static constexpr std::array<std::string_view, 15> kFields{"falloff", "color", "intensity", "environment", "density", "height", "heightFalloff", "startDistance", "endDistance", "maxOpacity", "backgroundOpacity", "scattering", "anisotropy", "volumetric", "volumetricDistance"};
 
     template <auto Field> static int getOption(lua_State* L);
     template <auto Field> static int setOption(lua_State* L);

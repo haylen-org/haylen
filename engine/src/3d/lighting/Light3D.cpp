@@ -33,6 +33,10 @@ Light3D Light3D::check(const Light3D& value) {
         throw std::invalid_argument("The specular share of a light must be a finite number of 0 or more.");
     }
 
+    if (!(value.fogIntensity >= 0.0F && value.fogIntensity <= kMaxFogIntensity)) {
+        throw std::invalid_argument("The fog intensity of a light must be a number from 0 to 100.");
+    }
+
     if (!(std::isfinite(value.position.x) && std::isfinite(value.position.y) && std::isfinite(value.position.z))) {
         throw std::invalid_argument("The position of a light must hold finite numbers.");
     }

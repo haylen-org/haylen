@@ -1055,7 +1055,7 @@ out vec4 frag_color;
 
 // The paths cross no fog, so the fog of the view lies over their image by the distance of the first surface of each pixel, as it lies over a surface that the view draws.
 vec4 show_fogged(ivec2 pixel, vec4 light) {
-    if (haylen_fog_light.a < 0.5 || light.a <= 0.0) {
+    if (!haylen_has_fog() || light.a <= 0.0) {
         return light;
     }
 
@@ -1063,7 +1063,7 @@ vec4 show_fogged(ivec2 pixel, vec4 light) {
     vec3 origin = show_origin.xyz + show_origin_across.xyz * place.x + show_origin_down.xyz * place.y;
     vec3 direction = normalize(show_direction.xyz + show_direction_across.xyz * place.x + show_direction_down.xyz * place.y);
     vec3 point = origin + direction * show_distance(pixel);
-    vec4 fog = haylen_fog_ray(point, direction, dot(point - haylen_lights_eye(), direction));
+    vec4 fog = haylen_fog_ray(point, direction, dot(point - haylen_lights_eye(), direction), place, 0);
     return haylen_media_blend(light, fog, light.a, false);
 }
 

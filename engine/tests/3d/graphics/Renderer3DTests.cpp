@@ -62,6 +62,7 @@
 #include "haylen/3d/graphics/ViewEffect3D.hpp"
 #include "haylen/3d/graphics/Water3D.hpp"
 #include "haylen/3d/lighting/Environment3D.hpp"
+#include "haylen/3d/lighting/Fog3D.hpp"
 #include "haylen/3d/lighting/Light3D.hpp"
 #include "haylen/3d/lighting/LightHarmonics3D.hpp"
 #include "haylen/3d/lighting/LightProbeGrid3D.hpp"
@@ -2450,6 +2451,40 @@ TEST_F(Renderer3DTest, NamesThePassesOfAViewByItsStepsInTheDebugGroupsOfTheFrame
     }
 
     EXPECT_EQ(groups.back(), "haylen-screen");
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
+// A view fills the grid of its fog in one compute pass of two dispatches, and only a volumetric fog that scatters light takes one, in the light of the view and never in a debug view.
+TEST_F(Renderer3DTest, FillsTheGridOfAFogOnlyWhereItsLightShows) {
+    static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Spot, .position = {0.0F, 3.0F, 0.0F}, .range = 10.0F, .castsShadows = true}));
+    lighting3d::Fog3D fog = lighting3d::Fog3D::create({.scattering = 1.0F});
+    world->setFog(fog);
+    renderWorldEachFrame();
+    fixture.frames(3);
+    const int plain = getGpu().getLastFrame().computePasses;
+
+    // clang-format off
+    const auto countAdded = [this, plain] {
+        fixture.frames(3);
+        return getGpu().getLastFrame().computePasses - plain;
+    };
+    // clang-format on
+    lighting3d::Fog3D::Options options = fog.getOptions();
+    options.volumetric = true;
+    fog.setOptions(options);
+    EXPECT_EQ(countAdded(), 1);
+
+    options.scattering = 0.0F;
+    fog.setOptions(options);
+    EXPECT_EQ(countAdded(), 0);
+
+    options.scattering = 0.5F;
+    fog.setOptions(options);
+    getRenderer().setDebugView(DebugView3D::Depth);
+    EXPECT_EQ(countAdded(), 0);
+    getRenderer().setDebugView(DebugView3D::None);
+    EXPECT_EQ(countAdded(), 1);
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 

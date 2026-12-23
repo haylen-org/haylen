@@ -67,12 +67,12 @@ flat out int haylen_view_eye;
 @include_block haylen_media3d
 @include_block haylen_view_fog3d
 
-// The color of a splat in the space of its cloud seen through the fog between the eye and its center, which the fog covers as light, times the exposure of the view that the surfaces around the cloud take.
-vec3 splat_fog(vec3 color, vec3 center, vec4 eye) {
+// The color of a splat in the space of its cloud seen through the fog between the eye and its center, at the pixel where the center lies, which the fog covers as light, times the exposure of the view that the surfaces around the cloud take.
+vec3 splat_fog(vec3 color, vec3 center, vec4 eye, vec2 pixel, int index) {
     vec3 point = (splat_world * vec4(center, 1.0)).xyz;
     vec3 seen_from = (splat_world * vec4(eye.xyz, 1.0)).xyz;
     vec3 direction = eye.w > 1.5 ? haylen_depth_row.xyz : normalize(point - seen_from);
-    vec4 fog = haylen_fog_ray(point, direction, dot(point - seen_from, direction));
+    vec4 fog = haylen_fog_ray(point, direction, dot(point - seen_from, direction), pixel, index);
     fog.rgb *= haylen_eye.w;
     return splat_space.x > 0.5 ? haylen_encode_srgb(haylen_media_cover(haylen_decode_srgb(color), fog)) : haylen_media_cover(color, fog);
 }
@@ -246,8 +246,9 @@ void main() {
 
     splat_color = vec4(max(color, vec3(0.0)), base.a) * splat_tint;
 #if !defined(HAYLEN_COVERAGE) && !defined(HAYLEN_SEEN)
-    if (splat_eye[eye].w > 0.5 && haylen_fog_light.a > 0.5) {
-        splat_color.rgb = splat_fog(splat_color.rgb, center, splat_eye[eye]);
+    if (splat_eye[eye].w > 0.5 && haylen_has_fog()) {
+        vec2 pixel = vec2(clip.w + clip.x, clip.w - clip.y) / clip.w * half_size;
+        splat_color.rgb = splat_fog(splat_color.rgb, center, splat_eye[eye], pixel, eye);
     }
 #endif
     gl_Position = clip + vec4(pixels / half_size * w, 0.0, 0.0);

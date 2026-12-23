@@ -49,6 +49,20 @@ struct Quality3D {
         friend bool operator==(const ReflectionProbes&, const ReflectionProbes&) = default;
     };
 
+    // The grids that the views gather their volumetric fog in: the cells in each pixel of a view along both of its sides, so the default gives each cell 16 by 16 pixels, and the slices of the distance that the fog reaches. A finer grid shows sharper shafts of light and takes the GPU more time and memory, which grow with the square of the resolution and with the slices.
+    struct Fog {
+        static constexpr std::array<std::string_view, 2> kKeys{"resolution", "slices"};
+        static constexpr float kMinResolution = 0.03125F;
+        static constexpr float kMaxResolution = 0.125F;
+        static constexpr int kMinSlices = 32;
+        static constexpr int kMaxSlices = 128;
+
+        float resolution = 0.0625F;
+        int slices = 64;
+
+        friend bool operator==(const Fog&, const Fog&) = default;
+    };
+
     // How the renderer lowers the quality while the GPU takes longer for the frames than their budget, and gives it back once there is room. It takes a few steps in the order in which a person sees them least: views down to four fifths of their size on each side, one face of the reflection probes in a frame, half the texels on a side of the shadows of spot and point lights and then of the directional light, and at last views down to the smallest scale. It never changes a value that a light or a probe sets itself, nor the filter of the shadows, and captures always draw the whole quality.
     struct Adaptive {
         static constexpr std::array<std::string_view, 7> kKeys{"budget", "minimumScale", "resolution", "shadows", "probes", "thermal", "powerSaving"};
@@ -71,13 +85,14 @@ struct Quality3D {
         friend bool operator==(const Adaptive&, const Adaptive&) = default;
     };
 
-    static constexpr std::array<std::string_view, 8> kKeys{"preset", "shadows", "lights", "reflectionProbes", "antialiasing", "samples", "resolutionScale", "adaptive"};
+    static constexpr std::array<std::string_view, 9> kKeys{"preset", "shadows", "lights", "reflectionProbes", "fog", "antialiasing", "samples", "resolutionScale", "adaptive"};
 
     Shadows shadows{};
 
     // The most lights that one view takes, those without a position first and then those that shine strongest at the camera, or none for all that the key `lights` of the section makes room for, which the quality never passes.
     std::optional<std::uint32_t> lights{};
     ReflectionProbes reflectionProbes{};
+    Fog fog{};
 
     // What a new camera starts from: the name of its antialiasing, empty for none, its samples, 0 for the count that suits the device, and its resolution scale. A camera that an app made keeps its own values when the quality changes.
     std::string antialiasing{};
@@ -112,6 +127,7 @@ struct Quality3D {
     static constexpr float kMinAdaptiveScale = 0.25F;
 
     void readShadows(const core::JsonReader& reader);
+    void readFog(const core::JsonReader& reader);
     void readAdaptive(const core::JsonReader& reader);
 };
 

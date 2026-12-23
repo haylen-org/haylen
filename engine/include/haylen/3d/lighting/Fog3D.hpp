@@ -20,7 +20,7 @@ class Fog3D final {
         ExponentialSquared,
     };
 
-    // The options of a fog. The light that it gives by itself is the color times the intensity, in the units that the exposure of a view takes, as the light of an environment, and the share `environment` of it comes from the environment of the view, from the side that each ray looks toward, times the same color. An exponential fog takes the share `density` of the light away in each meter, at the height in the world that `height` names, and thins out above it by the share `heightFalloff` in each meter, 0 for a fog that is the same at any height, and grows denser below it. It starts `startDistance` meters from the eye, and a linear one hides all it can at `endDistance` meters. The fog hides at most `maxOpacity` of a surface, and the share `backgroundOpacity` of that of the background. It scatters the share `scattering` of the light of the lights, 0 for a fog of its own light alone, which goes on along its way for an anisotropy above 0, so the fog glows around the sun, and back toward the light for one below.
+    // The options of a fog. The light that it gives by itself is the color times the intensity, in the units that the exposure of a view takes, as the light of an environment, and the share `environment` of it comes from the environment of the view, from the side that each ray looks toward, times the same color. An exponential fog takes the share `density` of the light away in each meter, at the height in the world that `height` names, and thins out above it by the share `heightFalloff` in each meter, 0 for a fog that is the same at any height, and grows denser below it. It starts `startDistance` meters from the eye, and a linear one hides all it can at `endDistance` meters. The fog hides at most `maxOpacity` of a surface, and the share `backgroundOpacity` of that of the background. It scatters the share `scattering` of the light of the lights, 0 for a fog of its own light alone, which goes on along its way for an anisotropy above 0, so the fog glows around the sun, and back toward the light for one below. A `volumetric` fog also shows the shadows, the lamps and the cookies in the light that it scatters, up to `volumetricDistance` meters from the eye, and goes on behind them with the glow of the sun alone.
     struct Options {
         Falloff falloff = Falloff::Exponential;
         math::Color color = math::Color::fromHex(0xB8C4CFFF);
@@ -35,6 +35,8 @@ class Fog3D final {
         float backgroundOpacity = 1.0F;
         float scattering = 0.0F;
         float anisotropy = 0.6F;
+        bool volumetric = false;
+        float volumetricDistance = 100.0F;
 
         friend bool operator==(const Options&, const Options&) = default;
     };

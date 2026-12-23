@@ -37,6 +37,7 @@
 #include "3d/graphics/DepthPyramid3D.hpp"
 #include "3d/graphics/DeviceSupport3D.hpp"
 #include "3d/graphics/EnvironmentBaker3D.hpp"
+#include "3d/graphics/FogGrid3D.hpp"
 #include "3d/graphics/ImpostorBakes3D.hpp"
 #include "3d/graphics/InstanceAssembly3D.hpp"
 #include "3d/graphics/InstanceAttributes3D.hpp"
@@ -573,7 +574,7 @@ struct Renderer3D::State {
         std::unique_ptr<TraceScene3D> scene{};
     };
 
-    // The lights block of the mesh program, laid out under the std140 rules: the position of the camera with the exposure of the view, the count of the lights without a position, which come first, and of those with one, the row of the view matrix that gives the depth of a point along the camera and the row that gives its place to the right of the camera, the settings of logarithmic depth, the numbers that give the distance of a fragment from its position with logarithmic depth, the settings of the clusters of the lights, 1 in the first number of the row of the screen when the effects of the view write the ambient occlusion, and the environment of the view: its reflection intensity, the count of the mip levels of its reflection cube less 1 and 1 when it gives ambient light, the inverse of the rotation of its sky as a quaternion, which takes a direction of the world back into its cube, with the nine spherical harmonics of the illuminance of its ambient light turned with its sky. The third number of the counts is 1 for a view of 8 bits, which keeps its light compressed, and the fourth is 1 for a view whose format holds no light below 0, whose surfaces bring their light into the gamut of sRGB before they write it. The fog of the view follows: its own light in linear light with the number of its falloff, 0 for a view without fog, its density, its height from the origin of the world, how fast it thins out above it and where it starts, the most that it hides, its share over the background, 1 over the meters from its start to its end for a linear one and the share of its light that the environment gives, the direction toward the strongest directional light of the view with the anisotropy, and the light of that light that the fog scatters.
+    // The lights block of the mesh program, laid out under the std140 rules: the position of the camera with the exposure of the view, the count of the lights without a position, which come first, and of those with one, the row of the view matrix that gives the depth of a point along the camera and the row that gives its place to the right of the camera, the settings of logarithmic depth, the numbers that give the distance of a fragment from its position with logarithmic depth, the settings of the clusters of the lights, 1 in the first number of the row of the screen when the effects of the view write the ambient occlusion, and the environment of the view: its reflection intensity, the count of the mip levels of its reflection cube less 1 and 1 when it gives ambient light, the inverse of the rotation of its sky as a quaternion, which takes a direction of the world back into its cube, with the nine spherical harmonics of the illuminance of its ambient light turned with its sky. The third number of the counts is 1 for a view of 8 bits, which keeps its light compressed, and the fourth is 1 for a view whose format holds no light below 0, whose surfaces bring their light into the gamut of sRGB before they write it. The fog of the view follows: its own light in linear light with the number of its falloff, 0 for a view without fog, its density, its height from the origin of the world, how fast it thins out above it and where it starts, the most that it hides, its share over the background, 1 over the meters from its start to its end for a linear one and the share of its light that the environment gives, the direction toward the strongest directional light of the view with the anisotropy, and the light of that light that the fog scatters with the share that it scatters of every light. The place of the grid of the fog closes the block: the cells in a pixel, 0 for a view without one, the place of the corner of the image across its columns and down its rows and the meters that it reaches, and its columns, rows and slices with the slices of each doubling of the distance.
     struct LightsBlock {
         std::array<float, 4> eye{};
         std::array<float, 4> counts{};
@@ -592,11 +593,13 @@ struct Renderer3D::State {
         std::array<float, 4> fogLimits{};
         std::array<float, 4> fogSun{};
         std::array<float, 4> fogSunLight{};
+        std::array<float, 4> fogGrid{};
+        std::array<float, 4> fogGridSize{};
 
         [[nodiscard]] bool operator==(const LightsBlock&) const noexcept = default;
     };
 
-    // The four vectors of a light that the mesh program reads, whose direction holds its type in its fourth number plus `kDetailStep` times the place of the record of its details, whose color holds the intensity of its shadows in its fourth number and whose extra holds the first tile of its shadows plus 1 in its third number and in its fourth the channel of the occlusion image of its contact shadows, stencil volumes and planar shadows plus `kSourceStep` times the radius of its source in whole millimeters. The record of the details of a light holds its specular share, the lower and upper 16 bits of its layers and the layer of its cookie in the array of the textures of the decals, and then the rows that take a point of the world into the space of its cookie.
+    // The four vectors of a light that the mesh program reads, whose direction holds its type in its fourth number plus `kDetailStep` times the place of the record of its details, whose color holds the intensity of its shadows in its fourth number and whose extra holds the first tile of its shadows plus 1 in its third number and in its fourth the channel of the occlusion image of its contact shadows, stencil volumes and planar shadows plus `kSourceStep` times the radius of its source in whole millimeters. The record of the details of a light holds its specular share, the lower and upper 16 bits of its layers and the layer of its cookie in the array of the textures of the decals plus `kCookieLayers` times its fog intensity in steps of 1 over `kFogIntensitySteps`, and then the rows that take a point of the world into the space of its cookie.
     struct LightRecord {
         std::array<float, 4> position{};
         std::array<float, 4> direction{};
@@ -1141,6 +1144,11 @@ struct Renderer3D::State {
         math::Quat environmentRotation = math::Quat::identity();
         float ambientIntensity = 1.0F;
         std::optional<lighting3d::Fog3D> fog;
+
+        // The grid that the volumetric fog of the view gathers its light in, whether the frame fills it, and whether the view waits for its programs.
+        FogGrid3D fogGrid;
+        bool gathersFog = false;
+        bool awaitsFog = false;
 
         // What the view sees of the sky: the place of its eye with the sun and the moon of its world, the share of their light that the air and the day leave the surfaces, the sharp sky of an atmosphere that its background shows, and what the clouds leave of the light of the sun and the moon. The lights of the world with the sun and the moon as the air dims them, in the place of the lights of the world while the air dims any, and the version of the lights that they were copied at.
         SkySight3D sight;
@@ -1828,6 +1836,7 @@ struct Renderer3D::State {
     static constexpr std::size_t kLightRecordsStorage = 0;
     static constexpr std::size_t kClusterWordsStorage = 1;
     static constexpr std::size_t kLtcStorage = 3;
+    static constexpr std::size_t kFogStorage = 5;
     static constexpr std::size_t kLightRecordsPerRow = LightClusters3D::kWidth / 4;
     static constexpr std::size_t kLightRowFloats = static_cast<std::size_t>(LightClusters3D::kWidth) * 4;
     static constexpr std::size_t kDecalRecords = 2;
@@ -1841,6 +1850,8 @@ struct Renderer3D::State {
 
     // The steps of the numbers that a record packs with the type and the channel of a light, and the largest radius of a source that it holds, in meters.
     static constexpr std::size_t kDetailStep = 8;
+    static constexpr float kCookieLayers = 512.0F;
+    static constexpr float kFogIntensitySteps = 256.0F;
     static constexpr int kSourceStep = 4;
 
     // The share of the radius of the ground of a background that its views see it from.
@@ -2314,6 +2325,11 @@ struct Renderer3D::State {
     [[nodiscard]] static bool showsPaths(const View& view, const Draw& draw, const Material3D& material) noexcept;
     void prepareShadingRates(View& view);
     void measureShadingRates(View& view);
+    void planFog(View& view);
+    [[nodiscard]] static FogGrid3D::Eye makeFogEye(const View& view) noexcept;
+    void fillFog(const View& view);
+    void bindLights(gpu::Device::Bindings& bindings, const View& view, const graphics::Buffer& lights) const;
+    [[nodiscard]] gpu::Device::Buffer getFogCells(const View& view) const noexcept;
     [[nodiscard]] static bool shadesCoarsely(const View& view, const MeshState& meshState, std::uint64_t bits) noexcept;
     [[nodiscard]] graphics::GpuObject<gpu::Device::Image> makeStepImage(const View& view, int width, int height, gpu::Device::PixelFormat format, std::string_view label);
     void checkEffects(const Camera3D& camera) const;
@@ -2839,6 +2855,10 @@ struct Renderer3D::State {
     std::optional<graphics::Shader> historyShader;
     std::optional<graphics::ComputeProgram> shadingRateProgram;
     std::optional<PathTracer3D::Programs> pathPrograms;
+    std::optional<FogGrid3D::Programs> fogPrograms;
+
+    // The cells that the programs of a view without a grid of its fog bind and never read, on a device whose stages read storage buffers.
+    graphics::Buffer noFogCells;
     std::optional<graphics::Shader> skyShader;
     std::optional<graphics::Shader> scaleShader;
     std::optional<graphics::Shader> presentShader;
@@ -4788,7 +4808,7 @@ bool Renderer3D::State::showsPaths(const View& view, const Draw& draw, const Mat
 // The image lies over the background, with the depth of the opaque surfaces that it shows, so what the view draws after it stands among them.
 void Renderer3D::State::drawPaths(const View& view, Applied& applied) {
     drawDepthSurfaces(view, Queue::Mask, getViewBits(view), true, true);
-    view.tracer->draw(*pathPrograms, {.format = view.format, .depthFormat = view.depthFormat, .samples = view.samples, .exposure = view.exposure, .compresses = view.compresses, .fitsGamut = view.unsignedLight, .lights = view.lightsBuffer.getGpuBuffer()});
+    view.tracer->draw(*pathPrograms, {.format = view.format, .depthFormat = view.depthFormat, .samples = view.samples, .exposure = view.exposure, .compresses = view.compresses, .fitsGamut = view.unsignedLight, .lights = view.lightsBuffer.getGpuBuffer(), .fogCells = getFogCells(view)});
     ++stats.drawCalls;
     ++stats.pipelineChanges;
     applied = {};
@@ -7029,7 +7049,7 @@ void Renderer3D::State::prepareSplats(View& view) {
 }
 
 SplatDrawer3D::Look Renderer3D::State::getSplatLook(const View& view) const {
-    SplatDrawer3D::Look look{.views = getViews(view), .parallel = view.camera.projection == Camera3D::Projection::Orthographic, .width = view.width, .height = view.height, .depthNumbers = view.depthNumbers, .logDepth = view.logarithmicDepth ? view.logDepth : std::array<float, 4>{}, .lights = view.lightsBuffer.getGpuBuffer()};
+    SplatDrawer3D::Look look{.views = getViews(view), .parallel = view.camera.projection == Camera3D::Projection::Orthographic, .width = view.width, .height = view.height, .depthNumbers = view.depthNumbers, .logDepth = view.logarithmicDepth ? view.logDepth : std::array<float, 4>{}, .lights = view.lightsBuffer.getGpuBuffer(), .fogCells = getFogCells(view)};
     look.eyes[0] = {.viewProjection = view.viewProjection, .position = view.camera.position};
     if (view.eyeLayer == 0) {
         const View& second = views[*view.partner];
@@ -7478,7 +7498,7 @@ void Renderer3D::State::requestCookieLayers(View& view) {
         const graphics::Texture& cookie = picture ? picture->texture : getLights(view)[place].cookie;
         if (cookie.isValid()) {
             const std::size_t details = static_cast<std::size_t>(view.lightRecords[index].direction[3]) / kDetailStep;
-            view.lightRecords[details].position[3] = static_cast<float>(decalAtlas.requestCookie(cookie, frame));
+            view.lightRecords[details].position[3] += static_cast<float>(decalAtlas.requestCookie(cookie, frame));
         }
     }
 }
@@ -7510,11 +7530,12 @@ std::optional<Renderer3D::State::LightPicture> Renderer3D::State::findLightPictu
 // The rows of a cookie turn a point of the world around the light into its picture: across it and down it as the light sees it, and along the direction of the light. The rows of a spot light reach 0.5 at the edge of its cone one meter along it, and those of a directional light count the tiles, whose record keeps the last row for the numbers of a picture that is no cookie.
 std::optional<Renderer3D::State::LightRecord> Renderer3D::State::getLightDetails(const lighting3d::Light3D& light, const std::optional<LightPicture>& picture) noexcept {
     const bool shaped = light.cookie.isValid() || picture;
-    if (light.specular == 1.0F && light.layers == kEveryLayer && !shaped) {
+    if (light.specular == 1.0F && light.fogIntensity == 1.0F && light.layers == kEveryLayer && !shaped) {
         return std::nullopt;
     }
 
-    LightRecord details{.position = {light.specular, static_cast<float>(light.layers & 0xFFFFU), static_cast<float>(light.layers >> 16U), 0.0F}};
+    const float fogged = std::round(light.fogIntensity * kFogIntensitySteps) * kCookieLayers;
+    LightRecord details{.position = {light.specular, static_cast<float>(light.layers & 0xFFFFU), static_cast<float>(light.layers >> 16U), fogged}};
     if (!shaped) {
         return details;
     }
@@ -7667,6 +7688,8 @@ void Renderer3D::State::writeFog(View& view, std::size_t globals) const {
     block.fogLimits = {};
     block.fogSun = {};
     block.fogSunLight = {};
+    block.fogGrid = {};
+    block.fogGridSize = {};
 
     if (!view.fog) {
         return;
@@ -7679,6 +7702,8 @@ void Renderer3D::State::writeFog(View& view, std::size_t globals) const {
     block.fogLight = {color.r * options.intensity, color.g * options.intensity, color.b * options.intensity, static_cast<float>(options.falloff) + 1.0F};
     block.fogNumbers = {options.density, height, options.heightFalloff, options.startDistance};
     block.fogLimits = {options.maxOpacity, options.backgroundOpacity, linear ? 1.0F / (options.endDistance - options.startDistance) : 0.0F, block.environment[2] > 0.5F ? options.environment : 0.0F};
+    block.fogSun[3] = options.anisotropy;
+    block.fogSunLight[3] = options.scattering;
 
     const std::span<const lighting3d::Light3D> lights = getLights(view);
     const auto candidates = std::span(view.lightCandidates).first(globals);
@@ -7691,9 +7716,91 @@ void Renderer3D::State::writeFog(View& view, std::size_t globals) const {
 
     const lighting3d::Light3D& light = lights[sun->place];
     const math::Color lit = light.getLinearColor();
-    const float intensity = light.getStandardIntensity() * sun->share * options.scattering;
+    const float intensity = light.getStandardIntensity() * sun->share * options.scattering * light.fogIntensity;
     block.fogSun = {-light.direction.x, -light.direction.y, -light.direction.z, options.anisotropy};
-    block.fogSunLight = {lit.r * intensity, lit.g * intensity, lit.b * intensity, 0.0F};
+    block.fogSunLight = {lit.r * intensity, lit.g * intensity, lit.b * intensity, options.scattering};
+}
+
+// A volumetric fog that scatters light gathers it in a grid of the view, and any other one is a function of the ray alone. The second eye of a pair that draws in one pass of two views reads the grid of the first, and the picks, the debug views, the views that ready materials, the faces of the reflection probes and the views whose image the world reads take the function. A view that already shows the fog without its grid keeps it until the programs of the grid compiled, and one that starts waits for them.
+void Renderer3D::State::planFog(View& view) {
+    view.gathersFog = false;
+    view.awaitsFog = false;
+    const bool volumetric = view.fog && view.fog->getOptions().volumetric && view.fog->getOptions().scattering > 0.0F;
+    const bool asked = volumetric && !view.picks && view.debugView == DebugView3D::None && !view.prepares && !view.probeFace && !view.feedsWorld && view.eyeLayer != 1;
+    const ViewEffect3D::Support support = asked ? deviceSupport.getSupport(Degradation3D::Kind::VolumetricFog) : ViewEffect3D::Support{};
+    const bool runs = support.state == ViewEffect3D::Support::State::Supported;
+    degradations.add(Degradation3D::Kind::VolumetricFog, runs ? 0 : 1, support.reason, core::Log::Level::Info);
+    if (!asked || !runs) {
+        view.fogGrid = {};
+        return;
+    }
+
+    if (!fogPrograms) {
+        fogPrograms.emplace(device, shaders);
+    }
+
+    if (!fogPrograms->isReady(device, views[view.leader].shadows.hasTiles())) {
+        view.awaitsFog = !view.continues;
+        view.fogGrid.forget();
+        return;
+    }
+
+    const bool paired = view.eyeLayer == 0;
+    const View& second = paired ? views[*view.partner] : view;
+    const std::array<FogGrid3D::Eye, 2> eyes{makeFogEye(view), makeFogEye(second)};
+    const math::Mat4 clusters = paired ? view.groupProjection * view.group.getViewMatrix() : view.steadyProjection * view.viewMatrix;
+    const FogGrid3D::Frame planned{
+        .eyes = std::span(eyes).first(paired ? 2 : 1),
+        .width = view.width,
+        .height = view.height,
+        .left = view.tile.x,
+        .top = view.tile.y,
+        .reach = view.fog->getOptions().volumetricDistance,
+        .quality = quality.fog,
+        .clusters = clusters,
+        .jitters = view.jittered,
+        .continues = view.continues,
+        .number = view.slotFrame,
+        .exposure = view.exposure,
+    };
+    const FogGrid3D::Place place = view.fogGrid.plan(device, planned);
+    view.lights.fogGrid = place.grid;
+    view.lights.fogGridSize = place.size;
+    view.gathersFog = true;
+    stats.uploadedBytes += planned.eyes.size() * FogGrid3D::kEyeBlockSize;
+}
+
+FogGrid3D::Eye Renderer3D::State::makeFogEye(const View& view) noexcept {
+    return {.viewMatrix = view.viewMatrix, .projection = view.steadyProjection, .previousViewMatrix = view.previousViewMatrix, .previousProjection = view.previousSteadyProjection};
+}
+
+// The lights of the fog shine through the shadows of the view that leads the group.
+void Renderer3D::State::fillFog(const View& view) {
+    const View& leader = views[view.leader];
+    const gpu::Device::Image cookies = decalAtlas.getImage();
+    view.fogGrid.fill(device, composer, *fogPrograms,
+                      {
+                          .lights = view.lightsBuffer.getGpuBuffer(),
+                          .shadows = leader.shadowsBuffer.getGpuBuffer(),
+                          .records = view.lightRecordsBuffer.getGpuBuffer(),
+                          .clusters = view.clusterBuffer.getGpuBuffer(),
+                          .atlas = shadowAtlas.isValid() ? shadowAtlas.getResource()->getImage() : gpu::Device::Image{},
+                          .atlasSampler = shadowSampler.get(),
+                          .layers = lightLayers.getImage(),
+                          .cookies = cookies.isValid() ? cookies : device.getWhiteTexture(gpu::Device::TextureType::Array).getResource()->getImage(),
+                          .linearSampler = linearSampler,
+                          .shadowed = leader.shadows.hasTiles(),
+                      });
+}
+
+// Every program that knows the fog declares the block of the lights and, on the modern tier, the cells of its grid.
+void Renderer3D::State::bindLights(gpu::Device::Bindings& bindings, const View& view, const graphics::Buffer& lights) const {
+    bindings.uniformBuffers[kLightsBlock] = {.buffer = lights.getGpuBuffer()};
+    bindings.storageBuffers[kFogStorage] = getFogCells(view);
+}
+
+gpu::Device::Buffer Renderer3D::State::getFogCells(const View& view) const noexcept {
+    return view.gathersFog ? view.fogGrid.getCells() : noFogCells.getGpuBuffer();
 }
 
 // A point of the world, with a w of 1, or a direction, with a w of 0, in the space of the camera.
@@ -7875,6 +7982,11 @@ void Renderer3D::State::buildClusters(View& view, std::size_t globals, std::size
 
 // Every view writes the block of its lights, which the programs of its surfaces declare, a view that picks included, whose surfaces take no light.
 void Renderer3D::State::prepareLightBuffers(View& view) {
+    if (deviceSupport.getTier() == Tier3D::Modern && !noFogCells.isValid()) {
+        constexpr std::array<std::uint32_t, 4> kNoCells{};
+        noFogCells = device.createBuffer(std::as_bytes(std::span(kNoCells)), {.usage = {.storage = true}, .update = gpu::Device::BufferUpdate::Immutable, .label = "haylen-fog3d-none"});
+    }
+
     if (view.lightsBuffer.isValid()) {
         return;
     }
@@ -9571,7 +9683,7 @@ void Renderer3D::State::drawDepthSurface(const View& view, const Draw& draw, std
 
     gpu::Device::Bindings bindings;
     const int copies = bindMesh(bindings, mesh, material, buffers[view.buffer], getStream(view), draw, instances, joins);
-    bindings.uniformBuffers[kLightsBlock] = {.buffer = view.lightsBuffer.getGpuBuffer()};
+    bindLights(bindings, view, view.lightsBuffer);
     if (material.hasShader()) {
         bindMaterialTextures(bindings, material);
     } else if (readsBaseColor(bits)) {
@@ -9863,7 +9975,7 @@ void Renderer3D::State::drawMaskSurface(const View& view, const MaskView& mask, 
         bindings.indexBuffer = edges.indices->getGpuBuffer();
     }
 
-    bindings.uniformBuffers[kLightsBlock] = {.buffer = view.lightsBuffer.getGpuBuffer()};
+    bindLights(bindings, view, view.lightsBuffer);
     bindings.textures[kViewDepthSlot] = mask.depth;
     bindings.samplers[kViewDepthSamplerSlot] = device.getSampler({.filter = graphics::Texture::Filter::Nearest});
     if (material.hasShader()) {
@@ -10124,7 +10236,7 @@ void Renderer3D::State::drawDebugView(View& view) {
     }
 
     bindings.samplers[0] = nearest;
-    bindings.uniformBuffers[kLightsBlock] = {.buffer = view.lightsBuffer.getGpuBuffer()};
+    bindLights(bindings, view, view.lightsBuffer);
     if (deviceSupport.getTier() == Tier3D::Modern) {
         bindings.storageBuffers[kClusterWordsStorage] = view.clusterBuffer.getGpuBuffer();
     } else {
@@ -11554,7 +11666,7 @@ void Renderer3D::State::drawRevealage(const View& view, const Draw& draw, Applie
 
     gpu::Device::Bindings bindings;
     const int copies = bindMesh(bindings, mesh, material, buffers[view.buffer], getStream(view), draw, instances);
-    bindings.uniformBuffers[kLightsBlock] = {.buffer = view.lightsBuffer.getGpuBuffer()};
+    bindLights(bindings, view, view.lightsBuffer);
     const Material3D::Options& options = material.getOptions();
     if (material.hasShader()) {
         bindMaterialTextures(bindings, material);
@@ -11787,7 +11899,7 @@ void Renderer3D::State::drawSurface(const View& view, const Draw& draw, const Ma
     gpu::Device::Bindings bindings;
     const int copies = bindMesh(bindings, mesh, material, buffers[view.buffer], getStream(view), draw, instances, joins);
     const ReflectionEnvironment* reflection = findReflectionEnvironment(view, material);
-    bindings.uniformBuffers[kLightsBlock] = {.buffer = (reflection != nullptr ? reflection->buffer : view.lightsBuffer).getGpuBuffer()};
+    bindLights(bindings, view, reflection != nullptr ? reflection->buffer : view.lightsBuffer);
     const gpu::Device::Sampler clusterSampler = device.getSampler({.filter = graphics::Texture::Filter::Nearest});
     if ((bits & kLitBit) != 0 && deviceSupport.getTier() == Tier3D::Modern) {
         bindings.storageBuffers[kLightRecordsStorage] = view.lightRecordsBuffer.getGpuBuffer();
@@ -12322,7 +12434,7 @@ void Renderer3D::State::drawBackgroundFog(const View& view) {
     gpu::Device& gpu = device.getGpu();
     gpu.applyPipeline(getSkyPipeline(view, SkyProgram::Fog));
     gpu::Device::Bindings bindings;
-    bindings.uniformBuffers[kLightsBlock] = {.buffer = view.lightsBuffer.getGpuBuffer()};
+    bindLights(bindings, view, view.lightsBuffer);
     gpu.applyBindings(bindings);
 
     SkyFogBlock block{.toWorld = {}, .place = getSkyPlace(view)};
@@ -15841,6 +15953,7 @@ void Renderer3D::upload(graphics::FrameComposer& composer) {
             State::writeStereoBlock(view, current.views[*view.partner]);
         }
 
+        current.planFog(view);
         const bool reflectionsKept = current.writeReflectionEnvironments(view);
         const bool lightsKept = view.writtenLights == view.lights && !view.recordsChanged && reflectionsKept;
         const bool timeKept = !view.readsTime || buffer.time == buffer.previousTime;
@@ -15992,7 +16105,13 @@ void Renderer3D::State::renderView(View& view) {
     composer.pushDebugGroup("haylen-shadows3d");
     drawShadows(view);
     composer.popDebugGroup();
+    if (view.gathersFog) {
+        composer.pushDebugGroup("haylen-fog3d");
+        fillFog(view);
+        composer.popDebugGroup();
+    }
 
+    stats.waitingDraws += view.awaitsFog ? 1U : 0U;
     composer.pushDebugGroup("haylen-gbuffer3d");
     drawSurfaces(view);
     if (view.anchorCamera != nullptr && stats.waitingDraws == 0) {

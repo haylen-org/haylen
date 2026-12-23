@@ -135,6 +135,7 @@ In C++, `Renderer3D::getCapabilities` returns a `graphics3d::Capabilities3D`. Th
 | `variableRateShading` | The [variable rate shading](rendering.md#variable-rate-shading), which shades every pixel instead. | Views |
 | `lightProbeGrids` | The [grids of light probes](light-probes.md), whose surfaces take the ambient light of the world. | Grids |
 | `lightProbeGridTiles` | The grids of light probes that give no light because the pages have no room for them. | Grids |
+| `volumetricFog` | The [volumetric fog](fog.md#shafts-shadows-and-lamps-in-the-fog), which glows around the sun without the shadows and the lamps in it. | Views |
 | `pathTracing` | The [path tracing](path-tracing.md) of cameras, whose views draw their surfaces instead. | Views |
 
 The lights, decals, reflection probes and grids of light probes past their limits and the draws that wait for their pipelines are numbers of their own, `lightsCut`, `decalsCut`, `reflectionProbesCut`, `lightProbeGridsCut` and `waitingDraws`.
@@ -153,7 +154,7 @@ The lights, decals, reflection probes and grids of light probes past their limit
 | Blended surfaces over each other | The alpha mode `mask` or `hashed`, which hide what lies behind them. |
 | The time of the first draws | The [features](rendering.md#features-of-3d) that the app lists, which leave out the variants that it never draws, the [pipelines that compile in the background](#pipelines-that-compile-in-the-background), and a [world that is ready before it shows](#a-world-that-is-ready-before-it-shows). |
 
-The [quality](rendering.md#quality) of the renderer holds what a whole app spends on shadows, lights and reflection probes and what its cameras start from. An app that offers a choice to the person changes it while it runs, together with the effects of its cameras:
+The [quality](rendering.md#quality) of the renderer holds what a whole app spends on shadows, lights, reflection probes and volumetric fog and what its cameras start from. An app that offers a choice to the person changes it while it runs, together with the effects of its cameras:
 
 ```lua
 local graphics3d = require('haylen.graphics3d')

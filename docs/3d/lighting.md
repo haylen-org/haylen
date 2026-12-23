@@ -86,6 +86,10 @@ world:addLight({type = 'spot', intensity = 60, position = m.vec3(0, 4, 3), direc
 
 The `specular` of a light scales the highlights and reflections that it gives and leaves its diffuse light as it is. A fill light with a `specular` of 0 brightens the dark side of a face without a second bright spot in the eyes. The size of the source also shapes a highlight: a `sourceRadius` of a point or spot light, and a `sourceAngle` of a directional light, widen the highlight of a smooth surface as a larger bulb does, while the highlight of a rough surface is wider than the bulb already and keeps its shape.
 
+### Light in the fog
+
+A [volumetric fog](fog.md#shafts-shadows-and-lamps-in-the-fog) shows the light itself on its way through the air, as the beam of a torch in a cellar. The `fogIntensity` of a light scales that beam and leaves the light on the surfaces as it is: `0` keeps a fill light out of the fog, and `3` makes the beam of a lighthouse stand out.
+
 ### Lights that fade with distance
 
 A lamp far from the camera costs work and changes little. A point, spot, rectangle or disk light with a `maxDistance` shines no more once its position lies that many meters from the camera, and fades over the last `fadeDistance` meters before it, so a street of lamps goes dark in the distance without a pop.

@@ -156,8 +156,10 @@ Every property reads and writes, and a write takes the checks of `lighting3d.new
 | `endDistance` | number | `100` | The meters from the eye where a `'linear'` fog hides all that it can. |
 | `maxOpacity` | number | `1` | The most that the fog hides, from 0 to 1. |
 | `backgroundOpacity` | number | `1` | The share of that over the background of the view, from 0 to 1. |
-| `scattering` | number | `0` | The share of the light of the sun that the fog scatters, from 0 to 1. |
+| `scattering` | number | `0` | The share of the light that the fog scatters, from 0 to 1: that of the sun, and in a `volumetric` fog that of every light. |
 | `anisotropy` | number | `0.6` | Where that light goes, from -0.95, back toward the sun, to 0.95, on along its way. |
+| `volumetric` | boolean | `false` | Whether the fog shows the shadows, the lamps and the cookies in the light that it scatters, as the [guide](../3d/fog.md#shafts-shadows-and-lamps-in-the-fog) explains. It needs a `scattering` above 0. |
+| `volumetricDistance` | number | `100` | The meters from the eye up to which a `volumetric` fog shows them, above 0. Behind them it glows around the sun alone. |
 
 ## LightProfile3D
 
@@ -354,5 +356,6 @@ print(time.sunDirection.y > 0 and 'Night' or 'Day')
 | `The color of a fog must hold finite numbers, and its intensity must be a finite number of 0 or more.` | Raised for a `color` that is not finite or an `intensity` below 0 or not finite. |
 | `The height of a fog must be a finite number of meters.` | Raised for a `height` that is not finite. |
 | `The start of a fog must be a finite number of meters of 0 or more, and its end a finite number of meters.` | Raised for a `startDistance` below 0 or not finite, or an `endDistance` that is not finite. |
+| `The distance of a volumetric fog must be a finite number of meters above 0.` | Raised for a `volumetricDistance` of 0 or less, or one that is not finite. |
 | `A linear fog must end farther from the eye than it starts.` | Raised for a `'linear'` fog whose `endDistance` is not past its `startDistance`. |
 | `A linear fog is the same at any height. Give a fog that thins out with the height the exponential falloff.` | Raised for a `'linear'` fog with a `heightFalloff` above 0. |

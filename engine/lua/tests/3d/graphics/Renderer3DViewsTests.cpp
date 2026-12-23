@@ -202,7 +202,7 @@ TEST_F(Renderer3DViewsTest, PreparesAWorldAheadOfItsViews) {
 
 // The quality reads as a table that `setQualityAsync` takes back, a change resolves once the views draw with it, one that another takes the place of rejects, and new cameras start from its values. A light without values of its own reads nil and takes nil back.
 TEST_F(Renderer3DViewsTest, ChangesTheQualityWhileTheAppRuns) {
-    EXPECT_EQ(lua("local q = graphics3d.quality() return table.concat({q.shadows.mapSize, q.shadows.cascades, q.shadows.distance, q.shadows.filter, tostring(q.lights == graphics3d.maxViewLights()), q.reflectionProbes.facesPerFrame, q.antialiasing, q.samples, q.resolutionScale}, ' ')"), "1024 4 50.0 pcf true 1  0 1.0");
+    EXPECT_EQ(lua("local q = graphics3d.quality() return table.concat({q.shadows.mapSize, q.shadows.cascades, q.shadows.distance, q.shadows.filter, tostring(q.lights == graphics3d.maxViewLights()), q.reflectionProbes.facesPerFrame, q.fog.resolution, q.fog.slices, q.antialiasing, q.samples, q.resolutionScale}, ' ')"), "1024 4 50.0 pcf true 1 0.0625 64  0 1.0");
     // clang-format off
     fixture.runLua(R"(
         graphics3d.setQualityAsync('low'):catch(function(_, failure) code = failure.code end)

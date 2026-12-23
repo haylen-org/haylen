@@ -248,6 +248,15 @@
                                         "facesPerFrame": {"type": "integer", "minimum": 1, "maximum": 6, "description": "The faces of a capture that one frame draws."}
                                     }
                                 },
+                                "fog": {
+                                    "type": "object",
+                                    "description": "The grids that the views gather their volumetric fog in.",
+                                    "additionalProperties": false,
+                                    "properties": {
+                                        "resolution": {"type": "number", "minimum": 0.03125, "maximum": 0.125, "description": "The cells in each pixel of a view along both of its sides, such as 0.0625 for cells of 16 by 16 pixels."},
+                                        "slices": {"type": "integer", "minimum": 32, "maximum": 128, "description": "The slices of the distance that the fog reaches."}
+                                    }
+                                },
                                 "antialiasing": {"type": ["string", "null"], "description": "The antialiasing that every camera starts with, or null for none."},
                                 "samples": {"enum": [0, 1, 2, 4, 8], "description": "The samples of each pixel that every camera starts with, or 0 for the count that suits the device."},
                                 "resolutionScale": {"type": "number", "minimum": 0.25, "maximum": 4, "description": "The size of the views of every camera against their areas in pixels."},

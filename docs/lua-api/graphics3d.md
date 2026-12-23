@@ -1095,6 +1095,7 @@ The properties of the `light3d` component, which `node:addComponent('light3d', o
 | `intensity` | number | `1` | The lux, candela, nits or lumens of the light, which tweens animate. |
 | `intensityUnit` | string | `'standard'` | `'standard'` or `'lumens'`. |
 | `specular` | number | `1` | The factor of the highlights that the light gives, which tweens animate. |
+| `fogIntensity` | number | `1` | The factor of the light that a volumetric fog scatters of the light, which tweens animate. |
 | `layers` | integer | every layer | The layers of the instances that the light lights. |
 | `range` | number | `10` | The meters at which a point, spot, rectangle or disk light reaches 0. |
 | `maxDistance` | number | `math.huge` | The meters from the camera past which the light shines no more. |
@@ -1652,6 +1653,7 @@ Returns a table with the quality that the views draw with, which [`graphics3d.se
 | `shadows` | table | The shadows of the lights that name no values of their own: `mapSize`, 256, 512, 1024 or 2048, the texels on a side of a shadow map, `cascades`, from 1 to 4, `distance` in meters and `filter`, `'pcf'`, `'pcss'`, `'vsm'` or `'evsm'`. |
 | `lights` | integer | The most lights that one view takes, up to [`graphics3d.maxViewLights`](#graphics3dmaxviewlights). |
 | `reflectionProbes` | table | The reflection probes that name no value of their own: `facesPerFrame`, from 1 to 6. |
+| `fog` | table | The grids that the views gather their [volumetric fog](../3d/fog.md#shafts-shadows-and-lamps-in-the-fog) in: `resolution`, the cells in each pixel of a view along both of its sides, from 1/32 to 1/8, and `slices`, the slices of the distance that the fog reaches, from 32 to 128. |
 | `antialiasing` | string | The antialiasing that a new camera starts with, empty for none. |
 | `samples` | integer | The samples that a new camera starts with, or 0 for the count that suits the device. |
 | `resolutionScale` | number | The resolution scale that a new camera starts with. |
@@ -2002,7 +2004,7 @@ Returns what the 3D renderer does on this device, before any view draws. An app 
 
 Each answer is a table with two fields, as `effect:support()` returns it. The `state` is `'supported'`, `'fallback'` where views draw something close in its place, or `'unsupported'` where they leave it out. The `reason` is a sentence that says what the device lacks, and an empty string for `'supported'`.
 
-The kinds of `features` are `colorFormat`, `environment`, `reflectionProbes`, `lightProbeGrids`, `samples`, `sampleResolve`, `transparency`, `transmission`, `transmissionBlur`, `stencil`, `splats`, `outlines`, `autoExposure`, `shadows`, `shadowAtlas`, `shadowEdges`, `shadowFilter`, `shadowTransmittance`, `screenShadows`, `caustics`, `anchors`, `sceneDepth`, `variableRateShading` and `pathTracing`. The [performance guide](../3d/performance.md#what-a-device-draws-with-less) explains each one. The answers hold for cameras that name no color format and no count of samples.
+The kinds of `features` are `colorFormat`, `environment`, `reflectionProbes`, `lightProbeGrids`, `samples`, `sampleResolve`, `transparency`, `transmission`, `transmissionBlur`, `stencil`, `splats`, `outlines`, `autoExposure`, `shadows`, `shadowAtlas`, `shadowEdges`, `shadowFilter`, `shadowTransmittance`, `screenShadows`, `caustics`, `anchors`, `sceneDepth`, `variableRateShading`, `volumetricFog` and `pathTracing`. The [performance guide](../3d/performance.md#what-a-device-draws-with-less) explains each one. The answers hold for cameras that name no color format and no count of samples.
 
 The effects and the antialiasings are the ones of the renderer and the ones that the app and its plugins added, while they are connected.
 
@@ -5739,6 +5741,7 @@ A light of a render world, which keeps its world alive and lights every lit surf
 | `intensityUnit` | string | `'standard'` | The unit of `intensity`: `'standard'`, the unit of the type, which is lux for a directional, ambient or hemisphere light, candela for a point or spot light and nits for a rectangle or disk light, or `'lumens'`, the light that a point, spot, rectangle or disk light sends out in all, as the [lighting guide](../3d/lighting.md#lumens-and-temperature) explains. Lumens for another type raise `Only a point, spot, rectangle or disk light takes its intensity in lumens, since a directional, ambient or hemisphere light has no end.` |
 | `standardIntensity` | number | | The intensity in the standard unit of the type of the light, whatever its `intensityUnit`. Read only. |
 | `specular` | number | `1` | The factor of the highlights and reflections that the light gives, without a change of its diffuse light, 0 or more, and 0 for a light without highlights. Another value raises `The specular share of a light must be a finite number of 0 or more.` |
+| `fogIntensity` | number | `1` | The factor of the light that a [volumetric fog](../3d/fog.md#shafts-shadows-and-lamps-in-the-fog) scatters of the light, from 0, which leaves the fog dark, to 100, without a change of the light that it gives surfaces. Another value raises `The fog intensity of a light must be a number from 0 to 100.` |
 | `layers` | integer | every layer | The layers of the instances that the light lights, one bit for each of the 32 layers, as the [lighting guide](../3d/lighting.md#lights-of-some-layers) explains. The shadows of the light come from every instance that casts them. |
 | `position` | `Vec3` | `(0, 0, 0)` | Where a point or spot light shines from and the center of a rectangle or disk light, in meters. A value that is not finite raises `The position of a light must hold finite numbers.` |
 | `direction` | `Vec3` | `(0, -1, 0)` | Where the light travels, kept at a length of 1. A vector of length 0 raises `The direction of a light must be a finite vector longer than 0.` |
@@ -7822,6 +7825,7 @@ Returns the value of a uniform of the shader, zero until it is set, or the textu
 | `Only a point, spot, rectangle or disk light takes its intensity in lumens, since a directional, ambient or hemisphere light has no end.` | Raised by [LightInstance3D](#lightinstance3d), as its section explains. |
 | `The temperature of a light must run from 1000 to 40000 kelvin.` | Raised by [LightInstance3D](#lightinstance3d), as its section explains. |
 | `The specular share of a light must be a finite number of 0 or more.` | Raised by [LightInstance3D](#lightinstance3d), as its section explains. |
+| `The fog intensity of a light must be a number from 0 to 100.` | Raised by [LightInstance3D](#lightinstance3d), as its section explains. |
 | `The largest distance of a light must be a number of meters above 0, and its fade a finite number of meters of 0 or more.` | Raised by [LightInstance3D](#lightinstance3d), as its section explains. |
 | `The position of a light must hold finite numbers.` | Raised by [LightInstance3D](#lightinstance3d), as its section explains. |
 | `The direction of a light must be a finite vector longer than 0.` | Raised by [LightInstance3D](#lightinstance3d), as its section explains. |

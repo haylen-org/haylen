@@ -87,6 +87,10 @@ void Fog3D::check(const Options& options) {
         throw std::invalid_argument("The start of a fog must be a finite number of meters of 0 or more, and its end a finite number of meters.");
     }
 
+    if (!std::isfinite(options.volumetricDistance) || options.volumetricDistance <= 0.0F) {
+        throw std::invalid_argument("The distance of a volumetric fog must be a finite number of meters above 0.");
+    }
+
     if (options.falloff == Falloff::Linear && !(options.endDistance > options.startDistance)) {
         throw std::invalid_argument("A linear fog must end farther from the eye than it starts.");
     }

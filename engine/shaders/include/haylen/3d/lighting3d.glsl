@@ -216,7 +216,7 @@ int haylen_light_type(vec4 direction) {
     return int(direction.w + 0.5) % 8;
 }
 
-// The details of a light by the last number of its direction: its specular share, the lower and upper 16 of its layers and the layer of its cookie counted from 1, which a light without a record of them leaves at 1, at every layer and at 0.
+// The details of a light by the last number of its direction: its specular share, the lower and upper 16 of its layers and the layer of its cookie counted from 1 plus 512 times what the fog scatters of its light in steps of 1 over 256, which a light without a record of them leaves at 1, at every layer and at 0.
 vec4 haylen_light_details(vec4 direction) {
     int record = int(direction.w + 0.5) / 8;
     return record > 0 ? haylen_light(record, 0) : vec4(1.0, 65535.0, 65535.0, 0.0);
@@ -1062,8 +1062,8 @@ vec3 haylen_cookie_caustics(vec3 color, int type, vec4 row, vec3 point) {
 
 // The color that the cookie of a light lets through toward a point, from the record of the details of the light, or white for a light without one. A picture that repeats blends its last texels with its first across its edges, which the sampler of the array holds instead.
 vec3 haylen_light_cookie(vec4 direction, vec3 p) {
-    vec4 details = haylen_light_details(direction);
-    if (details.w < 0.5) {
+    float layer = mod(haylen_light_details(direction).w, 512.0);
+    if (layer < 0.5) {
         return vec3(1.0);
     }
 
@@ -1087,15 +1087,15 @@ vec3 haylen_light_cookie(vec4 direction, vec3 p) {
     vec2 size = vec2(textureSize(sampler2DArray(haylen_decal_layers, haylen_linear_sampler), 0).xy);
     vec2 repeats = type == 0 ? vec2(1.0) : (type == 1 ? vec2(1.0, 0.0) : vec2(0.0));
     vec2 held = mix(clamp(place, 0.0, 1.0), fract(place), repeats);
-    vec3 color = textureGrad(sampler2DArray(haylen_decal_layers, haylen_linear_sampler), vec3(held, details.w - 1.0), across, down).rgb;
+    vec3 color = textureGrad(sampler2DArray(haylen_decal_layers, haylen_linear_sampler), vec3(held, layer - 1.0), across, down).rgb;
     vec2 spread = max(abs(across), abs(down)) * size;
     vec2 texel = max(max(spread.x, spread.y), 1.0) / size;
     vec2 beyond = repeats * clamp(0.5 - min(held, 1.0 - held) / texel, 0.0, 0.5);
     if (beyond.x > 0.0) {
-        color = mix(color, textureGrad(sampler2DArray(haylen_decal_layers, haylen_linear_sampler), vec3(1.0 - held.x, held.y, details.w - 1.0), across, down).rgb, beyond.x);
+        color = mix(color, textureGrad(sampler2DArray(haylen_decal_layers, haylen_linear_sampler), vec3(1.0 - held.x, held.y, layer - 1.0), across, down).rgb, beyond.x);
     }
     if (beyond.y > 0.0) {
-        color = mix(color, textureGrad(sampler2DArray(haylen_decal_layers, haylen_linear_sampler), vec3(held.x, 1.0 - held.y, details.w - 1.0), across, down).rgb, beyond.y);
+        color = mix(color, textureGrad(sampler2DArray(haylen_decal_layers, haylen_linear_sampler), vec3(held.x, 1.0 - held.y, layer - 1.0), across, down).rgb, beyond.y);
     }
     return haylen_cookie_caustics(haylen_decode_srgb(color), type, row_z, p);
 }
