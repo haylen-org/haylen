@@ -1,11 +1,11 @@
 #include "gpu/support/webgpu/WebGpuNativeCommands.hpp"
 
-#include <webgpu/webgpu.h>
-
 #include <cstdint>
 #include <stdexcept>
 
 namespace haylen::test {
+
+WebGpuNativeCommands::WebGpuNativeCommands(const gpu::NativeHandles& handles) : device(reinterpret_cast<WGPUDevice>(static_cast<std::uintptr_t>(handles.device))) {}
 
 // WebGPU tracks how every texture is used, so a scope asks for no state.
 std::uint32_t WebGpuNativeCommands::getClearState() const {
@@ -32,6 +32,12 @@ void WebGpuNativeCommands::clear(const gpu::Device::NativeScope& scope, const gp
     wgpuRenderPassEncoderEnd(pass);
     wgpuRenderPassEncoderRelease(pass);
     wgpuTextureViewRelease(view);
+}
+
+// The browser reports the end of a device that the engine did not release as a loss, in a later turn of the event loop.
+bool WebGpuNativeCommands::takeGpu() {
+    wgpuDeviceDestroy(device);
+    return true;
 }
 
 } // namespace haylen::test

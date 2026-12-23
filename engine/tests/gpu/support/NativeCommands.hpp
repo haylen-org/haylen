@@ -25,6 +25,11 @@ class NativeCommands {
 
     // Records the clear of the whole image into the scope that the device handed over.
     virtual void clear(const gpu::Device::NativeScope& scope, const gpu::Device::NativeImage& image, math::Color color) = 0;
+
+    // Takes the GPU away from the device through its graphics API, as the system does after a reset, and returns whether the API lets a program do that.
+    [[nodiscard]] virtual bool takeGpu() {
+        return false;
+    }
 };
 
 } // namespace haylen::test

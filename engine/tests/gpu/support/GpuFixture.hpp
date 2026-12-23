@@ -91,6 +91,11 @@ class GpuFixture : public ::testing::TestWithParam<gpu::Api> {
     // Draws one pass that clears a render target of one color and the size, and reads it back.
     [[nodiscard]] Pixels clearAndRead(math::Color color, int width, int height);
 
+    // The errors that the log received since the test began, which fail the test unless it takes them.
+    [[nodiscard]] LoggedErrors& getErrors() noexcept {
+        return *errors;
+    }
+
     // The queue of preparations where the code of the programs of shader packages decodes.
     [[nodiscard]] core::SerialQueue& getPreparations() noexcept {
         return preparations;

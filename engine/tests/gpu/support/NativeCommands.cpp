@@ -56,7 +56,7 @@ std::unique_ptr<NativeCommands> NativeCommands::make(const gpu::Device& device, 
 #endif
 #if defined(HAYLEN_GPU_WEBGPU)
     if (api == gpu::Api::WebGpu) {
-        return std::make_unique<WebGpuNativeCommands>();
+        return std::make_unique<WebGpuNativeCommands>(device.getNativeHandles());
     }
 #endif
     throw std::runtime_error(std::format("The GPU tests record no native commands for the device of \"{}\".", core::EnumNames<gpu::Api>::name(api)));

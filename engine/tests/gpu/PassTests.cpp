@@ -94,6 +94,47 @@ TEST_P(GpuPassTest, KeepsWhatTheTargetHeldWhenItLoadsIt) {
     EXPECT_TRUE(isNear(pixels.at(6, 5), {0.0F, 0.0F, 1.0F, 1.0F}));
 }
 
+// Two targets take turns between the target of a pass and the texture of the next one, eight times within one frame, so each pass reads what the pass before it finished drawing and every column that a pass added stays.
+TEST_P(GpuPassTest, OrdersThePassesOfAFrameThatDrawAndSampleTwoTargetsInTurns) {
+    const std::array<Device::Image, 2> targets{makeTarget(kSize, kSize), makeTarget(kSize, kSize)};
+    const std::array<Device::ColorTarget, 1> formats{};
+    const Device::Pipeline plane = makePlanePipeline(formats);
+    const Device::Pipeline copy = device().makePipeline({.program = program("textured"), .colors = formats, .label = "haylen-test-turns"});
+    const Device::Sampler sampler = device().makeSampler({.minification = Device::Filter::Nearest, .magnification = Device::Filter::Nearest});
+    const std::array<Device::ColorAttachment, 1> first{{{.image = targets[1], .clear = math::Color::black()}}};
+    device().beginPass({.colors = first, .label = "haylen-test-first-turn"});
+    device().endPass();
+
+    const auto side = static_cast<float>(kSize);
+    const std::array<float, 4> lookup{0.0F, 0.0F, 0.0F, 1.0F};
+    for (int turn = 0; turn < kSize; ++turn) {
+        const auto drawn = static_cast<std::size_t>(turn % 2);
+        const std::array<Device::ColorAttachment, 1> colors{{{.image = targets[drawn], .clear = math::Color::white()}}};
+        device().beginPass({.colors = colors, .label = "haylen-test-turn"});
+        device().applyPipeline(copy);
+        Device::Bindings bindings;
+        bindings.textures[0] = targets[1 - drawn];
+        bindings.samplers[0] = sampler;
+        device().applyBindings(bindings);
+        device().applyUniforms(0, std::as_bytes(std::span(lookup)));
+        device().draw(0, 3, 1);
+        device().applyPipeline(plane);
+        device().applyViewport({static_cast<float>(turn), 0.0F, 1.0F, side});
+        drawPlane({static_cast<float>(turn + 1) / side, 0.0F, 1.0F, 1.0F});
+        device().endPass();
+    }
+
+    device().commit();
+    const Pixels pixels = read(targets[(kSize - 1) % 2], kSize, kSize);
+    for (int x = 0; x < kSize; ++x) {
+        EXPECT_TRUE(isNear(pixels.at(x, 0), {static_cast<float>(x + 1) / side, 0.0F, 1.0F, 1.0F})) << x;
+        EXPECT_TRUE(isNear(pixels.at(x, kSize - 1), {static_cast<float>(x + 1) / side, 0.0F, 1.0F, 1.0F})) << x;
+    }
+
+    device().destroy(copy);
+    device().destroy(sampler);
+}
+
 // One draw writes a color of its own into each of four targets.
 TEST_P(GpuPassTest, DrawsIntoFourTargetsAtOnce) {
     std::array<Device::Image, Device::kMaxColorTargets> targets{};

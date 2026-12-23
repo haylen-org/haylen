@@ -5,11 +5,14 @@
 #include <cstddef>
 #include <memory>
 #include <span>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
 #include "core/EmbeddedFiles.hpp"
 #include "gpu/support/GpuFixture.hpp"
+#include "gpu/support/LoggedErrors.hpp"
+#include "gpu/support/NativeCommands.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/SerialQueue.hpp"
 #include "haylen/graphics/Shader.hpp"
@@ -148,6 +151,137 @@ TEST_P(GpuLifetimeTest, RunsManyFramesWithoutGrowing) {
     device().destroy(buffer);
 }
 
+// Objects that a hundred rounds make, draw with and destroy, as the scenes of an app that come and go do, leave the pools of the device as they were.
+TEST_P(GpuLifetimeTest, MakesAndDestroysObjectsAHundredTimesWithoutKeepingOne) {
+    const std::array<Device::ColorTarget, 1> formats{};
+    const Device::Program plane = program("plane");
+    const Device::Program textured = program("textured");
+    std::vector<Device::Pool> before;
+    device().readPools(before);
+
+    const std::array<std::byte, 4> texel{std::byte{0}, std::byte{255}, std::byte{0}, std::byte{255}};
+    const std::array<std::span<const std::byte>, 1> levels{texel};
+    const std::array<float, 4> lookup{0.0F, 0.0F, 0.0F, 1.0F};
+    const std::array<float, 4> written{1.0F, 1.0F, 1.0F, 1.0F};
+    for (int round = 0; round < 100; ++round) {
+        const Device::Image texture = device().makeImage({.width = 1, .height = 1, .levels = levels, .label = "haylen-test-round-texture"});
+        const Device::Image target = device().makeImage({.width = kSize, .height = kSize, .kind = Device::ImageKind::RenderTarget, .label = "haylen-test-round-target"});
+        const Device::Image depth = device().makeImage({.width = kSize, .height = kSize, .format = Device::PixelFormat::Depth32Float, .kind = Device::ImageKind::DepthStencil, .label = "haylen-test-round-depth"});
+        const Device::Sampler sampler = device().makeSampler({.label = "haylen-test-round-sampler"});
+        const Device::Buffer buffer = device().makeBuffer({.size = 64, .usage = {.vertex = true}, .update = Device::BufferUpdate::Stream, .label = "haylen-test-round-buffer"});
+        const Device::DepthStencil depthStencil{.format = Device::PixelFormat::Depth32Float, .depthWrite = true};
+        const Device::Pipeline filled = device().makePipeline({.program = plane, .colors = formats, .depthStencil = depthStencil, .label = "haylen-test-round-plane"});
+        const Device::Pipeline copied = device().makePipeline({.program = textured, .colors = formats, .depthStencil = depthStencil, .label = "haylen-test-round-copy"});
+
+        device().writeBuffer(buffer, 0, std::as_bytes(std::span(written)));
+        const std::array<Device::ColorAttachment, 1> colors{{{.image = target, .clear = math::Color::black()}}};
+        device().beginPass({.colors = colors, .depthStencil = Device::DepthStencilAttachment{.image = depth}});
+        device().applyPipeline(filled);
+        drawPlane(math::Color::white());
+        device().applyPipeline(copied);
+        Device::Bindings bindings;
+        bindings.textures[0] = texture;
+        bindings.samplers[0] = sampler;
+        device().applyBindings(bindings);
+        device().applyUniforms(0, std::as_bytes(std::span(lookup)));
+        device().draw(0, 3, 1);
+        device().endPass();
+        device().commit();
+
+        if (round == 99) {
+            EXPECT_TRUE(isNear(read(target, kSize, kSize).at(4, 4), {0.0F, 1.0F, 0.0F, 1.0F}));
+        }
+
+        device().destroy(copied);
+        device().destroy(filled);
+        device().destroy(buffer);
+        device().destroy(sampler);
+        device().destroy(depth);
+        device().destroy(target);
+        device().destroy(texture);
+    }
+
+    std::vector<Device::Pool> after;
+    device().readPools(after);
+    ASSERT_EQ(after.size(), before.size());
+    for (std::size_t index = 0; index < after.size(); ++index) {
+        EXPECT_EQ(after[index].used, before[index].used) << after[index].name;
+    }
+}
+
+// A thousand pipelines of different blends, made before the frames that draw with them, each fill a pixel of their own, and a frame that changes the pipeline for every draw makes none and allocates nothing.
+TEST_P(GpuLifetimeTest, DrawsWithAThousandPipelinesWithoutMakingOneInAFrame) {
+    using Factor = Device::BlendFactor;
+    constexpr int kColumns = 40;
+    constexpr int kRows = 25;
+    constexpr std::size_t kCount = 1000;
+
+    // Over opaque black, each of these factors keeps the color of an opaque source, and no factor of the destination adds any.
+    constexpr std::array<Factor, 4> kSources{Factor::One, Factor::SourceAlpha, Factor::DestinationAlpha, Factor::OneMinusDestinationColor};
+    constexpr std::array<Factor, 7> kDestinations{Factor::Zero, Factor::One, Factor::SourceColor, Factor::OneMinusSourceColor, Factor::SourceAlpha, Factor::OneMinusSourceAlpha, Factor::DestinationColor};
+    constexpr std::array<Factor, 6> kAlphas{Factor::Zero, Factor::One, Factor::SourceAlpha, Factor::OneMinusSourceAlpha, Factor::DestinationAlpha, Factor::OneMinusDestinationAlpha};
+    static_assert(kSources.size() * kDestinations.size() * kAlphas.size() * kAlphas.size() >= kCount);
+
+    std::vector<Device::Pipeline> pipelines;
+    for (std::size_t index = 0; index < kCount; ++index) {
+        const std::size_t destination = index / kSources.size();
+        const std::size_t alpha = destination / kDestinations.size();
+        const Device::Blend blend{.enabled = true, .sourceColor = kSources[index % kSources.size()], .destinationColor = kDestinations[destination % kDestinations.size()], .sourceAlpha = kAlphas[alpha % kAlphas.size()], .destinationAlpha = kAlphas[alpha / kAlphas.size()]};
+        const std::array<Device::ColorTarget, 1> colors{{{.blend = blend}}};
+        pipelines.push_back(device().makePipeline({.program = program("plane"), .colors = colors, .label = "haylen-test-thousand"}));
+    }
+
+    // clang-format off
+    const auto colorOf = [](std::size_t index) {
+        return math::Color{static_cast<float>(index % kColumns) / static_cast<float>(kColumns - 1), static_cast<float>(index / kColumns) / static_cast<float>(kRows - 1), 1.0F, 1.0F};
+    };
+    // clang-format on
+    const Device::Image target = makeTarget(kColumns, kRows);
+    // clang-format off
+    const auto drawAll = [&] {
+        const std::array<Device::ColorAttachment, 1> colors{{{.image = target, .clear = math::Color::black()}}};
+        device().beginPass({.colors = colors, .label = "haylen-test-thousand"});
+        for (std::size_t index = 0; index < kCount; ++index) {
+            device().applyPipeline(pipelines[index]);
+            device().applyScissor({static_cast<float>(index % kColumns), static_cast<float>(index / kColumns), 1.0F, 1.0F});
+            drawPlane(colorOf(index));
+        }
+
+        device().endPass();
+        device().commit();
+    };
+    // clang-format on
+
+    // The first frames grow the memory of the uniforms of every frame in flight.
+    for (int frame = 0; frame < 16; ++frame) {
+        drawAll();
+    }
+
+    std::vector<Device::Pool> before;
+    device().readPools(before);
+    const test::AllocationTracker tracker;
+    drawAll();
+    EXPECT_EQ(tracker.getTotal(), 0U);
+
+    std::vector<Device::Pool> after;
+    device().readPools(after);
+    ASSERT_EQ(after.size(), before.size());
+    for (std::size_t index = 0; index < after.size(); ++index) {
+        EXPECT_EQ(after[index].used, before[index].used) << after[index].name;
+    }
+
+    const Pixels pixels = read(target, kColumns, kRows);
+    for (std::size_t index = 0; index < kCount; ++index) {
+        math::Color seen = pixels.at(static_cast<int>(index % kColumns), static_cast<int>(index / kColumns));
+        seen.a = 1.0F;
+        EXPECT_TRUE(isNear(seen, colorOf(index))) << index;
+    }
+
+    for (const Device::Pipeline pipeline : pipelines) {
+        device().destroy(pipeline);
+    }
+}
+
 // The destroys of a device must not fail, so destroying objects that a frame in flight drew with allocates nothing, whichever kinds they are.
 TEST_P(GpuLifetimeTest, DestroysObjectsWithoutAllocating) {
     const std::array<Device::ColorTarget, 1> formats{};
@@ -258,6 +392,32 @@ TEST_P(GpuLifetimeTest, ReleasesADeviceWithoutReportingItLost) {
     for (int turn = 0; turn < 8; ++turn) {
         test::EventLoop::yield();
     }
+}
+
+// A device whose GPU goes away finds its loss as it commits frames, logs it once, and from then on makes empty handles, fails its reads and draws and destroys without throwing, so the platform can replace it. The devices of Vulkan and OpenGL lose theirs in suites of their own.
+TEST_P(GpuLifetimeTest, StopsWithoutThrowingOnceItsGpuIsTakenAway) {
+    const Device::Image target = makeTarget(kSize, kSize);
+    const std::array<Device::ColorTarget, 1> formats{};
+    const Device::Pipeline pipeline = makePlanePipeline(formats);
+    const Device::Buffer buffer = device().makeBuffer({.size = 64, .usage = {.vertex = true}, .update = Device::BufferUpdate::Stream, .label = "haylen-test-lost"});
+    drawFrame(target, pipeline, buffer, math::Color::white());
+    if (!test::NativeCommands::make(device(), offscreen())->takeGpu()) {
+        GTEST_SKIP() << "The graphics API lets no program take the GPU away from its device.";
+    }
+
+    const auto deadline = std::chrono::steady_clock::now() + kReadTimeout;
+    while (!device().isLost() && std::chrono::steady_clock::now() < deadline) {
+        drawFrame(target, pipeline, buffer, math::Color::white());
+        test::EventLoop::yield();
+    }
+
+    ASSERT_TRUE(device().isLost());
+    EXPECT_TRUE(getErrors().take("lost"));
+    EXPECT_NO_THROW(drawFrame(target, pipeline, buffer, math::Color::white()));
+    EXPECT_FALSE(device().makeImage({.width = kSize, .height = kSize, .kind = Device::ImageKind::RenderTarget, .label = "haylen-test-after-loss"}).isValid());
+    EXPECT_FALSE(device().makeBuffer({.size = 64, .usage = {.vertex = true}, .update = Device::BufferUpdate::Stream, .label = "haylen-test-after-loss"}).isValid());
+    EXPECT_THROW(static_cast<void>(device().readImage(target, kSize, kSize, Device::ReadbackLayout::Rgba8)->poll()), std::runtime_error);
+    EXPECT_NO_THROW(device().destroy(buffer));
 }
 
 INSTANTIATE_TEST_SUITE_P(Devices, GpuLifetimeTest, ::testing::ValuesIn(test::GpuFixture::getTestedApis()), test::GpuFixture::nameApi);

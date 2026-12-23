@@ -31,4 +31,14 @@ void Direct3D12NativeCommands::clear(const gpu::Device::NativeScope& scope, cons
     commands->ClearRenderTargetView(view, value.data(), 0, nullptr);
 }
 
+bool Direct3D12NativeCommands::takeGpu() {
+    Microsoft::WRL::ComPtr<ID3D12Device5> removable;
+    if (FAILED(device.As(&removable))) {
+        return false;
+    }
+
+    removable->RemoveDevice();
+    return true;
+}
+
 } // namespace haylen::test

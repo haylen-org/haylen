@@ -15,6 +15,7 @@ class Direct3D12NativeCommands final : public NativeCommands {
 
     [[nodiscard]] std::uint32_t getClearState() const override;
     void clear(const gpu::Device::NativeScope& scope, const gpu::Device::NativeImage& image, math::Color color) override;
+    [[nodiscard]] bool takeGpu() override;
 
   private:
     Microsoft::WRL::ComPtr<ID3D12Device> device;
