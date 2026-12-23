@@ -510,6 +510,7 @@ haylen_add_plugin_module(haylen.graphics3d PLUGIN haylen.graphics3d CLASS haylen
   src/modules/Graphics3DModule.cpp
 )
 haylen_add_plugin_module(haylen.procedural3d PLUGIN haylen.procedural3d CLASS haylen::lua::modules::Procedural3DModule HEADER haylen/lua/modules/Procedural3DModule.hpp SOURCES
+  src/3d/procedural/CityLayout3DBinding.cpp
   src/3d/procedural/DistanceField3DBinding.cpp
   src/3d/procedural/Erosion3DBinding.cpp
   src/3d/procedural/MeshBooleans3DBinding.cpp

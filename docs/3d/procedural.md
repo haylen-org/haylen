@@ -1,6 +1,6 @@
 # 🎲 Procedural generation 3D
 
-This guide shows how to build 3D content from rules instead of by hand with the module `haylen.procedural3d`: solids of any form that players dig, worlds of blocks, ground that rain wears, forests and meadows over any surface, trees that grow, buildings of tiles that fit together, balls that melt into each other, meshes that cut and join each other, textures of noise that repeat without a seam, and the meshes that draw them. It explains how a seed makes every result repeat, how a world in regions changes while the app runs, how the results reach the renderer, the physics and the navigation, and what each generator costs. The [`haylen.procedural3d` reference](../lua-api/procedural3d.md) lists every function and option.
+This guide shows how to build 3D content from rules instead of by hand with the module `haylen.procedural3d`: solids of any form that players dig, worlds of blocks, ground that rain wears, forests and meadows over any surface, trees that grow, buildings of tiles that fit together, cities of streets and houses, balls that melt into each other, meshes that cut and join each other, textures of noise that repeat without a seam, and the meshes that draw them. It explains how a seed makes every result repeat, how a world in regions changes while the app runs, how the results reach the renderer, the physics and the navigation, and what each generator costs. The [`haylen.procedural3d` reference](../lua-api/procedural3d.md) lists every function and option.
 
 ## What the generators give
 
@@ -389,6 +389,48 @@ A set of pieces can run into a corner where nothing fits. The generator then sta
 
 Names suit a set that an artist makes with rules in mind. The option `sample` suits a set that already has an example: paint a small [`TileGrid3D`](../lua-api/procedural3d.md#tilegrid3d), and the generator learns which pieces touch and how often each one appears. With `turned`, it also learns the sample as it looks from the other three sides.
 
+## Cities of streets, lots and buildings
+
+A city comes in two steps that also work alone. The function `procedural3d.cityLayout` plans the ground, and `procedural3d.buildingMesh` raises one building over a floor plan. Between the two the app decides what stands on each lot, so one plan gives a quiet suburb, a downtown of towers or a district with a park in it.
+
+The plan starts from the convex outline of the city. Streets cut it into blocks, a sidewalk runs around each block, and the yard inside the sidewalk splits into lots. The first cuts are avenues, which are wider. The front of every lot lies on the sidewalk, so every house has a way to its door. An `irregularity` of 0 draws a strict grid, and a higher one bends the streets like those of an old town.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+local m = require('haylen.math')
+local procedural3d = require('haylen.procedural3d')
+
+local District = {}
+
+-- Puts a district into the world: the ground with materials for streets, sidewalks and yards, and a building on every lot with materials for walls, windows and roof.
+function District.build(world, ground, facade, seed)
+    local random = m.newRandom(seed)
+    local city = procedural3d.cityLayout({outline = {{-200, -150}, {220, -180}, {260, 140}, {-180, 170}}, irregularity = 0.4, random = random})
+    world:add({mesh = graphics3d.newMesh(city:groundMesh({curb = 0.15})), materials = ground})
+
+    local pool = graphics3d.newMeshPool({attributes = {'position', 'normal', 'uv0'}})
+    for _, lot in ipairs(city:lots()) do
+        local plan = m.polygon.offset(lot.outline, -2, {join = 'miter'})
+        if #plan > 0 then
+            local data = procedural3d.buildingMesh(plan, {
+                floors = random:integer(2, 6), groundFloorHeight = 4, windows = {},
+                roof = {shape = random:chance(0.5) and 'hip' or 'flat'},
+            })
+            world:add({mesh = graphics3d.newMesh(data, {pool = pool}), materials = facade, transform = m.compose({0, 0.15, 0})})
+        end
+    end
+    return city
+end
+```
+
+The polygon tools of `haylen.math` shape the plan of a building. Here `m.polygon.offset` keeps a garden of 2 meters around it. A plan may turn corners, and an outline inside another one is a courtyard. A roof that slopes needs a convex plan, so a building with corners takes a flat roof, or one building for each of its wings.
+
+- **Walls.** Each wall takes as many windows as fit between its margins, on every floor. The coordinates of the walls and the roof count meters, so a picture of bricks keeps its size on every building, and the picture of a window covers each window once.
+- **Distance.** A building without `windows` has a few plain walls. Use it as the far level of a [group of levels](../lua-api/graphics3d.md#worldaddlodgroupoptions), with a picture of windows on its walls.
+- **Many buildings.** The [mesh pool](meshes.md#many-different-meshes) of the example lets the renderer draw the buildings that share their materials together.
+- **Roads.** The list of `city:streets()` gives the middle line and the width of every street, such as for cars, lamps and names. The front of a lot is one side of its outline, where a door, a sign or a path belongs.
+- **Larger cities.** The outline of a city counts as the side of a street, so districts whose outlines lie side by side join along a sidewalk. Leave the width of a street between them for a road.
+
 ## Balls that melt
 
 Slime, lava, drops of water and soft monsters have no fixed form. Metaballs draw them as balls that pull at each other: a ball alone is a sphere, two balls that come near grow a bridge, and then they become one body. The engine walks through a grid of small cells and puts triangles where the pull of the balls reaches the surface.
@@ -565,6 +607,8 @@ The generators have their own costs. The times are those of a desktop processor,
 | A tree in its crown | The points of the crown times the wood near each one. A crown of 600 points took 1.5 milliseconds on an Apple silicon Mac, and one of 3000 points took 21. |
 | An L-system | The length of its last text, which grows with every round as a power. |
 | The mesh of a tree | The nodes of the wood times the sides, and 4 vertices for each card of a leaf. |
+| A city | The blocks and the lots, whatever the size of the outline. About 500 lots took 1 millisecond on an Apple silicon Mac, and 150000 took about a second. |
+| A building | The windows, each 20 vertices with its glass and the sides of its hole, and a few more in the wall around it. 500 buildings of 2 to 9 floors took about 0.5 seconds together. |
 | Metaballs | The cells that the balls reach times the balls near each one, on the GPU and on the worker threads alike, so many balls that each fill the whole box cost the most. Without compute programs, on the 16 threads of an Apple silicon Mac that ran other work too, 16 balls in 64000 cells took 2 milliseconds, and 64 balls in 512000 cells took 16. |
 | A boolean | The triangles of both meshes. Two meshes of 1000 triangles took 5 milliseconds on an Apple silicon Mac, and two of 16000 took 49. |
 | A pattern of a texture | The texels times the layers and their octaves, on all worker threads. A fractal layer of 6 octaves over 1024 by 1024 texels took about 0.1 seconds on an Apple silicon Mac. |

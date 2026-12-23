@@ -9,6 +9,8 @@
 
 #include "3d/procedural/manifold/ManifoldBoolean3D.hpp"
 #include "haylen/3d/graphics/MeshBooleans3D.hpp"
+#include "haylen/3d/procedural/BuildingMesher3D.hpp"
+#include "haylen/3d/procedural/CityLayout3D.hpp"
 #include "haylen/3d/procedural/DistanceField3D.hpp"
 #include "haylen/3d/procedural/Erosion3D.hpp"
 #include "haylen/3d/procedural/Geometry3D.hpp"
@@ -169,6 +171,21 @@ class GeneratorHashes3DTest : public ::testing::Test {
         return hashGeometry(TreeMesher3D::build(tree, {.minRadius = 0.012F, .leaves = TreeMesher3D::Leaves{}}, random));
     }
 
+    // A district with a house on every lot, whose roofs and windows take turns.
+    static std::uint64_t hashCity() {
+        const std::vector<math::Vec2> outline{{-150.0F, -90.0F}, {120.0F, -130.0F}, {190.0F, 20.0F}, {60.0F, 140.0F}, {-140.0F, 100.0F}};
+        math::Random random(26);
+        const CityLayout3D city = CityLayout3D::plan({.outline = outline, .irregularity = 0.8F}, random);
+        core::Fnv1a<std::uint64_t> hash;
+        hash.mix(hashGeometry(city.buildGround({})));
+        for (std::size_t lot = 0; lot < city.lots.size(); ++lot) {
+            const auto shape = static_cast<BuildingMesher3D::RoofShape>(lot % 3);
+            const std::vector<std::vector<math::Vec2>> plan{city.lots[lot].outline};
+            hash.mix(hashGeometry(BuildingMesher3D::build(plan, {.floors = 1 + static_cast<int>(lot % 4), .windows = BuildingMesher3D::Windows{.spacing = 2.1F}, .roof = {.shape = shape}})));
+        }
+        return hash.getValue();
+    }
+
     static std::uint64_t hashPoissonPoints() {
         math::Random random(18);
         core::Fnv1a<std::uint64_t> hash;
@@ -274,6 +291,7 @@ TEST_F(GeneratorHashes3DTest, EveryGeneratorMakesTheSameContentOnEveryPlatform) 
         {"texturePattern", 17008054851416124618ULL, [] { return hashTexturePattern(); }},
         {"lSystem", 3189829021664779630U, [] { return hashLSystem(); }},
         {"spaceColonization", 12470117294879936619U, [] { return hashSpaceColonization(); }},
+        {"city", 10121167589085609493ULL, [] { return hashCity(); }},
         {"poissonPoints", 14449569768481244521U, [] { return hashPoissonPoints(); }},
         {"scatter", 17758116603083315317U, [] { return hashScatter(); }},
         {"randomPlaces", 10640086064328489547U, [] { return hashRandomPlaces(); }},

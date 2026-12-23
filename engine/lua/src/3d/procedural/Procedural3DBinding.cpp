@@ -4,6 +4,7 @@
 #include <utility>
 
 #include "3d/graphics/MeshData3DBinding.hpp"
+#include "3d/procedural/CityLayout3DBinding.hpp"
 #include "3d/procedural/DistanceField3DBinding.hpp"
 #include "3d/procedural/Erosion3DBinding.hpp"
 #include "3d/procedural/MeshBooleans3DBinding.hpp"
@@ -69,7 +70,7 @@ std::shared_ptr<FloatBuffer> Procedural3DBinding::toBuffer(std::span<const float
 }
 
 int Procedural3DBinding::open(lua_State* L) {
-    lua_createtable(L, 0, 28);
+    lua_createtable(L, 0, 32);
     DistanceField3DBinding::addFunctions(L);
     VoxelVolume3DBinding::addFunctions(L);
     Erosion3DBinding::addFunctions(L);
@@ -80,6 +81,7 @@ int Procedural3DBinding::open(lua_State* L) {
     Metaballs3DBinding::addFunctions(L);
     TexturePattern3DBinding::addFunctions(L);
     TreeSkeleton3DBinding::addFunctions(L);
+    CityLayout3DBinding::addFunctions(L);
     return 1;
 }
 
@@ -91,6 +93,7 @@ void Procedural3DBinding::install(lua_State* L) {
     Metaballs3DBinding::install(L);
     TexturePattern3DBinding::install(L);
     TreeSkeleton3DBinding::install(L);
+    CityLayout3DBinding::install(L);
     lua::Binding::preload(L, "haylen.procedural3d", &lua::Binding::native<&open>);
 }
 

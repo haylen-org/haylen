@@ -13,6 +13,14 @@ void Geometry3D::addTriangle(const std::array<std::uint32_t, 3>& vertices) {
     }
 }
 
+void Geometry3D::closeGroup(std::uint32_t material) {
+    const std::uint32_t first = groups.empty() ? 0 : groups.back().firstIndex + groups.back().indexCount;
+    const auto total = static_cast<std::uint32_t>(indices.size());
+    if (total > first) {
+        groups.push_back({first, total - first, material});
+    }
+}
+
 void Geometry3D::completeNormals() {
     std::vector<bool> missing(normals.size());
     bool any = false;

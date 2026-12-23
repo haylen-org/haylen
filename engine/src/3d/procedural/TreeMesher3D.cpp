@@ -26,18 +26,11 @@ class TreeMesher3D::Builder final {
             }
         }
 
-        const auto bark = static_cast<std::uint32_t>(geometry.indices.size());
+        geometry.closeGroup(0);
         if (options.leaves) {
             addLeaves(*options.leaves);
         }
-
-        const auto total = static_cast<std::uint32_t>(geometry.indices.size());
-        if (bark > 0) {
-            geometry.groups.push_back({0, bark, 0});
-        }
-        if (total > bark) {
-            geometry.groups.push_back({bark, total - bark, 1});
-        }
+        geometry.closeGroup(1);
         return std::move(geometry);
     }
 

@@ -251,6 +251,8 @@ set(HAYLEN_TEST_SOURCES
   3d/physics/jolt/LibraryTests.cpp
   3d/physics/jolt/SimulationTests.cpp
   3d/procedural/Booleans3DServiceTests.cpp
+  3d/procedural/BuildingMesher3DTests.cpp
+  3d/procedural/CityLayout3DTests.cpp
   3d/procedural/DistanceField3DTests.cpp
   3d/procedural/Erosion3DTests.cpp
   3d/procedural/GeneratorHashes3DTests.cpp

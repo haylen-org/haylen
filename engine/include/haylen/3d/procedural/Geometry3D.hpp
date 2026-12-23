@@ -35,6 +35,9 @@ struct Geometry3D {
     // Adds a triangle between three vertices, besides one whose vertices share a place, which has no area.
     void addTriangle(const std::array<std::uint32_t, 3>& vertices);
 
+    // Makes a group of a material of the triangles added since the last group, or nothing without any.
+    void closeGroup(std::uint32_t material);
+
     // Gives every vertex whose normal is zero the mean normal of its triangles, weighted by their areas, or up where the triangles have no area.
     void completeNormals();
 

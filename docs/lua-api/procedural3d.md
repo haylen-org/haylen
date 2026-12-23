@@ -1,6 +1,6 @@
 # 📖 `haylen.procedural3d`
 
-The module `haylen.procedural3d` makes 3D content from a few options and a seed: solids of any form that players dig and paint, worlds of blocks, ground that rain and slides wear, things spread over a surface, trees that grow, buildings of tiles that fit together, balls that melt into each other, meshes that cut and join each other, textures of noise that repeat, and the meshes that draw them. The same options give the same content to the bit on every platform. Every distance and size is in meters. The [procedural guide](../3d/procedural.md) explains which generator suits which content and how the results reach the renderer, the physics and the navigation.
+The module `haylen.procedural3d` makes 3D content from a few options and a seed: solids of any form that players dig and paint, worlds of blocks, ground that rain and slides wear, things spread over a surface, trees that grow, buildings of tiles that fit together, cities of streets and houses, balls that melt into each other, meshes that cut and join each other, textures of noise that repeat, and the meshes that draw them. The same options give the same content to the bit on every platform. Every distance and size is in meters. The [procedural guide](../3d/procedural.md) explains which generator suits which content and how the results reach the renderer, the physics and the navigation.
 
 ```lua
 local procedural3d = require('haylen.procedural3d')
@@ -12,6 +12,10 @@ The module has these functions. Each one is described in the section of what it 
 
 | Function | Returns | Section |
 | --- | --- | --- |
+| [`procedural3d.buildingMesh(plan, options)`](#procedural3dbuildingmeshplan-options) | The mesh of a building over a floor plan | [Buildings](#buildings) |
+| [`procedural3d.buildingMeshAsync(plan, options)`](#procedural3dbuildingmeshasyncplan-options) | A promise of the same mesh | [Buildings](#buildings) |
+| [`procedural3d.cityLayout(options)`](#procedural3dcitylayoutoptions) | The streets, blocks and lots of a city | [CityLayout3D](#citylayout3d) |
+| [`procedural3d.cityLayoutAsync(options)`](#procedural3dcitylayoutasyncoptions) | A promise of the same city | [CityLayout3D](#citylayout3d) |
 | [`procedural3d.combine(first, second, options)`](#procedural3dcombinefirst-second-options) | The joined, cut or shared mesh of two meshes, or `nil` | [Combining meshes](#combining-meshes) |
 | [`procedural3d.combineAsync(first, second, options)`](#procedural3dcombineasyncfirst-second-options) | A promise of the same mesh, or of `nil` | [Combining meshes](#combining-meshes) |
 | [`procedural3d.erode(ground)`](#procedural3derodeground) | Worn heights with their marks | [Erosion](#erosion) |
@@ -753,6 +757,149 @@ Builds the mesh on a worker thread, as [`skeleton:mesh`](#skeletonmeshoptions) d
 
 Returns the pieces of wood between two nodes as a list of `{from, to, fromRadius, toRadius}` tables, from the ground up, such as for the capsules of a body or a path to climb. The optional table `options` takes `minRadius`, the smallest radius at the end of a piece that stays in the list, 0 by default.
 
+## CityLayout3D
+
+A `CityLayout3D` is the plan of a city on the ground: its streets, the blocks between them and the lots of each block. A point of the plan is a `Vec2` whose `x` is `x` in the world and whose `y` is `z`, in meters. It never changes, so jobs and scripts share it. The [guide](../3d/procedural.md#cities-of-streets-lots-and-buildings) builds a district on one.
+
+### procedural3d.cityLayout(options)
+
+Plans a city inside an outline and returns its `CityLayout3D`. Streets cut the outline across its longer way until every block is small enough, and lots split the yards of the blocks in the same way. The table `options` takes these keys:
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `outline` | list of Vec2 | required | The convex outline of the city in either winding, from 3 to 256 corners within 8192 meters from 0. Its sides count as sides of streets. |
+| `blockArea` | number | `9000` | The largest area of a block in square meters. |
+| `streetWidth`, `avenueWidth` | number | `9`, `18` | The widths of streets and avenues in meters, 1 at least. |
+| `avenues` | integer | `1` | How many levels of the cuts are avenues, from 0 to 16. One level makes one avenue, and two levels make up to three. |
+| `sidewalk` | number | `3` | The width of the sidewalk around each block, and 0 for none. |
+| `lotArea` | number | `600` | The largest area of a lot in square meters. |
+| `minLotWidth` | number | `10` | The narrowest a lot and its front get, 1 at least. It goes before the area, so a lot that no cut fits stays larger than `lotArea`. |
+| `variation` | number | `0.4` | How much smaller than the areas the blocks and the lots may turn out, as a share from 0 to below 1. |
+| `irregularity` | number | `0.3` | How far the cuts leave the middle and how far the streets turn, from 0 for a grid to 1. |
+| `seed`, `random` | integer, `Random` | `0`, none | The seed of the plan, or the generator to draw from. |
+
+```lua
+local procedural3d = require('haylen.procedural3d')
+
+local city = procedural3d.cityLayout({outline = {{0, 0}, {400, 0}, {400, 300}, {0, 300}}, seed = 7})
+print(#city:streets(), #city:blocks(), #city:lots())
+```
+
+### procedural3d.cityLayoutAsync(options)
+
+Plans the city on a worker thread, as [`procedural3d.cityLayout`](#procedural3dcitylayoutoptions) does, and resolves with it.
+
+```lua
+local async = require('async')
+local procedural3d = require('haylen.procedural3d')
+
+async.spawn(function()
+    local city = procedural3d.cityLayoutAsync({outline = {{-3000, -3000}, {3000, -3000}, {3000, 3000}, {-3000, 3000}}, avenues = 4}):await()
+    print(#city:lots())
+end)
+```
+
+### city:streets()
+
+Returns the list of the streets, each a table with `from` and `to`, the ends of its middle line, its `width` and its convex `outline`, which has a corner also where another street meets it.
+
+### city:blocks()
+
+Returns the list of the blocks, each a table with its convex `outline`, sidewalk included, and its `yard`, the outline inside the sidewalk. The yard of a block that its sidewalk covers is empty.
+
+### city:lots()
+
+Returns the list of the lots, block after block. A yard too narrow for a lot has none. Each lot is a table with these fields:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `outline` | list of Vec2 | The convex outline of the lot. |
+| `block` | integer | The number of its block in `city:blocks()`. |
+| `front` | integer | The number of the corner of the outline where the front starts, the longest side of the lot on the sidewalk, which runs to the next corner. |
+
+```lua
+local m = require('haylen.math')
+local procedural3d = require('haylen.procedural3d')
+
+local city = procedural3d.cityLayout({outline = {{0, 0}, {400, 0}, {400, 300}, {0, 300}}})
+for _, lot in ipairs(city:lots()) do
+    local from, to = lot.outline[lot.front], lot.outline[lot.front % #lot.outline + 1]
+    local door = (from + to) * 0.5
+    print(lot.block, door.x, door.y)
+end
+```
+
+### city:groundMesh(options)
+
+Returns the `MeshData3D` of the ground, with a material slot for the streets, one for the sidewalks and one for the yards, in this order, each only where the city has them. A picture of a road lies across a street once and repeats along it by its width, and the pictures of the sidewalks and the yards count meters. The optional table `options` takes this key:
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `curb` | number | `0.15` | How high the sidewalks and the yards stand over the streets, in meters. The streets lie at 0. |
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+local procedural3d = require('haylen.procedural3d')
+
+local city = procedural3d.cityLayout({outline = {{0, 0}, {400, 0}, {400, 300}, {0, 300}}})
+local ground = graphics3d.newMesh(city:groundMesh())
+```
+
+### city:groundMeshAsync(options)
+
+Builds the ground on a worker thread, as [`city:groundMesh`](#citygroundmeshoptions) does, and resolves with it.
+
+## Buildings
+
+### procedural3d.buildingMesh(plan, options)
+
+Raises a building over a floor plan and returns its `MeshData3D`, with its ground at 0. The first material takes the walls, the second one the windows and the third one the roof, and a building without windows keeps the numbers of its slots. The `plan` is an outline in either winding or a list of outlines, whose points are places on the ground as those of a [`CityLayout3D`](#citylayout3d), and an outline inside another one is a courtyard. The optional table `options` takes these keys:
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `floors` | integer | `3` | The floors, from 1 to 512. |
+| `floorHeight` | number | `3` | The height of a floor in meters. |
+| `groundFloorHeight` | number | `floorHeight` | The height of the ground floor, such as a taller one with shops. |
+| `windows` | table | none | Gives the walls windows. An empty table takes every default. |
+| `roof` | table | a flat roof | The shape of the roof. |
+
+The table `windows` takes these keys:
+
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| `size` | Vec2 | `{1.2, 1.5}` | The width and the height of a window. |
+| `sill` | number | `0.9` | The height of its lower side over the floor. |
+| `spacing` | number | `2.4` | From the middle of one window to the middle of the next, above the width. Each wall takes as many as fit and centers them. |
+| `margin` | number | `0.6` | The least wall between a window and the end of its wall. |
+| `depth` | number | `0.15` | How far the windows stand back in the wall. |
+| `groundFloor` | boolean | `true` | Whether the ground floor has windows too. |
+
+The table `roof` takes these keys:
+
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| `shape` | string | `'flat'` | The shape: `'flat'`, `'gable'`, which slopes to the long sides and closes the ends with walls, or `'hip'`, which slopes to every side. A roof that slopes needs a plan of one convex outline with up to 64 corners. |
+| `parapetHeight` | number | `0.8` | The height of the wall around a flat roof, and 0 for none. |
+| `parapetWidth` | number | `0.25` | The width of that wall. It narrows where a short side of the plan leaves it no room. |
+| `pitch` | number | `0.6` | The angle of a roof that slopes, in radians from 0 to 1.4. |
+| `overhang` | number | `0.4` | How far a roof that slopes reaches over the walls. |
+| `thickness` | number | `0.15` | The thickness of a roof that slopes. |
+
+```lua
+local procedural3d = require('haylen.procedural3d')
+
+local house = procedural3d.buildingMesh({{0, 0}, {12, 0}, {12, 8}, {0, 8}}, {
+    floors = 2, windows = {size = {1, 1.4}, spacing = 2.2}, roof = {shape = 'gable', pitch = 0.7},
+})
+local yard = {{8, 8}, {22, 8}, {22, 22}, {8, 22}}
+local palace = procedural3d.buildingMesh({{{0, 0}, {30, 0}, {30, 30}, {0, 30}}, yard}, {floors = 4, windows = {}})
+print(#house.submeshes, #palace.submeshes) -- 3 3
+```
+
+### procedural3d.buildingMeshAsync(plan, options)
+
+Raises the building on a worker thread, as [`procedural3d.buildingMesh`](#procedural3dbuildingmeshplan-options) does, and resolves with its `MeshData3D`.
+
 ## TileGrid3D
 
 A `TileGrid3D` is a box of cells that each hold a tile and its quarter turns around `y`, counterclockwise seen from above. Tiles are numbers from 0, and `-1` is an empty cell. Cells are vectors of whole numbers that count from `{0, 0, 0}`. The function [`procedural3d.waveFunctionCollapse`](#procedural3dwavefunctioncollapseoptions) returns one, and an app paints one as its sample or as the cells that must stay. A [`TileMap3D`](terrain3d.md#mapsettilesgrid-corner) takes its cells to draw and collide with them.
@@ -1215,6 +1362,28 @@ A `MeshData3D` whose attributes, indices or submeshes do not fit together raises
 | `The variation of leaves must be from 0 to below 1, and their roundness from 0 to 1.` | A `variation` or a `roundness` out of its range. |
 | `A leaf takes from 1 to 8 cards, not <count>.` | A number of `cards` out of its range. |
 | `The mesh of the tree needs more than 16777216 vertices. Give it fewer sides, a larger smallest radius or fewer leaves.` | A mesh that is too large. |
+| `The outline of a city takes from 3 to 256 corners, not <count>.` | An `outline` that is missing or has too few or too many corners. |
+| `The outline of a city stays within 8192 meters from 0.` | An `outline` that is too large or not finite. |
+| `The outline of a city must be convex. Split another shape into convex pieces and plan a city on each.` | An `outline` that turns both ways. The function [`m.polygon.decompose`](math.md#mpolygondecomposeshape-maxvertices) splits one. |
+| `The streets, the avenues and the lots of a city are from 1 to 8192 meters wide, not <width>.` | A `streetWidth`, an `avenueWidth` or a `minLotWidth` out of its range. |
+| `The sidewalks of a city are from 0 to 8192 meters wide, not <width>.` | A `sidewalk` out of its range. |
+| `The areas of the blocks and the lots of a city must be above 0 and finite.` | A `blockArea` or a `lotArea` that is not above 0. |
+| `From 0 to 16 levels of the streets of a city are avenues, not <count>.` | A number of `avenues` out of its range. |
+| `The variation of a city must be from 0 to below 1, and its irregularity from 0 to 1.` | A `variation` or an `irregularity` out of its range. |
+| `The city holds more than 262144 blocks and lots. Give it a smaller outline or larger lots.` | A city that is too large for one plan. |
+| `The height of the curbs runs from 0 to 8192 meters.` | A `curb` out of its range. |
+| `The floor plan of a building takes from 3 to 4096 corners, not <count>.` | A `plan` without corners, or with too many in all of its outlines. |
+| `The floor plan of a building stays within 8192 meters from 0.` | A `plan` that is too large or not finite. |
+| `The floor plan of a building needs outlines of at least 3 corners that hold an area.` | An outline that is flat, or whose corners share a place. |
+| `A roof that slopes needs a floor plan of one convex outline with up to 64 corners. Give the building a flat roof or split its plan.` | The shape `'gable'` or `'hip'` over a plan with a corner that turns in, or with a courtyard. |
+| `A building has from 1 to 512 floors, not <count>.` | A number of `floors` out of its range. |
+| `The floors of a building are from above 0 to 8192 meters high.` | A `floorHeight` or a `groundFloorHeight` out of its range. |
+| `The parapet, the overhang and the thickness of a roof are from 0 to 8192 meters.` | A length of the `roof` out of its range. |
+| `The pitch of a roof runs from 0 to 1.4 radians, not <pitch>.` | A `pitch` out of its range. |
+| `The windows of a building have a size above 0, and a margin and a depth from 0, of up to 8192 meters.` | A `size`, a `margin` or a `depth` out of its range. |
+| `The spacing of the windows of a building goes from the middle of one to the middle of the next, so it must be above their width.` | A `spacing` that is not above the width of the windows. |
+| `A window that starts <sill> meters over the floor and is <height> meters high does not fit a floor of <height> meters.` | A window that is higher than the lowest floor with windows. |
+| `The building needs more than 4194304 vertices. Give it fewer windows or floors.` | A mesh that is too large. |
 | `The pattern of a texture takes from 1 to 32 layers, not <count>.` | An empty list of `layers`, or too many. |
 | `Layer <place> of the texture needs a frequency of whole numbers from 1 to 4096.` | A `frequency` out of its range, or with a fraction. |
 | `Layer <place> of the texture takes from 1 to 16 octaves, not <count>.` | A number of `octaves` out of its range. |

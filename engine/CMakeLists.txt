@@ -1959,6 +1959,9 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
 haylen_add_plugin(haylen.procedural3d CLASS haylen::procedural3d::Procedural3DPlugin HEADER haylen/3d/procedural/Procedural3DPlugin.hpp NEEDS haylen.graphics3d SOURCES
     src/3d/graphics/MetaballMesh3D.cpp
     src/3d/procedural/Booleans3DService.cpp
+    src/3d/procedural/BuildingMesher3D.cpp
+    src/3d/procedural/CityLayout3D.cpp
+    src/3d/procedural/ConvexPlan3D.cpp
     src/3d/procedural/DistanceField3D.cpp
     src/3d/procedural/Erosion3D.cpp
     src/3d/procedural/Geometry3D.cpp

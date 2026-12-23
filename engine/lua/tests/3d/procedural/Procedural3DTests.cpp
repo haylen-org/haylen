@@ -249,6 +249,28 @@ TEST_F(Procedural3DTest, GrowsTrees) {
     EXPECT_NE(lua("procedural3d.lSystem({rules = {FF = 'F'}})").find("The keys of \"rules\" are symbols of one character, such as \"F\"."), std::string::npos);
 }
 
+// An app plans a district, shows its ground and raises a house on a lot, whose picture faces the street.
+TEST_F(Procedural3DTest, PlansACityAndRaisesItsBuildings) {
+    // clang-format off
+    fixture.runLua(R"(
+        district = {outline = {{0, 0}, {300, 0}, {300, 200}, {0, 200}}, irregularity = 0, seed = 4}
+        city = procedural3d.cityLayout(district)
+        lots = city:lots()
+        house = {floors = 2, groundFloorHeight = 4, windows = {size = {1, 1.4}}, roof = {shape = 'gable', pitch = 0.7}}
+        home = procedural3d.buildingMesh(lots[1].outline, house)
+        court = procedural3d.buildingMesh({{{0, 0}, {30, 0}, {30, 30}, {0, 30}}, {{10, 10}, {20, 10}, {20, 20}, {10, 20}}}, {roof = {parapetHeight = 0}})
+        later = procedural3d.cityLayoutAsync(district)
+    )");
+    // clang-format on
+    await("later");
+    EXPECT_EQ(lua("return tostring(#done[1]:lots() == #lots and #lots > #city:blocks()) .. ' ' .. tostring(#city:blocks() == #city:streets() + 1) .. ' ' .. city:streets()[1].width"), "true true 18.0");
+    EXPECT_EQ(lua("local fronts = 0 for _, lot in ipairs(lots) do if lot.outline[lot.front] and city:blocks()[lot.block] then fronts = fronts + 1 end end return tostring(fronts == #lots)"), "true");
+    EXPECT_EQ(lua("local ground = city:groundMesh({curb = 0.2}) return #ground.submeshes .. ' ' .. string.format('%.1f', ground.box.max.y) .. ' ' .. #home.submeshes .. ' ' .. tostring(home.box.max.y > 7.2) .. ' ' .. court.box.max.y"), "3 0.2 3 true 9.0");
+    await("procedural3d.buildingMeshAsync(lots[1].outline, house)");
+    EXPECT_EQ(lua("return tostring(done[1].vertexCount == home.vertexCount)"), "true");
+    EXPECT_NE(lua("procedural3d.cityLayout({})").find("The outline of a city takes from 3 to 256 corners, not 0."), std::string::npos);
+}
+
 // A game paints the colors and the normals of a rock from one pattern, whose sides meet, and a volume of clouds.
 TEST_F(Procedural3DTest, PaintsTexturesOfNoise) {
     // clang-format off
