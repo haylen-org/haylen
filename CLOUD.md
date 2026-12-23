@@ -8,7 +8,7 @@
 | ⚪ | 🔷 Azure | None, the VM is deallocated | US$0.20 (the disk, estimate) | US$10 | 🟢 |
 | 🟢 | 🏠 Own Machines | The Mac, with the builds of the streams one at a time behind the lock | No cost | No cost | 🟢 |
 | ⚪ | 📱 AWS Device Farm | None | About US$10.52 | Inside the AWS share, under the US$15 cap of the KB-425 round | 🟢 |
-| 🟢 | 🟣 Scaleway | The M4 Mac haylen-batch-mac3 alone, which builds main, runs the engine and GPU tests and the captures, and compiles the shaders of the lines, after it stood idle on 2026-12-23 from 05:55 to about 12:30 | €90.30 before tax: €26.10 for haylen-mac-1, €40.40 for haylen-batch-mac3 and €23.80 for haylen-batch-mac2 and haylen-batch-mac4 together, by the consumption of Scaleway of 2026-12-23 | The runners to the end of January that the owner approved on 2026-12-17 and 2026-12-18 | 🟡 |
+| 🟢 | 🟣 Scaleway | The M4 Mac haylen-batch-mac3 alone, which builds main, runs the engine and GPU tests and the captures, and compiles the shaders of the lines, after it stood idle on 2026-12-23 from 05:55 to about 11:50 | €90.30 before tax: €26.10 for haylen-mac-1, €40.40 for haylen-batch-mac3 and €23.80 for haylen-batch-mac2 and haylen-batch-mac4 together, by the consumption of Scaleway of 2026-12-23 | The runners to the end of January that the owner approved on 2026-12-17 and 2026-12-18 | 🟡 |
 | ⚪ | ⚙️ CI | Nothing runs |  Not measured | Public repository | 🟢 |
 
 Last updated: 2026-12-23 02:42, when haylen-batch-mac4 was deleted
