@@ -125,10 +125,10 @@ float haylen_read_grid(int record, vec3 p, vec3 surface_normal, vec3 n, out vec3
         return 0.0;
     }
 
-    // The harmonics of the first order turn their sign with the direction, and the others keep it.
+    // The harmonics of the first order turn their sign with the direction, and the others keep it. A direction of no length leaves the constant one alone, the mean over every direction.
     vec3 m = vec3(dot(haylen_light(record, 0).xyz, n), dot(haylen_light(record, 1).xyz, n), dot(haylen_light(record, 2).xyz, n));
     vec3 odd = 0.488603 * (held[1].rgb * m.y + held[2].rgb * m.z + held[3].rgb * m.x);
-    vec3 even = held[0].rgb * 0.282095 + held[4].rgb * (1.092548 * m.x * m.y) + held[5].rgb * (1.092548 * m.y * m.z) + held[6].rgb * (0.315392 * (3.0 * m.z * m.z - 1.0));
+    vec3 even = held[0].rgb * 0.282095 + held[4].rgb * (1.092548 * m.x * m.y) + held[5].rgb * (1.092548 * m.y * m.z) + held[6].rgb * (0.315392 * (3.0 * m.z * m.z - dot(m, m)));
     even += vec3(held[0].a, held[1].a, held[2].a) * (1.092548 * m.x * m.z) + vec3(held[3].a, held[4].a, held[5].a) * (0.546274 * (m.x * m.x - m.y * m.y));
     float scale = settings.x / weight;
     front = max(even + odd, vec3(0.0)) * scale;
@@ -136,7 +136,7 @@ float haylen_read_grid(int record, vec3 p, vec3 surface_normal, vec3 n, out vec3
     return share;
 }
 
-// The light of the grids of light probes of a cluster at a point, as the illuminance of a surface that faces a direction and of one that faces away from it, with the share that they leave to the other light around the point as the result. Each grid takes its share of what those before it left, in the order of their priority. A point in the air has no normal and hands a zero vector for it.
+// The light of the grids of light probes of a cluster at a point, as the illuminance of a surface that faces a direction and of one that faces away from it, with the share that they leave to the other light around the point as the result. Each grid takes its share of what those before it left, in the order of their priority. A point in the air has no normal and hands a zero vector for it, and one that light reaches from every side alike hands a zero vector for the direction too, for the mean of the illuminance over every direction.
 float haylen_grid_light(int cluster, vec3 p, vec3 surface_normal, vec3 n, out vec3 front, out vec3 back) {
     front = vec3(0.0);
     back = vec3(0.0);

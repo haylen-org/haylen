@@ -134,18 +134,19 @@ float haylen_fog_endless(vec3 direction) {
     return 1.0 - (1.0 - haylen_fog_passes(crossed)) * haylen_fog_limits.x;
 }
 
-// The light of the fog itself along a ray where it hides everything, with the share of it that the environment gives from the side that the ray looks toward.
-vec3 haylen_fog_own(vec3 direction) {
-    vec3 own = haylen_fog_light.rgb;
-    if (haylen_fog_limits.w > 0.0) {
-        own *= mix(vec3(1.0), haylen_environment_irradiance(direction) * 0.318309886, haylen_fog_limits.w);
-    }
-    return own;
+// The light of the environment from the side that a ray looks toward, for a fog that takes a share of it.
+vec3 haylen_fog_around(vec3 direction) {
+    return haylen_fog_limits.w > 0.0 ? haylen_environment_irradiance(direction) * 0.318309886 : vec3(0.0);
+}
+
+// The light of the fog itself where it hides everything, with its share of the light around it.
+vec3 haylen_fog_own(vec3 around) {
+    return haylen_fog_light.rgb * mix(vec3(1.0), around, haylen_fog_limits.w);
 }
 
 // The light that the fog sends toward the eye along a ray where it hides everything: its own light and the glow of the light that it scatters, without the shadows and the other lights that only the grid of the fog holds.
 vec3 haylen_fog_color(vec3 direction) {
-    return haylen_fog_own(direction) + haylen_fog_sun_light.rgb * haylen_media_phase(dot(direction, haylen_fog_sun.xyz), haylen_fog_sun.w);
+    return haylen_fog_own(haylen_fog_around(direction)) + haylen_fog_sun_light.rgb * haylen_media_phase(dot(direction, haylen_fog_sun.xyz), haylen_fog_sun.w);
 }
 
 // The fog between the eye and the background of the view in a direction, as the light that it scatters and the share of the background that it lets through.

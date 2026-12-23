@@ -159,7 +159,7 @@ Every property reads and writes, and a write takes the checks of `lighting3d.new
 | `backgroundOpacity` | number | `1` | The share of that over the background of the view, from 0 to 1. |
 | `scattering` | number | `0` | The share of the light that the fog scatters, from 0 to 1: that of the sun, and in a `volumetric` fog that of every light. |
 | `anisotropy` | number | `0.6` | Where that light goes, from -0.95, back toward the sun, to 0.95, on along its way. |
-| `volumetric` | boolean | `false` | Whether the fog shows the shadows, the lamps and the cookies in the light that it scatters, as the [guide](../3d/fog.md#shafts-shadows-and-lamps-in-the-fog) explains. It needs a `scattering` above 0. |
+| `volumetric` | boolean | `false` | Whether the fog shows the shadows, the lamps and the cookies in the light that it scatters, as the [guide](../3d/fog.md#shafts-shadows-and-lamps-in-the-fog) explains. It needs a `scattering` above 0, or an `environment` above 0 with a grid of [light probes](../3d/light-probes.md#the-light-of-a-grid-in-the-fog) in view. |
 | `volumetricDistance` | number | `100` | The meters from the eye up to which a `volumetric` fog shows them, above 0. Behind them it glows around the sun alone. |
 
 ## LightProfile3D

@@ -119,6 +119,12 @@ The function `graphics3d.setLightProbeGrid` gives a component a whole grid at on
 
 Every lit surface takes the light of the grids, also batches, skinned characters, terrains and [surface shaders](surfaces.md). A person who walks through a grid takes the light of each place, pixel by pixel. The occlusion texture of a material and the [ambient occlusion](post-processing.md) of the screen darken it in creases, as they darken the light of the sky. [Water](surfaces.md#under-water) takes the color of its depths from the grids too, on its surface and for a camera under it. A light map of a material takes its place by the share of the map.
 
+## The light of a grid in the fog
+
+Haze in a dark cellar is dark, whatever the sky outside looks like. A [`volumetric`](fog.md#shafts-shadows-and-lamps-in-the-fog) fog with an `environment` above 0 takes that share of its light from the probes around each place, as the surfaces do, and from the environment outside every grid. The share shrinks over the `blendDistance` of the grid, so a fog that drifts out of a door shows no line at the faces of the box.
+
+A grid lights the fog when its `layers` hold the first layer, so a grid for the characters alone, such as one with `layers = 2`, leaves the fog as it is. The fog of a device without compute programs, and the fog past the `volumetricDistance`, follow the formula of the fog, which knows the environment alone, so a grid costs a frame nothing there.
+
 ## What a grid costs
 
 A capture costs six small views of the world for each probe, spread over the frames that `probesPerFrame` gives it, and nothing once it shows. A smaller `resolution` of the faces, a shorter `farPlane` and fewer `captureLayers` make it cheaper. The light is so soft that faces of 16 or 32 pixels are enough. A grid that captures by an interval keeps costing that much while a view sees it, also in an app whose `window.redraw` is `onChange`, which it keeps drawing.

@@ -66,11 +66,18 @@ layout(binding=4) readonly buffer foggrid3d_past_cells {
 @include_block haylen_light_fade3d
 @include_block haylen_cookie_place3d
 
+layout(binding=7) uniform texture2DArray haylen_light_layers;
 layout(binding=9) uniform sampler haylen_linear_sampler;
 layout(binding=13) uniform texture2DArray haylen_decal_layers;
 
+// The fog takes the light of the grids of light probes that light the first layer, so a grid for a few instances alone leaves it as it is.
+bool haylen_layers_reach(vec2 layers) {
+    return (uint(layers.x + 0.5) & 1u) != 0u;
+}
+
+@include_block haylen_light_grids3d
+
 #ifdef HAYLEN_SHADOWS
-layout(binding=7) uniform texture2DArray haylen_light_layers;
 @include_block haylen_shadow_atlas3d
 @include_block haylen_shadow_places3d
 @include_block haylen_sun_cascade3d
@@ -171,8 +178,28 @@ vec3 fog_light_near(int index, vec4 direction, vec3 p, float width, float least,
     return light;
 }
 
-// The light that the lights of the view scatter toward the eye at a point of a ray, for a medium of an anisotropy. An ambient light has no direction to scatter from, so the color of the fog stands for it.
-vec3 fog_scattered(vec3 p, vec3 ray, float width, float least, float anisotropy) {
+// The cluster of the lights that holds a point, less than 0 for none.
+int fog_cluster(vec3 p) {
+    vec4 clip = fog_cluster_clip * vec4(p, 1.0);
+    vec2 pixel = vec2(clip.w + clip.x, clip.w - clip.y) * 0.5 / max(clip.w, 1e-6) * fog_cluster_pixels.xy;
+    return haylen_cluster_at(max(pixel, vec2(0.0)), dot(haylen_depth_row, vec4(p, 1.0)));
+}
+
+// The light around a point of the fog along a ray, as the mean of its radiance: that of the environment from the side that the ray looks toward, whose place the light probes around the point take by the share of their grids.
+vec3 fog_around(int cluster, vec3 p, vec3 ray) {
+    vec3 around = haylen_fog_around(ray);
+    if (haylen_fog_limits.w <= 0.0) {
+        return around;
+    }
+
+    vec3 probes;
+    vec3 same;
+    float left = haylen_grid_light(cluster, p, vec3(0.0), vec3(0.0), probes, same);
+    return around * left + probes * 0.318309886;
+}
+
+// The light that the lights of the view scatter toward the eye at a point of a ray in a cluster, for a medium of an anisotropy. An ambient light has no direction to scatter from, so the color of the fog stands for it.
+vec3 fog_scattered(int cluster, vec3 p, vec3 ray, float width, float least, float anisotropy) {
     vec3 light = vec3(0.0);
     int count = int(haylen_light_counts.x + 0.5);
     for (int index = 0; index < 2048; ++index) {
@@ -197,9 +224,6 @@ vec3 fog_scattered(vec3 p, vec3 ray, float width, float least, float anisotropy)
         light += lit * (share * haylen_media_phase(dot(ray, -direction.xyz), anisotropy));
     }
 
-    vec4 clip = fog_cluster_clip * vec4(p, 1.0);
-    vec2 pixel = vec2(clip.w + clip.x, clip.w - clip.y) * 0.5 / max(clip.w, 1e-6) * fog_cluster_pixels.xy;
-    int cluster = haylen_cluster_at(max(pixel, vec2(0.0)), dot(haylen_depth_row, vec4(p, 1.0)));
     if (cluster < 0) {
         return light;
     }
@@ -281,9 +305,10 @@ void main() {
         float forward = dot(p - fog_origin.xyz, haylen_depth_row.xyz);
         float width = length(fog_direction_across.xyz * forward + fog_origin_across.xyz) / fog_grid.x;
         float least = 0.5 * pow(width * width * (far - near), 0.333333333);
-        light.rgb = haylen_fog_own(ray);
+        int cluster = fog_cluster(p);
+        light.rgb = haylen_fog_own(fog_around(cluster, p, ray));
         if (haylen_fog_sun_light.w > 0.0) {
-            light.rgb += haylen_fog_sun_light.w * fog_scattered(p, ray, width, least, haylen_fog_sun.w);
+            light.rgb += haylen_fog_sun_light.w * fog_scattered(cluster, p, ray, width, least, haylen_fog_sun.w);
         }
 
         // A light with an intensity below 0 takes light away, and the fog never goes darker than black.

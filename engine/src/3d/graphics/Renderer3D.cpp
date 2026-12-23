@@ -7770,11 +7770,12 @@ void Renderer3D::State::writeAir(View& view) {
     }
 }
 
-// A volumetric fog that scatters light gathers it in a grid of the view, and any other one is a function of the ray alone. The second eye of a pair that draws in one pass of two views reads the grid of the first, and the picks, the debug views, the views that ready materials, the faces of the reflection probes and the views whose image the world reads take the function. A view that already shows the fog without its grid keeps it until the programs of the grid compiled, and one that starts waits for them.
+// A volumetric fog gathers in a grid of the view the light that it scatters and that of the light probes in sight, and any other one is a function of the ray alone. The second eye of a pair that draws in one pass of two views reads the grid of the first, and the picks, the debug views, the views that ready materials, the faces of the reflection probes and the views whose image the world reads take the function. A view that already shows the fog without its grid keeps it until the programs of the grid compiled, and one that starts waits for them.
 void Renderer3D::State::planFog(View& view) {
     view.gathersFog = false;
     view.awaitsFog = false;
-    const bool volumetric = view.fog && view.fog->getOptions().volumetric && view.fog->getOptions().scattering > 0.0F;
+    const lighting3d::Fog3D::Options fog = view.fog ? view.fog->getOptions() : lighting3d::Fog3D::Options{};
+    const bool volumetric = fog.volumetric && (fog.scattering > 0.0F || (fog.environment > 0.0F && !view.lightProbeGrids.empty()));
     const bool asked = volumetric && !view.picks && view.debugView == DebugView3D::None && !view.prepares && !view.probeFace && !view.feedsWorld && view.eyeLayer != 1;
     const ViewEffect3D::Support support = asked ? deviceSupport.getSupport(Degradation3D::Kind::VolumetricFog) : ViewEffect3D::Support{};
     const bool runs = support.state == ViewEffect3D::Support::State::Supported;
@@ -7804,7 +7805,7 @@ void Renderer3D::State::planFog(View& view) {
         .height = view.height,
         .left = view.tile.x,
         .top = view.tile.y,
-        .reach = view.fog->getOptions().volumetricDistance,
+        .reach = fog.volumetricDistance,
         .quality = quality.fog,
         .clusters = clusters,
         .jitters = view.jittered,

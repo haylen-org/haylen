@@ -1145,6 +1145,44 @@ TEST_P(GpuRenderer3DTest, ShowsShadowsAndLampsInAVolumetricFog) {
     EXPECT_NEAR(readLight(readScene(), kRight, kSize / 2), 0.0F, kTolerance);
 }
 
+// The share of its environment that a volumetric fog takes comes from the light probes around each place, green under a red sky, and from the sky outside their grid. The two shares add up to the whole light everywhere, so no line shows at the faces of the grid, and a grid that leaves out the first layer leaves the fog to the sky.
+TEST_P(GpuRenderer3DTest, LightsAVolumetricFogByTheLightProbesAroundIt) {
+    if (!gathersFog() || !bakesEnvironments()) {
+        GTEST_SKIP() << (gathersFog() ? kNoEnvironments : kNoFogGrid);
+    }
+
+    constexpr float kDensity = 0.2F;
+    addAt(makeWall(false), 0.0F, math::Color::black());
+    world->setEnvironment(lighting3d::Environment3D::create({.color = math::Color::fromHex(0xFF0000FFU), .resolution = 16}));
+    world->setFog(lighting3d::Fog3D::create({.color = math::Color::white(), .environment = 1.0F, .density = kDensity, .volumetric = true, .volumetricDistance = 12.0F}));
+
+    lighting3d::LightHarmonics3D green;
+    green.colors[0] = {0.0F, std::sqrt(4.0F * math::Math::kPi), 0.0F};
+    const lighting3d::LightProbes3D probes({.counts = {2, 2, 2}, .harmonics = std::vector<lighting3d::LightHarmonics3D>(8, green)});
+    lighting3d::LightProbeGrid3D options{.position = {-10.0F, 0.0F, 0.0F}, .size = {20.0F, 20.0F, 20.0F}, .blendDistance = 1.0F, .probes = probes};
+    const graphics3d::LightProbeGridInstance3D grid = world->addLightProbeGrid(options);
+    const float hidden = 1.0F - std::exp(-kDensity * camera.position.z);
+    const graphics::Image shared = readScene();
+    float before = 1.0F;
+    for (const int x : {2, kSize / 4, kSize / 2, kSize - kSize / 4, kSize - 3}) {
+        const math::Color light = shared.getPixel(x, kSize / 2).getLinear();
+        const float toward = (static_cast<float>(x) + 0.5F) / static_cast<float>(kSize) * 2.0F - 1.0F;
+        const float across = std::tan(camera.fieldOfView * 0.5F) * toward;
+        const float reached = 1.0F - std::exp(-kDensity * camera.position.z * std::sqrt(1.0F + across * across));
+        EXPECT_NEAR(light.r + light.g, reached, kLightTolerance) << x;
+        EXPECT_LE(light.g, before + kLightTolerance) << x;
+        before = light.g;
+    }
+    EXPECT_NEAR(shared.getPixel(2, kSize / 2).getLinear().r, 0.0F, kLightTolerance);
+    EXPECT_GT(shared.getPixel(kSize - 3, kSize / 2).getLinear().r, kLightTolerance * 2.0F);
+
+    options.layers = 2;
+    world->setLightProbeGrid(grid, options);
+    const math::Color sky = readScene().getPixel(kSize / 2, kSize / 2).getLinear();
+    EXPECT_NEAR(sky.r, hidden, kLightTolerance);
+    EXPECT_NEAR(sky.g, 0.0F, kLightTolerance);
+}
+
 // A still view of a lamp in a volumetric fog keeps its image to the bit without an antialiasing that jitters, and with one it neither darkens nor moves the light of the fog as the view changes its resolution or the fog the size of its grid.
 TEST_P(GpuRenderer3DTest, KeepsAVolumetricFogStillAndFreeOfFlashes) {
     if (!gathersFog()) {

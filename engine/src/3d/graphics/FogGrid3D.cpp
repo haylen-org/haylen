@@ -80,13 +80,13 @@ void FogGrid3D::fill(graphics::Device& device, graphics::FrameComposer& composer
     light.storageBuffers[kClustersStorage] = lights.clusters;
     light.storageBuffers[kCellsStorage] = cells[current].getGpuBuffer();
     light.storageBuffers[kPastStorage] = cells[1 - current].getGpuBuffer();
+    light.textures[kLayersSlot] = lights.layers;
     light.textures[kCookiesSlot] = lights.cookies;
     light.samplers[kLinearSamplerSlot] = lights.linearSampler;
     if (shadows) {
         light.uniformBuffers[kShadowsBlock] = {.buffer = lights.shadows};
         light.textures[kAtlasSlot] = lights.atlas;
         light.samplers[kAtlasSlot] = lights.atlasSampler;
-        light.textures[kLayersSlot] = lights.layers;
     }
 
     gpu::Device::ComputeBindings march;

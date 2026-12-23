@@ -51,7 +51,7 @@ The `height` is a height of the world, so the mist stays in its valley while the
 
 The fog shines with its `color` times its `intensity`, in the units that the exposure of a view takes, like the light of an [environment](environment.md). Three options let it follow the scene:
 
-- The share `environment` of that light comes from the environment of the view, from the side that each ray looks toward, so a fog under an evening sky turns warm in the west and blue in the east.
+- The share `environment` of that light comes from the environment of the view, from the side that each ray looks toward, so a fog under an evening sky turns warm in the west and blue in the east. A fog with [`volumetric`](#shafts-shadows-and-lamps-in-the-fog) takes the light of the [light probes](light-probes.md#the-light-of-a-grid-in-the-fog) around it instead where a grid of them stands.
 - The share `scattering` of the light of the sun shines through the fog. The sun is the strongest directional light that the view takes.
 - The `anisotropy` tells where that light goes: above 0 it goes on along its way, so the fog glows around the sun, near 0 it goes to every side, and below 0 it goes back toward the sun.
 
@@ -82,7 +82,7 @@ world:addLight({type = 'spot', position = m.vec3(0, 5, 0), direction = m.vec3(0,
 
 Every directional, point, spot, rectangle and disk light of the view shines in it, with its shadow maps, its [cookie](lighting.md#light-cookies) and its [profile](lighting.md#light-profiles). An ambient or hemisphere light has no direction to come from, so the `color` and the `environment` of the fog stand for it. The `fogIntensity` of a light scales its share: `0` keeps a fill light out of the fog.
 
-The fog needs a `scattering` above 0, since a fog that scatters nothing has no light to show. It needs a `density` too, so a clear night with a visible beam takes a thin fog with a black `color`.
+The fog needs a `scattering` above 0, since a fog that scatters nothing has no light to show but that of the [light probes](light-probes.md#the-light-of-a-grid-in-the-fog) around it. It needs a `density` too, so a clear night with a visible beam takes a thin fog with a black `color`.
 
 ### How the grid works
 
