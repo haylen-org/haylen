@@ -1,5 +1,8 @@
 #include "toolkit/WeakReference.hpp"
 
+#include <format>
+#include <stdexcept>
+
 #include "haylen/lua/Runtime.hpp"
 
 namespace haylen::lua {
@@ -24,7 +27,7 @@ WeakReference::WeakReference(lua_State* L, int index) : state(Runtime::getMainTh
     const int value = lua_absindex(L, index);
     const int type = lua_type(L, value);
     if (type != LUA_TTABLE && type != LUA_TUSERDATA) {
-        luaL_error(L, "Only a table or a userdata can be referenced weakly, not %s.", luaL_typename(L, value));
+        throw std::runtime_error(std::format("Only a table or a userdata can be referenced weakly, not {}.", luaL_typename(L, value)));
     }
 
     pushTable(L);

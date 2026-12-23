@@ -1,5 +1,7 @@
 #include "2d/animation/Skeleton2DBinding.hpp"
 
+#include <format>
+#include <stdexcept>
 #include <string>
 #include <utility>
 
@@ -54,7 +56,7 @@ int Skeleton2DBinding::duration(lua_State* L) {
     const std::string_view name = lua::Stack::read<std::string_view>(L, 2);
     const haylen::animation2d::Clip2D* clip = lua::Userdata::check<haylen::animation2d::Skeleton2D>(L, 1).findClip(name);
     if (clip == nullptr) {
-        return luaL_error(L, "The skeleton has no clip \"%s\".", std::string(name).c_str());
+        throw std::runtime_error(std::format("The skeleton has no clip \"{}\".", name));
     }
 
     lua::Stack::push(L, clip->duration);

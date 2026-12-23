@@ -2,6 +2,7 @@
 
 #include <format>
 #include <new>
+#include <stdexcept>
 #include <string>
 
 namespace haylen::lua {
@@ -30,7 +31,7 @@ haylen::graphics3d::PostSettings3D PostEffects3D::read(lua_State* L, int index, 
     const Functions* functions = find(L, typeid(effect));
     if (functions == nullptr) {
         const std::string message = std::format("The effect of the lens \"{}\" takes no settings from Lua, since its plugin gives them no Lua table.", name);
-        luaL_error(L, "%s", message.c_str());
+        throw std::runtime_error(message);
     }
 
     return functions->read(L, lua_absindex(L, index), effect);
@@ -40,7 +41,7 @@ void PostEffects3D::push(lua_State* L, const haylen::graphics3d::PostSettings3D&
     const Functions* functions = find(L, settings.getType());
     if (functions == nullptr) {
         const std::string message = std::format("The settings that the camera gives the effect of the lens \"{}\" have no Lua table, since its plugin gives them none.", name);
-        luaL_error(L, "%s", message.c_str());
+        throw std::runtime_error(message);
     }
 
     functions->push(L, settings);

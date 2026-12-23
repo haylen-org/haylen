@@ -2,6 +2,7 @@
 
 #include <memory>
 #include <optional>
+#include <stdexcept>
 #include <utility>
 
 #include "3d/physics/BodyBinding.hpp"
@@ -21,11 +22,11 @@ namespace haylen::lua::physics3d {
 Articulation3DBinding::Articulation& Articulation3DBinding::check(lua_State* L) {
     ScriptedArticulation& scripted = lua::Userdata::check<ScriptedArticulation>(L, 1);
     if (scripted.world->isDestroyed()) {
-        luaL_error(L, "The 3D physics world of the articulation was destroyed.");
+        throw std::runtime_error("The 3D physics world of the articulation was destroyed.");
     }
 
     if (!scripted.helper.isValid()) {
-        luaL_error(L, "The 3D articulation was destroyed.");
+        throw std::runtime_error("The 3D articulation was destroyed.");
     }
 
     return scripted.helper;
@@ -40,7 +41,7 @@ Articulation3DBinding::Articulation::Link Articulation3DBinding::readLink(lua_St
     fields.read("parent", parent);
     if (parent) {
         if (*parent < 1) {
-            luaL_error(L, "The \"parent\" of a link of a 3D articulation is the number of a link listed before it, counting from one.");
+            throw std::runtime_error("The \"parent\" of a link of a 3D articulation is the number of a link listed before it, counting from one.");
         }
 
         link.parent = static_cast<std::size_t>(*parent - 1);

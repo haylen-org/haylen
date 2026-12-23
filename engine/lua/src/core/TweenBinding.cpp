@@ -5,9 +5,11 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <format>
 #include <optional>
 #include <random>
 #include <span>
+#include <stdexcept>
 #include <string>
 #include <utility>
 
@@ -94,7 +96,7 @@ void TweenBinding::readCallbacks(lua_State* L, int options, int owner, haylen::c
         }
 
         if (!lua_isfunction(L, -1)) {
-            luaL_error(L, "The tween option \"%s\" must be a function.", name);
+            throw std::runtime_error(std::format("The tween option \"{}\" must be a function.", name));
         }
 
         auto function = std::make_shared<lua::Owners::Function>(L, -1, owner);
@@ -249,7 +251,7 @@ bool TweenBinding::isListed(lua_State* L, int options, const char* list, std::st
     }
 
     if (!lua_istable(L, -1)) {
-        luaL_error(L, "The tween option \"%s\" must be a list of field names.", list);
+        throw std::runtime_error(std::format("The tween option \"{}\" must be a list of field names.", list));
     }
 
     bool found = false;
@@ -305,7 +307,7 @@ void TweenBinding::applyShape(lua_State* L, const std::optional<lua::Options>& f
 
     if (!motion) {
         if (!parameters.isNil()) {
-            luaL_error(L, "The tween option \"motionParameters\" needs the option \"motion\" that names the motion it configures.");
+            throw std::runtime_error("The tween option \"motionParameters\" needs the option \"motion\" that names the motion it configures.");
         }
 
         return;
@@ -455,7 +457,7 @@ bool TweenBinding::writeNative(const std::vector<NativeField>& fields, const hay
 haylen::core::Variant TweenBinding::readCurrent(Builder& builder, const std::vector<std::string>& names) {
     if (const std::optional<std::vector<NativeField>> fields = findNativeFields(builder.state, builder.target, names)) {
         if (lua::NativeProperty::Values values{}; !fields->front().property->read(fields->front().storage, values)) {
-            luaL_error(builder.state, "Cannot tween an object that was already released.");
+            throw std::runtime_error("Cannot tween an object that was already released.");
         }
 
         return readNative(*fields);
@@ -469,7 +471,7 @@ haylen::core::Variant TweenBinding::readLike(lua_State* L, int index, const hayl
     switch (current.getKind()) {
     case haylen::core::Variant::Kind::Number:
         if (lua_type(L, index) != LUA_TNUMBER) {
-            luaL_error(L, "The tween value of \"%s\" must be a number.", field.c_str());
+            throw std::runtime_error(std::format("The tween value of \"{}\" must be a number.", field));
         }
 
         return haylen::core::Variant::fromNumber(lua_tonumber(L, index));
@@ -483,7 +485,7 @@ haylen::core::Variant TweenBinding::readLike(lua_State* L, int index, const hayl
         return haylen::core::Variant::fromQuat(lua::Stack::read<haylen::math::Quat>(L, index));
     case haylen::core::Variant::Kind::String:
         if (lua_type(L, index) != LUA_TSTRING) {
-            luaL_error(L, "The tween value of \"%s\" must be a text.", field.c_str());
+            throw std::runtime_error(std::format("The tween value of \"{}\" must be a text.", field));
         }
 
         return haylen::core::Variant::fromString(lua::Stack::read<std::string>(L, index));
@@ -530,7 +532,7 @@ void TweenBinding::finishTracks(Builder& builder) {
 void TweenBinding::checkTarget(lua_State* L, int index) {
     const int type = lua_type(L, index);
     if (type != LUA_TTABLE && type != LUA_TUSERDATA) {
-        luaL_error(L, "A tween target must be a table or a userdata, not %s.", luaL_typename(L, index));
+        throw std::runtime_error(std::format("A tween target must be a table or a userdata, not {}.", luaL_typename(L, index)));
     }
 }
 
@@ -548,7 +550,7 @@ haylen::core::TweenProperty TweenBinding::makeProperty(lua_State* L, haylen::cor
         return haylen::core::TweenProperty::by(given);
     case haylen::core::TweenProperty::Mode::FromTo: {
         if (lua_getfield(L, ends, name.c_str()) == LUA_TNIL) {
-            luaL_error(L, "A \"tween.fromTo\" call needs an end value for the field \"%s\".", name.c_str());
+            throw std::runtime_error(std::format("A \"tween.fromTo\" call needs an end value for the field \"{}\".", name));
         }
 
         const haylen::core::Variant end = readLike(L, -1, current, name);
@@ -644,7 +646,7 @@ std::vector<std::string> TweenBinding::readFieldNames(lua_State* L, int options,
             lua_pop(L, 1);
         }
     } else {
-        luaL_error(L, "The tween option \"field\" must be a field name or a list of two number field names.");
+        throw std::runtime_error("The tween option \"field\" must be a field name or a list of two number field names.");
     }
 
     lua_pop(L, 1);
@@ -696,15 +698,15 @@ int TweenBinding::startReadyMade(lua_State* L, std::initializer_list<lua::Table:
     return 1;
 }
 
-void TweenBinding::requireVector(lua_State* L, const haylen::core::Variant& current, const char* kind) {
+void TweenBinding::requireVector(const haylen::core::Variant& current, const char* kind) {
     if (current.getKind() != haylen::core::Variant::Kind::Vec2) {
-        luaL_error(L, "A %s tween needs a \"Vec2\" field or a pair of number fields.", kind);
+        throw std::runtime_error(std::format("A {} tween needs a \"Vec2\" field or a pair of number fields.", kind));
     }
 }
 
-void TweenBinding::requireNumberOrVector(lua_State* L, const haylen::core::Variant& current, const char* kind) {
+void TweenBinding::requireNumberOrVector(const haylen::core::Variant& current, const char* kind) {
     if (current.getKind() != haylen::core::Variant::Kind::Number && current.getKind() != haylen::core::Variant::Kind::Vec2) {
-        luaL_error(L, "A %s tween needs a number field, a \"Vec2\" field or a pair of number fields.", kind);
+        throw std::runtime_error(std::format("A {} tween needs a number field, a \"Vec2\" field or a pair of number fields.", kind));
     }
 }
 
@@ -755,7 +757,7 @@ int TweenBinding::jump(lua_State* L) {
             builder.fields->read("jumps", jumps);
         }
 
-        requireVector(builder.state, current, "jump");
+        requireVector(current, "jump");
         haylen::core::TweenProperty property = haylen::core::TweenProperty::to(readLike(builder.state, 3, current, "position"));
         property.setMotion(haylen::core::TweenMotion::jump(power, jumps));
         return property;
@@ -768,7 +770,7 @@ int TweenBinding::path(lua_State* L) {
     // clang-format off
     return startReadyMade(L, {kPathFields}, {"x", "y"}, [](Builder& builder, const haylen::core::Variant& current) {
         lua_State* state = builder.state;
-        requireVector(state, current, "path");
+        requireVector(current, "path");
         bool curved = true;
         bool closed = false;
         bool orient = false;
@@ -782,7 +784,7 @@ int TweenBinding::path(lua_State* L) {
 
         std::vector<haylen::math::Vec2> points = readPoints(state, 3);
         if (points.empty()) {
-            luaL_error(state, "A path needs at least one point.");
+            throw std::runtime_error("A path needs at least one point.");
         }
 
         const haylen::math::Vec2 end = closed ? haylen::math::Vec2{} : points.back();
@@ -794,7 +796,7 @@ int TweenBinding::path(lua_State* L) {
             const std::vector<std::string> names{orientField};
             const haylen::core::Variant rotation = readCurrent(builder, names);
             if (rotation.getKind() != haylen::core::Variant::Kind::Number) {
-                luaL_error(state, "The field \"%s\" that \"orient\" turns must be a number.", orientField.c_str());
+                throw std::runtime_error(std::format("The field \"{}\" that \"orient\" turns must be a number.", orientField));
             }
 
             haylen::core::TweenProperty heading = haylen::core::TweenProperty::to(rotation);
@@ -810,10 +812,10 @@ int TweenBinding::path(lua_State* L) {
 int TweenBinding::bezier(lua_State* L) {
     // clang-format off
     return startReadyMade(L, {}, {"x", "y"}, [](Builder& builder, const haylen::core::Variant& current) {
-        requireVector(builder.state, current, "Bézier");
+        requireVector(current, "Bézier");
         std::vector<haylen::math::Vec2> points = readPoints(builder.state, 3);
         if (points.size() < 2 || points.size() > 3) {
-            luaL_error(builder.state, "A Bézier tween needs one or two control points followed by the end point.");
+            throw std::runtime_error("A Bézier tween needs one or two control points followed by the end point.");
         }
 
         const haylen::math::Vec2 end = points.back();
@@ -835,7 +837,7 @@ int TweenBinding::blink(lua_State* L) {
         if (builder.options != 0 && lua_getfield(state, builder.options, "hidden") != LUA_TNIL) {
             hidden = readLike(state, -1, current, "hidden");
         } else if (current.getKind() != haylen::core::Variant::Kind::Number && current.getKind() != haylen::core::Variant::Kind::Color) {
-            luaL_error(state, "A blink of a \"Vec2\" or a text needs the \"hidden\" option.");
+            throw std::runtime_error("A blink of a \"Vec2\" or a text needs the \"hidden\" option.");
         }
 
         if (builder.options != 0) {
@@ -863,7 +865,7 @@ int TweenBinding::shake(lua_State* L) {
             builder.fields->read("seed", seed);
         }
 
-        requireNumberOrVector(state, current, "shake");
+        requireNumberOrVector(current, "shake");
         const bool uniform = current.getKind() == haylen::core::Variant::Kind::Vec2 && lua_type(state, 3) == LUA_TNUMBER;
         haylen::core::Variant strength = uniform ? haylen::core::Variant::fromVec2({lua::Stack::read<float>(state, 3), lua::Stack::read<float>(state, 3)}) : readLike(state, 3, current, "strength");
         haylen::core::TweenProperty property = haylen::core::TweenProperty::to(std::move(strength));
@@ -884,7 +886,7 @@ int TweenBinding::punch(lua_State* L) {
             builder.fields->read("elasticity", elasticity);
         }
 
-        requireNumberOrVector(state, current, "punch");
+        requireNumberOrVector(current, "punch");
         haylen::core::TweenProperty property = haylen::core::TweenProperty::to(readLike(state, 3, current, "offset"));
         property.setMotion(haylen::core::TweenMotion::punch(vibrato, elasticity));
         return property;
@@ -1043,7 +1045,7 @@ int TweenBinding::addMotion(lua_State* L) {
     const std::optional<lua::Options> fields = lua::Options::find(L, 3, {kEasingFields});
     const int owner = lua::Owners::pushOwner(L, fields);
     if (!given.push("evaluate") || !lua_isfunction(L, -1)) {
-        luaL_error(L, "The motion \"%s\" needs the function \"evaluate\".", name.c_str());
+        throw std::runtime_error(std::format("The motion \"{}\" needs the function \"evaluate\".", name));
     }
 
     const auto evaluate = std::make_shared<const lua::Owners::Function>(L, lua_gettop(L), owner);
@@ -1051,7 +1053,7 @@ int TweenBinding::addMotion(lua_State* L) {
     std::shared_ptr<const lua::Owners::Function> distance;
     if (given.push("distance")) {
         if (!lua_isfunction(L, -1)) {
-            luaL_error(L, "The field \"distance\" of the motion \"%s\" must be a function.", name.c_str());
+            throw std::runtime_error(std::format("The field \"distance\" of the motion \"{}\" must be a function.", name));
         }
 
         distance = std::make_shared<const lua::Owners::Function>(L, lua_gettop(L), owner);

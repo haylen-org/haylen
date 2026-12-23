@@ -3,7 +3,9 @@
 #include <lua.hpp>
 
 #include <cmath>
+#include <format>
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -61,7 +63,7 @@ int AccessibilityBinding::settings(lua_State* L) {
 int AccessibilityBinding::scaleText(lua_State* L) {
     const auto points = lua::Stack::read<float>(L, 1);
     if (!(points >= 0.0F) || !std::isfinite(points)) {
-        return luaL_error(L, "The text size is not a number of points that is 0 or larger. Pass the size of the text in points, such as 16.");
+        throw std::runtime_error("The text size is not a number of points that is 0 or larger. Pass the size of the text in points, such as 16.");
     }
 
     const haylen::platform::TextCurve::Family family = lua_isnoneornil(L, 2) ? haylen::platform::TextCurve::Family::Body : lua::Stack::read<haylen::platform::TextCurve::Family>(L, 2);
@@ -180,7 +182,7 @@ int AccessibilityBinding::perform(lua_State* L) {
     const auto name = lua::Stack::read<std::string_view>(L, 2);
     const std::optional<haylen::platform::AccessibilityElement::Action> action = haylen::core::EnumNames<haylen::platform::AccessibilityElement::Action>::fromName(name);
     if (!action) {
-        return luaL_error(L, "The accessibility action \"%s\" is unknown. It is \"focus\", \"activate\", \"increment\", \"decrement\", \"setSelection\" or \"replaceText\".", std::string(name).c_str());
+        throw std::runtime_error(std::format("The accessibility action \"{}\" is unknown. It is \"focus\", \"activate\", \"increment\", \"decrement\", \"setSelection\" or \"replaceText\".", name));
     }
 
     haylen::platform::Accessibility::Request request{.element = id, .action = *action};
@@ -194,7 +196,7 @@ int AccessibilityBinding::perform(lua_State* L) {
     }
 
     if (request.selectionStart > request.selectionEnd) {
-        return luaL_error(L, "The selection of an accessibility action starts after it ends. Pass a \"selectionStart\" that is not past \"selectionEnd\".");
+        throw std::runtime_error("The selection of an accessibility action starts after it ends. Pass a \"selectionStart\" that is not past \"selectionEnd\".");
     }
 
     lua::Runtime::getEngine(L).getAccessibility().perform(std::move(request));

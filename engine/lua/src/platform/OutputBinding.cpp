@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <utility>
 
@@ -37,7 +38,7 @@ int OutputBinding::open(lua_State* L) {
     }
 
     if (!(options.size.x > 0.0F && options.size.y > 0.0F)) {
-        luaL_error(L, "The window of an output needs a positive \"width\" and \"height\" in points.");
+        throw std::runtime_error("The window of an output needs a positive \"width\" and \"height\" in points.");
     }
 
     lua::Userdata::emplace<haylen::platform::Output>(L, lua::Runtime::getEngine(L).getOutputs().open(display, options));

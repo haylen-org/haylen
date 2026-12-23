@@ -209,13 +209,13 @@ int CollisionShape2DBinding::getRadius(lua_State* L) {
         return 1;
     }
 
-    return luaL_error(L, "Only circles and capsules have a radius.");
+    throw std::runtime_error("Only circles and capsules have a radius.");
 }
 
 int CollisionShape2DBinding::getSize(lua_State* L) {
     const auto* box = std::get_if<CollisionShape2D::Box>(&check(L, 1)->getGeometry());
     if (box == nullptr) {
-        return luaL_error(L, "Only boxes have a size.");
+        throw std::runtime_error("Only boxes have a size.");
     }
 
     lua::Stack::push(L, box->size);
@@ -235,7 +235,7 @@ int CollisionShape2DBinding::getFirst(lua_State* L) {
         return 1;
     }
 
-    return luaL_error(L, "Only capsules and segments have ends.");
+    throw std::runtime_error("Only capsules and segments have ends.");
 }
 
 int CollisionShape2DBinding::getSecond(lua_State* L) {
@@ -250,7 +250,7 @@ int CollisionShape2DBinding::getSecond(lua_State* L) {
         return 1;
     }
 
-    return luaL_error(L, "Only capsules and segments have ends.");
+    throw std::runtime_error("Only capsules and segments have ends.");
 }
 
 // Reads the points of a polygon or a chain as they were given.
@@ -266,13 +266,13 @@ int CollisionShape2DBinding::getPoints(lua_State* L) {
         return 1;
     }
 
-    return luaL_error(L, "Only polygons and chains have points.");
+    throw std::runtime_error("Only polygons and chains have points.");
 }
 
 int CollisionShape2DBinding::isLoop(lua_State* L) {
     const auto* chain = std::get_if<CollisionShape2D::Chain>(&check(L, 1)->getGeometry());
     if (chain == nullptr) {
-        return luaL_error(L, "Only chains close into a loop.");
+        throw std::runtime_error("Only chains close into a loop.");
     }
 
     lua::Stack::push(L, chain->loop);
@@ -295,7 +295,7 @@ int CollisionShape2DBinding::getPieces(lua_State* L) {
 int CollisionShape2DBinding::getChildren(lua_State* L) {
     const auto* compound = std::get_if<CollisionShape2D::Compound>(&check(L, 1)->getGeometry());
     if (compound == nullptr) {
-        return luaL_error(L, "Only compounds have children.");
+        throw std::runtime_error("Only compounds have children.");
     }
 
     lua_createtable(L, static_cast<int>(compound->children.size()), 0);

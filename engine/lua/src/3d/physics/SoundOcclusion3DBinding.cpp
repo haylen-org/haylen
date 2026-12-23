@@ -1,6 +1,7 @@
 #include "3d/physics/SoundOcclusion3DBinding.hpp"
 
 #include <memory>
+#include <stdexcept>
 #include <utility>
 
 #include "3d/physics/World3DQueryBinding.hpp"
@@ -22,7 +23,7 @@ using haylen::physics3d::SoundOcclusion3D;
 SoundOcclusion3D& SoundOcclusion3DBinding::check(lua_State* L) {
     ScriptedOcclusion& scripted = lua::Userdata::check<ScriptedOcclusion>(L, 1);
     if (scripted.world->isDestroyed()) {
-        luaL_error(L, "The 3D physics world of the sound occlusion was destroyed.");
+        throw std::runtime_error("The 3D physics world of the sound occlusion was destroyed.");
     }
 
     return scripted.helper;
@@ -33,7 +34,7 @@ int SoundOcclusion3DBinding::addSoundOcclusion(lua_State* L) {
     const std::shared_ptr<haylen::physics3d::World>& world = lua::Userdata::checkShared<haylen::physics3d::World>(L, 1);
     const auto mixer = lua::Runtime::getEngine(L).findClient<haylen::audio::MixerClient>();
     if (!mixer.isPresent()) {
-        return luaL_error(L, "The app has no audio, so no sound occlusion can follow its voices. Keep the plugin \"haylen.audio\" in the \"engine\" section of \"haylen.json\".");
+        throw std::runtime_error("The app has no audio, so no sound occlusion can follow its voices. Keep the plugin \"haylen.audio\" in the \"engine\" section of \"haylen.json\".");
     }
 
     Options options;

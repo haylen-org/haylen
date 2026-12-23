@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <optional>
 #include <span>
+#include <stdexcept>
 
 #include "3d/graphics/RenderWorld3DBinding.hpp"
 #include "3d/navigation/NavMeshBinding.hpp"
@@ -82,7 +83,7 @@ int TeleportArcBinding::trace(lua_State* L) {
     }
 
     if (physics != nullptr && physics->isDestroyed()) {
-        return luaL_error(L, "The 3D physics world was destroyed.");
+        throw std::runtime_error("The 3D physics world was destroyed.");
     }
 
     const bool hasOptions = !lua_isnoneornil(L, 4);

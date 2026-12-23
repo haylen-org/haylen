@@ -541,7 +541,7 @@ template <typename Enum> void InputBinding::readChoice(lua_State* L, const char*
             expected += std::string(index == 0 ? "" : (index + 1 == kNames.size() ? " or " : ", ")) + "\"" + std::string(kNames[index].first) + "\"";
         }
 
-        luaL_error(L, "The option \"%s\" of a text field must be %s.", field, expected.c_str());
+        throw std::runtime_error(std::format("The option \"{}\" of a text field must be {}.", field, expected));
     }
 
     target = *found;
@@ -555,7 +555,7 @@ int InputBinding::editText(lua_State* L) {
     haylen::input::AppTextField::State state;
 
     if (lua_getfield(L, 1, "text") != LUA_TSTRING) {
-        return luaL_error(L, "A text field needs its \"text\" as a string.");
+        throw std::runtime_error("A text field needs its \"text\" as a string.");
     }
 
     state.text = lua::Stack::read<std::string>(L, -1);
@@ -569,7 +569,7 @@ int InputBinding::editText(lua_State* L) {
     state.selectionStart = start.value_or(end.value_or(length));
     state.selectionEnd = end.value_or(state.selectionStart);
     if (state.selectionStart < 0 || state.selectionEnd < state.selectionStart || state.selectionEnd > length) {
-        return luaL_error(L, "The selection of a text field must run from 0 to the length of its text, with \"selectionStart\" not past \"selectionEnd\".");
+        throw std::runtime_error("The selection of a text field must run from 0 to the length of its text, with \"selectionStart\" not past \"selectionEnd\".");
     }
 
     haylen::math::Rect2D place;
@@ -652,8 +652,7 @@ haylen::platform::Event::Type InputBinding::readInputType(lua_State* L, int inde
         }
     }
 
-    luaL_error(L, "The input \"%s\" is unknown. Listen to one of %s.", std::string(name).c_str(), kinds.c_str());
-    return {};
+    throw std::runtime_error(std::format("The input \"{}\" is unknown. Listen to one of {}.", name, kinds));
 }
 
 // Hears one kind of input of the player with `input.on(type, fn, {owner})` in the input stage of the frame after it arrived. Whether the owner hears it is decided as each input arrives, so a scene hears it only while it takes input.

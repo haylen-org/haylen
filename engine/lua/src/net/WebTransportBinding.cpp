@@ -3,8 +3,10 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <format>
 #include <optional>
 #include <span>
+#include <stdexcept>
 #include <string>
 #include <utility>
 
@@ -48,7 +50,7 @@ std::vector<haylen::net::WebTransport::Header> WebTransportBinding::readHeaders(
     lua_pushnil(L);
     while (lua_next(L, table) != 0) {
         if (lua_type(L, -2) != LUA_TSTRING || lua_type(L, -1) != LUA_TSTRING) {
-            luaL_error(L, "The headers of a WebTransport session are a table with a string for the name and the value of each one.");
+            throw std::runtime_error("The headers of a WebTransport session are a table with a string for the name and the value of each one.");
         }
 
         headers.push_back({.name = lua::Stack::read<std::string>(L, -2), .value = lua::Stack::read<std::string>(L, -1)});
@@ -176,7 +178,7 @@ int WebTransportBinding::onTransport(lua_State* L) {
     }
     // clang-format on
 
-    return luaL_error(L, "The WebTransport session has no event \"%s\". Its events are \"connected\", \"stream\", \"datagram\", \"error\" and \"closed\".", std::string(event).c_str());
+    throw std::runtime_error(std::format("The WebTransport session has no event \"{}\". Its events are \"connected\", \"stream\", \"datagram\", \"error\" and \"closed\".", event));
 }
 
 int WebTransportBinding::getState(lua_State* L) {
@@ -252,7 +254,7 @@ int WebTransportBinding::onStream(lua_State* L) {
     }
     // clang-format on
 
-    return luaL_error(L, "The WebTransport stream has no event \"%s\". Its events are \"data\", \"finished\", \"reset\" and \"stopped\".", std::string(event).c_str());
+    throw std::runtime_error(std::format("The WebTransport stream has no event \"{}\". Its events are \"data\", \"finished\", \"reset\" and \"stopped\".", event));
 }
 
 int WebTransportBinding::getId(lua_State* L) {

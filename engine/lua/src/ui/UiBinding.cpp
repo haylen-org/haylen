@@ -144,7 +144,7 @@ std::string UiBinding::nextGeneratedId(lua_State* L) {
 haylen::core::Json UiBinding::convertNode(lua_State* L, int index, int handlers, std::size_t depth, std::size_t& count) {
     luaL_checktype(L, index, LUA_TTABLE);
     if (depth >= haylen::ui::Gui::kMaxDepth || ++count > haylen::ui::Gui::kMaxNodes) {
-        luaL_error(L, "A GUI is limited to %d levels and %d nodes.", static_cast<int>(haylen::ui::Gui::kMaxDepth), static_cast<int>(haylen::ui::Gui::kMaxNodes));
+        throw std::runtime_error(std::format("A GUI is limited to {} levels and {} nodes.", haylen::ui::Gui::kMaxDepth, haylen::ui::Gui::kMaxNodes));
     }
 
     luaL_checkstack(L, LUA_MINSTACK, "the UI tree is nested too deeply");
@@ -168,12 +168,12 @@ haylen::core::Json UiBinding::convertNode(lua_State* L, int index, int handlers,
         }
 
         if (lua_type(L, key) != LUA_TSTRING) {
-            luaL_error(L, "UI node keys must be strings.");
+            throw std::runtime_error("UI node keys must be strings.");
         }
 
         if (const std::optional<std::string> event = handlerEvent(L, key, value)) {
             if (handlers == 0) {
-                luaL_error(L, "A collection template takes no handlers. Handle the events of its parts on the collection, where they arrive with \"part\" and \"cell\".");
+                throw std::runtime_error("A collection template takes no handlers. Handle the events of its parts on the collection, where they arrive with \"part\" and \"cell\".");
             }
 
             lua_pushvalue(L, value);
@@ -187,7 +187,7 @@ haylen::core::Json UiBinding::convertNode(lua_State* L, int index, int handlers,
     }
 
     if (json.contains("id") && json["id"].is_string() && json["id"].get<std::string>().starts_with('#')) {
-        luaL_error(L, "UI ids starting with \"#\" are reserved for nodes the engine names.");
+        throw std::runtime_error("UI ids starting with \"#\" are reserved for nodes the engine names.");
     }
 
     if (hasHandlers) {
@@ -196,7 +196,7 @@ haylen::core::Json UiBinding::convertNode(lua_State* L, int index, int handlers,
         }
 
         if (!json["id"].is_string()) {
-            luaL_error(L, "A UI node with handlers needs a string id.");
+            throw std::runtime_error("A UI node with handlers needs a string id.");
         }
 
         storeHandlers(L, handlers, json["id"].get<std::string>(), collected);
@@ -207,7 +207,7 @@ haylen::core::Json UiBinding::convertNode(lua_State* L, int index, int handlers,
     const auto arrayLength = static_cast<lua_Integer>(lua_rawlen(L, node));
     const bool listed = lua_getfield(L, node, "children") != LUA_TNIL;
     if (listed && arrayLength > 0) {
-        luaL_error(L, "A UI node takes children either in its \"children\" list or in its array part, not both.");
+        throw std::runtime_error("A UI node takes children either in its \"children\" list or in its array part, not both.");
     }
 
     if (listed || arrayLength > 0) {
@@ -260,7 +260,7 @@ haylen::core::Json UiBinding::convertTypes(lua_State* L, int index, std::size_t 
     lua_pushnil(L);
     while (lua_next(L, types) != 0) {
         if (lua_type(L, -2) != LUA_TSTRING) {
-            luaL_error(L, "The types of a collection are named by strings, not by a %s.", luaL_typename(L, -2));
+            throw std::runtime_error(std::format("The types of a collection are named by strings, not by a {}.", luaL_typename(L, -2)));
         }
 
         const std::string name = lua::Stack::read<std::string>(L, -2);
@@ -275,7 +275,7 @@ haylen::core::Json UiBinding::convertTypes(lua_State* L, int index, std::size_t 
         lua_pushnil(L);
         while (lua_next(L, definition) != 0) {
             if (lua_type(L, -2) != LUA_TSTRING) {
-                luaL_error(L, "The fields of the collection type \"%s\" are named by strings, not by a %s.", name.c_str(), luaL_typename(L, -2));
+                throw std::runtime_error(std::format("The fields of the collection type \"{}\" are named by strings, not by a {}.", name, luaL_typename(L, -2)));
             }
 
             const std::string key = lua::Stack::read<std::string>(L, -2);
@@ -435,7 +435,7 @@ int UiBinding::mount(lua_State* L) {
         if (kind != LUA_TNIL) {
             const std::optional<haylen::ui::Placement> named = kind == LUA_TSTRING ? haylen::core::EnumNames<haylen::ui::Placement>::fromName(lua::Stack::read<std::string_view>(L, -1)) : std::nullopt;
             if (!named || *named == haylen::ui::Placement::Region) {
-                return luaL_error(L, "The \"placement\" option must be \"safe\" or \"screen\". A screen of a navigation stack lays out in the area of its stack.");
+                throw std::runtime_error("The \"placement\" option must be \"safe\" or \"screen\". A screen of a navigation stack lays out in the area of its stack.");
             }
 
             placement = *named;
@@ -532,7 +532,7 @@ int UiBinding::guiSet(lua_State* L) {
     const std::string id = lua::Stack::read<std::string>(L, 2);
 
     if (!pushHandlers(L, self)) {
-        return luaL_error(L, "The GUI is not mounted.");
+        throw std::runtime_error("The GUI is not mounted.");
     }
 
     const int handlers = lua_gettop(L);
@@ -566,7 +566,7 @@ int UiBinding::guiReplaceChildren(lua_State* L) {
     const std::string id = lua::Stack::read<std::string>(L, 2);
     luaL_checktype(L, 3, LUA_TTABLE);
     if (!pushHandlers(L, self)) {
-        return luaL_error(L, "The GUI is not mounted.");
+        throw std::runtime_error("The GUI is not mounted.");
     }
 
     const int handlers = lua_gettop(L);
@@ -614,11 +614,11 @@ int UiBinding::guiRemoveHandler(lua_State* L) {
     const std::string event = lua::Stack::read<std::string>(L, 3);
 
     if (!pushHandlers(L, self)) {
-        return luaL_error(L, "The GUI is not mounted.");
+        throw std::runtime_error("The GUI is not mounted.");
     }
 
     if (self.find(id) == nullptr) {
-        return luaL_error(L, "The GUI has no node with the id \"%s\".", id.c_str());
+        throw std::runtime_error(std::format("The GUI has no node with the id \"{}\".", id));
     }
 
     if (lua_getfield(L, -1, id.c_str()) != LUA_TTABLE) {
@@ -655,7 +655,7 @@ int UiBinding::guiMeasure(lua_State* L) {
     haylen::ui::Gui& self = checkGui(L);
     const auto width = lua::Stack::read<float>(L, 2);
     if (!std::isfinite(width) || width <= 0.0F) {
-        return luaL_error(L, "A GUI measures at a width that is a positive number.");
+        throw std::runtime_error("A GUI measures at a width that is a positive number.");
     }
 
     haylen::ui::Ui& plugin = getUi(L);
@@ -803,7 +803,7 @@ int UiBinding::guiTransform(lua_State* L) {
     const std::string id = lua::Stack::read<std::string>(L, 2);
     haylen::ui::Component* component = checkGui(L).find(id);
     if (component == nullptr) {
-        return luaL_error(L, "The GUI has no node with the id \"%s\".", id.c_str());
+        throw std::runtime_error(std::format("The GUI has no node with the id \"{}\".", id));
     }
 
     // The GUI keeps one handle per node, so a tween, which holds its target weakly, runs for as long as the GUI does.
@@ -826,7 +826,7 @@ int UiBinding::guiNode(lua_State* L) {
     const std::string id = lua::Stack::read<std::string>(L, 2);
     const haylen::ui::Component* component = gui->find(id);
     if (component == nullptr) {
-        return luaL_error(L, "The GUI has no node with the id \"%s\".", id.c_str());
+        throw std::runtime_error(std::format("The GUI has no node with the id \"{}\".", id));
     }
 
     // The GUI keeps one handle per node, so a tween, which holds its target weakly, runs for as long as the GUI does.
@@ -847,7 +847,7 @@ int UiBinding::guiNode(lua_State* L) {
 int UiBinding::guiCollection(lua_State* L) {
     const std::shared_ptr<haylen::ui::Gui>& gui = lua::Userdata::checkShared<haylen::ui::Gui>(L, 1);
     if (!getUi(L).isMounted(*gui)) {
-        return luaL_error(L, "The GUI is not mounted.");
+        throw std::runtime_error("The GUI is not mounted.");
     }
 
     CollectionBinding::push(L, gui, gui->getCollection(lua::Stack::read<std::string_view>(L, 2)));
@@ -878,7 +878,7 @@ int UiBinding::guiAnchor(lua_State* L) {
 int UiBinding::node(lua_State* L) {
     const std::string kind = lua::Stack::read<std::string>(L, 1);
     if (!getUi(L).getComponents().contains(kind)) {
-        return luaL_error(L, "There is no UI component kind named \"%s\".", kind.c_str());
+        throw std::runtime_error(std::format("There is no UI component kind named \"{}\".", kind));
     }
 
     if (lua_isnoneornil(L, 2)) {
@@ -903,7 +903,7 @@ int UiBinding::kindBuilder(lua_State* L) {
 int UiBinding::moduleIndex(lua_State* L) {
     const std::string_view key = lua::Stack::read<std::string_view>(L, 2);
     if (!getUi(L).getComponents().contains(key)) {
-        return luaL_error(L, "The module \"haylen.ui\" has no member \"%s\".", std::string(key).c_str());
+        throw std::runtime_error(std::format("The module \"haylen.ui\" has no member \"{}\".", key));
     }
 
     lua_pushvalue(L, 2);
@@ -960,7 +960,7 @@ float UiBinding::readThemeDuration(lua_State* L, int index, const haylen::ui::Th
     if (lua_type(L, index) == LUA_TNUMBER) {
         const auto seconds = static_cast<float>(lua_tonumber(L, index));
         if (!(seconds >= 0.0F && seconds <= kMaximumTransition)) {
-            luaL_error(L, "The duration of a theme transition must be from 0 to %d seconds.", static_cast<int>(kMaximumTransition));
+            throw std::runtime_error(std::format("The duration of a theme transition must be from 0 to {} seconds.", kMaximumTransition));
         }
 
         return seconds;
@@ -969,7 +969,7 @@ float UiBinding::readThemeDuration(lua_State* L, int index, const haylen::ui::Th
     const std::string_view name = lua_type(L, index) == LUA_TSTRING ? lua::Stack::read<std::string_view>(L, index) : std::string_view();
     const std::optional<haylen::ui::Theme::Duration> token = name.starts_with(haylen::ui::Theme::kMotionPrefix) ? haylen::core::EnumNames<haylen::ui::Theme::Duration>::fromName(name.substr(haylen::ui::Theme::kMotionPrefix.size())) : std::nullopt;
     if (!token) {
-        luaL_error(L, "The duration of a theme transition must be a number of seconds or a duration of the theme: \"motion.short\", \"motion.medium\" or \"motion.long\".");
+        throw std::runtime_error("The duration of a theme transition must be a number of seconds or a duration of the theme: \"motion.short\", \"motion.medium\" or \"motion.long\".");
     }
 
     return theme.getDuration(*token);
@@ -981,7 +981,7 @@ haylen::ui::Theme::Bezier UiBinding::readThemeEasing(lua_State* L, int index, co
         for (std::size_t point = 0; point < points.size(); ++point) {
             lua_rawgeti(L, index, static_cast<lua_Integer>(point + 1));
             if (lua_type(L, -1) != LUA_TNUMBER) {
-                luaL_error(L, "The easing of a theme transition must be four numbers of a cubic Bezier, such as {0.2, 0, 0, 1}.");
+                throw std::runtime_error("The easing of a theme transition must be four numbers of a cubic Bezier, such as {0.2, 0, 0, 1}.");
             }
 
             points[point] = static_cast<float>(lua_tonumber(L, -1));
@@ -989,7 +989,7 @@ haylen::ui::Theme::Bezier UiBinding::readThemeEasing(lua_State* L, int index, co
         }
 
         if (points[0] < 0.0F || points[0] > 1.0F || points[2] < 0.0F || points[2] > 1.0F) {
-            luaL_error(L, "The easing of a theme transition must keep its first and third numbers from 0 to 1, since time moves only forward.");
+            throw std::runtime_error("The easing of a theme transition must keep its first and third numbers from 0 to 1, since time moves only forward.");
         }
 
         return {.x1 = points[0], .y1 = points[1], .x2 = points[2], .y2 = points[3]};
@@ -998,7 +998,7 @@ haylen::ui::Theme::Bezier UiBinding::readThemeEasing(lua_State* L, int index, co
     const std::string_view name = lua_type(L, index) == LUA_TSTRING ? lua::Stack::read<std::string_view>(L, index) : std::string_view();
     const std::optional<haylen::ui::Theme::Easing> token = name.starts_with(haylen::ui::Theme::kMotionPrefix) ? haylen::core::EnumNames<haylen::ui::Theme::Easing>::fromName(name.substr(haylen::ui::Theme::kMotionPrefix.size())) : std::nullopt;
     if (!token) {
-        luaL_error(L, "The easing of a theme transition must be an easing of the theme, such as \"motion.standard\" or \"motion.emphasized\", or the four numbers of a cubic Bezier.");
+        throw std::runtime_error("The easing of a theme transition must be an easing of the theme, such as \"motion.standard\" or \"motion.emphasized\", or the four numbers of a cubic Bezier.");
     }
 
     return theme.getEasing(*token);
@@ -1017,7 +1017,7 @@ int UiBinding::themeToken(lua_State* L) {
     if (name.starts_with(Theme::kPalettePrefix)) {
         const haylen::math::Color* color = theme.findPaletteColor(name.substr(Theme::kPalettePrefix.size()));
         if (color == nullptr) {
-            return luaL_error(L, "The palette of the theme has no color named \"%s\".", std::string(name).c_str());
+            throw std::runtime_error(std::format("The palette of the theme has no color named \"{}\".", name));
         }
 
         lua::Stack::push(L, *color);
@@ -1064,7 +1064,7 @@ int UiBinding::themeToken(lua_State* L) {
         }
     }
 
-    return luaL_error(L, "The theme has no token named \"%s\". A token is a space such as \"space.medium\", a radius such as \"radius.small\", a step of the type scale such as \"type.bodyLarge\", a level such as \"elevation.2\", a motion such as \"motion.medium\" or a color of the palette such as \"palette.ocean\".", std::string(name).c_str());
+    throw std::runtime_error(std::format("The theme has no token named \"{}\". A token is a space such as \"space.medium\", a radius such as \"radius.small\", a step of the type scale such as \"type.bodyLarge\", a level such as \"elevation.2\", a motion such as \"motion.medium\" or a color of the palette such as \"palette.ocean\".", name));
 }
 
 void UiBinding::pushTypeStyle(lua_State* L, const haylen::ui::Theme::TypeStyle& type) {
@@ -1121,7 +1121,7 @@ int UiBinding::themeColor(lua_State* L) {
     const std::string name = lua::Stack::read<std::string>(L, 1);
     const std::optional<haylen::ui::Theme::Color> role = haylen::ui::Theme::colorFromName(name);
     if (!role) {
-        return luaL_error(L, "The theme has no color role named \"%s\".", name.c_str());
+        throw std::runtime_error(std::format("The theme has no color role named \"{}\".", name));
     }
 
     lua::Stack::push(L, getUi(L).getTheme().getColor(*role));
@@ -1132,7 +1132,7 @@ int UiBinding::themeMetric(lua_State* L) {
     const std::string name = lua::Stack::read<std::string>(L, 1);
     const std::optional<haylen::ui::Theme::Metric> role = haylen::ui::Theme::metricFromName(name);
     if (!role) {
-        return luaL_error(L, "The theme has no metric named \"%s\".", name.c_str());
+        throw std::runtime_error(std::format("The theme has no metric named \"{}\".", name));
     }
 
     lua::Stack::push(L, getUi(L).getTheme().getMetric(*role));
@@ -1172,7 +1172,7 @@ int UiBinding::themeFont(lua_State* L) {
     const std::string name = lua::Stack::read<std::string>(L, 1);
     const std::optional<haylen::ui::Theme::Font> role = haylen::core::EnumNames<haylen::ui::Theme::Font>::fromName(name);
     if (!role) {
-        return luaL_error(L, "The theme has no font role named \"%s\".", name.c_str());
+        throw std::runtime_error(std::format("The theme has no font role named \"{}\".", name));
     }
 
     haylen::ui::Ui& plugin = getUi(L);
@@ -1201,7 +1201,7 @@ int UiBinding::themeSurface(lua_State* L) {
     const std::string name = lua::Stack::read<std::string>(L, 1);
     const std::optional<haylen::ui::Theme::Surface> role = haylen::core::EnumNames<haylen::ui::Theme::Surface>::fromName(name);
     if (!role) {
-        return luaL_error(L, "The theme has no surface named \"%s\".", name.c_str());
+        throw std::runtime_error(std::format("The theme has no surface named \"{}\".", name));
     }
 
     const haylen::ui::Theme::Image* image = getUi(L).getTheme().getSurface(*role);
@@ -1242,7 +1242,7 @@ int UiBinding::themeSound(lua_State* L) {
     const std::string name = lua::Stack::read<std::string>(L, 1);
     const std::optional<haylen::ui::Theme::Sound> role = haylen::core::EnumNames<haylen::ui::Theme::Sound>::fromName(name);
     if (!role) {
-        return luaL_error(L, "The theme has no sound named \"%s\".", name.c_str());
+        throw std::runtime_error(std::format("The theme has no sound named \"{}\".", name));
     }
 
     const haylen::ui::Theme::Cue* cue = getUi(L).getTheme().getSound(*role);
@@ -1268,7 +1268,7 @@ int UiBinding::on(lua_State* L) {
     const std::string_view name = lua::Stack::read<std::string_view>(L, 1);
     if (name != "event") {
         const std::string message = std::format("The module \"haylen.ui\" has no event \"{}\". Its only event is \"event\".", name);
-        return luaL_error(L, "%s", message.c_str());
+        throw std::runtime_error(message);
     }
 
     luaL_checktype(L, 2, LUA_TFUNCTION);
@@ -1456,7 +1456,7 @@ int UiBinding::setScaleMode(lua_State* L) {
     const std::string_view name = lua::Stack::read<std::string_view>(L, 1);
     const std::optional<haylen::ui::Scaling::Mode> mode = haylen::core::EnumNames<haylen::ui::Scaling::Mode>::fromName(name);
     if (!mode) {
-        return luaL_error(L, "The UI scale mode \"%s\" is unknown. It is \"design\" or \"physical\".", std::string(name).c_str());
+        throw std::runtime_error(std::format("The UI scale mode \"{}\" is unknown. It is \"design\" or \"physical\".", name));
     }
 
     haylen::ui::Ui& plugin = getUi(L);
@@ -1474,7 +1474,7 @@ int UiBinding::scaleMode(lua_State* L) {
 int UiBinding::setScale(lua_State* L) {
     const auto factor = lua::Stack::read<float>(L, 1);
     if (!(factor >= haylen::ui::Scaling::kMinimumFactor && factor <= haylen::ui::Scaling::kMaximumFactor)) {
-        return luaL_error(L, "The UI scale must be from 0.25 to 4.");
+        throw std::runtime_error("The UI scale must be from 0.25 to 4.");
     }
 
     haylen::ui::Ui& plugin = getUi(L);
@@ -1502,12 +1502,12 @@ int UiBinding::setTextScale(lua_State* L) {
     }
 
     if (lua_type(L, 1) != LUA_TNUMBER) {
-        return luaL_error(L, "The text scale of the UI is a number from 0.5 to 4, or \"system\" to follow the text size of the system.");
+        throw std::runtime_error("The text scale of the UI is a number from 0.5 to 4, or \"system\" to follow the text size of the system.");
     }
 
     const auto factor = lua::Stack::read<float>(L, 1);
     if (!(factor >= kMinimumTextScale && factor <= kMaximumTextScale)) {
-        return luaL_error(L, "The text scale of the UI is a number from 0.5 to 4, or \"system\" to follow the text size of the system.");
+        throw std::runtime_error("The text scale of the UI is a number from 0.5 to 4, or \"system\" to follow the text size of the system.");
     }
 
     plugin.setTextScale(factor);
@@ -1523,14 +1523,14 @@ int UiBinding::setForcedColors(lua_State* L) {
     }
 
     if (lua_type(L, 1) != LUA_TTABLE) {
-        return luaL_error(L, "The forced colors of the UI are a table of the eight colors that a system forces, such as {canvas = '#FF000000', canvasText = '#FFFFFFFF', ...}, or \"system\" to follow the system.");
+        throw std::runtime_error("The forced colors of the UI are a table of the eight colors that a system forces, such as {canvas = '#FF000000', canvasText = '#FFFFFFFF', ...}, or \"system\" to follow the system.");
     }
 
     haylen::platform::SystemColors colors;
     for (const auto& [name, role] : haylen::core::EnumNames<haylen::platform::SystemColors::Role>::kNames) {
         const std::string field(name);
         if (lua_getfield(L, 1, field.c_str()) == LUA_TNIL) {
-            return luaL_error(L, "The forced colors of the UI need the color \"%s\".", field.c_str());
+            throw std::runtime_error(std::format("The forced colors of the UI need the color \"{}\".", field));
         }
 
         colors.set(role, lua::Stack::read<haylen::math::Color>(L, -1));

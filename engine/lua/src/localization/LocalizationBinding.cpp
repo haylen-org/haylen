@@ -3,6 +3,7 @@
 #include <lua.hpp>
 
 #include <cstdint>
+#include <format>
 #include <memory>
 #include <optional>
 #include <stdexcept>
@@ -140,7 +141,7 @@ int LocalizationBinding::has(lua_State* L) {
 // A list is refused before it is read, since an empty table reads as a map of no arguments.
 haylen::core::Variant LocalizationBinding::readArguments(lua_State* L, int index) {
     if (lua_istable(L, index) && lua_rawlen(L, index) > 0) {
-        luaL_error(L, "The arguments of a text are a table of their names, such as {name = 'Ana'}, or nothing.");
+        throw std::runtime_error("The arguments of a text are a table of their names, such as {name = 'Ana'}, or nothing.");
     }
 
     return lua::VariantConverter::read(L, index, haylen::core::Variant::Kind::Map);
@@ -217,7 +218,7 @@ int LocalizationBinding::formatNumber(lua_State* L) {
         if (!style.empty()) {
             const std::optional<haylen::localization::FormatterClient::NumberStyle> found = haylen::core::EnumNames<haylen::localization::FormatterClient::NumberStyle>::fromName(style);
             if (!found) {
-                return luaL_error(L, "The style of a number must be \"decimal\", \"percent\", \"currency\" or \"compact\".");
+                throw std::runtime_error("The style of a number must be \"decimal\", \"percent\", \"currency\" or \"compact\".");
             }
 
             options.style = *found;
@@ -254,7 +255,7 @@ int LocalizationBinding::formatDate(lua_State* L) {
         } else if (!lua_isnil(L, -1)) {
             const std::optional<haylen::localization::FormatterClient::DateStyle> found = lua_type(L, -1) == LUA_TSTRING ? haylen::core::EnumNames<haylen::localization::FormatterClient::DateStyle>::fromName(lua_tostring(L, -1)) : std::nullopt;
             if (!found) {
-                return luaL_error(L, "The date of a date format must be \"short\", \"medium\", \"long\", \"full\" or false.");
+                throw std::runtime_error("The date of a date format must be \"short\", \"medium\", \"long\", \"full\" or false.");
             }
 
             options.date = *found;
@@ -266,7 +267,7 @@ int LocalizationBinding::formatDate(lua_State* L) {
     }
 
     if (!date && !time) {
-        return luaL_error(L, "A date format writes the date, the time or both. Give \"date\" a style or set \"time\" to true.");
+        throw std::runtime_error("A date format writes the date, the time or both. Give \"date\" a style or set \"time\" to true.");
     }
 
     options.parts = !date ? haylen::localization::FormatterClient::DateParts::Time : time ? haylen::localization::FormatterClient::DateParts::DateAndTime : haylen::localization::FormatterClient::DateParts::Date;
@@ -287,7 +288,7 @@ int LocalizationBinding::formatList(lua_State* L) {
         if (!name.empty()) {
             const std::optional<haylen::localization::FormatterClient::ListType> found = haylen::core::EnumNames<haylen::localization::FormatterClient::ListType>::fromName(name);
             if (!found) {
-                return luaL_error(L, "The type of a list must be \"and\" or \"or\".");
+                throw std::runtime_error("The type of a list must be \"and\" or \"or\".");
             }
 
             type = *found;
@@ -381,7 +382,7 @@ int LocalizationBinding::addPluralRules(lua_State* L) {
         const int type = lua_getfield(L, 2, method);
         lua_pop(L, 1);
         if (type != LUA_TFUNCTION) {
-            return luaL_error(L, "The plural rules need the method \"%s\", which returns the plural category of a count, such as \"one\" or \"other\".", method);
+            throw std::runtime_error(std::format("The plural rules need the method \"{}\", which returns the plural category of a count, such as \"one\" or \"other\".", method));
         }
     }
 

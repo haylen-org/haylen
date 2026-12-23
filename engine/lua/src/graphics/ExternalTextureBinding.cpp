@@ -2,7 +2,9 @@
 
 #include <lua.hpp>
 
+#include <format>
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <utility>
 
@@ -54,7 +56,7 @@ int ExternalTextureBinding::on(lua_State* L) {
     haylen::graphics::ExternalTexture& target = lua::Userdata::check<haylen::graphics::ExternalTexture>(L, 1);
     const std::string_view event = lua::Stack::read<std::string_view>(L, 2);
     if (event != "frame") {
-        return luaL_error(L, "The external texture has no event \"%s\". Its only event is \"frame\".", std::string(event).c_str());
+        throw std::runtime_error(std::format("The external texture has no event \"{}\". Its only event is \"frame\".", event));
     }
 
     luaL_checktype(L, 3, LUA_TFUNCTION);

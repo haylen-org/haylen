@@ -2,6 +2,9 @@
 
 #include <lua.hpp>
 
+#include <format>
+#include <stdexcept>
+
 #include "haylen/core/VariantMath.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/VariantConverter.hpp"
@@ -41,7 +44,7 @@ float ScriptedMotion::getDistance(const haylen::core::Variant& from, const hayle
         lua::VariantConverter::push(L, parameters);
         lua_call(L, 3, 1);
         if (lua_type(L, -1) != LUA_TNUMBER) {
-            luaL_error(L, "The function \"distance\" of the %s must return a number.", functions->label.c_str());
+            throw std::runtime_error(std::format("The function \"distance\" of the {} must return a number.", functions->label));
         }
 
         distance = static_cast<float>(lua_tonumber(L, -1));
@@ -53,7 +56,7 @@ float ScriptedMotion::getDistance(const haylen::core::Variant& from, const hayle
 
 void ScriptedMotion::push(lua_State* L, const lua::Owners::Function& function) const {
     if (!function.push(L)) {
-        luaL_error(L, "The %s was removed while a tween still followed it. Remove it once the tweens that follow it ended.", functions->label.c_str());
+        throw std::runtime_error(std::format("The {} was removed while a tween still followed it. Remove it once the tweens that follow it ended.", functions->label));
     }
 }
 

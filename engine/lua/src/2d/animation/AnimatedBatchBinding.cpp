@@ -1,5 +1,6 @@
 #include "2d/animation/AnimatedBatchBinding.hpp"
 
+#include <format>
 #include <memory>
 #include <stdexcept>
 #include <string>
@@ -80,7 +81,7 @@ int AnimatedBatchBinding::add(lua_State* L) {
     if (animation.empty()) {
         const std::vector<std::string> names = batch.getAnimator().getAnimationNames();
         if (names.empty()) {
-            return luaL_error(L, "The animated batch has no animation to play.");
+            throw std::runtime_error("The animated batch has no animation to play.");
         }
 
         animation = names.front();
@@ -276,7 +277,7 @@ int AnimatedBatchBinding::on(lua_State* L) {
     haylen::graphics2d::AnimatedBatch2D& batch = check(L);
     const std::string_view event = lua::Stack::read<std::string_view>(L, 2);
     if (event != "complete") {
-        return luaL_error(L, "The animated batch has no event \"%s\". Its only event is \"complete\".", std::string(event).c_str());
+        throw std::runtime_error(std::format("The animated batch has no event \"{}\". Its only event is \"complete\".", event));
     }
 
     const lua::Owners::Listener listener = lua::Owners::readListener(L, 3, 4);

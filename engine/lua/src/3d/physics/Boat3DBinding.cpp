@@ -1,6 +1,7 @@
 #include "3d/physics/Boat3DBinding.hpp"
 
 #include <memory>
+#include <stdexcept>
 
 #include "3d/physics/BodyBinding.hpp"
 #include "3d/physics/ForceField3DBinding.hpp"
@@ -18,11 +19,11 @@ namespace haylen::lua::physics3d {
 Boat3DBinding::Boat& Boat3DBinding::check(lua_State* L) {
     ScriptedBoat& scripted = lua::Userdata::check<ScriptedBoat>(L, 1);
     if (scripted.world->isDestroyed()) {
-        luaL_error(L, "The 3D physics world of the boat was destroyed.");
+        throw std::runtime_error("The 3D physics world of the boat was destroyed.");
     }
 
     if (!scripted.helper.isValid()) {
-        luaL_error(L, "The 3D boat was destroyed.");
+        throw std::runtime_error("The 3D boat was destroyed.");
     }
 
     return scripted.helper;
@@ -34,7 +35,7 @@ int Boat3DBinding::addBoat(lua_State* L) {
     luaL_checktype(L, 2, LUA_TTABLE);
     const lua::Options fields(L, 2, {kBoatFields});
     if (lua_getfield(L, 2, "body") == LUA_TNIL || lua_getfield(L, 2, "water") == LUA_TNIL) {
-        luaL_error(L, "A 3D boat needs the options \"body\", the dynamic body of its hull, and \"water\", a force field of the kind \"buoyancy\" that it floats on.");
+        throw std::runtime_error("A 3D boat needs the options \"body\", the dynamic body of its hull, and \"water\", a force field of the kind \"buoyancy\" that it floats on.");
     }
 
     const int body = lua_absindex(L, -2);

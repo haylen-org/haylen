@@ -1,7 +1,9 @@
 #include "math/SignalFilterBinding.hpp"
 
 #include <cstddef>
+#include <format>
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <utility>
 
@@ -59,7 +61,7 @@ bool SignalFilterBinding::readValues(lua_State* L, int index, int dimensions, st
     }
 
     if (lua_gettop(L) - index + 1 != dimensions) {
-        luaL_error(L, "The filter takes %d values, not %d.", dimensions, lua_gettop(L) - index + 1);
+        throw std::runtime_error(std::format("The filter takes {} values, not {}.", dimensions, lua_gettop(L) - index + 1));
     }
 
     for (int offset = 0; offset < dimensions; ++offset) {

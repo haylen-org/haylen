@@ -2,7 +2,9 @@
 
 #include <lua.hpp>
 
+#include <format>
 #include <optional>
+#include <stdexcept>
 #include <string>
 
 #include "core/FloatBufferBinding.hpp"
@@ -21,7 +23,7 @@ namespace haylen::lua::graphics2d {
 void StrokeBinding::readPoints(lua_State* L, int index, std::vector<haylen::math::Vec2>& target) {
     lua::core::FloatBufferBinding::readNumbers(L, index, "points", numbers);
     if (numbers.size() % 2 != 0) {
-        luaL_error(L, "The points are x and y pairs, and %d numbers leave one alone.", static_cast<int>(numbers.size()));
+        throw std::runtime_error(std::format("The points are x and y pairs, and {} numbers leave one alone.", numbers.size()));
     }
 
     target.clear();
@@ -86,7 +88,7 @@ int StrokeBinding::drawStroke(lua_State* L) {
     haylen::graphics2d::Renderer2D& renderer = lua::Runtime::getEngine(L).getService<haylen::graphics2d::Renderer2D>();
     if (spline != nullptr) {
         if (count) {
-            return luaL_error(L, "A stroke along a spline draws the whole curve, without \"count\".");
+            throw std::runtime_error("A stroke along a spline draws the whole curve, without \"count\".");
         }
 
         renderer.drawStroke(*spline, stroke, order);
@@ -95,11 +97,11 @@ int StrokeBinding::drawStroke(lua_State* L) {
 
     const std::size_t drawn = count.value_or(points.size());
     if (drawn > points.size()) {
-        return luaL_error(L, "The stroke draws %d points of the %d it was given.", static_cast<int>(drawn), static_cast<int>(points.size()));
+        throw std::runtime_error(std::format("The stroke draws {} points of the {} it was given.", drawn, points.size()));
     }
 
     if (drawn < 2) {
-        return luaL_error(L, "A stroke needs at least two points.");
+        throw std::runtime_error("A stroke needs at least two points.");
     }
 
     renderer.drawStroke(std::span(points).first(drawn), stroke, order);

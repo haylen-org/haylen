@@ -2,6 +2,7 @@
 
 #include <memory>
 #include <optional>
+#include <stdexcept>
 
 #include "3d/physics/BodyBinding.hpp"
 #include "3d/physics/Physics3DBinding.hpp"
@@ -21,7 +22,7 @@ using haylen::physics3d::Grabber3D;
 Grabber3D& Grabber3DBinding::check(lua_State* L) {
     ScriptedGrabber& scripted = lua::Userdata::check<ScriptedGrabber>(L, 1);
     if (scripted.world->isDestroyed()) {
-        luaL_error(L, "The 3D physics world of the grabber was destroyed.");
+        throw std::runtime_error("The 3D physics world of the grabber was destroyed.");
     }
 
     return scripted.helper;

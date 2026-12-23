@@ -166,7 +166,7 @@ haylen::graphics2d::PostProcess::ColorVision Graphics2DBinding::readColorVision(
     const auto name = lua::Stack::read<std::string_view>(L, -1);
     const std::optional<haylen::graphics2d::PostProcess::ColorVision> found = haylen::core::EnumNames<haylen::graphics2d::PostProcess::ColorVision>::fromName(name);
     if (!found) {
-        luaL_error(L, "The color vision \"%s\" is unknown. It is \"normal\", \"protanopia\", \"deuteranopia\" or \"tritanopia\".", std::string(name).c_str());
+        throw std::runtime_error(std::format("The color vision \"{}\" is unknown. It is \"normal\", \"protanopia\", \"deuteranopia\" or \"tritanopia\".", name));
     }
 
     return *found;
@@ -495,7 +495,7 @@ int Graphics2DBinding::drawBufferBatch(lua_State* L, std::span<const haylen::gra
     const haylen::graphics2d::SpriteData data = SpriteBatchBinding::readSpriteData(L, 3, textures.size()).value_or(haylen::graphics2d::SpriteData{});
     const haylen::graphics2d::SpriteInstance sprite = lua::TypeConverter2D::readSpriteInstance(L, 3, textures[data.texture], {}, {SpriteBatchBinding::kLayoutFields, SpriteBatchBinding::kDataFields});
     if (lua_getfield(L, 3, "fields") != LUA_TTABLE) {
-        return luaL_error(L, "A \"drawBatch\" call with a float buffer needs the fields each sprite takes, such as \"fields = {'x', 'y'}\".");
+        throw std::runtime_error("A \"drawBatch\" call with a float buffer needs the fields each sprite takes, such as \"fields = {'x', 'y'}\".");
     }
 
     const haylen::graphics2d::SpriteLayout layout = SpriteBatchBinding::readLayout(L, -1, sprite, data);
@@ -800,7 +800,7 @@ int Graphics2DBinding::drawMetaballs(lua_State* L) {
     for (std::size_t point = 0; point < points.size(); ++point) {
         lua_rawgeti(L, 1, static_cast<lua_Integer>(point * 2 + 1));
         lua_rawgeti(L, 1, static_cast<lua_Integer>(point * 2 + 2));
-        points[point] = {lua::Converter<float>::fromNumber(L, luaL_checknumber(L, -2)), lua::Converter<float>::fromNumber(L, luaL_checknumber(L, -1))};
+        points[point] = {lua::Converter<float>::fromNumber(luaL_checknumber(L, -2)), lua::Converter<float>::fromNumber(luaL_checknumber(L, -1))};
         lua_pop(L, 2);
     }
 

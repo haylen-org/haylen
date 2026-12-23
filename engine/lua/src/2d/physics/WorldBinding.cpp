@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <optional>
+#include <stdexcept>
 #include <type_traits>
 
 #include "2d/physics/AssemblyBinding.hpp"
@@ -43,7 +44,7 @@ namespace haylen::lua::physics2d {
 haylen::physics2d::World2D& WorldBinding::check(lua_State* L) {
     haylen::physics2d::World2D& world = lua::Userdata::check<haylen::physics2d::World2D>(L, 1);
     if (world.isDestroyed()) {
-        luaL_error(L, "The physics world was destroyed.");
+        throw std::runtime_error("The physics world was destroyed.");
     }
 
     return world;

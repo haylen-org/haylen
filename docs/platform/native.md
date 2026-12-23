@@ -250,7 +250,7 @@ class GamePlatformModule final : public haylen::lua::Module {
     }
 
     void install(haylen::core::Engine&, lua_State* L) override {
-        haylen::lua::Binding::preload(L, "game.platform", &GamePlatformModule::open);
+        haylen::lua::Binding::preload(L, "game.platform", &haylen::lua::Binding::native<&GamePlatformModule::open>);
     }
 
   private:

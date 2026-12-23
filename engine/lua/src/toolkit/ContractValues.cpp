@@ -105,7 +105,7 @@ char32_t ContractValues::readCharacter(lua_State* L, int index) {
 
     const std::string_view text = Stack::read<std::string_view>(L, index);
     if (!haylen::core::Utf8::isValid(text) || haylen::core::Utf8::countCodePoints(text) != 1) {
-        luaL_error(L, "The text \"%s\" is not one character. Give a string of one character, or nil for none.", std::string(text).c_str());
+        throw std::runtime_error(std::format("The text \"{}\" is not one character. Give a string of one character, or nil for none.", text));
     }
 
     std::size_t offset = 0;
@@ -246,7 +246,7 @@ void ContractValues::pushCallback(lua_State* L, HaylenCallback callback, Callbac
 int ContractValues::callCallback(lua_State* L) {
     auto* data = static_cast<CallbackData*>(luaL_checkudata(L, 1, kCallbackType));
     if (!data->callback.isPresent()) {
-        return luaL_error(L, "The callback was released. Call a callback only until you release it.");
+        throw std::runtime_error("The callback was released. Call a callback only until you release it.");
     }
 
     luaL_checktype(L, 2, LUA_TTABLE);
@@ -309,7 +309,7 @@ void ContractValues::pushSink(lua_State* L, HaylenSink sink, SinkWriter write, L
 int ContractValues::callSink(lua_State* L) {
     auto* data = static_cast<SinkData*>(luaL_checkudata(L, 1, kSinkType));
     if (data->ended) {
-        return luaL_error(L, "The sink belongs to a call that returned. Write into a sink only while its call runs.");
+        throw std::runtime_error("The sink belongs to a call that returned. Write into a sink only while its call runs.");
     }
 
     luaL_checktype(L, 2, LUA_TTABLE);
@@ -370,7 +370,7 @@ bool ContractValues::testObject(lua_State* L, int index, const char* metatable, 
     }
 
     if (data->ended) {
-        luaL_error(L, "The object \"%s\" belongs to a call that returned or to a plugin that stopped. Use an object only while what handed it over holds it.", metatable);
+        throw std::runtime_error(std::format("The object \"{}\" belongs to a call that returned or to a plugin that stopped. Use an object only while what handed it over holds it.", metatable));
     }
 
     object = data->object;
@@ -392,7 +392,7 @@ void ContractValues::endObject(lua_State* L, int index) {
 
 int ContractValues::refuseObject(lua_State* L, int index, std::string_view interfaceName, bool tables) {
     const std::string expected = tables ? std::format("an object \"{}\" or a table that implements it", interfaceName) : std::format("an object \"{}\", which scripts cannot implement since it runs off the frame thread", interfaceName);
-    return luaL_error(L, "Expected %s, got a %s.", expected.c_str(), luaL_typename(L, index));
+    throw std::runtime_error(std::format("Expected {}, got a {}.", expected, luaL_typename(L, index)));
 }
 
 void ContractValues::endLent(lua_State* L, int index) {

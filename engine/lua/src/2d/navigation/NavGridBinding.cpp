@@ -2,6 +2,7 @@
 
 #include <memory>
 #include <optional>
+#include <stdexcept>
 #include <string_view>
 #include <utility>
 
@@ -278,7 +279,7 @@ int NavGridBinding::smoothPath(lua_State* L) {
 int NavGridBinding::raycast(lua_State* L) {
     const haylen::navigation2d::Grid& grid = check(L);
     if (grid.getLayout().topology != haylen::navigation2d::Grid::Topology::Square) {
-        return luaL_error(L, "Grid ray casts need a square grid.");
+        throw std::runtime_error("Grid ray casts need a square grid.");
     }
 
     const haylen::math::Ray2D ray = haylen::math::Ray2D::between(lua::Stack::read<haylen::math::Vec2>(L, 2), lua::Stack::read<haylen::math::Vec2>(L, 3));

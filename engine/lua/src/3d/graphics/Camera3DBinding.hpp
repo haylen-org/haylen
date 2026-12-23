@@ -69,7 +69,7 @@ class Camera3DBinding final {
     static int setPost(lua_State* L);
     static void checkPostKeys(lua_State* L, int index, const std::vector<std::string>& names);
     [[nodiscard]] static haylen::graphics3d::PostSettings3D readPostSettings(lua_State* L, int index, const haylen::graphics3d::Renderer3D& renderer, const std::string& name);
-    [[nodiscard]] static std::shared_ptr<haylen::graphics3d::PostEffect3D> findPostEffect(lua_State* L, const haylen::graphics3d::Renderer3D& renderer, const std::string& name);
+    [[nodiscard]] static std::shared_ptr<haylen::graphics3d::PostEffect3D> findPostEffect(const haylen::graphics3d::Renderer3D& renderer, const std::string& name);
     static void readPostEffect(lua_State* L, int index, const haylen::graphics3d::Renderer3D& renderer, haylen::graphics3d::Camera3D::PostEffect& effect);
     [[nodiscard]] static haylen::graphics3d::Camera3D::PostMask readPostMask(lua_State* L, int index, const std::string& name);
     static void pushPostEffect(lua_State* L, const haylen::graphics3d::Camera3D::PostEffect& effect);

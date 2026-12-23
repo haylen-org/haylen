@@ -318,7 +318,7 @@ int CameraControl3DBinding::getTarget(lua_State* L) {
     case Kind::Fly:
         break;
     }
-    return luaL_error(L, "A fly control has no \"target\". Use an orbit, follow or rail control to look at a point.");
+    throw std::runtime_error("A fly control has no \"target\". Use an orbit, follow or rail control to look at a point.");
 }
 
 int CameraControl3DBinding::setTarget(lua_State* L) {
@@ -329,7 +329,7 @@ int CameraControl3DBinding::setTarget(lua_State* L) {
 int CameraControl3DBinding::lookFrom(lua_State* L) {
     Control3D& control = check(L);
     if (control.kind != Kind::Orbit) {
-        return luaL_error(L, "Only an orbit control looks from a side of its target. Use \"graphics3d.newOrbitControl\" to turn a camera to an axis.");
+        throw std::runtime_error("Only an orbit control looks from a side of its target. Use \"graphics3d.newOrbitControl\" to turn a camera to an axis.");
     }
 
     static_cast<OrbitControl3D&>(*control.control).lookFrom(lua::Stack::read<haylen::math::Vec3>(L, 2));
@@ -339,7 +339,7 @@ int CameraControl3DBinding::lookFrom(lua_State* L) {
 int CameraControl3DBinding::frame(lua_State* L) {
     Control3D& control = check(L);
     if (control.kind != Kind::Orbit) {
-        return luaL_error(L, "Only an orbit control slides to frame a box. Use \"graphics3d.framing\" to place the camera of another control.");
+        throw std::runtime_error("Only an orbit control slides to frame a box. Use \"graphics3d.framing\" to place the camera of another control.");
     }
 
     const auto box = lua::Stack::read<haylen::math::Box3D>(L, 2);
@@ -379,7 +379,7 @@ void CameraControl3DBinding::assignTarget(lua_State* L, Control3D& control, int 
     case Kind::Fly:
         break;
     }
-    luaL_error(L, "A fly control has no \"target\". Use an orbit, follow or rail control to look at a point.");
+    throw std::runtime_error("A fly control has no \"target\". Use an orbit, follow or rail control to look at a point.");
 }
 
 int CameraControl3DBinding::getFollow(lua_State* L) {
@@ -392,7 +392,7 @@ int CameraControl3DBinding::getFollow(lua_State* L) {
 int CameraControl3DBinding::setFollow(lua_State* L) {
     const Control3D& control = check(L);
     if (control.kind == Kind::Fly) {
-        return luaL_error(L, "A fly control follows nothing. Use an orbit, follow or rail control to follow an object.");
+        throw std::runtime_error("A fly control follows nothing. Use an orbit, follow or rail control to follow an object.");
     }
 
     lua::Userdata::setField(L, 1, "follow", 3);
@@ -402,7 +402,7 @@ int CameraControl3DBinding::setFollow(lua_State* L) {
 int CameraControl3DBinding::getTargetBounds(lua_State* L) {
     const Control3D& control = check(L);
     if (control.kind != Kind::Orbit) {
-        return luaL_error(L, "Only orbit controls have \"targetBounds\".");
+        throw std::runtime_error("Only orbit controls have \"targetBounds\".");
     }
 
     lua::Stack::push(L, static_cast<const OrbitControl3D&>(*control.control).getTargetBounds());
@@ -413,7 +413,7 @@ int CameraControl3DBinding::getTargetBounds(lua_State* L) {
 int CameraControl3DBinding::setTargetBounds(lua_State* L) {
     Control3D& control = check(L);
     if (control.kind != Kind::Orbit) {
-        return luaL_error(L, "Only orbit controls have \"targetBounds\".");
+        throw std::runtime_error("Only orbit controls have \"targetBounds\".");
     }
 
     static_cast<OrbitControl3D&>(*control.control).setTargetBounds(lua::Stack::read<std::optional<haylen::math::Box3D>>(L, 3));
@@ -430,7 +430,7 @@ int CameraControl3DBinding::getDistance(lua_State* L) {
         lua_pushnumber(L, static_cast<const RailControl3D&>(*control.control).getDistance());
         return 1;
     }
-    return luaL_error(L, "Only orbit and rail controls have a \"distance\". A follow control has \"armLength\".");
+    throw std::runtime_error("Only orbit and rail controls have a \"distance\". A follow control has \"armLength\".");
 }
 
 int CameraControl3DBinding::setDistance(lua_State* L) {
@@ -444,13 +444,13 @@ int CameraControl3DBinding::setDistance(lua_State* L) {
         static_cast<RailControl3D&>(*control.control).setDistance(value);
         return 0;
     }
-    return luaL_error(L, "Only orbit and rail controls have a \"distance\". A follow control has \"armLength\".");
+    throw std::runtime_error("Only orbit and rail controls have a \"distance\". A follow control has \"armLength\".");
 }
 
 int CameraControl3DBinding::getArmLength(lua_State* L) {
     const Control3D& control = check(L);
     if (control.kind != Kind::Follow) {
-        return luaL_error(L, "Only follow controls have an \"armLength\".");
+        throw std::runtime_error("Only follow controls have an \"armLength\".");
     }
 
     lua_pushnumber(L, static_cast<const FollowControl3D&>(*control.control).getArmLength());
@@ -460,7 +460,7 @@ int CameraControl3DBinding::getArmLength(lua_State* L) {
 int CameraControl3DBinding::getSpeed(lua_State* L) {
     const Control3D& control = check(L);
     if (control.kind != Kind::Fly) {
-        return luaL_error(L, "Only fly controls have a \"speed\".");
+        throw std::runtime_error("Only fly controls have a \"speed\".");
     }
 
     lua_pushnumber(L, static_cast<const FlyControl3D&>(*control.control).getSpeed());
@@ -470,7 +470,7 @@ int CameraControl3DBinding::getSpeed(lua_State* L) {
 int CameraControl3DBinding::getPosition(lua_State* L) {
     const Control3D& control = check(L);
     if (control.kind != Kind::Fly) {
-        return luaL_error(L, "Only fly controls have a \"position\".");
+        throw std::runtime_error("Only fly controls have a \"position\".");
     }
 
     lua::Stack::push(L, static_cast<const FlyControl3D&>(*control.control).getPosition());
@@ -480,7 +480,7 @@ int CameraControl3DBinding::getPosition(lua_State* L) {
 int CameraControl3DBinding::setPosition(lua_State* L) {
     Control3D& control = check(L);
     if (control.kind != Kind::Fly) {
-        return luaL_error(L, "Only fly controls have a \"position\".");
+        throw std::runtime_error("Only fly controls have a \"position\".");
     }
 
     static_cast<FlyControl3D&>(*control.control).setPosition(lua::Stack::read<haylen::math::Vec3>(L, 3));

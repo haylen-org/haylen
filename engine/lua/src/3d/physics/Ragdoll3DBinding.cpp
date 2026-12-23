@@ -2,6 +2,7 @@
 
 #include <memory>
 #include <optional>
+#include <stdexcept>
 #include <utility>
 
 #include "3d/animation/Skeleton3DBinding.hpp"
@@ -24,11 +25,11 @@ namespace haylen::lua::physics3d {
 Ragdoll3DBinding::Ragdoll& Ragdoll3DBinding::check(lua_State* L) {
     ScriptedRagdoll& scripted = lua::Userdata::check<ScriptedRagdoll>(L, 1);
     if (scripted.world->isDestroyed()) {
-        luaL_error(L, "The 3D physics world of the ragdoll was destroyed.");
+        throw std::runtime_error("The 3D physics world of the ragdoll was destroyed.");
     }
 
     if (!scripted.helper.isValid()) {
-        luaL_error(L, "The 3D ragdoll was destroyed.");
+        throw std::runtime_error("The 3D ragdoll was destroyed.");
     }
 
     return scripted.helper;

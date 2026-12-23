@@ -3,6 +3,7 @@
 #include <lua.hpp>
 
 #include <optional>
+#include <stdexcept>
 #include <string_view>
 #include <vector>
 
@@ -30,7 +31,7 @@ namespace haylen::lua::physics2d {
 haylen::physics2d::ForceField2D& ForceFieldBinding::check(lua_State* L) {
     haylen::physics2d::ForceField2D& field = lua::Userdata::check<ScriptedOwner<haylen::physics2d::ForceField2D>>(L, 1).object;
     if (!field.isValid()) {
-        luaL_error(L, "The force field was destroyed.");
+        throw std::runtime_error("The force field was destroyed.");
     }
 
     return field;

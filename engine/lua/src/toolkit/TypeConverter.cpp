@@ -2,6 +2,7 @@
 #include "haylen/lua/Options.hpp"
 
 #include <array>
+#include <format>
 #include <memory>
 #include <optional>
 #include <span>
@@ -35,10 +36,10 @@ float TypeConverter::numberComponent(lua_State* L, int table, const char* name, 
     }
 
     if (lua_type(L, -1) != LUA_TNUMBER) {
-        luaL_error(L, "Expected a number in field \"%s\".", name);
+        throw std::runtime_error(std::format("Expected a number in field \"{}\".", name));
     }
 
-    const auto value = Converter<float>::fromNumber(L, lua_tonumber(L, -1));
+    const auto value = Converter<float>::fromNumber(lua_tonumber(L, -1));
     lua_pop(L, 1);
     return value;
 }
@@ -46,7 +47,7 @@ float TypeConverter::numberComponent(lua_State* L, int table, const char* name, 
 haylen::math::Vec2 TypeConverter::pointComponent(lua_State* L, int table, const char* name, lua_Integer position) {
     pushComponent(L, table, name, position);
     if (!Stack::is<haylen::math::Vec2>(L, -1)) {
-        luaL_error(L, "Expected a point in field \"%s\".", name);
+        throw std::runtime_error(std::format("Expected a point in field \"{}\".", name));
     }
 
     const haylen::math::Vec2 value = Stack::read<haylen::math::Vec2>(L, -1);
@@ -112,15 +113,15 @@ void TypeConverter::readMatrixValues(lua_State* L, int index, std::span<float> v
 
     const int table = lua_absindex(L, index);
     if (lua_rawlen(L, table) != values.size()) {
-        luaL_error(L, "A matrix table lists its %d numbers by columns, and this one holds %d values.", static_cast<int>(values.size()), static_cast<int>(lua_rawlen(L, table)));
+        throw std::runtime_error(std::format("A matrix table lists its {} numbers by columns, and this one holds {} values.", values.size(), lua_rawlen(L, table)));
     }
 
     for (std::size_t place = 0; place < values.size(); ++place) {
         if (lua_rawgeti(L, table, static_cast<lua_Integer>(place + 1)) != LUA_TNUMBER) {
-            luaL_error(L, "The value %d of a matrix table must be a number.", static_cast<int>(place + 1));
+            throw std::runtime_error(std::format("The value {} of a matrix table must be a number.", place + 1));
         }
 
-        values[place] = Converter<float>::fromNumber(L, lua_tonumber(L, -1));
+        values[place] = Converter<float>::fromNumber(lua_tonumber(L, -1));
         lua_pop(L, 1);
     }
 }
@@ -376,8 +377,7 @@ haylen::math::EasingCurve Converter<haylen::math::EasingCurve>::readName(lua_Sta
         return *added;
     }
 
-    luaL_error(L, "There is no easing curve named \"%s\". Use a standard curve, such as \"quadOut\", or add the curve with \"tween.addEasing\" first.", name);
-    return {};
+    throw std::runtime_error(std::format("There is no easing curve named \"{}\". Use a standard curve, such as \"quadOut\", or add the curve with \"tween.addEasing\" first.", name));
 }
 
 haylen::math::EasingCurve Converter<haylen::math::EasingCurve>::read(lua_State* L, int index) {
@@ -415,7 +415,7 @@ haylen::math::EasingCurve Converter<haylen::math::EasingCurve>::read(lua_State* 
         const std::vector<float> handles = Stack::read<std::vector<float>>(L, -1);
         lua_pop(L, 1);
         if (handles.size() != 4) {
-            luaL_error(L, "A \"cubicBezier\" curve needs the four numbers \"x1\", \"y1\", \"x2\" and \"y2\".");
+            throw std::runtime_error("A \"cubicBezier\" curve needs the four numbers \"x1\", \"y1\", \"x2\" and \"y2\".");
         }
 
         return haylen::math::EasingCurve::cubicBezier(handles[0], handles[1], handles[2], handles[3]);
@@ -425,7 +425,7 @@ haylen::math::EasingCurve Converter<haylen::math::EasingCurve>::read(lua_State* 
 
     if (lua_getfield(L, table, "points") != LUA_TNIL) {
         if (!lua_istable(L, -1)) {
-            luaL_error(L, "The \"points\" of an easing curve are a list of heights or of {x, y} points, not a %s.", luaL_typename(L, -1));
+            throw std::runtime_error(std::format("The \"points\" of an easing curve are a list of heights or of {{x, y}} points, not a {}.", luaL_typename(L, -1)));
         }
 
         std::vector<haylen::math::Vec2> points;
@@ -434,7 +434,7 @@ haylen::math::EasingCurve Converter<haylen::math::EasingCurve>::read(lua_State* 
             lua_rawgeti(L, -1, point);
             if (lua_type(L, -1) == LUA_TNUMBER) {
                 const float x = count > 1 ? static_cast<float>(point - 1) / static_cast<float>(count - 1) : 0.0F;
-                points.push_back({x, Converter<float>::fromNumber(L, lua_tonumber(L, -1))});
+                points.push_back({x, Converter<float>::fromNumber(lua_tonumber(L, -1))});
             } else {
                 points.push_back(Stack::read<haylen::math::Vec2>(L, -1));
             }
@@ -451,7 +451,7 @@ haylen::math::EasingCurve Converter<haylen::math::EasingCurve>::read(lua_State* 
     haylen::math::Easing::Type curve = haylen::math::Easing::Type::Linear;
     fields.read("curve", curve);
     if (lua_getfield(L, table, "overshoot") != LUA_TNIL) {
-        const auto overshoot = Converter<float>::fromNumber(L, luaL_checknumber(L, -1));
+        const auto overshoot = Converter<float>::fromNumber(luaL_checknumber(L, -1));
         lua_pop(L, 1);
         return haylen::math::EasingCurve::back(curve, overshoot);
     }
@@ -522,7 +522,7 @@ haylen::math::FloatRange Converter<haylen::math::FloatRange>::read(lua_State* L,
         luaL_argerror(L, index, "a range needs a number or the pair {min, max}");
     }
 
-    const haylen::math::FloatRange range{Converter<float>::fromNumber(L, lua_tonumber(L, -2)), Converter<float>::fromNumber(L, lua_tonumber(L, -1))};
+    const haylen::math::FloatRange range{Converter<float>::fromNumber(lua_tonumber(L, -2)), Converter<float>::fromNumber(lua_tonumber(L, -1))};
     lua_pop(L, 2);
     return range;
 }
@@ -561,7 +561,7 @@ haylen::text::Style TypeConverter::readTextStyle(lua_State* L, int index, std::i
         } else if (key == "minScale") {
             Table::readValue(L, key, style.minScale);
             if (!(style.minScale > 0.0F && style.minScale <= 1.0F)) {
-                luaL_error(L, "The \"minScale\" of a text style is a share of its size above 0 and at most 1.");
+                throw std::runtime_error("The \"minScale\" of a text style is a share of its size above 0 and at most 1.");
             }
         } else if (key == "wrap") {
             Table::readValue(L, key, style.wrap);

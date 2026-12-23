@@ -4,8 +4,10 @@
 
 #include <cmath>
 #include <cstdint>
+#include <format>
 #include <limits>
 #include <span>
+#include <stdexcept>
 #include <string>
 #include <utility>
 
@@ -37,9 +39,9 @@ std::uint32_t OverlapWorldBinding::readId(lua_State* L, int index) {
 }
 
 // Reads an entity or a set of a placement in a float buffer, which only a whole number that 32 bits hold names.
-std::uint32_t OverlapWorldBinding::readBufferId(lua_State* L, float value) {
+std::uint32_t OverlapWorldBinding::readBufferId(float value) {
     if (!(value >= 0.0F && value < kIdLimit) || std::trunc(value) != value) {
-        luaL_error(L, "The entity and the set of a placement in a buffer are whole numbers of 32 bits.");
+        throw std::runtime_error("The entity and the set of a placement in a buffer are whole numbers of 32 bits.");
     }
 
     return static_cast<std::uint32_t>(value);
@@ -56,7 +58,7 @@ std::uint32_t OverlapWorldBinding::readMask(lua_State* L, const char* field, std
     const lua_Integer bits = lua_tointegerx(L, -1, &isInteger);
     lua_pop(L, 1);
     if (isInteger == 0 || bits < 0 || bits > static_cast<lua_Integer>(std::numeric_limits<std::uint32_t>::max())) {
-        luaL_error(L, "The \"%s\" of a box is an integer of 32 bits.", field);
+        throw std::runtime_error(std::format("The \"{}\" of a box is an integer of 32 bits.", field));
     }
 
     return static_cast<std::uint32_t>(bits);
@@ -105,7 +107,7 @@ int OverlapWorldBinding::defineSet(lua_State* L) {
             }
 
             if (found == kinds.size()) {
-                return luaL_error(L, "The box kind \"%s\" is not one of the kinds of the overlap world.", kind.c_str());
+                throw std::runtime_error(std::format("The box kind \"{}\" is not one of the kinds of the overlap world.", kind));
             }
 
             box.kind = static_cast<std::uint8_t>(found);
@@ -139,7 +141,7 @@ int OverlapWorldBinding::placeAll(lua_State* L) {
 
     for (std::size_t offset = static_cast<std::size_t>(first - 1); offset + kPlacementSize <= values.size(); offset += kPlacementSize) {
         const std::span<const float> group = values.subspan(offset, kPlacementSize);
-        world.place(readBufferId(L, group[0]), {group[1], group[2]}, group[3], group[4] < 0.0F, readBufferId(L, group[5]));
+        world.place(readBufferId(group[0]), {group[1], group[2]}, group[3], group[4] < 0.0F, readBufferId(group[5]));
     }
 
     return 0;

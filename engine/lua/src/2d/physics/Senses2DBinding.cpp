@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <optional>
 #include <span>
+#include <stdexcept>
 
 #include "2d/physics/CollisionShape2DBinding.hpp"
 #include "2d/physics/Physics2DBinding.hpp"
@@ -33,7 +34,7 @@ using haylen::physics2d::Sight2D;
 template <typename Sense> Sense& Senses2DBinding::check(lua_State* L) {
     Sense& scripted = lua::Userdata::check<Sense>(L, 1);
     if (!scripted.sense.isValid()) {
-        luaL_error(L, "The 2D sense was destroyed.");
+        throw std::runtime_error("The 2D sense was destroyed.");
     }
 
     return scripted;

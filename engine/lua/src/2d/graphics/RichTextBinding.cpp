@@ -6,6 +6,7 @@
 #include <array>
 #include <functional>
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <type_traits>
@@ -108,7 +109,7 @@ void RichTextBinding::readFonts(lua_State* L, std::vector<haylen::text::TextPlug
     lua_pushnil(L);
     while (lua_next(L, -2) != 0) {
         if (lua_type(L, -2) != LUA_TSTRING) {
-            luaL_error(L, "The \"fonts\" option maps font names to families, so its keys must be strings.");
+            throw std::runtime_error("The \"fonts\" option maps font names to families, so its keys must be strings.");
         }
 
         fontNames.emplace_back(lua::Stack::read<std::string_view>(L, -2), lua::text::FontBinding::readFamily(L, lua_gettop(L)));

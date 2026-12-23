@@ -4,6 +4,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <format>
 #include <optional>
 #include <span>
 #include <stdexcept>
@@ -109,7 +110,7 @@ haylen::core::Variant VariantConverter::read(lua_State* L, int index, haylen::co
     case haylen::core::Variant::Kind::List:
         luaL_checktype(L, index, LUA_TTABLE);
         if (!isSequence(L, index)) {
-            luaL_error(L, "Expected a list, a table with the keys 1 to its length.");
+            throw std::runtime_error("Expected a list, a table with the keys 1 to its length.");
         }
         return readList(L, index, 0);
     case haylen::core::Variant::Kind::Map:
@@ -130,8 +131,7 @@ haylen::core::Variant VariantConverter::read(lua_State* L, int index, haylen::co
     case LUA_TSTRING:
         return haylen::core::Variant::fromString(lua::Stack::read<std::string>(L, index));
     default:
-        luaL_error(L, "Expected a boolean, a number or a string, got a %s.", luaL_typename(L, index));
-        return {};
+        throw std::runtime_error(std::format("Expected a boolean, a number or a string, got a {}.", luaL_typename(L, index)));
     }
 }
 
@@ -147,7 +147,7 @@ haylen::core::Variant VariantConverter::readProperty(lua_State* L, int index, co
     }
 
     if (!isSequence(L, list)) {
-        luaL_error(L, "Expected a list, a table with the keys 1 to its length.");
+        throw std::runtime_error("Expected a list, a table with the keys 1 to its length.");
     }
 
     const auto length = static_cast<std::size_t>(lua_rawlen(L, list));
@@ -203,14 +203,13 @@ haylen::core::Variant VariantConverter::readValue(lua_State* L, int index, int d
         return haylen::core::Variant::fromColor(*value);
     }
 
-    luaL_error(L, "A value holds nil, booleans, numbers, strings, vectors, rotations, colors and tables of them, not a %s.", luaL_typename(L, index));
-    return {};
+    throw std::runtime_error(std::format("A value holds nil, booleans, numbers, strings, vectors, rotations, colors and tables of them, not a {}.", luaL_typename(L, index)));
 }
 
 // An empty table is an empty list, the table with the keys 1 to its length is a list, and a table whose keys are all strings is a map.
 haylen::core::Variant VariantConverter::readTable(lua_State* L, int index, int depth) {
     if (depth >= kMaxDepth) {
-        luaL_error(L, "A value holds tables at most %d levels deep, and a table that holds itself goes deeper.", kMaxDepth);
+        throw std::runtime_error(std::format("A value holds tables at most {} levels deep, and a table that holds itself goes deeper.", kMaxDepth));
     }
 
     if (isSequence(L, index)) {
@@ -240,7 +239,7 @@ haylen::core::Variant VariantConverter::readMap(lua_State* L, int index, int dep
     lua_pushnil(L);
     while (lua_next(L, index) != 0) {
         if (lua_type(L, -2) != LUA_TSTRING) {
-            luaL_error(L, "A table that a value holds is a list with the keys 1 to its length or a map with string keys, not a mix of both.");
+            throw std::runtime_error("A table that a value holds is a list with the keys 1 to its length or a map with string keys, not a mix of both.");
         }
 
         std::string key = lua::Stack::read<std::string>(L, -2);

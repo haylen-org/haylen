@@ -3,7 +3,9 @@
 #include <lua.hpp>
 
 #include <cstddef>
+#include <format>
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -51,7 +53,7 @@ bool WindowBinding::isRect(lua_State* L, int index) {
 
 haylen::math::Polygon2D::Outline WindowBinding::readRegion(lua_State* L, int index) {
     if (!lua::Userdata::test<haylen::math::Rect2D>(L, index) && !lua_istable(L, index)) {
-        luaL_error(L, "A mouse passthrough region is a rectangle or a polygon, not a %s.", luaL_typename(L, index));
+        throw std::runtime_error(std::format("A mouse passthrough region is a rectangle or a polygon, not a {}.", luaL_typename(L, index)));
     }
 
     if (isRect(L, index)) {
@@ -61,7 +63,7 @@ haylen::math::Polygon2D::Outline WindowBinding::readRegion(lua_State* L, int ind
 
     const lua_Integer count = static_cast<lua_Integer>(lua_rawlen(L, index));
     if (count < 3) {
-        luaL_error(L, "A mouse passthrough polygon needs at least three points.");
+        throw std::runtime_error("A mouse passthrough polygon needs at least three points.");
     }
 
     haylen::math::Polygon2D::Outline outline;
@@ -169,7 +171,7 @@ haylen::platform::Display::Mode WindowBinding::readMode(lua_State* L, int index)
     fields.read("height", mode.height);
     fields.read("refreshRate", mode.refreshRate);
     if (mode.width <= 0 || mode.height <= 0) {
-        luaL_error(L, "A fullscreen mode needs a positive \"width\" and \"height\" in pixels.");
+        throw std::runtime_error("A fullscreen mode needs a positive \"width\" and \"height\" in pixels.");
     }
 
     return mode;

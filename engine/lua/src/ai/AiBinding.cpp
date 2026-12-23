@@ -1,5 +1,7 @@
 #include "ai/AiBinding.hpp"
 
+#include <format>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <type_traits>
@@ -169,7 +171,7 @@ int AiBinding::machineChange(lua_State* L) {
     Scripted& self = lua::Userdata::check<Scripted>(L, 1);
     const std::string name = lua::Stack::read<std::string>(L, 2);
     if (!self.machine.has(name)) {
-        return luaL_error(L, "The state machine has no state named \"%s\".", name.c_str());
+        throw std::runtime_error(std::format("The state machine has no state named \"{}\".", name));
     }
 
     const int count = lua_gettop(L) - 2;

@@ -1,5 +1,8 @@
 #include "math/MatrixBinding.hpp"
 
+#include <format>
+#include <stdexcept>
+
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Options.hpp"
@@ -115,7 +118,7 @@ int MatrixBinding::orthographic(lua_State* L) {
 std::size_t MatrixBinding::checkIndex(lua_State* L, int index, std::size_t count) {
     const lua_Integer value = luaL_checkinteger(L, index);
     if (value < 1 || value > static_cast<lua_Integer>(count)) {
-        luaL_error(L, "A row or a column of this matrix is a whole number from 1 to %d, not %d.", static_cast<int>(count), static_cast<int>(value));
+        throw std::runtime_error(std::format("A row or a column of this matrix is a whole number from 1 to {}, not {}.", count, value));
     }
 
     return static_cast<std::size_t>(value - 1);

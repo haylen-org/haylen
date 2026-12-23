@@ -1,7 +1,9 @@
 #include "graphics/ScriptedGizmoHandle.hpp"
 
 #include <cmath>
+#include <format>
 #include <optional>
+#include <stdexcept>
 #include <utility>
 
 #include "haylen/lua/Options.hpp"
@@ -93,7 +95,7 @@ float ScriptedGizmoHandle::getOpacity(const Context& context) const {
         opacity = lua::Stack::read<float>(L, -1);
         lua_pop(L, 1);
         if (!std::isfinite(opacity) || opacity < 0.0F || opacity > 1.0F) {
-            luaL_error(L, "The \"opacity\" of the gizmo handle \"%s\" must return a number from 0 to 1.", name.c_str());
+            throw std::runtime_error(std::format("The \"opacity\" of the gizmo handle \"{}\" must return a number from 0 to 1.", name));
         }
     });
     // clang-format on
@@ -114,7 +116,7 @@ std::optional<float> ScriptedGizmoHandle::getDistance(const Context& context, co
         distance = lua::Stack::read<std::optional<float>>(L, -1);
         lua_pop(L, 1);
         if (distance && (!std::isfinite(*distance) || *distance < 0.0F)) {
-            luaL_error(L, "The \"distance\" of the gizmo handle \"%s\" must return a number of 0 or more, or nil.", name.c_str());
+            throw std::runtime_error(std::format("The \"distance\" of the gizmo handle \"{}\" must return a number of 0 or more, or nil.", name));
         }
     });
     // clang-format on
@@ -203,7 +205,7 @@ void ScriptedGizmoHandle::draw(const Context& context, State handleState, float 
         }
 
         if (!lua_istable(L, -1)) {
-            luaL_error(L, "The \"draw\" of the gizmo handle \"%s\" must return a list of pieces, or nil.", name.c_str());
+            throw std::runtime_error(std::format("The \"draw\" of the gizmo handle \"{}\" must return a list of pieces, or nil.", name));
         }
 
         const int list = lua_gettop(L);
@@ -221,7 +223,7 @@ void ScriptedGizmoHandle::draw(const Context& context, State handleState, float 
 
 GizmoPiece ScriptedGizmoHandle::readPiece(lua_State* L) {
     if (!lua_istable(L, -1)) {
-        luaL_error(L, "Each piece that the \"draw\" of a gizmo handle returns must be a table with its \"shape\", \"transform\", \"color\" and \"tube\".");
+        throw std::runtime_error("Each piece that the \"draw\" of a gizmo handle returns must be a table with its \"shape\", \"transform\", \"color\" and \"tube\".");
     }
 
     const int index = lua_gettop(L);

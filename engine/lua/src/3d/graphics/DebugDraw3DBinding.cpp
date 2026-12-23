@@ -4,6 +4,7 @@
 
 #include <memory>
 #include <optional>
+#include <stdexcept>
 #include <string_view>
 
 #include "haylen/lua/Binding.hpp"
@@ -50,7 +51,7 @@ haylen::graphics3d::Renderer3D::DebugDrawer DebugDraw3DBinding::makeDrawer(lua_S
 DebugDraw3D& DebugDraw3DBinding::check(lua_State* L) {
     const Target& target = lua::Userdata::check<Target>(L, 1);
     if (target.draw == nullptr) {
-        luaL_error(L, "A debug drawing of 3D draws only during the call of its drawer. Draw in the function that \"graphics3d.addDebugDrawer\" calls.");
+        throw std::runtime_error("A debug drawing of 3D draws only during the call of its drawer. Draw in the function that \"graphics3d.addDebugDrawer\" calls.");
     }
 
     return *target.draw;
@@ -65,7 +66,7 @@ DebugDraw3D::Style DebugDraw3DBinding::readStyle(lua_State* L, int index, lua::T
     }
 
     if (!(style.thickness > 0.0F)) {
-        luaL_error(L, "The option \"thickness\" of a debug drawing of 3D must be a number of points above 0.");
+        throw std::runtime_error("The option \"thickness\" of a debug drawing of 3D must be a number of points above 0.");
     }
 
     return style;
@@ -134,7 +135,7 @@ int DebugDraw3DBinding::text(lua_State* L) {
     }
 
     if (!(size > 0.0F)) {
-        luaL_error(L, "The option \"size\" of a label of a debug drawing of 3D must be a number of points above 0.");
+        throw std::runtime_error("The option \"size\" of a label of a debug drawing of 3D must be a number of points above 0.");
     }
 
     draw.drawText(lua::Stack::read<math::Vec3>(L, 2), lua::Stack::read<std::string_view>(L, 3), size, lua::Stack::read<math::Color>(L, 4));

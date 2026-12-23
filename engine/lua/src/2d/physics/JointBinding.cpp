@@ -1,6 +1,7 @@
 #include "2d/physics/JointBinding.hpp"
 
 #include <optional>
+#include <stdexcept>
 
 #include "2d/physics/Physics2DBinding.hpp"
 #include "haylen/2d/physics/Body2D.hpp"
@@ -16,11 +17,11 @@ haylen::physics2d::Joint2D& JointBinding::check(lua_State* L) {
     ScriptedHandle<haylen::physics2d::Joint2D>& self = lua::Userdata::check<ScriptedHandle<haylen::physics2d::Joint2D>>(L, 1);
 
     if (self.world->isDestroyed()) {
-        luaL_error(L, "The physics world of the joint was destroyed.");
+        throw std::runtime_error("The physics world of the joint was destroyed.");
     }
 
     if (!self.handle.isValid()) {
-        luaL_error(L, "The physics joint was destroyed.");
+        throw std::runtime_error("The physics joint was destroyed.");
     }
 
     return self.handle;

@@ -3,6 +3,8 @@
 #include <lua.hpp>
 
 #include <cstdint>
+#include <format>
+#include <stdexcept>
 #include <vector>
 
 #include "core/FloatBufferBinding.hpp"
@@ -33,12 +35,12 @@ int ChainBinding::create(lua_State* L) {
     fields.read("length", length);
     const bool even = segments != 0 || length != 0.0F;
     if (even == !options.lengths.empty()) {
-        return luaL_error(L, "A chain takes the lengths of its segments either as \"lengths\" or as \"segments\" of the same \"length\".");
+        throw std::runtime_error("A chain takes the lengths of its segments either as \"lengths\" or as \"segments\" of the same \"length\".");
     }
 
     if (even) {
         if (segments < 1 || static_cast<std::uint64_t>(segments) > haylen::animation2d::Chain::kMaxSegments) {
-            return luaL_error(L, "A chain needs from 1 to %d segments in \"segments\".", static_cast<int>(haylen::animation2d::Chain::kMaxSegments));
+            throw std::runtime_error(std::format("A chain needs from 1 to {} segments in \"segments\".", haylen::animation2d::Chain::kMaxSegments));
         }
 
         options.lengths.assign(static_cast<std::size_t>(segments), length);
@@ -123,7 +125,7 @@ int ChainBinding::writePoints(lua_State* L) {
     luaL_argcheck(L, first >= 1, 3, "the values of a buffer are numbered from one");
     const std::size_t start = static_cast<std::size_t>(first - 1);
     if (start + chain.size() * 2 > buffer.size()) {
-        return luaL_error(L, "The buffer holds %d values, and the %d points of the chain need %d from value %d on.", static_cast<int>(buffer.size()), static_cast<int>(chain.size()), static_cast<int>(chain.size() * 2), static_cast<int>(first));
+        throw std::runtime_error(std::format("The buffer holds {} values, and the {} points of the chain need {} from value {} on.", buffer.size(), chain.size(), chain.size() * 2, first));
     }
 
     const std::span<float> values = buffer.getValues().subspan(start);

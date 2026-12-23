@@ -370,7 +370,7 @@ int MathBinding::randomRestore(lua_State* L) {
     haylen::math::Random& self = lua::Userdata::check<haylen::math::Random>(L, 1);
     const std::string_view bytes = lua::Stack::read<std::string_view>(L, 2);
     if (bytes.size() != kRandomStateSize) {
-        return luaL_error(L, "A random state needs %d bytes.", static_cast<int>(kRandomStateSize));
+        throw std::runtime_error(std::format("A random state needs {} bytes.", kRandomStateSize));
     }
 
     haylen::math::Random::State state{};
@@ -439,18 +439,18 @@ haylen::math::Noise2D::Grid MathBinding::readGrid(lua_State* L, bool asynchronou
     fields.read("kind", kind);
     const std::optional<haylen::math::Noise2D::Kind> named = haylen::core::EnumNames<haylen::math::Noise2D::Kind>::fromName(kind);
     if (!named) {
-        luaL_error(L, "The option \"kind\" must be \"perlin\", \"simplex\", \"fractal\" or \"worley\".");
+        throw std::runtime_error("The option \"kind\" must be \"perlin\", \"simplex\", \"fractal\" or \"worley\".");
     }
 
     grid.kind = *named;
     for (const char* side : {"columns", "rows"}) {
         lua_getfield(L, 2, side);
         if (lua_isnil(L, -1)) {
-            luaL_error(L, "The option \"%s\" is required.", side);
+            throw std::runtime_error(std::format("The option \"{}\" is required.", side));
         }
 
         if (!lua_isinteger(L, -1) || lua_tointeger(L, -1) < 1 || lua_tointeger(L, -1) > static_cast<lua_Integer>(kMaxGridSide)) {
-            luaL_error(L, "The option \"%s\" must be a whole number from 1 to %d.", side, static_cast<int>(kMaxGridSide));
+            throw std::runtime_error(std::format("The option \"{}\" must be a whole number from 1 to {}.", side, kMaxGridSide));
         }
 
         (side[0] == 'c' ? grid.columns : grid.rows) = static_cast<std::size_t>(lua_tointeger(L, -1));
@@ -458,14 +458,14 @@ haylen::math::Noise2D::Grid MathBinding::readGrid(lua_State* L, bool asynchronou
     }
 
     if (grid.columns * grid.rows > kMaxGridSamples) {
-        luaL_error(L, "The grid holds %d samples, more than the limit of %d.", static_cast<int>(grid.columns * grid.rows), static_cast<int>(kMaxGridSamples));
+        throw std::runtime_error(std::format("The grid holds {} samples, more than the limit of {}.", grid.columns * grid.rows, kMaxGridSamples));
     }
 
     fields.read("x", grid.origin.x);
     fields.read("y", grid.origin.y);
     lua_getfield(L, 2, "step");
     if (lua_type(L, -1) == LUA_TNUMBER) {
-        const auto step = lua::Converter<float>::fromNumber(L, lua_tonumber(L, -1));
+        const auto step = lua::Converter<float>::fromNumber(lua_tonumber(L, -1));
         grid.step = {step, step};
     } else if (!lua_isnil(L, -1)) {
         lua::Table::readValue(L, "step", grid.step);
@@ -474,7 +474,7 @@ haylen::math::Noise2D::Grid MathBinding::readGrid(lua_State* L, bool asynchronou
     lua_pop(L, 1);
     fields.read("octaves", grid.octaves);
     if (grid.octaves < 1 || grid.octaves > kMaxOctaves) {
-        luaL_error(L, "The option \"octaves\" must be a whole number from 1 to %d.", kMaxOctaves);
+        throw std::runtime_error(std::format("The option \"octaves\" must be a whole number from 1 to {}.", kMaxOctaves));
     }
 
     fields.read("lacunarity", grid.lacunarity);
@@ -484,7 +484,7 @@ haylen::math::Noise2D::Grid MathBinding::readGrid(lua_State* L, bool asynchronou
         if (!lua_isnil(L, -1)) {
             into = lua::Userdata::checkShared<haylen::core::FloatBuffer>(L, -1);
             if (into->size() < grid.columns * grid.rows) {
-                luaL_error(L, "The buffer of \"into\" holds %d floats, fewer than the %d samples of the grid.", static_cast<int>(into->size()), static_cast<int>(grid.columns * grid.rows));
+                throw std::runtime_error(std::format("The buffer of \"into\" holds {} floats, fewer than the {} samples of the grid.", into->size(), grid.columns * grid.rows));
             }
         }
 
@@ -641,9 +641,9 @@ int MathBinding::poissonDisk2D(lua_State* L) {
             lua::Stack::push(L, point);
             lua::Runtime::protectedCall(L, 1, 1);
             int isNumber = 0;
-            const auto distance = lua::Converter<float>::fromNumber(L, lua_tonumberx(L, -1, &isNumber));
+            const auto distance = lua::Converter<float>::fromNumber(lua_tonumberx(L, -1, &isNumber));
             if (isNumber == 0) {
-                luaL_error(L, "A Poisson distance function must return a number, not %s.", luaL_typename(L, -1));
+                throw std::runtime_error(std::format("A Poisson distance function must return a number, not {}.", luaL_typename(L, -1)));
             }
 
             lua_pop(L, 1);

@@ -1,8 +1,10 @@
 #include "runtime/Owners.hpp"
 
+#include <format>
 #include <memory>
 #include <new>
 #include <optional>
+#include <stdexcept>
 #include <utility>
 
 #include "haylen/core/Engine.hpp"
@@ -34,7 +36,7 @@ void Owners::pushWeakTable(lua_State* L, const char* name, const char* mode) {
 void Owners::checkOwner(lua_State* L, int index) {
     const int type = lua_type(L, index);
     if (type != LUA_TTABLE && type != LUA_TUSERDATA) {
-        luaL_error(L, "An owner must be a table or a userdata, not %s.", luaL_typename(L, index));
+        throw std::runtime_error(std::format("An owner must be a table or a userdata, not {}.", luaL_typename(L, index)));
     }
 }
 

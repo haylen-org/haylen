@@ -125,7 +125,7 @@ int ScriptedSource::reportDone(lua_State* L) {
     }
 
     if (!getRequest(L)->done) {
-        return luaL_error(L, "The function \"done\" of an asset source answers its request once.");
+        throw std::runtime_error("The function \"done\" of an asset source answers its request once.");
     }
 
     // clang-format off

@@ -3,6 +3,7 @@
 #include <lua.hpp>
 
 #include <cstdint>
+#include <format>
 #include <memory>
 #include <span>
 #include <stdexcept>
@@ -28,7 +29,7 @@ std::size_t FloatBufferBinding::checkPosition(lua_State* L, const haylen::core::
     if (isInteger == 0 || position < 1 || static_cast<std::uint64_t>(position - 1) + count > buffer.size()) {
         // The last position follows the integer arithmetic of Lua, which wraps around, so a range that starts near the largest integer never overflows.
         const auto last = static_cast<lua_Integer>(static_cast<lua_Unsigned>(position) + count - 1);
-        luaL_error(L, "Float buffer positions %I to %I fall outside its size of %I.", position, last, static_cast<lua_Integer>(buffer.size()));
+        throw std::runtime_error(std::format("Float buffer positions {} to {} fall outside its size of {}.", position, last, buffer.size()));
     }
 
     return static_cast<std::size_t>(position - 1);
@@ -73,10 +74,10 @@ int FloatBufferBinding::set(lua_State* L) {
         const lua_Number value = lua_tonumberx(L, -1, &isNumber);
         lua_pop(L, 1);
         if (isNumber == 0) {
-            return luaL_error(L, "Float buffer values are numbers, and entry %I of the list is not.", static_cast<lua_Integer>(index + 1));
+            throw std::runtime_error(std::format("Float buffer values are numbers, and entry {} of the list is not.", index + 1));
         }
 
-        values[index] = lua::Converter<float>::fromNumber(L, value);
+        values[index] = lua::Converter<float>::fromNumber(value);
     }
 
     return 0;
@@ -128,7 +129,7 @@ int FloatBufferBinding::create(lua_State* L) {
     const lua_Integer size = luaL_checkinteger(L, 1);
     luaL_argcheck(L, size >= 0, 1, "the size cannot be negative");
     if (static_cast<std::uint64_t>(size) > haylen::core::FloatBuffer::kMaxSize) {
-        return luaL_error(L, "A float buffer holds at most %d floats.", static_cast<int>(haylen::core::FloatBuffer::kMaxSize));
+        throw std::runtime_error(std::format("A float buffer holds at most {} floats.", haylen::core::FloatBuffer::kMaxSize));
     }
 
     lua::Userdata::emplace<haylen::core::FloatBuffer>(L, std::make_shared<haylen::core::FloatBuffer>(static_cast<std::size_t>(size), lua::Converter<float>::readOr(L, 2, 0.0)));
@@ -143,17 +144,16 @@ void FloatBufferBinding::readNumbers(lua_State* L, int index, std::string_view w
     }
 
     if (!lua_istable(L, index)) {
-        luaL_error(L, "The %s are a list of numbers or a float buffer.", std::string(what).c_str());
-        return;
+        throw std::runtime_error(std::format("The {} are a list of numbers or a float buffer.", what));
     }
 
     const lua_Integer count = luaL_len(L, index);
     for (lua_Integer place = 1; place <= count; ++place) {
         if (lua_rawgeti(L, index, place) != LUA_TNUMBER) {
-            luaL_error(L, "The %s are a list of numbers, and entry %d is not a number.", std::string(what).c_str(), static_cast<int>(place));
+            throw std::runtime_error(std::format("The {} are a list of numbers, and entry {} is not a number.", what, place));
         }
 
-        values.push_back(lua::Converter<float>::fromNumber(L, lua_tonumber(L, -1)));
+        values.push_back(lua::Converter<float>::fromNumber(lua_tonumber(L, -1)));
         lua_pop(L, 1);
     }
 }

@@ -549,7 +549,7 @@ int Camera3DBinding::setPost(lua_State* L) {
 void Camera3DBinding::checkPostKeys(lua_State* L, int index, const std::vector<std::string>& names) {
     for (const std::string& name : names) {
         if (std::ranges::find(kPostFields, name) != kPostFields.end()) {
-            luaL_error(L, "The effect \"%s\" has the name of a key of \"post\". Add the effect with \"addPostEffect\" under another name.", name.c_str());
+            throw std::runtime_error(std::format("The effect \"{}\" has the name of a key of \"post\". Add the effect with \"addPostEffect\" under another name.", name));
         }
     }
 
@@ -558,7 +558,7 @@ void Camera3DBinding::checkPostKeys(lua_State* L, int index, const std::vector<s
     while (lua_next(L, table) != 0) {
         lua_pop(L, 1);
         if (lua_type(L, -1) != LUA_TSTRING) {
-            luaL_error(L, "Option tables only accept string keys.");
+            throw std::runtime_error("Option tables only accept string keys.");
         }
 
         const std::string_view key = lua_tostring(L, -1);
@@ -568,15 +568,15 @@ void Camera3DBinding::checkPostKeys(lua_State* L, int index, const std::vector<s
 
         lua_pushvalue(L, -1);
         if (lua_gettable(L, table) == LUA_TTABLE) {
-            luaL_error(L, "The settings \"%s\" of \"post\" are for an effect that \"effects\" does not name. Name the effect in \"effects\" to give it settings.", std::string(key).c_str());
+            throw std::runtime_error(std::format("The settings \"{}\" of \"post\" are for an effect that \"effects\" does not name. Name the effect in \"effects\" to give it settings.", key));
         }
-        luaL_error(L, "Unknown option \"%s\".", std::string(key).c_str());
+        throw std::runtime_error(std::format("Unknown option \"{}\".", key));
     }
 }
 
 // The settings of an effect come from the class of the effect of the name, which reads and checks them.
 haylen::graphics3d::PostSettings3D Camera3DBinding::readPostSettings(lua_State* L, int index, const haylen::graphics3d::Renderer3D& renderer, const std::string& name) {
-    const std::shared_ptr<haylen::graphics3d::PostEffect3D> effect = findPostEffect(L, renderer, name);
+    const std::shared_ptr<haylen::graphics3d::PostEffect3D> effect = findPostEffect(renderer, name);
 
     haylen::graphics3d::PostSettings3D settings = lua::PostEffects3D::read(L, index, *effect, name);
     try {
@@ -588,10 +588,10 @@ haylen::graphics3d::PostSettings3D Camera3DBinding::readPostSettings(lua_State* 
     return settings;
 }
 
-std::shared_ptr<haylen::graphics3d::PostEffect3D> Camera3DBinding::findPostEffect(lua_State* L, const haylen::graphics3d::Renderer3D& renderer, const std::string& name) {
+std::shared_ptr<haylen::graphics3d::PostEffect3D> Camera3DBinding::findPostEffect(const haylen::graphics3d::Renderer3D& renderer, const std::string& name) {
     std::shared_ptr<haylen::graphics3d::PostEffect3D> effect = renderer.findPostEffect(name);
     if (effect == nullptr) {
-        luaL_error(L, "No effect of the lens of 3D views has the name \"%s\". Add the effect with \"addPostEffect\" before a camera gives it settings.", name.c_str());
+        throw std::runtime_error(std::format("No effect of the lens of 3D views has the name \"{}\". Add the effect with \"addPostEffect\" before a camera gives it settings.", name));
     }
 
     return effect;
@@ -630,7 +630,7 @@ void Camera3DBinding::readPostEffect(lua_State* L, int index, const haylen::grap
     if (holdsSettings || !effect.mask) {
         effect.settings = readPostSettings(L, -1, renderer, effect.name);
     } else {
-        static_cast<void>(findPostEffect(L, renderer, effect.name));
+        static_cast<void>(findPostEffect(renderer, effect.name));
     }
     lua_pop(L, 1);
 }
@@ -639,7 +639,7 @@ void Camera3DBinding::readPostEffect(lua_State* L, int index, const haylen::grap
 Camera3D::PostMask Camera3DBinding::readPostMask(lua_State* L, int index, const std::string& name) {
     const int table = lua_absindex(L, index);
     if (!lua_istable(L, table)) {
-        luaL_error(L, "The mask of the effect \"%s\" in \"post\" must be a table with \"layers\", \"stencil\" and \"invert\".", name.c_str());
+        throw std::runtime_error(std::format("The mask of the effect \"{}\" in \"post\" must be a table with \"layers\", \"stencil\" and \"invert\".", name));
     }
 
     const lua::Options fields(L, table, {kMaskFields});

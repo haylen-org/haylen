@@ -304,11 +304,11 @@ void Environment::restrictLoading(lua_State* L) {
 }
 
 int Environment::refuseNativeModule(lua_State* L) {
-    return luaL_error(L, "The app that launched this app gave it no native access, so the module \"%s\" is not available.", luaL_checkstring(L, 1));
+    throw std::runtime_error(std::format("The app that launched this app gave it no native access, so the module \"{}\" is not available.", luaL_checkstring(L, 1)));
 }
 
 int Environment::refuseProcess(lua_State* L) {
-    return luaL_error(L, "This platform starts no other program, so \"%s\" is not available.", lua_tostring(L, lua_upvalueindex(1)));
+    throw std::runtime_error(std::format("This platform starts no other program, so \"{}\" is not available.", lua_tostring(L, lua_upvalueindex(1))));
 }
 
 // The functions that run other programs say so where the platform does not allow `processes`, instead of failing in the C library.
@@ -363,7 +363,7 @@ int Environment::callOriginal(lua_State* L) {
 
 int Environment::setUnprotectedMetatable(lua_State* L) {
     if (luaL_getmetafield(L, 1, "__metatable") != LUA_TNIL) {
-        return luaL_error(L, "The metatable of this value is protected and cannot be changed.");
+        throw std::runtime_error("The metatable of this value is protected and cannot be changed.");
     }
 
     return callOriginal(L);
@@ -411,7 +411,7 @@ int Environment::getScriptLocal(lua_State* L) {
 
 int Environment::setScriptLocal(lua_State* L) {
     if (shiftLevel(L)) {
-        return luaL_error(L, "The locals of native functions cannot be changed.");
+        throw std::runtime_error("The locals of native functions cannot be changed.");
     }
 
     return callOriginal(L);

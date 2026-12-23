@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <optional>
+#include <stdexcept>
 #include <string>
 
 #include "3d/physics/Physics3DBinding.hpp"
@@ -37,11 +38,11 @@ void JointBinding::push(lua_State* L, int worldIndex, const Joint& joint) {
 Joint& JointBinding::check(lua_State* L, int index) {
     ScriptedJoint3D& scripted = lua::Userdata::check<ScriptedJoint3D>(L, index);
     if (scripted.world->isDestroyed()) {
-        luaL_error(L, "The 3D physics world of the joint was destroyed.");
+        throw std::runtime_error("The 3D physics world of the joint was destroyed.");
     }
 
     if (!scripted.joint.isValid()) {
-        luaL_error(L, "The 3D physics joint was destroyed.");
+        throw std::runtime_error("The 3D physics joint was destroyed.");
     }
 
     return scripted.joint;
@@ -218,7 +219,7 @@ Joint::Options JointBinding::readOptions(lua_State* L, int index) {
         while (lua_next(L, axes) != 0) {
             const std::optional<Joint::Axis> axis = lua_type(L, -2) == LUA_TSTRING ? haylen::core::EnumNames<Joint::Axis>::fromName(lua_tostring(L, -2)) : std::nullopt;
             if (!axis) {
-                luaL_error(L, "The axes of a 3D joint are \"x\", \"y\", \"z\", \"rotationX\", \"rotationY\" and \"rotationZ\".");
+                throw std::runtime_error("The axes of a 3D joint are \"x\", \"y\", \"z\", \"rotationX\", \"rotationY\" and \"rotationZ\".");
             }
 
             options.axes[static_cast<std::size_t>(*axis)] = readAxis(L, -1);

@@ -39,7 +39,7 @@ class OverlapWorldBinding final {
 
     [[nodiscard]] static ScriptedOverlapWorld& check(lua_State* L);
     [[nodiscard]] static std::uint32_t readId(lua_State* L, int index);
-    [[nodiscard]] static std::uint32_t readBufferId(lua_State* L, float value);
+    [[nodiscard]] static std::uint32_t readBufferId(float value);
     [[nodiscard]] static std::uint32_t readMask(lua_State* L, const char* field, std::uint32_t fallback);
 
     static int newOverlapWorld(lua_State* L);

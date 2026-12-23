@@ -869,7 +869,7 @@ class ScoreModule final : public haylen::lua::Module {
     }
 
     void install(haylen::core::Engine&, lua_State* L) override {
-        haylen::lua::Binding::preload(L, "app.score", &open);
+        haylen::lua::Binding::preload(L, "app.score", &haylen::lua::Binding::native<&open>);
     }
 
   private:
@@ -953,7 +953,7 @@ haylen_add_app(my-app CPP WITH_LUA
 )
 ```
 
-The template `Binding::native<&f>` wraps a function that takes the Lua state. A C++ exception thrown inside it, such as the `std::logic_error` of a missing plugin, becomes a Lua error with the same message. The template `Binding::function<&f>` goes one step further: it converts the parameters and the result of a plain C++ function or static method. So `static int clampScore(int points)` is exposed with `&haylen::lua::Binding::function<&clampScore>`.
+The template `Binding::native<&f>` wraps a function that takes the Lua state. A C++ exception thrown inside it, such as the `std::logic_error` of a missing plugin, becomes a Lua error with the same message and the file and line of the script that called. So a function reports a failure with an exception, `throw std::invalid_argument("The points go from 0 to 100.");`, and never raises the error of Lua itself. Every function that you hand to Lua takes this wrapper, the `open` of a module too. The one exception is a function that waits, which calls `lua_callk`, `lua_pcallk` or `lua_yieldk`: a wait leaves the function without running the end of the wrapper, so it keeps `Binding::guarded` around the parts that may throw and makes the call that waits outside of it. The template `Binding::function<&f>` goes one step further: it converts the parameters and the result of a plain C++ function or static method. So `static int clampScore(int points)` is exposed with `&haylen::lua::Binding::function<&clampScore>`.
 
 ### A type of your own
 
@@ -997,7 +997,7 @@ class EconomyModule final : public haylen::lua::Module {
 
     void install(haylen::core::Engine&, lua_State* L) override {
         haylen::lua::ClassBuilder<Wallet>(L).method<&Wallet::add>("add").field<&Wallet::coins>("coins").install();
-        haylen::lua::Binding::preload(L, "app.economy", &open);
+        haylen::lua::Binding::preload(L, "app.economy", &haylen::lua::Binding::native<&open>);
     }
 
   private:

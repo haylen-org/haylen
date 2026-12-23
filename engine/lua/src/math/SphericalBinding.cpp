@@ -2,7 +2,9 @@
 
 #include <algorithm>
 #include <array>
+#include <format>
 #include <memory>
+#include <stdexcept>
 #include <vector>
 
 #include "core/FloatBufferBinding.hpp"
@@ -55,7 +57,7 @@ int SphericalBinding::newHarmonics(lua_State* L) {
 
     const auto values = lua::Stack::read<std::vector<haylen::math::Vec3>>(L, 1);
     if (values.size() != haylen::math::SphericalHarmonics::kCount) {
-        return luaL_error(L, "Spherical harmonics take 9 coefficients, not %d.", static_cast<int>(values.size()));
+        throw std::runtime_error(std::format("Spherical harmonics take 9 coefficients, not {}.", values.size()));
     }
 
     std::array<haylen::math::Vec3, haylen::math::SphericalHarmonics::kCount> coefficients{};

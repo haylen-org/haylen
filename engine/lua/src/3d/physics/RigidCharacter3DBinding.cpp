@@ -1,6 +1,7 @@
 #include "3d/physics/RigidCharacter3DBinding.hpp"
 
 #include <memory>
+#include <stdexcept>
 
 #include "3d/physics/BodyBinding.hpp"
 #include "3d/physics/CharacterGround3DBinding.hpp"
@@ -21,11 +22,11 @@ using haylen::physics3d::RigidCharacter3D;
 RigidCharacter3D& RigidCharacter3DBinding::check(lua_State* L) {
     ScriptedCharacter& scripted = lua::Userdata::check<ScriptedCharacter>(L, 1);
     if (scripted.world->isDestroyed()) {
-        luaL_error(L, "The 3D physics world of the rigid character was destroyed.");
+        throw std::runtime_error("The 3D physics world of the rigid character was destroyed.");
     }
 
     if (!scripted.helper.isValid()) {
-        luaL_error(L, "The 3D rigid character was destroyed.");
+        throw std::runtime_error("The 3D rigid character was destroyed.");
     }
 
     return scripted.helper;
@@ -38,7 +39,7 @@ int RigidCharacter3DBinding::addRigidCharacter(lua_State* L) {
     const lua::Options fields(L, 2, {kCharacterFields});
     Options options;
     if (lua_getfield(L, 2, "shape") == LUA_TNIL) {
-        luaL_error(L, "A 3D rigid character needs the option \"shape\", such as \"physics3d.newCapsule(1.8, 0.3)\".");
+        throw std::runtime_error("A 3D rigid character needs the option \"shape\", such as \"physics3d.newCapsule(1.8, 0.3)\".");
     }
 
     options.shape = CollisionShape3DBinding::check(L, -1);

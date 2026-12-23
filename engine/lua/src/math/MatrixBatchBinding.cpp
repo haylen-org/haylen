@@ -1,5 +1,7 @@
 #include "math/MatrixBatchBinding.hpp"
 
+#include <format>
+#include <stdexcept>
 #include <string_view>
 #include <vector>
 
@@ -23,7 +25,7 @@ int MatrixBatchBinding::multiplyPairs(lua_State* L) {
     const std::vector<haylen::math::Mat4> lhs = lua::Stack::read<std::vector<haylen::math::Mat4>>(L, 1);
     std::vector<haylen::math::Mat4> rhs = lua::Stack::read<std::vector<haylen::math::Mat4>>(L, 2);
     if (rhs.size() != lhs.size()) {
-        return luaL_error(L, "The two lists of matrices must hold as many matrices each, but they hold %d and %d.", static_cast<int>(lhs.size()), static_cast<int>(rhs.size()));
+        throw std::runtime_error(std::format("The two lists of matrices must hold as many matrices each, but they hold {} and {}.", lhs.size(), rhs.size()));
     }
 
     haylen::math::MatrixBatch::multiplyPairs(lhs, rhs, rhs);

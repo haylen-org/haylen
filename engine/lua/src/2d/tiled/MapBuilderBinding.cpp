@@ -2,9 +2,11 @@
 
 #include <cmath>
 #include <cstdint>
+#include <format>
 #include <memory>
 #include <optional>
 #include <random>
+#include <stdexcept>
 #include <string>
 #include <utility>
 
@@ -60,19 +62,19 @@ int MapBuilderBinding::newMap(lua_State* L) {
     const std::optional<haylen::tiled::Map2D::Orientation> parsedOrientation = haylen::core::EnumNames<haylen::tiled::Map2D::Orientation>::fromName(orientation);
     const std::optional<haylen::tiled::Map2D::RenderOrder> parsedOrder = haylen::core::EnumNames<haylen::tiled::Map2D::RenderOrder>::fromName(renderOrder);
     if (!parsedOrientation || !parsedOrder) {
-        return luaL_error(L, "A map has the orientation \"orthogonal\", \"isometric\", \"staggered\", \"hexagonal\" or \"oblique\" and the render order \"rightDown\", \"rightUp\", \"leftDown\" or \"leftUp\".");
+        throw std::runtime_error("A map has the orientation \"orthogonal\", \"isometric\", \"staggered\", \"hexagonal\" or \"oblique\" and the render order \"rightDown\", \"rightUp\", \"leftDown\" or \"leftUp\".");
     }
 
     if ((!map->infinite && (map->width < 1 || map->height < 1)) || !(map->tileSize.x > 0.0F && map->tileSize.y > 0.0F)) {
-        return luaL_error(L, "A map needs a positive tile size, and a finite map a positive width and height in cells.");
+        throw std::runtime_error("A map needs a positive tile size, and a finite map a positive width and height in cells.");
     }
 
     if (static_cast<std::int64_t>(map->width) * map->height > haylen::tiled::Map2D::kMaxCells) {
-        return luaL_error(L, "A map holds at most %d cells.", static_cast<int>(haylen::tiled::Map2D::kMaxCells));
+        throw std::runtime_error(std::format("A map holds at most {} cells.", haylen::tiled::Map2D::kMaxCells));
     }
 
     if ((staggerAxis != "x" && staggerAxis != "y") || (staggerIndex != "odd" && staggerIndex != "even")) {
-        return luaL_error(L, "A map staggers along the axis \"x\" or \"y\" from the \"odd\" or \"even\" cells.");
+        throw std::runtime_error("A map staggers along the axis \"x\" or \"y\" from the \"odd\" or \"even\" cells.");
     }
 
     map->orientation = *parsedOrientation;
@@ -99,7 +101,7 @@ int MapBuilderBinding::addTileset(lua_State* L) {
     fieldsAt2.read("renderGridSize", tileset->renderGridSize);
     fieldsAt2.read("preserveAspect", tileset->preserveAspect);
     if (!(tileset->tileSize.x > 0.0F && tileset->tileSize.y > 0.0F)) {
-        return luaL_error(L, "A tileset needs a positive tile width and height.");
+        throw std::runtime_error("A tileset needs a positive tile width and height.");
     }
 
     // The image of a path comes through the asset cache, and a texture made in code keeps the path it was loaded from, if any.
@@ -109,7 +111,7 @@ int MapBuilderBinding::addTileset(lua_State* L) {
     } else {
         lua_getfield(L, 2, "image");
         if (!lua_isstring(L, -1)) {
-            return luaL_error(L, "A tileset needs the package path of its \"image\" or a \"texture\".");
+            throw std::runtime_error("A tileset needs the package path of its \"image\" or a \"texture\".");
         }
 
         tileset->image = lua::Stack::read<std::string>(L, -1);
@@ -138,7 +140,7 @@ int MapBuilderBinding::addTileset(lua_State* L) {
             entryFields.read("name", set.name);
             entryFields.read("type", set.kind);
             if (set.kind != "corner" && set.kind != "edge" && set.kind != "mixed") {
-                return luaL_error(L, "A Wang set has the type \"corner\", \"edge\" or \"mixed\".");
+                throw std::runtime_error("A Wang set has the type \"corner\", \"edge\" or \"mixed\".");
             }
 
             std::vector<std::string> colors;
@@ -158,7 +160,7 @@ int MapBuilderBinding::addTileset(lua_State* L) {
                     topFields.read("tile", tile);
                     topFields.read("wangId", wangId);
                     if (wangId.size() != 8) {
-                        return luaL_error(L, "A tile of a Wang set needs \"wangId\", the eight colors of its edges and corners from the top clockwise.");
+                        throw std::runtime_error("A tile of a Wang set needs \"wangId\", the eight colors of its edges and corners from the top clockwise.");
                     }
 
                     haylen::tiled::WangSet::Tile parsed{.tileId = tile};
@@ -200,7 +202,7 @@ int MapBuilderBinding::addLayer(lua_State* L) {
     fields.read("tint", layer.tint);
     fields.read("blend", layer.blend);
     if (kind != "tile" && kind != "object") {
-        return luaL_error(L, "A layer built in code has the kind \"tile\" or \"object\".");
+        throw std::runtime_error("A layer built in code has the kind \"tile\" or \"object\".");
     }
 
     layer.kind = kind == "tile" ? haylen::tiled::Layer::Kind::Tile : haylen::tiled::Layer::Kind::Object;

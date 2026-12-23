@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <memory>
 #include <span>
+#include <stdexcept>
 #include <string_view>
 #include <type_traits>
 #include <utility>
@@ -48,7 +49,7 @@ using haylen::physics3d::WorldSettings;
 World& WorldBinding::check(lua_State* L) {
     World& world = lua::Userdata::check<World>(L, 1);
     if (world.isDestroyed()) {
-        luaL_error(L, "The 3D physics world was destroyed.");
+        throw std::runtime_error("The 3D physics world was destroyed.");
     }
 
     return world;

@@ -3,6 +3,7 @@
 #include <lua.hpp>
 
 #include <exception>
+#include <format>
 #include <new>
 #include <stdexcept>
 
@@ -112,13 +113,13 @@ std::shared_ptr<haylen::ui::Gui> ScriptedScreen::build(haylen::core::Engine&, ha
         table.push(L);
         const int self = lua_gettop(L);
         if (lua_getfield(L, self, "build") != LUA_TFUNCTION) {
-            luaL_error(L, "A screen needs a \"build\" method that returns the node table of its GUI.");
+            throw std::runtime_error("A screen needs a \"build\" method that returns the node table of its GUI.");
         }
 
         lua_pushvalue(L, self);
         lua_call(L, 1, 1);
         if (!lua_istable(L, -1)) {
-            luaL_error(L, "The \"build\" method of a screen must return a node table, not %s.", luaL_typename(L, -1));
+            throw std::runtime_error(std::format("The \"build\" method of a screen must return a node table, not {}.", luaL_typename(L, -1)));
         }
 
         built = UiBinding::buildGui(L, -1, placement, true);

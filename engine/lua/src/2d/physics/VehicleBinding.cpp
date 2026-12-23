@@ -3,6 +3,7 @@
 #include <lua.hpp>
 
 #include <optional>
+#include <stdexcept>
 #include <string_view>
 #include <vector>
 
@@ -36,7 +37,7 @@ namespace haylen::lua::physics2d {
 haylen::physics2d::Vehicle2D& VehicleBinding::checkVehicle(lua_State* L) {
     haylen::physics2d::Vehicle2D& vehicle = lua::Userdata::check<ScriptedOwner<haylen::physics2d::Vehicle2D>>(L, 1).object;
     if (!vehicle.isValid()) {
-        luaL_error(L, "The vehicle was destroyed.");
+        throw std::runtime_error("The vehicle was destroyed.");
     }
 
     return vehicle;
@@ -45,7 +46,7 @@ haylen::physics2d::Vehicle2D& VehicleBinding::checkVehicle(lua_State* L) {
 haylen::physics2d::TopDownVehicle2D& VehicleBinding::checkTopDown(lua_State* L) {
     haylen::physics2d::TopDownVehicle2D& vehicle = lua::Userdata::check<ScriptedOwner<haylen::physics2d::TopDownVehicle2D>>(L, 1).object;
     if (!vehicle.isValid()) {
-        luaL_error(L, "The vehicle was destroyed.");
+        throw std::runtime_error("The vehicle was destroyed.");
     }
 
     return vehicle;

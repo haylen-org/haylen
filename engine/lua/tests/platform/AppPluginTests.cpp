@@ -53,7 +53,7 @@ class AppPluginTest : public ::testing::Test {
             return "game.counter";
         }
         void install(haylen::core::Engine&, lua_State* L) override {
-            lua::Binding::preload(L, "game.counter", &open);
+            lua::Binding::preload(L, "game.counter", &lua::Binding::native<&open>);
         }
 
       private:
@@ -111,7 +111,7 @@ class AppPluginTest : public ::testing::Test {
             return true;
         }
         void install(haylen::core::Engine&, lua_State* L) override {
-            lua::Binding::replace(L, "game.counter", &open);
+            lua::Binding::replace(L, "game.counter", &lua::Binding::native<&open>);
         }
 
       private:

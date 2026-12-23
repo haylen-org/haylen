@@ -1,6 +1,8 @@
 #include "2d/physics/BodyBinding.hpp"
 
+#include <format>
 #include <optional>
+#include <stdexcept>
 
 #include "2d/lighting/OccluderBinding.hpp"
 #include "2d/physics/CollisionShape2DBinding.hpp"
@@ -24,11 +26,11 @@ haylen::physics2d::Body2D& BodyBinding::check(lua_State* L) {
     ScriptedHandle<haylen::physics2d::Body2D>& self = lua::Userdata::check<ScriptedHandle<haylen::physics2d::Body2D>>(L, 1);
 
     if (self.world->isDestroyed()) {
-        luaL_error(L, "The physics world of the body was destroyed.");
+        throw std::runtime_error("The physics world of the body was destroyed.");
     }
 
     if (!self.handle.isValid()) {
-        luaL_error(L, "The body was destroyed.");
+        throw std::runtime_error("The body was destroyed.");
     }
 
     return self.handle;
@@ -60,7 +62,7 @@ std::size_t BodyBinding::checkChild(lua_State* L, const haylen::physics2d::Body2
     const lua_Integer child = luaL_checkinteger(L, index);
     const std::size_t count = body.getChildCount();
     if (child < 1 || static_cast<std::size_t>(child) > count) {
-        luaL_error(L, "The 2D body has no child %d, since its children go from 1 to %d.", static_cast<int>(child), static_cast<int>(count));
+        throw std::runtime_error(std::format("The 2D body has no child {}, since its children go from 1 to {}.", child, count));
     }
 
     return static_cast<std::size_t>(child - 1);

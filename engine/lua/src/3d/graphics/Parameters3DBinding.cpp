@@ -3,6 +3,8 @@
 #include <lua.hpp>
 
 #include <cstddef>
+#include <format>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -30,7 +32,7 @@ template <typename Store> void Parameters3DBinding::readValues(lua_State* L, int
     lua_pushnil(L);
     while (lua_next(L, table) != 0) {
         if (lua_type(L, -2) != LUA_TSTRING) {
-            luaL_error(L, "Tables of parameters only accept string keys.");
+            throw std::runtime_error("Tables of parameters only accept string keys.");
         }
 
         const std::string_view name = lua_tostring(L, -2);
@@ -117,12 +119,12 @@ int Parameters3DBinding::setCameraCollections(lua_State* L) {
     lua_pushnil(L);
     while (lua_next(L, 2) != 0) {
         if (lua_type(L, -2) != LUA_TSTRING) {
-            luaL_error(L, "Tables of parameters only accept string keys.");
+            throw std::runtime_error("Tables of parameters only accept string keys.");
         }
 
         const std::string name = lua_tostring(L, -2);
         if (!lua_istable(L, -1)) {
-            luaL_error(L, "The parameters \"%s\" of a camera take a table of values, such as { point = m.vec3(0, 1, 0) }.", name.c_str());
+            throw std::runtime_error(std::format("The parameters \"{}\" of a camera take a table of values, such as {{ point = m.vec3(0, 1, 0) }}.", name));
         }
 
         readValues(L, -1, [&](std::string_view uniform, const auto& value) { parameters.set(name, uniform, value); });

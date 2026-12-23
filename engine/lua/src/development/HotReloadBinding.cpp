@@ -2,6 +2,7 @@
 
 #include <memory>
 #include <optional>
+#include <stdexcept>
 #include <utility>
 
 #include "development/ModuleGraph.hpp"
@@ -43,7 +44,7 @@ int HotReloadBinding::keep(lua_State* L) {
     }
 
     if (graph->getLoading().empty()) {
-        return luaL_error(L, "The function \"keep\" works only while a module loads.");
+        throw std::runtime_error("The function \"keep\" works only while a module loads.");
     }
 
     graph->pushKept(L, lua_tostring(L, 1), 2);
@@ -59,7 +60,7 @@ int HotReloadBinding::restartOnChange(lua_State* L) {
 
     ModuleGraph::Module* module = graph->find(graph->getLoading());
     if (module == nullptr) {
-        return luaL_error(L, "The function \"restartOnChange\" works only while a module loads.");
+        throw std::runtime_error("The function \"restartOnChange\" works only while a module loads.");
     }
 
     module->restartOnChange = true;

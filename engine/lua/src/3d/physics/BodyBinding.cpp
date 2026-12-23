@@ -24,11 +24,11 @@ using haylen::physics3d::Body;
 Body& BodyBinding::check(lua_State* L, int index) {
     ScriptedBody3D& scripted = lua::Userdata::check<ScriptedBody3D>(L, index);
     if (scripted.world->isDestroyed()) {
-        luaL_error(L, "The 3D physics world of the body was destroyed.");
+        throw std::runtime_error("The 3D physics world of the body was destroyed.");
     }
 
     if (!scripted.body.isValid()) {
-        luaL_error(L, "The 3D physics body was destroyed.");
+        throw std::runtime_error("The 3D physics body was destroyed.");
     }
 
     return scripted.body;
@@ -70,7 +70,7 @@ Body::Options BodyBinding::readOptions(lua_State* L, int index) {
     Body::Options options;
     lua_getfield(L, index, "shape");
     if (lua_isnil(L, -1)) {
-        luaL_error(L, "A 3D body needs the option \"shape\", such as \"physics3d.newBox({1, 1, 1})\".");
+        throw std::runtime_error("A 3D body needs the option \"shape\", such as \"physics3d.newBox({1, 1, 1})\".");
     }
 
     options.shape = CollisionShape3DBinding::check(L, -1);
@@ -389,7 +389,7 @@ std::size_t BodyBinding::checkChild(lua_State* L, const Body& body, int index) {
     const lua_Integer child = luaL_checkinteger(L, index);
     const std::size_t count = body.getChildCount();
     if (child < 1 || static_cast<std::size_t>(child) > count) {
-        luaL_error(L, "The 3D body has no child %d, since its children go from 1 to %d.", static_cast<int>(child), static_cast<int>(count));
+        throw std::runtime_error(std::format("The 3D body has no child {}, since its children go from 1 to {}.", child, count));
     }
 
     return static_cast<std::size_t>(child - 1);

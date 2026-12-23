@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cstddef>
+#include <format>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -51,16 +52,16 @@ std::shared_ptr<const haylen::nodes::ComponentType> ComponentBinding::checkType(
     const std::string_view name = lua::Stack::read<std::string_view>(L, index);
     std::shared_ptr<const haylen::nodes::ComponentType> found = lua::Runtime::getEngine(L).getService<haylen::nodes::NodesPlugin>().getComponentTypes().find(name);
     if (!found) {
-        luaL_error(L, "No component type is named \"%s\". Register it in the component types of the nodes plugin.", std::string(name).c_str());
+        throw std::runtime_error(std::format("No component type is named \"{}\". Register it in the component types of the nodes plugin.", name));
     }
 
     return found;
 }
 
-const haylen::core::TypeDescriptor::Property& ComponentBinding::checkProperty(lua_State* L, const haylen::nodes::ComponentType& componentType, std::string_view name) {
+const haylen::core::TypeDescriptor::Property& ComponentBinding::checkProperty(const haylen::nodes::ComponentType& componentType, std::string_view name) {
     const haylen::core::TypeDescriptor::Property* property = componentType.getValues().findProperty(name);
     if (property == nullptr) {
-        luaL_error(L, "The \"%s\" component has no property \"%s\".", std::string(componentType.getName()).c_str(), std::string(name).c_str());
+        throw std::runtime_error(std::format("The \"{}\" component has no property \"{}\".", componentType.getName(), name));
     }
 
     return *property;
@@ -77,11 +78,11 @@ haylen::core::Json ComponentBinding::readOptions(lua_State* L, int index, const 
     lua_pushnil(L);
     while (lua_next(L, table) != 0) {
         if (lua_type(L, -2) != LUA_TSTRING) {
-            luaL_error(L, "The options of a component are a table of its properties by name.");
+            throw std::runtime_error("The options of a component are a table of its properties by name.");
         }
 
         const std::string key = lua::Stack::read<std::string>(L, -2);
-        const haylen::core::TypeDescriptor::Property& property = checkProperty(L, componentType, key);
+        const haylen::core::TypeDescriptor::Property& property = checkProperty(componentType, key);
         options[key] = haylen::nodes::PropertyJson::write(property, lua::VariantConverter::readProperty(L, -1, property));
         lua_pop(L, 1);
     }
@@ -231,7 +232,7 @@ int ComponentBinding::loadComponents(lua_State* L) {
 int ComponentBinding::get(lua_State* L) {
     const haylen::nodes::Component& component = lua::Userdata::check<haylen::nodes::Component>(L, 1);
     const std::string_view name = lua::Stack::read<std::string_view>(L, 2);
-    const haylen::core::TypeDescriptor::Property& property = checkProperty(L, *component.getType(), name);
+    const haylen::core::TypeDescriptor::Property& property = checkProperty(*component.getType(), name);
     lua::VariantConverter::pushProperty(L, property, component.get(name));
     return 1;
 }
@@ -239,7 +240,7 @@ int ComponentBinding::get(lua_State* L) {
 int ComponentBinding::set(lua_State* L) {
     haylen::nodes::Component& component = lua::Userdata::check<haylen::nodes::Component>(L, 1);
     const std::string_view name = lua::Stack::read<std::string_view>(L, 2);
-    const haylen::core::TypeDescriptor::Property& property = checkProperty(L, *component.getType(), name);
+    const haylen::core::TypeDescriptor::Property& property = checkProperty(*component.getType(), name);
     component.set(name, lua::VariantConverter::readProperty(L, 3, property));
     return 0;
 }

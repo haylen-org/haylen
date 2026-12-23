@@ -2,8 +2,10 @@
 
 #include <lua.hpp>
 
+#include <format>
 #include <memory>
 #include <new>
+#include <stdexcept>
 #include <utility>
 
 #include "haylen/debug/ObjectCounter.hpp"
@@ -34,14 +36,14 @@ class Userdata final {
         auto* storage = static_cast<typename Type<T>::Storage*>(luaL_checkudata(L, index, Type<T>::kName));
         if constexpr (SharedBound<T>) {
             if (!*storage) {
-                luaL_error(L, "This \"%s\" was already released.", Type<T>::kName);
+                throw std::runtime_error(std::format("This \"{}\" was already released.", Type<T>::kName));
             }
 
             return **storage;
         } else if constexpr (WeakBound<T>) {
             T* object = storage->lock().get();
             if (object == nullptr) {
-                luaL_error(L, "This \"%s\" was already released.", Type<T>::kName);
+                throw std::runtime_error(std::format("This \"{}\" was already released.", Type<T>::kName));
             }
 
             return *object;
@@ -53,7 +55,7 @@ class Userdata final {
     template <SharedBound T> [[nodiscard]] static const std::shared_ptr<T>& checkShared(lua_State* L, int index) {
         auto* storage = static_cast<std::shared_ptr<T>*>(luaL_checkudata(L, index, Type<T>::kName));
         if (!*storage) {
-            luaL_error(L, "This \"%s\" was already released.", Type<T>::kName);
+            throw std::runtime_error(std::format("This \"{}\" was already released.", Type<T>::kName));
         }
 
         return *storage;

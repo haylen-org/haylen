@@ -3,7 +3,9 @@
 #include <lua.hpp>
 
 #include <cstdint>
+#include <format>
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
@@ -34,7 +36,7 @@ int LanguageProviderBinding::add(lua_State* L) {
     optionFields.read("suggestionTriggers", suggestionTriggers);
     optionFields.read("signatureTriggers", signatureTriggers);
     if (language.empty()) {
-        return luaL_error(L, "A language provider needs the name of its language in \"language\", such as \"lua\".");
+        throw std::runtime_error("A language provider needs the name of its language in \"language\", such as \"lua\".");
     }
 
     std::vector<std::uint32_t> services;
@@ -45,7 +47,7 @@ int LanguageProviderBinding::add(lua_State* L) {
     }
 
     if (services.empty()) {
-        return luaL_error(L, "A language provider needs at least one of the methods \"suggest\", \"hover\", \"signature\", \"findActions\", \"format\" and \"diagnose\".");
+        throw std::runtime_error("A language provider needs at least one of the methods \"suggest\", \"hover\", \"signature\", \"findActions\", \"format\" and \"diagnose\".");
     }
 
     const haylen::ui::LanguageProviderClient::Capabilities capabilities{.services = services, .suggestionTriggers = suggestionTriggers, .signatureTriggers = signatureTriggers, .cancels = hasMethod(L, 1, "cancel")};
@@ -78,7 +80,7 @@ bool LanguageProviderBinding::hasMethod(lua_State* L, int index, const char* nam
     }
 
     if (type != LUA_TFUNCTION) {
-        luaL_error(L, "The method \"%s\" of a language provider is a %s. Give a function or leave it out.", name, lua_typename(L, type));
+        throw std::runtime_error(std::format("The method \"{}\" of a language provider is a {}. Give a function or leave it out.", name, lua_typename(L, type)));
     }
 
     return true;

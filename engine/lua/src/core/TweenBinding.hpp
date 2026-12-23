@@ -131,8 +131,8 @@ class TweenBinding final {
     [[nodiscard]] static haylen::core::PropertyTrack::Access accessFields(lua_State* L, int target, const std::vector<std::string>& names);
     [[nodiscard]] static haylen::core::Variant readFields(lua_State* main, const lua::WeakReference& target, const std::vector<std::vector<std::string>>& paths);
     [[nodiscard]] static bool writeFields(lua_State* main, const lua::WeakReference& target, const std::vector<std::vector<std::string>>& paths, const haylen::core::Variant& value);
-    static void requireVector(lua_State* L, const haylen::core::Variant& current, const char* kind);
-    static void requireNumberOrVector(lua_State* L, const haylen::core::Variant& current, const char* kind);
+    static void requireVector(const haylen::core::Variant& current, const char* kind);
+    static void requireNumberOrVector(const haylen::core::Variant& current, const char* kind);
     static void rememberOwner(lua_State* L, int timeline, int owner);
     [[nodiscard]] static std::function<void()> makeCall(lua_State* L, int timeline, int index);
 

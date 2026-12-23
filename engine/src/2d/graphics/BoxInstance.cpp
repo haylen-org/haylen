@@ -327,11 +327,11 @@ void BoxInstance::pack(std::span<GpuInstance> records, const Part& part, std::ui
     const math::Vec2 center = part.frame.getCenter();
     PaintRecord paint{.fill = {}, .border = {}, .paints = {kindOf(part.fillGradient), rows.fill, kindOf(part.borderGradient), rows.border}};
     if (part.fillGradient != nullptr) {
-        std::ranges::copy(placeGradient(*part.fillGradient, part.area, center), paint.fill);
+        paint.fill = placeGradient(*part.fillGradient, part.area, center);
     }
 
     if (part.borderGradient != nullptr) {
-        std::ranges::copy(placeGradient(*part.borderGradient, part.area, center), paint.border);
+        paint.border = placeGradient(*part.borderGradient, part.area, center);
     }
 
     records[2] = std::bit_cast<GpuInstance>(paint);

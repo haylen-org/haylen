@@ -30,7 +30,7 @@ int PropertyEditorBinding::add(lua_State* L) {
     optionFields.read("property", match.property);
 
     if (lua_getfield(L, 1, "cell") != LUA_TTABLE) {
-        return luaL_error(L, "A property editor needs the node table of its cell in \"cell\".");
+        throw std::runtime_error("A property editor needs the node table of its cell in \"cell\".");
     }
 
     haylen::ui::PropertyEditors::Editor editor;
@@ -46,7 +46,7 @@ int PropertyEditorBinding::add(lua_State* L) {
     functions->accepts = lua::Owners::readFunction(L, 1, "accepts", owner);
 
     if (!functions->show || !functions->read) {
-        return luaL_error(L, "A property editor needs the functions \"show\" and \"read\".");
+        throw std::runtime_error("A property editor needs the functions \"show\" and \"read\".");
     }
 
     // clang-format off

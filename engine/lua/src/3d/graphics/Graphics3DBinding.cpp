@@ -169,7 +169,7 @@ int Graphics3DBinding::setWaterExclusions(lua_State* L) {
     luaL_checktype(L, 2, LUA_TTABLE);
     const auto count = static_cast<std::size_t>(lua_rawlen(L, 2));
     if (count > haylen::graphics3d::WaterExclusions3D::kMaxBoxes) {
-        return luaL_error(L, "The water surface cuts away at most %d boxes, while the list holds %d.", static_cast<int>(haylen::graphics3d::WaterExclusions3D::kMaxBoxes), static_cast<int>(count));
+        throw std::runtime_error(std::format("The water surface cuts away at most {} boxes, while the list holds {}.", haylen::graphics3d::WaterExclusions3D::kMaxBoxes, count));
     }
 
     std::array<haylen::math::Obb3D, haylen::graphics3d::WaterExclusions3D::kMaxBoxes> boxes{};
@@ -477,7 +477,7 @@ int Graphics3DBinding::addPass(lua_State* L) {
     lua_getfield(L, 2, "material");
     const haylen::graphics3d::Material3D* material = lua::Userdata::test<haylen::graphics3d::Material3D>(L, -1);
     if (material == nullptr) {
-        luaL_error(L, "The option \"material\" of the pass \"%s\" is not a material. Make materials with \"graphics3d.newMaterial\".", name.c_str());
+        throw std::runtime_error(std::format("The option \"material\" of the pass \"{}\" is not a material. Make materials with \"graphics3d.newMaterial\".", name));
     }
 
     options.material = *material;

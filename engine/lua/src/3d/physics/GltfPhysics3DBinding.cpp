@@ -2,6 +2,7 @@
 
 #include <memory>
 #include <optional>
+#include <stdexcept>
 
 #include "3d/gltf/GltfBinding.hpp"
 #include "3d/physics/JointBinding.hpp"
@@ -22,11 +23,11 @@ namespace haylen::lua::physics3d {
 GltfPhysics3DBinding::Physics& GltfPhysics3DBinding::check(lua_State* L) {
     ScriptedPhysics& scripted = lua::Userdata::check<ScriptedPhysics>(L, 1);
     if (scripted.world->isDestroyed()) {
-        luaL_error(L, "The 3D physics world of the glTF physics was destroyed.");
+        throw std::runtime_error("The 3D physics world of the glTF physics was destroyed.");
     }
 
     if (!scripted.helper.isValid()) {
-        luaL_error(L, "The glTF physics was destroyed.");
+        throw std::runtime_error("The glTF physics was destroyed.");
     }
 
     return scripted.helper;

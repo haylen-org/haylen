@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <memory>
 #include <span>
+#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
@@ -30,7 +31,7 @@ void PostMaterial3DBinding::readValues(lua_State* L, int index, const haylen::gr
     lua_pushnil(L);
     while (lua_next(L, table) != 0) {
         if (lua_type(L, -2) != LUA_TSTRING) {
-            luaL_error(L, "Option tables only accept string keys.");
+            throw std::runtime_error("Option tables only accept string keys.");
         }
 
         const std::string_view name = lua_tostring(L, -2);

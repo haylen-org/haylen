@@ -1,8 +1,10 @@
 #include "2d/particles/Particles2DBinding.hpp"
 
 #include <algorithm>
+#include <format>
 #include <optional>
 #include <span>
+#include <stdexcept>
 #include <string>
 #include <utility>
 
@@ -273,7 +275,7 @@ void Particles2DBinding::readLook(lua_State* L, std::string_view key, haylen::pa
 void Particles2DBinding::readCurve(lua_State* L, std::string_view key, haylen::math::EasingCurve& curve) {
     lua::Table::readValue(L, key, curve);
     if (curve.getKind() == haylen::math::EasingCurve::Kind::Custom) {
-        luaL_error(L, "The particle curve \"%s\" takes a curve name or a table, not a function, because it runs for every particle.", std::string(key).c_str());
+        throw std::runtime_error(std::format("The particle curve \"{}\" takes a curve name or a table, not a function, because it runs for every particle.", key));
     }
 }
 
@@ -368,25 +370,25 @@ void Particles2DBinding::readSubEmitters(lua_State* L, std::vector<haylen::parti
         lua_getfield(L, table, "effect");
         if (const auto* effect = lua::Userdata::test<haylen::particles2d::Effect>(L, -1)) {
             if ((*effect).isComposite()) {
-                luaL_error(L, "A sub-emitter needs an effect of one emitter, not a composite effect.");
+                throw std::runtime_error("A sub-emitter needs an effect of one emitter, not a composite effect.");
             }
 
             sub.config = std::make_shared<haylen::particles2d::EmitterConfig>((*effect).config);
         } else if (lua_istable(L, -1)) {
             if (isOpen(L, -1, open)) {
-                luaL_error(L, "A sub-emitter cannot take as its effect an options table that holds it.");
+                throw std::runtime_error("A sub-emitter cannot take as its effect an options table that holds it.");
             }
 
             sub.config = std::make_shared<haylen::particles2d::EmitterConfig>(readConfig(L, lua_gettop(L), {}, {}, &open));
         } else {
-            luaL_error(L, "A sub-emitter needs a \"ParticleEffect\" or an options table in \"effect\".");
+            throw std::runtime_error("A sub-emitter needs a \"ParticleEffect\" or an options table in \"effect\".");
         }
 
         lua_pop(L, 1);
         lua_getfield(L, table, "overrides");
         if (!lua_isnil(L, -1)) {
             if (isOpen(L, -1, open)) {
-                luaL_error(L, "A sub-emitter cannot take as its overrides an options table that holds it.");
+                throw std::runtime_error("A sub-emitter cannot take as its overrides an options table that holds it.");
             }
 
             *sub.config = readConfig(L, lua_gettop(L), *sub.config, {}, &open);
@@ -694,7 +696,7 @@ void Particles2DBinding::pushLook(lua_State* L, const haylen::particles2d::Emitt
 int Particles2DBinding::newEmitter(lua_State* L) {
     const haylen::particles2d::Effect* effect = lua::Userdata::test<haylen::particles2d::Effect>(L, 1);
     if (effect != nullptr && effect->isComposite()) {
-        return luaL_error(L, "The particle effect holds several emitters, so create it with \"particles2d.newSystem\".");
+        throw std::runtime_error("The particle effect holds several emitters, so create it with \"particles2d.newSystem\".");
     }
 
     const int options = effect != nullptr ? 2 : 1;

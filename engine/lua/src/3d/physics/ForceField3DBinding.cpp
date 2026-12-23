@@ -25,7 +25,7 @@ using haylen::physics3d::ForceField3D;
 ForceField3D& ForceField3DBinding::check(lua_State* L) {
     ScriptedField& scripted = lua::Userdata::check<ScriptedField>(L, 1);
     if (scripted.world->isDestroyed()) {
-        luaL_error(L, "The 3D physics world of the force field was destroyed.");
+        throw std::runtime_error("The 3D physics world of the force field was destroyed.");
     }
 
     return scripted.helper;
@@ -169,7 +169,7 @@ int ForceField3DBinding::getExclusionBoxes(lua_State* L) {
 int ForceField3DBinding::explode(lua_State* L) {
     haylen::physics3d::World& world = lua::Userdata::check<haylen::physics3d::World>(L, 1);
     if (world.isDestroyed()) {
-        return luaL_error(L, "The 3D physics world was destroyed.");
+        throw std::runtime_error("The 3D physics world was destroyed.");
     }
 
     luaL_checktype(L, 2, LUA_TTABLE);

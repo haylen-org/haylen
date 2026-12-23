@@ -1,6 +1,8 @@
 #include "haylen/lua/Cancellation.hpp"
 
+#include <format>
 #include <optional>
+#include <stdexcept>
 #include <string_view>
 #include <utility>
 
@@ -70,7 +72,7 @@ void Cancellation::check(lua_State* L, int options) {
 
     if (lua_getfield(L, table, "cancel") != LUA_TNIL) {
         if (luaL_testudata(L, -1, Type<Cancellation>::kName) == nullptr) {
-            luaL_error(L, "The option \"cancel\" takes a \"%s\", which \"haylen.newCancellation\" makes, not a %s.", Type<Cancellation>::kName, luaL_typename(L, -1));
+            throw std::runtime_error(std::format("The option \"cancel\" takes a \"{}\", which \"haylen.newCancellation\" makes, not a {}.", Type<Cancellation>::kName, luaL_typename(L, -1)));
         }
 
         static_cast<void>(Userdata::checkShared<Cancellation>(L, -1));

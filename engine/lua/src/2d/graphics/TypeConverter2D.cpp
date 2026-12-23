@@ -3,6 +3,7 @@
 
 #include <array>
 #include <cstddef>
+#include <format>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -78,7 +79,7 @@ haylen::graphics2d::SpriteEffect Converter<haylen::graphics2d::SpriteEffect>::re
     }
 
     if (!problem.empty()) {
-        luaL_error(L, "%s", problem.c_str());
+        throw std::runtime_error(problem);
     }
 
     return effect;
@@ -174,7 +175,7 @@ haylen::graphics2d::SpriteInstance TypeConverter2D::readSpriteInstance(lua_State
 
 void TypeConverter2D::readRadii(lua_State* L, std::array<float, 4>& radii) {
     if (lua_type(L, -1) == LUA_TNUMBER) {
-        radii.fill(Converter<float>::fromNumber(L, lua_tonumber(L, -1)));
+        radii.fill(Converter<float>::fromNumber(lua_tonumber(L, -1)));
         return;
     }
 

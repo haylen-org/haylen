@@ -2,6 +2,7 @@
 
 #include <memory>
 #include <optional>
+#include <stdexcept>
 #include <utility>
 
 #include "3d/physics/BodyBinding.hpp"
@@ -21,11 +22,11 @@ namespace haylen::lua::physics3d {
 Chain3DBinding::Chain& Chain3DBinding::check(lua_State* L) {
     ScriptedChain& scripted = lua::Userdata::check<ScriptedChain>(L, 1);
     if (scripted.world->isDestroyed()) {
-        luaL_error(L, "The 3D physics world of the chain was destroyed.");
+        throw std::runtime_error("The 3D physics world of the chain was destroyed.");
     }
 
     if (!scripted.helper.isValid()) {
-        luaL_error(L, "The 3D chain was destroyed.");
+        throw std::runtime_error("The 3D chain was destroyed.");
     }
 
     return scripted.helper;

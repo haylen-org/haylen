@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <format>
+#include <stdexcept>
 #include <string>
 
 namespace haylen::lua {
@@ -12,20 +13,20 @@ void Table::checkFields(lua_State* L, int index, std::span<const FieldNames> all
     while (lua_next(L, table) != 0) {
         lua_pop(L, 1);
         if (lua_type(L, -1) != LUA_TSTRING) {
-            luaL_error(L, "Option tables only accept string keys.");
+            throw std::runtime_error("Option tables only accept string keys.");
         }
 
         const std::string_view key = lua_tostring(L, -1);
         const bool known = std::any_of(allowed.begin(), allowed.end(), [key](FieldNames names) { return std::find(names.begin(), names.end(), key) != names.end(); });
         if (!known) {
-            luaL_error(L, "Unknown option \"%s\".", std::string(key).c_str());
+            throw std::runtime_error(std::format("Unknown option \"{}\".", key));
         }
     }
 }
 
 std::optional<std::string_view> Table::findKey(lua_State* L, FieldNames own, std::initializer_list<FieldNames> extras) {
     if (lua_type(L, -2) != LUA_TSTRING) {
-        luaL_error(L, "Option tables only accept string keys.");
+        throw std::runtime_error("Option tables only accept string keys.");
     }
 
     std::size_t length = 0;
@@ -36,7 +37,7 @@ std::optional<std::string_view> Table::findKey(lua_State* L, FieldNames own, std
     }
 
     if (std::none_of(extras.begin(), extras.end(), [key](FieldNames names) { return std::find(names.begin(), names.end(), key) != names.end(); })) {
-        luaL_error(L, "Unknown option \"%s\".", text);
+        throw std::runtime_error(std::format("Unknown option \"{}\".", text));
     }
 
     return std::nullopt;
@@ -79,7 +80,7 @@ int Table::raiseError(lua_State* L, const std::string& subject) {
 
     lua_Debug frame{};
     const char* name = lua_getstack(L, 0, &frame) != 0 && lua_getinfo(L, "n", &frame) != 0 && frame.name != nullptr ? frame.name : "?";
-    return luaL_error(L, "%s of \"%s\" is invalid: %s", subject.c_str(), name, reason.c_str());
+    throw std::runtime_error(std::format("{} of \"{}\" is invalid: {}", subject, name, reason));
 }
 
 } // namespace haylen::lua

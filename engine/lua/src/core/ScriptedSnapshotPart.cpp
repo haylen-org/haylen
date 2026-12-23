@@ -14,7 +14,7 @@ ScriptedSnapshotPart::ScriptedSnapshotPart(lua_State* L, int index, std::string_
         const bool present = lua_isfunction(L, -1);
         lua_pop(L, 1);
         if (!present) {
-            luaL_error(L, "The part \"%s\" of the snapshots needs the methods \"save\" and \"restore\", and \"discard\" when it keeps states to forget.", name.c_str());
+            throw std::runtime_error(std::format("The part \"{}\" of the snapshots needs the methods \"save\" and \"restore\", and \"discard\" when it keeps states to forget.", name));
         }
     }
 

@@ -5,9 +5,11 @@
 #include <cmath>
 #include <concepts>
 #include <cstddef>
+#include <format>
 #include <limits>
 #include <memory>
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <type_traits>
@@ -109,9 +111,9 @@ template <std::floating_point T> struct Converter<T> {
     }
 
     // Converts a number that is no argument, such as a field of a table. Only a float holds fewer numbers than Lua, so the error names the range of a float.
-    static T fromNumber(lua_State* L, lua_Number value) {
+    static T fromNumber(lua_Number value) {
         if (!fits(value)) {
-            luaL_error(L, "The number %f lies outside the numbers from -3.4028234663853e+38 to 3.4028234663853e+38 that the engine holds.", value);
+            throw std::runtime_error(std::format("The number {} lies outside the numbers from -3.4028234663853e+38 to 3.4028234663853e+38 that the engine holds.", value));
         }
 
         return static_cast<T>(value);

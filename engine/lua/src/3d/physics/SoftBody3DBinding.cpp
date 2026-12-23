@@ -45,11 +45,11 @@ const std::shared_ptr<const SoftBodyShape3D>& SoftBody3DBinding::checkShape(lua_
 ScriptedSoftBody3D& SoftBody3DBinding::checkScripted(lua_State* L, int index) {
     ScriptedSoftBody3D& scripted = lua::Userdata::check<ScriptedSoftBody3D>(L, index);
     if (scripted.world->isDestroyed()) {
-        luaL_error(L, "The 3D physics world of the soft body was destroyed.");
+        throw std::runtime_error("The 3D physics world of the soft body was destroyed.");
     }
 
     if (!scripted.softBody.isValid()) {
-        luaL_error(L, "The 3D soft body was destroyed.");
+        throw std::runtime_error("The 3D soft body was destroyed.");
     }
 
     return scripted;

@@ -3,6 +3,8 @@
 #include <lua.hpp>
 
 #include <cstddef>
+#include <format>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -175,7 +177,7 @@ int Material3DBinding::createMapTexture(lua_State* L) {
         const haylen::graphics::Image* image = lua::Userdata::test<haylen::graphics::Image>(L, -1);
         lua_pop(L, 1);
         if (image == nullptr) {
-            return luaL_error(L, "Item %d of the images of a map texture is not an image. Make images with \"graphics.decodeImage\" or \"graphics.newImage\".", static_cast<int>(index));
+            throw std::runtime_error(std::format("Item {} of the images of a map texture is not an image. Make images with \"graphics.decodeImage\" or \"graphics.newImage\".", index));
         }
 
         images.push_back(image);

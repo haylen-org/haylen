@@ -1,6 +1,8 @@
 #include "2d/tiled/TiledBinding.hpp"
 
+#include <format>
 #include <span>
+#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
@@ -356,7 +358,7 @@ int TiledBinding::mapLayer(lua_State* L) {
     const std::string_view name = lua::Stack::read<std::string_view>(L, 2);
     const haylen::tiled::Layer* layer = checkMap(L).findLayer(name);
     if (layer == nullptr) {
-        return luaL_error(L, "The map has no layer named \"%s\".", std::string(name).c_str());
+        throw std::runtime_error(std::format("The map has no layer named \"{}\".", name));
     }
 
     pushLayer(L, *layer);
@@ -387,7 +389,7 @@ int TiledBinding::mapObjects(lua_State* L) {
     const std::string_view name = lua::Stack::read<std::string_view>(L, 2);
     const haylen::tiled::Layer* layer = data.findLayer(name);
     if (layer == nullptr || layer->kind != haylen::tiled::Layer::Kind::Object) {
-        return luaL_error(L, "The map has no object layer named \"%s\".", std::string(name).c_str());
+        throw std::runtime_error(std::format("The map has no object layer named \"{}\".", name));
     }
 
     pushObjects(L, layer->objects);
@@ -426,7 +428,7 @@ int TiledBinding::mapSpawn(lua_State* L) {
 
         if (!lua_isfunction(L, -1)) {
             lua_getfield(L, -2, "type");
-            return luaL_error(L, "The factory for the Tiled class \"%s\" is not a function.", lua_tostring(L, -1));
+            throw std::runtime_error(std::format("The factory for the Tiled class \"{}\" is not a function.", luaL_tolstring(L, -1, nullptr)));
         }
 
         lua_insert(L, -2);

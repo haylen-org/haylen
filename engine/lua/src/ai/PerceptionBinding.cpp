@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstdint>
 #include <optional>
+#include <stdexcept>
 #include <type_traits>
 #include <utility>
 
@@ -52,7 +53,7 @@ void PerceptionBinding::attach(lua_State* L, int perceptionIndex, int worldIndex
     const bool other = !lua_isnil(L, -1) && !lua_rawequal(L, -1, worldIndex);
     lua_pop(L, 1);
     if (other) {
-        luaL_error(L, "A perception serves the senses of one physics world.");
+        throw std::runtime_error("A perception serves the senses of one physics world.");
     }
 
     lua::Userdata::setField(L, perception, "world", worldIndex);
@@ -71,7 +72,7 @@ std::uint64_t PerceptionBinding::readTarget(lua_State* L, int perceptionIndex, i
     lua::Userdata::pushField(L, perceptionIndex, "resolve");
     if (lua_isnil(L, -1) || !lua_isuserdata(L, index)) {
         lua_pop(L, 1);
-        luaL_error(L, "The target of a stimulus is a whole number, or a body of the physics world whose senses publish into the perception.");
+        throw std::runtime_error("The target of a stimulus is a whole number, or a body of the physics world whose senses publish into the perception.");
     }
 
     lua_pushvalue(L, index);

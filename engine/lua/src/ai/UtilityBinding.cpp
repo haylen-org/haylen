@@ -1,6 +1,8 @@
 #include "ai/UtilityBinding.hpp"
 
+#include <format>
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <utility>
 
@@ -65,7 +67,7 @@ void UtilityBinding::readShape(lua_State* L, const std::string& name, haylen::ai
     if (name.find('.') != std::string::npos) {
         const auto& plugin = lua::Runtime::getEngine(L).getService<haylen::ai::AiPlugin>();
         if (!plugin.hasCurveShape(name)) {
-            luaL_error(L, "No shape of response curves is named \"%s\". Add the plugin that adds it to the app.", name.c_str());
+            throw std::runtime_error(std::format("No shape of response curves is named \"{}\". Add the plugin that adds it to the app.", name));
         }
 
         curve.shape = haylen::ai::ResponseCurve::Shape::Added;
@@ -75,7 +77,7 @@ void UtilityBinding::readShape(lua_State* L, const std::string& name, haylen::ai
 
     const auto shape = haylen::core::EnumNames<haylen::ai::ResponseCurve::Shape>::fromName(name);
     if (!shape || *shape == haylen::ai::ResponseCurve::Shape::Added) {
-        luaL_error(L, "Unknown curve shape \"%s\". A shape is \"linear\", \"polynomial\", \"logistic\", \"logit\", \"normal\" or the name of a shape that a plugin added, such as \"ballistics.arc\".", name.c_str());
+        throw std::runtime_error(std::format("Unknown curve shape \"{}\". A shape is \"linear\", \"polynomial\", \"logistic\", \"logit\", \"normal\" or the name of a shape that a plugin added, such as \"ballistics.arc\".", name));
     }
 
     curve.shape = *shape;
@@ -89,9 +91,9 @@ float UtilityBinding::callInput(Scripted& self, lua_Integer input) {
     lua_pushvalue(L, 2);
     lua_call(L, 1, 1);
     int isNumber = 0;
-    const auto value = lua::Converter<float>::fromNumber(L, lua_tonumberx(L, -1, &isNumber));
+    const auto value = lua::Converter<float>::fromNumber(lua_tonumberx(L, -1, &isNumber));
     if (isNumber == 0) {
-        luaL_error(L, "A utility input must return a number, not %s.", luaL_typename(L, -1));
+        throw std::runtime_error(std::format("A utility input must return a number, not {}.", luaL_typename(L, -1)));
     }
 
     lua_pop(L, 1);
@@ -131,7 +133,7 @@ int UtilityBinding::newSelector(lua_State* L) {
         lua_rawgeti(L, 1, entry);
         const int table = lua_gettop(L);
         if (!lua_istable(L, table)) {
-            return luaL_error(L, "An option of a utility selector must be a table, not %s.", luaL_typename(L, table));
+            throw std::runtime_error(std::format("An option of a utility selector must be a table, not {}.", luaL_typename(L, table)));
         }
 
         const lua::Options tableFields(L, table, {kOptionFields});
@@ -140,7 +142,7 @@ int UtilityBinding::newSelector(lua_State* L) {
         tableFields.read("weight", option.weight);
 
         if (lua_getfield(L, table, "considerations") != LUA_TTABLE) {
-            return luaL_error(L, "The \"considerations\" of an option of a utility selector must be a table, not %s.", luaL_typename(L, -1));
+            throw std::runtime_error(std::format("The \"considerations\" of an option of a utility selector must be a table, not {}.", luaL_typename(L, -1)));
         }
 
         const int considerations = lua_gettop(L);
@@ -149,7 +151,7 @@ int UtilityBinding::newSelector(lua_State* L) {
             lua_rawgeti(L, considerations, factor);
             const int description = lua_gettop(L);
             if (!lua_istable(L, description)) {
-                return luaL_error(L, "A consideration of a utility selector must be a table, not %s.", luaL_typename(L, description));
+                throw std::runtime_error(std::format("A consideration of a utility selector must be a table, not {}.", luaL_typename(L, description)));
             }
 
             const lua::Options descriptionFields(L, description, {kConsiderationFields});
@@ -162,7 +164,7 @@ int UtilityBinding::newSelector(lua_State* L) {
             lua_pop(L, 1);
 
             if (lua_getfield(L, description, "input") != LUA_TFUNCTION) {
-                return luaL_error(L, "The \"input\" of a consideration of a utility selector must be a function, not %s.", luaL_typename(L, -1));
+                throw std::runtime_error(std::format("The \"input\" of a consideration of a utility selector must be a function, not {}.", luaL_typename(L, -1)));
             }
 
             const lua_Integer input = luaL_len(L, inputs) + 1;

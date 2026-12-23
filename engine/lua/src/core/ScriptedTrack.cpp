@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <format>
 #include <stdexcept>
 #include <utility>
 
@@ -57,7 +58,7 @@ void ScriptedTrack::add(const std::vector<std::string>& names, haylen::core::Twe
 void ScriptedTrack::checkIndexable(lua_State* L, int index, const Path& path) {
     const int type = lua_type(L, index);
     if (type != LUA_TTABLE && type != LUA_TUSERDATA) {
-        luaL_error(L, "Cannot tween the field \"%s\" because part of its path is %s, not a table or an object.", join(path).c_str(), luaL_typename(L, index));
+        throw std::runtime_error(std::format("Cannot tween the field \"{}\" because part of its path is {}, not a table or an object.", join(path), luaL_typename(L, index)));
     }
 }
 
@@ -95,8 +96,7 @@ haylen::core::Variant ScriptedTrack::toValue(lua_State* L, int index, const Path
         return haylen::core::Variant::fromString(lua::Stack::read<std::string>(L, index));
     }
 
-    luaL_error(L, "Cannot tween the field \"%s\" because it is not a number, a \"Vec2\", a \"Vec3\", a \"Quat\", a \"Color\" or a text.", join(path).c_str());
-    return {};
+    throw std::runtime_error(std::format("Cannot tween the field \"{}\" because it is not a number, a \"Vec2\", a \"Vec3\", a \"Quat\", a \"Color\" or a text.", join(path)));
 }
 
 haylen::core::Variant ScriptedTrack::read(lua_State* L, int object, const std::vector<Path>& paths) {
@@ -113,10 +113,10 @@ haylen::core::Variant ScriptedTrack::read(lua_State* L, int object, const std::v
     for (std::size_t axis = 0; axis < 2; ++axis) {
         pushPath(L, index, paths[axis]);
         if (lua_type(L, -1) != LUA_TNUMBER) {
-            luaL_error(L, "Cannot tween the field \"%s\" as part of a \"Vec2\" because it is not a number.", join(paths[axis]).c_str());
+            throw std::runtime_error(std::format("Cannot tween the field \"{}\" as part of a \"Vec2\" because it is not a number.", join(paths[axis])));
         }
 
-        (axis == 0 ? components.x : components.y) = lua::Converter<float>::fromNumber(L, lua_tonumber(L, -1));
+        (axis == 0 ? components.x : components.y) = lua::Converter<float>::fromNumber(lua_tonumber(L, -1));
         lua_pop(L, 1);
     }
 
@@ -149,7 +149,7 @@ void ScriptedTrack::writePath(lua_State* L, int object, const Path& path, const 
         haylen::math::Vec2 copy = *vector;
 
         if (component != "x" && component != "y") {
-            luaL_error(L, "Cannot tween the field \"%s\" because a \"Vec2\" has only \"x\" and \"y\".", join(path).c_str());
+            throw std::runtime_error(std::format("Cannot tween the field \"{}\" because a \"Vec2\" has only \"x\" and \"y\".", join(path)));
         }
 
         (component == "x" ? copy.x : copy.y) = amount;
@@ -160,7 +160,7 @@ void ScriptedTrack::writePath(lua_State* L, int object, const Path& path, const 
         haylen::math::Vec3 copy = *vector3;
         float* axis = component == "x" ? &copy.x : component == "y" ? &copy.y : component == "z" ? &copy.z : nullptr;
         if (axis == nullptr) {
-            luaL_error(L, "Cannot tween the field \"%s\" because a \"Vec3\" has only \"x\", \"y\" and \"z\".", join(path).c_str());
+            throw std::runtime_error(std::format("Cannot tween the field \"{}\" because a \"Vec3\" has only \"x\", \"y\" and \"z\".", join(path)));
         }
 
         *axis = amount;
@@ -171,7 +171,7 @@ void ScriptedTrack::writePath(lua_State* L, int object, const Path& path, const 
         haylen::math::Color copy = *color;
         float* channel = component == "r" ? &copy.r : component == "g" ? &copy.g : component == "b" ? &copy.b : component == "a" ? &copy.a : nullptr;
         if (channel == nullptr) {
-            luaL_error(L, "Cannot tween the field \"%s\" because a \"Color\" has only \"r\", \"g\", \"b\" and \"a\".", join(path).c_str());
+            throw std::runtime_error(std::format("Cannot tween the field \"{}\" because a \"Color\" has only \"r\", \"g\", \"b\" and \"a\".", join(path)));
         }
 
         *channel = amount;

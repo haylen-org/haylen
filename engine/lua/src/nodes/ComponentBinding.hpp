@@ -57,7 +57,7 @@ class ComponentBinding final {
     static constexpr std::array<std::string_view, 5> kTypeFields{"name", "dimensions", "phases", "properties", "run"};
 
     [[nodiscard]] static ScriptedComponentType::Definition readType(lua_State* L, int index);
-    [[nodiscard]] static const haylen::core::TypeDescriptor::Property& checkProperty(lua_State* L, const haylen::nodes::ComponentType& type, std::string_view name);
+    [[nodiscard]] static const haylen::core::TypeDescriptor::Property& checkProperty(const haylen::nodes::ComponentType& type, std::string_view name);
     static int get(lua_State* L);
     static int set(lua_State* L);
     static int save(lua_State* L);

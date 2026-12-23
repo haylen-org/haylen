@@ -4,6 +4,7 @@
 
 #include <array>
 #include <optional>
+#include <stdexcept>
 #include <string_view>
 #include <vector>
 
@@ -37,7 +38,7 @@ class VehicleParts3DBinding final {
     // Reads the options of the chassis of the options table at index, which needs `shape`.
     template <typename VehicleOptions> static void readChassis(lua_State* L, int index, const lua::Options& fields, VehicleOptions& options) {
         if (lua_getfield(L, index, "shape") == LUA_TNIL) {
-            luaL_error(L, "A 3D vehicle needs the option \"shape\", the shape of its chassis, such as \"physics3d.newBox({1.8, 0.8, 4.2})\".");
+            throw std::runtime_error("A 3D vehicle needs the option \"shape\", the shape of its chassis, such as \"physics3d.newBox({1.8, 0.8, 4.2})\".");
         }
 
         options.shape = CollisionShape3DBinding::check(L, -1);
@@ -100,11 +101,11 @@ class VehicleParts3DBinding final {
     template <typename Vehicle> [[nodiscard]] static Vehicle& check(lua_State* L) {
         ScriptedHelper3D<Vehicle>& scripted = lua::Userdata::check<ScriptedHelper3D<Vehicle>>(L, 1);
         if (scripted.world->isDestroyed()) {
-            luaL_error(L, "The 3D physics world of the vehicle was destroyed.");
+            throw std::runtime_error("The 3D physics world of the vehicle was destroyed.");
         }
 
         if (!scripted.helper.isValid()) {
-            luaL_error(L, "The 3D vehicle was destroyed.");
+            throw std::runtime_error("The 3D vehicle was destroyed.");
         }
 
         return scripted.helper;

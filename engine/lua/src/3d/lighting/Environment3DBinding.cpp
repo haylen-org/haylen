@@ -4,6 +4,7 @@
 
 #include <array>
 #include <cstddef>
+#include <stdexcept>
 #include <type_traits>
 
 #include "haylen/lua/Binding.hpp"
@@ -122,7 +123,7 @@ int Environment3DBinding::setFaces(lua_State* L) {
 
 std::array<haylen::graphics::Texture, 6> Environment3DBinding::readFaces(lua_State* L, int index) {
     if (!lua_istable(L, index) || lua_rawlen(L, index) != 6) {
-        luaL_error(L, "The faces of an environment need a list of six textures, the faces +X, -X, +Y, -Y, +Z and -Z.");
+        throw std::runtime_error("The faces of an environment need a list of six textures, the faces +X, -X, +Y, -Y, +Z and -Z.");
     }
 
     std::array<haylen::graphics::Texture, 6> faces;
@@ -154,7 +155,7 @@ int Environment3DBinding::setAmbientHarmonics(lua_State* L) {
 
 std::array<haylen::math::Vec3, 9> Environment3DBinding::readHarmonics(lua_State* L, int index) {
     if (!lua_istable(L, index) || lua_rawlen(L, index) != 9) {
-        luaL_error(L, "The ambient harmonics of an environment need a list of nine vectors, one for each harmonic of the first three bands.");
+        throw std::runtime_error("The ambient harmonics of an environment need a list of nine vectors, one for each harmonic of the first three bands.");
     }
 
     std::array<haylen::math::Vec3, 9> harmonics;

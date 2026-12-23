@@ -1,8 +1,10 @@
 #include "net/NetBinding.hpp"
 
 #include <cstdint>
+#include <format>
 #include <optional>
 #include <span>
+#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
@@ -187,7 +189,7 @@ int NetBinding::on(lua_State* L) {
         }, {.owner = lifetime});
         // clang-format on
     } else {
-        return luaL_error(L, "The WebSocket has no event \"%s\". Its events are \"connected\", \"message\", \"pong\", \"disconnected\", \"reconnecting\", \"closed\" and \"error\".", std::string(event).c_str());
+        throw std::runtime_error(std::format("The WebSocket has no event \"{}\". Its events are \"connected\", \"message\", \"pong\", \"disconnected\", \"reconnecting\", \"closed\" and \"error\".", event));
     }
 
     if (owner != 0) {

@@ -64,11 +64,11 @@ template <typename Handle> Handle RenderWorld3DBinding::checkOwn(lua_State* L, i
     lua_pop(L, 1);
     if (!own) {
         if constexpr (std::is_same_v<Handle, LightInstance3D>) {
-            luaL_error(L, "This light belongs to another render world.");
+            throw std::runtime_error("This light belongs to another render world.");
         } else if constexpr (std::is_same_v<Handle, OccluderInstance3D>) {
-            luaL_error(L, "This occluder belongs to another render world.");
+            throw std::runtime_error("This occluder belongs to another render world.");
         } else {
-            luaL_error(L, "This mesh instance belongs to another render world.");
+            throw std::runtime_error("This mesh instance belongs to another render world.");
         }
     }
 
@@ -83,7 +83,7 @@ RenderWorld3D& RenderWorld3DBinding::pushWorldOf(lua_State* L, int index) {
 std::vector<Material3D> RenderWorld3DBinding::readMaterials(lua_State* L, int index, const char* field) {
     const int list = lua_absindex(L, index);
     if (!lua_istable(L, list)) {
-        luaL_error(L, "The value of \"%s\" must be a list of materials.", field);
+        throw std::runtime_error(std::format("The value of \"{}\" must be a list of materials.", field));
     }
 
     std::vector<Material3D> materials;
@@ -93,7 +93,7 @@ std::vector<Material3D> RenderWorld3DBinding::readMaterials(lua_State* L, int in
         lua_rawgeti(L, list, item);
         const Material3D* material = lua::Userdata::test<Material3D>(L, -1);
         if (material == nullptr) {
-            luaL_error(L, "The item %d of \"%s\" is not a material. Make materials with \"graphics3d.newMaterial\".", static_cast<int>(item), field);
+            throw std::runtime_error(std::format("The item {} of \"{}\" is not a material. Make materials with \"graphics3d.newMaterial\".", item, field));
         }
 
         materials.push_back(*material);
@@ -301,7 +301,7 @@ std::span<const float> RenderWorld3DBinding::readPlaces(lua_State* L, int index,
     luaL_argcheck(L, first >= 1 && static_cast<std::size_t>(first) <= values.size() + 1, index + 1, "the first position is outside the buffer");
     const std::span<const float> available = values.subspan(static_cast<std::size_t>(first - 1));
     if (available.size() < instances * floats) {
-        luaL_error(L, "Placing the mesh instances needs %d floats for each one, %d in all, and the buffer holds %d from the first position.", static_cast<int>(floats), static_cast<int>(instances * floats), static_cast<int>(available.size()));
+        throw std::runtime_error(std::format("Placing the mesh instances needs {} floats for each one, {} in all, and the buffer holds {} from the first position.", floats, instances * floats, available.size()));
     }
 
     return available.first(instances * floats);

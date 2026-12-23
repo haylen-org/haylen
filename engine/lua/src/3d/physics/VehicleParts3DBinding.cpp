@@ -1,11 +1,13 @@
 #include "3d/physics/VehicleParts3DBinding.hpp"
+#include <stdexcept>
+
 #include "haylen/lua/Options.hpp"
 
 namespace haylen::lua::physics3d {
 
 lua_Integer VehicleParts3DBinding::pushWheels(lua_State* L, int index) {
     if (lua_getfield(L, index, "wheels") == LUA_TNIL) {
-        luaL_error(L, "A 3D vehicle needs the option \"wheels\", a list of wheel tables such as {position = {0.8, -0.2, -1.4}}.");
+        throw std::runtime_error("A 3D vehicle needs the option \"wheels\", a list of wheel tables such as {position = {0.8, -0.2, -1.4}}.");
     }
 
     lua::Table::requireType(L, "wheels", LUA_TTABLE);

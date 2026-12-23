@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <format>
+#include <stdexcept>
 #include <utility>
 
 #include "haylen/lua/Stack.hpp"
@@ -14,7 +15,7 @@ void ObjectEvents::connect(lua_State* L, int index) {
     const auto entry = std::ranges::find(events, name, &Entry::name);
     if (entry == events.end()) {
         const std::string message = std::format("The {} has no event \"{}\". {}.", type, name, describeNames());
-        luaL_error(L, "%s", message.c_str());
+        throw std::runtime_error(message);
     }
 
     const lua::Owners::Listener listener = lua::Owners::readListener(L, index + 1, index + 2);

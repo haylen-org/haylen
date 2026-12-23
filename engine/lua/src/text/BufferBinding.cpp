@@ -4,7 +4,9 @@
 
 #include <chrono>
 #include <cstdint>
+#include <format>
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
@@ -187,7 +189,7 @@ int BufferBinding::on(lua_State* L) {
     haylen::text::Buffer& buffer = lua::Userdata::check<haylen::text::Buffer>(L, 1);
     const auto event = lua::Stack::read<std::string_view>(L, 2);
     if (event != "change") {
-        return luaL_error(L, "The text buffer has no event \"%s\". Its only event is \"change\".", std::string(event).c_str());
+        throw std::runtime_error(std::format("The text buffer has no event \"{}\". Its only event is \"change\".", event));
     }
 
     const lua::Owners::Listener listener = lua::Owners::readListener(L, 3, 4);

@@ -1,7 +1,9 @@
 #include "graphics/VideoBinding.hpp"
 
+#include <format>
 #include <lua.hpp>
 #include <optional>
+#include <stdexcept>
 
 #include <string>
 #include <string_view>
@@ -124,7 +126,7 @@ int VideoBinding::on(lua_State* L) {
     haylen::graphics::Video& video = lua::Userdata::check<haylen::graphics::Video>(L, 1);
     const auto event = lua::Stack::read<std::string_view>(L, 2);
     if (event != "ready" && event != "complete" && event != "error") {
-        return luaL_error(L, "The video has no event \"%s\". Its events are \"ready\", \"complete\" and \"error\".", std::string(event).c_str());
+        throw std::runtime_error(std::format("The video has no event \"{}\". Its events are \"ready\", \"complete\" and \"error\".", event));
     }
 
     luaL_checktype(L, 3, LUA_TFUNCTION);

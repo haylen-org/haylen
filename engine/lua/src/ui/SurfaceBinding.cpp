@@ -5,6 +5,7 @@
 #include <array>
 #include <cstddef>
 #include <optional>
+#include <stdexcept>
 
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/lua/Binding.hpp"
@@ -24,7 +25,7 @@ namespace haylen::lua::ui {
 int SurfaceBinding::create(lua_State* L) {
     const std::optional<lua::Options> fields = lua::Options::find(L, 1, {kOptions});
     if (!fields) {
-        return luaL_error(L, "Give \"ui.newSurface\" a \"width\" and a \"height\" in pixels, or an \"output\".");
+        throw std::runtime_error("Give \"ui.newSurface\" a \"width\" and a \"height\" in pixels, or an \"output\".");
     }
 
     std::shared_ptr<haylen::platform::Output> shown;
@@ -37,7 +38,7 @@ int SurfaceBinding::create(lua_State* L) {
     if (shown) {
         const bool shaped = fields->push("width") || fields->push("height") || fields->push("scale") || fields->push("safeInsets");
         if (shaped) {
-            return luaL_error(L, "A surface of an output takes its size, scale and safe area from the output, so leave out \"width\", \"height\", \"scale\" and \"safeInsets\".");
+            throw std::runtime_error("A surface of an output takes its size, scale and safe area from the output, so leave out \"width\", \"height\", \"scale\" and \"safeInsets\".");
         }
     } else {
         readShape(*fields, options);
@@ -72,7 +73,7 @@ std::shared_ptr<haylen::ui::Surface> SurfaceBinding::toSurface(lua_State* L, int
     }
 
     if (lua::Userdata::test<haylen::ui::Surface>(L, index) == nullptr) {
-        luaL_error(L, "The \"surface\" option must be a surface that \"ui.newSurface\" made.");
+        throw std::runtime_error("The \"surface\" option must be a surface that \"ui.newSurface\" made.");
     }
 
     return lua::Userdata::checkShared<haylen::ui::Surface>(L, index);
@@ -190,7 +191,7 @@ int SurfaceBinding::setScreenCorners(lua_State* L) {
     }
 
     if (!lua_istable(L, 3) || lua_rawlen(L, 3) != 4) {
-        return luaL_error(L, "The \"screenCorners\" of a surface are four points, the corners of its target on the screen from the top left one clockwise, or nil.");
+        throw std::runtime_error("The \"screenCorners\" of a surface are four points, the corners of its target on the screen from the top left one clockwise, or nil.");
     }
 
     std::array<haylen::math::Vec2, 4> corners{};

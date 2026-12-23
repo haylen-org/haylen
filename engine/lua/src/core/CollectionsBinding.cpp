@@ -3,6 +3,8 @@
 #include <lua.hpp>
 
 #include <cstdint>
+#include <format>
+#include <stdexcept>
 
 #include "core/BytesBinding.hpp"
 #include "core/FloatBufferBinding.hpp"
@@ -49,7 +51,7 @@ void CollectionsBinding::create(lua_State* L) {
     lua_call(L, 0, 1);
 
     if (lua_isnil(L, -1)) {
-        luaL_error(L, "The \"create\" function of the pool returned \"nil\".");
+        throw std::runtime_error("The \"create\" function of the pool returned \"nil\".");
     }
 }
 
@@ -246,7 +248,7 @@ int CollectionsBinding::poolCapacity(lua_State* L) {
 int CollectionsBinding::newRingBuffer(lua_State* L) {
     const auto capacity = lua::Stack::read<std::size_t>(L, 1);
     if (capacity > kMaxRingCapacity) {
-        return luaL_error(L, "A ring buffer holds at most %d values.", static_cast<int>(kMaxRingCapacity));
+        throw std::runtime_error(std::format("A ring buffer holds at most {} values.", kMaxRingCapacity));
     }
 
     lua::Userdata::emplace<ValueBuffer>(L, capacity);

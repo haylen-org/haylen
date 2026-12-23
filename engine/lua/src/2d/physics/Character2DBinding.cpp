@@ -3,6 +3,7 @@
 #include <lua.hpp>
 
 #include <optional>
+#include <stdexcept>
 
 #include "2d/physics/BodyBinding.hpp"
 #include "2d/physics/CollisionShape2DBinding.hpp"
@@ -29,7 +30,7 @@ namespace haylen::lua::physics2d {
 haylen::physics2d::Character2D& Character2DBinding::check(lua_State* L) {
     haylen::physics2d::Character2D& character = lua::Userdata::check<ScriptedOwner<haylen::physics2d::Character2D>>(L, 1).object;
     if (!character.isValid()) {
-        luaL_error(L, "The character was destroyed.");
+        throw std::runtime_error("The character was destroyed.");
     }
 
     return character;

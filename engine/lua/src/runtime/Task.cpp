@@ -5,6 +5,7 @@
 #include <stdexcept>
 #include <utility>
 
+#include "haylen/lua/Binding.hpp"
 #include "haylen/lua/Cancellation.hpp"
 #include "haylen/lua/Promise.hpp"
 #include "haylen/lua/Runtime.hpp"
@@ -71,7 +72,7 @@ void Task::run(lua_State* L, int function, int arguments) {
 
 int Task::body(lua_State* L) {
     const int arguments = lua_gettop(L) - 1;
-    lua_pushcfunction(L, &handleMessage);
+    lua_pushcfunction(L, &Binding::native<&handleMessage>);
     lua_insert(L, 1);
     const int status = lua_pcallk(L, arguments, LUA_MULTRET, 1, kCalled, &continueBody);
     return continueBody(L, status, kCalled);

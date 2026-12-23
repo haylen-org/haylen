@@ -1,5 +1,6 @@
 #include "audio/EffectBinding.hpp"
 
+#include <format>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -93,7 +94,7 @@ int EffectBinding::newEffects(lua_State* L) {
         lua_geti(L, 1, static_cast<lua_Integer>(place + 1));
         if (lua_istable(L, -1) && lua_getfield(L, -1, "name") != LUA_TNIL) {
             if (lua_type(L, -1) != LUA_TSTRING) {
-                luaL_error(L, "The name of entry %d of the chain must be a string.", static_cast<int>(place + 1));
+                throw std::runtime_error(std::format("The name of entry {} of the chain must be a string.", place + 1));
             }
 
             push(L, chain[place]);
@@ -111,7 +112,7 @@ int EffectBinding::newEffects(lua_State* L) {
 std::vector<std::shared_ptr<haylen::audio::Effect>> EffectBinding::readChain(lua_State* L, int index, const char* sentence) {
     const int list = lua_absindex(L, index);
     if (!lua_istable(L, list)) {
-        luaL_error(L, "%s", sentence);
+        throw std::runtime_error(sentence);
     }
 
     std::vector<std::shared_ptr<haylen::audio::Effect>> chain;
@@ -122,7 +123,7 @@ std::vector<std::shared_ptr<haylen::audio::Effect>> EffectBinding::readChain(lua
         if (!effect && lua_istable(L, -1)) {
             const int entry = lua_gettop(L);
             if (lua_getfield(L, entry, "kind") != LUA_TSTRING) {
-                luaL_error(L, "Entry %d of the chain describes an effect without the string \"kind\" that names it.", static_cast<int>(place));
+                throw std::runtime_error(std::format("Entry {} of the chain describes an effect without the string \"kind\" that names it.", place));
             }
 
             const std::string kind = lua_tostring(L, -1);
@@ -133,7 +134,7 @@ std::vector<std::shared_ptr<haylen::audio::Effect>> EffectBinding::readChain(lua
         }
 
         if (!effect) {
-            luaL_error(L, "%s", sentence);
+            throw std::runtime_error(sentence);
         }
 
         chain.push_back(std::move(effect));

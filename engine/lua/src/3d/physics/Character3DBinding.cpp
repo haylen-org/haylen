@@ -2,6 +2,7 @@
 
 #include <memory>
 #include <optional>
+#include <stdexcept>
 
 #include "3d/physics/BodyBinding.hpp"
 #include "3d/physics/CharacterGround3DBinding.hpp"
@@ -22,11 +23,11 @@ using haylen::physics3d::Character3D;
 Character3D& Character3DBinding::check(lua_State* L) {
     ScriptedCharacter& scripted = lua::Userdata::check<ScriptedCharacter>(L, 1);
     if (scripted.world->isDestroyed()) {
-        luaL_error(L, "The 3D physics world of the character was destroyed.");
+        throw std::runtime_error("The 3D physics world of the character was destroyed.");
     }
 
     if (!scripted.helper.isValid()) {
-        luaL_error(L, "The 3D character was destroyed.");
+        throw std::runtime_error("The 3D character was destroyed.");
     }
 
     return scripted.helper;
@@ -37,7 +38,7 @@ void Character3DBinding::readInnerShape(lua_State* L, Options& options) {
     const int type = lua_getfield(L, 2, "innerShape");
     if (type == LUA_TBOOLEAN) {
         if (lua_toboolean(L, -1)) {
-            luaL_error(L, "The option \"innerShape\" of a 3D character takes a shape, or false for a character without a body.");
+            throw std::runtime_error("The option \"innerShape\" of a 3D character takes a shape, or false for a character without a body.");
         }
 
         options.innerBody = false;
@@ -55,7 +56,7 @@ int Character3DBinding::addCharacter(lua_State* L) {
     const lua::Options fields(L, 2, {kCharacterFields});
     Options options;
     if (lua_getfield(L, 2, "shape") == LUA_TNIL) {
-        luaL_error(L, "A 3D character needs the option \"shape\", such as \"physics3d.newCapsule(1.8, 0.3)\".");
+        throw std::runtime_error("A 3D character needs the option \"shape\", such as \"physics3d.newCapsule(1.8, 0.3)\".");
     }
 
     options.shape = CollisionShape3DBinding::check(L, -1);

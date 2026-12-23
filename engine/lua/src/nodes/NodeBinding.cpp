@@ -1,5 +1,6 @@
 #include "nodes/NodeBinding.hpp"
 
+#include <format>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -513,7 +514,7 @@ int NodeBinding::nodeData(lua_State* L) {
     } else if (data.is_object() || data.is_array()) {
         lua::JsonConverter::push(L, data);
     } else {
-        return luaL_error(L, "The data of the node \"%s\" is a single value, so Lua reads it as a table only when it is a JSON object or array.", node.getPath().c_str());
+        throw std::runtime_error(std::format("The data of the node \"{}\" is a single value, so Lua reads it as a table only when it is a JSON object or array.", node.getPath()));
     }
 
     lua_pushvalue(L, -1);
@@ -629,7 +630,7 @@ int NodeBinding::treeOn(lua_State* L) {
     NodeTree& tree = checkTree(L, 1);
     const std::string_view name = lua::Stack::read<std::string_view>(L, 2);
     if (name != "destroyed") {
-        return luaL_error(L, "The node tree has no event \"%s\". Its only event is \"destroyed\".", std::string(name).c_str());
+        throw std::runtime_error(std::format("The node tree has no event \"{}\". Its only event is \"destroyed\".", name));
     }
 
     const lua::Owners::Listener listener = lua::Owners::readListener(L, 3, 4);
@@ -650,7 +651,7 @@ int NodeBinding::nodeOn(lua_State* L) {
     const std::string_view name = lua::Stack::read<std::string_view>(L, 2);
     const std::optional<haylen::nodes::NodeEvent> event = haylen::core::EnumNames<haylen::nodes::NodeEvent>::fromName(name);
     if (!event) {
-        return luaL_error(L, "The node has no event \"%s\". Its events are \"destroyed\", \"parentChanged\", \"childAdded\", \"childRemoved\" and \"enabledChanged\".", std::string(name).c_str());
+        throw std::runtime_error(std::format("The node has no event \"{}\". Its events are \"destroyed\", \"parentChanged\", \"childAdded\", \"childRemoved\" and \"enabledChanged\".", name));
     }
 
     const lua::Owners::Listener listener = lua::Owners::readListener(L, 3, 4);

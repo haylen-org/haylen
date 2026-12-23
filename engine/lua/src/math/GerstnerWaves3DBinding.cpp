@@ -1,7 +1,9 @@
 #include "math/GerstnerWaves3DBinding.hpp"
 
 #include <cstddef>
+#include <format>
 #include <memory>
+#include <stdexcept>
 #include <utility>
 #include <vector>
 
@@ -78,7 +80,7 @@ int GerstnerWaves3DBinding::sampleGrid(lua_State* L) {
     for (const char* side : {"columns", "rows"}) {
         lua_getfield(L, 2, side);
         if (!lua_isinteger(L, -1) || lua_tointeger(L, -1) < 2 || lua_tointeger(L, -1) > static_cast<lua_Integer>(kMaxGridSide)) {
-            luaL_error(L, "The option \"%s\" of a grid of the sea must be a whole number from 2 to %d.", side, static_cast<int>(kMaxGridSide));
+            throw std::runtime_error(std::format("The option \"{}\" of a grid of the sea must be a whole number from 2 to {}.", side, kMaxGridSide));
         }
 
         (side[0] == 'c' ? grid.columns : grid.rows) = static_cast<std::size_t>(lua_tointeger(L, -1));
@@ -89,7 +91,7 @@ int GerstnerWaves3DBinding::sampleGrid(lua_State* L) {
     fields.read("z", grid.origin.y);
     lua_getfield(L, 2, "step");
     if (lua_type(L, -1) == LUA_TNUMBER) {
-        const auto step = lua::Converter<float>::fromNumber(L, lua_tonumber(L, -1));
+        const auto step = lua::Converter<float>::fromNumber(lua_tonumber(L, -1));
         grid.step = {step, step};
     } else if (!lua_isnil(L, -1)) {
         lua::Table::readValue(L, "step", grid.step);
@@ -117,7 +119,7 @@ std::shared_ptr<haylen::core::FloatBuffer> GerstnerWaves3DBinding::readInto(lua_
 
     std::shared_ptr<haylen::core::FloatBuffer> buffer = lua::Userdata::checkShared<haylen::core::FloatBuffer>(L, -1);
     if (buffer->size() < floats) {
-        luaL_error(L, "The buffer of \"%s\" holds %d floats, fewer than the %d of the three for each point of the grid.", key, static_cast<int>(buffer->size()), static_cast<int>(floats));
+        throw std::runtime_error(std::format("The buffer of \"{}\" holds {} floats, fewer than the {} of the three for each point of the grid.", key, buffer->size(), floats));
     }
 
     lua_pop(L, 1);

@@ -1,6 +1,7 @@
 #include "3d/physics/Fracture3DBinding.hpp"
 
 #include <memory>
+#include <stdexcept>
 
 #include "3d/gltf/GltfBinding.hpp"
 #include "3d/physics/BodyBinding.hpp"
@@ -23,7 +24,7 @@ using haylen::physics3d::Fracture3D;
 Fracture3D& Fracture3DBinding::check(lua_State* L) {
     ScriptedFracture& scripted = lua::Userdata::check<ScriptedFracture>(L, 1);
     if (scripted.world->isDestroyed()) {
-        luaL_error(L, "The 3D physics world of the fracture was destroyed.");
+        throw std::runtime_error("The 3D physics world of the fracture was destroyed.");
     }
 
     return scripted.helper;
@@ -34,7 +35,7 @@ std::uint64_t Fracture3DBinding::readSeed(lua_State* L, int index, std::uint64_t
         int whole = 0;
         const lua_Integer value = lua_tointegerx(L, -1, &whole);
         if (whole == 0) {
-            luaL_error(L, "The \"seed\" of a fracture must be a whole number.");
+            throw std::runtime_error("The \"seed\" of a fracture must be a whole number.");
         }
 
         seed = static_cast<std::uint64_t>(value);

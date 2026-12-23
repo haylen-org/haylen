@@ -76,8 +76,8 @@ class CollectionBinding final {
     [[nodiscard]] static std::shared_ptr<haylen::ui::Gui> checkGui(lua_State* L);
     [[nodiscard]] static std::size_t readTarget(lua_State* L, int index, const haylen::ui::Collection& collection);
     [[nodiscard]] static std::size_t readIndex(lua_State* L, int index, const haylen::ui::Collection& collection, std::size_t limit);
-    static void checkUnbound(lua_State* L, const haylen::ui::Collection& collection);
-    [[nodiscard]] static ScriptedItemSource& requireList(lua_State* L, haylen::ui::Collection& collection);
+    static void checkUnbound(const haylen::ui::Collection& collection);
+    [[nodiscard]] static ScriptedItemSource& requireList(haylen::ui::Collection& collection);
     static void pushItem(lua_State* L, const haylen::ui::Collection& collection, std::size_t index);
     static void pushCell(lua_State* L, haylen::ui::CollectionCell& cell);
     [[nodiscard]] static haylen::ui::CollectionCell& checkCell(lua_State* L);

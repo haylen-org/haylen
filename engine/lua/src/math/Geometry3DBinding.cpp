@@ -2,6 +2,7 @@
 
 #include <cmath>
 #include <cstdint>
+#include <format>
 #include <limits>
 #include <optional>
 #include <stdexcept>
@@ -105,7 +106,7 @@ int Geometry3DBinding::rayCast(lua_State* L) {
     } else if (const auto* capsule = lua::Userdata::test<haylen::math::Capsule3D>(L, 2)) {
         pushHit(L, haylen::math::Geometry3D::raycast(ray, *capsule));
     } else {
-        return luaL_error(L, "A ray casts against a Triangle3D, a Box3D, an Obb3D, a Sphere3D, a Plane3D or a Capsule3D, not a %s.", luaL_typename(L, 2));
+        throw std::runtime_error(std::format("A ray casts against a Triangle3D, a Box3D, an Obb3D, a Sphere3D, a Plane3D or a Capsule3D, not a {}.", luaL_typename(L, 2)));
     }
 
     return 1;

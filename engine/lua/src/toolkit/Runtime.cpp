@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <new>
+#include <stdexcept>
 #include <utility>
 #include <vector>
 
@@ -19,7 +20,7 @@ haylen::core::Engine& Runtime::getEngine(lua_State* L) {
     auto* owner = static_cast<haylen::core::Engine*>(lua_touserdata(L, -1));
     lua_pop(L, 1);
     if (owner == nullptr) {
-        luaL_error(L, "This Lua state is not bound to a Haylen engine.");
+        throw std::runtime_error("This Lua state is not bound to a Haylen engine.");
     }
 
     return *owner;
@@ -291,7 +292,7 @@ void Runtime::pushError(lua_State* L, haylen::core::AppError error) {
     if (Userdata::newMetatable(L, kErrorType)) {
         lua_pushcfunction(L, &collectError);
         lua_setfield(L, -2, "__gc");
-        lua_pushcfunction(L, &errorToString);
+        lua_pushcfunction(L, &Binding::native<&errorToString>);
         lua_setfield(L, -2, "__tostring");
     }
 
@@ -342,10 +343,10 @@ void Runtime::protectedCall(lua_State* L, int arguments, int results) {
 
 // The body receives the empty stack it would have as a function of its own.
 int Runtime::runBody(lua_State* L) {
-    const auto& call = *static_cast<const Call*>(lua_touserdata(L, 1));
-    lua_settop(L, 0);
     // clang-format off
-    return Binding::guarded(L, [&] {
+    return Binding::guarded(L, [L] {
+        const auto& call = *static_cast<const Call*>(lua_touserdata(L, 1));
+        lua_settop(L, 0);
         call.invoke(call.body, L);
         return 0;
     });

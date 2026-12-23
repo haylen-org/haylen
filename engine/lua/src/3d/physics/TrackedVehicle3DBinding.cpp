@@ -1,6 +1,7 @@
 #include "3d/physics/TrackedVehicle3DBinding.hpp"
 
 #include <memory>
+#include <stdexcept>
 
 #include "3d/physics/VehicleParts3DBinding.hpp"
 #include "3d/physics/WorldBinding.hpp"
@@ -36,7 +37,7 @@ void TrackedVehicle3DBinding::readTrack(lua_State* L, int index, const char* fie
     const bool present = lua_getfield(L, index, field) == LUA_TTABLE;
     const bool named = present && lua_getfield(L, -1, "wheels") == LUA_TTABLE && lua_getfield(L, -2, "drivenWheel") == LUA_TNUMBER;
     if (!named) {
-        luaL_error(L, "A 3D tracked vehicle needs the options \"leftTrack\" and \"rightTrack\", tables of \"wheels\", the places of the wheels of the track in the list of wheels, and \"drivenWheel\", the place of the wheel that the engine turns, such as {wheels = {1, 2, 3}, drivenWheel = 3}.");
+        throw std::runtime_error("A 3D tracked vehicle needs the options \"leftTrack\" and \"rightTrack\", tables of \"wheels\", the places of the wheels of the track in the list of wheels, and \"drivenWheel\", the place of the wheel that the engine turns, such as {wheels = {1, 2, 3}, drivenWheel = 3}.");
     }
 
     lua_pop(L, 2);

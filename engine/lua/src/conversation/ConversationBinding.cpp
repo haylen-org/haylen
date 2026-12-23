@@ -3,9 +3,11 @@
 #include <lua.hpp>
 
 #include <cstdint>
+#include <format>
 #include <memory>
 #include <optional>
 #include <random>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -213,7 +215,7 @@ int ConversationBinding::on(lua_State* L) {
     const std::shared_ptr<haylen::conversation::ConversationState>& state = lua::Userdata::checkShared<haylen::conversation::ConversationState>(L, 1);
     const std::string_view event = lua::Stack::read<std::string_view>(L, 2);
     if (event != "command") {
-        return luaL_error(L, "The conversation has no event \"%s\". Its only event is \"command\".", std::string(event).c_str());
+        throw std::runtime_error(std::format("The conversation has no event \"{}\". Its only event is \"command\".", event));
     }
 
     // Without an owner the state holds the listener itself, so a listener that refers to the state never keeps it alive.

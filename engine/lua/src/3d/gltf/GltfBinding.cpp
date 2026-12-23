@@ -268,7 +268,7 @@ int GltfBinding::pushOwner(lua_State* L, int index) {
         const int read = lua_getfield(L, index, "read");
         lua_pop(L, 1);
         if (read != LUA_TNIL && read != LUA_TFUNCTION) {
-            luaL_error(L, "The option \"read\" of \"gltf.addExtension\" takes a function.");
+            throw std::runtime_error("The option \"read\" of \"gltf.addExtension\" takes a function.");
         }
     }
 

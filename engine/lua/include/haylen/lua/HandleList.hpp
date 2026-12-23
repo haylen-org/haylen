@@ -3,7 +3,9 @@
 #include <lua.hpp>
 
 #include <cstddef>
+#include <format>
 #include <span>
+#include <stdexcept>
 #include <vector>
 
 #include "haylen/lua/Binding.hpp"
@@ -53,7 +55,7 @@ template <typename Handle, auto Check> class HandleList final {
         const bool own = lua_rawequal(L, -1, ownerIndex) != 0;
         lua_pop(L, 1);
         if (!own) {
-            luaL_error(L, "%s", foreign);
+            throw std::runtime_error(foreign);
         }
 
         return list.handles;
@@ -87,12 +89,12 @@ template <typename Handle, auto Check> class HandleList final {
         HandleList& list = Userdata::check<HandleList>(L, 1);
         const auto count = static_cast<lua_Integer>(list.handles.size());
         if (count == 0) {
-            return luaL_error(L, "The list is empty, so it has nothing to remove.");
+            throw std::runtime_error("The list is empty, so it has nothing to remove.");
         }
 
         const lua_Integer position = luaL_optinteger(L, 2, count);
         if (position < 1 || position > count) {
-            return luaL_error(L, "The list holds %I values, so it has no position %I to remove.", count, position);
+            throw std::runtime_error(std::format("The list holds {} values, so it has no position {} to remove.", count, position));
         }
 
         list.handles.erase(list.handles.begin() + static_cast<std::ptrdiff_t>(position - 1));
@@ -141,11 +143,11 @@ template <typename Handle, auto Check> class HandleList final {
         const auto count = static_cast<lua_Integer>(list.handles.size());
         const lua_Integer position = luaL_checkinteger(L, 2);
         if (position < 1 || position > count + 1) {
-            return luaL_error(L, "The list holds %I values, so a value goes at a position from 1 to %I.", count, count + 1);
+            throw std::runtime_error(std::format("The list holds {} values, so a value goes at a position from 1 to {}.", count, count + 1));
         }
 
         if (lua_isnil(L, 3)) {
-            return luaL_error(L, "A list holds no nil. Take a value out with \"remove\".");
+            throw std::runtime_error("A list holds no nil. Take a value out with \"remove\".");
         }
 
         Userdata::pushField(L, 1, "owner");

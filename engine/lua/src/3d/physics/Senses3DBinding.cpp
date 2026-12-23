@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <optional>
 #include <span>
+#include <stdexcept>
 #include <vector>
 
 #include "3d/physics/BodyBinding.hpp"
@@ -33,7 +34,7 @@ using haylen::physics3d::Sight3D;
 template <typename Sense> Sense& Senses3DBinding::check(lua_State* L) {
     Sense& scripted = lua::Userdata::check<Sense>(L, 1);
     if (!scripted.sense.isValid()) {
-        luaL_error(L, "The 3D sense was destroyed.");
+        throw std::runtime_error("The 3D sense was destroyed.");
     }
 
     return scripted;

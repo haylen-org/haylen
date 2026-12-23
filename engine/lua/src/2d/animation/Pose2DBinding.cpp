@@ -1,7 +1,9 @@
 #include "2d/animation/Pose2DBinding.hpp"
 
 #include <cmath>
+#include <format>
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <utility>
 
@@ -92,7 +94,7 @@ int Pose2DBinding::bone(lua_State* L) {
     const std::string_view name = lua::Stack::read<std::string_view>(L, 2);
     const std::optional<std::size_t> found = pose.findBone(name);
     if (!found) {
-        return luaL_error(L, "The skeleton has no bone \"%s\".", std::string(name).c_str());
+        throw std::runtime_error(std::format("The skeleton has no bone \"{}\".", name));
     }
 
     const haylen::math::Transform2D& world = pose.getBoneWorld(*found);

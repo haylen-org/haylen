@@ -111,7 +111,7 @@ AudioBinding::PlayRequest AudioBinding::readPlayOptions(lua_State* L, int index,
             int priority = 0;
             lua::Table::readValue(L, key, priority);
             if (priority < 0 || priority > 255) {
-                luaL_error(L, "The priority of a voice runs from 0 to 255.");
+                throw std::runtime_error("The priority of a voice runs from 0 to 255.");
             }
 
             options.priority = static_cast<std::uint32_t>(priority);
@@ -136,12 +136,12 @@ AudioBinding::PlayRequest AudioBinding::readPlayOptions(lua_State* L, int index,
     // clang-format on
     const bool plane = x || y;
     if (plane && position) {
-        luaL_error(L, "A voice takes \"x\" and \"y\" on the plane of a 2D scene or \"position\" in a 3D world, not both.");
+        throw std::runtime_error("A voice takes \"x\" and \"y\" on the plane of a 2D scene or \"position\" in a 3D world, not both.");
     }
 
     if (!plane && !position) {
         if (velocity || direction || cone) {
-            luaL_error(L, "The options \"velocity\", \"direction\" and \"cone\" need the place of the voice in \"x\" and \"y\" or in \"position\".");
+            throw std::runtime_error("The options \"velocity\", \"direction\" and \"cone\" need the place of the voice in \"x\" and \"y\" or in \"position\".");
         }
 
         return request;
@@ -420,7 +420,7 @@ int AudioBinding::setLimit(lua_State* L) {
     if (!steal.empty()) {
         const std::optional<haylen::audio::MixerClient::Steal> found = haylen::core::EnumNames<haylen::audio::MixerClient::Steal>::fromName(steal);
         if (!found) {
-            return luaL_error(L, "The \"steal\" of a sound limit must be \"oldest\", \"quietest\" or \"none\".");
+            throw std::runtime_error("The \"steal\" of a sound limit must be \"oldest\", \"quietest\" or \"none\".");
         }
 
         limit.steal = *found;
@@ -873,7 +873,7 @@ int AudioBinding::soundWaveformAsync(lua_State* L) {
     const haylen::audio::Sound& sound = lua::Userdata::check<haylen::audio::Sound>(L, 1);
     const lua_Integer columns = luaL_checkinteger(L, 2);
     if (columns < 1 || static_cast<std::uint64_t>(columns) > haylen::audio::Waveform::kMaxColumns) {
-        return luaL_error(L, "A waveform takes from 1 to %d columns.", static_cast<int>(haylen::audio::Waveform::kMaxColumns));
+        throw std::runtime_error(std::format("A waveform takes from 1 to {} columns.", haylen::audio::Waveform::kMaxColumns));
     }
 
     static_cast<void>(lua::Options::find(L, 3, {lua::Promise::kTieOptions}));

@@ -224,8 +224,8 @@ void ScriptPlugin::attachBudget(haylen::core::Engine& engine, lua_State* L, deve
     lua_pop(L, 1);
 }
 
-int ScriptPlugin::refuseHook(lua_State* L) {
-    return luaL_error(L, "The function \"debug.sethook\" is not available in development or in an embedded app, where the execution budget and the debugger of the engine hold the hooks of Lua.");
+int ScriptPlugin::refuseHook(lua_State*) {
+    throw std::runtime_error("The function \"debug.sethook\" is not available in development or in an embedded app, where the execution budget and the debugger of the engine hold the hooks of Lua.");
 }
 
 // The app stops its autoloads before the plugins of the engine stop, after the Lua parts of the plugins of the app, which stop first since they start last, and the jobs and the modules let go of their Lua values here, while every plugin of the engine still runs.

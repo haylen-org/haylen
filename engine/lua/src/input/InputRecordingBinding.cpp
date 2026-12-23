@@ -8,6 +8,7 @@
 #include <format>
 #include <limits>
 #include <span>
+#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
@@ -27,7 +28,7 @@ namespace haylen::lua::input {
 std::size_t InputRecordingBinding::readPlayer(lua_State* L, int index, std::size_t players) {
     const lua_Integer player = luaL_checkinteger(L, index);
     if (player < 1 || player > static_cast<lua_Integer>(players)) {
-        luaL_error(L, "The input recording has players from 1 to %d.", static_cast<int>(players));
+        throw std::runtime_error(std::format("The input recording has players from 1 to {}.", players));
     }
 
     return static_cast<std::size_t>(player - 1);
@@ -53,12 +54,12 @@ int InputRecordingBinding::loadRecording(lua_State* L) {
     const haylen::core::AppConfig& config = lua::Runtime::getEngine(L).getConfig();
     const haylen::input::Recording::Header& header = recording->getHeader();
     if (header.identifier != config.identifier) {
-        return luaL_error(L, "The recording belongs to another app.");
+        throw std::runtime_error("The recording belongs to another app.");
     }
 
     if (std::fabs(header.fixedRate - config.fixedRate) > 1e-9) {
         const std::string message = std::format("The recording was made at {} fixed steps a second, and the app runs at {}.", header.fixedRate, config.fixedRate);
-        return luaL_error(L, "%s", message.c_str());
+        throw std::runtime_error(message);
     }
 
     lua::Userdata::emplace<haylen::input::Recording>(L, std::move(recording));
@@ -158,7 +159,7 @@ int InputRecordingBinding::seek(lua_State* L) {
     haylen::input::Playback& playback = lua::Userdata::check<haylen::input::Playback>(L, 1);
     const lua_Integer step = luaL_checkinteger(L, 2);
     if (step < 0 || step > static_cast<lua_Integer>(playback.getRecording().getStepCount())) {
-        return luaL_error(L, "The playback has steps from 0 to %d.", static_cast<int>(playback.getRecording().getStepCount()));
+        throw std::runtime_error(std::format("The playback has steps from 0 to {}.", playback.getRecording().getStepCount()));
     }
 
     playback.seek(static_cast<std::uint32_t>(step));

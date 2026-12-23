@@ -1,5 +1,7 @@
 #include "animation/StateGraphBinding.hpp"
 
+#include <format>
+#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
@@ -56,7 +58,7 @@ int StateGraphBinding::parameters(lua_State* L) {
 int StateGraphBinding::newPlayer(lua_State* L) {
     const std::shared_ptr<haylen::animation::StateGraph>& graph = lua::Userdata::checkShared<haylen::animation::StateGraph>(L, 1);
     if (luaL_getmetafield(L, 2, kTargetField) == LUA_TNIL) {
-        return luaL_error(L, "A state graph plays on a sprite animator, an animated batch, a 2D animator or a 3D animator.");
+        throw std::runtime_error("A state graph plays on a sprite animator, an animated batch, a 2D animator or a 3D animator.");
     }
 
     const MakeTarget make = lua::Userdata::check<TargetMaker>(L, -1).make;
@@ -72,7 +74,7 @@ int StateGraphBinding::set(lua_State* L) {
     const std::string_view name = lua::Stack::read<std::string_view>(L, 2);
     const haylen::animation::StateGraph::Parameter* parameter = player.getGraph().findParameter(name);
     if (parameter == nullptr) {
-        return luaL_error(L, "The state graph has no parameter \"%s\".", std::string(name).c_str());
+        throw std::runtime_error(std::format("The state graph has no parameter \"{}\".", name));
     }
 
     switch (parameter->kind) {
@@ -101,7 +103,7 @@ int StateGraphBinding::get(lua_State* L) {
     const std::string_view name = lua::Stack::read<std::string_view>(L, 2);
     const haylen::animation::StateGraph::Parameter* parameter = player.getGraph().findParameter(name);
     if (parameter == nullptr) {
-        return luaL_error(L, "The state graph has no parameter \"%s\".", std::string(name).c_str());
+        throw std::runtime_error(std::format("The state graph has no parameter \"{}\".", name));
     }
 
     switch (parameter->kind) {
@@ -181,7 +183,7 @@ int StateGraphBinding::on(lua_State* L) {
     haylen::animation::StateGraphPlayer& player = lua::Userdata::check<haylen::animation::StateGraphPlayer>(L, 1);
     const std::string_view event = lua::Stack::read<std::string_view>(L, 2);
     if (event != "stateChanged" && event != "update") {
-        return luaL_error(L, "The state graph player has no event \"%s\". Its events are \"stateChanged\" and \"update\".", std::string(event).c_str());
+        throw std::runtime_error(std::format("The state graph player has no event \"{}\". Its events are \"stateChanged\" and \"update\".", event));
     }
 
     const lua::Owners::Listener listener = lua::Owners::readListener(L, 3, 4);

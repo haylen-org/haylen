@@ -2,10 +2,12 @@
 
 #include <algorithm>
 #include <exception>
+#include <stdexcept>
 #include <utility>
 
 #include "development/ThreadWalk.hpp"
 #include "haylen/core/Log.hpp"
+#include "haylen/lua/Binding.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "runtime/ErrorReader.hpp"
 
@@ -190,7 +192,7 @@ void ExecutionBudget::watch(lua_State* thread) {
 // The walk takes its memory outside the budget, since that memory belongs to the engine and goes away when the walk ends, so a budget whose memory ran out still reaches every coroutine.
 void ExecutionBudget::watchEveryInstruction(lua_State* L) noexcept {
     walking = true;
-    lua_pushcfunction(L, &watchCoroutines);
+    lua_pushcfunction(L, &Binding::native<&watchCoroutines>);
     const int status = lua_pcall(L, 0, 0, 0);
     walking = false;
 
@@ -261,7 +263,7 @@ int ExecutionBudget::callGuarded(lua_State* L) {
     lua_pushvalue(L, lua_upvalueindex(1));
     lua_insert(L, 1);
     lua_pushvalue(L, 3);
-    lua_pushcclosure(L, &handleGuarded, 1);
+    lua_pushcclosure(L, &Binding::native<&handleGuarded>, 1);
     lua_replace(L, 3);
     lua_callk(L, lua_gettop(L) - 1, LUA_MULTRET, 0, &finishGuarded);
     return lua_gettop(L);
@@ -297,7 +299,7 @@ void ExecutionBudget::guardFinalizers(lua_State* L) {
 void ExecutionBudget::guardMetatableFunction(lua_State* L, int table, const char* name) {
     const int library = lua_absindex(L, table);
     lua_getfield(L, library, name);
-    lua_pushcclosure(L, &setGuardedMetatable, 1);
+    lua_pushcclosure(L, &Binding::native<&setGuardedMetatable>, 1);
     lua_setfield(L, library, name);
 }
 
@@ -317,13 +319,13 @@ int ExecutionBudget::setGuardedMetatable(lua_State* L) {
 
     lua_pushliteral(L, "__gc");
     lua_rawget(L, 2);
-    const bool wrapped = lua_tocfunction(L, -1) == &runFinalizer;
+    const bool wrapped = lua_tocfunction(L, -1) == &Binding::native<&runFinalizer>;
     if (!lua_isfunction(L, -1) || wrapped) {
         lua_pop(L, 1);
         return 1;
     }
 
-    lua_pushcclosure(L, &runFinalizer, 1);
+    lua_pushcclosure(L, &Binding::native<&runFinalizer>, 1);
     lua_pushliteral(L, "__gc");
     lua_insert(L, -2);
     lua_rawset(L, 2);
@@ -344,7 +346,7 @@ int ExecutionBudget::runFinalizer(lua_State* L) {
     }
 
     if (status == LUA_YIELD) {
-        return luaL_error(L, "A finalizer cannot yield, since Lua runs it while it collects garbage.");
+        throw std::runtime_error("A finalizer cannot yield, since Lua runs it while it collects garbage.");
     }
 
     lua_closethread(thread, L);

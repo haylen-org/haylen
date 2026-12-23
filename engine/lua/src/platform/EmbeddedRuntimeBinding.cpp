@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <format>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -106,7 +107,7 @@ int EmbeddedRuntimeBinding::hosted(lua_State* L) {
 int EmbeddedRuntimeBinding::sendToHost(lua_State* L) {
     haylen::platform::EmbeddedHostPlugin* host = lua::Runtime::getEngine(L).findService<haylen::platform::EmbeddedHostPlugin>();
     if (host == nullptr) {
-        return luaL_error(L, "No other app runs this app inside it, so \"embedded.send\" has no app to send to. Check \"embedded.hosted()\" first.");
+        throw std::runtime_error("No other app runs this app inside it, so \"embedded.send\" has no app to send to. Check \"embedded.hosted()\" first.");
     }
 
     const auto name = lua::Stack::read<std::string_view>(L, 1);
@@ -118,7 +119,7 @@ int EmbeddedRuntimeBinding::sendToHost(lua_State* L) {
 int EmbeddedRuntimeBinding::onHost(lua_State* L) {
     const auto event = lua::Stack::read<std::string_view>(L, 1);
     if (event != "message") {
-        return luaL_error(L, "The module \"haylen.embedded\" has no event \"%s\". Its event is \"message\".", std::string(event).c_str());
+        throw std::runtime_error(std::format("The module \"haylen.embedded\" has no event \"{}\". Its event is \"message\".", event));
     }
 
     const lua::Owners::Listener listener = lua::Owners::readListener(L, 2, 3);
@@ -273,7 +274,7 @@ int EmbeddedRuntimeBinding::on(lua_State* L) {
     EmbeddedRuntime& runtime = lua::Userdata::check<EmbeddedRuntime>(L, 1);
     const auto event = lua::Stack::read<std::string_view>(L, 2);
     if (event != "log" && event != "error" && event != "status" && event != "message" && event != "window" && event != "quit") {
-        return luaL_error(L, "The embedded app has no event \"%s\". Its events are \"log\", \"error\", \"status\", \"message\", \"window\" and \"quit\".", std::string(event).c_str());
+        throw std::runtime_error(std::format("The embedded app has no event \"{}\". Its events are \"log\", \"error\", \"status\", \"message\", \"window\" and \"quit\".", event));
     }
 
     const lua::Owners::Listener listener = lua::Owners::readListener(L, 3, 4);

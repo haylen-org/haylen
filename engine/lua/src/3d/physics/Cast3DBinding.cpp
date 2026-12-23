@@ -2,6 +2,7 @@
 
 #include <memory>
 #include <optional>
+#include <stdexcept>
 #include <vector>
 
 #include "3d/physics/BodyBinding.hpp"
@@ -23,7 +24,7 @@ using haylen::physics3d::Body;
 template <typename Cast> Cast& Cast3DBinding::check(lua_State* L) {
     Cast& scripted = lua::Userdata::check<Cast>(L, 1);
     if (scripted.world->isDestroyed()) {
-        luaL_error(L, "The 3D physics world of the cast was destroyed.");
+        throw std::runtime_error("The 3D physics world of the cast was destroyed.");
     }
 
     return scripted;
@@ -72,7 +73,7 @@ int Cast3DBinding::addShapeCast(lua_State* L) {
     const lua::Options fields(L, 2, {kShapeFields, World3DQueryBinding::kFilterFields});
     haylen::physics3d::ShapeCast3D::Options options;
     if (lua_getfield(L, 2, "shape") == LUA_TNIL) {
-        luaL_error(L, "A shape cast needs the option \"shape\", such as \"physics3d.newSphere(0.3)\".");
+        throw std::runtime_error("A shape cast needs the option \"shape\", such as \"physics3d.newSphere(0.3)\".");
     }
 
     options.shape = CollisionShape3DBinding::check(L, -1);

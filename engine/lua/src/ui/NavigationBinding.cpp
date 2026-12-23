@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <format>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -132,12 +133,12 @@ haylen::ui::Region NavigationBinding::readRegion(lua_State* L, int index, std::s
     lua_getfield(L, table, "gui");
     region.gui = UiBinding::toGui(L, -1);
     if (!region.gui) {
-        luaL_error(L, "%s names the GUI that holds its area with \"gui\".", std::string(option).c_str());
+        throw std::runtime_error(std::format("{} names the GUI that holds its area with \"gui\".", option));
     }
 
     lua_pop(L, 1);
     if (lua_getfield(L, table, "id") != LUA_TSTRING) {
-        luaL_error(L, "%s names the node of its area with \"id\".", std::string(option).c_str());
+        throw std::runtime_error(std::format("{} names the node of its area with \"id\".", option));
     }
 
     region.node = lua::Stack::read<std::string>(L, -1);
@@ -158,7 +159,7 @@ haylen::ui::NavigationTransition NavigationBinding::readTransition(lua_State* L,
     fields.read("duration", transition.duration);
     fields.read("ease", transition.ease);
     if (!(transition.duration >= 0.0F) || !std::isfinite(transition.duration)) {
-        luaL_error(L, "The \"duration\" of a navigation transition is a finite number of seconds, 0 or more.");
+        throw std::runtime_error("The \"duration\" of a navigation transition is a finite number of seconds, 0 or more.");
     }
 
     return transition;
@@ -166,7 +167,7 @@ haylen::ui::NavigationTransition NavigationBinding::readTransition(lua_State* L,
 
 std::shared_ptr<haylen::ui::Screen> NavigationBinding::readScreen(lua_State* L, int index) {
     if (!lua_istable(L, index)) {
-        luaL_error(L, "A screen is a table with a \"build\" method, not %s.", luaL_typename(L, index));
+        throw std::runtime_error(std::format("A screen is a table with a \"build\" method, not {}.", luaL_typename(L, index)));
     }
 
     return ScriptedScreen::get(L, index);
@@ -174,7 +175,7 @@ std::shared_ptr<haylen::ui::Screen> NavigationBinding::readScreen(lua_State* L, 
 
 std::function<std::shared_ptr<haylen::ui::Screen>()> NavigationBinding::readFactory(lua_State* L, int index, std::string_view option) {
     if (!lua_isfunction(L, index)) {
-        luaL_error(L, "The \"%s\" option is a function that returns a screen.", std::string(option).c_str());
+        throw std::runtime_error(std::format("The \"{}\" option is a function that returns a screen.", option));
     }
 
     auto function = std::make_shared<lua::Reference>(L, index);
@@ -263,7 +264,7 @@ int NavigationBinding::navigationTabs(lua_State* L) {
     haylen::ui::Region region = readRegion(L, 1, "Navigation tabs");
     std::vector<haylen::ui::NavigationTabs::Tab> list;
     if (lua_getfield(L, 1, "tabs") != LUA_TTABLE) {
-        return luaL_error(L, "Navigation tabs list their tabs in \"tabs\", each a table with an \"id\" and a \"root\" function.");
+        throw std::runtime_error("Navigation tabs list their tabs in \"tabs\", each a table with an \"id\" and a \"root\" function.");
     }
 
     const auto count = static_cast<int>(lua_rawlen(L, -1));
@@ -324,14 +325,14 @@ int NavigationBinding::navigationSplit(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
     const lua::Options fieldsAt1(L, 1, {kSplitFields});
     if (lua_getfield(L, 1, "primary") != LUA_TTABLE) {
-        return luaL_error(L, "A navigation split names the area of its list with \"primary\", such as {gui = frame, id = \"list\"}.");
+        throw std::runtime_error("A navigation split names the area of its list with \"primary\", such as {gui = frame, id = \"list\"}.");
     }
 
     const lua::Options topFields(L, -1, {kRegionFields});
     haylen::ui::Region primary = readRegion(L, -1, "The \"primary\" area of a navigation split");
     lua_pop(L, 1);
     if (lua_getfield(L, 1, "detail") != LUA_TTABLE) {
-        return luaL_error(L, "A navigation split names the area of its detail with \"detail\", such as {gui = frame, id = \"detail\"}.");
+        throw std::runtime_error("A navigation split names the area of its detail with \"detail\", such as {gui = frame, id = \"detail\"}.");
     }
 
     lua::Table::checkFields(L, -1, {kRegionFields});
@@ -384,7 +385,7 @@ std::vector<haylen::ui::Presentation::Detent> NavigationBinding::readDetents(lua
         const std::string_view name = lua_type(L, -1) == LUA_TSTRING ? lua::Stack::read<std::string_view>(L, -1) : std::string_view{};
         const std::optional<haylen::ui::Presentation::Detent::Kind> kind = haylen::core::EnumNames<haylen::ui::Presentation::Detent::Kind>::fromName(name);
         if (!kind || *kind == haylen::ui::Presentation::Detent::Kind::Height) {
-            luaL_error(L, "A detent is \"medium\", \"large\", \"fit\" or a height in UI units, not %s.", luaL_tolstring(L, -1, nullptr));
+            throw std::runtime_error(std::format("A detent is \"medium\", \"large\", \"fit\" or a height in UI units, not {}.", luaL_tolstring(L, -1, nullptr)));
         }
 
         detents.push_back({.kind = *kind});
@@ -421,7 +422,7 @@ void NavigationBinding::readPresentOptions(lua_State* L, int index, haylen::ui::
     if (lua_getfield(L, index, "detent") != LUA_TNIL) {
         const lua_Integer position = luaL_checkinteger(L, -1);
         if (position < 1 || position > static_cast<lua_Integer>(options.detents.size())) {
-            luaL_error(L, "The \"detent\" a sheet opens at is the place of one of its detents, from 1 to %d.", static_cast<int>(options.detents.size()));
+            throw std::runtime_error(std::format("The \"detent\" a sheet opens at is the place of one of its detents, from 1 to {}.", options.detents.size()));
         }
 
         options.detent = static_cast<std::size_t>(position - 1);
@@ -592,7 +593,7 @@ int NavigationBinding::presentAlert(lua_State* L) {
 
     lua_pop(L, 1);
     if (lua_getfield(L, 1, "actions") != LUA_TTABLE) {
-        return luaL_error(L, "An alert lists its actions in \"actions\", each a table with an \"id\", a \"text\" and a \"role\".");
+        throw std::runtime_error("An alert lists its actions in \"actions\", each a table with an \"id\", a \"text\" and a \"role\".");
     }
 
     const auto count = static_cast<int>(lua_rawlen(L, -1));
@@ -789,7 +790,7 @@ haylen::ui::Router::Route NavigationBinding::readRoute(lua_State* L, int index) 
     lua_pop(L, 1);
     if (lua_getfield(L, table, "screen") != LUA_TNIL) {
         if (!lua_isfunction(L, -1)) {
-            luaL_error(L, "The \"screen\" of a route is a function that returns a screen for the parameters of the route.");
+            throw std::runtime_error("The \"screen\" of a route is a function that returns a screen for the parameters of the route.");
         }
 
         auto function = std::make_shared<lua::Reference>(L, -1);
@@ -832,7 +833,7 @@ int NavigationBinding::router(lua_State* L) {
     fields.read("links", options.links);
     fields.read("restore", options.restores);
     if (lua_getfield(L, 1, "routes") != LUA_TTABLE) {
-        return luaL_error(L, "A router lists its routes in \"routes\", each a table with a \"name\" and a \"path\".");
+        throw std::runtime_error("A router lists its routes in \"routes\", each a table with a \"name\" and a \"path\".");
     }
 
     const auto count = static_cast<int>(lua_rawlen(L, -1));
@@ -972,7 +973,7 @@ int NavigationBinding::messages(lua_State* L) {
 
 int NavigationBinding::screenState(lua_State* L) {
     if (!lua_istable(L, 1)) {
-        return luaL_error(L, "A screen is a table with a \"build\" method, not %s.", luaL_typename(L, 1));
+        throw std::runtime_error(std::format("A screen is a table with a \"build\" method, not {}.", luaL_typename(L, 1)));
     }
 
     lua::Stack::push(L, haylen::core::EnumNames<haylen::ui::Screen::State>::name(ScriptedScreen::findState(L, 1)));
@@ -1227,7 +1228,7 @@ int NavigationBinding::presentationSetDetent(lua_State* L) {
     const lua_Integer position = luaL_checkinteger(L, 3);
     const auto count = static_cast<lua_Integer>(presentation.getOptions().detents.size());
     if (position < 1 || position > count) {
-        return luaL_error(L, "A sheet rests at the place of one of its detents, from 1 to %d.", static_cast<int>(count));
+        throw std::runtime_error(std::format("A sheet rests at the place of one of its detents, from 1 to {}.", count));
     }
 
     presentation.setDetent(static_cast<std::size_t>(position - 1));

@@ -4,6 +4,7 @@
 #include <optional>
 
 #include <memory>
+#include <stdexcept>
 
 #include "haylen/core/Engine.hpp"
 #include "haylen/input/GamepadMotion.hpp"
@@ -45,7 +46,7 @@ void GamepadMotionBinding::readSensors(lua_State* L, int index, haylen::input::G
     }
 
     if (!lua_istable(L, -1)) {
-        luaL_error(L, "The option \"sensors\" of the motion of gamepads must be a list of sensor names, such as {'accelerometer', 'gyroscope'}.");
+        throw std::runtime_error("The option \"sensors\" of the motion of gamepads must be a list of sensor names, such as {'accelerometer', 'gyroscope'}.");
     }
 
     sensors.reset();

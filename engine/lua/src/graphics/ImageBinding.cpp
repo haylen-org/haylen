@@ -208,7 +208,7 @@ haylen::graphics::Gradient ImageBinding::readGradient(lua_State* L, int index) {
             lua::Table::readValue(L, key, center);
         } else if (key == "radius") {
             if (lua_type(L, -1) == LUA_TNUMBER) {
-                const auto both = lua::Converter<float>::fromNumber(L, lua_tonumber(L, -1));
+                const auto both = lua::Converter<float>::fromNumber(lua_tonumber(L, -1));
                 radius = haylen::math::Vec2{both, both};
             } else {
                 lua::Table::readValue(L, key, radius.emplace());
@@ -561,7 +561,7 @@ std::function<void(haylen::graphics::Image&)> ImageBinding::readEffect(lua_State
     std::optional<Effect> effect;
     lua::Options::unchecked(L, index).read("effect", effect);
     if (!effect) {
-        luaL_error(L, "An image effect names its effect in \"effect\".");
+        throw std::runtime_error("An image effect names its effect in \"effect\".");
     }
 
     // clang-format off

@@ -3,6 +3,7 @@
 #include <lua.hpp>
 
 #include <algorithm>
+#include <format>
 #include <optional>
 #include <stdexcept>
 #include <vector>
@@ -199,11 +200,11 @@ std::shared_ptr<haylen::ui::Gui> CollectionBinding::checkGui(lua_State* L) {
     const Handle& handle = lua::Userdata::check<Handle>(L, 1);
     std::shared_ptr<haylen::ui::Gui> gui = handle.gui.lock();
     if (!gui || !lua::Runtime::getEngine(L).getService<haylen::ui::Ui>().isMounted(*gui)) {
-        luaL_error(L, "The GUI is not mounted.");
+        throw std::runtime_error("The GUI is not mounted.");
     }
 
     if (gui->find(handle.id) != handle.collection) {
-        luaL_error(L, "This \"%s\" was already released.", lua::Type<Handle>::kName);
+        throw std::runtime_error(std::format("This \"{}\" was already released.", lua::Type<Handle>::kName));
     }
 
     return gui;
@@ -217,7 +218,7 @@ haylen::ui::Collection& CollectionBinding::check(lua_State* L) {
 std::size_t CollectionBinding::readIndex(lua_State* L, int index, const haylen::ui::Collection& collection, std::size_t limit) {
     const auto value = static_cast<lua_Integer>(luaL_checkinteger(L, index));
     if (value < 1 || static_cast<std::size_t>(value) > limit) {
-        luaL_error(L, "The index %I is outside the items of the collection \"%s\", which holds %I.", value, collection.getId().c_str(), static_cast<lua_Integer>(collection.getCount()));
+        throw std::runtime_error(std::format("The index {} is outside the items of the collection \"{}\", which holds {}.", value, collection.getId(), collection.getCount()));
     }
 
     return static_cast<std::size_t>(value - 1);
@@ -232,27 +233,27 @@ std::size_t CollectionBinding::readTarget(lua_State* L, int index, const haylen:
     const std::string id = lua::Stack::read<std::string>(L, index);
     const std::optional<std::size_t> found = collection.findItem(id);
     if (!found) {
-        luaL_error(L, "The collection \"%s\" has no item with the id \"%s\".", collection.getId().c_str(), id.c_str());
+        throw std::runtime_error(std::format("The collection \"{}\" has no item with the id \"{}\".", collection.getId(), id));
     }
 
     return *found;
 }
 
-void CollectionBinding::checkUnbound(lua_State* L, const haylen::ui::Collection& collection) {
+void CollectionBinding::checkUnbound(const haylen::ui::Collection& collection) {
     if (collection.isBusy()) {
-        luaL_error(L, "The collection \"%s\" cannot change its items while it binds cells or loads them.", collection.getId().c_str());
+        throw std::runtime_error(std::format("The collection \"{}\" cannot change its items while it binds cells or loads them.", collection.getId()));
     }
 }
 
-ScriptedItemSource& CollectionBinding::requireList(lua_State* L, haylen::ui::Collection& collection) {
-    checkUnbound(L, collection);
+ScriptedItemSource& CollectionBinding::requireList(haylen::ui::Collection& collection) {
+    checkUnbound(collection);
     if (std::dynamic_pointer_cast<ScriptedPageSource>(collection.getSource())) {
-        luaL_error(L, "The collection \"%s\" pages its items, so it changes them with \"setPages\".", collection.getId().c_str());
+        throw std::runtime_error(std::format("The collection \"{}\" pages its items, so it changes them with \"setPages\".", collection.getId()));
     }
 
     auto* list = dynamic_cast<ScriptedItemSource*>(collection.getSource().get());
     if (list == nullptr) {
-        luaL_error(L, "The collection \"%s\" has no list of items. Give it one with \"setItems\".", collection.getId().c_str());
+        throw std::runtime_error(std::format("The collection \"{}\" has no list of items. Give it one with \"setItems\".", collection.getId()));
     }
 
     return *list;
@@ -276,7 +277,7 @@ haylen::ui::CollectionCell& CollectionBinding::checkCell(lua_State* L) {
     const CellHandle& handle = lua::Userdata::check<CellHandle>(L, 1);
     const std::shared_ptr<haylen::ui::CollectionCell> cell = handle.cell.lock();
     if (!cell || cell->getGeneration() != handle.generation) {
-        luaL_error(L, "This cell no longer shows the item \"%s\".", handle.item.c_str());
+        throw std::runtime_error(std::format("This cell no longer shows the item \"{}\".", handle.item));
     }
 
     return *cell;
@@ -300,7 +301,7 @@ int CollectionBinding::setItems(lua_State* L) {
     const std::shared_ptr<haylen::ui::Gui> gui = checkGui(L);
     haylen::ui::Collection& collection = check(L);
     luaL_checktype(L, 2, LUA_TTABLE);
-    checkUnbound(L, collection);
+    checkUnbound(collection);
 
     if (const auto list = std::dynamic_pointer_cast<ScriptedItemSource>(collection.getSource())) {
         list->assign(L, 2);
@@ -321,10 +322,10 @@ int CollectionBinding::setPages(lua_State* L) {
     haylen::ui::Collection& collection = check(L);
     luaL_checktype(L, 2, LUA_TTABLE);
     const lua::Options fields(L, 2, {kPageFields});
-    checkUnbound(L, collection);
+    checkUnbound(collection);
 
     if (lua_getfield(L, 2, "count") == LUA_TNIL) {
-        return luaL_error(L, "The option \"count\" is required.");
+        throw std::runtime_error("The option \"count\" is required.");
     }
 
     lua_pop(L, 1);
@@ -336,17 +337,17 @@ int CollectionBinding::setPages(lua_State* L) {
     fields.read("pageSize", pageSize);
     fields.read("maxPages", maxPages);
     if (count < 0 || count > ScriptedPageSource::kMaxCount) {
-        return luaL_error(L, "The option \"count\" must be from 0 to %d.", static_cast<int>(ScriptedPageSource::kMaxCount));
+        throw std::runtime_error(std::format("The option \"count\" must be from 0 to {}.", ScriptedPageSource::kMaxCount));
     }
 
     if (pageSize < 1 || maxPages < 1) {
-        return luaL_error(L, "The option \"%s\" must be at least 1.", pageSize < 1 ? "pageSize" : "maxPages");
+        throw std::runtime_error(std::format("The option \"{}\" must be at least 1.", pageSize < 1 ? "pageSize" : "maxPages"));
     }
 
     options = {.count = static_cast<std::size_t>(count), .pageSize = static_cast<std::size_t>(pageSize), .maxPages = static_cast<std::size_t>(maxPages)};
 
     if (lua_getfield(L, 2, "load") != LUA_TFUNCTION) {
-        return luaL_error(L, "The option \"load\" must be a function.");
+        throw std::runtime_error("The option \"load\" must be a function.");
     }
 
     const int load = lua_gettop(L);
@@ -371,7 +372,7 @@ int CollectionBinding::setPages(lua_State* L) {
 
 int CollectionBinding::insert(lua_State* L) {
     haylen::ui::Collection& collection = check(L);
-    ScriptedItemSource& list = requireList(L, collection);
+    ScriptedItemSource& list = requireList(collection);
     const std::size_t index = readIndex(L, 2, collection, collection.getCount() + 1);
     luaL_checktype(L, 3, LUA_TTABLE);
     list.insert(L, index, 3);
@@ -380,7 +381,7 @@ int CollectionBinding::insert(lua_State* L) {
 
 int CollectionBinding::remove(lua_State* L) {
     haylen::ui::Collection& collection = check(L);
-    ScriptedItemSource& list = requireList(L, collection);
+    ScriptedItemSource& list = requireList(collection);
     const std::size_t index = readIndex(L, 2, collection, collection.getCount());
     const lua_Integer count = luaL_optinteger(L, 3, 1);
     luaL_argcheck(L, count >= 1, 3, "the count must be at least 1");
@@ -390,7 +391,7 @@ int CollectionBinding::remove(lua_State* L) {
 
 int CollectionBinding::move(lua_State* L) {
     haylen::ui::Collection& collection = check(L);
-    ScriptedItemSource& list = requireList(L, collection);
+    ScriptedItemSource& list = requireList(collection);
     const std::size_t from = readIndex(L, 2, collection, collection.getCount());
     const std::size_t to = readIndex(L, 3, collection, collection.getCount());
     if (from != to) {
@@ -402,7 +403,7 @@ int CollectionBinding::move(lua_State* L) {
 
 int CollectionBinding::replace(lua_State* L) {
     haylen::ui::Collection& collection = check(L);
-    ScriptedItemSource& list = requireList(L, collection);
+    ScriptedItemSource& list = requireList(collection);
     const std::size_t index = readIndex(L, 2, collection, collection.getCount());
     list.replace(L, index, 3);
     return 0;
@@ -411,7 +412,7 @@ int CollectionBinding::replace(lua_State* L) {
 // The target is an id, an index or a list of them.
 int CollectionBinding::reload(lua_State* L) {
     haylen::ui::Collection& collection = check(L);
-    ScriptedItemSource& list = requireList(L, collection);
+    ScriptedItemSource& list = requireList(collection);
     if (lua_type(L, 2) != LUA_TTABLE) {
         list.reload(L, readTarget(L, 2, collection));
         return 0;
@@ -468,7 +469,7 @@ int CollectionBinding::scrollTo(lua_State* L) {
             const std::string_view name = lua_type(L, -1) == LUA_TSTRING ? lua::Stack::read<std::string_view>(L, -1) : std::string_view();
             const std::optional<haylen::ui::Collection::ScrollAlign> found = haylen::core::EnumNames<haylen::ui::Collection::ScrollAlign>::fromName(name);
             if (!found) {
-                return luaL_error(L, "The option \"align\" must be \"nearest\", \"start\", \"center\" or \"end\".");
+                throw std::runtime_error("The option \"align\" must be \"nearest\", \"start\", \"center\" or \"end\".");
             }
 
             request.align = *found;

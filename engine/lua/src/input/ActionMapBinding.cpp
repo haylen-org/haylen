@@ -3,9 +3,11 @@
 #include <lua.hpp>
 
 #include <cstdint>
+#include <format>
 #include <memory>
 #include <optional>
 #include <span>
+#include <stdexcept>
 #include <string>
 #include <utility>
 
@@ -51,7 +53,7 @@ void ActionMapBinding::readDevices(lua_State* L, const lua::Options& fields, int
         int isInteger = 0;
         const lua_Integer gamepad = lua_tointegerx(L, -1, &isInteger);
         if (isInteger == 0 || gamepad < 1 || gamepad > static_cast<lua_Integer>(haylen::input::Input::kMaxGamepads)) {
-            luaL_error(L, "The \"gamepad\" of an action map must be an index from 1 to %d, or false for none.", static_cast<int>(haylen::input::Input::kMaxGamepads));
+            throw std::runtime_error(std::format("The \"gamepad\" of an action map must be an index from 1 to {}, or false for none.", haylen::input::Input::kMaxGamepads));
         }
 
         devices.gamepads = haylen::input::ActionMap::Devices::Gamepads::One;
@@ -156,7 +158,7 @@ int ActionMapBinding::stepButtons(lua_State* L, haylen::input::ActionMap& map, i
         std::size_t length = 0;
         const char* name = lua_rawgeti(L, first, index) == LUA_TSTRING ? lua_tolstring(L, -1, &length) : nullptr;
         if (name == nullptr) {
-            return luaL_error(L, "The list of the buttons of a step holds action names, and entry %d is not one.", static_cast<int>(index));
+            throw std::runtime_error(std::format("The list of the buttons of a step holds action names, and entry {} is not one.", index));
         }
 
         if (map.isStepDown({name, length})) {

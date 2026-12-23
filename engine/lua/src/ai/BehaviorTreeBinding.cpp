@@ -1,7 +1,9 @@
 #include "ai/BehaviorTreeBinding.hpp"
 
 #include <algorithm>
+#include <format>
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <utility>
 
@@ -142,7 +144,7 @@ int BehaviorTreeBinding::action(lua_State* L) {
 int BehaviorTreeBinding::node(lua_State* L) {
     const auto name = lua::Stack::read<std::string_view>(L, 1);
     if (name.find('.') == std::string_view::npos) {
-        luaL_error(L, "The kind of a node of a plugin is its name, which starts with the id of the plugin and a dot, such as \"combat.attack\".");
+        throw std::runtime_error("The kind of a node of a plugin is its name, which starts with the id of the plugin and a dot, such as \"combat.attack\".");
     }
 
     if (!lua_isnoneornil(L, 3)) {
@@ -185,12 +187,12 @@ haylen::ai::BehaviorStatus BehaviorTreeBinding::callLeaf(Scripted& self, lua_Int
     } else if (type == LUA_TSTRING) {
         const std::optional<haylen::ai::BehaviorStatus> named = haylen::core::EnumNames<haylen::ai::BehaviorStatus>::fromName(lua_tostring(L, -1));
         if (!named) {
-            luaL_error(L, "A behavior tree action returned the unknown status \"%s\".", lua_tostring(L, -1));
+            throw std::runtime_error(std::format("A behavior tree action returned the unknown status \"{}\".", lua_tostring(L, -1)));
         }
 
         status = *named;
     } else if (type != LUA_TNIL) {
-        luaL_error(L, "A behavior tree action must return a status name, a boolean or nothing.");
+        throw std::runtime_error("A behavior tree action must return a status name, a boolean or nothing.");
     }
 
     lua_pop(L, 1);
@@ -237,14 +239,14 @@ std::string BehaviorTreeBinding::listKinds() {
 haylen::ai::BehaviorTree::Node BehaviorTreeBinding::readNode(lua_State* L, int index, int leavesIndex, int pathIndex, Scripted& self, int depth) {
     luaL_checktype(L, index, LUA_TTABLE);
     if (depth > kMaxDepth) {
-        luaL_error(L, "A behavior tree nests deeper than %d levels.", kMaxDepth);
+        throw std::runtime_error(std::format("A behavior tree nests deeper than {} levels.", kMaxDepth));
     }
 
     luaL_checkstack(L, 4, "behavior tree too deep");
     const int description = lua_absindex(L, index);
     lua_pushvalue(L, description);
     if (lua_rawget(L, pathIndex) != LUA_TNIL) {
-        luaL_error(L, "A behavior tree description contains itself.");
+        throw std::runtime_error("A behavior tree description contains itself.");
     }
 
     lua_pop(L, 1);
@@ -259,7 +261,7 @@ haylen::ai::BehaviorTree::Node BehaviorTreeBinding::readNode(lua_State* L, int i
 
     const auto kind = named ? haylen::core::EnumNames<haylen::ai::BehaviorTree::Kind>::fromName(kindName) : std::nullopt;
     if (!kind || *kind == haylen::ai::BehaviorTree::Kind::Added) {
-        luaL_error(L, "Unknown behavior tree node \"%s\". The kind of a node is %s.", luaL_tolstring(L, -1, nullptr), listKinds().c_str());
+        throw std::runtime_error(std::format("Unknown behavior tree node \"{}\". The kind of a node is {}.", luaL_tolstring(L, -1, nullptr), listKinds()));
     }
 
     lua_pop(L, 1);
@@ -274,7 +276,7 @@ haylen::ai::BehaviorTree::Node BehaviorTreeBinding::readNode(lua_State* L, int i
     if (node.kind == haylen::ai::BehaviorTree::Kind::Condition || node.kind == haylen::ai::BehaviorTree::Kind::Action) {
         const lua_Integer leaf = luaL_len(L, leavesIndex) + 1;
         if (lua_getfield(L, description, "fn") != LUA_TFUNCTION) {
-            luaL_error(L, "A behavior tree leaf needs a function in \"fn\", not %s.", luaL_typename(L, -1));
+            throw std::runtime_error(std::format("A behavior tree leaf needs a function in \"fn\", not {}.", luaL_typename(L, -1)));
         }
 
         lua_rawseti(L, leavesIndex, leaf);

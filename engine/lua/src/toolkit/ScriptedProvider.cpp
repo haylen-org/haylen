@@ -65,7 +65,7 @@ void ScriptedProvider::callCompleting(lua_State* L, int arguments) {
     }
 
     if (!lua_istable(L, -1)) {
-        luaL_error(L, "A function that answers through its last argument returned a %s. Return the table of the answer, a promise of it, or nothing once it calls the last argument itself.", luaL_typename(L, -1));
+        throw std::runtime_error(std::format("A function that answers through its last argument returned a {}. Return the table of the answer, a promise of it, or nothing once it calls the last argument itself.", luaL_typename(L, -1)));
     }
 
     lua_call(L, 1, 0);

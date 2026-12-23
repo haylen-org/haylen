@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <format>
 #include <optional>
 #include <stdexcept>
 #include <utility>
@@ -56,7 +57,7 @@ std::size_t GridBinding::readElement(lua_State* L, int index, const haylen::spat
     const auto element = lua::Stack::read<lua_Integer>(L, index);
     luaL_argcheck(L, element >= 1, index, "union-find elements count from 1");
     if (static_cast<std::size_t>(element) > sets.size()) {
-        luaL_error(L, "Element %I is outside the union-find of %I elements.", element, static_cast<lua_Integer>(sets.size()));
+        throw std::runtime_error(std::format("Element {} is outside the union-find of {} elements.", element, sets.size()));
     }
 
     return static_cast<std::size_t>(element - 1);

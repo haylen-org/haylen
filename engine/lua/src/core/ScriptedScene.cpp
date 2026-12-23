@@ -3,6 +3,7 @@
 #include <exception>
 #include <new>
 #include <optional>
+#include <stdexcept>
 
 #include "core/SceneBinding.hpp"
 #include "haylen/core/Engine.hpp"
@@ -206,7 +207,7 @@ haylen::core::ProcessMode ScriptedScene::readProcessMode(lua_State* L, int index
 
     const std::optional<haylen::core::ProcessMode> mode = lua_type(L, -1) == LUA_TSTRING ? haylen::core::EnumNames<haylen::core::ProcessMode>::fromName(lua_tostring(L, -1)) : std::nullopt;
     if (!mode) {
-        luaL_error(L, "The \"processMode\" must be \"inherit\", \"pausable\", \"whenPaused\", \"always\" or \"disabled\".");
+        throw std::runtime_error("The \"processMode\" must be \"inherit\", \"pausable\", \"whenPaused\", \"always\" or \"disabled\".");
     }
 
     lua_pop(L, 1);

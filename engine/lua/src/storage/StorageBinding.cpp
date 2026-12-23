@@ -3,6 +3,7 @@
 #include <lua.hpp>
 
 #include <exception>
+#include <format>
 #include <initializer_list>
 #include <memory>
 #include <optional>
@@ -174,14 +175,14 @@ int StorageBinding::group(lua_State* L) {
 void StorageBinding::migrate(lua_State* L, const std::string& slot, int fromVersion) {
     const int target = getSaveSlots(L).getVersion();
     if (fromVersion > target) {
-        luaL_error(L, "The save slot \"%s\" has version %d, which is newer than the version %d this app reads.", slot.c_str(), fromVersion, target);
+        throw std::runtime_error(std::format("The save slot \"{}\" has version {}, which is newer than the version {} this app reads.", slot, fromVersion, target));
     }
 
     lua_getfield(L, LUA_REGISTRYINDEX, kMigrations);
     const int migrations = lua_gettop(L);
     for (int current = fromVersion; current < target; ++current) {
         if (!lua_istable(L, migrations) || lua_rawgeti(L, migrations, current) != LUA_TFUNCTION) {
-            luaL_error(L, "The save slot \"%s\" has version %d and no migration reaches version %d.", slot.c_str(), fromVersion, target);
+            throw std::runtime_error(std::format("The save slot \"{}\" has version {} and no migration reaches version {}.", slot, fromVersion, target));
         }
 
         lua_pushvalue(L, migrations - 1);
@@ -216,7 +217,7 @@ int StorageBinding::addMigration(lua_State* L) {
     const lua_Integer from = luaL_checkinteger(L, 1);
     luaL_checktype(L, 2, LUA_TFUNCTION);
     if (from < 1) {
-        return luaL_error(L, "A save migration needs a version from 1 and a function.");
+        throw std::runtime_error("A save migration needs a version from 1 and a function.");
     }
 
     if (lua_getfield(L, LUA_REGISTRYINDEX, kMigrations) != LUA_TTABLE) {
