@@ -69,6 +69,11 @@ class SizeCache final {
     [[nodiscard]] bool needsArrange() const noexcept {
         return !arranged;
     }
+
+    // Whether an estimate moved since the lines were arranged, which moves items not measured yet anywhere.
+    [[nodiscard]] bool hasMovedEstimates() const noexcept {
+        return estimatesMoved;
+    }
     [[nodiscard]] std::size_t getLineCount() const noexcept {
         return lines.size();
     }

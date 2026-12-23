@@ -18,7 +18,7 @@ void StaggeredPlacement::arrange(const CollectionLayout::Input& input) {
 void StaggeredPlacement::arrangeFrom(const CollectionLayout::Input& input, std::size_t firstChanged) {
     const std::size_t previousLanes = lanes;
     take(input);
-    placeFrom(lanes == previousLanes ? std::min(firstChanged, count) : 0);
+    placeFrom(lanes == previousLanes && !sizes.hasMovedEstimates() ? std::min(firstChanged, count) : 0);
 }
 
 // The spans of the input last only for the call, so the placement keeps which items take the whole line.
