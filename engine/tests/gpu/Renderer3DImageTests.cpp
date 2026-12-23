@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <chrono>
 #include <cmath>
 #include <cstddef>
@@ -44,6 +45,7 @@
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
 #include "haylen/3d/graphics/MeshTools3D.hpp"
+#include "haylen/3d/graphics/Model3D.hpp"
 #include "haylen/3d/graphics/OrbitControl3D.hpp"
 #include "haylen/3d/graphics/PlanarCamera3D.hpp"
 #include "haylen/3d/graphics/PostEffect3D.hpp"
@@ -61,10 +63,12 @@
 #include "haylen/3d/graphics/WaterWaves3D.hpp"
 #include "haylen/3d/graphics/Wind3D.hpp"
 #include "haylen/3d/lighting/Environment3D.hpp"
+#include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/3d/particles/Emitter3D.hpp"
 #include "haylen/3d/particles/Trail3D.hpp"
 #include "haylen/3d/terrain/Terrain3D.hpp"
 #include "haylen/3d/terrain/TerrainLod3D.hpp"
+#include "haylen/assets/Manager.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/LifetimeSource.hpp"
@@ -83,6 +87,8 @@
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Obb3D.hpp"
 #include "haylen/math/Quat.hpp"
+#include "haylen/nodes/NodesPlugin.hpp"
+#include "haylen/nodes/World.hpp"
 #include "support/DrawingScene.hpp"
 #include "support/EngineFixture.hpp"
 
@@ -915,14 +921,27 @@ TEST_P(GpuRenderer3DTest, TiltsTheSurfaceByItsNormalTexture) {
         EXPECT_LT(left, 0.01F) << (tangents ? "with tangents" : "without tangents");
     }
 
+    // A mirrored wall tilts the other way, toward the sun from the left, and keeps the tilt up of the green channel, since its tangents turn over with it.
+    const math::Mat4 mirrored = math::Mat4::compose({}, math::Quat::identity(), {-1.0F, 1.0F, 1.0F});
+    for (const bool tangents : {false, true}) {
+        world = std::make_shared<graphics3d::RenderWorld3D>();
+        static_cast<void>(world->add({.mesh = makeWall(true, tangents), .materials = {graphics3d::Material3D::create({.baseColor = kGray, .roughness = 1.0F, .normalTexture = tilted})}, .transform = mirrored}));
+        static_cast<void>(world->addLight({.intensity = math::Math::kPi, .direction = fromLeft}));
+        EXPECT_NEAR(readLight(readScene(), kSize / 2, kSize / 2), 0.216F * 0.866F, 0.02F) << (tangents ? "with tangents" : "without tangents");
+    }
+
     // The green channel tilts the normal up the image, which the second texture coordinate runs down.
     const graphics::Texture raised = makeFlat({.r = 0.5F, .g = 0.75F, .b = 0.933F, .a = 1.0F});
     const math::Vec3 fromAbove{0.0F, -std::sin(math::Math::kPi / 3.0F), -0.5F};
     for (const bool tangents : {false, true}) {
         world = std::make_shared<graphics3d::RenderWorld3D>();
         addWall(makeWall(true, tangents), {.normalTexture = raised});
+        static_cast<void>(world->add({.mesh = makeWall(true, tangents), .materials = {graphics3d::Material3D::create({.baseColor = kGray, .roughness = 1.0F, .normalTexture = raised})}, .transform = math::Mat4::compose({10.0F, 0.0F, 0.01F}, math::Quat::identity(), {-1.0F, 1.0F, 1.0F})}));
         static_cast<void>(world->addLight({.intensity = math::Math::kPi, .direction = fromAbove}));
-        EXPECT_NEAR(readLight(readScene(), kSize / 2, kSize / 2), 0.216F * 0.866F, 0.02F) << (tangents ? "with tangents" : "without tangents");
+        const graphics::Image image = readScene();
+        for (const int x : {kSize / 4, kSize * 3 / 4}) {
+            EXPECT_NEAR(readLight(image, x, kSize / 2), 0.216F * 0.866F, 0.02F) << (tangents ? "with tangents" : "without tangents") << " at " << x;
+        }
     }
 }
 
@@ -3819,6 +3838,97 @@ TEST_P(GpuRenderer3DTest, DrawsEveryCopyOfABatchAtItsPlaceInItsTint) {
     expectColor(image, 18, kSize / 2, {1.0F, 0.0F, 0.0F, 1.0F});
     expectColor(image, 45, kSize / 2, {0.0F, 0.0F, 1.0F, 1.0F});
     expectColor(image, kSize / 2, kSize / 2, math::Color::black());
+}
+
+// A box is its own mirror image, so a box whose scale is negative on one axis or on three shows the same faces in the same light as the box itself, in every way that a surface draws and casts its shadow, while a box drawn inside out would show its far faces.
+TEST_P(GpuRenderer3DTest, DrawsMirroredInstancesWithTheirFacesOut) {
+    using Alpha = graphics3d::Material3D::AlphaMode;
+    using Method = graphics3d::RenderWorld3D::ShadowMethod;
+    const graphics3d::Mesh3D box = graphics3d::Mesh3D::create(fixture->engine().getGraphics(), graphics3d::Primitives3D::box({}), {.shadowVolume = true});
+    const graphics3d::Mesh3D floor = graphics3d::Mesh3D::create(fixture->engine().getGraphics(), graphics3d::Primitives3D::plane({.size = {20.0F, 20.0F}}));
+    const std::array<graphics3d::Material3D::Options, 5> looks{{
+        {.baseColor = kGray},
+        {.baseColor = kGray, .doubleSided = true},
+        {.baseColor = kGray, .alphaMode = Alpha::Mask},
+        {.baseColor = {.r = 0.8F, .g = 0.3F, .b = 0.2F, .a = 0.5F}, .alphaMode = Alpha::Blend},
+        {.baseColor = {.r = 0.8F, .g = 0.3F, .b = 0.2F, .a = 0.5F}, .alphaMode = Alpha::Blend, .doubleSided = true},
+    }};
+    camera.position = {0.0F, 2.5F, 3.0F};
+    camera.lookAt({0.0F, 0.5F, 0.0F});
+    // clang-format off
+    const auto draw = [&](const graphics3d::Material3D::Options& look, Method method, math::Vec3 scale) {
+        world = std::make_shared<graphics3d::RenderWorld3D>();
+        addLit(floor, math::Mat4::identity());
+        static_cast<void>(world->add({.mesh = box, .materials = {graphics3d::Material3D::create(look)}, .transform = math::Mat4::compose({0.0F, 0.75F, 0.0F}, math::Quat::identity(), scale)}));
+        static_cast<void>(world->addLight({.intensity = math::Math::kPi, .direction = {-0.4F, -1.0F, -0.3F}, .castsShadows = castsShadows(), .shadowMethod = method}));
+        return readScene();
+    };
+    // clang-format on
+    for (std::size_t look = 0; look < looks.size(); ++look) {
+        for (const Method method : {Method::Map, Method::Volume, Method::Planar}) {
+            const graphics::Image plain = draw(looks[look], method, {1.0F, 1.0F, 1.0F});
+            ASSERT_GT(readLight(plain, kSize / 2, kSize / 2), 0.02F);
+            for (const math::Vec3 scale : {math::Vec3{-1.0F, 1.0F, 1.0F}, math::Vec3{-1.0F, -1.0F, -1.0F}}) {
+                SCOPED_TRACE(std::format("look {}, method {}, scale on y {}", look, static_cast<int>(method), scale.y));
+                const graphics::Image mirrored = draw(looks[look], method, scale);
+                for (int y = 2; y < kSize; y += 5) {
+                    for (int x = 2; x < kSize; x += 5) {
+                        expectColor(mirrored, x, y, plain.getPixel(x, y));
+                    }
+                }
+            }
+        }
+    }
+}
+
+// The copies of a batch show their front faces whether their matrices mirror them or not, each in its own tint, and a mirrored instance of the batch turns all of them over and still shows their front faces.
+TEST_P(GpuRenderer3DTest, DrawsMirroredCopiesBesideTheOthersOfABatch) {
+    const graphics3d::Material3D white = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = math::Color::white()});
+    const graphics3d::MeshInstance3D squares = world->add({.mesh = makeWall(false), .materials = {white}});
+    const std::array copies{math::Mat4::compose({-1.0F, 0.0F, 0.0F}, math::Quat::identity(), {-0.05F, 0.05F, 1.0F}), math::Mat4::compose({1.0F, 0.0F, 0.0F}, math::Quat::identity(), {0.05F, 0.05F, 1.0F})};
+    const std::array tints{math::Color{1.0F, 0.0F, 0.0F, 1.0F}, math::Color{0.0F, 0.0F, 1.0F, 1.0F}};
+    world->setBatch(squares, copies, tints);
+    const graphics::Image image = readScene();
+    expectColor(image, 18, kSize / 2, {1.0F, 0.0F, 0.0F, 1.0F});
+    expectColor(image, 45, kSize / 2, {0.0F, 0.0F, 1.0F, 1.0F});
+
+    world->setTransform(squares, math::Mat4::compose({}, math::Quat::identity(), {-1.0F, 1.0F, 1.0F}));
+    const graphics::Image turned = readScene();
+    expectColor(turned, 18, kSize / 2, {0.0F, 0.0F, 1.0F, 1.0F});
+    expectColor(turned, 45, kSize / 2, {1.0F, 0.0F, 0.0F, 1.0F});
+}
+
+// A node of a glTF file whose scale is negative on one axis shows the mirror image of the node beside it.
+TEST_P(GpuRenderer3DTest, DrawsAGltfNodeOfANegativeScaleAsAMirrorImage) {
+    const std::array<float, 9> corners{0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F};
+    const auto bytes = std::bit_cast<std::array<std::uint8_t, sizeof(corners)>>(corners);
+    fixture->package().setFile("content/halves.bin", std::vector<std::uint8_t>(bytes.begin(), bytes.end()));
+    // clang-format off
+    constexpr std::string_view kDocument = R"({
+        "asset": {"version": "2.0"},
+        "buffers": [{"uri": "halves.bin", "byteLength": 36}],
+        "bufferViews": [{"buffer": 0, "byteLength": 36}],
+        "accessors": [{"bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3", "min": [0, 0, 0], "max": [1, 1, 0]}],
+        "meshes": [{"primitives": [{"attributes": {"POSITION": 0}}]}],
+        "nodes": [{"mesh": 0}, {"mesh": 0, "scale": [-1, 1, 1]}],
+        "scenes": [{"nodes": [0, 1]}],
+        "scene": 0
+    })";
+    // clang-format on
+    fixture->package().setFile("content/halves.gltf", std::vector<std::uint8_t>(kDocument.begin(), kDocument.end()));
+
+    auto& graphics = fixture->engine().getService<graphics3d::Graphics3DPlugin>();
+    const std::shared_ptr<nodes::World> nodes = fixture->engine().getService<nodes::NodesPlugin>().createWorld();
+    const auto model = fixture->engine().getAssets().load<graphics3d::Model3D>("model3d", "halves.gltf");
+    static_cast<void>(graphics.instantiate(model, *nodes->getTree<nodes3d::NodeTree3D>(), {}, {}));
+    world = graphics.getRenderWorld(*nodes);
+    static_cast<void>(world->addLight({.intensity = math::Math::kPi, .direction = {0.0F, 0.0F, -1.0F}}));
+    camera.position = {0.0F, 0.4F, 2.0F};
+    const graphics::Image image = readScene();
+    EXPECT_GT(readLight(image, kSize / 2 + 6, kSize / 2), 0.1F);
+    for (int x = 2; x < kSize / 2; x += 3) {
+        expectColor(image, x, kSize / 2, image.getPixel(kSize - 1 - x, kSize / 2));
+    }
 }
 
 // A hundred thousand copies in two batches tile a region of the view without a gap, in a handful of draw calls instead of one for each copy.

@@ -481,7 +481,12 @@ std::uint64_t ShadowPlanner3D::collectCasters(Tile& tile, const RenderWorld3D& w
             const bool transparent = cast == Cast::Transmittance;
             const std::uint64_t key = makeKey(getCasterBits(mesh, material, true) | (transparent ? kTransmittanceBit : moments), mesh, material);
             std::vector<Caster>& list = transparent ? tile.transparent : tile.casters;
-            list.push_back({.key = key, .place = place, .submesh = submesh, .level = level});
+            for (const bool mirrored : {false, true}) {
+                if (instances.getCopyCount(place, mirrored) != 0) {
+                    list.push_back({.key = key | (mirrored ? kMirroredKey : 0U), .place = place, .submesh = submesh, .level = level});
+                }
+            }
+
             tile.hooked = tile.hooked || material.hasShader();
             digest += digestCaster(instances, place, submesh, level, key, transparent);
         }

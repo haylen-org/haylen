@@ -94,8 +94,8 @@ gpu::Device::DepthStencilAttachment ScreenShadows3D::getMarkAttachment() const n
     return {.image = image.get(), .depthLoad = gpu::Device::Load::Keep, .depthStore = gpu::Device::Store::Store, .stencilLoad = gpu::Device::Load::Clear, .stencilStore = gpu::Device::Store::Store, .clearStencil = 0};
 }
 
-gpu::Device::Pipeline ScreenShadows3D::getVolumePipeline(graphics::Device& device, graphics::Shader& shader, bool logarithmicDepth, bool reversedDepth) const {
-    const std::uint64_t key = getKey(Kind::Volume, (logarithmicDepth ? 1U : 0U) | (reversedDepth ? 2U : 0U));
+gpu::Device::Pipeline ScreenShadows3D::getVolumePipeline(graphics::Device& device, graphics::Shader& shader, bool logarithmicDepth, bool reversedDepth, bool mirrored) const {
+    const std::uint64_t key = getKey(Kind::Volume, (logarithmicDepth ? 1U : 0U) | (reversedDepth ? 2U : 0U) | (mirrored ? 4U : 0U));
     if (const gpu::Device::Pipeline found = shader.findPipeline(key); found.isValid()) {
         return found;
     }
@@ -129,7 +129,7 @@ gpu::Device::Pipeline ScreenShadows3D::getVolumePipeline(graphics::Device& devic
         .indexType = gpu::Device::IndexType::Uint32,
         .depthStencil = depthStencil,
         .cullMode = gpu::Device::CullMode::None,
-        .frontFace = gpu::Device::FrontFace::CounterClockwise,
+        .frontFace = mirrored ? gpu::Device::FrontFace::Clockwise : gpu::Device::FrontFace::CounterClockwise,
         .label = "haylen-screenshadows3d-volume",
     }));
     return shader.keepPipeline(key, std::move(made));

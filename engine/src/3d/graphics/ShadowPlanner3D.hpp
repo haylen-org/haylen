@@ -47,6 +47,9 @@ class ShadowPlanner3D final {
     static constexpr std::uint32_t kStereoBit = 1U << 23U;
     static constexpr std::uint32_t kDisplacedBit = 1U << 30U;
 
+    // The bit of the sort key of a draw of mirrored copies, whose triangles turn the other way around on the screen, above the steps of distance and below the id of the mesh, so the mirrored draws of a mesh and a material lie next to each other.
+    static constexpr std::uint64_t kMirroredKey = 1ULL << 8U;
+
     // The numbers of the filters of the shadows in the first number of the filter of a tile, which the lit surfaces read.
     static constexpr float kPcfMode = 0.0F;
     static constexpr float kPcssMode = 1.0F;

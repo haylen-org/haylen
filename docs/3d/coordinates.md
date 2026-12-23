@@ -123,7 +123,7 @@ print(turn, turn:rotate(m.right())) -- Quat(0.0, 0.70710..., 0.0, 0.70710...) cl
 
 ## Triangles
 
-The front face of a triangle is the side from which its vertices run counter-clockwise. A model whose scale is negative on one axis, or on three, is a mirror image, which turns its winding around. Its front faces are the clockwise ones, so its triangles keep facing out. The determinant of its matrix is negative, which tells such a model apart.
+The front face of a triangle is the side from which its vertices run counter-clockwise. A model whose scale is negative on one axis, or on three, is a mirror image, which turns its winding around. Its front faces are the clockwise ones, so its triangles keep facing out. The determinant of its matrix is negative, which tells such a model apart. The renderer looks at that sign for every instance and every copy of a batch, so a mirrored model shows its outside in every pass, the depth, the shadows, the outlines and the transparent surfaces alike, and its normal maps keep their relief. Ordinary and mirrored instances of one mesh take a draw call each, since a draw call holds one winding.
 
 ```text
       2

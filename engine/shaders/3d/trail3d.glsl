@@ -3,9 +3,9 @@
 
 @block surface_vertex
 void haylen_vertex(inout HaylenVertex v) {
-    // A strip that lies across its alignment comes with its sides in place and a half width of 0, and keeps the normal of its vertices.
+    // A strip that lies across its alignment comes with its sides in place and a half width of 0, and keeps the normal of its vertices. A mirrored strip has a negative width, which swaps its sides, so its face still points at the camera.
     float half_width = v.world_tangent.w * length(v.model[0].xyz);
-    if (half_width <= 0.0) {
+    if (half_width == 0.0) {
         return;
     }
 

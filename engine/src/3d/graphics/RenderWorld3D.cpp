@@ -609,7 +609,7 @@ const math::Sphere3D& RenderWorld3D::getBounds(MeshInstance3D instance) const {
 }
 
 RenderWorld3D::Instances RenderWorld3D::getInstances() const noexcept {
-    return {.meshes = meshes, .materials = materials, .transforms = transforms, .bounds = bounds, .tints = tints, .customData = customData, .layers = layers, .stencils = stencils, .castsShadows = castsShadows, .shadowOnly = shadowOnly, .visible = visible, .slots = instanceSlots.slotOfPlace, .generations = instanceSlots.generationOfSlot, .teleported = teleported, .drawDistances = drawDistances, .lodBiases = lodBiases, .batches = batches, .palettes = palettes, .morphWeights = morphWeights, .deformVersions = deformVersions, .dualQuaternions = dualQuaternions, .outlines = outlines};
+    return {.meshes = meshes, .materials = materials, .transforms = transforms, .scales = scales, .bounds = bounds, .tints = tints, .customData = customData, .layers = layers, .stencils = stencils, .castsShadows = castsShadows, .shadowOnly = shadowOnly, .visible = visible, .slots = instanceSlots.slotOfPlace, .generations = instanceSlots.generationOfSlot, .teleported = teleported, .drawDistances = drawDistances, .lodBiases = lodBiases, .batches = batches, .palettes = palettes, .morphWeights = morphWeights, .deformVersions = deformVersions, .dualQuaternions = dualQuaternions, .outlines = outlines};
 }
 
 LightInstance3D RenderWorld3D::addLight(const LightOptions& options) {
@@ -1033,11 +1033,13 @@ void RenderWorld3D::placeBatch(std::uint32_t place, std::vector<math::Mat4> copi
 
     const math::Sphere3D& mesh = meshes[place].getSphere();
     batch.scale = 0.0F;
+    batch.mirrored = 0;
     math::Vec3 lowest{std::numeric_limits<float>::max(), std::numeric_limits<float>::max(), std::numeric_limits<float>::max()};
     math::Vec3 highest = -lowest;
     for (const math::Mat4& copy : batch.transforms) {
         const math::Sphere3D placed = placeBounds(mesh, copy);
         batch.scale = std::max({batch.scale, copy.getColumn(0).getXyz().getLength(), copy.getColumn(1).getXyz().getLength(), copy.getColumn(2).getXyz().getLength()});
+        batch.mirrored += copy.getLinear().getDeterminant() < 0.0F ? 1U : 0U;
         lowest = math::Vec3::min(lowest, placed.center - math::Vec3{placed.radius, placed.radius, placed.radius});
         highest = math::Vec3::max(highest, placed.center + math::Vec3{placed.radius, placed.radius, placed.radius});
     }

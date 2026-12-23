@@ -179,12 +179,13 @@ class RenderWorld3D final {
         float distance = 0.0F;
     };
 
-    // The copies of a batched instance: the matrix of each copy in the space of its instance, the tint of each copy in sRGB, which multiplies the tint of the instance, or no tints for copies that take the tint of the instance alone, the sphere around every copy in the space of the instance, the longest axis that a matrix of a copy scales, by which the sphere grows as the palette and the morph weights of the instance move its mesh, the revision of the copies, which grows with every change, and whether the instance is batched, which draws nothing while its batch is empty.
+    // The copies of a batched instance: the matrix of each copy in the space of its instance, the tint of each copy in sRGB, which multiplies the tint of the instance, or no tints for copies that take the tint of the instance alone, the sphere around every copy in the space of the instance, the longest axis that a matrix of a copy scales, by which the sphere grows as the palette and the morph weights of the instance move its mesh, how many copies a matrix mirrors, the revision of the copies, which grows with every change, and whether the instance is batched, which draws nothing while its batch is empty.
     struct Batch {
         std::vector<math::Mat4> transforms{};
         std::vector<math::Color> tints{};
         math::Sphere3D bounds{};
         float scale = 0.0F;
+        std::uint32_t mirrored = 0;
         std::uint32_t revision = 0;
         bool batched = false;
     };
@@ -200,11 +201,12 @@ class RenderWorld3D final {
     // The floats of one instance in `writeTransforms`: the position and the rotation as `x`, `y`, `z` and `w`, the layout in which 3D physics bodies and 3D nodes hand over their transforms.
     static constexpr std::size_t kTransformFloats = 7;
 
-    // The arrays of the instances, one entry for each instance at the same place in every array, which the renderer reads, with the slot of the handle of each instance and the generation of each slot, which together tell the instance that a place holds, and 1 at each place whose instance teleported since the renderer last took the changes. The palette of each instance holds the rows of its matrices, 12 floats for each joint of the skin of its mesh, its morph weights one for each target of its mesh, and its deformation version changes with each of them and with the way its skin bends, to a number that no other instance of the world took, and 1 marks each place whose skin bends by dual quaternions. The copies of a batch take the palette and the morph weights of their instance. A removal moves the last instance into the place it leaves.
+    // The arrays of the instances, one entry for each instance at the same place in every array, which the renderer reads, with the slot of the handle of each instance and the generation of each slot, which together tell the instance that a place holds, and 1 at each place whose instance teleported since the renderer last took the changes. The palette of each instance holds the rows of its matrices, 12 floats for each joint of the skin of its mesh, its morph weights one for each target of its mesh, and its deformation version changes with each of them and with the way its skin bends, to a number that no other instance of the world took, and 1 marks each place whose skin bends by dual quaternions. The copies of a batch take the palette and the morph weights of their instance. The scale of each instance is negative on x for a matrix that mirrors its mesh. A removal moves the last instance into the place it leaves.
     struct Instances {
         std::span<const Mesh3D> meshes;
         std::span<const std::vector<Material3D>> materials;
         std::span<const math::Mat4> transforms;
+        std::span<const math::Vec3> scales;
         std::span<const math::Sphere3D> bounds;
         std::span<const math::Color> tints;
         std::span<const math::Vec4> customData;
@@ -224,6 +226,19 @@ class RenderWorld3D final {
         std::span<const std::uint32_t> deformVersions;
         std::span<const std::uint8_t> dualQuaternions;
         std::span<const std::optional<Outline>> outlines;
+
+        // Whether the matrix of the instance mirrors its mesh, which turns the corners of its triangles the other way around on the screen.
+        [[nodiscard]] bool isMirrored(std::size_t place) const noexcept {
+            return scales[place].x < 0.0F;
+        }
+
+        // How many copies of the instance draw mirrored, or as their mesh was made: the copies of its batch, or the instance itself.
+        [[nodiscard]] std::uint32_t getCopyCount(std::size_t place, bool mirrored) const noexcept {
+            const Batch& batch = batches[place];
+            const std::uint32_t count = batch.batched ? static_cast<std::uint32_t>(batch.transforms.size()) : 1U;
+            const std::uint32_t turned = isMirrored(place) ? count - batch.mirrored : batch.mirrored;
+            return mirrored ? turned : count - turned;
+        }
     };
 
     RenderWorld3D() = default;

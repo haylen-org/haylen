@@ -3180,6 +3180,47 @@ TEST_F(Renderer3DTest, DrawsEveryCopyOfABatchInOneDraw) {
     EXPECT_EQ(getGpu().getLastFrame().passes[0].draws, 0);
 }
 
+// Mirrored instances and mirrored copies of a batch take draws of their own beside the others, and a world of both draws a frame of equal state without allocating.
+TEST_F(Renderer3DTest, DrawsMirroredInstancesAndCopiesApartWithoutAllocating) {
+    const math::Mat4 mirror = math::Mat4::compose({}, math::Quat::identity(), {-1.0F, 1.0F, 1.0F});
+    const Material3D material = Material3D::create();
+    for (int toy = 0; toy < 6; ++toy) {
+        const MeshInstance3D instance = addAt({}, material);
+        world->setTransform(instance, placedAt({static_cast<float>(toy) - 3.0F, 0.0F, -static_cast<float>(toy)}) * (toy % 2 == 0 ? mirror : math::Mat4::identity()));
+    }
+
+    // clang-format off
+    const auto measure = [&](std::function<void(core::Engine&)> draw) {
+        drawEachFrame(std::move(draw));
+        fixture.frames(5);
+        const test::AllocationTracker tracker;
+        fixture.frames(10);
+        return tracker.getTotal();
+    };
+    const std::size_t empty = measure([](core::Engine&) {});
+    const std::size_t drawn = measure([&](core::Engine&) { getRenderer().render(world, camera); });
+    // clang-format on
+    EXPECT_EQ(drawn, empty);
+    EXPECT_EQ(getGpu().getLastFrame().passes[0].draws, 2);
+
+    world = std::make_shared<RenderWorld3D>();
+    const MeshInstance3D batched = addAt({}, material);
+    renderWorldEachFrame();
+    getGpu().setRecordingDraws(true);
+    const std::array copies{mirror, placedAt({1.0F, 0.0F, 0.0F}), mirror, mirror};
+    world->setBatch(batched, copies);
+    fixture.frames(2);
+    ASSERT_GE(getGpu().getLastDraws().size(), 2U);
+    EXPECT_EQ(getGpu().getLastFrame().passes[0].draws, 2);
+    EXPECT_EQ(getGpu().getLastDraws()[0].instances, 1);
+    EXPECT_EQ(getGpu().getLastDraws()[1].instances, 3);
+
+    world->setTransform(batched, mirror);
+    fixture.frames(2);
+    EXPECT_EQ(getGpu().getLastDraws()[0].instances, 3);
+    EXPECT_EQ(getGpu().getLastDraws()[1].instances, 1);
+}
+
 // Instances that share a submesh, a mesh and a material draw in one instanced draw of every one of them, whatever order they came in, and so do their shadows, while blended instances keep one draw each. A frame that changes one of them sends its record once more to the stream of the view and nothing else of the stream.
 TEST_F(Renderer3DTest, DrawsTheInstancesThatShareASubmeshAMeshAndAMaterialInOneDraw) {
     MeshData3D data;

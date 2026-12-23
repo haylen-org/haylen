@@ -158,8 +158,8 @@ HaylenVertex haylen_make_vertex(mat4 model, float time, bool previous) {
     v.world_normal = normalize(haylen_normal_matrix(model) * mesh_normal);
 #endif
 #ifdef HAYLEN_TANGENT
-    // A tangent lies in the surface, so it turns with the surface by the world matrix, and its handedness stays.
-    v.world_tangent = vec4(normalize((model * vec4(mesh_tangent, 0.0)).xyz), tangent.w);
+    // A tangent lies in the surface, so it turns with the surface by the world matrix, and a mirrored instance turns its handedness over.
+    v.world_tangent = vec4(normalize((model * vec4(mesh_tangent, 0.0)).xyz), determinant(mat3(model)) < 0.0 ? -tangent.w : tangent.w);
 #endif
     v.uv = vec2(0.0);
 #ifdef HAYLEN_UV

@@ -79,8 +79,8 @@ class ScreenShadows3D final {
     // The attachment of the pass that marks the shadows of one light, with the depth of the copy and a stencil that starts at 0.
     [[nodiscard]] gpu::Device::DepthStencilAttachment getMarkAttachment() const noexcept;
 
-    // The pipeline of the volumes in passes of the count of eyes of the view, which count up where a back face lies behind the surface of a pixel and down where a front face does, so the count of a pixel inside a volume is not 0.
-    [[nodiscard]] gpu::Device::Pipeline getVolumePipeline(graphics::Device& device, graphics::Shader& shader, bool logarithmicDepth, bool reversedDepth) const;
+    // The pipeline of the volumes in passes of the count of eyes of the view, which count up where a back face lies behind the surface of a pixel and down where a front face does, so the count of a pixel inside a volume is not 0. The volumes of mirrored instances take a pipeline of their own, whose front faces run clockwise.
+    [[nodiscard]] gpu::Device::Pipeline getVolumePipeline(graphics::Device& device, graphics::Shader& shader, bool logarithmicDepth, bool reversedDepth, bool mirrored) const;
 
     // Writes 0 into the channel of the occlusion image wherever the stencil marks a pixel, and with the plane of each eye in the space of its camera, as the four numbers of its equation, only where the pixel shows that plane.
     void apply(graphics::Device& device, graphics::FrameComposer& composer, graphics::Shader& shader, const Target& target, gpu::Device::ColorMask channel, std::span<const std::array<float, 4>> planes) const;
