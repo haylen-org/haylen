@@ -14,8 +14,9 @@ class GltfReferences:
     HEADER = struct.Struct("<4sIIII")
     # The scheme that starts a URI which names no file beside the model, such as `data:`.
     SCHEME = re.compile(r"[A-Za-z][A-Za-z0-9+.-]*:")
-    # The extension that holds the baked light of a material, whose textures no compressed format keeps.
+    # The extensions whose images hold light, which no compressed format keeps: the baked light of a material and the light around a scene.
     LIGHTMAP = "HAYLEN_lightmap"
+    IMAGE_LIGHTS = "EXT_lights_image_based"
 
     @staticmethod
     def read(file: Path) -> dict[str, object]:
@@ -36,12 +37,22 @@ class GltfReferences:
         return GltfReferences.resolve([item.get("uri") for item in GltfReferences.objects(document, kind)], path)
 
     @staticmethod
-    def lightmaps(document: dict[str, object], path: str) -> tuple[str, ...]:
-        """The package paths of the images beside a glTF file at a package path that hold the baked light of its materials."""
-        baked = [material["extensions"].get(GltfReferences.LIGHTMAP) for material in GltfReferences.objects(document, "materials") if isinstance(material.get("extensions"), dict)]
-        named = [texture.get("index") for light in baked if isinstance(light, dict) for texture in light.values() if isinstance(texture, dict)]
+    def lights(document: dict[str, object], path: str) -> tuple[str, ...]:
+        """The package paths of the images beside a glTF file at a package path that hold light, the baked light of its materials and the faces of its image-based lights."""
+        baked = [GltfReferences.extension(material, GltfReferences.LIGHTMAP) for material in GltfReferences.objects(document, "materials")]
+        named = [texture.get("index") for light in baked for texture in light.values() if isinstance(texture, dict)]
         sources = [texture.get("source") for index, texture in enumerate(GltfReferences.objects(document, "textures")) if index in named]
+        for light in GltfReferences.objects(GltfReferences.extension(document, GltfReferences.IMAGE_LIGHTS), "lights"):
+            levels = light.get("specularImages")
+            sources += [image for level in levels if isinstance(level, list) for image in level] if isinstance(levels, list) else []
         return GltfReferences.resolve([image.get("uri") for index, image in enumerate(GltfReferences.objects(document, "images")) if index in sources], path)
+
+    @staticmethod
+    def extension(item: dict[str, object], name: str) -> dict[str, object]:
+        """The data of an extension of an object of a glTF document, or an empty object without it."""
+        extensions = item.get("extensions")
+        data = extensions.get(name) if isinstance(extensions, dict) else None
+        return data if isinstance(data, dict) else {}
 
     @staticmethod
     def objects(document: dict[str, object], kind: str) -> list[dict[str, object]]:
