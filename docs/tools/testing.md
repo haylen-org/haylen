@@ -1231,6 +1231,8 @@ The compilers check no names and no ownership, so the command `haylen engine tid
 | `readability-else-after-return` | No `else` after a `return`. |
 | `readability-identifier-naming` | Types and enum values in `PascalCase`, functions, members, parameters and variables in `camelCase` and constants in `k` and `PascalCase`. |
 
+The rule of names leaves out the names that another library owns, which the options of `.clang-tidy` list with the reason, such as the types of X11 and Wayland that a header declares without including the headers of those libraries.
+
 The command covers the sources in `engine/src`, `engine/lua/src` and `engine/tools` that the Debug tree of this machine compiles, with the headers they include, and takes files or folders to check only those. It configures the tree when it needs it, makes the files that the build generates for the sources, such as the embedded shaders, and compiles no source. The code of another platform is checked on a machine of that platform.
 
 The command takes the `clang-tidy` of the folder that `--llvm` or the variable `HAYLEN_LLVM` names, of the LLVM of a package manager or of the path. The Mac takes it from `brew install llvm`, since Xcode ships none, and Debian and Ubuntu from `sudo apt install clang-tidy`. The job `tidy` of the workflow of the engine runs it too in a run of Linux started by hand.
