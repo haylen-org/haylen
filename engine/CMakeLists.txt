@@ -1688,6 +1688,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/procedural/TextureGraphParser3D.cpp
     src/3d/procedural/TextureNoise3D.cpp
     src/3d/procedural/TextureOperations3D.cpp
+    src/3d/procedural/TexturePattern3D.cpp
     src/3d/procedural/TexturePatterns3D.cpp
     src/3d/procedural/TexturePicture3D.cpp
     src/3d/procedural/TextureProgram3D.cpp

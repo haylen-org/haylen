@@ -249,6 +249,30 @@ TEST_F(Procedural3DTest, GrowsTrees) {
     EXPECT_NE(lua("procedural3d.lSystem({rules = {FF = 'F'}})").find("The keys of \"rules\" are symbols of one character, such as \"F\"."), std::string::npos);
 }
 
+// A game paints the colors and the normals of a rock from one pattern, whose sides meet, and a volume of clouds.
+TEST_F(Procedural3DTest, PaintsTexturesOfNoise) {
+    // clang-format off
+    fixture.runLua(R"(
+        stone = {width = 32, height = 16, seed = 3, layers = {{kind = 'edges', frequency = {4, 2}, warp = 0.3}, {frequency = 4, amount = 0.5, blend = 'multiply'}}}
+        rock = procedural3d.texturePattern(stone)
+        clouds = procedural3d.texturePattern({width = 8, height = 8, depth = 4, seed = 3})
+        steps = procedural3d.newTexturePattern({width = 3, height = 1, values = {0, 0.5, 1}})
+        picture = steps:image({stops = {{0, '#FF000000'}, {1, '#FFFF0000'}}})
+        later = procedural3d.texturePatternAsync(stone)
+    )");
+    // clang-format on
+    await("later");
+    EXPECT_EQ(lua("local one, two = rock:values(), done[1]:values() for place = 1, #one do if one[place] ~= two[place] then return 'apart' end end return #one .. ' ' .. tostring(rock.repeating)"), "512 true");
+    EXPECT_EQ(lua("return picture:pixel(0, 0):toHex() .. ' ' .. picture:pixel(2, 0):toHex() .. ' ' .. steps:normalMap({relief = 0}):pixel(1, 0):toHex()"), "#FF000000 #FFFF0000 #FF8080FF");
+    EXPECT_EQ(lua("return #clouds:pixels() .. ' ' .. clouds:image(nil, {slice = 3}).width .. ' ' .. clouds.depth"), "1024 8 4");
+    await("rock:normalMapAsync({relief = 0.1})");
+    EXPECT_EQ(lua("return done[1].width .. ' ' .. done[1].height"), "32 16");
+
+    EXPECT_NE(lua("clouds:image(nil, {slice = 4})").find("The pattern of the texture has 4 slices, which count from 0, so it has no slice 4."), std::string::npos);
+    EXPECT_NE(lua("procedural3d.texturePattern({layers = {{frequency = 2.5}}})").find("Layer 1 of the texture needs a frequency of whole numbers from 1 to 4096."), std::string::npos);
+    EXPECT_NE(lua("procedural3d.texturePattern({layers = {}})").find("The pattern of a texture takes from 1 to 32 layers, not 0."), std::string::npos);
+}
+
 // An app without the plugin reads which key of its `haylen.json` brings it.
 TEST_F(Procedural3DTest, NamesThePluginThatCombinesMeshes) {
     fixture.runLua("box = require('haylen.graphics3d').primitives.box()");

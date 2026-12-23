@@ -36,6 +36,7 @@ class Procedural3DBinding final {
 
     // Writes matrices as the copies of a mesh instance take them, 16 floats by columns for each. Throws `std::invalid_argument` for more than a float buffer holds.
     [[nodiscard]] static std::shared_ptr<haylen::core::FloatBuffer> toBuffer(std::span<const haylen::math::Mat4> transforms);
+    [[nodiscard]] static std::shared_ptr<haylen::core::FloatBuffer> toBuffer(std::span<const float> values);
 
     // Calls `read(index)` with the stack index of each table of the list that the option named `field` holds, and does nothing without the option.
     template <typename Read> static void readTables(lua_State* L, const lua::Options& options, const char* field, const Read& read) {

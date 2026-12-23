@@ -513,6 +513,7 @@ haylen_add_plugin_module(haylen.procedural3d PLUGIN haylen.procedural3d CLASS ha
   src/3d/procedural/Metaballs3DBinding.cpp
   src/3d/procedural/Procedural3DBinding.cpp
   src/3d/procedural/SurfaceScatter3DBinding.cpp
+  src/3d/procedural/TexturePattern3DBinding.cpp
   src/3d/procedural/TileGrid3DBinding.cpp
   src/3d/procedural/TreeSkeleton3DBinding.cpp
   src/3d/procedural/VoxelVolume3DBinding.cpp

@@ -1,6 +1,6 @@
 # 📖 `haylen.procedural3d`
 
-The module `haylen.procedural3d` makes 3D content from a few options and a seed: solids of any form that players dig and paint, worlds of blocks, ground that rain and slides wear, things spread over a surface, trees that grow, buildings of tiles that fit together, balls that melt into each other, meshes that cut and join each other, and the meshes that draw them. The same options give the same content to the bit on every platform. Every distance and size is in meters. The [procedural guide](../3d/procedural.md) explains which generator suits which content and how the results reach the renderer, the physics and the navigation.
+The module `haylen.procedural3d` makes 3D content from a few options and a seed: solids of any form that players dig and paint, worlds of blocks, ground that rain and slides wear, things spread over a surface, trees that grow, buildings of tiles that fit together, balls that melt into each other, meshes that cut and join each other, textures of noise that repeat, and the meshes that draw them. The same options give the same content to the bit on every platform. Every distance and size is in meters. The [procedural guide](../3d/procedural.md) explains which generator suits which content and how the results reach the renderer, the physics and the navigation.
 
 ```lua
 local procedural3d = require('haylen.procedural3d')
@@ -23,6 +23,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`procedural3d.newDistanceField(options)`](#procedural3dnewdistancefieldoptions) | A solid on a grid of samples | [DistanceField3D](#distancefield3d) |
 | [`procedural3d.newDistanceFieldAsync(options)`](#procedural3dnewdistancefieldasyncoptions) | A promise of the same solid | [DistanceField3D](#distancefield3d) |
 | [`procedural3d.newMetaballMesh(options)`](#procedural3dnewmetaballmeshoptions) | A mesh of balls that move in every frame | [MetaballMesh3D](#metaballmesh3d) |
+| [`procedural3d.newTexturePattern(options)`](#procedural3dnewtexturepatternoptions) | The pattern of a texture from numbers of the app | [TexturePattern3D](#texturepattern3d) |
 | [`procedural3d.newTileGrid(options)`](#procedural3dnewtilegridoptions) | A box of cells with tiles | [TileGrid3D](#tilegrid3d) |
 | [`procedural3d.newTreeSkeleton(options)`](#procedural3dnewtreeskeletonoptions) | The wood of a tree from its points | [TreeSkeleton3D](#treeskeleton3d) |
 | [`procedural3d.newVoxelVolume(options)`](#procedural3dnewvoxelvolumeoptions) | A world of blocks | [VoxelVolume3D](#voxelvolume3d) |
@@ -32,6 +33,8 @@ The module has these functions. Each one is described in the section of what it 
 | [`procedural3d.spaceColonizationAsync(options)`](#procedural3dspacecolonizationasyncoptions) | A promise of the same tree | [TreeSkeleton3D](#treeskeleton3d) |
 | [`procedural3d.surface(field, options)`](#procedural3dsurfacefield-options) | The mesh of the surface of a solid | [Surfaces](#surfaces) |
 | [`procedural3d.surfaceAsync(field, options)`](#procedural3dsurfaceasyncfield-options) | A promise of the same mesh | [Surfaces](#surfaces) |
+| [`procedural3d.texturePattern(options)`](#procedural3dtexturepatternoptions) | The pattern of a texture that repeats without a seam | [TexturePattern3D](#texturepattern3d) |
+| [`procedural3d.texturePatternAsync(options)`](#procedural3dtexturepatternasyncoptions) | A promise of the same pattern | [TexturePattern3D](#texturepattern3d) |
 | [`procedural3d.voxelMesh(volume, chunk, options)`](#procedural3dvoxelmeshvolume-chunk-options) | The mesh of a chunk of blocks | [Meshes of blocks](#meshes-of-blocks) |
 | [`procedural3d.voxelMeshAsync(volume, chunk, options)`](#procedural3dvoxelmeshasyncvolume-chunk-options) | A promise of the same mesh | [Meshes of blocks](#meshes-of-blocks) |
 | [`procedural3d.waveFunctionCollapse(options)`](#procedural3dwavefunctioncollapseoptions) | A grid whose tiles fit together, or `nil` | [Wave Function Collapse](#wave-function-collapse) |
@@ -48,6 +51,8 @@ Functions whose names end in `Async` take the same options and return a promise 
 | `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
 
 A promise that is given up rejects with the code `cancelled`, which never stops the app. An unknown option or a value of the wrong type raises at once, in the call, and a failure of the generator itself rejects the promise with the message that the other version raises. An asynchronous generator works on a copy of the `random` field, so the generator that the app passed does not advance, and several calls that run at once each take a `seed` or a `Random` of their own.
+
+Large work takes seconds on a desktop processor, and a phone takes several times longer, so use the `Async` version of everything that an app makes while it plays.
 
 ## DistanceField3D
 
@@ -990,6 +995,133 @@ end
 
 After the GPU lost its content, the mesh takes the surface of its last balls again by itself.
 
+## TexturePattern3D
+
+A `TexturePattern3D` is the pattern of a texture as one number for each texel, from which the images of the colors, the roughness and the normals of one surface come. It never changes, so jobs and scripts share it. The [guide](../3d/procedural.md#textures-of-noise) shows a material made of one.
+
+| Property | Type | Access | Meaning |
+| --- | --- | --- | --- |
+| `width`, `height` | integer | read | The size in texels. |
+| `depth` | integer | read | The slices of a volume, and 1 for a flat texture. |
+| `repeating` | boolean | read | Whether its opposite sides meet, so its normals read across them. |
+
+### procedural3d.texturePattern(options)
+
+Paints layers of noise that repeat without a seam and returns their `TexturePattern3D`. The optional table `options` takes these keys:
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `width`, `height` | integer | `256` | The size in texels, up to 16384 on a side. A pattern holds up to 16777216 texels. |
+| `depth` | integer | `1` | The slices, more than 1 for a volume. |
+| `layers` | list of tables | one layer of its defaults | The layers from the first one up, 32 at most. |
+| `normalize` | boolean | `true` | Spreads the numbers from 0 to 1, whatever the layers give. |
+| `seed`, `random` | integer, `Random` | `0`, none | The seed of the noise, or the generator to draw from. |
+
+Each layer takes these keys:
+
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| `kind` | string | `'fractal'` | The noise: `'noise'`, `'fractal'`, `'billow'`, `'ridged'`, `'cells'`, `'distance'` or `'edges'`, which the [guide](../3d/procedural.md#textures-of-noise) shows. |
+| `frequency` | integer, Vec2 or Vec3 | `4` | The features across the texture, whole numbers from 1 to 4096. A flat texture takes a `Vec2` and a volume a `Vec3` for a number on each axis, such as `{2, 16}` for the grain of wood. |
+| `octaves` | integer | `6` | The layers of finer detail of `'fractal'`, `'billow'` and `'ridged'`, from 1 to 16. Octaves finer than two texels stay out. |
+| `gain` | number | `0.5` | The strength of each octave next to the one before it, from 0 to 1. A higher one looks rougher. |
+| `jitter` | number | `1` | How far the points of `'cells'`, `'distance'` and `'edges'` move from the middle of their cells, from 0 for a grid to 1. |
+| `warp` | number | `0` | Moves every place by up to that many features, which bends the layer into swirls. |
+| `amount` | number | `1` | The factor of a layer that is added, and the share that any other blend takes. |
+| `blend` | string | `'add'` | How the layer joins the ones before it, which start at 0: `'add'`, `'multiply'`, `'minimum'` or `'maximum'`. |
+
+```lua
+local procedural3d = require('haylen.procedural3d')
+
+local bark = procedural3d.texturePattern({
+    width = 128, height = 256, seed = 2,
+    layers = {{kind = 'ridged', frequency = {8, 2}, warp = 0.5}, {frequency = 16, amount = 0.2}},
+})
+print(bark.width, bark.height, bark.repeating) -- 128 256 true
+```
+
+### procedural3d.texturePatternAsync(options)
+
+Paints the pattern on the worker threads, as [`procedural3d.texturePattern`](#procedural3dtexturepatternoptions) does, and resolves with it.
+
+```lua
+local async = require('async')
+local procedural3d = require('haylen.procedural3d')
+
+async.spawn(function()
+    local cloud = procedural3d.texturePatternAsync({width = 64, height = 64, depth = 64, seed = 5}):await()
+    print(cloud.depth) -- 64
+end)
+```
+
+### procedural3d.newTexturePattern(options)
+
+Makes a pattern of the numbers of the app. The table `options` takes these keys:
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `width`, `height` | integer | none | The size in texels, as in [`procedural3d.texturePattern`](#procedural3dtexturepatternoptions). |
+| `depth` | integer | `1` | The slices. |
+| `values` | [`FloatBuffer`](collections.md#floatbuffer) or list of numbers | none | One number for each texel, row by row from the top and slice by slice. |
+| `repeating` | boolean | `false` | Whether the opposite sides meet, so the normals read across them. |
+
+```lua
+local procedural3d = require('haylen.procedural3d')
+
+local steps = procedural3d.newTexturePattern({width = 3, height = 1, values = {0, 0.5, 1}})
+local picture = steps:image({colors = {'#FF000000', '#FFFF0000'}})
+print(picture:pixel(2, 0):toHex()) -- #FFFF0000
+```
+
+### pattern:image(gradient, options)
+
+Returns an [`Image`](graphics.md#image) with the color of a gradient at each number, from the first color at 0 to the last one at 1. The table `gradient` takes the `stops` or the `colors` of a [gradient](graphics.md#gradients), and without it the image runs from black to white. The optional table `options` takes `slice`, the slice of a volume, which counts from 0.
+
+### pattern:imageAsync(gradient, options)
+
+Colors the slice on a worker thread, as [`pattern:image`](#patternimagegradient-options) does, and resolves with the image. The table `options` also takes the keys of [promises](#promises).
+
+### pattern:normalMap(options)
+
+Returns the normals of the pattern as an [`Image`](graphics.md#image), as if its numbers were heights. Make its texture with the `colorSpace` `'linear'`. The optional table `options` takes these keys:
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `relief` | number | `0.05` | How far the number 1 stands above the number 0, as a share of the width of the texture. A value below 0 turns hills into holes. |
+| `slice` | integer | `0` | The slice of a volume. |
+
+```lua
+local graphics = require('haylen.graphics')
+local procedural3d = require('haylen.procedural3d')
+
+local mud = procedural3d.texturePattern({layers = {{kind = 'edges', frequency = 5}}})
+local normals = graphics.newTexture(mud:normalMap({relief = 0.03}), {filter = 'linear', wrap = 'repeat', colorSpace = 'linear'})
+```
+
+### pattern:normalMapAsync(options)
+
+Makes the normals on a worker thread, as [`pattern:normalMap`](#patternnormalmapoptions) does, and resolves with the image. The table `options` also takes the keys of [promises](#promises).
+
+### pattern:pixels(gradient)
+
+Returns the colors of every slice, one slice after another, as a string of RGBA bytes. The option `pixels` of a volume texture takes it:
+
+```lua
+local graphics = require('haylen.graphics')
+local procedural3d = require('haylen.procedural3d')
+
+local cloud = procedural3d.texturePattern({width = 32, height = 32, depth = 32})
+local volume = graphics.newTexture(32, 32, {kind = 'volume', depth = 32, pixels = cloud:pixels(), filter = 'linear', wrap = 'repeat', colorSpace = 'linear'})
+```
+
+### pattern:pixelsAsync(gradient, options)
+
+Colors the slices on a worker thread, as [`pattern:pixels`](#patternpixelsgradient) does, and resolves with the string. The table `options` takes the keys of [promises](#promises).
+
+### pattern:values()
+
+Returns the numbers as a new [`FloatBuffer`](collections.md#floatbuffer), row by row from the top and slice by slice.
+
 ## Combining meshes
 
 These functions join, cut and intersect closed meshes, such as a door in a wall or a tunnel through a hill. They need the plugin `haylen.procedural3d.manifold`, which is off by default, so the app names it in `engine.add` of `haylen.json`. The [guide](../3d/procedural.md#cutting-and-joining-meshes) shows when to use them and when to dig a distance field instead.
@@ -1083,6 +1215,17 @@ A `MeshData3D` whose attributes, indices or submeshes do not fit together raises
 | `The variation of leaves must be from 0 to below 1, and their roundness from 0 to 1.` | A `variation` or a `roundness` out of its range. |
 | `A leaf takes from 1 to 8 cards, not <count>.` | A number of `cards` out of its range. |
 | `The mesh of the tree needs more than 16777216 vertices. Give it fewer sides, a larger smallest radius or fewer leaves.` | A mesh that is too large. |
+| `The pattern of a texture takes from 1 to 32 layers, not <count>.` | An empty list of `layers`, or too many. |
+| `Layer <place> of the texture needs a frequency of whole numbers from 1 to 4096.` | A `frequency` out of its range, or with a fraction. |
+| `Layer <place> of the texture takes from 1 to 16 octaves, not <count>.` | A number of `octaves` out of its range. |
+| `The gain and the jitter of layer <place> of the texture must be from 0 to 1.` | A `gain` or a `jitter` out of its range. |
+| `The amount of layer <place> of the texture must be finite, and its warp at most 4096 features.` | An `amount` or a `warp` out of its range. |
+| `The pattern of a texture has sides from 1 to 16384 texels and at most 16777216 texels together, not <width> by <height> by <depth>.` | A pattern without texels, or with too many. |
+| `The pattern of a texture of <width> by <height> by <depth> texels takes <count> values, not <count>.` | A list of `values` that does not fill the texture. |
+| `The pattern of the texture takes too much work. Give it fewer texels, layers or octaves.` | Layers that read more than 1073741824 cells of noise together. At each texel, an octave reads 4 cells of a flat texture and 8 of a volume, the scattered points of `'cells'`, `'distance'` and `'edges'` read 9 and 27, and a `warp` reads as many as one octave. |
+| `The values of the pattern of a texture must be finite.` | A value that is infinite or no number. |
+| `The pattern of the texture has <count> slices, which count from 0, so it has no slice <number>.` | A `slice` that the pattern lacks. |
+| `The height of the relief of a normal map must be finite.` | A `relief` that is not finite. |
 | `The box of metaballs needs finite corners and a size above 0 along every axis.` | A `box` without room. |
 | `The spacing of metaballs must be a number of meters above 0.` | A `spacing` that is not above 0. |
 | `The reach of metaballs must be a number of radii above 1 and up to 8.` | A `reach` out of its range. |

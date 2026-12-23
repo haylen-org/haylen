@@ -10,10 +10,10 @@
 
 namespace haylen::procedural3d {
 
-TextureNoise3D::Texel TextureNoise3D::gradient(const Point& point, Space space, std::size_t lanes) noexcept {
-    Texel result = sumGradients(point, space, std::min<std::size_t>(lanes, 3));
+TextureNoise3D::Texel TextureNoise3D::gradient(const Point& point, Space space, std::size_t lanes, const Tile& tile) noexcept {
+    Texel result = sumGradients(point, space, std::min<std::size_t>(lanes, 3), tile);
     if (lanes > 3) {
-        result[3] = sumGradients(move(point, {19.0F, 73.0F, 29.0F}), space, 1)[0];
+        result[3] = sumGradients(move(point, {19.0F, 73.0F, 29.0F}), space, 1, tile)[0];
     }
 
     return result;
@@ -28,13 +28,13 @@ TextureNoise3D::Texel TextureNoise3D::fractal(const Point& point, Space space, c
     Texel result{};
     float amplitude = 1.0F;
     for (int octave = 0; octave < shape.octaves; ++octave) {
-        const Texel sum = sumGradients(nearPoint, space, near);
+        const Texel sum = sumGradients(nearPoint, space, near, {});
         for (std::size_t lane = 0; lane < near; ++lane) {
             result[lane] += amplitude * sum[lane];
         }
 
         if (reachesFar) {
-            result[near] += amplitude * sumGradients(farPoint, space, 1)[0];
+            result[near] += amplitude * sumGradients(farPoint, space, 1, {})[0];
         }
 
         amplitude *= shape.diminish;
@@ -47,12 +47,12 @@ TextureNoise3D::Texel TextureNoise3D::fractal(const Point& point, Space space, c
     return result;
 }
 
-float TextureNoise3D::cell(const Point& point, Space space) noexcept {
-    return toUnit(hashCell(findCell(point), space));
+float TextureNoise3D::cell(const Point& point, Space space, const Tile& tile) noexcept {
+    return toUnit(hashCell(repeat(findCell(point), tile), space));
 }
 
 // The cell of the point and the cells around it hold one point each, which the jitter moves from the middle of its cell.
-TextureNoise3D::Texel TextureNoise3D::scatter(const Point& point, Space space, float jitter, Scatter result, std::size_t lanes) noexcept {
+TextureNoise3D::Texel TextureNoise3D::scatter(const Point& point, Space space, float jitter, Scatter result, std::size_t lanes, const Tile& tile) noexcept {
     const auto axes = static_cast<std::size_t>(space);
     const Cell center = findCell(point);
     Point local{};
@@ -74,6 +74,8 @@ TextureNoise3D::Texel TextureNoise3D::scatter(const Point& point, Space space, f
             step[axis] = digits[axis + skipped] - 1;
             around[axis] = center[axis] + step[axis];
         }
+
+        around = repeat(around, tile);
 
         Point difference{};
         float distance = 0.0F;
@@ -104,18 +106,19 @@ TextureNoise3D::Texel TextureNoise3D::scatter(const Point& point, Space space, f
 
     const Point winner = move(point, toNearest);
     if (lanes == 1) {
-        made[0] = cell(winner, space);
+        made[0] = cell(winner, space, tile);
         return made;
     }
 
+    const Cell place = repeat(findCell(winner), tile);
     for (std::size_t lane = 0; lane < lanes; ++lane) {
-        made[lane] = randomize(findCell(winner), space, static_cast<std::uint32_t>(lane));
+        made[lane] = randomize(place, space, static_cast<std::uint32_t>(lane));
     }
 
     return made;
 }
 
-TextureNoise3D::Texel TextureNoise3D::sumGradients(const Point& point, Space space, std::size_t lanes) noexcept {
+TextureNoise3D::Texel TextureNoise3D::sumGradients(const Point& point, Space space, std::size_t lanes, const Tile& tile) noexcept {
     const auto axes = static_cast<std::size_t>(space);
     const Cell first = findCell(point);
     Point local{};
@@ -139,7 +142,7 @@ TextureNoise3D::Texel TextureNoise3D::sumGradients(const Point& point, Space spa
             weight *= far ? fade[axis] : 1.0F - fade[axis];
         }
 
-        const std::uint32_t bits = hashCell(place, space);
+        const std::uint32_t bits = hashCell(repeat(place, tile), space);
         for (std::size_t lane = 0; lane < lanes; ++lane) {
             sum[lane] += weight * slope(bits >> 8U * lane, offset, space);
         }
@@ -184,6 +187,19 @@ TextureNoise3D::Cell TextureNoise3D::findCell(const Point& point) noexcept {
     }
 
     return cell;
+}
+
+TextureNoise3D::Cell TextureNoise3D::repeat(const Cell& cell, const Tile& tile) noexcept {
+    Cell repeated = cell;
+    for (std::size_t axis = 0; axis < cell.size(); ++axis) {
+        if (tile.period[axis] > 0) {
+            const std::int32_t rest = cell[axis] % tile.period[axis];
+            repeated[axis] = rest < 0 ? rest + tile.period[axis] : rest;
+        }
+        repeated[axis] += tile.offset[axis];
+    }
+
+    return repeated;
 }
 
 std::uint32_t TextureNoise3D::hashCell(const Cell& cell, Space space) noexcept {

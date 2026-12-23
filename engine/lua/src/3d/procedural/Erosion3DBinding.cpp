@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <utility>
 
+#include "3d/procedural/Procedural3DBinding.hpp"
 #include "core/FloatBufferBinding.hpp"
 #include "haylen/lua/AsyncJob.hpp"
 #include "haylen/lua/Binding.hpp"
@@ -59,15 +60,9 @@ Erosion3DBinding::Ground Erosion3DBinding::readGround(lua_State* L, std::span<co
     return ground;
 }
 
-std::shared_ptr<FloatBuffer> Erosion3DBinding::toBuffer(std::span<const float> values) {
-    auto buffer = std::make_shared<FloatBuffer>(values.size());
-    buffer->set(0, values);
-    return buffer;
-}
-
 Erosion3DBinding::Result Erosion3DBinding::wear(Ground ground) {
     const Erosion3D::Marks marks = Erosion3D::erode(ground.heights, ground.grid, ground.options);
-    return {toBuffer(ground.heights), toBuffer(marks.worn), toBuffer(marks.settled)};
+    return {Procedural3DBinding::toBuffer(ground.heights), Procedural3DBinding::toBuffer(marks.worn), Procedural3DBinding::toBuffer(marks.settled)};
 }
 
 void Erosion3DBinding::pushResult(lua_State* L, const Result& result) {

@@ -17,6 +17,7 @@
 #include "haylen/3d/procedural/SpaceColonization3D.hpp"
 #include "haylen/3d/procedural/SurfaceExtraction3D.hpp"
 #include "haylen/3d/procedural/SurfaceScatter3D.hpp"
+#include "haylen/3d/procedural/TexturePattern3D.hpp"
 #include "haylen/3d/procedural/TileGrid3D.hpp"
 #include "haylen/3d/procedural/TreeMesher3D.hpp"
 #include "haylen/3d/procedural/VoxelMesher3D.hpp"
@@ -136,6 +137,26 @@ class GeneratorHashes3DTest : public ::testing::Test {
         return hashGeometry(geometry);
     }
 
+    static std::uint64_t hashTexturePattern() {
+        using Kind = TexturePattern3D::Kind;
+        using Blend = TexturePattern3D::Blend;
+        core::JobSystem jobs([](const std::string& error) { ADD_FAILURE() << error; });
+        math::Random random(25);
+        const TexturePattern3D flat = TexturePattern3D::paint({.width = 96, .height = 64, .layers = {{.kind = Kind::Ridged, .frequency = {6, 4, 1}, .warp = 0.4F}, {.kind = Kind::Edges, .frequency = {5, 3, 1}, .jitter = 0.8F, .amount = 0.6F, .blend = Blend::Multiply}, {.kind = Kind::Cells, .amount = 0.2F}}}, random, jobs);
+        const TexturePattern3D volume = TexturePattern3D::paint({.width = 24, .height = 20, .depth = 16, .layers = {{.kind = Kind::Billow, .frequency = {2, 3, 4}}, {.kind = Kind::Distance, .amount = 0.5F, .blend = Blend::Maximum}}}, random, jobs);
+        core::Fnv1a<std::uint64_t> hash;
+        for (const TexturePattern3D* pattern : {&flat, &volume}) {
+            for (const float value : pattern->getValues()) {
+                mix(hash, value);
+            }
+        }
+        const graphics::Image normals = flat.toNormalMap(0.1F);
+        for (const std::uint8_t byte : normals.getPixels()) {
+            hash.mix(std::uint64_t{byte});
+        }
+        return hash.getValue();
+    }
+
     static std::uint64_t hashLSystem() {
         math::Random random(23);
         const TreeSkeleton3D bush = LSystem3D::grow({.axiom = "X", .rules = {{'X', "F[+XL]/[&XL]/FX", 2.0F}, {'X', "F[-XL]^FX", 1.0F}, {'F', "FF"}}, .rounds = 5, .step = 0.05F, .lengthScale = 0.9F, .angleVariation = 0.1F, .stepVariation = 0.2F, .bend = 0.3F}, random);
@@ -250,6 +271,7 @@ TEST_F(GeneratorHashes3DTest, EveryGeneratorMakesTheSameContentOnEveryPlatform) 
         {"waveFunctionCollapse", 10648397272044988424U, [] { return hashTiles(); }},
         {"booleans", 8652213577118404526U, [] { return hashBooleans(); }},
         {"metaballs", 10856973190681683852U, [] { return hashMetaballs(); }},
+        {"texturePattern", 17008054851416124618ULL, [] { return hashTexturePattern(); }},
         {"lSystem", 3189829021664779630U, [] { return hashLSystem(); }},
         {"spaceColonization", 12470117294879936619U, [] { return hashSpaceColonization(); }},
         {"poissonPoints", 14449569768481244521U, [] { return hashPoissonPoints(); }},

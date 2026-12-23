@@ -1,10 +1,10 @@
 # 🎲 Procedural generation 3D
 
-This guide shows how to build 3D content from rules instead of by hand with the module `haylen.procedural3d`: solids of any form that players dig, worlds of blocks, ground that rain wears, forests and meadows over any surface, trees that grow, buildings of tiles that fit together, balls that melt into each other, meshes that cut and join each other, and the meshes that draw them. It explains how a seed makes every result repeat, how a world in regions changes while the app runs, how the results reach the renderer, the physics and the navigation, and what each generator costs. The [`haylen.procedural3d` reference](../lua-api/procedural3d.md) lists every function and option.
+This guide shows how to build 3D content from rules instead of by hand with the module `haylen.procedural3d`: solids of any form that players dig, worlds of blocks, ground that rain wears, forests and meadows over any surface, trees that grow, buildings of tiles that fit together, balls that melt into each other, meshes that cut and join each other, textures of noise that repeat without a seam, and the meshes that draw them. It explains how a seed makes every result repeat, how a world in regions changes while the app runs, how the results reach the renderer, the physics and the navigation, and what each generator costs. The [`haylen.procedural3d` reference](../lua-api/procedural3d.md) lists every function and option.
 
 ## What the generators give
 
-A generator takes a few options and a seed and returns data, never something on the screen. Most of them return a [`MeshData3D`](../lua-api/graphics3d.md#meshdata3d), the triangles in the memory of the app, which goes three ways:
+A generator takes a few options and a seed and returns data, never something on the screen. The patterns of textures give images. Most of the others return a [`MeshData3D`](../lua-api/graphics3d.md#meshdata3d), the triangles in the memory of the app, which goes three ways:
 
 - To the screen: `graphics3d.newMesh` puts it on the GPU, and a [render world](render-worlds.md) draws it with any [material](materials.md).
 - To the physics: a [mesh shape](physics.md) of `haylen.physics3d` takes it as ground, and a convex hull makes a body that falls.
@@ -486,6 +486,62 @@ haylen app bake boolean my-game --model models/house.glb --node Wall --with Door
 
 The node `Wall` takes the result, and the node `Door` no longer shows a mesh. Without `--output`, the command writes the model itself, so keep the source of a model that you want to change later. The command runs once for each pair of nodes, and the [reference of the command](../reference/commands.md#app-bake-boolean) lists what it refuses.
 
+## Textures of noise
+
+Most surfaces of nature look like noise with a few rules: stone, rust, bark, sand, marble or clouds. The function `procedural3d.texturePattern` paints such a pattern as one number for each texel, and the pattern then gives every image of the surface. The colors, the roughness and the normals come from the same numbers, so a groove that shows in the color is also a groove in the light.
+
+A pattern is a list of layers, each blended over the ones before it. The `frequency` of a layer counts its features across the texture in whole numbers, so the left side meets the right one and the top meets the bottom without a seam, however often a floor repeats the texture.
+
+```lua
+local async = require('async')
+local graphics = require('haylen.graphics')
+local graphics3d = require('haylen.graphics3d')
+local procedural3d = require('haylen.procedural3d')
+
+local Stone = {}
+
+-- Paints the three textures of a floor of stone on the worker threads.
+function Stone.paint(seed)
+    local pattern = procedural3d.texturePatternAsync({
+        width = 512, height = 512, seed = seed,
+        layers = {
+            {kind = 'edges', frequency = 6, warp = 0.4},
+            {kind = 'fractal', frequency = 8, amount = 0.5, blend = 'multiply'},
+        },
+    }):await()
+    local colors = pattern:imageAsync({stops = {{0, '#FF2B2622'}, {0.3, '#FF7A7065'}, {1, '#FFB9AE9E'}}}):await()
+    local roughness = pattern:imageAsync({colors = {'#FF00FF00', '#FF009900'}}):await()
+    local normals = pattern:normalMapAsync({relief = 0.04}):await()
+
+    local data = {filter = 'linear', wrap = 'repeat', colorSpace = 'linear'}
+    return graphics3d.newMaterial({
+        baseColorTexture = graphics.newTexture(colors, {filter = 'linear', wrap = 'repeat'}),
+        metallicRoughnessTexture = graphics.newTexture(roughness, data),
+        normalTexture = graphics.newTexture(normals, data),
+    })
+end
+
+async.spawn(function()
+    Stone.material = Stone.paint(7)
+end)
+```
+
+Each `kind` of a layer gives another look:
+
+| Kind | What it draws | Use it for |
+| --- | --- | --- |
+| `noise` | Soft spots of one size. | Large stains and slow changes of a color. |
+| `fractal` | Noise with finer and finer detail. | Clouds, dirt and most uneven surfaces. |
+| `billow` | Round lumps with sharp folds between them. | Smoke and worn rock. |
+| `ridged` | Sharp bright lines, as the crests of mountains. | Veins, lightning and cracks. |
+| `cells` | Flat patches, each with a number of its own. | Tiles, camouflage and scales. |
+| `distance` | Dark points that brighten away from their middle. | Bubbles, pores and light on the floor of a pool. |
+| `edges` | Dark lines between bright stones. | Cobbles, dry mud and leather. |
+
+The `warp` of a layer bends it into swirls, which turns straight cells into river stones and lines into marble. A texture with a `depth` above 1 is a volume, such as the density of a cloud, which `pattern:pixels` hands to a [volume texture](../lua-api/graphics.md#kinds-of-textures). An app with numbers of its own, such as the heights that a rain wore, gives them to `procedural3d.newTexturePattern` and gets the same images from them.
+
+A plain blend between colors needs no pattern, because [`image:fillGradient`](../lua-api/graphics.md#gradients) draws linear, radial and conic gradients. A pattern that moves in every frame belongs in a shader, where the [library `haylen/noise.glsl`](../graphics/shaders.md#noise-in-shaders) computes the same noises.
+
 ## Costs
 
 | Work | What it costs |
@@ -496,7 +552,7 @@ The node `Wall` takes the result, and the node `Door` no longer shows a mesh. Wi
 
 Use `spacing` first when a distance field is too slow, because half of the spacing means eight times the samples. Then make the regions smaller, which makes each edit cheaper and the count of draws higher. Between 16 and 32 cells along each side suit most games.
 
-The generators have their own costs:
+The generators have their own costs. The times are those of a desktop processor, and a phone takes several times longer:
 
 | Work | What it costs |
 | --- | --- |
@@ -511,11 +567,12 @@ The generators have their own costs:
 | The mesh of a tree | The nodes of the wood times the sides, and 4 vertices for each card of a leaf. |
 | Metaballs | The cells that the balls reach times the balls near each one, on the GPU and on the worker threads alike, so many balls that each fill the whole box cost the most. Without compute programs, on the 16 threads of an Apple silicon Mac that ran other work too, 16 balls in 64000 cells took 2 milliseconds, and 64 balls in 512000 cells took 16. |
 | A boolean | The triangles of both meshes. Two meshes of 1000 triangles took 5 milliseconds on an Apple silicon Mac, and two of 16000 took 49. |
+| A pattern of a texture | The texels times the layers and their octaves, on all worker threads. A fractal layer of 6 octaves over 1024 by 1024 texels took about 0.1 seconds on an Apple silicon Mac. |
 | Wave Function Collapse | The cells times the tiles with their turns, and again for each start over. It also needs 25 bytes for each cell and tile. |
 
 ## From C++
 
-The classes live in `haylen/3d/procedural/`: `DistanceField3D` with its edits, `SurfaceExtraction3D`, `VoxelVolume3D`, `VoxelMesher3D`, `Erosion3D`, `SurfaceScatter3D`, `TreeSkeleton3D` with the `LSystem3D` and the `SpaceColonization3D` that grow it and the `TreeMesher3D` that wraps it, `TileGrid3D`, `WaveFunctionCollapse3D`, `Metaballs3D` and `Geometry3D`, the plain triangles that every generator returns, which know nothing of the renderer. The function `graphics3d::MeshData3D::fromGeometry` turns them into the data of a mesh.
+The classes live in `haylen/3d/procedural/`: `DistanceField3D` with its edits, `SurfaceExtraction3D`, `VoxelVolume3D`, `VoxelMesher3D`, `Erosion3D`, `SurfaceScatter3D`, `TreeSkeleton3D` with the `LSystem3D` and the `SpaceColonization3D` that grow it and the `TreeMesher3D` that wraps it, `TileGrid3D`, `WaveFunctionCollapse3D`, `Metaballs3D`, `TexturePattern3D`, which gives images, and `Geometry3D`, the plain triangles that the generators of meshes return, which know nothing of the renderer. The function `graphics3d::MeshData3D::fromGeometry` turns them into the data of a mesh.
 
 ```cpp
 #include "haylen/3d/graphics/MeshData3D.hpp"

@@ -734,6 +734,43 @@ The file `haylen/particles2d.glsl` holds the particles of 2D that an emitter on 
 
 The file `haylen/3d/particlekernel3d.glsl` holds the same for the particles of 3D, as the [particles guide of 3D](../3d/particles.md#modules-on-the-gpu) explains, with the blocks `particles3d_record` and `particles3d_module`, the struct `Particle3D` and the functions `particles3d_load`, `particles3d_store`, `particles3d_count`, `particles3d_delta_seconds` and `particles3d_center`.
 
+### Noise in shaders
+
+The file `haylen/noise.glsl` holds the noises of procedural textures, for a pattern that a shader computes instead of reading, such as clouds that move or rust that grows. A program of 2D or 3D pastes them into any stage with `@include_block haylen_noise`. They hash whole cells with integers, so a pattern looks the same on every graphics API, and they are the noises that [`procedural3d.texturePattern`](../lua-api/procedural3d.md#procedural3dtexturepatternoptions) computes on the CPU. The numbers agree closely but not to the bit, since a GPU rounds in its own way.
+
+| Name | Kind | Meaning |
+| --- | --- | --- |
+| `haylen_noise2d(vec2 point, ivec2 period, int seed)` | `float` | Soft noise of about -1 to 1, which is 0 at every whole coordinate. |
+| `haylen_noise3d(vec3 point, ivec3 period, int seed)` | `float` | The same noise in space, such as for a pattern through a solid, or with the time as the third number. |
+| `haylen_fractal2d(vec2 point, ivec2 period, int octaves, float gain, int seed)` | `float` | Octaves of that noise, each with twice the detail and `gain` times the strength of the one before it, at about -1 to 1. |
+| `haylen_fractal3d(vec3 point, ivec3 period, int octaves, float gain, int seed)` | `float` | The same octaves in space. |
+| `haylen_cells2d(vec2 point, ivec2 period, float jitter, int seed)` | `vec3` | Cells around scattered points: the distance to the nearest point, the distance to the second nearest one and a number from 0 to 1 that tells the cell apart. |
+| `haylen_cells3d(vec3 point, ivec3 period, float jitter, int seed)` | `vec3` | The same cells in space. |
+
+A `period` of whole numbers repeats the noise after that many cells on each axis, so a point that runs over as many cells across a texture shows no seam, and a period of 0 never repeats. Each `seed` gives another noise. The `jitter` moves the points from the middle of their cells, from 0 for a grid to 1. Every octave costs as much as one noise for each pixel, so a pattern that never moves is cheaper as a texture.
+
+```glsl
+// The file `content/shaders/clouds.glsl`, which lets clouds drift over a sprite.
+@include haylen/material.glsl
+@include haylen/noise.glsl
+
+@fs clouds_fs
+@include_block haylen_fragment
+@include_block haylen_noise
+layout(binding=1) uniform clouds_params {
+    float time;
+};
+
+void main() {
+    float cover = haylen_fractal3d(vec3(uv * 4.0, time * 0.1), ivec3(4, 4, 0), 5, 0.5, 7);
+    vec4 base = haylen_base(uv);
+    haylen_output(vec4(mix(base.rgb, vec3(1.0), smoothstep(0.0, 0.4, cover)), base.a));
+}
+@end
+
+@program clouds haylen_vs clouds_fs
+```
+
 ## Sprite data
 
 Each sprite of a [sprite batch](../lua-api/graphics2d.md#batches-of-several-textures) carries four numbers of its own, its `data`. A material reads them as `haylen_data` in the `batch` programs. So sprites that share one material and one draw call still sway, glow or tint on their own, instead of each one taking a draw call with its own uniform values. The other programs read zeros, so the same source shades every kind of draw. A batch draws with the `batch` programs when it has several textures, or data and a material.

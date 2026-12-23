@@ -257,6 +257,7 @@ set(HAYLEN_TEST_SOURCES
   3d/procedural/SpaceColonization3DTests.cpp
   3d/procedural/SurfaceExtraction3DTests.cpp
   3d/procedural/SurfaceScatter3DTests.cpp
+  3d/procedural/TexturePattern3DTests.cpp
   3d/procedural/TextureProgram3DTests.cpp
   3d/procedural/TreeMesher3DTests.cpp
   3d/procedural/VoxelMesher3DTests.cpp

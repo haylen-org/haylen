@@ -39,7 +39,6 @@ class Erosion3DBinding final {
     };
 
     [[nodiscard]] static Ground readGround(lua_State* L, std::span<const std::string_view> extra);
-    [[nodiscard]] static std::shared_ptr<haylen::core::FloatBuffer> toBuffer(std::span<const float> values);
     [[nodiscard]] static Result wear(Ground ground);
     static void pushResult(lua_State* L, const Result& result);
 
