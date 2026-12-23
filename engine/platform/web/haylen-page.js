@@ -1689,7 +1689,7 @@ class HaylenAccessibilityMirror {
         const document = this.host.window.document;
         const node = document.createElement("div");
         node.style.cssText = "position:absolute;margin:0;padding:0;";
-        node.addEventListener("click", () => this.clicked(node));
+        node.addEventListener("click", (event) => this.clicked(node, event));
         node.addEventListener("focus", () => this.focusedNode(node));
         node.addEventListener("keydown", (event) => this.keyDown(node, event));
         // The content box has no role of its own, so the children of a list or a menu are its items in the tree of the screen reader.
@@ -1734,8 +1734,10 @@ class HaylenAccessibilityMirror {
         }
     }
 
-    clicked(node) {
+    // The click of a reader goes to the innermost element that it activates, such as a button inside a card that a press opens.
+    clicked(node, event) {
         if (node.haylenActions & HaylenAccessibilityMirror.kActions.activate) {
+            event.stopPropagation();
             this.act(node.haylenId, HaylenAccessibilityMirror.kActions.activate);
         }
     }
