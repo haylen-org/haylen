@@ -2,7 +2,7 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (127 tasks) | DOING (30 tasks) | BLOCKED (13 tasks) | REVIEW (1 task) | TESTING (34 tasks) | DONE (543 tasks, 30 days) |
+| TODO (127 tasks) | DOING (31 tasks) | BLOCKED (13 tasks) | REVIEW (1 task) | TESTING (34 tasks) | DONE (543 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **[KB-010 · Estabilização do texto, da ferramenta, dos samples e revisão geral](#kb-010)**<br>🟠 high · `epic` · 9/10 | **[KB-358 · Revisão profunda da organização da engine inteira, para crescer certo](#kb-358)**<br>🔴 critical · `epic` · 10/10 | **[KB-662 · O Music Streaming aparece no CarPlay como app de áudio e no Android Auto como app de mídia](#kb-662)**<br>🔴 critical · `feature` · 7/10 | **[KB-457 · Completar a publicação do Runner no iOS, no tvOS e no Android com screenshots de marketing](#kb-457)**<br>🟠 high · `task` · 6/10 | **[KB-151 · Gizmos de transformação em tempo de execução e o gizmo de eixos no canto da visão, que mostra a orientação da…](#kb-151)**<br>🔴 critical · `feature` · 5/10 | **[KB-766 · Testes de UI do projeto de testes que cartões terminados da GUI, das views nativas e do visionOS pedem](#kb-766)**<br>🟡 medium · `test` · 5/10 |
 | **[KB-011 · Limpeza de legibilidade em todos os arquivos da engine](#kb-011)**<br>🟠 high · `feature` · 3/10 | **[KB-365 · Contrato de plugins v2: serviços por interface, estágios com nome e o app que troca ou tira um plugin embutido](#kb-365)**<br>🔴 critical · `refactor` · 9/10 | **[KB-663 · O Ride Hailing aparece no Android Auto como app de navegação com o mapa da cidade](#kb-663)**<br>🔴 critical · `feature` · 7/10 | — | **[KB-477 · Bloco 1 da GUI: base no renderizador 2D e a fonte padrão fora do Dear ImGui](#kb-477)**<br>🔴 critical · `feature` · 6/10 | **[KB-765 · Testes da engine para o que nenhum teste prova ainda nos cartões terminados em dezembro](#kb-765)**<br>🟠 high · `test` · 8/10 |
@@ -34,7 +34,7 @@
 | **[KB-060 · Envio e memória de GPU para 3D](#kb-060)**<br>🟡 medium · `feature` · 5/10 | **[KB-231 · As outras dependências do 3D, cada uma fixada com SHA-256 na última release, com avisos desligados, sem cópia…](#kb-231)**<br>🟡 medium · `feature` · 7/10 | — | — | **[KB-681 · A ferramenta de conteúdo usa só a release anterior do mesmo app e mostra o erro em vez de abortar](#kb-681)**<br>🟠 high · `bug` · 4/10 | **[KB-079 · Controles de câmera prontos em graphics3d, com mouse, toque, teclado, gamepad e controle remoto de TV](#kb-079)**<br>🟡 medium · `feature` · 7/10 |
 | **[KB-062 · O renderizador 2D monta seus passes no grafo de render](#kb-062)**<br>🟡 medium · `feature` · 5/10 | **[KB-277 · Polígonos arredondados e morph entre formas](#kb-277)**<br>🟡 medium · `feature` · 8/10 | — | — | **[KB-689 · Os shaders de um app compilam só as variantes das features de 3D que o app mantém](#kb-689)**<br>🟠 high · `improvement` · 6/10 | **[KB-078 · Câmeras graphics3d::Camera](#kb-078)**<br>🟡 medium · `feature` · 8/10 |
 | **[KB-063 · Composição de 2D, 3D, UI, saídas e XR no mesmo quadro](#kb-063)**<br>🟡 medium · `feature` · 5/10 | **[KB-590 · Desenhar na GPU cada arquivo de teste do núcleo do glTF em todas as APIs](#kb-590)**<br>🟡 medium · `test` · 5/10 | — | — | **[KB-247 · Uma amostra C++ 3D em samples/cpp/ que usa a API C++ do 3D e registra um plugin de engine com um passe de…](#kb-247)**<br>🟡 medium · `feature` · 3/10 | **[KB-057 · Formatos de vértice e topologias para 3D](#kb-057)**<br>🟡 medium · `feature` · 5/10 |
-| **[KB-076 · Núcleo do graphics3d::Renderer em engine/src/3d/graphics/](#kb-076)**<br>🟡 medium · `feature` · 8/10 | — | — | — | **[KB-381 · Um dono só das fontes, texto em glyph runs e as telas da engine pelo canvas de tela](#kb-381)**<br>🟡 medium · `refactor` · 7/10 | **[KB-762 · `plugin list` e `plugin add` tratam parâmetros secretos como os outros](#kb-762)**<br>🟠 high · `bug` · 2/10 |
+| **[KB-076 · Núcleo do graphics3d::Renderer em engine/src/3d/graphics/](#kb-076)**<br>🟡 medium · `feature` · 8/10 | **[KB-767 · Testes de UI dos samples do repositório de plugins que cartões terminados pedem](#kb-767)**<br>🟡 medium · `test` · 5/10 | — | — | **[KB-381 · Um dono só das fontes, texto em glyph runs e as telas da engine pelo canvas de tela](#kb-381)**<br>🟡 medium · `refactor` · 7/10 | **[KB-762 · `plugin list` e `plugin add` tratam parâmetros secretos como os outros](#kb-762)**<br>🟠 high · `bug` · 2/10 |
 | **[KB-077 · Planos de recorte e cortes de seção](#kb-077)**<br>🟡 medium · `feature` · 7/10 | — | — | — | **[KB-416 · O `haylen app run` reabre o app no simulador da Apple sem perder a frente para a tela inicial](#kb-416)**<br>🟡 medium · `bug` · 3/10 | **[KB-761 · O MessagePack da engine lê e escreve o tempo padrão, e as extensões valem por codificador](#kb-761)**<br>🟡 medium · `feature` · 3/10 |
 | **[KB-083 · Linhas e pontos 3D](#kb-083)**<br>🟡 medium · `feature` · 5/10 | — | — | — | **[KB-461 · Os samples de stress viram uma categoria do projeto de testes, e os samples ficam organizados](#kb-461)**<br>🟡 medium · `refactor` · 6/10 | **[KB-760 · Sessões cruas de WebTransport no `haylen.net` para clientes de servidores de terceiros](#kb-760)**<br>🟠 high · `feature` · 4/10 |
 | **[KB-085 · Caminhos de render avançados, medidos antes de entrar](#kb-085)**<br>🟡 medium · `feature` · 7/10 | — | — | — | **[KB-642 · Três testes de GPU 3D passam do limite de espera nos renderizadores por software sob carga](#kb-642)**<br>🟡 medium · `bug` · 4/10 | **[KB-759 · O `Process.run_quietly` das ferramentas espera pelo relógio do contexto](#kb-759)**<br>🟡 medium · `bug` · 1/10 |
@@ -120,9 +120,9 @@
 | **[KB-695 · Escritor de glTF 2.0 na engine, que salva uma cena ou um modelo como GLB](#kb-695)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-434 · A vista de runtime mostra o app filho e entrega a ele o input](#kb-434)**<br>🟡 medium · `feature` · 6/10 |
 | **[KB-745 · As partes de engine dos plugins rodam no playground do site](#kb-745)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-426 · Os testes de interface do iOS rodam estáveis no runner de macOS do GitHub](#kb-426)**<br>🟡 medium · `bug` · 3/10 |
 | **[KB-747 · O contrato do editor web dá a depuração que uma página permite](#kb-747)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-408 · O site do editor web segue a versão 2 do contrato do editor](#kb-408)**<br>🟡 medium · `task` · 2/10 |
-| **[KB-767 · Testes de UI dos samples do repositório de plugins que cartões terminados pedem](#kb-767)**<br>🟡 medium · `test` · 5/10 | — | — | — | — | **[KB-396 · Ids estáveis de assets e um cache de importação no desenvolvimento](#kb-396)**<br>🟡 medium · `feature` · 6/10 |
-| **[KB-770 · Quadros de câmera do Android importam sem cópia no OpenGL ES e nos formatos do fabricante](#kb-770)**<br>🟡 medium · `bug` · 4/10 | — | — | — | — | **[KB-392 · A formatação de números, datas e listas vem do sistema, por um serviço de formatação](#kb-392)**<br>🟡 medium · `refactor` · 5/10 |
-| **[KB-771 · Plugin `push-notifications` com o serviço de push de cada sistema](#kb-771)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | **[KB-387 · A camada SDL só com o SDL, a janela da página web numa classe e um desktop Wayland nativo no Linux](#kb-387)**<br>🟠 high · `refactor` · 8/10 |
+| **[KB-770 · Quadros de câmera do Android importam sem cópia no OpenGL ES e nos formatos do fabricante](#kb-770)**<br>🟡 medium · `bug` · 4/10 | — | — | — | — | **[KB-396 · Ids estáveis de assets e um cache de importação no desenvolvimento](#kb-396)**<br>🟡 medium · `feature` · 6/10 |
+| **[KB-771 · Plugin `push-notifications` com o serviço de push de cada sistema](#kb-771)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | **[KB-392 · A formatação de números, datas e listas vem do sistema, por um serviço de formatação](#kb-392)**<br>🟡 medium · `refactor` · 5/10 |
+| **[KB-772 · Relógio e carro como tipos de aparelho, e o app de templates fora do lançador do carro](#kb-772)**<br>🟡 medium · `fix` · 3/10 | — | — | — | — | **[KB-387 · A camada SDL só com o SDL, a janela da página web numa classe e um desktop Wayland nativo no Linux](#kb-387)**<br>🟠 high · `refactor` · 8/10 |
 | **[KB-001 · Arte, samples e jogos](#kb-001)**<br>🟢 low · `epic` · 9/10 | — | — | — | — | **[KB-363 · Um registro de tipos em C++ e eventos tipados num barramento só](#kb-363)**<br>🟠 high · `refactor` · 8/10 |
 | **[KB-004 · Recursos e problemas comuns de jogos 2D](#kb-004)**<br>🟢 low · `epic` · 9/10 | — | — | — | — | **[KB-328 · Ritmo de quadros de baixa latência em todo dispositivo de GPU](#kb-328)**<br>🟠 high · `feature` · 7/10 |
 | **[KB-288 · Documentação final e repositório sem passado](#kb-288)**<br>🟢 low · `epic` · 9/10 | — | — | — | — | **[KB-311 · Os relatórios de crash mostram a função, o arquivo e a linha dentro da engine em toda plataforma](#kb-311)**<br>🟠 high · `fix` · 6/10 |
@@ -16460,7 +16460,6 @@ Faz parte do [KB-365](#kb-365). Upscalers e geração de quadros dos fabricantes
 - **Finished:** 2026-12-21
 - **Parent:** [KB-365](#kb-365)
 - **Dependencies:** [KB-522](#kb-522), [KB-384](#kb-384)
-- **Progress:** A janela recebe pedidos com dono, `addKeepScreenOn`, `addOrientationLock`, `addStatusBar`, `addFullscreen`, `addMouseMode`, `addCursor` e `addFrameRate`, cada um um `core::Connection`, com `window.add*` em Lua (616e44f86), e o áudio está no contrato (efb0c60ed, 18e887d4c). Falta a sessão de áudio como pedidos com dono, `haylen.audio.Output` e `haylen.audio.Input`, o foco de áudio do Android e a sessão da Apple, o serviço C dos pedidos da janela e o `Mixer::play(AudioStream)` no contrato. A saída de áudio é o serviço `haylen.audio.Output` (1d7d0007b), a sessão de áudio é feita de pedidos com dono pelo `haylen.audio.Session`, que a Apple e o Android aplicam, com `audio.addSessionRequest` e o `audioSessionChanged` (51271413e), e a entrada é o serviço `haylen.audio.Input` que um plugin de microfone fornece, com `audio.openInput` (8fcecfbbe). Falta o serviço C dos pedidos da janela, os usos do mixer de C++ fora do áudio pelo `MixerClient` e o `Mixer::play(AudioStream)` no contrato.
 
 #### Description
 
@@ -16480,7 +16479,8 @@ Faz parte do [KB-365](#kb-365). Chat de voz, players de vídeo, middleware de á
 - [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `AudioSessionTest`, `MixerServiceTest`, `ContractEffectTest`, `AudioCaptureTest` e `WindowRequestsTest`. Programa `haylen-lua-tests`: `AudioSessionTest`, `AudioInputTest` e `AudioOutputTest`. Esperado: Os pedidos de som e de janela se combinam pela regra e terminam com o seu dono.
 - [ ] **iPhone e celular Android:** `haylen app run samples/tests --target ios -- --test AUD-006`, e o mesmo com `--target android`. Atenda uma ligação, ligue um fone e toque música de outro app. Esperado: O som para e volta como a tela explica, sem calar o outro app à toa.
 - [ ] **iPhone e celular Android:** `haylen app run samples/tests --target ios -- --test AUD-009`, e o mesmo com `--target android`. Esperado: A tela mostra o estado e a latência da saída, e o limitador segura as explosões.
-- [ ] **Emulador Android:** Teste à mão: o exemplo de `audio-player` toca pelo player do sistema enquanto um som do mixer toca. O card pede um teste automático disso e ele não existe. Esperado: O mixer abaixa o volume sob o player e não toma o som de volta.
+- [ ] **Emulador Android:** No repositório de plugins: `haylen app test audio-player/sample --target android --ui-test MixerTests`. Esperado: O mixer cai para um quarto enquanto o player do sistema toca, volta depois e o app segura um só foco de áudio.
+- [ ] **Simulador de iPhone:** No repositório de plugins: `haylen app test audio-player/sample --target ios-simulator --ui-test MixerTests`. Esperado: O mixer cai para um quarto sob o player do sistema e volta, sem perder o áudio.
 - [ ] **Linux:** `haylen engine test --sanitizer address` e `haylen engine test --sanitizer thread`. Esperado: Nenhum erro de memória nem de corrida no som.
 
 #### Attachments
@@ -16880,7 +16880,8 @@ Faz parte do [KB-365](#kb-365). Em 2026-12-07 o dono pediu um plugin de player d
 
 - [ ] **Simulador de iPhone:** No repositório de plugins: `haylen app test audio-player/sample --target ios-simulator --ui-test AudioPlayerTests`. Esperado: A fila toca, pula para o segundo item e pausa.
 - [ ] **Emulador Android:** No repositório de plugins: `haylen app test audio-player/sample --target android --ui-test AudioPlayerTests`. Esperado: A notificação de mídia mostra a fila e o botão dela pausa.
-- [ ] **Carro do Android Auto e emulador do Android Automotive OS:** Teste à mão: abra a biblioteca do exemplo pelo carro com o app fechado no telefone. Não há teste automático disso. Esperado: O carro lista a biblioteca e toca sem abrir o app.
+- [ ] **Emulador Android:** No repositório de plugins: `haylen app test audio-player/sample --target android --ui-test LibraryTests`. Esperado: Com o app fechado, um navegador de mídia lista o álbum e as faixas, toca a segunda e pausa, sem abrir o app.
+- [ ] **Emulador do Android Automotive OS:** No repositório de plugins: `haylen app test audio-player/sample --target android --profile car --ui-test LibraryTests`. Esperado: A central de mídia do carro lista e toca a biblioteca com o app fechado.
 - [ ] **Chrome, Firefox, Safari, Windows e Linux:** Teste à mão: `haylen app run audio-player/sample` com `--target` de cada um. Use as teclas de mídia e os controles do sistema. Esperado: A música toca e o sistema mostra a faixa e obedece aos botões.
 
 #### Attachments
@@ -16911,10 +16912,10 @@ Faz parte do [KB-365](#kb-365). Em 2026-12-07 o dono pediu um plugin ou um sampl
 
 #### Testes pendentes
 
-- [ ] **Emulador Android com a tela de carro:** No repositório de plugins: `haylen app test car-display/sample --target android --ui-test CarDisplayTests`. Só cobre a categoria de navegação. Esperado: A categoria certa sobe e um template proibido falha com a sua frase.
-- [ ] **Simulador de iPhone com CarPlay:** No repositório de plugins: `haylen app test car-display/sample --target ios-simulator --ui-test CarDisplayTests`. Só cobre a categoria de navegação. Esperado: Os templates aparecem no CarPlay e o proibido falha com a sua frase.
-- [ ] **CarPlay e Android Auto:** Teste à mão: abra o exemplo no carro e olhe o mapa na vista principal e no painel. Não há teste automático do desenho. Esperado: O motor desenha o mapa nos dois carros.
-- [ ] **CarPlay e Android Auto:** Teste à mão: troque a categoria do exemplo por cada uma das outras do README e abra de novo. Não há teste automático disso. Esperado: Cada categoria mostra só os templates que o sistema permite.
+- [ ] **Emulador do Android Automotive OS:** No repositório de plugins: `haylen app test car-display/sample --target android --ui-test CarTemplatesTests`, e de novo com `--profile pointsOfInterest`, `--profile iot` e `--profile weather`. Esperado: O carro mostra o mapa que o motor desenha e abre cada template que a categoria permite.
+- [ ] **Simulador de iPhone com a tela do CarPlay:** No repositório de plugins: `haylen app test car-display/sample --target ios-simulator --ui-test CarPlayTests`, e de novo com `--profile pointsOfInterest`, `--profile iot`, `--profile weather`, `--profile audio` e `--profile communication`. Esperado: O CarPlay mostra o mapa na navegação e abre cada template que a categoria permite.
+- [ ] **Simulador de iPhone e emulador Android:** No repositório de plugins: `haylen app test car-display/sample --target ios-simulator --ui-test CarDisplayTests`, e o mesmo com `--target android`. Esperado: Um template proibido falha com a frase que lista o que a categoria permite.
+- [ ] **CarPlay e Android Auto:** Teste à mão: `haylen app run car-display/sample` no telefone ligado ao carro, com o mapa na vista principal, no Dashboard do CarPlay e no painel de instrumentos. Esperado: O motor desenha o mapa em cada tela do carro.
 
 #### Attachments
 
@@ -16945,7 +16946,7 @@ Faz parte do [KB-365](#kb-365). Em 2026-12-07 o dono pediu um plugin ou um sampl
 #### Testes pendentes
 
 - [ ] **Simulador de iPhone pareado a um Apple Watch:** No repositório de plugins: `haylen app test watch-companion/sample --target ios-simulator --ui-test WatchCompanionTests --ui-test WatchCompanionWatchTests`. Esperado: O relógio mostra as telas que o Lua descreve e devolve as ações.
-- [ ] **Emulador Android pareado a um Wear OS:** No repositório de plugins: `haylen app test watch-companion/sample --target android --ui-test WatchCompanionTests --ui-test WatchCompanionWearTests`. O Kotlin desse plugin nunca foi compilado e falta a lista de hashes das dependências dele, então a primeira compilação pode parar. Esperado: O módulo compila, mostra as telas e devolve as ações.
+- [ ] **Emulador Android pareado a um Wear OS:** No repositório de plugins: `haylen app test watch-companion/sample --target android --ui-test WatchCompanionTests --ui-test WatchCompanionWearTests`. Esperado: O módulo do relógio compila com os hashes das suas dependências, mostra as telas, rola com a coroa e devolve as ações.
 - [ ] **Apple Watch e relógio Wear OS:** Teste à mão: ponha a complicação no mostrador e o tile no relógio, e mude o valor pelo telefone. Esperado: A complicação e o tile mostram o valor novo.
 
 #### Attachments
@@ -17034,8 +17035,8 @@ Faz parte do [KB-365](#kb-365). O Wear OS é Android, então a engine roda nele 
 #### Testes pendentes
 
 - [ ] **Qualquer desktop:** `haylen engine test`, programa `haylen-tests`: `SafeAreaTest`, `ActionMapTest.TheRotaryInputTurnsAnAxisByTheStepsOfTheFrame`, `ScrollArbiterTest.TheRotaryInputScrollsTheAreaAtTheCenterOfTheWindow` e `AndroidFramePacerTest.LeavesTheFramesOfTheAmbientModeToTheRuntime`. Programa `haylen-lua-tests`: `AmbientTest`, `InputTest.ReadsTheTurnsOfTheRotaryInput` e `SafeAreaTest`. Esperado: A tela redonda, a coroa e o modo ambiente chegam ao app como o card diz.
-- [ ] **Mac:** `haylen app package --target android --format wear`, de um app com um perfil cujo `formats` nomeia `wear`, e depois `haylen app verify`. Nenhum app do repositório tem esse perfil ainda. Esperado: O pacote do relógio sai e a verificação passa.
-- [ ] **Emulador redondo de Wear OS:** Teste à mão: instale esse pacote, gire a coroa em uma lista e deixe o relógio entrar no modo ambiente. O card pede um teste de interface da coroa e ele não existe. Esperado: A lista rola com a coroa, nada fica fora do círculo e o modo ambiente reduz os quadros.
+- [ ] **Mac:** No repositório de plugins: `haylen app package audio-player/sample --target android --profile watch`, e depois `haylen app verify audio-player/sample --target android --profile watch --config Release`. Esperado: O pacote do relógio sai e a verificação passa.
+- [ ] **Emulador redondo de Wear OS com a tela sempre ligada:** No repositório de plugins: `haylen app test audio-player/sample --target android --profile watch --ui-test WatchTests`. Esperado: A coroa rola a página, o botão fica dentro do círculo e o app ouve o modo ambiente começar e acabar.
 
 #### Attachments
 
@@ -22876,11 +22877,12 @@ O levantamento dos testes pendentes achou testes de UI que os cartões pedem e q
 ### KB-767
 
 - **Title:** Testes de UI dos samples do repositório de plugins que cartões terminados pedem
-- **Status:** todo
+- **Status:** doing
 - **Type:** test
 - **Priority:** medium
 - **Complexity:** 5
 - **Parent:** [KB-021](#kb-021)
+- **Progress:** Os testes de UI dos quatro itens estão no repositório de plugins, escritos e revisados, e nenhum rodou ainda. Falta o módulo de Wear OS do `watch-companion` compilar conferindo os hashes, e o Kotlin do `car-display` compilar.
 
 #### Description
 
@@ -22897,6 +22899,15 @@ O módulo de Wear OS do `watch-companion` compila, com o seu `verification-metad
 
 - [ ] Cada item da lista tem um teste de UI no sample do seu plugin.
 - [ ] O módulo de Wear OS do `watch-companion` compila com os hashes das suas dependências.
+
+#### Testes pendentes
+
+- [ ] **Emulador Android:** No repositório de plugins: `haylen app test audio-player/sample --target android --ui-test MixerTests`. Esperado: O mixer cai para um quarto enquanto o player do sistema toca, volta depois e o app segura um só foco de áudio.
+- [ ] **Emulador do Android Automotive OS:** No repositório de plugins: `haylen app test audio-player/sample --target android --profile car --ui-test LibraryTests`. Esperado: A central de mídia do carro lista e toca a biblioteca com o app fechado.
+- [ ] **Emulador do Android Automotive OS:** No repositório de plugins: `haylen app test car-display/sample --target android --ui-test CarTemplatesTests`, e de novo com `--profile pointsOfInterest`, `--profile iot` e `--profile weather`. Esperado: O carro mostra o mapa que o motor desenha e abre cada template que a categoria permite.
+- [ ] **Simulador de iPhone com a tela do CarPlay:** No repositório de plugins: `haylen app test car-display/sample --target ios-simulator --ui-test CarPlayTests`, e de novo com `--profile pointsOfInterest`, `--profile iot`, `--profile weather`, `--profile audio` e `--profile communication`. Esperado: O CarPlay mostra o mapa na navegação e abre cada template que a categoria permite.
+- [ ] **Emulador redondo de Wear OS com a tela sempre ligada:** No repositório de plugins: `haylen app test audio-player/sample --target android --profile watch --ui-test WatchTests`. Esperado: A coroa rola a página, o botão fica dentro do círculo e o app ouve o modo ambiente começar e acabar.
+- [ ] **Emulador Android pareado a um Wear OS:** No repositório de plugins: `haylen app test watch-companion/sample --target android --ui-test WatchCompanionTests --ui-test WatchCompanionWearTests`. Esperado: O módulo do relógio compila com os hashes das suas dependências, mostra as telas, rola com a coroa e devolve as ações.
 
 #### Attachments
 
@@ -23019,6 +23030,31 @@ Começa depois dos cards da meta de dezembro.
 
 - None
 
+### KB-772
+
+- **Title:** Relógio e carro como tipos de aparelho, e o app de templates fora do lançador do carro
+- **Status:** todo
+- **Type:** fix
+- **Priority:** medium
+- **Complexity:** 3
+- **Parent:** [KB-021](#kb-021)
+
+#### Description
+
+Duas lacunas que os testes do [KB-767](#kb-767) acharam:
+
+- `system.info().deviceKind` não tem valor para um relógio nem para um carro, então um app num relógio com Wear OS lê `phone`. O tipo ganha `watch` e `car`, em C++, em Lua e no contrato de plugins, lidos dos recursos que o Android declara, e a UI, a tela de erro e os temas tratam os dois.
+- Um build para o Android Automotive OS deixa a atividade da engine fora do lançador quando um plugin traz o serviço que o carro abre, mas `AndroidFormFactor.has_launcher` lê só o manifesto do módulo do plugin. O `car-display` declara o serviço numa contribuição `android.manifest` do seu `plugin.json`, com uma condição, então a busca precisa ler as contribuições já resolvidas para o app.
+
+#### Acceptance criteria
+
+- [ ] Um app num relógio lê `watch` e num carro com Android Automotive OS lê `car`, com teste e na referência de `haylen.system`.
+- [ ] Um build `automotive` com o `car-display` numa categoria deixa a atividade fora do lançador, e sem categoria mantém, com teste do backend.
+
+#### Attachments
+
+- None
+
 <!-- KANBAN:CARDS:END -->
 
 ## Working agreements
@@ -23043,7 +23079,7 @@ Começa depois dos cards da meta de dezembro.
 ### Board rules
 
 - **Layout:** The title `# Project Kanban` and the board open the file. Active card records follow in numeric ID order, then these agreements, then the archive as the last section.
-- **Next ID:** KB-772. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
+- **Next ID:** KB-773. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
 - **Records:** Card records are the source of truth. Update the board and records together through direct Markdown edits.
 - **Cells:** One card per cell with its linked ID and title, priority, type and complexity. Unused cells hold `—`.
 - **Column counts:** Each column header shows its number of cards on the board, such as `TODO (3 tasks)`, `TODO (1 task)` or `TODO (0 tasks)`. DONE also shows the window, such as `DONE (12 tasks, 30 days)`, or only the count with `Done window: all`. Archived cards are not counted. Every edit that changes a column updates its count in the same edit.
