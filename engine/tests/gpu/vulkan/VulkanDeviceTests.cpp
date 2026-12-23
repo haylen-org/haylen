@@ -22,6 +22,7 @@
 #include "gpu/vulkan/Context.hpp"
 #include "gpu/vulkan/Device.hpp"
 #include "gpu/vulkan/Swapchain.hpp"
+#include "graphics/DeviceObjects.hpp"
 #include "graphics/ResourceGraveyard.hpp"
 #include "graphics/ShaderResource.hpp"
 #include "haylen/core/JobSystem.hpp"
@@ -137,7 +138,8 @@ class VulkanDeviceTest : public ::testing::Test {
         target.destroy(pipeline);
         target.destroy(imported);
         shaders = {};
-        graveyard->collect(target);
+        graphics::DeviceObjects objects(jobs);
+        graveyard->collect(target, objects);
         target.commit();
         vk.vkDeviceWaitIdle(context.getDevice());
         vmaDestroyImage(context.getAllocator(), color.image, color.allocation);

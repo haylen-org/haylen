@@ -60,7 +60,7 @@ TEST_P(GpuShaderPackageTest, MakesEveryProgramOfTheRenderer) {
         }
     }
 
-    programGraveyard->collect(device());
+    collect(device(), *programGraveyard);
     device().commit();
     EXPECT_GT(programs, 0);
 }

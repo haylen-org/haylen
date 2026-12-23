@@ -75,6 +75,9 @@ class GpuFixture : public ::testing::TestWithParam<gpu::Api> {
     [[nodiscard]] gpu::Device::Program program(std::string_view name);
     [[nodiscard]] int attribute(std::string_view programName, std::string_view input) const;
 
+    // Destroys what the graveyard holds on a device that the test made by itself, whose objects no graphics device describes.
+    void collect(gpu::Device& owner, graphics::ResourceGraveyard& released);
+
     // Makes an image that the fixture destroys when the test ends, and a render target of the size, format and sample count.
     [[nodiscard]] gpu::Device::Image makeImage(const gpu::Device::ImageDesc& desc);
     [[nodiscard]] gpu::Device::Image makeTarget(int width, int height, gpu::Device::PixelFormat format = gpu::Device::PixelFormat::Rgba8, int sampleCount = 1);

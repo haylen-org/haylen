@@ -9,6 +9,7 @@
 #include <utility>
 
 #include "core/EmbeddedFiles.hpp"
+#include "graphics/DeviceObjects.hpp"
 #include "haylen/gpu/Devices.hpp"
 #include "support/Environment.hpp"
 #include "support/EventLoop.hpp"
@@ -117,7 +118,7 @@ void GpuFixture::TearDown() {
             made->destroy(image);
         }
 
-        graveyard->collect(*made);
+        collect(*made, *graveyard);
         made->commit();
         made.reset();
     }
@@ -141,6 +142,11 @@ int GpuFixture::attribute(std::string_view programName, std::string_view input) 
     }
 
     return found->location;
+}
+
+void GpuFixture::collect(gpu::Device& owner, graphics::ResourceGraveyard& released) {
+    graphics::DeviceObjects objects(jobs);
+    released.collect(owner, objects);
 }
 
 gpu::Device::Image GpuFixture::makeImage(const gpu::Device::ImageDesc& desc) {

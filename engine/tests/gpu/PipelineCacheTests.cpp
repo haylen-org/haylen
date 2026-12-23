@@ -60,7 +60,7 @@ class GpuPipelineCacheTest : public test::GpuFixture {
             played->destroy(target);
         }
 
-        released->collect(*played);
+        collect(*played, *released);
         played->commit();
         return run;
     }

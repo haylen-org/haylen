@@ -25,6 +25,7 @@
 #include "gpu/Desktop.hpp"
 #include "gpu/DeviceRequestList.hpp"
 #include "gpu/direct3d/Adapter.hpp"
+#include "graphics/DeviceObjects.hpp"
 #include "graphics/ResourceGraveyard.hpp"
 #include "graphics/ShaderResource.hpp"
 #include "haylen/core/JobSystem.hpp"
@@ -76,7 +77,8 @@ class Direct3DDeviceTest : public ::testing::TestWithParam<Api> {
 
         shaders = {};
         if (device != nullptr) {
-            graveyard->collect(*device);
+            graphics::DeviceObjects objects(jobs);
+            graveyard->collect(*device, objects);
         }
 
         for (const Program program : programs) {
