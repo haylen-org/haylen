@@ -18,8 +18,9 @@ class NativeWatch:
         self.stop = stop
         self.stopped = stopped
 
-    def start(self) -> None:
-        threading.Thread(target=self.watch, args=(NativeWatch.digest(self.product),), daemon=True).start()
+    def start(self, seen: str) -> None:
+        """Watches from the stamp that the native files had before the build that the run plays."""
+        threading.Thread(target=self.watch, args=(seen,), daemon=True).start()
 
     @staticmethod
     def digest(product: ResolvedProduct) -> str:

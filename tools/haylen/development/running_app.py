@@ -82,7 +82,7 @@ class RunningApp:
         self.listener = listener
         self.session = RunSession(self.context, development, address.websocket(port, development.token))
         if self.launch.restart is not None:
-            NativeWatch(resolved, self.launch.restart, self.session.quit, development.stopped).start()
+            NativeWatch(resolved, self.launch.restart, self.session.quit, development.stopped).start(self.launch.native_stamp)
         return self
 
     def __exit__(self, failure: type[BaseException] | None, *_: object) -> None:

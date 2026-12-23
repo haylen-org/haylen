@@ -26,6 +26,7 @@ from haylen.core.host import Host
 from haylen.core.repository import Repository
 from haylen.core.terminal import Terminal
 from haylen.core.tooling_context import ToolingContext
+from haylen.development.native_watch import NativeWatch
 from haylen.extensions.backend_registry import BackendRegistry
 from haylen.extensions.contract import Contract
 from haylen.model.app_manifest import AppManifest
@@ -273,6 +274,7 @@ class CommandsTest:
         session.registry = fixture.registry([CommandsTest.RunningBackend])
         monkeypatch.setattr(AppPipeline, "resolve", lambda pipeline, request, build_sdk: request)
         monkeypatch.setattr(AppPipeline, "require", lambda pipeline, resolved, operation: None)
+        monkeypatch.setattr(NativeWatch, "digest", staticmethod(lambda product: "stamp"))
         monkeypatch.setattr(AppPipeline, "prepare", lambda pipeline, resolved: resolved)
         monkeypatch.setattr(AppPipeline, "build", lambda pipeline, prepared: CommandsTest.Built(tmp_path, prepared))
         monkeypatch.setattr(AppPipeline, "verify", lambda pipeline, product: VerificationReport(checks=()))
@@ -289,6 +291,7 @@ class CommandsTest:
         session.registry = fixture.registry([CommandsTest.RunningBackend])
         monkeypatch.setattr(AppPipeline, "resolve", lambda pipeline, request, build_sdk: request)
         monkeypatch.setattr(AppPipeline, "require", lambda pipeline, resolved, operation: None)
+        monkeypatch.setattr(NativeWatch, "digest", staticmethod(lambda product: "stamp"))
         monkeypatch.setattr(AppPipeline, "prepare", lambda pipeline, resolved: resolved)
         monkeypatch.setattr(AppPipeline, "build", lambda pipeline, prepared: CommandsTest.Built(tmp_path, prepared))
         monkeypatch.setattr(AppPipeline, "verify", lambda pipeline, product: VerificationReport(checks=()))

@@ -1,4 +1,5 @@
 import argparse
+import dataclasses
 import threading
 from collections.abc import Mapping
 
@@ -7,6 +8,7 @@ from haylen.cli.command import Command
 from haylen.cli.command_session import CommandSession
 from haylen.cli.server_arguments import ServerArguments
 from haylen.core.repository import Repository
+from haylen.development.native_watch import NativeWatch
 from haylen.model.configuration import Configuration
 from haylen.model.launch_request import LaunchRequest
 from haylen.model.operation import Operation
@@ -38,6 +40,8 @@ class AppRunCommand(Command):
         while True:
             resolved = pipeline.resolve(request, build_sdk=True)
             pipeline.require(resolved, Operation.RUN)
+            if restart is not None:
+                launch = dataclasses.replace(launch, native_stamp=NativeWatch.digest(resolved))
             product = pipeline.build(pipeline.prepare(resolved))
             report = pipeline.verify(product)
             ReportPrinter.verification(report, session.terminal, f"`{Repository.shown(product.path)}`")

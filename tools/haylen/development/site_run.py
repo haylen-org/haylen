@@ -66,7 +66,7 @@ class SiteRun:
         self.server = server
         self.session = RunSession(self.context, development)
         if self.launch.restart is not None:
-            NativeWatch(resolved, self.launch.restart, self.session.quit, development.stopped).start()
+            NativeWatch(resolved, self.launch.restart, self.session.quit, development.stopped).start(self.launch.native_stamp)
         return self
 
     def __exit__(self, failure: type[BaseException] | None, *_: object) -> None:
