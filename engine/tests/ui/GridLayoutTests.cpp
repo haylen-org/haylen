@@ -76,4 +76,24 @@ TEST(GridLayoutTest, ArrangesAgainFromTheFirstChangedItem) {
     }
 }
 
+// An item that comes at the end of a line that a header cut short joins that line, and so does what follows a header that leaves.
+TEST(GridLayoutTest, FillsTheLineBeforeTheFirstChangedItem) {
+    GridLayout grid;
+    const std::vector<std::uint16_t> before{1, 1, 0, 1, 1};
+    grid.arrange({.count = before.size(), .crossLength = 300.0F, .gap = 0.0F, .lanes = 3, .spans = before}, 0);
+    EXPECT_EQ(grid.getFirstIndex(1), 2U);
+
+    const std::vector<std::uint16_t> inserted{1, 1, 1, 0, 1, 1};
+    grid.arrange({.count = inserted.size(), .crossLength = 300.0F, .gap = 0.0F, .lanes = 3, .spans = inserted}, 2);
+    ASSERT_EQ(grid.getLineCount(), 3U);
+    EXPECT_EQ(grid.getLine(2), 0U);
+    EXPECT_EQ(grid.getFirstIndex(1), 3U);
+
+    const std::vector<std::uint16_t> removed{1, 1, 1, 1, 0};
+    grid.arrange({.count = before.size(), .crossLength = 300.0F, .gap = 0.0F, .lanes = 3, .spans = before}, 0);
+    grid.arrange({.count = removed.size(), .crossLength = 300.0F, .gap = 0.0F, .lanes = 3, .spans = removed}, 2);
+    ASSERT_EQ(grid.getLineCount(), 3U);
+    EXPECT_EQ(grid.getFirstIndex(1), 3U);
+}
+
 } // namespace haylen::ui

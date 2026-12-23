@@ -14,7 +14,7 @@ std::size_t GridLayout::fitLanes(float crossLength, float minimum, float gap) no
     return static_cast<std::size_t>(std::clamp(fitting, 1.0F, static_cast<float>(kMaxLanes)));
 }
 
-// The lines before the one that holds the first changed item stay as they were, unless the lanes changed.
+// The lines before the last one that starts before the first changed item stay as they were, unless the lanes changed. That line takes the changed items that fit after its own.
 void GridLayout::arrange(const Input& input, std::size_t firstChanged) {
     const std::size_t previousLanes = lanes;
     count = input.count;
@@ -32,7 +32,7 @@ void GridLayout::arrange(const Input& input, std::size_t firstChanged) {
     std::size_t kept = 0;
     std::size_t start = 0;
     if (lanes == previousLanes && !lineStarts.empty()) {
-        const auto found = std::ranges::upper_bound(lineStarts, firstChanged);
+        const auto found = std::ranges::lower_bound(lineStarts, firstChanged);
         kept = found == lineStarts.begin() ? 0 : static_cast<std::size_t>(found - lineStarts.begin() - 1);
         start = lineStarts[kept];
     }
