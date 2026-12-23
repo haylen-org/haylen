@@ -6,6 +6,8 @@
 #include <stdexcept>
 #include <string_view>
 
+#include "haylen/graphics/TextureResource.hpp"
+
 namespace haylen::lighting3d {
 
 // The direction keeps its way at a length of 1, and the width axis of a rectangle or disk light turns to cross it at a length of 1. The angles of a cone matter only to a spot light and the size and the width axis only to a rectangle or disk light, though every light keeps them.
@@ -98,19 +100,35 @@ Light3D Light3D::check(const Light3D& value) {
         throw std::invalid_argument("Only a point light shines by a profile.");
     }
 
+    if (value.cookie.isValid()) {
+        if (!value.canCastShadows()) {
+            throw std::invalid_argument("Only a directional, point or spot light shines through a cookie.");
+        }
+
+        if (value.cookie.getType() != gpu::Device::TextureType::Flat) {
+            throw std::invalid_argument("The cookie of a light must be a flat image.");
+        }
+
+        value.cookie.getResource()->requireFilterable("The cookie of a light");
+    }
+
     Light3D checked = value;
     checked.direction = value.direction / length;
     checked.shadowPlane = math::Plane3D::fromNormal(value.shadowPlane.normal, value.shadowPlane.distance);
-    if (!value.isArea() && !value.profile) {
+    if (!value.isArea() && !value.profile && !value.cookie.isValid()) {
         return checked;
     }
 
-    const std::string_view name = value.profile ? "light with a profile" : (value.type == Type::Disk ? "disk light" : "rectangle light");
+    std::string_view name = value.type == Type::Disk ? "disk light" : "rectangle light";
+    if (!value.isArea()) {
+        name = value.profile ? "light with a profile" : "light with a cookie";
+    }
+
     if (value.isArea() && value.castsShadows) {
         throw std::invalid_argument(std::format("A {} casts no shadows, so it cannot ask to cast them.", name));
     }
 
-    // The width axis of a rectangle or disk light and of a light with a profile turns across the direction, which keeps its direction.
+    // The width axis of a rectangle or disk light and of a light with a profile or a cookie turns across the direction, which keeps its direction.
     const math::Vec3 across = value.widthAxis - checked.direction * math::Vec3::dot(value.widthAxis, checked.direction);
     const float acrossLength = across.getLength();
     if (!(std::isfinite(acrossLength) && acrossLength > 1e-4F * std::max(value.widthAxis.getLength(), 1e-30F))) {

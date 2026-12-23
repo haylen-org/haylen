@@ -415,6 +415,10 @@ void ModelScene3D::addLight(std::size_t place, const nodes::Component& component
         plan.warnings.insert("The export of a model writes a light with a profile as the same light without it.");
     }
 
+    if (light.cookie.isValid()) {
+        plan.warnings.insert("The export of a model writes a light with a cookie as the same light without it.");
+    }
+
     const math::Color color = light.getLinearColor();
     const float brightness = std::max({1.0F, color.r, color.g, color.b});
     placed[place].brightness = brightness;

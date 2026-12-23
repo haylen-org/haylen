@@ -4,6 +4,8 @@
 #include <memory>
 #include <utility>
 
+#include "haylen/graphics/ComponentTextures.hpp"
+#include "haylen/graphics/TextureAssetOptions.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "haylen/nodes/ComponentStore.hpp"
@@ -48,6 +50,7 @@ void LightComponent3D::Settings::describe(core::TypeBuilder<Settings>& type) {
     type.nested<&Settings::light, &Light::lensFlare>("lensFlare", {.flags = saved});
     type.nested<&Settings::light, &Light::lightShafts>("lightShafts", {.flags = saved});
     type.field<&Settings::profile>("profile", {.flags = {.serialize = true, .inspect = true, .asset = true}});
+    type.field<&Settings::cookie>("cookie", {.flags = {.serialize = true, .inspect = true, .asset = true}});
     type.nested<&Settings::light, &Light::visible>("visible", {.flags = saved});
 }
 
@@ -76,6 +79,7 @@ void LightComponent3D::setLight(const nodes::Component& component, const lightin
     static_cast<void>(lighting3d::Light3D::check(light));
     const auto [pool, index] = locate(component);
     pool.at(index).settings.light = light;
+    pool.at(index).settings.cookie = std::string(light.cookie.getLabel());
     pool.apply(index);
 }
 
@@ -94,6 +98,15 @@ nodes3d::Node3D LightComponent3D::findNode(nodes3d::NodeTree3D& tree, LightInsta
     }
 
     return {};
+}
+
+std::vector<nodes::ComponentType::Asset> LightComponent3D::getAssets(const core::Json& options) const {
+    Settings settings;
+    readOptions(&settings, options);
+    return {
+        {.path = settings.profile, .type = "lightProfile3d"},
+        {.path = settings.cookie, .type = "texture", .options = graphics::TextureAssetOptions::write(kCookieOptions)},
+    };
 }
 
 // The store makes pools only for the trees of the dimensions that the type supports, which is 3D alone.
@@ -130,6 +143,7 @@ void LightComponent3D::Pool::apply(std::size_t index) {
         entry.profilePath = entry.settings.profile;
     }
 
+    graphics::ComponentTextures::resolve(assets, entry.settings.light.cookie, entry.settings.cookie, kCookieOptions);
     static_cast<void>(lighting3d::Light3D::check(entry.settings.light));
     if (entry.instance && attached && entry.node.isValid()) {
         place(entry, entry.node.isWorldEnabled());

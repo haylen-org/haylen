@@ -23,6 +23,10 @@ DecalAtlas3D::Layers DecalAtlas3D::request(const RenderWorld3D::DecalOptions& de
     };
 }
 
+int DecalAtlas3D::requestCookie(const graphics::Texture& cookie, std::uint64_t frame) {
+    return find(cookie, Content::Color, frame);
+}
+
 // The layer of a texture waits for a copy when the texture is new to it, when the pixels of the texture changed since the last one, and in every frame for a texture that the GPU draws into.
 int DecalAtlas3D::find(const graphics::Texture& texture, Content content, std::uint64_t frame) {
     if (!texture.isValid()) {
@@ -35,7 +39,7 @@ int DecalAtlas3D::find(const graphics::Texture& texture, Content content, std::u
         found = std::ranges::find_if(layers, [](const Layer& layer) { return !layer.texture.isValid(); });
         if (found == layers.end()) {
             if (layers.size() == static_cast<std::size_t>(kMaxLayers)) {
-                throw std::length_error(std::format("The decals around the cameras of a frame draw more than {} different textures. Share the textures of the decals, or put several pictures in one image and name the part of each decal with its region.", kMaxLayers));
+                throw std::length_error(std::format("The decals and the cookies of the lights around the cameras of a frame draw more than {} different textures. Share the textures of the decals and the lights, or put several pictures in one image and name the part of each decal with its region.", kMaxLayers));
             }
 
             found = layers.insert(layers.end(), Layer{});

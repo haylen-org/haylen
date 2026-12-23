@@ -17,7 +17,7 @@
 
 namespace haylen::graphics3d {
 
-// The textures of the decals that the views of the renderer draw, one texture array that every lit surface reads: each texture lies in a layer of its own at the size of the array with its mip levels, whatever its size and format, since a draw reads the textures of every decal around it at once. A layer keeps its texture while decals ask for it, takes it again once its pixels change, and goes to another texture after no decal asked for it for `kKeptFrames` frames. The array grows to twice its layers while the textures of a frame outgrow it, up to `kMaxLayers`.
+// The textures of the decals and the cookies of the lights that the views of the renderer draw, one texture array that every lit surface reads: each texture lies in a layer of its own at the size of the array with its mip levels, whatever its size and format, since a draw reads the textures of every decal and light around it at once. A layer keeps its texture while decals or lights ask for it, takes it again once its pixels change, and goes to another texture after none asked for it for `kKeptFrames` frames. The array grows to twice its layers while the textures of a frame outgrow it, up to `kMaxLayers`.
 class DecalAtlas3D final {
   public:
     // What a texture holds: values as they are, such as normals, a base color, whose layer holds its colors times its alpha, or another color. Every color lies in its layer encoded with the curve of sRGB.
@@ -46,16 +46,19 @@ class DecalAtlas3D final {
     // The layers of the textures of a decal of the frame, which `render` fills before the views draw. Throws `std::length_error` for textures that the array has no layer left for.
     [[nodiscard]] Layers request(const RenderWorld3D::DecalOptions& decal, std::uint64_t frame);
 
+    // The layer of the cookie of a light of the frame, counted from 1, as `request` gives those of a decal.
+    [[nodiscard]] int requestCookie(const graphics::Texture& cookie, std::uint64_t frame);
+
     // Records the passes that copy the textures that the frame asked for and that the array does not hold yet, once for each frame.
     void render(std::uint64_t frame);
 
-    // Lets go of the textures that no decal asked for in the last `kKeptFrames` frames, and of the array once none is left.
+    // Lets go of the textures that no decal and no light asked for in the last `kKeptFrames` frames, and of the array once none is left.
     void endFrame(std::uint64_t frame);
 
     // Copies every texture again, since the array that held them went with its GPU device. A texture whose pixels come back later copies once more by its revision.
     void forgetCopies() noexcept;
 
-    // The texture array, or no image while no decal of a frame has a texture.
+    // The texture array, or no image while no decal and no light of a frame has a texture.
     [[nodiscard]] gpu::Device::Image getImage() const noexcept {
         return image.get();
     }

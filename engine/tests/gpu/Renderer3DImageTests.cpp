@@ -4726,6 +4726,40 @@ TEST_P(GpuRenderer3DTest, ShinesEachKindOfLightByItsUnits) {
     }
 }
 
+// A picture whose only white quarter lies at its top left lights the same quarter of a wall seen straight on, as bright as the light without it, through the cone of a spot light, the tile of a directional light and the panorama around a point light that looks at the wall.
+TEST_P(GpuRenderer3DTest, ShinesThroughTheCookieOfEachKindOfLight) {
+    using Type = lighting3d::Light3D::Type;
+    constexpr int kSide = 64;
+    graphics::Image picture(kSide, kSide, math::Color::black());
+    for (int index = 0; index < kSide * kSide / 4; ++index) {
+        picture.setPixel(index % (kSide / 2), index / (kSide / 2), math::Color::white());
+    }
+
+    const graphics::Texture cookie = fixture->engine().getGraphics().createTexture(picture, {.filter = graphics::Texture::Filter::Nearest, .mipmaps = false});
+    const std::array<std::pair<std::string_view, lighting3d::Light3D>, 3> cases{{
+        {"spot", {.type = Type::Spot, .intensity = 40.0F, .position = {0.0F, 0.0F, 4.0F}, .direction = {0.0F, 0.0F, -1.0F}, .range = 100.0F}},
+        {"directional", {.type = Type::Directional, .intensity = 2.0F, .direction = {0.0F, 0.0F, -1.0F}, .size = {8.0F, 8.0F}}},
+        {"point", {.type = Type::Point, .intensity = 40.0F, .position = {0.0F, 0.0F, 4.0F}, .range = 100.0F, .widthAxis = {0.0F, 0.0F, -1.0F}}},
+    }};
+
+    static_cast<void>(world->add({.mesh = makeWall(true), .materials = {graphics3d::Material3D::create({.baseColor = kGray, .roughness = 1.0F})}}));
+    const graphics3d::LightInstance3D light = world->addLight({});
+    for (const auto& [name, options] : cases) {
+        world->setLight(light, options);
+        const graphics::Image bare = readScene();
+        lighting3d::Light3D shaped = options;
+        shaped.cookie = cookie;
+        world->setLight(light, shaped);
+        const graphics::Image shown = readScene();
+        for (const auto& [x, y] : {std::pair{kSize / 4, kSize / 4}, std::pair{kSize * 3 / 4, kSize / 4}, std::pair{kSize / 4, kSize * 3 / 4}, std::pair{kSize * 3 / 4, kSize * 3 / 4}}) {
+            const bool lit = x < kSize / 2 && y < kSize / 2;
+            const float whole = readLight(bare, x, y);
+            EXPECT_GT(whole, 0.05F) << name;
+            EXPECT_NEAR(readLight(shown, x, y), lit ? whole : 0.0F, 0.02F) << name << " at " << x << ", " << y;
+        }
+    }
+}
+
 // The chunks of three levels and more that a terrain of hills picks around a viewer at its corner meet without cracks, so the clear color behind the terrain shows through no pixel of a view from above.
 TEST_P(GpuRenderer3DTest, DrawsTheChunksOfATerrainOfMixedLevelsWithoutCracks) {
     constexpr int kResolution = 65;

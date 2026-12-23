@@ -462,7 +462,7 @@ struct Renderer3D::State {
         [[nodiscard]] bool operator==(const LightsBlock&) const noexcept = default;
     };
 
-    // The four vectors of a light that the mesh program reads, whose direction holds its type in its fourth number plus `kDetailStep` times the place of the record of its details, whose color holds the intensity of its shadows in its fourth number and whose extra holds the first tile of its shadows plus 1 in its third number and in its fourth the channel of the occlusion image of its contact shadows, stencil volumes and planar shadows plus `kSourceStep` times the radius of its source in whole millimeters. The record of the details of a light holds its specular share and the lower and upper 16 bits of its layers.
+    // The four vectors of a light that the mesh program reads, whose direction holds its type in its fourth number plus `kDetailStep` times the place of the record of its details, whose color holds the intensity of its shadows in its fourth number and whose extra holds the first tile of its shadows plus 1 in its third number and in its fourth the channel of the occlusion image of its contact shadows, stencil volumes and planar shadows plus `kSourceStep` times the radius of its source in whole millimeters. The record of the details of a light holds its specular share, the lower and upper 16 bits of its layers and the layer of its cookie in the array of the textures of the decals, and then the rows that take a point of the world into the space of its cookie.
     struct LightRecord {
         std::array<float, 4> position{};
         std::array<float, 4> direction{};
@@ -2009,6 +2009,10 @@ struct Renderer3D::State {
     void chooseDecals(View& view) const;
     static void writeDecal(const RenderWorld3D::DecalOptions& decal, float share, std::span<LightRecord, kDecalRecords> records) noexcept;
     void requestDecalLayers(View& view);
+    void requestCookieLayers(View& view);
+
+    // The details of a light, or nothing for a light whose highlights and layers are those of any light and that has no cookie.
+    [[nodiscard]] static std::optional<LightRecord> getLightDetails(const lighting3d::Light3D& light) noexcept;
     void writeLights(View& view, std::size_t taken) const;
     void planShadows(View& view, std::size_t taken) const;
     void placeDepth(View& view) const;
@@ -6014,6 +6018,53 @@ void Renderer3D::State::requestDecalLayers(View& view) {
     }
 }
 
+// The lights of a view take the layers of their cookies as its decals take those of their textures.
+void Renderer3D::State::requestCookieLayers(View& view) {
+    const std::size_t taken = view.lightCandidates.size() - view.lightsCut;
+    for (std::size_t index = 0; index < taken; ++index) {
+        const graphics::Texture& cookie = view.world->getLights()[view.lightCandidates[index].place].cookie;
+        if (cookie.isValid()) {
+            const std::size_t details = static_cast<std::size_t>(view.lightRecords[index].direction[3]) / kDetailStep;
+            view.lightRecords[details].position[3] = static_cast<float>(decalAtlas.requestCookie(cookie, frame));
+        }
+    }
+}
+
+// The rows of a cookie turn a point of the world around the light into its picture: across it and down it as the light sees it, and along the direction of the light. The rows of a spot light reach 0.5 at the edge of its cone one meter along it, and those of a directional light count the tiles.
+std::optional<Renderer3D::State::LightRecord> Renderer3D::State::getLightDetails(const lighting3d::Light3D& light) noexcept {
+    const bool shaped = light.cookie.isValid();
+    if (light.specular == 1.0F && light.layers == kEveryLayer && !shaped) {
+        return std::nullopt;
+    }
+
+    LightRecord details{.position = {light.specular, static_cast<float>(light.layers & 0xFFFFU), static_cast<float>(light.layers >> 16U), 0.0F}};
+    if (!shaped) {
+        return details;
+    }
+
+    // clang-format off
+    const auto makeRow = [&light](math::Vec3 axis, float scale) {
+        const math::Vec3 scaled = axis * scale;
+        return std::array<float, 4>{scaled.x, scaled.y, scaled.z, -math::Vec3::dot(scaled, light.position)};
+    };
+    // clang-format on
+
+    // A cone as wide as half of space has no edge on a flat picture, so the picture of so wide a cone ends within a small part of a degree of it.
+    constexpr float kWidestCookie = 1.56F;
+    math::Vec2 scale{1.0F, 1.0F};
+    if (light.type == lighting3d::Light3D::Type::Spot) {
+        scale.x = 0.5F / std::tan(std::min(light.outerConeAngle, kWidestCookie));
+        scale.y = scale.x;
+    } else if (light.type == lighting3d::Light3D::Type::Directional) {
+        scale = {1.0F / light.size.x, 1.0F / light.size.y};
+    }
+
+    details.direction = makeRow(light.widthAxis, scale.x);
+    details.color = makeRow(math::Vec3::cross(light.direction, light.widthAxis), scale.y);
+    details.extra = makeRow(light.direction, 1.0F);
+    return details;
+}
+
 // A view takes the lights that can reach what it sees, at most the light budget: the lights without a position first, then those that shine strongest at the camera, by their intensity over the square of their distance from it, and counts the others as cut. Every tile of a capture takes the lights that reach its whole image, so all of them cut the same lights.
 void Renderer3D::State::chooseLights(View& view) const {
     const std::span<const lighting3d::Light3D> lights = view.picks ? std::span<const lighting3d::Light3D>{} : view.world->getLights();
@@ -6069,7 +6120,7 @@ void Renderer3D::State::chooseLights(View& view) const {
     assignScreenShadows(view, taken);
 }
 
-// The lights block of a view holds the lights it took from its eye: the lights without a position come first, and the clusters of the view list those with one. The records of its decals follow those of its lights, and after them come the details of the lights whose highlights are scaled or that light only some layers.
+// The lights block of a view holds the lights it took from its eye: the lights without a position come first, and the clusters of the view list those with one. The records of its decals follow those of its lights, and after them come the details of the lights that have any.
 void Renderer3D::State::writeLights(View& view, std::size_t taken) const {
     const std::span<const lighting3d::Light3D> lights = view.world->getLights();
     const math::Vec3 eye = view.camera.position;
@@ -6097,13 +6148,10 @@ void Renderer3D::State::writeLights(View& view, std::size_t taken) const {
     }
 
     for (std::size_t index = 0; index < taken; ++index) {
-        const lighting3d::Light3D& light = lights[view.lightCandidates[index].place];
-        if (light.specular == 1.0F && light.layers == kEveryLayer) {
-            continue;
+        if (const std::optional<LightRecord> details = getLightDetails(lights[view.lightCandidates[index].place])) {
+            view.lightRecords[index].direction[3] += static_cast<float>(kDetailStep * view.lightRecords.size());
+            view.lightRecords.push_back(*details);
         }
-
-        view.lightRecords[index].direction[3] += static_cast<float>(kDetailStep * view.lightRecords.size());
-        view.lightRecords.push_back({.position = {light.specular, static_cast<float>(light.layers & 0xFFFFU), static_cast<float>(light.layers >> 16U), 0.0F}});
     }
 
     const bool occludes = (static_cast<std::uint8_t>(view.outputs.occlusion) & static_cast<std::uint8_t>(gpu::Device::ColorMask::Red)) != 0;
@@ -12595,6 +12643,7 @@ void Renderer3D::prepare(graphics::FrameComposer&) {
         current.prepareDebug(current.views[index]);
         current.prepareReflectionEnvironments(current.views[index]);
         current.requestDecalLayers(current.views[index]);
+        current.requestCookieLayers(current.views[index]);
         current.measureSurfaces(current.views[index]);
     }
 

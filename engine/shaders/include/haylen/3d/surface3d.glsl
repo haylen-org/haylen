@@ -764,7 +764,9 @@ void main() {
 
     // The decals of the world lie on the surface before its light, so they take the light and the shadows of the surface.
     HaylenDecalSurface decals = HaylenDecalSurface(s.base_color, s.metallic, s.roughness, s.normal, s.occlusion, s.emission);
-    haylen_apply_decals(f.world_position, dFdx(f.world_position), dFdy(f.world_position), f.face_normal, decals);
+    haylen_point_across = dFdx(f.world_position);
+    haylen_point_down = dFdy(f.world_position);
+    haylen_apply_decals(f.world_position, haylen_point_across, haylen_point_down, f.face_normal, decals);
     s.base_color = decals.base_color;
     s.metallic = decals.metallic;
     s.roughness = decals.roughness;

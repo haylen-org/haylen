@@ -115,10 +115,10 @@ int haylen_light_type(vec4 direction) {
     return int(direction.w + 0.5) % 8;
 }
 
-// The details of a light by the last number of its direction: its specular share and the lower and upper 16 of its layers, which a light without a record of them leaves at 1 and at every layer.
-vec3 haylen_light_details(vec4 direction) {
+// The details of a light by the last number of its direction: its specular share, the lower and upper 16 of its layers and the layer of its cookie counted from 1, which a light without a record of them leaves at 1, at every layer and at 0.
+vec4 haylen_light_details(vec4 direction) {
     int record = int(direction.w + 0.5) / 8;
-    return record > 0 ? haylen_light(record, 0).xyz : vec3(1.0, 65535.0, 65535.0);
+    return record > 0 ? haylen_light(record, 0) : vec4(1.0, 65535.0, 65535.0, 0.0);
 }
 
 // Whether a light or a decal of the layers reaches an instance of the layers, which each come as the lower and the upper 16 of their bits.
@@ -1299,6 +1299,71 @@ float haylen_contact_share(int index) {
 }
 #endif
 
+#ifndef HAYLEN_TRANSMISSION
+// The textures of the decals and of the cookies of the lights of the frame, one layer for each, whose base colors hold their color times their alpha and whose colors keep the curve of sRGB. A transmissive surface takes no decals and no cookies, since the copy of the light of the view takes the slot.
+layout(binding=13) uniform texture2DArray haylen_decal_layers;
+
+// The change of the point of the surface across a pixel and down one, which the surface writes before it cuts any pixel away, for the cookies of its lights.
+vec3 haylen_point_across = vec3(0.0);
+vec3 haylen_point_down = vec3(0.0);
+
+// The place on the picture of a cookie that a point in the space of the cookie sees the light through: the tile of a directional light, the cone of a spot light, and for a point light the turn around its direction with the angle from the opposite of its direction.
+vec2 haylen_cookie_place(int type, vec3 point) {
+    if (type == 0) {
+        return point.xy + 0.5;
+    }
+    if (type == 2) {
+        return point.xy / max(point.z, 0.0001) + 0.5;
+    }
+    float height = clamp(point.z / max(length(point), 0.0001), -1.0, 1.0);
+    return vec2(atan(point.y, point.x) / (2.0 * kHaylenPi) + 0.5, 1.0 - acos(height) / kHaylenPi);
+}
+
+// The color that the cookie of a light lets through toward a point, from the record of the details of the light, or white for a light without one. A picture that repeats blends its last texels with its first across its edges, which the sampler of the array holds instead.
+vec3 haylen_light_cookie(vec4 direction, vec3 p) {
+    vec4 details = haylen_light_details(direction);
+    if (details.w < 0.5) {
+        return vec3(1.0);
+    }
+
+    int record = int(direction.w + 0.5) / 8;
+    int type = haylen_light_type(direction);
+    vec4 row_x = haylen_light(record, 1);
+    vec4 row_y = haylen_light(record, 2);
+    vec4 row_z = haylen_light(record, 3);
+    vec4 here = vec4(p, 1.0);
+    vec3 point = vec3(dot(row_x, here), dot(row_y, here), dot(row_z, here));
+    vec3 point_across = vec3(dot(row_x.xyz, haylen_point_across), dot(row_y.xyz, haylen_point_across), dot(row_z.xyz, haylen_point_across));
+    vec3 point_down = vec3(dot(row_x.xyz, haylen_point_down), dot(row_y.xyz, haylen_point_down), dot(row_z.xyz, haylen_point_down));
+    vec2 place = haylen_cookie_place(type, point);
+    vec2 across = haylen_cookie_place(type, point + point_across) - place;
+    vec2 down = haylen_cookie_place(type, point + point_down) - place;
+    if (type == 1) {
+        across.x -= floor(across.x + 0.5);
+        down.x -= floor(down.x + 0.5);
+    }
+
+    vec2 size = vec2(textureSize(sampler2DArray(haylen_decal_layers, haylen_linear_sampler), 0).xy);
+    vec2 repeats = type == 0 ? vec2(1.0) : (type == 1 ? vec2(1.0, 0.0) : vec2(0.0));
+    vec2 held = mix(clamp(place, 0.0, 1.0), fract(place), repeats);
+    vec3 color = textureGrad(sampler2DArray(haylen_decal_layers, haylen_linear_sampler), vec3(held, details.w - 1.0), across, down).rgb;
+    vec2 spread = max(abs(across), abs(down)) * size;
+    vec2 texel = max(max(spread.x, spread.y), 1.0) / size;
+    vec2 beyond = repeats * clamp(0.5 - min(held, 1.0 - held) / texel, 0.0, 0.5);
+    if (beyond.x > 0.0) {
+        color = mix(color, textureGrad(sampler2DArray(haylen_decal_layers, haylen_linear_sampler), vec3(1.0 - held.x, held.y, details.w - 1.0), across, down).rgb, beyond.x);
+    }
+    if (beyond.y > 0.0) {
+        color = mix(color, textureGrad(sampler2DArray(haylen_decal_layers, haylen_linear_sampler), vec3(held.x, 1.0 - held.y, details.w - 1.0), across, down).rgb, beyond.y);
+    }
+    return haylen_decode_srgb(color);
+}
+#else
+vec3 haylen_light_cookie(vec4 direction, vec3 p) {
+    return vec3(1.0);
+}
+#endif
+
 // The direct light of a point or spot light, which fades with its distance and, for a spot, toward the edge of its cone, or for a point light with a profile by the share of its peak intensity that the profile sends toward the surface, and which the shadows of a light that casts them and its contact shadows hold back by the intensity of its shadows, with highlights as wide as the source of the light makes them.
 vec3 haylen_light_point(int index, HaylenLobes lobes, vec3 n, vec3 v, vec3 p, vec3 surface_normal) {
     vec4 place = haylen_light_position(index);
@@ -1336,7 +1401,7 @@ vec3 haylen_light_point(int index, HaylenLobes lobes, vec3 n, vec3 v, vec3 p, ve
         shaded *= mix(vec3(1.0), haylen_sample_shadow(shadow, p, surface_normal, l, distance), light_color.a);
     }
 #endif
-    vec3 color = light_color.rgb;
+    vec3 color = light_color.rgb * haylen_light_cookie(direction, p);
 #ifdef HAYLEN_LAYERS
     if (lobes.shading == kHaylenShadingShadowOnly) {
         haylen_gather_shadow(dot(n, l), color, open, shaded);
@@ -1360,9 +1425,6 @@ vec3 haylen_light_point(int index, HaylenLobes lobes, vec3 n, vec3 v, vec3 p, ve
 }
 
 #ifndef HAYLEN_TRANSMISSION
-// The textures of the decals of the frame, one layer for each, whose base colors hold their color times their alpha and whose colors keep the curve of sRGB. A transmissive surface takes no decals, since the copy of the light of the view takes the slot.
-layout(binding=13) uniform texture2DArray haylen_decal_layers;
-
 // What the decals of a point change of a lit surface: its base color in linear light, its metallic share, its roughness, its normal, its occlusion and its emission.
 struct HaylenDecalSurface {
     vec3 base_color;
@@ -1546,13 +1608,13 @@ vec3 haylen_light_surface(vec3 n, vec3 v, vec3 p, vec3 surface_normal, vec3 base
         }
 
         vec4 direction = haylen_light_direction(index);
-        vec3 details = haylen_light_details(direction);
+        vec4 details = haylen_light_details(direction);
         if (!haylen_layers_reach(details.yz)) {
             continue;
         }
 
-        vec3 color = haylen_light_color(index).rgb;
         if (haylen_light_type(direction) == 0) {
+            vec3 color = haylen_light_color(index).rgb * haylen_light_cookie(direction, p);
             HaylenLobes widened = lobes;
             widened.highlight = details.x;
             haylen_widen_lobes(widened, haylen_light_extra(index).x);
@@ -1617,7 +1679,7 @@ vec3 haylen_light_surface(vec3 n, vec3 v, vec3 p, vec3 surface_normal, vec3 base
             }
 
             vec4 direction = haylen_light_direction(light);
-            vec3 details = haylen_light_details(direction);
+            vec4 details = haylen_light_details(direction);
             if (!haylen_layers_reach(details.yz)) {
                 continue;
             }

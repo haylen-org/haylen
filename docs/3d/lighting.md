@@ -107,6 +107,25 @@ hall:addComponent('light3d', {type = 'point', intensity = 900, range = 15, profi
 
 A glTF file of `EXT_lights_ies` places profiled lights on its nodes, which a [model](models.md#cameras-and-lights-of-a-file) turns into lights of its nodes.
 
+## Light cookies
+
+A window throws its frame onto the floor, the leaves of a tree break the light of the sun and a projector paints a picture on a wall. A light does the same with a `cookie`, a picture that it shines through, as through a slide: the light takes the color of the picture in each direction, so white lets all of it through, black holds it back and a color tints it. A directional, point or spot light takes one, and another type raises `Only a directional, point or spot light shines through a cookie.`
+
+The picture lies upright as the light sees it, with its right side toward the `widthAxis`, and each type of light spreads it in its own way. A spot light fits the whole picture into its outer cone. A point light wraps it around itself as a panorama twice as wide as it is high, with the bottom edge along its `direction` and the middle toward its `widthAxis`, so the holes of a lantern shine all around it. A directional light repeats it in tiles of its `size` in meters, one of them around its `position`, so a picture of clouds drifts over a field as the position moves.
+
+```lua
+local assets = require('haylen.assets')
+
+world:addLight({type = 'spot', intensity = 900, position = m.vec3(0, 3, 4), direction = m.vec3(0, -1, -2), outerConeAngle = 0.5, range = 20, castsShadows = true, cookie = assets.load('light/window.png')})
+
+local clouds = world:addLight({type = 'directional', intensity = 4, direction = m.vec3(0.3, -1, 0.2), size = m.vec2(60, 60), cookie = assets.load('light/clouds.png')})
+function scene:update(dt)
+    clouds.position = clouds.position + m.vec3(2 * dt, 0, 0)
+end
+```
+
+The cookies of a frame lie in the texture array of the [decals](decals.md#how-a-view-draws-decals), so they share its 255 textures and the side of its layers, the key `decalTextureSize`, and the texture of a [render target](../lua-api/graphics.md#rendertarget) plays a moving picture. A cookie works together with the shadows, the profile and the layers of its light. Transmissive surfaces take the light without its cookie, since the copy of the view that they refract takes the place of the array, and the lens flares and the light shafts of a light show its color alone.
+
 ## Lights of nodes
 
 A lamp on a cart, a torch in a hand or the headlights of a car ride on their nodes through the `light3d` component, so no code moves a light each frame. The component holds the options of a light as its properties, such as its `type`, `color`, `intensity` and `range`, and before each frame draws, the engine places its light in the render world of the tree at the node: at the world position of the node, shining along the negative z axis of the node, the way a spot light of a glTF file points. The render world keeps the version of a light that holds still, so a still lamp costs no work. A node that goes off turns its light dark, and the light leaves with its component, its node or its world. A model places every light of the `KHR_lights_punctual` and `EXT_lights_ies` extensions of its file this way, as the [models guide](models.md#cameras-and-lights-of-a-file) explains.

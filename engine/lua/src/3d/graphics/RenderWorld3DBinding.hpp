@@ -98,7 +98,7 @@ class RenderWorld3DBinding final {
     static constexpr std::array<std::string_view, 2> kFrustumFields{"whole", "inverted"};
     static constexpr std::array<std::string_view, 1> kTransformFields{"scale"};
     static constexpr std::array<std::string_view, 4> kOccluderFields{"transform", "size", "mesh", "layers"};
-    static constexpr std::array<std::string_view, 34> kLightFields{"type", "color", "groundColor", "temperature", "intensity", "intensityUnit", "specular", "layers", "position", "direction", "range", "maxDistance", "fadeDistance", "innerConeAngle", "outerConeAngle", "castsShadows", "shadowMethod", "shadowPlane", "shadowCascades", "shadowDistance", "shadowBias", "shadowNormalBias", "shadowFilter", "sourceRadius", "sourceAngle", "shadowBlur", "shadowIntensity", "contactShadows", "lensFlare", "lightShafts", "size", "widthAxis", "profile", "visible"};
+    static constexpr std::array<std::string_view, 35> kLightFields{"type", "color", "groundColor", "temperature", "intensity", "intensityUnit", "specular", "layers", "position", "direction", "range", "maxDistance", "fadeDistance", "innerConeAngle", "outerConeAngle", "castsShadows", "shadowMethod", "shadowPlane", "shadowCascades", "shadowDistance", "shadowBias", "shadowNormalBias", "shadowFilter", "sourceRadius", "sourceAngle", "shadowBlur", "shadowIntensity", "contactShadows", "lensFlare", "lightShafts", "size", "widthAxis", "profile", "cookie", "visible"};
 
     // The handle of the instance, the light or the occluder at `index`, which raises an error when it belongs to another world than the one at `world`.
     template <typename Handle> [[nodiscard]] static Handle checkOwn(lua_State* L, int world, int index);
@@ -186,6 +186,8 @@ class RenderWorld3DBinding final {
     template <auto Field> static int getLightField(lua_State* L);
     template <auto Field> static int setLightField(lua_State* L);
     static int getStandardIntensity(lua_State* L);
+    static int getCookie(lua_State* L);
+    static int setCookie(lua_State* L);
 
     // The properties of an occluder, which read and write one field of its options in its world.
     template <auto Field> static int getOccluderField(lua_State* L);

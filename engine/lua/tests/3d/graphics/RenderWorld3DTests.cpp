@@ -203,6 +203,7 @@ TEST_F(RenderWorld3DTest, LightsTakeLumensATemperatureLayersAndADistance) {
 
     fixture.runLua("bulb.intensityUnit = 'standard' bulb.intensity = -4 bulb.type = 'disk'");
     EXPECT_EQ(lua("return bulb.type .. ' ' .. f(bulb.standardIntensity)"), "disk -4.00");
+    EXPECT_NE(lua("bulb.cookie = require('haylen.graphics').newTexture(2, 2)").find("Only a directional, point or spot light shines through a cookie."), std::string::npos);
     EXPECT_NE(lua("bulb.castsShadows = true").find("A disk light casts no shadows, so it cannot ask to cast them."), std::string::npos);
 }
 

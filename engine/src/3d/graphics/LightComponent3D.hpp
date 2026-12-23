@@ -17,8 +17,10 @@
 #include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/assets/Manager.hpp"
+#include "haylen/core/Json.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/core/TypeRegistry.hpp"
+#include "haylen/graphics/Texture.hpp"
 #include "haylen/nodes/Component.hpp"
 #include "haylen/nodes/ComponentPool.hpp"
 #include "haylen/nodes/ComponentType.hpp"
@@ -28,10 +30,11 @@ namespace haylen::graphics3d {
 // The `light3d` component type of 3D nodes: a light of the render world of the world of its tree at the world position of its node, which shines along the negative z axis of its node, with the width of a rectangle or disk light along its x axis. After the scenes update, in every frame, it places the light of every component, so a light follows its node wherever it moves, and the light of a node that is off goes dark. The render world keeps the version of its lights while a light holds still.
 class LightComponent3D final : public nodes::ComponentType {
   public:
-    // The options of the light, whose position, direction and width axis come from the node, and the package path of the IES file of its profile, which a light without a path keeps as its options give it.
+    // The options of the light, whose position, direction and width axis come from the node, and the package paths of the IES file of its profile and of the texture of its cookie. A light without a path keeps what its options give it.
     struct Settings {
         lighting3d::Light3D light{};
         std::string profile{};
+        std::string cookie{};
 
         static void describe(core::TypeBuilder<Settings>& type);
     };
@@ -63,7 +66,7 @@ class LightComponent3D final : public nodes::ComponentType {
             return &entries[index].settings;
         }
 
-        // Hands the settings to the light of the component, with the errors of `RenderWorld3D::setLight`, after it loaded the profile of a path that changed, with the errors of the assets of the engine.
+        // Hands the settings to the light of the component, with the errors of `RenderWorld3D::setLight`, after it loaded the profile and the cookie of a path that changed, with the errors of the assets of the engine.
         void apply(std::size_t index) override;
         void copy(std::size_t index, const nodes::Node& node) override;
 
@@ -89,7 +92,7 @@ class LightComponent3D final : public nodes::ComponentType {
         std::shared_ptr<RenderWorld3D> attached;
     };
 
-    // Registers the values of the type in the types of the engine. The type finds the render world of a tree through the attachments of the type of meshes and loads profiles through the assets of the engine.
+    // Registers the values of the type in the types of the engine. The type finds the render world of a tree through the attachments of the type of meshes and loads profiles and cookies through the assets of the engine.
     LightComponent3D(core::TypeRegistry& types, std::shared_ptr<const MeshComponent3D> meshType, assets::Manager& manager);
 
     // The options of a light at the world transform of a node, which shines along its negative z axis, with the width axis along its x axis.
@@ -114,9 +117,11 @@ class LightComponent3D final : public nodes::ComponentType {
     [[nodiscard]] std::span<const nodes::Dimension> getDimensions() const noexcept override {
         return kDimensions;
     }
+    [[nodiscard]] std::vector<Asset> getAssets(const core::Json& options) const override;
     [[nodiscard]] std::unique_ptr<nodes::ComponentPool> createPool(nodes::NodeTree& tree) const override;
 
   private:
+    static constexpr graphics::Texture::Options kCookieOptions{.filter = graphics::Texture::Filter::Linear};
     static constexpr std::array<nodes::Dimension, 1> kDimensions{nodes::Dimension::ThreeD};
     static constexpr std::array<nodes::Phase, 1> kPhases{nodes::Phase::AfterTransforms};
 
