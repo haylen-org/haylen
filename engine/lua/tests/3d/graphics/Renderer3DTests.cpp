@@ -65,6 +65,18 @@ TEST_F(Renderer3DTest, DrawsWorldsThroughCamerasInTheRenderHook) {
     EXPECT_EQ(getStats().culled, 2U);
 }
 
+// The statistics of the module tell what the last frame drew, and the memory of a mesh comes and goes with it.
+TEST_F(Renderer3DTest, ReturnsTheStatisticsOfTheLastFrame) {
+    EXPECT_EQ(render("graphics3d.render(world, camera)"), "nil");
+    EXPECT_EQ(lua("local stats = graphics3d.stats() return table.concat({stats.views, stats.instances, stats.culled, stats.triangles, stats.shadowCasters, tostring(stats.pipelines > 0), tostring(stats.gpuPasses)}, ' ')"), "1 1 1 1 0 true nil");
+
+    fixture.runLua("before = graphics3d.stats().memory.meshes large = graphics3d.newMesh(graphics3d.primitives.sphere())");
+    EXPECT_EQ(lua("return tostring(graphics3d.stats().memory.meshes > before)"), "true");
+    EXPECT_EQ(lua("return tostring(graphics3d.stats().memory.meshes == require('haylen.debug').stats().memory.meshes)"), "true");
+    fixture.runLua("large = nil collectgarbage() collectgarbage()");
+    EXPECT_EQ(lua("return tostring(graphics3d.stats().memory.meshes == before)"), "true");
+}
+
 // A camera names the effects of its view, the built-in ambient occlusion among them, an ambient occlusion with options of its own joins under a name of its own and leaves with its owner, and its options take their checks.
 TEST_F(Renderer3DTest, RunsTheEffectsThatTheCameraNames) {
     fixture.runLua("world:addLight({type = 'ambient'}) camera.effects = {'ambientOcclusion'}");

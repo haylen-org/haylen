@@ -19,12 +19,14 @@ class DebugBinding final {
   public:
     static void install(lua_State* L);
 
+    // Pushes the list `{name, milliseconds, compute}` of the passes that the GPU timed.
+    static void pushPasses(lua_State* L, std::span<const gpu::Device::PassTime> passes);
+
   private:
     static constexpr std::array<std::string_view, 1> kOwnerFields{"owner"};
 
     [[nodiscard]] static haylen::debug::DebugPlugin& getPlugin(lua_State* L);
     static void pushStats(lua_State* L, const haylen::debug::Stats& snapshot);
-    static void pushPasses(lua_State* L, std::span<const gpu::Device::PassTime> passes);
 
     static int setStatsMode(lua_State* L);
     static int statsMode(lua_State* L);

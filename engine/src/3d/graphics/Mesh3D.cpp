@@ -26,6 +26,8 @@
 #include "haylen/3d/animation/Skin3D.hpp"
 #include "haylen/3d/graphics/Features3D.hpp"
 #include "haylen/3d/graphics/MeshPool3D.hpp"
+#include "haylen/debug/ObjectCounter.hpp"
+#include "haylen/debug/TrackedObject.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/GpuObject.hpp"
 
@@ -83,11 +85,15 @@ struct Mesh3D::State {
 
     static constexpr std::uint32_t kNoLevel = std::numeric_limits<std::uint32_t>::max();
 
+    static debug::ObjectCounter& counter;
+    debug::TrackedObject tracked{counter};
+
     // The numbers taken so far, from any thread that makes meshes.
     static std::atomic<std::uint32_t> lastId;
     static std::atomic<std::uint32_t> jointBoundsChanges;
 };
 
+debug::ObjectCounter& Mesh3D::State::counter = *new debug::ObjectCounter("Mesh3D", debug::ObjectCounter::Kind::Native);
 std::atomic<std::uint32_t> Mesh3D::State::lastId{0};
 std::atomic<std::uint32_t> Mesh3D::State::jointBoundsChanges{0};
 
@@ -174,6 +180,7 @@ Mesh3D Mesh3D::create(graphics::Device& device, const MeshData3D& data, const Op
         mesh.keepData(data, options);
     }
 
+    state->tracked.setBytes(mesh.countBytes());
     return mesh;
 }
 
@@ -607,6 +614,8 @@ void Mesh3D::exchange(const Mesh3D& other, std::uint32_t level) const {
     std::swap(state->deformationImage, theirs.deformationImage);
     std::swap(state->deformationBytes, theirs.deformationBytes);
     state->loadedLevel = level;
+    state->tracked.setBytes(countBytes());
+    theirs.tracked.setBytes(other.countBytes());
     ++state->version;
 }
 
@@ -659,6 +668,10 @@ std::size_t Mesh3D::countBytes() const noexcept {
 
     for (const graphics::Buffer& buffer : {state->indexBuffer, state->contourNormals, state->barycentrics}) {
         bytes += buffer.isValid() ? buffer.getSize() : 0;
+    }
+
+    if (state->shadowVolume) {
+        bytes += state->shadowVolume->vertices.getSize() + state->shadowVolume->indices.getSize();
     }
 
     return bytes;

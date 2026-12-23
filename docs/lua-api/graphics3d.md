@@ -102,6 +102,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics3d.settling()`](#graphics3dsettling) | A boolean | [Views](#views) |
 | [`graphics3d.features()`](#graphics3dfeatures) | A list of strings or `nil` | [Views](#views) |
 | [`graphics3d.maxViewLights()`](#graphics3dmaxviewlights) | A whole number | [Views](#views) |
+| [`graphics3d.stats()`](#graphics3dstats) | A table | [Views](#views) |
 | [`graphics3d.captureAsync(world, camera, options)`](#graphics3dcaptureasyncworld-camera-options) | A promise of a table | [Views](#views) |
 | [`graphics3d.capturePanoramaAsync(world, camera, options)`](#graphics3dcapturepanoramaasyncworld-camera-options) | A promise of a table | [Views](#views) |
 | [`graphics3d.encodeSvgAsync(world, camera, options)`](#graphics3dencodesvgasyncworld-camera-options) | A promise of the text of an SVG image | [Views](#views) |
@@ -1401,6 +1402,49 @@ Returns the most lights that one view takes, the key `lights` of the `graphics3d
 local graphics3d = require('haylen.graphics3d')
 
 print('Each view takes up to ' .. graphics3d.maxViewLights() .. ' lights.')
+```
+
+#### graphics3d.stats()
+
+Returns a table with what the 3D views of the last frame drew and the memory that 3D takes. The same counters stand in the `rendering` of [`debug.stats()`](debug.md#debugstats), next to those of 2D, and in the statistics window.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `views` | integer | The views that the frame drew. |
+| `stillViews` | integer | The views that held still since the frame before. |
+| `settledViews` | integer | The views that hold still and finished gathering the frames of their effects and their antialiasing. |
+| `stereoViews` | integer | The views of the two eyes of an XR session that drew both eyes in one pass. |
+| `passes` | integer | The passes of the views. |
+| `drawCalls` | integer | The draw calls of the views. |
+| `triangles` | integer | The triangles of the meshes that every pass sent to the GPU, the shadow maps included, once for each instance and before the GPU culled any copy itself. |
+| `effects` | integer | The effects that the views ran. |
+| `instances` | integer | The instances that the views drew. |
+| `culled` | integer | The instances outside the views. |
+| `distanceCulled` | integer | The instances past their draw distances. |
+| `occlusionCulled` | integer | The instances that occluders hid. |
+| `testedCopies` | integer | The copies of batches and runs that the GPU tested. |
+| `lodDraws` | integer | The instances drawn at a coarser level of detail. |
+| `lights` | integer | The lights that the views took. |
+| `lightsCut` | integer | The lights past the light budget. |
+| `decals` | integer | The decals that the views drew. |
+| `decalsCut` | integer | The decals past the limit of a view. |
+| `shadowCasters` | integer | The instances that the shadow maps drew, once for each tile that drew them. |
+| `shadowTiles` | integer | The tiles of the shadow atlas that the frame drew. |
+| `shadowTilesCached` | integer | The tiles of spot and point lights that the atlas kept without a draw. |
+| `pipelineChanges` | integer | The changes of pipeline between draws. |
+| `waitingDraws` | integer | The draws that the frame skipped while their pipelines compiled. |
+| `uploadedBytes` | integer | The bytes of instances, lights and the other streams of 3D that the frame sent to the GPU. |
+| `pipelines` | integer | The pipelines that the GPU device holds, those of 2D included. |
+| `memory` | table | Estimated bytes of GPU memory: `textures`, `targets` for the render targets, and `meshes` for the vertices, indices, skins and morph targets of the meshes and for the whole buffers of the mesh pools. Textures and render targets of 2D count too. |
+| `gpuPasses` | list or `nil` | The passes of the whole frame with their times, as [`debug.frame()`](debug.md#debugframe) returns them, while [`debug.setPassTiming`](debug.md#debugsetpasstimingenabled) is on. |
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local stats = graphics3d.stats()
+print(string.format('%d draw calls and %d triangles.', stats.drawCalls, stats.triangles))
+print(string.format('%d instances in the shadow maps.', stats.shadowCasters))
+print(string.format('%.1f MB of meshes.', stats.memory.meshes / 1048576))
 ```
 
 #### graphics3d.captureAsync(world, camera, options)

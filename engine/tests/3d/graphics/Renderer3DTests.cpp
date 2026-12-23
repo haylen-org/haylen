@@ -1530,6 +1530,7 @@ TEST_F(Renderer3DTest, DrawsTheShadowsOfTheLightsIntoOneAtlasBeforeTheView) {
     EXPECT_EQ(getRenderer().getStats().shadowTiles, 5U);
     EXPECT_EQ(getRenderer().getStats().shadowTilesCached, 0U);
     const int cascadeCasters = frame.passes[1].instances - kCascadeClears;
+    EXPECT_EQ(getRenderer().getStats().shadowCasters, static_cast<std::size_t>(cascadeCasters) + 1U);
     const int cascadeDraws = frame.passes[1].draws;
     EXPECT_GE(cascadeCasters, 1);
 
@@ -3612,6 +3613,7 @@ TEST_F(Renderer3DTest, DrawsEveryCopyOfABatchInOneDraw) {
     renderWorldEachFrame();
     fixture.frames(2);
     EXPECT_EQ(getGpu().getLastFrame().passes[0].draws, 1);
+    EXPECT_EQ(getRenderer().getStats().triangles, copies.size() * mesh.getIndexCount() / 3);
 
     world->setBatch(batched, std::span<const math::Mat4>());
     fixture.frames(1);
@@ -3812,6 +3814,7 @@ TEST_F(Renderer3DTest, DrawsTheMeshesOfAPoolThatShareAMaterialInOneIndirectDraw)
     EXPECT_EQ(frame.passes[1].indirectDraws, 2);
     EXPECT_EQ(frame.passes[1].draws, 6);
     EXPECT_EQ(getRenderer().getStats().instances, 66U);
+    EXPECT_EQ(getRenderer().getStats().shadowCasters, 63U);
 
     // A frame of equal state sends no arguments again.
     fixture.frames(1);

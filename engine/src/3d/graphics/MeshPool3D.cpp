@@ -14,6 +14,8 @@
 
 #include "3d/graphics/VertexLayout3D.hpp"
 #include "haylen/core/EnumTable.hpp"
+#include "haylen/debug/ObjectCounter.hpp"
+#include "haylen/debug/TrackedObject.hpp"
 #include "haylen/graphics/Device.hpp"
 
 namespace haylen::graphics3d {
@@ -105,6 +107,9 @@ struct MeshPool3D::State {
     Ranges indexRanges;
     std::size_t meshCount = 0;
 
+    static debug::ObjectCounter& counter;
+    debug::TrackedObject tracked{counter};
+
     // The numbers taken so far, from any thread that makes pools, where 0 names no pool.
     static std::atomic<std::uint32_t> lastId;
 
@@ -135,14 +140,30 @@ struct MeshPool3D::State {
 
         buffers = std::move(grown);
         vertexRanges.grow(capacity);
+        measure();
     }
 
     void growIndices(graphics::Device& device, std::uint32_t capacity) {
         indexBuffer = grow(device, indexBuffer, std::size_t{capacity} * sizeof(std::uint32_t), true);
         indexRanges.grow(capacity);
+        measure();
+    }
+
+    void measure() noexcept {
+        std::size_t bytes = 0;
+        for (const graphics::Buffer& buffer : buffers) {
+            bytes += buffer.getSize();
+        }
+
+        for (const graphics::Buffer& buffer : {indexBuffer, contourNormals, barycentrics}) {
+            bytes += buffer.isValid() ? buffer.getSize() : 0;
+        }
+
+        tracked.setBytes(bytes);
     }
 };
 
+debug::ObjectCounter& MeshPool3D::State::counter = *new debug::ObjectCounter("MeshPool3D", debug::ObjectCounter::Kind::Native);
 std::atomic<std::uint32_t> MeshPool3D::State::lastId{0};
 
 MeshPool3D::Block::Block(std::shared_ptr<State> pool, std::uint32_t vertex, std::uint32_t vertices, std::uint32_t index, std::uint32_t indices) noexcept : state(std::move(pool)), firstVertex(vertex), vertexCount(vertices), firstIndex(index), indexCount(indices) {}
@@ -174,6 +195,7 @@ void MeshPool3D::Block::writeContourNormals(graphics::Device& device, std::span<
     if (!state->contourNormals.isValid()) {
         const std::scoped_lock lock(state->mutex);
         state->contourNormals = state->grow(device, {}, std::size_t{state->vertexRanges.capacity} * Mesh3D::kContourNormalStride, false);
+        state->measure();
     }
 
     device.writeBuffer(state->contourNormals, std::size_t{firstVertex} * Mesh3D::kContourNormalStride, normals);
@@ -187,6 +209,7 @@ void MeshPool3D::Block::writeBarycentrics(graphics::Device& device, std::uint32_
     if (!state->barycentrics.isValid()) {
         const std::scoped_lock lock(state->mutex);
         state->barycentrics = state->grow(device, {}, std::size_t{state->vertexRanges.capacity} * Mesh3D::kBarycentricStride, false);
+        state->measure();
     }
 
     device.writeBuffer(state->barycentrics, (std::size_t{firstVertex} + vertex) * Mesh3D::kBarycentricStride, values);

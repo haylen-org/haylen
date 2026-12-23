@@ -1,10 +1,12 @@
 #pragma once
 
 #include <array>
+#include <cstddef>
 #include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 
 #include "haylen/3d/graphics/Fur3D.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
@@ -32,6 +34,13 @@ class Graphics3DBinding final {
     static constexpr std::array<std::string_view, 3> kPusherFields{"center", "radius", "depth"};
     static constexpr std::array<std::string_view, 2> kPanoramaFields{"layout", "size"};
     static constexpr std::array<std::string_view, 1> kSkyFields{"resolution"};
+
+    using Stats = haylen::graphics3d::Renderer3D::Stats;
+
+    // The counters of `stats()` by the names of their fields.
+    static constexpr auto kStatsFields = std::to_array<std::pair<const char*, std::size_t Stats::*>>({
+        {"views", &Stats::views}, {"stillViews", &Stats::stillViews}, {"settledViews", &Stats::settledViews}, {"stereoViews", &Stats::stereoViews}, {"passes", &Stats::passes}, {"drawCalls", &Stats::drawCalls}, {"triangles", &Stats::triangles}, {"effects", &Stats::effects}, {"instances", &Stats::instances}, {"culled", &Stats::culled}, {"distanceCulled", &Stats::distanceCulled}, {"occlusionCulled", &Stats::occlusionCulled}, {"testedCopies", &Stats::testedCopies}, {"lodDraws", &Stats::lodDraws}, {"lights", &Stats::lights}, {"lightsCut", &Stats::lightsCut}, {"decals", &Stats::decals}, {"decalsCut", &Stats::decalsCut}, {"shadowCasters", &Stats::shadowCasters}, {"shadowTiles", &Stats::shadowTiles}, {"shadowTilesCached", &Stats::shadowTilesCached}, {"pipelineChanges", &Stats::pipelineChanges}, {"waitingDraws", &Stats::waitingDraws}, {"uploadedBytes", &Stats::uploadedBytes},
+    });
 
     static int open(lua_State* L);
 
@@ -127,6 +136,7 @@ class Graphics3DBinding final {
     static int features(lua_State* L);
     static int tier(lua_State* L);
     static int maxViewLights(lua_State* L);
+    static int stats(lua_State* L);
 
     // Returns the format that the views of cameras without a color format draw their light into on this device with `colorFormat()`, `rgba16Float`, or `rgba8Srgb` where the device draws, blends or filters no half floats.
     static int colorFormat(lua_State* L);

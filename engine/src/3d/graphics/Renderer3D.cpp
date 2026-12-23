@@ -90,6 +90,7 @@
 #include "haylen/core/Log.hpp"
 #include "haylen/debug/Counters.hpp"
 #include "haylen/debug/DrawerProvider.hpp"
+#include "haylen/debug/ObjectCounter.hpp"
 #include "haylen/gpu/SurfaceTurn.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
@@ -1712,7 +1713,8 @@ struct Renderer3D::State {
 
     // Binds the vertex and index buffers of the mesh, the records that the draw draws, those of its run of instances in the stream of the view, of its instance in the stream of its world or of the copies of its batch, and the deformation images of a skinned or morphed mesh, and returns how many copies the draw draws.
     [[nodiscard]] int bindMesh(gpu::Device::Bindings& bindings, const Mesh3D& mesh, const Material3D& material, const WorldBuffer& buffer, const Stream& stream, const Draw& draw, const RenderWorld3D::Instances& instances, bool joins = false) const;
-    void drawRange(const Stream& stream, const Draw& draw, const IndexRange& range, int copies, bool joins);
+    std::size_t drawRange(const Stream& stream, const Draw& draw, const IndexRange& range, int copies, bool joins);
+    void countDraw(std::size_t triangles) noexcept;
     [[nodiscard]] int bindInstanceIndices(gpu::Device::Bindings& bindings, std::size_t slot, const WorldBuffer& buffer, const Stream& stream, const Draw& draw, const RenderWorld3D::Instances& instances) const;
 
     // The name of the variant of the surface program of the shader for the bits of a draw in the pass. Throws the sentence that says to compile the shader again when it was compiled with another version of the shader library, the sentence that names the feature of 3D to declare when the variant needs one that the app did not declare in `graphics3d.features` of `haylen.json`, and the sentence that names the features when the shader has no such variant.
@@ -2700,7 +2702,7 @@ int Renderer3D::State::bindMesh(gpu::Device::Bindings& bindings, const Mesh3D& m
         bindings.storageBuffers[kInstanceRecordsStorage] = stream.culling.getTasks()[task].records;
         bindings.vertexBuffers[records] = stream.culling.getKept().getGpuBuffer();
         bindings.vertexOffsets[records] = static_cast<int>(stream.culling.getTarget(task) * kInstanceIndexSize);
-        return 0;
+        return static_cast<int>(getCullingCopies(draw, instances));
     }
 
     // The joined draws of a pool find their instances from the first instance of their arguments, which count from the start of the stream.
@@ -2732,18 +2734,36 @@ int Renderer3D::State::bindMesh(gpu::Device::Bindings& bindings, const Mesh3D& m
     return static_cast<int>(getDrawnCopies(draw, instances));
 }
 
-// The first of the joined draws of a pool draws all of them through their arguments.
-void Renderer3D::State::drawRange(const Stream& stream, const Draw& draw, const IndexRange& range, int copies, bool joins) {
+// The first of the joined draws of a pool draws all of them through their arguments. Returns the instances that the draw hands the GPU, which may cull some of them itself.
+std::size_t Renderer3D::State::drawRange(const Stream& stream, const Draw& draw, const IndexRange& range, int copies, bool joins) {
     gpu::Device& gpu = device.getGpu();
+    if (joins && draw.culling == 0 && draw.joined > 0) {
+        gpu.drawIndirect({.arguments = stream.argumentsBuffer.getGpuBuffer(), .offset = draw.arguments * sizeof(DrawArguments), .count = static_cast<int>(draw.joined)});
+        std::size_t instances = 0;
+        std::size_t triangles = 0;
+        for (const DrawArguments& member : std::span(stream.arguments).subspan(draw.arguments, draw.joined)) {
+            instances += member.instanceCount;
+            triangles += std::size_t{member.instanceCount} * (member.indexCount / 3);
+        }
+
+        countDraw(triangles);
+        return instances;
+    }
+
     if (joins && draw.culling > 0) {
         gpu.drawIndirect(stream.culling.getDraw(draw.culling - 1));
-    } else if (joins && draw.joined > 0) {
-        gpu.drawIndirect({.arguments = stream.argumentsBuffer.getGpuBuffer(), .offset = draw.arguments * sizeof(DrawArguments), .count = static_cast<int>(draw.joined)});
     } else {
         gpu.draw(static_cast<int>(range.first), static_cast<int>(range.count), copies);
     }
 
+    const auto instances = static_cast<std::size_t>(copies);
+    countDraw(instances * (range.count / 3));
+    return instances;
+}
+
+void Renderer3D::State::countDraw(std::size_t triangles) noexcept {
     ++stats.drawCalls;
+    stats.triangles += triangles;
 }
 
 // On the modern tier a draw reads the records of its world, or of its batch, from their storage buffer, by the indices of the stream of its runs, or by the indices from 0 up at the place of a single instance or at the start of a batch.
@@ -7397,7 +7417,8 @@ void Renderer3D::State::drawCaster(CasterPass& pass, const Draw& caster) {
         pass.applied.version = material.getVersion();
     }
 
-    drawRange(*pass.stream, caster, *range, copies, joins);
+    const std::size_t instances = drawRange(*pass.stream, caster, *range, copies, joins);
+    stats.shadowCasters += pass.shadows ? instances : 0U;
 }
 
 // The moments of a tile draw at half its side into the images of that side, which clear to the moments of the farthest depth, blur across into the second image and blur down into the tile of the atlas of the moments, whose pass keeps the other tiles. The blur down reads its pixels from the first pixel of the tile in the rows of the device, which count from the top of the image or from its bottom.
@@ -7813,7 +7834,7 @@ void Renderer3D::State::drawMaskSurface(const View& view, const MaskView& mask, 
     }
 
     gpu.draw(static_cast<int>(range->first), static_cast<int>(range->count), copies);
-    ++stats.drawCalls;
+    countDraw(static_cast<std::size_t>(copies) * (range->count / 3));
 }
 
 // The pipelines of the mask of outlines live with the surface shader, one for each set of surface bits and count of samples, and write the share that the surface covers, the share in sight and its style with depth.
@@ -9148,7 +9169,7 @@ void Renderer3D::State::drawRevealage(const View& view, const Draw& draw, Applie
     }
 
     gpu.draw(static_cast<int>(range->first), static_cast<int>(range->count), copies);
-    ++stats.drawCalls;
+    countDraw(static_cast<std::size_t>(copies) * (range->count / 3));
 }
 
 // The pipelines of the revealage live with the surface shader, one for each set of bits and count of samples, and multiply the revealage by 1 minus the alpha they draw, tested against the depth of the view without writing it. Those of the reactive mask draw one sample, since the depth of the G-buffer they test against holds one, and lay the alpha over what the mask holds, so it holds 1 minus the product of 1 minus the alpha of every surface.
@@ -11873,6 +11894,16 @@ const Renderer3D::Stats& Renderer3D::getStats() const noexcept {
     return state->stats;
 }
 
+Renderer3D::Memory Renderer3D::readMemory() {
+    // clang-format off
+    const auto bytesOf = [](std::string_view name) {
+        const std::optional<debug::ObjectCounter::Snapshot> found = debug::ObjectCounter::find(name);
+        return found ? static_cast<std::size_t>(found->bytes) : std::size_t{0};
+    };
+    // clang-format on
+    return {.textures = bytesOf("Texture"), .targets = bytesOf("RenderTarget"), .meshes = bytesOf("Mesh3D") + bytesOf("MeshPool3D")};
+}
+
 void Renderer3D::reportStats(debug::Counters& counters) const {
     const Stats& stats = state->stats;
     counters.add("views3D", "3D views", stats.views);
@@ -11880,6 +11911,7 @@ void Renderer3D::reportStats(debug::Counters& counters) const {
     counters.add("settledViews3D", "3D views settled", stats.settledViews);
     counters.add("passes", "Passes", stats.passes);
     counters.add("drawCalls", "Draw calls", stats.drawCalls);
+    counters.add("triangles3D", "3D triangles", stats.triangles);
     counters.add("effects3D", "3D view effects", stats.effects);
     counters.add("instances3D", "3D instances", stats.instances);
     counters.add("culled3D", "3D instances culled", stats.culled);
@@ -11891,6 +11923,7 @@ void Renderer3D::reportStats(debug::Counters& counters) const {
     counters.add("lightsCut3D", "3D lights cut", stats.lightsCut);
     counters.add("decals3D", "3D decals", stats.decals);
     counters.add("decalsCut3D", "3D decals cut", stats.decalsCut);
+    counters.add("shadowCasters3D", "3D shadow casters", stats.shadowCasters);
     counters.add("shadowTiles3D", "3D shadow tiles drawn", stats.shadowTiles);
     counters.add("shadowTilesCached3D", "3D shadow tiles kept", stats.shadowTilesCached);
     counters.add("pipelineChanges3D", "3D pipeline changes", stats.pipelineChanges);

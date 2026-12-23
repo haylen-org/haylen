@@ -9,14 +9,15 @@ Measure before you change anything, on the slowest device that the app supports 
 - When the GPU time is the larger one, draw the same scene at half the resolution scale. If the frame gets faster, its pixels cost too much: look at the effects of the camera, the resolution, blended surfaces that cover each other and the layers of materials. If it stays the same, its vertices or its shadows cost too much: look at levels of detail, draw distances and the lights that cast shadows.
 - When the frame thread is the slower one, open the profiler. A long `update` is work of the app, such as a loop that moves instances one by one, and a long `render` is work of the views, such as thousands of materials that split the draws.
 
-The counters of 3D in [`debug.stats`](../lua-api/debug.md#debugstats) say what the views did, so a readout of the app shows them next to the time.
+The counters of [`graphics3d.stats`](../lua-api/graphics3d.md#graphics3dstats) say what the views did, so a readout of the app shows them next to the time.
 
 ```lua
-local debug = require('haylen.debug')
+local graphics3d = require('haylen.graphics3d')
 
-local rendering = debug.stats().rendering
-print(string.format('%d instances drew, %d lay outside the views and %d behind others.', rendering.instances3D, rendering.culled3D, rendering.occlusionCulled3D))
-print(string.format('%d draw calls with %d changes of pipeline and %d tiles of shadows.', rendering.drawCalls, rendering.pipelineChanges3D, rendering.shadowTiles3D))
+local stats = graphics3d.stats()
+print(string.format('%d instances drew, %d lay outside the views and %d behind others.', stats.instances, stats.culled, stats.occlusionCulled))
+print(string.format('%d draw calls with %d triangles and %d changes of pipeline.', stats.drawCalls, stats.triangles, stats.pipelineChanges))
+print(string.format('%d tiles of shadows drew %d instances.', stats.shadowTiles, stats.shadowCasters))
 ```
 
 ## Which tool fits which problem

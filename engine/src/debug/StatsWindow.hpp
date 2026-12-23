@@ -144,7 +144,7 @@ class StatsWindow final : public Window {
     std::vector<std::string> drawingNames;
     std::string line;
     std::string idBuffer;
-    std::array<std::string, 7> bytes;
+    std::array<std::string, 8> bytes;
 
     // What the GUI shows, which an update compares with what it would show.
     std::map<std::string, Shown, std::less<>> texts;

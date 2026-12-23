@@ -81,13 +81,14 @@ class Renderer3D final : public graphics::FrameSource {
         int order = 0;
     };
 
-    // What the last frame drew: its views, those of them that held still since the frame before, whose camera, instances, lights, meshes, materials and textures stayed the same, and those of them that settled, which hold still and draw without jitter the image that their effects and antialiasing gathered, so the next frame draws the same image while nothing changes but the exposure that a camera adapts, the passes and draw calls of the views, of their G-buffers and of their images on their destinations, the effects that the views ran, the instances drawn, those that the cameras could not see, those past their draw distances, those that occluders hid and those drawn at a coarser level of detail, the lights that the views took and those they cut past the light budget, the tiles of the shadow atlas they drew and those of spot and point lights that the atlas kept from the frame before without a draw, the changes of pipeline between draws, the draws skipped while their pipelines compiled, the bytes of the instances and of the lights sent to the GPU, and the views of two eyes that drew both eyes in one pass of two views.
+    // What the last frame drew: its views, those of them that held still since the frame before, whose camera, instances, lights, meshes, materials and textures stayed the same, and those of them that settled, which hold still and draw without jitter the image that their effects and antialiasing gathered, so the next frame draws the same image while nothing changes but the exposure that a camera adapts, the passes and draw calls of the views, of their G-buffers and of their images on their destinations, the triangles that their meshes sent to the GPU in every pass, once for each instance and before the GPU culled any copy, the effects that the views ran, the instances drawn, those that the cameras could not see, those past their draw distances, those that occluders hid and those drawn at a coarser level of detail, the lights that the views took and those they cut past the light budget, the instances that the shadow maps drew, once for each map that drew them, the tiles of the shadow atlas they drew and those of spot and point lights that the atlas kept from the frame before without a draw, the changes of pipeline between draws, the draws skipped while their pipelines compiled, the bytes of the instances and of the lights sent to the GPU, and the views of two eyes that drew both eyes in one pass of two views.
     struct Stats {
         std::size_t views = 0;
         std::size_t stillViews = 0;
         std::size_t settledViews = 0;
         std::size_t passes = 0;
         std::size_t drawCalls = 0;
+        std::size_t triangles = 0;
         std::size_t effects = 0;
         std::size_t instances = 0;
         std::size_t culled = 0;
@@ -99,12 +100,20 @@ class Renderer3D final : public graphics::FrameSource {
         std::size_t lightsCut = 0;
         std::size_t decals = 0;
         std::size_t decalsCut = 0;
+        std::size_t shadowCasters = 0;
         std::size_t shadowTiles = 0;
         std::size_t shadowTilesCached = 0;
         std::size_t pipelineChanges = 0;
         std::size_t waitingDraws = 0;
         std::size_t uploadedBytes = 0;
         std::size_t stereoViews = 0;
+    };
+
+    // The estimated bytes of GPU memory that the textures, the render targets and the meshes of the process take, with the buffers of the mesh pools whole.
+    struct Memory {
+        std::size_t textures = 0;
+        std::size_t targets = 0;
+        std::size_t meshes = 0;
     };
 
     // The record of one instance that its programs read from the vertex stream of the instances of its world, or of one copy of a batch from the stream of its batch, which steps once for each instance: the three rows of its world matrix, its tint in linear light, the three rows of its world matrix in the frame before, which the motion of the G-buffer reads, its custom data, which the vertex stage of a surface or raw shader reads, the texel of the directory of its joint palette and morph weights, which a skinned or morphed mesh reads, the first texel and the count of its attributes, which a surface or raw shader reads, and its identity, which the G-buffer keeps.
@@ -376,6 +385,7 @@ class Renderer3D final : public graphics::FrameSource {
     [[nodiscard]] const ActiveView* findActiveView(const RenderWorld3D& world) const noexcept;
 
     [[nodiscard]] const Stats& getStats() const noexcept;
+    [[nodiscard]] static Memory readMemory();
     void reportStats(debug::Counters& counters) const override;
 
     void beginFrame(graphics::FrameComposer& composer) override;
