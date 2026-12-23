@@ -19,7 +19,7 @@ Props.kinds = {
     {name = 'stone', count = 44, low = 0.2, high = 8, smallest = 0.6, largest = 1.5, room = 0.8},
 }
 
--- Where the crates start, in a small pile beside the cottage, as the offsets from the camp in meters.
+-- Where the crates start, a small pile at the edge of the camp and one by the cottage, as the offsets from the camp in meters.
 Props.crates = {{6.2, 0.36, -3.4, 0.1}, {7, 0.36, -3.1, -0.2}, {6.6, 1.08, -3.25, 0.35}, {-5.4, 0.36, 2.2, 0.6}}
 
 Props.walls = {

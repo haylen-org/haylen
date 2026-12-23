@@ -36,7 +36,7 @@ return {
 
     beacons = {{x = -10, z = -13, island = 1}, {x = -62, z = -38, island = 2}, {x = 60, z = -52, island = 3}, {x = 48, z = 58, island = 4}},
     camp = {x = 4, z = 15},
-    cottage = {x = 0, z = 10.5, turn = 0.25},
+    cottage = {x = -2.5, z = 13.5, turn = 0.9},
     start = {x = 6.5, z = 19},
     dock = {x = 8, z = 37, top = 0.76, length = 8, width = 2.4},
     mooring = {x = 10.6, z = 38, turn = 0},

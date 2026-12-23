@@ -33,6 +33,6 @@
         "categories": ["ground", "props", "player", "cargo", "boat"]
     },
     "graphics3d": {
-        "features": ["shadows", "screenEffects", "skinning", "vertexColors"]
+        "features": ["materialTextures", "screenEffects", "shadows", "skinning", "vertexColors"]
     }
 }
