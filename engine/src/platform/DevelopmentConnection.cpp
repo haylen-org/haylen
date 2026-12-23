@@ -42,14 +42,13 @@ void DevelopmentConnection::pump() {
         return;
     }
 
-    std::ignore = jobs->poll(kPollBudget);
-
     if (!held.empty() && !session.isHalted()) {
         for (const auto& [data, binary] : std::exchange(held, {})) {
             receive(data, binary);
         }
     }
 
+    std::ignore = jobs->poll(kPollBudget);
     socket->pump();
 }
 
@@ -106,7 +105,7 @@ void DevelopmentConnection::report(const core::Json& value) {
     core::Json message = value;
     message["type"] = "report";
     message["session"] = serverSession;
-    socket->send(message.dump());
+    socket->send(message.dump(-1, ' ', false, core::Json::error_handler_t::replace));
 }
 
 // Lua strings may hold any bytes, which the text of the message replaces where they are no UTF-8.
