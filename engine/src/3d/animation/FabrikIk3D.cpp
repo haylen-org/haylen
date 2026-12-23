@@ -41,22 +41,22 @@ void FabrikIk3D::apply(ModifierPose3D& pose) {
 }
 
 // A target beyond the reach of the chain stretches it straight toward the target, and a target within it takes passes from the tip and back from the root until the tip lies within the tolerance.
-void FabrikIk3D::reach(math::Vec3 target) {
+void FabrikIk3D::reach(math::Vec3 goal) {
     const math::Vec3 root = points.front();
     float total = 0.0F;
     for (const float length : lengths) {
         total += length;
     }
 
-    if ((target - root).getLength() >= total) {
+    if ((goal - root).getLength() >= total) {
         for (std::size_t index = 0; index < lengths.size(); ++index) {
-            points[index + 1] = place(points[index], target, lengths[index]);
+            points[index + 1] = place(points[index], goal, lengths[index]);
         }
         return;
     }
 
-    for (std::size_t pass = 0; pass < settings.iterations && (points.back() - target).getLength() > settings.tolerance; ++pass) {
-        points.back() = target;
+    for (std::size_t pass = 0; pass < settings.iterations && (points.back() - goal).getLength() > settings.tolerance; ++pass) {
+        points.back() = goal;
         for (std::size_t index = lengths.size(); index-- > 0;) {
             points[index] = place(points[index + 1], points[index], lengths[index]);
         }

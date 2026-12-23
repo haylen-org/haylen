@@ -301,8 +301,8 @@ void Inspector::prepare(Context& context) {
 
 // Every row holds its label in a column as wide as `labelWidth`, whose tooltip is the hint of the property, then its editor, which the row turns off for a read-only property, and then its unit.
 void Inspector::refreshTypes() {
-    core::Json types = core::Json::object();
-    types[std::string(kGroupType)] = {{"template", {{"kind", "sectionTitle"}, {"bind", {{"text", "label"}}}}}, {"interactive", false}};
+    core::Json rowTypes = core::Json::object();
+    rowTypes[std::string(kGroupType)] = {{"template", {{"kind", "sectionTitle"}, {"bind", {{"text", "label"}}}}}, {"interactive", false}};
 
     // clang-format off
     editors->forEach([&](std::string_view cellType, const core::Json& cell) {
@@ -310,11 +310,11 @@ void Inspector::refreshTypes() {
         const core::Json editor{{"kind", "row"}, {"gap", 0}, {"width", 0}, {"grow", 1}, {"bind", {{"enabled", "editable"}}}, {"children", core::Json::array({cell})}};
         const core::Json unit{{"kind", "label"}, {"wrap", false}, {"bind", {{"text", "unit"}, {"visible", "hasUnit"}}}};
         const core::Json row{{"kind", "row"}, {"gap", "space.medium"}, {"style", {{"padding", {"space.small", "space.medium"}}}}, {"children", {label, editor, unit}}};
-        types[std::string(cellType)] = {{"template", row}, {"interactive", false}};
+        rowTypes[std::string(cellType)] = {{"template", row}, {"interactive", false}};
     });
     // clang-format on
 
-    setTypes(std::move(types));
+    setTypes(std::move(rowTypes));
 }
 
 // A group row stands before the first property of each group that differs from the group before it.

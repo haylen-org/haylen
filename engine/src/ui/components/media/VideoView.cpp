@@ -163,10 +163,10 @@ double VideoView::getShare() const noexcept {
 
 // A press on the track moves the playhead under it and holds the pointer while it drags, as the track of a slider does.
 bool VideoView::followSeek(Context& context, const Parts& parts) {
-    const ItemStack::Id id = context.getId("##seek");
-    context.addPointerPart(parts.track, id, true);
+    const ItemStack::Id seekId = context.getId("##seek");
+    context.addPointerPart(parts.track, seekId, true);
     const std::optional<PointerState::Press>& press = getPointerState().getPress();
-    if (!press || press->part != id || !press->isHeld() || context.isDisabled() || duration <= 0.0) {
+    if (!press || press->part != seekId || !press->isHeld() || context.isDisabled() || duration <= 0.0) {
         return false;
     }
 

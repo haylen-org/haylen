@@ -233,20 +233,20 @@ void ModelView3D::release() noexcept {
 
 // The view takes the focus as one item, which a press of the view focuses, and stays a target of the focus while a scroll hides it, so the focus scrolls it into view.
 void ModelView3D::followItem(ui::Context& context, const math::Rect2D& bounds, bool visible) {
-    const ui::ItemStack::Id id = context.getId("##modelView3d");
+    const ui::ItemStack::Id viewId = context.getId("##modelView3d");
     ui::FocusNavigator& focus = context.getFocus();
-    focus.addTarget(id, bounds);
+    focus.addTarget(viewId, bounds);
     if (visible) {
-        context.addPointerPart(bounds, id, true);
+        context.addPointerPart(bounds, viewId, true);
     }
 
     const std::optional<ui::PointerState::Press>& press = getPointerState().getPress();
     if (press && press->began && focus.isFocusable()) {
-        focus.focusPressed(id, bounds);
+        focus.focusPressed(viewId, bounds);
     }
 
     if (takeFocusRequest()) {
-        focus.focus(id, bounds);
+        focus.focus(viewId, bounds);
     }
 }
 
@@ -260,8 +260,8 @@ float ModelView3D::takeWheelSteps(ui::Context& context, const math::Rect2D& boun
     const double step = -std::log(1.0 - static_cast<double>(options.zoomSpeed));
     const double maximum = std::log(static_cast<double>(options.maxDistance / options.minDistance)) / step * kWheelStep;
     const double position = std::log(static_cast<double>(control->getDistance() / options.minDistance)) / step * kWheelStep;
-    const ui::ItemStack::Id id = context.getId("##zoom");
-    const ui::Context::WheelScroll wheel = context.takeWheel(id, bounds, false, position, maximum, getPointerState().isOver());
+    const ui::ItemStack::Id zoomId = context.getId("##zoom");
+    const ui::Context::WheelScroll wheel = context.takeWheel(zoomId, bounds, false, position, maximum, getPointerState().isOver());
     return wheel.distance / kWheelStep;
 }
 

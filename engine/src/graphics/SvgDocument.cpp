@@ -34,8 +34,8 @@ Image SvgDocument::rasterize(float scale) const {
 
 // The shapes are cut from the last that paints to the first, so each keeps only what no later one covers.
 std::vector<VectorImage::Area> SvgDocument::getAreas(float tolerance) const {
-    const math::Vec2 size = getSize();
-    const float zoom = kCuttingSize / std::max(size.x, size.y);
+    const math::Vec2 extent = getSize();
+    const float zoom = kCuttingSize / std::max(extent.x, extent.y);
     struct Piece {
         math::Color color;
         std::vector<math::Polygon2D::Outline> outlines;
@@ -78,7 +78,7 @@ std::vector<VectorImage::Area> SvgDocument::getAreas(float tolerance) const {
         std::ranges::move(piece.outlines, std::back_inserter(area.outlines));
     }
 
-    const math::Polygon2D::Outline frame{{0.0F, 0.0F}, {size.x * zoom, 0.0F}, {size.x * zoom, size.y * zoom}, {0.0F, size.y * zoom}};
+    const math::Polygon2D::Outline frame{{0.0F, 0.0F}, {extent.x * zoom, 0.0F}, {extent.x * zoom, extent.y * zoom}, {0.0F, extent.y * zoom}};
     for (VectorImage::Area& area : areas) {
         area.outlines = math::Polygon2D::intersect(area.outlines, std::span(&frame, 1));
         for (math::Polygon2D::Outline& outline : area.outlines) {

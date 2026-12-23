@@ -42,13 +42,13 @@ void TwoBoneIk3D::bind(const Skeleton3D& skeleton) {
 
 // The middle joint first opens or closes to the angle that puts the end at the distance of the target by the law of cosines, then the upper bone turns the end onto the target and the limb turns around that line toward the pole.
 void TwoBoneIk3D::apply(ModifierPose3D& pose) {
-    const math::Transform3D target = pose.resolve(getTarget());
+    const math::Transform3D goal = pose.resolve(getTarget());
     const math::Vec3 root = pose.getModel(upper).position;
     const math::Vec3 joint = pose.getModel(middle).position;
     const math::Vec3 tip = pose.getModel(end).position;
     const float upperLength = (joint - root).getLength();
     const float lowerLength = (tip - joint).getLength();
-    const math::Vec3 line = target.position - root;
+    const math::Vec3 line = goal.position - root;
     const float reach = upperLength + lowerLength;
     if (upperLength <= reach * 1e-4F || lowerLength <= reach * 1e-4F || line.getLength() <= reach * 1e-4F) {
         return;
@@ -77,7 +77,7 @@ void TwoBoneIk3D::apply(ModifierPose3D& pose) {
 
     if (settings.matchRotation) {
         math::Transform3D held = pose.getModel(end);
-        held.rotation = target.rotation;
+        held.rotation = goal.rotation;
         pose.setModel(end, held);
     }
 }

@@ -321,7 +321,7 @@ void Splitter::followHandles(Context& context, const math::Rect2D& bounds) {
     const bool coarse = context.getConditions().has(StyleKey::Condition::CoarsePointer);
     const float reach = coarse ? std::max(gutter, context.getMetric(Theme::Metric::ControlHeight)) : gutter;
     std::optional<std::size_t> pressed;
-    bool hovered = false;
+    bool overHandle = false;
     for (std::size_t index = 0; index < handleCount; ++index) {
         const bool navigable = index == focusedHandle;
 
@@ -333,14 +333,14 @@ void Splitter::followHandles(Context& context, const math::Rect2D& bounds) {
             Widgets::focusItem(context, state.id, state.bounds);
         }
 
-        hovered = hovered || state.isHovered();
+        overHandle = overHandle || state.isHovered();
         if (state.isPressed()) {
             pressed = index;
         }
     }
 
     focusMoved = false;
-    if (hovered || pressed) {
+    if (overHandle || pressed) {
         context.getBackend().setCursor(isVertical() ? platform::Window::Cursor::ResizeVertical : platform::Window::Cursor::ResizeHorizontal);
     }
 

@@ -2,6 +2,8 @@
 
 #if defined(XR_USE_PLATFORM_WIN32)
 #include <windows.h>
+
+#include <unknwn.h>
 #endif
 #if defined(XR_USE_PLATFORM_XLIB)
 #include <X11/Xlib.h>

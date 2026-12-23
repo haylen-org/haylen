@@ -378,7 +378,7 @@ class TextEditor : public Component, public LoupeSource, protected TextEditorVie
     [[nodiscard]] static std::optional<Choice> findChoice(const KeyEvent& event) noexcept;
     [[nodiscard]] std::optional<Choice> findChoice(platform::TextInput::Action action) const noexcept;
 
-    void begin(Context& context, ItemStack::Id id, const math::Rect2D& bounds, bool pressed);
+    void begin(Context& context, ItemStack::Id target, const math::Rect2D& bounds, bool pressed);
     void end(Context& context);
 
     // Brings the view up to the document after the edits that it did not see, at the scroll of the editor.

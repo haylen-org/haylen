@@ -60,9 +60,9 @@ class Device final : public gpu::Device {
     static constexpr std::size_t kFramesInFlight = 2;
 
     // Starts the device on the first GPU that runs it, drawing into the surface or offscreen. Throws `std::runtime_error` saying why when no GPU of the machine runs it.
-    [[nodiscard]] static std::unique_ptr<gpu::Device> create(const std::optional<Surface>& target, const DeviceOptions& options, DeviceRequestList& requests);
+    [[nodiscard]] static std::unique_ptr<gpu::Device> create(const std::optional<Surface>& target, const DeviceOptions& options);
 
-    Device(Microsoft::WRL::ComPtr<IDXGIFactory6> dxgiFactory, Microsoft::WRL::ComPtr<IDXGIAdapter1> card, const std::optional<Surface>& target, const DeviceOptions& options);
+    Device(Microsoft::WRL::ComPtr<IDXGIFactory6> dxgiFactory, Microsoft::WRL::ComPtr<IDXGIAdapter1> card, const std::optional<Surface>& target, const DeviceOptions& options, DeviceRequestList& requests);
     ~Device() override;
 
     [[nodiscard]] Language getLanguage() const noexcept override;
@@ -417,7 +417,7 @@ class Device final : public gpu::Device {
     void bindUniformBuffers(const PipelineRecord& pipeline, const Bindings& bindings);
     void writeBlock(const PipelineRecord& pipeline, std::size_t index, std::span<const std::byte> data);
     void applyConversions(const PipelineRecord& pipeline, std::span<const Image> textures);
-    [[nodiscard]] D3D12_CPU_DESCRIPTOR_HANDLE getTextureView(std::span<const Image> textures, std::span<const FrameSlot> frames, std::size_t slot) const;
+    [[nodiscard]] D3D12_CPU_DESCRIPTOR_HANDLE getTextureView(std::span<const Image> textures, std::span<const FrameSlot> videoFrames, std::size_t slot) const;
     void bindComputeBuffers(const PipelineRecord& pipeline, const ComputeBindings& bindings);
     void readInCompute(BufferRecord& record, D3D12_RESOURCE_STATES state);
     void writeInCompute(BufferRecord& record, std::uint64_t id);
@@ -426,7 +426,7 @@ class Device final : public gpu::Device {
     [[nodiscard]] D3D12_CPU_DESCRIPTOR_HANDLE getStorageView(ImageRecord& image, int mipLevel);
     void orderDispatches();
     void addUnorderedAccess(ID3D12Resource* resource) noexcept;
-    [[nodiscard]] DescriptorRing* applyTables(const RootSignatures::Layout& layout, std::span<const FrameSlot> frames, std::span<const Image> textures, std::span<const Sampler> boundSamplers, std::span<const StorageImage> storageImages);
+    [[nodiscard]] DescriptorRing* applyTables(const RootSignatures::Layout& layout, std::span<const FrameSlot> videoFrames, std::span<const Image> textures, std::span<const Sampler> boundSamplers, std::span<const StorageImage> storageImages);
     [[nodiscard]] bool applyTable(std::size_t table, int parameter, std::span<const D3D12_CPU_DESCRIPTOR_HANDLE> handles);
     [[nodiscard]] static bool isComputeTable(std::size_t table) noexcept;
     [[nodiscard]] const BufferRules::Description* findBuffer(Buffer buffer) const noexcept;

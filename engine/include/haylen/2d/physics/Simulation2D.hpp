@@ -44,7 +44,7 @@ class Simulation2D {
 
     // The shape of a body with the material, filter, sensor flag and events that every part of it shares unless a child of a compound gives its own.
     struct BodyShape {
-        std::shared_ptr<const CollisionShape2D> shape;
+        std::shared_ptr<const CollisionShape2D> shape{};
         Material2D material;
         CollisionFilter2D filter;
         bool sensor = false;

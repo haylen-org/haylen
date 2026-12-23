@@ -414,12 +414,12 @@ Chart::Areas Chart::getAreas(Context& context, const math::Rect2D& bounds) {
 
 // The labels of the values are measured again only when the height of the plot, the range or the size of the captions changes.
 float Chart::getValueLabelWidth(Context& context, float height) {
-    const std::array<double, 4> key{height, range.low, range.high, Typography::getLineHeight(context, Theme::Font::Caption)};
-    if (key == measuredLabels) {
+    const std::array<double, 4> measured{height, range.low, range.high, Typography::getLineHeight(context, Theme::Font::Caption)};
+    if (measured == measuredLabels) {
         return valueLabelWidth;
     }
 
-    measuredLabels = key;
+    measuredLabels = measured;
     const Ticks ticks = getTicks(range, height, kValueSpacing);
     float widest = 0.0F;
     for (int index = 0; index < getTickCount(ticks, range); ++index) {
@@ -568,10 +568,10 @@ void Chart::followZoom(Context& context, const math::Rect2D& plot) {
         zoomAnchor.reset();
     }
 
-    const ItemStack::Id id = context.getId("##zoom");
+    const ItemStack::Id zoomId = context.getId("##zoom");
     const bool underPointer = getPointerState().isOver();
     const double before = zoomWheel.getOffset();
-    const Context::WheelScroll wheel = context.takeWheel(id, plot, false, length - before, length, underPointer);
+    const Context::WheelScroll wheel = context.takeWheel(zoomId, plot, false, length - before, length, underPointer);
     zoomWheel.follow(wheel, 1.0);
     zoomWheel.update(context.getDeltaSeconds());
     if (zoomWheel.isMoving()) {
@@ -609,13 +609,13 @@ void Chart::followPan(Context& context, const math::Rect2D& plot) {
         pan.jumpTo(offset);
     }
 
-    const ItemStack::Id id = context.getId("##pan");
+    const ItemStack::Id panId = context.getId("##pan");
     const bool underPointer = getPointerState().isOver();
     const bool mirrored = context.isRightToLeft();
     const double position = mirrored ? pan.getMaximum() - pan.getOffset() : pan.getOffset();
-    const Context::WheelScroll wheel = context.takeWheel(id, plot, true, position, pan.getMaximum(), underPointer);
+    const Context::WheelScroll wheel = context.takeWheel(panId, plot, true, position, pan.getMaximum(), underPointer);
     pan.follow(wheel, mirrored ? 1.0 : -1.0);
-    panFinger.follow(context, pan, id, plot, true, underPointer, mirrored);
+    panFinger.follow(context, pan, panId, plot, true, underPointer, mirrored);
     pan.update(context.getDeltaSeconds());
     if (pan.isMoving()) {
         context.requestFrame();
@@ -637,9 +637,9 @@ void Chart::followPointer(Context& context, const math::Rect2D& plot) {
         }
     } else if (state.isHovered()) {
         const std::optional<math::Vec2> position = context.getBackend().getPointer().getPosition();
-        const std::optional<std::size_t> hovered = position ? findInspected(context, plot, *position) : std::nullopt;
-        if (hovered) {
-            shown = hovered;
+        const std::optional<std::size_t> pointed = position ? findInspected(context, plot, *position) : std::nullopt;
+        if (pointed) {
+            shown = pointed;
         }
     }
 

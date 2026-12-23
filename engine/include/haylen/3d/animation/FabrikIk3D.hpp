@@ -40,7 +40,7 @@ class FabrikIk3D final : public SkeletonModifier3D {
 
   private:
     // Moves the points of the joints toward the target, keeping the lengths between them.
-    void reach(math::Vec3 target);
+    void reach(math::Vec3 goal);
 
     // The point at the length from a point toward another.
     [[nodiscard]] static math::Vec3 place(math::Vec3 from, math::Vec3 toward, float length);

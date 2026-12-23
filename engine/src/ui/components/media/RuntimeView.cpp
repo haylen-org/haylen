@@ -70,13 +70,13 @@ bool RuntimeView::handleKey(InputContext&, const KeyEvent& event) {
         return false;
     }
 
-    platform::Event key;
-    key.type = event.down && !event.cancelled ? platform::Event::Type::KeyDown : platform::Event::Type::KeyUp;
-    key.key = event.key;
-    key.repeat = event.repeat;
-    key.typedOnScreen = event.typedOnScreen;
-    key.modifiers = event.modifiers;
-    shown->handleEvent(key);
+    platform::Event pressed;
+    pressed.type = event.down && !event.cancelled ? platform::Event::Type::KeyDown : platform::Event::Type::KeyUp;
+    pressed.key = event.key;
+    pressed.repeat = event.repeat;
+    pressed.typedOnScreen = event.typedOnScreen;
+    pressed.modifiers = event.modifiers;
+    shown->handleEvent(pressed);
     return true;
 }
 
@@ -151,13 +151,13 @@ void RuntimeView::render(Context& context, const math::Rect2D& bounds) {
 }
 
 std::shared_ptr<platform::EmbeddedRuntime> RuntimeView::findApp(Context& context) {
-    const auto id = static_cast<std::uint64_t>(runtime);
-    std::shared_ptr<platform::EmbeddedRuntime> found = id > 0 ? context.findRuntime(id) : nullptr;
+    const auto requested = static_cast<std::uint64_t>(runtime);
+    std::shared_ptr<platform::EmbeddedRuntime> found = requested > 0 ? context.findRuntime(requested) : nullptr;
     if (found != nullptr && found->isDestroyed()) {
         found = nullptr;
     }
 
-    if (found == getApp() && id == appId) {
+    if (found == getApp() && requested == appId) {
         return found;
     }
 
@@ -168,7 +168,7 @@ std::shared_ptr<platform::EmbeddedRuntime> RuntimeView::findApp(Context& context
     }
 
     app = found;
-    appId = id;
+    appId = requested;
     focused = false;
     picture = {};
     natural = {};

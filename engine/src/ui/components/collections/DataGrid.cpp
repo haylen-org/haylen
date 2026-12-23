@@ -36,9 +36,9 @@ void DataGrid::describe(KindBuilder<DataGrid>& builder) {
 // The column the rows are sorted by and the column of the selected cell must be columns of the grid.
 void DataGrid::completeProperties(const PropertyReader& reader) {
     GridCollection::completeProperties(reader);
-    for (const auto& [name, key] : {std::pair<std::string_view, const std::string*>{"sortColumn", &sortColumn}, {"selectedColumn", &selectedColumn}}) {
-        if (!key->empty() && !getColumns().find(*key)) {
-            reader.fail(reader.has(name) ? name : "columns", "names the column \"" + *key + "\", which \"columns\" does not hold");
+    for (const auto& [name, chosen] : {std::pair<std::string_view, const std::string*>{"sortColumn", &sortColumn}, {"selectedColumn", &selectedColumn}}) {
+        if (!chosen->empty() && !getColumns().find(*chosen)) {
+            reader.fail(reader.has(name) ? name : "columns", "names the column \"" + *chosen + "\", which \"columns\" does not hold");
         }
     }
 
@@ -146,12 +146,12 @@ bool DataGrid::takePress(Context& context, std::size_t index, const math::Rect2D
 }
 
 void DataGrid::toggleCheck(Context& context, std::size_t index, std::size_t column) {
-    const std::string& key = getColumns().get(column).key;
+    const std::string& columnKey = getColumns().get(column).key;
     core::Json value;
-    getSource()->readValue(index, key, value);
+    getSource()->readValue(index, columnKey, value);
     const bool checked = value.is_boolean() && value.get<bool>();
     context.playSound(Theme::Sound::Press);
-    context.emit(*this, Edited{.item = std::string(getSource()->getId(index)), .index = index + 1, .column = key, .text = std::nullopt, .number = std::nullopt, .checked = !checked});
+    context.emit(*this, Edited{.item = std::string(getSource()->getId(index)), .index = index + 1, .column = columnKey, .text = std::nullopt, .number = std::nullopt, .checked = !checked});
 }
 
 // The field starts from the value of the cell as the cell shows it, and the list of a choice column opens with the value of the cell picked.

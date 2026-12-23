@@ -8,7 +8,7 @@ namespace haylen::core {
 
 std::wstring WideText::toWide(std::string_view text) {
     WideText converter;
-    converter.convert(text);
+    static_cast<void>(converter.convert(text));
     return std::move(converter.buffer);
 }
 

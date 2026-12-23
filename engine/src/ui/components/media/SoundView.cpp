@@ -104,10 +104,10 @@ double SoundView::getShare() const noexcept {
 
 // A press on the waveform moves the playhead under the pointer and holds the pointer while it drags, as the track of a slider does.
 bool SoundView::followSeek(Context& context, const Parts& parts) {
-    const ItemStack::Id id = context.getId("##seek");
-    context.addPointerPart(parts.wave, id, true);
+    const ItemStack::Id seekId = context.getId("##seek");
+    context.addPointerPart(parts.wave, seekId, true);
     const std::optional<PointerState::Press>& press = getPointerState().getPress();
-    if (!press || press->part != id || !press->isHeld() || context.isDisabled() || duration <= 0.0) {
+    if (!press || press->part != seekId || !press->isHeld() || context.isDisabled() || duration <= 0.0) {
         return false;
     }
 

@@ -206,7 +206,7 @@ QuicTls::Session QuicTls::newSession(ngtcp2_crypto_conn_ref& reference, std::str
     const bool numeric = QuicAddress::parse(name).has_value();
     const bool named = numeric || SSL_set_tlsext_host_name(ssl, name.c_str()) == 1;
     const bool checked = numeric ? X509_VERIFY_PARAM_set1_ip_asc(SSL_get0_param(ssl), name.c_str()) == 1 : SSL_set1_host(ssl, name.c_str()) == 1;
-    if (SSL_set_alpn_protos(ssl, kProtocols.data(), kProtocols.size()) != 0 || !named || !checked) {
+    if (SSL_set_alpn_protos(ssl, kProtocols.data(), static_cast<unsigned int>(kProtocols.size())) != 0 || !named || !checked) {
         throw std::runtime_error(describeFailure(std::format("prepare a connection to \"{}\"", name)));
     }
 
@@ -246,7 +246,7 @@ int QuicTls::selectProtocol(SSL*, const unsigned char** out, unsigned char* outS
     return platform::BoundaryGuard::run(__func__, SSL_TLSEXT_ERR_ALERT_FATAL, [&] {
         unsigned char* selected = nullptr;
         unsigned char size = 0;
-        if (SSL_select_next_proto(&selected, &size, kProtocols.data(), kProtocols.size(), in, inSize) != OPENSSL_NPN_NEGOTIATED) {
+        if (SSL_select_next_proto(&selected, &size, kProtocols.data(), static_cast<unsigned int>(kProtocols.size()), in, inSize) != OPENSSL_NPN_NEGOTIATED) {
             return SSL_TLSEXT_ERR_ALERT_FATAL;
         }
 

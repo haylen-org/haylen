@@ -124,7 +124,7 @@ TEST_F(ContractLayerTest, AnExceptionOfTheProviderBecomesAFailedCallWithItsSente
 
 // A provider written in another language may fail without writing a reason, and the caller still learns which call failed and how.
 TEST_F(ContractLayerTest, AFailureWithoutAReasonNamesTheCallAndItsResult) {
-    const HaylenCoreMemoryTable table{.track = &ContractLayerTest::trackNothing, .getUsage = &ContractLayerTest::denyWithoutReason};
+    const HaylenCoreMemoryTable table{.track = &ContractLayerTest::trackNothing, .getUsage = &ContractLayerTest::denyWithoutReason, .listUsages = nullptr};
     const MemoryClient client(HaylenObject{&table, nullptr});
     try {
         static_cast<void>(client.getUsage(Memory::kKnown));

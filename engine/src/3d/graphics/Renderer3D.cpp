@@ -2393,7 +2393,7 @@ std::string Renderer3D::State::getVariant(const graphics::Shader& shader, std::u
     std::vector<std::string_view> fewer;
     for (int count = 1; count <= std::popcount(attributes); ++count) {
         for (std::uint64_t dropped = 1; dropped <= attributes; ++dropped) {
-            if ((dropped & ~attributes) != 0 || std::popcount(dropped) != count) {
+            if ((dropped & ~std::uint64_t{attributes}) != 0 || std::popcount(dropped) != count) {
                 continue;
             }
 

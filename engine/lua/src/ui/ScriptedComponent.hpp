@@ -77,10 +77,10 @@ class ScriptedComponent final : public haylen::ui::Component {
     void record(lua_State* L, const haylen::math::Rect2D& content);
     void readDrawing(lua_State* L, int entry);
     [[nodiscard]] haylen::math::Rect2D readBounds(lua_State* L, int entry, std::string_view drawn) const;
-    void readTextField(lua_State* L, std::string_view key, haylen::ui::PaintList::Text& text) const;
-    static void readImageField(lua_State* L, std::string_view key, haylen::ui::PaintList::Image& image);
-    void readLineField(lua_State* L, std::string_view key, haylen::ui::PaintList::Line& line) const;
-    void readPolygonField(lua_State* L, std::string_view key, haylen::ui::PaintList::Polygon& polygon) const;
+    void readTextField(lua_State* L, std::string_view field, haylen::ui::PaintList::Text& text) const;
+    static void readImageField(lua_State* L, std::string_view field, haylen::ui::PaintList::Image& image);
+    void readLineField(lua_State* L, std::string_view field, haylen::ui::PaintList::Line& line) const;
+    void readPolygonField(lua_State* L, std::string_view field, haylen::ui::PaintList::Polygon& polygon) const;
     void readPoints(lua_State* L, std::vector<haylen::math::Vec2>& points) const;
     [[nodiscard]] std::size_t readPart(lua_State* L) const;
 

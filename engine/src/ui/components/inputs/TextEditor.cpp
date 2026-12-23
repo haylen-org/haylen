@@ -120,10 +120,10 @@ void TextEditor::readSearch(PropertyReader& reader, std::string_view name, Inval
         }
 
         Query read{.text = text->get<std::string>(), .options = {}};
-        for (const auto& [key, flag] : {std::pair{"matchCase", &read.options.matchCase}, std::pair{"wholeWord", &read.options.wholeWord}, std::pair{"regex", &read.options.regex}}) {
-            const auto found = value->find(key);
+        for (const auto& [option, flag] : {std::pair{"matchCase", &read.options.matchCase}, std::pair{"wholeWord", &read.options.wholeWord}, std::pair{"regex", &read.options.regex}}) {
+            const auto found = value->find(option);
             if (found != value->end() && !found->is_boolean()) {
-                reader.fail(name, std::string("takes true or false in \"") + key + "\"");
+                reader.fail(name, std::string("takes true or false in \"") + option + "\"");
             }
 
             *flag = found != value->end() && found->get<bool>();
@@ -325,14 +325,14 @@ std::optional<std::size_t> TextEditor::findRestingOffset(Context& context) const
     return hitTest(*position);
 }
 
-void TextEditor::begin(Context& context, ItemStack::Id id, const math::Rect2D& bounds, bool pressed) {
+void TextEditor::begin(Context& context, ItemStack::Id target, const math::Rect2D& bounds, bool pressed) {
     if (pressed) {
-        context.getFocus().focusPressed(id, bounds);
+        context.getFocus().focusPressed(target, bounds);
     } else {
-        context.getFocus().focus(id, bounds);
+        context.getFocus().focus(target, bounds);
     }
 
-    context.getItems().setActive(id);
+    context.getItems().setActive(target);
     blinkStart = now;
     editingNow = true;
 }
@@ -633,41 +633,41 @@ void TextEditor::followCaret(Context& context) {
 }
 
 void TextEditor::render(Context& context, const math::Rect2D& bounds) {
-    const ItemStack::Id id = context.getId("##editor");
-    item = id;
+    const ItemStack::Id editorId = context.getId("##editor");
+    item = editorId;
     keys = TextEditing::getKeys(context.getBackend().getSystem().getInfo().os);
     now = context.getTime();
-    editingNow = context.getItems().getActive() == id;
+    editingNow = context.getItems().getActive() == editorId;
     TextSession& session = context.getBackend().getTextSession();
     const platform::TextInput::Options input{.keyboard = platform::TextInput::Keyboard::Multiline, .capitalization = platform::TextInput::Capitalization::None, .autocorrect = false, .choosing = isChoosing()};
     if (!readOnly) {
-        session.addField(id, bounds, context.getKeyboardLift(), input);
+        session.addField(editorId, bounds, context.getKeyboardLift(), input);
     }
 
     // A press on the editor, a right click, the navigation or the app start the editing, and a press anywhere else or a focus that moves to another target ends it.
     const Component* node = context.getDrawingNode();
-    const bool hovered = node != nullptr && node->getPointerState().getHoveredPart() == id;
-    if (hovered) {
+    const bool pointed = node != nullptr && node->getPointerState().getHoveredPart() == editorId;
+    if (pointed) {
         context.getBackend().setCursor(platform::Window::Cursor::IBeam);
     }
 
     const PointerFrame& pointer = context.getBackend().getPointer();
     const std::optional<math::Vec2> position = pointer.getPosition();
-    const std::optional<math::Vec2> menuPoint = hovered && position && pointer.hasBegun(input::MouseButton::Right) && bounds.contains(*position) ? position : std::nullopt;
+    const std::optional<math::Vec2> menuPoint = pointed && position && pointer.hasBegun(input::MouseButton::Right) && bounds.contains(*position) ? position : std::nullopt;
     const std::optional<math::Vec2> began = pointer.hasAnyBegun() ? position : std::nullopt;
     const TargetId target = context.getFocus().getFocusedTarget();
     const bool pressedOutside = began && !bounds.contains(*began) && !session.isOnEditingControl(*began) && !holdsPoint(*began);
-    if (editingNow && (pressedOutside || (target != 0 && target != id))) {
+    if (editingNow && (pressedOutside || (target != 0 && target != editorId))) {
         end(context);
     }
 
-    std::optional<EditableText::EditingPress> pressed = EditableText::findEditingPress(context, id);
+    std::optional<EditableText::EditingPress> pressed = EditableText::findEditingPress(context, editorId);
     if (!editingNow) {
-        const bool activated = context.getFocus().takeActivation(id, true).pressed;
+        const bool activated = context.getFocus().takeActivation(editorId, true).pressed;
         if (pressed || menuPoint) {
-            begin(context, id, bounds, true);
-        } else if (session.takeFocus(id) || takeFocusRequest() || activated) {
-            begin(context, id, bounds, false);
+            begin(context, editorId, bounds, true);
+        } else if (session.takeFocus(editorId) || takeFocusRequest() || activated) {
+            begin(context, editorId, bounds, false);
         }
     } else if (!pressed || !pressed->word || pressed->startTime == wordPress) {
         pressed.reset();
@@ -678,14 +678,14 @@ void TextEditor::render(Context& context, const math::Rect2D& bounds) {
     }
 
     if (editingNow) {
-        context.getItems().keepActive(id);
+        context.getItems().keepActive(editorId);
     }
 
     // The scroll bar that the app asks for shows from the frame after the lines grew taller than the area, so the area never changes while the lines lay out.
     const Theme::Surface surface = editingNow ? Theme::Surface::FieldFocused : Theme::Surface::Field;
     const bool barShown = scrolling.barWanted && overflowed;
     const Geometry geometry = place(context, bounds, surface, barShown);
-    context.addPointerPart(bounds, id, false);
+    context.addPointerPart(bounds, editorId, false);
     area = geometry.area;
     gutterArea = geometry.gutter;
     startArea = geometry.startLane;
@@ -696,7 +696,7 @@ void TextEditor::render(Context& context, const math::Rect2D& bounds) {
     // The lines keep the line at the top of the area where it is while the lines above it take their measured heights.
     const float cover = context.getBackend().getKeyboardCover(area);
     const double reach = std::max(0.0, view.getHeight() - area.height) + cover;
-    scrollY = scrolling.lines.update(context, id, bounds, reach, area.height, context.getBackend().isPointerIn(bounds), scrolling.physics);
+    scrollY = scrolling.lines.update(context, editorId, bounds, reach, area.height, context.getBackend().isPointerIn(bounds), scrolling.physics);
     const bool anchored = !viewStale && view.getHeight() > 0.0;
     const std::size_t anchorLine = anchored ? view.findLine(scrollY) : 0;
     const double anchorDelta = anchored ? scrollY - view.getTop(anchorLine) : 0.0;
@@ -715,11 +715,11 @@ void TextEditor::render(Context& context, const math::Rect2D& bounds) {
         press(context, bounds, pressed, menuPoint);
         applySteps(context);
         if (!readOnly) {
-            TextEditing::Result taken = session.synchronize(id, editing, changedThisFrame, now);
+            TextEditing::Result taken = session.synchronize(editorId, editing, changedThisFrame, now);
             TextEditing::Result followed = taken.textChanged ? followNative(context, taken) : TextEditing::Result{};
             note(context, std::move(taken));
             note(context, std::move(followed));
-            if (const std::optional<platform::TextInput::Action> action = session.takeAction(id)) {
+            if (const std::optional<platform::TextInput::Action> action = session.takeAction(editorId)) {
                 const std::optional<Choice> choice = findChoice(*action);
                 if (choice) {
                     note(context, choose(context, *choice));
@@ -823,13 +823,13 @@ void TextEditor::render(Context& context, const math::Rect2D& bounds) {
         placeHandles(session, geometry);
     }
 
-    if (editingNow && !readOnly && session.isEditMenuRequested(id)) {
+    if (editingNow && !readOnly && session.isEditMenuRequested(editorId)) {
         const math::Rect2D caret = view.getCaretBox(toView(editing.getSelection().getMain().head)).translated(getOrigin());
         session.placeEditMenu(caret);
     }
 
-    context.getFocus().addTextTarget(id, bounds);
-    Widgets::showFocusRing(context, bounds, id, context.getMetric(Theme::Metric::ControlRadius));
+    context.getFocus().addTextTarget(editorId, bounds);
+    Widgets::showFocusRing(context, bounds, editorId, context.getMetric(Theme::Metric::ControlRadius));
     renderPopups(context);
 }
 

@@ -119,9 +119,9 @@ void ImageView::followZoom(Context& context, const math::Rect2D& bounds) {
         zoomAnchor.reset();
     }
 
-    const ItemStack::Id id = context.getId("##zoom");
+    const ItemStack::Id zoomId = context.getId("##zoom");
     const double before = zoomWheel.getOffset();
-    const Context::WheelScroll wheel = context.takeWheel(id, bounds, false, length - before, length, getPointerState().isOver());
+    const Context::WheelScroll wheel = context.takeWheel(zoomId, bounds, false, length - before, length, getPointerState().isOver());
     zoomWheel.follow(wheel, 1.0);
     zoomWheel.update(context.getDeltaSeconds());
     if (zoomWheel.isMoving()) {
@@ -152,9 +152,9 @@ void ImageView::followPinch(Context& context, const math::Rect2D& bounds) {
         return;
     }
 
-    const ItemStack::Id id = context.getId("##pan");
-    static_cast<void>(context.takeDrag(id, bounds, true));
-    static_cast<void>(context.takeDrag(id, bounds, false));
+    const ItemStack::Id panId = context.getId("##pan");
+    static_cast<void>(context.takeDrag(panId, bounds, true));
+    static_cast<void>(context.takeDrag(panId, bounds, false));
 
     const std::array<math::Vec2, 2> fingers{state.getPress()->position, state.getPartner()->position};
     const std::optional<std::array<math::Vec2, 2>> last = pinched;
@@ -204,9 +204,9 @@ void ImageView::followFinger(Context& context, const math::Rect2D& bounds) {
         return;
     }
 
-    const ItemStack::Id id = context.getId("##pan");
-    const bool across = isLargerAcross(bounds) && context.takeDrag(id, bounds, true);
-    const bool along = isLargerDown(bounds) && context.takeDrag(id, bounds, false);
+    const ItemStack::Id panId = context.getId("##pan");
+    const bool across = isLargerAcross(bounds) && context.takeDrag(panId, bounds, true);
+    const bool along = isLargerDown(bounds) && context.takeDrag(panId, bounds, false);
     if (!across && !along) {
         return;
     }

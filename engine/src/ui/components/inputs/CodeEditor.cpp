@@ -85,20 +85,20 @@ void CodeEditor::readMarkers(PropertyReader& reader, std::string_view name, Inva
 
     const std::string subject = "\"" + std::string(getKind()) + ".markers\"";
     const core::Json empty = core::Json::array();
-    for (const core::Json& item : value->is_array() ? *value : empty) {
-        if (!item.is_object()) {
+    for (const core::Json& entry : value->is_array() ? *value : empty) {
+        if (!entry.is_object()) {
             reader.fail(name, "must be a list of tables such as {line = 4, kind = 'breakpoint'}");
         }
 
-        core::JsonValidator::requireKnownKeys(item, {"line", "kind"}, subject);
-        const auto line = item.find("line");
-        if (line == item.end() || !line->is_number_integer() || line->get<std::int64_t>() < 1) {
+        core::JsonValidator::requireKnownKeys(entry, {"line", "kind"}, subject);
+        const auto line = entry.find("line");
+        if (line == entry.end() || !line->is_number_integer() || line->get<std::int64_t>() < 1) {
             reader.fail(name, "takes the number of a line from 1 in \"line\" of every mark");
         }
 
         Mark mark{.line = line->get<std::size_t>()};
-        const auto kind = item.find("kind");
-        if (kind != item.end()) {
+        const auto kind = entry.find("kind");
+        if (kind != entry.end()) {
             const std::optional<Marker> marker = kind->is_string() ? core::EnumNames<Marker>::fromName(kind->get_ref<const std::string&>()) : std::nullopt;
             if (!marker) {
                 reader.fail(name, "takes \"breakpoint\", \"bookmark\", \"error\", \"warning\" or \"information\" in \"kind\" of every mark");
@@ -139,18 +139,18 @@ void CodeEditor::readDecorations(PropertyReader& reader, std::string_view name, 
     std::vector<LanguageProvider::Diagnostic> next;
     const std::string subject = "\"" + std::string(getKind()) + ".decorations\"";
     const core::Json empty = core::Json::array();
-    for (const core::Json& item : value->is_array() ? *value : empty) {
-        if (!item.is_object()) {
+    for (const core::Json& entry : value->is_array() ? *value : empty) {
+        if (!entry.is_object()) {
             reader.fail(name, example);
         }
 
-        core::JsonValidator::requireKnownKeys(item, {"line", "from", "to", "severity", "message"}, subject);
+        core::JsonValidator::requireKnownKeys(entry, {"line", "from", "to", "severity", "message"}, subject);
         LanguageProvider::Diagnostic decoration;
-        for (const auto& [key, field, least] : {std::tuple{"line", &decoration.line, 1}, std::tuple{"from", &decoration.from, 1}, std::tuple{"to", &decoration.to, 1}}) {
-            const auto found = item.find(key);
-            const bool missing = found == item.end();
+        for (const auto& [label, field, least] : {std::tuple{"line", &decoration.line, 1}, std::tuple{"from", &decoration.from, 1}, std::tuple{"to", &decoration.to, 1}}) {
+            const auto found = entry.find(label);
+            const bool missing = found == entry.end();
             if ((missing && *field != 0) || (!missing && (!found->is_number_integer() || found->get<std::int64_t>() < least))) {
-                reader.fail(name, std::string("takes a whole number from 1 in \"") + key + "\" of every decoration");
+                reader.fail(name, std::string("takes a whole number from 1 in \"") + label + "\" of every decoration");
             }
 
             *field = missing ? *field : found->get<std::size_t>();
@@ -160,8 +160,8 @@ void CodeEditor::readDecorations(PropertyReader& reader, std::string_view name, 
             reader.fail(name, "takes both \"from\" and \"to\" of a decoration, with \"to\" from \"from\" on, or neither");
         }
 
-        const auto severity = item.find("severity");
-        if (severity != item.end()) {
+        const auto severity = entry.find("severity");
+        if (severity != entry.end()) {
             const std::optional<LanguageProvider::Severity> read = severity->is_string() ? core::EnumNames<LanguageProvider::Severity>::fromName(severity->get_ref<const std::string&>()) : std::nullopt;
             if (!read) {
                 reader.fail(name, "takes \"error\", \"warning\", \"information\" or \"hint\" in \"severity\" of every decoration");
@@ -170,12 +170,12 @@ void CodeEditor::readDecorations(PropertyReader& reader, std::string_view name, 
             decoration.severity = *read;
         }
 
-        const auto message = item.find("message");
-        if (message != item.end() && !message->is_string()) {
+        const auto message = entry.find("message");
+        if (message != entry.end() && !message->is_string()) {
             reader.fail(name, "takes a string in \"message\" of every decoration");
         }
 
-        decoration.message = message != item.end() ? message->get<std::string>() : std::string();
+        decoration.message = message != entry.end() ? message->get<std::string>() : std::string();
         next.push_back(std::move(decoration));
     }
 
@@ -226,9 +226,9 @@ void CodeEditor::readCompare(PropertyReader& reader, std::string_view name, Inva
     const bool ended = value->is_null() || (value->is_boolean() && !value->get<bool>());
     if (!ended) {
         const auto text = value->is_object() ? value->find("text") : value->end();
-        const auto view = value->is_object() ? value->find("view") : value->end();
-        const bool hasView = value->is_object() && view != value->end();
-        const std::optional<CompareView> read = !hasView ? std::optional(CompareView::Inline) : view->is_string() ? core::EnumNames<CompareView>::fromName(view->get_ref<const std::string&>()) : std::nullopt;
+        const auto viewEntry = value->is_object() ? value->find("view") : value->end();
+        const bool hasView = value->is_object() && viewEntry != value->end();
+        const std::optional<CompareView> read = !hasView ? std::optional(CompareView::Inline) : viewEntry->is_string() ? core::EnumNames<CompareView>::fromName(viewEntry->get_ref<const std::string&>()) : std::nullopt;
         if (!value->is_object() || text == value->end() || !text->is_string() || !read) {
             reader.fail(name, example);
         }
@@ -266,7 +266,7 @@ CodeTyping::Options CodeEditor::getTypingOptions() const noexcept {
 
 // The characters that code typing shapes type one at a time on the document as the ones before left it, a closer typed over only moves the carets, and the others type together as plain text. The services of the language hear the last character, which may ask for suggestions or a signature.
 TextEditing::Result CodeEditor::type(Context&, std::string_view typed) {
-    TextEditing& editing = getEditing();
+    TextEditing& edits = getEditing();
     const CodeTyping::Options options = getTypingOptions();
     TextEditing::Result result;
     std::size_t plainStart = 0;
@@ -283,22 +283,22 @@ TextEditing::Result CodeEditor::type(Context&, std::string_view typed) {
         }
 
         if (start > plainStart) {
-            result.merge(editing.insert(typed.substr(plainStart, start - plainStart), getNow()));
+            result.merge(edits.insert(typed.substr(plainStart, start - plainStart), getNow()));
         }
 
-        std::optional<CodeTyping::Edit> edit = CodeTyping::type(editing.getDocument(), editing.getSelection(), codePoint, options);
+        std::optional<CodeTyping::Edit> edit = CodeTyping::type(edits.getDocument(), edits.getSelection(), codePoint, options);
         if (!edit) {
             plainStart = start;
             continue;
         }
 
         const bool typedOver = edit->changes.empty();
-        result.merge(typedOver ? editing.select(edit->after) : editing.replace(std::move(edit->changes), edit->after, text::Transaction::Kind::Typing, getNow()));
+        result.merge(typedOver ? edits.select(edit->after) : edits.replace(std::move(edit->changes), edit->after, text::Transaction::Kind::Typing, getNow()));
         plainStart = at;
     }
 
     if (plainStart < typed.size()) {
-        result.merge(editing.insert(typed.substr(plainStart), getNow()));
+        result.merge(edits.insert(typed.substr(plainStart), getNow()));
     }
 
     if (result.textChanged) {
@@ -309,11 +309,11 @@ TextEditing::Result CodeEditor::type(Context&, std::string_view typed) {
 }
 
 TextEditing::Result CodeEditor::runCommand(TextEditing::Command command, bool extend, const TextEditing::Surroundings& around) {
-    TextEditing& editing = getEditing();
+    TextEditing& edits = getEditing();
     if (command == TextEditing::Command::DeleteBackward) {
-        std::optional<CodeTyping::Edit> edit = CodeTyping::erasePair(editing.getDocument(), editing.getSelection(), getTypingOptions());
+        std::optional<CodeTyping::Edit> edit = CodeTyping::erasePair(edits.getDocument(), edits.getSelection(), getTypingOptions());
         if (edit) {
-            return editing.replace(std::move(edit->changes), edit->after, text::Transaction::Kind::Backspacing, around.time);
+            return edits.replace(std::move(edit->changes), edit->after, text::Transaction::Kind::Backspacing, around.time);
         }
     }
 
@@ -336,13 +336,13 @@ TextEditing::Result CodeEditor::followNative(Context&, const TextEditing::Result
         return {};
     }
 
-    TextEditing& editing = getEditing();
-    std::optional<CodeTyping::Edit> edit = CodeTyping::follow(editing.getDocument(), editing.getSelection(), static_cast<unsigned char>(inserted.front()), getTypingOptions());
+    TextEditing& edits = getEditing();
+    std::optional<CodeTyping::Edit> edit = CodeTyping::follow(edits.getDocument(), edits.getSelection(), static_cast<unsigned char>(inserted.front()), getTypingOptions());
     if (!edit) {
         return {};
     }
 
-    return editing.replace(std::move(edit->changes), edit->after, text::Transaction::Kind::Typing, getNow());
+    return edits.replace(std::move(edit->changes), edit->after, text::Transaction::Kind::Typing, getNow());
 }
 
 // A fold that an edit reaches shows its lines again, and the others follow the edit.
@@ -1297,14 +1297,14 @@ bool CodeEditor::putBefore(Context& context, ShownComparison& shown, std::size_t
         shown.lines.emplace_back();
     }
 
-    ShownBefore& item = shown.lines[used++];
-    if (item.text == beforeText && item.at == at && item.colors == beforeColors) {
+    ShownBefore& kept = shown.lines[used++];
+    if (kept.text == beforeText && kept.at == at && kept.colors == beforeColors) {
         return false;
     }
 
-    item.text.assign(beforeText);
-    item.at = at;
-    item.colors.assign(beforeColors.begin(), beforeColors.end());
+    kept.text.assign(beforeText);
+    kept.at = at;
+    kept.colors.assign(beforeColors.begin(), beforeColors.end());
     return true;
 }
 
@@ -1372,11 +1372,11 @@ bool CodeEditor::keepMinimap(Context& context, const math::Rect2D& side, double 
     const text::Document& document = getEditing().getDocument();
     const std::size_t lineCount = document.getLineCount();
     const float row = std::max(1.5F, Typography::getLineHeight(context, getFont()) * 0.12F);
-    const auto rows = static_cast<std::size_t>(side.height / row);
+    const auto visibleRows = static_cast<std::size_t>(side.height / row);
     const double reach = std::max(1.0, getView().getHeight() - static_cast<double>(height));
     const double share = std::clamp(scroll / reach, 0.0, 1.0);
-    const std::size_t first = lineCount > rows ? static_cast<std::size_t>(share * static_cast<double>(lineCount - rows)) : 0;
-    const std::size_t last = std::min(lineCount, first + rows);
+    const std::size_t first = lineCount > visibleRows ? static_cast<std::size_t>(share * static_cast<double>(lineCount - visibleRows)) : 0;
+    const std::size_t last = std::min(lineCount, first + visibleRows);
     const std::size_t top = std::clamp(getView().findLine(scroll), first, last);
     const std::size_t bottom = std::clamp(getView().findLine(scroll + static_cast<double>(height)) + 1, top, last);
     const math::Rect2D shown{side.x, side.y + static_cast<float>(top - first) * row, side.width, static_cast<float>(bottom - top) * row};
@@ -1551,9 +1551,9 @@ bool CodeEditor::isQuiet(std::size_t offset) const noexcept {
     return false;
 }
 
-void CodeEditor::writeDefaultStyle(Context& context, ComponentStyle& style) const {
-    TextEditor::writeDefaultStyle(context, style);
-    Popup::writeDefaultSurface(context, style);
+void CodeEditor::writeDefaultStyle(Context& context, ComponentStyle& written) const {
+    TextEditor::writeDefaultStyle(context, written);
+    Popup::writeDefaultSurface(context, written);
 }
 
 } // namespace haylen::ui

@@ -1529,7 +1529,7 @@ haylen_add_plugin(haylen.animation3d CLASS haylen::animation3d::Animation3DPlugi
     src/3d/animation/TwoBoneIk3D.cpp
 )
 # The 3D renderer also draws the particles, trails and ribbons of 3D.
-haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin HEADER haylen/3d/graphics/Graphics3DPlugin.hpp NEEDS haylen.gltf haylen.animation3d LIBRARIES haylen-mikktspace haylen-meshoptimizer haylen-xatlas SOURCES
+haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin HEADER haylen/3d/graphics/Graphics3DPlugin.hpp NEEDS haylen.gltf haylen.animation3d LIBRARIES haylen-fast-float haylen-mikktspace haylen-meshoptimizer haylen-xatlas libzstd_static SOURCES
     src/3d/graphics/AmbientOcclusion3D.cpp
     src/3d/graphics/Anchor3D.cpp
     src/3d/graphics/AnchorProbes3D.cpp

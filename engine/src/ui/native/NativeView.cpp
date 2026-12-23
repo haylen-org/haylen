@@ -390,8 +390,8 @@ void NativeView::describeInspection(core::Json& details) const {
     details["mode"] = core::EnumNames<platform::NativeViewsClient::Mode>::name(mode);
     details["interaction"] = core::EnumNames<platform::NativeViewsClient::Interaction>::name(interaction);
     details["exclusive"] = exclusive;
-    if (const std::optional<std::uint64_t> id = getViewId()) {
-        details["number"] = *id;
+    if (const std::optional<std::uint64_t> viewId = getViewId()) {
+        details["number"] = *viewId;
     }
 
     if (platformView != nullptr && platformView->isShown()) {

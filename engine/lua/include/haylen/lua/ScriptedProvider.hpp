@@ -27,7 +27,7 @@ class ScriptedProvider {
     void unbindTable() noexcept;
 
   protected:
-    explicit ScriptedProvider(std::string_view service) noexcept : name(service) {}
+    explicit ScriptedProvider(std::string_view service) noexcept : serviceName(service) {}
 
     // Calls the method `function` of the table in a protected call on the main thread of its state, where `body` pushes the arguments, calls `callMethod` and reads the result, so a failure of the method or of the reading of its result throws `core::AppError` with its stack. A table without the method throws `core::ContractError` with `HAYLEN_RESULT_UNSUPPORTED`, so a caller that can do without it goes on.
     template <typename Body> void runMethod(const char* function, Body&& body) const {
@@ -66,9 +66,9 @@ class ScriptedProvider {
     [[nodiscard]] bool pushMethod(lua_State* L, const char* function) const;
     [[noreturn]] void failMissing(const char* function) const;
 
-    std::string_view name;
+    std::string_view serviceName;
     Reference table;
-    lua_State* state = nullptr;
+    lua_State* mainState = nullptr;
 };
 
 } // namespace haylen::lua

@@ -60,9 +60,9 @@ void Timeline::completeProperties(const PropertyReader& reader) {
             }
         }
 
-        for (const Key& key : track.keys) {
-            if (key.time > duration) {
-                reader.fail(reader.has("tracks") ? "tracks" : "duration", "leaves the key \"" + key.id + "\" past the end of \"duration\"");
+        for (const Key& keyframe : track.keys) {
+            if (keyframe.time > duration) {
+                reader.fail(reader.has("tracks") ? "tracks" : "duration", "leaves the key \"" + keyframe.id + "\" past the end of \"duration\"");
             }
         }
     }
@@ -125,9 +125,9 @@ void Timeline::readTracks(PropertyReader& reader, std::string_view name, Invalid
             }
         }
 
-        for (const Key& key : track.keys) {
-            if (!itemIds.insert(key.id).second) {
-                reader.fail(name, "uses the id \"" + key.id + "\" for more than one clip or key");
+        for (const Key& keyframe : track.keys) {
+            if (!itemIds.insert(keyframe.id).second) {
+                reader.fail(name, "uses the id \"" + keyframe.id + "\" for more than one clip or key");
             }
         }
 
@@ -184,19 +184,19 @@ void Timeline::readKeys(const PropertyReader& reader, std::string_view name, con
         reader.fail(name, "gives the track \"" + track.id + "\" keys that are not a list");
     }
 
-    for (const core::Json& key : *keys) {
-        const bool timed = key.is_object() && key.contains("time") && key.at("time").is_number();
-        if (!timed || !key.contains("id") || !key.at("id").is_string() || key.at("id").get_ref<const std::string&>().empty()) {
+    for (const core::Json& keyframe : *keys) {
+        const bool timed = keyframe.is_object() && keyframe.contains("time") && keyframe.at("time").is_number();
+        if (!timed || !keyframe.contains("id") || !keyframe.at("id").is_string() || keyframe.at("id").get_ref<const std::string&>().empty()) {
             reader.fail(name, "gives the track \"" + track.id + "\" a key without a non-empty string id and a time");
         }
 
-        core::JsonValidator::requireKnownKeys(key, {"id", "time", "text"}, "\"timeline.tracks.keys\"");
-        Key read{.id = key.at("id").get<std::string>(), .time = key.at("time").get<double>(), .text = {}};
+        core::JsonValidator::requireKnownKeys(keyframe, {"id", "time", "text"}, "\"timeline.tracks.keys\"");
+        Key read{.id = keyframe.at("id").get<std::string>(), .time = keyframe.at("time").get<double>(), .text = {}};
         if (!(read.time >= 0.0) || read.time > kMaxDuration) {
             reader.fail(name, "gives the key \"" + read.id + "\" a time below zero");
         }
 
-        if (const auto label = key.find("text"); label != key.end()) {
+        if (const auto label = keyframe.find("text"); label != keyframe.end()) {
             read.text = TextValue::fromJson(*label, reader.getQualifiedName(name));
         }
 
@@ -218,8 +218,8 @@ core::Json Timeline::writeTracks(std::string_view) const {
         }
 
         core::Json keys = core::Json::array();
-        for (const Key& key : track.keys) {
-            keys.push_back({{"id", key.id}, {"time", key.time}, {"text", PropertyWriter::toJson(key.text)}});
+        for (const Key& keyframe : track.keys) {
+            keys.push_back({{"id", keyframe.id}, {"time", keyframe.time}, {"text", PropertyWriter::toJson(keyframe.text)}});
         }
 
         list.push_back({{"id", track.id}, {"text", PropertyWriter::toJson(track.text)}, {"clips", std::move(clips)}, {"keys", std::move(keys)}});
@@ -344,9 +344,9 @@ std::optional<Timeline::Target> Timeline::findTarget(Context& context, const mat
 
     for (std::size_t track = 0; track < tracks.size(); ++track) {
         for (std::size_t index = 0; index < tracks[track].keys.size(); ++index) {
-            const Target key{.grip = Grip::Key, .track = track, .index = index};
-            if (getKeyRect(context, lanes, key).contains(point)) {
-                return key;
+            const Target keyTarget{.grip = Grip::Key, .track = track, .index = index};
+            if (getKeyRect(context, lanes, keyTarget).contains(point)) {
+                return keyTarget;
             }
         }
     }
@@ -457,14 +457,14 @@ void Timeline::followPan(Context& context, const math::Rect2D& lanes, const math
         zoomScale = 1.0;
     }
 
-    const ItemStack::Id id = context.getId("##pan");
+    const ItemStack::Id panId = context.getId("##pan");
     const bool underPointer = getPointerState().isOver();
     const bool mirrored = context.isRightToLeft();
     const double position = mirrored ? pan.getMaximum() - pan.getOffset() : pan.getOffset();
-    const Context::WheelScroll wheel = context.takeWheel(id, area, true, position, pan.getMaximum(), underPointer);
+    const Context::WheelScroll wheel = context.takeWheel(panId, area, true, position, pan.getMaximum(), underPointer);
     pan.follow(wheel, mirrored ? 1.0 : -1.0);
     if (!drag && !scrubbing) {
-        panFinger.follow(context, pan, id, area, true, underPointer, mirrored);
+        panFinger.follow(context, pan, panId, area, true, underPointer, mirrored);
     }
 
     pan.update(context.getDeltaSeconds());
@@ -556,13 +556,13 @@ void Timeline::finishDrag(Context& context) {
 
     Track& from = tracks[ended.target.track];
     if (ended.target.grip == Grip::Key) {
-        Key& key = from.keys[ended.target.index];
-        key.time = ended.start;
-        context.emit(*this, KeyMoved{.key = key.id, .track = from.id, .time = key.time});
+        Key& keyframe = from.keys[ended.target.index];
+        keyframe.time = ended.start;
+        context.emit(*this, KeyMoved{.key = keyframe.id, .track = from.id, .time = keyframe.time});
     } else if (ended.target.grip == Grip::Clip) {
         Clip clip = from.clips[ended.target.index];
         clip.start = ended.start;
-        const std::string id = clip.id;
+        const std::string clipId = clip.id;
         if (ended.track != ended.target.track) {
             from.clips.erase(from.clips.begin() + static_cast<std::ptrdiff_t>(ended.target.index));
             tracks[ended.track].clips.push_back(std::move(clip));
@@ -571,7 +571,7 @@ void Timeline::finishDrag(Context& context) {
             from.clips[ended.target.index] = std::move(clip);
         }
 
-        context.emit(*this, ClipMoved{.clip = id, .track = tracks[ended.track].id, .start = ended.start});
+        context.emit(*this, ClipMoved{.clip = clipId, .track = tracks[ended.track].id, .start = ended.start});
     } else {
         Clip& clip = from.clips[ended.target.index];
         clip.start = ended.start;
@@ -608,12 +608,12 @@ void Timeline::followKeys(Context& context, FocusDirection direction) {
 void Timeline::moveTarget(Context& context, const Target& target, double by) {
     Track& track = tracks[target.track];
     if (target.grip == Grip::Key) {
-        Key& key = track.keys[target.index];
-        const double moved = snapTime(key.time + by);
-        if (moved != key.time) {
-            key.time = moved;
+        Key& keyframe = track.keys[target.index];
+        const double moved = snapTime(keyframe.time + by);
+        if (moved != keyframe.time) {
+            keyframe.time = moved;
             context.playSound(Theme::Sound::Step);
-            context.emit(*this, KeyMoved{.key = key.id, .track = track.id, .time = key.time});
+            context.emit(*this, KeyMoved{.key = keyframe.id, .track = track.id, .time = keyframe.time});
         }
     } else {
         Clip& clip = track.clips[target.index];
@@ -661,9 +661,9 @@ void Timeline::describeParts(Context& context, const math::Rect2D& lanes) {
         }
 
         for (std::size_t index = 0; index < tracks[track].keys.size(); ++index) {
-            const Key& key = tracks[track].keys[index];
+            const Key& keyframe = tracks[track].keys[index];
             const math::Rect2D area = getKeyRect(context, lanes, {.grip = Grip::Key, .track = track, .index = index}).intersection(lanes);
-            accessibility.addElement(context, context.getId(key.id), area, platform::AccessibilityElement::Role::Text, context.getText(key.text));
+            accessibility.addElement(context, context.getId(keyframe.id), area, platform::AccessibilityElement::Role::Text, context.getText(keyframe.text));
         }
     }
 }

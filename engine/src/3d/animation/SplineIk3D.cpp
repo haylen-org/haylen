@@ -32,13 +32,13 @@ void SplineIk3D::bind(const Skeleton3D& skeleton) {
 // The handles of the curve lie a third of the distance from the root to the target along the direction of each end, which keeps the curve free of loops while it bends.
 void SplineIk3D::apply(ModifierPose3D& pose) {
     const std::span<const std::size_t> bones = settings.chain.getBones();
-    const math::Transform3D target = pose.resolve(getTarget());
+    const math::Transform3D goal = pose.resolve(getTarget());
     const math::Vec3 root = pose.getModel(bones[0]).position;
     const math::Vec3 first = pose.getModel(bones[1]).position - root;
     const math::Vec3 leave = first.isZero() ? math::Vec3::up() : first.getNormalized();
-    const math::Vec3 arrive = target.rotation.rotate(restEnd);
-    const float handle = (target.position - root).getLength() / 3.0F;
-    sample(root, root + leave * handle, target.position - arrive * handle, target.position);
+    const math::Vec3 arrive = goal.rotation.rotate(restEnd);
+    const float handle = (goal.position - root).getLength() / 3.0F;
+    sample(root, root + leave * handle, goal.position - arrive * handle, goal.position);
 
     std::size_t piece = 0;
     points.front() = root;

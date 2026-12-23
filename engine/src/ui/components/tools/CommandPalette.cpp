@@ -281,8 +281,8 @@ void CommandPalette::rank(Context& context) {
 
     if (query.empty()) {
         // The score marks the recent commands that the list shows already, which the rest of the list leaves out.
-        for (const std::string& id : recent) {
-            const auto found = places.find(id);
+        for (const std::string& recentId : recent) {
+            const auto found = places.find(recentId);
             if (found != places.end() && scores[found->second] == 0) {
                 scores[found->second] = 1;
                 shown.push_back(found->second);
@@ -352,11 +352,11 @@ void CommandPalette::followScroll(Context& context, const math::Rect2D& list) {
     const double content = row * static_cast<double>(shown.size());
     scroll.setRange(std::max(0.0, content - static_cast<double>(list.height)), list.height);
 
-    const ItemStack::Id id = context.getId("##rows");
+    const ItemStack::Id rowsId = context.getId("##rows");
     const bool underPointer = getPointerState().isOver();
-    const Context::WheelScroll wheel = context.takeWheel(id, list, false, scroll.getOffset(), scroll.getMaximum(), underPointer);
+    const Context::WheelScroll wheel = context.takeWheel(rowsId, list, false, scroll.getOffset(), scroll.getMaximum(), underPointer);
     scroll.follow(wheel, -1.0);
-    finger.follow(context, scroll, id, list, false, underPointer);
+    finger.follow(context, scroll, rowsId, list, false, underPointer);
     scroll.update(context.getDeltaSeconds());
     if (scroll.isMoving()) {
         context.requestFrame();

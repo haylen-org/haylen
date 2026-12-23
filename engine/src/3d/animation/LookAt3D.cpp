@@ -59,9 +59,9 @@ void LookAt3D::bind(const Skeleton3D& skeleton) {
 
 // The direction to reach is fixed once from where the source points and where the target lies, within the largest angle, and each bone takes its share of the turn that is left toward it.
 void LookAt3D::apply(ModifierPose3D& pose) {
-    const math::Vec3 target = pose.resolve(getTarget()).position;
+    const math::Vec3 goal = pose.resolve(getTarget()).position;
     const math::Transform3D start = pose.getModel(source);
-    const math::Vec3 toTarget = target - start.position;
+    const math::Vec3 toTarget = goal - start.position;
     if (toTarget.getLength() <= 1e-6F) {
         return;
     }

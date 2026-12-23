@@ -38,19 +38,23 @@ class ScriptedTablePart final : public haylen::core::SnapshotPartProvider {
         std::string_view text{};
 
         friend bool operator<(const Key& left, const Key& right) noexcept {
-            if (left.tag != right.tag) {
-                return left.tag < right.tag;
+            return left.isBefore(right);
+        }
+
+        [[nodiscard]] bool isBefore(const Key& other) const noexcept {
+            if (tag != other.tag) {
+                return tag < other.tag;
             }
 
-            if (left.tag == Tag::Integer) {
-                return left.integer < right.integer;
+            if (tag == Tag::Integer) {
+                return integer < other.integer;
             }
 
-            if (left.tag == Tag::Number) {
-                return left.number < right.number;
+            if (tag == Tag::Number) {
+                return number < other.number;
             }
 
-            return left.text < right.text;
+            return text < other.text;
         }
     };
 

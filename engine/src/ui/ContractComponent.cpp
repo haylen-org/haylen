@@ -52,15 +52,15 @@ math::Vec2 ContractComponent::measureContent(LayoutContext& layout, const Constr
     const float width = constraints.isWidthBounded() ? constraints.getAvailableWidth() : -1.0F;
     const float height = constraints.isHeightBounded() ? constraints.getAvailableHeight() : -1.0F;
     placed.assign(getChildren().size(), false);
-    ContractChildren children(getChildren(), layout, placed);
-    return kind.component.measure(object, {width, height}, children.getClient());
+    ContractChildren contractChildren(getChildren(), layout, placed);
+    return kind.component.measure(object, {width, height}, contractChildren.getClient());
 }
 
 // A child that the kind leaves where it was lies over the whole content.
 void ContractComponent::arrangeContent(LayoutContext& layout, const math::Rect2D& content) {
     placed.assign(getChildren().size(), false);
-    ContractChildren children(getChildren(), layout, placed);
-    kind.component.arrange(object, content, children.getClient());
+    ContractChildren contractChildren(getChildren(), layout, placed);
+    kind.component.arrange(object, content, contractChildren.getClient());
     for (std::size_t index = 0; index < placed.size(); ++index) {
         if (!placed[index]) {
             getChildren()[index]->arrange(layout, content);
@@ -98,14 +98,14 @@ void ContractComponent::Description::add(const platform::AccessibilityClient::El
         throw core::ContractError(HAYLEN_RESULT_INVALID, "A kind of node of a plugin describes each node with one element.");
     }
 
-    const std::uint64_t id = element.id;
-    const std::uint64_t parent = element.parent;
+    const std::uint64_t givenId = element.id;
+    const std::uint64_t givenParent = element.parent;
     const math::Rect2D bounds = element.bounds;
     const math::Rect2D box = element.box;
     const math::Vec2 offset = element.offset;
     ContractAccessibility::read(described, element);
-    element.id = id;
-    element.parent = parent;
+    element.id = givenId;
+    element.parent = givenParent;
     element.bounds = bounds;
     element.box = box;
     element.offset = offset;

@@ -55,9 +55,9 @@ class Http final {
     // The status, the headers and the address of the response after the redirects the client followed.
     struct Head {
         int status = 0;
-        std::string url;
-        Headers headers;
-        std::optional<std::uint64_t> contentLength;
+        std::string url{};
+        Headers headers{};
+        std::optional<std::uint64_t> contentLength{};
 
         // Finds a header by its name in any case.
         [[nodiscard]] std::optional<std::string_view> findHeader(std::string_view name) const noexcept;

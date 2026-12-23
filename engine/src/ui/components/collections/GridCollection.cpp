@@ -45,9 +45,9 @@ void GridCollection::readFilters(PropertyReader& reader, std::string_view name, 
         reader.fail(name, "must be a table of the texts of the filters by the keys of their columns");
     }
 
-    for (const auto& [key, text] : value->items()) {
+    for (const auto& [column, text] : value->items()) {
         if (!text.is_string()) {
-            reader.fail(name, "gives the column \"" + key + "\" a filter that is not a string");
+            reader.fail(name, "gives the column \"" + column + "\" a filter that is not a string");
         }
     }
 
@@ -105,14 +105,14 @@ bool GridCollection::handleAction(InputContext&, const ActionEvent& event) {
 void GridCollection::matchFilters() {
     std::vector<Filter> matched(columns.size());
     for (std::size_t column = 0; column < columns.size(); ++column) {
-        const std::string& key = columns.get(column).key;
-        const auto previous = std::ranges::find_if(filters, [&](const Filter& filter) { return filter.key == key; });
+        const std::string& columnKey = columns.get(column).key;
+        const auto previous = std::ranges::find_if(filters, [&](const Filter& filter) { return filter.key == columnKey; });
         if (previous != filters.end()) {
             matched[column] = std::move(*previous);
         }
 
-        matched[column].key = key;
-        const auto text = filterTexts.find(key);
+        matched[column].key = columnKey;
+        const auto text = filterTexts.find(columnKey);
         matched[column].text = text == filterTexts.end() ? std::string() : text->get<std::string>();
     }
 
@@ -203,14 +203,14 @@ void GridCollection::followSideways(Context& context, const math::Rect2D& rows) 
 
 // The part of a row that holds the columns that are not pinned moves back by the scroll, toward the side the UI starts.
 void GridCollection::prepareCell(Context& context, CollectionCell& cell) {
-    Component* moving = cell.findPart(GridColumns::kScrolledPart);
-    if (moving == nullptr) {
+    Component* scrolled = cell.findPart(GridColumns::kScrolledPart);
+    if (scrolled == nullptr) {
         return;
     }
 
     const LayoutContext layout(context);
     const float applied = layout.roundX(getSidewaysOffset());
-    moving->getTransform()->offset.x = context.isRightToLeft() ? applied : -applied;
+    scrolled->getTransform()->offset.x = context.isRightToLeft() ? applied : -applied;
 }
 
 void GridCollection::revealColumn(Context& context, std::size_t column) {
@@ -286,13 +286,13 @@ void GridCollection::drawTitles(Context& context, const math::Rect2D& titles) {
         const GridColumns::Column& entry = columns.get(column);
         const math::Rect2D area = columns.getColumn(context, column, titles, offset);
         const float edge = context.isRightToLeft() ? area.x : area.getRight();
-        const math::Rect2D handle{edge - kHandleWidth * 0.5F, titles.y, kHandleWidth, titles.height};
+        const math::Rect2D grip{edge - kHandleWidth * 0.5F, titles.y, kHandleWidth, titles.height};
         if (!entry.resizable || (!entry.pinned && (edge < body.x || edge > body.getRight()))) {
             continue;
         }
 
         context.pushId(entry.key);
-        const Widgets::Interaction state = Widgets::drag(context, handle, 0.0F, "##resize", false);
+        const Widgets::Interaction state = Widgets::drag(context, grip, 0.0F, "##resize", false);
         context.popId();
         if (state.isHovered() || state.isPressed()) {
             context.getBackend().setCursor(platform::Window::Cursor::ResizeHorizontal);
@@ -341,12 +341,12 @@ bool GridCollection::followTitle(Context& context, const math::Rect2D& titles, s
 // A resized column takes the width that the pointer reached, and a moved column the place among the columns of its group where the pointer left it. Both give the rows new types, which the collection builds from the next frame.
 void GridCollection::dropTitle(Context& context, const math::Rect2D& titles) {
     const TitleDrag drag = *titleDrag;
-    const std::string key = columns.get(drag.column).key;
+    const std::string columnKey = columns.get(drag.column).key;
     if (drag.resizing) {
         const float moved = (drag.current - drag.start) * (context.isRightToLeft() ? -1.0F : 1.0F);
         const float width = columns.getColumn(context, drag.column, titles, getSidewaysOffset()).width + moved;
         columns.resize(drag.column, width);
-        context.emit(*this, ColumnResized{.column = key, .width = *columns.get(drag.column).width});
+        context.emit(*this, ColumnResized{.column = columnKey, .width = *columns.get(drag.column).width});
     } else {
         const std::size_t place = findDropPlace(context, titles, drag.current);
         if (place == columns.getPlace(drag.column)) {
@@ -355,7 +355,7 @@ void GridCollection::dropTitle(Context& context, const math::Rect2D& titles) {
 
         columns.move(drag.column, place);
         matchFilters();
-        context.emit(*this, ColumnMoved{.column = key, .index = place + 1});
+        context.emit(*this, ColumnMoved{.column = columnKey, .index = place + 1});
     }
 
     setTypes(columns.buildTypes(indents));

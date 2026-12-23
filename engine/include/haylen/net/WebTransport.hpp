@@ -37,9 +37,9 @@ class WebTransport final : public std::enable_shared_from_this<WebTransport> {
 
     struct Options {
         // The headers that the request carries besides its own, such as an authorization, whose names are lowercase on the wire. The page of a browser sends none.
-        std::vector<Header> headers;
+        std::vector<Header> headers{};
         // The SHA-256 hashes in hexadecimal of the certificates that the connection trusts without a certificate authority, such as the one of a server for development.
-        std::vector<std::string> serverCertificateHashes;
+        std::vector<std::string> serverCertificateHashes{};
     };
 
     static constexpr std::size_t kMaxReasonSize = 1024;

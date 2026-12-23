@@ -728,8 +728,8 @@ void RichTextEditor::command(Context& context, std::string_view name, const core
     }
 
     if (name == "color" || name == "font" || name == "link") {
-        const std::string_view key = name == "link" ? "url" : name;
-        const auto value = arguments.is_object() ? arguments.find(key) : arguments.end();
+        const std::string_view argument = name == "link" ? "url" : name;
+        const auto value = arguments.is_object() ? arguments.find(argument) : arguments.end();
         const bool valid = bare || (arguments.size() == 1 && value != arguments.end() && value->is_string());
         std::string chosen = valid && !bare ? value->get<std::string>() : std::string();
         if (name == "color" && !chosen.empty()) {

@@ -26,11 +26,11 @@ void CcdIk3D::bind(const Skeleton3D& skeleton) {
 }
 
 void CcdIk3D::apply(ModifierPose3D& pose) {
-    const math::Vec3 target = pose.resolve(getTarget()).position;
+    const math::Vec3 goal = pose.resolve(getTarget()).position;
     const std::span<const std::size_t> bones = settings.chain.getBones();
     const std::size_t tip = bones.back();
     for (std::size_t pass = 0; pass < settings.iterations; ++pass) {
-        if ((pose.getModel(tip).position - target).getLength() <= settings.tolerance) {
+        if ((pose.getModel(tip).position - goal).getLength() <= settings.tolerance) {
             return;
         }
 
@@ -38,7 +38,7 @@ void CcdIk3D::apply(ModifierPose3D& pose) {
             const std::size_t bone = bones[index];
             const math::Vec3 joint = pose.getModel(bone).position;
             const math::Vec3 toTip = pose.getModel(tip).position - joint;
-            const math::Vec3 toTarget = target - joint;
+            const math::Vec3 toTarget = goal - joint;
             if (toTip.getLength() <= 1e-6F || toTarget.getLength() <= 1e-6F) {
                 continue;
             }

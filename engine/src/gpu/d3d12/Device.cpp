@@ -857,24 +857,24 @@ gpu::Device::Image Device::makeImage(const ImageDesc& desc) {
     const bool generates = (desc.kind == ImageKind::Dynamic || storage) && desc.mipLevels > 1 && capabilities.getFormat(desc.format).mipmaps;
 
     RetireQueue<Garbage>::Hold room = garbage.hold();
-    D3D12_RESOURCE_DESC made{};
-    made.Dimension = desc.type == TextureType::Volume ? D3D12_RESOURCE_DIMENSION_TEXTURE3D : D3D12_RESOURCE_DIMENSION_TEXTURE2D;
-    made.Width = static_cast<UINT64>(desc.width);
-    made.Height = static_cast<UINT>(desc.height);
-    made.DepthOrArraySize = static_cast<UINT16>(desc.layers);
-    made.MipLevels = static_cast<UINT16>(desc.mipLevels);
-    made.Format = Formats::getResourceFormat(desc.format);
-    made.SampleDesc.Count = static_cast<UINT>(desc.sampleCount);
-    made.Layout = D3D12_TEXTURE_LAYOUT_UNKNOWN;
-    made.Flags = desc.kind == ImageKind::RenderTarget || generates ? D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET : (depth ? D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL : D3D12_RESOURCE_FLAG_NONE);
+    D3D12_RESOURCE_DESC resource{};
+    resource.Dimension = desc.type == TextureType::Volume ? D3D12_RESOURCE_DIMENSION_TEXTURE3D : D3D12_RESOURCE_DIMENSION_TEXTURE2D;
+    resource.Width = static_cast<UINT64>(desc.width);
+    resource.Height = static_cast<UINT>(desc.height);
+    resource.DepthOrArraySize = static_cast<UINT16>(desc.layers);
+    resource.MipLevels = static_cast<UINT16>(desc.mipLevels);
+    resource.Format = Formats::getResourceFormat(desc.format);
+    resource.SampleDesc.Count = static_cast<UINT>(desc.sampleCount);
+    resource.Layout = D3D12_TEXTURE_LAYOUT_UNKNOWN;
+    resource.Flags = desc.kind == ImageKind::RenderTarget || generates ? D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET : (depth ? D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL : D3D12_RESOURCE_FLAG_NONE);
     if (storage) {
-        made.Flags |= D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS;
+        resource.Flags |= D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS;
     }
 
     ImageRecord record{.description = description};
     record.home = depth ? D3D12_RESOURCE_STATE_DEPTH_READ | kShaderResource : kShaderResource;
     const D3D12_HEAP_PROPERTIES heap = StateDescriptions::makeHeap(D3D12_HEAP_TYPE_DEFAULT);
-    HResult::check(device->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &made, record.home, nullptr, IID_PPV_ARGS(record.resource.GetAddressOf())), std::format("create the {}x{} image \"{}\"", desc.width, desc.height, desc.label));
+    HResult::check(device->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &resource, record.home, nullptr, IID_PPV_ARGS(record.resource.GetAddressOf())), std::format("create the {}x{} image \"{}\"", desc.width, desc.height, desc.label));
     setName(*record.resource.Get(), desc.label);
     record.view = makeTextureView(*record.resource.Get(), description);
 
@@ -1028,10 +1028,10 @@ gpu::Device::Sampler Device::makeSampler(const SamplerDesc& desc) {
     }
 
     const SamplerRules::Description description = SamplerRules::check(desc, capabilities);
-    const D3D12_SAMPLER_DESC made = StateDescriptions::makeSampler(desc);
+    const D3D12_SAMPLER_DESC sampler = StateDescriptions::makeSampler(desc);
     RetireQueue<Garbage>::Hold room = garbage.hold();
     SamplerRecord record{.handle = samplerViews->allocate(), .description = description};
-    device->CreateSampler(&made, record.handle);
+    device->CreateSampler(&sampler, record.handle);
     const Sampler made{samplers.add(std::move(record))};
     room.keep();
     return made;
@@ -2016,12 +2016,12 @@ void Device::promoteBound() noexcept {
 }
 
 // The tables of the textures and the samplers of each stage of the program, and of the mip levels of storage images that a compute program writes.
-DescriptorRing* Device::applyTables(const RootSignatures::Layout& layout, std::span<const FrameSlot> frames, std::span<const Image> textures, std::span<const Sampler> boundSamplers, std::span<const StorageImage> storageImages) {
+DescriptorRing* Device::applyTables(const RootSignatures::Layout& layout, std::span<const FrameSlot> videoFrames, std::span<const Image> textures, std::span<const Sampler> boundSamplers, std::span<const StorageImage> storageImages) {
     std::array<D3D12_CPU_DESCRIPTOR_HANDLE, DescriptorRing::kMaxTable> handles{};
     for (std::size_t stage = 0; stage < RootSignatures::kStages; ++stage) {
         const RootSignatures::Table& texturesOfStage = layout.textures[stage];
         for (std::size_t index = 0; index < texturesOfStage.slots.size(); ++index) {
-            handles[index] = getTextureView(textures, frames, static_cast<std::size_t>(texturesOfStage.slots[index]));
+            handles[index] = getTextureView(textures, videoFrames, static_cast<std::size_t>(texturesOfStage.slots[index]));
         }
 
         if (texturesOfStage.parameter >= 0 && !applyTable(stage, texturesOfStage.parameter, std::span(handles).first(texturesOfStage.slots.size()))) {
@@ -2052,9 +2052,9 @@ DescriptorRing* Device::applyTables(const RootSignatures::Layout& layout, std::s
 }
 
 // The slot of the chroma of a stream frame reads the chroma of a frame of video, or the one plane of any other image, at the slot of the frame.
-D3D12_CPU_DESCRIPTOR_HANDLE Device::getTextureView(std::span<const Image> textures, std::span<const FrameSlot> frames, std::size_t slot) const {
-    const auto frame = std::ranges::find(frames, static_cast<int>(slot), &FrameSlot::chroma);
-    if (frame == frames.end()) {
+D3D12_CPU_DESCRIPTOR_HANDLE Device::getTextureView(std::span<const Image> textures, std::span<const FrameSlot> videoFrames, std::size_t slot) const {
+    const auto frame = std::ranges::find(videoFrames, static_cast<int>(slot), &FrameSlot::chroma);
+    if (frame == videoFrames.end()) {
         return images.get(textures[slot].id).view;
     }
 

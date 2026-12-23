@@ -150,31 +150,31 @@ void ScriptedComponent::readDrawing(lua_State* L, int entry) {
     switch (drawn) {
     case haylen::ui::PaintList::Kind::Shape: {
         haylen::graphics2d::Shape shape{.bounds = readBounds(L, entry, "shape")};
-        lua::Table::readFields(L, entry, lua::TypeConverter2D::kShapeFields, {kDrawFields, kBoundsFields}, [L, &shape](std::string_view key) { lua::TypeConverter2D::readShapeField(L, key, shape); });
+        lua::Table::readFields(L, entry, lua::TypeConverter2D::kShapeFields, {kDrawFields, kBoundsFields}, [L, &shape](std::string_view field) { lua::TypeConverter2D::readShapeField(L, field, shape); });
         drawings.add(std::move(shape));
         break;
     }
     case haylen::ui::PaintList::Kind::Text: {
         haylen::ui::PaintList::Text text{.bounds = readBounds(L, entry, "text")};
-        lua::Table::readFields(L, entry, kTextFields, {kDrawFields, kBoundsFields}, [this, L, &text](std::string_view key) { readTextField(L, key, text); });
+        lua::Table::readFields(L, entry, kTextFields, {kDrawFields, kBoundsFields}, [this, L, &text](std::string_view field) { readTextField(L, field, text); });
         drawings.add(std::move(text));
         break;
     }
     case haylen::ui::PaintList::Kind::Image: {
         haylen::ui::PaintList::Image image{.bounds = readBounds(L, entry, "image")};
-        lua::Table::readFields(L, entry, kImageFields, {kDrawFields, kBoundsFields}, [L, &image](std::string_view key) { readImageField(L, key, image); });
+        lua::Table::readFields(L, entry, kImageFields, {kDrawFields, kBoundsFields}, [L, &image](std::string_view field) { readImageField(L, field, image); });
         drawings.add(std::move(image));
         break;
     }
     case haylen::ui::PaintList::Kind::Line: {
         haylen::ui::PaintList::Line line;
-        lua::Table::readFields(L, entry, kLineFields, {kDrawFields}, [this, L, &line](std::string_view key) { readLineField(L, key, line); });
+        lua::Table::readFields(L, entry, kLineFields, {kDrawFields}, [this, L, &line](std::string_view field) { readLineField(L, field, line); });
         drawings.add(std::move(line));
         break;
     }
     case haylen::ui::PaintList::Kind::Polygon: {
         haylen::ui::PaintList::Polygon polygon;
-        lua::Table::readFields(L, entry, kPolygonFields, {kDrawFields}, [this, L, &polygon](std::string_view key) { readPolygonField(L, key, polygon); });
+        lua::Table::readFields(L, entry, kPolygonFields, {kDrawFields}, [this, L, &polygon](std::string_view field) { readPolygonField(L, field, polygon); });
         drawings.add(std::move(polygon));
         break;
     }
@@ -191,7 +191,7 @@ void ScriptedComponent::readDrawing(lua_State* L, int entry) {
     }
     case haylen::ui::PaintList::Kind::Clip: {
         haylen::ui::PaintList::Clip clip{.bounds = readBounds(L, entry, "clip")};
-        lua::Table::readFields(L, entry, kClipFields, {kDrawFields, kBoundsFields}, [L, &clip](std::string_view key) { lua::Table::readValue(L, key, clip.radius); });
+        lua::Table::readFields(L, entry, kClipFields, {kDrawFields, kBoundsFields}, [L, &clip](std::string_view field) { lua::Table::readValue(L, field, clip.radius); });
         drawings.add(clip);
         break;
     }
@@ -212,19 +212,19 @@ haylen::math::Rect2D ScriptedComponent::readBounds(lua_State* L, int entry, std:
     return bounds;
 }
 
-void ScriptedComponent::readTextField(lua_State* L, std::string_view key, haylen::ui::PaintList::Text& text) const {
-    if (key == "text") {
-        lua::Table::readValue(L, key, text.text);
-    } else if (key == "font") {
-        lua::Table::readValue(L, key, text.font);
-    } else if (key == "color") {
+void ScriptedComponent::readTextField(lua_State* L, std::string_view field, haylen::ui::PaintList::Text& text) const {
+    if (field == "text") {
+        lua::Table::readValue(L, field, text.text);
+    } else if (field == "font") {
+        lua::Table::readValue(L, field, text.font);
+    } else if (field == "color") {
         haylen::math::Color color;
-        lua::Table::readValue(L, key, color);
+        lua::Table::readValue(L, field, color);
         text.color = color;
-    } else if (key == "part") {
+    } else if (field == "part") {
         text.part = readPart(L);
-    } else if (key == "align") {
-        lua::Table::readValue(L, key, text.align);
+    } else if (field == "align") {
+        lua::Table::readValue(L, field, text.align);
     }
 }
 
@@ -241,33 +241,33 @@ std::size_t ScriptedComponent::readPart(lua_State* L) const {
     return static_cast<std::size_t>(found - parts.begin());
 }
 
-void ScriptedComponent::readImageField(lua_State* L, std::string_view key, haylen::ui::PaintList::Image& image) {
-    if (key == "image") {
-        lua::Table::readValue(L, key, image.image);
-    } else if (key == "tint") {
-        lua::Table::readValue(L, key, image.tint);
-    } else if (key == "radius") {
-        lua::Table::readValue(L, key, image.radius);
+void ScriptedComponent::readImageField(lua_State* L, std::string_view field, haylen::ui::PaintList::Image& image) {
+    if (field == "image") {
+        lua::Table::readValue(L, field, image.image);
+    } else if (field == "tint") {
+        lua::Table::readValue(L, field, image.tint);
+    } else if (field == "radius") {
+        lua::Table::readValue(L, field, image.radius);
     }
 }
 
-void ScriptedComponent::readLineField(lua_State* L, std::string_view key, haylen::ui::PaintList::Line& line) const {
-    if (key == "points") {
+void ScriptedComponent::readLineField(lua_State* L, std::string_view field, haylen::ui::PaintList::Line& line) const {
+    if (field == "points") {
         readPoints(L, line.points);
-    } else if (key == "width") {
-        lua::Table::readValue(L, key, line.width);
-    } else if (key == "color") {
-        lua::Table::readValue(L, key, line.color);
-    } else if (key == "closed") {
-        lua::Table::readValue(L, key, line.closed);
+    } else if (field == "width") {
+        lua::Table::readValue(L, field, line.width);
+    } else if (field == "color") {
+        lua::Table::readValue(L, field, line.color);
+    } else if (field == "closed") {
+        lua::Table::readValue(L, field, line.closed);
     }
 }
 
-void ScriptedComponent::readPolygonField(lua_State* L, std::string_view key, haylen::ui::PaintList::Polygon& polygon) const {
-    if (key == "points") {
+void ScriptedComponent::readPolygonField(lua_State* L, std::string_view field, haylen::ui::PaintList::Polygon& polygon) const {
+    if (field == "points") {
         readPoints(L, polygon.points);
-    } else if (key == "color") {
-        lua::Table::readValue(L, key, polygon.color);
+    } else if (field == "color") {
+        lua::Table::readValue(L, field, polygon.color);
     }
 }
 

@@ -74,12 +74,12 @@ void QuicConnection::writeAddress(const QuicAddress& address, int port, ngtcp2_s
     if (address.family == QuicAddress::Family::V4) {
         storage.in.sin_family = NGTCP2_AF_INET;
         storage.in.sin_port = static_cast<ngtcp2_in_port>(port);
-        std::memcpy(&storage.in.sin_addr.s_addr, address.bytes.data(), sizeof(storage.in.sin_addr.s_addr));
+        std::memcpy(&storage.in.sin_addr, address.bytes.data(), sizeof(storage.in.sin_addr));
         target.addrlen = sizeof(storage.in);
     } else {
         storage.in6.sin6_family = NGTCP2_AF_INET6;
         storage.in6.sin6_port = static_cast<ngtcp2_in_port>(port);
-        std::memcpy(storage.in6.sin6_addr.s6_addr, address.bytes.data(), sizeof(storage.in6.sin6_addr.s6_addr));
+        std::memcpy(&storage.in6.sin6_addr, address.bytes.data(), sizeof(storage.in6.sin6_addr));
         target.addrlen = sizeof(storage.in6);
     }
 
@@ -332,12 +332,12 @@ void QuicConnection::deliver(Send send, std::span<const std::byte> bytes) {
     int port = 0;
     if (remote.addr->sa_family == NGTCP2_AF_INET) {
         const ngtcp2_sockaddr_in& in = path.remote_addrbuf.in;
-        std::memcpy(address.bytes.data(), &in.sin_addr.s_addr, sizeof(in.sin_addr.s_addr));
+        std::memcpy(address.bytes.data(), &in.sin_addr, sizeof(in.sin_addr));
         port = in.sin_port;
     } else {
         const ngtcp2_sockaddr_in6& in6 = path.remote_addrbuf.in6;
         address.family = QuicAddress::Family::V6;
-        std::memcpy(address.bytes.data(), in6.sin6_addr.s6_addr, sizeof(in6.sin6_addr.s6_addr));
+        std::memcpy(address.bytes.data(), &in6.sin6_addr, sizeof(in6.sin6_addr));
         port = in6.sin6_port;
     }
 

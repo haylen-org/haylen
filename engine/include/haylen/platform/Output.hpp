@@ -38,7 +38,7 @@ class Output final {
     struct Options {
         bool fullscreen = true;
         math::Vec2 size{1280.0F, 720.0F};
-        std::string title;
+        std::string title{};
         math::Color clearColor = math::Color::black();
     };
 

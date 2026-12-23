@@ -32,10 +32,10 @@ void JacobianIk3D::bind(const Skeleton3D& skeleton) {
 }
 
 void JacobianIk3D::apply(ModifierPose3D& pose) {
-    const math::Vec3 target = pose.resolve(getTarget()).position;
+    const math::Vec3 goal = pose.resolve(getTarget()).position;
     const std::size_t tip = settings.chain.getBones().back();
     for (std::size_t pass = 0; pass < settings.iterations; ++pass) {
-        const math::Vec3 error = target - pose.getModel(tip).position;
+        const math::Vec3 error = goal - pose.getModel(tip).position;
         if (error.getLength() <= settings.tolerance) {
             return;
         }
