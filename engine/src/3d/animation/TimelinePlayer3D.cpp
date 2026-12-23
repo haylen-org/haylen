@@ -10,6 +10,8 @@
 
 #include "haylen/3d/animation/Clip3D.hpp"
 #include "haylen/math/Easing.hpp"
+#include "haylen/math/Quat.hpp"
+#include "haylen/math/Vec4.hpp"
 #include "haylen/nodes/PropertyJson.hpp"
 
 namespace haylen::animation3d {
@@ -119,18 +121,39 @@ TimelinePlayer3D::PropertyBinding TimelinePlayer3D::bindProperty(const Timeline3
     const core::Variant::Kind kind = property->getKind();
     const bool travels = core::VariantMath::isAnimatable(kind) && kind != core::Variant::Kind::String && !property->isEnum();
     for (const Timeline3D::Key& key : track.keys) {
-        core::Variant value = nodes::PropertyJson::read(track.component, *property, key.value);
-        // No value lies between a number and infinity.
-        const bool endless = value.getKind() == core::Variant::Kind::Number && std::isinf(value.getNumber());
-        if ((!travels || endless) && key.interpolation != animation::Interpolation::Step) {
+        binding.values.push_back(nodes::PropertyJson::read(track.component, *property, key.value));
+    }
+
+    // No value lies between a number and infinity, so a key without end takes a step to the next key and is reached by one.
+    for (std::size_t index = 0; index < track.keys.size(); ++index) {
+        const bool endless = isEndless(binding.values[index]) || (index + 1 < binding.values.size() && isEndless(binding.values[index + 1]));
+        if ((!travels || endless) && track.keys[index].interpolation != animation::Interpolation::Step) {
             throw std::invalid_argument("The property \"" + track.property + "\" of the \"" + track.component + "\" component holds values that do not travel between keys. Give its keys the interpolation \"step\".");
         }
-
-        binding.values.push_back(std::move(value));
     }
 
     binding.travel = kind == core::Variant::Kind::Integer ? core::VariantMath::Interpolation::Integer : core::VariantMath::Interpolation::Linear;
     return binding;
+}
+
+bool TimelinePlayer3D::isEndless(const core::Variant& value) {
+    using Kind = core::Variant::Kind;
+    switch (value.getKind()) {
+    case Kind::Number:
+        return !std::isfinite(value.getNumber());
+    case Kind::Vec2:
+        return !value.getVec2().isFinite();
+    case Kind::Vec3:
+        return !value.getVec3().isFinite();
+    case Kind::Vec4:
+        return !value.getVec4().isFinite();
+    case Kind::Quat: {
+        const math::Quat rotation = value.getQuat();
+        return !math::Vec4(rotation.x, rotation.y, rotation.z, rotation.w).isFinite();
+    }
+    default:
+        return false;
+    }
 }
 
 // A shorter sequence moves the time to its end, and the player keeps whether it finished.

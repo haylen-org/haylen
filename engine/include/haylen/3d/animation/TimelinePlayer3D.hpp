@@ -147,6 +147,7 @@ class TimelinePlayer3D final {
     [[nodiscard]] nodes3d::Node3D findNode(const std::string& path) const;
     [[nodiscard]] ClipBinding bindClips(const Timeline3D::ClipTrack& track, std::size_t index) const;
     [[nodiscard]] PropertyBinding bindProperty(const Timeline3D::PropertyTrack& track) const;
+    [[nodiscard]] static bool isEndless(const core::Variant& value);
     [[nodiscard]] nodes::Component findComponent(const nodes3d::Node3D& node, std::string_view type, std::string_view use) const;
 
     // Moves the player from the sequence that `Timeline3D::replace` replaced to the bindings that its check found, at the time it reached.
