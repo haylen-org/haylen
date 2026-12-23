@@ -1,4 +1,4 @@
--- Second display: an output of the app on a display other than the one of the window, which shows a scoreboard that the test draws into its render target every frame, with a preview of the target in the play area. A click on the window of the output drops a ring where it landed, and the events of the output mark the play area as they arrive.
+-- Second display: an output of the app on a display other than the one of the window, which shows a scoreboard that the test draws into its render target every frame, with a preview of the target in the play area, or a GUI on a surface of the output, whose button counts its presses and whose native view of "native-demo" shows in the window of the output, for the pointer and for screen readers. A click on the window of the output drops a ring where it landed, and the events of the output mark the play area as they arrive.
 local display = require('haylen.display')
 local events = require('haylen.events')
 local graphics2d = require('haylen.graphics2d')
@@ -9,21 +9,24 @@ local Test = require('harness.test')
 
 local SecondDisplay = haylen.class('SecondDisplay', Test)
 
-SecondDisplay.code = "display.requestEveryScreenAsync():await()  -- Every screen of a browser.\nlocal board = display.open(other.id, {clearColor = '#FF000000'})\ncamera.x, camera.y = board.width / 2, board.height / 2\ngraphics2d.beginTarget(board.target, camera, {clear = '#FF14202C'})\ngraphics2d.drawText(nil, 'Score', board.width / 2, board.height / 2)\nevents.on('outputInput', function(info) print(info.type, info.x, info.y) end)"
+SecondDisplay.code = "display.requestEveryScreenAsync():await()  -- Every screen of a browser.\nlocal board = display.open(other.id, {clearColor = '#FF000000'})\ncamera.x, camera.y = board.width / 2, board.height / 2\ngraphics2d.beginTarget(board.target, camera, {clear = '#FF14202C'})\ngraphics2d.drawText(nil, 'Score', board.width / 2, board.height / 2)\nevents.on('outputInput', function(info) print(info.type, info.x, info.y) end)\nui.mount(kiosk, {surface = ui.newSurface({output = board})})  -- A GUI on the output instead."
 SecondDisplay.ringSeconds = 1.2
 
 function SecondDisplay:enter()
     self.output = nil
+    self.kiosk = false
+    self.presses = 0
     self.reopening = false
     self.time = 0
     self.rings = {}
     self.heard = {}
     self.boardCamera = graphics2d.newCamera()
     self:frame{
-        hint = 'Connect a second display, or attach an external display to the iPad simulator, then open the scoreboard on it. Click its window on a desktop to drop rings.',
+        hint = 'Connect a second display, or attach an external display to the iPad simulator, then open the scoreboard or the GUI on it. Click the scoreboard on a desktop to drop rings, or press the button of the GUI with the mouse or a screen reader.',
         focus = 'open',
         controls = {
-            ui.button{id = 'open', text = 'Open on the next display', variant = 'primary', onClick = function() self:open() end},
+            ui.button{id = 'open', text = 'Open on the next display', variant = 'primary', onClick = function() self:open(false) end},
+            ui.button{id = 'open-kiosk', text = 'Open a GUI on it', onClick = function() self:open(true) end},
             ui.button{id = 'close', text = 'Close the output', onClick = function() self:closeOutput() end},
             ui.label{id = 'answer', text = '', color = 'textMuted', font = 'caption'},
         },
@@ -51,18 +54,18 @@ function SecondDisplay:enter()
         end
     end, {owner = self})
     events.on('outputInput', function(info)
-        if info.type == 'mouseDown' and self.output and info.output == self.output.id then
+        if info.type == 'mouseDown' and self.output and info.output == self.output.id and not self.kiosk then
             self.rings[#self.rings + 1] = {x = info.x * self.output.scale, y = info.y * self.output.scale, age = 0}
         end
     end)
 end
 
 -- A browser shows the app every screen only once the person allows it, so a click that the browser hides screens for only asks for them. A browser opens the window of an output only right after a click, and the time the person spends on the prompt uses that click up, so the output opens at the next click. The external display of an iPhone or an iPad of iOS 27 reaches the app through "window.externalDisplays" of the "haylen.json" of the project.
-function SecondDisplay:open()
+function SecondDisplay:open(kiosk)
     haylen.spawn(function()
         if display.unlisted() then
             local _, message = display.requestEveryScreenAsync():await()
-            self:set('answer', {text = message or 'The app sees every display now. Click again to open the scoreboard.'})
+            self:set('answer', {text = message or 'The app sees every display now. Click again to open the output.'})
             return
         end
 
@@ -70,6 +73,7 @@ function SecondDisplay:open()
         for _, shown in ipairs(display.list()) do
             if shown.id ~= current then
                 self:closeOutput()
+                self.kiosk = kiosk
                 self:openOn(shown)
                 return
             end
@@ -79,8 +83,32 @@ function SecondDisplay:open()
 end
 
 function SecondDisplay:openOn(shown)
-    self.output = display.open(shown.id, {title = 'Scoreboard', clearColor = '#FF000000'})
+    self.output = display.open(shown.id, {title = self.kiosk and 'Kiosk' or 'Scoreboard', clearColor = '#FF000000'})
+    if self.kiosk then
+        self:mountKiosk()
+    end
     self:set('answer', {text = string.format('Opening on "%s".', shown.name ~= '' and shown.name or shown.id)})
+end
+
+-- The surface takes the size, the scale and the pointer of the output and ends with it, and a platform without native views shows the sentence of the view in its place.
+function SecondDisplay:mountKiosk()
+    self.presses = 0
+    local surface = ui.newSurface({output = self.output, clearColor = '#FF14202C', owner = self})
+    self.kioskGui = ui.mount(ui.column{grow = 1, padding = 32, align = 'center', justify = 'center',
+        ui.card{width = 520, gap = 16,
+            ui.label{text = 'Kiosk', font = 'heading'},
+            ui.nativeView{id = 'island', plugin = 'native-demo', view = 'video', height = 200, align = 'stretch', style = {radius = 16},
+                ui.label{text = 'Waiting for the view', color = 'textMuted'},
+            },
+            ui.button{id = 'press', text = 'Press on this display', variant = 'primary', align = 'stretch', onClick = function() self:pressKiosk() end},
+            ui.label{id = 'count', text = 'Pressed 0 times'},
+        },
+    }, {surface = surface})
+end
+
+function SecondDisplay:pressKiosk()
+    self.presses = self.presses + 1
+    self.kioskGui:set('count', {text = string.format('Pressed %d %s', self.presses, self.presses == 1 and 'time' or 'times')})
 end
 
 function SecondDisplay:closeOutput()
@@ -107,7 +135,8 @@ function SecondDisplay:update(dt)
         end
     end
     local output = self.output
-    self:status(output and string.format('The output is %s, %d by %d pixels at %gx.', output.state, output.width, output.height, output.scale) or 'No output is open.')
+    local pressed = output and self.kiosk and string.format(' Its button was pressed %d %s.', self.presses, self.presses == 1 and 'time' or 'times') or ''
+    self:status(output and string.format('The output is %s, %d by %d pixels at %gx.%s', output.state, output.width, output.height, output.scale, pressed) or 'No output is open.')
 end
 
 -- The scoreboard counts the seconds and sweeps a light across the display, in the pixels of the target.
@@ -125,7 +154,7 @@ end
 
 function SecondDisplay:render()
     local output = self.output
-    if output and output.shown then
+    if output and output.shown and not self.kiosk then
         local camera = self.boardCamera
         camera.x, camera.y = output.width / 2, output.height / 2
         graphics2d.beginTarget(output.target, camera, {clear = '#FF14202C'})
@@ -144,7 +173,7 @@ function SecondDisplay:draw(area)
         graphics2d.draw(output.target.texture, x, y, {width = width, height = height, pivotX = 0, pivotY = 0, blend = 'premultiplied'})
         graphics2d.drawRectOutline({x, y, width, height}, 2, Test.accent)
     else
-        Test.caption(output and string.format('The output is %s.', output.state) or 'Open the scoreboard on another display.', area.width / 2, area.height / 2 - 60, {size = 26, color = Test.ink, anchor = {0.5, 0.5}})
+        Test.caption(output and string.format('The output is %s.', output.state) or 'Open the scoreboard or the GUI on another display.', area.width / 2, area.height / 2 - 60, {size = 26, color = Test.ink, anchor = {0.5, 0.5}})
     end
     for index, line in ipairs(self.heard) do
         Test.caption(line, 48, area.height - 48 - index * 26 + 26, {color = index == 1 and Test.warm or Test.muted})
