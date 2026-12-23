@@ -6603,7 +6603,7 @@ Os módulos de partículas 3D formam um registro do contrato de plugins, como os
 - **Priority:** medium
 - **Complexity:** 5
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** Estão na `main`, revisados por leitura, um lote de cópias 3D que um programa de compute escreve, o emissor 3D que simula na GPU com `simulation = 'gpu'`, até 4194304 partículas ou o limite do aparelho, a colisão com campos de distância, que também nascem de uma malha fechada com `field:addMesh`, e os campos vetoriais, que empurram as partículas ou as levam como um vento. A leitura achou dois defeitos, em correção: partes fechadas de um modelo que se atravessam abrem um buraco no campo de distância, e o vento do mundo muda com a escala do emissor. A colisão com a profundidade da cena está em escrita. Depois vêm os módulos de plugins, os rastros, o teste de carga `STR-013`, os fluidos, o tecido visual e a espera enquanto os programas compilam (KB-781). Nenhum programa das partículas 3D rodou em uma GPU ainda.
+- **Progress:** Estão na `main`, revisados por leitura, um lote de cópias 3D que um programa de compute escreve, o emissor 3D que simula na GPU com `simulation = 'gpu'`, até 4194304 partículas ou o limite do aparelho, a colisão com campos de distância, que também nascem de uma malha fechada com `field:addMesh`, os campos vetoriais, que empurram as partículas ou as levam como um vento, a espera enquanto os programas compilam (KB-781) e a colisão com a profundidade da vista, com `type = 'depth'`, que faz as partículas baterem no que a câmera mostra sem nenhuma preparação. Faltam os módulos de plugins, em escrita, os rastros, o teste de carga `STR-013`, os fluidos e o tecido visual. Nenhum programa das partículas 3D rodou em uma GPU ainda.
 
 #### Description
 
@@ -7470,7 +7470,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** medium
 - **Complexity:** 3
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** Já existem os sprites como billboards em 3D e a ordem entre vistas 3D e canvas 2D. O desenho do atlas de modelos 3D foi aprovado em 2026-12-23: muitos modelos em células de uma só imagem, que o canvas 2D desenha como sprites, e só a célula que mudou desenha de novo. O primeiro commit vem sem as sombras do modelo sobre ele mesmo, e o segundo as traz. Falta escrever, com a cena `HYB-006`, o guia e o teste de GPU.
+- **Progress:** Já existem os sprites como billboards em 3D, a ordem entre vistas 3D e canvas 2D e, desde 2026-12-23, o atlas de modelos `graphics3d.newModelAtlas`, revisado por leitura: cada modelo ganha uma célula de uma imagem, que o canvas 2D desenha como sprite, e só a célula que mudou desenha de novo, com guia, referência e testes escritos. Falta o segundo commit, com as sombras do modelo sobre ele mesmo como opção do atlas, desligada por padrão, e a cena `HYB-006`, que está pronta fora da `main` e espera as capturas. Nada do atlas rodou ainda.
 
 #### Description
 
