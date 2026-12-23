@@ -4845,7 +4845,7 @@ Este cartão traz também o componente de nós 3D de sonda de reflexo, registrad
 - **Priority:** medium
 - **Complexity:** 7
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** Estão na `main`, lidos linha a linha: as grades de luz indireta, os sensores que as preenchem e o mapa de cada malha para a luz assada, igual em toda máquina e no tamanho pedido. Escritos e lidos em ramos locais, à espera da entrada conjunta dos shaders do `mesh3d`: o assador de lightmaps com `haylen app bake lightmaps`, a parte do lightmap que cabe a cada cópia de uma malha, as grades que acompanham o mundo por raios na placa de vídeo, a luz com direção, as máscaras das luzes mistas e a leitura bicúbica. O assador de lightmaps na placa de vídeo, com `graphics3d.bakeLightmapAsync`, está escrito e lido e entra logo depois. Em escrita: as grades e os sensores assados, e as grades vivas que acompanham o jogador em níveis. Depois delas vem um volume único do mundo, que serve os cones e os campos de distância. O rebote por mapas de sombra refletivos fica como medição de janeiro. As páginas `G3D-068` e `G3D-071` esperam as capturas em ramos locais.
+- **Progress:** Estão na `main`, lidos linha a linha: as grades de luz indireta, os sensores que as preenchem e o mapa de cada malha para a luz assada, igual em toda máquina e no tamanho pedido. Escritos e lidos em ramos locais, à espera da entrada conjunta dos shaders do `mesh3d`: o assador de lightmaps com `haylen app bake lightmaps`, as grades que acompanham o mundo por raios na placa de vídeo, a luz com direção, as máscaras das luzes mistas, a leitura bicúbica, as grades e os sensores assados junto com os lightmaps, o assador na placa de vídeo com `graphics3d.bakeLightmapAsync` e as grades vivas que acompanham o jogador em níveis. Em escrita: o volume único do mundo, que serve os cones e os campos de distância, e a página `G3D-073` da luz assada. Falta assar mapas de blocos e malhas soltas. O exportador de modelos ainda não escreve sensores nem lightmaps. O rebote por mapas de sombra refletivos fica como medição de janeiro. As páginas `G3D-068` e `G3D-071` esperam as capturas em ramos locais.
 
 #### Description
 
@@ -4917,7 +4917,7 @@ Cada material diz se a névoa o alcança, com `Material3D::Options::fog` e o seu
 - **Priority:** medium
 - **Complexity:** 5
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** O céu com atmosfera, o disco do sol e da lua com as suas fases, as estrelas, a luz do ambiente que acompanha o sol, a hora do dia, o panorama que se deita no chão, o movimento do céu para a suavização temporal, as camadas 2D de nuvens com a sombra delas no mundo e o céu que o app desenha com um shader seu estão na `main`, lidos linha a linha. Os testes da posição do sol, da lua e do ar passaram sozinhos, os outros ainda não rodaram. As páginas `G3D-070`, `L3D-004` e `L3D-005` esperam as capturas em um ramo local. As nuvens volumétricas estão escritas e lidas por inteiro em um ramo local e entram na `main` depois da névoa, dos mapas de luz e das grades de luz, que mudam os mesmos arquivos.
+- **Progress:** O céu com atmosfera, o disco do sol e da lua com as suas fases, as estrelas, a luz do ambiente que acompanha o sol, a hora do dia, o panorama que se deita no chão, o movimento do céu para a suavização temporal, as camadas 2D de nuvens com a sombra delas no mundo e o céu que o app desenha com um shader seu estão na `main`, lidos linha a linha. Os testes da posição do sol, da lua e do ar passaram sozinhos, os outros ainda não rodaram. As páginas `G3D-070`, `L3D-004` e `L3D-005` esperam as capturas em um ramo local. As nuvens volumétricas estão escritas e lidas por inteiro em um ramo local e entram na `main` depois dos mapas de luz e das grades vivas em níveis, com uma compilação só dos shaders para as três partes.
 
 #### Description
 
@@ -8622,7 +8622,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** medium
 - **Complexity:** 3
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** A revisão anda por área, junto com a legibilidade do KB-011, em cinco linhas: `ui`, cenas, entrada, conversas, localização e as partes 2D menores com uma, `runtime`, `platform`, `audio`, `net` e `storage` com outra, `core`, `math`, `assets`, `content`, `debug`, `ai`, a física 2D e a navegação com a terceira, a camada Lua com as ferramentas com a quarta, e `gpu` com `graphics` com a quinta. As áreas `ui`, `runtime`, `platform`, `audio`, `core`, `math` e `assets`, a camada Lua e as ferramentas de `tools/haylen` estão lidas por inteiro, com as correções na `main`. As áreas do 3D começam quando os cartões que as mudam terminarem.
+- **Progress:** A revisão anda por área, junto com a legibilidade do KB-011, em cinco linhas: cenas, entrada, conversas, localização e as partes 2D menores com uma, o resto de `net`, `port`, `xr`, `storage` e `io` com outra, `debug`, `ai`, a física 2D, a navegação, `spatial` e `procedural` com a terceira, `opengl`, `webgpu` e `graphics` com a quarta, e `2d/graphics` com `text` com a quinta. As áreas `ui`, `runtime`, `platform`, `audio`, `core`, `math`, `assets` e `content`, a camada Lua e as ferramentas de `tools/haylen` estão lidas por inteiro, com as correções na `main`. As áreas do 3D começam quando os cartões que as mudam terminarem.
 
 #### Description
 
@@ -8681,7 +8681,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** medium
 - **Complexity:** 8
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** A geração dos campos de distância dos glifos está de 1,8 a 6 vezes mais rápida na `main`, lida linha a linha, com os mesmos bytes em 54.690 glifos, menos um texel de uma fonte do sistema. Os campos se fazem fora da thread do quadro, atrás de uma primeira imagem do glifo, e os lotes de várias texturas do pacote `sprite` têm variantes de duas, quatro e oito texturas, também na `main`. Nada disso rodou ainda dentro da engine. Em escrita: o custo do shader do vidro. Depois vêm as alocações dos quadros que se repetem e as medições nos aparelhos, que decidem as variantes dos materiais.
+- **Progress:** Na `main`, lido linha a linha: a geração dos campos de distância dos glifos, de 1,8 a 6 vezes mais rápida, com os mesmos bytes em 54.690 glifos, menos um texel de uma fonte do sistema, os campos feitos fora da thread do quadro, atrás de uma primeira imagem do glifo, as variantes de duas, quatro e oito texturas do pacote `sprite`, o vidro que só trabalha na faixa da sua borda e os quadros repetidos sem alocação. O benchmark `render` mede camadas de tela cheia com várias texturas e o vidro na tela inteira. Nada disso rodou ainda dentro da engine. Faltam o registro das medições nos aparelhos, que decidem as variantes dos materiais, e a sombra dos desenhos reaproveitados, que toma a escala do mundo.
 
 #### Description
 
@@ -9218,7 +9218,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** low
 - **Complexity:** 3
 - **Parent:** [KB-288 · Documentação final e repositório sem passado](#kb-288)
-- **Progress:** Em trabalho por módulo: cada página de `docs/lua-api/` contra o seu binding na `main`, depois os guias do mesmo bloco e por fim `docs/reference/`. As páginas do céu, das nuvens e da hora do dia andam em outra linha. As da entrada de texto, do conteúdo, dos mapas de luz, da rede e do armazenamento ficam para o fim, porque o código delas ainda muda.
+- **Progress:** As páginas do céu, das nuvens, dos ambientes e da hora do dia estão corrigidas e completas na `main`. Em trabalho por módulo: cada página de `docs/lua-api/` contra o seu binding na `main`, depois os guias do mesmo bloco e por fim `docs/reference/`. As da entrada de texto, dos mapas de luz e da rede ficam para o fim, porque o código delas ainda muda.
 
 #### Description
 
@@ -24258,7 +24258,7 @@ O comando `content compact` apaga do servidor os pacotes que nenhuma geração d
 - **Priority:** high
 - **Complexity:** 3
 - **Parent:** None
-- **Progress:** Escrito e na `main`, lido linha a linha. Cada tipo de build do CI guarda os estágios de shader que compilou e restaura o maior conjunto das mesmas fontes. A prova roda agora no Linux: o mesmo commit duas vezes, contando em cada job quantos estágios vieram do cache. O limite de pasta de 13 GiB e a separação dos conjuntos por compilador estão escritos e lidos, e entram junto com o próximo compilador. Falta o commit que fixar o formato 17 guardar só os estágios que o build usou.
+- **Progress:** Escrito e na `main`, lido linha a linha. Cada tipo de build do CI guarda os estágios de shader que compilou e restaura o maior conjunto das mesmas fontes, e os testes de GPU rodam também depois de testes da engine que falharam. A prova roda no Linux: os testes completos e o sanitizer de threads terminaram, e o sanitizer de memória, o Clang-Tidy e o glTF ainda rodam. O limite de pasta de 13 GiB e a separação dos conjuntos por compilador estão escritos e lidos, e entram junto com o próximo compilador. Falta o commit que fixar o formato 17 guardar só os estágios que o build usou.
 
 #### Description
 
