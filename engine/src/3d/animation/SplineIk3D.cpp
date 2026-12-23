@@ -44,7 +44,7 @@ void SplineIk3D::apply(ModifierPose3D& pose) {
     points.front() = root;
     for (std::size_t index = 1; index < bones.size(); ++index) {
         const float length = (pose.getModel(bones[index]).position - pose.getModel(bones[index - 1]).position).getLength();
-        points[index] = place(points[index - 1], length, piece);
+        points[index] = place(points[index - 1], length, arrive, piece);
     }
 
     settings.chain.aim(pose, points);
@@ -58,7 +58,7 @@ void SplineIk3D::sample(math::Vec3 start, math::Vec3 leave, math::Vec3 arrive, m
     }
 }
 
-math::Vec3 SplineIk3D::place(math::Vec3 joint, float length, std::size_t& piece) const {
+math::Vec3 SplineIk3D::place(math::Vec3 joint, float length, math::Vec3 arrive, std::size_t& piece) const {
     for (; piece < kSamples; ++piece) {
         const math::Vec3 direction = samples[piece + 1] - samples[piece];
         if (!direction.isZero() && (samples[piece + 1] - joint).getLength() >= length) {
@@ -66,9 +66,7 @@ math::Vec3 SplineIk3D::place(math::Vec3 joint, float length, std::size_t& piece)
         }
     }
 
-    const math::Vec3 last = samples[kSamples] - samples[kSamples - 1];
-    const math::Vec3 onward = last.isZero() ? math::Vec3::up() : last.getNormalized();
-    return samples[kSamples] + onward * meet(samples[kSamples], onward, joint, length);
+    return samples[kSamples] + arrive * meet(samples[kSamples], arrive, joint, length);
 }
 
 // The center lies on the line or within the radius of its origin, so the larger root of the quadratic is the meeting ahead, and the discriminant falls below zero only by rounding.

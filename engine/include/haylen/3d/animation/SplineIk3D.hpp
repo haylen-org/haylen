@@ -41,8 +41,8 @@ class SplineIk3D final : public SkeletonModifier3D {
     // Samples the cubic curve of four control points into its straight pieces.
     void sample(math::Vec3 start, math::Vec3 leave, math::Vec3 arrive, math::Vec3 end);
 
-    // The first point of the curve, from the piece given on, that lies a length away from a joint, or else the point on the line that goes on past the end of the curve. The piece moves to the one that holds the point.
-    [[nodiscard]] math::Vec3 place(math::Vec3 joint, float length, std::size_t& piece) const;
+    // The first point of the curve, from the piece given on, that lies a length away from a joint, or else the point on the line that goes on past the end of the curve in the direction that it arrives in. The piece moves to the one that holds the point.
+    [[nodiscard]] math::Vec3 place(math::Vec3 joint, float length, math::Vec3 arrive, std::size_t& piece) const;
 
     // How far along a line from its origin by its direction the line meets the sphere of a radius around a center that lies on or near it, ahead of the origin.
     [[nodiscard]] static float meet(math::Vec3 origin, math::Vec3 direction, math::Vec3 center, float radius);
