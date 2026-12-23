@@ -5,6 +5,7 @@
 #include <utility>
 #include <vector>
 
+#include "core/FailureList.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/net/Failure.hpp"
 #include "net/FailureHint.hpp"
@@ -184,6 +185,7 @@ void UdpSocket::finish(Binding& target) {
 
 bool UdpSocket::pump() {
     const State before = state;
+    core::FailureList failures;
     std::vector<Binding::Event>& events = binding->delivering;
     events.swap(binding->events);
 
@@ -194,18 +196,18 @@ bool UdpSocket::pump() {
             if (!closeRequested) {
                 state = State::Open;
                 port = binding->port;
-                opened.emit();
+                failures.add(opened.emitCollecting());
             }
             break;
         case Binding::Event::Kind::Received:
-            received.emit(std::span(reinterpret_cast<const std::uint8_t*>(event.data.data()), event.data.size()), event.host, event.port);
+            failures.add(received.emitCollecting(std::span(reinterpret_cast<const std::uint8_t*>(event.data.data()), event.data.size()), event.host, event.port));
             break;
         case Binding::Event::Kind::Failed:
-            failed.emit(FailureHint::append(event.data, failureHint));
+            failures.add(failed.emitCollecting(FailureHint::append(event.data, failureHint)));
             break;
         case Binding::Event::Kind::Closed:
             state = State::Closed;
-            closed.emit();
+            failures.add(closed.emitCollecting());
             dropListeners();
             break;
         }
@@ -219,6 +221,7 @@ bool UdpSocket::pump() {
     bufferedAmount = binding->waiting;
     const bool delivered = !events.empty() || state != before;
     events.clear();
+    failures.raise();
     return delivered;
 }
 

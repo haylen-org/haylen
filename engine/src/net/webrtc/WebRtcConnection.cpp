@@ -8,6 +8,7 @@
 
 #include <rtc/configuration.hpp>
 
+#include "core/FailureList.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/JsonReader.hpp"
 #include "haylen/core/Log.hpp"
@@ -129,11 +130,13 @@ bool WebRtcConnection::pump() {
 
     inbox.clear();
     wire->take(inbox);
+    core::FailureList failures;
     for (std::size_t index = 0; index < inbox.events.size() && !released; ++index) {
-        report(inbox.events[index]);
+        failures.attempt([&] { report(inbox.events[index]); });
     }
 
-    measure();
+    failures.attempt([this] { measure(); });
+    failures.raise();
     return !inbox.events.empty();
 }
 

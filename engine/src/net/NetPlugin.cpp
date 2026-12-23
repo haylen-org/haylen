@@ -5,6 +5,7 @@
 #include <string>
 #include <utility>
 
+#include "core/FailureList.hpp"
 #include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Frames.hpp"
@@ -144,7 +145,7 @@ std::shared_ptr<LobbyServer> NetPlugin::createLobbyServer(const LobbyServer::Opt
 }
 
 // An event of a lobby may run the code of a plugin that connects again, so the connections are updated by their places, and the ones that it adds wait for the next frame.
-bool NetPlugin::updateLobbies(double now) {
+bool NetPlugin::updateLobbies(double now, core::FailureList& failures) {
     bool heard = false;
     std::erase_if(lobbyServers, [](const std::weak_ptr<LobbyServer>& server) { return server.expired(); });
     for (const std::weak_ptr<LobbyServer>& server : lobbyServers) {
@@ -156,7 +157,7 @@ bool NetPlugin::updateLobbies(double now) {
     const std::size_t count = lobbyConnections.size();
     for (std::size_t index = 0; index < count; ++index) {
         const std::shared_ptr<LobbyConnection> held = lobbyConnections[index];
-        heard = held->update(now) || heard;
+        failures.attempt([&] { heard = held->update(now) || heard; });
     }
 
     std::erase_if(lobbyConnections, [](const std::shared_ptr<LobbyConnection>& connection) { return connection->getState() == LobbyConnection::State::Closed; });
@@ -281,8 +282,9 @@ void NetPlugin::publishEvents(WebSocket& socket) {
 }
 
 void NetPlugin::stop(core::Engine&) {
+    core::FailureList failures;
     for (const std::shared_ptr<LobbyConnection>& connection : lobbyConnections) {
-        connection->close();
+        failures.attempt([&connection] { connection->close(); });
     }
 
     for (const std::weak_ptr<LobbyServer>& server : lobbyServers) {
@@ -354,30 +356,32 @@ void NetPlugin::stop(core::Engine&) {
     udpSessions.clear();
     lobbies.clear();
     replicators.clear();
+    failures.raise();
 }
 
 // Listeners run during the pump, so the sockets are pumped from a copy, and sockets they open wait for the next frame. The copy keeps its memory from frame to frame. The UDP sessions run no code of the app while they update, since their events wait for the reader of their peer.
 // What a socket delivered may change what the app shows, which an app that redraws on change draws in the next frame.
 void NetPlugin::beginFrame(core::Engine& engine, const core::Plugin::StageContext&) {
     pumping.assign(sockets.begin(), sockets.end());
+    core::FailureList failures;
     bool delivered = false;
     for (const std::shared_ptr<WebSocket>& socket : pumping) {
-        delivered = socket->pump() || delivered;
+        failures.attempt([&] { delivered = socket->pump() || delivered; });
     }
 
     pumpingTcp.assign(tcpSockets.begin(), tcpSockets.end());
     for (const std::shared_ptr<Socket>& socket : pumpingTcp) {
-        delivered = socket->pump() || delivered;
+        failures.attempt([&] { delivered = socket->pump() || delivered; });
     }
 
     pumpingUdp.assign(udpSockets.begin(), udpSockets.end());
     for (const std::shared_ptr<UdpSocket>& socket : pumpingUdp) {
-        delivered = socket->pump() || delivered;
+        failures.attempt([&] { delivered = socket->pump() || delivered; });
     }
 
     pumpingWebTransports.assign(webTransportConnections.begin(), webTransportConnections.end());
     for (const std::shared_ptr<WebTransport>& transport : pumpingWebTransports) {
-        delivered = transport->pump() || delivered;
+        failures.attempt([&] { delivered = transport->pump() || delivered; });
     }
 
     const double now = getTime();
@@ -393,7 +397,7 @@ void NetPlugin::beginFrame(core::Engine& engine, const core::Plugin::StageContex
         }
     }
 
-    delivered = updateLobbies(now) || delivered;
+    delivered = updateLobbies(now, failures) || delivered;
     watch->update(now);
     if (delivered || watch->hasWaiting() || hasSessionEvents()) {
         engine.requestRedraw();
@@ -407,6 +411,7 @@ void NetPlugin::beginFrame(core::Engine& engine, const core::Plugin::StageContex
     std::erase_if(tcpSockets, [](const std::shared_ptr<Socket>& socket) { return socket->getState() == Socket::State::Closed; });
     std::erase_if(udpSockets, [](const std::shared_ptr<UdpSocket>& socket) { return socket->getState() == UdpSocket::State::Closed; });
     std::erase_if(webTransportConnections, [](const std::shared_ptr<WebTransport>& transport) { return transport->getState() == WebTransport::State::Closed; });
+    failures.raise();
 }
 
 void NetPlugin::endFrame(core::Engine&, const core::Plugin::StageContext&) {

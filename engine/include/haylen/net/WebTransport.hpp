@@ -17,6 +17,10 @@
 #include "haylen/platform/WebTransportConnectionClient.hpp"
 #include "haylen/platform/WebTransportsClient.hpp"
 
+namespace haylen::core {
+class FailureList;
+}
+
 namespace haylen::net {
 
 // One WebTransport session with a server of any protocol, such as a game server that a plugin speaks to, with every stream and datagram of the session in the hands of the app, while `WebTransportSession` carries the peer of a match over the same connections. It connects through the service `haylen.platform.WebTransports` in the background, and its signals fire on the thread that pumps it. After the closed signal it drops its listeners and those of its streams.
@@ -63,7 +67,7 @@ class WebTransport final : public std::enable_shared_from_this<WebTransport> {
     // Closes the session with an application error code and a reason of at most 1024 bytes, which the server hears and the closed signal reports at the next pump. What waited to be sent on its streams may not leave.
     void close(std::uint32_t code = 0, std::string_view reason = {});
 
-    // Delivers what happened since the last call, and returns whether it delivered anything.
+    // Delivers what happened since the last call, and returns whether it delivered anything. A listener that fails keeps no other listener and no other event from its turn, and its failure is thrown once they all had it.
     bool pump();
 
     // Lets go of the session at once, which the owner of the platform services does before they end, such as an engine that stops. The transport reports nothing after.
@@ -133,9 +137,9 @@ class WebTransport final : public std::enable_shared_from_this<WebTransport> {
     void open(const platform::WebTransportsClient& service, const Options& settings);
     void checkOpen() const;
     void hear(const platform::WebTransportsClient::Event& event);
-    void deliver(const Entry& event, std::span<const std::byte> data);
-    void deliverStream(const Entry& event, std::span<const std::byte> data);
-    void end(std::uint32_t code, std::string_view reason);
+    void deliver(const Entry& event, std::span<const std::byte> data, core::FailureList& failures);
+    void deliverStream(const Entry& event, std::span<const std::byte> data, core::FailureList& failures);
+    void end(std::uint32_t code, std::string_view reason, core::FailureList& failures);
     void release() noexcept;
     void removeEnded(WebTransportStream& stream);
     void dropListeners() noexcept;

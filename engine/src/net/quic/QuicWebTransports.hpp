@@ -46,7 +46,7 @@ class QuicWebTransports final : public platform::WebTransportsProvider {
     // The session connects after the call returns, so an address or a hash that it cannot use reports the failure and the end of the session through its events.
     [[nodiscard]] platform::WebTransportConnectionClient open(const platform::WebTransportsClient::Request& request, HaylenCallback events) override;
 
-    // Reads, sends and reports what every connection has, ends the connections that were released once their close left, and returns whether a connection reported an event.
+    // Reads, sends and reports what every connection has, ends the connections that were released once their close left, and returns whether a connection reported an event. A listener that fails keeps no other event from its turn, and its failure is thrown once they all had it.
     bool pump();
 
     // Sends what the connections wrote since the last pump.
@@ -109,7 +109,7 @@ class QuicWebTransports final : public platform::WebTransportsProvider {
             Http3Connection::Request request;
         };
 
-        // An event that waits for the end of the calls of QUIC, whose bytes and text lie in the bytes of the connection.
+        // An event that waits for the end of the calls of QUIC, whose bytes and text lie in the bytes of its events.
         struct Pending {
             platform::WebTransportsClient::EventKind kind{};
             std::int64_t stream = -1;
@@ -121,6 +121,11 @@ class QuicWebTransports final : public platform::WebTransportsProvider {
             std::size_t size = 0;
             // Whether the stream of the event was given up while the event waited.
             bool dropped = false;
+        };
+
+        struct Events {
+            std::vector<Pending> list{};
+            std::vector<std::byte> bytes{};
         };
 
         static constexpr int kDefaultPort = 443;
@@ -153,8 +158,8 @@ class QuicWebTransports final : public platform::WebTransportsProvider {
         std::unique_ptr<UdpSocket> socket;
         std::unique_ptr<Http3Connection> http;
         std::chrono::steady_clock::time_point nextMeasure;
-        std::vector<Pending> pending;
-        std::vector<std::byte> bytes;
+        Events waiting;
+        Events delivering;
         bool silenced = false;
         bool released = false;
         bool finished = false;

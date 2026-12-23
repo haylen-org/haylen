@@ -37,17 +37,11 @@ class Peer final {
     [[nodiscard]] Stats getStats(std::uint32_t player) const;
     void disconnect(std::uint32_t player) const;
 
-    // Hands every event that arrived since the last call to the visitor, in the order they arrived, without allocating. The bytes of a message stay valid while the visitor runs, and a visitor that fails reports an engine error and receives nothing more of this call.
+    // Hands every event that arrived since the last call to the visitor, in the order they arrived, without allocating. The bytes of a message stay valid while the visitor runs, and a visitor that fails reports an engine error and still receives the events that follow.
     void receive(core::FunctionRef<void(const Event&)> visitor) const;
 
   private:
-    // The visitor of one call of `receive` and whether it failed.
-    struct Reading {
-        core::FunctionRef<void(const Event&)> visitor;
-        bool failed = false;
-    };
-
-    static void read(void* user, const void* item);
+    static void read(void* visitor, const void* item);
 
     PeerClient client;
 };

@@ -5,14 +5,17 @@
 #include <cstdint>
 #include <map>
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <thread>
 #include <utility>
 #include <vector>
 
+#include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/net/WebRtcSession.hpp"
+#include "haylen/platform/PeerConnectionsClient.hpp"
 #include "net/PeerContractTest.hpp"
 #include "net/PeerMembersContractTest.hpp"
 #include "net/webrtc/WebRtcConnections.hpp"
@@ -170,6 +173,35 @@ TEST_F(WebRtcConnectionsTest, FailsTheConnectionOfASignalThatItCannotRead) {
     const auto [kind, text] = waitForEvent(*session);
     EXPECT_EQ(kind, WebRtcSession::EventKind::Failed);
     EXPECT_NE(text.find("Hand the session every signal of that player once"), std::string::npos) << text;
+}
+
+TEST_F(WebRtcConnectionsTest, TellsTheEndOfAConnectionOnceWhenTheListenerOfItsFailureFails) {
+    using Event = platform::PeerConnectionsClient::Event;
+    using EventKind = platform::PeerConnectionsClient::EventKind;
+    std::vector<EventKind> heard;
+    // clang-format off
+    const HaylenCallback listener = core::ContractCallback::make<Event>([&heard](const Event& event) {
+        heard.push_back(event.kind);
+        if (event.kind == EventKind::Failed) {
+            throw std::runtime_error("The listener fails.");
+        }
+    });
+    // clang-format on
+    const platform::PeerConnectionClient connection = harness.getConnections().getClient().open("{}", listener);
+    connection.signal(R"({"description":{"type":"offer"}})");
+    int failures = 0;
+    for (int index = 0; index < PeerHarness::kMaxSteps && failures == 0; ++index) {
+        try {
+            harness.pump();
+        } catch (const std::runtime_error&) {
+            ++failures;
+        }
+    }
+
+    harness.pump();
+    EXPECT_EQ(failures, 1);
+    EXPECT_EQ(heard, (std::vector<EventKind>{EventKind::Failed, EventKind::Closed}));
+    connection.release();
 }
 
 } // namespace haylen::net

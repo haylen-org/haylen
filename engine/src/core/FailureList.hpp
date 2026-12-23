@@ -25,6 +25,14 @@ class FailureList final {
         }
     }
 
+    // Adds what `Signal::emitCollecting` returned.
+    void add(const std::vector<std::exception_ptr>& values) {
+        failures.insert(failures.end(), values.begin(), values.end());
+    }
+
+    // Throws the first failure, whose way out ends at the error screen, after it wrote the later ones to the log, as the error screen does. Does nothing once every step ran well.
+    void raise();
+
     [[nodiscard]] std::vector<std::exception_ptr> take() noexcept {
         return std::exchange(failures, {});
     }

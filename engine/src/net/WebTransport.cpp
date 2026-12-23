@@ -8,6 +8,7 @@
 #include <stdexcept>
 #include <utility>
 
+#include "core/FailureList.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/ContractError.hpp"
@@ -143,55 +144,57 @@ bool WebTransport::pump() {
     const std::shared_ptr<WebTransport> held = shared_from_this();
     std::swap(waiting, reading);
     const bool delivered = !reading.events.empty();
+    core::FailureList failures;
     for (std::size_t index = 0; index < reading.events.size() && state != State::Closed; ++index) {
         const Entry& event = reading.events[index];
         if (state != State::Closing || event.kind == platform::WebTransportsClient::EventKind::Closed) {
-            deliver(event, std::span(reading.bytes).subspan(event.offset, event.size));
+            deliver(event, std::span(reading.bytes).subspan(event.offset, event.size), failures);
         }
     }
 
     reading.clear();
     bufferedAmount = connected ? connection.getBufferedAmount() : 0;
+    failures.raise();
     return delivered;
 }
 
-void WebTransport::deliver(const Entry& event, std::span<const std::byte> data) {
+void WebTransport::deliver(const Entry& event, std::span<const std::byte> data, core::FailureList& failures) {
     const std::string_view text(reinterpret_cast<const char*>(data.data()), data.size());
     switch (event.kind) {
     case platform::WebTransportsClient::EventKind::Opened:
         state = State::Open;
         maxDatagramSize = event.maxDatagramSize;
-        opened.emit();
+        failures.add(opened.emitCollecting());
         return;
     case platform::WebTransportsClient::EventKind::StreamOpened: {
         const auto stream = std::make_shared<WebTransportStream>(weak_from_this(), event.stream, event.bidirectional, true);
         streams.insert_or_assign(event.stream, stream);
-        streamOpened.emit(stream);
+        failures.add(streamOpened.emitCollecting(stream));
         return;
     }
     case platform::WebTransportsClient::EventKind::Received:
     case platform::WebTransportsClient::EventKind::Finished:
     case platform::WebTransportsClient::EventKind::Reset:
     case platform::WebTransportsClient::EventKind::Stopped:
-        deliverStream(event, data);
+        deliverStream(event, data, failures);
         return;
     case platform::WebTransportsClient::EventKind::Datagram:
-        datagramReceived.emit(data);
+        failures.add(datagramReceived.emitCollecting(data));
         return;
     case platform::WebTransportsClient::EventKind::Measured:
         roundTrip = event.roundTrip;
         return;
     case platform::WebTransportsClient::EventKind::Failed:
-        failed.emit(Failure{.message = text});
+        failures.add(failed.emitCollecting(Failure{.message = text}));
         return;
     case platform::WebTransportsClient::EventKind::Closed:
-        end(event.code, text);
+        end(event.code, text, failures);
         return;
     }
 }
 
 // Events of a stream that this side gave up find no stream, so nothing of it reaches the app.
-void WebTransport::deliverStream(const Entry& event, std::span<const std::byte> data) {
+void WebTransport::deliverStream(const Entry& event, std::span<const std::byte> data, core::FailureList& failures) {
     const auto found = streams.find(event.stream);
     if (found == streams.end()) {
         return;
@@ -200,29 +203,29 @@ void WebTransport::deliverStream(const Entry& event, std::span<const std::byte> 
     const std::shared_ptr<WebTransportStream> stream = found->second;
     switch (event.kind) {
     case platform::WebTransportsClient::EventKind::Received:
-        stream->received.emit(data);
+        failures.add(stream->received.emitCollecting(data));
         return;
     case platform::WebTransportsClient::EventKind::Finished:
         stream->readable = false;
-        stream->finished.emit();
+        failures.add(stream->finished.emitCollecting());
         break;
     case platform::WebTransportsClient::EventKind::Reset:
         stream->readable = false;
-        stream->aborted.emit(event.code);
+        failures.add(stream->aborted.emitCollecting(event.code));
         break;
     default:
         stream->endWriting(WebTransportStream::Writing::Stopped);
-        stream->stopped.emit(event.code);
+        failures.add(stream->stopped.emitCollecting(event.code));
         break;
     }
 
     removeEnded(*stream);
 }
 
-void WebTransport::end(std::uint32_t code, std::string_view reason) {
+void WebTransport::end(std::uint32_t code, std::string_view reason, core::FailureList& failures) {
     state = State::Closed;
     release();
-    closed.emit(code, reason);
+    failures.add(closed.emitCollecting(code, reason));
     dropListeners();
 }
 

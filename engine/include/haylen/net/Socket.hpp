@@ -60,7 +60,7 @@ class Socket final {
     // Ends the connection at once, without waiting for the bytes that were not written yet. A socket closed while it connects never opens.
     void close();
 
-    // Delivers the events that arrived since the last call, and returns whether it delivered an event or changed the state of the socket.
+    // Delivers the events that arrived since the last call, and returns whether it delivered an event or changed the state of the socket. A listener that fails keeps no other listener and no other event from its turn, and its failure is thrown once they all had it.
     bool pump();
     void dropListeners() noexcept;
 

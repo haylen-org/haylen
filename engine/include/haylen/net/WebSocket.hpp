@@ -20,8 +20,9 @@
 #include "haylen/platform/WebSocketsClient.hpp"
 
 namespace haylen::core {
+class FailureList;
 class JobSystem;
-}
+} // namespace haylen::core
 
 namespace haylen::net {
 
@@ -92,7 +93,7 @@ class WebSocket final : public std::enable_shared_from_this<WebSocket> {
     // Starts the closing handshake, or ends a wait for the next attempt. The code is 1000 or between 3000 and 4999 and the reason fits in 123 bytes, as browsers require. A socket closed while it connects never opens.
     void close(int code = 1000, std::string_view reason = {});
 
-    // Delivers the events that arrived since the last call and starts the next attempt once its wait is over, and returns whether it delivered an event or changed the state of the socket.
+    // Delivers the events that arrived since the last call and starts the next attempt once its wait is over, and returns whether it delivered an event or changed the state of the socket. A listener that fails keeps no other listener and no other event from its turn, and its failure is thrown once they all had it.
     bool pump();
     void dropListeners() noexcept;
 
@@ -156,11 +157,11 @@ class WebSocket final : public std::enable_shared_from_this<WebSocket> {
 
     void connect();
     [[nodiscard]] bool canReconnect() const noexcept;
-    void scheduleReconnect();
+    void scheduleReconnect(core::FailureList& failures);
 
     // Ends the current attempt or connection with the code and reason it closed with, and reconnects or closes the socket. Returns whether the socket closed for good.
-    bool finishConnection(int code, std::string_view reason);
-    void checkConnectTimeout();
+    bool finishConnection(int code, std::string_view reason, core::FailureList& failures);
+    void checkConnectTimeout(core::FailureList& failures);
 
     // Ends the peer and closes the socket, or tells the app why the server broke the form of the messages of its peer and closes it.
     void removePeer();

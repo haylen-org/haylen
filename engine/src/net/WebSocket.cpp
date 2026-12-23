@@ -10,6 +10,7 @@
 #include <tuple>
 #include <utility>
 
+#include "core/FailureList.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/net/Failure.hpp"
 #include "net/FailureHint.hpp"
@@ -175,29 +176,32 @@ void WebSocket::removePeer() {
 }
 
 void WebSocket::refuse(Failure::Code code, std::string_view sentence) {
-    failed.emit(Failure{.code = code, .message = sentence});
+    core::FailureList failures;
+    failures.add(failed.emitCollecting(Failure{.code = code, .message = sentence}));
     close();
+    failures.raise();
 }
 
 bool WebSocket::canReconnect() const noexcept {
     return reconnect.enabled && !closeRequested && (reconnect.maxAttempts == 0 || attempt < reconnect.maxAttempts);
 }
 
-void WebSocket::scheduleReconnect() {
+void WebSocket::scheduleReconnect(core::FailureList& failures) {
     ++attempt;
     const float delay = getBackoff(reconnect, attempt) * (1.0F - reconnect.jitter * random.nextFloat());
     nextAttemptAt = clock() + static_cast<double>(delay);
-    reconnecting.emit(attempt, delay);
+    failures.add(reconnecting.emitCollecting(attempt, delay));
 }
 
 bool WebSocket::pump() {
     const State before = state;
+    core::FailureList failures;
     if (state == State::Reconnecting && clock() >= nextAttemptAt) {
         connect();
     }
 
     // An attempt that ran out of time fails before what its transport reported meanwhile is delivered, so the failure names the timeout even when the transport gave up on the same deadline.
-    checkConnectTimeout();
+    checkConnectTimeout(failures);
 
     std::vector<WebSocketTransport::Event>& events = inbox->delivering;
     {
@@ -220,13 +224,13 @@ bool WebSocket::pump() {
             connected = true;
             pendingPing.reset();
             state = State::Open;
-            opened.emit();
+            failures.add(opened.emitCollecting());
             break;
         case WebSocketTransport::Event::Kind::Received:
             if (peer) {
-                peer->hear(event.text, event.binary);
+                failures.attempt([&] { peer->hear(event.text, event.binary); });
             } else {
-                received.emit(event.text, event.binary);
+                failures.add(received.emitCollecting(event.text, event.binary));
             }
 
             break;
@@ -236,13 +240,13 @@ bool WebSocket::pump() {
                 pendingPing.reset();
             }
 
-            ponged.emit(event.text);
+            failures.add(ponged.emitCollecting(event.text));
             break;
         case WebSocketTransport::Event::Kind::Failed:
-            failed.emit(Failure{.code = event.failure, .message = FailureHint::append(event.text, failureHint)});
+            failures.add(failed.emitCollecting(Failure{.code = event.failure, .message = FailureHint::append(event.text, failureHint)}));
             break;
         case WebSocketTransport::Event::Kind::Closed:
-            finished = finishConnection(event.code, event.text);
+            finished = finishConnection(event.code, event.text, failures);
             break;
         }
     }
@@ -254,11 +258,12 @@ bool WebSocket::pump() {
 
     const bool delivered = !events.empty() || state != before;
     events.clear();
+    failures.raise();
     return delivered;
 }
 
 // A transport reports nothing after closing, so the next attempt opens a fresh one, and the disconnect listeners already see the state that follows.
-bool WebSocket::finishConnection(int code, std::string_view reason) {
+bool WebSocket::finishConnection(int code, std::string_view reason, core::FailureList& failures) {
     transport.reset();
     state = canReconnect() ? State::Reconnecting : State::Closed;
     if (peer) {
@@ -266,7 +271,7 @@ bool WebSocket::finishConnection(int code, std::string_view reason) {
     }
 
     if (std::exchange(connected, false)) {
-        disconnected.emit(code, reason);
+        failures.add(disconnected.emitCollecting(code, reason));
     }
 
     // A disconnect listener that closed the socket ends it on the next pump, with its own code.
@@ -275,17 +280,17 @@ bool WebSocket::finishConnection(int code, std::string_view reason) {
     }
 
     if (state == State::Reconnecting) {
-        scheduleReconnect();
+        scheduleReconnect(failures);
         return false;
     }
 
-    closed.emit(code, reason);
+    failures.add(closed.emitCollecting(code, reason));
     dropListeners();
     return true;
 }
 
 // An attempt that does not open in time ends like a failed one, which on the web also covers browsers that wait minutes for a server that never answers.
-void WebSocket::checkConnectTimeout() {
+void WebSocket::checkConnectTimeout(core::FailureList& failures) {
     if (state != State::Connecting || !transport || clock() - attemptStartedAt < static_cast<double>(connectTimeout)) {
         return;
     }
@@ -294,8 +299,8 @@ void WebSocket::checkConnectTimeout() {
     inbox = std::make_shared<Inbox>();
     transport.reset();
     const std::string sentence = FailureHint::append(std::format("The WebSocket connection to \"{}\" did not open within {:g} seconds.", url, connectTimeout), failureHint);
-    failed.emit(Failure{.code = Failure::Code::Timeout, .message = sentence});
-    static_cast<void>(finishConnection(kAbnormalClosure, {}));
+    failures.add(failed.emitCollecting(Failure{.code = Failure::Code::Timeout, .message = sentence}));
+    static_cast<void>(finishConnection(kAbnormalClosure, {}, failures));
 }
 
 // A closing state keeps the socket from connecting again, and the events that the transport delivered go with it.

@@ -118,7 +118,7 @@ void LobbyPlace::setPeer(LobbyPeer* value) {
 }
 
 void LobbyPlace::report(const LobbyClient::Event& event) const {
-    events.invoke(LobbyClient::Event::toC(event).header);
+    connection->report(events, LobbyClient::Event::toC(event).header);
 }
 
 } // namespace haylen::net

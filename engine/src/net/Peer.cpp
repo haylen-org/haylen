@@ -54,23 +54,15 @@ void Peer::disconnect(std::uint32_t player) const {
 }
 
 void Peer::receive(core::FunctionRef<void(const Event&)> visitor) const {
-    Reading reading{.visitor = visitor};
-    client.receive(HaylenSink{.write = &Peer::read, .user = &reading});
+    client.receive(HaylenSink{.write = &Peer::read, .user = &visitor});
 }
 
-// Receives one event from the transport, which may be code of another language, so a visitor that fails stops the reading of this call instead of unwinding through the transport.
-void Peer::read(void* user, const void* item) {
+// Receives one event from the transport, which may be code of another language, so the failure of the visitor becomes an engine error instead of unwinding through the transport, and the next event reaches the visitor all the same.
+void Peer::read(void* visitor, const void* item) {
     // clang-format off
-    platform::BoundaryGuard::run(__func__, [user, item] {
-        Reading& reading = *static_cast<Reading*>(user);
-        if (reading.failed) {
-            return;
-        }
-
-        // The mark stays when the visitor throws, so the events after the failure are skipped.
-        reading.failed = true;
-        reading.visitor(PeerClient::Event::fromC(*static_cast<const HaylenNetPeerEvent*>(item)));
-        reading.failed = false;
+    platform::BoundaryGuard::run(__func__, [visitor, item] {
+        const auto& visit = *static_cast<const core::FunctionRef<void(const Event&)>*>(visitor);
+        visit(PeerClient::Event::fromC(*static_cast<const HaylenNetPeerEvent*>(item)));
     });
     // clang-format on
 }

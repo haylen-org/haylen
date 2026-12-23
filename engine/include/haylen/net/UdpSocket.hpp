@@ -50,7 +50,7 @@ class UdpSocket final {
     // Ends the socket once the datagrams sent before the call left, such as the last packets of a protocol that tell the other side it ends, and still sends them when the app lets go of the socket right after. A socket closed while it binds never opens.
     void close();
 
-    // Delivers the events that arrived since the last call, and returns whether it delivered an event or changed the state of the socket.
+    // Delivers the events that arrived since the last call, and returns whether it delivered an event or changed the state of the socket. A listener that fails keeps no other listener and no other event from its turn, and its failure is thrown once they all had it.
     bool pump();
     void dropListeners() noexcept;
 

@@ -6,6 +6,7 @@
 #include <stdexcept>
 #include <utility>
 
+#include "core/FailureList.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/core/Utf8.hpp"
@@ -53,16 +54,19 @@ bool LobbyConnection::update(double now) {
     const std::shared_ptr<LobbyConnection> held = shared_from_this();
     updating = true;
     bool heard = false;
+    core::FailureList raised;
     // clang-format off
-    peer->receive([this, &heard](const Peer::Event& event) {
-        hear(event);
-        heard = true;
+    raised.attempt([this, &heard] {
+        peer->receive([this, &heard](const Peer::Event& event) {
+            hear(event);
+            heard = true;
+        });
     });
     // clang-format on
 
     if (!ending) {
         for (std::size_t index = 0; index < lobbyPeers.size(); ++index) {
-            lobbyPeers[index]->update(now);
+            raised.attempt([this, index, now] { lobbyPeers[index]->update(now); });
         }
     }
 
@@ -70,9 +74,11 @@ bool LobbyConnection::update(double now) {
     removedPlaces.clear();
     removedPeers.clear();
     if (ending) {
-        finish(*std::exchange(ending, std::nullopt));
+        raised.attempt([this] { finish(*std::exchange(ending, std::nullopt)); });
     }
 
+    raised.add(std::exchange(failures, {}));
+    raised.raise();
     return heard || hasEvents();
 }
 
@@ -153,8 +159,22 @@ void LobbyConnection::read(std::span<const std::byte> data, Peer::Channel channe
 void LobbyConnection::answerSearch(std::uint32_t request, std::span<const HaylenNetMatchmakerLobbyInfo> lobbies, std::string_view failure) {
     auto search = searches.extract(request);
     if (!search.empty()) {
-        search.mapped().invoke(MatchmakerClient::Found::toC({.lobbies = lobbies, .message = failure}).header);
+        report(search.mapped(), MatchmakerClient::Found::toC({.lobbies = lobbies, .message = failure}).header);
     }
+}
+
+void LobbyConnection::report(const core::ContractCallback& listener, const HaylenStruct& arguments) {
+    try {
+        listener.invoke(arguments);
+    } catch (const std::exception&) {
+        failures.push_back(std::current_exception());
+    }
+}
+
+void LobbyConnection::raiseFailures() {
+    core::FailureList raised;
+    raised.add(std::exchange(failures, {}));
+    raised.raise();
 }
 
 // Whoever waits for an answer or holds a place hears the reason, and the peers that reached members see them leave.
@@ -193,6 +213,7 @@ void LobbyConnection::finish(std::string reason) {
     removedPlaces.clear();
     removedPeers.clear();
     lifetime.end();
+    raiseFailures();
 }
 
 void LobbyConnection::requireOpen() const {

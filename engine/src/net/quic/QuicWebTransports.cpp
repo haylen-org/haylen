@@ -7,6 +7,7 @@
 #include <tuple>
 #include <utility>
 
+#include "core/FailureList.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/net/Failure.hpp"
@@ -35,12 +36,14 @@ platform::WebTransportConnectionClient QuicWebTransports::open(const platform::W
 // A listener may open another session while a connection reports, so the loop reaches only the connections that were there before it.
 bool QuicWebTransports::pump() {
     bool reported = false;
+    core::FailureList failures;
     const std::size_t count = connections.size();
     for (std::size_t index = 0; index < count; ++index) {
-        reported = connections[index]->pump() || reported;
+        failures.attempt([&] { reported = connections[index]->pump() || reported; });
     }
 
     std::erase_if(connections, [](const std::unique_ptr<Connection>& connection) { return connection->isFinished(); });
+    failures.raise();
     return reported;
 }
 
@@ -321,8 +324,10 @@ void QuicWebTransports::Connection::resetStream(std::int64_t stream, std::uint32
     }
 
     http->reset(stream, errorCode);
-    for (Pending& event : pending) {
-        event.dropped = event.dropped || event.stream == stream;
+    for (Events* events : {&waiting, &delivering}) {
+        for (Pending& event : events->list) {
+            event.dropped = event.dropped || event.stream == stream;
+        }
     }
 }
 
@@ -395,10 +400,10 @@ void QuicWebTransports::Connection::sessionFailed(std::string_view reason) {
 
 void QuicWebTransports::Connection::add(const Pending& event, std::span<const std::byte> data) {
     Pending stored = event;
-    stored.offset = bytes.size();
+    stored.offset = waiting.bytes.size();
     stored.size = data.size();
-    bytes.insert(bytes.end(), data.begin(), data.end());
-    pending.push_back(stored);
+    waiting.bytes.insert(waiting.bytes.end(), data.begin(), data.end());
+    waiting.list.push_back(stored);
 }
 
 // A failure tells its sentence and then the end of the session, as the page tells them.
@@ -415,20 +420,18 @@ void QuicWebTransports::Connection::fail(std::string_view reason) {
     }
 }
 
-// The listener may close or release the connection while it hears an event, and then hears nothing more.
+// The listener may close or release the connection while it hears an event, and then hears nothing more, and what its calls add waits for the next delivery.
 bool QuicWebTransports::Connection::deliver() {
-    if (pending.empty()) {
-        return false;
-    }
-
-    const std::size_t count = pending.size();
-    for (std::size_t index = 0; index < count && !silenced; ++index) {
-        const Pending event = pending[index];
+    std::swap(waiting, delivering);
+    const bool heard = !delivering.list.empty();
+    core::FailureList failures;
+    for (std::size_t index = 0; index < delivering.list.size() && !silenced; ++index) {
+        const Pending& event = delivering.list[index];
         if (event.dropped) {
             continue;
         }
 
-        const std::span<const std::byte> data = std::span(bytes).subspan(event.offset, event.size);
+        const std::span<const std::byte> data = std::span(delivering.bytes).subspan(event.offset, event.size);
         const bool textual = event.kind == platform::WebTransportsClient::EventKind::Failed || event.kind == platform::WebTransportsClient::EventKind::Closed;
         platform::WebTransportsClient::Event reported{.kind = event.kind, .stream = event.stream, .bidirectional = event.bidirectional, .code = event.code, .maxDatagramSize = event.maxDatagramSize, .roundTrip = event.roundTrip};
         if (textual) {
@@ -438,12 +441,13 @@ bool QuicWebTransports::Connection::deliver() {
         }
 
         const HaylenPlatformWebTransportsEvent arguments = platform::WebTransportsClient::Event::toC(reported);
-        listener.invoke(arguments.header);
+        failures.attempt([&] { listener.invoke(arguments.header); });
     }
 
-    pending.clear();
-    bytes.clear();
-    return true;
+    delivering.list.clear();
+    delivering.bytes.clear();
+    failures.raise();
+    return heard;
 }
 
 } // namespace haylen::net

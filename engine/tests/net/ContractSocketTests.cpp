@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <span>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -132,6 +133,34 @@ TEST_F(ContractSocketTest, ExchangesBytesThroughTheServiceAndReleasesItsConnecti
     EXPECT_EQ(closes, 1);
     EXPECT_EQ(socket.getState(), Socket::State::Closed);
     EXPECT_EQ(service.released, 0);
+}
+
+TEST_F(ContractSocketTest, DeliversEveryEventOnceWhenAListenerFails) {
+    Socket socket(jobs, "example.com", 7000, withService());
+    ASSERT_NE(service.connection, nullptr);
+
+    std::vector<std::string> received;
+    int closes = 0;
+    // clang-format off
+    socket.received.connect([&received](std::span<const std::uint8_t> data) {
+        received.emplace_back(data.begin(), data.end());
+        if (received.size() == 1) {
+            throw std::runtime_error("The first message fails.");
+        }
+    });
+    // clang-format on
+    socket.closed.connect([&closes] { ++closes; });
+
+    const std::string first = "first";
+    const std::string second = "second";
+    service.connection->report({.kind = platform::SocketsClient::EventKind::Opened});
+    service.connection->report({.kind = platform::SocketsClient::EventKind::Received, .data = std::as_bytes(std::span(first))});
+    service.connection->report({.kind = platform::SocketsClient::EventKind::Received, .data = std::as_bytes(std::span(second))});
+    service.connection->report({.kind = platform::SocketsClient::EventKind::Closed});
+    EXPECT_THROW(std::ignore = socket.pump(), std::runtime_error);
+    std::ignore = socket.pump();
+    EXPECT_EQ(received, (std::vector<std::string>{first, second}));
+    EXPECT_EQ(closes, 1);
 }
 
 TEST_F(ContractSocketTest, ReportsAFailureOfTheServiceWithTheAddressOfTheSocket) {

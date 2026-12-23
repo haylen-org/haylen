@@ -32,7 +32,7 @@ class WebRtcConnections final : public platform::PeerConnectionsProvider {
     // The connection starts after the call returns, so a configuration that it refuses reports the failure and the end of the connection through its events.
     [[nodiscard]] platform::PeerConnectionClient open(std::string_view configuration, HaylenCallback events) override;
 
-    // Reports the events of every connection, closes the connections that were released, and returns whether a connection reported an event.
+    // Reports the events of every connection, closes the connections that were released, and returns whether a connection reported an event. A listener that fails keeps no other event from its turn, and its failure is thrown once they all had it.
     bool pump();
 
     // Closes every connection and waits for the steps that run, which the plugin does when the engine stops.

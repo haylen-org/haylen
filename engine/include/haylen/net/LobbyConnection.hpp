@@ -3,6 +3,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <exception>
 #include <functional>
 #include <map>
 #include <memory>
@@ -117,6 +118,10 @@ class LobbyConnection final : public std::enable_shared_from_this<LobbyConnectio
     void finish(std::string reason);
     void requireOpen() const;
 
+    // Tells whoever holds a place or waits for an answer. A listener that fails keeps neither the rest of the message nor the ones after it from being read, and the update throws its failure once it read them all.
+    void report(const core::ContractCallback& listener, const HaylenStruct& arguments);
+    void raiseFailures();
+
     // Sends the message that the writer holds, or keeps it until the server answers.
     void sendWritten();
 
@@ -144,6 +149,7 @@ class LobbyConnection final : public std::enable_shared_from_this<LobbyConnectio
     std::optional<std::string> ending;
     std::vector<std::unique_ptr<LobbyPlace>> removedPlaces;
     std::vector<std::unique_ptr<LobbyPeer>> removedPeers;
+    std::vector<std::exception_ptr> failures;
     core::LifetimeSource lifetime;
 };
 

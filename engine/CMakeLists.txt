@@ -440,6 +440,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/core/ErrorScreen.cpp
   src/core/ErrorScreensService.cpp
   src/core/EventBus.cpp
+  src/core/FailureList.cpp
   src/core/FloatBuffer.cpp
   src/core/FrameClock.cpp
   src/core/FrameQueue.cpp

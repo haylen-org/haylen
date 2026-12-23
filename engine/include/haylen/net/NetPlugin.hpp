@@ -48,6 +48,7 @@
 #include "haylen/platform/WebTransportsClient.hpp"
 
 namespace haylen::core {
+class FailureList;
 template <typename Provider, typename Client> class NamedRegistry;
 } // namespace haylen::core
 
@@ -156,7 +157,7 @@ class NetPlugin final : public core::Plugin, public SocketsProvider {
     void publishEvents(WebSocket& socket);
 
     // Updates the lobby servers and the lobby connections, once the sessions that carry their peers read what arrived, and tells whether anything reached one of them.
-    [[nodiscard]] bool updateLobbies(double now);
+    [[nodiscard]] bool updateLobbies(double now, core::FailureList& failures);
 
     HaylenObject networkObject{};
     platform::NetworkClient network;

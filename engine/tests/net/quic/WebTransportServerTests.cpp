@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <thread>
@@ -12,11 +13,14 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/ContractError.hpp"
+#include "haylen/core/ContractValues.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/net/Peer.hpp"
 #include "haylen/net/WebTransportServer.hpp"
 #include "haylen/net/WebTransportSession.hpp"
+#include "haylen/platform/WebTransportsClient.hpp"
 #include "net/PeerContractTest.hpp"
 #include "net/quic/QuicWebTransports.hpp"
 
@@ -86,6 +90,10 @@ class WebTransportServerTest : public ::testing::Test {
             return *server;
         }
 
+        [[nodiscard]] platform::WebTransportsClient getTransports() noexcept {
+            return transports.getClient();
+        }
+
         // The server reaches a player once its session opened, so its statistics answer.
         [[nodiscard]] static bool isJoined(const Peer& server, std::uint32_t player) {
             try {
@@ -146,6 +154,40 @@ TEST_F(WebTransportServerTest, RefusesAClientThatTrustsAnotherCertificate) {
     ASSERT_GE(events.size(), 2U);
     EXPECT_EQ(events.front().first, WebTransportSession::EventKind::Failed);
     EXPECT_FALSE(harness.getServer().hasEvents());
+}
+
+TEST_F(WebTransportServerTest, TellsAClientOfItsEndOnceWhenTheListenerOfTheFailureFails) {
+    using Event = platform::WebTransportsClient::Event;
+    using EventKind = platform::WebTransportsClient::EventKind;
+    const Peer server = harness.getServer().addPeer();
+    harness.stepUntil([this] { return harness.getServer().getPort() != 0; });
+
+    std::vector<EventKind> heard;
+    // clang-format off
+    const HaylenCallback listener = core::ContractCallback::make<Event>([&heard](const Event& event) {
+        heard.push_back(event.kind);
+        if (event.kind == EventKind::Failed) {
+            throw std::runtime_error("The listener fails.");
+        }
+    });
+    // clang-format on
+    const std::string url = "https://127.0.0.1:" + std::to_string(harness.getServer().getPort()) + "/match";
+    const std::string hash(64, '0');
+    const std::vector<HaylenString> hashes{core::ContractValues::toC(std::string_view(hash))};
+    const platform::WebTransportConnectionClient connection = harness.getTransports().open({.url = url, .serverCertificateHashes = hashes}, listener);
+    int failures = 0;
+    for (int index = 0; index < PeerHarness::kMaxSteps && failures == 0; ++index) {
+        try {
+            harness.step();
+        } catch (const std::runtime_error&) {
+            ++failures;
+        }
+    }
+
+    harness.step();
+    EXPECT_EQ(failures, 1);
+    EXPECT_EQ(heard, (std::vector<EventKind>{EventKind::Failed, EventKind::Closed}));
+    connection.release();
 }
 
 TEST_F(WebTransportServerTest, TellsEachClientThatTheServerClosed) {

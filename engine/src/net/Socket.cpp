@@ -5,6 +5,7 @@
 #include <utility>
 #include <vector>
 
+#include "core/FailureList.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/net/Failure.hpp"
 #include "net/FailureHint.hpp"
@@ -76,6 +77,7 @@ void Socket::close() {
 
 bool Socket::pump() {
     const State before = state;
+    core::FailureList failures;
     std::vector<SocketTransport::Event>& events = inbox->delivering;
     events.swap(inbox->events);
 
@@ -85,23 +87,23 @@ bool Socket::pump() {
             // A socket that the app closed while it was connecting never opens.
             if (!closeRequested) {
                 state = State::Open;
-                opened.emit();
+                failures.add(opened.emitCollecting());
             }
             break;
         case SocketTransport::Event::Kind::Received:
-            received.emit(std::span(reinterpret_cast<const std::uint8_t*>(event.data.data()), event.data.size()));
+            failures.add(received.emitCollecting(std::span(reinterpret_cast<const std::uint8_t*>(event.data.data()), event.data.size())));
             break;
         case SocketTransport::Event::Kind::Ended:
-            ended.emit();
+            failures.add(ended.emitCollecting());
             break;
         case SocketTransport::Event::Kind::Failed: {
             const std::string message = std::format("The connection to \"{}:{}\" failed. {}", host, port, event.data);
-            failed.emit(FailureHint::append(message, failureHint));
+            failures.add(failed.emitCollecting(FailureHint::append(message, failureHint)));
             break;
         }
         case SocketTransport::Event::Kind::Closed:
             state = State::Closed;
-            closed.emit();
+            failures.add(closed.emitCollecting());
             dropListeners();
             break;
         }
@@ -115,6 +117,7 @@ bool Socket::pump() {
     bufferedAmount = transport ? transport->getBufferedAmount() : 0;
     const bool delivered = !events.empty() || state != before;
     events.clear();
+    failures.raise();
     return delivered;
 }
 

@@ -6,6 +6,7 @@
 
 #include <rtc/global.hpp>
 
+#include "core/FailureList.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/SerialQueue.hpp"
 
@@ -32,9 +33,10 @@ platform::PeerConnectionClient WebRtcConnections::open(std::string_view configur
 // A listener may open another connection while a connection reports, so the loop reaches only the connections that were there before it.
 bool WebRtcConnections::pump() {
     bool reported = false;
+    core::FailureList failures;
     const std::size_t count = connections.size();
     for (std::size_t index = 0; index < count; ++index) {
-        reported = connections[index]->pump() || reported;
+        failures.attempt([&] { reported = connections[index]->pump() || reported; });
     }
 
     // clang-format off
@@ -47,6 +49,7 @@ bool WebRtcConnections::pump() {
         return true;
     });
     // clang-format on
+    failures.raise();
     return reported;
 }
 
