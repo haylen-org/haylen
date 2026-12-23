@@ -705,6 +705,7 @@ set(HAYLEN_TEST_SOURCES
   ui/DirectionalInsetsTests.cpp
   ui/DisplayListTests.cpp
   ui/editing/CodeTypingTests.cpp
+  ui/editing/EditableTextTests.cpp
   ui/editing/TextEditingTests.cpp
   ui/editing/TextFieldLayoutTests.cpp
   ui/editing/TextHandlesTests.cpp

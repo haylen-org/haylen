@@ -52,6 +52,11 @@ void DocumentBinding::pushSelection(lua_State* L, const haylen::text::Selection&
             lua_setfield(L, -2, "goalColumn");
         }
 
+        if (range.endsRow) {
+            lua::Stack::push(L, true);
+            lua_setfield(L, -2, "endsRow");
+        }
+
         lua_rawseti(L, -2, item++);
     }
 
@@ -97,6 +102,7 @@ haylen::text::Selection::Range DocumentBinding::readRange(lua_State* L, int inde
     range.head = range.anchor;
     fields.read("head", range.head);
     fields.read("goalColumn", range.goalColumn);
+    fields.read("endsRow", range.endsRow);
     return range;
 }
 

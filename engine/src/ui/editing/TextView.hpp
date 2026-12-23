@@ -11,6 +11,7 @@
 #include "haylen/platform/AccessibilityElement.hpp"
 #include "haylen/text/Document.hpp"
 #include "haylen/text/Style.hpp"
+#include "ui/editing/CaretPlace.hpp"
 #include "ui/editing/ShownText.hpp"
 #include "ui/editing/TextFieldLayout.hpp"
 
@@ -60,15 +61,16 @@ class TextView final : public ShownText {
     // The direction of the first paragraph, which places a field of one line from the side its text starts.
     [[nodiscard]] bool isRightToLeft() const noexcept;
 
-    [[nodiscard]] Caret getCaret(std::size_t position) const;
-    [[nodiscard]] math::Rect2D getCaretBox(std::size_t position) const override {
-        return getCaret(position).main;
+    [[nodiscard]] Caret getCaret(CaretPlace place) const;
+    [[nodiscard]] math::Rect2D getCaretBox(CaretPlace place) const override {
+        return getCaret(place).main;
     }
-    [[nodiscard]] std::size_t hitTest(math::Vec2 point) const override;
-    [[nodiscard]] std::size_t moveAcross(std::size_t position, bool right) const override;
+    [[nodiscard]] CaretPlace hitTest(math::Vec2 point) const override;
+    [[nodiscard]] CaretPlace moveAcross(CaretPlace place, bool right) const override;
 
     // The line above or below is in the paragraph before or after when the line is the first or the last of its paragraph.
-    [[nodiscard]] std::size_t moveAlong(std::size_t position, bool down) const override;
+    [[nodiscard]] CaretPlace moveAlong(CaretPlace place, bool down) const override;
+    [[nodiscard]] CaretPlace getRowEdge(CaretPlace place, bool end) const override;
 
     // Appends the boxes a selection covers to storage that the caller reuses.
     void getSelection(std::size_t begin, std::size_t end, std::vector<math::Rect2D>& boxes) const;
@@ -94,6 +96,9 @@ class TextView final : public ShownText {
 
     [[nodiscard]] static bool isRightToLeft(const Paragraph& paragraph) noexcept;
     [[nodiscard]] std::size_t findParagraph(std::size_t position) const noexcept;
+
+    // The place in the layout of the paragraph that holds it.
+    [[nodiscard]] static CaretPlace getLocal(const Paragraph& paragraph, CaretPlace place) noexcept;
 
     std::string shown;
     std::u32string codePoints;

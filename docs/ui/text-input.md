@@ -201,7 +201,7 @@ Neither platform has a native field, so the UI edits the text itself. The runtim
 - Windows types through the text input of SDL, which turns `WM_CHAR` and the text that the input method commits into text events.
 - Linux types through the text input of SDL, which reads the characters of the keyboard layout and the text that the input methods of IBus and Fcitx commit over D-Bus, such as Japanese, Chinese or Korean.
 - The input method composes in a window of its own. The text input of SDL, `platform::sdl::TextInput`, hands SDL the line of the caret of the focused field with `SDL_SetTextInputArea`, so the composition window opens at the caret and the candidate list below the line, and the input method never covers the text being typed.
-- The UI edits with Ctrl+A, Ctrl+C, Ctrl+X, Ctrl+V, Ctrl+Z, Ctrl+Y and Ctrl+Shift+Z. It moves by word with Ctrl and the arrows, and to the ends of the line with Home and End.
+- The UI edits with Ctrl+A, Ctrl+C, Ctrl+X, Ctrl+V, Ctrl+Z, Ctrl+Y and Ctrl+Shift+Z. It moves by word with Ctrl and the arrows, and to the ends of the row with Home and End, which a second press takes on to the ends of the whole line.
 
 ## Complex scripts and right-to-left text
 
@@ -209,13 +209,13 @@ The UI draws the text of a field with the shaped layout of the engine. So a fiel
 
 The caret stops only between characters, never inside a letter with its marks, a conjunct or a ligature. In an empty field it stands before the placeholder, with the width of the caret as room between them, so it never touches the first letter of the hint. It stands on the side of the character it follows, which is the right side of a right-to-left letter. A selection across a change of direction covers every run it spans, which may lie apart on screen.
 
-On every platform, a press puts the caret at the character under the pointer. A double press selects the word there, a triple press selects the line, and a drag selects up to the pointer by the unit of its press. Where the UI edits the text itself, on Windows and Linux, the left and right arrow keys move the caret one character the way they point on screen. The up and down arrow keys of a text area move it to the nearest character of the line above or below. Where a native field edits, the native field moves the caret with the keys, by the rules of the platform. The UI then draws the caret that the field reports.
+On every platform, a press puts the caret at the character under the pointer. A double press selects the word there, a triple press selects the line, and a drag selects up to the pointer by the unit of its press. Where the UI edits the text itself, on Windows and Linux, the left and right arrow keys move the caret one character the way they point on screen. The up and down arrow keys of a text area move it to the nearest character of the line above or below. A long line wraps into rows, and the place of a wrap is the end of one row and the start of the next. The caret stays at the end of a row after End and after a press past that end, and the right arrow then steps to the start of the next row. Shift with each of these keys selects the same way. Where a native field edits, the native field moves the caret with the keys, by the rules of the platform. The UI then draws the caret that the field reports.
 
 A field lines its text up with the side where the direction of the UI starts, which is the right of a right-to-left interface. Each paragraph of the text reads in the direction of its first strong letter. A single line longer than the field scrolls toward the side it grows to. A text area wraps its long lines at its width and scrolls only up and down.
 
 Some limits remain:
 
-- On Windows and Linux, word jumps with a modifier key follow the reading order of the text rather than the order on screen. Home and End go to the start and the end of the line in reading order.
+- On Windows and Linux, word jumps with a modifier key follow the reading order of the text rather than the order on screen. Home and End go to the start and the end of the row in reading order.
 - Backspace deletes one code point, which removes the last mark of a letter before the letter itself.
 - A caret at the boundary between a left-to-right and a right-to-left run has two places on screen. It stands on one of them: the side of the character it follows.
 

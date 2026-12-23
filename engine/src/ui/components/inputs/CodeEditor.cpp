@@ -738,10 +738,10 @@ void CodeEditor::renderPopups(Context& context) {
         return;
     }
 
-    LanguageServices::Anchors anchors{.caret = getCaretBox(getEditing().getSelection().getMain().head)};
+    LanguageServices::Anchors anchors{.caret = getCaretBox({.position = getEditing().getSelection().getMain().head})};
     if (const std::optional<std::pair<std::size_t, std::size_t>> range = services.getHoverRange()) {
-        const math::Rect2D from = getCaretBox(range->first);
-        const math::Rect2D to = getCaretBox(range->second);
+        const math::Rect2D from = getCaretBox({.position = range->first});
+        const math::Rect2D to = getCaretBox({.position = range->second, .endsRow = true});
         anchors.hovered = {std::min(from.x, to.x), from.y, std::max(std::abs(to.x - from.x), from.width), from.height};
     }
 
@@ -1043,7 +1043,7 @@ bool CodeEditor::keepOverlay(Context& context, math::Vec2 offset) {
             continue;
         }
 
-        const math::Rect2D end = getView().getCaretBox(toView(line.end)).translated(origin);
+        const math::Rect2D end = getView().getCaretBox({.position = toView(line.end)}).translated(origin);
         if (nextNoteCount == nextNotes.size()) {
             nextNotes.emplace_back();
         }

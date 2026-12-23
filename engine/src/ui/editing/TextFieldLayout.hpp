@@ -10,6 +10,7 @@
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/text/Layout.hpp"
+#include "ui/editing/CaretPlace.hpp"
 
 namespace haylen::ui {
 
@@ -23,20 +24,23 @@ class TextFieldLayout final {
         return *layout;
     }
 
-    // Returns the caret at a position as a line from the top to the bottom of its line.
-    [[nodiscard]] math::Rect2D getCaret(std::size_t position) const;
+    // Returns the caret at a place as a line from the top to the bottom of its line.
+    [[nodiscard]] math::Rect2D getCaret(CaretPlace place) const;
 
-    // Returns the second caret of a position where the direction of the text changes, at the end of the character before it, which stands apart from the caret where the next character starts, or nothing where both stand together.
-    [[nodiscard]] std::optional<math::Rect2D> getSplitCaret(std::size_t position) const;
+    // Returns the second caret of a place where the direction of the text changes, at the end of the character before it, which stands apart from the caret where the next character starts, or nothing where both stand together.
+    [[nodiscard]] std::optional<math::Rect2D> getSplitCaret(CaretPlace place) const;
 
-    // Returns the position whose caret stands nearest to a point.
-    [[nodiscard]] std::size_t hitTest(math::Vec2 point) const;
+    // Returns the place whose caret stands nearest to a point, which past the end of a row that wraps is the end of that row.
+    [[nodiscard]] CaretPlace hitTest(math::Vec2 point) const;
 
-    // Returns the position the caret reaches one character to the left or right on screen, or at the other end of the line before or after when it leaves its line.
-    [[nodiscard]] std::size_t moveAcross(std::size_t position, bool right) const;
+    // Returns the place the caret reaches one character to the left or right on screen. At the end of its line it goes to the start of the line after, and a wrap is one stop, the start of the row after it. A caret that no line follows keeps its place.
+    [[nodiscard]] CaretPlace moveAcross(CaretPlace place, bool right) const;
 
-    // Returns the position on the line above or below whose caret stands nearest to the one of the position.
-    [[nodiscard]] std::size_t moveAlong(std::size_t position, bool down) const;
+    // Returns the place on the line above or below whose caret stands nearest to the one of the place.
+    [[nodiscard]] CaretPlace moveAlong(CaretPlace place, bool down) const;
+
+    // Returns the start or the end of the line that shows the caret, in reading order.
+    [[nodiscard]] CaretPlace getRowEdge(CaretPlace place, bool end) const;
 
     // Appends the boxes a selection covers on screen to storage that the caller reuses, one per run of neighbouring characters, which is several when it crosses lines or directions.
     void getSelection(std::size_t begin, std::size_t end, std::vector<math::Rect2D>& boxes) const;
@@ -45,7 +49,13 @@ class TextFieldLayout final {
     [[nodiscard]] std::pair<std::size_t, std::size_t> getWord(std::size_t position) const;
 
   private:
-    [[nodiscard]] std::size_t findLine(std::size_t position) const;
+    [[nodiscard]] std::size_t findLine(CaretPlace place) const;
+
+    // Whether the line wraps into the next one, so its end is the position where the next one starts.
+    [[nodiscard]] bool isWrapped(std::size_t line) const noexcept;
+
+    // The place on a line of a position that the line holds.
+    [[nodiscard]] CaretPlace getPlace(std::size_t line, std::size_t position) const noexcept;
     [[nodiscard]] float getCaretX(const text::Layout::Line& line, std::size_t position) const;
     [[nodiscard]] std::size_t hitLine(const text::Layout::Line& line, float x) const;
 

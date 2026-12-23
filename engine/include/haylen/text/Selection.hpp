@@ -10,13 +10,14 @@
 
 namespace haylen::text {
 
-// The carets and selected ranges of an editor: ranges sorted by where they start, with one of them the main range, and ranges that overlap merged into one. Each range runs from its anchor, where it started, to its head, where the caret stands, and keeps the column that vertical moves aim for. Positions are byte offsets.
+// The carets and selected ranges of an editor: ranges sorted by where they start, with one of them the main range, and ranges that overlap merged into one. Each range runs from its anchor, where it started, to its head, where the caret stands, and keeps the column that vertical moves aim for. Where a wrap splits the text on screen, one position ends a row and starts the next, and `endsRow` puts the head at the end of the row before instead of the start of the row after. Positions are byte offsets.
 class Selection final {
   public:
     struct Range {
         std::size_t anchor = 0;
         std::size_t head = 0;
         std::optional<std::size_t> goalColumn{};
+        bool endsRow = false;
 
         [[nodiscard]] std::size_t getFrom() const noexcept {
             return std::min(anchor, head);

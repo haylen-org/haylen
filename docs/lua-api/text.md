@@ -51,7 +51,7 @@ print(document.lineCount, document:line(2))
 
 ### Selections
 
-A selection is a table `{ranges = {{anchor, head, goalColumn}, ...}, main}`. Each range runs from its `anchor`, where it started, to its `head`, where the caret stands, and an empty range is a caret. The optional `goalColumn` is the column that moves up and down aim for. The number `main` counts from 1 and names the main range. Ranges that overlap merge into one. Where a selection is set, a number places one caret at that offset.
+A selection is a table `{ranges = {{anchor, head, goalColumn, endsRow}, ...}, main}`. Each range runs from its `anchor`, where it started, to its `head`, where the caret stands, and an empty range is a caret. The optional `goalColumn` is the column that moves up and down aim for. A long line wraps into several rows on screen, and the place of the wrap is the end of one row and the start of the next. The caret shows at the start of the next row, or at the end of the row before when the range holds `endsRow = true`, as after the End key. The number `main` counts from 1 and names the main range. Ranges that overlap merge into one. Where a selection is set, a number places one caret at that offset.
 
 ### Buffers
 

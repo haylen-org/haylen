@@ -183,14 +183,20 @@ std::size_t EditableText::toView(std::size_t offset) const {
     return editing.getDocument().convert(offset, text::Document::Unit::Byte, text::Document::Unit::CodePoint);
 }
 
+// The place of the head of a range.
+CaretPlace EditableText::toView(const text::Selection::Range& range) const {
+    return {.position = toView(range.head), .endsRow = range.endsRow};
+}
+
 std::size_t EditableText::toDocument(std::size_t position) const {
     const text::Document& document = editing.getDocument();
     const std::size_t clamped = std::min(position, document.count(text::Document::Unit::CodePoint));
     return document.convert(clamped, text::Document::Unit::CodePoint, text::Document::Unit::Byte);
 }
 
-std::size_t EditableText::hitTest(math::Vec2 point) const {
-    return toDocument(view.hitTest(point - origin));
+CaretPlace EditableText::hitTest(math::Vec2 point) const {
+    const CaretPlace hit = view.hitTest(point - origin);
+    return {.position = toDocument(hit.position), .endsRow = hit.endsRow};
 }
 
 void EditableText::describeText(platform::AccessibilityElement& element) const {
@@ -293,9 +299,9 @@ void EditableText::press(Context& context, const math::Rect2D& bounds, const std
     if (menuPoint) {
         handles.hide();
         session.notePress();
-        const std::size_t at = hitTest(*menuPoint);
+        const CaretPlace at = hitTest(*menuPoint);
         const text::Selection::Range& range = editing.getSelection().getMain();
-        if (menuStarts || range.empty() || at < range.getFrom() || at > range.getTo()) {
+        if (menuStarts || range.empty() || at.position < range.getFrom() || at.position > range.getTo()) {
             note(context, editing.press(at, 1, false));
         }
 
@@ -304,12 +310,12 @@ void EditableText::press(Context& context, const math::Rect2D& bounds, const std
     }
 
     if (const std::optional<TextHandles::Target> target = handles.takeTarget()) {
-        const std::size_t at = hitTest(target->point);
+        const CaretPlace at = hitTest(target->point);
         const text::Selection::Range& range = editing.getSelection().getMain();
         const bool start = target->handle == TextHandles::Handle::Start;
         const std::size_t stays = start ? range.getTo() : range.getFrom();
-        const std::size_t anchor = target->handle == TextHandles::Handle::Caret ? at : (target->first ? stays : range.anchor);
-        note(context, editing.select(text::Selection({{.anchor = anchor, .head = at}})));
+        const std::size_t anchor = target->handle == TextHandles::Handle::Caret ? at.position : (target->first ? stays : range.anchor);
+        note(context, editing.select(text::Selection({{.anchor = anchor, .head = at.position, .endsRow = at.endsRow}})));
         return;
     }
 
@@ -396,7 +402,7 @@ math::Vec2 EditableText::scrollText(Context& context, ItemStack::Id id, const ma
     const float wheeled = next.y;
     if (editingNow) {
         const math::Vec2 shownOrigin = getOrigin(view.getSize(), geometry.area, next, rightToLeft, multiline, options.centered);
-        const math::Rect2D caret = view.getCaret(toView(editing.getSelection().getMain().head)).main.translated(shownOrigin);
+        const math::Rect2D caret = view.getCaret(toView(editing.getSelection().getMain())).main.translated(shownOrigin);
         follow(next, view.getSize(), caret, geometry.area, cover, rightToLeft, multiline);
     } else if (!multiline) {
         next = {};
@@ -476,7 +482,7 @@ bool EditableText::keepCaret(Context& context, TextSession& session, math::Vec2 
     std::optional<math::Rect2D> shown;
     if (editingNow) {
         const float width = context.getMetric(Theme::Metric::CaretWidth);
-        math::Rect2D caret = view.getCaret(toView(editing.getSelection().getMain().head)).main.translated(origin);
+        math::Rect2D caret = view.getCaret(toView(editing.getSelection().getMain())).main.translated(origin);
         if (placeholderEdge) {
             caret.x = *placeholderEdge + (rightToLeft ? width * 1.5F : -width * 1.5F);
         }
@@ -518,7 +524,7 @@ bool EditableText::keepComposition(Context& context, const TextSession& session,
     return true;
 }
 
-// The handles follow the ends of the selection, or the caret without one, as the field shows them in UI coordinates, within the area that shows its text.
+// The handles follow the ends of the selection on the rows that show it, or the caret without one, as the field shows them in UI coordinates, within the area that shows its text.
 void EditableText::placeHandles(TextSession& session, ItemStack::Id id, const Geometry& geometry) {
     if (!editingNow) {
         return;
@@ -531,9 +537,9 @@ void EditableText::placeHandles(TextSession& session, ItemStack::Id id, const Ge
         return;
     }
 
-    const math::Rect2D start = view.getCaret(toView(range.getFrom())).main.translated(origin);
-    const math::Rect2D end = view.getCaret(toView(range.getTo())).main.translated(origin);
-    const math::Rect2D moving = view.getCaret(toView(range.head)).main.translated(origin);
+    const math::Rect2D start = view.getCaret({.position = toView(range.getFrom())}).main.translated(origin);
+    const math::Rect2D end = view.getCaret({.position = toView(range.getTo()), .endsRow = true}).main.translated(origin);
+    const math::Rect2D& moving = range.anchor < range.head ? end : start;
     session.placeHandles(id, {.start = start, .end = end, .moving = moving, .clip = geometry.inner}, *this);
 }
 

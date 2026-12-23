@@ -138,9 +138,9 @@ std::size_t TextView::findParagraph(std::size_t position) const noexcept {
     return found != paragraphs.end() ? static_cast<std::size_t>(found - paragraphs.begin()) : paragraphs.size() - 1;
 }
 
-TextView::Caret TextView::getCaret(std::size_t position) const {
-    const Paragraph& paragraph = paragraphs[findParagraph(position)];
-    const std::size_t local = std::min(position, paragraph.end) - paragraph.begin;
+TextView::Caret TextView::getCaret(CaretPlace place) const {
+    const Paragraph& paragraph = paragraphs[findParagraph(place.position)];
+    const CaretPlace local = getLocal(paragraph, place);
     Caret caret{.main = paragraph.layout.getCaret(local).translated({0.0F, paragraph.top})};
     if (const std::optional<math::Rect2D> split = paragraph.layout.getSplitCaret(local)) {
         caret.split = split->translated({0.0F, paragraph.top});
@@ -149,62 +149,76 @@ TextView::Caret TextView::getCaret(std::size_t position) const {
     return caret;
 }
 
+CaretPlace TextView::getLocal(const Paragraph& paragraph, CaretPlace place) noexcept {
+    return {.position = std::min(place.position, paragraph.end) - paragraph.begin, .endsRow = place.endsRow};
+}
+
 // A point above the text hits its first paragraph and a point below it the last one.
-std::size_t TextView::hitTest(math::Vec2 point) const {
+CaretPlace TextView::hitTest(math::Vec2 point) const {
     for (const Paragraph& paragraph : paragraphs) {
         const float bottom = paragraph.top + paragraph.layout.getLayout().size.y;
         if (point.y < bottom || &paragraph == &paragraphs.back()) {
-            return paragraph.begin + paragraph.layout.hitTest({point.x, point.y - paragraph.top});
+            return paragraph.layout.hitTest({point.x, point.y - paragraph.top}).shifted(paragraph.begin);
         }
     }
 
-    return 0;
+    return {};
 }
 
-std::size_t TextView::moveAcross(std::size_t position, bool right) const {
-    const std::size_t index = findParagraph(position);
+CaretPlace TextView::moveAcross(CaretPlace place, bool right) const {
+    const std::size_t index = findParagraph(place.position);
     const Paragraph& paragraph = paragraphs[index];
-    const std::size_t local = std::min(position, paragraph.end) - paragraph.begin;
-    const std::size_t moved = paragraph.layout.moveAcross(local, right);
+    const CaretPlace local = getLocal(paragraph, place);
+    const CaretPlace moved = paragraph.layout.moveAcross(local, right);
     if (moved != local) {
-        return paragraph.begin + moved;
+        return moved.shifted(paragraph.begin);
     }
 
     const bool forward = right != isRightToLeft(paragraph);
     if (forward && index + 1 < paragraphs.size()) {
-        return paragraphs[index + 1].begin;
+        return {.position = paragraphs[index + 1].begin};
     }
 
     if (!forward && index > 0) {
-        return paragraphs[index - 1].end;
+        return {.position = paragraphs[index - 1].end};
     }
 
-    return position;
+    return place;
 }
 
 // The caret keeps its place across the line, and leaves the paragraph from its first or last line for the nearest line of the paragraph next to it.
-std::size_t TextView::moveAlong(std::size_t position, bool down) const {
-    const std::size_t index = findParagraph(position);
+CaretPlace TextView::moveAlong(CaretPlace place, bool down) const {
+    const std::size_t index = findParagraph(place.position);
     const Paragraph& paragraph = paragraphs[index];
-    const std::size_t local = std::min(position, paragraph.end) - paragraph.begin;
+    const CaretPlace local = getLocal(paragraph, place);
     const math::Rect2D caret = paragraph.layout.getCaret(local);
     const text::Layout& laid = paragraph.layout.getLayout();
     const bool firstLine = laid.lines.empty() || caret.y <= laid.lines.front().box.y + 0.5F;
     const bool lastLine = laid.lines.empty() || caret.y >= laid.lines.back().box.y - 0.5F;
     if (down && lastLine) {
-        return index + 1 < paragraphs.size() ? paragraphs[index + 1].begin + paragraphs[index + 1].layout.hitTest({caret.x, 0.5F}) : codePoints.size();
+        if (index + 1 >= paragraphs.size()) {
+            return {.position = codePoints.size()};
+        }
+
+        const Paragraph& below = paragraphs[index + 1];
+        return below.layout.hitTest({caret.x, 0.5F}).shifted(below.begin);
     }
 
     if (!down && firstLine) {
         if (index == 0) {
-            return 0;
+            return {};
         }
 
         const Paragraph& above = paragraphs[index - 1];
-        return above.begin + above.layout.hitTest({caret.x, above.layout.getLayout().size.y - 0.5F});
+        return above.layout.hitTest({caret.x, above.layout.getLayout().size.y - 0.5F}).shifted(above.begin);
     }
 
-    return paragraph.begin + paragraph.layout.moveAlong(local, down);
+    return paragraph.layout.moveAlong(local, down).shifted(paragraph.begin);
+}
+
+CaretPlace TextView::getRowEdge(CaretPlace place, bool end) const {
+    const Paragraph& paragraph = paragraphs[findParagraph(place.position)];
+    return paragraph.layout.getRowEdge(getLocal(paragraph, place), end).shifted(paragraph.begin);
 }
 
 void TextView::getSelection(std::size_t begin, std::size_t end, std::vector<math::Rect2D>& boxes) const {

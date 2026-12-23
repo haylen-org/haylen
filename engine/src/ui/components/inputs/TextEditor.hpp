@@ -28,6 +28,7 @@
 #include "haylen/ui/Scrollbar.hpp"
 #include "haylen/ui/Theme.hpp"
 #include "haylen/ui/layout/Constraints.hpp"
+#include "ui/editing/CaretPlace.hpp"
 #include "ui/editing/EditableText.hpp"
 #include "ui/editing/LoupeSource.hpp"
 #include "ui/editing/TextEditing.hpp"
@@ -269,7 +270,7 @@ class TextEditor : public Component, public LoupeSource, protected TextEditorVie
     }
 
     // The box of the caret at a position of the document, in UI coordinates, and the position under the pointer while it rests over the text of a line, which a finger never does.
-    [[nodiscard]] math::Rect2D getCaretBox(std::size_t offset) const;
+    [[nodiscard]] math::Rect2D getCaretBox(CaretPlace target) const;
     [[nodiscard]] std::optional<std::size_t> findRestingOffset(Context& context) const;
 
     // Takes what an edit or a move of the carets changed: the clipboard, the view, the search and the events of the frame.
@@ -287,6 +288,7 @@ class TextEditor : public Component, public LoupeSource, protected TextEditorVie
 
     // The positions of the document as the view counts them, in code points, and back, and where the top-left of the document lies in UI coordinates.
     [[nodiscard]] std::size_t toView(std::size_t offset) const;
+    [[nodiscard]] CaretPlace toView(const text::Selection::Range& range) const;
     [[nodiscard]] std::size_t toDocument(std::size_t position) const;
     [[nodiscard]] math::Vec2 getOrigin() const noexcept;
 
@@ -462,7 +464,7 @@ class TextEditor : public Component, public LoupeSource, protected TextEditorVie
     [[nodiscard]] bool keepComposition(Context& context, const TextSession& session, math::Vec2 offset);
 
     // The position under a point in UI coordinates.
-    [[nodiscard]] std::size_t hitTest(math::Vec2 point) const;
+    [[nodiscard]] CaretPlace hitTest(math::Vec2 point) const;
 
     // Places the handles of touch editing at the ends of the main range, or at the main caret, inside the box of the lines.
     void placeHandles(TextSession& session, const Geometry& geometry) const;

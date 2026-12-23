@@ -217,93 +217,105 @@ bool TextEditorView::isRightToLeft(const Line& line) noexcept {
     return !laid.lines.empty() && laid.lines.front().rightToLeft;
 }
 
+CaretPlace TextEditorView::getLocal(const Line& line, CaretPlace place) noexcept {
+    return {.position = std::min(place.position - line.first, line.codePoints.size()), .endsRow = place.endsRow};
+}
+
 // A line that the view did not lay out shows its caret at its start edge, one estimated line high.
-math::Rect2D TextEditorView::getCaretBox(std::size_t position) const {
-    const std::size_t line = getLineOf(position);
+math::Rect2D TextEditorView::getCaretBox(CaretPlace place) const {
+    const std::size_t line = getLineOf(place.position);
     if (const Line* laid = findLaid(line)) {
-        const std::size_t local = std::min(position - laid->first, laid->codePoints.size());
-        return laid->layout->getCaret(local).translated({0.0F, static_cast<float>(laid->top)});
+        return laid->layout->getCaret(getLocal(*laid, place)).translated({0.0F, static_cast<float>(laid->top)});
     }
 
     return {0.0F, static_cast<float>(heights.getTop(line)), 1.0F, heights.get(line)};
 }
 
 // A point above the document hits its first line and a point below it the last one.
-std::size_t TextEditorView::hitTest(math::Vec2 point) const {
+CaretPlace TextEditorView::hitTest(math::Vec2 point) const {
     const std::size_t line = findLine(point.y);
     if (const Line* laid = findLaid(line)) {
-        return laid->first + laid->layout->hitTest({point.x, point.y - static_cast<float>(laid->top)});
+        return laid->layout->hitTest({point.x, point.y - static_cast<float>(laid->top)}).shifted(laid->first);
     }
 
     return findOnLine(line, point.x, false);
 }
 
-std::size_t TextEditorView::moveAcross(std::size_t position, bool right) const {
+CaretPlace TextEditorView::moveAcross(CaretPlace place, bool right) const {
+    const std::size_t position = place.position;
     const std::size_t line = getLineOf(position);
     const Line* laid = findLaid(line);
     if (laid != nullptr) {
-        const std::size_t local = std::min(position - laid->first, laid->codePoints.size());
-        const std::size_t moved = laid->layout->moveAcross(local, right);
+        const CaretPlace local = getLocal(*laid, place);
+        const CaretPlace moved = laid->layout->moveAcross(local, right);
         if (moved != local) {
-            return laid->first + moved;
+            return moved.shifted(laid->first);
         }
     }
 
     const bool forward = laid != nullptr ? right != isRightToLeft(*laid) : right;
     const std::size_t end = getLineEnd(line);
     if (laid == nullptr && forward && position < end) {
-        return position + 1;
+        return {.position = position + 1};
     }
 
     if (laid == nullptr && !forward && position > getLineStart(line)) {
-        return position - 1;
+        return {.position = position - 1};
     }
 
     if (forward && line + 1 < document.getLineCount()) {
-        return getLineStart(findShown(line + 1, true));
+        return {.position = getLineStart(findShown(line + 1, true))};
     }
 
     if (!forward && line > 0) {
-        return getLineEnd(findShown(line - 1, false));
+        return {.position = getLineEnd(findShown(line - 1, false))};
     }
 
-    return position;
+    return place;
 }
 
 // The caret keeps its place across the lines, and leaves the first or the last row of a wrapped line for the nearest row of the line next to it.
-std::size_t TextEditorView::moveAlong(std::size_t position, bool down) const {
-    const std::size_t line = getLineOf(position);
-    const math::Rect2D caret = getCaretBox(position);
+CaretPlace TextEditorView::moveAlong(CaretPlace place, bool down) const {
+    const std::size_t line = getLineOf(place.position);
+    const math::Rect2D caret = getCaretBox(place);
     if (const Line* laid = findLaid(line)) {
-        const std::size_t local = std::min(position - laid->first, laid->codePoints.size());
         const text::Layout& layout = laid->layout->getLayout();
         const float shownY = caret.y - static_cast<float>(laid->top);
         const bool firstRow = layout.lines.empty() || shownY <= layout.lines.front().box.y + 0.5F;
         const bool lastRow = layout.lines.empty() || shownY >= layout.lines.back().box.y - 0.5F;
         if ((down && !lastRow) || (!down && !firstRow)) {
-            return laid->first + laid->layout->moveAlong(local, down);
+            return laid->layout->moveAlong(getLocal(*laid, place), down).shifted(laid->first);
         }
     }
 
     if (down && line + 1 >= document.getLineCount()) {
-        return document.count(text::Document::Unit::CodePoint);
+        return {.position = document.count(text::Document::Unit::CodePoint)};
     }
 
     if (!down && line == 0) {
-        return 0;
+        return {};
     }
 
     return findOnLine(findShown(down ? line + 1 : line - 1, down), caret.x, !down);
 }
 
-// A line that the view did not lay out, which only a jump of the caret past the pages around the band reaches, takes the caret at its start.
-std::size_t TextEditorView::findOnLine(std::size_t line, float x, bool fromBottom) const {
+CaretPlace TextEditorView::getRowEdge(CaretPlace place, bool end) const {
+    const std::size_t line = getLineOf(place.position);
     if (const Line* laid = findLaid(line)) {
-        const float y = fromBottom ? laid->height - 0.5F : 0.5F;
-        return laid->first + laid->layout->hitTest({x, y});
+        return laid->layout->getRowEdge(getLocal(*laid, place), end).shifted(laid->first);
     }
 
-    return getLineStart(line);
+    return {.position = end ? getLineEnd(line) : getLineStart(line)};
+}
+
+// A line that the view did not lay out, which only a jump of the caret past the pages around the band reaches, takes the caret at its start.
+CaretPlace TextEditorView::findOnLine(std::size_t line, float x, bool fromBottom) const {
+    if (const Line* laid = findLaid(line)) {
+        const float y = fromBottom ? laid->height - 0.5F : 0.5F;
+        return laid->layout->hitTest({x, y}).shifted(laid->first);
+    }
+
+    return {.position = getLineStart(line)};
 }
 
 void TextEditorView::getSelection(std::size_t begin, std::size_t end, std::vector<math::Rect2D>& boxes) const {

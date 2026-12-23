@@ -15,6 +15,7 @@
 #include "haylen/text/Selection.hpp"
 #include "haylen/text/Transaction.hpp"
 #include "haylen/ui/input/KeyEvent.hpp"
+#include "ui/editing/CaretPlace.hpp"
 #include "ui/editing/TextWindow.hpp"
 
 namespace haylen::ui {
@@ -24,6 +25,7 @@ class ShownText;
 // Edits the text of a field as transactions on a document: typing, deleting, moving and selecting by the keyboard, a mouse and a finger, the clipboard, and undo and redo through the history of the document. Every range of the selection takes each command, so the editors with several carets share the same rules. The caret moves on screen through the view of the text as it shows, so the arrows follow the direction of every run, and it moves in reading order without one. Positions are byte offsets of the document, and the view counts code points.
 class TextEditing final {
   public:
+    // A line is a line of the document, which wraps into rows on screen. The home and end moves go to the ends of the row that shows the caret, and from there to the ends of its line.
     enum class Command : std::uint8_t {
         MoveLeft,
         MoveRight,
@@ -33,6 +35,10 @@ class TextEditing final {
         MoveWordForward,
         MoveLineStart,
         MoveLineEnd,
+        MoveRowStart,
+        MoveRowEnd,
+        MoveHome,
+        MoveEnd,
         MovePageUp,
         MovePageDown,
         MoveDocumentStart,
@@ -167,8 +173,8 @@ class TextEditing final {
     Result select(const text::Selection& value);
 
     // A press of a mouse or a tap of a finger at a position: one click puts the caret there or extends the selection to it, two select the word there and three select its line, or the whole text of a field of one line. A drag that follows extends the selection by the same unit.
-    Result press(std::size_t position, int clicks, bool extend);
-    Result drag(std::size_t position);
+    Result press(CaretPlace target, int clicks, bool extend);
+    Result drag(CaretPlace target);
 
     // The command that a key asks for by the conventions of the keys, or nothing when the key edits nothing, such as a letter, which reaches the field as typed text instead.
     [[nodiscard]] static std::optional<Binding> findBinding(const KeyEvent& event, Keys keys);
@@ -217,8 +223,13 @@ class TextEditing final {
     // Turns the text that reaches the field into what the field holds: line breaks become line feeds, or spaces on one line, and the text keeps no more code points than `room` allows when it is limited.
     [[nodiscard]] std::string prepare(std::string_view value, std::optional<std::size_t> room) const;
 
-    // The head of a range after a move.
-    [[nodiscard]] std::size_t moveHead(const text::Selection::Range& range, Command command, const Surroundings& surroundings) const;
+    // Places in the code points of the view, which the document counts in bytes.
+    [[nodiscard]] CaretPlace toView(CaretPlace target) const;
+    [[nodiscard]] CaretPlace fromView(CaretPlace target) const;
+
+    // The place of the head of a range after a move.
+    [[nodiscard]] CaretPlace moveHead(const text::Selection::Range& range, Command command, const Surroundings& surroundings) const;
+    [[nodiscard]] CaretPlace moveToEdge(CaretPlace head, Command command, const ShownText* view) const;
 
     Result write(std::string_view value, text::Transaction::Kind kind, double time);
     Result move(Command command, bool extend, const Surroundings& surroundings);

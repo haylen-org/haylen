@@ -16,6 +16,7 @@
 #include "haylen/text/LineHeights.hpp"
 #include "haylen/text/Style.hpp"
 #include "haylen/ui/Theme.hpp"
+#include "ui/editing/CaretPlace.hpp"
 #include "ui/editing/ShownText.hpp"
 #include "ui/editing/TextFieldLayout.hpp"
 
@@ -111,10 +112,11 @@ class TextEditorView final : public ShownText {
     [[nodiscard]] std::size_t findLine(double top) const;
     [[nodiscard]] double getTop(std::size_t line) const;
 
-    [[nodiscard]] math::Rect2D getCaretBox(std::size_t position) const override;
-    [[nodiscard]] std::size_t hitTest(math::Vec2 point) const override;
-    [[nodiscard]] std::size_t moveAcross(std::size_t position, bool right) const override;
-    [[nodiscard]] std::size_t moveAlong(std::size_t position, bool down) const override;
+    [[nodiscard]] math::Rect2D getCaretBox(CaretPlace place) const override;
+    [[nodiscard]] CaretPlace hitTest(math::Vec2 point) const override;
+    [[nodiscard]] CaretPlace moveAcross(CaretPlace place, bool right) const override;
+    [[nodiscard]] CaretPlace moveAlong(CaretPlace place, bool down) const override;
+    [[nodiscard]] CaretPlace getRowEdge(CaretPlace place, bool end) const override;
 
     // Appends the boxes that a selection covers on the lines that the view laid out to storage that the caller reuses.
     void getSelection(std::size_t begin, std::size_t end, std::vector<math::Rect2D>& boxes) const;
@@ -124,6 +126,10 @@ class TextEditorView final : public ShownText {
     static constexpr std::size_t kMargin = 8;
 
     [[nodiscard]] const Line* findLaid(std::size_t line) const noexcept;
+
+    // The place in the layout of the line that holds it.
+    [[nodiscard]] static CaretPlace getLocal(const Line& line, CaretPlace place) noexcept;
+
     [[nodiscard]] const Hidden* findHidden(std::size_t line) const noexcept;
     [[nodiscard]] std::size_t findGap(std::size_t line) const noexcept;
 
@@ -135,7 +141,7 @@ class TextEditorView final : public ShownText {
     [[nodiscard]] static bool isRightToLeft(const Line& line) noexcept;
 
     // The position on a line nearest to a distance across it, through its layout when the view laid it out and by its columns otherwise.
-    [[nodiscard]] std::size_t findOnLine(std::size_t line, float x, bool fromBottom) const;
+    [[nodiscard]] CaretPlace findOnLine(std::size_t line, float x, bool fromBottom) const;
 
     text::Document document;
     text::LineHeights heights;

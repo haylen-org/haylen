@@ -159,7 +159,10 @@ TextEditing::Result TextEditing::take(std::string_view value, std::size_t select
 
     const text::ChangeSet::Change change = window.diff(document, prepared);
     if (change.from == change.to && change.text.empty()) {
-        return place(std::move(after));
+        // The platform reports no side of a wrap, so the caret keeps the one it stands on.
+        const text::Selection::Range& main = selection.getMain();
+        const bool stays = selection.size() == 1 && main.anchor == anchor && main.head == head;
+        return stays ? Result{} : place(std::move(after));
     }
 
     const text::Transaction::Kind kind = change.text.empty() ? text::Transaction::Kind::Deleting : text::Transaction::Kind::Typing;
@@ -174,8 +177,8 @@ TextEditing::Result TextEditing::select(const text::Selection& value) {
     return place(value);
 }
 
-TextEditing::Result TextEditing::press(std::size_t position, int clicks, bool extend) {
-    const std::size_t at = std::min(position, document.size());
+TextEditing::Result TextEditing::press(CaretPlace target, int clicks, bool extend) {
+    const std::size_t at = std::min(target.position, document.size());
     if (clicks >= 3) {
         const std::size_t line = document.getLineOf(at);
         const std::size_t begin = options.multiline ? document.getLineStart(line) : 0;
@@ -195,12 +198,12 @@ TextEditing::Result TextEditing::press(std::size_t position, int clicks, bool ex
     dragUnit = Unit::Character;
     const std::size_t anchor = extend ? selection.getMain().anchor : at;
     dragOrigin = {anchor, anchor};
-    return place(text::Selection({{.anchor = anchor, .head = at}}));
+    return place(text::Selection({{.anchor = anchor, .head = at, .endsRow = target.endsRow}}));
 }
 
 // A drag by words or lines keeps the unit that the press selected and grows it to the whole unit under the pointer, on whichever side of it the pointer goes.
-TextEditing::Result TextEditing::drag(std::size_t position) {
-    const std::size_t at = std::min(position, document.size());
+TextEditing::Result TextEditing::drag(CaretPlace target) {
+    const std::size_t at = std::min(target.position, document.size());
     std::pair<std::size_t, std::size_t> reached{at, at};
     if (dragUnit == Unit::Word) {
         reached = findWord(document, at);
@@ -211,24 +214,25 @@ TextEditing::Result TextEditing::drag(std::size_t position) {
         reached = {0, document.size()};
     }
 
+    const bool endsRow = dragUnit == Unit::Character && target.endsRow;
     if (reached.first < dragOrigin.first) {
-        return place(text::Selection({{.anchor = dragOrigin.second, .head = reached.first}}));
+        return place(text::Selection({{.anchor = dragOrigin.second, .head = reached.first, .endsRow = endsRow}}));
     }
 
-    return place(text::Selection({{.anchor = dragOrigin.first, .head = std::max(reached.second, dragOrigin.second)}}));
+    return place(text::Selection({{.anchor = dragOrigin.first, .head = std::max(reached.second, dragOrigin.second), .endsRow = endsRow}}));
 }
 
 std::span<const TextEditing::KeyBinding> TextEditing::getSharedBindings() noexcept {
     static constexpr auto kBindings = std::to_array<KeyBinding>({
-        {.key = input::Key::Left, .command = Command::MoveLeft}, {.key = input::Key::Right, .command = Command::MoveRight}, {.key = input::Key::Up, .command = Command::MoveUp}, {.key = input::Key::Down, .command = Command::MoveDown}, {.key = input::Key::Left, .word = true, .command = Command::MoveWordBackward}, {.key = input::Key::Right, .word = true, .command = Command::MoveWordForward}, {.key = input::Key::Home, .command = Command::MoveLineStart}, {.key = input::Key::End, .command = Command::MoveLineEnd}, {.key = input::Key::PageUp, .command = Command::MovePageUp}, {.key = input::Key::PageDown, .command = Command::MovePageDown}, {.key = input::Key::Backspace, .command = Command::DeleteBackward}, {.key = input::Key::Delete, .command = Command::DeleteForward}, {.key = input::Key::Backspace, .word = true, .command = Command::DeleteWordBackward}, {.key = input::Key::Delete, .word = true, .command = Command::DeleteWordForward}, {.key = input::Key::A, .primary = true, .command = Command::SelectAll}, {.key = input::Key::C, .primary = true, .command = Command::Copy}, {.key = input::Key::X, .primary = true, .command = Command::Cut}, {.key = input::Key::V, .primary = true, .command = Command::Paste}, {.key = input::Key::Z, .primary = true, .shift = true, .command = Command::Redo}, {.key = input::Key::Z, .primary = true, .command = Command::Undo},
+        {.key = input::Key::Left, .command = Command::MoveLeft}, {.key = input::Key::Right, .command = Command::MoveRight}, {.key = input::Key::Up, .command = Command::MoveUp}, {.key = input::Key::Down, .command = Command::MoveDown}, {.key = input::Key::Left, .word = true, .command = Command::MoveWordBackward}, {.key = input::Key::Right, .word = true, .command = Command::MoveWordForward}, {.key = input::Key::Home, .command = Command::MoveHome}, {.key = input::Key::End, .command = Command::MoveEnd}, {.key = input::Key::PageUp, .command = Command::MovePageUp}, {.key = input::Key::PageDown, .command = Command::MovePageDown}, {.key = input::Key::Backspace, .command = Command::DeleteBackward}, {.key = input::Key::Delete, .command = Command::DeleteForward}, {.key = input::Key::Backspace, .word = true, .command = Command::DeleteWordBackward}, {.key = input::Key::Delete, .word = true, .command = Command::DeleteWordForward}, {.key = input::Key::A, .primary = true, .command = Command::SelectAll}, {.key = input::Key::C, .primary = true, .command = Command::Copy}, {.key = input::Key::X, .primary = true, .command = Command::Cut}, {.key = input::Key::V, .primary = true, .command = Command::Paste}, {.key = input::Key::Z, .primary = true, .shift = true, .command = Command::Redo}, {.key = input::Key::Z, .primary = true, .command = Command::Undo},
     });
     return kBindings;
 }
 
 std::span<const TextEditing::KeyBinding> TextEditing::getAppleBindings() noexcept {
     static constexpr auto kBindings = std::to_array<KeyBinding>({
-        {.key = input::Key::Left, .primary = true, .command = Command::MoveLineStart},
-        {.key = input::Key::Right, .primary = true, .command = Command::MoveLineEnd},
+        {.key = input::Key::Left, .primary = true, .command = Command::MoveRowStart},
+        {.key = input::Key::Right, .primary = true, .command = Command::MoveRowEnd},
         {.key = input::Key::Up, .primary = true, .command = Command::MoveDocumentStart},
         {.key = input::Key::Down, .primary = true, .command = Command::MoveDocumentEnd},
         {.key = input::Key::Up, .word = true, .command = Command::MoveLineStart},
@@ -439,6 +443,14 @@ std::size_t TextEditing::toCodePoints(const text::Document& content, std::size_t
     return content.convert(offset, text::Document::Unit::Byte, text::Document::Unit::CodePoint);
 }
 
+CaretPlace TextEditing::toView(CaretPlace target) const {
+    return {.position = toCodePoints(document, target.position), .endsRow = target.endsRow};
+}
+
+CaretPlace TextEditing::fromView(CaretPlace target) const {
+    return {.position = toBytes(document, target.position), .endsRow = target.endsRow};
+}
+
 std::string TextEditing::prepare(std::string_view value, std::optional<std::size_t> room) const {
     std::string prepared;
     prepared.reserve(value.size());
@@ -461,45 +473,68 @@ std::string TextEditing::prepare(std::string_view value, std::optional<std::size
     return prepared;
 }
 
-std::size_t TextEditing::moveHead(const text::Selection::Range& range, Command command, const Surroundings& surroundings) const {
+// Without a view every line is one row.
+CaretPlace TextEditing::moveToEdge(CaretPlace head, Command command, const ShownText* view) const {
+    const bool toEnd = command == Command::MoveLineEnd || command == Command::MoveRowEnd || command == Command::MoveEnd;
+    const bool toLine = command == Command::MoveLineStart || command == Command::MoveLineEnd;
+    if (view != nullptr && !toLine) {
+        const CaretPlace edge = fromView(view->getRowEdge(toView(head), toEnd));
+        const bool toRow = command == Command::MoveRowStart || command == Command::MoveRowEnd;
+        if (toRow || edge != head) {
+            return edge;
+        }
+    }
+
+    if (!options.multiline) {
+        return {.position = toEnd ? document.size() : 0};
+    }
+
+    const std::size_t line = document.getLineOf(head.position);
+    return {.position = toEnd ? document.getLineEnd(line) : document.getLineStart(line)};
+}
+
+CaretPlace TextEditing::moveHead(const text::Selection::Range& range, Command command, const Surroundings& surroundings) const {
     const ShownText* view = surroundings.view;
-    const std::size_t head = range.head;
+    const CaretPlace head{.position = range.head, .endsRow = range.endsRow};
     switch (command) {
     case Command::MoveLeft:
     case Command::MoveRight:
         if (view != nullptr) {
-            return toBytes(document, view->moveAcross(toCodePoints(document, head), command == Command::MoveRight));
+            return fromView(view->moveAcross(toView(head), command == Command::MoveRight));
         }
 
-        return stepCharacter(document, head, command == Command::MoveRight);
+        return {.position = stepCharacter(document, head.position, command == Command::MoveRight)};
     case Command::MoveUp:
     case Command::MoveDown:
         if (view != nullptr) {
-            return toBytes(document, view->moveAlong(toCodePoints(document, head), command == Command::MoveDown));
+            return fromView(view->moveAlong(toView(head), command == Command::MoveDown));
         }
 
-        return command == Command::MoveUp ? 0 : document.size();
+        return {.position = command == Command::MoveUp ? 0 : document.size()};
     case Command::MoveWordBackward:
     case Command::MoveWordForward:
-        return stepWord(document, head, command == Command::MoveWordForward, true);
+        return {.position = stepWord(document, head.position, command == Command::MoveWordForward, true)};
     case Command::MoveLineStart:
-        return options.multiline ? document.getLineStart(document.getLineOf(head)) : 0;
     case Command::MoveLineEnd:
-        return options.multiline ? document.getLineEnd(document.getLineOf(head)) : document.size();
+    case Command::MoveRowStart:
+    case Command::MoveRowEnd:
+    case Command::MoveHome:
+    case Command::MoveEnd:
+        return moveToEdge(head, command, view);
     case Command::MovePageUp:
     case Command::MovePageDown: {
         if (view == nullptr || surroundings.page <= 0.0F) {
-            return command == Command::MovePageUp ? 0 : document.size();
+            return {.position = command == Command::MovePageUp ? 0 : document.size()};
         }
 
-        const math::Rect2D caret = view->getCaretBox(toCodePoints(document, head));
+        const math::Rect2D caret = view->getCaretBox(toView(head));
         const float step = command == Command::MovePageUp ? -surroundings.page : surroundings.page;
-        return toBytes(document, view->hitTest({caret.x, caret.getCenter().y + step}));
+        return fromView(view->hitTest({caret.x, caret.getCenter().y + step}));
     }
     case Command::MoveDocumentStart:
-        return 0;
+        return {};
     default:
-        return document.size();
+        return {.position = document.size()};
     }
 }
 
@@ -517,8 +552,8 @@ TextEditing::Result TextEditing::move(Command command, bool extend, const Surrou
             continue;
         }
 
-        const std::size_t head = moveHead(range, command, surroundings);
-        moved.push_back({.anchor = extend ? range.anchor : head, .head = head});
+        const CaretPlace head = moveHead(range, command, surroundings);
+        moved.push_back({.anchor = extend ? range.anchor : head.position, .head = head.position, .endsRow = head.endsRow});
     }
 
     return place(text::Selection(std::move(moved), selection.getMainIndex()));

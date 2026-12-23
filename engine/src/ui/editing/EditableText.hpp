@@ -23,6 +23,7 @@
 #include "haylen/ui/input/KeyEvent.hpp"
 #include "haylen/ui/input/TextEvent.hpp"
 #include "ui/ClampedScroll.hpp"
+#include "ui/editing/CaretPlace.hpp"
 #include "ui/editing/LoupeSource.hpp"
 #include "ui/editing/TextEditing.hpp"
 #include "ui/editing/TextHandles.hpp"
@@ -236,10 +237,11 @@ class EditableText final : public LoupeSource {
 
     // The positions of the document as the view counts them, in code points, and back.
     [[nodiscard]] std::size_t toView(std::size_t offset) const;
+    [[nodiscard]] CaretPlace toView(const text::Selection::Range& range) const;
     [[nodiscard]] std::size_t toDocument(std::size_t position) const;
 
     // The position of the document under a point in UI coordinates.
-    [[nodiscard]] std::size_t hitTest(math::Vec2 point) const;
+    [[nodiscard]] CaretPlace hitTest(math::Vec2 point) const;
 
     // Puts the text that a screen reader asked for in place of its characters, through the editing while the field edits and into the value otherwise, and returns whether the value changed.
     [[nodiscard]] bool replaceForReader(Context& context, std::string& value, std::pair<std::uint32_t, std::uint32_t> characters, std::string_view text);

@@ -74,8 +74,8 @@ TEST_F(TextEditingTest, KeepsLinesAndTheLengthLimitOfTheField) {
     EXPECT_FALSE(limited.insert("x", time).isChanged());
 
     // Text that replaces a selection takes the room of what it replaces.
-    limited.press(1, 1, false);
-    limited.press(3, 1, true);
+    limited.press({1}, 1, false);
+    limited.press({3}, 1, true);
     limited.insert("éé", time);
     EXPECT_EQ(limited.getDocument().getText(), "aééd");
 }
@@ -118,8 +118,8 @@ TEST_F(TextEditingTest, MovesAndDeletesByWords) {
 // A move without Shift collapses a selection to the side it goes to, and with Shift it moves the head and keeps the anchor.
 TEST_F(TextEditingTest, CollapsesOrExtendsTheSelection) {
     editing.reset("abcdef");
-    editing.press(1, 1, false);
-    editing.press(4, 1, true);
+    editing.press({1}, 1, false);
+    editing.press({4}, 1, true);
     run(Command::MoveLeft);
     EXPECT_EQ(editing.getSelection().getMain(), (text::Selection::Range{.anchor = 1, .head = 1}));
 
@@ -134,25 +134,25 @@ TEST_F(TextEditingTest, CollapsesOrExtendsTheSelection) {
 TEST_F(TextEditingTest, SelectsWordsAndLinesByClicks) {
     TextEditing lines({.multiline = true});
     lines.reset("first line here\nsecond line");
-    lines.press(7, 2, false);
+    lines.press({7}, 2, false);
     EXPECT_EQ(lines.getSelection().getMain(), (text::Selection::Range{.anchor = 6, .head = 10}));
-    lines.drag(13);
+    lines.drag({13});
     EXPECT_EQ(lines.getSelection().getMain(), (text::Selection::Range{.anchor = 6, .head = 15}));
-    lines.drag(1);
+    lines.drag({1});
     EXPECT_EQ(lines.getSelection().getMain(), (text::Selection::Range{.anchor = 10, .head = 0}));
 
-    lines.press(20, 3, false);
+    lines.press({20}, 3, false);
     EXPECT_EQ(lines.getSelection().getMain(), (text::Selection::Range{.anchor = 16, .head = 27}));
 
     editing.reset("one line");
-    editing.press(2, 3, false);
+    editing.press({2}, 3, false);
     EXPECT_EQ(editing.getSelection().getMain(), (text::Selection::Range{.anchor = 0, .head = 8}));
 }
 
 // A cut hands the selection to the clipboard and deletes it, a paste types it at the caret as one step of undo, and a secret field never hands its text over.
 TEST_F(TextEditingTest, CutsCopiesAndPastes) {
     editing.reset("hello world");
-    editing.press(0, 2, false);
+    editing.press({0}, 2, false);
     const TextEditing::Result cut = run(Command::Cut);
     ASSERT_TRUE(cut.copied);
     EXPECT_EQ(*cut.copied, "hello");
@@ -227,7 +227,7 @@ TEST_F(TextEditingTest, BindsTheKeysOfEachSystem) {
     const input::KeyModifiers control{.control = true};
     const input::KeyModifiers controlShift{.shift = true, .control = true};
 
-    EXPECT_EQ(TextEditing::findBinding(key(input::Key::Left, command), Keys::Apple), (Binding{.command = Command::MoveLineStart}));
+    EXPECT_EQ(TextEditing::findBinding(key(input::Key::Left, command), Keys::Apple), (Binding{.command = Command::MoveRowStart}));
     EXPECT_EQ(TextEditing::findBinding(key(input::Key::Left, option), Keys::Apple), (Binding{.command = Command::MoveWordBackward}));
     EXPECT_EQ(TextEditing::findBinding(key(input::Key::A, control), Keys::Apple), (Binding{.command = Command::MoveLineStart}));
     EXPECT_EQ(TextEditing::findBinding(key(input::Key::Z, {.shift = true, .super = true}), Keys::Apple), (Binding{.command = Command::Redo}));

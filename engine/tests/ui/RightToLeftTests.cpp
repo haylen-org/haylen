@@ -55,17 +55,17 @@ TEST_F(RightToLeftTest, PlacesTheCaretOnTheRightClusterOfRightToLeftText) {
     ASSERT_TRUE(laid.lines[0].rightToLeft);
     const float right = std::ranges::max(laid.characters, {}, [](const text::Layout::Character& character) { return character.box.getRight(); }).box.getRight();
     const float left = std::ranges::min(laid.characters, {}, [](const text::Layout::Character& character) { return character.box.x; }).box.x;
-    EXPECT_NEAR(field.getCaret(0).x, right, 0.5F);
-    EXPECT_NEAR(field.getCaret(8).x, left, 0.5F);
-    EXPECT_GT(field.getCaret(1).x, field.getCaret(2).x);
-    EXPECT_LT(field.getCaret(5).x, field.getCaret(6).x);
+    EXPECT_NEAR(field.getCaret({0}).x, right, 0.5F);
+    EXPECT_NEAR(field.getCaret({8}).x, left, 0.5F);
+    EXPECT_GT(field.getCaret({1}).x, field.getCaret({2}).x);
+    EXPECT_LT(field.getCaret({5}).x, field.getCaret({6}).x);
 
-    EXPECT_EQ(field.moveAcross(0, false), 1U);
-    EXPECT_EQ(field.moveAcross(1, true), 0U);
-    EXPECT_EQ(field.moveAcross(8, false), 8U);
-    EXPECT_EQ(field.hitTest({left - 20.0F, 10.0F}), 8U);
-    EXPECT_EQ(field.hitTest({right + 20.0F, 10.0F}), 0U);
-    EXPECT_EQ(field.hitTest({field.getCaret(2).x + 1.0F, 10.0F}), 2U);
+    EXPECT_EQ(field.moveAcross({0}, false).position, 1U);
+    EXPECT_EQ(field.moveAcross({1}, true).position, 0U);
+    EXPECT_EQ(field.moveAcross({8}, false).position, 8U);
+    EXPECT_EQ(field.hitTest({left - 20.0F, 10.0F}).position, 8U);
+    EXPECT_EQ(field.hitTest({right + 20.0F, 10.0F}).position, 0U);
+    EXPECT_EQ(field.hitTest({field.getCaret({2}).x + 1.0F, 10.0F}).position, 2U);
 
     // A selection across the change of direction covers two runs apart on screen.
     std::vector<math::Rect2D> boxes;
@@ -75,8 +75,8 @@ TEST_F(RightToLeftTest, PlacesTheCaretOnTheRightClusterOfRightToLeftText) {
 
     // A Devanagari conjunct with its vowel sign is one cluster, so the caret never stops inside it.
     const TextFieldLayout conjunct = lay("क्षि क");
-    EXPECT_EQ(conjunct.moveAcross(0, true), 4U);
-    EXPECT_EQ(conjunct.hitTest({conjunct.getCaret(0).x + 2.0F, 10.0F}), 0U);
+    EXPECT_EQ(conjunct.moveAcross({0}, true).position, 4U);
+    EXPECT_EQ(conjunct.hitTest({conjunct.getCaret({0}).x + 2.0F, 10.0F}).position, 0U);
 }
 
 // A text field of a right-to-left node lines its text up on the right, a press left of the text puts the caret at its end, and the arrow keys move the caret on screen.

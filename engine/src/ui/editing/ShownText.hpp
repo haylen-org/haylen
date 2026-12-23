@@ -4,6 +4,7 @@
 
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
+#include "ui/editing/CaretPlace.hpp"
 
 namespace haylen::ui {
 
@@ -12,15 +13,18 @@ class ShownText {
   public:
     virtual ~ShownText() = default;
 
-    // The caret at a position, as a line from the top to the bottom of its line.
-    [[nodiscard]] virtual math::Rect2D getCaretBox(std::size_t position) const = 0;
-    [[nodiscard]] virtual std::size_t hitTest(math::Vec2 point) const = 0;
+    // The caret at a place, as a line from the top to the bottom of its line.
+    [[nodiscard]] virtual math::Rect2D getCaretBox(CaretPlace place) const = 0;
+    [[nodiscard]] virtual CaretPlace hitTest(math::Vec2 point) const = 0;
 
-    // Returns the position one character to the left or the right on screen, which leaves a paragraph for the next one in reading order at its end.
-    [[nodiscard]] virtual std::size_t moveAcross(std::size_t position, bool right) const = 0;
+    // Returns the place one character to the left or the right on screen, which leaves a paragraph for the next one in reading order at its end.
+    [[nodiscard]] virtual CaretPlace moveAcross(CaretPlace place, bool right) const = 0;
 
-    // Returns the position on the line above or below whose caret stands nearest to the one of the position.
-    [[nodiscard]] virtual std::size_t moveAlong(std::size_t position, bool down) const = 0;
+    // Returns the place on the line above or below whose caret stands nearest to the one of the place.
+    [[nodiscard]] virtual CaretPlace moveAlong(CaretPlace place, bool down) const = 0;
+
+    // Returns the start or the end of the row that shows the caret, in reading order.
+    [[nodiscard]] virtual CaretPlace getRowEdge(CaretPlace place, bool end) const = 0;
 
   protected:
     ShownText() = default;

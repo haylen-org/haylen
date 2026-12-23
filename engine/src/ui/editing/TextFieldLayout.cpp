@@ -13,10 +13,19 @@ namespace haylen::ui {
 
 TextFieldLayout::TextFieldLayout(std::shared_ptr<const text::Layout> laid, std::u32string_view codePoints) : layout(std::move(laid)), content(codePoints) {}
 
-std::size_t TextFieldLayout::findLine(std::size_t position) const {
+bool TextFieldLayout::isWrapped(std::size_t line) const noexcept {
+    return line + 1 < layout->lines.size() && layout->lines[line + 1].begin == layout->lines[line].end;
+}
+
+CaretPlace TextFieldLayout::getPlace(std::size_t line, std::size_t position) const noexcept {
+    return {.position = position, .endsRow = position == layout->lines[line].end && isWrapped(line)};
+}
+
+std::size_t TextFieldLayout::findLine(CaretPlace place) const {
     for (std::size_t index = 0; index < layout->lines.size(); ++index) {
         const text::Layout::Line& line = layout->lines[index];
-        if (line.begin <= position && position <= line.end) {
+        const bool startsNext = !place.endsRow && place.position == line.end && isWrapped(index);
+        if (line.begin <= place.position && place.position <= line.end && !startsNext) {
             return index;
         }
     }
@@ -53,14 +62,15 @@ float TextFieldLayout::getCaretX(const text::Layout::Line& line, std::size_t pos
     return line.box.x;
 }
 
-math::Rect2D TextFieldLayout::getCaret(std::size_t position) const {
-    const text::Layout::Line& line = layout->lines[findLine(position)];
-    return {getCaretX(line, position), line.box.y, 0.0F, line.box.height};
+math::Rect2D TextFieldLayout::getCaret(CaretPlace place) const {
+    const text::Layout::Line& line = layout->lines[findLine(place)];
+    return {getCaretX(line, place.position), line.box.y, 0.0F, line.box.height};
 }
 
 // Inside a line, the character that ends at the position and the one that starts there read in different directions when the caret splits, and the second caret stands where the character before it ends.
-std::optional<math::Rect2D> TextFieldLayout::getSplitCaret(std::size_t position) const {
-    const text::Layout::Line& line = layout->lines[findLine(position)];
+std::optional<math::Rect2D> TextFieldLayout::getSplitCaret(CaretPlace place) const {
+    const std::size_t position = place.position;
+    const text::Layout::Line& line = layout->lines[findLine(place)];
     if (position <= line.begin || position >= line.end) {
         return std::nullopt;
     }
@@ -99,21 +109,17 @@ std::size_t TextFieldLayout::hitLine(const text::Layout::Line& line, float x) co
     return pastLeft != line.rightToLeft ? line.begin : line.end;
 }
 
-std::size_t TextFieldLayout::hitTest(math::Vec2 point) const {
-    for (const text::Layout::Line& line : layout->lines) {
-        if (point.y < line.box.getBottom()) {
-            return hitLine(line, point.x);
-        }
-    }
-
-    return hitLine(layout->lines.back(), point.x);
+CaretPlace TextFieldLayout::hitTest(math::Vec2 point) const {
+    const auto below = std::ranges::find_if(layout->lines, [point](const text::Layout::Line& line) { return point.y < line.box.getBottom(); });
+    const std::size_t line = below != layout->lines.end() ? static_cast<std::size_t>(below - layout->lines.begin()) : layout->lines.size() - 1;
+    return getPlace(line, hitLine(layout->lines[line], point.x));
 }
 
-// The caret stops at the ends of the line and between its characters, and moves to the nearest stop that shows on the side it goes to, so it never jumps back where the direction of the text changes. Past the end of its line it goes on to the line after it in reading order, or back to the one before.
-std::size_t TextFieldLayout::moveAcross(std::size_t position, bool right) const {
-    const std::size_t lineIndex = findLine(position);
+// The caret stops at the ends of the line and between its characters, and moves to the nearest stop that shows on the side it goes to, so it never jumps back where the direction of the text changes. Past the end of its line it goes on to the line after it in reading order, or back to the one before, and back over a wrap it goes to the character before the wrap, since the end of that row is the place it leaves.
+CaretPlace TextFieldLayout::moveAcross(CaretPlace place, bool right) const {
+    const std::size_t lineIndex = findLine(place);
     const text::Layout::Line& line = layout->lines[lineIndex];
-    const float current = getCaretX(line, position);
+    const float current = getCaretX(line, place.position);
     std::vector<std::size_t> stops{line.begin, line.end};
     for (std::size_t index = line.firstCharacter; index < line.endCharacter; ++index) {
         stops.push_back(layout->characters[index].begin);
@@ -130,28 +136,35 @@ std::size_t TextFieldLayout::moveAcross(std::size_t position, bool right) const 
     }
 
     if (best) {
-        return best->second;
+        return {.position = best->second};
     }
 
     const bool forward = right != line.rightToLeft;
     if (forward && lineIndex + 1 < layout->lines.size()) {
-        return layout->lines[lineIndex + 1].begin;
+        return {.position = layout->lines[lineIndex + 1].begin};
     }
 
     if (!forward && lineIndex > 0) {
-        return layout->lines[lineIndex - 1].end;
+        const CaretPlace before = getPlace(lineIndex - 1, layout->lines[lineIndex - 1].end);
+        return before.endsRow ? moveAcross(before, right) : before;
     }
 
-    return position;
+    return place;
 }
 
-std::size_t TextFieldLayout::moveAlong(std::size_t position, bool down) const {
-    const std::size_t lineIndex = findLine(position);
+CaretPlace TextFieldLayout::moveAlong(CaretPlace place, bool down) const {
+    const std::size_t lineIndex = findLine(place);
     if (down ? lineIndex + 1 >= layout->lines.size() : lineIndex == 0) {
-        return down ? content.size() : 0;
+        return {.position = down ? content.size() : 0};
     }
 
-    return hitLine(layout->lines[down ? lineIndex + 1 : lineIndex - 1], getCaretX(layout->lines[lineIndex], position));
+    const std::size_t next = down ? lineIndex + 1 : lineIndex - 1;
+    return getPlace(next, hitLine(layout->lines[next], getCaretX(layout->lines[lineIndex], place.position)));
+}
+
+CaretPlace TextFieldLayout::getRowEdge(CaretPlace place, bool end) const {
+    const std::size_t line = findLine(place);
+    return end ? getPlace(line, layout->lines[line].end) : CaretPlace{.position = layout->lines[line].begin};
 }
 
 // The boxes of the characters of each line go after the boxes of the lines above, run from left to right and join where they touch.

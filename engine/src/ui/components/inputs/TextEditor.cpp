@@ -298,6 +298,11 @@ std::size_t TextEditor::toView(std::size_t offset) const {
     return editing.getDocument().convert(offset, text::Document::Unit::Byte, text::Document::Unit::CodePoint);
 }
 
+// The place of the head of a range.
+CaretPlace TextEditor::toView(const text::Selection::Range& range) const {
+    return {.position = toView(range.head), .endsRow = range.endsRow};
+}
+
 std::size_t TextEditor::toDocument(std::size_t position) const {
     const text::Document& document = editing.getDocument();
     const std::size_t clamped = std::min(position, document.count(text::Document::Unit::CodePoint));
@@ -308,12 +313,13 @@ math::Vec2 TextEditor::getOrigin() const noexcept {
     return {area.x - static_cast<float>(scrollX), area.y - static_cast<float>(scrollY)};
 }
 
-std::size_t TextEditor::hitTest(math::Vec2 point) const {
-    return toDocument(view.hitTest(point - getOrigin()));
+CaretPlace TextEditor::hitTest(math::Vec2 point) const {
+    const CaretPlace hit = view.hitTest(point - getOrigin());
+    return {.position = toDocument(hit.position), .endsRow = hit.endsRow};
 }
 
-math::Rect2D TextEditor::getCaretBox(std::size_t offset) const {
-    return view.getCaretBox(toView(offset)).translated(getOrigin());
+math::Rect2D TextEditor::getCaretBox(CaretPlace target) const {
+    return view.getCaretBox({.position = toView(target.position), .endsRow = target.endsRow}).translated(getOrigin());
 }
 
 std::optional<std::size_t> TextEditor::findRestingOffset(Context& context) const {
@@ -324,10 +330,10 @@ std::optional<std::size_t> TextEditor::findRestingOffset(Context& context) const
     }
 
     // The hit test answers the nearest character, which a pointer below the last line or beside the end of its line is far from.
-    const std::size_t offset = hitTest(*position);
-    const math::Rect2D caret = getCaretBox(offset);
+    const CaretPlace hit = hitTest(*position);
+    const math::Rect2D caret = getCaretBox(hit);
     const bool beside = position->y < caret.y || position->y > caret.getBottom() || std::fabs(position->x - caret.x) > caret.height;
-    return beside ? std::nullopt : std::optional(offset);
+    return beside ? std::nullopt : std::optional(hit.position);
 }
 
 void TextEditor::begin(Context& context, ItemStack::Id target, const math::Rect2D& bounds, bool pressed) {
@@ -489,9 +495,9 @@ void TextEditor::press(Context& context, const math::Rect2D& bounds, const std::
     if (menuPoint && !readOnly) {
         handles.hide();
         session.notePress();
-        const std::size_t at = hitTest(*menuPoint);
+        const CaretPlace at = hitTest(*menuPoint);
         const text::Selection::Range& range = editing.getSelection().getMain();
-        if (range.empty() || at < range.getFrom() || at > range.getTo()) {
+        if (range.empty() || at.position < range.getFrom() || at.position > range.getTo()) {
             note(context, editing.press(at, 1, false));
         }
 
@@ -501,12 +507,12 @@ void TextEditor::press(Context& context, const math::Rect2D& bounds, const std::
 
     // A handle that a finger drags moves the end of the main range that it holds, or the caret, which then stays the one range.
     if (const std::optional<TextHandles::Target> target = handles.takeTarget()) {
-        const std::size_t at = hitTest(target->point);
+        const CaretPlace at = hitTest(target->point);
         const text::Selection::Range& range = editing.getSelection().getMain();
         const bool start = target->handle == TextHandles::Handle::Start;
         const std::size_t stays = start ? range.getTo() : range.getFrom();
-        const std::size_t anchor = target->handle == TextHandles::Handle::Caret ? at : (target->first ? stays : range.anchor);
-        note(context, editing.select(text::Selection({{.anchor = anchor, .head = at}})));
+        const std::size_t anchor = target->handle == TextHandles::Handle::Caret ? at.position : (target->first ? stays : range.anchor);
+        note(context, editing.select(text::Selection({{.anchor = anchor, .head = at.position, .endsRow = at.endsRow}})));
         return;
     }
 
@@ -544,18 +550,18 @@ void TextEditor::press(Context& context, const math::Rect2D& bounds, const std::
 
         const int clicks = word ? 2 : (pressed ? pressed->clicks : std::max(1, button.clicks));
         const input::KeyModifiers& modifiers = context.getBackend().getKeys().getModifiers();
-        const std::size_t at = hitTest(point);
+        const CaretPlace at = hitTest(point);
         rectangleAnchor.reset();
         if (!finger && clicks == 1 && modifiers.alt && modifiers.shift) {
             const text::Document& document = editing.getDocument();
-            rectangleAnchor = std::pair{document.getLineOf(at), text::Selection::getColumn(document, at)};
-            note(context, editing.select(text::Selection::cursor(at)));
+            rectangleAnchor = std::pair{document.getLineOf(at.position), text::Selection::getColumn(document, at.position)};
+            note(context, editing.select(text::Selection::cursor(at.position)));
             return;
         }
 
         if (!finger && clicks == 1 && modifiers.alt) {
             std::vector<text::Selection::Range> ranges = editing.getSelection().getRanges();
-            ranges.push_back({.anchor = at, .head = at});
+            ranges.push_back({.anchor = at.position, .head = at.position, .endsRow = at.endsRow});
             const std::size_t added = ranges.size() - 1;
             note(context, editing.select(text::Selection(std::move(ranges), added)));
             return;
@@ -583,14 +589,14 @@ void TextEditor::press(Context& context, const math::Rect2D& bounds, const std::
     }
 
     handles.hide();
-    const std::size_t at = hitTest(frame.getLastPosition());
+    const CaretPlace at = hitTest(frame.getLastPosition());
     if (!rectangleAnchor) {
         note(context, editing.drag(at));
         return;
     }
 
     const text::Document& document = editing.getDocument();
-    const text::Selection rectangle = text::Selection::rectangle(document, rectangleAnchor->first, rectangleAnchor->second, document.getLineOf(at), text::Selection::getColumn(document, at));
+    const text::Selection rectangle = text::Selection::rectangle(document, rectangleAnchor->first, rectangleAnchor->second, document.getLineOf(at.position), text::Selection::getColumn(document, at.position));
     if (rectangle != editing.getSelection()) {
         note(context, editing.select(rectangle));
     }
@@ -600,13 +606,14 @@ TextEditing::Result TextEditor::addCaret(bool down) {
     const text::Selection& selection = editing.getSelection();
     const std::vector<text::Selection::Range>& ranges = selection.getRanges();
     const text::Selection::Range& edge = down ? ranges.back() : ranges.front();
-    const std::size_t moved = toDocument(view.moveAlong(toView(edge.head), down));
+    const CaretPlace reached = view.moveAlong(toView(edge), down);
+    const std::size_t moved = toDocument(reached.position);
     if (moved == edge.head) {
         return {};
     }
 
     std::vector<text::Selection::Range> next = ranges;
-    next.push_back({.anchor = moved, .head = moved});
+    next.push_back({.anchor = moved, .head = moved, .endsRow = reached.endsRow});
     const std::size_t added = next.size() - 1;
     return editing.select(text::Selection(std::move(next), added));
 }
@@ -691,7 +698,7 @@ void TextEditor::followCaret(Context& context) {
 
 // The scroll keeps the main caret inside the area, along the lines and, while they do not wrap, across them, clear of the edges where the lines fade out.
 void TextEditor::revealCaret(Context& context) {
-    const math::Rect2D caret = view.getCaretBox(toView(editing.getSelection().getMain().head));
+    const math::Rect2D caret = view.getCaretBox(toView(editing.getSelection().getMain()));
     const float cover = context.getBackend().getKeyboardCover(area);
     const double height = std::max(0.0, static_cast<double>(area.height - cover));
     double nextY = scrollY;
@@ -913,7 +920,7 @@ void TextEditor::render(Context& context, const math::Rect2D& bounds) {
     }
 
     if (editingNow && !readOnly && session.isEditMenuRequested(editorId)) {
-        const math::Rect2D caret = view.getCaretBox(toView(editing.getSelection().getMain().head)).translated(getOrigin());
+        const math::Rect2D caret = view.getCaretBox(toView(editing.getSelection().getMain())).translated(getOrigin());
         session.placeEditMenu(caret);
     }
 
@@ -1225,12 +1232,12 @@ bool TextEditor::keepCarets(Context& context, math::Vec2 offset) {
     carets.clear();
     if (editingNow) {
         const float width = context.getMetric(Theme::Metric::CaretWidth);
-        const math::Rect2D main = view.getCaretBox(toView(editing.getSelection().getMain().head)).translated(getOrigin());
+        const math::Rect2D main = view.getCaretBox(toView(editing.getSelection().getMain())).translated(getOrigin());
         context.getBackend().getTextSession().setCaret({main.x, main.y, 1.0F, main.height});
         context.requestFrameAfter(EditableText::getCaretWait(now, blinkStart));
         if (EditableText::isCaretShown(now, blinkStart)) {
             for (const text::Selection::Range& range : editing.getSelection().getRanges()) {
-                const math::Rect2D caret = view.getCaretBox(toView(range.head)).translated(getOrigin() - offset);
+                const math::Rect2D caret = view.getCaretBox(toView(range)).translated(getOrigin() - offset);
                 carets.push_back({caret.x - width * 0.5F, caret.y, width, caret.height});
             }
         }
@@ -1275,9 +1282,9 @@ void TextEditor::placeHandles(TextSession& session, const Geometry& geometry) co
     }
 
     const math::Vec2 origin = getOrigin();
-    const math::Rect2D start = view.getCaretBox(toView(range.getFrom())).translated(origin);
-    const math::Rect2D end = view.getCaretBox(toView(range.getTo())).translated(origin);
-    const math::Rect2D moving = view.getCaretBox(toView(range.head)).translated(origin);
+    const math::Rect2D start = view.getCaretBox({.position = toView(range.getFrom())}).translated(origin);
+    const math::Rect2D end = view.getCaretBox({.position = toView(range.getTo()), .endsRow = true}).translated(origin);
+    const math::Rect2D& moving = range.anchor < range.head ? end : start;
     session.placeHandles(item, {.start = start, .end = end, .moving = moving, .clip = geometry.text}, *this);
 }
 

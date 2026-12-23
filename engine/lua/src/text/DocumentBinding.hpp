@@ -33,7 +33,7 @@ class DocumentBinding final {
     // Reads a line counted from 1 at the index into a line counted from 0, raising an error for a line outside the document.
     [[nodiscard]] static std::size_t readLine(lua_State* L, int index, const haylen::text::Document& document, std::size_t lineCount);
 
-    // Pushes a selection as `{ranges = {{anchor, head, goalColumn}, ...}, main}`, where `main` counts from 1.
+    // Pushes a selection as `{ranges = {{anchor, head, goalColumn, endsRow}, ...}, main}`, where `main` counts from 1.
     static void pushSelection(lua_State* L, const haylen::text::Selection& selection);
 
     // Reads a selection from such a table, or from a number that places one caret.
@@ -45,7 +45,7 @@ class DocumentBinding final {
     static constexpr std::array<std::string_view, 3> kExpandFields{"matchCase", "wholeWord", "regex"};
     static constexpr std::array<std::string_view, 1> kColumnFields{"tabSize"};
     static constexpr std::array<std::string_view, 2> kSelectionFields{"ranges", "main"};
-    static constexpr std::array<std::string_view, 3> kRangeFields{"anchor", "head", "goalColumn"};
+    static constexpr std::array<std::string_view, 4> kRangeFields{"anchor", "head", "goalColumn", "endsRow"};
 
     static int size(lua_State* L);
     static int lineCount(lua_State* L);
