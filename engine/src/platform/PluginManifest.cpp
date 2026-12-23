@@ -41,8 +41,8 @@ std::vector<std::string> PluginManifest::readConfigSections(const core::PluginSe
     }
 
     for (const std::string& id : core::AppConfig::readPlugins(package) | std::views::keys) {
-        const std::vector<std::string>& declared = read(package, id).getSections();
-        names.insert(names.end(), declared.begin(), declared.end());
+        const PluginManifest manifest = read(package, id);
+        names.insert(names.end(), manifest.sections.begin(), manifest.sections.end());
     }
 
     return names;
