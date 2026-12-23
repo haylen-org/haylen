@@ -1633,7 +1633,7 @@ ui.mount(ui.column{
 
 #### ui.avatar(properties)
 
-An avatar is a round picture of a player. Without a picture, it shows the initials of the first two words of the name.
+An avatar is a round picture of a player, which fills the circle in its own proportions and crops what spills over. Without a picture, or while it loads, it shows the initials of the first two words of the name.
 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |

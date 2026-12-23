@@ -6,6 +6,7 @@
 #include "haylen/ui/layout/LayoutContext.hpp"
 #include "haylen/ui/paint/PaintContext.hpp"
 #include "haylen/ui/paint/Painter.hpp"
+#include "ui/Widgets.hpp"
 
 namespace haylen::ui {
 
@@ -39,22 +40,13 @@ void Image::paint(PaintContext& paintContext, Painter& painter) {
         return;
     }
 
-    // The fit `contain` shows the whole picture inside the bounds, and `cover` fills them and crops what spills over.
-    const float factor = fit == Fit::Contain ? std::min(bounds.width / natural.x, bounds.height / natural.y) : std::max(bounds.width / natural.x, bounds.height / natural.y);
-    const math::Vec2 shown = natural * factor;
-    const graphics::Texture texture = context.getImage(image, shown);
-    if (fit == Fit::Contain) {
-        painter.drawImage(texture, {bounds.getCenter().x - shown.x * 0.5F, bounds.getCenter().y - shown.y * 0.5F, shown.x, shown.y}, tint, {}, radius);
+    if (fit == Fit::Cover) {
+        Widgets::paintCover(painter, context, image, bounds, tint, radius);
         return;
     }
 
-    if (!texture.isValid()) {
-        return;
-    }
-
-    const math::Vec2 pixels{texture.getSize().x / natural.x, texture.getSize().y / natural.y};
-    const math::Vec2 visible{bounds.width / factor, bounds.height / factor};
-    painter.drawImage(texture, bounds, tint, {(natural.x - visible.x) * 0.5F * pixels.x, (natural.y - visible.y) * 0.5F * pixels.y, visible.x * pixels.x, visible.y * pixels.y}, radius);
+    const math::Vec2 shown = natural * std::min(bounds.width / natural.x, bounds.height / natural.y);
+    painter.drawImage(context.getImage(image, shown), {bounds.getCenter().x - shown.x * 0.5F, bounds.getCenter().y - shown.y * 0.5F, shown.x, shown.y}, tint, {}, radius);
 }
 
 // An image is decorative until the app gives it a label.

@@ -702,6 +702,24 @@ void Widgets::cross(Painter& painter, math::Vec2 center, float arm, float width,
     line(painter, {center.x - arm, center.y + arm}, {center.x + arm, center.y - arm}, width, color);
 }
 
+bool Widgets::paintCover(Painter& painter, Context& context, std::string_view image, const math::Rect2D& bounds, math::Color tint, float radius) {
+    const math::Vec2 natural = context.getImageSize(image);
+    if (natural.x <= 0.0F || natural.y <= 0.0F || bounds.isEmpty()) {
+        return false;
+    }
+
+    const float factor = std::max(bounds.width / natural.x, bounds.height / natural.y);
+    const graphics::Texture texture = context.getImage(image, natural * factor);
+    if (!texture.isValid()) {
+        return false;
+    }
+
+    const math::Vec2 pixels{texture.getSize().x / natural.x, texture.getSize().y / natural.y};
+    const math::Vec2 visible{bounds.width / factor, bounds.height / factor};
+    painter.drawImage(texture, bounds, tint, {(natural.x - visible.x) * 0.5F * pixels.x, (natural.y - visible.y) * 0.5F * pixels.y, visible.x * pixels.x, visible.y * pixels.y}, radius);
+    return true;
+}
+
 bool Widgets::closeImage(Painter& painter, Context& context, const math::Rect2D& area, const InteractionState& state) {
     const Theme::Image* image = getStateImage(context, {Theme::Surface::Close, Theme::Surface::CloseHover, Theme::Surface::ClosePressed}, state);
     if (image == nullptr) {

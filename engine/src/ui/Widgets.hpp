@@ -178,6 +178,9 @@ class Widgets final {
     // Paints a cross of two strokes through a point, each reaching the arm away from it along both axes, such as the close button of a chip or a window.
     static void cross(Painter& painter, math::Vec2 center, float arm, float width, math::Color color);
 
+    // Draws a picture that fills an area in its own proportions, cropped evenly past the edges. Returns whether the picture is there, since one that loads has nothing to draw.
+    static bool paintCover(Painter& painter, Context& context, std::string_view image, const math::Rect2D& bounds, math::Color tint, float radius);
+
     // Paints the close button of the theme over the area in the state of the press and returns whether the theme has one, so a theme without it gets the cross of the caller.
     static bool closeImage(Painter& painter, Context& context, const math::Rect2D& area, const InteractionState& state);
 

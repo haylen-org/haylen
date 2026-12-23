@@ -9,6 +9,7 @@
 #include "haylen/ui/paint/PaintContext.hpp"
 #include "haylen/ui/paint/Painter.hpp"
 #include "ui/Typography.hpp"
+#include "ui/Widgets.hpp"
 
 namespace haylen::ui {
 
@@ -31,9 +32,7 @@ void Avatar::paint(PaintContext& paintContext, Painter& painter) {
     const math::Rect2D& bounds = paintContext.getContent();
     const float side = std::min(bounds.width, bounds.height);
     const math::Rect2D circle{bounds.getCenter().x - side * 0.5F, bounds.getCenter().y - side * 0.5F, side, side};
-    const graphics::Texture texture = image.empty() ? graphics::Texture{} : context.getImage(image, circle.getSize());
-    if (texture.isValid()) {
-        painter.drawImage(texture, circle, math::Color::white(), {}, side * 0.5F);
+    if (!image.empty() && Widgets::paintCover(painter, context, image, circle, math::Color::white(), side * 0.5F)) {
         return;
     }
 
