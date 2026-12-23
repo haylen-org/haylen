@@ -4880,7 +4880,7 @@ Cada material diz se a névoa o alcança, com `Material3D::Options::fog` e o seu
 - **Priority:** medium
 - **Complexity:** 5
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** O céu com atmosfera, o disco do sol e da lua com as suas fases, as estrelas, a luz deles pelo ar, a luz do ambiente que acompanha o sol e a que muda de uma vez quando o sol salta estão na `main`, lidos linha a linha e sem teste rodado. Em escrita: a hora do dia. Depois vêm o panorama no chão e as nuvens. A página `G3D-070` espera a hora do dia e as capturas em um ramo local.
+- **Progress:** O céu com atmosfera, o disco do sol e da lua com as suas fases, as estrelas, a luz deles pelo ar, a luz do ambiente que acompanha o sol, a que muda de uma vez quando o sol salta e a hora do dia por hora, dia e latitude estão na `main`, lidos linha a linha. Os testes da posição do sol, da lua e do ar passaram sozinhos, os outros ainda não rodaram. Em escrita: a página `G3D-070`, em um ramo local até as capturas, e o panorama no chão. As nuvens, primeiro as camadas 2D e depois as volumétricas, estão em desenho.
 
 #### Description
 
@@ -6618,7 +6618,7 @@ Os módulos de partículas 3D formam um registro do contrato de plugins, como os
 - **Priority:** medium
 - **Complexity:** 5
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** Estão na `main`, lidos linha a linha, um lote de cópias 3D que um programa de compute escreve, o emissor 3D que simula na GPU com `simulation = "gpu"`, até 4194304 partículas ou o limite do aparelho, a colisão com campos de distância e com a profundidade da vista, os campos vetoriais, os rastros, os programas de compute dos módulos de plugins, a espera enquanto os programas compilam (KB-781) e os líquidos de `particles3d.newFluid`, com os métodos `sph` e `mpm` e a superfície como malha, na GPU ou nas threads. Em escrita: o tecido visual. Depois vêm as capturas do teste de carga `STR-013` e as páginas `E3D-003` a `E3D-005`. Os líquidos ainda não rodaram em uma GPU.
+- **Progress:** Estão na `main`, lidos linha a linha, um lote de cópias 3D que um programa de compute escreve, o emissor 3D que simula na GPU com `simulation = "gpu"`, até 4194304 partículas ou o limite do aparelho, a colisão com campos de distância e com a profundidade da vista, os campos vetoriais, os rastros, os programas de compute dos módulos de plugins, a espera enquanto os programas compilam (KB-781), os líquidos de `particles3d.newFluid`, com os métodos `sph` e `mpm` e a superfície como malha, e o tecido visual de `particles3d.newCloth`, na GPU ou nas threads. Falta conferir o movimento do tecido e dos líquidos no antisserrilhado temporal. Depois vêm as capturas do teste de carga `STR-013` e as páginas `E3D-003` a `E3D-005`. Os líquidos e o tecido ainda não rodaram em uma GPU.
 
 #### Description
 
@@ -6676,7 +6676,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** medium
 - **Complexity:** 5
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** As ondas, a esteira do que se move na água, a correnteza e os reflexos do céu, da tela e do plano estão na `main`, lidos linha a linha. A luz do sol no fundo, a vista debaixo da água e a luz das grades na água estão escritas e lidas, e entram agora. A página `G3D-067` está escrita em um ramo local e espera as capturas. Nenhum teste rodou ainda.
+- **Progress:** Todo o código está na `main`, lido linha a linha: as ondas, a esteira do que se move na água, a correnteza, os reflexos do céu, da tela e do plano, a luz do sol no fundo, a vista debaixo da água e a luz das grades na água. A página `G3D-067` está escrita em um ramo local e espera as capturas. Nenhum teste rodou ainda.
 
 #### Description
 
