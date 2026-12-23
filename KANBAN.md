@@ -6661,7 +6661,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** medium
 - **Complexity:** 5
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** As ondas estão na `main` e foram lidas: a peça única `Water3D`, com as ondas longas em que a física flutua e as ondas curtas de um vento calculadas na GPU. O teste no M4 mostrou que a água sai do lugar quando a origem do mundo se move para longe, por uma conta com precisão de menos, e a linha corrige. A seguir vêm a esteira com a correnteza, os reflexos, e por fim as cáusticas e a visão debaixo da água.
+- **Progress:** As ondas, a esteira do que se move na água e a correnteza estão no main, lidas e sem teste rodado. Faltam os reflexos, a luz no fundo, a vista de baixo da água e a página G3D-067.
 
 #### Description
 
