@@ -40,7 +40,7 @@ math::Vec2 Dialog::measureContent(LayoutContext& layout, const Constraints& cons
     Context& context = layout.getContext();
     const float availableWidth = constraints.getAvailableWidth();
     const float margin = context.getMetric(Theme::Metric::PanelPadding);
-    const math::Insets padding = getContentPadding(context);
+    const math::Insets padding = getCardPadding(context);
     const float width = std::max(0.0F, std::min(context.getMetric(Theme::Metric::DialogWidth), availableWidth - margin * 2.0F));
     const float content = getContentHeight(layout, width - padding.getHorizontal()) + padding.getVertical();
     const float room = std::max(0.0F, context.getBackend().getLiftedSafeRect().height - margin * 2.0F);
@@ -50,7 +50,7 @@ math::Vec2 Dialog::measureContent(LayoutContext& layout, const Constraints& cons
 // The title, the message and the children stack down the column inside the padding from the top of the body, which the scroll of the body moves as it draws.
 void Dialog::arrangeContent(LayoutContext& layout, const math::Rect2D& bounds) {
     Context& context = layout.getContext();
-    const math::Insets padding = getContentPadding(context);
+    const math::Insets padding = getCardPadding(context);
     const math::Rect2D inner = bounds.inset(padding);
     const float content = getContentHeight(layout, bounds.width - padding.getHorizontal()) + padding.getVertical();
     overflowing = content > bounds.height + 0.5F;
@@ -73,7 +73,7 @@ void Dialog::arrangeContent(LayoutContext& layout, const math::Rect2D& bounds) {
 }
 
 void Dialog::render(Context& context, const math::Rect2D& bounds) {
-    drawContent(context, bounds, getContentPadding(context));
+    drawContent(context, bounds, getCardPadding(context));
 }
 
 // Glass shows what lies behind it, which a shadow under it would darken. The surfaces of the answers, which follow the pointer, lie between the card and their labels, and only a link paints its label in the state of the pointer.
@@ -161,7 +161,11 @@ core::Json Dialog::writeButtons(std::string_view) const {
     return list;
 }
 
-math::Insets Dialog::getContentPadding(Context& context) {
+math::Insets Dialog::getContentPadding(Context& context) const {
+    return getStylePadding() + getCardPadding(context);
+}
+
+math::Insets Dialog::getCardPadding(Context& context) {
     const math::Insets image = Surfaces::getPadding(context, Theme::Surface::Dialog);
     const float panel = context.getMetric(Theme::Metric::PanelPadding);
     return {image.left + panel, image.top + panel, image.right + panel, image.bottom + panel};

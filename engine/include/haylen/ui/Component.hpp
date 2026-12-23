@@ -586,6 +586,9 @@ class Component {
     [[nodiscard]] math::Insets getMargin(bool rightToLeft) const noexcept;
     [[nodiscard]] math::Insets getStylePadding() const noexcept;
 
+    // The room between the box of the node and its content that the development tools show: the padding of its style with the padding that a container keeps around its children, in the direction and the theme of the context.
+    [[nodiscard]] virtual math::Insets getContentPadding(Context& context) const;
+
     // The polygon that the box of the node takes as its form, the one of its transform before the one of its style, or null for a box with corners.
     [[nodiscard]] std::shared_ptr<const graphics2d::PolygonShape2D> getPolygon() const noexcept;
     [[nodiscard]] float getMarginWidth() const noexcept;

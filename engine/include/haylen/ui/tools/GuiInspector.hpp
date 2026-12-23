@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <deque>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -86,8 +87,8 @@ class GuiInspector final {
         std::optional<std::size_t> index;
     };
 
-    // Lists the nodes of the GUI in the order of its tree, with their margins in the direction of the UI and of the nodes around them.
-    void collectNodes(const Context& context, const Gui& gui, std::vector<Node>& out) const;
+    // Replaces the list by the nodes of the GUI in the order of its tree, with their margins and paddings in the direction and the theme that the nodes around them give them.
+    void collectNodes(Context& context, const Gui& gui, std::vector<Node>& out) const;
 
     // Returns the style of a node with the origin of every value.
     [[nodiscard]] static NodeStyle inspectStyle(Context& context, const Component& node);
@@ -114,11 +115,11 @@ class GuiInspector final {
         return inspecting || layoutBoundsVisible;
     }
 
-    // Keeps what the nodes recorded in the frame that ends for the tools to read, and starts the record of the next one.
+    // Keeps what the nodes recorded in the frame that ends for the nodes that did not draw yet, and starts the record of the next one.
     void beginFrame();
 
     // Records where a node draws its bounds in the units of the nodes being drawn, while it records.
-    void noteDrawn(const Context& context, const Component& node, const math::Rect2D& bounds);
+    void noteDrawn(Context& context, const Component& node, const math::Rect2D& bounds);
 
     // Draws the layout bounds of the nodes recorded since the count that `getRecordedCount` returned as the GUI began to draw, over that GUI.
     [[nodiscard]] std::size_t getRecordedCount() const noexcept {
@@ -155,8 +156,13 @@ class GuiInspector final {
     static constexpr float kBorderWidth = 1.0F;
     static constexpr float kClipWidth = 2.0F;
 
-    [[nodiscard]] const Drawn* findDrawn(const Component& node) const noexcept;
-    void collectNode(const Component& node, std::size_t depth, bool rightToLeft, std::vector<Node>& out) const;
+    // Orders the records by their node and their frame, so the tools find the record of a node among thousands at once.
+    [[nodiscard]] static bool isBefore(const Drawn* first, const Drawn* second) noexcept;
+    [[nodiscard]] static const Drawn* findDrawn(std::span<const Drawn* const> records, const Component& node) noexcept;
+    static void collectNode(Context& context, const Component& node, std::size_t depth, std::span<const Drawn* const> records, std::vector<Node>& out);
+
+    // Pushes the theme and the roles of the text that a node gives itself and the nodes in it, and returns whether the context keeps them until its next `popStyle`.
+    [[nodiscard]] static bool pushTheme(Context& context, const Component& node);
     static void collectStyleValues(Context& context, const Component& node, std::string_view part, std::vector<StyleValue>& out);
     static void addStyleBlock(const StyleBlock& block, const StyleValue& origin, std::vector<StyleValue>& out);
     static void markApplied(std::vector<StyleValue>& values);

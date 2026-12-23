@@ -15,6 +15,10 @@ void Stack::describe(KindBuilder<Stack>& builder) {
     builder.choice<&Stack::alignItems>("alignItems", {.invalidation = Invalidation::kLayout, .flags = {.inspect = true}});
 }
 
+math::Insets Stack::getContentPadding(Context& context) const {
+    return getStylePadding() + padding.resolve(context.isRightToLeft());
+}
+
 math::Vec2 Stack::measureContent(LayoutContext& layout, const Constraints& constraints) {
     const float inner = std::max(0.0F, constraints.getAvailableWidth() - padding.getHorizontal());
     math::Vec2 size;

@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "haylen/core/TypeBuilder.hpp"
+#include "haylen/math/Insets.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Alignment.hpp"
@@ -26,6 +27,8 @@ class Grid final : public Component {
     [[nodiscard]] std::size_t getChildLimit() const noexcept override {
         return kUnlimitedChildren;
     }
+
+    [[nodiscard]] math::Insets getContentPadding(Context& context) const override;
 
   protected:
     [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) override;

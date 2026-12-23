@@ -48,6 +48,8 @@ class Linear : public Component {
         return kUnlimitedChildren;
     }
 
+    [[nodiscard]] math::Insets getContentPadding(Context& context) const final;
+
   protected:
     // Describes the properties every line of children shares, which the description of each such kind adds first.
     template <typename Kind> static void describeLinear(KindBuilder<Kind>& builder) {

@@ -80,9 +80,9 @@ TEST_F(GuiInspectorTest, ListsTheNodesOfAGuiInTheOrderOfItsTree) {
 
 TEST_F(GuiInspectorTest, ReportsTheStatesAndTheClipOfANodeWhileItInspects) {
     // clang-format off
-    auto gui = mount(R"({"kind": "scroll", "id": "list", "height": 120, "children": [{"kind": "column", "children": [
+    auto gui = mount(R"({"kind": "scroll", "id": "list", "align": "start", "height": 120, "children": [{"kind": "column", "children": [
         {"kind": "button", "id": "first", "text": "First"},
-        {"kind": "label", "text": "One", "height": 80},
+        {"kind": "label", "text": "One", "height": 30},
         {"kind": "label", "id": "last", "text": "Last", "height": 80}
     ]}]})");
     // clang-format on
@@ -189,7 +189,7 @@ TEST_F(GuiInspectorTest, LogsTheEventsOfTheNodesOnlyWhileItInspects) {
     EXPECT_TRUE(getInspector().getEvents().empty());
 }
 
-// A GUI at rest resolves no style and records no paint, while a hover resolves the style of the node and paints it again.
+// A GUI at rest resolves no style and records no paint, while a hover resolves the style of the node and records the box of the node again and nothing else.
 TEST_F(GuiInspectorTest, CountsTheStyleAndPaintWorkOfTheLastFrame) {
     auto gui = mount(R"({"kind": "column", "padding": 100, "children": [{"kind": "button", "id": "play", "text": "Play", "style": {"hovered": {"background": "#FF00C800"}}}]})");
     frames(4);
@@ -200,15 +200,15 @@ TEST_F(GuiInspectorTest, CountsTheStyleAndPaintWorkOfTheLastFrame) {
 
     pointer(platform::Event::Type::MouseMove, getBounds(*gui, "play").getCenter());
     std::uint32_t changes = 0;
-    std::uint32_t records = 0;
+    std::uint32_t highlights = 0;
     for (int frame = 0; frame < 3; ++frame) {
         frames(1);
         changes += context.getLastStyleStats().changes;
-        records += context.getLastPaintStats().records;
+        highlights += context.getLastPaintStats().highlights;
     }
 
     EXPECT_GT(changes, 0U);
-    EXPECT_GT(records, 0U);
+    EXPECT_GT(highlights, 0U);
 }
 
 } // namespace haylen::ui

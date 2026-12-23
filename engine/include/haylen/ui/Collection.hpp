@@ -16,6 +16,7 @@
 #include "haylen/core/Json.hpp"
 #include "haylen/core/ScopedConnection.hpp"
 #include "haylen/core/TypeBuilder.hpp"
+#include "haylen/math/Insets.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/AccessibilityElement.hpp"
@@ -258,6 +259,7 @@ class Collection : public Component {
         return PointerCoverage::Block;
     }
     [[nodiscard]] GestureInterest getGestureInterest(const PointerEvent& down) const override;
+    [[nodiscard]] math::Insets getContentPadding(Context& context) const override;
 
     // Shows the items of a source, comparing them by id with the items shown before. Throws for a kind that makes the items it shows itself.
     void setSource(std::shared_ptr<CollectionSource> value);

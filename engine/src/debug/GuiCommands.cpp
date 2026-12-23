@@ -28,7 +28,7 @@ std::string GuiCommands::describeTree(ui::Ui& ui) {
         return "No GUI is mounted.";
     }
 
-    const ui::Context& context = ui.getContext();
+    ui::Context& context = ui.getContext();
     std::vector<ui::GuiInspector::Node> nodes;
     std::string text;
     for (std::size_t index = 0; index < guis.size(); ++index) {

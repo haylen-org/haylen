@@ -11,6 +11,10 @@
 
 namespace haylen::ui {
 
+math::Insets Linear::getContentPadding(Context& context) const {
+    return getStylePadding() + getPadding(context);
+}
+
 math::Insets Linear::getPadding(Context& context) const {
     return padding.resolve(context.isRightToLeft());
 }

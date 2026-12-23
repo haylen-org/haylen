@@ -1157,6 +1157,10 @@ void Collection::prepare(Context& context) {
     types->trim(static_cast<std::size_t>(poolSize));
 }
 
+math::Insets Collection::getContentPadding(Context& context) const {
+    return getStylePadding() + padding.resolve(context.isRightToLeft());
+}
+
 // A vertical collection is as long as its content, within its size bounds, and a horizontal one is as tall as the tallest cell it has measured, which never shrinks while it lives.
 math::Vec2 Collection::measureContent(LayoutContext& layoutPass, const Constraints& constraints) {
     Context& context = layoutPass.getContext();

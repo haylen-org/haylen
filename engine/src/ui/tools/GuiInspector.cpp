@@ -25,20 +25,32 @@
 
 namespace haylen::ui {
 
-void GuiInspector::collectNodes(const Context& context, const Gui& gui, std::vector<Node>& out) const {
-    collectNode(gui.getRoot(), 0, context.isRightToLeft(), out);
+// A node that drew in the frame in progress, or in the last frame once it ended, lies in the record of that frame, and one that did not draw yet lies in the record before.
+void GuiInspector::collectNodes(Context& context, const Gui& gui, std::vector<Node>& out) const {
+    std::vector<const Drawn*> records;
+    records.reserve(recording.size() + recorded.size());
+    for (const std::vector<Drawn>* record : {&recorded, &recording}) {
+        for (const Drawn& drawn : *record) {
+            records.push_back(&drawn);
+        }
+    }
+
+    std::ranges::sort(records, isBefore);
+    out.clear();
+    collectNode(context, gui.getRoot(), 0, records, out);
 }
 
-void GuiInspector::collectNode(const Component& node, std::size_t depth, bool rightToLeft, std::vector<Node>& out) const {
+void GuiInspector::collectNode(Context& context, const Component& node, std::size_t depth, std::span<const Drawn* const> records, std::vector<Node>& out) {
     const Component::CommonProperties& common = node.getCommon();
-    const bool mirrored = common.direction == Component::Direction::Inherit ? rightToLeft : common.direction == Component::Direction::RightToLeft;
+    const bool writing = node.pushWriting(context);
+    const bool themed = pushTheme(context, node);
     Node& entry = out.emplace_back();
     entry.depth = depth;
     entry.kind = node.getKind();
     entry.id = node.getId();
     entry.bounds = node.getBounds();
-    entry.margin = node.getMargin(mirrored);
-    entry.padding = node.getStylePadding();
+    entry.margin = node.getMargin(context.isRightToLeft());
+    entry.padding = node.getContentPadding(context);
     entry.states = node.getInteraction();
     entry.visible = common.visible;
     entry.enabled = node.isEnabled();
@@ -47,15 +59,34 @@ void GuiInspector::collectNode(const Component& node, std::size_t depth, bool ri
         entry.measured = measure->size;
     }
 
-    if (const Drawn* drawn = findDrawn(node)) {
+    if (const Drawn* drawn = findDrawn(records, node)) {
         entry.clip = drawn->clip;
     }
 
     node.describeInspection(entry.details);
 
     for (const auto& child : node.getChildren()) {
-        collectNode(*child, depth + 1, mirrored, out);
+        collectNode(context, *child, depth + 1, records, out);
     }
+
+    if (themed) {
+        context.popStyle();
+    }
+
+    if (writing) {
+        context.popWriting();
+    }
+}
+
+bool GuiInspector::pushTheme(Context& context, const Component& node) {
+    const Component::CommonProperties& common = node.getCommon();
+    const Style* roles = common.style != nullptr ? common.style->getRoles().get() : nullptr;
+    if (common.theme.empty() && roles == nullptr) {
+        return false;
+    }
+
+    context.pushStyle(common.theme, roles, false);
+    return true;
 }
 
 // The style resolves under the themes and roles that the nodes around the node push, so the layers and the defaults of its kind read the theme the node draws in.
@@ -67,12 +98,7 @@ GuiInspector::NodeStyle GuiInspector::inspectStyle(Context& context, const Compo
 
     int pushed = 0;
     for (auto level = around.rbegin(); level != around.rend(); ++level) {
-        const Component::CommonProperties& common = (*level)->getCommon();
-        const Style* roles = common.style != nullptr ? common.style->getRoles().get() : nullptr;
-        if (!common.theme.empty() || roles != nullptr) {
-            context.pushStyle(common.theme, roles, false);
-            ++pushed;
-        }
+        pushed += pushTheme(context, **level) ? 1 : 0;
     }
 
     NodeStyle style{.key = node.styleKey.getName()};
@@ -178,14 +204,12 @@ void GuiInspector::setInspecting(bool value) {
     }
 }
 
-// The record of a frame is sorted by node, so the tools find a node among thousands at once.
 void GuiInspector::beginFrame() {
     recorded.swap(recording);
     recording.clear();
-    std::ranges::sort(recorded, std::less<>(), &Drawn::node);
 }
 
-void GuiInspector::noteDrawn(const Context& context, const Component& node, const math::Rect2D& bounds) {
+void GuiInspector::noteDrawn(Context& context, const Component& node, const math::Rect2D& bounds) {
     const Context::Reshape shape = context.getReshape();
     const math::Insets margin = node.getMargin(context.isRightToLeft());
     const std::optional<math::Rect2D> clip = context.getClip();
@@ -195,19 +219,24 @@ void GuiInspector::noteDrawn(const Context& context, const Component& node, cons
         .clip = clip,
         .margin = shape.apply(outset(bounds, margin)),
         .border = shape.apply(bounds),
-        .content = shape.apply(bounds.inset(node.getStylePadding())),
+        .content = shape.apply(bounds.inset(node.getContentPadding(context))),
         .screenClip = clip ? std::optional(shape.apply(*clip)) : std::nullopt,
     });
 }
 
+bool GuiInspector::isBefore(const Drawn* first, const Drawn* second) noexcept {
+    return first->node == second->node ? first->frame < second->frame : std::less<>()(first->node, second->node);
+}
+
 // A node of the record is the node that drew there only while it last drew in that frame, so a node made since then at the place of one that left finds nothing.
-const GuiInspector::Drawn* GuiInspector::findDrawn(const Component& node) const noexcept {
-    const auto found = std::ranges::lower_bound(recorded, &node, std::less<>(), &Drawn::node);
-    if (found == recorded.end() || found->node != &node || found->frame != node.getDrawnFrame()) {
+const GuiInspector::Drawn* GuiInspector::findDrawn(std::span<const Drawn* const> records, const Component& node) noexcept {
+    const Drawn wanted{.node = &node, .frame = node.getDrawnFrame()};
+    const auto found = std::ranges::lower_bound(records, &wanted, isBefore);
+    if (found == records.end() || (*found)->node != &node || (*found)->frame != wanted.frame) {
         return nullptr;
     }
 
-    return &*found;
+    return *found;
 }
 
 // The bands of the margin and of the padding shade between the boxes, the border box outlines, and a clip that cuts the node outlines where it cuts. The bounds lie on the screen already, so they draw without the transforms of the nodes around the GUI.

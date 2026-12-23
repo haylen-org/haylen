@@ -59,6 +59,10 @@ std::size_t Grid::countColumns(Context& context, float width) const {
     return static_cast<std::size_t>(std::clamp(fitting, 1.0F, limit));
 }
 
+math::Insets Grid::getContentPadding(Context& context) const {
+    return getStylePadding() + padding.resolve(context.isRightToLeft());
+}
+
 math::Vec2 Grid::measureContent(LayoutContext& layout, const Constraints& constraints) {
     Context& context = layout.getContext();
     const float inner = std::max(0.0F, constraints.getAvailableWidth() - padding.getHorizontal());

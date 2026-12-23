@@ -12,6 +12,9 @@ struct Insets {
         return {value, value, value, value};
     }
     [[nodiscard]] constexpr bool operator==(const Insets&) const noexcept = default;
+    [[nodiscard]] friend constexpr Insets operator+(const Insets& first, const Insets& second) noexcept {
+        return {first.left + second.left, first.top + second.top, first.right + second.right, first.bottom + second.bottom};
+    }
     [[nodiscard]] constexpr float getHorizontal() const noexcept {
         return left + right;
     }

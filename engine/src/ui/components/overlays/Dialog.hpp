@@ -46,6 +46,7 @@ class Dialog final : public Component {
         return PointerCoverage::Block;
     }
     [[nodiscard]] GestureInterest getGestureInterest(const PointerEvent& down) const override;
+    [[nodiscard]] math::Insets getContentPadding(Context& context) const override;
 
   protected:
     [[nodiscard]] Alignment getDefaultAlignment() const noexcept override {
@@ -69,7 +70,7 @@ class Dialog final : public Component {
 
     void readButtons(PropertyReader& reader, std::string_view name, Invalidation what);
     [[nodiscard]] core::Json writeButtons(std::string_view name) const;
-    [[nodiscard]] static math::Insets getContentPadding(Context& context);
+    [[nodiscard]] static math::Insets getCardPadding(Context& context);
     [[nodiscard]] float getTitleHeight(Context& context, float width) const;
     [[nodiscard]] float getMessageHeight(Context& context, float width) const;
     [[nodiscard]] float getBodyHeight(LayoutContext& layout, float width);

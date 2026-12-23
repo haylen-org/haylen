@@ -48,7 +48,7 @@ void InspectorBinding::addTo(lua_State* L, int module) {
 // Returns the nodes of the GUI in the order of its tree, each a table with its `depth`, `kind`, `id`, `bounds`, `clip`, `constraints`, `measured`, `margin`, `padding`, `states`, `visible`, `enabled` and the `details` that its kind adds.
 int InspectorBinding::inspectGui(lua_State* L) {
     const haylen::ui::Gui& gui = UiBinding::checkGui(L);
-    const haylen::ui::Context& context = UiBinding::getUi(L).getContext();
+    haylen::ui::Context& context = UiBinding::getUi(L).getContext();
     std::vector<haylen::ui::GuiInspector::Node> nodes;
     context.getInspector().collectNodes(context, gui, nodes);
 

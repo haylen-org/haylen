@@ -975,9 +975,6 @@ void Component::draw(Context& context) {
     drawnBounds = bounds;
     unliftedBounds = layoutBounds.translated(context.getUnliftedTranslation() + transform->offset);
     drawnFrame = context.getFrame();
-    if (GuiInspector& inspector = context.getInspector(); inspector.isRecording()) {
-        inspector.noteDrawn(context, *this, bounds);
-    }
     drawsNow = true;
 
     // A node of a collection cell, which its GUI never builds, takes a handle of the GUI that draws it as it first draws, so the pointer and screen readers reach it as they reach every node.
@@ -1018,6 +1015,9 @@ void Component::draw(Context& context) {
     const Context::TextScaleScope textScale(context, common.maxTextScale);
     const bool writing = pushWriting(context);
     int styled = pushStyle(context, true, false);
+    if (GuiInspector& inspector = context.getInspector(); inspector.isRecording()) {
+        inspector.noteDrawn(context, *this, bounds);
+    }
 
     if (focus.takeArrival(drawId)) {
         context.playSound(Theme::Sound::Focus);
@@ -1894,6 +1894,10 @@ math::Insets Component::getMargin(bool rightToLeft) const noexcept {
 
 math::Insets Component::getStylePadding() const noexcept {
     return getStyle().getNode().padding.value_or(math::Insets{});
+}
+
+math::Insets Component::getContentPadding(Context&) const {
+    return getStylePadding();
 }
 
 float Component::getMarginWidth() const noexcept {
