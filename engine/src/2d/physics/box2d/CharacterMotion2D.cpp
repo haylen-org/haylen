@@ -287,37 +287,54 @@ void CharacterMotion2D::configure(float maxSlopeAngle, float floorDistance) {
 // The surfaces of the last move stay, since `clip` takes the speed of the character along them until the next move.
 void CharacterMotion2D::saveState(std::vector<std::byte>& bytes) const {
     StateBytes2D::write(bytes, position);
-    StateBytes2D::write(bytes, planes);
     StateBytes2D::write(bytes, static_cast<std::uint64_t>(planeCount));
+    for (const Plane& plane : std::span(planes.data(), planeCount)) {
+        StateBytes2D::write(bytes, plane.normal);
+        StateBytes2D::write(bytes, plane.offset);
+        StateBytes2D::write(bytes, Simulation2D::toLocalId(plane.shape));
+    }
+
     for (const bool value : {grounded, touching, onWall, onCeiling}) {
         StateBytes2D::write(bytes, value);
     }
 
     StateBytes2D::write(bytes, groundNormal);
-    StateBytes2D::write(bytes, groundShape);
+    StateBytes2D::write(bytes, Simulation2D::toLocalId(groundShape));
     StateBytes2D::write(bytes, groundPoint);
     StateBytes2D::write(bytes, groundAnchor);
 }
 
 bool CharacterMotion2D::restoreState(std::span<const std::byte>& bytes) {
     std::uint64_t count = 0;
-    if (!StateBytes2D::read(bytes, position) || !StateBytes2D::read(bytes, planes) || !StateBytes2D::read(bytes, count) || count > planes.size()) {
+    if (!StateBytes2D::read(bytes, position) || !StateBytes2D::read(bytes, count) || count > planes.size()) {
         return false;
     }
 
     planeCount = static_cast<std::size_t>(count);
+    for (Plane& plane : std::span(planes.data(), planeCount)) {
+        std::uint64_t shape = 0;
+        if (!StateBytes2D::read(bytes, plane.normal) || !StateBytes2D::read(bytes, plane.offset) || !StateBytes2D::read(bytes, shape)) {
+            return false;
+        }
+
+        plane.shape = simulation.toWorldId(shape);
+    }
+
+    std::uint64_t ground = 0;
     const bool touches = StateBytes2D::read(bytes, grounded) && StateBytes2D::read(bytes, touching) && StateBytes2D::read(bytes, onWall) && StateBytes2D::read(bytes, onCeiling);
-    return touches && StateBytes2D::read(bytes, groundNormal) && StateBytes2D::read(bytes, groundShape) && StateBytes2D::read(bytes, groundPoint) && StateBytes2D::read(bytes, groundAnchor);
+    const bool restored = touches && StateBytes2D::read(bytes, groundNormal) && StateBytes2D::read(bytes, ground) && StateBytes2D::read(bytes, groundPoint) && StateBytes2D::read(bytes, groundAnchor);
+    groundShape = simulation.toWorldId(ground);
+    return restored;
 }
 
 void CharacterMotion2D::hashState(core::Fnv1a<std::uint64_t>& hash) const {
     StateBytes2D::mix(hash, {position.x, position.y, groundNormal.x, groundNormal.y, groundPoint.x, groundPoint.y, groundAnchor.x, groundAnchor.y});
     hash.mix((grounded ? 1U : 0U) | (touching ? 2U : 0U) | (onWall ? 4U : 0U) | (onCeiling ? 8U : 0U));
-    hash.mix(groundShape);
+    hash.mix(Simulation2D::toLocalId(groundShape));
     hash.mix(static_cast<std::uint64_t>(planeCount));
     for (const Plane& plane : std::span(planes.data(), planeCount)) {
         StateBytes2D::mix(hash, {plane.normal.x, plane.normal.y, plane.offset});
-        hash.mix(plane.shape);
+        hash.mix(Simulation2D::toLocalId(plane.shape));
     }
 }
 

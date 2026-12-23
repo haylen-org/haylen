@@ -170,6 +170,12 @@ class Simulation2D final : public physics2d::Simulation2D {
         return contactFilter;
     }
 
+    // A stored id of Box2D without its world, which the hashes and the saved state keep, and the id of this world again.
+    [[nodiscard]] static std::uint64_t toLocalId(std::uint64_t id) noexcept {
+        return id & ~kWorldBits;
+    }
+    [[nodiscard]] std::uint64_t toWorldId(std::uint64_t local) const noexcept;
+
     // Whether a part asks Box2D for the pre-solve callback, which one-way platforms and the contact handler need.
     [[nodiscard]] bool needsPreSolve(bool oneWay) const noexcept {
         return oneWay || handler != nullptr;
@@ -193,11 +199,6 @@ class Simulation2D final : public physics2d::Simulation2D {
         b2ShapeId part{};
         void* data = nullptr;
     };
-
-    [[nodiscard]] static std::uint64_t toLocalId(std::uint64_t id) noexcept {
-        return id & ~kWorldBits;
-    }
-    [[nodiscard]] std::uint64_t toWorldId(std::uint64_t local) const noexcept;
 
     // Writes the image of Box2D into the bytes from `start` on and returns its size.
     [[nodiscard]] std::int32_t writeImage(std::vector<std::byte>& bytes, std::size_t start) const;
