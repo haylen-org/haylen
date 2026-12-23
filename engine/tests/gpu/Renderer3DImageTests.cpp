@@ -675,8 +675,8 @@ class GpuRenderer3DTest : public ::testing::TestWithParam<Api> {
         return count;
     }
 
-    // The side of the images of the shadows under a grazing sun, and the height of the wall that casts them.
-    static constexpr int kGrazingSide = 512;
+    // The side of the images of the shadows under a grazing sun, whose pixels cover much less of the ground than the texels of the farthest cascade, so the place of an edge tells of the shadow and not of the pixels, and the height of the wall that casts them.
+    static constexpr int kGrazingSide = 2048;
     static constexpr float kWallHeight = 10.0F;
 
     // The places of the edge across the wall, by the distance along the light from the foot of the wall to where the ground takes half of its light.
