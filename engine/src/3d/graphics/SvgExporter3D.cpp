@@ -51,7 +51,7 @@ SvgExporter3D::View SvgExporter3D::readView(const MeshComponent3D& meshes, const
     for (std::size_t place = 0; place < instances.meshes.size(); ++place) {
         const float distance = math::Vec3::distance(instances.bounds[place].center, camera.position);
         const math::Vec2 reach = instances.drawDistances[place];
-        if (instances.visible[place] == 0 || instances.shadowOnly[place] != 0 || (instances.layers[place] & camera.layers) == 0 || distance < reach.x || distance > reach.y) {
+        if (instances.visible[place] == 0 || instances.shadowOnly[place] != 0 || (instances.layers[place] & camera.layers) == 0 || distance < reach.x || distance > reach.y || !world.getLodGroups().isDetailed(instances.slots[place])) {
             continue;
         }
 

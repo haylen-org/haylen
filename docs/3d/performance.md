@@ -25,7 +25,7 @@ print(string.format('%d draw calls with %d changes of pipeline and %d tiles of s
 | --- | --- |
 | Copies of one mesh, such as trees, stones or crates | One [batch](surfaces.md#batches), which draws every copy in one call, or instances that share a mesh and a material. |
 | Many different small meshes | A [pool of meshes](../lua-api/graphics3d.md#meshpool3d), whose meshes share their buffers, so their draws need no change between them. |
-| Triangles far from the camera | [Levels of detail and draw distances](#draw-distances-and-levels-of-detail), and [impostors](surfaces.md#impostors) for whole trees and buildings. |
+| Triangles far from the camera | [Levels of detail and draw distances](#draw-distances-and-levels-of-detail), [groups](#groups-of-levels) for the many parts of one place, and [impostors](surfaces.md#impostors) for whole trees and buildings. |
 | Surfaces that others hide, such as the rooms of a building | [Occluders](#occluders), and the [culling on the GPU](#culling-on-the-gpu) for large batches. |
 | Moving instances | [Bulk moves](#moving-many-instances) from a float buffer, or the [crowds](surfaces.md#crowds) whose clips play in the vertex stage. |
 | Lights that cast shadows | A shorter `shadowDistance`, fewer `shadowCascades`, casters that hold still, whose tiles the [atlas](lighting.md#how-a-view-draws-shadows) keeps, and `castsShadows = false` on small things. |
@@ -100,6 +100,33 @@ camera.lodFadeDuration = 0.4 -- A slow camera hides the change better with more 
 - The first change between two levels waits for its programs. The instance keeps its old level until they are ready, so no surface is ever missing. `graphics3d.prepareAsync` compiles these programs ahead with the others.
 
 The two levels draw together during the change, so many instances that change at the same time cost more for that moment. A shorter duration lowers the cost.
+
+### Groups of levels
+
+A level of detail of a mesh saves triangles, but a far town of ten thousand small meshes still costs ten thousand instances. A group shows many instances up close and a few in their place from far away, such as every wall, door and tree of a block, and one joined mesh of the whole block. The app adds the group with `world:addLodGroup` and names it in the `lodGroup` of each member, with the level that the member shows at in `lodGroupLevel`. Level `0` is the closest one.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+-- Joins the parts of a block into one mesh, which `simplify` makes light, and shows it once the block covers less than 30 percent of the view.
+local block = world:addLodGroup({screenSizes = {0.3}})
+for index, part in ipairs(parts) do
+    world:add({mesh = partMeshes[index], materials = {stone}, transform = places[index], lodGroup = block})
+end
+
+local joined = graphics3d.meshTools.simplify(graphics3d.meshTools.merge(parts, places), {ratio = 0.1})
+world:add({mesh = graphics3d.newMesh(joined), materials = {stone}, lodGroup = block, lodGroupLevel = 1})
+print(block.lodLevel) -- 0 while the block is large on the screen
+```
+
+- The list `screenSizes` holds the share of the view under which each level after the first shows, the largest first, as the levels of a mesh do. The `lodBias` of the group, the margin of 10 percent and the `lodFadeDuration` of the camera work as for an instance, and the whole group fades at once.
+- The share comes from the sphere around the whole group, so every member changes together. The engine measures that sphere from the members of the first level that has any, and follows them as they move. The property `bounds` gives the group a sphere of its own.
+- A group can be a member of another group, up to 8 of them one inside another. A house shows its rooms or its shell, a block shows its houses or one joined mesh, and a district shows its blocks or a single one. A group draws only while the group around it shows its level.
+- A level without members draws nothing, so `screenSizes = {0.3, 0.02}` with members on levels `0` and `1` alone hides the block once it covers less than 2 percent of the view.
+- Shadows cast with the members that the views drew last. Rays meet the members of the first level alone, so a click hits the same thing at any distance.
+- An instance keeps its own levels of detail, its draw distances and its `visible` inside a group.
+
+The members of the levels that do not show cost one test each in a view. They reach no list of draws and no pass, so a group saves the draws, the triangles and most of the time on the CPU.
 
 ## Occluders
 

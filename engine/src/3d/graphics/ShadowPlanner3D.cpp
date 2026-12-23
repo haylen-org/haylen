@@ -269,7 +269,8 @@ void ShadowPlanner3D::measureFootprints(Plan& plan, const RenderWorld3D& world, 
     plan.footprints.clear();
     for (std::size_t place = 0; place < instances.meshes.size(); ++place) {
         const math::Sphere3D& bounds = instances.bounds[place];
-        if (instances.visible[place] == 0 || instances.shadowOnly[place] != 0 || frustum.classify(bounds) == math::Frustum3D::Containment::Outside) {
+        const LodGroups3D::Member* member = instances.getMember(place);
+        if (instances.visible[place] == 0 || instances.shadowOnly[place] != 0 || (member != nullptr && member->leftOut) || frustum.classify(bounds) == math::Frustum3D::Containment::Outside) {
             continue;
         }
 
@@ -501,10 +502,11 @@ std::uint64_t ShadowPlanner3D::collectCasters(Tile& tile, const RenderWorld3D& w
     return mix(digest + tile.casters.size() + (static_cast<std::uint64_t>(tile.transparent.size()) << 32U));
 }
 
-// A batched instance draws only its copies, so one without copies casts nothing.
+// A batched instance draws only its copies, so one without copies casts nothing, and a member of a group of levels of detail casts at the level that the views drew the group at last.
 bool ShadowPlanner3D::isCasting(const RenderWorld3D::Instances& instances, std::size_t place) noexcept {
     const RenderWorld3D::Batch& batch = instances.batches[place];
-    return instances.visible[place] != 0 && instances.castsShadows[place] != 0 && !(batch.batched && batch.shown == 0);
+    const LodGroups3D::Member* member = instances.getMember(place);
+    return instances.visible[place] != 0 && instances.castsShadows[place] != 0 && !(batch.batched && batch.shown == 0) && !(member != nullptr && member->leftOut);
 }
 
 // The casters of equal keys go by level of detail and submesh first, so the instances that share a submesh at one level, a mesh and a material lie next to each other and draw as one run.

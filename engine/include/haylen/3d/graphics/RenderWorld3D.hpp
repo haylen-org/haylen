@@ -16,6 +16,7 @@
 #include "haylen/3d/graphics/DecalInstance3D.hpp"
 #include "haylen/3d/graphics/LightInstance3D.hpp"
 #include "haylen/3d/graphics/LightProfile3D.hpp"
+#include "haylen/3d/graphics/LodGroups3D.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/MeshInstance3D.hpp"
@@ -159,6 +160,10 @@ class RenderWorld3D final {
         float minDistance = 0.0F;
         float maxDistance = std::numeric_limits<float>::infinity();
         float lodBias = 1.0F;
+
+        // The group of levels of detail that the instance is a member of, and the level at which the group shows it.
+        LodGroup3D lodGroup{};
+        std::uint32_t lodGroupLevel = 0;
 
         // Whether the cameras skip the instance once its sphere lies out of their sight or behind an occluder. An instance whose shader draws it away from its sphere, such as a sign that keeps its size on the screen at any distance, turns it off.
         bool culled = true;
@@ -315,6 +320,16 @@ class RenderWorld3D final {
         std::span<const std::uint8_t> dualQuaternions;
         std::span<const std::optional<Outline>> outlines;
         std::span<const std::optional<Splats3D>> splats;
+
+        // The place of each slot, and the instances that joined a group of levels of detail by their slots, which end after the last one that did.
+        std::span<const std::uint32_t> placesOfSlots;
+        std::span<const LodGroups3D::Member> members;
+
+        // What the instance is in its group of levels of detail, or null without one.
+        [[nodiscard]] const LodGroups3D::Member* getMember(std::size_t place) const noexcept {
+            const std::uint32_t slot = slots[place];
+            return slot < members.size() && members[slot].group != LodGroups3D::kNone ? &members[slot] : nullptr;
+        }
 
         // Whether the matrix of the instance mirrors its mesh, which turns the corners of its triangles the other way around on the screen.
         [[nodiscard]] bool isMirrored(std::size_t place) const noexcept {
@@ -617,6 +632,37 @@ class RenderWorld3D final {
         return placedOccluders;
     }
 
+    // Adds a group of levels of detail, which shows the instances and the groups of one of its levels at a time, as `LodGroups3D` describes. Throws `std::invalid_argument` for options that `LodGroups3D::add` refuses.
+    LodGroup3D addLodGroup(const LodGroups3D::Options& options);
+
+    // Removes a group and keeps its members, which then show as if they had none, and does nothing for a handle that names none.
+    void removeLodGroup(LodGroup3D group);
+    [[nodiscard]] bool containsLodGroup(LodGroup3D group) const noexcept;
+    [[nodiscard]] std::size_t getLodGroupCount() const noexcept {
+        return lodGroups.size();
+    }
+
+    // Changes a group, checked as `addLodGroup` checks it. Throws `std::invalid_argument` for a handle that names no group, for screen sizes that leave out a level with members and for a group inside itself.
+    void setLodGroup(LodGroup3D group, const LodGroups3D::Options& value);
+    [[nodiscard]] const LodGroups3D::Options& getLodGroup(LodGroup3D group) const;
+
+    // The sphere whose share of the view picks the level of a group, and the level that the views drew it at last.
+    [[nodiscard]] math::Sphere3D getLodGroupBounds(LodGroup3D group);
+    [[nodiscard]] std::uint32_t getLodGroupLevel(LodGroup3D group) const;
+
+    // Makes an instance a member of a group at one of its levels, or of none with a handle that is not valid. A ray meets the members of the first level alone, whatever level the group shows, as it meets the first level of a mesh.
+    void joinLodGroup(MeshInstance3D instance, const LodGroups3D::Membership& value);
+    [[nodiscard]] LodGroups3D::Membership getMembership(MeshInstance3D instance) const;
+
+    // The groups of the world, which the renderer reads once `updateLodGroups` brought them up to date with their members, and the level that a view drew a group at, by its slot, which its members cast their shadows at.
+    [[nodiscard]] const LodGroups3D& getLodGroups() const noexcept {
+        return lodGroups;
+    }
+    void updateLodGroups();
+    void keepLodGroupLevel(std::uint32_t group, std::uint32_t level) {
+        lodGroups.keepLevel(group, level);
+    }
+
     // The places of the instances whose transform, tint or count changed since the renderer last took them, each once, which the renderer sends to the GPU and then clears.
     [[nodiscard]] std::span<const std::uint32_t> getChanged() const noexcept {
         return changed.list;
@@ -740,6 +786,7 @@ class RenderWorld3D final {
     [[nodiscard]] static std::optional<Hit> hitMesh(const Mesh3D& mesh, const math::Mat4& transform, const math::Ray3D& ray, float reach);
     [[nodiscard]] static math::Sphere3D placeBounds(const math::Sphere3D& local, const math::Mat4& transform) noexcept;
     [[nodiscard]] math::Sphere3D getLocalBounds(std::uint32_t place) const noexcept;
+    void placeInstance(std::uint32_t place) noexcept;
     void placeBatch(std::uint32_t place);
     void placeAttributes(std::uint32_t place);
     [[nodiscard]] math::Sphere3D getMeshSphere(std::uint32_t place) const noexcept;
@@ -814,6 +861,7 @@ class RenderWorld3D final {
     std::vector<OccluderOptions> occluders;
     std::vector<Occluder> placedOccluders;
     Slots occluderSlots;
+    LodGroups3D lodGroups;
 
     // The places that changed.
     Places changed;

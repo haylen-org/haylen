@@ -3357,6 +3357,57 @@ TEST_F(Renderer3DTest, DrawsBothLevelsOfDetailWhileOneTakesThePlaceOfTheOther) {
     EXPECT_EQ(getGpu().getLastFrame().passes[0].draws, 1);
 }
 
+// A group shows its parts up close and its joined mesh from far away, with a group inside it that shows its own levels only while the outer one shows it. A change draws both levels for its duration.
+TEST_F(Renderer3DTest, ShowsOneLevelOfAGroupAtATimeAndFadesBetweenThem) {
+    const Mesh3D mesh = Mesh3D::create(fixture.engine().getGraphics(), Primitives3D::box({}));
+    const Material3D material = Material3D::create();
+    const LodGroups3D::Options near{.screenSizes = {0.5F}, .lodBias = 1000.0F};
+    const LodGroups3D::Options distant{.screenSizes = {0.5F}, .lodBias = 0.001F};
+    const LodGroup3D block = world->addLodGroup(near);
+    const LodGroup3D house = world->addLodGroup({.screenSizes = {0.5F}, .lodBias = 1000.0F, .lodGroup = block});
+    const MeshInstance3D wall = world->add({.mesh = mesh, .materials = {material}, .lodGroup = house});
+    const MeshInstance3D plain = world->add({.mesh = mesh, .materials = {material}, .lodGroup = house, .lodGroupLevel = 1});
+    const MeshInstance3D joined = world->add({.mesh = mesh, .materials = {material}, .lodGroup = block, .lodGroupLevel = 1});
+    renderWorldEachFrame();
+    fixture.frames(2);
+    EXPECT_EQ(getRenderer().getStats().instances, 1U);
+    EXPECT_EQ(world->getLodGroupLevel(block), 0U);
+
+    // Only the members that show cast shadows.
+    const RenderWorld3D::Instances instances = world->getInstances();
+    EXPECT_FALSE(instances.getMember(0)->leftOut);
+    EXPECT_TRUE(instances.getMember(1)->leftOut);
+    EXPECT_TRUE(instances.getMember(2)->leftOut);
+
+    world->setLodGroup(block, distant);
+    ASSERT_TRUE(fixture.frameUntil([&] { return world->getLodGroupLevel(block) == 1; })) << "The group never changed its level.";
+    fixture.frames(1);
+    EXPECT_EQ(getGpu().getLastFrame().passes[0].draws, 2);
+    EXPECT_TRUE(getRenderer().isSettling());
+    fixture.frames(20);
+    EXPECT_EQ(getRenderer().getStats().instances, 1U);
+    EXPECT_EQ(getGpu().getLastFrame().passes[0].draws, 1);
+    EXPECT_FALSE(getRenderer().isSettling());
+    EXPECT_TRUE(world->getInstances().getMember(0)->leftOut);
+    EXPECT_FALSE(world->getInstances().getMember(2)->leftOut);
+
+    camera.lodFadeDuration = 0.0F;
+    world->setLodGroup(block, near);
+    world->setLodGroup(house, {.screenSizes = {0.5F}, .lodBias = 0.001F, .lodGroup = block});
+    fixture.frames(2);
+    EXPECT_EQ(getRenderer().getStats().instances, 1U);
+    EXPECT_EQ(world->getLodGroupLevel(house), 1U);
+    world->remove(plain);
+    fixture.frames(1);
+    EXPECT_EQ(getRenderer().getStats().instances, 0U);
+
+    world->removeLodGroup(house);
+    fixture.frames(1);
+    EXPECT_EQ(getRenderer().getStats().instances, 1U);
+    EXPECT_TRUE(world->contains(wall));
+    EXPECT_TRUE(world->contains(joined));
+}
+
 // A last level without submeshes draws nothing while the instance covers less than its screen size, and the instance keeps that level, so it casts no shadow either.
 TEST_F(Renderer3DTest, DrawsNothingAtALastLevelOfDetailWithoutSubmeshes) {
     MeshData3D data;

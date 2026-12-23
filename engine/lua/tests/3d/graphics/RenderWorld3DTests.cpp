@@ -158,6 +158,29 @@ TEST_F(RenderWorld3DTest, OccludersReadAndWriteTheirWorld) {
     EXPECT_EQ(lua("return world.occluderCount .. ' ' .. tostring(wall.valid)"), "1 false");
 }
 
+// A group of levels of detail reads and writes its world, and the instances name their group and their level.
+TEST_F(RenderWorld3DTest, GroupsOfLevelsReadAndWriteTheirWorld) {
+    // clang-format off
+    fixture.runLua(R"(
+        block = world:addLodGroup({screenSizes = {0.2}, lodBias = 2})
+        house = world:addLodGroup({screenSizes = {0.4, 0.1}, lodGroup = block})
+        local mesh = graphics3d.newMesh(graphics3d.primitives.box())
+        local material = graphics3d.newMaterial()
+        wall = world:add({mesh = mesh, materials = {material}, transform = m.compose({3, 0, 0}), lodGroup = house})
+        joined = world:add({mesh = mesh, materials = {material}, lodGroup = block, lodGroupLevel = 1})
+    )");
+    // clang-format on
+    EXPECT_EQ(lua("return world.lodGroupCount .. ' ' .. block.lodBias .. ' ' .. #house.screenSizes .. ' ' .. block.lodLevel .. ' ' .. f(block.bounds.center.x)"), "2 2.0 2 0 3.00");
+    EXPECT_EQ(lua("return tostring(wall.lodGroup == house) .. ' ' .. tostring(house.lodGroup == block) .. ' ' .. joined.lodGroupLevel .. ' ' .. tostring(block.lodGroup)"), "true true 1 nil");
+    EXPECT_EQ(lua("joined.lodGroup = nil joined.lodGroup = house joined.lodGroupLevel = 2 return joined.lodGroupLevel"), "2");
+    EXPECT_EQ(lua("block.bounds = m.sphere3d(m.vec3(1, 0, 0), 5) return f(block.bounds.radius)"), "5.00");
+
+    EXPECT_NE(lua("world:addLodGroup({screenSizes = {0.1, 0.4}})").find("The screen sizes of a group of levels of detail must run from below 1 to above 0, each below the one before it."), std::string::npos);
+    EXPECT_NE(lua("block.lodGroup = house").find("A group of levels of detail cannot be a member of itself or of a group inside it."), std::string::npos);
+    EXPECT_NE(lua("graphics3d.renderWorld(nodes.newWorld()):addLodGroup({screenSizes = {0.2}, lodGroup = block})").find("This group of levels of detail belongs to another render world."), std::string::npos);
+    EXPECT_EQ(lua("world:removeLodGroup(house) return tostring(house.valid) .. ' ' .. tostring(wall.lodGroup) .. ' ' .. joined.lodGroupLevel"), "false nil 0");
+}
+
 // A rectangle light takes its size and its width axis, which turns across its direction, and refuses shadows.
 TEST_F(RenderWorld3DTest, RectangleLightsTakeTheirSizeAndWidthAxis) {
     fixture.runLua("panel = world:addLight({type = 'rectangle', intensity = 40, position = m.vec3(0, 3, 0), direction = m.vec3(0, -1, 0), size = m.vec2(2, 0.5), widthAxis = m.vec3(1, 1, 0)})");

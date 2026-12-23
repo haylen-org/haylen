@@ -673,6 +673,61 @@ TEST_F(RenderWorld3DTest, RefusesDrawDistancesOutOfOrderAndBiasesAtOrBelowZero) 
 
 // The bounds of a batched instance hold every copy, placed in the space of the instance, and each change of the copies grows the revision of the batch.
 // An outline belongs to its instance through every removal that moves it, the world counts the instances that draw one, and an outline that cannot draw is refused.
+// The sphere of a group follows the members of its first level, through the groups inside it, and a ray meets only what the group shows up close.
+TEST_F(RenderWorld3DTest, MeasuresAGroupOfLevelsByTheMembersOfItsFirstLevel) {
+    const LodGroup3D block = world.addLodGroup({.screenSizes = {0.2F}});
+    const LodGroup3D house = world.addLodGroup({.screenSizes = {0.3F}, .lodGroup = block});
+    const MeshInstance3D wall = addAt(-10.0F);
+    const MeshInstance3D roof = addAt(10.0F);
+    const MeshInstance3D joined = addAt(500.0F);
+    world.joinLodGroup(wall, {.group = house});
+    world.joinLodGroup(roof, {.group = block});
+    world.joinLodGroup(joined, {.group = block, .level = 1});
+    const float radius = world.getBounds(wall).radius;
+    EXPECT_NEAR(world.getLodGroupBounds(block).center.x, 0.0F, 1e-4F);
+    EXPECT_NEAR(world.getLodGroupBounds(block).radius, 10.0F + radius, 1e-3F);
+
+    world.setTransform(wall, placedAt(-30.0F));
+    EXPECT_NEAR(world.getLodGroupBounds(block).center.x, -10.0F, 1e-4F);
+    EXPECT_NEAR(world.getLodGroupBounds(house).center.x, -30.0F, 1e-4F);
+
+    const math::Ray3D ray{.origin = {500.0F, 0.0F, 5.0F}, .direction = {0.0F, 0.0F, -1.0F}};
+    EXPECT_FALSE(world.raycast(ray, {}));
+    world.joinLodGroup(joined, {});
+    EXPECT_TRUE(world.raycast(ray, {}));
+
+    // The members of a group that leaves show on their own, and the handles of the others hold.
+    world.remove(roof);
+    world.removeLodGroup(block);
+    EXPECT_FALSE(world.containsLodGroup(block));
+    EXPECT_FALSE(world.getLodGroup(house).lodGroup.isValid());
+    EXPECT_EQ(world.getMembership(wall).group, house);
+    EXPECT_EQ(world.getLodGroupCount(), 1U);
+}
+
+TEST_F(RenderWorld3DTest, RefusesGroupsOfLevelsThatCannotShow) {
+    EXPECT_THROW(world.addLodGroup({}), std::invalid_argument);
+    EXPECT_THROW(world.addLodGroup({.screenSizes = {0.2F, 0.4F}}), std::invalid_argument);
+    EXPECT_THROW(world.addLodGroup({.screenSizes = {0.2F}, .lodBias = 0.0F}), std::invalid_argument);
+    EXPECT_THROW(world.addLodGroup({.screenSizes = {0.2F}, .lodGroupLevel = 1}), std::invalid_argument);
+
+    const LodGroup3D outer = world.addLodGroup({.screenSizes = {0.4F, 0.2F}});
+    const LodGroup3D inner = world.addLodGroup({.screenSizes = {0.2F}, .lodGroup = outer});
+    const MeshInstance3D far = addAt(0.0F);
+    world.joinLodGroup(far, {.group = outer, .level = 2});
+    EXPECT_THROW(world.joinLodGroup(far, {.group = outer, .level = 3}), std::invalid_argument);
+    EXPECT_THROW(world.setLodGroup(outer, {.screenSizes = {0.4F}}), std::invalid_argument);
+    EXPECT_THROW(world.setLodGroup(outer, {.screenSizes = {0.4F, 0.2F}, .lodGroup = inner}), std::invalid_argument);
+    EXPECT_EQ(world.getMembership(far).level, 2U);
+
+    LodGroup3D deepest = inner;
+    for (std::uint32_t depth = 2; depth < LodGroups3D::kMaxDepth; ++depth) {
+        deepest = world.addLodGroup({.screenSizes = {0.2F}, .lodGroup = deepest});
+    }
+
+    EXPECT_THROW(world.addLodGroup({.screenSizes = {0.2F}, .lodGroup = deepest}), std::invalid_argument);
+}
+
 TEST_F(RenderWorld3DTest, KeepsTheOutlinesOfItsInstancesAndCountsThem) {
     const RenderWorld3D::Outline outline{.color = kRed, .width = 3.0F, .hiddenOpacity = 0.5F};
     const MeshInstance3D first = world.add({.mesh = mesh, .materials = {material}, .outline = outline});

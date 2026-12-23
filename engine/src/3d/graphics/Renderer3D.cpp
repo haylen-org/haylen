@@ -540,6 +540,13 @@ struct Renderer3D::State {
         Asked,
     };
 
+    // What a view shows of a group of levels of detail: its level, the step at which the whole group fades with the group around it, above 0 as it comes and below 0 as it leaves, and whether that group shows another level.
+    struct SeenGroup {
+        LodLevels3D::Shown shown{};
+        int step = 0;
+        bool hidden = false;
+    };
+
     // A surface of a level of detail that fades, with the place of the level among those that the view asked for in the frame.
     struct AskedDraw {
         Draw draw{};
@@ -806,8 +813,10 @@ struct Renderer3D::State {
         // The instances at the last level of detail of their meshes that draws nothing, whose level the frame keeps as it keeps the level of every draw.
         std::vector<Draw> hiddenLevels;
 
-        // The levels of detail that the view shows, kept for one world, and the programs that they fade through, kept while the view draws through the same ones, with the surfaces whose programs the frame looks for.
+        // The levels of detail that the view shows its instances and their groups at, kept for one world, and the programs that they fade through, kept while the view draws through the same ones, with the surfaces whose programs the frame looks for.
         LodLevels3D levels;
+        LodLevels3D groupLevels;
+        std::vector<SeenGroup> groups;
         LodPrograms3D lodPrograms;
         std::weak_ptr<RenderWorld3D> levelsWorld;
         std::uint64_t programsDigest = 0;
@@ -1787,8 +1796,15 @@ struct Renderer3D::State {
 
     [[nodiscard]] static OutputSpace getOutputSpace(graphics::Texture::ColorSpace space) noexcept;
     void cull(View& view) const;
-    [[nodiscard]] LodLevels3D::Shown showLevel(View& view, const RenderWorld3D::Instances& instances, std::uint32_t place, float share, bool shadowed) const;
+    [[nodiscard]] LodLevels3D::Shown showLevel(View& view, const RenderWorld3D::Instances& instances, std::uint32_t place, bool shadowed, bool holds) const;
+    [[nodiscard]] static std::uint32_t pickLevel(const View& view, const RenderWorld3D::Instances& instances, std::uint32_t place) noexcept;
+    [[nodiscard]] static LodLevels3D::Instance getLevelsInstance(const RenderWorld3D::Instances& instances, std::uint32_t place) noexcept;
+    void showGroups(View& view, const RenderWorld3D::Instances& instances, bool shadowed) const;
+    [[nodiscard]] static std::uint32_t pickGroupLevel(const View& view, std::uint32_t slot) noexcept;
+    [[nodiscard]] static std::optional<int> getMemberStep(const View& view, std::uint32_t group, std::uint32_t level) noexcept;
+    LodPrograms3D::Readiness askGroup(View& view, const RenderWorld3D::Instances& instances, std::uint32_t slot, std::uint32_t level, bool shadowed) const;
     void beginLevels(View& view) const;
+    [[nodiscard]] static bool changesLevels(const View& view) noexcept;
     LodPrograms3D::Readiness askLevel(View& view, const RenderWorld3D::Instances& instances, std::uint32_t place, std::uint32_t level, bool shadowed) const;
     void answerLevels(View& view);
     [[nodiscard]] std::uint64_t foldPrograms(const View& view) const;
@@ -1823,7 +1839,7 @@ struct Renderer3D::State {
     [[nodiscard]] gpu::Device::Pipeline getCullingPipeline(std::size_t program);
     void cullCopies(View& view);
     void drawPyramid(View& view);
-    static void keepLevels(View& view) noexcept;
+    static void keepLevels(View& view);
     void orderSplats();
     [[nodiscard]] static bool isCloud(const RenderWorld3D::Instances& instances, const Draw& draw) noexcept;
     [[nodiscard]] static std::uint64_t getInstanceKey(const RenderWorld3D::Instances& instances, std::uint32_t place) noexcept;
@@ -4518,7 +4534,6 @@ void Renderer3D::State::cull(View& view) const {
     view.occlusionCulled = 0;
     view.lodDraws = 0;
     beginLevels(view);
-    const float scale = getProjectionScale(view);
     takePasses(view);
     view.weightedDraws = 0;
     view.blendedDraws = 0;
@@ -4545,6 +4560,7 @@ void Renderer3D::State::cull(View& view) const {
         view.verdicts.clear();
         listPrepared(view, instances, shadowed);
     } else {
+        showGroups(view, instances, shadowed);
         classify(view, instances);
     }
 
@@ -4558,12 +4574,28 @@ void Renderer3D::State::cull(View& view) const {
         }
 
         const Mesh3D& mesh = instances.meshes[place];
+        const LodGroups3D::Member* member = instances.getMember(place);
+        const int groupStep = member != nullptr ? getMemberStep(view, member->group, member->level).value_or(0) : 0;
         LodLevels3D::Shown shown;
         if (!mesh.getLods().empty()) {
-            shown = showLevel(view, instances, place, getShare(view, instances.bounds[place], scale) * instances.lodBiases[place], shadowed);
+            shown = showLevel(view, instances, place, shadowed, groupStep != 0);
         }
 
-        if (shown.step > 0) {
+        // An instance fades with its group unless some material of it has no program that leaves points out, which then comes and leaves at once.
+        if (groupStep != 0) {
+            const bool fades = askLevel(view, instances, place, shown.level, shadowed) == LodPrograms3D::Readiness::Ready;
+            if (groupStep < 0) {
+                if (fades) {
+                    listInstance(view, instances, place, shown.level, shadowed, Listing::Leaving, -groupStep);
+                }
+
+                continue;
+            }
+
+            shown = {.level = shown.level, .leaving = shown.level, .step = fades ? groupStep : 0};
+        }
+
+        if (shown.leaving != shown.level && shown.step > 0) {
             listInstance(view, instances, place, shown.leaving, shadowed, Listing::Leaving, shown.step);
         }
 
@@ -4600,6 +4632,7 @@ void Renderer3D::State::cull(View& view) const {
 void Renderer3D::State::beginLevels(View& view) const {
     if (view.levelsWorld.lock() != view.world) {
         view.levels.reset();
+        view.groupLevels.reset();
         view.levelsWorld = view.world;
     }
 
@@ -4607,23 +4640,112 @@ void Renderer3D::State::beginLevels(View& view) const {
     const bool fades = duration > 0.0F && shaders.getFeatures().has(Features3D::kAlphaMask);
     view.askedDraws.clear();
     view.lodPrograms.begin();
-    view.levels.begin({.number = frame, .continues = view.history && view.capture == 0 && fades, .seconds = frameSeconds, .duration = duration});
+    const LodLevels3D::Frame next{.number = frame, .continues = view.history && view.capture == 0 && fades, .seconds = frameSeconds, .duration = duration};
+    view.levels.begin(next);
+    view.groupLevels.begin(next);
 }
 
-// The level that a view shows an instance at. An instance keeps its level until the programs of the change are ready, since a view that waits for a program shows nothing.
-LodLevels3D::Shown Renderer3D::State::showLevel(View& view, const RenderWorld3D::Instances& instances, std::uint32_t place, float share, bool shadowed) const {
-    const Mesh3D& mesh = instances.meshes[place];
-    const std::uint32_t slot = instances.slots[place];
-    const LodLevels3D::Instance instance{.slot = slot, .generation = instances.generations[slot], .mesh = mesh.getId()};
-    const std::uint32_t current = view.levels.getLevel(instance, std::as_const(*view.world).getLodLevels()[place]);
-    const LodLevels3D::Shown shown = view.levels.choose(instance, LodLevels3D::pick(mesh.getLods(), share, current), instances.teleported[place] != 0);
-    if (shown.wanted == shown.level) {
+// Whether the view needs its next frame for a level of detail that changes or waits for its programs.
+bool Renderer3D::State::changesLevels(const View& view) noexcept {
+    return view.levels.isChanging() || view.groupLevels.isChanging();
+}
+
+// The level that a view shows an instance at. An instance whose group fades keeps its level, since its surfaces fade with the group, and any other keeps its level until the programs of the change are ready, since a view that waits for a program shows nothing.
+LodLevels3D::Shown Renderer3D::State::showLevel(View& view, const RenderWorld3D::Instances& instances, std::uint32_t place, bool shadowed, bool holds) const {
+    const LodLevels3D::Instance instance = getLevelsInstance(instances, place);
+    const LodLevels3D::Shown shown = view.levels.choose(instance, pickLevel(view, instances, place), instances.teleported[place] != 0);
+    if (shown.wanted == shown.level || holds) {
         return shown;
     }
 
     const LodPrograms3D::Readiness leaving = askLevel(view, instances, place, shown.level, shadowed);
     const LodPrograms3D::Readiness readiness = LodPrograms3D::join(leaving, askLevel(view, instances, place, shown.wanted, shadowed));
     return readiness == LodPrograms3D::Readiness::Unknown ? shown : view.levels.change(instance, shown.wanted, readiness == LodPrograms3D::Readiness::Ready);
+}
+
+LodLevels3D::Instance Renderer3D::State::getLevelsInstance(const RenderWorld3D::Instances& instances, std::uint32_t place) noexcept {
+    const std::uint32_t slot = instances.slots[place];
+    return {.slot = slot, .generation = instances.generations[slot], .mesh = instances.meshes[place].getId()};
+}
+
+std::uint32_t Renderer3D::State::pickLevel(const View& view, const RenderWorld3D::Instances& instances, std::uint32_t place) noexcept {
+    const float share = getShare(view, instances.bounds[place], getProjectionScale(view)) * instances.lodBiases[place];
+    const std::uint32_t current = view.levels.getLevel(getLevelsInstance(instances, place), std::as_const(*view.world).getLodLevels()[place]);
+    return LodLevels3D::pick(instances.meshes[place].getLods(), share, current);
+}
+
+std::uint32_t Renderer3D::State::pickGroupLevel(const View& view, std::uint32_t slot) noexcept {
+    const LodGroups3D::Group& group = view.world->getLodGroups().getGroups()[slot];
+    const float share = getShare(view, group.bounds, getProjectionScale(view)) * group.options.lodBias;
+    return LodLevels3D::pick(group.options.screenSizes, share, view.groupLevels.getLevel({.slot = slot, .generation = group.generation}, group.level));
+}
+
+// Chooses the level of every group, the groups around it first. A group inside one that fades or shows another level keeps the level it has, so no surface fades twice.
+void Renderer3D::State::showGroups(View& view, const RenderWorld3D::Instances& instances, bool shadowed) const {
+    const LodGroups3D& groups = view.world->getLodGroups();
+    view.groups.assign(groups.getGroups().size(), {});
+    for (const std::uint32_t slot : groups.getOrder()) {
+        const LodGroups3D::Group& group = groups.getGroups()[slot];
+        SeenGroup& seen = view.groups[slot];
+        if (group.parent != LodGroups3D::kNone) {
+            const std::optional<int> step = getMemberStep(view, group.parent, group.options.lodGroupLevel);
+            seen.hidden = !step;
+            seen.step = step.value_or(0);
+        }
+
+        if (seen.hidden) {
+            continue;
+        }
+
+        const LodLevels3D::Instance instance{.slot = slot, .generation = group.generation};
+        seen.shown = view.groupLevels.choose(instance, pickGroupLevel(view, slot), false);
+        if (seen.shown.wanted == seen.shown.level || seen.step != 0) {
+            continue;
+        }
+
+        const LodPrograms3D::Readiness leaving = askGroup(view, instances, slot, seen.shown.level, shadowed);
+        const LodPrograms3D::Readiness readiness = LodPrograms3D::join(leaving, askGroup(view, instances, slot, seen.shown.wanted, shadowed));
+        if (readiness != LodPrograms3D::Readiness::Unknown) {
+            seen.shown = view.groupLevels.change(instance, seen.shown.wanted, true);
+        }
+    }
+}
+
+// The step at which the members of a group at a level draw, 0 for those that draw in full, or none for those that draw nothing.
+std::optional<int> Renderer3D::State::getMemberStep(const View& view, std::uint32_t group, std::uint32_t level) noexcept {
+    const SeenGroup& seen = view.groups[group];
+    if (seen.hidden) {
+        return std::nullopt;
+    }
+
+    if (level == seen.shown.level) {
+        return seen.step != 0 ? seen.step : seen.shown.step;
+    }
+
+    const bool leaves = seen.step == 0 && seen.shown.step > 0 && level == seen.shown.leaving;
+    return leaves ? std::optional(-seen.shown.step) : std::nullopt;
+}
+
+// Whether the programs of every member that a level of a group draws are known, where a member without programs that leave points out changes at once and holds no other back.
+LodPrograms3D::Readiness Renderer3D::State::askGroup(View& view, const RenderWorld3D::Instances& instances, std::uint32_t slot, std::uint32_t level, bool shadowed) const {
+    const LodGroups3D& groups = view.world->getLodGroups();
+    const LodGroups3D::Group& group = groups.getGroups()[slot];
+    const std::uint32_t layers = getSightCamera(view).layers;
+    LodPrograms3D::Readiness readiness = LodPrograms3D::Readiness::Ready;
+    for (const std::uint32_t member : group.instances) {
+        const std::uint32_t place = instances.placesOfSlots[member];
+        if (instances.members[member].level == level && instances.visible[place] != 0 && instances.shadowOnly[place] == 0 && (instances.layers[place] & layers) != 0) {
+            readiness = LodPrograms3D::join(readiness, askLevel(view, instances, place, pickLevel(view, instances, place), shadowed));
+        }
+    }
+
+    for (const std::uint32_t child : group.groups) {
+        if (groups.getGroups()[child].options.lodGroupLevel == level) {
+            readiness = LodPrograms3D::join(readiness, askGroup(view, instances, child, pickGroupLevel(view, child), shadowed));
+        }
+    }
+
+    return readiness;
 }
 
 // Whether the programs that a level of an instance fades through are ready, which the frame looks for while nothing is known of them. Instances of one mesh with the same materials fade through the same programs.
@@ -4813,7 +4935,8 @@ void Renderer3D::State::listPrepared(View& view, const RenderWorld3D::Instances&
 
         const Mesh3D& mesh = instances.meshes[place];
         const bool drawn = instances.shadowOnly[place] == 0 && (instances.layers[place] & layers) != 0;
-        const std::array<bool, 5> traits{drawn, instances.castsShadows[place] != 0, instances.outlines[place].has_value(), instances.getCopyCount(place, false) != 0, instances.getCopyCount(place, true) != 0};
+        const bool grouped = instances.getMember(place) != nullptr;
+        const std::array<bool, 6> traits{drawn, grouped, instances.castsShadows[place] != 0, instances.outlines[place].has_value(), instances.getCopyCount(place, false) != 0, instances.getCopyCount(place, true) != 0};
         std::uint64_t key = fold(fold(0, mesh.getId()), instances.layers[place]);
         for (const bool trait : traits) {
             key = fold(key, trait ? 1U : 0U);
@@ -4838,8 +4961,8 @@ void Renderer3D::State::listPrepared(View& view, const RenderWorld3D::Instances&
             }
         }
 
-        // The levels of the mesh fade through programs of their own, which the preparation waits for too.
-        if (drawn && !mesh.getLods().empty() && getSightCamera(view).lodFadeDuration > 0.0F && shaders.getFeatures().has(Features3D::kAlphaMask)) {
+        // The levels of the mesh and of its group fade through programs of their own, which the preparation waits for too.
+        if (drawn && (grouped || !mesh.getLods().empty()) && getSightCamera(view).lodFadeDuration > 0.0F && shaders.getFeatures().has(Features3D::kAlphaMask)) {
             for (std::uint32_t level = 0; level <= mesh.getLods().size(); ++level) {
                 askLevel(view, instances, place, level, shadowed);
             }
@@ -4861,6 +4984,11 @@ void Renderer3D::State::classify(View& view, const RenderWorld3D::Instances& ins
             Verdict& verdict = view.verdicts[place];
             verdict = Verdict::Hidden;
             if (instances.visible[place] == 0 || instances.shadowOnly[place] != 0 || (instances.layers[place] & sight.layers) == 0 || (batch.batched && batch.shown == 0)) {
+                continue;
+            }
+
+            const LodGroups3D::Member* member = instances.getMember(place);
+            if (member != nullptr && !getMemberStep(view, member->group, member->level)) {
                 continue;
             }
 
@@ -5298,8 +5426,14 @@ void Renderer3D::State::laySplats(const View& view, SplatData3D::ColorSpace colo
     ++stats.pipelineChanges;
 }
 
-// A draw of a run keeps the level of every instance of the run, an instance whose level changes keeps the one that comes, and an instance at a level that draws nothing keeps that level.
-void Renderer3D::State::keepLevels(View& view) noexcept {
+// A group keeps the level that the view shows it at. A draw of a run keeps the level of every instance of the run, an instance whose level changes keeps the one that comes, and an instance at a level that draws nothing keeps that level.
+void Renderer3D::State::keepLevels(View& view) {
+    for (const std::uint32_t slot : view.world->getLodGroups().getOrder()) {
+        if (!view.groups[slot].hidden) {
+            view.world->keepLodGroupLevel(slot, view.groups[slot].shown.level);
+        }
+    }
+
     const std::span<std::uint8_t> lodLevels = view.world->getLodLevels();
     for (const Draw& draw : view.draws) {
         if (draw.fade < 0) {
@@ -11270,6 +11404,10 @@ void Renderer3D::prepare(graphics::FrameComposer&) {
     }
 
     for (std::size_t index = 0; index < current.viewCount; ++index) {
+        current.views[index].world->updateLodGroups();
+    }
+
+    for (std::size_t index = 0; index < current.viewCount; ++index) {
         State::View& view = current.views[index];
         current.claimBuffer(view);
     }
@@ -12048,13 +12186,13 @@ void Renderer3D::endFrame() noexcept {
             current.finishCaptureFrame(view);
         }
 
-        current.settling = current.settling || view.adapts || view.settling || view.levels.isChanging() || (view.outline.isPulsing() && !current.reducedMotion);
+        current.settling = current.settling || view.adapts || view.settling || State::changesLevels(view) || (view.outline.isPulsing() && !current.reducedMotion);
         if (view.stillFrames > 0) {
             ++current.stats.stillViews;
         }
 
         // A view settled once it draws, without jitter, the image that its effects and antialiasing keep, which the frames after it draw again while nothing changes. The exposure that its camera adapts moves on the GPU, which the frame never waits for, so it plays no part.
-        if (view.stillFrames > 0 && !view.jittered && !view.settling && !view.levels.isChanging()) {
+        if (view.stillFrames > 0 && !view.jittered && !view.settling && !State::changesLevels(view)) {
             ++current.stats.settledViews;
         }
 

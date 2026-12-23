@@ -9,7 +9,7 @@
 
 namespace haylen::graphics3d {
 
-// The levels of detail that one view shows the instances of its world at. A change of level takes a while in which both levels draw, each at the points of the noise that the other leaves out, so no level pops in.
+// The levels of detail that one view shows the instances or the groups of its world at. A change of level takes a while in which both levels draw, each at the points of the noise that the other leaves out, so no level pops in.
 class LodLevels3D final {
   public:
     // How many steps a change takes, so the instances that change together share their draws.
@@ -62,8 +62,11 @@ class LodLevels3D final {
 
     // The level of an instance that covers the share of the view: a level draws while the share is below its screen size, with the margin around it.
     [[nodiscard]] static std::uint32_t pick(std::span<const MeshData3D::Lod> lods, float share, std::uint32_t current) noexcept;
+    [[nodiscard]] static std::uint32_t pick(std::span<const float> screenSizes, float share, std::uint32_t current) noexcept;
 
   private:
+    template <typename Level> [[nodiscard]] static std::uint32_t pickLevel(std::span<const Level> levels, float share, std::uint32_t current, float (*getSize)(const Level&)) noexcept;
+
     struct State {
         std::uint64_t frame = 0;
         std::uint32_t generation = 0;

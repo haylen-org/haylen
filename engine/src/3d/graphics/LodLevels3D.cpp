@@ -59,12 +59,20 @@ bool LodLevels3D::isChanging() const noexcept {
 }
 
 std::uint32_t LodLevels3D::pick(std::span<const MeshData3D::Lod> lods, float share, std::uint32_t current) noexcept {
-    auto level = std::min<std::size_t>(current, lods.size());
-    while (level < lods.size() && share < lods[level].screenSize * (1.0F - kMargin)) {
+    return pickLevel<MeshData3D::Lod>(lods, share, current, [](const MeshData3D::Lod& lod) { return lod.screenSize; });
+}
+
+std::uint32_t LodLevels3D::pick(std::span<const float> screenSizes, float share, std::uint32_t current) noexcept {
+    return pickLevel<float>(screenSizes, share, current, [](const float& size) { return size; });
+}
+
+template <typename Level> std::uint32_t LodLevels3D::pickLevel(std::span<const Level> levels, float share, std::uint32_t current, float (*getSize)(const Level&)) noexcept {
+    auto level = std::min<std::size_t>(current, levels.size());
+    while (level < levels.size() && share < getSize(levels[level]) * (1.0F - kMargin)) {
         ++level;
     }
 
-    while (level > 0 && share > lods[level - 1].screenSize * (1.0F + kMargin)) {
+    while (level > 0 && share > getSize(levels[level - 1]) * (1.0F + kMargin)) {
         --level;
     }
 

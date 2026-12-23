@@ -6,6 +6,7 @@
 #include <cstdio>
 #include <filesystem>
 #include <format>
+#include <limits>
 #include <map>
 #include <memory>
 #include <optional>
@@ -18,6 +19,7 @@
 #include "haylen/3d/animation/Skinning3D.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
+#include "haylen/3d/graphics/LodGroup3D.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
@@ -380,7 +382,7 @@ class Render3DBenchmark final {
         }
     }
 
-    // The baseline of a large 3D world: ten thousand instances of a hundred kinds of rocks with three levels of detail each, spread over a field four hundred meters deep under a sun without shadows, seen by a camera that sees about a third of them, then with a draw distance of 80 meters on each rock, so the difference is what the culling by distance saves, before that with a ridge forty meters away whose occluder hides what lies behind it, so the difference is what the occluders save over the cost of drawing them on the CPU, and then with a bias of 0.5 on the levels of detail, which turns the far rocks coarse sooner.
+    // The baseline of a large 3D world: ten thousand instances of a hundred kinds of rocks with three levels of detail each, spread over a field four hundred meters deep under a sun without shadows, seen by a camera that sees about a third of them, then with a draw distance of 80 meters on each rock, so the difference is what the culling by distance saves, before that with a ridge forty meters away whose occluder hides what lies behind it, so the difference is what the occluders save over the cost of drawing them on the CPU, and then with a bias of 0.5 on the levels of detail, which turns the far rocks coarse sooner, and last with the rocks in a hundred groups of levels that show one joined mesh in place of their hundred rocks from far away, so the difference is what the groups save over the cost of picking their levels.
     static void measureCrowd3D(core::Engine& engine, BenchmarkFrames& frames) {
         std::vector<graphics3d::Mesh3D> rocks;
         for (int kind = 0; kind < 100; ++kind) {
@@ -427,6 +429,28 @@ class Render3DBenchmark final {
         }
 
         frames.measure("3D view, 10000 rocks, bias of detail 0.5", draw);
+
+        const graphics3d::MeshData3D stone = graphics3d::Primitives3D::sphere({.radius = 0.7F, .widthSegments = 6, .heightSegments = 4, .tangents = false});
+        const std::vector<graphics3d::MeshData3D> stones(100, stone);
+        std::vector<math::Mat4> places;
+        for (int index = 0; index < 100; ++index) {
+            places.push_back(math::Mat4::fromLinear(math::Mat3::identity(), {static_cast<float>(index % 10) * 4.0F, 0.0F, -static_cast<float>(index / 10) * 4.0F}));
+        }
+
+        const graphics3d::Mesh3D joined = graphics3d::Mesh3D::create(engine.getGraphics(), graphics3d::MeshTools3D::merge(stones, places));
+        std::vector<graphics3d::LodGroup3D> blocks;
+        for (int block = 0; block < 100; ++block) {
+            blocks.push_back(world->addLodGroup({.screenSizes = {0.4F}}));
+            const math::Vec3 corner{static_cast<float>(block % 10) * 40.0F - 200.0F, 0.5F, -static_cast<float>(block / 10) * 40.0F};
+            static_cast<void>(world->add({.mesh = joined, .materials = {materials[0]}, .transform = math::Mat4::fromLinear(math::Mat3::identity(), corner), .lodGroup = blocks.back(), .lodGroupLevel = 1}));
+        }
+
+        for (std::size_t index = 0; index < instances.size(); ++index) {
+            world->setDrawDistance(instances[index], 0.0F, std::numeric_limits<float>::infinity());
+            world->joinLodGroup(instances[index], {.group = blocks[index / 1000 * 10 + index % 100 / 10]});
+        }
+
+        frames.measure("3D view, 10000 rocks in 100 groups", draw);
     }
 
     // Ten thousand people of a stadium, capsules of 480 triangles near the camera with two levels of detail behind them, that each sway or jump at a time and a speed of their own through a texture of 32 frames, and the same people drawn still by the material of the engine, so the difference is what the vertex stage pays for the clips, while the columns of the CPU stay the same, since nothing runs for a clip there.

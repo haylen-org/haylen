@@ -192,6 +192,7 @@ MeshInstance3D RenderWorld3D::add(const InstanceOptions& options) {
     checkDrawDistance(options.minDistance, options.maxDistance);
     checkLodBias(options.lodBias);
     checkOutline(options.outline);
+    lodGroups.checkMembership({.group = options.lodGroup, .level = options.lodGroupLevel});
 
     const auto place = static_cast<std::uint32_t>(meshes.size());
     meshes.push_back(options.mesh);
@@ -234,6 +235,7 @@ MeshInstance3D RenderWorld3D::add(const InstanceOptions& options) {
     }
 
     const auto [slot, generation] = instanceSlots.claim(place);
+    lodGroups.join(slot, {.group = options.lodGroup, .level = options.lodGroupLevel});
     changed.add(place);
     return {.slot = slot, .generation = generation};
 }
@@ -246,6 +248,7 @@ void RenderWorld3D::remove(MeshInstance3D instance) {
     // The last instance moves into the place that the removed one leaves, so the arrays stay contiguous.
     const std::uint32_t place = instanceSlots.getPlace(instance.slot);
     const auto last = static_cast<std::uint32_t>(meshes.size() - 1);
+    lodGroups.leave(instance.slot);
     outlinedCount -= outlines[place] ? 1U : 0U;
     splatsCount -= splats[place] ? 1U : 0U;
     attributesVersion += attributed.list.empty() ? 0U : 1U;
@@ -409,7 +412,7 @@ void RenderWorld3D::setMesh(MeshInstance3D instance, const Mesh3D& value) {
         return;
     }
 
-    bounds[place] = placeBounds(getLocalBounds(place), transforms[place]);
+    placeInstance(place);
 }
 
 void RenderWorld3D::setMaterials(MeshInstance3D instance, std::vector<Material3D> value) {
@@ -687,7 +690,7 @@ void RenderWorld3D::visitHits(const math::Ray3D& ray, const RaycastOptions& opti
     float reach = ray.length;
     for (std::uint32_t place = 0; place < meshes.size(); ++place) {
         const Mesh3D& mesh = meshes[place];
-        if (!mesh.isPickable() || (layers[place] & options.layers) == 0 || ((visible[place] == 0 || shadowOnly[place] != 0) && !options.hidden)) {
+        if (!mesh.isPickable() || (layers[place] & options.layers) == 0 || ((visible[place] == 0 || shadowOnly[place] != 0 || !lodGroups.isDetailed(instanceSlots.slotOfPlace[place])) && !options.hidden)) {
             continue;
         }
 
@@ -840,7 +843,7 @@ void RenderWorld3D::clearBatch(MeshInstance3D instance) {
         placeAttributes(place);
     }
 
-    bounds[place] = placeBounds(getLocalBounds(place), transforms[place]);
+    placeInstance(place);
     changed.add(place);
 }
 
@@ -857,7 +860,7 @@ const math::Sphere3D& RenderWorld3D::getBounds(MeshInstance3D instance) const {
 }
 
 RenderWorld3D::Instances RenderWorld3D::getInstances() const noexcept {
-    return {.meshes = meshes, .materials = materials, .transforms = transforms, .scales = scales, .bounds = bounds, .contours = contours, .tints = tints, .customData = customData, .attributes = attributes, .layers = layers, .stencils = stencils, .castsShadows = castsShadows, .shadowOnly = shadowOnly, .visible = visible, .slots = instanceSlots.slotOfPlace, .generations = instanceSlots.generationOfSlot, .teleported = teleported, .drawDistances = drawDistances, .lodBiases = lodBiases, .culled = culled, .batches = batches, .palettes = palettes, .morphWeights = morphWeights, .deformVersions = deformVersions, .dualQuaternions = dualQuaternions, .outlines = outlines, .splats = splats};
+    return {.meshes = meshes, .materials = materials, .transforms = transforms, .scales = scales, .bounds = bounds, .contours = contours, .tints = tints, .customData = customData, .attributes = attributes, .layers = layers, .stencils = stencils, .castsShadows = castsShadows, .shadowOnly = shadowOnly, .visible = visible, .slots = instanceSlots.slotOfPlace, .generations = instanceSlots.generationOfSlot, .teleported = teleported, .drawDistances = drawDistances, .lodBiases = lodBiases, .culled = culled, .batches = batches, .palettes = palettes, .morphWeights = morphWeights, .deformVersions = deformVersions, .dualQuaternions = dualQuaternions, .outlines = outlines, .splats = splats, .placesOfSlots = instanceSlots.placeOfSlot, .members = lodGroups.getMembers()};
 }
 
 LightInstance3D RenderWorld3D::addLight(const LightOptions& options) {
@@ -1040,6 +1043,49 @@ const RenderWorld3D::OccluderOptions& RenderWorld3D::getOccluder(OccluderInstanc
     return occluders[placeOf(occluder)];
 }
 
+LodGroup3D RenderWorld3D::addLodGroup(const LodGroups3D::Options& options) {
+    return lodGroups.add(options);
+}
+
+void RenderWorld3D::removeLodGroup(LodGroup3D group) {
+    lodGroups.remove(group);
+}
+
+bool RenderWorld3D::containsLodGroup(LodGroup3D group) const noexcept {
+    return lodGroups.contains(group);
+}
+
+void RenderWorld3D::setLodGroup(LodGroup3D group, const LodGroups3D::Options& value) {
+    lodGroups.set(group, value);
+}
+
+const LodGroups3D::Options& RenderWorld3D::getLodGroup(LodGroup3D group) const {
+    return lodGroups.get(group).options;
+}
+
+math::Sphere3D RenderWorld3D::getLodGroupBounds(LodGroup3D group) {
+    updateLodGroups();
+    return lodGroups.get(group).bounds;
+}
+
+std::uint32_t RenderWorld3D::getLodGroupLevel(LodGroup3D group) const {
+    return lodGroups.get(group).level;
+}
+
+void RenderWorld3D::joinLodGroup(MeshInstance3D instance, const LodGroups3D::Membership& value) {
+    static_cast<void>(placeOf(instance));
+    lodGroups.join(instance.slot, value);
+}
+
+LodGroups3D::Membership RenderWorld3D::getMembership(MeshInstance3D instance) const {
+    static_cast<void>(placeOf(instance));
+    return lodGroups.getMembership(instance.slot);
+}
+
+void RenderWorld3D::updateLodGroups() {
+    lodGroups.update([this](std::uint32_t slot) -> const math::Sphere3D& { return bounds[instanceSlots.getPlace(slot)]; });
+}
+
 void RenderWorld3D::clearChanged() noexcept {
     for (const std::uint32_t place : changed.list) {
         changed.entryOfPlace[place] = Places::kAbsent;
@@ -1136,8 +1182,14 @@ void RenderWorld3D::placeTransform(std::uint32_t place, const math::Mat4& value)
     }
 
     transforms[place] = value;
-    bounds[place] = placeBounds(getLocalBounds(place), value);
+    placeInstance(place);
     changed.add(place);
+}
+
+// The sphere of an instance follows its mesh, its copies and its transform, and the one of its group follows it.
+void RenderWorld3D::placeInstance(std::uint32_t place) noexcept {
+    bounds[place] = placeBounds(getLocalBounds(place), transforms[place]);
+    lodGroups.move(instanceSlots.slotOfPlace[place]);
 }
 
 // An instance that takes a mesh starts from the identity of every joint and no weight on any target, with a new version, and joins the deformed places while its mesh has a skin or morph targets. The arrays keep their room, so a mesh of as many joints and targets allocates nothing.
@@ -1180,7 +1232,7 @@ std::uint32_t RenderWorld3D::placeSkinned(MeshInstance3D instance, std::size_t j
 // A new palette or new weights take a version of their own, which the renderer reads to send them, and the bounds follow them.
 void RenderWorld3D::placeDeformation(std::uint32_t place) {
     deformVersions[place] = ++lastDeformVersion;
-    bounds[place] = placeBounds(getLocalBounds(place), transforms[place]);
+    placeInstance(place);
 }
 
 void RenderWorld3D::Places::add(std::uint32_t place) {
@@ -1379,7 +1431,7 @@ void RenderWorld3D::placeBatch(std::uint32_t place) {
         placeAttributes(place);
     }
 
-    bounds[place] = placeBounds(getLocalBounds(place), transforms[place]);
+    placeInstance(place);
     changed.add(place);
 }
 

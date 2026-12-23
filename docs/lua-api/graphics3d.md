@@ -3215,7 +3215,7 @@ print(hot.r) -- 4
 
 ## RenderWorld3D
 
-What the 3D renderer draws: mesh instances placed in the world in meters, the lights that light them and the decals that lie on them. The renderer keeps the data of each instance on the GPU and sends only what changed since the frame before. Its properties `size`, the count of its instances, `lightCount`, the count of its lights, `decalCount`, the count of its decals, and `occluderCount`, the count of its occluders, read, and these properties read and write:
+What the 3D renderer draws: mesh instances placed in the world in meters, the lights that light them and the decals that lie on them. The renderer keeps the data of each instance on the GPU and sends only what changed since the frame before. Its properties `size`, the count of its instances, `lightCount`, the count of its lights, `decalCount`, the count of its decals, `occluderCount`, the count of its occluders, and `lodGroupCount`, the count of its groups of levels of detail, read, and these properties read and write:
 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -3586,6 +3586,38 @@ Returns whether the occluder is in this world.
 print(world:containsOccluder(wall))
 ```
 
+### world:addLodGroup(options)
+
+Adds a [`LodGroup3D`](#lodgroup3d), which shows its members of one level of detail at a time, as [groups of levels](../3d/performance.md#groups-of-levels) explains, and returns it. The table `options` takes `screenSizes`, which is required, `lodBias`, `bounds`, `lodGroup` and `lodGroupLevel`, the properties of a group with their checks. An unknown key raises `Unknown option "<key>".`
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+local nodes = require('haylen.nodes')
+
+local nodesWorld = nodes.newWorld()
+local world = graphics3d.renderWorld(nodesWorld)
+local block = world:addLodGroup({screenSizes = {0.3}})
+world:add({mesh = houseMesh, materials = {brick}, lodGroup = block})
+world:add({mesh = blockMesh, materials = {brick}, lodGroup = block, lodGroupLevel = 1})
+```
+
+### world:removeLodGroup(group)
+
+Removes a group of the world. Its members stay and show on their own. The group then reads `valid` as `false`, and its other properties raise `The group of levels of detail is not in this render world, since it was removed or belongs to another world.` A group of another world raises `This group of levels of detail belongs to another render world.`
+
+```lua
+world:removeLodGroup(block)
+print(block.valid) -- false
+```
+
+### world:containsLodGroup(group)
+
+Returns whether the group is in this world.
+
+```lua
+print(world:containsLodGroup(block))
+```
+
 ## InstanceList3D
 
 An `InstanceList3D`, named `haylen.InstanceList3D` in messages, is an ordered list of mesh instances of one render world, which [`world:newInstanceList`](#worldnewinstancelistinstances) makes. The engine reads it in place, so `world:setTransforms` and `world:writeTransforms` walk no Lua table and a frame that places thousands of instances runs no Lua for each one. A list reads like a Lua array, and `ipairs` walks it.
@@ -3636,6 +3668,8 @@ A mesh placed in a render world, which keeps its world alive. Its properties rea
 | `dualQuaternions` | boolean | `false` | Whether the skin of its mesh bends it by dual quaternions instead of matrices, which keeps the volume of twisted joints and holds no scale of the joints, as [skinned and morphed instances](../3d/render-worlds.md#skinned-and-morphed-instances) explains. |
 | `outline` | table or `nil` | `nil` | The [outline](../3d/rendering.md#outlines) around its silhouette in every view that sees it: `true` for the defaults, or a table of `color`, white by default, `width` in points of the screen, `2` by default, above 0 and at most 32, `hiddenOpacity`, the share of its alpha where the instance lies behind other surfaces, `0.35` by default, `hiddenColor`, the color of that part, `nil` by default for the color of the part in sight, `glow`, how far a glow fades out past the line in points, `0` by default and at most 48, and `pulse`, how many times in a second its light goes down and up again, `0` by default and at most 3. It reads as that table or `nil`, and `false` or `nil` removes it. |
 | `lodLevel` | integer | | The level of detail that it drew with last, `0` for the mesh itself and `n` for the item `n` of the `lods` of its mesh. |
+| `lodGroup` | [`LodGroup3D`](#lodgroup3d) or `nil` | `nil` | The group that it is a member of, which draws it only while the group shows its level. A group of another world raises `This group of levels of detail belongs to another render world.` |
+| `lodGroupLevel` | integer | `0` | The level of its group that it shows at, `0` for the closest one. It keeps its level when it goes to another group, and `nil` as its `lodGroup` puts it back to `0`. A level that its group lacks raises `The group of levels of detail has the levels 0 to <last>, one after the first for each of its screen sizes, but the level <level> was asked for.`, and a level without a group raises `A level in a group of levels of detail needs the group that holds it.` |
 | `bounds` | `Sphere3D` | | The sphere around it in the world, which culling reads, around every copy of its batch, and which follows the pose of a skinned or morphed mesh. |
 | `batched` | boolean | | Whether it draws the copies of a batch of [`world:setBatch`](#worldsetbatchinstance-copies-lists). |
 | `splats` | [`Splats3D`](#splats3d) or `nil` | `nil` | The cloud of gaussian splats that it draws in place of its mesh, which takes the mesh and the material of the cloud, while the renderer orders the splats for each view that draws it. It casts no shadow, whatever `castsShadows` says, and a new `mesh` ends the cloud. An instance with a batch raises `A mesh instance with a batch draws no cloud of splats. Draw the cloud with an instance of its own.`, and one with an outline `A mesh instance with an outline draws no cloud of splats, since its splats cover no surface whose edge the outline follows. Take the outline away first.`. An instance that draws a cloud takes no `materials`, which raise `A mesh instance that draws a cloud of splats takes no materials, since the cloud colors its splats itself. Give the instance a mesh first.`. |
@@ -4112,6 +4146,27 @@ local rock = graphics3d.primitives.icosphere({radius = 3, subdivisions = 4})
 local shape = graphics3d.newOccluderMesh(rock, {triangles = 100})
 print(shape.closed, shape.triangleCount <= 100) -- true true
 world:addOccluder({mesh = shape})
+```
+
+## LodGroup3D
+
+A group of levels of detail of a render world, which keeps its world alive and shows its members of one level at a time, as [groups of levels](../3d/performance.md#groups-of-levels) explains. The instances and the groups that name it in their `lodGroup` are its members. Its properties read and write the world, and `lodLevel` and `valid` only read:
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `screenSizes` | list of numbers | required | The share of the narrower side of the view under which each level after the first shows, the largest first. It reads as a new list, so a changed one is set again. Values out of order or out of range raise `The screen sizes of a group of levels of detail must run from below 1 to above 0, each below the one before it.`, an empty list raises `A group of levels of detail needs a screen size for each level after the first.`, and a list too short for its members raises `A group of levels of detail keeps a screen size for each level that has members, but <count> were given. Move the members of the later levels first.` |
+| `lodBias` | number | `1` | The factor of the share of the view that the group covers, so a bias above 1 keeps the finer levels longer. A value that is not a finite number above 0 raises `The bias of a group of levels of detail must be a finite number above 0.` |
+| `bounds` | `Sphere3D` | | The sphere in the world whose share of the view picks the level. A group that was given none reads the sphere around the members of its first level that has any, and `nil` goes back to it. A sphere without a finite center and a radius above 0 raises `The bounds of a group of levels of detail must be a sphere with a finite center and a radius above 0.` |
+| `lodGroup` | `LodGroup3D` or `nil` | `nil` | The group that this one is a member of. A group inside itself raises `A group of levels of detail cannot be a member of itself or of a group inside it.`, and too many of them raise `At most 8 groups of levels of detail lie one inside another.` |
+| `lodGroupLevel` | integer | `0` | The level of that group that this one shows at, with the errors of the property of an [instance](#meshinstance3d). |
+| `lodLevel` | integer | | The level that the views drew last, `0` for the closest one. |
+| `valid` | boolean | | Whether it is still in its world. |
+
+Two handles of one group of one world are `==`.
+
+```lua
+block.lodBias = 1.5
+print(#block.screenSizes, block.lodLevel) -- 1 0
 ```
 
 ## Anchor3D
@@ -5768,6 +5823,9 @@ camera.effects = {'ambientOcclusion', 'wideBounce'}
 | `The colors of a light must hold finite numbers.` | Raised by [LightInstance3D](#lightinstance3d), as its section explains. |
 | `The transform of an occluder must hold finite numbers.` | Raised by [OccluderInstance3D](#occluderinstance3d), as its section explains. |
 | `The size of an occluder must have finite sides above 0.` | Raised by [OccluderInstance3D](#occluderinstance3d), as its section explains. |
+| `The screen sizes of a group of levels of detail must run from below 1 to above 0, each below the one before it.` | Raised by [LodGroup3D](#lodgroup3d), as its section explains. |
+| `The group of levels of detail has the levels 0 to <last>, one after the first for each of its screen sizes, but the level <level> was asked for.` | Raised by [MeshInstance3D](#meshinstance3d) and [LodGroup3D](#lodgroup3d), as their sections explain. |
+| `A group of levels of detail cannot be a member of itself or of a group inside it.` | Raised by [LodGroup3D](#lodgroup3d), as its section explains. |
 | `The engine has no surface shader "<name>". The surface shaders are "bend", "foliage", "fur", "impostor", "particle", "retro", "terrain", "trail", "vertexAnimation" and "water".` | Raised by `graphics3d.surfaceShader`, as its section explains. |
 | `An instance of a vertex animation needs the name of the "clip" that it plays.` | Raised by `animation:customData`, as its section explains. |
 | `The vertex animation has no clip named "<name>".` | Raised by `animation:customData` and `data:sample`, as [VertexAnimation3D](#vertexanimation3d) explains. |
