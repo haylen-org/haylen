@@ -303,6 +303,31 @@ TEST_F(DataGridTest, EditsTextNumberChoiceAndCheckCellsInPlace) {
     EXPECT_EQ(findLastEvent("edit").value.at("text"), "Image");
 }
 
+// An edit belongs to its column wherever the column goes, and ends once the grid no longer holds it.
+TEST_F(DataGridTest, FollowsTheEditedColumnWhileTheColumnsChange) {
+    auto gui = mountGrid(R"({"kind": "dataGrid", "id": "grid", "width": 400, "height": 600, "columns": [{"key": "name", "text": "Name", "editable": true}, {"key": "a", "text": "Alpha", "editable": true}, {"key": "b", "text": "Beta", "editable": true}]})");
+    Collection& grid = gui->getCollection("grid");
+    show(grid, 20);
+    click(getCell(*gui, grid, 1, 350.0F));
+    frames(2);
+    gui->set("grid", core::Json::parse(R"({"columns": [{"key": "b", "text": "Beta", "editable": true}, {"key": "name", "text": "Name", "editable": true}, {"key": "a", "text": "Alpha", "editable": true}]})"));
+    frames(3);
+    type(U"New");
+    key(input::Key::Enter);
+    frames(2);
+    EXPECT_EQ(findLastEvent("edit").value.at("column"), "b");
+
+    clearEvents();
+    click(getCell(*gui, grid, 1, 350.0F));
+    frames(2);
+    gui->set("grid", core::Json::parse(R"({"columns": [{"key": "name", "text": "Name", "editable": true}]})"));
+    frames(3);
+    type(U"Lost");
+    key(input::Key::Enter);
+    frames(2);
+    EXPECT_EQ(countEvents("grid:edit"), 0U);
+}
+
 TEST_F(DataGridTest, SelectsSingleCellsAndMovesAlongThemWithTheArrows) {
     auto gui = mountGrid(R"({"kind": "dataGrid", "id": "grid", "width": 400, "height": 600, "selection": "single", "selectionUnit": "cell", "columns": [{"key": "name", "text": "Name"}, {"key": "size", "text": "Size", "width": 100}, {"key": "kind", "text": "Kind"}]})");
     Collection& grid = gui->getCollection("grid");

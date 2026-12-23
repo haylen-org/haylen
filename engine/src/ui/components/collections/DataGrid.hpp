@@ -83,10 +83,10 @@ class DataGrid final : public GridCollection {
     void sortBy(Context& context, std::size_t column) override;
 
   private:
-    // The cell being edited, by the id of its item and its column, with the text it started from.
+    // The cell being edited, by the id of its item and the key of its column, with the text it started from.
     struct EditedCell {
         std::string item;
-        std::size_t column = 0;
+        std::string column;
         std::string original;
     };
 
@@ -97,6 +97,9 @@ class DataGrid final : public GridCollection {
     [[nodiscard]] math::Rect2D getCellRect(Context& context, std::size_t column, const math::Rect2D& row) const;
     [[nodiscard]] math::Rect2D getShownRect(Context& context, std::size_t column, const math::Rect2D& row) const;
 
+    // Returns the column that holds the focus of a row, the first one that shows until the person moves to another or once the grid no longer holds it.
+    [[nodiscard]] std::size_t getFocusedColumn() const;
+
     // Moves the focus of a grid that selects cells to the next column in the order they show, or scrolls a grid of rows sideways.
     void moveAcross(Context& context, FocusDirection direction);
 
@@ -105,16 +108,16 @@ class DataGrid final : public GridCollection {
 
     // Runs the field over the cell being edited, or the list of options of a choice column, and reports the value once the person ends the edit.
     void drawEditor(Context& context);
-    void drawChoices(Context& context, std::size_t index, const math::Rect2D& anchor);
-    void finishEditing(Context& context, std::size_t index, bool submitted);
+    void drawChoices(Context& context, std::size_t index, const GridColumns::Column& entry, const math::Rect2D& anchor);
+    void finishEditing(Context& context, std::size_t index, const GridColumns::Column& entry, bool submitted);
 
     std::string sortColumn;
     bool sortDescending = false;
     SelectionUnit unit = SelectionUnit::Row;
     std::string selectedColumn;
 
-    // The column that the arrows move the focus of a row along, in a grid that selects cells.
-    std::size_t focusedColumn = 0;
+    // The key of the column that the arrows move the focus of a row along, in a grid that selects cells.
+    std::string focusedColumn;
 
     std::optional<EditedCell> edited;
     std::string editText;

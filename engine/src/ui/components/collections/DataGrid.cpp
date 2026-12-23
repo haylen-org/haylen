@@ -41,10 +41,6 @@ void DataGrid::completeProperties(const PropertyReader& reader) {
             reader.fail(reader.has(name) ? name : "columns", "names the column \"" + *chosen + "\", which \"columns\" does not hold");
         }
     }
-
-    if (focusedColumn >= getColumns().size()) {
-        focusedColumn = getColumns().getOrder().front();
-    }
 }
 
 std::optional<GridCollection::Sort> DataGrid::getSort() const {
@@ -77,6 +73,10 @@ void DataGrid::render(Context& context, const math::Rect2D& bounds) {
     }
 }
 
+std::size_t DataGrid::getFocusedColumn() const {
+    return getColumns().find(focusedColumn).value_or(getColumns().getOrder().front());
+}
+
 void DataGrid::moveAcross(Context& context, FocusDirection direction) {
     const int step = Widgets::getStep(context, direction);
     if (unit == SelectionUnit::Row) {
@@ -85,10 +85,10 @@ void DataGrid::moveAcross(Context& context, FocusDirection direction) {
     }
 
     const std::vector<std::size_t>& order = getColumns().getOrder();
-    const std::size_t place = getColumns().getPlace(focusedColumn);
+    const std::size_t place = getColumns().getPlace(getFocusedColumn());
     const std::size_t next = step < 0 ? (place == 0 ? 0 : place - 1) : std::min(place + 1, order.size() - 1);
-    focusedColumn = order[next];
-    revealColumn(context, focusedColumn);
+    focusedColumn = getColumns().get(order[next]).key;
+    revealColumn(context, order[next]);
 }
 
 math::Rect2D DataGrid::getCellRect(Context& context, std::size_t column, const math::Rect2D& row) const {
@@ -117,7 +117,7 @@ bool DataGrid::takePress(Context& context, std::size_t index, const math::Rect2D
         const math::Rect2D& span = getRowSpan();
         column = getColumns().findAt(context, {span.x, rect.y, span.width, rect.height}, getSidewaysOffset(), *point);
     } else if (unit == SelectionUnit::Cell) {
-        column = focusedColumn;
+        column = getFocusedColumn();
     }
 
     if (!column) {
@@ -140,7 +140,7 @@ bool DataGrid::takePress(Context& context, std::size_t index, const math::Rect2D
     }
 
     selectedColumn = entry.key;
-    focusedColumn = *column;
+    focusedColumn = entry.key;
     press(context, index, entry.key);
     return true;
 }
@@ -160,7 +160,7 @@ void DataGrid::startEditing(Context& context, std::size_t index, std::size_t col
     core::Json value;
     getSource()->readValue(index, entry.key, value);
     const std::string shown = value.is_string() || value.is_number() ? TextValue::fromJson(value, entry.key).literal : std::string();
-    edited = EditedCell{.item = std::string(getSource()->getId(index)), .column = column, .original = shown};
+    edited = EditedCell{.item = std::string(getSource()->getId(index)), .column = entry.key, .original = shown};
     editText = shown;
     editFocus = true;
     editInvalid = false;
@@ -172,21 +172,22 @@ void DataGrid::startEditing(Context& context, std::size_t index, std::size_t col
     context.requestFrame();
 }
 
-// The edit ends without a value once its row leaves the view or the app removes its item.
+// The edit ends without a value once its row leaves the view or the app removes its item or its column.
 void DataGrid::drawEditor(Context& context) {
-    const std::optional<std::size_t> index = findItem(edited->item);
+    const std::optional<std::size_t> column = getColumns().find(edited->column);
+    const std::optional<std::size_t> index = findCellIndex(edited->item);
     const CollectionCell* cell = index ? findCell(*index) : nullptr;
     const std::optional<math::Rect2D> row = cell != nullptr ? cell->getBounds(context) : std::nullopt;
-    if (!row) {
+    if (!row || !column) {
         edited.reset();
         return;
     }
 
-    const GridColumns::Column& entry = getColumns().get(edited->column);
-    const math::Rect2D area = getShownRect(context, edited->column, *row);
+    const GridColumns::Column& entry = getColumns().get(*column);
+    const math::Rect2D area = getShownRect(context, *column, *row);
     context.pushId("##edit");
     if (entry.type == GridColumns::Type::Choice) {
-        drawChoices(context, *index, area);
+        drawChoices(context, *index, entry, area);
         context.popId();
         return;
     }
@@ -213,14 +214,14 @@ void DataGrid::drawEditor(Context& context) {
     context.play(list);
 
     if (typed.submitted) {
-        finishEditing(context, *index, true);
+        finishEditing(context, *index, entry, true);
     } else if (typed.ended) {
-        finishEditing(context, *index, false);
+        finishEditing(context, *index, entry, false);
     }
 }
 
 // The list of options hangs from the cell, and closing it without a pick ends the edit without a value.
-void DataGrid::drawChoices(Context& context, std::size_t index, const math::Rect2D& anchor) {
+void DataGrid::drawChoices(Context& context, std::size_t index, const GridColumns::Column& entry, const math::Rect2D& anchor) {
     if (std::exchange(editFocus, false)) {
         choicePopup.open(context);
     }
@@ -228,7 +229,7 @@ void DataGrid::drawChoices(Context& context, std::size_t index, const math::Rect
     const std::optional<std::string> picked = PopupList::draw(context, choicePopup, choices, edited->original, anchor, anchor.width);
     if (picked) {
         editText = *picked;
-        finishEditing(context, index, true);
+        finishEditing(context, index, entry, true);
         return;
     }
 
@@ -238,8 +239,7 @@ void DataGrid::drawChoices(Context& context, std::size_t index, const math::Rect
 }
 
 // A number that does not read keeps a submitted edit open and drops one that lost the focus. A value equal to the one the cell started from reports nothing.
-void DataGrid::finishEditing(Context& context, std::size_t index, bool submitted) {
-    const GridColumns::Column& entry = getColumns().get(edited->column);
+void DataGrid::finishEditing(Context& context, std::size_t index, const GridColumns::Column& entry, bool submitted) {
     if (editInvalid && submitted) {
         editFocus = true;
         return;
@@ -280,10 +280,11 @@ void DataGrid::paintCell(Painter& painter, Context& context, const CollectionCel
     const std::size_t index = cell.getIndex();
     const GridColumns& shown = getColumns();
     const float radius = context.getMetric(Theme::Metric::CellRadius);
+    const std::size_t focusedPlace = getFocusedColumn();
     for (const std::size_t column : shown.getOrder()) {
         const GridColumns::Column& entry = shown.get(column);
         const bool selectedHere = unit == SelectionUnit::Cell && isSelectedCell(index, column);
-        const bool focusedHere = unit == SelectionUnit::Cell && getFocusedIndex() == index && focusedColumn == column;
+        const bool focusedHere = unit == SelectionUnit::Cell && getFocusedIndex() == index && focusedPlace == column;
         if (entry.type != GridColumns::Type::Check && !selectedHere && !focusedHere) {
             continue;
         }

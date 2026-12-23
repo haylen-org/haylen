@@ -352,6 +352,9 @@ class Collection : public Component {
         return index < selected.size() && selected[index] != 0;
     }
 
+    // Returns the index of an item that has a cell, by its id, without looking through every item.
+    [[nodiscard]] std::optional<std::size_t> findCellIndex(std::string_view item) const;
+
     // Fades the cells along the edges across the axis where their content continues past them, such as the columns of a data grid that scroll sideways, by how far it continues past the start and the end.
     void setCrossScroll(double before, double after) noexcept {
         crossBefore = before;
@@ -503,7 +506,6 @@ class Collection : public Component {
 
     // Picks the focused item up or drops the carried one when accept presses an interactive cell of a reorderable collection, and returns whether it did.
     [[nodiscard]] bool takeCarry(Context& context, const CollectionCell& cell);
-    [[nodiscard]] std::optional<std::size_t> findCellIndex(std::string_view item) const;
     bool drawLifted(Context& context, ItemStack::Id reveal);
     void paintDropMark(Painter& painter, Context& context, const math::Rect2D& target, bool before) const;
     void paintCarryMarks(Painter& painter, Context& context, const CollectionCell& cell, const math::Rect2D& rect, ItemStack::Id item) const;
