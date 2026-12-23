@@ -27,6 +27,7 @@
 #include "haylen/3d/graphics/Antialiasing3D.hpp"
 #include "haylen/3d/graphics/Bloom3D.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
+#include "haylen/3d/graphics/ClipPlanes3D.hpp"
 #include "haylen/3d/graphics/ColorVision3D.hpp"
 #include "haylen/3d/graphics/FlashReduction3D.hpp"
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
@@ -479,6 +480,77 @@ TEST_F(Renderer3DTest, SkipsWhatTheCameraCannotSee) {
     EXPECT_EQ(stats.instances, 1U);
     EXPECT_EQ(stats.culled, 1U);
     EXPECT_EQ(getGpu().getLastFrame().passes[0].draws, 1);
+}
+
+// An instance that the clip planes cut away draws nothing, one that they cross draws with a program that cuts, and one that they keep whole shares the program of the surfaces without planes.
+TEST_F(Renderer3DTest, DrawsOnlyWhatTheClipPlanesKeep) {
+    struct Case {
+        std::vector<math::Plane3D> planes;
+        ClipPlanes3D::Mode mode;
+        int instances;
+        int draws;
+    };
+
+    const Material3D material = Material3D::create();
+    for (const float x : {-2.0F, 0.0F, 2.0F}) {
+        static_cast<void>(addAt({x, 0.0F, 0.0F}, material));
+    }
+
+    const math::Plane3D right{.normal = {1.0F, 0.0F, 0.0F}};
+    const math::Plane3D top{.normal = {0.0F, 1.0F, 0.0F}, .distance = 5.0F};
+    const std::array<Case, 4> cases{{
+        {{}, ClipPlanes3D::Mode::Union, 3, 1},
+        {{right}, ClipPlanes3D::Mode::Union, 2, 2},
+        {{right, top}, ClipPlanes3D::Mode::Union, 0, 0},
+        {{right, top}, ClipPlanes3D::Mode::Intersection, 2, 2},
+    }};
+    renderWorldEachFrame();
+    for (const Case& cut : cases) {
+        camera.clipPlanes = cut.planes;
+        camera.clipMode = cut.mode;
+        fixture.frames(1);
+        EXPECT_EQ(getRenderer().getStats().instances, static_cast<std::size_t>(cut.instances));
+        EXPECT_EQ(getRenderer().getStats().pipelineChanges, static_cast<std::size_t>(cut.draws));
+    }
+}
+
+// The planes of a camera and of a material cut a draw together up to one limit, which the draw checks.
+TEST_F(Renderer3DTest, RefusesMoreClipPlanesThanADrawTakes) {
+    const math::Plane3D distant{.normal = {1.0F, 0.0F, 0.0F}, .distance = -100.0F};
+    camera.clipPlanes.assign(5, distant);
+    Material3D::Options options;
+    options.clipPlanes.assign(3, distant);
+    Material3D material = Material3D::create(options);
+    static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, material));
+    renderWorldEachFrame();
+    fixture.frames(1);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+
+    options.clipPlanes.push_back(distant);
+    material.setOptions(options);
+    fixture.frames(1);
+    ASSERT_NE(fixture.engine().getError(), nullptr);
+    EXPECT_EQ(std::string(fixture.engine().getError()->what()), "At most 8 clip planes cut a surface, and its camera gives 5 and its material 4. Take planes away from one of them.");
+}
+
+// The planes of a material leave its shadows whole unless it clips them too, and those of a camera never cut a shadow.
+TEST_F(Renderer3DTest, ClipsTheShadowsOfAMaterialOnlyWhenItAsksForIt) {
+    const math::Plane3D right{.normal = {1.0F, 0.0F, 0.0F}};
+    Material3D::Options options;
+    options.clipPlanes = {right};
+    Material3D material = Material3D::create(options);
+    static_cast<void>(addAt({-2.0F, 0.0F, 0.0F}, material));
+    static_cast<void>(addAt({2.0F, 0.0F, 0.0F}, material));
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Spot, .position = {0.0F, 0.0F, 5.0F}, .direction = {0.0F, 0.0F, -1.0F}, .range = 20.0F, .castsShadows = true}));
+    camera.clipPlanes = {right};
+    renderWorldEachFrame();
+    fixture.frames(1);
+    EXPECT_EQ(getRenderer().getStats().shadowCasters, 2U);
+
+    options.clipShadows = true;
+    material.setOptions(options);
+    fixture.frames(1);
+    EXPECT_EQ(getRenderer().getStats().shadowCasters, 1U);
 }
 
 // An instance that no sphere of the world holds draws wherever it lies, and the parts of a world place their instances before the views of the frame cull them.
@@ -2924,9 +2996,10 @@ TEST_F(Renderer3DTest, DrawsAFrameThatRepeatsWithoutAllocating) {
     const Material3D opaque = Material3D::create();
     const Material3D blended = Material3D::create({.baseColor = {.r = 1.0F, .g = 1.0F, .b = 1.0F, .a = 0.5F}, .alphaMode = Material3D::AlphaMode::Blend, .doubleSided = true});
     const Material3D hashed = Material3D::create({.baseColor = {.r = 1.0F, .g = 1.0F, .b = 1.0F, .a = 0.5F}, .alphaMode = Material3D::AlphaMode::Hashed});
+    const Material3D clipped = Material3D::create({.clipPlanes = {{.normal = {0.0F, 1.0F, 0.0F}}}, .clipShadows = true});
     std::vector<MeshInstance3D> instances;
     for (int index = 0; index < 50; ++index) {
-        const Material3D& material = index % 3 == 0 ? blended : (index % 5 == 0 ? hashed : opaque);
+        const Material3D& material = index % 7 == 0 ? clipped : (index % 3 == 0 ? blended : (index % 5 == 0 ? hashed : opaque));
         instances.push_back(addAt({static_cast<float>(index % 10) * 0.3F - 1.5F, static_cast<float>(index / 10) * 0.3F - 0.75F, 0.0F}, material));
     }
 
@@ -2949,6 +3022,7 @@ TEST_F(Renderer3DTest, DrawsAFrameThatRepeatsWithoutAllocating) {
     camera.antialiasing = "temporal";
     camera.post.effects = {{"bloom"}, {"lensFlares"}, {"lightShafts"}};
     camera.depthPrepass = true;
+    camera.clipPlanes = {{.normal = {1.0F, 0.0F, 0.0F}}};
     camera.clear = Camera3D::Clear::Image;
     camera.background.image = fixture.engine().getGraphics().createTexture(4, 4, math::Color::white());
     std::size_t frame = 0;
@@ -3374,6 +3448,12 @@ TEST_F(Renderer3DTest, GathersThePathsOfAViewUntilItsImageIsDone) {
     fixture.frames(1);
     EXPECT_EQ(getRenderer().findPathTracing(camera)->state, PathTracing3D::State::Unsupported);
     EXPECT_FALSE(getRenderer().findPathTracing(camera)->reason.empty());
+
+    // Clip planes cut no path, so a camera that holds them draws its surfaces, which its planes cut.
+    camera.obliquePlane.reset();
+    camera.clipPlanes = {math::Plane3D{.normal = {1.0F, 0.0F, 0.0F}, .distance = 0.0F}};
+    fixture.frames(1);
+    EXPECT_EQ(getRenderer().findPathTracing(camera)->state, PathTracing3D::State::Unsupported);
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 

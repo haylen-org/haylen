@@ -117,7 +117,7 @@ Everything that the view does with its light stays the same: the exposure, the t
 Some surfaces have no form that paths can meet. The view draws them as usual, over the image and hidden by what stands in front of them, but no path sees them, so they cast no shadow in the image and no mirror shows them:
 
 - Materials with a [surface shader](surfaces.md), a [raw shader](raw-shaders.md) or a [material graph](material-graphs.md).
-- The models `shadowOnly`, `normal`, `depth`, `distance` and `matcap`, and materials with an environment mapping, a blend besides `normal`, a stencil, an overlay or lines alone.
+- The models `shadowOnly`, `normal`, `depth`, `distance` and `matcap`, and materials with an environment mapping, a blend besides `normal`, a stencil, [clip planes](materials.md#cutting-surfaces-with-planes), an overlay or lines alone.
 - Skinned meshes and meshes with morph targets, which move on the GPU.
 - Sprites, texts, lines, points, particles, splats and decals.
 
@@ -148,7 +148,7 @@ if paths.state ~= 'supported' then
 end
 ```
 
-A device that lacks it draws the surfaces, and the log says so once. The views of the two eyes of a headset and a camera with an [oblique plane](cameras.md#oblique-planes) trace no paths, and their progress says why.
+A device that lacks it draws the surfaces, and the log says so once. The views of the two eyes of a headset and a camera with an [oblique plane](cameras.md#oblique-planes) or [clip planes](cameras.md#clip-planes) trace no paths, and their progress says why.
 
 ## What it costs
 

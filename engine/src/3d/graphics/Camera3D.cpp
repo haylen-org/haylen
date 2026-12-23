@@ -237,6 +237,9 @@ void Camera3D::shiftOrigin(const math::DVec3& offset) noexcept {
     if (obliquePlane) {
         obliquePlane = offset.rebase(*obliquePlane);
     }
+    for (math::Plane3D& plane : clipPlanes) {
+        plane = offset.rebase(plane);
+    }
 }
 
 math::Vec3 Camera3D::getForward() const {
@@ -391,6 +394,10 @@ void Camera3D::checkScale() const {
     if (renderHeight) {
         checkRenderHeight(*renderHeight);
     }
+}
+
+void Camera3D::checkClipPlanes(const std::vector<math::Plane3D>& value) {
+    ClipPlanes3D::check(value);
 }
 
 void Camera3D::checkLodFadeDuration(float value) {

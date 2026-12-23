@@ -42,8 +42,8 @@
 #ifdef HAYLEN_UV
 #define HAYLEN_UV1
 #endif
-// The alpha of a masked or hashed material cuts its surface in the variants of `mask`, and in every variant of the passes that few surfaces draw in, the transmissive pass, the transmittance of the shadows and the revealage, whose sources so declare no mask.
-#if defined(HAYLEN_MASK) || defined(HAYLEN_TRANSMISSION) || defined(HAYLEN_TRANSMITTANCE) || defined(HAYLEN_REVEAL)
+// The alpha of a masked or hashed material cuts its surface in the variants of `mask`, and in every variant of the passes that few surfaces draw in, the transmissive pass, the transmittance of the shadows and the revealage, whose sources so declare no mask, and in every variant of a source with the coverage hook.
+#if defined(HAYLEN_MASK) || defined(HAYLEN_TRANSMISSION) || defined(HAYLEN_TRANSMITTANCE) || defined(HAYLEN_REVEAL) || defined(HAYLEN_COVERAGE)
 #define HAYLEN_CUT
 #endif
 @include_block haylen_view_block3d
@@ -299,7 +299,7 @@ void main() {
 #ifdef HAYLEN_UV
 #define HAYLEN_UV1
 #endif
-#if defined(HAYLEN_MASK) || defined(HAYLEN_TRANSMISSION) || defined(HAYLEN_TRANSMITTANCE) || defined(HAYLEN_REVEAL)
+#if defined(HAYLEN_MASK) || defined(HAYLEN_TRANSMISSION) || defined(HAYLEN_TRANSMITTANCE) || defined(HAYLEN_REVEAL) || defined(HAYLEN_COVERAGE)
 #define HAYLEN_CUT
 #endif
 @include_block haylen_draw_block3d
@@ -697,7 +697,7 @@ void main() {
 #ifdef HAYLEN_COVERAGE
     // A point that the coverage hook cuts away draws in no pass, so the cut holds in the shadows, the depth and the G-buffer of every material.
     bool cut = haylen_coverage(f) < 0.5;
-#elif defined(HAYLEN_CUT)
+#elif defined(HAYLEN_CLIP)
     bool cut = false;
 #endif
     HaylenSurface s = haylen_default_surface(f);
@@ -729,14 +729,20 @@ void main() {
 #endif
 #ifdef HAYLEN_CUT
     // A hashed surface draws where its alpha reaches the noise of the point, and a masked one with several samples in each pixel turns its alpha into the share of the samples it covers, sharpened to a step one pixel wide at the cutoff, so the cut edge smooths without blurring the inside. With one sample, a masked surface draws only where its alpha reaches the cutoff, which is 0 for the materials that their alpha cuts nowhere.
-    if (haylen_draw_settings.z > 2.5) {
+    if (haylen_draw_settings.z > 2.5 && haylen_draw_settings.z < 3.5) {
         cut = s.alpha < haylen_hashed_alpha_threshold(f.object_position, gl_FragCoord.xy, haylen_draw_settings.w) || cut;
-    } else if (haylen_draw_settings.z > 1.5) {
+    } else if (haylen_draw_settings.z > 1.5 && haylen_draw_settings.z < 2.5) {
         s.alpha = clamp((s.alpha - haylen_draw_settings.x) / max(fwidth(s.alpha), 1e-4) + 0.5, 0.0, 1.0);
     } else {
         cut = s.alpha < haylen_draw_settings.x || cut;
     }
     cut = haylen_fade_leaves_out(gl_FragCoord.xy, haylen_draw_receiver.z, haylen_draw_settings.w) || cut;
+#endif
+#ifdef HAYLEN_CLIP
+    // The clip planes cut the point that the pixel shows, which a hook may have moved from the mesh.
+    float clipped = haylen_clip_share(f.world_position);
+    s.alpha *= clipped;
+    cut = clipped <= 0.0 || cut;
 #endif
 
     // What reads the slopes of the surface across the pixels runs before the cut, since a pixel that is cut away gives the pixels beside it no slopes: the decals with the mip levels of their textures, the turn of the normals that widens the highlights, the curve of the mesh, the mip level of the light behind a transmissive surface, the spread of the depth in the moments of the shadows and the focus of the caustics.
@@ -777,7 +783,7 @@ void main() {
     thickness = s.thickness * haylen_model_scale;
 #endif
 #endif
-#if defined(HAYLEN_COVERAGE) || defined(HAYLEN_CUT)
+#ifdef HAYLEN_CLIP
     if (cut) {
         discard;
     }

@@ -142,6 +142,9 @@ Material3D VertexAnimation3D::makeMaterial(const graphics::Shader& surface, cons
     options.doubleSided = look.doubleSided;
     options.singlePass = look.singlePass;
     options.shadowFaces = look.shadowFaces;
+    options.clipPlanes = look.clipPlanes;
+    options.clipMode = look.clipMode;
+    options.clipShadows = look.clipShadows;
     options.overlay = look.overlay;
     options.toneMapped = look.toneMapped;
     options.reflectionEnvironment = look.reflectionEnvironment;

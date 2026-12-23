@@ -158,6 +158,7 @@ set(HAYLEN_TEST_SOURCES
   3d/graphics/Primitives3DTests.cpp
   3d/graphics/ProbeTiles3DTests.cpp
   3d/graphics/RawShaders3DTests.cpp
+  3d/graphics/ClipPlanes3DTests.cpp
   3d/graphics/Contour3DTests.cpp
   3d/graphics/SvgExport3DTests.cpp
   3d/graphics/Wireframe3DTests.cpp

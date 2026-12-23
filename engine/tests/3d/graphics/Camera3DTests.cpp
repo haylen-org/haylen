@@ -222,6 +222,14 @@ TEST_F(Camera3DTest, MovesTheViewByTheJitterInPixels) {
     }
 }
 
+// The clip planes of a camera cut the same points of the world once the origin moved.
+TEST_F(Camera3DTest, MovesItsClipPlanesWithTheOrigin) {
+    Camera3D camera = facingOrigin();
+    camera.clipPlanes = {{.normal = {1.0F, 0.0F, 0.0F}, .distance = 70.0F}, {.normal = {0.0F, -1.0F, 0.0F}, .distance = 2.0F}};
+    camera.shiftOrigin({64.0, 8.0, 0.0});
+    EXPECT_EQ(camera.clipPlanes, (std::vector<math::Plane3D>{{.normal = {1.0F, 0.0F, 0.0F}, .distance = 6.0F}, {.normal = {0.0F, -1.0F, 0.0F}, .distance = 10.0F}}));
+}
+
 // The view covers its viewport of the destination and takes the aspect of that part.
 TEST_F(Camera3DTest, CoversItsViewportOfTheDestination) {
     Camera3D camera = facingOrigin();

@@ -1,6 +1,6 @@
 # 🧱 3D materials
 
-This guide explains the materials that give the surfaces of 3D their look: the base color, metal and roughness of a surface, its textures, the models that shade it, the layers of cloth, lacquer, wax and films that a lit surface wears, its relief, its transparency and the material files that tools write. The [lighting guide](lighting.md) covers the light that reaches a surface, the [environment guide](environment.md) the sky that it mirrors, and the [shaders guide](shaders.md) the surfaces that a shader of the app shades. The [`haylen.graphics3d` reference](../lua-api/graphics3d.md#material3d) lists every property.
+This guide explains the materials that give the surfaces of 3D their look: the base color, metal and roughness of a surface, its textures, the models that shade it, the layers of cloth, lacquer, wax and films that a lit surface wears, its relief, its transparency, the planes that cut it open and the material files that tools write. The [lighting guide](lighting.md) covers the light that reaches a surface, the [environment guide](environment.md) the sky that it mirrors, and the [shaders guide](shaders.md) the surfaces that a shader of the app shades. The [`haylen.graphics3d` reference](../lua-api/graphics3d.md#material3d) lists every property.
 
 ```lua
 local assets = require('haylen.assets')
@@ -333,7 +333,7 @@ const float roughness = paint.getOption<&Material3D::Options::roughness>();
 
 ### Material files
 
-A `.material3d` file describes a material outside the code, as a JSON object whose keys are the options of [`graphics3d.newMaterial`](../lua-api/graphics3d.md#graphics3dnewmaterialoptions) with the same names and values. Colors are texts such as `"#FF8000"`, vectors are lists of numbers, and the transforms of the textures, the maps, `blendEquation`, `colorWrite` and `stencil` are objects with the fields they take in Lua. A texture is the path of an image in the package, or an object with its `path` and the options of a [texture load](../lua-api/assets.md#asset-types), such as `filter`. The metallic and roughness, normal and occlusion textures hold values instead of colors, so they load with the color space `linear` unless the object names another. The `mapTexture` is a list of the paths of its images, one for each layer in order, and the layer of a map counts them from 1. The `shader` is the path of a surface or raw shader, and the file then takes `values`, the uniforms of the shader by name with a number, a list of numbers or a color text, and `textures`, the textures of the shader by name. The `preset` names a [ready material](#ready-materials) in place of a `shader`, whose options the file changes and whose shader takes the same `values` and `textures`. Only the reflection environment stays out of a file, since a script makes the environment it gives a material.
+A `.material3d` file describes a material outside the code, as a JSON object whose keys are the options of [`graphics3d.newMaterial`](../lua-api/graphics3d.md#graphics3dnewmaterialoptions) with the same names and values. Colors are texts such as `"#FF8000"`, vectors are lists of numbers, and the transforms of the textures, the maps, `blendEquation`, `colorWrite`, `stencil` and each plane of the list `clipPlanes`, such as `{"normal": [0, 1, 0], "distance": 1.5}`, are objects with the fields they take in Lua. A texture is the path of an image in the package, or an object with its `path` and the options of a [texture load](../lua-api/assets.md#asset-types), such as `filter`. The metallic and roughness, normal and occlusion textures hold values instead of colors, so they load with the color space `linear` unless the object names another. The `mapTexture` is a list of the paths of its images, one for each layer in order, and the layer of a map counts them from 1. The `shader` is the path of a surface or raw shader, and the file then takes `values`, the uniforms of the shader by name with a number, a list of numbers or a color text, and `textures`, the textures of the shader by name. The `preset` names a [ready material](#ready-materials) in place of a `shader`, whose options the file changes and whose shader takes the same `values` and `textures`. Only the reflection environment stays out of a file, since a script makes the environment it gives a material.
 
 ```json
 {
@@ -614,3 +614,45 @@ local pane = graphics3d.newMaterial({
     singlePass = true,
 })
 ```
+
+## Cutting surfaces with planes
+
+Clip planes cut a surface open, so a person sees inside it: the section of an engine, a building without its upper floors or a slice of a scanned bone. A material takes a list of [`Plane3D`](../lua-api/math.md#plane3d) values in `clipPlanes`, and a [camera](cameras.md#clip-planes) takes one that cuts everything it sees. A plane keeps the points on its front side, where `normal:dot(p) >= distance`, and cuts what lies behind it.
+
+```lua
+local m = require('haylen.math')
+local graphics3d = require('haylen.graphics3d')
+
+-- The hull keeps what lies under 1.5 meters, and its inside shows through the opening.
+local hull = graphics3d.newMaterial({
+    baseColor = {r = 0.8, g = 0.3, b = 0.2, a = 1},
+    doubleSided = true,
+    clipPlanes = {m.plane3d(m.vec3(0, -1, 0), -1.5)},
+    clipShadows = true,
+})
+
+-- A list that the material gives is a copy, so a change takes effect once the list is set again.
+function Section:setHeight(height)
+    hull.clipPlanes = {m.plane3d(m.vec3(0, -1, 0), -height)}
+end
+```
+
+The `clipMode` says how several planes of one list work together:
+
+| Mode | What it cuts | Best for |
+| --- | --- | --- |
+| `'union'` | A point that lies behind any of the planes, so only what lies in front of all of them stays. | A slice between two planes, or a box of six. |
+| `'intersection'` | Only a point that lies behind all of the planes. | A corner or a quarter taken out of a model. |
+
+The planes of the camera and those of the material each cut by their own mode, and a point stays only where both keep it. Together they are at most 8 for a surface. A longer list raises an error when it is set, and a sum above 8 raises one at the first draw, whose sentence gives the count of each.
+
+- The planes stand in the world, not in the space of the mesh, so a surface moves through them. A material that many instances share cuts all of them at the same planes. To cut a model that moves in its own space, set planes that moved with it: `m.plane3dFromPoint(normal, point)` makes one from a direction and a point of the world.
+- The world of a material may move its [origin](world-cells.md#what-the-app-moves-itself). A material belongs to no world, so the app moves its planes in a listener of `originShifted`, each one through `event.offset:rebase(plane)`.
+- A cut opens the mesh. Its back faces show through the opening only on a material with `doubleSided`.
+- The shadow of a surface stays whole, as the shadow of the object that the person opened, until `clipShadows` cuts it by the planes of the material too, as the [lighting guide](lighting.md#shadow-casting) explains.
+- An instance that the planes cut away draws nothing, and one that they keep whole draws as if it had no planes. Only the instances that a plane crosses pay for the cut, as [what a view skips](performance.md#what-a-view-skips) explains.
+- The [contour](#contours), the [wireframe](#wireframes) and the outline of a surface are cut with it. The material of a [pass](rendering.md#passes) that draws an instance once more takes planes of its own.
+- The clouds of splats take no planes.
+- A cut draws through the programs of masked surfaces. An app that lists its [features of 3D](rendering.md#features-of-3d) lists `alphaMask`, and a surface shader that declares its own [variants](surfaces.md#variants) declares `mask`, except in a source with `coverage`, whose programs cut by themselves.
+
+In C++, `Material3D::Options` holds `clipPlanes`, `clipMode` and `clipShadows`, and `ClipPlanes3D` holds the modes and the limit.

@@ -45,7 +45,7 @@ The shaders of 3D compile into many variants, one for each mix of what a surface
 
 | Feature | What it keeps |
 | --- | --- |
-| `alphaMask` | Surfaces that draw only where their alpha reaches the cutoff, hashed alpha, and the [fade between levels of detail](performance.md#how-a-level-changes). |
+| `alphaMask` | Surfaces that draw only where their alpha reaches the cutoff, hashed alpha, the cut of [clip planes](materials.md#cutting-surfaces-with-planes), and the [fade between levels of detail](performance.md#how-a-level-changes). |
 | `contours` | The [contours](materials.md#contours) of materials, with the normals that meshes and models with hard edges keep for them. |
 | `displayModels` | The [models](materials.md#models-of-a-material) `matcap`, `normal`, `depth` and `distance` and the [environment mapping](materials.md#environment-mapping) of unlit surfaces, whose normal textures and maps need `materialTextures` and `materialExtensions` too. |
 | `logarithmicDepth` | Cameras that spread their depth by the logarithm of the distance. |
@@ -241,6 +241,8 @@ A view draws each submesh of each instance with the material of its slot, in fiv
 | Sky | The background image of a camera that clears to `'image'`, or the background of the environment of one that clears to `'environment'` | One draw at the farthest depth. |
 | Blended | `alphaMode = 'blend'` | From back to front, by instance. |
 | Overlay | `overlay = true`, whatever the alpha mode | From back to front, over everything. |
+
+A surface of the opaque queue that a [clip plane](materials.md#cutting-surfaces-with-planes) crosses draws in the masked queue, since it hides nothing behind the part that the plane cuts.
 
 Opaque and masked surfaces sort by their pipeline first, so a view changes its pipeline as seldom as it can, and then near surfaces draw first, so the depth test skips the work of what they hide. The sky queue draws only where no surface lies, since it tests the farthest depth, so a background costs only the pixels it shows. Blended surfaces draw next, from the farthest to the nearest, since each one mixes with what lies behind it. They sort by the distance of their instance alone, so every submesh of an instance draws together in the order of its submeshes, and instances at the same distance draw in the order they joined the world, whatever other instances come and go, so overlapping glass never flickers from one frame to the next. A blended surface writes no depth by default, so it never hides a blended surface behind it, as the section on [transparency](materials.md#transparency) explains.
 
@@ -696,7 +698,7 @@ end)
 
 The faces draw from the farthest to the nearest, and a face that passes through another one is cut where they meet, so what stands nearer always covers what stands farther. An edge has a line where two faces meet at `edgeAngle` or more, along the outline of an object and along the border of an open surface. An `edgeWidth` of `0` leaves the lines out.
 
-A face takes the base color of its material, the tint of its instance, the colors of its vertices and the light that it gives off. It darkens as it turns away from a light behind the camera, above it and to its left, by the share that `shading` names, so the shape of an object reads on paper whatever lights the world holds. An unlit material keeps its color. A mesh shows with its first level of detail, in the pose of its skin and with its morph targets, and a skin that bends by dual quaternions bends by matrices.
+A face takes the base color of its material, the tint of its instance, the colors of its vertices and the light that it gives off. It darkens as it turns away from a light behind the camera, above it and to its left, by the share that `shading` names, so the shape of an object reads on paper whatever lights the world holds. An unlit material keeps its color. A mesh shows with its first level of detail, in the pose of its skin and with its morph targets, and a skin that bends by dual quaternions bends by matrices. The [clip planes](materials.md#cutting-surfaces-with-planes) of the camera and of the materials cut the shapes too, so a manual shows the section of a machine.
 
 The image leaves out what flat shapes do not hold: textures, shadows, reflections, the effects of the camera, the sky, sprites, texts and clouds of splats. A material that blends shows with its alpha, and glass that lets light through shows as an opaque surface.
 

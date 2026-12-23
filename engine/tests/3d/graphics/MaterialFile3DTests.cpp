@@ -4,10 +4,12 @@
 #include <string>
 #include <vector>
 
+#include "haylen/3d/graphics/ClipPlanes3D.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Color.hpp"
+#include "haylen/math/Plane3D.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/MaterialShaders.hpp"
 #include "support/TestFiles.hpp"
@@ -61,6 +63,9 @@ TEST_F(MaterialFile3DTest, LoadsTheOptionsTexturesShaderAndValuesOfAFile) {
         "contourUnit": "points",
         "contourColor": "#2040FF",
         "tags": ["glowing"],
+        "clipPlanes": [{"normal": [0, 2, 0], "distance": 3}, {"normal": [1, 0, 0]}],
+        "clipMode": "intersection",
+        "clipShadows": true,
         "shader": "shaders/glow.shader",
         "values": {"glow_color": [0.5, 0.25, 1, 1]}
     })");
@@ -81,6 +86,9 @@ TEST_F(MaterialFile3DTest, LoadsTheOptionsTexturesShaderAndValuesOfAFile) {
     EXPECT_EQ(options.contourUnit, Material3D::ContourUnit::Points);
     EXPECT_EQ(options.contourColor, math::Color::parse("#2040FF"));
     EXPECT_EQ(options.tags, std::vector<std::string>{"glowing"});
+    EXPECT_EQ(options.clipPlanes, (std::vector<math::Plane3D>{{.normal = {0.0F, 1.0F, 0.0F}, .distance = 1.5F}, {.normal = {1.0F, 0.0F, 0.0F}}}));
+    EXPECT_EQ(options.clipMode, ClipPlanes3D::Mode::Intersection);
+    EXPECT_TRUE(options.clipShadows);
     ASSERT_TRUE(options.shader.isValid());
     EXPECT_EQ(material.get("glow_color"), (std::vector<float>{0.5F, 0.25F, 1.0F, 1.0F}));
     EXPECT_TRUE(load("materials/crate.material3d") == material);
@@ -116,6 +124,10 @@ TEST_F(MaterialFile3DTest, NamesTheFileAndTheKeyOfAMistake) {
     EXPECT_NE(stencil.find("reference"), std::string::npos) << stencil;
     write("materials/faces.material3d", R"({"stencil": {"backFaces": {"reference": 1}}})");
     EXPECT_NE(failLoad("materials/faces.material3d").find(R"(has the unknown key "reference")"), std::string::npos) << failLoad("materials/faces.material3d");
+
+    write("materials/planes.material3d", R"({"clipPlanes": [{"normal": [0, 0, 0]}]})");
+    const std::string planes = failLoad("materials/planes.material3d");
+    EXPECT_NE(planes.find("needs a direction, whose numbers are not all 0"), std::string::npos) << planes;
 
     write("materials/values.material3d", R"({"values": {"glow_color": [1, 0, 0, 1]}})");
     EXPECT_NE(failLoad("materials/values.material3d").find(R"(so the material names its "shader")"), std::string::npos);

@@ -16,13 +16,18 @@ void main() {
 @end
 
 @fs library3d_fs
+@include_block haylen_draw_block3d
 out vec4 color;
 
 void main() {
+#ifdef HAYLEN_CLIP
+    color = haylen_draw_clip_planes[0] + haylen_draw_clip_sets;
+#else
     color = vec4(1.0);
+#endif
 }
 @end
 
 @program library3d library3d_vs library3d_fs
 
-@variants library3d [skin]
+@variants library3d [skin] [mask]

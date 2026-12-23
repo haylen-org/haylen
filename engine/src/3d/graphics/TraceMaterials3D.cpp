@@ -31,7 +31,7 @@ bool TraceMaterials3D::traces(const Material3D& material) noexcept {
 
     const bool plainDepth = options.depthTest == Material3D::DepthTest::Nearer || options.depthTest == Material3D::DepthTest::NearerOrEqual;
     const bool plainColor = options.blend == Material3D::Blend::Normal && options.colorWrite == Material3D::ColorWrite{} && options.toneMapped && !options.stencil;
-    return plainDepth && plainColor && !options.overlay && !options.wireframeOnly && options.environmentMapping == Material3D::EnvironmentMapping::None;
+    return plainDepth && plainColor && !options.overlay && !options.wireframeOnly && options.clipPlanes.empty() && options.environmentMapping == Material3D::EnvironmentMapping::None;
 }
 
 void TraceMaterials3D::clear() {

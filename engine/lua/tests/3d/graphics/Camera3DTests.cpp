@@ -50,6 +50,16 @@ TEST_F(Camera3DTest, TakesItsOptionsAsProperties) {
     EXPECT_EQ(lua("return f(camera:verticalFieldOfView(1.5))"), "0.66");
 }
 
+// A list of clip planes that a script reads is a copy, so a camera takes a changed one once it is set again, and a refused one leaves the camera as it was.
+TEST_F(Camera3DTest, CutsItsViewByAListOfClipPlanes) {
+    fixture.runLua("camera = graphics3d.newCamera({clipPlanes = {m.plane3d(m.vec3(1, 0, 0), 2)}, clipMode = 'intersection'})");
+    EXPECT_EQ(lua("return #graphics3d.newCamera().clipPlanes .. ' ' .. graphics3d.newCamera().clipMode .. ' ' .. camera.clipMode .. ' ' .. f(camera.clipPlanes[1].distance)"), "0 union intersection 2.00");
+
+    EXPECT_EQ(lua("local planes = camera.clipPlanes planes[2] = m.plane3d(m.vec3(0, 1, 0), 0) local held = #camera.clipPlanes camera.clipPlanes = planes return held .. ' ' .. #camera.clipPlanes"), "1 2");
+    EXPECT_NE(lua("local planes = {} for index = 1, 9 do planes[index] = m.plane3d(m.vec3(0, 1, 0), index) end camera.clipPlanes = planes").find("At most 8 clip planes cut a surface, not 9."), std::string::npos);
+    EXPECT_EQ(lua("return #camera.clipPlanes"), "2");
+}
+
 // A camera holds the parameters of its views by the name of their collection, where a set keeps the uniforms it leaves out, while the scene holds its own.
 TEST_F(Camera3DTest, HoldsTheParametersOfItsViewsNextToThoseOfTheScene) {
     // clang-format off

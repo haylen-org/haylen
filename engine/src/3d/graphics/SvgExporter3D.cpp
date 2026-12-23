@@ -8,6 +8,7 @@
 #include <stdexcept>
 #include <utility>
 
+#include "3d/graphics/ClipOwners3D.hpp"
 #include "3d/graphics/FaceSorter3D.hpp"
 #include "3d/graphics/ModelMeshes3D.hpp"
 #include "3d/graphics/SvgWriter3D.hpp"
@@ -43,8 +44,7 @@ SvgExporter3D::View SvgExporter3D::readView(const MeshComponent3D& meshes, const
     }
 
     if (camera.obliquePlane) {
-        const math::Vec3 normal = result.matrix.getLinear() * camera.obliquePlane->normal;
-        result.planes.push_back({.normal = normal, .distance = camera.obliquePlane->distance - math::Vec3::dot(camera.obliquePlane->normal, camera.position)});
+        result.planes.push_back(placePlane(*camera.obliquePlane, camera));
     }
 
     const RenderWorld3D::Instances instances = world.getInstances();
@@ -55,7 +55,7 @@ SvgExporter3D::View SvgExporter3D::readView(const MeshComponent3D& meshes, const
             continue;
         }
 
-        if (std::optional<Item> item = readItem(meshes, world, place)) {
+        if (std::optional<Item> item = readItem(meshes, world, camera, place)) {
             result.items.push_back(std::move(*item));
         }
     }
@@ -64,7 +64,7 @@ SvgExporter3D::View SvgExporter3D::readView(const MeshComponent3D& meshes, const
 }
 
 // A sprite, a text and every other surface that only a shader shapes has no triangles in memory and no color that an image without the shader shows, so the image leaves it out.
-std::optional<SvgExporter3D::Item> SvgExporter3D::readItem(const MeshComponent3D& meshes, const RenderWorld3D& world, std::size_t place) {
+std::optional<SvgExporter3D::Item> SvgExporter3D::readItem(const MeshComponent3D& meshes, const RenderWorld3D& world, const Camera3D& camera, std::size_t place) {
     const RenderWorld3D::Instances instances = world.getInstances();
     const Mesh3D& mesh = instances.meshes[place];
     const std::vector<Material3D>& materials = instances.materials[place];
@@ -83,7 +83,7 @@ std::optional<SvgExporter3D::Item> SvgExporter3D::readItem(const MeshComponent3D
 
     Item item{.mesh = {.kept = mesh.getKeptData(), .drawRange = mesh.getDrawRange()}, .weights = instances.morphWeights[place], .palette = readPalette(instances.palettes[place])};
     for (const Material3D& material : materials) {
-        item.paints.push_back(readPaint(material, instances.tints[place]));
+        item.paints.push_back(readPaint(material, camera, instances.tints[place]));
     }
 
     const RenderWorld3D::Batch& batch = instances.batches[place];
@@ -103,10 +103,22 @@ std::optional<SvgExporter3D::Item> SvgExporter3D::readItem(const MeshComponent3D
     return item;
 }
 
-SvgExporter3D::Paint SvgExporter3D::readPaint(const Material3D& material, const math::Color& tint) {
+SvgExporter3D::Paint SvgExporter3D::readPaint(const Material3D& material, const Camera3D& camera, const math::Color& tint) {
     const Material3D::Options& options = material.getOptions();
     const bool blended = options.alphaMode == Material3D::AlphaMode::Blend || options.alphaMode == Material3D::AlphaMode::Hashed;
-    return {.base = options.baseColor.getLinear() * tint.getLinear(), .emissive = options.emissiveColor.getLinear() * options.emissiveStrength, .drawn = options.model != Material3D::Model::ShadowOnly && material.drawsSurface(), .blended = blended, .doubleSided = options.doubleSided, .shaded = options.model != Material3D::Model::Unlit};
+    Paint paint{.base = options.baseColor.getLinear() * tint.getLinear(), .emissive = options.emissiveColor.getLinear() * options.emissiveStrength, .drawn = options.model != Material3D::Model::ShadowOnly && material.drawsSurface(), .blended = blended, .doubleSided = options.doubleSided, .shaded = options.model != Material3D::Model::Unlit};
+    const ClipPlanes3D clip = ClipOwners3D::gather(&camera, material);
+    paint.clipSetEnds = clip.getSetEnds();
+    for (const math::Plane3D& plane : clip.getPlanes()) {
+        paint.clipPlanes.push_back(placePlane(plane, camera));
+    }
+
+    return paint;
+}
+
+// A plane of the world in the space of the camera.
+math::Plane3D SvgExporter3D::placePlane(const math::Plane3D& plane, const Camera3D& camera) noexcept {
+    return {.normal = camera.getViewMatrix().getLinear() * plane.normal, .distance = -plane.getSignedDistance(camera.position)};
 }
 
 std::vector<math::Mat4> SvgExporter3D::readPalette(std::span<const float> rows) {
@@ -215,7 +227,7 @@ void SvgExporter3D::addCopy(const Item& item, std::size_t copy, const Surface& s
             face.corners = {{.point = points[triangle[0]], .edge = edges[2]}, {.point = points[triangle[2]], .edge = edges[1]}, {.point = points[triangle[1]], .edge = edges[0]}};
         }
 
-        addFace(std::move(face));
+        addFace(std::move(face), paint);
     }
 }
 
@@ -231,7 +243,7 @@ math::Color SvgExporter3D::shade(const Item& item, const Paint& paint, const mat
     return math::Color::fromLinear(lit);
 }
 
-void SvgExporter3D::addFace(ViewFace3D face) {
+void SvgExporter3D::addFace(ViewFace3D face, const Paint& paint) {
     for (const math::Plane3D& plane : view.planes) {
         const ViewFace3D::Side side = face.getSide(plane, 0.0F);
         if (side == ViewFace3D::Side::Back) {
@@ -246,6 +258,43 @@ void SvgExporter3D::addFace(ViewFace3D face) {
         }
     }
 
+    cutFace(std::move(face), paint, 0);
+}
+
+// A set keeps what lies in front of any of its planes, so the part in front of a plane goes on to the next set and the part behind it to the next plane of the set.
+void SvgExporter3D::cutFace(ViewFace3D face, const Paint& paint, std::size_t first) {
+    if (first == paint.clipPlanes.size()) {
+        keepFace(std::move(face));
+        return;
+    }
+
+    std::size_t next = first;
+    while (((paint.clipSetEnds >> next) & 1U) == 0) {
+        ++next;
+    }
+
+    ++next;
+    for (std::size_t index = first; index < next; ++index) {
+        const math::Plane3D& plane = paint.clipPlanes[index];
+        const ViewFace3D::Side side = face.getSide(plane, 0.0F);
+        if (side == ViewFace3D::Side::Back) {
+            continue;
+        }
+
+        if (side != ViewFace3D::Side::Across) {
+            cutFace(std::move(face), paint, next);
+            return;
+        }
+
+        ViewFace3D front;
+        ViewFace3D back;
+        face.split(plane, 0.0F, front, back);
+        cutFace(std::move(front), paint, next);
+        face = std::move(back);
+    }
+}
+
+void SvgExporter3D::keepFace(ViewFace3D face) {
     constexpr float kFar = std::numeric_limits<float>::max();
     math::Vec2 lowest{kFar, kFar};
     math::Vec2 highest{-kFar, -kFar};

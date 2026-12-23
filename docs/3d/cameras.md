@@ -1,6 +1,6 @@
 # 🎥 3D cameras
 
-This guide explains the cameras of 3D: where a camera stands and looks, the three projections, how a view keeps its shape when the window changes, physical cameras with their lens and exposure, the part of the destination a view covers, what a view clears, first-person views, oblique planes, jitter, how points of the world and of the screen turn into each other, and the controls, shakes and transitions that move a camera. The [`haylen.graphics3d` reference](../lua-api/graphics3d.md#camera3d) lists every property and method.
+This guide explains the cameras of 3D: where a camera stands and looks, the three projections, how a view keeps its shape when the window changes, physical cameras with their lens and exposure, the part of the destination a view covers, what a view clears, first-person views, oblique planes, clip planes, jitter, how points of the world and of the screen turn into each other, and the controls, shakes and transitions that move a camera. The [`haylen.graphics3d` reference](../lua-api/graphics3d.md#camera3d) lists every property and method.
 
 ## What a camera is
 
@@ -298,6 +298,29 @@ local graphics3d = require('haylen.graphics3d')
 local reflection = graphics3d.newCamera({position = m.vec3(0, -2, 6), target = m.vec3(0, 0, 0)})
 reflection.obliquePlane = m.plane3d(m.vec3(0, 1, 0), 0)
 ```
+
+## Clip planes
+
+The `clipPlanes` of a camera cut everything that it sees, such as the upper floors of a building in the plan of an editor, while the other views of the same world stay whole. Each plane of the list is a `Plane3D` of the world that keeps the points on its front side, where `normal:dot(p) >= distance`.
+
+```lua
+local m = require('haylen.math')
+local graphics3d = require('haylen.graphics3d')
+
+-- The plan shows what lies under the ceiling of the ground floor.
+local plan = graphics3d.newCamera({position = m.vec3(6, 14, 8), target = m.vec3(0, 0, 0)})
+plan.clipPlanes = {m.plane3d(m.vec3(0, -1, 0), -2.6)}
+```
+
+The `clipMode` of the camera, the limit of 8 planes with those of a material and what a cut costs are those of the [clip planes of a material](materials.md#cutting-surfaces-with-planes), and the planes of a material that also has some cut what the camera kept. The planes of a camera differ from them and from an oblique plane in these ways:
+
+- They cut no shadow. A room without its ceiling stays as dark as the ceiling left it, and only the planes of a material with `clipShadows` cut a shadow.
+- They cut the surfaces, the sprites, the texts, the lines, the points, the particles and the trails of the view, and the mesh of a [sky dome](surfaces.md#particles-skies-and-fog) too, while the background of the environment and the clouds of splats stay whole.
+- An oblique plane is one plane that moves the near end of the view, so it costs nothing for each pixel, but it bends the depth, so a camera with one takes no effects of the screen and no logarithmic depth. Clip planes work with both, on every projection and for each eye of a stereo camera.
+- They cut no [occluder](performance.md#occluders), so the walls of a building that are occluders still hide what stands behind them after a plane opened them. A camera that looks into an opened building sets `occlusionCulling` to `false`.
+- `camera:shiftOrigin` moves them with the [origin](world-cells.md#what-the-app-moves-itself) of the world.
+- The views of a [group camera](#group-cameras) take the planes of the group.
+- The camera of a [mirror or a refractor](#mirrors-refractors-and-portals) keeps the planes of the camera of the frame, so a mirror shows the same cut. The camera that looks out of a portal keeps them too, and they stay where they stand in the world, which is the side of the entrance. An app gives that camera the planes of the other side, or `beyond.clipPlanes = {}` to show it whole.
 
 ## Mirrors, refractors and portals
 

@@ -43,6 +43,10 @@ class SvgExporter3D final {
         bool blended = false;
         bool doubleSided = false;
         bool shaded = true;
+
+        // The clip planes that cut the face, in the space of the camera, with the ends of their sets as `ClipPlanes3D::getSetEnds` gives them.
+        std::vector<math::Plane3D> clipPlanes{};
+        std::uint32_t clipSetEnds = 0;
     };
 
     // One mesh of the view with the matrices and tints of its copies.
@@ -78,8 +82,9 @@ class SvgExporter3D final {
     explicit SvgExporter3D(const View& source) noexcept : view(source) {}
 
     [[nodiscard]] static View readView(const MeshComponent3D& meshes, const RenderWorld3D& world, const Camera3D& camera, const SvgExport3D& options);
-    [[nodiscard]] static std::optional<Item> readItem(const MeshComponent3D& meshes, const RenderWorld3D& world, std::size_t place);
-    [[nodiscard]] static Paint readPaint(const Material3D& material, const math::Color& tint);
+    [[nodiscard]] static std::optional<Item> readItem(const MeshComponent3D& meshes, const RenderWorld3D& world, const Camera3D& camera, std::size_t place);
+    [[nodiscard]] static Paint readPaint(const Material3D& material, const Camera3D& camera, const math::Color& tint);
+    [[nodiscard]] static math::Plane3D placePlane(const math::Plane3D& plane, const Camera3D& camera) noexcept;
     [[nodiscard]] static std::vector<math::Mat4> readPalette(std::span<const float> rows);
 
     [[nodiscard]] std::string draw();
@@ -87,8 +92,10 @@ class SvgExporter3D final {
     void addCopy(const Item& item, std::size_t copy, const Surface& surface, const MeshData3D& data);
     [[nodiscard]] math::Color shade(const Item& item, const Paint& paint, const math::Color& tint, const std::array<std::uint32_t, 3>& triangle, math::Vec3 normal) const;
 
-    // Keeps the part of the face that the camera sees, unless it lies beside the image.
-    void addFace(ViewFace3D face);
+    // Keeps the part of the face that the camera sees between its planes, and then the parts of it that the sets of clip planes from the one at `first` on keep, unless they lie beside the image.
+    void addFace(ViewFace3D face, const Paint& paint);
+    void cutFace(ViewFace3D face, const Paint& paint, std::size_t first);
+    void keepFace(ViewFace3D face);
 
     const View& view;
     std::map<SurfaceKey, Surface> surfaces;

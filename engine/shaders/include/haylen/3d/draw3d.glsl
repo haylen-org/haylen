@@ -127,6 +127,11 @@ mat3 haylen_normal_matrix(mat4 model) {
 @end
 
 @block haylen_draw_block3d
+// The programs that cut points away take the clip planes of the draw at the end of its block, and every other program keeps the block without them, so a draw that nothing cuts carries no plane.
+#if defined(HAYLEN_MASK) || defined(HAYLEN_COVERAGE) || defined(HAYLEN_SOFT) || defined(HAYLEN_ADDITIVE) || defined(HAYLEN_REVEAL) || defined(HAYLEN_TRANSMISSION) || defined(HAYLEN_TRANSMITTANCE)
+#define HAYLEN_CLIP
+#endif
+
 // The block of the draw: the alpha cutoff of the material, the distance in meters over which a soft surface fades, how the surface draws its alpha, 0 with an alpha of 1, 1 premultiplied over what lies behind it, 2 as the share of the samples of each pixel that it covers, 3 against the threshold of hashed alpha and 4 premultiplied and weighed by its distance for weighted transparency, and the turn of the noise of hashed alpha, below 0 for noise that stays on the surface, then the position of the camera and the time of the world in seconds, the four numbers that turn a depth of the depth image of the view into a distance along the camera, `(x * depth + y) / (z * depth + w)`, for the mask of outlines the style of the outline from 0 to 1 and the share of its distance by which a surface of the G-buffer may lie in front of the surface without hiding it, or for a pick the number of the surface, the least alpha that it takes and 1 for the texel of the number or 2 for the one of the distance, and for a surface that writes its depth the rows of the matrix from the world to clip space of the pass that give the depth of the framebuffer and the w of a point, and the eye of the pass with 1, or with 0 the direction that a pass of parallel rays, as the shadow map of the sun, looks along, and the position of each eye of a pass of two views, then the eye that the camera of each view of the pass sees for, 0 for the left eye and 1 for the right, the view of a pass of one view first, with the pixels of the view in a pixel of its light, and the render state of the material: 1 for a surface whose light is already multiplied by its alpha, 1 for flat shading, 1 for a dither of its light and 1 for a surface whose blend adds its light to what lies behind it, and the layers of the instance that takes the decals, the lower and the upper 16 of their bits, with the share of the points that the surface draws while its level of detail changes, below 0 for the level that leaves and 0 for a surface that draws in full, and 1 for an instance that takes the shadows of the lights or 0 for one that takes none.
 layout(binding=2) uniform haylen_surface_draw {
     vec4 haylen_draw_settings;
@@ -141,12 +146,46 @@ layout(binding=2) uniform haylen_surface_draw {
     vec4 haylen_draw_eye_sides;
     vec4 haylen_draw_material;
     vec4 haylen_draw_receiver;
+#ifdef HAYLEN_CLIP
+    vec4 haylen_draw_clip_planes[8];
+    vec4 haylen_draw_clip_sets;
+#endif
 };
 
 #ifdef HAYLEN_STEREO
 // The eye of a pass of two views that draws the fragment, which the vertex stage hands over, and its position, which every read of the eye of the draw takes in its place.
 flat in int haylen_stereo_layer;
 #define haylen_draw_eye haylen_draw_eyes[haylen_stereo_layer].xyz
+#endif
+
+#ifdef HAYLEN_CLIP
+// How far a point of the world lies inside what the clip planes of the draw keep, in meters, below 0 where they cut it away. The planes stand in sets, whose last planes the bits of the second number name: a set keeps a point that lies in front of any of its planes, and the draw keeps what every set keeps.
+float haylen_clip_distance(vec3 world_position) {
+    int count = int(haylen_draw_clip_sets.x);
+    int ends = int(haylen_draw_clip_sets.y);
+    float kept = 1e20;
+    float held = -1e20;
+    for (int index = 0; index < count; ++index) {
+        vec4 plane = haylen_draw_clip_planes[index];
+        held = max(held, dot(plane.xyz, world_position) - plane.w);
+        if (((ends >> index) & 1) == 1) {
+            kept = min(kept, held);
+            held = -1e20;
+        }
+    }
+    return kept;
+}
+
+// The share of the pixel that the clip planes keep. A draw whose alpha is a share, blended, weighted or of the samples of each pixel, fades over the pixel that a plane crosses, so its cut edge is smooth, and every other draw keeps the point or loses it. A program that always holds this code, such as the one of a soft or an added surface, leaves here at once for a draw without planes.
+float haylen_clip_share(vec3 world_position) {
+    if (haylen_draw_clip_sets.x < 0.5) {
+        return 1.0;
+    }
+    float inside = haylen_clip_distance(world_position);
+    float share = clamp(inside / max(fwidth(inside), 1e-6) + 0.5, 0.0, 1.0);
+    bool fades = haylen_draw_settings.z > 0.5 && (haylen_draw_settings.z < 2.5 || haylen_draw_settings.z > 3.5);
+    return fades ? share : step(0.0, inside);
+}
 #endif
 
 // The eye that sees the fragment, 0 for the left eye and 1 for the right, which picks the half of a stereo image that it reads.

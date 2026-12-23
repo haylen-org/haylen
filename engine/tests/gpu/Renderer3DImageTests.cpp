@@ -45,6 +45,7 @@
 #include "haylen/3d/graphics/Bloom3D.hpp"
 #include "haylen/3d/graphics/Blur3D.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
+#include "haylen/3d/graphics/ClipPlanes3D.hpp"
 #include "haylen/3d/graphics/ColorLook3D.hpp"
 #include "haylen/3d/graphics/ColorVision3D.hpp"
 #include "haylen/3d/graphics/Crt3D.hpp"
@@ -1069,6 +1070,49 @@ TEST_P(GpuRenderer3DTest, KeepsTheColorsOfTheAppThroughLinearLight) {
     expectColor(image, 1, 1, math::Color::fromHex(0x336699FFU));
     const math::Color mixed = math::Color::fromLinear({.r = 0.5F, .g = 0.0F, .b = 0.5F, .a = 1.0F});
     expectColor(image, kSize / 2, kSize / 2, mixed);
+}
+
+// A red wall that covers the view keeps the quarters that its clip planes keep and shows a blue one behind the others, with one sample and with several, and the plane of the camera cuts what the intersection of the material kept.
+TEST_P(GpuRenderer3DTest, KeepsTheQuartersOfAWallThatItsClipPlanesKeep) {
+    struct Case {
+        graphics3d::ClipPlanes3D::Mode mode;
+        bool camera;
+        std::array<bool, 4> kept;
+    };
+
+    // The quarters stand from the top left one along each row.
+    using Mode = graphics3d::ClipPlanes3D::Mode;
+    constexpr std::array<Case, 3> kCases{{
+        {Mode::Union, false, {false, true, false, false}},
+        {Mode::Intersection, false, {true, true, false, true}},
+        {Mode::Intersection, true, {false, true, false, true}},
+    }};
+    const math::Plane3D right{.normal = {1.0F, 0.0F, 0.0F}};
+    const math::Plane3D top{.normal = {0.0F, 1.0F, 0.0F}};
+    const math::Color red = math::Color::fromHex(0xFF0000FFU);
+    const math::Color blue = math::Color::fromHex(0x0000FFFFU);
+    const graphics3d::Mesh3D wall = makeWall(false);
+    addAt(wall, -1.0F, blue);
+    for (const graphics3d::Material3D::AlphaMode alpha : {graphics3d::Material3D::AlphaMode::Opaque, graphics3d::Material3D::AlphaMode::Blend}) {
+        for (const Case& cut : kCases) {
+            const graphics3d::Material3D material = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = red, .alphaMode = alpha, .clipPlanes = {right, top}, .clipMode = cut.mode});
+            const graphics3d::MeshInstance3D placed = world->add({.mesh = wall, .materials = {material}});
+
+            // The plane of the camera also cuts the blue wall, behind which the view is black.
+            camera.clipPlanes = cut.camera ? std::vector{right} : std::vector<math::Plane3D>{};
+            for (const std::optional<int> samples : {std::optional(1), std::optional<int>()}) {
+                camera.samples = samples;
+                const graphics::Image image = readScene();
+                for (std::size_t quarter = 0; quarter < cut.kept.size(); ++quarter) {
+                    const bool left = quarter % 2 == 0;
+                    const math::Color behind = cut.camera && left ? math::Color::black() : blue;
+                    expectColor(image, left ? kSize / 4 : kSize * 3 / 4, quarter < 2 ? kSize / 4 : kSize * 3 / 4, cut.kept[quarter] ? red : behind);
+                }
+            }
+
+            world->remove(placed);
+        }
+    }
 }
 
 // A canvas of 2D with a higher order than a view lands over it, and one with a lower order lies under the view, which covers its area.
@@ -6309,6 +6353,43 @@ TEST_P(GpuRenderer3DTest, CastsTheShadowOfAMovedAndCutSurfaceWhereItShows) {
     EXPECT_LT(lightAt(-1.0F), 0.01F);
     EXPECT_GT(lightAt(0.0F), 0.1F) << "The half that the texture cuts casts a shadow.";
     EXPECT_GT(lightAt(-2.0F), 0.1F) << "The square casts its shadow from where its vertex hook moved it from.";
+}
+
+// A square over a lit floor that a clip plane halves keeps its whole shadow, and casts that of the half it keeps once its material clips its shadows.
+TEST_P(GpuRenderer3DTest, CutsTheShadowOfASurfaceByItsClipPlanesWhenItsMaterialAsksForIt) {
+    if (!castsShadows()) {
+        GTEST_SKIP() << kNoShadows;
+    }
+
+    graphics3d::MeshData3D squareData;
+    squareData.positions = {{-1.0F, 0.0F, 1.0F}, {1.0F, 0.0F, 1.0F}, {1.0F, 0.0F, -1.0F}, {-1.0F, 0.0F, -1.0F}};
+    squareData.normals.assign(4, {0.0F, 1.0F, 0.0F});
+    squareData.indices = {0, 1, 2, 0, 2, 3};
+    const graphics3d::Mesh3D square = graphics3d::Mesh3D::create(fixture->engine().getGraphics(), squareData);
+    addLit(square, math::Mat4::compose({}, math::Quat::identity(), {20.0F, 1.0F, 20.0F}));
+    graphics3d::Material3D::Options options{.baseColor = kGray, .roughness = 1.0F, .doubleSided = true, .clipPlanes = {{.normal = {-1.0F, 0.0F, 0.0F}, .distance = 2.0F}}};
+    graphics3d::Material3D material = graphics3d::Material3D::create(options);
+    static_cast<void>(world->add({.mesh = square, .materials = {material}, .transform = math::Mat4::compose({-2.0F, 2.0F, 0.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})}));
+    static_cast<void>(world->addLight({.intensity = math::Math::kPi, .direction = math::Vec3{1.0F, -1.0F, 0.0F}.getNormalized(), .castsShadows = true}));
+    camera.position = {0.0F, 6.0F, 6.0F};
+    camera.lookAt({0.0F, 0.0F, 0.0F});
+
+    // The sun moves a shadow 2 meters along x from a height of 2 meters, so the whole square shades the floor from -1 to 1 and the half it keeps from -1 to 0.
+    const math::Rect2D destination{0.0F, 0.0F, static_cast<float>(kSize), static_cast<float>(kSize)};
+    for (const bool clipsShadows : {false, true}) {
+        options.clipShadows = clipsShadows;
+        material.setOptions(options);
+        const graphics::Image image = readScene();
+        const math::Vec3 kept = camera.project({-0.5F, 0.0F, 0.0F}, destination);
+        const math::Vec3 cut = camera.project({0.5F, 0.0F, 0.0F}, destination);
+        EXPECT_LT(readLight(image, static_cast<int>(kept.x), static_cast<int>(kept.y)), 0.01F);
+        const float light = readLight(image, static_cast<int>(cut.x), static_cast<int>(cut.y));
+        if (clipsShadows) {
+            EXPECT_GT(light, 0.1F);
+        } else {
+            EXPECT_LT(light, 0.01F);
+        }
+    }
 }
 
 // An opaque surface whose coverage hook cuts half of it and whose vertex hook moves it shows and casts the shadow of the half it keeps where it moved it, and its light hook takes the place of the standard light, so a sun that reaches its face at 45 degrees gives it the base color times the color of the sun, where the standard model would give it the cosine of that angle.

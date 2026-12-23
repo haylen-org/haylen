@@ -106,6 +106,8 @@ void Material3D::describe(core::TypeBuilder<Material3D>& type) {
     describeOption<&Options::doubleSided>(type, "doubleSided", {.group = "Alpha", .hint = "Whether the back faces draw too."});
     describeOption<&Options::singlePass>(type, "singlePass", {.group = "Alpha", .hint = "Whether a double-sided blended surface draws both of its faces in one draw."});
     describeOption<&Options::shadowFaces>(type, "shadowFaces", {.group = "Alpha", .hint = "Which faces cast the shadows of the lights."});
+    describeOption<&Options::clipMode>(type, "clipMode", {.group = "Alpha", .hint = "Whether the clip planes cut what lies behind any of them or only what lies behind all of them."});
+    describeOption<&Options::clipShadows>(type, "clipShadows", {.group = "Alpha", .hint = "Whether the clip planes cut the shadow of the surface too."});
     describeOption<&Options::overlay>(type, "overlay", {.group = "Alpha", .hint = "Whether the surface draws over everything in front of it."});
     describeOption<&Options::toneMapped>(type, "toneMapped", {.group = "Render", .hint = "Whether the light of the surface takes the exposure, the grading and the tone mapping of its view."});
 
@@ -390,6 +392,8 @@ void Material3D::prepareContour(const graphics::Shader& shader) const {
         .colorWrite = options.colorWrite,
         .stencil = stencil,
         .renderOrder = options.renderOrder,
+        .clipPlanes = options.clipPlanes,
+        .clipMode = options.clipMode,
         .toneMapped = options.toneMapped,
         .shader = shader,
     };
@@ -460,6 +464,8 @@ void Material3D::followWireframe() const {
         .reactive = false,
         .doubleSided = options.doubleSided || options.wireframeOnly,
         .singlePass = true,
+        .clipPlanes = options.clipPlanes,
+        .clipMode = options.clipMode,
         .overlay = options.overlay,
         .toneMapped = options.toneMapped,
         .shader = state->wireframe.isValid() ? state->wireframe.getOptions().shader : graphics::Shader{},
@@ -686,6 +692,7 @@ void Material3D::check(const Options& options) {
         throw std::invalid_argument("Only a material whose surface shader draws in shells, such as the fur of \"graphics3d.surfaceShader\", takes more than one shell. Give it such a shader, or set its shells to 1.");
     }
 
+    ClipPlanes3D::check(options.clipPlanes);
     checkContour(options);
     checkWireframe(options);
     checkTexture(options.baseColorTexture, "base color");

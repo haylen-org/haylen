@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/3d/graphics/ClipPlanes3D.hpp"
 #include "haylen/3d/graphics/DebugView3D.hpp"
 #include "haylen/3d/graphics/ImageLayout3D.hpp"
 #include "haylen/3d/graphics/Parameters3D.hpp"
@@ -352,6 +353,10 @@ class Camera3D final {
     // The environment of the view, which takes the place of the environment of its world for the light, the reflections and the background of what it draws, such as a studio around a product that one camera shows apart from the sky of the scene.
     std::optional<lighting3d::Environment3D> environment{};
 
+    // The planes in the world, at most `ClipPlanes3D::kMaxPlanes` with those of the material of a surface, that cut every surface of the view, and whether a point leaves behind any of them or behind all of them. They cut what the camera sees alone, so the shadows of the world, its other views and the splats stay whole. The views of a group camera take those of the group.
+    std::vector<math::Plane3D> clipPlanes{};
+    ClipPlanes3D::Mode clipMode = ClipPlanes3D::Mode::Union;
+
     // Whether the view skips what its occluders hide: the instances behind the occluders of its world and, on a device that culls on the GPU, the copies of large batches and runs behind the large opaque surfaces that the view draws. The image is the same either way, and a camera whose view hides little, such as one that looks straight down on a field, saves the work of the test without it.
     bool occlusionCulling = true;
 
@@ -431,7 +436,7 @@ class Camera3D final {
     // Turns the camera to look at the point with its up axis as close to `up` as it can. Throws `std::invalid_argument` for a point at the position of the camera or an up axis along the view.
     void lookAt(math::Vec3 target, math::Vec3 up = math::Vec3::up());
 
-    // Moves the position, the oblique plane and the screen of a screen projection to an origin moved by the offset, so the camera shows what it showed, such as in a listener of `nodes3d::NodeTree3D::originShifted` that keeps a camera of its own.
+    // Moves the position, the oblique plane, the clip planes and the screen of a screen projection to an origin moved by the offset, so the camera shows what it showed, such as in a listener of `nodes3d::NodeTree3D::originShifted` that keeps a camera of its own.
     void shiftOrigin(const math::DVec3& offset) noexcept;
 
     [[nodiscard]] math::Vec3 getForward() const;
@@ -500,6 +505,9 @@ class Camera3D final {
 
     // Throws `std::invalid_argument` for a resolution scale, a render height, a sharpness or a contrast of the shading rates that cannot draw.
     void checkScale() const;
+
+    // Throws `std::invalid_argument` for planes that `ClipPlanes3D::check` refuses.
+    static void checkClipPlanes(const std::vector<math::Plane3D>& value);
 
     // Throws `std::invalid_argument` for a duration that is not a finite number of 0 or more.
     static void checkLodFadeDuration(float value);

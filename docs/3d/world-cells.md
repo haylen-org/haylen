@@ -191,6 +191,7 @@ end, {owner = self})
 | The targets and the spring bones of an [`animator3d`](../lua-api/animation3d.md) component | With the origin. A modifier of a script that keeps places of its own moves them itself. |
 | The listener, the voices and the zones of the space `'world'` | With the origin of the tree whose [`listener3d`](../lua-api/audio.md#the-listener3d-component) component places the listener. An app that calls `audio.setListener` calls [`audio.shiftOrigin`](../lua-api/audio.md#audioshiftoriginoffset). |
 | Prefabs that `tree:instantiateAsync` and the cells still build | With the origin. They stand at the place that the app asked for. |
+| The [clip planes](materials.md#cutting-surfaces-with-planes) of a material | The app sets the list again with `event.offset:rebase(plane)` for each plane. |
 | A camera, a camera control and a transition of cameras | The app calls `camera:shiftOrigin`, `control:shiftOrigin`, which moves the camera of the control too, or `transition:shiftOrigin`. |
 | Emitters, trails and particle systems of a render world, and those of a [`particles3d`](../lua-api/particles3d.md) component | With the origin, with the particles that fly, the attractors of the space `'world'` and the places of the distance fields and vector fields that they were given. The ground of [`particles3d.newHeightField`](../lua-api/particles3d.md#heightfield3d) stays, so the app sets its `offset` to `event.offset:rebase(offset)`. |
 | The lines of `graphics3d.debugDraw` that stay for a while | The app calls [`draw:shiftOrigin`](../lua-api/graphics3d.md). |

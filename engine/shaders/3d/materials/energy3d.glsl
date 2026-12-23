@@ -136,14 +136,14 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
 @end
 
 // A material of light is unlit and blended, skinned or not, with or without normals, soft where it meets the surfaces behind it, in the views whose camera clears only its depth, the revealage of weighted transparency, the mask of outlines and the shadow maps, and again in the passes that draw the views of two eyes at once.
-@variants surface3d [normal] [soft] [logdepth] [skin]
+@variants surface3d [normal] [soft|mask] [logdepth] [skin]
 @variants surface3d (additive) [normal] [soft] [logdepth] [skin]
 @variants surface3d (reveal) [normal] [logdepth] [skin]
-@variants surface3d (outline) [normal] [logdepth] [skin]
-@variants surface3d (caster) [depthmoments] [skin|preskinned]
+@variants surface3d (outline) [normal] [mask] [logdepth] [skin]
+@variants surface3d (caster) [mask] [depthmoments] [skin|preskinned]
 @variants surface3d (caster) (transmittance) [skin]
-@variants surface3d (stereo) [normal] [soft] [logdepth] [skin]
+@variants surface3d (stereo) [normal] [soft|mask] [logdepth] [skin]
 @variants surface3d (stereo) (additive) [normal] [soft] [logdepth] [skin]
 @variants surface3d (stereo) (reveal) [normal] [logdepth] [skin]
-@variants surface3d (stereo) (outline) [normal] [logdepth] [skin]
-@variants surface3d (stereo) (caster) [skin]
+@variants surface3d (stereo) (outline) [normal] [mask] [logdepth] [skin]
+@variants surface3d (stereo) (caster) [mask] [skin]

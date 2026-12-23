@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "haylen/3d/graphics/Camera3D.hpp"
+#include "haylen/3d/graphics/ClipPlanes3D.hpp"
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
@@ -22,6 +23,7 @@
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Math.hpp"
+#include "haylen/math/Plane3D.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "support/EngineFixture.hpp"
@@ -97,6 +99,26 @@ TEST_F(SvgExport3DTest, DrawsWhatStandsNearerOverWhatStandsFarther) {
         expectColor(lined, 84, 178, kLine);
         expectColor(lined, 100, 179, math::Color::white());
     }
+}
+
+// Clip planes cut the shapes of the image as they cut the surfaces of a view: a union leaves the quarter in front of both planes, and an intersection takes away only the quarter behind both.
+TEST_F(SvgExport3DTest, CutsItsShapesByTheClipPlanes) {
+    constexpr math::Color kRed{1.0F, 0.0F, 0.0F, 1.0F};
+    constexpr math::Color kSky{0.0F, 0.0F, 0.0F, 1.0F};
+    add(Primitives3D::quad({.size = {2.0F, 2.0F}}), kRed, {});
+    Camera3D camera{.position = {0.0F, 0.0F, 5.0F}, .projection = Camera3D::Projection::Orthographic, .orthographicSize = 4.0F};
+    camera.clipPlanes = {math::Plane3D{.normal = {1.0F, 0.0F, 0.0F}, .distance = 0.0F}, math::Plane3D{.normal = {0.0F, 1.0F, 0.0F}, .distance = 0.0F}};
+    const SvgExport3D options{.width = 200, .height = 200, .background = kSky, .edgeWidth = 0.0F};
+    const graphics::Image quarter = draw(camera, options);
+    expectColor(quarter, 125, 75, kRed);
+    expectColor(quarter, 75, 75, kSky);
+    expectColor(quarter, 125, 125, kSky);
+
+    camera.clipMode = ClipPlanes3D::Mode::Intersection;
+    const graphics::Image rest = draw(camera, options);
+    expectColor(rest, 75, 75, kRed);
+    expectColor(rest, 125, 125, kRed);
+    expectColor(rest, 75, 125, kSky);
 }
 
 } // namespace haylen::graphics3d

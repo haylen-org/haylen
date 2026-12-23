@@ -132,6 +132,8 @@ void MaterialFile3D::readOptions(const core::JsonReader& file) {
     file.readInto("doubleSided", options.doubleSided);
     file.readInto("singlePass", options.singlePass);
     file.readInto("shadowFaces", options.shadowFaces);
+    file.readInto("clipMode", options.clipMode);
+    file.readInto("clipShadows", options.clipShadows);
     file.readInto("overlay", options.overlay);
     file.readInto("toneMapped", options.toneMapped);
     file.readInto("blend", options.blend);
@@ -198,6 +200,10 @@ void MaterialFile3D::readOptions(const core::JsonReader& file) {
 
     if (const std::optional<core::JsonReader> tags = file.find("tags")) {
         options.tags = readTags(*tags);
+    }
+
+    if (const std::optional<core::JsonReader> planes = file.find("clipPlanes")) {
+        options.clipPlanes = readPlanes(*planes);
     }
 }
 
@@ -377,6 +383,27 @@ std::vector<std::string> MaterialFile3D::readTags(const core::JsonReader& reader
     }
 
     return tags;
+}
+
+std::vector<math::Plane3D> MaterialFile3D::readPlanes(const core::JsonReader& reader) {
+    reader.requireList();
+    std::vector<math::Plane3D> planes;
+    planes.reserve(reader.size());
+    for (std::size_t index = 0; index < reader.size(); ++index) {
+        const core::JsonReader item = reader.item(index);
+        item.requireObject(kPlaneKeys);
+        const core::JsonReader facing = item.at("normal");
+        const math::Vec3 normal = facing.read<math::Vec3>();
+        if (normal.isZero()) {
+            facing.fail("a direction, whose numbers are not all 0");
+        }
+
+        float distance = 0.0F;
+        item.readInto("distance", distance);
+        planes.push_back(math::Plane3D::fromNormal(normal, distance));
+    }
+
+    return planes;
 }
 
 std::vector<assets::Manager::Dependency> MaterialFile3D::getDependencies() const {

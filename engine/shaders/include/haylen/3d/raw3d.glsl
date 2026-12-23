@@ -152,16 +152,23 @@ void haylen_raw_depth(vec3 world_position) {
 // Draws the color of the fragment, its light in linear light and its alpha, at the point of the world it shows, with the normal of that point, which the G-buffer keeps, and its position in the space of its mesh, which the noise of hashed alpha stays on. A masked material draws only where the alpha reaches its cutoff, or the share of the samples it covers in a view with several, a hashed one where the alpha reaches the noise of the point, a blended one premultiplied over what lies behind it and an opaque one with an alpha of 1, in the light of the view. The G-buffer takes the normal with the roughness of a matte surface and the motion of the point, the revealage the alpha, the mask of outlines the share of the pixel that the surface covers in sight, and a shadow map the depth of the fragment, the moments of its depth for a variance filter, or the share of the light that a blended surface lets through for the transmittance map.
 void haylen_raw_write(vec4 color, vec3 world_position, vec3 object_position, vec3 normal) {
     float alpha = color.a;
-#ifdef HAYLEN_MASK
+#ifdef HAYLEN_CLIP
     bool cut = false;
-    if (haylen_draw_settings.z > 2.5) {
+#endif
+#ifdef HAYLEN_MASK
+    if (haylen_draw_settings.z > 2.5 && haylen_draw_settings.z < 3.5) {
         cut = alpha < haylen_hashed_alpha_threshold(object_position, gl_FragCoord.xy, haylen_draw_settings.w);
-    } else if (haylen_draw_settings.z > 1.5) {
+    } else if (haylen_draw_settings.z > 1.5 && haylen_draw_settings.z < 2.5) {
         alpha = clamp((alpha - haylen_draw_settings.x) / max(fwidth(alpha), 1e-4) + 0.5, 0.0, 1.0);
     } else {
         cut = alpha < haylen_draw_settings.x;
     }
     cut = haylen_fade_leaves_out(gl_FragCoord.xy, haylen_draw_receiver.z, haylen_draw_settings.w) || cut;
+#endif
+#ifdef HAYLEN_CLIP
+    float clipped = haylen_clip_share(world_position);
+    alpha *= clipped;
+    cut = clipped <= 0.0 || cut;
 #endif
 
     // The depth of the fragment: the depth of the point that the pixel shows for a source that moves it, the depth of logarithmic depth from the distance of the fragment, or the depth that the GPU interpolated.
@@ -178,7 +185,7 @@ void haylen_raw_write(vec4 color, vec3 world_position, vec3 object_position, vec
 #if defined(HAYLEN_CASTER) && defined(HAYLEN_DEPTH_MOMENTS)
     vec4 moments = haylen_caster_moments(world_position, depth_written);
 #endif
-#ifdef HAYLEN_MASK
+#ifdef HAYLEN_CLIP
     if (cut) {
         discard;
     }

@@ -13,6 +13,7 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/3d/graphics/ClipPlanes3D.hpp"
 #include "haylen/3d/graphics/ImageLayout3D.hpp"
 #include "haylen/3d/lighting/Environment3D.hpp"
 #include "haylen/core/EnumTable.hpp"
@@ -23,6 +24,7 @@
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Mat4.hpp"
+#include "haylen/math/Plane3D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec3.hpp"
 
@@ -385,6 +387,11 @@ class Material3D final {
         // The faces of the surface that cast shadows, by default those it draws.
         ShadowFaces shadowFaces = ShadowFaces::Auto;
 
+        // The planes in the world, at most `ClipPlanes3D::kMaxPlanes` with those of the camera, that cut the surface, its contour and its wireframe in every pass, so an effect or a pick meets nothing where they cut, and whether a point leaves behind any of them or behind all of them. The shadows stay whole unless `clipShadows` cuts them too, so a model that opens keeps the shadow it stands in. A cut shows the inside of the mesh, which a surface with `doubleSided` draws. A shader of the app takes them through its variants with the feature `mask`.
+        std::vector<math::Plane3D> clipPlanes{};
+        ClipPlanes3D::Mode clipMode = ClipPlanes3D::Mode::Union;
+        bool clipShadows = false;
+
         // Whether the surface draws in the overlay queue, after every other surface of its view, sorted from back to front and over whatever lies in front of it, as gizmos, markers and outlines that show through walls do. It still draws as its alpha mode says, and casts no shadow and takes no effect of the screen.
         bool overlay = false;
 
@@ -423,7 +430,7 @@ class Material3D final {
     // The feature that the variants of a surface shader that draws its depth alone take, for shadow maps and depth images.
     static constexpr std::string_view kCasterFeature = "caster";
 
-    // Makes a material of the options. Throws `std::invalid_argument` for a shader that is neither a surface shader nor a raw shader or that declares a multisampled texture, a raw shader of a lit material, with a soft distance, flat shading or a dither, a cutoff, a metallic share, a roughness, an occlusion strength or a transmission outside 0 to 1, an index of refraction below 1, a thickness below 0, an attenuation distance that is not above 0, a transmission above 0 for a model that lets no light through or for a masked or hashed surface, a reflection environment for a surface that shows no sky, a surface that shows only shadows without the alpha mode `Blend`, a matcap without its texture, a model besides `Lit` and `Unlit` or an environment mapping with a shader, a color, a normal scale or an emissive strength that is not finite, an emissive strength below 0, a soft distance that is not a finite number of 0 or more or that a material without a surface shader or with transmission asks for, fade distances that are not finite numbers of 0 or more or that differ for a material with a shader of its own or an alpha mode other than `Hashed` and `Blend`, a texture that is not flat, a metallic and roughness, normal or occlusion texture whose color space is not `Linear`, a strength, roughness or share of a layer or its flakes outside 0 to 1, a dispersion or a thickness of the thin film below 0, an index of refraction of the thin film below 1, a flake density that is not above 0, a subsurface radius that is not above 0, a subsurface or transmission scatter anisotropy that does not lie between -1 and 1, a value of a layer that is not finite, a map texture that is not a texture array of the color space `Linear`, a texture transform whose texture coordinates are neither 0 nor 1 or whose offset, turn or scale is not finite, a depth bias or slope that is not finite, a render order outside `kMinRenderOrder` to `kMaxRenderOrder`, shells outside 1 to `kMaxShells` or more than one for a material whose shader draws none, a blend other than `Normal` for a surface that is not blended, a blend equation that reads the blend color, an empty tag, or a map of the material whose layer the map texture lacks or that wraps to a border.
+    // Makes a material of the options. Throws `std::invalid_argument` for a shader that is neither a surface shader nor a raw shader or that declares a multisampled texture, a raw shader of a lit material, with a soft distance, flat shading or a dither, a cutoff, a metallic share, a roughness, an occlusion strength or a transmission outside 0 to 1, an index of refraction below 1, a thickness below 0, an attenuation distance that is not above 0, a transmission above 0 for a model that lets no light through or for a masked or hashed surface, a reflection environment for a surface that shows no sky, a surface that shows only shadows without the alpha mode `Blend`, a matcap without its texture, a model besides `Lit` and `Unlit` or an environment mapping with a shader, a color, a normal scale or an emissive strength that is not finite, an emissive strength below 0, a soft distance that is not a finite number of 0 or more or that a material without a surface shader or with transmission asks for, fade distances that are not finite numbers of 0 or more or that differ for a material with a shader of its own or an alpha mode other than `Hashed` and `Blend`, a texture that is not flat, a metallic and roughness, normal or occlusion texture whose color space is not `Linear`, a strength, roughness or share of a layer or its flakes outside 0 to 1, a dispersion or a thickness of the thin film below 0, an index of refraction of the thin film below 1, a flake density that is not above 0, a subsurface radius that is not above 0, a subsurface or transmission scatter anisotropy that does not lie between -1 and 1, a value of a layer that is not finite, a map texture that is not a texture array of the color space `Linear`, a texture transform whose texture coordinates are neither 0 nor 1 or whose offset, turn or scale is not finite, a depth bias or slope that is not finite, a render order outside `kMinRenderOrder` to `kMaxRenderOrder`, shells outside 1 to `kMaxShells` or more than one for a material whose shader draws none, a blend other than `Normal` for a surface that is not blended, a blend equation that reads the blend color, an empty tag, more than `ClipPlanes3D::kMaxPlanes` clip planes or one whose normal has no length of one, or a map of the material whose layer the map texture lacks or that wraps to a border.
     [[nodiscard]] static Material3D create(const Options& options);
     [[nodiscard]] static Material3D create();
 
@@ -454,7 +461,7 @@ class Material3D final {
         setOptions(changed);
     }
 
-    // Describes the options that a person tunes, with their ranges, units, groups and hints, as the type `Material3D` of the type registry, so tools show and edit a material as they do any other object. The textures, the map texture with its maps, the transforms of the textures, the reflection environment and the shader are what the material holds, which the API sets.
+    // Describes the options that a person tunes, with their ranges, units, groups and hints, as the type `Material3D` of the type registry, so tools show and edit a material as they do any other object. The textures, the map texture with its maps, the transforms of the textures, the clip planes, the reflection environment and the shader are what the material holds, which the API sets.
     static void describe(core::TypeBuilder<Material3D>& type);
 
     // A number that no other material of the process takes, which sorts the draws of one material together.
