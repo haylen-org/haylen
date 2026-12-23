@@ -42,7 +42,7 @@ class AppModules final {
         {.name = "haylen.physics3d", .plugin = "haylen.physics3d"},
         {.name = "haylen.particles3d", .plugin = "haylen.particles3d"},
         {.name = "haylen.navigation3d", .plugin = "haylen.navigation3d"},
-        {.name = "haylen.terrain3d", .plugin = "haylen.navigation3d"},
+        {.name = "haylen.terrain3d", .plugin = "haylen.terrain3d"},
     }};
 
     // Returns the plugin that a Lua module of an optional built-in plugin needs, or an empty name for any other module.

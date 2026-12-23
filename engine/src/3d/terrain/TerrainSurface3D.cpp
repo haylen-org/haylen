@@ -124,6 +124,7 @@ void TerrainSurface3D::writeUniforms(const Terrain3D& terrain, graphics3d::Mater
     const float spacing = terrain.getSpacing();
     const float across = 1.0F / (static_cast<float>(shape.resolution) * spacing);
     material.set("terrain_area", std::array<float, 4>{shape.position.x - spacing * 0.5F, shape.position.z - spacing * 0.5F, across, across});
+    material.set("terrain_place", std::array<float, 4>{shape.position.x, shape.position.y, shape.position.z, 0.0F});
     material.set("terrain_settings", std::array<float, 4>{static_cast<float>(options.layers.size()), options.blendDepth, std::cos(options.slopeStart), std::cos(options.slopeFinish)});
     material.set("terrain_distance", std::array<float, 4>{options.farStart, options.farFinish, options.farScale, options.stochasticCell});
     material.set("terrain_textures", std::array<float, 4>{material.getTexture("terrain_colors").isSampledEncoded() ? 1.0F : 0.0F, 0.0F, 0.0F, 0.0F});
@@ -140,9 +141,13 @@ void TerrainSurface3D::writeUniforms(const Terrain3D& terrain, graphics3d::Mater
     material.set("terrain_layers", layers);
 }
 
-void TerrainSurface3D::checkMaterial(const graphics3d::Material3D& material) {
+bool TerrainSurface3D::suits(const graphics3d::Material3D& material) noexcept {
     const graphics::Shader& shader = material.getOptions().shader;
-    if (!shader.isValid() || shader.findUniform("terrain_layers") == nullptr || shader.findTexture("terrain_weights_low") == nullptr) {
+    return shader.isValid() && shader.findUniform("terrain_layers") != nullptr && shader.findTexture("terrain_weights_low") != nullptr;
+}
+
+void TerrainSurface3D::checkMaterial(const graphics3d::Material3D& material) {
+    if (!suits(material)) {
         throw std::invalid_argument("Only a material with the terrain surface shader of \"graphics3d.surfaceShader\" takes a terrain surface.");
     }
 }

@@ -46,6 +46,9 @@ class TerrainTiles3D final {
         return options;
     }
 
+    // Tiles of their own with the same options and a copy of every placed terrain, whose streaming waits for nothing yet.
+    [[nodiscard]] std::shared_ptr<TerrainTiles3D> clone() const;
+
     // Moves the grid with its placed tiles so the tile at column 0 and row 0 lies at the point, such as with the origin of a large world. Throws `std::invalid_argument` for a point that is not finite.
     void setPosition(math::Vec3 value);
 

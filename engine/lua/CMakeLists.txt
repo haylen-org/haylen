@@ -566,8 +566,9 @@ haylen_add_plugin_module(haylen.navigation3d PLUGIN haylen.navigation3d CLASS ha
   src/3d/navigation/TeleportArcBinding.cpp
   src/modules/Navigation3DModule.cpp
 )
-haylen_add_plugin_module(haylen.terrain3d PLUGIN haylen.navigation3d CLASS haylen::lua::modules::Terrain3DModule HEADER haylen/lua/modules/Terrain3DModule.hpp SOURCES
+haylen_add_plugin_module(haylen.terrain3d PLUGIN haylen.terrain3d CLASS haylen::lua::modules::Terrain3DModule HEADER haylen/lua/modules/Terrain3DModule.hpp SOURCES
   src/3d/terrain/Terrain3DBinding.cpp
+  src/3d/terrain/TerrainComponent3DBinding.cpp
   src/3d/terrain/TerrainSurface3DBinding.cpp
   src/3d/terrain/TerrainTiles3DBinding.cpp
   src/modules/Terrain3DModule.cpp

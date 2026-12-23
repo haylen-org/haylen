@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <memory>
 #include <string_view>
 #include <vector>
 
@@ -13,7 +14,7 @@ namespace haylen::lua {
 
 template <> struct Type<haylen::terrain3d::TerrainTiles3D> {
     static constexpr const char* kName = "haylen.TerrainTiles3D";
-    using Storage = haylen::terrain3d::TerrainTiles3D;
+    using Storage = std::shared_ptr<haylen::terrain3d::TerrainTiles3D>;
 };
 
 } // namespace haylen::lua

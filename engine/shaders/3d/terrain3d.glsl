@@ -7,9 +7,10 @@ void haylen_vertex(inout HaylenVertex v) {
 @end
 
 @block surface_fragment
-// The material of the terrain: the area that the weight images cover, the corner of the smallest x and z with 1 over the size on each axis, the settings: the count of the layers, the depth in meters over which heights blend, and the cosines of the slopes where the projections along the axes start and finish, the distance: where the far tiles start and finish in meters along the camera, how many times larger the far tiles are, and the cell of the stochastic tiling in meters, 0 without it, the textures, whose first number is 1 when the colors of the layers hold sRGB values that the sampler does not decode, and for each layer the size of its tile in meters, its roughness, its metallic share and the strength of its normal texture.
+// The material of the terrain: the area that the weight images cover, the corner of the smallest x and z with 1 over the size on each axis, the place of the first sample of the terrain, the settings: the count of the layers, the depth in meters over which heights blend, and the cosines of the slopes where the projections along the axes start and finish, the distance: where the far tiles start and finish in meters along the camera, how many times larger the far tiles are, and the cell of the stochastic tiling in meters, 0 without it, the textures, whose first number is 1 when the colors of the layers hold sRGB values that the sampler does not decode, and for each layer the size of its tile in meters, its roughness, its metallic share and the strength of its normal texture.
 layout(binding=6) uniform terrain3d_material {
     vec4 terrain_area;
+    vec4 terrain_place;
     vec4 terrain_settings;
     vec4 terrain_distance;
     vec4 terrain_textures;
@@ -127,14 +128,17 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
     float weights[8] = float[8](low.r, low.g, low.b, low.a, high.r, high.g, high.b, high.a);
     int count = clamp(int(terrain_settings.x + 0.5), 1, 8);
 
+    // The layers tile over the ground, in the meters that the meshes of the chunks hold and above the base of the terrain, so they keep their place on it when the terrain moves, such as with the origin of a large world.
+    vec3 ground = vec3(f.uv.x, f.world_position.y - terrain_place.y, f.uv.y);
+
     // Every lookup of the layers shares the slopes of its coordinates in meters, so a layer that shows in only part of a pixel block samples the same mip level as its neighbors.
     TerrainLookup lookup;
     lookup.stochastic = terrain_distance.w > 0.0;
-    lookup.ground = haylen_stochastic(f.world_position.xz, max(terrain_distance.w, 1e-3));
+    lookup.ground = haylen_stochastic(ground.xz, max(terrain_distance.w, 1e-3));
     if (!lookup.stochastic) {
-        lookup.ground.first = f.world_position.xz;
+        lookup.ground.first = ground.xz;
     }
-    lookup.sides = haylen_triplanar(f.world_position, f.face_normal, 1.0, 4.0);
+    lookup.sides = haylen_triplanar(ground, f.face_normal, 1.0, 4.0);
     lookup.x_slope_x = dFdx(lookup.sides.x);
     lookup.x_slope_y = dFdy(lookup.sides.x);
     lookup.z_slope_x = dFdx(lookup.sides.z);

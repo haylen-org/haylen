@@ -1,6 +1,6 @@
 # ⛰️ Terrain
 
-This guide explains the terrains of `haylen.terrain3d`: what a terrain holds, how its level of detail draws far ground with few triangles and no cracks, how brushes edit it, how it becomes ground for physics and navigation, how density maps place grass and rocks, and how tiles stream a world too large for one terrain. The [reference](../lua-api/terrain3d.md) lists every function and option.
+This guide explains the terrains of `haylen.terrain3d`: what a terrain holds, how a node draws it, how its level of detail draws far ground with few triangles and no cracks, how brushes edit it, how it becomes ground for physics and navigation, how density maps place grass and rocks, and how tiles stream a world too large for one terrain. The [reference](../lua-api/terrain3d.md) lists every function and option.
 
 ## What a terrain is
 
@@ -18,6 +18,32 @@ local valley = terrain3d.newTerrain({resolution = 513, size = 1024, height = 120
 valley:setHeights(assets.bytes('terrain/valley.r16'))
 print(valley:heightAt(0, 0))
 ```
+
+## Terrains of nodes
+
+The `terrain3d` component draws a terrain at a node of a scene. It picks the detail that each view needs, builds the meshes off the frame thread, hands them to the GPU within the upload budget of the frame and shows them together, so the ground never opens a gap. It also builds the colliders of the ground when its property `collider` is `true`. The app brings the shape of the ground, its paint and the tiles that load.
+
+The terrain comes from a [`.terrain3d` file](../lua-api/terrain3d.md#terrain-files), a small JSON file that names the files of the heights, the holes, the paint and the density maps. The component loads a copy, so an edit of one ground leaves the others that use the file as they are.
+
+```lua
+local nodes3d = require('haylen.nodes3d')
+
+function scene:enter()
+    nodes3d.tree(scene.world(self)):add({
+        name = 'valley',
+        position = {-512, 0, -512},
+        components = {
+            terrain3d = {terrain = 'world/valley.terrain3d', material = 'world/valley.material3d', layerTiles = {4, 8, 6}, collider = true},
+        },
+    })
+end
+```
+
+Code gives the component a terrain, tiles or a material with [`terrain3d.setTerrain`, `terrain3d.setTiles` and `terrain3d.setMaterial`](../lua-api/terrain3d.md#terrains-of-nodes), and edits what it gave. A brush shows in the next frames, and the collider follows it and wakes the bodies that rest on the changed ground.
+
+The first sample of the terrain, the one of the smallest x and z, lies at the world position of the node. The ground stays level and in meters, so the rotation and the scale of the node do nothing. The component follows the [origin of a large world](world-cells.md) by itself.
+
+A material of the [terrain surface shader](#surfaces) shows the paint layers, whose look the properties of the component describe. Any other material covers the ground as it covers a mesh.
 
 ## Holes
 
@@ -37,7 +63,7 @@ Drawing every cell of a large terrain wastes the GPU on ground far away. The lev
 
 Where a small chunk meets a large one, the large chunk has half the vertices on that edge. The selection keeps chunks that touch within one level of each other, and marks in `stitches` the edges that meet a coarser chunk. The mesh of such an edge places its extra vertices on the straight line between the samples that the coarser chunk keeps, so the two chunks share the same edge and no crack opens between them.
 
-Each chunk carries a `revision`. An app keeps the mesh of each chunk and builds it again only when the revision grows, such as after a brush.
+The [component of a node](#terrains-of-nodes) draws the chunks by itself. An app that draws them in its own way picks them with `selectChunks`. Each chunk carries a `revision`, which is another number whenever anything that its mesh reads changed, such as after a brush, so the app keeps the mesh of each chunk and builds it again only then.
 
 ```lua
 local m = require('haylen.math')
@@ -84,6 +110,8 @@ redoStack[#redoStack + 1] = island:undo(table.remove(undoStack))
 
 Each sample keeps a weight for every paint layer, such as grass, rock, sand and snow, and the weights of a sample add up to 255. Painting one layer takes its share from the others, so the surface always shows one full mix. The terrain surface shader blends the textures of the layers by these weights.
 
+An editor saves the paint, the density maps and the holes as bytes, with `terrain:weights()`, `terrain:densityValues()` and `terrain:holes()`, next to the heights of `terrain:heights()`.
+
 Density maps say how much of something grows at each sample, from 0 to 255. A scatter reads one map and places instances in square cells aligned to the origin of the world, so a tile placed later agrees with its neighbors. Each cell draws its numbers from its own seed, so the same options place the same grass in any region, which lets an app scatter only the region around the viewer every few meters it moves. Steep slopes stay bare with `maxSlope`.
 
 ```lua
@@ -126,9 +154,11 @@ function scene:update(dt)
 end
 ```
 
+The `terrain3d` component of a node keeps such a surface for each tile by itself, so an app gives it only the material with the two texture arrays, and the look of the layers as its properties. The textures tile by the meters from the first sample of the terrain, which the meshes hold in `uv0`. So the pattern, with the shifts of the stochastic tiling, stays in its place on the ground when the terrain or the origin of the world moves.
+
 ## Physics and navigation
 
-A terrain becomes the heightfield shape of 3D physics with the same triangles and holes, for a static body. It also adds its triangles to the geometry that a navigation mesh bakes from, in an area of its own when the app wants a cost for walking on it.
+The property `collider` of the component of a node keeps the colliders of the ground by itself. An app without the component makes the body: a terrain becomes the heightfield shape of 3D physics with the same triangles and holes, for a static body. It also adds its triangles to the geometry that a navigation mesh bakes from, in an area of its own when the app wants a cost for walking on it.
 
 ```lua
 local nodes = require('haylen.nodes')
@@ -175,9 +205,11 @@ end
 stream({0, 0, 0})
 ```
 
+The component of a node takes the grid with `terrain3d.setTiles(component, land)`, and draws and collides with the tiles as they come and go.
+
 What stands on the ground, such as houses, props and bodies, streams as the [cells of a world](world-cells.md).
 
-In a [large world](world-cells.md) whose origin moves, the grid moves with it through its `position`, and so does the `position` of a terrain that stands alone. The chunks that already draw are instances of the render world, which move by themselves.
+In a [large world](world-cells.md) whose origin moves, a grid without the component of a node moves with it through its `position`, and so does the `position` of a terrain that stands alone. The chunks that already draw are instances of the render world, which move by themselves.
 
 ```lua
 events.on('originShifted', function(event)
@@ -189,7 +221,7 @@ end, {owner = self})
 
 A height query or a normal reads three samples. A ray cast walks only the cells under the ray, and the selection of chunks visits the quadtree once and keeps its storage between calls in C++, so picking the same chunks again allocates nothing. Building the mesh of a chunk reads its samples once, and brushes update only the chunks that hold the samples they changed. The command `haylen engine bench --suite terrain` times each of these parts on a terrain of 1025 samples on a side, as the [benchmarks of the build guide](../tools/build.md#engine-bench) list.
 
-From C++, the same parts are `terrain3d::Terrain3D`, `terrain3d::TerrainLod3D`, `terrain3d::TerrainScatter3D` and `terrain3d::TerrainTiles3D`.
+From C++, the component is of the type `terrain3d::Terrain3DPlugin::getTerrainType`, whose plugin gives a component its terrain, tiles and material with `setTerrain`, `setTiles` and `setMaterial`. The other parts are `terrain3d::Terrain3D`, `terrain3d::TerrainLod3D`, `terrain3d::TerrainScatter3D` and `terrain3d::TerrainTiles3D`.
 
 ```cpp
 #include "haylen/3d/terrain/Terrain3D.hpp"

@@ -47,6 +47,12 @@ class Terrain3D final {
         Fill,
     };
 
+    // How bytes hold heights, in the byte order of the machine: samples of 16 bits, whose 65535 reaches the height of the terrain, or floats of 32 bits in meters.
+    enum class HeightFormat : std::uint8_t {
+        Uint16,
+        Float32,
+    };
+
     // A brush over the circle of `radius` meters around `center`, on x and z, whose outer `falloff` share fades to nothing. The strength is in meters for `raise` and `lower`, a share from 0 to 1 for `smooth`, `flatten` and `paint` and from -1 to 1 for `density`, and the layer names the paint layer or the density map.
     struct Brush {
         BrushKind kind = BrushKind::Raise;
@@ -70,7 +76,7 @@ class Terrain3D final {
         std::vector<std::uint8_t> holes{};
     };
 
-    // The lowest and highest heights of the samples of a chunk, `holes` above zero when a sample of it is a hole, and the revision of its last change.
+    // The lowest and highest heights of the samples of a chunk, `holes` above zero when a sample of it is a hole, and the revision of the last change of the ground that its mesh reads, which are its own samples and those one step around it.
     struct Range {
         float minimum = 0.0F;
         float maximum = 0.0F;
@@ -110,14 +116,20 @@ class Terrain3D final {
     // The box around every sample.
     [[nodiscard]] math::Box3D getBounds() const noexcept;
 
-    // Grows with every change of the samples.
+    // Grows with every change of the samples, their weights and their density.
     [[nodiscard]] std::uint32_t getRevision() const noexcept {
         return revision;
+    }
+
+    // The revision of the last change of the heights or the holes, which the meshes and the colliders of the terrain follow, while painting leaves it as it is.
+    [[nodiscard]] std::uint32_t getShapeRevision() const noexcept {
+        return ranges.back().front().revision;
     }
 
     // Takes every height, row by row from the smallest z, in meters or as samples of 16 bits. Throws `std::invalid_argument` for a count that is not the square of the resolution or a height that is not finite or lies past `kMaxHeight`.
     void setHeights(std::span<const float> meters);
     void setHeights(std::span<const std::uint16_t> samples);
+    void setHeights(std::span<const std::uint8_t> bytes, HeightFormat format);
 
     [[nodiscard]] std::span<const float> getHeights() const noexcept {
         return heights;
@@ -130,6 +142,12 @@ class Terrain3D final {
     void setHole(int column, int row, bool hole);
     [[nodiscard]] bool isHole(int column, int row) const;
     [[nodiscard]] std::size_t getHoleCount() const noexcept;
+
+    // One byte for each sample, row by row from the smallest z, 0 for ground and any other value for a hole, which reads back as 1. Throws `std::invalid_argument` for another count.
+    [[nodiscard]] std::span<const std::uint8_t> getHoles() const noexcept {
+        return holes;
+    }
+    void setHoles(std::span<const std::uint8_t> values);
 
     // The height and the normal of the surface at a point of x and z in meters, or nothing outside the terrain or over a hole.
     [[nodiscard]] std::optional<float> getHeight(float x, float z) const noexcept;
@@ -151,6 +169,10 @@ class Terrain3D final {
     [[nodiscard]] std::span<const std::uint8_t> getDensityValues() const noexcept {
         return density;
     }
+
+    // Takes every weight or every value of the density maps, in the order that the getters give them. The weights of a sample share out 255 as they stand to each other, and a sample whose weights are all 0 shows the first layer. Throw `std::invalid_argument` for another count.
+    void setWeights(std::span<const std::uint8_t> values);
+    void setDensityValues(std::span<const std::uint8_t> values);
 
     // Throws `std::out_of_range` for a layer, map or sample that the terrain does not have.
     [[nodiscard]] std::uint8_t getWeight(int layer, int column, int row) const;
@@ -207,6 +229,7 @@ class Terrain3D final {
     [[nodiscard]] Edit capture(int column, int row, int columns, int rows) const;
     void restore(const Edit& edit);
     void paint(std::size_t sample, int layer, float amount);
+    void checkBytes(std::size_t given, std::size_t expected, std::string_view what) const;
     void changed(int column, int row, int lastColumn, int lastRow);
 
     Options options;
@@ -225,6 +248,10 @@ namespace haylen::core {
 
 template <> struct EnumNames<haylen::terrain3d::Terrain3D::BrushKind> : EnumTable<haylen::terrain3d::Terrain3D::BrushKind> {
     static constexpr std::array<Entry, 8> kNames{{{"raise", Value::Raise}, {"lower", Value::Lower}, {"smooth", Value::Smooth}, {"flatten", Value::Flatten}, {"paint", Value::Paint}, {"density", Value::Density}, {"hole", Value::Hole}, {"fill", Value::Fill}}};
+};
+
+template <> struct EnumNames<haylen::terrain3d::Terrain3D::HeightFormat> : EnumTable<haylen::terrain3d::Terrain3D::HeightFormat> {
+    static constexpr std::array<Entry, 2> kNames{{{"uint16", Value::Uint16}, {"float32", Value::Float32}}};
 };
 
 } // namespace haylen::core

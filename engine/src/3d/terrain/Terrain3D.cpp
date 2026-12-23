@@ -5,8 +5,10 @@
 #include <bit>
 #include <cmath>
 #include <cstddef>
+#include <cstring>
 #include <format>
 #include <limits>
+#include <numeric>
 #include <stdexcept>
 
 #include "haylen/math/Mat4.hpp"
@@ -93,6 +95,62 @@ void Terrain3D::setHeights(std::span<const std::uint16_t> samples) {
     }
 
     changed(0, 0, options.resolution - 1, options.resolution - 1);
+}
+
+void Terrain3D::setHeights(std::span<const std::uint8_t> bytes, HeightFormat format) {
+    const std::size_t width = format == HeightFormat::Uint16 ? sizeof(std::uint16_t) : sizeof(float);
+    checkBytes(bytes.size(), heights.size() * width, "heights");
+    if (format == HeightFormat::Uint16) {
+        std::vector<std::uint16_t> samples(heights.size());
+        std::memcpy(samples.data(), bytes.data(), bytes.size());
+        setHeights(samples);
+        return;
+    }
+
+    std::vector<float> meters(heights.size());
+    std::memcpy(meters.data(), bytes.data(), bytes.size());
+    setHeights(meters);
+}
+
+void Terrain3D::checkBytes(std::size_t given, std::size_t expected, std::string_view what) const {
+    if (given != expected) {
+        throw std::invalid_argument(std::format("The {} of a terrain of resolution {} with {} paint layers and {} density maps take {} bytes, but it was given {}.", what, options.resolution, options.layers, options.densityMaps, expected, given));
+    }
+}
+
+void Terrain3D::setHoles(std::span<const std::uint8_t> values) {
+    checkBytes(values.size(), holes.size(), "holes");
+    std::ranges::transform(values, holes.begin(), [](std::uint8_t value) { return static_cast<std::uint8_t>(value != 0 ? 1 : 0); });
+    changed(0, 0, options.resolution - 1, options.resolution - 1);
+}
+
+void Terrain3D::setWeights(std::span<const std::uint8_t> values) {
+    checkBytes(values.size(), weights.size(), "weights");
+    const auto layers = static_cast<std::size_t>(options.layers);
+    for (std::size_t first = 0; first < values.size(); first += layers) {
+        const std::span<const std::uint8_t> given = values.subspan(first, layers);
+        const std::span<std::uint8_t> kept = std::span(weights).subspan(first, layers);
+        const int sum = std::accumulate(given.begin(), given.end(), 0);
+        if (sum == 0) {
+            std::ranges::fill(kept, std::uint8_t{0});
+            kept.front() = kFullWeight;
+            continue;
+        }
+
+        // The strongest layer takes what the rounding of the shares leaves, so the weights always add up to the whole.
+        std::ranges::transform(given, kept.begin(), [sum](std::uint8_t value) { return static_cast<std::uint8_t>(static_cast<int>(value) * kFullWeight / sum); });
+        const int shared = std::accumulate(kept.begin(), kept.end(), 0);
+        std::uint8_t& strongest = *std::ranges::max_element(kept);
+        strongest = static_cast<std::uint8_t>(static_cast<int>(strongest) + kFullWeight - shared);
+    }
+
+    ++revision;
+}
+
+void Terrain3D::setDensityValues(std::span<const std::uint8_t> values) {
+    checkBytes(values.size(), density.size(), "density maps");
+    std::ranges::copy(values, density.begin());
+    ++revision;
 }
 
 std::size_t Terrain3D::getIndex(int column, int row) const {
@@ -412,9 +470,11 @@ void Terrain3D::restore(const Edit& edit) {
     const auto layers = static_cast<std::size_t>(options.layers);
     const auto maps = static_cast<std::size_t>(options.densityMaps);
     std::size_t item = 0;
+    bool reshapes = false;
     for (int r = edit.row; r < edit.row + edit.rows; ++r) {
         for (int c = edit.column; c < edit.column + edit.columns; ++c) {
             const std::size_t sample = static_cast<std::size_t>(r) * static_cast<std::size_t>(options.resolution) + static_cast<std::size_t>(c);
+            reshapes = reshapes || heights[sample] != edit.heights[item] || holes[sample] != edit.holes[item];
             heights[sample] = edit.heights[item];
             holes[sample] = edit.holes[item];
             std::copy_n(edit.weights.begin() + static_cast<std::ptrdiff_t>(item * layers), layers, weights.begin() + static_cast<std::ptrdiff_t>(sample * layers));
@@ -423,7 +483,11 @@ void Terrain3D::restore(const Edit& edit) {
         }
     }
 
-    changed(edit.column, edit.row, edit.column + edit.columns - 1, edit.row + edit.rows - 1);
+    if (reshapes) {
+        changed(edit.column, edit.row, edit.column + edit.columns - 1, edit.row + edit.rows - 1);
+    } else {
+        ++revision;
+    }
 }
 
 // Raises the weight of the layer by the amount of what it lacks and scales the other layers down, so the weights of the sample still add up to 255.
@@ -514,7 +578,12 @@ Terrain3D::Edit Terrain3D::applyBrush(const Brush& brush) {
         }
     }
 
-    changed(firstColumn, firstRow, lastColumn, lastRow);
+    if (brush.kind == BrushKind::Paint || brush.kind == BrushKind::Density) {
+        ++revision;
+    } else {
+        changed(firstColumn, firstRow, lastColumn, lastRow);
+    }
+
     return edit;
 }
 
@@ -619,15 +688,15 @@ bool Terrain3D::hasHole(int column, int row, int lastColumn, int lastRow) const 
     return false;
 }
 
-// Brings the ranges of the chunks that hold a sample of the region up to date, from the smallest chunks to the whole terrain, whose chunks share the samples of their edges.
+// Brings the ranges of the chunks whose meshes read a sample of the region up to date, from the smallest chunks to the whole terrain. Chunks share the samples of their edges, and the normals there read one sample past them.
 void Terrain3D::changed(int column, int row, int lastColumn, int lastRow) {
     ++revision;
     const int cells = options.chunkCells;
     const int side = getChunksPerSide(0);
-    int firstChunkColumn = std::max(column - 1, 0) / cells;
-    int firstChunkRow = std::max(row - 1, 0) / cells;
-    int lastChunkColumn = std::min(lastColumn / cells, side - 1);
-    int lastChunkRow = std::min(lastRow / cells, side - 1);
+    int firstChunkColumn = std::max(column - 2, 0) / cells;
+    int firstChunkRow = std::max(row - 2, 0) / cells;
+    int lastChunkColumn = std::min((lastColumn + 1) / cells, side - 1);
+    int lastChunkRow = std::min((lastRow + 1) / cells, side - 1);
     for (int chunkRow = firstChunkRow; chunkRow <= lastChunkRow; ++chunkRow) {
         for (int chunkColumn = firstChunkColumn; chunkColumn <= lastChunkColumn; ++chunkColumn) {
             Range range{.minimum = std::numeric_limits<float>::max(), .maximum = std::numeric_limits<float>::lowest(), .holes = 0, .revision = revision};

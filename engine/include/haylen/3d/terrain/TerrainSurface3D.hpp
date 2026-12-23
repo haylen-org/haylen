@@ -13,7 +13,7 @@
 
 namespace haylen::terrain3d {
 
-// Paints a terrain with the terrain surface shader of the engine: it keeps the two images of the weights of the paint layers on the GPU, four layers in each, writes them again when the terrain changes, and gives a material the images, the area they cover and how the layers look and blend. The colors and normals of the layers are texture arrays that the app gives the material as `terrain_colors` and `terrain_normals`, one layer of the arrays for each paint layer, with the height of each layer in the alpha channel of its colors. The colors may hold sRGB or linear values, which every update reads from the color space of the texture that the material holds.
+// Paints a terrain with the terrain surface shader of the engine: it keeps the two images of the weights of the paint layers on the GPU, four layers in each, writes them again when the terrain changes, and gives a material the images, the area they cover and how the layers look and blend. The colors and normals of the layers are texture arrays that the app gives the material as `terrain_colors` and `terrain_normals`, one layer of the arrays for each paint layer, with the height of each layer in the alpha channel of its colors. The colors may hold sRGB or linear values, which every update reads from the color space of the texture that the material holds. The layers tile by the `uv0` of the meshes of `TerrainLod3D::buildMesh`, the meters over the ground of the terrain, so they keep their place on it when the terrain moves.
 class TerrainSurface3D final {
   public:
     // How a paint layer looks: the size of its tile in meters, its roughness, its metallic share and the strength of its normal texture.
@@ -51,6 +51,9 @@ class TerrainSurface3D final {
 
     // Writes the weights of the terrain into the images when the terrain changed since the last update or is another terrain, makes the images on the first update, and gives the material the images and the uniforms of the surface. Allocates nothing once the images exist for a terrain of the same resolution. Throws `std::invalid_argument` for a material whose shader has no terrain surface and for a terrain with a paint layer that the options do not describe.
     void update(graphics::Device& device, const std::shared_ptr<const Terrain3D>& terrain, graphics3d::Material3D& material);
+
+    // Whether the shader of the material is the terrain surface shader of the engine, or another one with its uniforms and images, which `update` needs.
+    [[nodiscard]] static bool suits(const graphics3d::Material3D& material) noexcept;
 
     // The images of the weights of the layers 1 to 4 and 5 to 8, which are empty before the first update.
     [[nodiscard]] const graphics::Texture& getLowWeights() const noexcept {

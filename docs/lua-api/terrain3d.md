@@ -1,6 +1,6 @@
 # 📖 `haylen.terrain3d`
 
-The module `haylen.terrain3d` makes terrains of heights in meters, answers heights, normals and rays on them, edits them with brushes that can be undone, picks the chunks that draw them for a viewer, turns them into the shapes of 3D physics and the geometry of navigation, places instances by density maps and streams the tiles of large worlds. The [terrain guide](../3d/terrain.md) explains how the parts fit together.
+The module `haylen.terrain3d` makes terrains of heights in meters, answers heights, normals and rays on them, edits them with brushes that can be undone, draws them at the nodes of a scene, picks the chunks that draw them for a viewer, turns them into the shapes of 3D physics and the geometry of navigation, places instances by density maps and streams the tiles of large worlds. The [terrain guide](../3d/terrain.md) explains how the parts fit together.
 
 ```lua
 local terrain3d = require('haylen.terrain3d')
@@ -15,6 +15,13 @@ The module has these functions. Each one is described in the section of what it 
 | [`terrain3d.newTerrain(options)`](#terrain3dnewterrainoptions) | A terrain | [Terrain3D](#terrain3d) |
 | [`terrain3d.newTiles(options)`](#terrain3dnewtilesoptions) | The tiles of a large terrain | [TerrainTiles3D](#terraintiles3d) |
 | [`terrain3d.newSurface(options)`](#terrain3dnewsurfaceoptions) | The surface that paints a terrain | [TerrainSurface3D](#terrainsurface3d) |
+| [`terrain3d.setTerrain(component, terrain)`](#terrain3dsetterraincomponent-terrain) | Nothing | [Terrains of nodes](#terrains-of-nodes) |
+| [`terrain3d.setTiles(component, tiles)`](#terrain3dsettilescomponent-tiles) | Nothing | [Terrains of nodes](#terrains-of-nodes) |
+| [`terrain3d.setMaterial(component, material)`](#terrain3dsetmaterialcomponent-material) | Nothing | [Terrains of nodes](#terrains-of-nodes) |
+| [`terrain3d.terrain(component)`](#terrain3dterraincomponent-and-terrain3dtilescomponent) | The terrain of a component, or `nil` | [Terrains of nodes](#terrains-of-nodes) |
+| [`terrain3d.tiles(component)`](#terrain3dterraincomponent-and-terrain3dtilescomponent) | The tiles of a component, or `nil` | [Terrains of nodes](#terrains-of-nodes) |
+| [`terrain3d.material(component)`](#terrain3dmaterialcomponent) | The material of a component | [Terrains of nodes](#terrains-of-nodes) |
+| [`terrain3d.bodies(component)`](#terrain3dbodiescomponent) | The bodies of the colliders of a component | [Terrains of nodes](#terrains-of-nodes) |
 
 ## Terrain3D
 
@@ -63,6 +70,28 @@ Returns every height in meters in a new float buffer.
 local terrain3d = require('haylen.terrain3d')
 
 print(#terrain3d.newTerrain({resolution = 17, size = 16, chunkCells = 4}):heights()) -- 289
+```
+
+### terrain:setWeights(bytes), terrain:setDensityValues(bytes) and terrain:setHoles(bytes)
+
+Take the paint, the density maps or the holes of the whole terrain at once, as bytes in a string or a data view, sample by sample and row by row from the smallest z. The methods `terrain:weights()`, `terrain:densityValues()` and `terrain:holes()` return the same bytes as a string, so an editor saves a terrain with four calls: these three and [`terrain:heights`](#terrainheights).
+
+- The weights hold one byte for each paint layer of a sample, layer 1 first. The weights of a sample share out 255 as they stand to each other, and a sample whose weights are all 0 shows layer 1.
+- The density values hold one byte for each density map of a sample, map 1 first.
+- The holes hold one byte for each sample, 0 for ground and any other value for a hole.
+
+Another count raises `The <values> of a terrain of resolution <resolution> with <count> paint layers and <count> density maps take <count> bytes, but it was given <count>.`
+
+```lua
+local terrain3d = require('haylen.terrain3d')
+
+local options = {resolution = 17, size = 16, chunkCells = 4, layers = 2, densityMaps = 1}
+local painted = terrain3d.newTerrain(options)
+painted:applyBrush({kind = 'paint', center = {8, 0, 8}, radius = 3, strength = 1, layer = 2})
+local copy = terrain3d.newTerrain(options)
+copy:setWeights(painted:weights())
+copy:setHoles(painted:holes())
+print(copy:weight(2, 8, 8)) -- 255
 ```
 
 ### terrain:sample(column, row) and terrain:setSample(column, row, meters)
@@ -177,7 +206,7 @@ print(field:sampleDensity(1, 4, 4)) -- 1.0
 
 ### terrain:selectChunks(viewer, options)
 
-Returns the chunks that draw the terrain for a viewer, a list of `{tile, level, column, row, stitches, bounds, revision, origin}`. Level 0 holds the smallest chunks. The `stitches` name the edges that meet a coarser chunk, 1 at the smallest x, 2 at the largest x, 4 at the smallest z and 8 at the largest z, the `bounds` are the box of the chunk, the `revision` grows when an edit changes its samples, so an app builds its mesh again only then, and the `origin` is where its mesh starts. The table `options` takes `lodDistance`, `2` by default: a chunk splits while the viewer is closer than that share of its side.
+Returns the chunks that draw the terrain for a viewer, a list of `{tile, level, column, row, stitches, bounds, revision, origin}`. Level 0 holds the smallest chunks. The `stitches` name the edges that meet a coarser chunk, 1 at the smallest x, 2 at the largest x, 4 at the smallest z and 8 at the largest z, the `bounds` are the box of the chunk, the `revision` is another number whenever anything that its mesh reads changed, the samples of the chunk, those one step around it or a tile beside it, so an app builds its mesh again only then, and the `origin` is where its mesh starts. The table `options` takes `lodDistance`, `2` by default: a chunk splits while the viewer is closer than that share of its side.
 
 ```lua
 local terrain3d = require('haylen.terrain3d')
@@ -189,7 +218,7 @@ print(chunks[1].level >= 0) -- true
 
 ### terrain:newChunkMesh(chunk)
 
-Builds the [`Mesh3D`](graphics3d.md#mesh3d) of a chunk on the GPU, with positions in meters from the `origin` of the chunk, normals, tangents, the meters of x and z in the world in `uv0` and the place in the textures of the terrain in `uv1`. The odd vertices on a stitched edge lie on the line of the coarser chunk, so the chunks meet without cracks. A chunk that the terrain lacks raises `The terrain has no chunk of level <level> at column <column> and row <row>. Pass a chunk that "selectChunks" returned.`
+Builds the [`Mesh3D`](graphics3d.md#mesh3d) of a chunk on the GPU, with positions in meters from the `origin` of the chunk, normals, tangents, in `uv0` the meters of x and z from the first sample of the terrain, which stay as they are when it moves, and the place in the textures of the terrain in `uv1`. The odd vertices on a stitched edge lie on the line of the coarser chunk, so the chunks meet without cracks. A chunk that the terrain lacks raises `The terrain has no chunk of level <level> at column <column> and row <row>. Pass a chunk that "selectChunks" returned.`
 
 ```lua
 local m = require('haylen.math')
@@ -273,7 +302,7 @@ print(#grass % 8) -- 0
 | `layers` | integer | read | Paint layers. |
 | `densityMaps` | integer | read | Density maps. |
 | `bounds` | `Box3D` | read | The box around every sample. |
-| `revision` | integer | read | Grows with every change. |
+| `revision` | integer | read | Grows with every change of the heights, the holes, the paint and the density. |
 | `holeCount` | integer | read | Samples that are holes. |
 | `levelCount` | integer | read | Levels of chunks. |
 
@@ -283,6 +312,78 @@ local terrain3d = require('haylen.terrain3d')
 local field = terrain3d.newTerrain({resolution = 33, size = 32, chunkCells = 8})
 print(field.levelCount, field.bounds.max) -- 3 Vec3(32.0, 0.0, 32.0)
 ```
+
+## Terrains of nodes
+
+The `terrain3d` component of [3D nodes](nodes3d.md) draws a terrain at the place of its node, as the [terrain guide](../3d/terrain.md#terrains-of-nodes) explains. It picks the chunks for every view, builds their meshes off the frame thread and shows them once all of them are ready. Its terrain comes from the `.terrain3d` file that the property `terrain` names, or from code. The first sample of the terrain lies at the world position of the node, and the rotation and the scale of the node leave the terrain as it is. A component of another type raises `This call needs a component of the type "terrain3d".`
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| `terrain` | string | `''` | The package path of a [`.terrain3d` file](#terrain-files). Every component edits a copy of its own. |
+| `material` | string | `''` | The package path of a `.material3d` file. Without one, the terrain draws with a plain white material. |
+| `lodDistance` | number | `2` | A chunk splits while a viewer is closer than that share of its side. |
+| `layers` | integer | every layer | The layers of the render world that the terrain is in, for the cameras that show only some. |
+| `castsShadows` | boolean | `true` | Whether the terrain casts shadows. |
+| `visible` | boolean | `true` | Whether the terrain draws. |
+| `blendDepth`, `slopeStart`, `slopeFinish`, `farStart`, `farFinish`, `farScale`, `stochasticCell` | number | as [`terrain3d.newSurface`](#terrain3dnewsurfaceoptions) | How a material of the terrain surface shader blends and tiles the paint layers. |
+| `layerTiles`, `layerRoughness`, `layerMetallic`, `layerNormalStrength` | list of numbers | `{}` | The look of each paint layer in order, as the `layers` of [`terrain3d.newSurface`](#terrain3dnewsurfaceoptions). A layer past the end of a list takes the default. |
+| `collider` | boolean | `false` | Whether the terrain collides in the physics world of its node. |
+| `friction` and `restitution` | number | `0.2` and `0` | The friction and the bounce of the collider. |
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+local nodes = require('haylen.nodes')
+local nodes3d = require('haylen.nodes3d')
+local terrain3d = require('haylen.terrain3d')
+
+local tree = nodes3d.tree(nodes.newWorld())
+local ground = tree:add({name = 'ground', position = {-64, 0, -64}}):addComponent('terrain3d', {collider = true})
+local hills = terrain3d.newTerrain({resolution = 129, size = 128, chunkCells = 16})
+terrain3d.setTerrain(ground, hills)
+terrain3d.setMaterial(ground, graphics3d.newMaterial({baseColor = {r = 0.35, g = 0.55, b = 0.25, a = 1}}))
+hills:applyBrush({kind = 'raise', center = {0, 0, 0}, radius = 30, strength = 12, falloff = 1})
+```
+
+### terrain3d.setTerrain(component, terrain)
+
+Gives the component a terrain in place of the ground that it had, or takes it away with `nil`, and moves the terrain to its node. The app goes on editing the terrain, and the component shows and collides with every change. Saving the node leaves the terrain out. A terrain lies at the place of one node, so one that another component of the tree holds raises `Another "terrain3d" component holds this terrain. Give each component a terrain of its own, since it lies at the place of its node.`
+
+### terrain3d.setTiles(component, tiles)
+
+Gives the component the tiles of a large terrain in the same way. The first sample of the tile at column 0 and row 0 lies at the node, and the app goes on streaming the tiles with [`tiles:update`](#tilesupdateviewer).
+
+### terrain3d.setMaterial(component, material)
+
+Gives the component a material in place of the file of its property `material`. A material of the terrain surface shader gives the look of the layers, and the component paints the weights of each tile on a copy of it that follows its changes, so the app needs no `TerrainSurface3D`.
+
+### terrain3d.terrain(component) and terrain3d.tiles(component)
+
+Return the terrain or the tiles that the component holds, or `nil`.
+
+### terrain3d.material(component)
+
+Returns the material that the component draws with.
+
+### terrain3d.bodies(component)
+
+Returns the list of the static [bodies](physics3d.md#body3d) of the colliders, one for each tile, such as to give them a category. The list is empty until the frame after the component asks for a collider.
+
+## Terrain files
+
+A `.terrain3d` file is a JSON object that loads as the asset type `terrain3d`. The heights and the other values of the samples lie in files of their own, whose names are relative to the folder of the `.terrain3d` file.
+
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| `resolution`, `size`, `height`, `chunkCells`, `layers`, `densityMaps` | number | as [`terrain3d.newTerrain`](#terrain3dnewterrainoptions) | The options of the terrain. |
+| `heights` | string | none | The file of the heights. The terrain is flat without one. |
+| `format` | string | `uint16` | What the file of the heights holds, `uint16` or `float32`, as [`terrain:setHeights`](#terrainsetheightsheights-options) takes them. |
+| `holes`, `weights`, `densityValues` | string | none | The files of the bytes that [`terrain:setHoles`, `terrain:setWeights` and `terrain:setDensityValues`](#terrainsetweightsbytes-terrainsetdensityvaluesbytes-and-terrainsetholesbytes) take. |
+
+```json
+{"resolution": 513, "size": 1024, "height": 120, "layers": 4, "heights": "valley.r16", "weights": "valley.weights"}
+```
+
+Options and files that do not fit raise `The terrain "<path>" does not load. <reason>`
 
 ## TerrainEdit3D
 
@@ -460,6 +561,14 @@ print(terrain3d.newSurface().lowWeights) -- nil
 | Message | Cause |
 | --- | --- |
 | `A terrain of resolution <resolution> takes <count> heights, but it was given <count>.` | Raised by `terrain:setHeights`, as its section explains. |
+| `The <values> of a terrain of resolution <resolution> with <count> paint layers and <count> density maps take <count> bytes, but it was given <count>.` | Raised by `terrain:setWeights`, `terrain:setDensityValues` and `terrain:setHoles`, as their section explains. |
+| `This call needs a component of the type "terrain3d".` | Raised by the functions of the terrains of nodes for a component of another type. |
+| `Another "terrain3d" component holds this terrain. Give each component a terrain of its own, since it lies at the place of its node.` | Raised by `terrain3d.setTerrain` and `terrain3d.setTiles`. |
+| `A terrain component needs a valid material.` | Raised by `terrain3d.setMaterial` for a material that the app destroyed. |
+| `The property "lodDistance" of the "terrain3d" component must be a finite number above zero.` | Raised as a `terrain3d` component takes the value. |
+| `The properties "friction" and "restitution" of the "terrain3d" component must be finite numbers from 0 on.` | Raised as a `terrain3d` component takes the value. |
+| `The property "collider" of the "terrain3d" component needs 3D physics, which this app leaves out. Take "haylen.physics3d" off the list "engine.remove" of "haylen.json", or set "collider" to false.` | Raised by a component with a `collider` in a program without 3D physics. |
+| `The terrain "<path>" does not load. <reason>` | Raised as a `.terrain3d` file loads whose options or files do not fit. |
 | `A terrain of resolution <resolution> has samples from 0 to <last> on each side, so it has no sample at column <column> and row <row>.` | Raised by `terrain:sample`, as its section explains. |
 | `A brush paints one of the paint layers of the terrain, and this terrain has <count>.` | Raised by `terrain:applyBrush`, as its section explains. |
 | `The edit does not fit the samples, paint layers and density maps of this terrain. Undo an edit only on the terrain that made it.` | Raised by `terrain:undo`, as its section explains. |
@@ -494,7 +603,7 @@ print(terrain3d.newSurface().lowWeights) -- nil
 | `Level <level> of the terrain has <count> chunks on each side, so it has no chunk at column <column> and row <row>.` | Raised for a chunk outside the terrain. |
 | `The "stitches" of a terrain chunk are the edges that meet a coarser chunk, a whole number from 0 to 15.` | Raised by the functions that build a chunk with other `stitches`. |
 | `The "lodDistance" of a terrain is a finite number above zero, the share of its side within which a chunk splits.` | Raised by the functions that select chunks. |
-| `The viewer of the level of detail of a terrain must be a finite point.` | Raised by the functions that select chunks. |
+| `The level of detail of a terrain needs a viewer, and each viewer must be a finite point.` | Raised by the functions that select chunks. |
 | `The tiles of a terrain share one resolution, size and "chunkCells", so their chunks meet.` | Raised by the level of detail of tiles whose terrains differ. |
 | `Two tiles of a terrain lie at the same place of its grid.` | Raised by the level of detail of tiles. |
 | `No tile lies at column <column> and row <row>, so it has no chunk to build.` | Raised by the function that builds the chunk of a tile that is not placed. |

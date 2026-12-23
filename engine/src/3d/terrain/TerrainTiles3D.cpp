@@ -21,6 +21,16 @@ TerrainTiles3D::TerrainTiles3D(const Options& value) : options(value) {
     }
 }
 
+std::shared_ptr<TerrainTiles3D> TerrainTiles3D::clone() const {
+    auto copied = std::make_shared<TerrainTiles3D>(options);
+    for (const Slot& slot : slots) {
+        copied->slots.push_back({.key = slot.key, .terrain = std::make_shared<Terrain3D>(*slot.terrain)});
+    }
+
+    copied->refreshTiles();
+    return copied;
+}
+
 void TerrainTiles3D::setPosition(math::Vec3 value) {
     Terrain3D::Options moved = options.tile;
     moved.position = value;

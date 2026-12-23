@@ -106,6 +106,49 @@ TEST_F(Terrain3DTest, BecomesAPhysicsShapeANavigationSourceAndScatteredInstances
     // clang-format on
 }
 
+// An editor saves the whole ground as byte strings and gives them to another terrain of the same options.
+TEST_F(Terrain3DTest, HandsOutItsWeightsDensityAndHolesAsBytes) {
+    // clang-format off
+    EXPECT_EQ(lua(R"(
+        terrain:applyBrush({kind = 'paint', center = {4, 0, 4}, radius = 2, strength = 1, falloff = 0, layer = 2})
+        terrain:applyBrush({kind = 'density', center = {4, 0, 4}, radius = 2, strength = 1, falloff = 0, layer = 1})
+        terrain:setHole(20, 20)
+        local twin = terrain3d.newTerrain({resolution = 33, size = 32, height = 20, chunkCells = 8, layers = 2, densityMaps = 1})
+        twin:setWeights(terrain:weights())
+        twin:setDensityValues(terrain:densityValues())
+        twin:setHoles(terrain:holes())
+        return twin:weight(2, 4, 4) .. ' ' .. twin:weight(1, 4, 4) .. ' ' .. twin:weight(1, 9, 9) .. ' ' .. twin:density(1, 4, 4) .. ' ' .. tostring(twin:isHole(20, 20)) .. ' ' .. twin.holeCount
+    )"), "255 0 255 255 true 1");
+    // clang-format on
+    EXPECT_EQ(lua("local ok, message = pcall(terrain.setWeights, terrain, 'ab') return tostring(message:find('but it was given 2.', 1, true) ~= nil)"), "true");
+}
+
+// A component of a node takes a terrain or tiles, answers what it holds and gives the bodies of its collider.
+TEST_F(Terrain3DTest, DrawsAndCollidesThroughTheComponentOfANode) {
+    // clang-format off
+    EXPECT_EQ(lua(R"(
+        world = require('haylen.nodes').newWorld()
+        physicsWorld = require('haylen.physics3d').world(world)
+        node = require('haylen.nodes3d').tree(world):add({position = {100, 2, 0}})
+        ground = node:addComponent('terrain3d', {collider = true, lodDistance = 3, layerTiles = {2, 6}})
+        local empty = tostring(terrain3d.terrain(ground))
+        terrain3d.setTerrain(ground, terrain)
+        return empty .. ' ' .. tostring(terrain3d.terrain(ground).position) .. ' ' .. tostring(terrain3d.tiles(ground)) .. ' ' .. ground:get('lodDistance')
+    )"), "nil Vec3(100.0, 2.0, 0.0) nil 3.0");
+    fixture.frames(1);
+    EXPECT_EQ(lua(R"(
+        local hit = physicsWorld:raycast(m.ray3d({108, 30, 8}, {0, -1, 0}))
+        local bodies = terrain3d.bodies(ground)
+        return tostring(math.abs(hit.point.y - 4) < 0.01) .. ' ' .. #bodies .. ' ' .. tostring(bodies[1] == hit.body)
+    )"), "true 1 true");
+    EXPECT_EQ(lua(R"(
+        local tiles = terrain3d.newTiles({tile = {resolution = 17, size = 16, chunkCells = 4}, loadRadius = 10, unloadRadius = 20})
+        terrain3d.setTiles(ground, tiles)
+        return tostring(terrain3d.terrain(ground)) .. ' ' .. tostring(terrain3d.tiles(ground).position)
+    )"), "nil Vec3(100.0, 2.0, 0.0)");
+    // clang-format on
+}
+
 TEST_F(Terrain3DTest, StreamsTilesAroundAViewer) {
     // clang-format off
     EXPECT_EQ(lua(R"(

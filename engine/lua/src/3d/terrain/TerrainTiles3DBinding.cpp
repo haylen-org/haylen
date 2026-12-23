@@ -33,7 +33,7 @@ int TerrainTiles3DBinding::newTiles(lua_State* L) {
     lua_pop(L, 1);
     fields.read("loadRadius", options.loadRadius);
     fields.read("unloadRadius", options.unloadRadius);
-    lua::Userdata::emplace<TerrainTiles3D>(L, options);
+    lua::Userdata::emplace<TerrainTiles3D>(L, std::make_shared<TerrainTiles3D>(options));
     return 1;
 }
 
