@@ -536,8 +536,8 @@ CPMAddPackage(
 # Zstandard decompresses the layers of Tiled maps, and it compresses every chunk of protected content on its own, which keeps random access and decodes faster than the other codecs at a similar ratio.
 CPMAddPackage(
   NAME zstd
-  URL "https://github.com/facebook/zstd/archive/refs/tags/v1.5.7.tar.gz"
-  URL_HASH SHA256=37d7284556b20954e56e1ca85b80226768902e2edabd3b649e9e72c0c9012ee3
+  URL "https://github.com/facebook/zstd/archive/refs/tags/v1.6.0.tar.gz"
+  URL_HASH SHA256=289bb207935e5b4f241239f9832e665fa6b9636c3f87f479e125371e13842b8e
   SOURCE_SUBDIR build/cmake
   OPTIONS
     "ZSTD_BUILD_PROGRAMS OFF"
