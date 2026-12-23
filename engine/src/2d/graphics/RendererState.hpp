@@ -341,7 +341,7 @@ struct RendererState {
     // Tells whether a draw with the order shows in the open canvas, whose visibility mask may leave it out.
     [[nodiscard]] bool accepts(const DrawOrder& order);
 
-    // Keeps the texture or the baked batch alive until the frame is submitted. The texture of a draw is flat, while `keep` takes a texture of a material of any kind.
+    // Keeps the texture or the baked batch alive until the frame is submitted. The texture of a draw is a flat image of colors that the device filters, while `keep` takes a texture of a material of any kind.
     void retain(const graphics::Texture& texture);
     void keep(const graphics::Texture& texture);
     void retain(const std::shared_ptr<StaticBatchResource>& batch);
@@ -361,7 +361,9 @@ struct RendererState {
 
     // Throws when a draw would sample the image its canvas draws into, which no GPU can read and write in one pass.
     void requireReadable(const graphics::TextureResource* texture);
-    static void requireColors(const graphics::TextureResource* texture);
+
+    // Throws for the depth of a render target and for a texture in a format that the device does not filter, which a draw reads only through a texture of a material that asks for it.
+    static void requireColors(const graphics::TextureResource& texture);
 
     // Opens a fade over the open fades with the edges of the rectangle that fade, and closes the last one.
     void pushFade(const math::Rect2D& rect, const Renderer2D::Fade& value);

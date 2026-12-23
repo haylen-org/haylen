@@ -127,6 +127,8 @@ void Renderer2D::validatePostProcess(const CanvasOptions& options) {
         if (size.y < 2.0F || size.x != size.y * size.y) {
             throw std::invalid_argument("A color lookup texture is as wide as its height squared, such as 256 by 16 pixels.");
         }
+
+        RendererState::requireColors(*post.colorLut.getResource());
     }
 
     if (!(post.colorLutStrength >= 0.0F && post.colorLutStrength <= 1.0F)) {
@@ -142,6 +144,10 @@ void Renderer2D::checkBlurMap(const BlurMap2D& map) {
     map.check();
     if (map.kind == BlurMap2D::Kind::Map && !map.image.isValid()) {
         throw std::invalid_argument("A blur by the map of an image needs the image.");
+    }
+
+    if (map.image.isValid()) {
+        RendererState::requireColors(*map.image.getResource());
     }
 }
 
@@ -954,10 +960,10 @@ void Renderer2D::drawDistanceField(const DistanceField2D& field, const DistanceF
     }
 
     const Program program = style.light ? Program::ShadowedDistanceField : Program::DistanceField;
+    state->retain(texture);
     DrawItem& item = state->addItem(program, order, texture.getResource().get(), field.getArea().getBottom());
     item.first = static_cast<std::uint32_t>(state->distanceFields.size());
     item.count = 1;
-    state->retain(texture);
     FrameStorage::append(state->distanceFields, {.area = field.getArea(), .cellSize = field.getCellSize(), .style = style});
 }
 

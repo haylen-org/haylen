@@ -437,6 +437,26 @@ TEST(Renderer2DTest, RefusesWhatARenderTargetCannotHoldForACanvas) {
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
+// A draw filters its texture, so it refuses one in a format that the device samples only without filtering.
+TEST(Renderer2DTest, RefusesATextureThatTheDeviceDoesNotFilter) {
+    test::EngineFixture fixture;
+    Renderer2D& renderer = fixture.engine().getService<haylen::graphics2d::Renderer2D>();
+    const std::vector<std::byte> texel(16);
+    const std::array<std::span<const std::byte>, 1> levels{texel};
+    const graphics::Texture texture = fixture.engine().getGraphics().createTexture(graphics::Device::TextureData{.width = 1, .height = 1, .format = gpu::Device::PixelFormat::Rgba32Float, .levels = levels});
+
+    renderer.beginWorld(Camera{});
+    try {
+        renderer.draw({.texture = texture});
+        ADD_FAILURE() << "A draw took a texture that the device does not filter.";
+    } catch (const std::invalid_argument& error) {
+        EXPECT_STREQ(error.what(), "The texture of a 2D draw is filtered, and this device samples the format \"rgba32Float\" only without filtering. Give it a texture in a format that the device filters, as its format support tells, such as \"rgba16Float\".");
+    }
+
+    fixture.frames(1);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
 // A canvas of high dynamic range keeps its scene, its emission, its groups, its bloom and blur, the images behind its glass and the images of its post-processing in half floats, so every pass of the canvas but the one into its destination draws into them, while a canvas of the default range keeps only its light map in them.
 TEST(Renderer2DTest, KeepsHighDynamicRangeInTheImagesOfACanvasThatAsksForIt) {
     test::EngineFixture fixture;

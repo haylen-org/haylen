@@ -173,8 +173,8 @@ TEST_P(GpuTextureReadTest, ReadsEveryLayerOfEveryKindOfTexture) {
 
 // The light of a texture of floats reads each channel to the bit, brighter than white, negative, tiny and infinite alike, on a device that only reads images of 8 bits back as well.
 TEST_P(GpuTextureReadTest, ReadsFloatsToTheBit) {
-    if (!capabilities().getFormat(gpu::Device::PixelFormat::Rgba32Float).filter) {
-        GTEST_SKIP() << "The device filters no texture of 32-bit floats.";
+    if (!capabilities().getFormat(gpu::Device::PixelFormat::Rgba32Float).sample) {
+        GTEST_SKIP() << "The device samples no texture of 32-bit floats.";
     }
 
     const std::array<float, 8> texels{1234.5678F, -0.1F, 3.0e-7F, 0.0F, std::numeric_limits<float>::infinity(), 1.0F, -65504.0F, 1.0F / 3.0F};

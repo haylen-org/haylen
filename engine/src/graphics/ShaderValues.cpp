@@ -11,6 +11,7 @@
 
 #include "gpu/ImageInfo.hpp"
 #include "graphics/ShaderPackageUniformTypes.hpp"
+#include "haylen/graphics/TextureResource.hpp"
 
 namespace haylen::graphics {
 
@@ -81,6 +82,14 @@ bool ShaderValues::setTexture(const Shader& shader, std::string_view name, Textu
     const bool depthSlot = slot.sampleType == gpu::Device::SampleType::Depth;
     if (texture.isValid() && depthSlot != gpu::ImageInfo::isDepth(texture.getFormat())) {
         throw std::invalid_argument(std::format("The texture \"{}\" of the shader \"{}\" takes {}.", name, shader.getName(), depthSlot ? "the depth texture of a render target" : "a texture of colors, not the depth texture of a render target"));
+    }
+
+    if (texture.isValid() && slot.sampleType == gpu::Device::SampleType::Float && !texture.getResource()->isFilterable()) {
+        texture.getResource()->requireFilterable(std::format("The texture \"{}\" of the shader \"{}\"", name, shader.getName()));
+    }
+
+    if (texture.isValid() && slot.sampleType == gpu::Device::SampleType::UnfilterableFloat && texture.getOptions().filters()) {
+        throw std::invalid_argument(std::format("The texture \"{}\" of the shader \"{}\" is read without filtering, so it takes a texture with the filter \"nearest\", also for \"minFilter\" and \"mipFilter\".", name, shader.getName()));
     }
 
     // A texture set every frame, such as the images that a terrain surface keeps, takes the place of the last one without allocating.

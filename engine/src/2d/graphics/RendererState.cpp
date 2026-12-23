@@ -315,6 +315,7 @@ void RendererState::retain(const graphics::Texture& texture) {
         throw std::invalid_argument(std::format("A texture of the kind \"{}\" is no image that a draw shows. Give it to a material whose shader samples a texture of that kind.", graphics::Texture::typeName(texture.getType())));
     }
 
+    requireColors(*texture.getResource());
     keep(texture);
 }
 
@@ -673,10 +674,12 @@ void RendererState::requireReadable(const graphics::TextureResource* texture) {
     }
 }
 
-void RendererState::requireColors(const graphics::TextureResource* texture) {
-    if (texture != nullptr && gpu::ImageInfo::isDepth(texture->getFormat())) {
+void RendererState::requireColors(const graphics::TextureResource& texture) {
+    if (gpu::ImageInfo::isDepth(texture.getFormat())) {
         throw std::invalid_argument("A draw takes a depth texture only through a material texture of the sample type \"depth\".");
     }
+
+    texture.requireFilterable("The texture of a 2D draw");
 }
 
 // Throws when the order asks for something the program cannot draw.
@@ -727,19 +730,15 @@ void RendererState::checkOrder(Program program, const DrawOrder& order, std::spa
     }
 }
 
-// Throws when a texture of the draw, its part mask or a texture of its material is the image its canvas draws into, or when the draw or its part mask takes a depth texture, which only a material texture of the sample type depth reads.
+// Throws when a texture of the draw, its part mask or a texture of its material is the image its canvas draws into.
 void RendererState::requireReadableSources(Program program, const DrawOrder& order, const graphics::TextureResource* texture, std::span<const graphics::Texture> textures, const Canvas& canvas) {
     requireReadable(texture);
-    requireColors(texture);
-
     for (const graphics::Texture& batchTexture : textures) {
         requireReadable(batchTexture.getResource().get());
-        requireColors(batchTexture.getResource().get());
     }
 
     if (program == Program::Recolor) {
         requireReadable(order.partMask.getResource().get());
-        requireColors(order.partMask.getResource().get());
     }
 
     if (order.material.isValid() && canvas.destination != nullptr) {

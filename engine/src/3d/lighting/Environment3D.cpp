@@ -11,6 +11,7 @@
 #include <utility>
 
 #include "haylen/gpu/Device.hpp"
+#include "haylen/graphics/TextureResource.hpp"
 
 namespace haylen::lighting3d {
 
@@ -63,6 +64,8 @@ void Environment3D::checkFaces(const std::array<graphics::Texture, 6>& faces) {
         if (face.getColorSpace() == graphics::Texture::ColorSpace::DisplayP3) {
             throw std::invalid_argument("The texture of the sky of an environment must hold linear light or colors of sRGB, not colors of Display P3.");
         }
+
+        face.getResource()->requireFilterable("The texture of the sky of an environment");
     }
 }
 
@@ -74,6 +77,10 @@ void Environment3D::check(const Options& options) {
 
     if (options.sky == Sky::Cube && (!texture.isValid() || texture.getType() != gpu::Device::TextureType::Cube)) {
         throw std::invalid_argument("An environment with a cube sky needs a cube texture of six faces.");
+    }
+
+    if (options.sky == Sky::Panorama || options.sky == Sky::Cube) {
+        texture.getResource()->requireFilterable("The texture of the sky of an environment");
     }
 
     if (options.sky == Sky::Faces) {

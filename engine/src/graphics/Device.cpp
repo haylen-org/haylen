@@ -268,7 +268,7 @@ Texture Device::createTexture(const TextureData& data, Texture::Options options)
     resource->height = data.height;
     resource->id = state->nextTextureId++;
     resource->options = options;
-    resource->format = data.format;
+    state->setFormat(*resource, data.format);
     resource->type = data.type;
     resource->layers = layers;
     resource->mipLevels = static_cast<int>(levels.size());
@@ -351,7 +351,7 @@ Texture Device::createDynamicTexture(const TextureData& data, Texture::Options o
 
 // A storage texture keeps the full chain of its mip levels when it asks for mipmaps, since each dispatch writes one level, and its values are linear unless its format decodes sRGB.
 Texture Device::createStorageTexture(const TextureData& shape, Texture::Options options) {
-    validateStorage(shape);
+    validateStorage(shape, options);
     const bool mipmaps = options.mipmaps.value_or(false);
     options.mipmaps = mipmaps;
     options = state->samplers.settle(options);
@@ -376,7 +376,7 @@ Texture Device::createStorageTexture(const TextureData& shape, Texture::Options 
     resource->height = shape.height;
     resource->id = state->nextTextureId++;
     resource->options = options;
-    resource->format = shape.format;
+    state->setFormat(*resource, shape.format);
     resource->type = shape.type;
     resource->layers = layers;
     resource->mipLevels = mipLevels;
@@ -385,7 +385,7 @@ Texture Device::createStorageTexture(const TextureData& shape, Texture::Options 
     return Texture(std::move(resource));
 }
 
-void Device::validateStorage(const TextureData& shape) const {
+void Device::validateStorage(const TextureData& shape, Texture::Options options) const {
     const gpu::Device::Capabilities& capabilities = state->gpu->getCapabilities();
     if (!capabilities.compute) {
         throw std::invalid_argument(std::format("The graphics API \"{}\" of this device runs no compute programs, so it makes no storage textures. Check \"compute\" of \"graphics.capabilities()\" before making one.", getApiName()));
@@ -407,8 +407,19 @@ void Device::validateStorage(const TextureData& shape) const {
         throw std::invalid_argument(std::format("The graphics API \"{}\" of this device writes no storage texture of the format \"{}\". Check \"storage\" of \"graphics.formatSupport()\" before making one.", getApiName(), format));
     }
 
-    if (!support.sample || !support.filter) {
-        throw std::invalid_argument(std::format("The graphics API \"{}\" of this device samples the format \"{}\" only without filtering, and storage textures filter as every texture does. Make the storage texture in a format that the device filters, or write the values into a storage buffer.", getApiName(), format));
+    validateSampling(shape.format, options);
+}
+
+// A format that the device samples only without filtering takes options whose lookups read one pixel.
+void Device::validateSampling(gpu::Device::PixelFormat format, Texture::Options options) const {
+    const std::string_view name = core::EnumNames<gpu::Device::PixelFormat>::name(format);
+    const gpu::Device::FormatSupport& support = state->gpu->getCapabilities().getFormat(format);
+    if (!support.sample) {
+        throw std::invalid_argument(std::format("The graphics API \"{}\" of this device samples no texture of the format \"{}\". Make the texture in a format that the device samples, as its format support tells.", getApiName(), name));
+    }
+
+    if (!support.filter && options.filters()) {
+        throw std::invalid_argument(std::format("The graphics API \"{}\" of this device samples the format \"{}\" only without filtering. Give the texture the filter \"nearest\", also for \"minFilter\" and \"mipFilter\", or make it in a format that the device filters, as its format support tells.", getApiName(), name));
     }
 }
 
@@ -424,7 +435,7 @@ Texture Device::createView(const Texture& texture, const TextureView& view) {
     resource->height = std::max(1, viewed->height >> view.mipLevel);
     resource->id = state->nextTextureId++;
     resource->options = viewed->options;
-    resource->format = viewed->format;
+    state->setFormat(*resource, viewed->format);
     resource->type = view.type;
     resource->layers = volume ? std::max(1, viewed->layers >> view.mipLevel) : view.layers;
     resource->mipLevels = view.mipLevels;
@@ -483,7 +494,7 @@ void Device::validateView(const Texture& texture, const TextureView& view) const
     }
 }
 
-// The data of a texture fits the device before any of it reaches the GPU: a type and a size that the device takes, a color format that the device samples and filters, sides of whole blocks, no compressed volume, a level of the right size for each mip level it brings, and a format whose mipmaps the GPU generates when it brings its first level alone and keeps mipmaps.
+// The data of a texture fits the device before any of it reaches the GPU: a type and a size that the device takes, a color format that the device samples, with the filters that the options ask for, sides of whole blocks, no compressed volume, a level of the right size for each mip level it brings, and a format whose mipmaps the GPU generates when it brings its first level alone and keeps mipmaps.
 void Device::validateData(const TextureData& data, Texture::Options options) const {
     validateShape(data);
     const std::string_view format = core::EnumNames<gpu::Device::PixelFormat>::name(data.format);
@@ -491,15 +502,7 @@ void Device::validateData(const TextureData& data, Texture::Options options) con
         throw std::invalid_argument(std::format("The format \"{}\" belongs to depth attachments, so no texture is made in it.", format));
     }
 
-    const gpu::Device::FormatSupport& support = state->gpu->getCapabilities().getFormat(data.format);
-    if (!support.sample) {
-        throw std::invalid_argument(std::format("The graphics API \"{}\" of this device samples no texture of the format \"{}\". Make the texture in a format that the device samples, as its format support tells.", getApiName(), format));
-    }
-
-    if (!support.filter) {
-        throw std::invalid_argument(std::format("The graphics API \"{}\" of this device samples the format \"{}\" only without filtering, and textures filter. Make the texture in a format that the device filters, as its format support tells.", getApiName(), format));
-    }
-
+    validateSampling(data.format, options);
     const gpu::ImageInfo::Block block = gpu::ImageInfo::getBlock(data.format);
     if (data.width % block.width != 0 || data.height % block.height != 0) {
         throw std::invalid_argument(std::format("A texture of the format \"{}\" has sides of whole blocks of {} by {} pixels, which {} by {} pixels are not.", format, block.width, block.height, data.width, data.height));
@@ -515,7 +518,7 @@ void Device::validateData(const TextureData& data, Texture::Options options) con
         throw std::invalid_argument(std::format("A texture of {} by {} pixels brings from 1 to {} levels, not {}.", data.width, data.height, most, data.levels.size()));
     }
 
-    if (options.mipmaps.value_or(false) && data.levels.size() == 1 && most > 1 && !support.mipmaps) {
+    if (options.mipmaps.value_or(false) && data.levels.size() == 1 && most > 1 && !state->gpu->getCapabilities().getFormat(data.format).mipmaps) {
         throw std::invalid_argument(std::format("The graphics API \"{}\" of this device generates no mipmaps of the format \"{}\", so a texture of it brings each of its levels.", getApiName(), format));
     }
 
@@ -753,7 +756,7 @@ void Device::replaceTexture(const Texture& texture, const Image& image) {
     const gpu::Device::Image created = resource->dynamic ? state->createStagedImage(shape, resource->generatesMipmaps, mipLevels) : state->createTextureImage(image, resource->options.hasMipmaps(), bytes, mipLevels);
     resource->image = state->own(created);
     resource->frame = false;
-    resource->format = gpu::Device::PixelFormat::Rgba8;
+    state->setFormat(*resource, gpu::Device::PixelFormat::Rgba8);
     resource->width = image.getWidth();
     resource->height = image.getHeight();
     resource->mipLevels = mipLevels;
@@ -794,7 +797,7 @@ void Device::replaceTexture(const Texture& texture, gpu::Device::ExternalFrame&&
     const bool kept = resource->frame && resource->width == width && resource->height == height && resource->format == format;
     if (!kept) {
         resource->image = state->own(gpu.makeImage({.width = width, .height = height, .format = format, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-stream-frame"}));
-        resource->format = format;
+        state->setFormat(*resource, format);
         resource->width = width;
         resource->height = height;
         resource->mipLevels = 1;
@@ -856,8 +859,13 @@ void Device::replaceTexture(const Texture& texture, const TextureImage& image) {
 
     const Texture made = createTexture(image, resource->options);
     const std::shared_ptr<TextureResource>& replacement = made.getResource();
+    if (resource->filterable && !replacement->filterable) {
+        throw std::invalid_argument(std::format("The image holds the format \"{}\", which this device samples only without filtering, so it replaces no image in a format that the device filters. Load it as a texture of its own, or keep the file in a format that the device filters.", core::EnumNames<gpu::Device::PixelFormat>::name(replacement->format)));
+    }
+
     resource->image = std::move(replacement->image);
     resource->format = replacement->format;
+    resource->filterable = replacement->filterable;
     resource->width = replacement->width;
     resource->height = replacement->height;
     resource->mipLevels = replacement->mipLevels;

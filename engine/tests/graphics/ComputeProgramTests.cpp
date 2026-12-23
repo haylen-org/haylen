@@ -159,14 +159,15 @@ TEST_F(ComputeProgramTest, RefusesWhatADispatchBindsAgainstItsBindings) {
     expectRefused(program, dispatch, "reads its workgroups from");
 }
 
-// A storage texture is flat, an array or a volume of a format that the device writes and filters, with every mip level when it asks for mipmaps.
+// A storage texture is flat, an array or a volume of a format that the device writes, and filters when the texture blends its pixels, with every mip level when it asks for mipmaps.
 TEST_F(ComputeProgramTest, MakesStorageTexturesOfTheKindsAndFormatsThatTheDeviceWrites) {
     const Texture texture = graphics().createStorageTexture({.type = gpu::Device::TextureType::Volume, .width = 4, .height = 4, .depth = 4, .format = gpu::Device::PixelFormat::Rgba16Float}, {.mipmaps = true});
     EXPECT_TRUE(texture.isStorage());
     EXPECT_EQ(texture.getMipLevels(), 3);
     EXPECT_THROW(static_cast<void>(graphics().createStorageTexture({.type = gpu::Device::TextureType::Cube, .width = 4, .height = 4, .layers = 6})), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(graphics().createStorageTexture({.width = 4, .height = 4, .format = gpu::Device::PixelFormat::Bgra8})), std::invalid_argument);
-    EXPECT_THROW(static_cast<void>(graphics().createStorageTexture({.width = 4, .height = 4, .format = gpu::Device::PixelFormat::R32Float})), std::invalid_argument);
+    EXPECT_EQ(graphics().createStorageTexture({.width = 4, .height = 4, .format = gpu::Device::PixelFormat::R32Float}).getFormat(), gpu::Device::PixelFormat::R32Float);
+    EXPECT_THROW(static_cast<void>(graphics().createStorageTexture({.width = 4, .height = 4, .format = gpu::Device::PixelFormat::R32Float}, {.filter = Texture::Filter::Linear})), std::invalid_argument);
 }
 
 // A device without compute programs makes no storage texture and takes no compute program.

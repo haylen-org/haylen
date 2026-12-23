@@ -13,6 +13,7 @@
 #include "gpu/ImageInfo.hpp"
 #include "haylen/3d/graphics/Parameters3D.hpp"
 #include "haylen/graphics/ShaderValues.hpp"
+#include "haylen/graphics/TextureResource.hpp"
 
 namespace haylen::graphics3d {
 
@@ -754,6 +755,10 @@ void Material3D::checkExtensions(const Options& options) {
         throw std::invalid_argument("The map texture of a material must be a texture array of the color space \"linear\", which holds every map of the material as values, such as one made with \"graphics3d.newMapTexture\".");
     }
 
+    if (texture.isValid()) {
+        texture.getResource()->requireFilterable("The map texture of a material");
+    }
+
     const int layers = texture.isValid() ? texture.getLayers() : 0;
     for (const Map* map : getMaps(options)) {
         if (map->layer < -1 || map->layer >= layers) {
@@ -844,6 +849,10 @@ void Material3D::checkTexture(const graphics::Texture& texture, std::string_view
 
     if (texture.isValid() && gpu::ImageInfo::isDepth(texture.getFormat())) {
         throw std::invalid_argument(std::format("The {} texture of a material must hold colors, not the depth of a render target.", role));
+    }
+
+    if (texture.isValid() && !texture.getResource()->isFilterable()) {
+        texture.getResource()->requireFilterable(std::format("The {} texture of a material", role));
     }
 }
 

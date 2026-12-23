@@ -736,7 +736,7 @@ Each graphics API binds what a compute program writes in its own way:
 | OpenGL and OpenGL ES | The binding point `GL_SHADER_STORAGE_BUFFER` of its slot. | The image unit of its binding through `glBindImageTexture`. |
 | WebGPU | Entries of the type `storage` in the bind group of the resources. | Entries of the access `write-only`, or `read-write` for a readable one. |
 
-The graphics device of the renderers makes the textures that compute programs write with `graphics::Device::createStorageTexture`, in a format that the device writes, samples and filters, and `graphics::ComputeProgram` takes a compute program of a shader by its name and binds what each dispatch names, which `graphics::FrameComposer::dispatch` queues and runs in one compute pass of each frame, as the [shader guide](shaders.md#compute-programs) shows.
+The graphics device of the renderers makes the textures that compute programs write with `graphics::Device::createStorageTexture`, in a format that the device writes and samples, and filters when the texture blends its pixels, and `graphics::ComputeProgram` takes a compute program of a shader by its name and binds what each dispatch names, which `graphics::FrameComposer::dispatch` queues and runs in one compute pass of each frame, as the [shader guide](shaders.md#compute-programs) shows.
 
 ## Capabilities
 

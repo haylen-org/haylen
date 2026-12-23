@@ -10,6 +10,7 @@
 
 #include "haylen/3d/animation/Pose3D.hpp"
 #include "haylen/3d/animation/Skin3D.hpp"
+#include "haylen/graphics/TextureResource.hpp"
 #include "haylen/math/Box3D.hpp"
 #include "haylen/math/Mat3.hpp"
 #include "haylen/math/Quat.hpp"
@@ -1617,9 +1618,15 @@ RenderWorld3D::DecalOptions RenderWorld3D::checkDecal(const DecalOptions& value)
     }
 
     for (const graphics::Texture* texture : {&value.baseColorTexture, &value.normalTexture, &value.ormTexture, &value.emissiveTexture}) {
-        if (texture->isValid() && texture->getType() != gpu::Device::TextureType::Flat) {
+        if (!texture->isValid()) {
+            continue;
+        }
+
+        if (texture->getType() != gpu::Device::TextureType::Flat) {
             throw std::invalid_argument("The textures of a decal must be flat images. Name the part of a sheet that a decal shows with its region.");
         }
+
+        texture->getResource()->requireFilterable("The texture of a decal");
     }
 
     DecalOptions checked = value;

@@ -172,7 +172,8 @@ TEST(GraphicsTest, CreatesTexturesFromTheLevelsOfAFormat) {
     EXPECT_NE(fixture.lua("return graphics.newTexture(4, 4, {format = 'bc7', levels = {}})").find("A texture of 4 by 4 pixels brings from 1 to 3 levels, not 0."), std::string::npos);
     EXPECT_NE(fixture.lua("return graphics.newTexture(4, 4, {format = 'bc7', levels = {block}, fill = '#FF0000'})").find("Unknown option \"fill\"."), std::string::npos);
     EXPECT_NE(fixture.lua("return graphics.newTexture(4, 4, {format = 'bc9', levels = {block}})").find("bc9"), std::string::npos);
-    EXPECT_NE(fixture.lua("return graphics.newTexture(1, 1, {format = 'rgba32Float', levels = {string.rep('\\0', 16)}})").find("The graphics API \"none\" of this device samples the format \"rgba32Float\" only without filtering, and textures filter."), std::string::npos);
+    EXPECT_EQ(fixture.lua("return graphics.newTexture(1, 1, {format = 'rgba32Float', levels = {block}}).format"), "rgba32Float");
+    EXPECT_NE(fixture.lua("return graphics.newTexture(1, 1, {format = 'rgba32Float', levels = {block}, filter = 'linear'})").find("The graphics API \"none\" of this device samples the format \"rgba32Float\" only without filtering. Give the texture the filter \"nearest\""), std::string::npos);
 }
 
 // The memory of the textures that the app let go of stays with the device for later until a trim gives it back, which the statistics report.

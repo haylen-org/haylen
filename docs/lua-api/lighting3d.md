@@ -69,6 +69,7 @@ Every property reads and writes, and a write takes the checks of `lighting3d.new
 | `An environment with a sky of faces needs six square flat textures of one size, the faces +X, -X, +Y, -Y, +Z and -Z.` | Raised for a `'faces'` sky whose `faces` are missing, not square and flat, or of different sizes. |
 | `The faces of an environment need a list of six textures, the faces +X, -X, +Y, -Y, +Z and -Z.` | Raised for `faces` that are not a list of six textures. |
 | `The texture of the sky of an environment must hold linear light or colors of sRGB, not colors of Display P3.` | Raised for a `texture` or `faces` of a sky in the colors of Display P3. |
+| `The texture of the sky of an environment is filtered, and this device samples the format "<format>" only without filtering. ...` | Raised for a `texture` or `faces` of a sky in a format that the device [does not filter](graphics.md#textures-that-the-device-does-not-filter). |
 | `The <option> of an environment must be a finite number of at least 0.` | Raised for an `intensity`, `ambientIntensity`, `reflectionIntensity`, background `intensity` or `sunIntensity` below 0 or not finite. |
 | `The ambient harmonics of an environment need a list of nine vectors, one for each harmonic of the first three bands.` | Raised for `ambientHarmonics` that are not a list of nine `Vec3` values. |
 | `The ambient harmonics of an environment must be nine vectors of finite numbers.` | Raised for `ambientHarmonics` with a number that is not finite. |

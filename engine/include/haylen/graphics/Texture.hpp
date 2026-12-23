@@ -83,6 +83,11 @@ class Texture final {
             return filter == Filter::Linear || getMinFilter() == Filter::Linear;
         }
 
+        // Tells whether a lookup blends pixels, those of a level or those of two mip levels, which takes a format that the device filters.
+        [[nodiscard]] constexpr bool filters() const noexcept {
+            return blendsPixels() || getMipFilter() == Filter::Linear;
+        }
+
         // Tells whether a texture made from an image with these options keeps mipmaps.
         [[nodiscard]] constexpr bool hasMipmaps() const noexcept {
             return mipmaps.value_or(getMinFilter() == Filter::Linear);

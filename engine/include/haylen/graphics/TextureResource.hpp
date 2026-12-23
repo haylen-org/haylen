@@ -52,6 +52,15 @@ class TextureResource final {
     [[nodiscard]] gpu::Device::PixelFormat getFormat() const noexcept {
         return format;
     }
+
+    // Whether the device filters the format of the texture. A texture that it samples only without filtering, such as one of 32-bit floats on many devices, reaches a shader through a texture of the sample type `unfilterable_float` alone.
+    [[nodiscard]] bool isFilterable() const noexcept {
+        return filterable;
+    }
+
+    // Throws `std::invalid_argument` unless the device filters the format of the texture, with the name of the texture that a renderer filters, such as `The dirt of a bloom`.
+    void requireFilterable(std::string_view name) const;
+
     [[nodiscard]] gpu::Device::TextureType getType() const noexcept {
         return type;
     }
@@ -132,6 +141,7 @@ class TextureResource final {
     std::uint32_t id = 0;
     Texture::Options options{};
     gpu::Device::PixelFormat format = gpu::Device::PixelFormat::Rgba8;
+    bool filterable = true;
     bool target = false;
     bool storage = false;
     int baseMipLevel = 0;

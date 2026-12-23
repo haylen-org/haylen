@@ -225,6 +225,23 @@ TEST_F(Material2DTest, TakesDepthTexturesOnlyInTexturesOfTheSampleTypeDepth) {
     EXPECT_THROW(tint.setTexture("mask_texture", scene.getDepthTexture()), std::invalid_argument);
 }
 
+// A texture that a shader filters takes no texture in a format that the device samples only without filtering.
+TEST_F(Material2DTest, RefusesATextureThatTheDeviceDoesNotFilterWhereItsShaderFilters) {
+    test::EngineFixture fixture;
+    const std::vector<std::byte> texel(16);
+    const std::array<std::span<const std::byte>, 1> levels{texel};
+    const graphics::Texture texture = fixture.engine().getGraphics().createTexture(graphics::Device::TextureData{.width = 1, .height = 1, .format = gpu::Device::PixelFormat::Rgba32Float, .levels = levels});
+    graphics2d::Material tint(graphics::Shader::parse(test::MaterialShaders::tint()));
+
+    try {
+        tint.setTexture("mask_texture", texture);
+        FAIL() << "A filtered texture of a shader took a format that the device does not filter.";
+    } catch (const std::invalid_argument& error) {
+        EXPECT_NE(std::string(error.what()).find("The texture \"mask_texture\" of the shader"), std::string::npos) << error.what();
+        EXPECT_NE(std::string(error.what()).find("samples the format \"rgba32Float\" only without filtering."), std::string::npos) << error.what();
+    }
+}
+
 // A material samples a texture of the kind that its shader declares, a white texture of that kind while it has none, and a draw shows flat textures alone.
 TEST_F(Material2DTest, SamplesTexturesOfTheKindThatItsShaderDeclares) {
     const std::vector<std::uint8_t> bytes = test::MaterialShaders::read("sky");

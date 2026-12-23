@@ -5047,7 +5047,7 @@ Sets a uniform or a texture of the shader by name. The value fits the type of th
 | `vec4` | A `Color`, a color string or a list of 4 numbers. |
 | `mat4` | A `Transform2D`, which moves x and y like the transform, or a list of 16 numbers in column order. |
 | arrays | A list of every number of every element, such as 12 numbers for `vec4 palette[3]`. |
-| texture | A `Texture`, or `nil` for a white texture. A texture of the sample type `depth`, which `@sample_type` names in the shader, takes the `depthTexture` of a render target, and every other texture takes a texture of colors. |
+| texture | A `Texture`, or `nil` for a white texture. A texture of the sample type `depth`, which `@sample_type` names in the shader, takes the `depthTexture` of a render target, one of the sample type `unfilterable_float` takes a texture with the filter `'nearest'`, and every other texture takes a texture of colors that the device [filters](graphics.md#textures-that-the-device-does-not-filter). |
 
 An unknown name raises `The shader "<name>" has no uniform named "<key>".`. A value that does not fit raises an error that names the type and the count of numbers the uniform takes, such as `The uniform "tint" is a "vec4", which takes 4 numbers, not 1.` or `The uniform "palette" is an array of 3 "vec4", which takes 12 numbers, not 4.`.
 
@@ -5250,8 +5250,11 @@ These messages come from the functions and methods of the module, besides the er
 | `A canvas draws into the first color of a render target, of the format "<format>", which the graphics API "<api>" of this device does not blend into. ...` | The first color of the target of `graphics2d.beginTarget` is in a format the device does not blend into. |
 | `A glass reads what its canvas drew before it, which a memoryless render target of several samples keeps only inside each pass. ...` | A glass draws into a canvas whose target is memoryless and has several samples. |
 | `A draw takes a depth texture only through a material texture of the sample type "depth".` | A draw, a batch or a part mask names the depth texture of a render target. |
+| `The texture of a 2D draw is filtered, and this device samples the format "<format>" only without filtering. ...` | A draw, a batch, a light, a part mask or a lookup texture names a texture in a format that the device [does not filter](graphics.md#textures-that-the-device-does-not-filter). |
 | `The texture "<name>" of the shader "<shader>" takes the depth texture of a render target.` | `material:set` gives a texture of colors to a texture of the sample type `depth`. |
 | `The texture "<name>" of the shader "<shader>" takes a texture of colors, not the depth texture of a render target.` | `material:set` gives the depth texture of a render target to a texture of colors. |
+| `The texture "<name>" of the shader "<shader>" is filtered, and this device samples the format "<format>" only without filtering. ...` | `material:set` gives a filtered texture one in a format that the device [does not filter](graphics.md#textures-that-the-device-does-not-filter). |
+| `The texture "<name>" of the shader "<shader>" is read without filtering, so it takes a texture with the filter "nearest", also for "minFilter" and "mipFilter".` | `material:set` gives a texture of the sample type `unfilterable_float` one with a `'linear'` filter. |
 | `A draw cannot sample the render target that its canvas draws into.` | A draw used the texture of its own target. |
 | `The "popClip" call has no matching "pushClip".` | The function `graphics2d.popClip` had no clip to remove. |
 | `The "popFade" call has no matching "pushFade".` | The function `graphics2d.popFade` had no fade to remove. |

@@ -150,6 +150,10 @@ void LensFlares3D::Options::check() const {
         if (element.image.isValid() && element.image.getType() != gpu::Device::TextureType::Flat) {
             throw std::invalid_argument(std::format("The image of an element of lens flares must be a flat texture, not one of the kind \"{}\".", graphics::Texture::typeName(element.image.getType())));
         }
+
+        if (element.image.isValid()) {
+            element.image.getResource()->requireFilterable("The image of an element of lens flares");
+        }
     }
 }
 

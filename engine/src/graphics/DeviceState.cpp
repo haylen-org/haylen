@@ -61,6 +61,11 @@ void DeviceState::settleColorSpace(Texture::Options& options, gpu::Device::Pixel
     options.colorSpace = options.colorSpace.value_or(image ? Texture::ColorSpace::Srgb : Texture::ColorSpace::Linear);
 }
 
+void DeviceState::setFormat(TextureResource& resource, gpu::Device::PixelFormat format) const {
+    resource.format = format;
+    resource.filterable = gpu->getCapabilities().getFormat(format).filter;
+}
+
 int DeviceState::getLayers(const Device::TextureData& data) noexcept {
     return data.type == gpu::Device::TextureType::Volume ? data.depth : data.layers;
 }
@@ -92,7 +97,7 @@ Texture DeviceState::createStagedTexture(const Device::TextureData& data, Textur
     resource->height = data.height;
     resource->id = nextTextureId++;
     resource->options = options;
-    resource->format = data.format;
+    setFormat(*resource, data.format);
     resource->type = data.type;
     resource->layers = layers;
     resource->dynamic = dynamic;
@@ -171,7 +176,7 @@ RenderTarget DeviceState::importRenderTarget(const RenderTarget::External& image
     texture->height = images.color.height;
     texture->id = nextTextureId++;
     texture->options = options;
-    texture->format = images.color.format;
+    setFormat(*texture, images.color.format);
     texture->target = true;
     resource->textures.push_back(Texture(std::move(texture)));
     return RenderTarget(std::move(resource));
@@ -198,7 +203,7 @@ Texture DeviceState::createTargetTexture(int width, int height, gpu::Device::Pix
     texture->height = height;
     texture->id = nextTextureId++;
     texture->options = options;
-    texture->format = format;
+    setFormat(*texture, format);
     texture->target = true;
     return Texture(std::move(texture));
 }

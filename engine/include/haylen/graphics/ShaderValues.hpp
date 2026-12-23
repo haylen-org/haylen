@@ -23,7 +23,7 @@ class ShaderValues final {
     // Sets a uniform of a `vec3` with the red, green and blue of a color, or of a `vec4` with all four, and returns whether its numbers changed.
     bool set(const Shader& shader, std::string_view name, math::Color value);
 
-    // Sets a texture by name, or takes it away with an empty texture, and returns whether the texture of the name changed. Throws `std::invalid_argument` when the shader has no such texture, the texture is of another kind than the shader declares, or a depth texture goes where the shader samples colors or the other way around.
+    // Sets a texture by name, or takes it away with an empty texture, and returns whether the texture of the name changed. Throws `std::invalid_argument` when the shader has no such texture, the texture is of another kind than the shader declares, a depth texture goes where the shader samples colors or the other way around, a texture of a format that the device samples only without filtering goes where the shader filters, or a texture that filters goes where the shader reads without filtering.
     bool setTexture(const Shader& shader, std::string_view name, Texture texture);
 
     // The numbers of a uniform, zero until a value that fits it is set. Throws as `set` does for a name that the shader lacks.

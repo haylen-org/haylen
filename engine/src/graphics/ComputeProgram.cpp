@@ -191,7 +191,7 @@ void ComputeProgram::checkTexture(Device& device, const Binding& binding, const 
         throw std::invalid_argument(std::format("{} filters, and this device samples the format \"{}\" only without filtering.", describe(binding), core::EnumNames<gpu::Device::PixelFormat>::name(format)));
     }
 
-    if (binding.samplerType == gpu::Device::SamplerType::NonFiltering && texture.getOptions().blendsPixels()) {
+    if (binding.samplerType == gpu::Device::SamplerType::NonFiltering && texture.getOptions().filters()) {
         throw std::invalid_argument(std::format("{} samples without filtering, so its texture takes the filter \"nearest\".", describe(binding)));
     }
 

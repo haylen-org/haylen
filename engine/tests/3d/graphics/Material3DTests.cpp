@@ -1,10 +1,13 @@
 #include <gtest/gtest.h>
 
 #include <array>
+#include <cstddef>
 #include <limits>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "haylen/3d/graphics/MapTexture3D.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
@@ -323,6 +326,21 @@ TEST_F(Material3DTest, TakesTheColorOfARenderTargetAndRefusesItsDepth) {
         ADD_FAILURE() << "The material took the depth of a render target for its colors.";
     } catch (const std::invalid_argument& error) {
         EXPECT_EQ(std::string_view(error.what()), "The base color texture of a material must hold colors, not the depth of a render target.");
+    }
+}
+
+// The textures of a material are filtered, so one in a format that the device samples only without filtering is refused.
+TEST_F(Material3DTest, RefusesATextureThatTheDeviceDoesNotFilter) {
+    test::EngineFixture fixture;
+    const std::vector<std::byte> texel(16);
+    const std::array<std::span<const std::byte>, 1> levels{texel};
+    const graphics::Texture texture = fixture.engine().getGraphics().createTexture(graphics::Device::TextureData{.width = 1, .height = 1, .format = gpu::Device::PixelFormat::Rgba32Float, .levels = levels});
+
+    try {
+        static_cast<void>(Material3D::create({.baseColorTexture = texture}));
+        ADD_FAILURE() << "The material took a texture that the device does not filter.";
+    } catch (const std::invalid_argument& error) {
+        EXPECT_EQ(std::string_view(error.what()), "The base color texture of a material is filtered, and this device samples the format \"rgba32Float\" only without filtering. Give it a texture in a format that the device filters, as its format support tells, such as \"rgba16Float\".");
     }
 }
 

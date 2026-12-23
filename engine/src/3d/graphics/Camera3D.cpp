@@ -7,6 +7,7 @@
 #include <stdexcept>
 #include <utility>
 
+#include "haylen/graphics/TextureResource.hpp"
 #include "haylen/math/ColorSpace.hpp"
 #include "haylen/math/Mat3.hpp"
 #include "haylen/math/Photometry.hpp"
@@ -93,6 +94,10 @@ void Camera3D::Background::check() const {
         throw std::invalid_argument(std::format("The background image of a camera must be a flat texture, not one of the kind \"{}\".", graphics::Texture::typeName(image.getType())));
     }
 
+    if (image.isValid()) {
+        image.getResource()->requireFilterable("The background image of a camera");
+    }
+
     if (!(std::isfinite(intensity) && intensity >= 0.0F)) {
         throw std::invalid_argument("The intensity of the background of a camera must be a finite number of at least 0.");
     }
@@ -107,6 +112,10 @@ void Camera3D::Background::check() const {
 
     if (depth.isValid() && depth.getType() != gpu::Device::TextureType::Flat) {
         throw std::invalid_argument(std::format("The depth of the background of a camera must be a flat texture, not one of the kind \"{}\".", graphics::Texture::typeName(depth.getType())));
+    }
+
+    if (depth.isValid()) {
+        depth.getResource()->requireFilterable("The depth of the background of a camera");
     }
 
     if (depth.isValid() && projection != BackgroundProjection::Flat) {
@@ -169,6 +178,10 @@ void Camera3D::Grading::check() const {
     const bool cube = lut.isValid() && lut.getType() == gpu::Device::TextureType::Volume && lut.getWidth() == lut.getHeight() && lut.getWidth() == lut.getDepth();
     if (lut.isValid() && !cube) {
         throw std::invalid_argument("The color table of the grading of a camera must be a volume texture with as many slices as its side, as the asset \"colorLut\" makes it.");
+    }
+
+    if (lut.isValid()) {
+        lut.getResource()->requireFilterable("The color table of the grading of a camera");
     }
 }
 

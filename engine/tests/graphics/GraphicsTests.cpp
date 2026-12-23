@@ -617,6 +617,29 @@ TEST(DeviceTest, RefusesATextureInAFormatThatTheDeviceDoesNotSample) {
     EXPECT_FALSE(texture.getOptions().hasMipmaps());
 }
 
+// A format that the device samples only without filtering makes a texture that reads its pixels as they are, and no texture that blends them, whichever filter blends.
+TEST(DeviceTest, MakesATextureThatTheDeviceDoesNotFilterOnlyWithoutABlendingFilter) {
+    using Filter = graphics::Texture::Filter;
+    test::EngineFixture fixture;
+    graphics::Device& device = fixture.engine().getGraphics();
+    const std::vector<std::byte> texels(2 * 2 * 16);
+    const std::vector<std::byte> last(16);
+    const std::array<std::span<const std::byte>, 2> levels{texels, last};
+    const graphics::Device::TextureData data{.width = 2, .height = 2, .format = gpu::Device::PixelFormat::Rgba32Float, .levels = levels};
+
+    EXPECT_EQ(device.createTexture(data).getFormat(), gpu::Device::PixelFormat::Rgba32Float);
+
+    const std::array<graphics::Texture::Options, 4> blending{{{.filter = Filter::Linear}, {.minFilter = Filter::Linear}, {.mipFilter = Filter::Linear}, {.filter = Filter::Linear, .anisotropy = 4}}};
+    for (const graphics::Texture::Options& options : blending) {
+        try {
+            static_cast<void>(device.createTexture(data, options));
+            ADD_FAILURE() << "The device made a texture that filters a format it does not filter.";
+        } catch (const std::invalid_argument& error) {
+            EXPECT_STREQ(error.what(), "The graphics API \"none\" of this device samples the format \"rgba32Float\" only without filtering. Give the texture the filter \"nearest\", also for \"minFilter\" and \"mipFilter\", or make it in a format that the device filters, as its format support tells.");
+        }
+    }
+}
+
 TEST(DeviceTest, CapturesTheFramesItIsAskedForAndEndsACaptureThatStops) {
     auto made = std::make_unique<gpu::NullDevice>(gpu::Language::None, gpu::NullDevice::getDefaultCapabilities(), gpu::Api::None, gpu::CaptureTool::RenderDoc);
     gpu::NullDevice& gpu = *made;

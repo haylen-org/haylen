@@ -90,6 +90,10 @@ void Bloom3D::Options::check() const {
     if (dirt.isValid() && dirt.getType() != gpu::Device::TextureType::Flat) {
         throw std::invalid_argument(std::format("The dirt of a bloom must be a flat texture, not one of the kind \"{}\".", graphics::Texture::typeName(dirt.getType())));
     }
+
+    if (dirt.isValid()) {
+        dirt.getResource()->requireFilterable("The dirt of a bloom");
+    }
 }
 
 void Bloom3D::State::loadShader(const Shaders3D& shaders) {
