@@ -18,7 +18,7 @@ from bucket import Bucket
 class ShaderStages:
     """Restores and saves the stages that the shader compiler keeps in the folder "haylen-shader-stages" of the cache of CPM, one archive in the bucket of the compiler cache for each set of stages.
 
-    The command "restore <kind> <sources>" restores the newest archive of the hash of the shader sources and the pin of the compiler, or else the newest one of the kind, which names the system or the slice of the job and its configuration, since a stage of another one never serves it. The command "save" saves every stage of the folder, those that the job restored and those that it made, once the job made one, and otherwise uploads nothing. A save only creates keys and never replaces an object, and the compiler finds a stage by the code that it compiles from, so no archive gives a build a stage of other code.
+    The command "restore <kind> <sources>" restores the largest archive of the hash of the shader sources and the pin of the compiler, since a job that failed halfway saves fewer stages than one that ended, or else the newest one of the kind, which names the system or the slice of the job and its configuration, since a stage of another one never serves it. The command "save" saves every stage of the folder, those that the job restored and those that it made, once the job made one, and otherwise uploads nothing. A save only creates keys and never replaces an object, and the compiler finds a stage by the code that it compiles from, so no archive gives a build a stage of other code.
 
     The compiler keeps each stage as a frame of Zstandard of its own, and the stages of one shader share most of their bytes, so the archive holds them unpacked and compresses them together, and the restore packs each one again.
 
@@ -72,7 +72,10 @@ class ShaderStages:
         self.folder.mkdir(parents=True, exist_ok=True)
         objects = self.bucket.list(f"{ShaderStages.PREFIX}/{kind}/")
         exact = [key for key in objects if key.startswith(f"{ShaderStages.PREFIX}/{kind}/{sources}/")]
-        key = max(exact or objects, key=lambda key: objects[key].stored, default=None)
+        if exact:
+            key = max(exact, key=lambda key: objects[key].size)
+        else:
+            key = max(objects, key=lambda key: objects[key].stored, default=None)
         if key is None:
             print(f'The bucket holds no stages of "{kind}" yet, so the job compiles every stage.')
         else:
