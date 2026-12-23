@@ -2522,7 +2522,7 @@ std::string Renderer3D::State::getVariant(const graphics::Shader& shader, std::u
     }
 
     const std::string program = getProgram(shader);
-    throw std::invalid_argument(std::format("The shader \"{}\" has no variant with the features {}, which a draw of its material needs. Add them to its \"@variants {}\" lines, or leave those lines out to take the variants of \"haylen/{}.glsl\".", shader.getName(), names, program, program));
+    throw std::invalid_argument(std::format("The shader \"{}\" has no variant with the features {}, which a draw of its material needs. Add them to its \"@variants {}\" lines, or leave those lines out to take the variants of \"haylen/3d/{}.glsl\".", shader.getName(), names, program, program));
 }
 
 // The renderer fills the bindings of the shader library itself, so a variant of a surface shader compiled with another version of the library never reaches the device. The surface shaders of the engine that the app carries, which were compiled with the library of the engine, tell its bindings for the language of the device.
