@@ -469,6 +469,7 @@ haylen_add_plugin_module(haylen.graphics3d PLUGIN haylen.graphics3d CLASS haylen
   src/3d/graphics/OccluderMesh3DBinding.cpp
   src/3d/graphics/Parameters3DBinding.cpp
   src/3d/graphics/PlanarCamera3DBinding.cpp
+  src/3d/graphics/Pointer3DBinding.cpp
   src/3d/graphics/PostEffects3D.cpp
   src/3d/graphics/PostMaterial3DBinding.cpp
   src/3d/graphics/Primitives3DBinding.cpp

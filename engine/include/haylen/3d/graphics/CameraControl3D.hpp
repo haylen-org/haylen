@@ -33,7 +33,7 @@ class CameraControl3D {
         bool reducedMotion = false;
     };
 
-    // The gamepad that steers, whether the mouse rotates without a button, as it does while the app holds the pointer for a look in the first person, the points per second that a stick held all the way turns into, the steps of zoom per second of a trigger held all the way, and the rectangle of the view in points of the screen, which sends the zoom of the wheel and of a pinch toward the pointer or the middle of the fingers. A pointer that the UI holds moves no control.
+    // The gamepad that steers, whether the mouse rotates without a button, as it does while the app holds the pointer for a look in the first person, the points per second that a stick held all the way turns into, the steps of zoom per second of a trigger held all the way, and the rectangle of the view in points of the screen, which sends the zoom of the wheel and of a pinch toward the pointer or the middle of the fingers. A pointer or a wheel that the UI holds moves no control.
     struct ReadOptions {
         std::size_t gamepad = 0;
         bool rotateWithoutButton = false;

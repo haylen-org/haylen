@@ -1359,6 +1359,11 @@ int UiBinding::gestureDecisions(lua_State* L) {
     return 1;
 }
 
+int UiBinding::usingWheel(lua_State* L) {
+    lua::Stack::push(L, getUi(L).isUsingWheel());
+    return 1;
+}
+
 int UiBinding::usingKeyboard(lua_State* L) {
     lua::Stack::push(L, getUi(L).isUsingKeyboard());
     return 1;
@@ -1592,6 +1597,7 @@ int UiBinding::open(lua_State* L) {
         {"covering", &lua::Binding::native<&covering>},
         {"usingPointer", &lua::Binding::native<&usingPointer>},
         {"gestureDecisions", &lua::Binding::native<&gestureDecisions>},
+        {"usingWheel", &lua::Binding::native<&usingWheel>},
         {"usingKeyboard", &lua::Binding::native<&usingKeyboard>},
         {"focused", &lua::Binding::native<&focused>},
         {"focusOwner", &lua::Binding::native<&focusOwner>},

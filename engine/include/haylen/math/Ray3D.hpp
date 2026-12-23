@@ -39,6 +39,8 @@ struct Ray3D {
 
         return distance / length;
     }
+
+    friend constexpr bool operator==(const Ray3D&, const Ray3D&) = default;
 };
 
 } // namespace haylen::math

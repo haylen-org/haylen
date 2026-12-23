@@ -118,7 +118,11 @@ std::optional<MeshInstance3D> RenderWorld3D::Part::findInside(const RenderWorld3
     return std::nullopt;
 }
 
-bool RenderWorld3D::Part::takesPointers(MeshInstance3D) const noexcept {
+RenderWorld3D::Part::Cover RenderWorld3D::Part::getCover(MeshInstance3D, bool) const {
+    return Cover::WhileShown;
+}
+
+bool RenderWorld3D::Part::takesPointers(MeshInstance3D) const {
     return false;
 }
 
@@ -126,9 +130,31 @@ bool RenderWorld3D::Part::handlePointer(const ui::PointerEvent&, const math::Ray
     return false;
 }
 
+bool RenderWorld3D::Part::isUsingPointer(const ui::PointerEvent&) const {
+    return true;
+}
+
+bool RenderWorld3D::isUsingPointer(const ui::PointerEvent& event) const {
+    const auto record = std::ranges::find_if(pointers, [&event](const PointerRecord& entry) { return entry.device == event.device && entry.id == event.id; });
+    const std::shared_ptr<Part> part = record != pointers.end() ? record->part.lock() : nullptr;
+    return part && part->isUsingPointer(event);
+}
+
+// The part whose own instance the ray met hears the pointer before one that hears the pointers of instances of others, such as a panel before the node that holds it.
 std::shared_ptr<RenderWorld3D::Part> RenderWorld3D::findPointed(const Hit& hit) const {
-    const auto found = std::ranges::find_if(parts, [&hit](const std::shared_ptr<Part>& part) { return part->takesPointers(hit.instance); });
-    return found != parts.end() ? *found : nullptr;
+    std::shared_ptr<Part> listener;
+    for (const std::shared_ptr<Part>& part : parts) {
+        const bool owner = part->owns(hit.instance);
+        if ((owner || !listener) && part->takesPointers(hit.instance)) {
+            listener = part;
+        }
+
+        if (owner) {
+            break;
+        }
+    }
+
+    return listener;
 }
 
 std::shared_ptr<RenderWorld3D::Part> RenderWorld3D::findPart(MeshInstance3D instance) const {
@@ -137,6 +163,37 @@ std::shared_ptr<RenderWorld3D::Part> RenderWorld3D::findPart(MeshInstance3D inst
 }
 
 // A part may leave the world or change the pointers while it hears one, so the record is found again after each call.
+RenderWorld3D::Part::Cover RenderWorld3D::getCover(MeshInstance3D instance, bool pressing) const {
+    for (const std::shared_ptr<Part>& part : parts) {
+        const Part::Cover cover = part->getCover(instance, pressing);
+        if (cover != Part::Cover::WhileShown) {
+            return cover;
+        }
+    }
+
+    return Part::Cover::WhileShown;
+}
+
+bool RenderWorld3D::isShown(const Hit& hit) const {
+    const std::uint32_t place = placeOf(hit.instance);
+    const Batch& batch = batches[place];
+    return isShown(place) && (!batch.batched || batch.copies.isVisible(hit.copy));
+}
+
+// The ray asks for the hidden instances too, since a part may let one of them take the pointer.
+std::optional<RenderWorld3D::Hit> RenderWorld3D::castPointer(const math::Ray3D& ray, bool pressing, const RaycastOptions& options) {
+    RaycastOptions reach = options;
+    reach.hidden = true;
+    raycastAll(ray, pointed, reach);
+    // clang-format off
+    const auto found = std::ranges::find_if(pointed, [this, pressing, &options](const Hit& hit) {
+        const Part::Cover cover = getCover(hit.instance, pressing);
+        return cover == Part::Cover::Always || (cover == Part::Cover::WhileShown && (options.hidden || isShown(hit)));
+    });
+    // clang-format on
+    return found != pointed.end() ? std::optional(*found) : std::nullopt;
+}
+
 bool RenderWorld3D::point(const ui::PointerEvent& event, const math::Ray3D& ray, const RaycastOptions& options) {
     using Kind = ui::PointerEvent::Kind;
     const auto find = [this, &event] { return std::ranges::find_if(pointers, [&event](const PointerRecord& record) { return record.device == event.device && record.id == event.id; }); };
@@ -163,7 +220,7 @@ bool RenderWorld3D::point(const ui::PointerEvent& event, const math::Ray3D& ray,
         return false;
     }
 
-    const std::optional<Hit> hit = raycast(ray, options);
+    const std::optional<Hit> hit = castPointer(ray, pressed || event.kind == Kind::Down, options);
     const std::shared_ptr<Part> over = hit ? findPointed(*hit) : nullptr;
     if (pressed) {
         const bool ends = event.kind == Kind::Up || event.kind == Kind::Cancel;
@@ -786,9 +843,12 @@ void RenderWorld3D::visitHits(const math::Ray3D& ray, const RaycastOptions& opti
     }
 }
 
+bool RenderWorld3D::isShown(std::uint32_t place) const noexcept {
+    return visible[place] != 0 && shadowOnly[place] == 0 && lodGroups.isDetailed(instanceSlots.slotOfPlace[place]);
+}
+
 bool RenderWorld3D::isReached(std::uint32_t place, const RaycastOptions& options) const noexcept {
-    const bool shown = visible[place] != 0 && shadowOnly[place] == 0 && lodGroups.isDetailed(instanceSlots.slotOfPlace[place]);
-    return meshes[place].isPickable() && (layers[place] & options.layers) != 0 && (shown || options.hidden);
+    return meshes[place].isPickable() && (layers[place] & options.layers) != 0 && (options.hidden || isShown(place));
 }
 
 // The sphere around an instance or a copy settles most of them, and the triangles settle those that the planes cut. The sphere of a batch leaves its hidden copies out, so a query of hidden ones asks each copy.

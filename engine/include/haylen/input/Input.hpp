@@ -138,6 +138,14 @@ class Input final {
         return pointerCaptured;
     }
 
+    // The UI captures the wheel apart from the pointer, so a camera still zooms over a thing of the world that the person may drag.
+    void setScrollCaptured(bool value) noexcept {
+        scrollCaptured = value;
+    }
+    [[nodiscard]] bool isScrollCaptured() const noexcept {
+        return scrollCaptured;
+    }
+
     // The fingers of the app, which the touches, the gestures and the mouse that a finger drives follow. A finger that lands on a touch control of the UI belongs to the touch controls until it lifts, wherever it moves, so none of them ever shows it.
     [[nodiscard]] std::span<const Touch> getTouches() const noexcept {
         return touches;
@@ -307,6 +315,7 @@ class Input final {
     float frameSeconds = 0.0F;
     bool mouseInside = false;
     bool pointerCaptured = false;
+    bool scrollCaptured = false;
     InputDevice lastDevice = InputDevice::KeyboardMouse;
 };
 

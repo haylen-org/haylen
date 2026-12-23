@@ -379,6 +379,25 @@ scene.push({
 })
 ```
 
+#### input.scrollCaptured()
+
+Returns `true` while something that scrolls owns the wheel, such as a GUI under the mouse or a panel of a 3D world, as it was at the end of the frame before. The camera controls of [`haylen.graphics3d`](graphics3d.md) read it before they zoom. It differs from `input.pointerCaptured` over a node of the 3D world that the person may drag: the press belongs to the node, and the wheel stays free for the camera.
+
+```lua
+local input = require('haylen.input')
+local scene = require('haylen.scene')
+
+scene.push({
+    distance = 8,
+    update = function(self, dt)
+        local _, scroll = input.mouseScroll()
+        if not input.scrollCaptured() then
+            self.distance = self.distance - scroll
+        end
+    end,
+})
+```
+
 #### input.setScrollSpeed(speed)
 
 Multiplies every scroll of the wheels and the trackpads by `speed` before the UI, `input.mouseScroll` and the `mouseScroll` events see it. It is `1` by default, and it suits a setting of the player for how fast the wheel scrolls. The key `input.scrollSpeed` of `haylen.json` sets it at start. A value that is not positive raises `The scroll speed must be a positive number.` and keeps the current speed.

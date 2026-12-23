@@ -395,11 +395,24 @@ class RenderWorld3D final {
         // The instance of the part that a frustum takes by the options in the world that holds it, for what it draws without a pickable mesh, as `raycast` answers for a ray, or nothing, also with inverted options for what no ray could meet.
         [[nodiscard]] virtual std::optional<MeshInstance3D> findInside(const RenderWorld3D& world, const math::Frustum3D& frustum, const FrustumOptions& options) const;
 
-        // Whether the instance is one of its own that hears pointers, which `RenderWorld3D::point` then hands it.
-        [[nodiscard]] virtual bool takesPointers(MeshInstance3D instance) const noexcept;
+        // Whether an instance keeps a pointer from what lies behind it, such as a pane of glass that a model marks as not selectable, which every press goes through, or an area that shows nothing and takes the press for the small button in it.
+        enum class Cover : std::uint8_t {
+            WhileShown,
+            Never,
+            Always,
+        };
 
-        // Hears a pointer whose ray meets an instance that takes pointers, or that the part holds since its press, and returns whether it takes it. The hit is where the ray meets the instance, or null once a pointer that the part holds left it or meets something else first. The place of the event stays unset, since the ray tells it.
+        // How the instance covers what lies behind it from a pointer that presses, or from one that hovers. The first part that answers something else than `WhileShown`, which is the default, decides.
+        [[nodiscard]] virtual Cover getCover(MeshInstance3D instance, bool pressing) const;
+
+        // Whether the instance is one of its own that hears pointers, which `RenderWorld3D::point` then hands it.
+        [[nodiscard]] virtual bool takesPointers(MeshInstance3D instance) const;
+
+        // Hears a pointer whose ray meets an instance that takes pointers, or that the part holds since its press, and returns whether it takes it. The hit is where the ray meets the instance, or null once a pointer that the part holds left it or meets something else first. A pointer of the screen has its place in the framebuffer, and one that an aim casts has none.
         virtual bool handlePointer(const ui::PointerEvent& event, const math::Ray3D& ray, const Hit* hit);
+
+        // Whether a pointer that the part took, or its wheel for an event of that kind, belongs to the part alone, so the controls of cameras and the gameplay leave it. The default keeps every pointer it took, and a part that only listens, such as nodes that hear clicks, answers false.
+        [[nodiscard]] virtual bool isUsingPointer(const ui::PointerEvent& event) const;
 
         // Takes its instances out of the world, which lets go of it or ends.
         virtual void leave(RenderWorld3D& world) noexcept = 0;
@@ -579,8 +592,14 @@ class RenderWorld3D final {
     // Brings the instances of every part up to date, which the renderer does before it draws the world.
     void prepareParts();
 
-    // Hands a pointer that a device of the person casts into the world, such as the mouse through a camera or the aim of a controller, to the part whose instance its ray meets first, such as a GUI on a panel, and returns whether the part took it. A part that took a press holds every later event of that pointer until it is released, wherever its ray goes, and a part that a hovering pointer leaves hears it leave. An event of the kind `Enter` is a move, and one of the kind `Leave` tells that the device went away. The options are those of `raycast`, whose layers are those of the camera.
+    // Casts the ray of a pointer that presses, or of one that hovers, and returns the nearest hit that covers what lies behind it, as `Part::getCover` answers.
+    [[nodiscard]] std::optional<Hit> castPointer(const math::Ray3D& ray, bool pressing, const RaycastOptions& options);
+
+    // Hands a pointer that a device of the person casts into the world, such as the mouse through a camera or the aim of a controller, to the part whose instance its ray meets first, as `castPointer` finds it, such as a GUI on a panel, and returns whether the part took it. A part that took a press holds every later event of that pointer until it is released, wherever its ray goes, and a part that a hovering pointer leaves hears it leave. An event of the kind `Enter` is a move, and one of the kind `Leave` tells that the device went away. The options are those of `raycast`, whose layers are those of the camera.
     bool point(const ui::PointerEvent& event, const math::Ray3D& ray, const RaycastOptions& options);
+
+    // Whether the part that holds the press of the pointer or that it hovers over keeps it to itself, as `Part::isUsingPointer` answers, and false for a pointer that no part took.
+    [[nodiscard]] bool isUsingPointer(const ui::PointerEvent& event) const;
 
     // Whether a part of the world holds the press of a pointer or hovers under one, so a caller that hands out pointers casts no ray for the others.
     [[nodiscard]] bool hasPointers() const noexcept {
@@ -798,6 +817,10 @@ class RenderWorld3D final {
     };
 
     [[nodiscard]] std::shared_ptr<Part> findPointed(const Hit& hit) const;
+    [[nodiscard]] Part::Cover getCover(MeshInstance3D instance, bool pressing) const;
+
+    // Whether the instance and the copy that a ray met show in the views, and not only in the shadows.
+    [[nodiscard]] bool isShown(const Hit& hit) const;
 
     // The share of the product of the lengths of two axes of a matrix that their dot product may reach while they still meet at a right angle.
     static constexpr float kShearTolerance = 1e-4F;
@@ -818,6 +841,7 @@ class RenderWorld3D final {
     static void checkPlacement(std::span<const float> values);
     void moveInstance(std::uint32_t from, std::uint32_t to) noexcept;
     // Whether rays and frustums with the options reach the instance at a place.
+    [[nodiscard]] bool isShown(std::uint32_t place) const noexcept;
     [[nodiscard]] bool isReached(std::uint32_t place, const RaycastOptions& options) const noexcept;
 
     // Hands the nearest hit of every instance and copy that the options reach to `visit`, which returns how far the rest of the cast reaches.
@@ -911,6 +935,9 @@ class RenderWorld3D final {
 
     std::vector<std::shared_ptr<Part>> parts;
     std::vector<PointerRecord> pointers;
+
+    // The hits of the last pointer, whose storage the next one reuses.
+    std::vector<Hit> pointed;
 
     double time = 0.0;
     float timeScale = 1.0F;

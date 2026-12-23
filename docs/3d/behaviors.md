@@ -106,6 +106,8 @@ function MyScene:update()
 end
 ```
 
+The component [`pointer3d`](pointer.md#models-with-behavior-graphs) on the root of the copy does all of this by itself, for the mouse, fingers and pens of the screen and for every aim. A copy with that component needs none of the calls of this section.
+
 Call `graphics3d.hoverNode` in every frame with the ray of the pointer, and with `nil` once the pointer leaves the view. The graph hears only the changes. Each pointer has a number, the option `controller`, so two hands hover over two nodes at once.
 
 A node that `KHR_node_selectability` makes not selectable lets the ray pass, with everything under it, and `KHR_node_hoverability` does the same for a pointer. A glass pane in front of a switch therefore never takes the press of the switch. A press goes to the node that the ray hits and then to each node above it, until a node of the graph stops it. The methods `behavior:select` and `behavior:hover` tell a copy about one of its nodes without a ray, such as from a list of parts in a GUI.

@@ -1795,11 +1795,15 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/Behavior3D.cpp
     src/3d/graphics/ModelView3D.cpp
     src/3d/graphics/MotionBlur3D.cpp
+    src/3d/graphics/NodePointers3D.cpp
     src/3d/graphics/OccluderMesh3D.cpp
     src/3d/graphics/OcclusionBuffer3D.cpp
     src/3d/graphics/OrbitControl3D.cpp
     src/3d/graphics/Pixelation3D.cpp
     src/3d/graphics/PluginCameraControl3D.cpp
+    src/3d/graphics/Pointer3D.cpp
+    src/3d/graphics/PointerComponent3D.cpp
+    src/3d/graphics/PointerTarget3D.cpp
     src/3d/graphics/Outline3D.cpp
     src/3d/graphics/PanoramaCapture3D.cpp
     src/3d/graphics/Parameters3D.cpp

@@ -32,6 +32,9 @@ class InputBinding final {
   public:
     static void install(lua_State* L);
 
+    // Pushes the table of the modifier keys held, with a boolean for each.
+    static void pushModifiers(lua_State* L, haylen::input::KeyModifiers held);
+
     // Pushes an event as a table with positions converted to design coordinates, or in the points of the display that a plugin provides for an event of that display, whose id the field `display` names.
     static void pushEvent(lua_State* L, const haylen::platform::Event& event);
 
@@ -56,7 +59,6 @@ class InputBinding final {
     [[nodiscard]] static Rumble readRumble(lua_State* L, int index);
     [[nodiscard]] static std::size_t readGamepadIndex(lua_State* L, int index);
     [[nodiscard]] static haylen::input::MouseButton readMouseButton(lua_State* L, int index);
-    static void pushModifiers(lua_State* L, haylen::input::KeyModifiers held);
     static int pushPair(lua_State* L, haylen::math::Vec2 value);
     static void pushTouch(lua_State* L, const haylen::input::Touch& finger);
     static void pushPenField(lua_State* L, bool fromPen, const haylen::platform::Pen& pen);
@@ -86,6 +88,7 @@ class InputBinding final {
     static int rotary(lua_State* L);
     static int mouseInside(lua_State* L);
     static int pointerCaptured(lua_State* L);
+    static int scrollCaptured(lua_State* L);
     static int keyCaptured(lua_State* L);
     static int gamepadButtonCaptured(lua_State* L);
     static int gamepadAxisCaptured(lua_State* L);

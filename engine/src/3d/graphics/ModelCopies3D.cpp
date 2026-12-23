@@ -272,6 +272,32 @@ std::optional<ModelCopies3D::Placed> ModelCopies3D::findPlaced(const nodes3d::No
     return Placed{.model = Model3D(copy->alive.lock()), .nodes = copy->nodes};
 }
 
+// A copy that holds another one knows the nodes of its own file alone, so the search goes on past a copy that did not place the node.
+bool ModelCopies3D::allows(const nodes3d::Node3D& node, ModelNodes3D::Action action) {
+    for (nodes3d::Node3D holder = node; holder.isValid(); holder = holder.getParent()) {
+        const Copy* copy = find(ModelRoot3D::of(holder));
+        const auto placed = copy != nullptr ? std::ranges::find(copy->nodes, node) : std::vector<nodes3d::Node3D>::const_iterator{};
+        if (copy == nullptr || placed == copy->nodes.end()) {
+            continue;
+        }
+
+        const Model3D model(copy->alive.lock());
+        std::optional<std::size_t> index = static_cast<std::size_t>(placed - copy->nodes.begin());
+        while (index) {
+            const ModelData3D::Node& mark = model.getNodes()[*index];
+            if (!(action == ModelNodes3D::Action::Hover ? mark.hoverable : mark.selectable)) {
+                return false;
+            }
+
+            index = mark.parent;
+        }
+
+        return true;
+    }
+
+    return true;
+}
+
 ModelCopies3D::Copy* ModelCopies3D::find(const ModelRoot3D& root) {
     if (!rootsCurrent) {
         roots.clear();

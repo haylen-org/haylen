@@ -6,6 +6,7 @@ This guide explains the GUIs that live inside a 3D world, such as the screen of 
 
 | Need | Use |
 | --- | --- |
+| A thing of the world itself that hears clicks and drags | The component [`pointer3d`](pointer.md) |
 | Buttons, lists or fields on something of the world | A panel, `world:addGuiPanel` |
 | A name, a bar or a button that follows a thing and always faces the person | An [anchor](anchors.md) with a GUI of the screen |
 | Words or a picture of the world without a GUI | A [text or a sprite](billboards.md) |

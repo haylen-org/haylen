@@ -61,6 +61,9 @@ class InputRouter final {
     // Whether a layer uses the mouse: it holds its press or covers its last place, or keeps it by rules of its own.
     [[nodiscard]] bool isUsingPointer() const;
 
+    // Whether a layer uses the wheel of the mouse, by the same terms.
+    [[nodiscard]] bool isUsingWheel() const;
+
     // Whether a layer uses a finger: the layer that took the press of the finger answered that it landed on the UI, which counts until the next frame of input once the finger lifted, so the app that reads the finger as ended gets the same answer. Every other finger, such as one on a play area, is the game's.
     [[nodiscard]] bool isUsingPointer(std::uint64_t touchId) const;
 
@@ -119,6 +122,7 @@ class InputRouter final {
 
     // Remembers the layer that took a hovering pointer, and tells the layer that had it before and did not hear this event that the pointer left.
     void follow(const PointerEvent& event, std::uint64_t holder);
+    [[nodiscard]] bool isHoldingMouse(const LayerStack::Entry& entry) const;
     [[nodiscard]] bool isAbove(std::uint64_t upper, std::uint64_t lower) const noexcept;
     [[nodiscard]] static bool isHovering(PointerEvent::Device device) noexcept {
         return device != PointerEvent::Device::Touch;

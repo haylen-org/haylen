@@ -155,6 +155,7 @@ class UiBinding final {
     static int covering(lua_State* L);
     static int usingPointer(lua_State* L);
     static int gestureDecisions(lua_State* L);
+    static int usingWheel(lua_State* L);
     static int usingKeyboard(lua_State* L);
     static int focused(lua_State* L);
     static int focusOwner(lua_State* L);

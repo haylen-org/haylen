@@ -30,6 +30,10 @@ bool Layer::isUsingKeyboard(bool held) const {
     return held;
 }
 
+bool Layer::isUsingWheel(bool held) const {
+    return isUsingPointer(held);
+}
+
 bool Layer::isUsingPress(const PointerEvent&) const {
     return true;
 }

@@ -143,6 +143,7 @@ set(HAYLEN_TEST_SOURCES
   3d/graphics/OccluderMesh3DTests.cpp
   3d/graphics/OcclusionBuffer3DTests.cpp
   3d/graphics/PlanarCamera3DTests.cpp
+  3d/graphics/Pointer3DTests.cpp
   3d/graphics/Parameters3DTests.cpp
   3d/graphics/PostMasks3DTests.cpp
   3d/graphics/PostMaterial3DTests.cpp

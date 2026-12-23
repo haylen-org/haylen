@@ -263,7 +263,7 @@ bool GuiPanel3D::owns(MeshInstance3D instance) const noexcept {
 }
 
 bool GuiPanel3D::takesPointers(MeshInstance3D instance) const noexcept {
-    return state->instance.holds(instance);
+    return state->options.interactive && state->instance.holds(instance);
 }
 
 // A drag that left the panel goes on along its plane or its curve. A release that points nowhere on them, such as one toward the back, presses nothing.

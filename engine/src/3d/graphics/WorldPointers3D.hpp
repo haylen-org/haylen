@@ -9,8 +9,10 @@
 #include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/core/Lifetime.hpp"
+#include "haylen/math/Ray3D.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
+#include "haylen/math/Vec3.hpp"
 #include "haylen/ui/input/PointerEvent.hpp"
 #include "haylen/ui/layers/Layer.hpp"
 
@@ -24,7 +26,7 @@ class Ui;
 
 namespace haylen::graphics3d {
 
-// The pointers of the screen that the GUIs of the screen leave, which it casts into the worlds through the cameras of the views on the screen that show a part that hears them, such as a panel. It hears the views of a frame as they draw and casts through them from the next frame on.
+// The pointers of the screen that the GUIs of the screen leave, which it casts into the worlds through the cameras of the views on the screen that show a part that hears them, such as a panel or the nodes with a `pointer3d` component. It hears the views of a frame as they draw and casts through them from the next frame on, also the pointers that rest while the camera or a part moves under them.
 class WorldPointers3D final {
   public:
     WorldPointers3D(core::Engine& owner, ui::Ui& interface, core::Lifetime lifetime);
@@ -44,7 +46,7 @@ class WorldPointers3D final {
         drew = true;
     }
 
-    // Lets the pointers follow the views of the last frame that drew, before the UI takes its input.
+    // Lets the pointers follow the views of the last frame that drew, before the UI takes its input, and casts again those that rest on what moved.
     void settle();
 
   private:
@@ -59,6 +61,8 @@ class WorldPointers3D final {
         [[nodiscard]] bool hitTest(math::Vec2 point) const override;
         bool handlePointer(const ui::PointerEvent& event) override;
         [[nodiscard]] bool isUsingPointer(bool held) const override;
+        [[nodiscard]] bool isUsingWheel(bool held) const override;
+        [[nodiscard]] bool isUsingPress(const ui::PointerEvent& down) const override;
 
       private:
         WorldPointers3D& world;
@@ -77,19 +81,43 @@ class WorldPointers3D final {
         std::size_t count = 0;
     };
 
-    // A pointer whose press a world took, which goes on through the view of that world and order.
+    // A pointer whose press a world took, which goes on through the view of that world and order, with its last event and the ray that it cast.
     struct Press {
-        ui::PointerEvent::Device device{};
-        std::uint64_t id = 0;
+        ui::PointerEvent event;
         std::weak_ptr<RenderWorld3D> world;
         int order = 0;
+        math::Ray3D ray{};
     };
 
-    bool cast(const ui::PointerEvent& event);
+    // What a pointer that rests on the screen meets first in a view.
+    struct Sight {
+        const RenderWorld3D* world = nullptr;
+        MeshInstance3D instance{};
+        std::uint32_t copy = 0;
+        math::Vec3 point{};
+
+        friend bool operator==(const Sight&, const Sight&) = default;
+    };
+
+    // Casts a pointer and returns the world that took it, or null.
+    [[nodiscard]] std::shared_ptr<RenderWorld3D> cast(const ui::PointerEvent& event);
     [[nodiscard]] bool castInto(const ScreenView& view, const ui::PointerEvent& event, math::Vec2 point);
     [[nodiscard]] static bool covers(const ScreenView& view, math::Vec2 point);
     void leaveOthers(const RenderWorld3D* taker, std::optional<math::Vec2> point, const ui::PointerEvent& event);
-    bool continuePress(std::size_t index, const ui::PointerEvent& event, math::Vec2 point);
+    [[nodiscard]] std::shared_ptr<RenderWorld3D> continuePress(std::size_t index, const ui::PointerEvent& event, math::Vec2 point);
+    [[nodiscard]] const ScreenView* findView(const Press& press) const;
+    [[nodiscard]] RenderWorld3D::RaycastOptions getReach(const ScreenView& view) const;
+
+    // Whether the event is one of a locked mouse, which has no place on the screen, so the app aims with it through `RenderWorld3D::point`.
+    [[nodiscard]] bool isLocked(const ui::PointerEvent& event) const;
+
+    // Hands the layer a pointer, and keeps the mouse or a pen that hovers with the world that took it.
+    bool hear(const ui::PointerEvent& event);
+    [[nodiscard]] bool isKept(ui::PointerEvent::Kind kind, bool held) const;
+
+    void followPresses();
+    void followHover();
+    void lookUnder(math::Vec2 point);
 
     core::Engine* engine;
     ui::Ui* ui;
@@ -97,8 +125,13 @@ class WorldPointers3D final {
     Views drawing;
     Views shown;
     std::vector<Press> presses;
+
+    // The last event of the mouse or of a pen that hovers, the world that took it, and what it meets in each view under it.
+    std::optional<ui::PointerEvent> hover;
+    std::weak_ptr<RenderWorld3D> holder;
+    std::vector<Sight> sights;
+    std::vector<Sight> seen;
     bool drew = false;
-    bool hovering = false;
 };
 
 } // namespace haylen::graphics3d

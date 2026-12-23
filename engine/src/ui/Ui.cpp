@@ -223,6 +223,7 @@ void Ui::stop(core::Engine& engine) {
     }
 
     engine.getService<input::Input>().setPointerCaptured(false);
+    engine.getService<input::Input>().setScrollCaptured(false);
     engine.getService<input::Input>().setControlAreas({});
     engine.getService<input::ActionMaps>().setCapture({});
 
@@ -653,6 +654,7 @@ void Ui::drawCurrent(core::Engine& engine, const core::SceneView& view) {
 
     // The action map of the next frame ignores mouse buttons while the interface owns the pointer, so a click on a button never reaches gameplay, and it leaves the presses the interface answers itself to the interface, such as the cancel that closes a popup. A finger that lands on a touch control from now on belongs to the touch controls.
     engine.getService<input::Input>().setPointerCaptured(isUsingPointer());
+    engine.getService<input::Input>().setScrollCaptured(isUsingWheel());
     engine.getService<input::Input>().setControlAreas(drawing.getTouchControls());
     engine.getService<input::ActionMaps>().setCapture(getCapture());
 }
@@ -1403,6 +1405,10 @@ bool Ui::isUsingPointer() const {
 
 bool Ui::isUsingPointer(std::uint64_t touchId) const {
     return backend != nullptr && router.isUsingPointer(touchId);
+}
+
+bool Ui::isUsingWheel() const {
+    return backend != nullptr && router.isUsingWheel();
 }
 
 // A surface that holds the keys uses them while its GUIs take them, as the screen does.

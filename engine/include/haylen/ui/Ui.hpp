@@ -303,9 +303,10 @@ class Ui final {
         return safeAreaVisible;
     }
 
-    // Tell whether a layer of the interface uses the mouse of the app, a finger or the keyboard, as the input router answers, which gameplay input then leaves alone. The mouse of the app is the finger that drives it while `input.touchAsMouse` makes one drive it, and a finger is the UI's when it landed on a touch control or pressed on the UI, until the frame after it lifts.
+    // Tell whether a layer of the interface uses the mouse of the app, a finger, the wheel or the keyboard, as the input router answers, which gameplay input then leaves alone. The mouse of the app is the finger that drives it while `input.touchAsMouse` makes one drive it, and a finger is the UI's when it landed on a touch control or pressed on the UI, until the frame after it lifts.
     [[nodiscard]] bool isUsingPointer() const;
     [[nodiscard]] bool isUsingPointer(std::uint64_t touchId) const;
+    [[nodiscard]] bool isUsingWheel() const;
     [[nodiscard]] bool isUsingKeyboard() const;
 
     // Whether the interface covers a point of the design with what it drew in the last frame, wherever the pointers are, so a pick of the world behind it stays out of what the person cannot see. A play area shows the world of the app and covers nothing.

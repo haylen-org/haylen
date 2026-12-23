@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "3d/graphics/ModelInstancer3D.hpp"
+#include "3d/graphics/ModelNodes3D.hpp"
 #include "3d/graphics/ModelRoot3D.hpp"
 #include "haylen/3d/animation/Animator3D.hpp"
 #include "haylen/3d/graphics/Model3D.hpp"
@@ -68,6 +69,9 @@ class ModelCopies3D final {
         std::vector<nodes3d::Node3D> nodes{};
     };
     [[nodiscard]] std::optional<Placed> findPlaced(const nodes3d::Node3D& root);
+
+    // Whether the file of the copy that placed the node lets a person select or hover it, by the marks of `KHR_node_selectability` and `KHR_node_hoverability` on it and on the nodes that hold it, and true for a node of no copy.
+    [[nodiscard]] bool allows(const nodes3d::Node3D& node, ModelNodes3D::Action action);
 
   private:
     struct Copy {

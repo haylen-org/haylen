@@ -15,7 +15,14 @@ namespace haylen::graphics3d {
 CameraControl3D::Input CameraControl3D::readInput(const input::Input& devices, const ReadOptions& options, float deltaTime) {
     Input result{};
 
-    // A pointer that the UI holds belongs to the UI, so the controls read only the keys and the gamepads then.
+    if (!devices.isScrollCaptured()) {
+        result.zoom += devices.getMouseScroll().y;
+        if (result.zoom != 0.0F) {
+            focus(result, options.view, devices.getMousePosition());
+        }
+    }
+
+    // A pointer that the UI holds belongs to the UI, so the controls read only the wheel, the keys and the gamepads then.
     if (!devices.isPointerCaptured()) {
         const math::Vec2 drag = devices.getMouseDelta();
         if (options.rotateWithoutButton || devices.isMouseDown(input::MouseButton::Left)) {
@@ -23,10 +30,6 @@ CameraControl3D::Input CameraControl3D::readInput(const input::Input& devices, c
         }
         if (devices.isMouseDown(input::MouseButton::Right) || devices.isMouseDown(input::MouseButton::Middle)) {
             result.pan = result.pan + drag;
-        }
-        result.zoom += devices.getMouseScroll().y;
-        if (result.zoom != 0.0F) {
-            focus(result, options.view, devices.getMousePosition());
         }
 
         // One finger rotates, and two fingers pan by the move of their middle and zoom by the change of their spread.

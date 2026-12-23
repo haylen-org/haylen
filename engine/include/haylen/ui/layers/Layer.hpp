@@ -48,6 +48,9 @@ class Layer {
     [[nodiscard]] virtual bool isUsingPointer(bool held) const;
     [[nodiscard]] virtual bool isUsingKeyboard(bool held) const;
 
+    // Whether the layer uses the wheel of the mouse in this frame, which the controls of cameras then leave alone. The default answer is the one for the mouse, and a layer that hears the mouse and never scrolls answers false.
+    [[nodiscard]] virtual bool isUsingWheel(bool held) const;
+
     // Whether a finger whose press the layer just took lands on the UI, which then keeps the finger until it lifts, while a finger that lands on the game, such as on a play area that hears presses only to take the focus, stays the app's. The router asks once, right after the layer took the press, and the default answer takes every press the layer took.
     [[nodiscard]] virtual bool isUsingPress(const PointerEvent& down) const;
 

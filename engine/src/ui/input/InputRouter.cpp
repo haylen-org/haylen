@@ -394,19 +394,16 @@ bool InputRouter::isCovering(math::Vec2 point) const {
 }
 
 bool InputRouter::isUsingPointer() const {
-    using Device = PointerEvent::Device;
-    for (const LayerStack::Entry& entry : layers.getLayers()) {
-        if (entry.lifetime.isEnded()) {
-            continue;
-        }
+    return std::ranges::any_of(layers.getLayers(), [this](const LayerStack::Entry& entry) { return !entry.lifetime.isEnded() && entry.layer->isUsingPointer(isHoldingMouse(entry)); });
+}
 
-        const bool pressed = std::ranges::any_of(pointers, [&entry](const PointerPress& press) { return press.device == Device::Mouse && press.holder == entry.serial; });
-        const bool covered = mousePosition && entry.layer->hitTest(*mousePosition);
-        if (entry.layer->isUsingPointer(pressed || covered)) {
-            return true;
-        }
-    }
-    return false;
+bool InputRouter::isUsingWheel() const {
+    return std::ranges::any_of(layers.getLayers(), [this](const LayerStack::Entry& entry) { return !entry.lifetime.isEnded() && entry.layer->isUsingWheel(isHoldingMouse(entry)); });
+}
+
+bool InputRouter::isHoldingMouse(const LayerStack::Entry& entry) const {
+    const bool pressed = std::ranges::any_of(pointers, [&entry](const PointerPress& press) { return press.device == PointerEvent::Device::Mouse && press.holder == entry.serial; });
+    return pressed || (mousePosition && entry.layer->hitTest(*mousePosition));
 }
 
 // A finger that is still down answers before a finger of the same id that lifted in the frame, as a platform may give a new finger the id of one that lifted.

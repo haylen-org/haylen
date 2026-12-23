@@ -80,6 +80,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics3d.setEnvironment(component, environment)`](#graphics3dsetenvironmentcomponent-environment) | Nothing | [The environment component](#the-environment-component) |
 | [`graphics3d.environment(component)`](#graphics3denvironmentcomponent) | An [`Environment3D`](lighting3d.md#environment3d) or `nil` | [The environment component](#the-environment-component) |
 | [`graphics3d.behavior(component)`](#graphics3dbehaviorcomponent) | A [`Behavior3D`](#behavior3d) | [Behavior3D](#behavior3d) |
+| [`graphics3d.pointer(component)`](#graphics3dpointercomponent) | A [`Pointer3D`](#pointer3d) | [Pointer3D](#pointer3d) |
 | [`graphics3d.selectNode(world, ray, options)`](#graphics3dselectnodeworld-ray-options) | A table or `nil` | [Behavior3D](#behavior3d) |
 | [`graphics3d.hoverNode(world, ray, options)`](#graphics3dhovernodeworld-ray-options) | A table or `nil` | [Behavior3D](#behavior3d) |
 | [`graphics3d.addBehaviorOperation(extension, name, definition, options)`](#graphics3daddbehavioroperationextension-name-definition-options) | A `Connection` | [BehaviorCall3D](#behaviorcall3d) |
@@ -776,6 +777,31 @@ Returns the [`GuiPanel3D`](#guipanel3d) of a [`Component`](nodes.md#component) o
 #### Panel component properties
 
 The properties of the `guiPanel3d` component are the options of [`GuiPanel3D`](#guipanel3d) without `transform`, which is that of the node, with the same defaults, meanings and errors: `size`, `unitsPerMeter`, `curveRadius`, `resolution`, `maxSide`, `clearColor`, `color`, `interactive`, `focusOnPress`, `decorative`, `depthTest`, `lit`, `toneMapped`, `renderOrder`, `layers`, `castsShadows` and `visible`. Tweens animate `color`.
+
+### The pointer component
+
+The `pointer3d` component of a [3D node](nodes.md#component) hears the pointers over what its node and the nodes below it show, up to those with a `pointer3d` of their own, as the [guide of pointers over nodes](../3d/pointer.md) explains. The function [`graphics3d.pointer`](#graphics3dpointercomponent) returns the [`Pointer3D`](#pointer3d) that tells its events.
+
+```lua
+local component = drawer:addComponent('pointer3d', {drag = 'axis', direction = m.vec3(0, 0, 1), space = 'local'})
+graphics3d.pointer(component):on('dragEnd', function(event) print(event.travel) end, {owner = self})
+```
+
+#### Pointer component properties
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `interactive` | boolean | `true` | Whether it hears pointers. While it is `false`, the nearest `pointer3d` above it hears them. |
+| `capture` | boolean | `false` | Whether it keeps the pointer from the camera controls and the gameplay, which a component that drags or pinches does by itself. |
+| `drag` | string | `'none'` | How a drag moves the node: `'none'`, `'view'`, on the plane that faces the ray of the press, `'axis'`, along `direction`, or `'plane'`, on the plane whose normal is `direction`. The left button of the mouse, a finger and a pen drag. |
+| `direction` | `Vec3` | `(0, 1, 0)` | The axis of a drag or the normal of its plane, of any length above 0. |
+| `space` | string | `'world'` | Whether `direction` is one of the `'world'` or of the node as the drag starts, `'local'`. |
+| `snap` | number | `0` | The steps of a drag in meters, or 0 for none. |
+| `moves` | boolean | `true` | Whether a drag moves the node, or only tells how far it travelled. |
+| `pinch` | boolean | `false` | Whether two fingers pinch it. |
+| `feedsBehavior` | boolean | `true` | Whether its clicks and hovers reach the [behavior graph](#behavior3d) of the copy of a model that holds the node. |
+
+A `direction` without a length raises `The direction of a "pointer3d" component must be a finite vector with a length.`, and a `snap` below 0 raises `The "snap" of a "pointer3d" component must be a finite number of meters of 0 or more.`.
 
 ### The environment component
 
@@ -3035,6 +3061,69 @@ Hands the graph a press on a [`Node3D`](nodes3d.md#node3d) of the copy without a
 
 Tells the graph that a pointer lies over a node of the copy, or over none for `nil`, with the options of [`behavior:select`](#behaviorselectnode-options), and returns whether the node takes it.
 
+## Pointer3D
+
+The pointers over a node with a [`pointer3d`](#the-pointer-component) component, which the [guide of pointers over nodes](../3d/pointer.md) explains. Every method and property but `component` raises a sentence once the node or its component is gone.
+
+| Property | Type | Meaning |
+| --- | --- | --- |
+| `component` | [`Component`](nodes.md#component) | The component `pointer3d`. Read-only. |
+| `hovered` | boolean | Whether the mouse, a pen that hovers or an aim is over it. Read-only. |
+| `pressed` | boolean | Whether a pointer presses it. Read-only. |
+| `dragging` | boolean | Whether a pointer drags it. Read-only. |
+
+### graphics3d.pointer(component)
+
+Returns the `Pointer3D` of a [`Component`](nodes.md#component) of the type `pointer3d`. A component of another type raises `A pointer handle needs a "pointer3d" component.`.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local pointer = graphics3d.pointer(lever:addComponent('pointer3d'))
+pointer:on('click', function(event) print(event.node.name) end, {owner = self})
+```
+
+### pointer:on(event, listener, options)
+
+Calls the listener with one table for every event of the name and returns a [`Connection`](events.md#connection), which ends with the `owner` of the options. An unknown name raises an error that ends with `(unknown value '<name>')`.
+
+| Event | When |
+| --- | --- |
+| `'enter'`, `'move'`, `'leave'` | A pointer that hovers comes over the component, meets another point or node of it, or goes away. |
+| `'press'`, `'release'` | A pointer presses it and lets go, wherever it is by then. |
+| `'click'` | A press and its release both met the component, without a drag, a pinch or a long press between them. |
+| `'longPress'` | A press rested for the time of the long press of the [gestures](input.md#gestures). No click follows it. |
+| `'dragStart'`, `'drag'`, `'dragEnd'` | A press travelled past the slop on a component whose `drag` is not `'none'`, went on, and ended. |
+| `'pinchStart'`, `'pinch'`, `'pinchEnd'` | Two fingers pressed a component whose `pinch` is `true`, moved, and one of them lifted. |
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `device` | string | `'mouse'`, `'touch'` or `'pen'`. |
+| `id` | integer | The number of the pointer among those of its device. |
+| `button` | string | The mouse button of a press. |
+| `modifiers` | table | The modifier keys held, the booleans `shift`, `control`, `alt` and `super`. |
+| `ray` | [`Ray3D`](math.md#ray3d) | The ray of the pointer in the world. |
+| `node` | `Node3D` | The node that the pointer hovers over or clicked, or the one that the press started on for every other event of the press. |
+| `point` | `Vec3` | The point of the world that the event is about: the last one that the ray met, the grabbed point where a drag took it, or the middle of the fingers of a pinch. |
+| `clicks` | integer | For a click, how many followed each other quickly, 1 for a single one, and 0 for other events. |
+| `cancelled` | boolean | Whether a release, a drag or a pinch ended without the person letting go, such as by `pointer:cancel()` or a node that went off. |
+| `travel`, `delta` | `Vec3` | The meters that a drag or the middle of a pinch moved since it started and since the last event. |
+| `scale` | number | How far the fingers of a pinch are apart, as a share of where they started, and 1 for other events. |
+| `turn` | number | How far the fingers of a pinch turned, in radians, counter-clockwise as the person sees them. |
+| `copy`, `submesh`, `triangle`, `distance`, `normal`, `smoothNormal`, `uv`, `front` | as in [`world:raycast`](#worldraycastray-options) | What the ray met of the component, or `nil` where it meets it no more and for a long press, a pinch and the starts and ends of drags. |
+
+A listener may remove the node, cancel the pointer or cast another one.
+
+### pointer:cancel()
+
+Ends every press, drag and pinch on the component as cancelled, and puts a node that a drag moved back where the drag took it. The pointers do nothing more there until they press again.
+
+```lua
+if input.pressed('cancel') and pointer.dragging then
+    pointer:cancel()
+end
+```
+
 ## BehaviorCall3D
 
 One run of a node whose operation a script added, which the function `run` of the operation receives. It works only until `run` returns, and later calls raise a sentence. Its read-only properties:
@@ -3691,12 +3780,12 @@ end
 
 ### world:point(ray, kind, options)
 
-Hands a pointer that an aim casts along the [`Ray3D`](math.md#ray3d) `ray` to the first pickable thing that the ray meets, and returns whether a [`GuiPanel3D`](#guipanel3d) took it, as [pointing at a panel](../3d/world-guis.md#pointing-at-a-panel) explains. The mouse, fingers and pens of the screen reach the panels by themselves, and so do the rays of [`XrControllers3D`](#xrcontrollers3d), so this function serves every other aim, such as the middle of the view while the mouse is locked. The `kind` is `'down'`, `'move'`, `'up'`, `'cancel'`, `'wheel'`, `'enter'` or `'leave'`, where `'leave'` tells that the aim is gone. A panel that took a `'down'` hears every later event of that pointer until its `'up'` or `'cancel'`, wherever the ray goes.
+Hands a pointer that an aim casts along the [`Ray3D`](math.md#ray3d) `ray` to the first pickable thing that the ray meets, and returns whether a [`GuiPanel3D`](#guipanel3d) or a node with a [`pointer3d`](#the-pointer-component) component took it, as [pointing at a panel](../3d/world-guis.md#pointing-at-a-panel) and the guide of [pointers over nodes](../3d/pointer.md#other-aims) explain. The mouse, fingers and pens of the screen reach both by themselves, and so do the rays of [`XrControllers3D`](#xrcontrollers3d), so this function serves every other aim, such as the middle of the view while the mouse is locked. The `kind` is `'down'`, `'move'`, `'up'`, `'cancel'`, `'wheel'`, `'enter'` or `'leave'`, where `'leave'` tells that the aim is gone. What took a `'down'` hears every later event of that pointer until its `'up'` or `'cancel'`, wherever the ray goes.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `id` | integer | `0` | The number of the pointer among those of its device, so several aims press at once. |
-| `device` | string | `'mouse'` | What the panel takes it for: `'mouse'`, `'touch'` or `'pen'`. A `'touch'` and a `'pen'` scroll by dragging. |
+| `device` | string | `'mouse'` | What the panel or the node takes it for: `'mouse'`, `'touch'` or `'pen'`. A `'touch'` and a `'pen'` scroll by dragging. |
 | `button` | string | `'left'` | The mouse button of a press. |
 | `scrollX`, `scrollY` | number | `0` | The steps of a wheel, positive for scrolling up and to the left. |
 | `layers` | integer | every layer | The layers whose instances the ray reaches, as in [`world:raycast`](#worldraycastray-options). |
@@ -5979,6 +6068,9 @@ Returns the value of a uniform of the shader, zero until it is set, or the textu
 
 | Message | Cause |
 | --- | --- |
+| `A pointer handle needs a "pointer3d" component.` | Raised by `graphics3d.pointer`, as its section explains. |
+| `The direction of a "pointer3d" component must be a finite vector with a length.` | Raised by the [pointer component](#pointer-component-properties), as its section explains. |
+| `The "snap" of a "pointer3d" component must be a finite number of meters of 0 or more.` | Raised by the [pointer component](#pointer-component-properties), as its section explains. |
 | `A behavior handle needs a "behavior3d" component.` | Raised by `graphics3d.behavior`, as its section explains. |
 | `The model "<file>" has no behavior graph "<name>". Pick one of the names of its "behaviors".` | Raised by `behavior.graph`, as its section explains. |
 | `The node "<node>" holds a behavior and is no root of a copy of a model with behavior graphs. Place the model with "model:instantiate", which adds the component to each copy of such a model.` | Raised by [Behavior3D](#behavior3d), as its section explains. |

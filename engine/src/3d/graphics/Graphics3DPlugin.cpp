@@ -33,6 +33,7 @@
 #include "3d/graphics/ModelView3D.hpp"
 #include "3d/graphics/Parameters3DService.hpp"
 #include "3d/graphics/Passes3DService.hpp"
+#include "3d/graphics/PointerComponent3D.hpp"
 #include "3d/graphics/PostEffects3DService.hpp"
 #include "3d/graphics/RenderWorldPart3D.hpp"
 #include "3d/graphics/SoundTrack3D.hpp"
@@ -77,6 +78,7 @@
 #include "haylen/graphics/ImageDecoders.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/graphics/Viewport.hpp"
+#include "haylen/input/GestureRecognizer.hpp"
 #include "haylen/io/Path.hpp"
 #include "haylen/nodes/Component.hpp"
 #include "haylen/nodes/ComponentTypes.hpp"
@@ -202,6 +204,7 @@ void Graphics3DPlugin::start(core::Engine& engine) {
         guiPanels = std::make_shared<GuiPanelComponent3D>(engine.getTypes(), mesh, panels);
     }
 
+    nodePointers = std::make_shared<PointerComponent3D>(engine.getTypes(), mesh);
     meshPicks = renderer.addPickSource("mesh", *mesh, getLifetime());
     if (nodes::NodesPlugin* plugin = engine.findService<nodes::NodesPlugin>()) {
         plugin->getComponentTypes().add(mesh);
@@ -212,6 +215,7 @@ void Graphics3DPlugin::start(core::Engine& engine) {
         plugin->getComponentTypes().add(camera);
         plugin->getComponentTypes().add(behavior);
         plugin->getComponentTypes().add(sprites);
+        plugin->getComponentTypes().add(nodePointers);
         if (texts) {
             plugin->getComponentTypes().add(texts);
         }
@@ -231,6 +235,7 @@ void Graphics3DPlugin::start(core::Engine& engine) {
     media = std::make_unique<ModelMedia3D>(engine, audio::MixerClient(mixerObject));
     copies = std::make_unique<ModelCopies3D>(types, *media);
     behavior->setCopies(copies.get(), media.get(), types);
+    nodePointers->connect(behavior, copies.get(), worldPointers);
     const animation::TracksClient tracks(tracksObject);
     if (tracks.isPresent()) {
         materialTrack = std::make_unique<MaterialTrack3D>(*copies);
@@ -539,6 +544,10 @@ void Graphics3DPlugin::stop(core::Engine& engine) {
         behavior->setCopies(nullptr, nullptr, {});
     }
 
+    if (nodePointers) {
+        nodePointers->stop();
+    }
+
     prefabs.reset();
     copies.reset();
     media.reset();
@@ -580,6 +589,8 @@ void Graphics3DPlugin::beginFrame(core::Engine& engine, const core::Plugin::Stag
     billboards->setReading(accessibility.textCurve, accessibility.highContrast);
     renderer.setPixelsPerPoint(engine.getWindow().getDpiScale());
     renderer.setScreenHeadroom(extendedRange ? engine.getDisplays().getWindowDisplay().headroom : 1.0F);
+    const input::GestureRecognizer* gestures = engine.findService<input::GestureRecognizer>();
+    nodePointers->beginFrame(engine.getClock().getUnscaledDelta(), gestures != nullptr ? gestures->getSettings() : input::GestureRecognizer::Settings{}, engine.getWindow().getDpiScale());
 }
 
 math::Vec2 Graphics3DPlugin::getViewSize(core::Engine& engine, const Camera3D& camera, const math::Rect2D& destination) {
@@ -977,6 +988,10 @@ std::vector<nodes3d::Node3D> Graphics3DPlugin::takeReached(const RenderWorld3D& 
 
 std::shared_ptr<const nodes::ComponentType> Graphics3DPlugin::getBehaviorType() const noexcept {
     return behavior;
+}
+
+std::shared_ptr<const nodes::ComponentType> Graphics3DPlugin::getPointerType() const noexcept {
+    return nodePointers;
 }
 
 struct Graphics3DPlugin::Reached {

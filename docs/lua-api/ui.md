@@ -4137,6 +4137,26 @@ if not ui.covering(x, y) then
 end
 ```
 
+#### ui.usingWheel()
+
+Returns `true` while the interface uses the wheel of the mouse, such as over a list, a dialog or a panel of a 3D world. Over a node of the 3D world that the person may drag, `ui.usingPointer()` is `true` and `ui.usingWheel()` is `false`, so a camera of your own still zooms there. The function [`input.scrollCaptured`](input.md#inputscrollcaptured) gives the answer of the end of the frame before, as the camera controls read it.
+
+```lua
+local input = require('haylen.input')
+local scene = require('haylen.scene')
+local ui = require('haylen.ui')
+
+scene.push({
+    zoom = 1,
+    update = function(self, dt)
+        local _, scroll = input.mouseScroll()
+        if not ui.usingWheel() then
+            self.zoom = self.zoom * 1.1 ^ scroll
+        end
+    end,
+})
+```
+
 #### ui.usingKeyboard()
 
 Returns `true` while the interface uses the keyboard, such as while a text field has the focus or a [layer of a plugin](../ui/ui.md#layers-and-the-input-router) holds a key it took. Check it before you treat key presses as gameplay input.
