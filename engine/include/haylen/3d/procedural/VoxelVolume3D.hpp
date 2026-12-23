@@ -34,7 +34,7 @@ class VoxelVolume3D final {
     // The voxels along the sides of a chunk, the farthest voxel from the first one along each axis, and the most voxels that one call fills.
     static constexpr int kMinChunkSize = 4;
     static constexpr int kMaxChunkSize = 64;
-    static constexpr int kMaxCell = 1 << 20;
+    static constexpr int kMaxCell = spatial3d::Cell::kMaxCoordinate;
     static constexpr std::size_t kMaxFill = std::size_t{1} << 26;
 
     // One layer of the ground, from the top of a column down.

@@ -13,7 +13,6 @@
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Table.hpp"
 #include "haylen/math/Mat4.hpp"
-#include "haylen/math/Vec3.hpp"
 
 namespace haylen::lua::procedural3d {
 
@@ -28,10 +27,6 @@ class Procedural3DBinding final {
     // Pushes the data as a `MeshData3D`, or `nil` for nothing.
     static void pushMesh(lua_State* L, const std::shared_ptr<haylen::graphics3d::MeshData3D>& mesh);
 
-    // Cells of grids, voxels and chunks are vectors of whole numbers in Lua, so an app adds the normal of a hit to its voxel to reach the one in front of it.
-    [[nodiscard]] static haylen::spatial3d::Cell toCell(haylen::math::Vec3 value);
-    [[nodiscard]] static haylen::spatial3d::Cell readCell(lua_State* L, int index);
-    static void pushCell(lua_State* L, const haylen::spatial3d::Cell& cell);
     static void pushCells(lua_State* L, std::span<const haylen::spatial3d::Cell> cells);
 
     // Writes matrices as the copies of a mesh instance take them, 16 floats by columns for each. Throws `std::invalid_argument` for more than a float buffer holds.

@@ -1,7 +1,5 @@
 #include "3d/procedural/Procedural3DBinding.hpp"
 
-#include <cmath>
-#include <format>
 #include <stdexcept>
 #include <utility>
 
@@ -16,7 +14,7 @@
 #include "3d/procedural/TreeSkeleton3DBinding.hpp"
 #include "3d/procedural/VoxelVolume3DBinding.hpp"
 #include "3d/procedural/WaveFunctionCollapse3DBinding.hpp"
-#include "haylen/3d/procedural/VoxelVolume3D.hpp"
+#include "3d/spatial/CellBinding.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
@@ -27,7 +25,6 @@ namespace haylen::lua::procedural3d {
 using haylen::core::FloatBuffer;
 using haylen::graphics3d::MeshData3D;
 using haylen::procedural3d::Geometry3D;
-using haylen::procedural3d::VoxelVolume3D;
 using haylen::spatial3d::Cell;
 
 std::shared_ptr<MeshData3D> Procedural3DBinding::makeMesh(Geometry3D geometry) {
@@ -43,33 +40,11 @@ void Procedural3DBinding::pushMesh(lua_State* L, const std::shared_ptr<MeshData3
     lua::Userdata::emplace<MeshData3D>(L, mesh);
 }
 
-Cell Procedural3DBinding::toCell(haylen::math::Vec3 value) {
-    // clang-format off
-    const auto toNumber = [](float coordinate) {
-        constexpr auto kFarthest = static_cast<float>(VoxelVolume3D::kMaxCell);
-        if (!(std::fabs(coordinate) <= kFarthest) || std::floor(coordinate) != coordinate) {
-            throw std::invalid_argument(std::format("Cells, voxels and chunks are vectors of whole numbers from -{0} to {0}.", VoxelVolume3D::kMaxCell));
-        }
-
-        return static_cast<int>(coordinate);
-    };
-    // clang-format on
-    return {toNumber(value.x), toNumber(value.y), toNumber(value.z)};
-}
-
-Cell Procedural3DBinding::readCell(lua_State* L, int index) {
-    return toCell(lua::Stack::read<haylen::math::Vec3>(L, index));
-}
-
-void Procedural3DBinding::pushCell(lua_State* L, const Cell& cell) {
-    lua::Stack::push(L, haylen::math::Vec3{static_cast<float>(cell.x), static_cast<float>(cell.y), static_cast<float>(cell.z)});
-}
-
 void Procedural3DBinding::pushCells(lua_State* L, std::span<const Cell> cells) {
     lua_createtable(L, static_cast<int>(cells.size()), 0);
     lua_Integer count = 0;
     for (const Cell& cell : cells) {
-        pushCell(L, cell);
+        lua::spatial3d::CellBinding::push(L, cell);
         lua_rawseti(L, -2, ++count);
     }
 }

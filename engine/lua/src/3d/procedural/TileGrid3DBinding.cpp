@@ -3,6 +3,7 @@
 #include <optional>
 
 #include "3d/procedural/Procedural3DBinding.hpp"
+#include "3d/spatial/CellBinding.hpp"
 #include "core/FloatBufferBinding.hpp"
 #include "haylen/core/FloatBuffer.hpp"
 #include "haylen/lua/Binding.hpp"
@@ -16,6 +17,7 @@ namespace haylen::lua::procedural3d {
 
 using haylen::core::FloatBuffer;
 using haylen::procedural3d::TileGrid3D;
+using lua::spatial3d::CellBinding;
 
 int TileGrid3DBinding::newTileGrid(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
@@ -32,7 +34,7 @@ int TileGrid3DBinding::newTileGrid(lua_State* L) {
 
 // Returns the tile of a cell and its quarter turns, -1 and 0 for an empty cell or one outside the grid.
 int TileGrid3DBinding::tileAt(lua_State* L) {
-    const TileGrid3D::Tile tile = lua::Userdata::check<TileGrid3D>(L, 1).getTile(Procedural3DBinding::readCell(L, 2));
+    const TileGrid3D::Tile tile = lua::Userdata::check<TileGrid3D>(L, 1).getTile(CellBinding::read(L, 2));
     lua_pushinteger(L, tile.tile);
     lua_pushinteger(L, tile.turns);
     return 2;
@@ -41,7 +43,7 @@ int TileGrid3DBinding::tileAt(lua_State* L) {
 // Puts a tile into a cell with `setTile(cell, tile[, turns])`.
 int TileGrid3DBinding::setTile(lua_State* L) {
     const int turns = lua_isnoneornil(L, 4) ? 0 : lua::Stack::read<int>(L, 4);
-    lua::Userdata::check<TileGrid3D>(L, 1).setTile(Procedural3DBinding::readCell(L, 2), {lua::Stack::read<int>(L, 3), turns});
+    lua::Userdata::check<TileGrid3D>(L, 1).setTile(CellBinding::read(L, 2), {lua::Stack::read<int>(L, 3), turns});
     return 0;
 }
 

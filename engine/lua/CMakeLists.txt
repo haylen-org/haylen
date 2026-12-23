@@ -57,6 +57,7 @@ set(HAYLEN_LUA_SOURCES
   src/3d/nodes/OwnedWorldCells3D.cpp
   src/3d/nodes/Path3DBinding.cpp
   src/3d/nodes/WorldCells3DBinding.cpp
+  src/3d/spatial/CellBinding.cpp
   src/3d/spatial/MeshBvhBinding.cpp
   src/3d/spatial/Spatial3DBinding.cpp
   src/3d/spatial/SpatialIndexBinding.cpp
