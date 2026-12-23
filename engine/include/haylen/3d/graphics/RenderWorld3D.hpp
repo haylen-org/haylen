@@ -288,6 +288,9 @@ class RenderWorld3D final {
         std::span<const std::uint32_t> generations;
         std::span<const std::uint8_t> teleported;
         std::span<const math::Vec2> drawDistances;
+
+        // A number that grows with every instance the world takes, so the instances keep the order they joined in whatever slots and places they hold.
+        std::span<const std::uint64_t> arrivals;
         std::span<const float> lodBiases;
         std::span<const std::uint8_t> culled;
         std::span<const Batch> batches;
@@ -908,6 +911,8 @@ class RenderWorld3D final {
     std::vector<std::uint8_t> visible;
     std::vector<std::uint8_t> teleported;
     std::vector<math::Vec2> drawDistances;
+    std::vector<std::uint64_t> arrivals;
+    std::uint64_t nextArrival = 0;
     std::vector<float> lodBiases;
     std::vector<std::uint8_t> lodLevels;
     std::vector<Batch> batches;

@@ -4567,7 +4567,7 @@ TEST_P(GpuRenderer3DTest, DrawsTheInstancesOfOneMeshAndMaterialInOneDrawWithTheP
     expectColor(changed, 53, 11, tints[2]);
 }
 
-// Three blended quads of one material that lie at the same distance, each with a tint of its own, draw in the order of their instances, the last on top, and keep that order when an instance added before them leaves and the world moves another into its place.
+// Three blended quads of one material that lie at the same distance, each with a tint of its own, draw in the order of their instances, the last on top, and keep that order when an instance added before them leaves and the world moves another into its place, while one that joins after it left draws over them all.
 TEST_P(GpuRenderer3DTest, KeepsTheOrderOfBlendedSurfacesAtTheSameDistanceWhileInstancesComeAndGo) {
     const graphics3d::Material3D glass = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = {1.0F, 1.0F, 1.0F, 0.5F}, .alphaMode = graphics3d::Material3D::AlphaMode::Blend});
     const graphics3d::Mesh3D wall = makeWall(false);
@@ -4586,6 +4586,9 @@ TEST_P(GpuRenderer3DTest, KeepsTheOrderOfBlendedSurfacesAtTheSameDistanceWhileIn
     for (int frame = 0; frame < 3; ++frame) {
         expectColor(readScene(), kSize / 2, kSize / 2, without);
     }
+
+    static_cast<void>(world->add({.mesh = wall, .materials = {glass}}));
+    expectColor(readScene(), kSize / 2, kSize / 2, math::Color::fromLinear({0.5625F, 0.625F, 0.75F, 1.0F}));
 }
 
 // A double-sided blended surface draws its back faces before its front faces, so the far side of a folded mesh, whose triangles come after the near side, still lies under it.

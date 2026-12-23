@@ -23,6 +23,11 @@ void EmitterView3D::prepare(graphics3d::RenderWorld3D& world, const EmitterSimul
     if (!started || now.look != shown.look) {
         hideSurfaces(world);
         showSurfaces(world, simulation, kit);
+
+        // The sub-emitters join the world again after their emitter, so they always draw over it where both are as far from the camera.
+        for (const Child& child : children) {
+            child.view->started = false;
+        }
     }
 
     const bool changed = !started || now != shown;

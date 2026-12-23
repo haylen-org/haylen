@@ -188,7 +188,9 @@ struct Renderer3D::State {
         std::uint32_t place = 0;
         std::uint32_t submesh = 0;
         std::uint32_t level = 0;
-        std::uint32_t order = 0;
+
+        // The arrival of the instance in its world, which settles the order of draws of equal keys.
+        std::uint64_t order = 0;
         std::uint32_t copies = 1;
         std::uint32_t first = 0;
         std::uint32_t pass = 0;
@@ -3295,7 +3297,7 @@ bool Renderer3D::State::isMoments(lighting3d::Light3D::ShadowFilter filter) noex
     return filter == lighting3d::Light3D::ShadowFilter::Vsm || filter == lighting3d::Light3D::ShadowFilter::Evsm;
 }
 
-// Every surface sorts first by the render order of its material within its queue, from the lowest. Opaque and masked surfaces then sort by pipeline, material and mesh, so the draws change state as seldom as they can, and then from front to back in coarse steps of distance, so near surfaces hide the work of far ones. Blended surfaces and those of the overlay queue sort from back to front by the distance of their instance alone, so every submesh of an instance draws together, in the order of its submeshes, and instances at the same distance keep one order while they live. Transmissive surfaces draw first among the blended ones, over the copy of the light behind them, whatever their render order. The bits of a distance that is not negative leave the sign bit 0, so 31 bits hold it, and the low bits of the ids of a material and a mesh only group their draws, which `sharesDraw` tells apart by their ids.
+// Every surface sorts first by the render order of its material within its queue, from the lowest. Opaque and masked surfaces then sort by pipeline, material and mesh, so the draws change state as seldom as they can, and then from front to back in coarse steps of distance, so near surfaces hide the work of far ones. Blended surfaces and those of the overlay queue sort from back to front by the distance of their instance alone, so every submesh of an instance draws together, in the order of its submeshes, and instances at the same distance draw in the order they joined the world. Transmissive surfaces draw first among the blended ones, over the copy of the light behind them, whatever their render order. The bits of a distance that is not negative leave the sign bit 0, so 31 bits hold it, and the low bits of the ids of a material and a mesh only group their draws, which `sharesDraw` tells apart by their ids.
 std::uint64_t Renderer3D::State::makeKey(Queue queue, std::uint64_t pipeline, const Mesh3D& mesh, const Material3D& material, float distance) noexcept {
     const Material3D::Options& options = material.getOptions();
     const auto queueBits = static_cast<std::uint64_t>(queue) << 62U;
@@ -5264,7 +5266,7 @@ void Renderer3D::State::listInstance(View& view, const RenderWorld3D::Instances&
         const Material3D& material = getMaterial(materials, submeshes[submesh].material);
         const Queue queue = getDrawQueue(material);
         const std::uint64_t key = makeKey(queue, getPipelineBits(mesh, material, shadowed, false), mesh, material, distance);
-        const Draw draw{.key = key, .place = place, .submesh = submesh, .level = level, .order = instances.slots[place], .fade = fade};
+        const Draw draw{.key = key, .place = place, .submesh = submesh, .level = level, .order = instances.arrivals[place], .fade = fade};
         if (material.drawsSurface() || instances.splats[place]) {
             listSurface(view, draw, instances, material, listing);
         }
@@ -5297,7 +5299,7 @@ void Renderer3D::State::listInstance(View& view, const RenderWorld3D::Instances&
                 continue;
             }
 
-            const Draw draw{.key = key, .place = place, .submesh = submesh, .level = level, .order = instances.slots[place], .pass = pass + 1, .fade = fade};
+            const Draw draw{.key = key, .place = place, .submesh = submesh, .level = level, .order = instances.arrivals[place], .pass = pass + 1, .fade = fade};
             if (taken.material.drawsSurface()) {
                 listSurface(view, draw, instances, taken.material, listing);
             }
@@ -5605,7 +5607,7 @@ void Renderer3D::State::gatherCasters(View& view, std::size_t tile, std::span<co
     }
 }
 
-// Draws of equal keys keep the order of their instances. A blended instance draws its submeshes together, in their order, each with its wireframe right after it, and the other draws of equal keys go by level of detail and submesh first, so the instances that share a submesh at one level, a mesh and a material lie next to each other.
+// Draws of equal keys keep the order in which their instances joined the world. A blended instance draws its submeshes together, in their order, each with its wireframe right after it, and the other draws of equal keys go by level of detail and submesh first, so the instances that share a submesh at one level, a mesh and a material lie next to each other.
 void Renderer3D::State::sortDraws(std::vector<Draw>& draws) {
     // clang-format off
     std::ranges::sort(draws, [](const Draw& lhs, const Draw& rhs) {

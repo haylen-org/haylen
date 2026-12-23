@@ -425,6 +425,7 @@ MeshInstance3D RenderWorld3D::add(const InstanceOptions& options) {
     visible.push_back(options.visible ? 1 : 0);
     teleported.push_back(0);
     drawDistances.push_back({options.minDistance, options.maxDistance});
+    arrivals.push_back(nextArrival++);
     lodBiases.push_back(options.lodBias);
     lodLevels.push_back(0);
     batches.emplace_back();
@@ -509,6 +510,7 @@ void RenderWorld3D::remove(MeshInstance3D instance) {
     visible.pop_back();
     teleported.pop_back();
     drawDistances.pop_back();
+    arrivals.pop_back();
     lodBiases.pop_back();
     lodLevels.pop_back();
     batches.pop_back();
@@ -1188,7 +1190,7 @@ const math::Sphere3D& RenderWorld3D::getBounds(MeshInstance3D instance) const {
 }
 
 RenderWorld3D::Instances RenderWorld3D::getInstances() const noexcept {
-    return {.meshes = meshes, .materials = materials, .transforms = transforms, .scales = scales, .bounds = bounds, .contours = contours, .tints = tints, .customData = customData, .attributes = attributes, .layers = layers, .stencils = stencils, .castsShadows = castsShadows, .receivesShadows = receivesShadows, .shadowOnly = shadowOnly, .visible = visible, .slots = instanceSlots.slotOfPlace, .generations = instanceSlots.generationOfSlot, .teleported = teleported, .drawDistances = drawDistances, .lodBiases = lodBiases, .culled = culled, .batches = batches, .palettes = palettes, .morphWeights = morphWeights, .deformVersions = deformVersions, .dualQuaternions = dualQuaternions, .outlines = outlines, .splats = splats, .placesOfSlots = instanceSlots.placeOfSlot, .members = lodGroups.getMembers()};
+    return {.meshes = meshes, .materials = materials, .transforms = transforms, .scales = scales, .bounds = bounds, .contours = contours, .tints = tints, .customData = customData, .attributes = attributes, .layers = layers, .stencils = stencils, .castsShadows = castsShadows, .receivesShadows = receivesShadows, .shadowOnly = shadowOnly, .visible = visible, .slots = instanceSlots.slotOfPlace, .generations = instanceSlots.generationOfSlot, .teleported = teleported, .drawDistances = drawDistances, .arrivals = arrivals, .lodBiases = lodBiases, .culled = culled, .batches = batches, .palettes = palettes, .morphWeights = morphWeights, .deformVersions = deformVersions, .dualQuaternions = dualQuaternions, .outlines = outlines, .splats = splats, .placesOfSlots = instanceSlots.placeOfSlot, .members = lodGroups.getMembers()};
 }
 
 LightInstance3D RenderWorld3D::addLight(const lighting3d::Light3D& options) {
@@ -1677,6 +1679,7 @@ void RenderWorld3D::moveInstance(std::uint32_t from, std::uint32_t to) noexcept 
     visible[to] = visible[from];
     teleported[to] = teleported[from];
     drawDistances[to] = drawDistances[from];
+    arrivals[to] = arrivals[from];
     lodBiases[to] = lodBiases[from];
     lodLevels[to] = lodLevels[from];
     batches[to] = std::move(batches[from]);
