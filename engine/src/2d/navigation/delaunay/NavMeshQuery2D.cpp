@@ -163,6 +163,24 @@ void NavMeshQuery2D::buildCell(const NavGraph2D& graph, std::uint32_t node, floa
     cell.build(corners, nearWalls, radius - NavGraph2D::kEdgeTolerance);
 }
 
+std::uint32_t NavMeshQuery2D::placeState(std::uint32_t node, math::Vec2 point) {
+    const std::uint32_t region = locator.find(cell, point);
+    if (region != ClearCell2D::kNoRegion) {
+        return cells[node].firstState + region;
+    }
+
+    // Two places of one triangle that no opening leads to may lie on both sides of a gap that is too narrow for the agent.
+    for (const std::uint32_t pocket : pockets) {
+        if (states[pocket].node == node && locator.isTogether(cell, states[pocket].entry, point)) {
+            return pocket;
+        }
+    }
+
+    pockets.push_back(static_cast<std::uint32_t>(states.size()));
+    states.push_back({.node = node, .region = region, .score = std::numeric_limits<float>::infinity(), .entry = point, .parent = kNoState, .edge = kNoEdge, .settled = false});
+    return pockets.back();
+}
+
 void NavMeshQuery2D::openCell(const NavGraph2D& graph, std::uint32_t node, float radius) {
     if (visits[node] == visit) {
         return;
@@ -174,9 +192,10 @@ void NavMeshQuery2D::openCell(const NavGraph2D& graph, std::uint32_t node, float
         buildCell(graph, node, radius);
     }
     const bool blocked = radius > 0.0F && cell.isBlocked();
+    const std::uint32_t regionCount = blocked ? cell.getRegionCount() : 1U;
     Cell& opened = cells[node];
-    opened = {.firstState = static_cast<std::uint32_t>(states.size()), .regionCount = blocked ? cell.getRegionCount() : 1U, .firstGate = static_cast<std::uint32_t>(gates.size()), .gateCount = 0};
-    for (std::uint32_t region = 0; region <= opened.regionCount; ++region) {
+    opened = {.firstState = static_cast<std::uint32_t>(states.size()), .firstGate = static_cast<std::uint32_t>(gates.size()), .gateCount = 0};
+    for (std::uint32_t region = 0; region < regionCount; ++region) {
         states.push_back({.node = node, .region = region, .score = std::numeric_limits<float>::infinity(), .entry = {}, .parent = kNoState, .edge = kNoEdge, .settled = false});
     }
 
@@ -187,8 +206,7 @@ void NavMeshQuery2D::openCell(const NavGraph2D& graph, std::uint32_t node, float
         const NavGraph2D::Edge& edge = edges[index];
         const std::uint32_t edgeIndex = firstEdge + static_cast<std::uint32_t>(index);
         if (!blocked || edge.link != 0) {
-            const std::uint32_t region = blocked ? std::min(locator.find(cell, edge.right), opened.regionCount) : 0U;
-            gates.push_back({.edge = edgeIndex, .region = region, .right = edge.right, .left = edge.left});
+            gates.push_back({.edge = edgeIndex, .state = blocked ? placeState(node, edge.right) : opened.firstState, .right = edge.right, .left = edge.left});
             continue;
         }
 
@@ -202,7 +220,7 @@ void NavMeshQuery2D::openCell(const NavGraph2D& graph, std::uint32_t node, float
             const float from = std::max(low, opening.low);
             const float to = std::min(high, opening.high);
             if (opening.side == edge.side && (to - from) * std::sqrt(squared) > NavGraph2D::kEdgeTolerance) {
-                gates.push_back({.edge = edgeIndex, .region = opening.region, .right = start + along * from, .left = start + along * to});
+                gates.push_back({.edge = edgeIndex, .state = opened.firstState + opening.region, .right = start + along * from, .left = start + along * to});
             }
         }
     }
@@ -216,7 +234,7 @@ std::uint32_t NavMeshQuery2D::findState(const NavGraph2D& graph, std::uint32_t n
     }
 
     buildCell(graph, node, radius);
-    return cells[node].firstState + std::min(locator.find(cell, point), cells[node].regionCount);
+    return placeState(node, point);
 }
 
 std::uint32_t NavMeshQuery2D::crossGate(const NavGraph2D& graph, const Gate& gate, std::uint32_t from, float radius) {
@@ -236,7 +254,7 @@ std::uint32_t NavMeshQuery2D::crossGate(const NavGraph2D& graph, const Gate& gat
         const float distance = math::Vec2::distance((other.right + other.left) * 0.5F, middle);
         if (edge.link == 0 && edge.to == from && distance < closest) {
             closest = distance;
-            state = entered.firstState + other.region;
+            state = other.state;
         }
     }
 
@@ -267,7 +285,7 @@ void NavMeshQuery2D::expand(const NavGraph2D& graph, std::uint32_t current, math
     for (std::uint32_t index = 0; index < opened.gateCount; ++index) {
         const Gate gate = gates[opened.firstGate + index];
         const NavGraph2D::Edge& edge = graph.getEdge(gate.edge);
-        if (gate.region != from.region || filter.isExcluded(nodes[edge.to].area) || (edge.link != 0 && filter.isExcluded(edge.area))) {
+        if (gate.state != current || filter.isExcluded(nodes[edge.to].area) || (edge.link != 0 && filter.isExcluded(edge.area))) {
             continue;
         }
 
@@ -297,6 +315,13 @@ math::Vec2 NavMeshQuery2D::findEnd(const NavGraph2D& graph, std::uint32_t state,
         return graph.getClosestPoint(last.node, goal);
     }
 
+    // A spot belongs to the state when it lies in its region or, for a place without an opening, where the agent gets to without leaving the triangle.
+    // clang-format off
+    const auto holds = [&](math::Vec2 spot) {
+        return locator.find(cell, spot) == last.region && (last.region != ClearCell2D::kNoRegion || locator.isTogether(cell, last.entry, spot));
+    };
+    // clang-format on
+
     // The closest place with room is a spot inside the region, the closest point of one of its openings or, where neither is closer, the point the search came in by.
     math::Vec2 end = last.entry;
     float closest = math::Vec2::distance(end, goal);
@@ -311,7 +336,7 @@ math::Vec2 NavMeshQuery2D::findEnd(const NavGraph2D& graph, std::uint32_t state,
     collectSpots(goal, radius);
     for (const math::Vec2 spot : spots) {
         const float distance = math::Vec2::distance(spot, goal);
-        if (distance < closest && graph.isInside(last.node, spot) && hasRoom(spot, radius) && std::min(locator.find(cell, spot), cell.getRegionCount()) == last.region) {
+        if (distance < closest && graph.isInside(last.node, spot) && hasRoom(spot, radius) && holds(spot)) {
             closest = distance;
             end = spot;
         }
@@ -349,6 +374,7 @@ void NavMeshQuery2D::endNearGoal(const NavGraph2D& graph, math::Vec2 goal, float
 NavMeshQuery2D::Search NavMeshQuery2D::search(const NavGraph2D& graph, const NavGraph2D::Nearest& from, const NavGraph2D::Nearest& to, const NavMesh2D::QueryOptions& options) {
     beginSearch(graph);
     states.clear();
+    pockets.clear();
     gates.clear();
     open.clear();
     const std::uint32_t goal = findState(graph, to.node, to.point, options.radius);

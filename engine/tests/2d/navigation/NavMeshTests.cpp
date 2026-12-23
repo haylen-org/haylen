@@ -255,6 +255,15 @@ TEST_F(NavMesh2DTest, StepsIntoRoomFromPointsCloserThanTheRadiusToWalls) {
     EXPECT_EQ(corridor.findPath({20.0F, 6.0F}, {180.0F, 6.0F}, {.radius = 5.0F}).points.size(), 2U);
 }
 
+TEST_F(NavMesh2DTest, KeepsAnAgentOnItsSideOfAGapTooNarrowForIt) {
+    // The four posts leave the agent two places in the middle tile, both in one triangle that it cannot leave, with a gap of 69 between two posts that its width of 78 does not fit through.
+    const std::array<Polygon, 4> posts{box(82.2F, 82.2F, 0.2F, 0.2F), box(33.2F, 33.2F, 0.2F, 0.2F), box(100.1F, 15.3F, 0.2F, 0.2F), box(15.3F, 100.1F, 0.2F, 0.2F)};
+    const NavMesh2D mesh = NavMesh2D::build(test::NavMeshBackends2D::getDelaunay(), floor(123.0F, 123.0F, posts), settings(41.0F));
+    const NavMesh2D::Path path = mesh.findPath({71.94F, 43.66F}, {43.66F, 71.94F}, {.radius = 39.0F});
+    EXPECT_EQ(path.status, NavMesh2D::Path::Status::Partial);
+    EXPECT_LT(path.length, 5.0F);
+}
+
 TEST_F(NavMesh2DTest, KeepsRandomPathsInsideTheMesh) {
     int found = 0;
     for (const int seed : {4, 17, 45}) {
@@ -352,7 +361,6 @@ TEST_F(NavMesh2DTest, CastsRaysAlongTheMeshToTheWalls) {
     EXPECT_EQ(outside->polygon, 0U);
 }
 
-// A move walks the triangles along its way and slides along the wall it meets, so it never rounds the end of a wall that lies past the wall it hit.
 TEST_F(NavMesh2DTest, FindsTheClosestWallWithinTheRadiusFromEveryPlace) {
     constexpr float kSide = 1000.0F;
     const NavMesh2D mesh = NavMesh2D::build(test::NavMeshBackends2D::getDelaunay(), floor(kSide, kSide), settings(32.0F));
@@ -367,6 +375,7 @@ TEST_F(NavMesh2DTest, FindsTheClosestWallWithinTheRadiusFromEveryPlace) {
     }
 }
 
+// A move walks the triangles along its way and slides along the wall it meets, so it never rounds the end of a wall that lies past the wall it hit.
 TEST_F(NavMesh2DTest, SlidesAlongTheWallsItMeetsWithoutRoundingTheirEnds) {
     const std::array<Polygon, 1> wall{box(140.0F, -20.0F, 20.0F, 150.0F)};
     const NavMesh2D mesh = NavMesh2D::build(test::NavMeshBackends2D::getDelaunay(), floor(300.0F, 200.0F, wall), settings());

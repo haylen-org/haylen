@@ -38,7 +38,7 @@ class NavMeshQuery2D final {
         std::uint32_t state = 0;
     };
 
-    // One region of a triangle in a search: the cost to reach it, the point the search enters it by and the state and the edge it comes from.
+    // One region of a triangle in a search, or one place without an opening whose region is `kNoRegion`: the cost to reach it, the point the search enters it by and the state and the edge it comes from.
     struct State {
         std::uint32_t node = 0;
         std::uint32_t region = 0;
@@ -49,18 +49,17 @@ class NavMeshQuery2D final {
         bool settled = false;
     };
 
-    // The part of an edge that an agent of the radius passes from one region of its triangle.
+    // The part of an edge that an agent of the radius passes, with the state of the region of its triangle that it leaves from.
     struct Gate {
         std::uint32_t edge = 0;
-        std::uint32_t region = 0;
+        std::uint32_t state = 0;
         math::Vec2 right;
         math::Vec2 left;
     };
 
-    // What a search holds of a triangle it opened: its states, one for each region and the last one for places that no opening leads to, and its gates.
+    // What a search holds of a triangle it opened: its states, one for each region, and its gates.
     struct Cell {
         std::uint32_t firstState = 0;
-        std::uint32_t regionCount = 0;
         std::uint32_t firstGate = 0;
         std::uint32_t gateCount = 0;
     };
@@ -119,6 +118,9 @@ class NavMeshQuery2D final {
     // Makes `cell` the clear parts of the triangle for the radius, with the walls near it in `nearWalls`.
     void buildCell(const NavGraph2D& graph, std::uint32_t node, float radius);
 
+    // Returns the state of a point in the triangle that `cell` holds, and adds one for a place without an opening that the search meets for the first time.
+    [[nodiscard]] std::uint32_t placeState(std::uint32_t node, math::Vec2 point);
+
     // Adds the states and the gates of a triangle that the search meets for the first time.
     void openCell(const NavGraph2D& graph, std::uint32_t node, float radius);
     [[nodiscard]] std::uint32_t findState(const NavGraph2D& graph, std::uint32_t node, math::Vec2 point, float radius);
@@ -144,6 +146,7 @@ class NavMeshQuery2D final {
     std::uint32_t visit = 0;
     std::vector<Cell> cells;
     std::vector<State> states;
+    std::vector<std::uint32_t> pockets;
     std::vector<Gate> gates;
     std::vector<OpenState> open;
     std::vector<OpenState> ends;
