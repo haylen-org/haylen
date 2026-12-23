@@ -85,6 +85,7 @@ function OrbitView:init(options)
     end
     self.press = nil
     self.pinch = nil
+    self.fingers = {}
     self.tapped = false
     self.nudge = m.vec2(0, 0)
     self.framings = 0
@@ -411,9 +412,26 @@ function OrbitView:turn(dt, motion)
     self:copyCamera()
 end
 
+-- The fingers that no GUI and no thing of the world kept as they landed, which move the camera until they lift, so two fingers that pinch a thing leave the camera alone.
+function OrbitView:freeTouches()
+    local fingers, free = {}, {}
+    for _, touch in ipairs(input.touches()) do
+        if self.fingers[touch.id] == nil then
+            fingers[touch.id] = not ui.usingPointer(touch.id)
+        else
+            fingers[touch.id] = self.fingers[touch.id]
+        end
+        if fingers[touch.id] then
+            free[#free + 1] = touch
+        end
+    end
+    self.fingers = fingers
+    return free
+end
+
 -- A press that starts over the play area turns the camera as it travels, one finger or the left button of the mouse, a right or middle drag pans it, and two fingers pan it with their middle and pinch it closer or farther. The function `claim` of the view, when the stage gives one, takes a press where it starts by returning `true`, and then `drag` follows it and `drop` ends it instead of the turn of the camera.
 function OrbitView:follow(stage, motion)
-    local touches = input.touches()
+    local touches = self:freeTouches()
     for _, gesture in ipairs(input.gestures()) do
         if gesture.type == 'doubleTap' and stage:contains({gesture.x, gesture.y}) then
             self.doubleTapped = true
@@ -426,8 +444,10 @@ function OrbitView:follow(stage, motion)
     end
     self.pinch = nil
 
+    -- A finger that a thing keeps drives the mouse too, which then stays off the camera.
     local mouseX, mouseY = input.mousePosition()
-    if #touches == 0 and (input.mouseDown('right') or input.mouseDown('middle')) and stage:contains({mouseX, mouseY}) then
+    local mouse = next(self.fingers) == nil
+    if mouse and (input.mouseDown('right') or input.mouseDown('middle')) and stage:contains({mouseX, mouseY}) then
         local dx, dy = input.mouseDelta()
         motion.pan = motion.pan + m.vec2(dx, dy)
         return
@@ -437,7 +457,7 @@ function OrbitView:follow(stage, motion)
     if #touches == 1 then
         x, y, down, usingUi = touches[1].x, touches[1].y, true, ui.usingPointer(touches[1].id)
     else
-        x, y, down, usingUi = mouseX, mouseY, input.mouseDown('left'), ui.usingPointer()
+        x, y, down, usingUi = mouseX, mouseY, mouse and input.mouseDown('left'), ui.usingPointer()
     end
     if down and not self.press and stage:contains({x, y}) and not usingUi then
         self.press = {x = x, y = y, lastX = x, lastY = y, turning = false, claimed = self.claim ~= nil and self.claim(x, y)}
