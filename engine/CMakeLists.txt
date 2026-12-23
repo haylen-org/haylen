@@ -233,6 +233,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/nodes/NodeObjects3D.cpp
   src/3d/nodes/NodePlacer3D.cpp
   src/3d/nodes/NodeTree3D.cpp
+  src/3d/nodes/Origins3DService.cpp
   src/3d/nodes/Path3D.cpp
   src/3d/nodes/PathComponent3D.cpp
   src/3d/nodes/PathCurve3D.cpp
