@@ -130,7 +130,8 @@ void GuiInspector::collectStyleValues(Context& context, const Component& node, s
 }
 
 void GuiInspector::addStyleBlock(const StyleBlock& block, const StyleValue& origin, std::vector<StyleValue>& out) {
-    for (const auto& [key, value] : StyleWriter::write(block).items()) {
+    const core::Json written = StyleWriter::write(block);
+    for (const auto& [key, value] : written.items()) {
         StyleValue& entry = out.emplace_back(origin);
         entry.key = key;
         entry.value = value;
