@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `7d71128dfab7242ef27adff8c1853299afd77d909bf9aa685be9860be116fcbd`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `1177a46a2b83806f684c36b318d14e2eee3e088788b1e8fe212301260a78f7f0`.
 #pragma once
 
 #include <array>
@@ -105,7 +105,7 @@ class HttpClient final {
         HttpClient::Response response{};
         const HaylenStruct* next = nullptr;
 
-        [[nodiscard]] static HaylenNetHttpAnswer toC(const Answer& value) noexcept {
+        [[nodiscard]] static HaylenNetHttpAnswer toC(const Answer& value) {
             HaylenNetHttpAnswer result{};
             result.header.type = HAYLEN_NET_HTTP_ANSWER_TYPE;
             result.header.next = value.next;
@@ -114,7 +114,7 @@ class HttpClient final {
             result.response = HttpClient::Response::toC(value.response);
             return result;
         }
-        [[nodiscard]] static Answer fromC(const HaylenNetHttpAnswer& value) noexcept {
+        [[nodiscard]] static Answer fromC(const HaylenNetHttpAnswer& value) {
             Answer result;
             result.failure = static_cast<HttpClient::Failure>(value.failure);
             result.message = haylen::core::ContractValues::fromC(value.message);

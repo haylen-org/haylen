@@ -28,6 +28,17 @@ class ContractGeneratorTest:
         assert "    void (*share)(void* self, varn_dataview* const* memories, size_t memoriesCount);" in header
         assert "    void share(std::span<varn_dataview* const> memories) const noexcept {" in client
 
+    def test_a_struct_converts_without_exceptions_only_where_no_struct_inside_it_holds_a_variant(self, tmp_path):
+        document = ContractFixture.document()
+        structs = document["services"][0]["structs"]
+        for name, inner in (("Outline", "Point"), ("Answer", "Everything")):
+            structs.append({"name": name, "documentation": "A struct inside another.", "fields": [{"name": "inner", "type": f"struct<{inner}>", "documentation": "The struct."}]})
+        description = ContractFixture.description(tmp_path, [document])
+        client = CppLayerWriter(description).files(description.contexts[0][1])["haylen/test/ShapesClient.hpp"]
+        assert "static Outline fromC(const HaylenTestShapesOutline& value) noexcept {" in client
+        assert "static Answer fromC(const HaylenTestShapesAnswer& value) {" in client
+        assert "static HaylenTestShapesAnswer toC(const Answer& value) {" in client
+
     def test_a_service_without_a_provider_lists_unsupported_and_says_why_in_a_sentence(self, tmp_path):
         document = ContractFixture.document()
         document["services"][0]["absent"] = "no shapes here"

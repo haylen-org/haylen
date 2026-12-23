@@ -269,7 +269,7 @@ class CppLayerWriter:
         lines += [f"{indent}    const HaylenStruct* next = nullptr;", ""]
 
         lines += [
-            f"{indent}    [[nodiscard]] static {c_name} toC(const {name}& value){self.noexcept_of(struct)} {{",
+            f"{indent}    [[nodiscard]] static {c_name} toC(const {name}& value){self.noexcept_of(context, owner, struct)} {{",
             f"{indent}        {c_name} result{{}};",
             f"{indent}        result.header.type = {constant}_TYPE;",
             f"{indent}        result.header.next = value.next;",
@@ -278,7 +278,7 @@ class CppLayerWriter:
             lines += [f"{indent}        {line}" for line in self.field_to_c(context, owner, ContractType.parse(field["type"]), field["name"])]
         lines += [f"{indent}        return result;", f"{indent}    }}"]
 
-        lines += [f"{indent}    [[nodiscard]] static {name} fromC(const {c_name}& value){self.noexcept_of(struct)} {{", f"{indent}        {name} result;"]
+        lines += [f"{indent}    [[nodiscard]] static {name} fromC(const {c_name}& value){self.noexcept_of(context, owner, struct)} {{", f"{indent}        {name} result;"]
         for field in struct["fields"]:
             lines.append(f"{indent}        {self.field_from_c(context, owner, ContractType.parse(field['type']), field['name'])}")
         lines += [f"{indent}        result.next = value.header.next;", f"{indent}        return result;", f"{indent}    }}"]
@@ -393,9 +393,11 @@ class CppLayerWriter:
             return f"{core}Variant::{function}({core}ContractValues::fromC({expression}))"
         return f"{core}Variant::{function}({expression})"
 
-    def noexcept_of(self, struct: dict[str, Any]) -> str:
-        """Conversions of structs that hold a variant may fail, and the others cannot."""
-        return "" if any(ContractType.parse(field["type"]).kind == "variant" for field in struct["fields"]) else " noexcept"
+    def noexcept_of(self, context: str, owner: str | None, struct: dict[str, Any]) -> str:
+        """Conversions of structs that hold a variant, directly or in a struct inside them, may fail, and the others cannot, since a list crosses as it is."""
+        fields = [ContractType.parse(field["type"]) for field in struct["fields"]]
+        converted = [parsed for parsed in fields if parsed.kind != "list"]
+        return "" if any(self.description.holds_variant(context, owner, parsed) for parsed in converted) else " noexcept"
 
     def initializer(self, parsed: ContractType) -> str:
         if parsed.kind in ("view", "kernel"):
