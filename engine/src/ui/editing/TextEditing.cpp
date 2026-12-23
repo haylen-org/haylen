@@ -20,6 +20,7 @@ bool TextEditing::reset(std::string_view value) {
     }
 
     document = text::Document(prepared);
+    ++textRevision;
     selection = text::Selection::cursor(document.size());
     history.clear();
     dragUnit = Unit::Character;
@@ -32,6 +33,7 @@ TextEditing::State TextEditing::save() const {
 
 void TextEditing::restore(State value) {
     document = std::move(value.document);
+    ++textRevision;
     selection = std::move(value.selection);
     history = std::move(value.history);
     dragUnit = Unit::Character;
@@ -159,10 +161,15 @@ TextEditing::Result TextEditing::take(std::string_view value, std::size_t select
 
     const text::ChangeSet::Change change = window.diff(document, prepared);
     if (change.from == change.to && change.text.empty()) {
-        // The platform reports no side of a wrap, so the caret keeps the one it stands on.
+        // The platform reports a selection without its direction and without a side of a wrap, so a selection whose end stands where the person started it goes backward, and a caret that stays keeps the side it stands on.
         const text::Selection::Range& main = selection.getMain();
-        const bool stays = selection.size() == 1 && main.anchor == anchor && main.head == head;
-        return stays ? Result{} : place(std::move(after));
+        const bool backward = anchor != head && head == main.anchor;
+        const bool stays = selection.size() == 1 && main.getFrom() == std::min(anchor, head) && main.getTo() == std::max(anchor, head);
+        if (stays) {
+            return {};
+        }
+
+        return place(backward ? text::Selection({{.anchor = head, .head = anchor}}) : std::move(after));
     }
 
     const text::Transaction::Kind kind = change.text.empty() ? text::Transaction::Kind::Deleting : text::Transaction::Kind::Typing;
@@ -231,8 +238,8 @@ std::span<const TextEditing::KeyBinding> TextEditing::getSharedBindings() noexce
 
 std::span<const TextEditing::KeyBinding> TextEditing::getAppleBindings() noexcept {
     static constexpr auto kBindings = std::to_array<KeyBinding>({
-        {.key = input::Key::Left, .primary = true, .command = Command::MoveRowStart},
-        {.key = input::Key::Right, .primary = true, .command = Command::MoveRowEnd},
+        {.key = input::Key::Left, .primary = true, .command = Command::MoveRowLeft},
+        {.key = input::Key::Right, .primary = true, .command = Command::MoveRowRight},
         {.key = input::Key::Up, .primary = true, .command = Command::MoveDocumentStart},
         {.key = input::Key::Down, .primary = true, .command = Command::MoveDocumentEnd},
         {.key = input::Key::Up, .word = true, .command = Command::MoveLineStart},
@@ -475,12 +482,19 @@ std::string TextEditing::prepare(std::string_view value, std::optional<std::size
 
 // Without a view every line is one row.
 CaretPlace TextEditing::moveToEdge(CaretPlace head, Command command, const ShownText* view) const {
-    const bool toEnd = command == Command::MoveLineEnd || command == Command::MoveRowEnd || command == Command::MoveEnd;
-    const bool toLine = command == Command::MoveLineStart || command == Command::MoveLineEnd;
-    if (view != nullptr && !toLine) {
+    const bool toSide = command == Command::MoveRowLeft || command == Command::MoveRowRight;
+    if (view != nullptr && toSide) {
+        const CaretPlace start = view->getRowEdge(toView(head), false);
+        const CaretPlace end = view->getRowEdge(toView(head), true);
+        const bool startsLeft = view->getCaretBox(start).x <= view->getCaretBox(end).x;
+        return fromView(startsLeft == (command == Command::MoveRowLeft) ? start : end);
+    }
+
+    const bool toEnd = command == Command::MoveLineEnd || command == Command::MoveRowRight || command == Command::MoveEnd;
+    const bool toRow = command == Command::MoveHome || command == Command::MoveEnd;
+    if (view != nullptr && toRow) {
         const CaretPlace edge = fromView(view->getRowEdge(toView(head), toEnd));
-        const bool toRow = command == Command::MoveRowStart || command == Command::MoveRowEnd;
-        if (toRow || edge != head) {
+        if (edge != head) {
             return edge;
         }
     }
@@ -516,8 +530,8 @@ CaretPlace TextEditing::moveHead(const text::Selection::Range& range, Command co
         return {.position = stepWord(document, head.position, command == Command::MoveWordForward, true)};
     case Command::MoveLineStart:
     case Command::MoveLineEnd:
-    case Command::MoveRowStart:
-    case Command::MoveRowEnd:
+    case Command::MoveRowLeft:
+    case Command::MoveRowRight:
     case Command::MoveHome:
     case Command::MoveEnd:
         return moveToEdge(head, command, view);
@@ -683,6 +697,7 @@ TextEditing::Result TextEditing::travel(bool undo) {
     }
 
     document = step->changes.apply(document);
+    ++textRevision;
     selection = step->selectionAfter;
     return {.textChanged = true, .selectionChanged = true, .changes = step->changes};
 }
@@ -696,6 +711,10 @@ TextEditing::Result TextEditing::commit(text::ChangeSet changes, text::Selection
     selection = std::move(after);
     dragUnit = Unit::Character;
     const bool textChanged = !changes.empty();
+    if (textChanged) {
+        ++textRevision;
+    }
+
     return {.textChanged = textChanged, .selectionChanged = moved, .changes = std::move(changes)};
 }
 

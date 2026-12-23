@@ -684,6 +684,21 @@ void TextEditor::takeNative(Context& context, const TextEditing::Result& taken) 
     }
 }
 
+// Each move goes through the lines as they show after the edits before it, and the edits after it land where it left the carets.
+void TextEditor::moveByRows(Context& context, TextSession& session, ItemStack::Id editorId) {
+    while (const std::optional<TextEditing::Binding> move = session.takeMove(editorId)) {
+        if (viewStale) {
+            refresh(context);
+        }
+
+        session.getHandles().hide();
+        TextEditing::Result moved = runCommand(move->command, move->extend, {.view = &view, .page = area.height, .time = now});
+        const bool changed = moved.isChanged();
+        note(context, std::move(moved));
+        takeNative(context, session.synchronize(editorId, editing, changed, now));
+    }
+}
+
 // The lines around a caret far from the ones that show take their measured heights only once the scroll reaches them, so the scroll follows it again until it settles.
 void TextEditor::followCaret(Context& context) {
     for (int pass = 0; pass < kSettlePasses; ++pass) {
@@ -736,7 +751,7 @@ void TextEditor::render(Context& context, const math::Rect2D& bounds) {
     now = context.getTime();
     editingNow = context.getItems().getActive() == editorId;
     TextSession& session = context.getBackend().getTextSession();
-    const platform::TextInput::Options input{.keyboard = platform::TextInput::Keyboard::Multiline, .capitalization = platform::TextInput::Capitalization::None, .autocorrect = false, .choosing = isChoosing()};
+    const platform::TextInput::Options input{.keyboard = platform::TextInput::Keyboard::Multiline, .capitalization = platform::TextInput::Capitalization::None, .autocorrect = false, .choosing = isChoosing(), .rowMoves = true};
     if (!readOnly) {
         session.addField(editorId, bounds, context.getKeyboardLift(), input);
     }
@@ -819,6 +834,7 @@ void TextEditor::render(Context& context, const math::Rect2D& bounds) {
         applySteps(context);
         if (!readOnly) {
             takeNative(context, session.synchronize(editorId, editing, changedThisFrame, now));
+            moveByRows(context, session, editorId);
             if (const std::optional<platform::TextInput::Action> action = session.takeAction(editorId)) {
                 const std::optional<Choice> choice = findChoice(*action);
                 if (choice) {
@@ -1514,13 +1530,9 @@ std::optional<TextEditor::Choice> TextEditor::findChoice(platform::TextInput::Ac
         return Choice::Accept;
     case platform::TextInput::Action::Cancel:
         return isChoosing() ? std::optional(Choice::Close) : std::nullopt;
-    case platform::TextInput::Action::Submit:
-    case platform::TextInput::Action::Next:
-    case platform::TextInput::Action::Dismissed:
-        break;
+    default:
+        return std::nullopt;
     }
-
-    return std::nullopt;
 }
 
 // A finger or a pen held still selects the word under it, and a pen scrolls the lines as a finger does unless the app turns that off.

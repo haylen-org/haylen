@@ -24,9 +24,76 @@ TextSession::~TextSession() {
 }
 
 void TextSession::receiveEdit(platform::TextInput::Edit edit) {
-    if (active != 0 && edit.field == active) {
-        pending = std::move(edit);
+    if (active == 0 || edit.field != active) {
+        return;
     }
+
+    // An edit holds the whole text, so it takes the place of the one before it on the same revision.
+    platform::TextInput::Edit* last = incoming.empty() ? nullptr : std::get_if<platform::TextInput::Edit>(&incoming.back());
+    if (last != nullptr && last->revision == edit.revision) {
+        *last = std::move(edit);
+        return;
+    }
+
+    incoming.emplace_back(std::move(edit));
+}
+
+void TextSession::receiveAction(platform::TextInput::Action value) {
+    if (const std::optional<TextEditing::Binding> move = findMove(value)) {
+        incoming.emplace_back(*move);
+        return;
+    }
+
+    action = value;
+}
+
+std::optional<TextEditing::Binding> TextSession::findMove(platform::TextInput::Action value) noexcept {
+    using Action = platform::TextInput::Action;
+    using Command = TextEditing::Command;
+    switch (value) {
+    case Action::MoveRowUp:
+        return TextEditing::Binding{.command = Command::MoveUp};
+    case Action::MoveRowDown:
+        return TextEditing::Binding{.command = Command::MoveDown};
+    case Action::MoveRowLeft:
+        return TextEditing::Binding{.command = Command::MoveRowLeft};
+    case Action::MoveRowRight:
+        return TextEditing::Binding{.command = Command::MoveRowRight};
+    case Action::MoveRowStart:
+        return TextEditing::Binding{.command = Command::MoveHome};
+    case Action::MoveRowEnd:
+        return TextEditing::Binding{.command = Command::MoveEnd};
+    case Action::MovePageUp:
+        return TextEditing::Binding{.command = Command::MovePageUp};
+    case Action::MovePageDown:
+        return TextEditing::Binding{.command = Command::MovePageDown};
+    case Action::ExtendRowUp:
+        return TextEditing::Binding{.command = Command::MoveUp, .extend = true};
+    case Action::ExtendRowDown:
+        return TextEditing::Binding{.command = Command::MoveDown, .extend = true};
+    case Action::ExtendRowLeft:
+        return TextEditing::Binding{.command = Command::MoveRowLeft, .extend = true};
+    case Action::ExtendRowRight:
+        return TextEditing::Binding{.command = Command::MoveRowRight, .extend = true};
+    case Action::ExtendRowStart:
+        return TextEditing::Binding{.command = Command::MoveHome, .extend = true};
+    case Action::ExtendRowEnd:
+        return TextEditing::Binding{.command = Command::MoveEnd, .extend = true};
+    case Action::ExtendPageUp:
+        return TextEditing::Binding{.command = Command::MovePageUp, .extend = true};
+    case Action::ExtendPageDown:
+        return TextEditing::Binding{.command = Command::MovePageDown, .extend = true};
+    case Action::Submit:
+    case Action::Next:
+    case Action::Cancel:
+    case Action::Dismissed:
+    case Action::PreviousChoice:
+    case Action::NextChoice:
+    case Action::Choose:
+        break;
+    }
+
+    return std::nullopt;
 }
 
 // The field being edited takes the value with the caret after it, against the revision it has, so the value replaces its text as an edit of the native field would.
@@ -37,7 +104,7 @@ void TextSession::receiveAutofill(platform::TextInput::Edit edit) {
 
     if (edit.field == active) {
         const auto end = static_cast<int>(core::Utf8::countCodePoints(edit.text));
-        pending = platform::TextInput::Edit{.field = active, .revision = revision, .text = std::move(edit.text), .selectionStart = end, .selectionEnd = end};
+        incoming.emplace_back(platform::TextInput::Edit{.field = active, .revision = revision, .text = std::move(edit.text), .selectionStart = end, .selectionEnd = end});
         return;
     }
 
@@ -161,7 +228,8 @@ TextEditing::Result TextSession::synchronize(ItemStack::Id id, TextEditing& edit
         active = id;
         revision = ++lastRevision;
         pressed = false;
-        pending.reset();
+        incoming.clear();
+        bases.clear();
         action.reset();
         command.reset();
         pasted.reset();
@@ -178,66 +246,134 @@ TextEditing::Result TextSession::synchronize(ItemStack::Id id, TextEditing& edit
     fieldLift = entry->lift;
     activeThisFrame = true;
 
-    // An edit made against an older revision, or in a frame where the field itself changed the text, answers a text the field no longer shows.
-    TextEditing::Result result;
-    std::optional<std::string> typed;
-    if (pending) {
-        if (!activated && !changed && pending->revision == revision) {
-            result = takeEdit(editing, *pending, time);
-            compositionStart = pending->compositionStart;
-            compositionEnd = pending->compositionEnd;
-            typed = std::move(pending->text);
-        }
+    // A text that the UI, the app or the kind of the editor changed reaches the native field before the edits that came since are taken.
+    const bool touched = std::exchange(pressed, false);
+    if (activated) {
+        keepText(editing, true);
+    } else if (changed || touched || editing.getTextRevision() != textRevision) {
+        advance(editing);
+    }
 
-        pending.reset();
+    TextEditing::Result result = takeEdits(editing, time);
+    if (!incoming.empty()) {
+        return result;
     }
 
     // Cancelling brings back the text the field had when it took the focus, before the field lets the editing go.
-    const bool cancelled = action == platform::TextInput::Action::Cancel;
-    if (cancelled) {
+    if (action == platform::TextInput::Action::Cancel) {
         const std::string restored = original.getText(0, original.size());
         const std::size_t end = core::Utf8::countCodePoints(restored);
         result.merge(editing.take(restored, end, end, time));
-    }
-
-    // The UI changed the field when the field edited it in the frame, when a command of an edit menu did, or when the person pressed it, as a click in the field moves the caret.
-    const TextEditing::Result commanded = activated ? TextEditing::Result{} : runCommand(editing, time);
-    const bool moved = changed || commanded.isChanged() || std::exchange(pressed, false);
-    result.merge(commanded);
-    if (moved && !activated) {
-        revision = ++lastRevision;
-        compositionStart = -1;
-        compositionEnd = -1;
-        hideEditMenus();
-    }
-
-    if (activated || moved || cancelled) {
         keepText(editing, true);
-    } else if (typed) {
-        keepText(editing, false);
-        takeBack(*typed);
     }
 
+    const TextEditing::Result commanded = activated ? TextEditing::Result{} : runCommand(editing, time);
+    if (commanded.isChanged()) {
+        advance(editing);
+    }
+
+    result.merge(commanded);
     return result;
 }
 
+std::optional<TextEditing::Binding> TextSession::takeMove(ItemStack::Id id) {
+    const TextEditing::Binding* move = id == active && !incoming.empty() ? std::get_if<TextEditing::Binding>(&incoming.front()) : nullptr;
+    if (move == nullptr) {
+        return std::nullopt;
+    }
+
+    const TextEditing::Binding taken = *move;
+    incoming.erase(incoming.begin());
+    return taken;
+}
+
+// The caret of a field that stops editing goes nowhere any more, so only what the person typed counts.
 TextEditing::Result TextSession::takeLastEdit(ItemStack::Id id, TextEditing& editing, bool changed, double time) {
-    if (id != active || changed || !pending || pending->revision != revision) {
+    if (id != active) {
         return {};
     }
 
-    const platform::TextInput::Edit edit = *std::exchange(pending, std::nullopt);
-    return takeEdit(editing, edit, time);
+    if (changed || editing.getTextRevision() != textRevision) {
+        advance(editing);
+    }
+
+    std::erase_if(incoming, [](const auto& item) { return std::holds_alternative<TextEditing::Binding>(item); });
+    return takeEdits(editing, time);
 }
 
-TextEditing::Result TextSession::takeEdit(TextEditing& editing, const platform::TextInput::Edit& edit, double time) const {
-    const auto start = static_cast<std::size_t>(std::max(0, edit.selectionStart));
-    const auto end = static_cast<std::size_t>(std::max(0, edit.selectionEnd));
-    return editing.take(edit.text, start, end, window, time);
+TextEditing::Result TextSession::takeEdits(TextEditing& editing, double time) {
+    TextEditing::Result result;
+    std::size_t taken = 0;
+    for (; taken < incoming.size(); ++taken) {
+        platform::TextInput::Edit* edit = std::get_if<platform::TextInput::Edit>(&incoming[taken]);
+        if (edit == nullptr) {
+            break;
+        }
+
+        result.merge(takeEdit(editing, std::move(*edit), time));
+    }
+
+    incoming.erase(incoming.begin(), incoming.begin() + static_cast<std::ptrdiff_t>(taken));
+    return result;
+}
+
+// An edit made on a revision that the UI replaced meanwhile still reaches the text, while one on a revision of another field or too old to know answers nothing.
+TextEditing::Result TextSession::takeEdit(TextEditing& editing, platform::TextInput::Edit edit, double time) {
+    if (edit.revision == revision) {
+        const auto start = static_cast<std::size_t>(std::max(0, edit.selectionStart));
+        const auto end = static_cast<std::size_t>(std::max(0, edit.selectionEnd));
+        TextEditing::Result result = editing.take(edit.text, start, end, window, time);
+        compositionStart = edit.compositionStart;
+        compositionEnd = edit.compositionEnd;
+        const int typedIn = windowStart;
+        keepText(editing, false);
+        takeBack(edit.text);
+        if (revision != edit.revision) {
+            keepBase({.revision = edit.revision, .text = std::move(edit.text), .selectionStart = edit.selectionStart, .selectionEnd = edit.selectionEnd, .windowStart = typedIn});
+        }
+
+        return result;
+    }
+
+    const auto base = std::ranges::find(bases, edit.revision, &LateEdit::Base::revision);
+    const bool repeated = base != bases.end() && base->text == edit.text && base->selectionStart == edit.selectionStart && base->selectionEnd == edit.selectionEnd;
+    if (base == bases.end() || repeated) {
+        return {};
+    }
+
+    TextEditing::Result result = LateEdit::apply(editing, *base, edit, time);
+    base->text = std::move(edit.text);
+    base->selectionStart = edit.selectionStart;
+    base->selectionEnd = edit.selectionEnd;
+    keepBase({.revision = revision, .text = text, .selectionStart = selectionStart, .selectionEnd = selectionEnd, .windowStart = windowStart});
+    startRevision();
+    keepText(editing, true);
+    return result;
+}
+
+void TextSession::advance(const TextEditing& editing) {
+    keepBase({.revision = revision, .text = text, .selectionStart = selectionStart, .selectionEnd = selectionEnd, .windowStart = windowStart});
+    startRevision();
+    hideEditMenus();
+    keepText(editing, true);
+}
+
+void TextSession::startRevision() noexcept {
+    revision = ++lastRevision;
+    compositionStart = -1;
+    compositionEnd = -1;
+}
+
+void TextSession::keepBase(LateEdit::Base base) {
+    if (bases.size() == kMaxBases) {
+        bases.erase(bases.begin());
+    }
+
+    bases.push_back(std::move(base));
 }
 
 // The field refused a part of what the platform typed, such as the characters past its limit, so the text that it kept reaches the platform as a change of the UI once no composition runs.
-void TextSession::takeBack(const std::string& typed) {
+void TextSession::takeBack(const std::string& typed) noexcept {
     const bool composing = compositionStart >= 0 && compositionEnd > compositionStart;
     if (!composing && typed != text) {
         revision = ++lastRevision;
@@ -261,6 +397,7 @@ void TextSession::keepText(const TextEditing& editing, bool placed) {
     }
 
     windowedSize = document.size();
+    textRevision = editing.getTextRevision();
     text.clear();
     document.appendText(window.getBegin(), window.getEnd(), text);
 
@@ -268,6 +405,7 @@ void TextSession::keepText(const TextEditing& editing, bool placed) {
     windowStart = static_cast<int>(start);
     selectionStart = static_cast<int>(document.convert(range.getFrom(), Unit::Byte, Unit::CodePoint) - start);
     selectionEnd = static_cast<int>(document.convert(range.getTo(), Unit::Byte, Unit::CodePoint) - start);
+    selectionBackward = range.head < range.anchor;
     selectsAll = range.getFrom() == 0 && range.getTo() == document.size();
 }
 
@@ -424,6 +562,7 @@ void TextSession::keepPublished(const math::Rect2D& fieldBounds, const math::Rec
     published->text = text;
     published->selectionStart = selectionStart;
     published->selectionEnd = selectionEnd;
+    published->selectionBackward = selectionBackward;
     published->bounds = fieldBounds;
     published->caret = caret;
     published->options = options;
@@ -443,7 +582,8 @@ void TextSession::publish() {
     if (!activeThisFrame) {
         yielded = 0;
         active = 0;
-        pending.reset();
+        incoming.clear();
+        bases.clear();
         action.reset();
         command.reset();
         pasted.reset();
@@ -461,7 +601,7 @@ void TextSession::publish() {
         // The field compares with the one the platform has in place, so a field that did not change costs no copy of its text.
         const math::Rect2D fieldBounds = onWindow ? toFramebuffer(bounds) : math::Rect2D{};
         const math::Rect2D caret = onWindow ? toFramebuffer(caretRect) : math::Rect2D{};
-        const bool sameText = published && published->id == active && published->revision == revision && published->text == text && published->selectionStart == selectionStart && published->selectionEnd == selectionEnd && published->windowStart == windowStart;
+        const bool sameText = published && published->id == active && published->revision == revision && published->text == text && published->selectionStart == selectionStart && published->selectionEnd == selectionEnd && published->selectionBackward == selectionBackward && published->windowStart == windowStart;
         const bool same = sameText && published->bounds == fieldBounds && published->caret == caret && published->options == options && published->form == form;
         if (!same) {
             keepPublished(fieldBounds, caret);

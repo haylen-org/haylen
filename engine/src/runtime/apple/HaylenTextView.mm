@@ -12,7 +12,9 @@
     if (!self.editor.choosing) {
         UIKeyCommand* tab = [UIKeyCommand keyCommandWithInput:@"\t" modifierFlags:0 action:@selector(next:)];
         tab.wantsPriorityOverSystemBehavior = YES;
-        return @[ tab, escape ];
+        NSArray<UIKeyCommand*>* commands = @[ tab, escape ];
+        const BOOL composing = self.markedTextRange != nil;
+        return self.editor.rowMoves && !composing ? [commands arrayByAddingObjectsFromArray:[self rowCommands]] : commands;
     }
 
     UIKeyCommand* up = [UIKeyCommand keyCommandWithInput:UIKeyInputUpArrow modifierFlags:0 action:@selector(previousChoice:)];
@@ -25,6 +27,37 @@
     }
 
     return commands;
+}
+
+// The keys that move by rows on Apple platforms: the arrows up and down, and the arrows left and right with Command, each with Shift to extend the selection. The keys that scroll, such as Page Up and Home, and the moves by words and paragraphs stay with the view.
+- (NSArray<UIKeyCommand*>*)rowCommands {
+    NSMutableArray<UIKeyCommand*>* commands = [NSMutableArray array];
+    for (NSString* input in @[ UIKeyInputUpArrow, UIKeyInputDownArrow, UIKeyInputLeftArrow, UIKeyInputRightArrow ]) {
+        const BOOL across = [input isEqualToString:UIKeyInputLeftArrow] || [input isEqualToString:UIKeyInputRightArrow];
+        const UIKeyModifierFlags flags = across ? UIKeyModifierCommand : 0;
+        [commands addObject:[UIKeyCommand keyCommandWithInput:input modifierFlags:flags action:@selector(moveByRows:)]];
+        [commands addObject:[UIKeyCommand keyCommandWithInput:input modifierFlags:flags | UIKeyModifierShift action:@selector(moveByRows:)]];
+    }
+
+    for (UIKeyCommand* command in commands) {
+        command.wantsPriorityOverSystemBehavior = YES;
+    }
+
+    return commands;
+}
+
+- (void)moveByRows:(UIKeyCommand*)command {
+    using Action = haylen::platform::TextInput::Action;
+    const BOOL extends = (command.modifierFlags & UIKeyModifierShift) != 0;
+    if ([command.input isEqualToString:UIKeyInputUpArrow]) {
+        [self.editor act:extends ? Action::ExtendRowUp : Action::MoveRowUp];
+    } else if ([command.input isEqualToString:UIKeyInputDownArrow]) {
+        [self.editor act:extends ? Action::ExtendRowDown : Action::MoveRowDown];
+    } else if ([command.input isEqualToString:UIKeyInputLeftArrow]) {
+        [self.editor act:extends ? Action::ExtendRowLeft : Action::MoveRowLeft];
+    } else {
+        [self.editor act:extends ? Action::ExtendRowRight : Action::MoveRowRight];
+    }
 }
 
 - (void)next:(UIKeyCommand*)command {

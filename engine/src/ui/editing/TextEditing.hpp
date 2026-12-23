@@ -25,7 +25,7 @@ class ShownText;
 // Edits the text of a field as transactions on a document: typing, deleting, moving and selecting by the keyboard, a mouse and a finger, the clipboard, and undo and redo through the history of the document. Every range of the selection takes each command, so the editors with several carets share the same rules. The caret moves on screen through the view of the text as it shows, so the arrows follow the direction of every run, and it moves in reading order without one. Positions are byte offsets of the document, and the view counts code points.
 class TextEditing final {
   public:
-    // A line is a line of the document, which wraps into rows on screen. The home and end moves go to the ends of the row that shows the caret, and from there to the ends of its line.
+    // A line is a line of the document, which wraps into rows on screen. The row moves go to the left and the right end of the row that shows the caret, and the home and end moves to its start and its end, and from there to the ends of its line.
     enum class Command : std::uint8_t {
         MoveLeft,
         MoveRight,
@@ -35,8 +35,8 @@ class TextEditing final {
         MoveWordForward,
         MoveLineStart,
         MoveLineEnd,
-        MoveRowStart,
-        MoveRowEnd,
+        MoveRowLeft,
+        MoveRowRight,
         MoveHome,
         MoveEnd,
         MovePageUp,
@@ -133,6 +133,11 @@ class TextEditing final {
     [[nodiscard]] const text::Document& getDocument() const noexcept {
         return document;
     }
+
+    // The count of the changes of the text, which tells whether it is still the one that a caller saw, whoever changed it.
+    [[nodiscard]] std::uint64_t getTextRevision() const noexcept {
+        return textRevision;
+    }
     [[nodiscard]] const text::Selection& getSelection() const noexcept {
         return selection;
     }
@@ -162,6 +167,9 @@ class TextEditing final {
 
     // Replaces ranges that are sorted and lie apart at once, as one step of undo, such as every match of a search.
     Result replace(std::vector<text::ChangeSet::Change> changes, const text::Selection& after, text::Transaction::Kind kind, double time);
+
+    // Turns the text that reaches the field into what the field holds: line breaks become line feeds, or spaces on one line, and the text keeps no more code points than `room` allows when it is limited.
+    [[nodiscard]] std::string prepare(std::string_view value, std::optional<std::size_t> room) const;
 
     // Takes the whole text that the native field of the platform or the system reports for the field, with its selection from `selectionStart` to `selectionEnd` in code points, within the length limit of the field. The change between the document and the text is one edit, so undo steps back by what the platform changed alone.
     Result take(std::string_view value, std::size_t selectionStart, std::size_t selectionEnd, double time);
@@ -226,9 +234,6 @@ class TextEditing final {
     [[nodiscard]] static std::size_t toBytes(const text::Document& content, std::size_t codePoint);
     [[nodiscard]] static std::size_t toCodePoints(const text::Document& content, std::size_t offset);
 
-    // Turns the text that reaches the field into what the field holds: line breaks become line feeds, or spaces on one line, and the text keeps no more code points than `room` allows when it is limited.
-    [[nodiscard]] std::string prepare(std::string_view value, std::optional<std::size_t> room) const;
-
     // Places in the code points of the view, which the document counts in bytes.
     [[nodiscard]] CaretPlace toView(CaretPlace target) const;
     [[nodiscard]] CaretPlace fromView(CaretPlace target) const;
@@ -252,6 +257,7 @@ class TextEditing final {
 
     Options options;
     text::Document document;
+    std::uint64_t textRevision = 0;
     text::Selection selection;
     text::History history;
     Unit dragUnit = Unit::Character;

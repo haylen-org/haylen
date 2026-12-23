@@ -426,6 +426,7 @@ class TextEditor : public Component, public LoupeSource, protected TextEditorVie
 
     // Notes what the native field typed, with what the kind over the editor adds to it.
     void takeNative(Context& context, const TextEditing::Result& taken);
+    void moveByRows(Context& context, TextSession& session, ItemStack::Id editorId);
 
     // Adds a caret on the line above the first caret or below the last one.
     [[nodiscard]] TextEditing::Result addCaret(bool down);

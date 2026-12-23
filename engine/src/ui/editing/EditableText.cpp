@@ -350,6 +350,21 @@ void EditableText::press(Context& context, const math::Rect2D& bounds, const std
     }
 }
 
+// Each move goes through the text as it shows after the edits before it, and the edits after it land where it left the caret.
+void EditableText::moveByRows(Context& context, TextSession& session) {
+    while (const std::optional<TextEditing::Binding> move = session.takeMove(item)) {
+        if (viewStale) {
+            view.update(context, editing.getDocument(), look.style, editing.getOptions().secret);
+            viewStale = false;
+        }
+
+        session.getHandles().hide();
+        const TextEditing::Result moved = editing.run(move->command, move->extend, {.view = &view, .page = area.height, .time = now});
+        note(context, moved);
+        note(context, session.synchronize(item, editing, moved.isChanged(), now));
+    }
+}
+
 // Characters that follow each other type as one insert, and every key that edits moves on screen through the view as the text shows after the steps before it.
 void EditableText::applySteps(Context& context, bool& submitted, bool& cancelled) {
     std::string& typed = context.getFrameText();
@@ -569,7 +584,9 @@ EditableText::Result EditableText::update(Context& context, const math::Rect2D& 
     const bool wasEditing = editingNow;
     editingNow = context.getItems().getActive() == id;
     TextSession& session = context.getBackend().getTextSession();
-    session.addField(id, bounds, context.getKeyboardLift(), options.input);
+    platform::TextInput::Options input = options.input;
+    input.rowMoves = multiline;
+    session.addField(id, bounds, context.getKeyboardLift(), input);
     editing.setOptions({.multiline = multiline, .secret = secret, .maxLength = static_cast<std::size_t>(std::max(0, options.input.maxLength))});
 
     // A value that the system filled in or the owner changed replaces the text, within the length limit of the field, and the field hands back what it keeps of it, such as the spaces that stand for the line breaks of a field of one line.
@@ -658,8 +675,8 @@ EditableText::Result EditableText::update(Context& context, const math::Rect2D& 
     if (editingNow) {
         press(context, bounds, pressed, menuPoint, menuStarts);
         applySteps(context, submitted, cancelled);
-        const TextEditing::Result synced = session.synchronize(id, editing, changedThisFrame, now);
-        note(context, synced);
+        note(context, session.synchronize(id, editing, changedThisFrame, now));
+        moveByRows(context, session);
         if (const std::optional<platform::TextInput::Action> action = session.takeAction(id)) {
             submitted = submitted || action == platform::TextInput::Action::Submit;
             cancelled = cancelled || action == platform::TextInput::Action::Cancel;

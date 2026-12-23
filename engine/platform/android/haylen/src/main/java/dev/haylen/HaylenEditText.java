@@ -26,6 +26,18 @@ final class HaylenEditText extends EditText {
     private static final int ACTION_PREVIOUS_CHOICE = 4;
     private static final int ACTION_NEXT_CHOICE = 5;
     private static final int ACTION_CHOOSE = 6;
+    private static final int ACTION_MOVE_ROW_UP = 7;
+    private static final int ACTION_MOVE_ROW_DOWN = 8;
+    private static final int ACTION_MOVE_ROW_LEFT = 9;
+    private static final int ACTION_MOVE_ROW_RIGHT = 10;
+    private static final int ACTION_MOVE_ROW_START = 11;
+    private static final int ACTION_MOVE_ROW_END = 12;
+    private static final int ACTION_MOVE_PAGE_UP = 13;
+    private static final int ACTION_MOVE_PAGE_DOWN = 14;
+
+    // The actions that extend the selection follow the ones that move the caret, in the same order.
+    private static final int EXTENDING_ACTIONS = 8;
+
     private static final int KEYBOARD_MULTILINE = 1;
     private static final int KEYBOARD_NUMBER = 2;
     private static final int KEYBOARD_DECIMAL = 3;
@@ -42,6 +54,7 @@ final class HaylenEditText extends EditText {
     private long revision;
     private boolean multiline;
     private boolean choosing;
+    private boolean rowMoves;
     private boolean editing;
     private boolean applying;
     private boolean reportPending;
@@ -94,6 +107,7 @@ final class HaylenEditText extends EditText {
         revision = value.optLong("revision");
         multiline = value.optInt("keyboard") == KEYBOARD_MULTILINE;
         choosing = value.optBoolean("choosing");
+        rowMoves = value.optBoolean("rowMoves");
         int type = inputType(value);
         if (getInputType() != type) {
             setInputType(type);
@@ -110,11 +124,13 @@ final class HaylenEditText extends EditText {
         methods.showSoftInput(this, 0);
     }
 
-    // Takes a change of the field that edits. A text that the engine replaced restarts the input once, as a native field does when its text is set, while a caret that moved reaches the input method as a move of the selection. The keyboard opens again when the user changes a field whose keyboard hid, such as with a tap that moves the caret, so a field that only moves never brings the keyboard back.
+    // Takes a change of the field that edits, once what the person typed before it reached the engine. A text that the engine replaced restarts the input once, as a native field does when its text is set, while a caret that moved reaches the input method as a move of the selection. The keyboard opens again when the user changes a field whose keyboard hid, such as with a tap that moves the caret, so a field that only moves never brings the keyboard back.
     void update(JSONObject value, boolean keyboardShown) {
+        flushReport();
         place(value);
         limit(value);
         choosing = value.optBoolean("choosing");
+        rowMoves = value.optBoolean("rowMoves");
 
         if (!hasFocus()) {
             requestFocus();
@@ -187,7 +203,11 @@ final class HaylenEditText extends EditText {
             editable.replace(0, editable.length(), text);
         }
 
-        setSelection(toUtf16(text, value.optInt("selectionStart")), toUtf16(text, value.optInt("selectionEnd")));
+        // The selection runs from where the person started it, so the keys that extend it go on from its other end.
+        int start = toUtf16(text, value.optInt("selectionStart"));
+        int end = toUtf16(text, value.optInt("selectionEnd"));
+        boolean backward = value.optBoolean("selectionBackward");
+        setSelection(backward ? end : start, backward ? start : end);
         applying = false;
         return replaced;
     }
@@ -205,7 +225,14 @@ final class HaylenEditText extends EditText {
         }
 
         reportPending = true;
-        post(this::report);
+        post(this::flushReport);
+    }
+
+    // The keys and the changes of the engine come after what the person typed before them.
+    private void flushReport() {
+        if (reportPending) {
+            report();
+        }
     }
 
     private void report() {
@@ -220,7 +247,7 @@ final class HaylenEditText extends EditText {
         int start = BaseInputConnection.getComposingSpanStart(editable);
         int end = BaseInputConnection.getComposingSpanEnd(editable);
         boolean composing = start >= 0 && end > start;
-        nativeTextEdited(field, revision, text.getBytes(StandardCharsets.UTF_8), toCodePoints(text, getSelectionStart()), toCodePoints(text, getSelectionEnd()), composing ? toCodePoints(text, start) : -1, composing ? toCodePoints(text, end) : -1);
+        nativeTextEdited(field, revision, text.getBytes(StandardCharsets.UTF_8), toCodePoints(text, Math.min(getSelectionStart(), getSelectionEnd())), toCodePoints(text, Math.max(getSelectionStart(), getSelectionEnd())), composing ? toCodePoints(text, start) : -1, composing ? toCodePoints(text, end) : -1);
         typed.accept(field, text);
     }
 
@@ -240,6 +267,8 @@ final class HaylenEditText extends EditText {
             action = ACTION_CANCEL;
         } else if ((code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER) && !multiline) {
             action = ACTION_SUBMIT;
+        } else if (rowMoves && !isComposing()) {
+            action = readMove(code, event);
         }
 
         if (!editing || action < 0) {
@@ -247,10 +276,42 @@ final class HaylenEditText extends EditText {
         }
 
         if (event.getAction() == KeyEvent.ACTION_DOWN) {
+            flushReport();
             nativeTextAction(field, action);
         }
 
         return true;
+    }
+
+    private boolean isComposing() {
+        int start = BaseInputConnection.getComposingSpanStart(getText());
+        return start >= 0 && BaseInputConnection.getComposingSpanEnd(getText()) > start;
+    }
+
+    // The keys that move by the rows and the pages of a text on Android, whose Alt with an arrow goes to that end of the row, or -1 for a key that the editor answers itself, such as one that moves by words or to the ends of the text.
+    private static int readMove(int code, KeyEvent event) {
+        int action = -1;
+        boolean plain = event.hasNoModifiers() || event.hasModifiers(KeyEvent.META_SHIFT_ON);
+        boolean alternate = event.hasModifiers(KeyEvent.META_ALT_ON) || event.hasModifiers(KeyEvent.META_ALT_ON | KeyEvent.META_SHIFT_ON);
+        if (plain && code == KeyEvent.KEYCODE_DPAD_UP) {
+            action = ACTION_MOVE_ROW_UP;
+        } else if (plain && code == KeyEvent.KEYCODE_DPAD_DOWN) {
+            action = ACTION_MOVE_ROW_DOWN;
+        } else if (alternate && code == KeyEvent.KEYCODE_DPAD_LEFT) {
+            action = ACTION_MOVE_ROW_LEFT;
+        } else if (alternate && code == KeyEvent.KEYCODE_DPAD_RIGHT) {
+            action = ACTION_MOVE_ROW_RIGHT;
+        } else if (plain && code == KeyEvent.KEYCODE_MOVE_HOME) {
+            action = ACTION_MOVE_ROW_START;
+        } else if (plain && code == KeyEvent.KEYCODE_MOVE_END) {
+            action = ACTION_MOVE_ROW_END;
+        } else if (plain && code == KeyEvent.KEYCODE_PAGE_UP) {
+            action = ACTION_MOVE_PAGE_UP;
+        } else if (plain && code == KeyEvent.KEYCODE_PAGE_DOWN) {
+            action = ACTION_MOVE_PAGE_DOWN;
+        }
+
+        return action >= 0 && event.isShiftPressed() ? action + EXTENDING_ACTIONS : action;
     }
 
     private static int imeOptions(JSONObject value) {

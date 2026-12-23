@@ -278,6 +278,7 @@ using haylen::platform::TextInput;
     view.frame = CGRectMake(frame.origin.x, frame.origin.y, std::max<CGFloat>(frame.size.width, 1.0), std::max<CGFloat>(frame.size.height, 1.0));
     maxLength = value.options.maxLength;
     _choosing = value.options.choosing;
+    _rowMoves = value.options.rowMoves;
     const BOOL reconfigured = [HaylenTextEditor configure:view options:value.options];
 
     if (!editing || value.id != field || value.revision != revision) {
@@ -288,9 +289,11 @@ using haylen::platform::TextInput;
 #if TARGET_OS_TV
         static_cast<UITextField*>(view).text = text;
 #else
-        if ([view isKindOfClass:UITextView.class]) {
+        // A caret that moved alone leaves the text and what the person can undo in it as they are.
+        const BOOL same = view.markedTextRange == nil && [[HaylenTextEditor textOf:view] isEqualToString:text];
+        if (!same && [view isKindOfClass:UITextView.class]) {
             static_cast<UITextView*>(view).text = text;
-        } else {
+        } else if (!same) {
             static_cast<UITextField*>(view).text = text;
         }
 #endif

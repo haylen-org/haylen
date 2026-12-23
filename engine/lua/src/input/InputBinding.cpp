@@ -554,7 +554,7 @@ template <typename Enum> void InputBinding::readChoice(lua_State* L, const char*
     lua_pop(L, 1);
 }
 
-// Starts editing the text field the app draws itself with `editText({text, selectionStart, selectionEnd, x, y, width, height, keyboard, returnKey, autocapitalize, autocorrect, maxLength, contentType, choosing})`, where the place is in design coordinates, and follows it on every later call.
+// Starts editing the text field the app draws itself with `editText({text, selectionStart, selectionEnd, selectionBackward, x, y, width, height, keyboard, returnKey, autocapitalize, autocorrect, maxLength, contentType, choosing, rowMoves})`, where the place is in design coordinates, and follows it on every later call.
 int InputBinding::editText(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
     const lua::Options fields(L, 1, {kTextFieldOptions});
@@ -578,6 +578,7 @@ int InputBinding::editText(lua_State* L) {
         throw std::runtime_error("The selection of a text field must run from 0 to the length of its text, with \"selectionStart\" not past \"selectionEnd\".");
     }
 
+    fields.read("selectionBackward", state.selectionBackward);
     haylen::math::Rect2D place;
     fields.read("x", place.x);
     fields.read("y", place.y);
@@ -593,6 +594,7 @@ int InputBinding::editText(lua_State* L) {
     fields.read("maxLength", state.options.maxLength);
     readChoice(L, "contentType", state.options.contentType);
     fields.read("choosing", state.options.choosing);
+    fields.read("rowMoves", state.options.rowMoves);
     lua::Runtime::getEngine(L).getService<haylen::input::AppTextField>().edit(std::move(state));
     return 0;
 }

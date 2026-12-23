@@ -231,6 +231,7 @@ class EditableText final : public LoupeSource {
 
     // Applies the inputs that wait in order, and returns whether one submitted the field or cancelled its editing.
     void applySteps(Context& context, bool& submitted, bool& cancelled);
+    void moveByRows(Context& context, TextSession& session);
 
     // Notes the result of an edit: what changed for the platform and the blink, the handles that typing hides, and the text that a copy or a cut put on the clipboard.
     void note(Context& context, const TextEditing::Result& result);

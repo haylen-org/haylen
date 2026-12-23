@@ -29,7 +29,7 @@ std::vector<Event> KeyboardTranslator::translate(const Event& event) {
         case TextInput::Action::Choose:
             press(events, input::Key::Enter);
             break;
-        case TextInput::Action::Dismissed:
+        default:
             break;
         }
 

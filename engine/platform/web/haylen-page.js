@@ -2654,7 +2654,7 @@ class HaylenTextFields {
         this.page.callEngine("haylen_web_text_edited", ["number", "number", "string", "number", "number", "number", "number"], values);
     }
 
-    // Actions are 0 for submit, 1 for next, 2 for cancel, 3 for a keyboard the user closed, and, while the field chooses in the list at its caret, 4 and 5 for the arrows that move up and down in it and 6 for the return and tab keys that accept the chosen choice.
+    // Actions are 0 for submit, 1 for next, 2 for cancel, 3 for a keyboard the user closed, and, while the field chooses in the list at its caret, 4 and 5 for the arrows that move up and down in it and 6 for the return and tab keys that accept the chosen choice. A field whose UI moves the caret between the rows sends the moves of `readRowMove`.
     static readAction(event, field) {
         if (event.type !== "keydown" || event.isComposing || event.keyCode === 229) {
             return -1;
@@ -2669,7 +2669,44 @@ class HaylenTextFields {
             return 6;
         }
 
-        return event.key === "Enter" && !field.multiline ? 0 : event.key === "Tab" ? 1 : event.key === "Escape" ? 2 : -1;
+        if (event.key === "Enter" && !field.multiline) {
+            return 0;
+        }
+
+        if (event.key === "Tab" || event.key === "Escape") {
+            return event.key === "Tab" ? 1 : 2;
+        }
+
+        return field.rowMoves ? HaylenTextFields.readRowMove(event) : -1;
+    }
+
+    // The browser tells no script which command it gives a key, so the page reads the keys that move by the rows and the pages of a text by the system that the browser runs on. The numbers are 7 and 8 for the row above and below, 9 and 10 for the left and the right end of the row, 11 and 12 for its start and its end, 13 and 14 for a page up and down, and 8 more for each while Shift extends the selection. Home, End and the page keys scroll on Apple systems and move nothing there.
+    static readRowMove(event) {
+        const apple = HaylenTextFields.runsOnApple();
+        const plain = !event.ctrlKey && !event.altKey && !event.metaKey;
+        const command = event.metaKey && !event.ctrlKey && !event.altKey;
+        const control = event.ctrlKey && !event.metaKey && !event.altKey;
+        const option = event.altKey && !event.ctrlKey && !event.metaKey;
+        const moves = apple
+            ? [
+                  [plain, { ArrowUp: 7, ArrowDown: 8 }],
+                  [control, { KeyP: 7, KeyN: 8 }],
+                  [command, { ArrowLeft: 9, ArrowRight: 10 }],
+                  [option, { PageUp: 13, PageDown: 14 }],
+              ]
+            : [[plain, { ArrowUp: 7, ArrowDown: 8, Home: 11, End: 12, PageUp: 13, PageDown: 14 }]];
+        const keys = moves.find(([held]) => held);
+        const move = keys ? (keys[1][event.key] ?? keys[1][event.code]) : undefined;
+        if (move === undefined) {
+            return -1;
+        }
+
+        return event.shiftKey ? move + 8 : move;
+    }
+
+    static runsOnApple() {
+        const system = navigator.userAgentData?.platform || navigator.platform;
+        return /^(mac|iphone|ipad|ipod)/i.test(system);
     }
 
     act(action) {
@@ -2891,7 +2928,12 @@ class HaylenTextFields {
     replace(target, field, typed) {
         const start = HaylenTextFields.toUtf16(field.text, field.selectionStart);
         const end = HaylenTextFields.toUtf16(field.text, field.selectionEnd);
-        target.value = field.text.slice(0, start) + typed + field.text.slice(end);
+        const value = field.text.slice(0, start) + typed + field.text.slice(end);
+        // A caret that moved alone leaves the text and what the person can undo in it as they are.
+        if (target.value !== value) {
+            target.value = value;
+        }
+
         if (typed && this.composition) {
             this.composition.start += start;
         } else {
@@ -2901,7 +2943,7 @@ class HaylenTextFields {
         if (typed) {
             target.setSelectionRange(start + typed.length, start + typed.length);
         } else {
-            target.setSelectionRange(start, end);
+            target.setSelectionRange(start, end, field.selectionBackward ? "backward" : "forward");
         }
     }
 
@@ -3088,6 +3130,8 @@ class HaylenPageInput {
         const action = field.id === 0 ? -1 : HaylenTextFields.readAction(event, field);
         if (action >= 0) {
             event.preventDefault();
+            // The browser tells a caret that moved in a later turn, so the engine hears of it before the action that follows it.
+            fields.report(event.target);
             fields.act(action);
         }
     }

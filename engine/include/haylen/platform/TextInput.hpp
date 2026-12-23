@@ -73,7 +73,7 @@ class TextInput {
         SelectAll,
     };
 
-    // What the user asks for with the return, tab and escape keys, or by closing the keyboard, and, while the field chooses, with the arrow keys that move in the list of choices at the caret and the return and tab keys that accept the chosen one.
+    // What the user asks for with the return, tab and escape keys, or by closing the keyboard, and, while the field chooses, with the arrow keys that move in the list of choices at the caret and the return and tab keys that accept the chosen one. A field that leaves the moves between its rows to the UI asks for them too, each one to move the caret or to extend the selection: to the row above or below, to the left or the right end of the row, to its start or its end, and by a page.
     enum class Action : std::uint8_t {
         Submit,
         Next,
@@ -82,6 +82,22 @@ class TextInput {
         PreviousChoice,
         NextChoice,
         Choose,
+        MoveRowUp,
+        MoveRowDown,
+        MoveRowLeft,
+        MoveRowRight,
+        MoveRowStart,
+        MoveRowEnd,
+        MovePageUp,
+        MovePageDown,
+        ExtendRowUp,
+        ExtendRowDown,
+        ExtendRowLeft,
+        ExtendRowRight,
+        ExtendRowStart,
+        ExtendRowEnd,
+        ExtendPageUp,
+        ExtendPageDown,
     };
 
     struct Options {
@@ -95,16 +111,20 @@ class TextInput {
         // Whether the UI shows a list of choices at the caret, such as the suggestions of a code editor, so the field leaves the arrow keys, the return key and the tab key to it.
         bool choosing = false;
 
+        // Whether the UI moves the caret between the rows of the text, which wrap where the UI wraps them and not where the hidden native field does, so the field leaves the keys that depend on rows to it.
+        bool rowMoves = false;
+
         [[nodiscard]] bool operator==(const Options&) const noexcept = default;
     };
 
-    // A field as the UI shows it. The revision grows whenever the UI itself changes the text or the selection, and a native field replaces its text only when the revision changes. A field of a form, whose id is not 0, is filled and kept with the other fields of its form. A field whose text is a window of the paragraphs of a longer document starts that window at the code point `windowStart` of the document.
+    // A field as the UI shows it. The revision grows whenever the UI itself changes the text or the selection, and a native field replaces its text only when the revision changes. The selection runs from its start to its end, and a backward one was extended from its end, so its start is the end that moves next. A field of a form, whose id is not 0, is filled and kept with the other fields of its form. A field whose text is a window of the paragraphs of a longer document starts that window at the code point `windowStart` of the document.
     struct Field {
         std::uint64_t id = 0;
         std::uint64_t revision = 0;
         std::string text{};
         int selectionStart = 0;
         int selectionEnd = 0;
+        bool selectionBackward = false;
         math::Rect2D bounds{};
         math::Rect2D caret{};
         Options options{};
@@ -240,7 +260,9 @@ template <> struct EnumNames<haylen::platform::TextInput::EditCommand> : EnumTab
 };
 
 template <> struct EnumNames<platform::TextInput::Action> : EnumTable<platform::TextInput::Action> {
-    static constexpr std::array<Entry, 7> kNames{{{"submit", Value::Submit}, {"next", Value::Next}, {"cancel", Value::Cancel}, {"dismissed", Value::Dismissed}, {"previousChoice", Value::PreviousChoice}, {"nextChoice", Value::NextChoice}, {"choose", Value::Choose}}};
+    static constexpr std::array<Entry, 23> kNames{{
+        {"submit", Value::Submit}, {"next", Value::Next}, {"cancel", Value::Cancel}, {"dismissed", Value::Dismissed}, {"previousChoice", Value::PreviousChoice}, {"nextChoice", Value::NextChoice}, {"choose", Value::Choose}, {"moveRowUp", Value::MoveRowUp}, {"moveRowDown", Value::MoveRowDown}, {"moveRowLeft", Value::MoveRowLeft}, {"moveRowRight", Value::MoveRowRight}, {"moveRowStart", Value::MoveRowStart}, {"moveRowEnd", Value::MoveRowEnd}, {"movePageUp", Value::MovePageUp}, {"movePageDown", Value::MovePageDown}, {"extendRowUp", Value::ExtendRowUp}, {"extendRowDown", Value::ExtendRowDown}, {"extendRowLeft", Value::ExtendRowLeft}, {"extendRowRight", Value::ExtendRowRight}, {"extendRowStart", Value::ExtendRowStart}, {"extendRowEnd", Value::ExtendRowEnd}, {"extendPageUp", Value::ExtendPageUp}, {"extendPageDown", Value::ExtendPageDown},
+    }};
 };
 
 } // namespace haylen::core

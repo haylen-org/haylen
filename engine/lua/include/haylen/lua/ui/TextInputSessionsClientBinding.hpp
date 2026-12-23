@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `1dfe8d14b22f3d53c190410685ec8f1dae541ec01f7270c0cf1c7d11e9a67c93`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `5cb19ca4b085c9375d2dd2489798a14416a58196c0d3aace52f214f86b2e3d96`.
 #pragma once
 
 #include <array>
@@ -83,6 +83,7 @@ class TextInputSessionsClientBinding final {
         haylen::lua::ContractValues::readField(L, table, "text", [&] { result.text = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         haylen::lua::ContractValues::readField(L, table, "selectionStart", [&] { result.selectionStart = haylen::lua::Stack::read<std::int32_t>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "selectionEnd", [&] { result.selectionEnd = haylen::lua::Stack::read<std::int32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "selectionBackward", [&] { result.selectionBackward = haylen::lua::Stack::read<bool>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "bounds", [&] { result.bounds = haylen::lua::Stack::read<haylen::math::Rect2D>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "caret", [&] { result.caret = haylen::lua::Stack::read<haylen::math::Rect2D>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "keyboard", [&] { result.keyboard = haylen::lua::Stack::read<haylen::platform::TextInputClient::Keyboard>(L, -1); });
@@ -94,6 +95,7 @@ class TextInputSessionsClientBinding final {
         haylen::lua::ContractValues::readField(L, table, "form", [&] { result.form = haylen::lua::Stack::read<std::uint64_t>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "windowStart", [&] { result.windowStart = haylen::lua::Stack::read<std::int32_t>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "choosing", [&] { result.choosing = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "rowMoves", [&] { result.rowMoves = haylen::lua::Stack::read<bool>(L, -1); });
         return result;
     }
 

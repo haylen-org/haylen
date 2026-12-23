@@ -39,7 +39,7 @@ class InputBinding final {
     static void pushEvent(lua_State* L, const haylen::platform::Event& event);
 
   private:
-    static constexpr std::array<std::string_view, 14> kTextFieldOptions{"text", "selectionStart", "selectionEnd", "x", "y", "width", "height", "keyboard", "returnKey", "autocapitalize", "autocorrect", "maxLength", "contentType", "choosing"};
+    static constexpr std::array<std::string_view, 16> kTextFieldOptions{"text", "selectionStart", "selectionEnd", "selectionBackward", "x", "y", "width", "height", "keyboard", "returnKey", "autocapitalize", "autocorrect", "maxLength", "contentType", "choosing", "rowMoves"};
     static constexpr std::array<std::string_view, 3> kRumbleOptions{"low", "high", "seconds"};
     static constexpr float kRumbleSeconds = 0.2F;
     static constexpr std::array<std::string_view, 1> kGlyphOptions{"gamepad"};

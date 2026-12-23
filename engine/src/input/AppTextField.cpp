@@ -9,7 +9,7 @@ AppTextField::~AppTextField() {
 }
 
 void AppTextField::edit(State state) {
-    const bool changed = state.text != field.text || state.selectionStart != field.selectionStart || state.selectionEnd != field.selectionEnd;
+    const bool changed = state.text != field.text || state.selectionStart != field.selectionStart || state.selectionEnd != field.selectionEnd || state.selectionBackward != field.selectionBackward;
     if (changed) {
         ++field.revision;
     }
@@ -18,6 +18,7 @@ void AppTextField::edit(State state) {
     field.text = std::move(state.text);
     field.selectionStart = state.selectionStart;
     field.selectionEnd = state.selectionEnd;
+    field.selectionBackward = state.selectionBackward;
     field.bounds = state.bounds;
     field.caret = {state.bounds.getRight(), state.bounds.y, 0.0F, state.bounds.height};
     field.options = state.options;

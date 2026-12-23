@@ -2,7 +2,10 @@
 
 #if TARGET_OS_OSX
 #include <algorithm>
+#include <array>
 #include <cstdint>
+#include <optional>
+#include <utility>
 
 #include "platform/BoundaryGuard.hpp"
 #include "runtime/NativeWindow.hpp"
@@ -17,6 +20,7 @@ using haylen::platform::TextInput;
     std::uint64_t revision;
     BOOL multiline;
     BOOL choosing;
+    BOOL rowMoves;
     BOOL applying;
     NSMenu* menu;
     std::uint64_t menuField;
@@ -80,6 +84,7 @@ using haylen::platform::TextInput;
     self.frame = NSMakeRect(bounds.origin.x, host.bounds.size.height - bounds.origin.y - bounds.size.height, std::max<CGFloat>(bounds.size.width, 1.0), std::max<CGFloat>(bounds.size.height, 1.0));
     multiline = value.options.keyboard == TextInput::Keyboard::Multiline;
     choosing = value.options.choosing;
+    rowMoves = value.options.rowMoves;
 
     // Passwords type with Roman input sources only, like secure text fields.
     const BOOL secure = value.options.keyboard == TextInput::Keyboard::Password;
@@ -91,14 +96,39 @@ using haylen::platform::TextInput;
         revision = value.revision;
         applying = YES;
         NSString* text = haylen::platform::apple::Strings::toNSString(value.text);
-        self.string = text;
+        if (self.hasMarkedText || ![self.string isEqualToString:text]) {
+            self.string = text;
+        }
+
         const NSUInteger start = haylen::platform::apple::TextInput::toUtf16(text, value.selectionStart);
-        self.selectedRange = NSMakeRange(start, haylen::platform::apple::TextInput::toUtf16(text, value.selectionEnd) - start);
+        [self select:NSMakeRange(start, haylen::platform::apple::TextInput::toUtf16(text, value.selectionEnd) - start) backward:value.selectionBackward];
         applying = NO;
     }
 
     if (window.firstResponder != self) {
         [window makeFirstResponder:self];
+    }
+}
+
+// A selection that the program sets has no end that the next extension moves, so the last character of the selection joins it through the command that extends it, after which the keys go on from that end.
+- (void)select:(NSRange)range backward:(BOOL)backward {
+    if (range.length == 0) {
+        self.selectedRange = range;
+        return;
+    }
+
+    const NSUInteger last = backward ? range.location : NSMaxRange(range) - 1;
+    const NSRange character = [self.string rangeOfComposedCharacterSequenceAtIndex:last];
+    const NSRange rest = backward ? NSMakeRange(NSMaxRange(character), NSMaxRange(range) - std::min(NSMaxRange(range), NSMaxRange(character))) : NSMakeRange(range.location, std::max(range.location, character.location) - range.location);
+    self.selectedRange = rest;
+    if (backward) {
+        [self moveBackwardAndModifySelection:nil];
+    } else {
+        [self moveForwardAndModifySelection:nil];
+    }
+
+    if (!NSEqualRanges(self.selectedRange, range)) {
+        self.selectedRange = range;
     }
 }
 
@@ -242,6 +272,30 @@ using haylen::platform::TextInput;
     [self report];
 }
 
+// The commands of the system that move by the rows and the pages of a text, which the UI carries out on the rows that it shows. The moves by characters, words, paragraphs and the whole text stay with the view, and so do the keys that scroll it, such as Home and End.
++ (std::optional<TextInput::Action>)moveFor:(SEL)command {
+    const std::array<std::pair<SEL, TextInput::Action>, 16> moves{{
+        {@selector(moveUp:), TextInput::Action::MoveRowUp},
+        {@selector(moveDown:), TextInput::Action::MoveRowDown},
+        {@selector(moveToLeftEndOfLine:), TextInput::Action::MoveRowLeft},
+        {@selector(moveToRightEndOfLine:), TextInput::Action::MoveRowRight},
+        {@selector(moveToBeginningOfLine:), TextInput::Action::MoveRowStart},
+        {@selector(moveToEndOfLine:), TextInput::Action::MoveRowEnd},
+        {@selector(pageUp:), TextInput::Action::MovePageUp},
+        {@selector(pageDown:), TextInput::Action::MovePageDown},
+        {@selector(moveUpAndModifySelection:), TextInput::Action::ExtendRowUp},
+        {@selector(moveDownAndModifySelection:), TextInput::Action::ExtendRowDown},
+        {@selector(moveToLeftEndOfLineAndModifySelection:), TextInput::Action::ExtendRowLeft},
+        {@selector(moveToRightEndOfLineAndModifySelection:), TextInput::Action::ExtendRowRight},
+        {@selector(moveToBeginningOfLineAndModifySelection:), TextInput::Action::ExtendRowStart},
+        {@selector(moveToEndOfLineAndModifySelection:), TextInput::Action::ExtendRowEnd},
+        {@selector(pageUpAndModifySelection:), TextInput::Action::ExtendPageUp},
+        {@selector(pageDownAndModifySelection:), TextInput::Action::ExtendPageDown},
+    }};
+    const auto found = std::ranges::find(moves, command, &std::pair<SEL, TextInput::Action>::first);
+    return found != moves.end() ? std::optional(found->second) : std::nullopt;
+}
+
 // Return submits a single line and breaks a text area, tab moves on, escape cancels, and the text never takes a tab.
 // While the UI shows a list of choices at the caret, the arrows move in it and the return and tab keys accept the chosen one, so the field leaves them to the UI.
 - (BOOL)textView:(NSTextView*)textView doCommandBySelector:(SEL)command {
@@ -253,6 +307,12 @@ using haylen::platform::TextInput;
 
     if (choosing && (command == @selector(insertNewline:) || command == @selector(insertTab:))) {
         BoundaryGuard::run(__func__, [&] { haylen::platform::apple::TextInput::act(field, TextInput::Action::Choose); });
+        return YES;
+    }
+
+    const std::optional<TextInput::Action> move = rowMoves && !self.hasMarkedText ? [HaylenFieldEditor moveFor:command] : std::nullopt;
+    if (move) {
+        BoundaryGuard::run(__func__, [&] { haylen::platform::apple::TextInput::act(field, *move); });
         return YES;
     }
 

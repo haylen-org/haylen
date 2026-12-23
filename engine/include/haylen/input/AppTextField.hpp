@@ -22,6 +22,7 @@ class AppTextField final {
         std::string text;
         int selectionStart = 0;
         int selectionEnd = 0;
+        bool selectionBackward = false;
         math::Rect2D bounds{};
         platform::TextInput::Options options{};
     };

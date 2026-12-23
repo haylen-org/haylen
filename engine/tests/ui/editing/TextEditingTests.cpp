@@ -227,7 +227,7 @@ TEST_F(TextEditingTest, BindsTheKeysOfEachSystem) {
     const input::KeyModifiers control{.control = true};
     const input::KeyModifiers controlShift{.shift = true, .control = true};
 
-    EXPECT_EQ(TextEditing::findBinding(key(input::Key::Left, command), Keys::Apple), (Binding{.command = Command::MoveRowStart}));
+    EXPECT_EQ(TextEditing::findBinding(key(input::Key::Left, command), Keys::Apple), (Binding{.command = Command::MoveRowLeft}));
     EXPECT_EQ(TextEditing::findBinding(key(input::Key::Left, option), Keys::Apple), (Binding{.command = Command::MoveWordBackward}));
     EXPECT_EQ(TextEditing::findBinding(key(input::Key::A, control), Keys::Apple), (Binding{.command = Command::MoveLineStart}));
     EXPECT_EQ(TextEditing::findBinding(key(input::Key::Z, {.shift = true, .super = true}), Keys::Apple), (Binding{.command = Command::Redo}));

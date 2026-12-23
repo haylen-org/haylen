@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `da5448f54c2439ec0987aa6dbb2847504c04f78245609a16ce7ef4f06e10db54`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `bfe17606cf659f6ecbcac0559e80b441f2331ca3a7d5598cbd1d34dd9e75b8d2`.
 #pragma once
 
 #include <lua.hpp>
@@ -61,7 +61,7 @@ class ScriptedTextInputSessionsProvider final : public haylen::ui::TextInputSess
 
   private:
     static void pushPlatformTextInputField(lua_State* L, const haylen::platform::TextInputClient::Field& value) {
-        lua_createtable(L, 0, 16);
+        lua_createtable(L, 0, 18);
         haylen::lua::Stack::push(L, value.id);
         lua_setfield(L, -2, "id");
         haylen::lua::Stack::push(L, value.revision);
@@ -72,6 +72,8 @@ class ScriptedTextInputSessionsProvider final : public haylen::ui::TextInputSess
         lua_setfield(L, -2, "selectionStart");
         haylen::lua::Stack::push(L, value.selectionEnd);
         lua_setfield(L, -2, "selectionEnd");
+        haylen::lua::Stack::push(L, value.selectionBackward);
+        lua_setfield(L, -2, "selectionBackward");
         haylen::lua::Stack::push(L, value.bounds);
         lua_setfield(L, -2, "bounds");
         haylen::lua::Stack::push(L, value.caret);
@@ -94,6 +96,8 @@ class ScriptedTextInputSessionsProvider final : public haylen::ui::TextInputSess
         lua_setfield(L, -2, "windowStart");
         haylen::lua::Stack::push(L, value.choosing);
         lua_setfield(L, -2, "choosing");
+        haylen::lua::Stack::push(L, value.rowMoves);
+        lua_setfield(L, -2, "rowMoves");
     }
 };
 

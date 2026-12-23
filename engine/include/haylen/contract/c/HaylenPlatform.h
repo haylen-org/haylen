@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `e47f458dba8367237979bb5583526c1ff09547f8da029ca0dca5f35cbd8a3fa8`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `9fe90a8103876ebe4ab7f4ecfc0943e749c4a736907e5ba7dca84900b64f4f2e`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -711,8 +711,8 @@ enum HaylenPlatformEventQueueType { HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_KEY_DOWN = 
 // A button of the mouse.
 enum HaylenPlatformEventQueueMouseButton { HAYLEN_PLATFORM_EVENT_QUEUE_MOUSE_BUTTON_LEFT = 0, HAYLEN_PLATFORM_EVENT_QUEUE_MOUSE_BUTTON_RIGHT = 1, HAYLEN_PLATFORM_EVENT_QUEUE_MOUSE_BUTTON_MIDDLE = 2 };
 
-// How a native text field ended its editing.
-enum HaylenPlatformEventQueueTextAction { HAYLEN_PLATFORM_EVENT_QUEUE_TEXT_ACTION_SUBMIT = 0, HAYLEN_PLATFORM_EVENT_QUEUE_TEXT_ACTION_NEXT = 1, HAYLEN_PLATFORM_EVENT_QUEUE_TEXT_ACTION_CANCEL = 2, HAYLEN_PLATFORM_EVENT_QUEUE_TEXT_ACTION_DISMISSED = 3, HAYLEN_PLATFORM_EVENT_QUEUE_TEXT_ACTION_PREVIOUS_CHOICE = 4, HAYLEN_PLATFORM_EVENT_QUEUE_TEXT_ACTION_NEXT_CHOICE = 5, HAYLEN_PLATFORM_EVENT_QUEUE_TEXT_ACTION_CHOOSE = 6 };
+// What the person asked for with a key of a native text field or by closing its keyboard.
+enum HaylenPlatformEventQueueTextAction { HAYLEN_PLATFORM_EVENT_QUEUE_TEXT_ACTION_SUBMIT = 0, HAYLEN_PLATFORM_EVENT_QUEUE_TEXT_ACTION_NEXT = 1, HAYLEN_PLATFORM_EVENT_QUEUE_TEXT_ACTION_CANCEL = 2, HAYLEN_PLATFORM_EVENT_QUEUE_TEXT_ACTION_DISMISSED = 3, HAYLEN_PLATFORM_EVENT_QUEUE_TEXT_ACTION_PREVIOUS_CHOICE = 4, HAYLEN_PLATFORM_EVENT_QUEUE_TEXT_ACTION_NEXT_CHOICE = 5, HAYLEN_PLATFORM_EVENT_QUEUE_TEXT_ACTION_CHOOSE = 6, HAYLEN_PLATFORM_EVENT_QUEUE_TEXT_ACTION_MOVE_ROW_UP = 7, HAYLEN_PLATFORM_EVENT_QUEUE_TEXT_ACTION_MOVE_ROW_DOWN = 8, HAYLEN_PLATFORM_EVENT_QUEUE_TEXT_ACTION_MOVE_ROW_LEFT = 9, HAYLEN_PLATFORM_EVENT_QUEUE_TEXT_ACTION_MOVE_ROW_RIGHT = 10, HAYLEN_PLATFORM_EVENT_QUEUE_TEXT_ACTION_MOVE_ROW_START = 11, HAYLEN_PLATFORM_EVENT_QUEUE_TEXT_ACTION_MOVE_ROW_END = 12, HAYLEN_PLATFORM_EVENT_QUEUE_TEXT_ACTION_MOVE_PAGE_UP = 13, HAYLEN_PLATFORM_EVENT_QUEUE_TEXT_ACTION_MOVE_PAGE_DOWN = 14, HAYLEN_PLATFORM_EVENT_QUEUE_TEXT_ACTION_EXTEND_ROW_UP = 15, HAYLEN_PLATFORM_EVENT_QUEUE_TEXT_ACTION_EXTEND_ROW_DOWN = 16, HAYLEN_PLATFORM_EVENT_QUEUE_TEXT_ACTION_EXTEND_ROW_LEFT = 17, HAYLEN_PLATFORM_EVENT_QUEUE_TEXT_ACTION_EXTEND_ROW_RIGHT = 18, HAYLEN_PLATFORM_EVENT_QUEUE_TEXT_ACTION_EXTEND_ROW_START = 19, HAYLEN_PLATFORM_EVENT_QUEUE_TEXT_ACTION_EXTEND_ROW_END = 20, HAYLEN_PLATFORM_EVENT_QUEUE_TEXT_ACTION_EXTEND_PAGE_UP = 21, HAYLEN_PLATFORM_EVENT_QUEUE_TEXT_ACTION_EXTEND_PAGE_DOWN = 22 };
 
 // What a pen reports besides its place, which a platform or a pen that does not report a value leaves at rest.
 typedef struct HaylenPlatformEventQueuePen {
@@ -1186,6 +1186,7 @@ typedef struct HaylenPlatformTextInputField {
     HaylenString text;
     int32_t selectionStart;
     int32_t selectionEnd;
+    bool selectionBackward;
     HaylenRect bounds;
     HaylenRect caret;
     uint32_t keyboard;
@@ -1197,6 +1198,7 @@ typedef struct HaylenPlatformTextInputField {
     uint64_t form;
     int32_t windowStart;
     bool choosing;
+    bool rowMoves;
 } HaylenPlatformTextInputField;
 
 // The id of the type of `HaylenPlatformTextInputField`, the hash of `haylen.platform.TextInput.Field`.

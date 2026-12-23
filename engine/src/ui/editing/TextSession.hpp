@@ -5,6 +5,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <variant>
 #include <vector>
 
 #include "haylen/graphics/Viewport.hpp"
@@ -13,6 +14,7 @@
 #include "haylen/platform/TextInput.hpp"
 #include "haylen/ui/ItemStack.hpp"
 #include "haylen/ui/input/KeyState.hpp"
+#include "ui/editing/LateEdit.hpp"
 #include "ui/editing/LoupeSource.hpp"
 #include "ui/editing/TextEditing.hpp"
 #include "ui/editing/TextHandles.hpp"
@@ -20,7 +22,7 @@
 
 namespace haylen::ui {
 
-// Keeps the focused text field of the UI in step with the native field of the platform. The UI publishes the field with a revision that grows only when the UI itself changes the text or the selection, and the field applies an edit of the native field as it draws when the edit answers the current revision. Nothing is published while the input method composes, so a composition is never interrupted. The native field holds a window of the text around the main range, the whole text of a field of usual length, so a long document never crosses to the platform whole: the window follows the main range when the UI moves it, grows and shrinks with the edits of the platform, and moves between compositions once the main range nears an edge of the window inside the text. Rectangles are in UI coordinates unless they cross to the platform, which works in framebuffer pixels.
+// Keeps the focused text field of the UI in step with the native field of the platform. The UI publishes the field with a revision that grows only when the UI itself changes the text or the selection, and the field applies the edits of the native field as it draws. An edit that answers a revision that the UI replaced meanwhile, such as a letter typed right after an arrow, keeps its distance from the caret, so it lands where the UI moved it and nothing that the person typed is lost. Nothing is published while the input method composes, so a composition is never interrupted. The native field holds a window of the text around the main range, the whole text of a field of usual length, so a long document never crosses to the platform whole: the window follows the main range when the UI moves it, grows and shrinks with the edits of the platform, and moves between compositions once the main range nears an edge of the window inside the text. Rectangles are in UI coordinates unless they cross to the platform, which works in framebuffer pixels.
 class TextSession final {
   public:
     // The edit menu that the UI shows itself where the system has none: the field it edits, the selection or the point it opens at in UI coordinates, whether a mouse opened it at that point, and its commands.
@@ -53,10 +55,8 @@ class TextSession final {
     // Replaces the text of a field that does not edit with the value that the system filled into it, and returns whether it did.
     [[nodiscard]] bool takeAutofill(ItemStack::Id id, std::string& value);
 
-    // Keeps a submit, cancel or dismiss of the platform for the focused field until its editor applies it.
-    void receiveAction(platform::TextInput::Action value) noexcept {
-        action = value;
-    }
+    // Keeps a submit, cancel or dismiss of the platform for the focused field until its editor applies it, and a move of the caret among the edits of the native field, in the order they came.
+    void receiveAction(platform::TextInput::Action value);
 
     // Keeps a command of an edit menu for the field being edited, which it carries out as it draws next: cut and copy put the selection on the clipboard, and the cut takes it out of the text, while select all selects the whole text. A secret field hands nothing to the clipboard.
     void receiveCommand(platform::TextInput::EditCommand value) noexcept {
@@ -163,10 +163,13 @@ class TextSession final {
         return id != 0 && id == submittedForm;
     }
 
-    // Keeps the field being edited in step with the native field as it draws, once the field applied what the person did to it in the frame, which `changed` tells: applies an edit of the native field that answers the current revision, the cancel that brings back the text the field had when it took the focus, and the paste and the command of an edit menu that wait for it. Returns what they changed, with the text that a cut or a copy hands the clipboard.
+    // Keeps the field being edited in step with the native field as it draws, once the field applied what the person did to it in the frame, which `changed` tells: applies the edits of the native field up to the next move of the caret that `takeMove` hands out, the cancel that brings back the text the field had when it took the focus, and the paste and the command of an edit menu that wait for it. Returns what they changed, with the text that a cut or a copy hands the clipboard.
     TextEditing::Result synchronize(ItemStack::Id id, TextEditing& editing, bool changed, double time);
 
-    // Applies the edit of the native field that still waits to a field whose editing ends in this frame, such as the letters typed just before Tab, unless the field changed its text itself.
+    // Returns the next move of the caret between the rows that the person asked of the native field, once `synchronize` applied the edits before it, which the field makes in the text as it shows and then synchronizes again. A move while nothing waits is nothing.
+    [[nodiscard]] std::optional<TextEditing::Binding> takeMove(ItemStack::Id id);
+
+    // Applies the edits of the native field that still wait to a field whose editing ends in this frame, such as the letters typed just before Tab, unless the field changed its text itself.
     TextEditing::Result takeLastEdit(ItemStack::Id id, TextEditing& editing, bool changed, double time);
 
     // Records that the player pressed the focused field, which the platform hears as a change of the field, so a field whose keyboard hid shows it again, as a tap on a native field does.
@@ -264,6 +267,8 @@ class TextSession final {
         std::uint64_t form = 0;
     };
 
+    // The revisions whose edits may still arrive after the UI replaced them.
+    static constexpr std::size_t kMaxBases = 16;
     static constexpr float kKeyboardMargin = 16.0F;
     static constexpr float kKeyboardSpeed = 14.0F;
 
@@ -275,14 +280,25 @@ class TextSession final {
 
     [[nodiscard]] static TextEditing::Command toCommand(platform::TextInput::EditCommand command) noexcept;
 
-    // Puts the text and the selection that the native field reported into the window of the field.
-    [[nodiscard]] TextEditing::Result takeEdit(TextEditing& editing, const platform::TextInput::Edit& edit, double time) const;
+    // The move of the caret that an action asks for, or nothing for an action that ends the editing or picks a choice.
+    [[nodiscard]] static std::optional<TextEditing::Binding> findMove(platform::TextInput::Action value) noexcept;
+
+    // Applies the edits that came before the next move of the caret.
+    TextEditing::Result takeEdits(TextEditing& editing, double time);
+
+    // Puts the text and the selection that the native field reported into the window of the field, at the selection of the UI when it moved since the revision that the edit answers.
+    TextEditing::Result takeEdit(TextEditing& editing, platform::TextInput::Edit edit, double time);
+
+    // Takes the text and the selection that the UI changed itself, as a revision of its own.
+    void advance(const TextEditing& editing);
+    void startRevision() noexcept;
+    void keepBase(LateEdit::Base base);
 
     // Carries out the paste and the command of an edit menu that wait for the field being edited.
     [[nodiscard]] TextEditing::Result runCommand(TextEditing& editing, double time);
     // Keeps the window around the main range, at once when `placed` tells that the UI moved the text or the selection, and otherwise after the edit of the platform, which changed only the window.
     void keepText(const TextEditing& editing, bool placed);
-    void takeBack(const std::string& typed);
+    void takeBack(const std::string& typed) noexcept;
     void keepPublished(const math::Rect2D& fieldBounds, const math::Rect2D& caret);
     [[nodiscard]] bool isNearWindowEdge(const text::Document& document, const text::Selection::Range& range) const;
     void showEditMenu();
@@ -305,7 +321,8 @@ class TextSession final {
     float sentTapSlop = 0.0F;
     bool onWindow = true;
     std::optional<platform::TextInput::Field> published;
-    std::optional<platform::TextInput::Edit> pending;
+    std::vector<std::variant<platform::TextInput::Edit, TextEditing::Binding>> incoming;
+    std::vector<LateEdit::Base> bases;
     std::optional<SelectionRequest> selectionRequest;
     std::optional<Replacement> replacement;
     std::vector<platform::TextInput::Edit> autofills;
@@ -326,6 +343,7 @@ class TextSession final {
     ItemStack::Id yielded = 0;
     bool pressed = false;
     std::uint64_t revision = 0;
+    std::uint64_t textRevision = 0;
     std::string text;
     text::Document original;
     TextWindow window;
@@ -334,6 +352,7 @@ class TextSession final {
     bool selectsAll = false;
     int selectionStart = 0;
     int selectionEnd = 0;
+    bool selectionBackward = false;
     int compositionStart = -1;
     int compositionEnd = -1;
     math::Rect2D bounds;

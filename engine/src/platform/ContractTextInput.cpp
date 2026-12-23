@@ -52,7 +52,7 @@ TextInputClient::Field ContractTextInput::write(const Field& value) noexcept {
     static_assert(static_cast<TextInputClient::Keyboard>(Keyboard::Password) == TextInputClient::Keyboard::Password && static_cast<TextInputClient::ReturnKey>(ReturnKey::Send) == TextInputClient::ReturnKey::Send);
     static_assert(static_cast<TextInputClient::Capitalization>(Capitalization::Characters) == TextInputClient::Capitalization::Characters && static_cast<TextInputClient::ContentType>(ContentType::Url) == TextInputClient::ContentType::Url);
     const Options& options = value.options;
-    return {.id = value.id, .revision = value.revision, .text = value.text, .selectionStart = value.selectionStart, .selectionEnd = value.selectionEnd, .bounds = value.bounds, .caret = value.caret, .keyboard = static_cast<TextInputClient::Keyboard>(options.keyboard), .returnKey = static_cast<TextInputClient::ReturnKey>(options.returnKey), .capitalization = static_cast<TextInputClient::Capitalization>(options.capitalization), .autocorrect = options.autocorrect, .maxLength = options.maxLength, .contentType = static_cast<TextInputClient::ContentType>(options.contentType), .form = value.form, .windowStart = value.windowStart, .choosing = options.choosing};
+    return {.id = value.id, .revision = value.revision, .text = value.text, .selectionStart = value.selectionStart, .selectionEnd = value.selectionEnd, .selectionBackward = value.selectionBackward, .bounds = value.bounds, .caret = value.caret, .keyboard = static_cast<TextInputClient::Keyboard>(options.keyboard), .returnKey = static_cast<TextInputClient::ReturnKey>(options.returnKey), .capitalization = static_cast<TextInputClient::Capitalization>(options.capitalization), .autocorrect = options.autocorrect, .maxLength = options.maxLength, .contentType = static_cast<TextInputClient::ContentType>(options.contentType), .form = value.form, .windowStart = value.windowStart, .choosing = options.choosing, .rowMoves = options.rowMoves};
 }
 
 // The text of the field keeps its memory, so a field that the platform reads again allocates nothing.
@@ -62,9 +62,10 @@ void ContractTextInput::read(const TextInputClient::Field& value, Field& field) 
     field.text.assign(value.text);
     field.selectionStart = value.selectionStart;
     field.selectionEnd = value.selectionEnd;
+    field.selectionBackward = value.selectionBackward;
     field.bounds = value.bounds;
     field.caret = value.caret;
-    field.options = {.keyboard = static_cast<Keyboard>(value.keyboard), .returnKey = static_cast<ReturnKey>(value.returnKey), .capitalization = static_cast<Capitalization>(value.capitalization), .autocorrect = value.autocorrect, .maxLength = value.maxLength, .contentType = static_cast<ContentType>(value.contentType), .choosing = value.choosing};
+    field.options = {.keyboard = static_cast<Keyboard>(value.keyboard), .returnKey = static_cast<ReturnKey>(value.returnKey), .capitalization = static_cast<Capitalization>(value.capitalization), .autocorrect = value.autocorrect, .maxLength = value.maxLength, .contentType = static_cast<ContentType>(value.contentType), .choosing = value.choosing, .rowMoves = value.rowMoves};
     field.form = value.form;
     field.windowStart = value.windowStart;
 }

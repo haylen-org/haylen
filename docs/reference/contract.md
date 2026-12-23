@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 294 of the contract.
+The engine follows version 295 of the contract.
 
 ## The context ai
 
@@ -10387,7 +10387,7 @@ A button of the mouse.
 
 #### The enum `EventQueue.TextAction` of platform
 
-How a native text field ended its editing.
+What the person asked for with a key of a native text field or by closing its keyboard.
 
 | Value | Description |
 | --- | --- |
@@ -10398,6 +10398,22 @@ How a native text field ended its editing.
 | `previousChoice` | The person moved to the choice above in the list at the caret of a field that chooses. |
 | `nextChoice` | The person moved to the choice below in the list at the caret of a field that chooses. |
 | `choose` | The person accepted the chosen choice of the list at the caret of a field that chooses. |
+| `moveRowUp` | The person moved the caret to the row above in a field that leaves the moves between its rows to the UI. |
+| `moveRowDown` | The person moved the caret to the row below in a field that leaves the moves between its rows to the UI. |
+| `moveRowLeft` | The person moved the caret to the left end of the row in a field that leaves the moves between its rows to the UI. |
+| `moveRowRight` | The person moved the caret to the right end of the row in a field that leaves the moves between its rows to the UI. |
+| `moveRowStart` | The person moved the caret to the start of the row, and from there to the start of its line, in a field that leaves the moves between its rows to the UI. |
+| `moveRowEnd` | The person moved the caret to the end of the row, and from there to the end of its line, in a field that leaves the moves between its rows to the UI. |
+| `movePageUp` | The person moved the caret a page up in a field that leaves the moves between its rows to the UI. |
+| `movePageDown` | The person moved the caret a page down in a field that leaves the moves between its rows to the UI. |
+| `extendRowUp` | The person extended the selection to the row above in a field that leaves the moves between its rows to the UI. |
+| `extendRowDown` | The person extended the selection to the row below in a field that leaves the moves between its rows to the UI. |
+| `extendRowLeft` | The person extended the selection to the left end of the row in a field that leaves the moves between its rows to the UI. |
+| `extendRowRight` | The person extended the selection to the right end of the row in a field that leaves the moves between its rows to the UI. |
+| `extendRowStart` | The person extended the selection to the start of the row, and from there to the start of its line, in a field that leaves the moves between its rows to the UI. |
+| `extendRowEnd` | The person extended the selection to the end of the row, and from there to the end of its line, in a field that leaves the moves between its rows to the UI. |
+| `extendPageUp` | The person extended the selection a page up in a field that leaves the moves between its rows to the UI. |
+| `extendPageDown` | The person extended the selection a page down in a field that leaves the moves between its rows to the UI. |
 
 #### The struct `EventQueue.Pen` of platform
 
@@ -11297,6 +11313,7 @@ A text field as the UI shows it. The revision grows whenever the UI itself chang
 | `text` | `string` | The text in UTF-8. |
 | `selectionStart` | `i32` | The first code point of the selection. |
 | `selectionEnd` | `i32` | The code point after the selection, the start again for a caret. |
+| `selectionBackward` | `bool` | Whether the person extended the selection from its end, so its start is the end that moves next. |
 | `bounds` | `rect` | The field in framebuffer pixels. |
 | `caret` | `rect` | The caret in framebuffer pixels. |
 | `keyboard` | `enum<Keyboard>` | The keyboard that the field asks for. |
@@ -11308,6 +11325,7 @@ A text field as the UI shows it. The revision grows whenever the UI itself chang
 | `form` | `u64` | The form of the field, which the system fills and keeps together with the other fields of the form, or 0 for a field of no form. |
 | `windowStart` | `i32` | The code point of the document where the text of the field starts, when the field shows a window of the paragraphs of a longer document, or 0 for a field that shows its whole text. |
 | `choosing` | `bool` | Whether the UI shows a list of choices at the caret, such as the suggestions of a code editor, so the field sends the arrow keys up and down as `previousChoice` and `nextChoice` and the return and tab keys as `choose`, and the escape key as `cancel`, instead of acting on them. |
+| `rowMoves` | `bool` | Whether the UI moves the caret between the rows of the text, which wrap where the UI shows them, so the field sends the keys that move by rows and by pages as the actions from `moveRowUp` to `extendPageDown` instead of acting on them, by the meaning that the system gives each key. A field never sends one while an input method composes. |
 
 ### `haylen.platform.Outputs`
 

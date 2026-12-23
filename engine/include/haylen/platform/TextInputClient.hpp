@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `0a2214e6c2d17fef9a5ae67fe252d4e1ce5da79e159d2d1fc1ef81ac662c113a`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `c4484bf417cfcd890d8c669e8e767096bf63d3ae5cd2108ef17ee2b41ad46de1`.
 #pragma once
 
 #include <array>
@@ -88,6 +88,7 @@ class TextInputClient final {
         std::string_view text{};
         std::int32_t selectionStart{};
         std::int32_t selectionEnd{};
+        bool selectionBackward{};
         haylen::math::Rect2D bounds{};
         haylen::math::Rect2D caret{};
         TextInputClient::Keyboard keyboard{};
@@ -99,6 +100,7 @@ class TextInputClient final {
         std::uint64_t form{};
         std::int32_t windowStart{};
         bool choosing{};
+        bool rowMoves{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPlatformTextInputField toC(const Field& value) noexcept {
@@ -110,6 +112,7 @@ class TextInputClient final {
             result.text = haylen::core::ContractValues::toC(value.text);
             result.selectionStart = value.selectionStart;
             result.selectionEnd = value.selectionEnd;
+            result.selectionBackward = value.selectionBackward;
             result.bounds = haylen::core::ContractValues::toC(value.bounds);
             result.caret = haylen::core::ContractValues::toC(value.caret);
             result.keyboard = static_cast<std::uint32_t>(value.keyboard);
@@ -121,6 +124,7 @@ class TextInputClient final {
             result.form = value.form;
             result.windowStart = value.windowStart;
             result.choosing = value.choosing;
+            result.rowMoves = value.rowMoves;
             return result;
         }
         [[nodiscard]] static Field fromC(const HaylenPlatformTextInputField& value) noexcept {
@@ -130,6 +134,7 @@ class TextInputClient final {
             result.text = haylen::core::ContractValues::fromC(value.text);
             result.selectionStart = value.selectionStart;
             result.selectionEnd = value.selectionEnd;
+            result.selectionBackward = value.selectionBackward;
             result.bounds = haylen::core::ContractValues::fromC(value.bounds);
             result.caret = haylen::core::ContractValues::fromC(value.caret);
             result.keyboard = static_cast<TextInputClient::Keyboard>(value.keyboard);
@@ -141,6 +146,7 @@ class TextInputClient final {
             result.form = value.form;
             result.windowStart = value.windowStart;
             result.choosing = value.choosing;
+            result.rowMoves = value.rowMoves;
             result.next = value.header.next;
             return result;
         }
