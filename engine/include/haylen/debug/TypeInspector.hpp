@@ -1,6 +1,5 @@
 #pragma once
 
-#include <initializer_list>
 #include <memory>
 #include <span>
 #include <string>
@@ -10,8 +9,8 @@
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/TypeDescriptor.hpp"
-#include "haylen/core/Variant.hpp"
 #include "haylen/debug/Inspector.hpp"
+#include "haylen/debug/PropertyInspector.hpp"
 
 namespace haylen::debug {
 
@@ -73,20 +72,11 @@ class TypeInspector final : public Inspector::Provider {
     void listRoots(std::span<const std::string> path, Inspector::Listing& listing);
     void listObjects(Inspector::Listing& listing) const;
     void listProperties(const Watched& watched, Inspector::Listing& listing);
-    [[nodiscard]] static const core::TypeDescriptor::Property& findInspected(const Watched& watched, std::string_view name);
-    static void describe(const core::TypeDescriptor::Property& property, const core::Variant& value, Inspector::Entry& entry);
-    static void describeMetadata(const core::TypeDescriptor::Property& property, Inspector::Metadata& metadata);
-    static void describeValue(const core::TypeDescriptor::Property& property, const core::Variant& value, std::string& text);
-    template <typename Number> static void appendNumber(std::string& text, Number value);
-    static void appendTuple(std::string& text, std::initializer_list<float> values);
-    [[nodiscard]] static core::Variant readText(const core::TypeDescriptor::Property& property, std::string_view text);
-    [[nodiscard]] static bool isEditable(const core::TypeDescriptor::Property& property) noexcept;
 
     // The watched objects, sorted by name.
     std::vector<Watched> objects;
 
-    // The properties of the listing in progress, which keeps its storage between listings.
-    std::vector<const core::TypeDescriptor::Property*> listed;
+    PropertyInspector properties;
     std::vector<std::shared_ptr<RootEntry>> roots;
     Inspector::Provider* scripts = nullptr;
 };

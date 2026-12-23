@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <map>
 #include <optional>
 #include <set>
@@ -16,7 +17,7 @@ namespace haylen::debug {
 
 class DebugPlugin;
 
-// The inspector window of the debug tools: a line that says what the window holds, or what the last edit did, a switch of the pick on the screen in development, and a tree table of the roots of `Inspector` whose rows open into the values they hold, with an `inspector` node under it for the fields of the selected value under the titles of their groups, each in the editor of its type with the hint, the range and the unit of its property, a toggle for a boolean, a choice for an enum and a field for a number or a string, which set the value in place and undo as the edits of that node do. The open rows refresh a few times per second by the real time of the frames into storage that the window keeps for each open row, and the table takes new rows only when a value changed, so a refresh that finds the same values allocates nothing, and nothing runs while the window is closed.
+// The inspector window of the debug tools: a line that says what the window holds, or what the last edit did, a switch of the pick on the screen in development, and a tree table of the roots of `Inspector` whose rows open into the values they hold, with an `inspector` node under it for the fields of the selected value under the titles of their groups, each in the editor of its type with the hint, the range and the unit of its property, a toggle for a boolean, a choice for an enum, a swatch for a color, a field for each number of a vector or a rotation and a field for a number or a string, which set the value in place and undo as the edits of that node do. The open rows refresh a few times per second by the real time of the frames into storage that the window keeps for each open row, and the table takes new rows only when a value changed, so a refresh that finds the same values allocates nothing, and nothing runs while the window is closed.
 class InspectorWindow final : public Window {
   public:
     static constexpr std::string_view kTitle = "Inspector";
@@ -51,6 +52,9 @@ class InspectorWindow final : public Window {
     void apply(std::span<const std::string> edited, std::string_view text);
 
   private:
+    // The type of the entry and of the editor of a color.
+    static constexpr std::string_view kColorType = "color";
+
     // The values that the row of an id holds as the last refresh listed them, with the id of each value, and as the table shows them.
     struct Branch {
         Inspector::Listing listing;
@@ -84,6 +88,9 @@ class InspectorWindow final : public Window {
 
     // The type of the editor of the field of an entry, or nothing for a value that holds others or that no editor takes, and the value of the field.
     [[nodiscard]] static std::string_view getFieldType(const Inspector::Entry& entry) noexcept;
+
+    // The numbers of a vector or a rotation of the type, or 0 for another type.
+    [[nodiscard]] static std::size_t getAxisCount(std::string_view type) noexcept;
     [[nodiscard]] static std::optional<core::Json> readField(const Inspector::Entry& entry, std::string_view type);
 
     // Sets the field that the person edited to the value that the editor holds now.

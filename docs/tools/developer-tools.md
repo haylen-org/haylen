@@ -213,7 +213,7 @@ class PathsPlugin final : public core::Plugin, public debug::DrawerProvider {
 
 ## The inspector
 
-The inspector is a window that lists the values of the running app as a tree and lets you change them while it runs. Its roots are the scenes of the stack, the autoloads, the global table, the values that the app hands it with [`debug.watch`](../lua-api/debug.md#debugwatchname-value) and what the pick on the screen selected. An object of the engine, such as a sprite or a camera, lists its properties. A number, a boolean or a string edits in place, and the edit goes through the same setter as Lua, so a value that the setter refuses is refused with its message.
+The inspector is a window that lists the values of the running app as a tree and lets you change them while it runs. Its roots are the scenes of the stack, the autoloads, the global table, the values that the app hands it with [`debug.watch`](../lua-api/debug.md#debugwatchname-value) and what the pick on the screen selected. An object of the engine, such as a sprite or a camera, lists its properties. A number, a boolean, a string, a vector or a color edits in place, and the edit goes through the same setter as Lua, so a value that the setter refuses is refused with its message.
 
 So the inspector suits tuning. Watch the table of the player, open the inspector and change its jump height while you play, until the jump feels right, then copy the value into the code.
 

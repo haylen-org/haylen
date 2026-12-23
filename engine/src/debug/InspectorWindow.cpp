@@ -1,12 +1,14 @@
 #include "debug/InspectorWindow.hpp"
 
 #include <algorithm>
+#include <array>
 #include <charconv>
 #include <cmath>
 #include <cstddef>
 #include <exception>
 #include <format>
 #include <optional>
+#include <span>
 #include <string>
 #include <system_error>
 #include <utility>
@@ -15,6 +17,7 @@
 #include <fast_float/fast_float.h>
 
 #include "haylen/debug/DebugPlugin.hpp"
+#include "haylen/math/Color.hpp"
 #include "haylen/ui/Collection.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/NodeEvent.hpp"
@@ -284,10 +287,22 @@ std::string_view InspectorWindow::getFieldType(const Inspector::Entry& entry) no
         return ui::PropertyEditors::kChoice;
     }
 
-    return {};
+    return entry.type == kColorType || getAxisCount(entry.type) > 0 ? std::string_view(entry.type) : std::string_view();
 }
 
-// A number that does not read back as a finite number, such as one too large to write in full, leaves its editor empty.
+std::size_t InspectorWindow::getAxisCount(std::string_view type) noexcept {
+    if (type == "vec2") {
+        return 2;
+    }
+
+    if (type == "vec3") {
+        return 3;
+    }
+
+    return type == "vec4" || type == "quat" ? 4 : 0;
+}
+
+// A number that does not read back as a finite number, such as one too large to write in full, leaves its editor empty, as a vector or a color with such a number does.
 std::optional<core::Json> InspectorWindow::readField(const Inspector::Entry& entry, std::string_view type) {
     if (type == "bool") {
         return core::Json(entry.value == "true");
@@ -295,6 +310,16 @@ std::optional<core::Json> InspectorWindow::readField(const Inspector::Entry& ent
 
     if (type == "string" || type == ui::PropertyEditors::kChoice) {
         return core::Json(entry.value);
+    }
+
+    std::array<float, 4> parts{};
+    if (type == kColorType) {
+        return Inspector::readNumbers(entry.value, parts) ? std::optional(core::Json(math::Color{parts[0], parts[1], parts[2], parts[3]}.toHex())) : std::nullopt;
+    }
+
+    if (const std::size_t axes = getAxisCount(type); axes > 0) {
+        const std::span<float> numbers = std::span(parts).first(axes);
+        return Inspector::readNumbers(entry.value, numbers) ? std::optional(core::Json(numbers)) : std::nullopt;
     }
 
     double number = 0.0;
@@ -363,6 +388,10 @@ void InspectorWindow::applyField(ui::Gui& gui, const std::string& property) {
         apply(edited, std::format("{}", value->get<double>()));
     } else if (value->is_string()) {
         apply(edited, value->get<std::string>());
+    } else if (value->is_array()) {
+        std::string text;
+        Inspector::appendTuple(text, value->get<std::vector<float>>());
+        apply(edited, text);
     }
 }
 

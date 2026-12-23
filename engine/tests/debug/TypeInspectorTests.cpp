@@ -15,7 +15,9 @@
 #include "haylen/debug/DebugPlugin.hpp"
 #include "haylen/debug/Inspector.hpp"
 #include "haylen/debug/TypeInspector.hpp"
+#include "haylen/math/Color.hpp"
 #include "haylen/math/Vec2.hpp"
+#include "haylen/math/Vec3.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/EngineFixture.hpp"
 
@@ -33,6 +35,8 @@ class TypeInspectorTest : public ::testing::Test {
             type.field<&Probe::name>("name", {.flags = {.inspect = true}});
             type.field<&Probe::alive>("alive", {.flags = {.inspect = true}});
             type.property<&Probe::getPosition>("position", {.flags = {.inspect = true}});
+            type.field<&Probe::offset>("offset", {.flags = {.inspect = true}});
+            type.field<&Probe::tint>("tint", {.flags = {.inspect = true}});
             type.field<&Probe::secret>("secret");
         }
 
@@ -52,6 +56,8 @@ class TypeInspectorTest : public ::testing::Test {
 
         std::string name = "Scout";
         bool alive = true;
+        math::Vec3 offset{0.0F, 0.3F, 0.0F};
+        math::Color tint = math::Color::white();
         core::ProcessMode mode = core::ProcessMode::Pausable;
         int secret = 7;
         core::LifetimeSource lifetime;
@@ -93,7 +99,7 @@ class TypeInspectorTest : public ::testing::Test {
 TEST_F(TypeInspectorTest, ListsTheInspectedPropertiesOfWatchedObjects) {
     EXPECT_EQ(describe(""), "objects:objects:1 object:open");
     EXPECT_EQ(describe("objects"), "probe:TestProbe::open");
-    EXPECT_EQ(describe("objects.probe"), "alive:boolean:true:edit mode:enum:pausable:edit name:string:Scout:edit position:vec2:(1, 2.5) speed:number:2.5:edit");
+    EXPECT_EQ(describe("objects.probe"), "alive:boolean:true:edit mode:enum:pausable:edit name:string:Scout:edit offset:vec3:(0, 0.3, 0):edit position:vec2:(1, 2.5) speed:number:2.5:edit tint:color:(1, 1, 1, 1):edit");
 
     EXPECT_THROW(static_cast<void>(describe("objects.ghost")), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(describe("objects.probe.speed")), std::invalid_argument);
@@ -102,10 +108,10 @@ TEST_F(TypeInspectorTest, ListsTheInspectedPropertiesOfWatchedObjects) {
 
 TEST_F(TypeInspectorTest, DescribesTheGroupHintUnitAndOptionsOfProperties) {
     static_cast<void>(describe("objects.probe"));
-    ASSERT_EQ(listing.entries.size(), 5U);
+    ASSERT_EQ(listing.entries.size(), 7U);
     const core::Json mode = Inspector::describeEntry(listing.entries[1]);
     EXPECT_EQ(mode, (core::Json{{"key", "mode"}, {"type", "enum"}, {"value", "pausable"}, {"editable", true}, {"expandable", false}, {"options", {"inherit", "pausable", "whenPaused", "always", "disabled"}}}));
-    const core::Json speed = Inspector::describeEntry(listing.entries[4]);
+    const core::Json speed = Inspector::describeEntry(listing.entries[5]);
     EXPECT_EQ(speed, (core::Json{{"key", "speed"}, {"type", "number"}, {"value", "2.5"}, {"editable", true}, {"expandable", false}, {"group", "Motion"}, {"hint", "How fast the probe moves."}, {"unit", "meters per second"}}));
 
     static_cast<void>(describe("objects"));
@@ -120,6 +126,18 @@ TEST_F(TypeInspectorTest, EditsPropertiesFromTextThroughTheirSetters) {
     EXPECT_FALSE(probe.alive);
     EXPECT_EQ(probe.name, "Ranger");
 
+    // A vector takes its numbers with or without the parentheses that the inspector shows, and a color takes its channels or its hexadecimal form.
+    inspector().set(Inspector::splitPath("objects.probe.offset"), "(1, -2.5, 3)");
+    EXPECT_EQ(probe.offset, (math::Vec3{1.0F, -2.5F, 3.0F}));
+    inspector().set(Inspector::splitPath("objects.probe.offset"), "4,5,6");
+    EXPECT_EQ(probe.offset, (math::Vec3{4.0F, 5.0F, 6.0F}));
+    inspector().set(Inspector::splitPath("objects.probe.tint"), "0, 0.5, 1, 1");
+    EXPECT_EQ(probe.tint, (math::Color{0.0F, 0.5F, 1.0F, 1.0F}));
+    inspector().set(Inspector::splitPath("objects.probe.tint"), "#FF0000");
+    EXPECT_EQ(probe.tint, (math::Color{1.0F, 0.0F, 0.0F, 1.0F}));
+
+    EXPECT_THROW(inspector().set(Inspector::splitPath("objects.probe.offset"), "(1, 2)"), std::invalid_argument);
+    EXPECT_THROW(inspector().set(Inspector::splitPath("objects.probe.offset"), "(1, 2, 3, 4)"), std::invalid_argument);
     EXPECT_THROW(inspector().set(Inspector::splitPath("objects.probe.speed"), "-1"), std::invalid_argument);
     EXPECT_THROW(inspector().set(Inspector::splitPath("objects.probe.speed"), "fast"), std::invalid_argument);
     EXPECT_THROW(inspector().set(Inspector::splitPath("objects.probe.alive"), "yes"), std::invalid_argument);

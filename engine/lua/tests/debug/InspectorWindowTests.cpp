@@ -19,6 +19,7 @@
 #include "haylen/debug/DebugPlugin.hpp"
 #include "haylen/input/Key.hpp"
 #include "haylen/math/Rect2D.hpp"
+#include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Collection.hpp"
 #include "haylen/ui/CollectionCell.hpp"
@@ -47,6 +48,18 @@ class InspectorWindowTest : public ::testing::Test, public test::LuaUiFixture {
         double speed = 2.5;
         std::string title = "Scout";
         double turn = 1.0;
+        haylen::core::LifetimeSource lifetime;
+    };
+
+    // A native object with a vector alone.
+    class Buoy final {
+      public:
+        static void describe(haylen::core::TypeBuilder<Buoy>& type) {
+            type.name("TestBuoy");
+            type.field<&Buoy::place>("place", {.flags = {.inspect = true}});
+        }
+
+        haylen::math::Vec2 place{1.0F, 2.0F};
         haylen::core::LifetimeSource lifetime;
     };
 
@@ -223,6 +236,28 @@ TEST_F(InspectorWindowTest, ShowsTheGroupsHintsRangesAndChoicesOfTheFieldsOfNati
     ASSERT_EQ(editor.getCount(), 6U) << "The title of each group stands before its fields.";
     EXPECT_EQ(editor.getSource()->getId(1), "#group/Motion");
     EXPECT_EQ(editor.getSource()->getId(4), "#group/Look");
+}
+
+// A vector of a native object edits number by number in the field of each axis, and the other numbers stay as they are.
+TEST_F(InspectorWindowTest, EditsOneNumberOfAVectorOfANativeObject) {
+    Buoy buoy;
+    getEngine().getTypes().add<Buoy>();
+    getEngine().getService<haylen::debug::DebugPlugin>().watch("buoy", buoy, buoy.lifetime.getLifetime());
+    getFixture().runLua("require('haylen.scene').push({}) require('haylen.debug').setInspectorVisible(true)");
+    frames(2);
+
+    open("objects", 0);
+    open("objects.buoy", 1);
+    const haylen::math::Rect2D place = getRow("objects.buoy.place");
+    click({place.getRight() - 20.0F, place.getCenter().y});
+    frames(2);
+    const std::optional<haylen::core::Json> fields = getWindow().getProperties("fields");
+    ASSERT_TRUE(fields.has_value());
+    EXPECT_EQ(fields->at("values").at("0"), haylen::core::Json::array({1.0, 2.0}));
+
+    edit("0", U"5");
+    EXPECT_EQ(buoy.place, (haylen::math::Vec2{1.0F, 25.0F}));
+    EXPECT_EQ(readStatus(), "Set \"objects.buoy.place\" to (1, 25).");
 }
 
 } // namespace haylen::lua::debug

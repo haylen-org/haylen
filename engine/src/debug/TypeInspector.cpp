@@ -1,40 +1,11 @@
 #include "haylen/debug/TypeInspector.hpp"
 
 #include <algorithm>
-#include <array>
-#include <charconv>
-#include <cmath>
-#include <cstdint>
 #include <format>
 #include <stdexcept>
-#include <system_error>
 #include <utility>
 
-#include <fast_float/fast_float.h>
-
 namespace haylen::debug {
-
-// Writes the shortest text that reads back as the number through a buffer on the stack, since the standard formatting of a floating point number may allocate, and the inspector lists the same values again four times per second.
-template <typename Number> void TypeInspector::appendNumber(std::string& text, Number value) {
-    std::array<char, 32> buffer{};
-    const std::to_chars_result written = std::to_chars(buffer.data(), buffer.data() + buffer.size(), value);
-    text.append(buffer.data(), written.ptr);
-}
-
-void TypeInspector::appendTuple(std::string& text, std::initializer_list<float> values) {
-    text += '(';
-    bool first = true;
-    for (const float value : values) {
-        if (!first) {
-            text += ", ";
-        }
-
-        appendNumber(text, value);
-        first = false;
-    }
-
-    text += ')';
-}
 
 void TypeInspector::watch(std::string name, const core::TypeDescriptor& type, void* object, core::Lifetime owner) {
     if (name.empty()) {
@@ -137,12 +108,8 @@ void TypeInspector::set(std::span<const std::string> path, std::string_view text
     }
 
     Watched& watched = at(path[1]);
-    const core::TypeDescriptor::Property& property = findInspected(watched, path[2]);
-    if (!isEditable(property)) {
-        throw std::invalid_argument(std::format("The property \"{}\" of \"{}\" cannot be edited in the inspector.", property.getName(), watched.name));
-    }
-
-    watched.type->write(watched.object, property, readText(property, text));
+    const core::TypeDescriptor::Property& property = PropertyInspector::find(*watched.type, path[2]);
+    watched.type->write(watched.object, property, PropertyInspector::read(property, text));
 }
 
 // Native objects have no pick tags, which only the draws of scripts carry, so the selection stays with the scripts.
@@ -210,8 +177,7 @@ void TypeInspector::listRoots(std::span<const std::string> path, Inspector::List
     if (objects.empty()) {
         root.value = "Empty";
     } else {
-        appendNumber(root.value, objects.size());
-        root.value += objects.size() == 1 ? " object" : " objects";
+        Inspector::appendCount(root.value, objects.size(), "object", "objects");
     }
 }
 
@@ -235,183 +201,23 @@ void TypeInspector::listAddedRoots(Inspector::Listing& listing) const {
 }
 
 void TypeInspector::listObjects(Inspector::Listing& listing) const {
-    const std::size_t count = std::min(objects.size(), Inspector::kMaxEntries);
-    listing.entries.resize(count);
-    for (std::size_t index = 0; index < count; ++index) {
-        Inspector::Entry& entry = listing.entries[index];
-        entry.key = objects[index].name;
-        entry.type = objects[index].type->getName();
-        entry.value.clear();
-        entry.editable = false;
-        entry.expandable = true;
-        entry.metadata.clear();
+    Inspector::Writer entries(listing);
+    for (const Watched& watched : objects) {
+        if (entries.isFull()) {
+            return;
+        }
+
+        entries.add(watched.name, watched.type->getName(), true);
     }
 }
 
-// The properties of the bases come with those of the type, and a property that the type does not mark with `inspect` stays out. They sort by name before they reach the entries, so each entry holds the same property in every listing and its texts keep their storage.
 void TypeInspector::listProperties(const Watched& watched, Inspector::Listing& listing) {
     if (!watched.type->isValid(watched.object)) {
         throw std::invalid_argument(std::format("The object \"{}\" is no longer usable, so the inspector lists nothing of it.", watched.name));
     }
 
-    listed.clear();
-    for (const core::TypeDescriptor* type = watched.type; type != nullptr; type = type->getBase()) {
-        for (const core::TypeDescriptor::Property& property : type->getProperties()) {
-            if (property.getFlags().inspect && listed.size() < Inspector::kMaxEntries) {
-                listed.push_back(&property);
-            }
-        }
-    }
-
-    std::ranges::sort(listed, {}, &core::TypeDescriptor::Property::getName);
-    listing.entries.resize(listed.size());
-    for (std::size_t index = 0; index < listed.size(); ++index) {
-        const core::TypeDescriptor::Property& property = *listed[index];
-        describe(property, watched.type->read(watched.object, property), listing.entries[index]);
-        listing.entries[index].key = property.getName();
-    }
-}
-
-const core::TypeDescriptor::Property& TypeInspector::findInspected(const Watched& watched, std::string_view name) {
-    const core::TypeDescriptor::Property* property = watched.type->findProperty(name);
-    if (property == nullptr || !property->getFlags().inspect) {
-        throw std::invalid_argument(std::format("The object \"{}\" of the type \"{}\" shows no property \"{}\" in the inspector.", watched.name, watched.type->getName(), name));
-    }
-
-    return *property;
-}
-
-// A boolean takes the name that the inspector window shows as a check box, and an enum the name of its values.
-void TypeInspector::describe(const core::TypeDescriptor::Property& property, const core::Variant& value, Inspector::Entry& entry) {
-    if (property.isEnum()) {
-        entry.type = "enum";
-    } else if (property.getKind() == core::Variant::Kind::Bool) {
-        entry.type = "boolean";
-    } else {
-        entry.type = core::EnumNames<core::Variant::Kind>::name(property.getKind());
-    }
-
-    describeValue(property, value, entry.value);
-    entry.editable = isEditable(property);
-    entry.expandable = false;
-    describeMetadata(property, entry.metadata);
-}
-
-// The names of an enum are copied into the strings that the entry keeps, so listing the same property again allocates nothing.
-void TypeInspector::describeMetadata(const core::TypeDescriptor::Property& property, Inspector::Metadata& metadata) {
-    metadata.group.assign(property.getGroup());
-    metadata.hint.assign(property.getHint());
-    metadata.range = property.getRange();
-    metadata.unit.assign(property.getUnit());
-    std::size_t count = 0;
-    for (std::string_view name = property.getEnumNameAt(0); !name.empty(); name = property.getEnumNameAt(++count)) {
-        if (count == metadata.options.size()) {
-            metadata.options.emplace_back();
-        }
-
-        metadata.options[count].assign(name);
-    }
-
-    metadata.options.resize(count);
-}
-
-void TypeInspector::describeValue(const core::TypeDescriptor::Property& property, const core::Variant& value, std::string& text) {
-    text.clear();
-    switch (value.getKind()) {
-    case core::Variant::Kind::Null:
-        text = "null";
-        break;
-    case core::Variant::Kind::Bool:
-        text = value.getBool() ? "true" : "false";
-        break;
-    case core::Variant::Kind::Integer:
-        if (property.isEnum()) {
-            text = property.getEnumName(value.getInteger());
-        } else {
-            appendNumber(text, value.getInteger());
-        }
-        break;
-    case core::Variant::Kind::Number:
-        appendNumber(text, value.getNumber());
-        break;
-    case core::Variant::Kind::String:
-        Inspector::appendText(text, value.getString(), Inspector::kMaxValueText);
-        break;
-    case core::Variant::Kind::Vec2:
-        appendTuple(text, {value.getVec2().x, value.getVec2().y});
-        break;
-    case core::Variant::Kind::Vec3:
-        appendTuple(text, {value.getVec3().x, value.getVec3().y, value.getVec3().z});
-        break;
-    case core::Variant::Kind::Vec4:
-        appendTuple(text, {value.getVec4().x, value.getVec4().y, value.getVec4().z, value.getVec4().w});
-        break;
-    case core::Variant::Kind::Quat:
-        appendTuple(text, {value.getQuat().x, value.getQuat().y, value.getQuat().z, value.getQuat().w});
-        break;
-    case core::Variant::Kind::Color:
-        appendTuple(text, {value.getColor().r, value.getColor().g, value.getColor().b, value.getColor().a});
-        break;
-    case core::Variant::Kind::Object:
-        text = "object";
-        break;
-    case core::Variant::Kind::List:
-        text = "list (";
-        appendNumber(text, static_cast<std::int64_t>(value.getList().size()));
-        text += ')';
-        break;
-    case core::Variant::Kind::Map:
-        text = "map (";
-        appendNumber(text, static_cast<std::int64_t>(value.getKeys().size()));
-        text += ')';
-        break;
-    }
-}
-
-// The text is read as the kind of the property: `true` or `false`, a whole number, a number, the name of a value of an enum or the text itself.
-core::Variant TypeInspector::readText(const core::TypeDescriptor::Property& property, std::string_view text) {
-    const char* last = text.data() + text.size();
-    switch (property.getKind()) {
-    case core::Variant::Kind::Bool:
-        if (text != "true" && text != "false") {
-            throw std::invalid_argument(std::format("The property \"{}\" takes \"true\" or \"false\", not \"{}\".", property.getName(), text));
-        }
-
-        return core::Variant::fromBool(text == "true");
-    case core::Variant::Kind::Integer: {
-        if (property.isEnum()) {
-            return core::Variant::fromString(std::string(text));
-        }
-
-        std::int64_t value = 0;
-        const auto [end, error] = std::from_chars(text.data(), last, value);
-        if (error != std::errc{} || end != last) {
-            throw std::invalid_argument(std::format("The property \"{}\" takes a whole number, not \"{}\".", property.getName(), text));
-        }
-
-        return core::Variant::fromInteger(value);
-    }
-    case core::Variant::Kind::Number: {
-        double value = 0.0;
-        const auto [end, error] = fast_float::from_chars(text.data(), last, value);
-        if (error != std::errc{} || end != last || !std::isfinite(value)) {
-            throw std::invalid_argument(std::format("The property \"{}\" takes a number, not \"{}\".", property.getName(), text));
-        }
-
-        return core::Variant::fromNumber(value);
-    }
-    default:
-        return core::Variant::fromString(std::string(text));
-    }
-}
-
-bool TypeInspector::isEditable(const core::TypeDescriptor::Property& property) noexcept {
-    if (property.isReadOnly()) {
-        return false;
-    }
-
-    const core::Variant::Kind kind = property.getKind();
-    return kind == core::Variant::Kind::Bool || kind == core::Variant::Kind::Integer || kind == core::Variant::Kind::Number || kind == core::Variant::Kind::String;
+    Inspector::Writer entries(listing);
+    properties.list(*watched.type, [&watched](const core::TypeDescriptor::Property& property) { return watched.type->read(watched.object, property); }, entries);
 }
 
 } // namespace haylen::debug

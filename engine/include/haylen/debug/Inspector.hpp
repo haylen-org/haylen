@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <span>
 #include <string>
@@ -48,6 +49,27 @@ class Inspector final {
         std::vector<std::size_t> order;
     };
 
+    // Fills a listing entry by entry in the storage that its entries hold, so listing the same values again allocates nothing, and drops the entries past the last one that it wrote as it goes.
+    class Writer final {
+      public:
+        explicit Writer(Listing& target) noexcept : listing(target) {}
+        ~Writer();
+        Writer(const Writer&) = delete;
+        Writer& operator=(const Writer&) = delete;
+
+        // Whether the listing holds `kMaxEntries` entries, past which `add` takes no more.
+        [[nodiscard]] bool isFull() const noexcept {
+            return count >= kMaxEntries;
+        }
+
+        // Adds an entry of a value that nobody edits, whose value and metadata are empty. Throws `std::length_error` for a full listing.
+        Entry& add(std::string_view key, std::string_view type, bool expandable);
+
+      private:
+        Listing& listing;
+        std::size_t count = 0;
+    };
+
     // What lists and edits the values of the app, such as the values of its Lua state.
     class Provider {
       public:
@@ -93,6 +115,17 @@ class Inspector final {
 
     // Appends the text as whole characters up to the limit of bytes, with every byte that is not UTF-8 replaced, so a description reaches the window and an editor as valid text.
     static void appendText(std::string& output, std::string_view text, std::size_t limit);
+
+    // Appends the shortest text that reads back as the number, which allocates nothing while the text has room. A number that a `float` holds takes the shortest text of that `float`, such as `0.3`.
+    static void appendNumber(std::string& output, double value);
+    static void appendInteger(std::string& output, std::int64_t value);
+
+    // Appends numbers as `(1, 2.5, 3)`, and a count with its noun, such as `1 object` or `3 objects`.
+    static void appendTuple(std::string& output, std::span<const float> values);
+    static void appendCount(std::string& output, std::size_t count, std::string_view one, std::string_view many);
+
+    // Reads as many finite numbers as `values` holds, apart by commas and inside parentheses or not, and returns `false` for any other text.
+    [[nodiscard]] static bool readNumbers(std::string_view text, std::span<float> values) noexcept;
 };
 
 } // namespace haylen::debug

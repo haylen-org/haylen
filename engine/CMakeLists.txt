@@ -504,6 +504,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/debug/ObjectCounter.cpp
   src/debug/Picking.cpp
   src/debug/Profiler.cpp
+  src/debug/PropertyInspector.cpp
   src/debug/RuntimeCommands.cpp
   src/debug/SelectionOverlay.cpp
   src/debug/SelectionSurface.cpp

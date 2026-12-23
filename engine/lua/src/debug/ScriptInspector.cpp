@@ -137,29 +137,8 @@ void ScriptInspector::set(std::span<const std::string> path, std::string_view te
     lua::Runtime::protectedRun(L, [path, text](lua_State* thread) { assign(thread, path, text); });
 }
 
-// The numbers of a matrix or a transform go apart by commas, with spaces around them or not.
 void ScriptInspector::readNumbers(std::span<const std::string> path, std::string_view text, std::span<float> values, std::string_view parts) {
-    std::size_t count = 0;
-    bool ended = false;
-    std::string_view rest = text;
-    while (count < values.size() && !ended) {
-        const std::size_t comma = rest.find(',');
-        std::string_view number = rest.substr(0, comma);
-        number.remove_prefix(std::min(number.find_first_not_of(' '), number.size()));
-        number.remove_suffix(number.size() - std::min(number.find_last_not_of(' ') + 1, number.size()));
-        float value = 0.0F;
-        const auto [end, error] = fast_float::from_chars(number.data(), number.data() + number.size(), value);
-        if (number.empty() || error != std::errc{} || end != number.data() + number.size() || !std::isfinite(value)) {
-            break;
-        }
-
-        values[count] = value;
-        ++count;
-        ended = comma == std::string_view::npos;
-        rest.remove_prefix(ended ? rest.size() : comma + 1);
-    }
-
-    if (count != values.size() || !ended) {
+    if (!haylen::debug::Inspector::readNumbers(text, values)) {
         throw std::invalid_argument(std::format("The value at \"{}\" takes {} numbers apart by commas, {}, and \"{}\" is not that.", haylen::debug::Inspector::joinPath(path), values.size(), parts, text));
     }
 }

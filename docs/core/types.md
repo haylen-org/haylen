@@ -67,7 +67,7 @@ The registry refuses a name that does not start with an uppercase letter or hold
 | --- | --- |
 | `serialize` | Saved with the object, such as in the description of a node. |
 | `animate` | Tweens animate it by its name, as [animating a property](#animating-a-property) shows. |
-| `inspect` | The inspector shows it, and edits it when it holds a boolean, an integer, a number or a string and has a setter, as [inspecting an object](#inspecting-an-object) shows. |
+| `inspect` | The inspector shows it, and edits it when it holds a boolean, an integer, a number, a string, a vector, a rotation or a color and has a setter, as [inspecting an object](#inspecting-an-object) shows. |
 | `asset` | Its text names an asset of the package, so [`NodeSerializer::save`](../2d/nodes.md#prefabs-and-descriptions) and the saves of components keep the reference `id:<id>` of an asset that has an [id](../content/loading.md#asset-ids). |
 
 A property without a setter is read-only. A property marked `animate` has a setter, is never empty and holds a kind whose values travel, a number, an integer that is not an enum, a vector, a rotation, a color or a text, and the builder refuses any other. A number property may give a range with its step, which an editor offers as a slider, and a unit that people read next to the value.
@@ -114,7 +114,7 @@ haylen::debug::DebugPlugin& debug = engine.getService<haylen::debug::DebugPlugin
 debug.watch("spinner", spinner, spinner.lifetime.getLifetime());
 ```
 
-The path `objects.spinner` lists the properties, sorted by name, and `set objects.spinner.speed 2` in the console sets one through its setter, with its checks. The inspector window, the console commands `inspect` and `set` and [`debug.inspect`](../lua-api/debug.md#debuginspectpath) of scripts all reach the same objects. `debug::TypeInspector` holds them, and a C++ app without scripts has `objects` as its only root.
+The path `objects.spinner` lists the properties, sorted by name, and `set objects.spinner.speed 2` in the console sets one through its setter, with its checks. A vector and a rotation take their numbers apart by commas, such as `set objects.spinner.offset "0, 1.5, 0"`, and a color takes its four channels or its form `#AARRGGBB`. A root of a plugin that shows objects of registered types lists and edits them the same way through `debug::PropertyInspector`. The inspector window, the console commands `inspect` and `set` and [`debug.inspect`](../lua-api/debug.md#debuginspectpath) of scripts all reach the same objects. `debug::TypeInspector` holds them, and a C++ app without scripts has `objects` as its only root.
 
 ## Events
 
