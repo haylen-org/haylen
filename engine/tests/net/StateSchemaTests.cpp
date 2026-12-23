@@ -126,6 +126,7 @@ TEST_F(StateSchemaTest, RefusesFieldsThatDoNotFitTheirKind) {
     expectRefused({.name = "speed", .min = 5.0, .max = 5.0});
     expectRefused({.name = "speed", .min = 0.0, .max = 1e9, .precision = 0.001});
     expectRefused({.name = "speed", .precision = 0.0});
+    expectRefused({.name = "tint", .kind = Kind::Color, .precision = 1e-12});
     expectRefused({.name = "score", .kind = Kind::Integer, .precision = 1.0});
     expectRefused({.name = "score", .kind = Kind::Integer, .min = 0.5, .max = 3.0});
     expectRefused({.name = "score", .kind = Kind::Integer, .interpolate = true});

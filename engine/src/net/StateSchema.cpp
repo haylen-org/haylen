@@ -44,8 +44,9 @@ void StateSchema::checkField(const Type& type, const Field& field) {
         refuse(type, field, "needs a \"precision\" from 0.000001 to 1 radian.");
     }
 
-    if (field.min || field.max) {
-        const bool whole = field.kind == FieldKind::Integer;
+    // An integer and a color travel as a range of steps also without a range of their own.
+    const bool whole = field.kind == FieldKind::Integer;
+    if (field.min || field.max || whole || field.kind == FieldKind::Color) {
         const double min = field.min.value_or(whole ? std::numeric_limits<std::int32_t>::min() : 0.0);
         const double max = field.max.value_or(whole ? std::numeric_limits<std::int32_t>::max() : 1.0);
         if (!(min >= -limit && max <= limit && min < max)) {
