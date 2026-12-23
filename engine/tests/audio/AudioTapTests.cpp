@@ -73,8 +73,7 @@ class AudioTapTest : public MixerFixture {
             bool last = false;
             while (!last) {
                 last = stopping;
-                if (!last && allowance.fetch_sub(1) <= 0) {
-                    allowance.fetch_add(1);
+                if (!last && !takePeriod()) {
                     std::this_thread::sleep_for(std::chrono::milliseconds(1));
                     continue;
                 }
@@ -89,6 +88,12 @@ class AudioTapTest : public MixerFixture {
 
                 std::this_thread::sleep_for(std::chrono::milliseconds(1));
             }
+        }
+
+        // Takes one period of the allowance, which changes only when one is left, so a value that the test sets at the same moment stays exact.
+        [[nodiscard]] bool takePeriod() noexcept {
+            int left = allowance;
+            return left > 0 && allowance.compare_exchange_strong(left, left - 1);
         }
 
         audio::PlaybackClient::Format format;
