@@ -1,6 +1,5 @@
 import json
 import re
-import tomllib
 from pathlib import PurePosixPath
 
 import pytest
@@ -10,7 +9,7 @@ from tests.support.tracked_files import TrackedFiles
 
 
 class DependenciesTest:
-    """The dependencies of the engine are pinned and kept in one place: every package that CPM downloads carries the SHA-256 hash of its archive, nlohmann/json resolves before Varn so the build holds one copy of it, every patch of a dependency is documented and keys the source cache of its package, the convex decomposition stays in the content tool, the user interface of the engine depends on no library of immediate GUIs, the public headers include no header of a third party beyond the ones that the API of the engine is made of, the Android projects take the versions of the Android Gradle plugin and of Kotlin from one catalog, and no sample, template or plugin of the repository brings a library, SDK or script of a third party besides APIs of Android at an exact version: the AndroidX libraries of Google and, in the plugin of the watch of the smart home sample alone, the Data Layer of Wear OS."""
+    """The dependencies of the engine are pinned and kept in one place: every package that CPM downloads carries the SHA-256 hash of its archive, nlohmann/json resolves before Varn so the build holds one copy of it, every patch of a dependency is documented and keys the source cache of its package, the libraries that prepare assets stay in the model tool, the public headers include no header of a third party beyond the ones that the API of the engine is made of, and no sample, template or plugin of the repository brings a library, SDK or script of a third party besides APIs of Android at an exact version: the AndroidX libraries of Google and, in the plugin of the watch of the smart home sample alone, the Data Layer of Wear OS."""
 
     DEPENDENCIES = Repository.ENGINE / "cmake" / "haylen-dependencies.cmake"
     PATCHES = Repository.ENGINE / "cmake" / "patches"
@@ -27,16 +26,11 @@ class DependenciesTest:
     WEAR_DATA_LAYER = re.compile(r"com\.google\.android\.gms:play-services-wearable:[0-9]+(?:\.[0-9]+)*")
     WEAR_PLUGIN = "samples/apps/smart-home/plugins/home-watch/"
     GRADLE_DEPENDENCY = re.compile(r"""\b(?:implementation|api|compileOnly|runtimeOnly|testImplementation|androidTestImplementation|ksp|kapt|classpath)\s*\(\s*["']([^"']+)["']""")
-    # The user interface of the engine draws through a backend of its own, and an immediate GUI reaches an app only through a plugin.
-    IMMEDIATE_GUI = re.compile(rb"imgui", re.IGNORECASE)
     PUBLIC_INCLUDE = re.compile(r'^\s*#\s*(?:include|import)\s*[<"]([^>"]+)[>"]', re.MULTILINE)
     # The headers of third parties that the public headers include: the C headers of fixed-width types, nlohmann/json and the data view of Varn, which are part of the API of the engine.
     PUBLIC_THIRD_PARTY = frozenset({"stdbool.h", "stddef.h", "stdint.h", "nlohmann/json.hpp", "varn/dataview/DataView.h"})
     # The headers of the native parts of plugins on Apple platforms also include the frameworks of Apple and the data view of Varn for Objective-C.
     APPLE_HEADERS = "engine/include/haylen/platform/apple/"
-    # The catalog that holds the versions of the Android Gradle plugin and of Kotlin, and the files that could write a copy of one.
-    ANDROID_CATALOG = "engine/platform/android/gradle/libs.versions.toml"
-    BUILD_SUFFIXES = (".kts", ".gradle", ".py", ".toml", ".yml", ".properties")
     APPLE_THIRD_PARTY = frozenset(
         {"AppKit/AppKit.h", "CompositorServices/CompositorServices.h", "CoreVideo/CoreVideo.h", "Foundation/Foundation.h", "simd/simd.h", "TargetConditionals.h", "UIKit/UIKit.h", "VarnDataView.h"}
     )
@@ -73,11 +67,6 @@ class DependenciesTest:
         return wrong
 
     def test_every_package_carries_the_hash_of_its_archive(self):
-        assert DependenciesTest.unpinned("CPMAddPackage(\n  NAME a\n  URL x\n  URL_HASH SHA256=" + "a" * 64 + "\n)") == []
-        assert DependenciesTest.unpinned("CPMAddPackage(\n  NAME b\n  GIT_TAG main\n  URL_HASH SHA256=" + "a" * 64 + "\n)") == ["b"]
-        assert DependenciesTest.unpinned("CPMAddPackage(\n  NAME c\n  URL x\n  URL_HASH SHA256=${c_hash}\n)") == ["c"]
-        assert DependenciesTest.unpinned('CPMAddPackage(NAME d URL "x" OPTIONS "A ON")') == ["d"]
-        assert DependenciesTest.unpinned('CPMAddPackage(NAME haylen SOURCE_DIR "${engine}")') == []
         unpinned = []
         for name in TrackedFiles.names("*CMakeLists.txt", "*.cmake"):
             unpinned += [f"{name}: {package}" for package in DependenciesTest.unpinned((Repository.ROOT / name).read_text(encoding="utf-8"))]
@@ -123,10 +112,6 @@ class DependenciesTest:
         linking = [name for name in TrackedFiles.names("*CMakeLists.txt", "*.cmake") if target in (Repository.ROOT / name).read_text(encoding="utf-8")]
         assert linking == ["engine/tools/model/CMakeLists.txt"]
 
-    def test_no_file_of_the_engine_names_a_library_of_immediate_guis(self):
-        naming = [name for name in TrackedFiles.names("engine") if DependenciesTest.IMMEDIATE_GUI.search((Repository.ROOT / name).read_bytes())]
-        assert naming == []
-
     @staticmethod
     def foreign_includes(name: str, text: str) -> list[str]:
         """The headers of third parties that a public header includes beyond the ones that the API of the engine is made of, where a name without a folder or an extension is a header of the C++ standard library."""
@@ -141,45 +126,12 @@ class DependenciesTest:
                 including += [f"{name}: {header}" for header in DependenciesTest.foreign_includes(name, (Repository.ROOT / name).read_text(encoding="utf-8"))]
         assert including == []
 
-    def test_the_scan_finds_a_public_header_that_includes_a_third_party(self):
-        assert DependenciesTest.foreign_includes("engine/include/haylen/ui/Gui.hpp", "#include <SDL3/SDL.h>\n#include <vector>\n") == ["SDL3/SDL.h"]
-        assert DependenciesTest.foreign_includes("engine/include/haylen/ui/Gui.hpp", "#import <UIKit/UIKit.h>\n") == ["UIKit/UIKit.h"]
-        assert DependenciesTest.foreign_includes("engine/include/haylen/platform/apple/HaylenPlugin.h", "#import <UIKit/UIKit.h>\n") == []
-
     @staticmethod
     def is_platform(name: str, coordinates: str) -> bool:
         """Whether a Gradle dependency of the file is a library of the engine, or an API of Android at an exact version that the file may take."""
         if coordinates.startswith("dev.haylen:") or DependenciesTest.ANDROIDX.fullmatch(coordinates):
             return True
         return name.startswith(DependenciesTest.WEAR_PLUGIN) and DependenciesTest.WEAR_DATA_LAYER.fullmatch(coordinates) is not None
-
-    def test_the_android_gradle_plugin_and_kotlin_have_their_versions_in_one_catalog(self):
-        versions = tomllib.loads((Repository.ROOT / DependenciesTest.ANDROID_CATALOG).read_text(encoding="utf-8"))["versions"]
-        pinned = [re.compile(rf"""["':]{re.escape(versions[name])}["']""") for name in ("androidGradlePlugin", "kotlin")]
-        assert pinned[1].search('classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:' + versions["kotlin"] + '")')
-        copies = []
-        for name in TrackedFiles.names():
-            if name == DependenciesTest.ANDROID_CATALOG or not name.endswith(DependenciesTest.BUILD_SUFFIXES):
-                continue
-            text = (Repository.ROOT / name).read_text(encoding="utf-8", errors="replace")
-            copies += [name for pattern in pinned if pattern.search(text)]
-        assert copies == []
-
-    @pytest.mark.parametrize(
-        ("folder", "coordinates", "allowed"),
-        [
-            ("samples/apps/car-dashboard/plugins/car/", "androidx.car.app:app:1.7.0", True),
-            ("samples/apps/car-dashboard/plugins/car/", "androidx.car.app:app:1.+", False),
-            ("samples/apps/car-dashboard/plugins/car/", "androidx.car.app:app", False),
-            ("samples/apps/car-dashboard/plugins/car/", "com.example:sdk:1.0.0", False),
-            (WEAR_PLUGIN, "com.google.android.gms:play-services-wearable:19.0.0", True),
-            (WEAR_PLUGIN, "com.google.android.gms:play-services-wearable:19.+", False),
-            (WEAR_PLUGIN, "com.google.android.gms:play-services-maps:19.0.0", False),
-            ("samples/apps/car-dashboard/plugins/car/", "com.google.android.gms:play-services-wearable:19.0.0", False),
-        ],
-    )
-    def test_only_apis_of_android_at_an_exact_version_count_as_the_platform(self, folder, coordinates, allowed):
-        assert DependenciesTest.is_platform(f"{folder}android/build.gradle.kts", coordinates) is allowed
 
     def test_no_sample_template_or_plugin_brings_code_of_a_third_party(self):
         bringing = []

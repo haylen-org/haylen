@@ -54,7 +54,7 @@ A file of the description names its context and lists its entries. A service is 
 }
 ```
 
-The key `luaModules` of a context names the Lua modules that bind the context through its generated clients, such as `"luaModules": ["haylen.events", "haylen.types"]` of `core.json`. No two contexts name one module, and the tests `LuaVocabularyTest` hold these modules to the verbs of the Lua API, as the [API policy](api-policy.md#the-verbs-of-the-lua-api) lists them.
+The key `luaModules` of a context names the Lua modules that bind the context through its generated clients, such as `"luaModules": ["haylen.events", "haylen.types"]` of `core.json`. No two contexts name one module, and these modules take the verbs of the Lua API, as the [API policy](api-policy.md#the-verbs-of-the-lua-api) lists them.
 
 Every service and interface says how scripts reach it in the key `lua`: the Lua module that binds what it offers, such as `{"module": "haylen.storage"}`, `{"module": "haylen.plugins"}` for what the plugin file of a Lua plugin provides, wraps or contributes to, or the sentence that says why no module binds it, such as a function that any thread calls, where Lua never runs. The reference page shows it under each entry, and the tests `ContractTest` of `tools/tests/repository/test_contract.py` fail on an entry without the key, or with a module that the Lua layer does not install, and name the entry.
 
@@ -277,4 +277,4 @@ haylen engine contract
 haylen engine contract --check
 ```
 
-With `--check` it writes nothing and fails on a broken rule, on a description that changed without a new version and on a generated file that differs from what the description generates or that no entry names, and the `checks` job of the code checks of continuous integration runs it. Every generated C and C++ file starts with a line that names its description and the digest of the rest of the file, so the tests `ContractTest` of `tools/tests/repository/test_contract.py` find a file edited by hand without running the generator.
+With `--check` it writes nothing and fails on a broken rule, on a description that changed without a new version and on a generated file that differs from what the description generates or that no entry names, and the `checks` job of the code checks of continuous integration runs it. Every generated C and C++ file starts with a line that names its description and the digest of the rest of the file, so a file edited by hand shows.

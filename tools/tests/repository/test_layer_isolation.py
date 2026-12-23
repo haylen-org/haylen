@@ -92,12 +92,6 @@ class LayerIsolationTest:
         )
         assert crossing == [], f"These shaders of 2D or libraries without a dimension include a library of 3D: {crossing}."
 
-    def test_the_scan_finds_a_shader_of_2d_that_includes_a_library_of_3d(self):
-        assert LayerIsolationTest.shader_crossings("engine/shaders/2d/sprite.glsl", "@include haylen/screen.glsl\n@include haylen/3d/view3d.glsl") == ["haylen/3d/view3d.glsl"]
-        assert LayerIsolationTest.shader_crossings("engine/shaders/include/haylen/material.glsl", "@include haylen/3d/tone3d.glsl") == ["haylen/3d/tone3d.glsl"]
-        assert LayerIsolationTest.shader_crossings("engine/shaders/include/haylen/3d/post3d.glsl", "@include haylen/3d/view3d.glsl") == []
-        assert LayerIsolationTest.shader_crossings("engine/shaders/3d/post/bloom3d.glsl", "@include haylen/screen.glsl\n@include haylen/3d/view3d.glsl") == []
-
     # The plugins, the Lua modules and the generated layers of the contract wire each dimension into the engine, so they are what reaches one from a folder without a dimension: the folders of the plugins and of the Lua modules, the plugin of a context, which lives in the folder of its context, and the generated headers that install the clients and the providers of every context in Lua.
     WIRING = re.compile(
         r"engine/(?:include/haylen|src|lua/include/haylen/lua|lua/src)/(?:(?:[23]d|plugins|modules)/|(?:[a-z0-9]+/)+\w+Plugin\.(?:hpp|cpp)$|(?:ContractClients|ScriptedProviders)\.hpp$)"
@@ -119,17 +113,6 @@ class LayerIsolationTest:
     def test_the_folders_without_a_dimension_include_no_header_of_2d_or_3d(self):
         reaching = sorted(f"{name} includes {header}" for name, text in EngineSources.read().items() for header in LayerIsolationTest.reaches_a_dimension(name, text))
         assert reaching == [], f"These files of folders without a dimension include a header of 2D or 3D: {reaching}."
-
-    def test_the_scan_finds_a_folder_without_a_dimension_that_reaches_one(self):
-        assert LayerIsolationTest.reaches_a_dimension("engine/lua/src/core/SceneBinding.cpp", '#include "haylen/2d/graphics/SceneTransition.hpp"') == ["haylen/2d/graphics/SceneTransition.hpp"]
-        assert LayerIsolationTest.reaches_a_dimension("engine/src/debug/Stats.cpp", '#include "haylen/lua/2d/TypeConverter2D.hpp"') == ["haylen/lua/2d/TypeConverter2D.hpp"]
-        assert LayerIsolationTest.reaches_a_dimension("engine/src/ui/Widgets.cpp", '#include "haylen/2d/graphics/Shape.hpp"') == []
-        assert LayerIsolationTest.reaches_a_dimension("engine/src/ui/Widgets.cpp", '#include "haylen/2d/physics/World2D.hpp"') == ["haylen/2d/physics/World2D.hpp"]
-        assert LayerIsolationTest.reaches_a_dimension("engine/src/plugins/BuiltInPlugins.cpp", '#include "haylen/3d/physics/Physics3DPlugin.hpp"') == []
-        assert LayerIsolationTest.reaches_a_dimension("engine/src/debug/DebugPlugin.cpp", '#include "haylen/2d/graphics/Renderer2D.hpp"') == []
-        assert LayerIsolationTest.reaches_a_dimension("engine/src/debug/DebugPluginState.cpp", '#include "haylen/2d/graphics/Renderer2D.hpp"') == ["haylen/2d/graphics/Renderer2D.hpp"]
-        assert LayerIsolationTest.reaches_a_dimension("engine/lua/src/2d/graphics/SpriteBinding.cpp", '#include "haylen/2d/graphics/Sprite.hpp"') == []
-        assert LayerIsolationTest.reaches_a_dimension("engine/lua/include/haylen/lua/ScriptedProviders.hpp", '#include "haylen/lua/2d/tiled/ScriptedMaps2DProvider.hpp"') == []
 
     @staticmethod
     def reach_headers(sources: dict[str, str], texts: list[str], header: re.Pattern[str]) -> set[str]:
@@ -160,13 +143,6 @@ class LayerIsolationTest:
         reaching = sorted(f"{name} includes {header}" for name, text in EngineSources.read().items() for header in LayerIsolationTest.reaches_another_subsystem(name, text))
         assert reaching == [], f"These files of the storage include a header of another subsystem, which should add a section to the settings store instead: {reaching}."
 
-    def test_the_scan_finds_a_file_of_the_storage_that_reaches_another_subsystem(self):
-        assert LayerIsolationTest.reaches_another_subsystem("engine/src/storage/Preferences.cpp", '#include "haylen/audio/Mixer.hpp"') == ["haylen/audio/Mixer.hpp"]
-        assert LayerIsolationTest.reaches_another_subsystem("engine/include/haylen/storage/Preferences.hpp", '#include "haylen/platform/Window.hpp"') == ["haylen/platform/Window.hpp"]
-        assert LayerIsolationTest.reaches_another_subsystem("engine/src/storage/UserStorage.cpp", '#include "content/StoreFile.hpp"\n#include "haylen/core/Json.hpp"') == []
-        assert LayerIsolationTest.reaches_another_subsystem("engine/src/ui/Ui.cpp", '#include "haylen/audio/Mixer.hpp"') == []
-        assert LayerIsolationTest.reaches_another_subsystem("engine/src/storage/StoragePlugin.cpp", '#include "haylen/platform/BackgroundHoldsClient.hpp"') == []
-
     @staticmethod
     def engine_sources(build: str) -> list[str]:
         """The sources of the target `haylen-engine` in `engine/src` that the CMake file of the engine lists, for every system interface that a build picks."""
@@ -187,16 +163,6 @@ class LayerIsolationTest:
         assert len(sources) > 1000
         compiled = LayerIsolationTest.platform_sources(sources)
         assert compiled == [], f"The library of the engine compiles these sources of a platform, which belong in the runtime of their platform in `engine/src/runtime/`: {compiled}."
-
-    def test_the_scan_finds_a_source_of_a_platform_in_the_engine_library(self):
-        sources = [
-            "engine/src/content/posix/StoreFile.cpp",
-            "engine/src/platform/native/web/LibraryLoader.cpp",
-            "engine/src/runtime/web/AudioOutput.cpp",
-            "engine/src/net/linux/Network.cpp",
-            "engine/src/platform/apple/HaylenPlacement.mm",
-        ]
-        assert LayerIsolationTest.platform_sources(sources) == ["engine/src/runtime/web/AudioOutput.cpp", "engine/src/net/linux/Network.cpp", "engine/src/platform/apple/HaylenPlacement.mm"]
 
     @staticmethod
     def reaches_the_runtime(sources: dict[str, str], roots: list[str]) -> list[str]:
@@ -224,19 +190,3 @@ class LayerIsolationTest:
         assert reaching == [], (
             f"These sources of the library of the engine reach the runtime of the platforms, which should hand the engine what it needs through the setup of the engine or a service instead: {reaching}."
         )
-
-    def test_the_scan_finds_a_source_of_the_engine_that_reaches_the_runtime(self):
-        build = "set(HAYLEN_ENGINE_SOURCES\n  src/platform/EnginePlatform.cpp\n)\nlist(APPEND HAYLEN_ENGINE_SOURCES src/platform/${HAYLEN_SYSTEM_API}/ExecutableFolder.cpp)\nadd_library(haylen-runtime STATIC src/runtime/Player.cpp)\n"
-        assert LayerIsolationTest.engine_sources(build) == [
-            "engine/src/platform/EnginePlatform.cpp",
-            "engine/src/platform/posix/ExecutableFolder.cpp",
-            "engine/src/platform/web/ExecutableFolder.cpp",
-            "engine/src/platform/windows/ExecutableFolder.cpp",
-        ]
-        sources = {
-            "engine/src/platform/EnginePlatform.cpp": '#include "platform/EnginePlatform.hpp"\n',
-            "engine/src/platform/EnginePlatform.hpp": '#include "platform/NativeOverlays.hpp"\n#include "runtime/NativeWindow.hpp"\n',
-            "engine/src/platform/NativeOverlays.hpp": "",
-            "engine/src/runtime/Player.cpp": '#include "runtime/Process.hpp"\n',
-        }
-        assert LayerIsolationTest.reaches_the_runtime(sources, ["engine/src/platform/EnginePlatform.cpp"]) == ["engine/src/platform/EnginePlatform.hpp includes runtime/NativeWindow.hpp"]

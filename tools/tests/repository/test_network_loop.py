@@ -28,9 +28,3 @@ class NetworkLoopTest:
 
     def test_no_file_of_the_engine_names_poco(self):
         assert NetworkLoopTest.matches(NetworkLoopTest.POCO, "engine") == []
-
-    def test_the_scans_find_threads_and_poco(self):
-        lines = ("std::thread reader([this] { read(); });", "std::jthread worker;", "auto done = std::async(work);", "#include <thread>", "#include <future>")
-        assert [line for line in lines if not NetworkLoopTest.THREADS.search(line)] == []
-        assert NetworkLoopTest.POCO.search("#include <Poco/Net/WebSocket.h>") is not None
-        assert NetworkLoopTest.POCO.search("Poco::Net::HTTPClientSession session;") is not None

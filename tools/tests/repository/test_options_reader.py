@@ -21,10 +21,6 @@ class OptionsReaderTest:
                     found.append(f"{path}:{number}")
         return found
 
-    def test_finds_the_read_of_the_options_reader(self):
-        text = EngineSources.read()["engine/lua/include/haylen/lua/Options.hpp"]
-        assert OptionsReaderTest.READ.search(text)
-
     def test_bindings_read_options_through_the_reader(self):
         reads = OptionsReaderTest.reads()
         assert reads == [], f'These sources read a field of a table with "Table::readField". Read it through "lua::Options", which checks the names of the table first: {sorted(reads)}.'

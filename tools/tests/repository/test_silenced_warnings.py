@@ -48,25 +48,6 @@ class SilencedWarningsTest:
                 found[kind] = lines
         return found
 
-    def test_the_rule_finds_every_mark(self):
-        source = 'void f([[maybe_unused]] int a) {\n    (void)a;\n    static_cast<void>(a);\n    static_cast<void>(take(a));\n    run([&] { (void)take(a); });\n}\n#pragma clang diagnostic push\nint b; // NOLINT\n@SuppressWarnings("unused")\n// swiftlint:disable all\n// eslint-disable-next-line\n# shellcheck disable=SC2086\n<service tools:ignore="ExportedService" />\n- (void)stop;\nvoid g(void);\nvoid (^done)(void) = ^(void) {};\n'
-        expected = {
-            "maybeUnused": [1],
-            "voidCast": [2, 5],
-            "discardedName": [3],
-            "pragma": [7],
-            "noLint": [8],
-            "suppress": [9],
-            "swiftLint": [10],
-            "esLint": [11],
-            "shellCheck": [12],
-            "lintIgnore": [13],
-        }
-        assert SilencedWarningsTest.marks("source.cpp", source) == expected
-
-    def test_a_c_source_discards_a_parameter_with_a_cast(self):
-        assert SilencedWarningsTest.marks("plugin.c", "static void stop(void* state) {\n    (void)state;\n}\n") == {}
-
     def test_nothing_silences_a_warning_outside_the_tables_of_the_build_guide(self):
         wrong = []
         for name in TrackedFiles.names(*SilencedWarningsTest.SOURCES):

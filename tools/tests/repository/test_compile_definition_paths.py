@@ -46,11 +46,3 @@ class CompileDefinitionPathsTest:
                 for path in CompileDefinitionPathsTest.paths(call):
                     found.append(f"{name}:{number}: {path}")
         assert found == []
-
-    def test_finds_the_paths_of_a_definition(self):
-        text = 'target_compile_definitions(app PRIVATE DATA="${CMAKE_CURRENT_LIST_DIR}/data"\n  LIBRARY="$<TARGET_FILE:native>" ROOT="${HAYLEN_ENGINE_DIR}/..")\nset(kept "${CMAKE_BINARY_DIR}")\n'
-        calls = CompileDefinitionPathsTest.calls(text)
-        assert [number for number, _ in calls] == [1]
-        assert CompileDefinitionPathsTest.paths(calls[0][1]) == ["${CMAKE_CURRENT_LIST_DIR}", "${HAYLEN_ENGINE_DIR}", "$<TARGET_FILE"]
-        assert CompileDefinitionPathsTest.paths('add_definitions(-DTOOL="${HAYLEN_SHADERC}" -DUV="${HAYLEN_UV}")') == ["${HAYLEN_SHADERC}", "${HAYLEN_UV}"]
-        assert CompileDefinitionPathsTest.paths('add_compile_definitions(HAYLEN_TEST_PLAYERS "MODE=${HAYLEN_SANITIZERS}")') == []

@@ -100,7 +100,6 @@ A value that names something inside a world, such as a `Body3D`, a `Node3D` or a
 - A call that finishes later returns a Varn promise, which a coroutine awaits. The name of every function and method that returns a promise ends with `Async`, such as `assets.loadAsync` and `tween:waitAsync`, while a property that holds a promise keeps its plain name, such as `task.promise`.
 - Work that the app starts and may end early, such as a coroutine of `haylen.spawn` or a job of `jobs.spawn`, returns one [`Task`](../lua-api/haylen.md#task) with `cancel()`, `active` and `promise`, whatever runs it.
 - Every promise settles. Work that ends before it finishes, because the app cancelled it or its owner ended, rejects its promise with the code `cancelled`.
-- The tests `AsyncFunctionsTest` of `tools/tests/repository/test_async_functions.py` read the reference of the Lua API and fail on a function whose section says that it returns a promise without the suffix `Async`, and on an `Async` function whose section, or a section it links to, describes no `owner` and `cancel`.
 - A call takes an `owner` and a `cancel` in its options, a [`Cancellation`](../lua-api/haylen.md#cancellation) of `haylen.newCancellation()`, and gives up when either ends it.
 - A rejection that the app asked for, such as a cancellation, never stops the app. Its failure has the `code` `cancelled`, and a task that raises such a failure ends without the error screen too.
 - A rejection that the app may act on carries a table next to its message, which `await` returns as its third value. The table holds the one shape `{code, message, data}` and the same fields as the other failures of its module, such as the `code` and the IDs of the content failures.
@@ -159,7 +158,7 @@ Every language of Haylen names one idea with one word, so a person who knows the
 - Every registration has an owner, and it ends when its owner ends, or earlier through the `Connection` or the handle that it returns.
 - Options come last, as a struct or a table, and a cancellation is an option, never a second function.
 
-The tests `VocabularyTest` of `tools/tests/repository/test_vocabulary.py` read the boundary header of the contract, every file that its description generates, the plugin, its definition and the plugin set, and the native face of Apple platforms, its headers, its context and its Swift helpers, and fail on a name outside these words, such as `registerType`, `init`, `onLoad` or `endHold`. The initializers of Objective-C and Swift keep the name `init` of their languages, and the methods of the delegates of a system keep the names that the system gives them. Each other native face of plugins joins them once it speaks these words.
+No public name takes a word outside these, such as `registerType`, `init`, `onLoad` or `endHold`. The initializers of Objective-C and Swift keep the name `init` of their languages, and the methods of the delegates of a system keep the names that the system gives them.
 
 ### Ids and names
 
@@ -176,7 +175,7 @@ The tests `VocabularyTest` of `tools/tests/repository/test_vocabulary.py` read t
 | Asset type | `camelCase`, with the dimension of the context of the plugin that adds it, which owns the value it hands out, and the id of its plugin in front for a type that a plugin adds through the contract | `texture`, `spriteAtlas2d`, `maps.heightMap` |
 | Native method and event | `<plugin id>.<camelCase>` | `camera-scanner.scan` |
 
-Only the engine takes the prefix `haylen.`. The plugin set refuses it for a plugin of an app with a sentence that names the plugin, and a plugin that replaces a part of the engine provides or wraps its `haylen.` service under an id of its own, as the [plugins guide](../core/plugins.md#ids) describes. The tests `ContractNamesTest` of `tools/tests/repository/test_contract_names.py` check this grammar in the descriptions of the contract, in every `setId` and C plugin id and in the services of the source, and the tests `AssetTypesTest` of `tools/tests/repository/test_asset_types.py` check the asset types.
+Only the engine takes the prefix `haylen.`. The plugin set refuses it for a plugin of an app with a sentence that names the plugin, and a plugin that replaces a part of the engine provides or wraps its `haylen.` service under an id of its own, as the [plugins guide](../core/plugins.md#ids) describes.
 
 ### The verbs of the Lua API
 
@@ -199,7 +198,7 @@ Only the engine takes the prefix `haylen.`. The plugin set refuses it for a plug
 | Read a state that the app does not change | a property | `world.bodyCount` |
 | Fail | one shape, `{code, message, data}`, through `lua::Promise::reject` | — |
 
-The description of a context names in `luaModules` the Lua modules that bind the context through its generated clients, such as `haylen.events` and `haylen.types` of `engine/contract/core.json`, as the [contract guide](contract.md#the-description) describes. The tests `LuaVocabularyTest` of `tools/tests/repository/test_lua_vocabulary.py` fail on a function of such a module that creates, kills, frees, deletes, registers or unregisters, and the modules of a context join them once their binding speaks through the contract.
+The description of a context names in `luaModules` the Lua modules that bind the context through its generated clients, such as `haylen.events` and `haylen.types` of `engine/contract/core.json`, as the [contract guide](contract.md#the-description) describes. No function of such a module is named with the verbs create, kill, free, delete, register or unregister.
 
 ## How deprecation is avoided
 

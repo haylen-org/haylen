@@ -9,12 +9,9 @@ class LtcTablesTest:
     # The cells of a middle roughness at growing angles of the view, where the reflection leans and stretches away from a cosine.
     CELLS = ((24, 32), (40, 32), (56, 32), (40, 20))
 
-    def test_every_cell_is_finite(self):
-        table = LtcTables.decode(LtcTables.PATH.read_bytes())
-        assert numpy.isfinite(table).all()
-
     def test_the_cells_match_the_reflection_far_better_than_a_cosine(self):
         table = LtcTables.decode(LtcTables.PATH.read_bytes())
+        assert numpy.isfinite(table).all()
         for angle_index, roughness_index in LtcTablesTest.CELLS:
             view = LtcTables.view(angle_index)
             alpha = LtcTables.alpha(roughness_index)

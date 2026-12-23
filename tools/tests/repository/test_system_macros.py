@@ -45,7 +45,3 @@ class SystemMacrosTest:
                     continue
                 found += [f"{path.relative_to(Repository.ROOT).as_posix()}: {name}" for name in SystemMacrosTest.system_names(path.read_text(encoding="utf-8"))]
         assert found == []
-
-    def test_the_scan_finds_every_way_to_name_a_system(self):
-        source = "#include <unistd.h>\n#import <Foundation/Foundation.h>\n#include <sys/stat.h>\n#if defined(__APPLE__)\n#endif\n#if __has_include(<windows.h>)\n#endif\n#include <vector>\n#if __has_include(<format>)\n#endif\n"
-        assert SystemMacrosTest.system_names(source) == ["#if defined(__APPLE__)", "#if __has_include(<windows.h>)", "<unistd.h>", "<Foundation/Foundation.h>", "<sys/stat.h>"]

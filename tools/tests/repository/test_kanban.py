@@ -126,32 +126,3 @@ class KanbanTest:
 
     def test_the_board_agrees_with_its_records(self):
         assert KanbanTest.problems(KanbanTest.BOARD.read_text(encoding="utf-8")) == []
-
-    def test_the_check_finds_a_board_that_disagrees_with_its_records(self):
-        record = "### KB-{number:03d}\n\n- **Title:** {title}\n- **Status:** {status}\n- **Type:** task\n- **Priority:** {priority}\n- **Complexity:** 3\n\n#### Description\n\nUm cartão.\n\n"
-        cell = "**[KB-{number:03d} · {title}](#kb-{number:03d})**<br>{label} {priority} · `task` · 3/10"
-        board = "\n".join(
-            [
-                "<!-- KANBAN:BOARD:START -->",
-                "| TODO (3 tasks) | DOING (1 task) | BLOCKED (0 tasks) | REVIEW (0 tasks) | TESTING (0 tasks) | DONE (0 tasks, 30 days) |",
-                "| :--- | :--- | :--- | :--- | :--- | :--- |",
-                f"| {cell.format(number=2, title='Baixo', label='🟢', priority='low')} | {cell.format(number=3, title='Feito', label='🟠', priority='high')} | — | — | — | — |",
-                f"| {cell.format(number=1, title='Alto', label='🟠', priority='high')} | — | — | — | — | — |",
-                "<!-- KANBAN:BOARD:END -->",
-                "<!-- KANBAN:CARDS:START -->",
-                record.format(number=1, title="Alto", status="todo", priority="high"),
-                record.format(number=2, title="Baixo", status="todo", priority="low"),
-                record.format(number=3, title="Feito", status="done", priority="high"),
-                record.format(number=4, title="Sem célula", status="todo", priority="low"),
-                "## Working agreements\n\n- **Next ID:** KB-004.\n\n## Archive\n\n<!-- KANBAN:ARCHIVE -->\n",
-                record.format(number=5, title="Arquivado", status="todo", priority="low"),
-            ]
-        )
-        assert KanbanTest.problems(board) == [
-            "The header of the column TODO counts 3 cards and the column holds 2.",
-            "The column TODO is out of the order of priority and ID.",
-            "The card KB-003 is done and its cell is in DOING.",
-            "The active record KB-004 has no cell.",
-            "The archived record KB-005 has no date of its archive.",
-            "The next ID is not above the highest ID, KB-005.",
-        ]

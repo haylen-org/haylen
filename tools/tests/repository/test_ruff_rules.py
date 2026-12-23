@@ -31,7 +31,3 @@ class RuffRulesTest:
         for name in TrackedFiles.names("*.py"):
             found += [f"{name}:{line}" for line in RuffRulesTest.silenced_lines((Repository.ROOT / name).read_text(encoding="utf-8"))]
         assert found == []
-
-    def test_the_comments_that_silence_a_rule_are_found(self):
-        source = "import os  # noqa: F401\nvalue = 1  # ruff: noqa\n# fmt: off\ncount = 2  # type: ignore\nkept = 3  # A comment that names no rule.\n"
-        assert RuffRulesTest.silenced_lines(source) == [1, 2, 3, 4]

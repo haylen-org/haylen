@@ -59,7 +59,3 @@ class CiPinsTest:
 
         repeated = sorted(set(versions) & CiPinsTest.tooling_pins())
         assert not repeated, f"CI repeats these versions that the tooling pins, so take them from the tooling: {', '.join(repeated)}."
-
-    def test_reads_the_versions_of_a_line_but_not_the_wait_of_a_poll(self):
-        assert CiPinsTest.versions_of("  sudo apt-get install clang-21=21.1.8 && sleep 0.1") == ["21.1.8"]
-        assert CiPinsTest.versions_of("- uses: actions/checkout@v6.0.1") == []

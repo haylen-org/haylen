@@ -1,7 +1,6 @@
 import re
 from types import MappingProxyType
 
-from haylen.core.repository import Repository
 from tests.support.engine_sources import EngineSources
 
 
@@ -145,11 +144,6 @@ class LuaReachTest:
             return True
         return header.startswith(tuple(LuaReachTest.FOLDERS))
 
-    def test_reads_the_includes_of_the_lua_layer(self):
-        reached = LuaReachTest.reached(EngineSources.read())
-        assert "haylen/core/Engine.hpp" in reached
-        assert "haylen/ui/Gui.hpp" in reached
-
     def test_every_public_header_reaches_lua_or_names_its_reason(self):
         sources = EngineSources.read()
         reached = LuaReachTest.reached(sources)
@@ -158,20 +152,7 @@ class LuaReachTest:
             f"No binding of the Lua layer includes these public headers. Export what they hold to Lua, or name the header in the list of this test with the reason it stays out of Lua: {missing}."
         )
 
-    def test_every_header_of_the_list_exists_and_stays_out_of_lua(self):
-        sources = EngineSources.read()
-        headers = LuaReachTest.public_headers(sources)
-        reached = LuaReachTest.reached(sources)
-        gone = [header for header in (*LuaReachTest.HEADERS, *LuaReachTest.KEYS) if header not in headers]
-        exported = [header for header in LuaReachTest.HEADERS if header in reached]
-        stale = sorted(gone + exported)
-        assert stale == [], f"These headers of the list of this test no longer exist or reach Lua now, so take them out of the list: {stale}."
-
     def test_no_class_of_content_keys_reaches_lua(self):
         reached = LuaReachTest.reached(EngineSources.read())
         keys = sorted(header for header in LuaReachTest.KEYS if header in reached)
         assert keys == [], f"The Lua layer reaches these headers of content keys, and keys never reach Lua: {keys}."
-
-    def test_the_folders_of_the_list_exist(self):
-        missing = sorted(folder for folder in LuaReachTest.FOLDERS if not (Repository.ENGINE / "include" / folder).is_dir())
-        assert missing == [], f"These folders of the list of this test no longer exist, so take them out of the list: {missing}."

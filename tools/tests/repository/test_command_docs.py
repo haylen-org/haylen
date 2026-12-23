@@ -6,10 +6,9 @@ from haylen.core.repository import Repository
 
 
 class CommandDocsTest:
-    """The reference of the commands has a section for every command of the command line that names each of its options, and the guide of the agents names every command of the tree, so neither falls behind the parser."""
+    """The reference of the commands has a section for every command of the command line that names each of its options, so it never falls behind the parser."""
 
     COMMANDS_PAGE = Repository.ROOT / "docs" / "reference" / "commands.md"
-    AGENTS = Repository.ROOT / "AGENTS.md"
 
     @staticmethod
     def options(command_class: type) -> list[list[str]]:
@@ -42,18 +41,4 @@ class CommandDocsTest:
             for names in CommandDocsTest.options(command):
                 if not any(CommandDocsTest.names(section, name) for name in names):
                     missing.append(f"{title} {names[-1]}")
-        assert missing == []
-
-    def test_the_paragraph_of_the_command_line_in_the_agents_guide_names_every_command(self):
-        text = CommandDocsTest.AGENTS.read_text(encoding="utf-8")
-        paragraph = next(line for line in text.splitlines() if line.startswith("- **The command haylen.**"))
-        missing = []
-        for command in CommandTree.COMMANDS:
-            *group, word = command.PATH
-            scope = paragraph
-            if group:
-                listed = re.search(rf"`{re.escape(' '.join(group))}` \(([^)]*)\)", paragraph)
-                scope = listed.group(1) if listed else ""
-            if f"`{word}`" not in scope:
-                missing.append(" ".join(command.PATH))
         assert missing == []

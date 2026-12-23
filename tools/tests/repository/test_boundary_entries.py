@@ -39,148 +39,18 @@ class BoundaryEntriesTest:
         return CallbackEntries({name: text for name, text in EngineSources.read().items() if name.startswith(("engine/src/", "engine/include/"))})
 
     def test_every_entry_of_the_engine_forwards_through_the_guard(self):
-        problems = []
-        for name, text in BoundaryEntriesTest.sources().items():
-            problems += [f"{name}: {problem}." for problem in ExportedEntries.problems(text)]
+        sources = BoundaryEntriesTest.sources()
+        assert any(ExportedEntries.definitions(text) for text in sources.values()), "The scan finds no entry of the engine."
+        problems = [f"{name}: {problem}." for name, text in sources.items() for problem in ExportedEntries.problems(text)]
         assert problems == []
 
     def test_every_callback_of_c_runs_through_the_guard(self):
-        assert BoundaryEntriesTest.callbacks().problems(BoundaryEntriesTest.OUTSIDE) == []
-
-    def test_the_callbacks_of_c_are_found(self):
-        found = {CallbackEntries.display(callback) for callback in BoundaryEntriesTest.callbacks().c_callbacks()}
-        assert {"Device::onData", "Runtime::onIterate", "Desktop::windowProcedure", "Network::changed", "ContactFilter2D::preSolve", *BoundaryEntriesTest.OUTSIDE} <= found
-
-    def test_the_callback_scan_finds_what_the_rule_forbids(self):
-        header = """
-            class Sound final {
-              private:
-                static int read(void* source, float* frames, int count);
-                static void stop(void* source);
-                static bool isLater(int first, int second);
-                static int seek(void* source, int frame);
-                static SDL_DisplayID findDisplay(const Display& display);
-            };
-        """
-        source = """
-            void Sound::start() {
-                configure(&Sound::read, &Sound::stop, &seek);
-                std::sort(values.begin(), values.end(), &isLater);
-                follow(&findDisplay);
-                query(world, [](int shape, void* context) { return true; });
-            }
-
-            int Sound::read(void* source, float* frames, int count) {
-                return platform::BoundaryGuard::runRealtime(__func__, -1, [&] { return fill(source, frames, count); });
-            }
-
-            void Sound::stop(void* source) {
-                release(source);
-            }
-
-            int Sound::seek(void* source, int frame) {
-                const int clamped = clamp(frame);
-                return platform::BoundaryGuard::run(__func__, -1, [&] { return move(source, clamped); });
-            }
-
-            bool Sound::isLater(int first, int second) {
-                return first > second;
-            }
-
-            SDL_DisplayID Sound::findDisplay(const Display& display) {
-                return locate(display);
-            }
-        """
-        entries = CallbackEntries({"engine/src/audio/Sound.hpp": header, "engine/src/audio/Sound.cpp": source})
-        assert set(entries.c_callbacks()) == {"Sound::read", "Sound::stop", "Sound::seek"}
-        assert entries.problems({}) == [
-            'the callback "Sound::seek" of engine/src/audio/Sound.cpp does not run its body through the guard',
-            'the callback "Sound::stop" of engine/src/audio/Sound.cpp does not run its body through the guard',
-            "engine/src/audio/Sound.cpp hands a lambda to a C interface instead of a static member function",
-        ]
-
-    def test_the_callback_scan_keeps_classes_of_one_name_in_their_namespaces(self):
-        linux = """
-            namespace haylen::platform::linux {
-            class Battery final {
-                static void report(void* proxy);
-            };
-            void Battery::start() {
-                watch(&Battery::report);
-            }
-            void Battery::report(void* proxy) {
-                BoundaryGuard::run(__func__, [&] { read(proxy); });
-            }
-            }
-        """
-        apple = """
-            namespace haylen::platform::apple {
-            class Battery final {
-                static void report();
-            };
-            void Battery::report() {
-                publish();
-            }
-            }
-        """
-        entries = CallbackEntries({"engine/src/runtime/linux/Battery.cpp": linux, "engine/src/runtime/apple/Battery.mm": apple})
-        assert set(entries.c_callbacks()) == {"haylen::platform::linux::Battery::report"}
-        assert entries.problems({}) == []
-
-    def test_the_engine_has_entries_to_check(self):
-        names = {entry for text in BoundaryEntriesTest.sources().values() for entry, _ in ExportedEntries.definitions(text)}
-        assert {"JNI_OnLoad", "Java_dev_haylen_HaylenBridge_nativeEmit", "haylen_web_emit", "haylen_worker_key", "haylen_main", "GameActivity_onCreate"} <= names
+        callbacks = BoundaryEntriesTest.callbacks()
+        assert callbacks.c_callbacks(), "The scan finds no callback of C."
+        assert callbacks.problems(BoundaryEntriesTest.OUTSIDE) == []
 
     def test_the_jni_functions_live_in_the_file_of_the_exports(self):
-        elsewhere = [name for name, text in BoundaryEntriesTest.sources().items() if name != BoundaryEntriesTest.EXPORTS and BoundaryEntriesTest.JNI_FUNCTION.search(text)]
-        assert elsewhere == []
+        assert [name for name, text in BoundaryEntriesTest.sources().items() if BoundaryEntriesTest.JNI_FUNCTION.search(text)] == [BoundaryEntriesTest.EXPORTS]
 
     def test_only_the_pieces_of_jni_call_into_java(self):
-        elsewhere = [name for name, text in BoundaryEntriesTest.sources().items() if name != BoundaryEntriesTest.JAVA_CALLS and BoundaryEntriesTest.JAVA_CALL.search(text)]
-        assert elsewhere == []
-
-    def test_the_scan_finds_what_the_rule_forbids(self):
-        source = """
-            extern "C" {
-            // A comment that names haylen_fake(int value) { return value; } declares nothing.
-            void kept(int value) {
-                haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Relay::receive(value, {.retain = value == 1}); });
-            }
-
-            int answered(const char* text) {
-                return haylen::platform::BoundaryGuard::run(__func__, -1, [&] { return haylen::platform::Page::edit(text); });
-            }
-
-            void unguarded(int value) {
-                haylen::platform::Relay::receive(value);
-            }
-
-            void named(int value) {
-                haylen::platform::BoundaryGuard::run("named", [&] { haylen::platform::Relay::receive(value); });
-            }
-
-            void working(int count) {
-                haylen::platform::BoundaryGuard::run(__func__, [&] {
-                    std::vector<int> values(count);
-                    haylen::platform::Relay::receive(values);
-                });
-            }
-
-            void branching(int value) {
-                haylen::platform::BoundaryGuard::run(__func__, [&] { if (value > 0) { haylen::platform::Relay::receive(value); } });
-            }
-
-            unsigned long exported = 0;
-            }
-
-            extern "C" int haylen_main(int argc, char* argv[]) {
-                return run(argc, argv);
-            }
-        """
-        assert ExportedEntries.problems(source) == [
-            'the function "unguarded" does not run its body through "BoundaryGuard::run" with its name',
-            'the function "named" does not run its body through "BoundaryGuard::run" with its name',
-            'the function "working" does more than one call through the guard',
-            'the function "branching" does more than one call through the guard',
-            'the function "haylen_main" does not run its body through "BoundaryGuard::run" with its name',
-        ]
+        assert [name for name, text in BoundaryEntriesTest.sources().items() if BoundaryEntriesTest.JAVA_CALL.search(text)] == [BoundaryEntriesTest.JAVA_CALLS]

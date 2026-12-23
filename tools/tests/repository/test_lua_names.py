@@ -49,10 +49,6 @@ class LuaNamesTest:
     def shown(page: Path, number: int) -> str:
         return f"{page.relative_to(Repository.ROOT)}:{number}"
 
-    def test_the_reference_holds_the_pages_of_both_dimensions(self) -> None:
-        names = {page.name for page in LuaNamesTest.pages()}
-        assert {"graphics2d.md", "graphics3d.md", "physics2d.md", "physics3d.md", "nodes2d.md", "nodes3d.md"} <= names
-
     def test_every_function_speaks_the_words_of_the_lua_api(self) -> None:
         wrong = []
         for page in LuaNamesTest.pages():

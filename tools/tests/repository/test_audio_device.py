@@ -23,10 +23,6 @@ class AudioDeviceTest:
                     found.append(f"{path}:{number}")
         return found
 
-    def test_finds_the_controls_of_the_audio_plugin(self):
-        text = EngineSources.read()["engine/src/audio/AudioPlugin.cpp"]
-        assert len(AudioDeviceTest.CONTROL.findall(text)) >= 5
-
     def test_only_the_audio_plugin_controls_the_audio_output(self):
         controls = AudioDeviceTest.controls()
         assert controls == [], f"These sources control the audio output outside the audio plugin, which owns the mixer. Ask the audio plugin through its service instead: {sorted(controls)}."

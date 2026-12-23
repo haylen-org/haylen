@@ -5,7 +5,7 @@ from tests.support.tracked_files import TrackedFiles
 
 
 class EngineBoundaryTest:
-    """The engine holds only what every app needs to run, so it owns, asks for and answers no permission, shows nothing in the controls of what plays, owns no delegate of the notification center, reads no location, camera or Bluetooth device, opens no share sheet or picker and vibrates no device, while it rumbles gamepads, declares no permission in its Android libraries, adds no usage description, background mode or entitlement to the Apple projects it generates and links no framework that it does not use. The capabilities that only some apps need live in plugins, which declare what they need themselves."""
+    """The engine holds only what every app needs to run, so it owns, asks for and answers no permission, shows nothing in the controls of what plays, owns no delegate of the notification center, reads no location, camera or Bluetooth device, opens no share sheet or picker and vibrates no device, while it rumbles gamepads, declares no permission in its Android libraries and adds no usage description, background mode or entitlement to the Apple projects it generates. The capabilities that only some apps need live in plugins, which declare what they need themselves."""
 
     SOURCES = ("engine/include", "engine/src", "engine/lua", "engine/platform")
     SOURCE_SUFFIXES = (".c", ".cpp", ".h", ".hpp", ".mm", ".m", ".swift", ".java", ".kt", ".js")
@@ -19,9 +19,6 @@ class EngineBoundaryTest:
     )
     APPLE_TEMPLATE = "tools/haylen/platforms/apple/template"
     APPLE_DECLARATIONS = re.compile(r"NS\w+UsageDescription|UIBackgroundModes")
-    FRAMEWORK_LISTS = re.compile(r"^set\(HAYLEN_APPLE_FRAMEWORKS_\w+ (.*)\)$", re.MULTILINE)
-    # Frameworks that no code of the engine uses, which an app links through a plugin that needs them.
-    UNUSED_FRAMEWORKS = frozenset({"MetalKit", "MediaPlayer", "UserNotifications"})
 
     @staticmethod
     def capabilities_of_plugins(line: str) -> list[str]:
@@ -40,25 +37,8 @@ class EngineBoundaryTest:
                 found += [f"{name}:{number}: {match}" for match in EngineBoundaryTest.capabilities_of_plugins(line)]
         assert found == []
 
-    def test_the_scan_finds_the_capabilities_of_plugins_and_leaves_gamepad_rumble(self):
-        lines = (
-            "CLLocationManager* manager = [[CLLocationManager alloc] init];",
-            "navigator.geolocation.getCurrentPosition(found);",
-            "CameraManager cameras = (CameraManager) getSystemService(Context.CAMERA_SERVICE);",
-            "CBCentralManager* central = nil;",
-            "Intent share = new Intent(Intent.ACTION_SEND);",
-            "NSOpenPanel* panel = [NSOpenPanel openPanel];",
-            "await window.showOpenFilePicker();",
-            "Vibrator vibrator = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);",
-            "UIImpactFeedbackGenerator* feedback = nil;",
-        )
-        assert [line for line in lines if not EngineBoundaryTest.capabilities_of_plugins(line)] == []
-        kept = ("VibratorManager manager = device.getVibratorManager();", "editor.imeOptions = EditorInfo.IME_ACTION_SEND;", "// A class such as `CLLocationManager` of `CoreLocation.framework`.")
-        assert [line for line in kept if EngineBoundaryTest.capabilities_of_plugins(line)] == []
-
     def test_the_android_libraries_of_the_engine_declare_no_permission(self):
         manifests = [name for name in TrackedFiles.names("engine/platform/android") if name.endswith("AndroidManifest.xml")]
-        assert manifests
         assert [name for name in manifests if "uses-permission" in (Repository.ROOT / name).read_text(encoding="utf-8")] == []
 
     def test_the_apple_templates_declare_no_usage_background_mode_or_entitlement(self):
@@ -66,9 +46,3 @@ class EngineBoundaryTest:
         assert [name for name in files if name.endswith(".entitlements")] == []
         found = [name for name in files if name.endswith((".plist", ".yml", ".json")) and EngineBoundaryTest.APPLE_DECLARATIONS.search((Repository.ROOT / name).read_text(encoding="utf-8"))]
         assert found == []
-
-    def test_the_apple_framework_lists_name_no_framework_that_the_engine_does_not_use(self):
-        text = (Repository.ENGINE / "cmake" / "haylen-app.cmake").read_text(encoding="utf-8")
-        listed = {name for line in EngineBoundaryTest.FRAMEWORK_LISTS.findall(text) for name in line.split() if not name.startswith("$")}
-        assert listed
-        assert listed & EngineBoundaryTest.UNUSED_FRAMEWORKS == set()

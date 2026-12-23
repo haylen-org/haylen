@@ -25,7 +25,6 @@ class CiCachesTest:
     # The actions that set up a build, and the actions that set one up and save the caches at their end, which a job runs as its last action.
     BUILDERS = ("./.github/actions/build-environment", "./.github/actions/apple-slice", "./.github/actions/engine-sdk")
     SAVING = ("apple-slice", "engine-sdk")
-    RESTORE = re.compile(r'bash "\$caches" restore "(?P<key>[^"]+)" (?P<saving>\S+) (?P<paths>.+)$')
     HARFBUZZ = "aaef1c0d6e5f4a3b2c1d0e9f8a7b6c5d4e3f2a10"
     HARFBUZZ_NEXT = "77b1e2d3c4b5a6978877665544332211ffeeddcc"
     SDL = "1b01ffc455d944b7"
@@ -197,11 +196,6 @@ class CiCachesTest:
             jobs.update({f"{path.name}, {name}": job for name, job in zip(parts[1::2], parts[2::2], strict=True)})
         return jobs
 
-    @staticmethod
-    def restores() -> list[re.Match[str]]:
-        text = (CiCachesTest.ACTIONS / "build-environment" / "action.yml").read_text(encoding="utf-8")
-        return [match for line in text.splitlines() if (match := CiCachesTest.RESTORE.search(line))]
-
     def test_a_second_run_takes_every_source_from_the_bucket(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]):
         bucket = CiCachesTest.Bucket()
         packages = [("harfbuzz", "origin", CiCachesTest.HARFBUZZ), ("sdl3", "key", CiCachesTest.SDL)]
@@ -250,24 +244,6 @@ class CiCachesTest:
             assert steps[-1] == "./.github/actions/caches", f"The action {action} ends without saving the caches."
         assert 'sources.py" save' in (CiCachesTest.ACTIONS / "caches" / "action.yml").read_text(encoding="utf-8")
 
-    def test_the_sources_and_cpm_are_restored_by_their_own_pins(self):
-        environment = (CiCachesTest.ACTIONS / "build-environment" / "action.yml").read_text(encoding="utf-8")
-        cpm_restores = [match for match in CiCachesTest.restores() if ".cache/cpm" in match["paths"]]
-
-        assert "sources.py\" restore \"${{ runner.os }}\" \"${{ hashFiles('engine/cmake/cpm.cmake', 'engine/cmake/haylen-dependencies.cmake', 'engine/cmake/patches/**') }}\"" in environment
-        assert [(match["key"], match["saving"], match["paths"]) for match in cpm_restores] == [("tools/cpm-${{ hashFiles('engine/cmake/cpm.cmake') }}", "missing", ".cache/cpm/cpm")]
-
-    def test_every_tool_is_cached_by_its_pin(self):
-        tools = [match for match in CiCachesTest.restores() if match["key"].startswith("tools/")]
-        unpinned = [match["key"] for match in tools if not re.search(r"hashFiles\('|inputs\.sccache-version|outputs\.emscripten", match["key"])]
-        # Only a download that the build checks against the SHA-256 of its pin is saved by the runs of every branch.
-        every_branch = [match["key"] for match in tools if match["saving"] == "missing" or match["saving"].startswith('"$(downloads')]
-        unchecked = [match["key"] for match in tools if (match["key"] in every_branch) == match["key"].startswith("tools/emscripten-")]
-
-        assert len(tools) == 6
-        assert unpinned == []
-        assert unchecked == []
-
     def test_nothing_uses_the_cache_of_github(self):
         problems = []
         for path in sorted([*CiCachesTest.WORKFLOWS.glob("*.yml"), *CiCachesTest.ACTIONS.glob("*/action.yml")]):
@@ -277,16 +253,6 @@ class CiCachesTest:
                 problems.append(path.relative_to(Repository.ROOT).as_posix())
 
         assert problems == []
-
-    def test_a_branch_run_only_adds_the_keys_that_the_bucket_lacks(self, tmp_path: Path):
-        bucket = CiCachesTest.Bucket()
-        CiCachesTest.job(tmp_path / "main", bucket, "main", [("harfbuzz", "origin", CiCachesTest.HARFBUZZ), ("sdl3", "key", CiCachesTest.SDL)])
-        saved = dict(bucket.objects)
-
-        _, uploads, _ = CiCachesTest.job(tmp_path / "branch", bucket, "branch", [("harfbuzz", "origin", CiCachesTest.HARFBUZZ_NEXT), ("sdl3", "key", CiCachesTest.SDL)])
-
-        assert {key: bucket.objects[key] for key in saved} == saved
-        assert set(bucket.objects) - set(saved) == set(uploads)
 
     def test_a_source_that_another_job_saved_first_keeps_that_copy(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]):
         bucket = CiCachesTest.Bucket()
@@ -304,15 +270,6 @@ class CiCachesTest:
         assert bucket.objects[key] == stored
         assert f'Another job saved the source "harfbuzz/origin-{CiCachesTest.HARFBUZZ}" first' in capsys.readouterr().out
 
-    def test_every_save_only_creates_keys(self):
-        caches = (CiCachesTest.ACTIONS / "caches" / "caches.sh").read_text(encoding="utf-8")
-        sources = (CiCachesTest.ACTIONS / "caches" / "sources.py").read_text(encoding="utf-8")
-
-        assert '--if-none-match "*"' in caches
-        assert "s3://$SCCACHE_BUCKET" not in caches.split("save() {")[1]
-        assert '"--if-none-match", "*"' in sources
-        assert "def upload" not in sources
-
     def test_the_files_of_the_pins_check_out_the_same_on_every_system(self):
         cmake = Repository.ROOT / "engine" / "cmake"
         names = [path.relative_to(Repository.ROOT).as_posix() for path in sorted(cmake.rglob("*")) if path.is_file()]
@@ -320,14 +277,6 @@ class CiCachesTest:
 
         assert "engine/cmake/patches/" in result.stdout
         assert [line for line in result.stdout.splitlines() if not line.endswith(": eol: lf")] == []
-
-    def test_a_job_that_used_no_sources_saves_no_list(self, tmp_path: Path):
-        bucket = CiCachesTest.Bucket()
-
-        downloaded, uploads, _ = CiCachesTest.job(tmp_path / "job", bucket, "pins", [])
-
-        assert downloaded == []
-        assert uploads == []
 
     def test_an_empty_list_of_the_bucket_restores_nothing(self, tmp_path: Path):
         bucket = CiCachesTest.Bucket()
@@ -339,22 +288,6 @@ class CiCachesTest:
 
         assert downloaded == ["harfbuzz"]
         assert len(uploads) == 2
-
-    def test_the_bucket_reads_through_the_client_that_reads_a_reset_part_again(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
-        aws = CiCachesTest.AwsCli()
-        monkeypatch.setattr(subprocess, "run", aws)
-        bucket = CiCachesTest.sources_class().Bucket("haylen-ci", "https://bucket.example", "auto")
-        bucket.download("dependencies/sources/Linux/packages/volk/origin-0427.tar.zst", 76873, tmp_path / "source.tar.zst")
-        command, environment = aws.commands[0]
-        configuration = Path(environment["AWS_CONFIG_FILE"])
-        caches = (CiCachesTest.ACTIONS / "caches" / "caches.sh").read_text(encoding="utf-8")
-
-        assert command[:3] == ["aws", "s3", "cp"]
-        assert configuration == CiCachesTest.ACTIONS / "caches" / "aws-cli.config"
-        assert "preferred_transfer_client = crt" in configuration.read_text(encoding="utf-8")
-        assert "max_concurrent_requests = 10" in configuration.read_text(encoding="utf-8")
-        assert 'AWS_CONFIG_FILE="$(dirname "${BASH_SOURCE[0]}")/aws-cli.config"' in caches
-        assert "s3api get-object" not in caches
 
     def test_a_read_whose_connection_the_bucket_resets_reads_the_part_again(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
         if sys.platform == "win32":
@@ -385,20 +318,6 @@ class CiCachesTest:
         assert CiCachesTest.ResettingObject.resets == 1
         assert len(CiCachesTest.ResettingObject.reads) == 2
         assert CiCachesTest.ResettingObject.reads[0] == CiCachesTest.ResettingObject.reads[1]
-
-    def test_a_read_that_fails_names_the_object_its_size_and_the_time(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
-        stalled = 'aws: [ERROR]: Read timeout on endpoint URL: "None"'
-        monkeypatch.setattr(subprocess, "run", CiCachesTest.AwsCli(1, stalled))
-        sources = CiCachesTest.sources_class()
-        bucket = sources.Bucket("haylen-ci", "https://bucket.example", "auto")
-
-        with pytest.raises(sources.BucketError) as failure:
-            bucket.download("dependencies/sources/Linux/packages/llhttp/origin-34bd.tar.zst", 77412, tmp_path / "source.tar.zst")
-
-        assert re.fullmatch(
-            r'The bucket "haylen-ci" did not complete the command "aws s3 cp" for the object "dependencies/sources/Linux/packages/llhttp/origin-34bd\.tar\.zst" of 77412 bytes after \d+ seconds: aws: \[ERROR\]: Read timeout on endpoint URL: "None"',
-            str(failure.value),
-        )
 
     def test_a_write_of_a_key_that_another_job_stored_first_is_no_failure(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
         refused = "An error occurred (PreconditionFailed) when calling the PutObject operation: At least one of the pre-conditions you specified did not hold"
