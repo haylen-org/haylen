@@ -244,7 +244,8 @@ void Queries2D::pick(b2WorldId world, float scale, math::Vec2 point, float radiu
         nearest.emplace_back(distance, part);
     }
 
-    std::ranges::stable_sort(nearest, {}, &std::pair<float, std::uint64_t>::first);
+    // Parts at the same distance sort by their ids, so their order never depends on the broad phase, and a sort in place allocates nothing.
+    std::ranges::sort(nearest);
     for (std::size_t index = 0; index < nearest.size(); ++index) {
         parts[index] = nearest[index].second;
     }
