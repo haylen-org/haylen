@@ -30,9 +30,7 @@ class ProbeTiles3D final {
         return height;
     }
 
-    void beginFrame(std::uint64_t value) noexcept {
-        frame = value;
-    }
+    void beginFrame(std::uint64_t value) noexcept;
 
     // The place of a new block in the first page with room for it, or nothing once the blocks in use leave none.
     [[nodiscard]] std::optional<Tile> take(int blockWidth, int blockHeight);
@@ -42,6 +40,11 @@ class ProbeTiles3D final {
 
     // Gives the place of a block back.
     void release(const Tile& tile);
+
+    // How many blocks in use left their place or fell out of use so far. Whoever found no room asks again once it grew, since only then can another try end otherwise.
+    [[nodiscard]] std::uint64_t getVacancies() const noexcept {
+        return vacancies;
+    }
 
     // The pages up to the last one that holds a block.
     [[nodiscard]] int getPageCount() const noexcept;
@@ -62,6 +65,11 @@ class ProbeTiles3D final {
         std::vector<Slot> slots;
     };
 
+    // Whether a block keeps its place when another one needs the room.
+    [[nodiscard]] bool isInUse(const Slot& slot) const noexcept {
+        return slot.id != 0 && slot.usedFrame + 1 >= frame;
+    }
+
     [[nodiscard]] std::optional<Tile> findRoom(int blockWidth, int blockHeight);
 
     // Frees the block that no view used for longest, or returns `false` while every one is in use.
@@ -77,6 +85,7 @@ class ProbeTiles3D final {
     int pages = 0;
     std::uint32_t lastId = 0;
     std::uint64_t frame = 0;
+    std::uint64_t vacancies = 0;
     std::vector<Shelf> shelves;
 };
 

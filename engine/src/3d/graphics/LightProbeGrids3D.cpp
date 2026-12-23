@@ -79,7 +79,7 @@ LightProbeGrids3D::Subject LightProbeGrids3D::getSubject(const RenderWorld3D& wo
 // A place moves by less than a millimeter when the origin of its world does, so only a longer way counts as a move.
 bool LightProbeGrids3D::isDue(const Entry& entry) const noexcept {
     using Update = lighting3d::LightProbeGrid3D::Update;
-    if (entry.failed || entry.grid.probes) {
+    if (entry.failed || isRefused(entry) || entry.grid.probes) {
         return false;
     }
 
@@ -152,15 +152,13 @@ std::vector<ProbeFace3D> LightProbeGrids3D::takeFaces(bool whole) {
         return faces;
     }
 
-    // The block of a pass takes the room of blocks out of sight, and a grid whose light finds none keeps what it shows.
+    // The block of a pass takes the room of blocks out of sight, and a grid whose light finds none keeps what it shows and starts again once a block left.
     if (!job->block) {
         job->block = take(job->subject.counts);
         job->next = 0;
         job->batch = 0;
         if (!job->block) {
-            entry->captured = job->subject;
-            entry->failed = true;
-            entry->refused = !entry->block;
+            entry->refusedAt = tiles.getVacancies();
             drop();
             return faces;
         }
@@ -230,7 +228,6 @@ void LightProbeGrids3D::settle() {
 void LightProbeGrids3D::finishPass(Entry& entry) {
     std::swap(entry.block, job->block);
     ++entry.revision;
-    entry.refused = false;
     job->next = 0;
     --job->passes;
     if (job->passes == 0) {
@@ -272,24 +269,26 @@ std::optional<LightProbeGrids3D::Light> LightProbeGrids3D::request(const std::sh
 
         if (entry->grid != held.grid) {
             entry->failed = false;
-            entry->refused = false;
+            entry->refusedAt.reset();
             entry->grid = held.grid;
         }
 
         entry->seenFrame = frame;
         entry->subject = getSubject(*world, held);
-        if (entry->grid.probes) {
-            followBaked(*entry);
-        } else if (entry->baked) {
-            entry->baked.reset();
-            entry->captured.reset();
-        }
     }
 
+    // Another block may stand where the block of a grid out of sight was, so a grid asks for its place before anything lands there.
     if (entry != nullptr && entry->block && !tiles.use(entry->block->tile)) {
         entry->block.reset();
         entry->baked.reset();
         entry->failed = false;
+    }
+
+    if (!captures && entry->grid.probes) {
+        followBaked(*entry);
+    } else if (!captures && entry->baked) {
+        entry->baked.reset();
+        entry->captured.reset();
     }
 
     if (entry != nullptr && entry->block) {
@@ -303,7 +302,7 @@ std::optional<LightProbeGrids3D::Light> LightProbeGrids3D::request(const std::sh
 
 void LightProbeGrids3D::followBaked(Entry& entry) {
     const lighting3d::LightProbes3D& probes = *entry.grid.probes;
-    if (entry.failed || (entry.block && entry.baked == probes)) {
+    if (isRefused(entry) || (entry.block && entry.baked == probes)) {
         return;
     }
 
@@ -312,8 +311,7 @@ void LightProbeGrids3D::followBaked(Entry& entry) {
         release(entry.block);
         entry.block = take(counts);
         if (!entry.block) {
-            entry.failed = true;
-            entry.refused = true;
+            entry.refusedAt = tiles.getVacancies();
             return;
         }
     }
@@ -376,13 +374,13 @@ bool LightProbeGrids3D::isWaiting() const noexcept {
     // clang-format off
     return EnvironmentBaker3D::canBake(device.getGpu().getCapabilities()) && std::ranges::any_of(entries, [this](const Entry& entry) {
         const auto [across, up, back] = entry.grid.getCounts();
-        return entry.seenFrame == frame && !entry.block && !entry.failed && across * up * back <= kMaxAwaitedProbes;
+        return entry.seenFrame == frame && !entry.block && !entry.failed && !isRefused(entry) && across * up * back <= kMaxAwaitedProbes;
     });
     // clang-format on
 }
 
 std::size_t LightProbeGrids3D::countRefused() const noexcept {
-    return static_cast<std::size_t>(std::ranges::count_if(entries, [this](const Entry& entry) { return entry.seenFrame == frame && entry.refused; }));
+    return static_cast<std::size_t>(std::ranges::count_if(entries, [this](const Entry& entry) { return entry.seenFrame == frame && !entry.block && isRefused(entry); }));
 }
 
 bool LightProbeGrids3D::isCapturing() const noexcept {
@@ -397,7 +395,7 @@ void LightProbeGrids3D::forget() noexcept {
     for (Entry& entry : entries) {
         release(entry.block);
         entry.failed = false;
-        entry.refused = false;
+        entry.refusedAt.reset();
         entry.captured.reset();
         entry.baked.reset();
     }

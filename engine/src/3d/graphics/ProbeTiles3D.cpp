@@ -6,6 +6,16 @@ namespace haylen::graphics3d {
 
 ProbeTiles3D::ProbeTiles3D(int pageWidth, int pageHeight, int maxPages) noexcept : width(pageWidth), height(pageHeight), pages(maxPages) {}
 
+void ProbeTiles3D::beginFrame(std::uint64_t value) noexcept {
+    for (const Shelf& shelf : shelves) {
+        // clang-format off
+        vacancies += static_cast<std::uint64_t>(std::ranges::count_if(shelf.slots, [&](const Slot& slot) { return isInUse(slot) && slot.usedFrame + 1 < value; }));
+        // clang-format on
+    }
+
+    frame = value;
+}
+
 std::optional<ProbeTiles3D::Tile> ProbeTiles3D::take(int blockWidth, int blockHeight) {
     if (blockWidth > width || blockHeight > height) {
         return std::nullopt;
@@ -66,6 +76,7 @@ void ProbeTiles3D::release(std::uint32_t id) {
             continue;
         }
 
+        vacancies += isInUse(*slot) ? 1 : 0;
         *slot = {};
         if (std::ranges::all_of(shelf->slots, [](const Slot& held) { return held.id == 0; })) {
             shelves.erase(shelf);
@@ -79,7 +90,7 @@ bool ProbeTiles3D::evictOldest() {
     Slot oldest;
     for (const Shelf& shelf : shelves) {
         for (const Slot& slot : shelf.slots) {
-            if (slot.id != 0 && slot.usedFrame + 1 < frame && (oldest.id == 0 || slot.usedFrame < oldest.usedFrame)) {
+            if (slot.id != 0 && !isInUse(slot) && (oldest.id == 0 || slot.usedFrame < oldest.usedFrame)) {
                 oldest = slot;
             }
         }

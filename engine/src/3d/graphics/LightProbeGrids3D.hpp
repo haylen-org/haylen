@@ -123,7 +123,7 @@ class LightProbeGrids3D final {
         int rows = 0;
     };
 
-    // A grid that a view saw: its world, its turn there and its options as the last view saw them, the frame of that view, what it shows now and what its light holds, the time its last capture started, and its block, which holds light once a pass over the grid or its baked probes filled it. A grid that failed waits for other options.
+    // A grid that a view saw: its world, its turn there and its options as the last view saw them, the frame of that view, what it shows now and what its light holds, the time its last capture started, and its block, which holds light once a pass over the grid or its baked probes filled it. A grid that failed waits for other options, and one that found no room in the pages also for a block that leaves them.
     struct Entry {
         std::weak_ptr<RenderWorld3D> world{};
         const RenderWorld3D* address = nullptr;
@@ -136,7 +136,7 @@ class LightProbeGrids3D final {
         double startedAt = 0.0;
         std::optional<Block> block{};
         bool failed = false;
-        bool refused = false;
+        std::optional<std::uint64_t> refusedAt{};
         std::uint32_t revision = 0;
     };
 
@@ -185,6 +185,11 @@ class LightProbeGrids3D final {
 
     // Whether the grid has something new to capture.
     [[nodiscard]] bool isDue(const Entry& entry) const noexcept;
+
+    // Whether the pages had no room for the light of a grid and nothing left them since.
+    [[nodiscard]] bool isRefused(const Entry& entry) const noexcept {
+        return entry.refusedAt == tiles.getVacancies();
+    }
 
     // Whether the last drawn frame saw a grid.
     [[nodiscard]] bool isSeen(const Entry& entry) const noexcept {

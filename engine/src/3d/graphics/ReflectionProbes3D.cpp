@@ -62,7 +62,7 @@ ReflectionProbes3D::Subject ReflectionProbes3D::getSubject(const RenderWorld3D& 
 // A place moves by less than a millimeter when the origin of its world does, so only a longer way counts as a move.
 bool ReflectionProbes3D::isDue(const Entry& entry) const noexcept {
     using Update = lighting3d::ReflectionProbe3D::Update;
-    if (entry.failed || entry.probe.environment) {
+    if (entry.failed || entry.refusedAt || entry.probe.environment) {
         return false;
     }
 
@@ -200,13 +200,17 @@ std::optional<ReflectionProbes3D::Light> ReflectionProbes3D::request(const std::
 
     if (entry->probe != reflection.probe) {
         entry->failed = false;
+        entry->refusedAt.reset();
         entry->probe = reflection.probe;
     }
 
-    // A probe that lost its place to another one while no view saw it captures again, or takes its environment again.
-    if (entry->tile && !tiles.use(*entry->tile)) {
+    // A probe that lost its place to another one while no view saw it, or that found no room before a block left, captures again or takes its environment again.
+    const bool lost = entry->tile && !tiles.use(*entry->tile);
+    const bool findsRoom = entry->refusedAt && *entry->refusedAt != tiles.getVacancies();
+    if (lost || findsRoom) {
         entry->tile.reset();
         entry->ready = false;
+        entry->refusedAt.reset();
         entry->captured.reset();
         entry->source.reset();
     }
@@ -232,7 +236,7 @@ void ReflectionProbes3D::followEnvironment(Entry& entry, const RenderWorld3D& wo
     const lighting3d::Environment3D& environment = *entry.probe.environment;
     const bool same = entry.source && entry.source->id == environment.getId() && entry.source->version == environment.getVersion();
     const lighting3d::Environment3D::Options& options = environment.getOptions();
-    if (entry.failed || (same && entry.source->complete && options.sky != lighting3d::Environment3D::Sky::Atmosphere)) {
+    if (entry.failed || entry.refusedAt || (same && entry.source->complete && options.sky != lighting3d::Environment3D::Sky::Atmosphere)) {
         return;
     }
 
@@ -257,8 +261,7 @@ void ReflectionProbes3D::followEnvironment(Entry& entry, const RenderWorld3D& wo
 void ReflectionProbes3D::land(Entry& entry, const EnvironmentBaker3D::Bake& bake, int cubeSide, const math::Quat& rotation, float intensity) {
     const std::optional<ProbeTiles3D::Tile> tile = place(entry, std::min(cubeSide, lighting3d::ReflectionProbe3D::kMaxResolution));
     if (!tile) {
-        entry.failed = true;
-        entry.ready = false;
+        entry.refusedAt = tiles.getVacancies();
         return;
     }
 
@@ -267,10 +270,10 @@ void ReflectionProbes3D::land(Entry& entry, const EnvironmentBaker3D::Bake& bake
     folds.push_back({.tile = *tile, .cube = bake.cube, .cubeLevels = bake.levels, .cubeSide = cubeSide, .rotation = rotation, .intensity = intensity});
 }
 
-// The block of a probe is one and a half times as wide as its first level, which leaves half its width beside it for the smaller ones.
+// The block of a probe is one and a half times as wide as its first level, which leaves half its width beside it for the smaller ones. A capture goes on out of sight, where another block may take the place of its probe before its light lands.
 std::optional<ProbeTiles3D::Tile> ReflectionProbes3D::place(Entry& entry, int resolution) {
     const int wanted = std::min(2 * resolution, getLargestSide());
-    if (entry.tile && entry.tile->height == wanted) {
+    if (entry.tile && entry.tile->height == wanted && tiles.use(*entry.tile)) {
         return entry.tile;
     }
 
@@ -296,7 +299,7 @@ void ReflectionProbes3D::releaseTile(Entry& entry) {
 }
 
 bool ReflectionProbes3D::isWaiting() const noexcept {
-    return EnvironmentBaker3D::canBake(device.getGpu().getCapabilities()) && std::ranges::any_of(entries, [this](const Entry& entry) { return entry.seenFrame == frame && !entry.ready && !entry.failed; });
+    return EnvironmentBaker3D::canBake(device.getGpu().getCapabilities()) && std::ranges::any_of(entries, [this](const Entry& entry) { return entry.seenFrame == frame && !entry.ready && !entry.failed && !entry.refusedAt; });
 }
 
 std::size_t ReflectionProbes3D::countReduced() const noexcept {
@@ -319,6 +322,7 @@ void ReflectionProbes3D::forget() noexcept {
     for (Entry& entry : entries) {
         entry.ready = false;
         entry.failed = false;
+        entry.refusedAt.reset();
         entry.captured.reset();
         entry.source.reset();
     }

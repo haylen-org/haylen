@@ -108,7 +108,7 @@ class ReflectionProbes3D final {
         friend bool operator==(const Source&, const Source&) = default;
     };
 
-    // A probe that a view saw: its world, its turn there and its options as the last view saw them, the frame of that view, what it shows now and what its light holds, the time its last capture started, and its place, which holds light once a capture or an environment landed there. A probe that failed waits for other options.
+    // A probe that a view saw: its world, its turn there and its options as the last view saw them, the frame of that view, what it shows now and what its light holds, the time its last capture started, and its place, which holds light once a capture or an environment landed there. A probe that failed waits for other options, and one that found no room in the pages also for a block that leaves them.
     struct Entry {
         std::weak_ptr<RenderWorld3D> world{};
         const RenderWorld3D* address = nullptr;
@@ -122,6 +122,7 @@ class ReflectionProbes3D final {
         std::optional<ProbeTiles3D::Tile> tile{};
         bool ready = false;
         bool failed = false;
+        std::optional<std::uint64_t> refusedAt{};
         std::uint32_t revision = 0;
     };
 
