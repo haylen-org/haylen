@@ -6,6 +6,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -29,12 +30,12 @@ class Capabilities3DTest : public ::testing::Test {
     using Kind = Degradation3D::Kind;
     using State = Capabilities3D::Support::State;
 
-    // A device that lacks something, with the features that it draws with less, while it supports every other one.
+    // A device that lacks something, with the features that it draws with less, while it supports every other one, and the effects that it cannot run.
     struct Machine {
         std::string_view name;
         std::function<void(Device::Capabilities&)> limit;
         std::map<Kind, State> reduced;
-        bool effects = true;
+        std::set<std::string_view> missingEffects{};
     };
 
     static std::unique_ptr<test::EngineFixture> start(const std::function<void(Device::Capabilities&)>& limit) {
@@ -79,10 +80,10 @@ TEST_F(Capabilities3DTest, TellsWhatTheViewsOfEachDeviceDraw) {
             capabilities.getFormat(Format::Rgba16Float).render = false;
             capabilities.getFormat(Format::Rgba16Float).blend = false;
             capabilities.getFormat(Format::Rgba16Float).mipmaps = false;
-        }, .reduced = {{Kind::ColorFormat, fallback}, {Kind::Environment, none}, {Kind::ReflectionProbes, none}, {Kind::Transparency, fallback}, {Kind::Splats, fallback}, {Kind::ShadowFilter, fallback}, {Kind::ShadowTransmittance, none}, {Kind::Caustics, none}, {Kind::VariableRateShading, none}}},
+        }, .reduced = {{Kind::ColorFormat, fallback}, {Kind::Environment, none}, {Kind::ReflectionProbes, none}, {Kind::Transparency, fallback}, {Kind::Splats, fallback}, {Kind::ShadowFilter, fallback}, {Kind::ShadowTransmittance, none}, {Kind::Caustics, none}, {Kind::VariableRateShading, none}}, .missingEffects = {"screenReflections"}},
         {.name = "no sampled depth", .limit = [](Device::Capabilities& capabilities) {
             limitDepths(capabilities, [](Device::FormatSupport& support) { support.sample = false; });
-        }, .reduced = {{Kind::Transmission, none}, {Kind::TransmissionBlur, none}, {Kind::Outlines, none}, {Kind::Shadows, none}, {Kind::ShadowAtlas, none}, {Kind::ShadowEdges, none}, {Kind::ShadowFilter, none}, {Kind::ShadowTransmittance, none}, {Kind::ScreenShadows, none}, {Kind::Caustics, none}, {Kind::Anchors, fallback}, {Kind::SceneDepth, none}, {Kind::VariableRateShading, none}}, .effects = false},
+        }, .reduced = {{Kind::Transmission, none}, {Kind::TransmissionBlur, none}, {Kind::Outlines, none}, {Kind::Shadows, none}, {Kind::ShadowAtlas, none}, {Kind::ShadowEdges, none}, {Kind::ShadowFilter, none}, {Kind::ShadowTransmittance, none}, {Kind::ScreenShadows, none}, {Kind::Caustics, none}, {Kind::Anchors, fallback}, {Kind::SceneDepth, none}, {Kind::VariableRateShading, none}}, .missingEffects = {"ambientOcclusion", "contactShadows", "screenReflections", "screenGlobalIllumination"}},
         {.name = "broken comparisons", .limit = [](Device::Capabilities& capabilities) {
             capabilities.depthReadsBesideComparisons = false;
         }, .reduced = {{Kind::Transmission, none}, {Kind::TransmissionBlur, none}, {Kind::Shadows, none}, {Kind::ShadowAtlas, none}, {Kind::ShadowEdges, none}, {Kind::ShadowFilter, none}, {Kind::ShadowTransmittance, none}, {Kind::Caustics, none}}},
@@ -118,7 +119,7 @@ TEST_F(Capabilities3DTest, TellsWhatTheViewsOfEachDeviceDraw) {
 
         ASSERT_FALSE(capabilities.effects.empty());
         for (const Capabilities3D::Entry& effect : capabilities.effects) {
-            EXPECT_EQ(effect.support.state != State::Unsupported, machine.effects) << effect.name;
+            EXPECT_EQ(effect.support.state == State::Unsupported, machine.missingEffects.contains(effect.name)) << effect.name;
         }
 
         test::FeatureViews3D views(*fixture);

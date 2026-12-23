@@ -286,7 +286,7 @@ class GpuMaterial3DTest : public test::Renderer3DFixture {
         constexpr float kQuarter = math::Math::kPi * 0.5F;
         const std::array<math::Quat, 6> turns{math::Quat::identity(), math::Quat::fromAxisAngle(math::Vec3::up(), kQuarter), math::Quat::fromAxisAngle(math::Vec3::up(), 2.0F * kQuarter), math::Quat::fromAxisAngle(math::Vec3::up(), -kQuarter), math::Quat::fromAxisAngle(math::Vec3::right(), kQuarter), math::Quat::fromAxisAngle(math::Vec3::right(), -kQuarter)};
         world = std::make_shared<graphics3d::RenderWorld3D>();
-        world->setEnvironment(Environment::create({.sky = Environment::Sky::Panorama, .texture = fixture->engine().getGraphics().createTexture(panorama), .resolution = kSize}));
+        world->setEnvironment(Environment::create({.sky = Environment::Sky::Panorama, .texture = fixture->engine().getGraphics().createTexture(panorama, {.filter = graphics::Texture::Filter::Linear}), .resolution = kSize}));
         camera.clear = graphics3d::Camera3D::Clear::Environment;
         camera.fieldOfView = kQuarter;
         for (const math::Quat& turn : turns) {

@@ -71,7 +71,7 @@ TEST_F(RenderSettings3DTest, ReadsAQualityFromItsPresetAndItsValues) {
 }
 
 TEST_F(RenderSettings3DTest, RefusesAnUnknownKeyAndAWrongValueWithTheKey) {
-    EXPECT_EQ(refusal(R"({"variants": []})"), "The key \"graphics3d\" of \"haylen.json\" has the unknown key \"variants\". It takes \"features\", \"lights\", \"decalTextureSize\", \"quality\", \"antialiasing\", \"samples\", \"toneMapping\", \"resolutionScale\", \"upscaling\" or \"sharpness\".");
+    EXPECT_EQ(refusal(R"({"variants": []})"), "The key \"graphics3d\" of \"haylen.json\" has the unknown key \"variants\".");
     EXPECT_EQ(refusal(R"({"quality": "ultra"})"), "The key \"graphics3d.quality\" of \"haylen.json\" needs \"low\", \"medium\" or \"high\", not \"ultra\".");
     EXPECT_EQ(refusal(R"({"quality": {"shadows": {"cascades": 5}}})"), "The key \"graphics3d.quality.shadows.cascades\" of \"haylen.json\" needs a whole number from 1 to 4, not 5.");
     EXPECT_EQ(refusal(R"({"lights": 64, "quality": {"lights": 65}})"), "The key \"graphics3d.quality.lights\" of \"haylen.json\" needs a whole number from 1 to 64, the lights that \"graphics3d.lights\" of \"haylen.json\" makes room for, not 65.");

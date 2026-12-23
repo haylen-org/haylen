@@ -854,8 +854,8 @@ TEST_F(Renderer3DTest, DrawsTheViewAtTheResolutionScaleOfItsCameraAndFiltersItTo
 TEST_F(Renderer3DTest, DrawsTheViewsOfTheScreenAtTheScaleOfTheDynamicResolution) {
     static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
     const auto lens = std::make_shared<RecordingPostEffect>(PostEffect3D::Needs{}, true);
-    const core::Connection glowing = getRenderer().addPostEffect("lens", lens);
-    camera.post.effects = {{"lens"}};
+    const core::Connection glowing = getRenderer().addPostEffect("recordedLens", lens);
+    camera.post.effects = {{"recordedLens"}};
     renderWorldEachFrame();
     fixture.frames(1);
     const std::pair<int, int> area = lens->size;
@@ -933,8 +933,8 @@ TEST_F(Renderer3DTest, GathersAViewOfAnyScaleAtTheSizeOfItsAreaThroughItsAntiali
     const auto recording = std::make_shared<RecordingAntialiasing>();
     const auto lens = std::make_shared<RecordingPostEffect>(PostEffect3D::Needs{}, true);
     const core::Connection smoothing = getRenderer().addAntialiasing("recorded", recording);
-    const core::Connection glowing = getRenderer().addPostEffect("lens", lens);
-    camera.post.effects = {{"lens"}};
+    const core::Connection glowing = getRenderer().addPostEffect("recordedLens", lens);
+    camera.post.effects = {{"recordedLens"}};
     renderWorldEachFrame();
     fixture.frames(1);
     const std::pair<int, int> area = lens->size;
@@ -1733,8 +1733,10 @@ TEST_F(Renderer3DTest, CapturesAReflectionProbeWhenItsUpdateModeSays) {
     EXPECT_EQ(countFaces(90), 0U);
     EXPECT_FALSE(getRenderer().isCapturingReflectionProbes());
     EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
 
-    // An app that starts with probes in sight draws whole captures until its first complete frame, so the splash screen waits as little as it can.
+// An app that starts with probes in sight draws whole captures until its first complete frame, so the splash screen waits as little as it can.
+TEST(Renderer3DStartTest, CapturesWholeReflectionProbesUntilTheFirstCompleteFrame) {
     test::EngineFixture opening;
     MeshData3D data;
     data.positions = {{-0.5F, -0.5F, 0.0F}, {0.5F, -0.5F, 0.0F}, {0.0F, 0.5F, 0.0F}};
