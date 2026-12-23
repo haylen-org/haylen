@@ -1949,6 +1949,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/ViewCells3D.cpp
     src/3d/graphics/ViewFace3D.cpp
     src/3d/graphics/ViewGizmo3D.cpp
+    src/3d/graphics/Underwater3D.cpp
     src/3d/graphics/VertexAnimation3D.cpp
     src/3d/graphics/VertexAnimationBaker3D.cpp
     src/3d/graphics/VertexAnimationData3D.cpp
@@ -1956,6 +1957,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/VertexCodec3D.cpp
     src/3d/graphics/ViewLight3D.cpp
     src/3d/graphics/Water3D.cpp
+    src/3d/graphics/WaterCaustics3D.cpp
     src/3d/graphics/WaterDetail3D.cpp
     src/3d/graphics/WaterFlow3D.cpp
     src/3d/graphics/WaterKit3D.cpp
@@ -2286,6 +2288,7 @@ if(HAYLEN_PLUGIN_GRAPHICS3D)
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/splatsort3d.glsl")
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/metaballs3d.glsl")
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/waterwaves3d.glsl")
+  haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/watercaustics3d.glsl")
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/waterwake3d.glsl")
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/shadowtiles3d.glsl")
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/clusters3d.glsl")
@@ -2337,6 +2340,7 @@ if(HAYLEN_PLUGIN_GRAPHICS3D)
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/post/mirror3d.glsl")
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/post/pixelation3d.glsl")
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/post/posterize3d.glsl")
+  haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/post/underwater3d.glsl")
   foreach(curve agx aces reinhard cineon neutral none)
     haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/post/tone/${curve}.glsl" FILE "tone3d-${curve}")
   endforeach()

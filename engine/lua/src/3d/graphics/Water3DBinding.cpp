@@ -138,6 +138,11 @@ int Water3DBinding::addWater(lua_State* L) {
     fields.read("reflections", options.reflections);
     fields.read("reflectionScale", options.reflectionScale);
     fields.read("reflectionLayers", options.reflectionLayers);
+    fields.read("caustics", options.caustics);
+    fields.read("causticsSize", options.causticsSize);
+    fields.read("causticsArea", options.causticsArea);
+    fields.read("causticsDepth", options.causticsDepth);
+    fields.read("underwater", options.underwater);
     return Billboard3DBinding::add(L, lua::Runtime::getEngine(L).getService<haylen::graphics3d::Graphics3DPlugin>().createWater(std::move(options)));
 }
 
@@ -274,6 +279,16 @@ int Water3DBinding::setReflections(lua_State* L) {
     return 0;
 }
 
+int Water3DBinding::setCaustics(lua_State* L) {
+    lua::Userdata::check<Water3D>(L, 1).setCaustics(lua::Stack::read<bool>(L, 3));
+    return 0;
+}
+
+int Water3DBinding::setUnderwater(lua_State* L) {
+    lua::Userdata::check<Water3D>(L, 1).setUnderwater(lua::Stack::read<bool>(L, 3));
+    return 0;
+}
+
 // Returns how each part of the water that depends on the device runs with `water:support()`.
 int Water3DBinding::support(lua_State* L) {
     const Water3D& water = lua::Userdata::check<Water3D>(L, 1);
@@ -308,6 +323,11 @@ void Water3DBinding::install(lua_State* L) {
     builder.property("reflections", &lua::Binding::native<&getOption<&Water3D::Options::reflections>>, &lua::Binding::native<&setReflections>);
     builder.property("reflectionScale", &lua::Binding::native<&getOption<&Water3D::Options::reflectionScale>>);
     builder.property("reflectionLayers", &lua::Binding::native<&getOption<&Water3D::Options::reflectionLayers>>);
+    builder.property("caustics", &lua::Binding::native<&getOption<&Water3D::Options::caustics>>, &lua::Binding::native<&setCaustics>);
+    builder.property("causticsSize", &lua::Binding::native<&getOption<&Water3D::Options::causticsSize>>);
+    builder.property("causticsArea", &lua::Binding::native<&getOption<&Water3D::Options::causticsArea>>);
+    builder.property("causticsDepth", &lua::Binding::native<&getOption<&Water3D::Options::causticsDepth>>);
+    builder.property("underwater", &lua::Binding::native<&getOption<&Water3D::Options::underwater>>, &lua::Binding::native<&setUnderwater>);
     builder.property("detailHeight", &lua::Binding::native<&getDetailHeight>);
     builder.function("support", &lua::Binding::native<&support>);
     Billboard3DBinding::addValid<Water3D>(builder);

@@ -8,6 +8,7 @@
 #include <string_view>
 #include <vector>
 
+#include "3d/graphics/WaterCaustics3D.hpp"
 #include "haylen/3d/graphics/Water3D.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/gpu/Device.hpp"
@@ -24,7 +25,7 @@ namespace haylen::graphics3d {
 
 class Shaders3D;
 
-// What the waters of the render worlds of an engine share: the compute programs of the shader package `waterwaves3d`, which make the short waves of a sea, the shader `waterwake3d`, which runs the wakes, and the count of the frames, by which a water moves once in each. A device without what a part needs draws the water without it, which the first water that asks for the part logs once.
+// What the waters of the render worlds of an engine share: the compute programs of the shader package `waterwaves3d`, which make the short waves of a sea, the shaders `waterwake3d` and `watercaustics3d`, which run the wakes and draw the caustics, and the count of the frames, by which a water moves once in each. A device without what a part needs draws the water without it, which the first water that asks for the part logs once.
 class WaterKit3D final {
   public:
     // The compute programs of the short waves, in the order that they run.
@@ -66,6 +67,10 @@ class WaterKit3D final {
     // Logs why a water mirrors the sky alone, once.
     void noteReflections(std::string_view refusal);
 
+    // The sentence that says why a water of a world that shows the caustics of another one shows none, and its line in the log, once.
+    static constexpr std::string_view kOutshone = "The water draws no caustics, since its world shows those of another water already. Turn the \"caustics\" of the other one off first.";
+    void noteOutshone();
+
     // The most texels along a side of a texture of the device.
     [[nodiscard]] int getMaxTextureSize() const noexcept {
         return maxTextureSize;
@@ -74,11 +79,14 @@ class WaterKit3D final {
     // Whether the programs compiled. The first call starts the compiles in the background, once the shaders of 3D were read, and a frame whose water waits for them is incomplete. Throws `std::runtime_error` with the sentence of a program that does not compile.
     [[nodiscard]] bool isReady();
 
-    // Whether the shader of the wakes was read, which `makeWake` needs. A frame whose water waits for it is incomplete.
-    [[nodiscard]] bool isWakeReady();
+    // Whether the shaders of 3D were read, which `makeWake` and `makeCaustics` need. A frame whose water waits for them is incomplete.
+    [[nodiscard]] bool hasShaders();
 
     // Makes the simulation of a wake of so many texels along a side, whose water stands still.
     [[nodiscard]] graphics::TextureSimulation makeWake(int side) const;
+
+    // Makes the picture of the caustics of so many texels along a side of a square of so many meters.
+    [[nodiscard]] WaterCaustics3D makeCaustics(int side, float area) const;
 
     // Ends the frame of the programs, and tells whether a water of the last frame waited for them.
     void endFrame() noexcept;
@@ -98,12 +106,15 @@ class WaterKit3D final {
 
     [[nodiscard]] static std::optional<std::string> findDetailRefusal(const gpu::Device::Capabilities& capabilities);
     [[nodiscard]] static std::optional<std::string> findWakeRefusal(const gpu::Device::Capabilities& capabilities);
+    [[nodiscard]] static std::optional<std::string> findCausticsRefusal(const gpu::Device::Capabilities& capabilities);
+    [[nodiscard]] static std::optional<std::string> findUnderwaterRefusal(const gpu::Device::Capabilities& capabilities);
     [[nodiscard]] static std::string_view findScreenRefusal(const gpu::Device::Capabilities& capabilities);
     [[nodiscard]] static std::string_view findMirrorRefusal(const gpu::Device::Capabilities& capabilities);
     [[nodiscard]] static std::vector<std::string_view> getNames();
 
     std::array<std::optional<std::string>, kFeatures> refusals;
     std::array<bool, kFeatures> noted{};
+    bool outshoneNoted = false;
     std::string_view screenRefusal;
     std::string_view mirrorRefusal;
     int maxTextureSize = 0;

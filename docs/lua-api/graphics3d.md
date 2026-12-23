@@ -5173,10 +5173,15 @@ The water of a render world, which [`world:addWater`](#worldaddwateroptions) add
 | `wakeArea` | number | `40` | The side of that square in meters. It only reads. |
 | `wakeLife` | number | `6` | The seconds after which a wave and the foam of a wake keep about a third of themselves. It only reads. |
 | `wakeCenter` | `Vec3` or `nil` | `nil` | The middle of the square of the wakes in the world, or `nil` for the camera of the first view of the world in each frame. |
-| `level` | number | `0` | The height of the still water in the world in meters, which mirrors the world for planar reflections. It moves by itself with the origin of the tree of the world. |
+| `level` | number | `0` | The height of the still water in the world in meters, which mirrors the world for planar reflections and under which the caustics and the view under water start. It moves by itself with the origin of the tree of the world. |
 | `reflections` | string | `'sky'` | What the water mirrors besides the sky and the reflection probes: nothing with `'sky'`, the opaque surfaces of the view with `'screen'`, on a material with a `transmission` above 0, or the whole world with `'planar'`, drawn once more for each of up to 4 views. |
 | `reflectionScale` | number | `0.5` | The size of the planar reflections against the view, from 0.1 to 1. It only reads. |
 | `reflectionLayers` | integer | every layer | The bits of the layers that the planar reflections show. It only reads. |
+| `caustics` | boolean | `false` | Whether the directional lights of the world draw a moving net of bright lines on what lies under the water. A world shows those of one water at a time. |
+| `causticsSize` | integer | `256` | The texels along the square of that net, 128, 256 or 512. It only reads. |
+| `causticsArea` | number | `6` | The side of the square in meters, after which the net repeats. It only reads. |
+| `causticsDepth` | number | `2` | The depth in meters where the lines are sharpest. It only reads. |
+| `underwater` | boolean | `true` | Whether a camera under the surface, over which the mesh of the water lies, sees through the water. |
 | `detailHeight` | number | | The height in meters from trough to crest of the short waves that the water draws and that floating bodies do not follow, 0 for water without them. It only reads. |
 | `valid` | boolean | | Whether the water is still in its world. |
 
@@ -5221,6 +5226,8 @@ A list or a table that a property returns is a copy, so a change of it reaches t
 - `The map of the flow of the water holds velocities of at most 65504 meters per second along each axis, not <speed>.`
 - `The "level" of the water must be a finite height.`
 - `The "reflectionScale" of the water must be a number from 0.1 to 1.`
+- `The "causticsSize" of the water is 128, 256 or 512 texels, not <size>.`
+- `The "causticsArea" and the "causticsDepth" of the water must be finite numbers of meters above 0.`
 
 ```lua
 local sea = world:addWater({material = surface, waves = field.waves})
@@ -5234,7 +5241,7 @@ end
 
 ### water:support()
 
-Returns how the parts of the water that depend on the device or on its material run, a table with `detail`, the short waves of a wind, `wake`, the wakes of what pushes the water, and `reflections`, what the property `reflections` asks for. Each one holds the `state`, `'supported'` or `'fallback'`, or `'unsupported'` for reflections that show the sky alone, and the `reason`, a sentence that says why the water draws without that part, or `''`.
+Returns how the parts of the water that depend on the device or on its material run, a table with `detail`, the short waves of a wind, `wake`, the wakes of what pushes the water, `reflections`, what the property `reflections` asks for, `caustics`, the net of light on what lies under the water, and `underwater`, the view of a camera that dives. Each one holds the `state`, `'supported'`, `'fallback'`, or `'unsupported'` for reflections that show the sky alone, for caustics and for the view under water, and the `reason`, a sentence that says why the water draws without that part, or `''`.
 
 ```lua
 local detail = sea:support().detail
@@ -7596,6 +7603,8 @@ Returns the value of a uniform of the shader, zero until it is set, or the textu
 | `The map of the flow of the water holds velocities of at most 65504 meters per second along each axis, not <speed>.` | Raised by `world:addWater` and the properties of `Water3D`, as [its section](#water3d) explains. |
 | `The "level" of the water must be a finite height.` | Raised by `world:addWater` and the properties of `Water3D`, as [its section](#water3d) explains. |
 | `The "reflectionScale" of the water must be a number from 0.1 to 1.` | Raised by `world:addWater`, as its section explains. |
+| `The "causticsSize" of the water is 128, 256 or 512 texels, not <size>.` | Raised by `world:addWater`, as its section explains. |
+| `The "causticsArea" and the "causticsDepth" of the water must be finite numbers of meters above 0.` | Raised by `world:addWater`, as its section explains. |
 | `The water surface cuts away at most 8 boxes, while the list holds <count>.` | Raised by `world:addWater` and the properties of `Water3D`, as [its section](#water3d) explains. |
 | `A box that keeps the water out needs a finite center and rotation and half extents above zero.` | Raised by `world:addWater` and the properties of `Water3D`, as [its section](#water3d) explains. |
 | `The water surface takes at most 8 pushers, while the list holds <count>.` | Raised by `world:addWater` and the properties of `Water3D`, as [its section](#water3d) explains. |

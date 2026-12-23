@@ -44,12 +44,18 @@ TEST_F(Water3DTest, KeepsWhatItsOptionsAndItsPropertiesSay) {
             reflections = 'planar',
             reflectionScale = 0.25,
             reflectionLayers = 3,
+            caustics = true,
+            causticsSize = 128,
+            causticsArea = 9,
+            causticsDepth = 5,
+            underwater = false,
         })
         local pusher = water.pushers[1]
         return string.format('%s %d %g %g %g %g %g %g %d %g %s', water.material == material, water.waves.waveCount, water.time, water.origin.x, pusher.center.z, pusher.radius, pusher.depth, water.exclusions[1].center.y, water.detailSize, water.foamLife, water.valid)
             .. string.format(' %g %g %d %g %g %d %g %g %g', water.flow.velocity.x, water.flow.map[4], water.flow.columns, water.flow.center.z, water.flow.size.y, water.wakeSize, water.wakeArea, water.wakeLife, water.wakeCenter.x)
             .. string.format(' %g %s %g %d', water.level, water.reflections, water.reflectionScale, water.reflectionLayers)
-    )"), "true 1 3 4 6 2 0.1 2 64 4 true 1 2 2 2 4 128 12 3 7 2 planar 0.25 3");
+            .. string.format(' %s %d %g %g %s', water.caustics, water.causticsSize, water.causticsArea, water.causticsDepth, water.underwater)
+    )"), "true 1 3 4 6 2 0.1 2 64 4 true 1 2 2 2 4 128 12 3 7 2 planar 0.25 3 true 128 9 5 false");
     EXPECT_EQ(fixture.lua(R"(
         local water = world:addWater({material = material, waves = {{wavelength = 10}}})
         water.spectrum = {windSpeed = 10}
@@ -87,6 +93,7 @@ TEST_F(Water3DTest, RefusesWhatIsNotWater) {
     EXPECT_NE(fixture.lua("world:addWater({material = material, flow = {map = {1, 2, 3}, columns = 1, size = {1, 1}}})").find("takes two numbers for each place"), std::string::npos);
     EXPECT_NE(fixture.lua("world:addWater({material = material, flow = {map = {1, 2, 3, 4, 5, 6}, columns = 2, size = {1, 1}}})").find("a map holds finite velocities that fill rows of \"columns\" each"), std::string::npos);
     EXPECT_NE(fixture.lua("world:addWater({material = material, reflectionScale = 2})").find("The \"reflectionScale\" of the water must be a number from 0.1 to 1."), std::string::npos);
+    EXPECT_NE(fixture.lua("world:addWater({material = material, causticsSize = 100})").find("The \"causticsSize\" of the water is 128, 256 or 512 texels, not 100."), std::string::npos);
     EXPECT_NE(fixture.lua("world:addWater({material = material, waters = 1})").find("Unknown option \"waters\"."), std::string::npos);
 }
 

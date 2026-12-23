@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "3d/graphics/WaterFlow3D.hpp"
+#include "haylen/3d/graphics/PostMaterial3D.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
 
@@ -84,7 +85,9 @@ void WaterUniforms3D::writeWaves(Material3D& material, const math::GerstnerWaves
 
 // The phases of the ripples repeat with every turn, and the noise takes the whole cells apart from the rest, whose sum would lose the place inside a cell far from the zero.
 void WaterUniforms3D::writePlace(Material3D& material, const math::DVec3& origin) {
-    const auto size = static_cast<double>(std::max(readRippleSize(material), 1e-3F));
+    std::array<float, 4> surface{};
+    read(material, "water_surface", surface);
+    const auto size = static_cast<double>(std::max(surface[2], 1e-3F));
     const double across = origin.x / size;
     const double along = origin.z / size;
     std::array<float, kRipples.size()> ripples{};
@@ -106,18 +109,34 @@ void WaterUniforms3D::writePlace(Material3D& material, const math::DVec3& origin
     material.set("water_cells", cells);
 }
 
-float WaterUniforms3D::readRippleSize(const Material3D& material) {
+void WaterUniforms3D::read(const Material3D& material, std::string_view name, std::span<float> values) {
     const graphics::Shader& shader = material.getOptions().shader;
-    const graphics::Shader::Uniform* uniform = shader.findUniform("water_surface");
+    const graphics::Shader::Uniform* uniform = shader.findUniform(name);
     const std::vector<graphics::Shader::Block>& blocks = shader.getBlocks();
-    std::size_t start = uniform->offset + 2 * sizeof(float);
+    std::size_t start = uniform->offset;
     for (std::size_t index = 0; index < uniform->block; ++index) {
         start += blocks[index].size;
     }
 
-    float size = 0.0F;
-    std::memcpy(&size, material.getUniformBytes().data() + start, sizeof(size));
-    return size;
+    std::memcpy(values.data(), material.getUniformBytes().data() + start, values.size_bytes());
+}
+
+void WaterUniforms3D::copyWaves(const Material3D& material, PostMaterial3D& target) {
+    struct Uniform {
+        std::string_view name;
+        std::size_t rows = 1;
+    };
+    static constexpr std::array<Uniform, 8> kUniforms{{{"water_count"}, {"water_waves", Water3D::kMaxWaves * kRowsPerWave}, {"water_grid"}, {"water_pushers", Water3D::kMaxPushers}, {"water_detail"}, {"water_cascades", 3}, {"water_layers"}, {"water_wake", 2}}};
+    std::array<float, Water3D::kMaxWaves * kRowsPerWave * 4> storage{};
+    for (const Uniform& uniform : kUniforms) {
+        const std::span<float> values = std::span(storage).first(uniform.rows * 4);
+        read(material, uniform.name, values);
+        target.set(uniform.name, values);
+    }
+
+    for (const std::string_view name : {"water_displacement", "water_wake_heights"}) {
+        target.setTexture(name, material.getTexture(name));
+    }
 }
 
 // The water lies flat, so a pusher needs its place on the plane alone, and a place without one holds the radius 0.

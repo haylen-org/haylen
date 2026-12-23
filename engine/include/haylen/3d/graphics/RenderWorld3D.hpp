@@ -60,6 +60,7 @@ class Skin3D;
 namespace haylen::graphics3d {
 
 class Camera3D;
+class PostEffect3D;
 class Renderer3D;
 
 // What the 3D renderer draws: mesh instances placed in the world in meters and the lights that light them, kept in contiguous arrays, which an app fills directly or a tree of nodes keeps through its components, and which views draw through their cameras. The renderer keeps the data of each instance on the GPU and sends only what changed since the frame before. An instance with a batch draws its mesh once for each copy of the batch in one draw call, as grass, trees and crowds do. The world keeps its own time, which the surface shaders read and which moves by the time of each frame that draws it times its time scale. Every method runs on the frame thread, and a change from another one throws `std::logic_error` before it touches anything.
@@ -385,6 +386,16 @@ class RenderWorld3D final {
         // Draws what the surfaces of the part show in a view that the app draws of the world with one eye, before that view joins the frame, such as the world that water mirrors, with `Renderer3D::render` into a capture whose options set `feedsWorld`.
         virtual void precede(Renderer3D& renderer, const View& view);
 
+        // An effect that a part gives a view, with the name that the log and a capture of the GPU show it by and a number that changes with everything that the part tells it, so a view that held still starts to gather its light again, or no effect.
+        struct Effect {
+            std::string_view name{};
+            std::shared_ptr<PostEffect3D> value{};
+            std::uint64_t revision = 0;
+        };
+
+        // The effect that a view of the world runs on its light before those that its camera names, such as the water around a camera that dives. The world asks for it as each view joins the frame, and the default gives none.
+        [[nodiscard]] virtual Effect getEffect(const RenderWorld3D& world, const View& view);
+
         // Hears of each view that the app draws of the world in the frame, before `prepare`, such as to follow its camera or to take the detail that the view shows.
         virtual void see(const View& view);
 
@@ -610,6 +621,11 @@ class RenderWorld3D final {
 
     [[nodiscard]] Instances getInstances() const noexcept;
 
+    // A number that grows as an instance joins or leaves the world or takes other materials, so what looks for the instances of a material walks through them only then.
+    [[nodiscard]] std::uint64_t getMaterialsVersion() const noexcept {
+        return materialsVersion;
+    }
+
     // Adds a part, whose instances show from the next view that draws the world. Throws `std::invalid_argument` for no part and for a part that a world already holds.
     void addPart(std::shared_ptr<Part> part);
 
@@ -629,6 +645,9 @@ class RenderWorld3D final {
     // Tells every part of a view that draws the world in the frame, which the renderer does as the app draws it.
     void seeParts(const View& view);
     void precedeParts(Renderer3D& renderer, const View& view);
+
+    // Adds the effects that the parts give a view, which the renderer asks for as the view joins the frame.
+    void gatherEffects(const View& view, std::vector<Part::Effect>& effects) const;
 
     // Brings the instances of every part up to date, which the renderer does before it draws the world.
     void prepareParts();
@@ -849,6 +868,25 @@ class RenderWorld3D final {
         return !changed.list.empty() || clips.getVersion() != clearedClips;
     }
 
+    // The light that water bends into a net of bright lines on what lies under it, which every directional light without a cookie of its own shines through below the start: a square picture that repeats over the area in meters and holds the share of the light divided by the scale, the height of the still water, whose plane the rays of the light cross at their place in the picture, how far the world lies inside a square along both axes, as a share of it, and the depth in meters under the start where the lines are sharpest.
+    struct Caustics {
+        graphics::Texture picture{};
+        float scale = 1.0F;
+        float area = 1.0F;
+        math::Vec2 offset{};
+        float level = 0.0F;
+        float start = 0.0F;
+        float focus = 1.0F;
+
+        friend bool operator==(const Caustics&, const Caustics&) = default;
+    };
+
+    // Sets the caustics of a part of the world, or takes them away with nothing, and returns whether the world shows them, which holds those of one part at a time.
+    bool setCaustics(const Part& part, std::optional<Caustics> value);
+    [[nodiscard]] const std::optional<Caustics>& getCaustics() const noexcept {
+        return caustics;
+    }
+
     // The time of the world in seconds, which surface shaders read to move their surfaces, such as grass in the wind or waves, and the scale it moves by with the time of each frame that draws the world: 0 holds it still, as a paused game or a capture of many frames does, and 1 follows the real time. Throws `std::invalid_argument` for a time or a scale that is not finite, or a scale below 0.
     void setTime(double value);
     [[nodiscard]] double getTime() const noexcept {
@@ -1012,6 +1050,7 @@ class RenderWorld3D final {
 
     std::vector<Mesh3D> meshes;
     std::vector<std::vector<Material3D>> materials;
+    std::uint64_t materialsVersion = 0;
     std::vector<math::Mat4> transforms;
     std::vector<math::Vec3> scales;
     std::vector<std::uint8_t> sheared;
@@ -1068,6 +1107,10 @@ class RenderWorld3D final {
     std::vector<lighting3d::LightProfile3D> lightProfiles;
     std::vector<std::size_t> lightProfileUses;
     std::uint64_t lightsVersion = 0;
+
+    // The caustics of the world and the part that gave them.
+    std::optional<Caustics> caustics{};
+    const Part* causticsHolder = nullptr;
     std::vector<Decal> decals;
     Slots decalSlots;
     std::uint64_t lastDecalTurn = 0;

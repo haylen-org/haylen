@@ -596,6 +596,33 @@ class Render3DBenchmark final {
             water->setReflections(reflections);
             frames.measure(std::format("3D water over a bank, clear, {} reflections", core::EnumNames<graphics3d::Water3D::Reflections>::name(reflections)), draw);
         }
+
+        // The water draws the picture of its caustics anew for each time, which the suns then shine through on every surface.
+        // clang-format off
+        const auto pass = [draw, water, time = 1.0](core::Engine& current) mutable {
+            time += 1.0 / 60.0;
+            water->setTime(time);
+            draw(current);
+        };
+        // clang-format on
+        water->setReflections(graphics3d::Water3D::Reflections::Sky);
+        frames.measure("3D water over a bank, clear, in motion", pass);
+        water->setCaustics(true);
+        frames.measure("3D water over a bank, clear, in motion with caustics", pass);
+        water->setCaustics(false);
+
+        // The view from under the water, once as through air and once through the water, so the difference is what the water in front of the camera costs.
+        camera.position = {0.0F, -2.0F, -60.0F};
+        camera.lookAt({0.0F, -3.0F, -75.0F});
+        // clang-format off
+        const auto dive = [world, camera](core::Engine& current) {
+            current.getService<haylen::graphics3d::Renderer3D>().render(world, camera);
+        };
+        // clang-format on
+        water->setUnderwater(false);
+        frames.measure("3D water over a bank, from below as through air", dive);
+        water->setUnderwater(true);
+        frames.measure("3D water over a bank, from below", dive);
     }
 
     // A 3D view of a hill of a quarter of a million gaussian splats of degree 1 and then of a million, each once with a camera that stays, whose order lasts, and once with one that goes around the hill, whose splats sort again in every frame, so the difference is what the sort costs, on the GPU where compute programs run and on the task pool elsewhere.

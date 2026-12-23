@@ -1,5 +1,6 @@
 // The surface of water on the surface contract of `haylen/3d/surface3d.glsl`: a flat grid whose vertices the Gerstner waves of its material move, the same waves that `math::GerstnerWaves3D` gives the buoyancy of 3D physics, so what floats rides the waves it shows, with the normal of the waves at each vertex, ripples that scroll over them, foam on the sharp crests, the light that passes through it where the view draws transmission, a fade by the depth of the water over what lies under it for a soft material, so the shallows show their bed and the line where it meets a hull is soft, and no water inside the boxes that keep it out, such as the dry hold of a boat. The water of a wind also reads the short waves of its spectrum, which the compute programs of `waterwaves3d.glsl` sum into images: they move the vertices where the grid is fine enough to follow them, tilt the normal of every pixel in place of the ripples and add the foam of their own crests.
 @include haylen/3d/surface3d.glsl
+@include haylen/3d/waves3d.glsl
 
 @block water3d_maps
 // Where the textures lie that `Water3D` keeps. The short waves of a wind: 1 while the water draws them, and for each of their three squares 1 over its length in meters, how far the zero of the world lies inside it along both axes and its texels in a meter. The first layer of the waves now and of those in the frame before. The wake of what pushes the water: the scale and the offset that turn a place of the world into its square with the texels along a side, and the seconds from its last step to now and to the frame before, the length of a texel in meters and 1 while the water draws it.
@@ -29,73 +30,14 @@ layout(binding=0) uniform sampler water_displacement_sampler;
 layout(binding=1) uniform texture2D water_wake_heights;
 layout(binding=1) uniform sampler water_wake_heights_sampler;
 
-// The short waves at a place at rest on cells of the size, whose mip level leaves out the waves that the cells are too large to follow, as the long ones fade.
-vec3 water3d_displacement(vec2 rest, float cell, bool previous) {
-    float layer = previous ? water_layers.y : water_layers.x;
-    vec3 moved = vec3(0.0);
-    for (int index = 0; index < 3; ++index) {
-        vec4 cascade = water_cascades[index];
-        vec3 place = vec3(rest * cascade.x + cascade.yz, layer + float(index));
-        float level = log2(max(cell * 2.0 * cascade.w, 1.0));
-        moved += textureLod(sampler2DArray(water_displacement, water_displacement_sampler), place, level).xyz;
-    }
-    return moved;
-}
+@include_block haylen_waves3d
 
 void haylen_vertex(inout HaylenVertex v) {
     vec2 rest = v.world_position.xz;
-    vec3 moved = vec3(0.0);
-    vec2 slope = vec2(0.0);
-    float lift = 0.0;
-    int count = clamp(int(water_count.x + 0.5), 0, 16);
-    float time = v.previous ? water_count.z : water_count.y;
-    float cell = water_grid.x + water_grid.y * distance(rest, v.eye.xz);
-    for (int index = 0; index < count; ++index) {
-        vec4 wave = water_waves[index * 2];
-        vec4 shape = water_waves[index * 2 + 1];
-        float angle = wave.z * dot(wave.xy, rest) - wave.w * time + shape.z;
-        float sine = sin(angle);
-        float cosine = cos(angle);
-
-        // A grid follows a wave only with more than two cells along its length, so a wave fades out where the cells grow past a quarter of its length and is gone where they reach half of it, and a sea on cells that grow with the distance draws no false lines where its waves are finer than its cells.
-        float shown = 1.0 - smoothstep(0.25, 0.5, cell * wave.z / 6.2831853);
-        moved += shown * vec3(wave.x * shape.y * cosine, shape.x * sine, wave.y * shape.y * cosine);
-        slope += shown * wave.xy * wave.z * shape.x * cosine;
-        lift += shown * shape.w * sine;
-    }
-
-    // What pushes the water, such as a boat or a person who wades through it, sinks it under its middle and lifts it in a ring around it, where it foams.
-    float stirred = 0.0;
-    for (int index = 0; index < 8; ++index) {
-        vec4 pusher = water_pushers[index];
-        if (pusher.z > 0.0) {
-            vec2 away = (rest - pusher.xy) / pusher.z;
-            float reach = length(away);
-            float sunk = exp(-2.0 * reach * reach);
-            float past = (reach - 1.4) * 3.0;
-            float ring = exp(-past * past);
-            moved.y += pusher.w * (0.5 * ring - sunk);
-            slope += away / max(reach, 1e-4) * pusher.w * (4.0 * reach * sunk - 3.0 * past * ring) / pusher.z;
-            stirred = max(stirred, ring * clamp(pusher.w * 10.0, 0.0, 1.0));
-        }
-    }
-
-    if (water_detail.x > 0.0) {
-        moved += water3d_displacement(rest, cell, v.previous);
-    }
-
-    // The wake runs on from its last step by its speed, so it moves in every frame, and it fades as the waves do where the cells grow past the waves that a square of its size holds.
-    if (water_wake[1].w > 0.0) {
-        vec2 at = rest * water_wake[0].x + water_wake[0].yz;
-        vec2 inside = step(vec2(0.0), at) * step(at, vec2(1.0));
-        vec2 wake = textureLod(sampler2D(water_wake_heights, water_wake_heights_sampler), at, 0.0).xy * inside.x * inside.y;
-        float since = v.previous ? water_wake[1].y : water_wake[1].x;
-        moved.y += (wake.x + wake.y * since) * (1.0 - smoothstep(0.0125, 0.025, cell * water_wake[0].x));
-    }
-
-    v.world_position += moved;
-    v.world_normal = normalize(vec3(-slope.x, 1.0 - lift, -slope.y));
-    v.custom0 = vec4(lift, rest, stirred);
+    HaylenWaves waves = haylen_waves(rest, water_grid.x + water_grid.y * distance(rest, v.eye.xz), v.previous);
+    v.world_position += waves.moved;
+    v.world_normal = normalize(vec3(-waves.slope.x, 1.0 - waves.lift, -waves.slope.y));
+    v.custom0 = vec4(waves.lift, rest, waves.stirred);
 }
 @end
 
@@ -163,17 +105,16 @@ vec4 water3d_mirrored(vec3 point, vec3 direction, float roughness) {
     return vec4(0.0);
 }
 
-// The light that deep water gives off to every side, its color under the light of the sky above and of the suns.
-vec3 water3d_depths(vec3 point) {
-    vec3 light = haylen_sky_light(point, vec3(0.0, 1.0, 0.0));
+// The light that deep water gives off to every side, its color under the light of the sky above and of the suns, the same that fills a view under water.
+vec3 water3d_depths() {
+    vec3 up = vec3(0.0, 1.0, 0.0);
+    vec3 light = haylen_environment_irradiance(up);
     int count = int(haylen_light_counts.x + 0.5);
     for (int index = 0; index < count; ++index) {
         vec4 direction = haylen_light_direction(index);
-        if (haylen_light_type(direction) == 0) {
-            light += haylen_light_color(index).rgb * max(-direction.y, 0.0) / kHaylenPi;
-        }
+        light += haylen_light_type(direction) == 0 ? haylen_light_color(index).rgb * max(-direction.y, 0.0) : haylen_sky_color(index, up);
     }
-    return water_color.rgb * light;
+    return water_color.rgb * light / kHaylenPi;
 }
 
 // The surface from under the water: a window onto the sky that the water bends together overhead, and around it the mirror of the depths, since past that angle no light leaves the water. A surface that blends covers only what it mirrors, so the window shows what lies behind it.
@@ -202,7 +143,7 @@ void water3d_from_below(HaylenFragment f, float foam, inout HaylenSurface s) {
 #else
     bool covers = haylen_draw_settings.z < 0.5;
 #endif
-    vec3 depths = water3d_depths(f.world_position);
+    vec3 depths = water3d_depths();
     s.base_color = water_foam.rgb * foam;
     s.emission = (covers ? mix(above, depths, mirrored) : depths) * (1.0 - foam);
     s.alpha = covers ? 1.0 : mix(mirrored, 1.0, foam);

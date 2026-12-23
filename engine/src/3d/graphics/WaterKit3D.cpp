@@ -10,7 +10,7 @@
 
 namespace haylen::graphics3d {
 
-WaterKit3D::WaterKit3D(graphics::Device& device, graphics::FrameComposer& composer, const Shaders3D& shaderPackages) : refusals({findDetailRefusal(device.getGpu().getCapabilities()), findWakeRefusal(device.getGpu().getCapabilities())}), screenRefusal(findScreenRefusal(device.getGpu().getCapabilities())), mirrorRefusal(findMirrorRefusal(device.getGpu().getCapabilities())), maxTextureSize(device.getGpu().getCapabilities().maxImageSize), shaders(&shaderPackages) {
+WaterKit3D::WaterKit3D(graphics::Device& device, graphics::FrameComposer& composer, const Shaders3D& shaderPackages) : refusals({findDetailRefusal(device.getGpu().getCapabilities()), findWakeRefusal(device.getGpu().getCapabilities()), std::nullopt, findCausticsRefusal(device.getGpu().getCapabilities()), findUnderwaterRefusal(device.getGpu().getCapabilities())}), screenRefusal(findScreenRefusal(device.getGpu().getCapabilities())), mirrorRefusal(findMirrorRefusal(device.getGpu().getCapabilities())), maxTextureSize(device.getGpu().getCapabilities().maxImageSize), shaders(&shaderPackages) {
     programs.emplace(device, composer, "waterwaves3d", getNames(), [this] { return shaders->get("waterwaves3d"); });
 }
 
@@ -35,6 +35,23 @@ std::optional<std::string> WaterKit3D::findWakeRefusal(const gpu::Device::Capabi
     }
 
     return "The water sinks under what pushes it without a wake, since this device draws into no texture of half floats that it filters.";
+}
+
+std::optional<std::string> WaterKit3D::findCausticsRefusal(const gpu::Device::Capabilities& capabilities) {
+    const gpu::Device::FormatSupport& support = capabilities.getFormat(gpu::Device::PixelFormat::Rgba16Float);
+    if (support.blend && support.filter) {
+        return std::nullopt;
+    }
+
+    return "The water draws no caustics, since this device blends into no texture of half floats that it filters, which gathers their light.";
+}
+
+std::optional<std::string> WaterKit3D::findUnderwaterRefusal(const gpu::Device::Capabilities& capabilities) {
+    if (DeviceSupport3D(capabilities).samplesDepth()) {
+        return std::nullopt;
+    }
+
+    return "A camera under the water sees as through air, since this device samples no depth of the views, which tells how far the light comes through the water.";
 }
 
 std::vector<std::string_view> WaterKit3D::getNames() {
@@ -70,6 +87,12 @@ void WaterKit3D::noteReflections(std::string_view refusal) {
     }
 }
 
+void WaterKit3D::noteOutshone() {
+    if (!std::exchange(outshoneNoted, true)) {
+        core::Log::warning("{}", kOutshone);
+    }
+}
+
 void WaterKit3D::noteRefusal(Water3D::Feature feature) {
     const auto place = static_cast<std::size_t>(feature);
     if (!std::exchange(noted[place], true)) {
@@ -85,7 +108,7 @@ bool WaterKit3D::isReady() {
     return ready;
 }
 
-bool WaterKit3D::isWakeReady() {
+bool WaterKit3D::hasShaders() {
     shaders->preload();
     const bool ready = shaders->isLoaded();
     waiting = waiting || !ready;
@@ -97,6 +120,10 @@ graphics::TextureSimulation WaterKit3D::makeWake(int side) const {
     sampling.setWrap(graphics::Texture::Wrap::Clamp);
     graphics::TextureSimulation::State state{.name = "wake", .format = gpu::Device::PixelFormat::Rgba16Float, .sampling = sampling};
     return {programs->getComposer(), {.shader = shaders->get("waterwake3d"), .width = side, .height = side, .states = {std::move(state)}}};
+}
+
+WaterCaustics3D WaterKit3D::makeCaustics(int side, float area) const {
+    return {programs->getDevice(), shaders->get("watercaustics3d"), side, area};
 }
 
 void WaterKit3D::endFrame() noexcept {

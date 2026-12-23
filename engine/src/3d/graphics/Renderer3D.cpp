@@ -1175,7 +1175,11 @@ struct Renderer3D::State {
         ViewTile3D areaTile;
         StepImages scaled;
 
-        // The effects of the lens that the view runs on its light after its exposure measured it, with the entries of the post chain of its camera that name them and give them their settings, what they read of the G-buffer, and the images that they write into in turns, with a third one where an effect of the scene or the lens has a mask, which the mix of the effect writes into. The effects of the lens of a view whose antialiasing upscales draw at the size of its area, in images of their own.
+        // The effects that the parts of the world give the view, with the entries that name them.
+        std::vector<RenderWorld3D::Part::Effect> partEffects;
+        std::vector<Camera3D::PostEffect> partEntries;
+
+        // The effects of the parts of the world and those of the lens that the view runs on its light after its exposure measured it, with the entries of the post chain of its camera that name them and give them their settings, what they read of the G-buffer, and the images that they write into in turns, with a third one where an effect of the scene or the lens has a mask, which the mix of the effect writes into. The effects of the lens of a view whose antialiasing upscales draw at the size of its area, in images of their own.
         std::vector<std::shared_ptr<PostEffect3D>> postEffects;
         std::vector<const Camera3D::PostEffect*> postEntries;
         PostEffect3D::Needs postNeeds;
@@ -2142,11 +2146,13 @@ struct Renderer3D::State {
     void rescale(View& view);
     [[nodiscard]] gpu::Device::Image drawScale(const View& view, ScaleFilter filter, gpu::Device::Image source, gpu::Device::Image target, const ScaleBlock& block, std::string_view label);
     void checkPostEffects(const Camera3D& camera) const;
-    void findPostEffects(View& view);
+    void findPostEffects(View& view, const RenderWorld3D::View& shown);
+    void addPostEffect(View& view, const Camera3D::PostEffect& effect, const std::shared_ptr<PostEffect3D>& value);
     void preparePostEffects(View& view);
     bool keepStepImages(const View& view, StepImages& images, const StepImages::Shape& asked, std::string_view label, std::string_view addedLabel = {});
     [[nodiscard]] static const StepImages& getStageImages(const View& view, PostEffect3D::Stage stage) noexcept;
     void runPostEffects(View& view, PostEffect3D::Stage stage);
+    [[nodiscard]] static math::Vec3 getSkyIlluminance(const View& view) noexcept;
     void drawDisplay(View& view);
     void keepColors(const View& view);
     void drawOutput(const View& view, const graphics::FramePass& pass, bool over, const TurnBlock& turn);
@@ -2272,7 +2278,10 @@ struct Renderer3D::State {
     void requestCookieLayers(View& view);
 
     // The details of a light, or nothing for a light whose highlights and layers are those of any light and that has no cookie.
-    [[nodiscard]] static std::optional<LightRecord> getLightDetails(const lighting3d::Light3D& light) noexcept;
+    [[nodiscard]] static std::optional<LightRecord> getLightDetails(const lighting3d::Light3D& light, const RenderWorld3D::Caustics* caustics) noexcept;
+
+    // The caustics of the world that a light shines through, or null for one that casts a cookie of its own, that comes from no direction or that comes from the side or from below.
+    [[nodiscard]] static const RenderWorld3D::Caustics* findCaustics(const RenderWorld3D& world, const lighting3d::Light3D& light) noexcept;
     void writeLights(View& view, std::size_t taken) const;
     void planShadows(View& view, std::size_t taken) const;
     void placeDepth(View& view) const;
@@ -3716,6 +3725,10 @@ void Renderer3D::State::foldCamera(View& view) const {
     for (const std::shared_ptr<ViewEffect3D>& effect : view.effects) {
         view.digest = fold(view.digest, std::hash<const ViewEffect3D*>{}(effect.get()));
     }
+
+    for (const RenderWorld3D::Part::Effect& effect : view.partEffects) {
+        view.digest = fold(fold(view.digest, std::hash<const PostEffect3D*>{}(effect.value.get())), effect.revision);
+    }
 }
 
 // Mixes a value into a digest with the finalizer of SplitMix64, so a change of any value changes the digest but for odds of 1 in 2 to the 64.
@@ -4574,53 +4587,67 @@ void Renderer3D::State::checkPostEffects(const Camera3D& camera) const {
     }
 }
 
-// The view takes the effects of the lens that its camera names in their order, with the names of its own copy of the camera, which last as long as the view, past those whose connection is blocked, those that the device cannot run and those that read the depth of the surfaces on a device that samples no depth image of the views. The log says once for each effect when it does not run as itself.
-void Renderer3D::State::findPostEffects(View& view) {
+// The view takes the effects that the parts of its world give it and then those of the lens that its camera names in their order, with the names of its own copy of the camera, which last as long as the view, past those whose connection is blocked.
+void Renderer3D::State::findPostEffects(View& view, const RenderWorld3D::View& shown) {
     view.postEffects.clear();
     view.postEntries.clear();
+    view.partEffects.clear();
+    view.partEntries.clear();
     view.postNeeds = {};
     view.displays = false;
     view.runsOutput = false;
     view.masksLight = false;
     view.masksColors = false;
-    const gpu::Device::Capabilities& capabilities = device.getGpu().getCapabilities();
+
+    // The view points at the entries, so all of them stand before the first one joins.
+    view.world->gatherEffects(shown, view.partEffects);
+    for (const RenderWorld3D::Part::Effect& effect : view.partEffects) {
+        view.partEntries.push_back({.name = std::string(effect.name)});
+    }
+
+    for (std::size_t index = 0; index < view.partEffects.size(); ++index) {
+        addPostEffect(view, view.partEntries[index], view.partEffects[index].value);
+    }
+
     for (const Camera3D::PostEffect& effect : view.camera.post.effects) {
-        const std::string& name = effect.name;
-        const PostEffectEntry& entry = *postEffects.find(name)->second;
-        if (entry.blocked) {
-            continue;
+        const PostEffectEntry& entry = *postEffects.find(effect.name)->second;
+        if (!entry.blocked) {
+            addPostEffect(view, effect, entry.value);
         }
-
-        PostEffect3D::Support support = measurePostEffect(*entry.value);
-        const PostEffect3D::Needs needs = entry.value->getNeeds(deviceSupport.getTier(), capabilities);
-        if (support.state != PostEffect3D::Support::State::Unsupported && effect.mask && !deviceSupport.samplesDepth()) {
-            support = {.state = PostEffect3D::Support::State::Unsupported, .reason = "The camera gives it a mask, which tells the surfaces in sight by the depth of the view, and this device samples no depth image of the format of 3D views."};
-        }
-
-        if (support.state != PostEffect3D::Support::State::Supported) {
-            noteSupport(Degradation3D::Kind::PostEffect, "effect of the lens", name, support.state == PostEffect3D::Support::State::Fallback, support.reason);
-        }
-
-        if (support.state == PostEffect3D::Support::State::Unsupported) {
-            continue;
-        }
-
-        view.postNeeds.depth = view.postNeeds.depth || needs.depth || effect.mask.has_value();
-        view.postNeeds.normals = view.postNeeds.normals || needs.normals;
-        view.postNeeds.motion = view.postNeeds.motion || needs.motion;
-        view.postNeeds.added = view.postNeeds.added || needs.added;
-        const PostEffect3D::Stage stage = entry.value->getStage();
-        view.displays = view.displays || stage == PostEffect3D::Stage::Display || stage == PostEffect3D::Stage::Output;
-        view.runsOutput = view.runsOutput || stage == PostEffect3D::Stage::Output;
-        const bool shown = stage == PostEffect3D::Stage::Display || stage == PostEffect3D::Stage::Output;
-        view.masksLight = view.masksLight || (effect.mask && !shown);
-        view.masksColors = view.masksColors || (effect.mask && shown);
-        view.postEffects.push_back(entry.value);
-        view.postEntries.push_back(&effect);
     }
 
     // A view whose antialiasing keeps its colors draws its output into the images of its display, which the image of its colors copies.
     view.displays = view.displays || (view.antialiasing && view.antialiasingNeeds.color);
+}
+
+// Leaves out an effect that the device cannot run and one that reads the depth of the surfaces on a device that samples no depth image of the views. The log says once for each effect when it does not run as itself.
+void Renderer3D::State::addPostEffect(View& view, const Camera3D::PostEffect& effect, const std::shared_ptr<PostEffect3D>& value) {
+    PostEffect3D::Support support = measurePostEffect(*value);
+    const PostEffect3D::Needs needs = value->getNeeds(deviceSupport.getTier(), device.getGpu().getCapabilities());
+    if (support.state != PostEffect3D::Support::State::Unsupported && effect.mask && !deviceSupport.samplesDepth()) {
+        support = {.state = PostEffect3D::Support::State::Unsupported, .reason = "The camera gives it a mask, which tells the surfaces in sight by the depth of the view, and this device samples no depth image of the format of 3D views."};
+    }
+
+    if (support.state != PostEffect3D::Support::State::Supported) {
+        noteSupport(Degradation3D::Kind::PostEffect, "effect of the lens", effect.name, support.state == PostEffect3D::Support::State::Fallback, support.reason);
+    }
+
+    if (support.state == PostEffect3D::Support::State::Unsupported) {
+        return;
+    }
+
+    view.postNeeds.depth = view.postNeeds.depth || needs.depth || effect.mask.has_value();
+    view.postNeeds.normals = view.postNeeds.normals || needs.normals;
+    view.postNeeds.motion = view.postNeeds.motion || needs.motion;
+    view.postNeeds.added = view.postNeeds.added || needs.added;
+    const PostEffect3D::Stage stage = value->getStage();
+    const bool shown = stage == PostEffect3D::Stage::Display || stage == PostEffect3D::Stage::Output;
+    view.displays = view.displays || shown;
+    view.runsOutput = view.runsOutput || stage == PostEffect3D::Stage::Output;
+    view.masksLight = view.masksLight || (effect.mask && !shown);
+    view.masksColors = view.masksColors || (effect.mask && shown);
+    view.postEffects.push_back(value);
+    view.postEntries.push_back(&effect);
 }
 
 // The images that the effects of the scene and the lens write into keep while the light that they draw holds its size and format, and leave with the effects. The two share their images while they draw at one size. A view that keeps the light that only its effects add starts it as an image of its own.
@@ -4774,6 +4801,17 @@ void Renderer3D::State::preparePresentShader() {
     presentShader->prepare(device);
 }
 
+// The nine harmonics of the ambient light of the environment along the up axis, as `haylen_environment_irradiance` of the shader library adds them.
+math::Vec3 Renderer3D::State::getSkyIlluminance(const View& view) noexcept {
+    math::Vec3 light{};
+    for (const auto& [harmonic, share] : {std::pair{0U, 0.282095F}, std::pair{1U, 0.488603F}, std::pair{6U, -0.315392F}, std::pair{8U, -0.546274F}}) {
+        const std::array<float, 4>& color = view.lights.irradiance[harmonic];
+        light += math::Vec3{color[0], color[1], color[2]} * share;
+    }
+
+    return {std::max(light.x, 0.0F), std::max(light.y, 0.0F), std::max(light.z, 0.0F)};
+}
+
 // Each effect of the stage runs on the light that the one before returned and writes into the image of the two that does not hold it, and the next step of the view reads the light of the last. The effects of the scene place points through the projection with the jitter of the frame, which their light holds, and those of the lens through the projection without it.
 void Renderer3D::State::runPostEffects(View& view, PostEffect3D::Stage stage) {
     const bool scene = stage == PostEffect3D::Stage::Scene;
@@ -4812,6 +4850,7 @@ void Renderer3D::State::runPostEffects(View& view, PostEffect3D::Stage stage) {
             .additiveOutput = additiveOutput,
             .eyes = eyes,
             .lights = getLights(view),
+            .skyIlluminance = getSkyIlluminance(view),
             .depth = drawsGBuffer(view) ? view.surfaceDepths[view.depthIndex].get() : gpu::Device::Image{},
             .farDepth = depth.reversedDepth ? 0.0F : 1.0F,
             .normals = view.surfaceNormals.get(),
@@ -5291,6 +5330,13 @@ void Renderer3D::State::cull(View& view) const {
     view.digest = fold(fold(0, view.world->getLightsVersion()), qualityVersion);
     view.digest = fold(view.digest, std::bit_cast<std::uint32_t>(getViewPixelsPerPoint(view)));
     foldCamera(view);
+    if (const std::optional<RenderWorld3D::Caustics>& caustics = view.world->getCaustics()) {
+        foldTexture(view.digest, caustics->picture);
+        for (const float value : {caustics->scale, caustics->area, caustics->offset.x, caustics->offset.y, caustics->level, caustics->start, caustics->focus}) {
+            view.digest = fold(view.digest, std::bit_cast<std::uint32_t>(value));
+        }
+    }
+
     for (const DecalCandidate& candidate : view.decals) {
         const RenderWorld3D::DecalOptions& decal = view.world->getDecals()[candidate.place].options;
         for (const graphics::Texture* texture : {&decal.baseColorTexture, &decal.normalTexture, &decal.ormTexture, &decal.emissiveTexture}) {
@@ -6796,7 +6842,9 @@ void Renderer3D::State::requestDecalLayers(View& view) {
 void Renderer3D::State::requestCookieLayers(View& view) {
     const std::size_t taken = view.lightCandidates.size() - view.lightsCut;
     for (std::size_t index = 0; index < taken; ++index) {
-        const graphics::Texture& cookie = getLights(view)[view.lightCandidates[index].place].cookie;
+        const lighting3d::Light3D& light = getLights(view)[view.lightCandidates[index].place];
+        const RenderWorld3D::Caustics* caustics = findCaustics(*view.world, light);
+        const graphics::Texture& cookie = caustics != nullptr ? caustics->picture : light.cookie;
         if (cookie.isValid()) {
             const std::size_t details = static_cast<std::size_t>(view.lightRecords[index].direction[3]) / kDetailStep;
             view.lightRecords[details].position[3] = static_cast<float>(decalAtlas.requestCookie(cookie, frame));
@@ -6804,15 +6852,33 @@ void Renderer3D::State::requestCookieLayers(View& view) {
     }
 }
 
-// The rows of a cookie turn a point of the world around the light into its picture: across it and down it as the light sees it, and along the direction of the light. The rows of a spot light reach 0.5 at the edge of its cone one meter along it, and those of a directional light count the tiles.
-std::optional<Renderer3D::State::LightRecord> Renderer3D::State::getLightDetails(const lighting3d::Light3D& light) noexcept {
-    const bool shaped = light.cookie.isValid();
+// A light that comes in almost along the water would stretch the picture without end.
+const RenderWorld3D::Caustics* Renderer3D::State::findCaustics(const RenderWorld3D& world, const lighting3d::Light3D& light) noexcept {
+    constexpr float kLowest = -0.1F;
+    const std::optional<RenderWorld3D::Caustics>& caustics = world.getCaustics();
+    const bool shines = light.type == lighting3d::Light3D::Type::Directional && light.direction.y < kLowest && !light.cookie.isValid();
+    return caustics && shines ? &*caustics : nullptr;
+}
+
+// The rows of a cookie turn a point of the world around the light into its picture: across it and down it as the light sees it, and along the direction of the light. The rows of a spot light reach 0.5 at the edge of its cone one meter along it, and those of a directional light count the tiles, whose record keeps the last row for the numbers of the caustics.
+std::optional<Renderer3D::State::LightRecord> Renderer3D::State::getLightDetails(const lighting3d::Light3D& light, const RenderWorld3D::Caustics* caustics) noexcept {
+    const bool shaped = light.cookie.isValid() || caustics != nullptr;
     if (light.specular == 1.0F && light.layers == kEveryLayer && !shaped) {
         return std::nullopt;
     }
 
     LightRecord details{.position = {light.specular, static_cast<float>(light.layers & 0xFFFFU), static_cast<float>(light.layers >> 16U), 0.0F}};
     if (!shaped) {
+        return details;
+    }
+
+    // The point follows its ray back to the still water, whose picture lies along the axes of the world.
+    if (caustics != nullptr) {
+        const math::Vec3 lean = light.direction / light.direction.y;
+        const float scale = 1.0F / caustics->area;
+        details.direction = {scale, -lean.x * scale, 0.0F, lean.x * caustics->level * scale + caustics->offset.x};
+        details.color = {0.0F, -lean.z * scale, scale, lean.z * caustics->level * scale + caustics->offset.y};
+        details.extra = {caustics->start, caustics->scale, 1.0F / caustics->focus, 0.0F};
         return details;
     }
 
@@ -6835,7 +6901,7 @@ std::optional<Renderer3D::State::LightRecord> Renderer3D::State::getLightDetails
 
     details.direction = makeRow(light.widthAxis, scale.x);
     details.color = makeRow(math::Vec3::cross(light.direction, light.widthAxis), scale.y);
-    details.extra = makeRow(light.direction, 1.0F);
+    details.extra = light.type == lighting3d::Light3D::Type::Directional ? std::array<float, 4>{} : makeRow(light.direction, 1.0F);
     return details;
 }
 
@@ -6922,7 +6988,8 @@ void Renderer3D::State::writeLights(View& view, std::size_t taken) const {
     }
 
     for (std::size_t index = 0; index < taken; ++index) {
-        if (const std::optional<LightRecord> details = getLightDetails(lights[view.lightCandidates[index].place])) {
+        const lighting3d::Light3D& light = lights[view.lightCandidates[index].place];
+        if (const std::optional<LightRecord> details = getLightDetails(light, findCaustics(*view.world, light))) {
             view.lightRecords[index].direction[3] += static_cast<float>(kDetailStep * view.lightRecords.size());
             view.lightRecords.push_back(*details);
         }
@@ -12002,7 +12069,8 @@ std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& wor
         view.adapted = {};
     }
     findEffects(view);
-    findPostEffects(view);
+    const RenderWorld3D::View shownView{.world = world, .camera = view.camera, .destination = view.onScreen ? composer.getViewport().getVisibleRect() : destination, .pixels = {static_cast<float>(width), static_cast<float>(height)}, .viewer = sight.viewer.value_or(camera.position), .screenOrder = view.onScreen ? sight.order : std::nullopt, .hidden = sight.feedsWorld || sight.prepares};
+    findPostEffects(view, shownView);
     const bool measures = sight.capture == 0 && !sight.probeFace && anchors.plan({.camera = given, .viewProjection = view.steadyProjection * view.viewMatrix, .worldChanged = world->hasChanged(), .frame = frame});
     view.anchorCamera = measures ? &given : nullptr;
     view.sceneDepth.reset();
@@ -12017,7 +12085,7 @@ std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& wor
     degradations.add(Degradation3D::Kind::Samples, fewer ? 1 : 0, deviceSupport.getReason(Degradation3D::Kind::Samples), core::Log::Level::Info);
     degradations.add(Degradation3D::Kind::AutoExposure, camera.autoExposure && !view.adapts ? 1 : 0, deviceSupport.getReason(Degradation3D::Kind::AutoExposure));
     ++stats.views;
-    world->seeParts({.world = world, .camera = view.camera, .destination = view.onScreen ? composer.getViewport().getVisibleRect() : destination, .pixels = {static_cast<float>(width), static_cast<float>(height)}, .viewer = sight.viewer.value_or(camera.position), .screenOrder = view.onScreen ? sight.order : std::nullopt, .hidden = sight.feedsWorld || sight.prepares});
+    world->seeParts(shownView);
     return viewCount++;
 }
 
@@ -15103,6 +15171,7 @@ void Renderer3D::endFrame() noexcept {
         view.antialiasing.reset();
         view.postEffects.clear();
         view.postEntries.clear();
+        view.partEffects.clear();
         view.lockedExposure = {};
         view.depthTarget = {};
         view.cells.reset();

@@ -381,7 +381,8 @@ function PhysicsView3D:syncWater(entry)
     entry.water.exclusions = field:exclusionBoxes()
     local height = field.waves.maxHeight
     entry.mesh:setBounds(m.box3d({entry.x - height, -field.size.y, entry.z - height}, {entry.x + entry.width + height, height, entry.z + entry.depth + height}))
-    entry.instance.transform = m.compose({field.position.x, field.position.y + field.size.y * 0.5, field.position.z})
+    entry.water.level = field.position.y + field.size.y * 0.5
+    entry.instance.transform = m.compose({field.position.x, entry.water.level, field.position.z})
 end
 
 -- Grows the corners `low` and `high` of `extent` to hold the point.

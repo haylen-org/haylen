@@ -8,13 +8,18 @@
 #include <string_view>
 #include <utility>
 
+#include "3d/graphics/Underwater3D.hpp"
+#include "3d/graphics/WaterCaustics3D.hpp"
 #include "3d/graphics/WaterDetail3D.hpp"
 #include "3d/graphics/WaterFlow3D.hpp"
 #include "3d/graphics/WaterKit3D.hpp"
 #include "3d/graphics/WaterMirror3D.hpp"
 #include "3d/graphics/WaterUniforms3D.hpp"
 #include "3d/graphics/WaterWake3D.hpp"
+#include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/graphics/Device.hpp"
+#include "haylen/math/Box3D.hpp"
+#include "haylen/math/Sphere3D.hpp"
 
 namespace haylen::graphics3d {
 
@@ -36,17 +41,29 @@ struct Water3D::State {
     // The sentence that says why the water mirrors the sky alone though the options ask for more, or an empty one.
     [[nodiscard]] std::string_view findReflectionRefusal() const noexcept;
 
+    // Draws the caustics for the time and gives them to the world, or takes them back.
+    void moveCaustics(const Water3D& water, RenderWorld3D& world, double time);
+
+    // Whether the mesh of a visible instance of the water in the world lies over a point, seen from straight above.
+    [[nodiscard]] bool covers(const RenderWorld3D& world, math::Vec3 point);
+
     std::shared_ptr<WaterKit3D> kit;
     Options options;
     std::unique_ptr<WaterDetail3D> detail;
     std::unique_ptr<WaterWake3D> wake;
     std::unique_ptr<WaterMirror3D> mirror;
+    std::unique_ptr<WaterCaustics3D> caustics;
+    std::shared_ptr<Underwater3D> underwater;
     WaterFlow3D flow;
 
     // The frame that the water moved in last, the time that it showed then, and the times that its uniforms hold.
     std::optional<std::uint64_t> frame;
     std::optional<double> shown;
     std::optional<std::pair<double, double>> written;
+
+    // The places in the world of the instances that draw the material, and the version of the materials of the world that they were found at.
+    std::vector<std::size_t> places;
+    std::optional<std::uint64_t> placesVersion;
 
     // Where the camera of the first view of the frame stood, the frame of that view, and whether a frame showed the water before anything pushed it.
     math::Vec3 viewer{};
@@ -55,6 +72,9 @@ struct Water3D::State {
     // The frame whose views the mirror draws.
     std::optional<std::uint64_t> mirrored;
     bool settled = false;
+
+    // Whether another water of the world shows its caustics, so this one shows none.
+    bool outshone = false;
     std::array<float, 4> reflectionWritten{};
     bool wakeWritten = false;
     bool detailWritten = false;
@@ -93,6 +113,15 @@ Water3D::Water3D(std::shared_ptr<WaterKit3D> sharedKit, Options value) : state(s
         throw std::invalid_argument("The \"reflectionScale\" of the water must be a number from 0.1 to 1.");
     }
 
+    const int texels = value.causticsSize;
+    if (texels != 128 && texels != 256 && texels != kMaxCausticsSize) {
+        throw std::invalid_argument(std::format("The \"causticsSize\" of the water is 128, 256 or 512 texels, not {}.", texels));
+    }
+
+    if (!std::isfinite(value.causticsArea) || value.causticsArea <= 0.0F || !std::isfinite(value.causticsDepth) || value.causticsDepth <= 0.0F) {
+        throw std::invalid_argument("The \"causticsArea\" and the \"causticsDepth\" of the water must be finite numbers of meters above 0.");
+    }
+
     WaterUniforms3D::checkShader(*value.material);
     state->kit = std::move(sharedKit);
     state->options.material = std::move(value.material);
@@ -103,6 +132,9 @@ Water3D::Water3D(std::shared_ptr<WaterKit3D> sharedKit, Options value) : state(s
     state->options.wakeLife = value.wakeLife;
     state->options.reflectionScale = value.reflectionScale;
     state->options.reflectionLayers = value.reflectionLayers;
+    state->options.causticsSize = texels;
+    state->options.causticsArea = value.causticsArea;
+    state->options.causticsDepth = value.causticsDepth;
     setWaves(std::move(value.waves));
     if (value.spectrum) {
         setSpectrum(std::move(value.spectrum));
@@ -116,6 +148,8 @@ Water3D::Water3D(std::shared_ptr<WaterKit3D> sharedKit, Options value) : state(s
     setWakeCenter(value.wakeCenter);
     setLevel(value.level);
     setReflections(value.reflections);
+    setCaustics(value.caustics);
+    setUnderwater(value.underwater);
 }
 
 Water3D::~Water3D() = default;
@@ -202,6 +236,14 @@ void Water3D::setReflections(Reflections value) noexcept {
     }
 }
 
+void Water3D::setCaustics(bool value) noexcept {
+    state->options.caustics = value;
+}
+
+void Water3D::setUnderwater(bool value) noexcept {
+    state->options.underwater = value;
+}
+
 float Water3D::getDetailHeight() const noexcept {
     const Options& options = state->options;
     const bool draws = options.spectrum && options.detailSize > 0 && !state->kit->getRefusal(Feature::Detail);
@@ -215,7 +257,12 @@ ViewEffect3D::Support Water3D::getSupport(Feature feature) const {
     }
 
     if (const std::optional<std::string>& refusal = state->kit->getRefusal(feature)) {
-        return {.state = ViewEffect3D::Support::State::Fallback, .reason = *refusal};
+        const bool missing = feature == Feature::Caustics || feature == Feature::Underwater;
+        return {.state = missing ? ViewEffect3D::Support::State::Unsupported : ViewEffect3D::Support::State::Fallback, .reason = *refusal};
+    }
+
+    if (feature == Feature::Caustics && state->outshone) {
+        return {.state = ViewEffect3D::Support::State::Unsupported, .reason = std::string(WaterKit3D::kOutshone)};
     }
 
     return {};
@@ -282,7 +329,7 @@ void Water3D::State::moveWake(double seconds) {
         return;
     }
 
-    if (!kit->isWakeReady()) {
+    if (!kit->hasShaders()) {
         return;
     }
 
@@ -345,6 +392,104 @@ void Water3D::State::writeReflections() {
     }
 }
 
+// The lines start under the lowest trough of the long waves, so no water takes its own. Another water of the world that gives it caustics keeps them until it stops.
+void Water3D::State::moveCaustics(const Water3D& water, RenderWorld3D& world, double time) {
+    if (!options.caustics) {
+        if (caustics) {
+            world.setCaustics(water, std::nullopt);
+            caustics.reset();
+        }
+
+        outshone = false;
+        return;
+    }
+
+    if (kit->getRefusal(Feature::Caustics)) {
+        kit->noteRefusal(Feature::Caustics);
+        return;
+    }
+
+    if (!kit->hasShaders()) {
+        return;
+    }
+
+    if (!caustics) {
+        caustics = std::make_unique<WaterCaustics3D>(kit->makeCaustics(options.causticsSize, options.causticsArea));
+    }
+
+    outshone = !world.setCaustics(water, RenderWorld3D::Caustics{.picture = caustics->getPicture(), .scale = WaterCaustics3D::kScale, .area = options.causticsArea, .offset = caustics->getOffset(options.origin), .level = options.level, .start = options.level - options.waves.getMaxHeight(), .focus = options.causticsDepth});
+    if (outshone) {
+        kit->noteOutshone();
+        return;
+    }
+
+    caustics->draw(kit->getPrograms().getDevice(), kit->getPrograms().getComposer(), time);
+}
+
+bool Water3D::State::covers(const RenderWorld3D& world, math::Vec3 point) {
+    const RenderWorld3D::Instances instances = world.getInstances();
+    if (placesVersion != world.getMaterialsVersion()) {
+        places.clear();
+        for (std::size_t place = 0; place < instances.materials.size(); ++place) {
+            if (std::ranges::find(instances.materials[place], *options.material) != instances.materials[place].end()) {
+                places.push_back(place);
+            }
+        }
+
+        placesVersion = world.getMaterialsVersion();
+    }
+
+    for (const std::size_t place : places) {
+        if (instances.visible[place] == 0) {
+            continue;
+        }
+
+        const math::Sphere3D& bounds = instances.bounds[place];
+        const math::Vec3 radius{bounds.radius, bounds.radius, bounds.radius};
+        const math::Box3D box = instances.batches[place].batched ? math::Box3D{bounds.center - radius, bounds.center + radius} : instances.meshes[place].getBox().transformed(instances.transforms[place]);
+        if (point.x >= box.min.x && point.x <= box.max.x && point.z >= box.min.z && point.z <= box.max.z) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+// The waves, the wakes and what pushes the water may lift it over a lens that stands above the level.
+Water3D::Effect Water3D::getEffect(const RenderWorld3D& world, const RenderWorld3D::View& view) {
+    constexpr float kMargin = 0.1F;
+    const Options& options = state->options;
+    const Camera3D& camera = view.camera;
+    const bool whole = camera.clear != Camera3D::Clear::Depth && camera.clear != Camera3D::Clear::None && camera.projection != Camera3D::Projection::Orthographic;
+    if (!state->kit->isRunning() || !options.underwater || view.hidden || !whole) {
+        return {};
+    }
+
+    float waves = options.waves.getMaxHeight() + getDetailHeight() + kMargin;
+    for (const Pusher& pusher : options.pushers) {
+        waves += pusher.depth;
+    }
+
+    const float reach = waves + Underwater3D::kLensReach * camera.nearPlane;
+    const math::Vec3 eye = camera.position;
+    const bool kept = std::ranges::any_of(options.exclusions, [eye](const math::Obb3D& box) { return box.contains(eye); });
+    if (eye.y >= options.level + reach || kept || !state->covers(world, eye)) {
+        return {};
+    }
+
+    if (state->kit->getRefusal(Feature::Underwater)) {
+        state->kit->noteRefusal(Feature::Underwater);
+        return {};
+    }
+
+    if (!state->underwater) {
+        state->underwater = std::make_shared<Underwater3D>(state->kit->getPrograms().getDevice());
+    }
+
+    state->underwater->setWater(*options.material, options.level, waves);
+    return {.name = "underwater", .value = state->underwater, .revision = state->underwater->getRevision(eye.y <= options.level - reach)};
+}
+
 void Water3D::precede(Renderer3D& renderer, const RenderWorld3D::View& view) {
     const Options& options = state->options;
     if (!state->kit->isRunning() || options.reflections != Reflections::Planar || !state->kit->getMirrorRefusal().empty()) {
@@ -393,6 +538,7 @@ void Water3D::prepare(RenderWorld3D& world) {
     state->moveWake(times.first - times.second);
     state->writeWake();
     state->writeReflections();
+    state->moveCaustics(*this, world, time);
     if (state->changed || state->written != times) {
         WaterUniforms3D::writeWaves(*state->options.material, options.waves, static_cast<float>(times.first), static_cast<float>(times.second), options.origin);
         state->written = times;
@@ -434,6 +580,8 @@ void Water3D::shiftOrigin(const math::DVec3& offset) {
 void Water3D::leave(RenderWorld3D&) noexcept {
     state->frame.reset();
     state->shown.reset();
+    state->outshone = false;
+    state->placesVersion.reset();
 }
 
 } // namespace haylen::graphics3d

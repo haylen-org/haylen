@@ -856,6 +856,40 @@ local lake = world:addWater({material = surface, waves = waves, level = 12, refl
 
 The property `level` is the height of the still water in the world, around which the waves rise and sink. The planar reflections mirror the world at that height, so give the water the height of its grid. Up to 4 views of a frame see planar reflections, such as the halves of a split screen, and further ones mirror the sky. The eyes of a stereo camera, of a headset and of a group camera mirror the sky too, since one mirrored view fits one eye. Water that cannot mirror what it was asked to mirrors the sky, `water:support()` answers `unsupported` for `reflections` with the reason, and the log says it once.
 
+#### Caustics
+
+On the bed of a sunny pool, the waves gather the light into a net of bright lines that never rests. The property `caustics` turns it on:
+
+```lua
+local pool = world:addWater({material = surface, waves = waves, level = 1.2, caustics = true, causticsArea = 4, causticsDepth = 1.5})
+```
+
+Every directional light that shines down then draws the net on whatever its light reaches under the lowest wave, times its color and with its shadows, so a fish under a boat stays dark. The lines are sharpest `causticsDepth` meters down, 2 by default, and blur above and below that depth. The net is one square of `causticsArea` meters, 6 by default, that repeats, so a small pool takes a small one and a lagoon a larger one. The option `causticsSize` gives the texels along the square, 128, 256 by default, or 512. The water draws the square once for each frame in which its time moves. The net comes from ripples of its own and not from the waves that show.
+
+Keep these in mind:
+
+- The height alone tells what lies under the water. A dry valley or a cellar below the `level` takes the lines too, so leave `caustics` off in a world with land under the level of its water.
+- The suns of a world shine through the caustics of one water at a time. Another water that asks for them answers `unsupported` for `caustics` in `water:support()`, with the reason, and the log says it once.
+- A directional light with a [cookie](lighting.md#light-cookies) of its own keeps that cookie and draws no caustics, and one that comes in almost level with the water draws none either.
+- They need a device that blends into textures of half floats and filters them, and they share the texture array of the light cookies.
+
+#### Under water
+
+A camera that dives sees through the water by itself. The view fades with the distance into the color that the deep water gives off, bluer or greener by `water_color`, and that color gets darker the deeper the camera goes, since the light of the sky and the suns fades on its way down. The third number of `water_transmission`, the distance at which the water keeps the share of its color, tells how clear the water is. A material that leaves it at 0 sees 10 meters that way. A camera half under water shows both sides, with the line between them where the waves cross the lens.
+
+```lua
+surface:set('water_color', {0.05, 0.45, 0.55, 1})
+surface:set('water_transmission', {0.85, 1.5, 12, 0})
+```
+
+The water fills the views whose camera stands lower than its surface and over whose place its mesh lies, so give the water its `level`, and not inside the boxes of its `exclusions`. Set `underwater` to `false` for a camera that never gets wet, such as one inside a glass tunnel. The water leaves these views as they are:
+
+- A view that draws over another one, with a camera whose `clear` is `'depth'` or `'none'`, such as the hands of the player, since the view under it already shows the water.
+- A view of an orthographic camera.
+- A view on a device that samples no depth of the views. The water answers `unsupported` for `underwater` there, with the reason, and the log says it once.
+
+The water lies over the light of the finished scene, so a blended surface, such as a bubble or a particle, fades by the distance of the opaque surface behind it. From the dry hold of a boat, a window shows what lies outside as through air.
+
 #### The surface from below
 
 A diver who looks up sees the sky only through a round window overhead, since water bends light. Around that window, about 49 degrees from straight up, the surface turns into a mirror. The water draws both: inside the window it shows the bent sky, or the surfaces above the water that the view shows when the material transmits light, and around it the `water_color` under the light that falls on the water. The grid of the water needs a material with `doubleSided` to show from below.

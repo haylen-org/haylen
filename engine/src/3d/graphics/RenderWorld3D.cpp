@@ -51,6 +51,7 @@ void RenderWorld3D::removePart(const Part& part) noexcept {
     parts.erase(found);
     removed->leave(*this);
     removed->holder = nullptr;
+    setCaustics(*removed, std::nullopt);
 }
 
 // Every holder moves by the offset at once, and an instance composes its matrix again at the next `writeTransforms`, whose floats name another place now.
@@ -250,6 +251,28 @@ void RenderWorld3D::seeParts(const View& view) {
     }
 }
 
+void RenderWorld3D::gatherEffects(const View& view, std::vector<Part::Effect>& effects) const {
+    for (const std::shared_ptr<Part>& part : parts) {
+        if (Part::Effect effect = part->getEffect(*this, view); effect.value) {
+            effects.push_back(std::move(effect));
+        }
+    }
+}
+
+bool RenderWorld3D::setCaustics(const Part& part, std::optional<Caustics> value) {
+    if (causticsHolder != nullptr && causticsHolder != &part) {
+        return false;
+    }
+
+    causticsHolder = value ? &part : nullptr;
+    if (caustics != value) {
+        caustics = std::move(value);
+        ++lightsVersion;
+    }
+
+    return true;
+}
+
 void RenderWorld3D::precedeParts(Renderer3D& renderer, const View& view) {
     for (std::size_t index = 0; index < parts.size(); ++index) {
         const std::shared_ptr<Part> part = parts[index];
@@ -258,6 +281,10 @@ void RenderWorld3D::precedeParts(Renderer3D& renderer, const View& view) {
 }
 
 void RenderWorld3D::Part::precede(Renderer3D&, const View&) {}
+
+RenderWorld3D::Part::Effect RenderWorld3D::Part::getEffect(const RenderWorld3D&, const View&) {
+    return {};
+}
 
 void RenderWorld3D::Part::see(const View&) {}
 
@@ -492,6 +519,7 @@ MeshInstance3D RenderWorld3D::add(const InstanceOptions& options) {
 
     const auto [slot, generation] = instanceSlots.claim(place);
     lodGroups.join(slot, {.group = options.lodGroup, .level = options.lodGroupLevel});
+    ++materialsVersion;
     changed.add(place);
     return {.slot = slot, .generation = generation};
 }
@@ -509,6 +537,7 @@ void RenderWorld3D::remove(MeshInstance3D instance) {
     outlinedCount -= outlines[place] ? 1U : 0U;
     splatsCount -= splats[place] ? 1U : 0U;
     attributesVersion += attributed.list.empty() ? 0U : 1U;
+    ++materialsVersion;
     changed.remove(place);
     deformed.remove(place);
     rebounded.remove(place);
@@ -706,6 +735,7 @@ void RenderWorld3D::setMaterials(MeshInstance3D instance, std::vector<Material3D
     }
 
     checkMaterials(value);
+    materialsVersion += materials[place] == value ? 0U : 1U;
     materials[place] = std::move(value);
     contours[place] = measureContours(materials[place]);
 }
@@ -968,6 +998,7 @@ void RenderWorld3D::setSplats(MeshInstance3D instance, const Splats3D& value) {
 
     setMesh(instance, value.getMesh());
     materials[place] = {value.getMaterial()};
+    ++materialsVersion;
     contours[place] = {};
     castsShadows[place] = 0;
     splats[place] = value;

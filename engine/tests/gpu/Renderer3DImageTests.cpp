@@ -7227,6 +7227,7 @@ TEST_P(GpuRenderer3DTest, ShowsTheSkyFromBelowTheWaterOnlyThroughItsWindow) {
         sea.set("water_foam", foam);
         sea.set("water_surface", calm);
         const std::shared_ptr<graphics3d::Water3D> water = addWater(sea);
+        water->setUnderwater(false);
         const graphics3d::LightInstance3D sky = world->addLight({.type = lighting3d::Light3D::Type::Hemisphere, .color = {1.0F, 1.0F, 1.0F, 1.0F}, .groundColor = {1.0F, 1.0F, 1.0F, 1.0F}, .intensity = math::Math::kPi});
         camera.position = {0.0F, -3.0F, 0.0F};
         // clang-format off
@@ -7245,6 +7246,94 @@ TEST_P(GpuRenderer3DTest, ShowsTheSkyFromBelowTheWaterOnlyThroughItsWindow) {
 }
 
 // The water fades out each wave that its grid has too few cells along to follow, and each ripple whose phase turns by a radian or more from one pixel to the next, so they draw the flat water instead of false lines and specks, while the waves and ripples that its cells and pixels follow still shade it.
+// A lens half under water sees a white wall as it is over the line and in the color of the water under it, and a camera that looks away from the wall sees the light of the sky that the deep water gives off, fainter the deeper it dives.
+TEST_P(GpuRenderer3DTest, SeesThroughTheWaterFromUnderItsLineAlone) {
+    graphics3d::Material3D sea = addSea(4, 80.0F);
+    sea.set("water_color", std::array{0.25F, 0.5F, 0.9F, 1.0F});
+    sea.set("water_foam", std::array{1.0F, 1.0F, 1.0F, 10.0F});
+    sea.set("water_surface", std::array{0.0F, 0.0F, 1.0F, 0.0F});
+    sea.set("water_transmission", std::array{0.0F, 1.0F, 2.0F, 0.0F});
+    const std::shared_ptr<graphics3d::Water3D> water = addWater(sea);
+    if (const graphics3d::ViewEffect3D::Support support = water->getSupport(graphics3d::Water3D::Feature::Underwater); support.state != graphics3d::ViewEffect3D::Support::State::Supported) {
+        EXPECT_FALSE(support.reason.empty());
+        GTEST_SKIP() << support.reason;
+    }
+
+    // The front of the wall stands 2 meters ahead, the distance at which the water keeps the share of its color.
+    const graphics3d::Mesh3D box = graphics3d::Mesh3D::create(fixture->engine().getGraphics(), graphics3d::Primitives3D::box({}));
+    const graphics3d::Material3D white = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit});
+    static_cast<void>(world->add({.mesh = box, .materials = {white}, .transform = math::Mat4::compose({0.0F, 0.0F, -2.5F}, math::Quat::identity(), {40.0F, 40.0F, 1.0F})}));
+    camera.position = {};
+    camera.lookAt({0.0F, 0.0F, -1.0F});
+    const graphics::Image half = readScene();
+    const math::Color over = half.getPixel(kSize / 2, kSize / 8).getLinear();
+    const math::Color under = half.getPixel(kSize / 2, kSize * 7 / 8).getLinear();
+    EXPECT_GT(over.r, 0.95F);
+    EXPECT_GT(under.r, 0.12F);
+    EXPECT_LT(under.r, 0.35F);
+    EXPECT_GT(under.b, 0.8F);
+
+    // Three meters down, the light of a sky of 1 comes back as the color of the water, which the way down takes away again.
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Hemisphere, .color = {1.0F, 1.0F, 1.0F, 1.0F}, .groundColor = {1.0F, 1.0F, 1.0F, 1.0F}, .intensity = math::Math::kPi}));
+    camera.position = {0.0F, -3.0F, 0.0F};
+    camera.lookAt({0.0F, -3.0F, 1.0F});
+    const math::Color deep = readScene().getPixel(kSize / 2, kSize / 2).getLinear();
+    EXPECT_NEAR(deep.g, std::pow(0.5F, 2.5F), 0.04F);
+    EXPECT_NEAR(deep.b, std::pow(0.9F, 2.5F), 0.06F);
+}
+
+// The waves gather the light of a sun into bright lines on the bed and take it from the places between them, so the bed keeps its light as a whole, while what stands over the water takes the light as it is. The world shows the caustics of one water at a time.
+TEST_P(GpuRenderer3DTest, GathersTheLightOfASunIntoLinesUnderTheWaterAlone) {
+    const std::shared_ptr<graphics3d::Water3D> water = fixture->engine().getService<haylen::graphics3d::Graphics3DPlugin>().createWater({.material = addSea(4, 40.0F), .time = 1.0, .caustics = true, .causticsArea = 2.0F, .causticsDepth = 4.0F, .underwater = false});
+    world->addPart(water);
+    if (const graphics3d::ViewEffect3D::Support support = water->getSupport(graphics3d::Water3D::Feature::Caustics); support.state != graphics3d::ViewEffect3D::Support::State::Supported) {
+        EXPECT_FALSE(support.reason.empty());
+        GTEST_SKIP() << support.reason;
+    }
+
+    const graphics3d::Mesh3D box = graphics3d::Mesh3D::create(fixture->engine().getGraphics(), graphics3d::Primitives3D::box({}));
+    const graphics3d::Material3D gray = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Lambert, .baseColor = math::Color::fromLinear({0.3F, 0.3F, 0.3F, 1.0F})});
+    static_cast<void>(world->add({.mesh = box, .materials = {gray}, .transform = math::Mat4::compose({0.0F, -4.5F, 0.0F}, math::Quat::identity(), {40.0F, 1.0F, 40.0F})}));
+    static_cast<void>(world->addLight({.intensity = math::Math::kPi, .direction = {0.0F, -1.0F, 0.0F}}));
+    camera.position = {0.0F, -0.5F, 0.01F};
+    camera.lookAt({0.0F, -4.0F, 0.0F});
+
+    // clang-format off
+    const auto measure = [&](const graphics::Image& image) {
+        float sum = 0.0F;
+        float most = 0.0F;
+        for (int y = 0; y < kSize; ++y) {
+            for (int x = 0; x < kSize; ++x) {
+                const float light = image.getPixel(x, y).getLinear().g;
+                sum += light;
+                most = std::max(most, light);
+            }
+        }
+        return std::pair{sum / static_cast<float>(kSize * kSize), most};
+    };
+    // clang-format on
+    const graphics::Image lines = readScene();
+    const auto [mean, most] = measure(lines);
+    EXPECT_NEAR(mean, 0.3F, 0.05F);
+    EXPECT_GT(most, 0.5F);
+
+    // The lines wander with the time of the water alone.
+    water->setTime(1.5);
+    const graphics::Image moved = readScene();
+    EXPECT_GT(countChangedPixels(moved, lines), kSize * kSize / 4);
+    EXPECT_NEAR(measure(moved).first, 0.3F, 0.05F);
+
+    water->setLevel(-8.0F);
+    const auto [plain, highest] = measure(readScene());
+    EXPECT_NEAR(plain, 0.3F, 0.01F);
+    EXPECT_NEAR(highest, 0.3F, 0.01F);
+
+    const std::shared_ptr<graphics3d::Water3D> second = addWater(addSea(4, 40.0F));
+    second->setCaustics(true);
+    static_cast<void>(readScene());
+    EXPECT_EQ(second->getSupport(graphics3d::Water3D::Feature::Caustics).state, graphics3d::ViewEffect3D::Support::State::Unsupported);
+}
+
 TEST_P(GpuRenderer3DTest, FadesTheWavesAndRipplesThatItsGridAndPixelsCannotFollow) {
     constexpr int kCells = 20;
     constexpr float kSide = 40.0F;

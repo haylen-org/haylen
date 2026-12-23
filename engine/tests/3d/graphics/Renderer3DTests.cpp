@@ -60,6 +60,7 @@
 #include "haylen/3d/graphics/Text3D.hpp"
 #include "haylen/3d/graphics/Tier3D.hpp"
 #include "haylen/3d/graphics/ViewEffect3D.hpp"
+#include "haylen/3d/graphics/Water3D.hpp"
 #include "haylen/3d/lighting/Environment3D.hpp"
 #include "haylen/3d/lighting/Light3D.hpp"
 #include "haylen/3d/lighting/LightHarmonics3D.hpp"
@@ -1072,6 +1073,40 @@ TEST_F(Renderer3DTest, CountsTheViewsThatSettled) {
     fixture.frames(1);
     EXPECT_EQ(count("stillViews3D"), 0U);
     EXPECT_EQ(count("settledViews3D"), 0U);
+}
+
+// A camera under water that holds still sees the water change though no surface of the water stands in its view, so its antialiasing never holds on to the water of before.
+TEST_F(Renderer3DTest, LetsGoOfAStillViewUnderWaterThatChanges) {
+    Graphics3DPlugin& plugin = fixture.engine().getService<Graphics3DPlugin>();
+    Material3D sea = Material3D::create({.shader = plugin.getShaders().getSurface("water")});
+    const std::shared_ptr<Water3D> water = plugin.createWater({.material = sea, .time = 1.0});
+    world->addPart(water);
+    const Mesh3D box = Mesh3D::create(fixture.engine().getGraphics(), Primitives3D::box({}));
+    static_cast<void>(world->add({.mesh = box, .materials = {sea}, .transform = math::Mat4::compose({0.0F, 0.0F, 10.0F}, math::Quat::identity(), {4.0F, 0.01F, 4.0F})}));
+    static_cast<void>(addAt({0.0F, -5.0F, 0.0F}, Material3D::create()));
+    camera.position = {0.0F, -5.0F, 10.0F};
+    const core::Connection connection = getRenderer().addAntialiasing("recording", std::make_shared<RecordingAntialiasing>());
+    camera.antialiasing = "recording";
+    renderWorldEachFrame();
+    // clang-format off
+    const auto isStill = [this] {
+        debug::Counters counters;
+        fixture.frames(1);
+        fixture.engine().getFrameComposer().reportStats(counters);
+        return counters.get("stillViews3D") == 1U;
+    };
+    // clang-format on
+    fixture.frames(3);
+    ASSERT_TRUE(isStill());
+
+    sea.set("water_color", std::array{0.5F, 0.1F, 0.1F, 1.0F});
+    EXPECT_FALSE(isStill());
+    EXPECT_TRUE(isStill());
+    water->setLevel(0.5F);
+    EXPECT_FALSE(isStill());
+    EXPECT_TRUE(isStill());
+    water->setUnderwater(false);
+    EXPECT_FALSE(isStill());
 }
 
 // An effect of the scene runs on the light of the view before its antialiasing, through the projection with the jitter of the frame, and an effect of the lens after it, through the projection without the jitter, whatever order the camera names them in.

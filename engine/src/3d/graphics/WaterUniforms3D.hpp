@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <numbers>
 #include <span>
+#include <string_view>
 
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Water3D.hpp"
@@ -15,6 +16,7 @@
 
 namespace haylen::graphics3d {
 
+class PostMaterial3D;
 class WaterFlow3D;
 
 // Writes what `Water3D` holds into the uniforms of a material of the water surface shader, without allocating, and checks it against what the shader takes.
@@ -37,6 +39,12 @@ class WaterUniforms3D final {
     // Writes the current that carries the ripples and the foam.
     static void writeFlow(Material3D& material, const WaterFlow3D& flow);
 
+    // Reads the numbers of a uniform of the material.
+    static void read(const Material3D& material, std::string_view name, std::span<float> values);
+
+    // Hands the waves of the material, their numbers and their images, to a shader that pastes the block `haylen_waves3d`.
+    static void copyWaves(const Material3D& material, PostMaterial3D& target);
+
   private:
     static constexpr std::size_t kRowsPerWave = 2;
     static constexpr std::size_t kRowsPerBox = 3;
@@ -48,9 +56,6 @@ class WaterUniforms3D final {
 
     // Writes how far the ripples and the noise of the foam lie from those of the zero of the waves.
     static void writePlace(Material3D& material, const math::DVec3& origin);
-
-    // The size of the ripples of the material in meters.
-    [[nodiscard]] static float readRippleSize(const Material3D& material);
 };
 
 } // namespace haylen::graphics3d

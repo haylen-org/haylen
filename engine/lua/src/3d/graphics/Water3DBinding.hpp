@@ -35,7 +35,7 @@ class Water3DBinding final {
   private:
     using Pusher = haylen::graphics3d::Water3D::Pusher;
 
-    static constexpr std::array<std::string_view, 18> kFields{"material", "waves", "spectrum", "time", "origin", "pushers", "exclusions", "detailSize", "foamLife", "flow", "wakeSize", "wakeArea", "wakeLife", "wakeCenter", "level", "reflections", "reflectionScale", "reflectionLayers"};
+    static constexpr std::array<std::string_view, 23> kFields{"material", "waves", "spectrum", "time", "origin", "pushers", "exclusions", "detailSize", "foamLife", "flow", "wakeSize", "wakeArea", "wakeLife", "wakeCenter", "level", "reflections", "reflectionScale", "reflectionLayers", "caustics", "causticsSize", "causticsArea", "causticsDepth", "underwater"};
     static constexpr std::array<std::string_view, 5> kFlowFields{"velocity", "map", "columns", "center", "size"};
     static constexpr std::array<std::string_view, 3> kPusherFields{"center", "radius", "depth"};
 
@@ -68,6 +68,8 @@ class Water3DBinding final {
     static int setWakeCenter(lua_State* L);
     static int setLevel(lua_State* L);
     static int setReflections(lua_State* L);
+    static int setCaustics(lua_State* L);
+    static int setUnderwater(lua_State* L);
     static int getDetailHeight(lua_State* L);
     static int support(lua_State* L);
 };
