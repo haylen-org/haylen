@@ -7,6 +7,7 @@
 #include <format>
 #include <map>
 #include <memory>
+#include <numbers>
 #include <numeric>
 #include <optional>
 #include <span>
@@ -28,10 +29,13 @@
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
+#include "haylen/3d/graphics/PostEffect3D.hpp"
+#include "haylen/3d/graphics/PostMaterial3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/3d/graphics/ScreenReflections3D.hpp"
 #include "haylen/3d/graphics/ViewEffect3D.hpp"
+#include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/SceneManager.hpp"
@@ -41,6 +45,7 @@
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/ImageDecoders.hpp"
 #include "haylen/graphics/RenderTarget.hpp"
+#include "haylen/graphics/Shader.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Quat.hpp"
@@ -343,6 +348,28 @@ class GpuRenderer3DReferenceTest : public ::testing::TestWithParam<Api> {
         test::ImageComparison::expectReference(readScene(frame), std::format("3d/{}", name), tolerance);
     }
 
+    // Looks straight at the plane of x and y through an orthographic view of 8 meters, so a meter spans 8 pixels and a corner at a whole meter lies on the corner of a pixel.
+    void lookFlat() {
+        camera.projection = graphics3d::Camera3D::Projection::Orthographic;
+        camera.orthographicSize = 8.0F;
+    }
+
+    // Paints the pixels that a rectangle of whole meters from its lower left corner covers in the view of `lookFlat`.
+    static void paint(graphics::Image& image, int left, int bottom, int width, int height, math::Color color) {
+        constexpr int kMeter = kSize / 8;
+        for (int y = kSize / 2 - (bottom + height) * kMeter; y < kSize / 2 - bottom * kMeter; ++y) {
+            for (int x = kSize / 2 + left * kMeter; x < kSize / 2 + (left + width) * kMeter; ++x) {
+                image.setPixel(x, y, color);
+            }
+        }
+    }
+
+    // Expects the view to draw every pixel of the image as it is.
+    void expectPixels(const graphics::Image& expected, std::string_view what) {
+        const test::ImageComparison::Result result = test::ImageComparison::compare(readScene(3), expected, test::ImageComparison::kExact.channel);
+        EXPECT_EQ(result.differing, 0) << what << " differs from its pixels by up to " << result.largest << " of 255.";
+    }
+
     // The white triangle whose sloped edges the cases of antialiasing smooth. Its edges run at slopes of -1/2, 3 and -1 in the pixels of the view, placed so that the center of every pixel lies at least 0.09 pixels from every edge under each of the 8 jitters. A GPU snaps each vertex to its grid of subpixels, which the Vulkan spec lets be as coarse as a sixteenth of a pixel, so an edge moves by less than 0.045 pixels and every GPU covers the same pixels.
     void addSlopedTriangle() {
         graphics3d::MeshData3D data;
@@ -556,8 +583,7 @@ TEST_P(GpuRenderer3DReferenceTest, SmoothsLeaningEdgesWithSmaa) {
 
 // Flat colors without light, whose channels are 0 or 1, on rectangles whose corners lie on whole pixels of an orthographic view, and a white strip cut into squares by the alpha of a texture of 6 by 2 texels without filtering, each texel 8 pixels on a side, so every pixel center lies inside one rectangle and one texel and every device draws every pixel alike.
 TEST_P(GpuRenderer3DReferenceTest, DrawsFlatColorsAndAMaskedCutExactly) {
-    camera.projection = graphics3d::Camera3D::Projection::Orthographic;
-    camera.orthographicSize = 8.0F;
+    lookFlat();
     addUnlit(makeRectangle(-3.0F, 1.0F, 2.0F, 2.0F), math::Mat4::identity(), {1.0F, 0.0F, 0.0F, 1.0F});
     addUnlit(makeRectangle(-1.0F, 1.0F, 2.0F, 2.0F), math::Mat4::identity(), {0.0F, 1.0F, 0.0F, 1.0F});
     addUnlit(makeRectangle(1.0F, 1.0F, 2.0F, 2.0F), math::Mat4::identity(), {0.0F, 0.0F, 1.0F, 1.0F});
@@ -577,6 +603,81 @@ TEST_P(GpuRenderer3DReferenceTest, DrawsFlatColorsAndAMaskedCutExactly) {
     static_cast<void>(world->add({.mesh = makeRectangle(-3.0F, -4.0F, 6.0F, 2.0F), .materials = {cut}}));
 
     expectScene("unlit-exact", test::ImageComparison::kExact);
+}
+
+// Three white squares with layers and stencils of their own on a magenta background, and a square in front of the lower half of the second, under an effect that takes the red away: it changes exactly the pixels whose nearest surface holds the layer and the stencil of its mask, up to the highest stencil, or with the inverted mask exactly the others and the background.
+TEST_P(GpuRenderer3DReferenceTest, TakesTheStencilsAndLayersOfAMaskExactly) {
+    graphics3d::Renderer3D& renderer = fixture->engine().getService<haylen::graphics3d::Renderer3D>();
+    if (!fixture->engine().getGraphics().getGpu().getCapabilities().getFormat(renderer.getDepthFormat()).sample) {
+        GTEST_SKIP() << "This device samples no depth image of 3D views, which masks read.";
+    }
+
+    const graphics::Shader shader = graphics::Shader::parse(core::EmbeddedFiles::getPostScanlinesShader());
+    const auto cyan = std::make_shared<graphics3d::PostMaterial3D>(fixture->engine().getGraphics(), graphics3d::PostMaterial3D::Options{.shader = shader, .stage = graphics3d::PostEffect3D::Stage::Output});
+    const math::Color unmasked = math::Color::white();
+    const math::Color masked{0.0F, 1.0F, 1.0F, 1.0F};
+    const math::Color background{1.0F, 0.0F, 1.0F, 1.0F};
+    cyan->set("tint", masked);
+    const core::Connection connection = renderer.addPostEffect("cyan", cyan);
+
+    lookFlat();
+    camera.clearColor = background;
+    const graphics3d::Material3D material = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = unmasked});
+    static_cast<void>(world->add({.mesh = makeRectangle(-3.0F, -1.0F, 2.0F, 2.0F), .materials = {material}, .layers = 1, .stencil = 0}));
+    static_cast<void>(world->add({.mesh = makeRectangle(-1.0F, -1.0F, 2.0F, 2.0F), .materials = {material}, .layers = 2, .stencil = 7}));
+    static_cast<void>(world->add({.mesh = makeRectangle(1.0F, -1.0F, 2.0F, 2.0F), .materials = {material}, .layers = 6, .stencil = 255}));
+    static_cast<void>(world->add({.mesh = makeRectangle(-1.0F, -1.0F, 2.0F, 1.0F), .materials = {material}, .transform = placedAt({0.0F, 0.0F, 1.0F}), .layers = 1, .stencil = 0}));
+
+    graphics::Image plain(kSize, kSize, background);
+    paint(plain, -3, -1, 6, 2, unmasked);
+
+    camera.post.effects = {{.name = "cyan", .mask = graphics3d::Camera3D::PostMask{.stencil = 7}}};
+    graphics::Image middle = plain;
+    paint(middle, -1, 0, 2, 1, masked);
+    expectPixels(middle, "The mask of the stencil 7");
+
+    camera.post.effects = {{.name = "cyan", .mask = graphics3d::Camera3D::PostMask{.stencil = 255}}};
+    graphics::Image right = plain;
+    paint(right, 1, -1, 2, 2, masked);
+    expectPixels(right, "The mask of the stencil 255");
+
+    camera.post.effects = {{.name = "cyan", .mask = graphics3d::Camera3D::PostMask{.layers = 2}}};
+    graphics::Image layered = right;
+    paint(layered, -1, 0, 2, 1, masked);
+    expectPixels(layered, "The mask of the second layer");
+
+    camera.post.effects = {{.name = "cyan", .mask = graphics3d::Camera3D::PostMask{.layers = 2, .stencil = 7, .invert = true}}};
+    graphics::Image inverted(kSize, kSize, math::Color{0.0F, 0.0F, 1.0F, 1.0F});
+    paint(inverted, -3, -1, 6, 2, masked);
+    paint(inverted, -1, 0, 2, 1, unmasked);
+    expectPixels(inverted, "The inverted mask of the second layer and the stencil 7");
+}
+
+// Red squares a centimeter in front of green ones, one pair added from the front and one from the back, and a green plane that turns by an eighth of a turn through a red one along the middle of the view: the depth keeps the nearest surface in every pixel, with and without a pass of depth first.
+TEST_P(GpuRenderer3DReferenceTest, KeepsTheNearestSurfaceOfEveryPixelExactly) {
+    const math::Color red{1.0F, 0.0F, 0.0F, 1.0F};
+    const math::Color green{0.0F, 1.0F, 0.0F, 1.0F};
+    lookFlat();
+    addUnlit(makeRectangle(-3.0F, 1.0F, 2.0F, 2.0F), math::Mat4::identity(), red);
+    addUnlit(makeRectangle(-3.0F, 1.0F, 2.0F, 2.0F), placedAt({0.0F, 0.0F, -0.01F}), green);
+    addUnlit(makeRectangle(1.0F, 1.0F, 2.0F, 2.0F), placedAt({0.0F, 0.0F, -0.01F}), green);
+    addUnlit(makeRectangle(1.0F, 1.0F, 2.0F, 2.0F), math::Mat4::identity(), red);
+
+    // The turned plane covers the same 4 meters of the view, whose left half comes toward the camera.
+    const float reach = 2.0F * std::numbers::sqrt2_v<float>;
+    addUnlit(makeRectangle(-2.0F, -3.0F, 4.0F, 2.0F), math::Mat4::identity(), red);
+    addUnlit(makeRectangle(-reach, -3.0F, 2.0F * reach, 2.0F), placedAt({}, math::Quat::fromAxisAngle(math::Vec3::up(), math::Math::kPi / 4.0F)), green);
+
+    graphics::Image expected(kSize, kSize, math::Color::black());
+    paint(expected, -3, 1, 2, 2, red);
+    paint(expected, 1, 1, 2, 2, red);
+    paint(expected, -2, -3, 2, 2, green);
+    paint(expected, 0, -3, 2, 2, red);
+
+    for (const bool prepass : {false, true}) {
+        camera.depthPrepass = prepass;
+        expectPixels(expected, prepass ? "The view with a pass of depth first" : "The view without a pass of depth first");
+    }
 }
 
 INSTANTIATE_TEST_SUITE_P(Devices, GpuRenderer3DReferenceTest, ::testing::ValuesIn(test::GpuFixture::getTestedApis()), test::GpuFixture::nameApi);
