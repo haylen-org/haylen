@@ -506,7 +506,7 @@ void Gui::takeKinds() {
     nodes.forEach([since](Component& component) {
         if (component.getKindDescriptor().getReload() > since) {
             component.childrenStale = true;
-            component.invalidateLayout();
+            component.invalidate(Invalidation::kLayout);
         }
     });
     // clang-format on
