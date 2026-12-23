@@ -150,6 +150,16 @@ TEST(LifetimeTest, AnEndActionMayAddAnotherToTheLifetimeThatEnds) {
     EXPECT_EQ(calls, 1);
 }
 
+TEST(LifetimeTest, AnEndActionThatAnotherOneDisconnectsNeverRuns) {
+    LifetimeSource source;
+    int calls = 0;
+    Connection later;
+    const Connection first = source.getLifetime().onEnd([&later] { later.disconnect(); });
+    later = source.getLifetime().onEnd([&calls] { ++calls; });
+    source.end();
+    EXPECT_EQ(calls, 0);
+}
+
 TEST(LifetimeTest, AnotherThreadSeesTheEnd) {
     LifetimeSource source;
     std::atomic<bool> seen = false;

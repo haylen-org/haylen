@@ -10,8 +10,9 @@ class Lifetime::Ending final : public Connection::Link {
   public:
     Ending(std::weak_ptr<State> owner, std::function<void()> action) : state(std::move(owner)), callback(std::move(action)) {}
 
+    // An action that another one of the same end disconnected first stays silent.
     void run() {
-        if (!blocked.load(std::memory_order_acquire)) {
+        if (isConnected() && !isBlocked()) {
             callback();
         }
 
