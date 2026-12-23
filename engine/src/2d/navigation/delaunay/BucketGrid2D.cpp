@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <span>
 
 namespace haylen::navigation2d::delaunay {
 
@@ -84,7 +85,8 @@ void BucketGrid2D::collect(const math::Rect2D& area, std::vector<std::uint32_t>&
     for (int y = range.minY; y <= range.maxY; ++y) {
         for (int x = range.minX; x <= range.maxX; ++x) {
             const auto cell = static_cast<std::size_t>(y * columns + x);
-            found.insert(found.end(), items.begin() + starts[cell], items.begin() + starts[cell + 1]);
+            const auto held = std::span(items).subspan(starts[cell], starts[cell + 1] - starts[cell]);
+            found.insert(found.end(), held.begin(), held.end());
         }
     }
 

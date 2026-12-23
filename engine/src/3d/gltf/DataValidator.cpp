@@ -335,11 +335,12 @@ void DataValidator::validateMerges(std::size_t mesh, const std::vector<std::uint
             diagnostics.invalid(Problem::InvalidValue, owner + " name place " + std::to_string(place) + " of the " + std::to_string(merged.size()) + " indices of its primitives, which lies past their end or not after the place before it");
         }
 
-        if (positions[merged[place]] != positions[vertices[merge]]) {
-            diagnostics.invalid(Problem::InvalidValue, owner + " join vertex " + std::to_string(merged[place]) + " to vertex " + std::to_string(vertices[merge]) + " at another position");
+        std::uint64_t& replaced = merged[static_cast<std::size_t>(place)];
+        if (positions[static_cast<std::size_t>(replaced)] != positions[static_cast<std::size_t>(vertices[merge])]) {
+            diagnostics.invalid(Problem::InvalidValue, owner + " join vertex " + std::to_string(replaced) + " to vertex " + std::to_string(vertices[merge]) + " at another position");
         }
 
-        merged[place] = vertices[merge];
+        replaced = vertices[merge];
     }
 
     if (merged != indices) {

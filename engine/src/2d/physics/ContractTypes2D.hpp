@@ -68,7 +68,7 @@ class ContractTypes2D final {
             return false;
         }
 
-        bytes = bytes.subspan(read);
+        bytes = bytes.subspan(static_cast<std::size_t>(read));
         return true;
     }
 

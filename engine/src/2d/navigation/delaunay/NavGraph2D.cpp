@@ -211,7 +211,7 @@ std::uint64_t NavGraph2D::getReference(std::uint32_t node) const noexcept {
 }
 
 std::uint32_t NavGraph2D::findReference(std::uint64_t reference) const noexcept {
-    const std::uint64_t tile = reference >> 40U;
+    const auto tile = static_cast<std::size_t>(reference >> 40U);
     if (tile >= tileGenerations.size() || ((reference >> 24U) & 0xFFFFU) != tileGenerations[tile]) {
         return kNoNode;
     }

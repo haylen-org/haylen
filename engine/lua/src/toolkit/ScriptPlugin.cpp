@@ -126,7 +126,7 @@ void ScriptPlugin::start(haylen::core::Engine& engine) {
     // An embedded app runs with a budget whether or not it runs in development, so a loop that never ends or a leak stops that app alone.
     if (session != nullptr) {
         attachBudget(engine, L, *development::Development::of(*session).getExecutionBudget());
-    } else if (const std::optional<haylen::core::Engine::Budget>& budget = engine.getBudget()) {
+    } else if (engine.getBudget().has_value()) {
         embeddedBudget = std::make_shared<development::ExecutionBudget>();
         attachBudget(engine, L, *embeddedBudget);
     }

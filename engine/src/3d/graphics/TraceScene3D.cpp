@@ -125,7 +125,7 @@ bool TraceScene3D::followShown(bool follows, std::uint64_t frame) {
 void TraceScene3D::advanceDraft(const RenderWorld3D& world, bool changed, bool follows, std::uint64_t frame) {
     if (!draft) {
         refused = false;
-        draft.emplace();
+        draft = Draft{};
         listMeshes(world, draft->list);
     } else if (!draft->placed && changed) {
         listMeshes(world, draft->list);
