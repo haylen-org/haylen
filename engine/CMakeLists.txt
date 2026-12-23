@@ -2960,7 +2960,7 @@ if(haylen_benchmarks)
   # The particle benchmark times the simulation and the drawing of emitters on the CPU, inside an engine on the headless platform.
   haylen_add_benchmark(haylen-particle-benchmark ParticleBenchmark.cpp DRAWS LIBRARIES haylen-benchmark-table haylen-benchmark-lua haylen::lua haylen::headless haylen-benchmark-app haylen-benchmark-gpu)
 
-  # The particle benchmark of 3D times the simulation of the emitters of 3D and the batches they write on the CPU, inside an engine on the headless platform.
+  # The particle benchmark of 3D times the simulation of the emitters of 3D, the batches they write, the liquids and the cloths on the CPU, inside an engine on the headless platform.
   haylen_add_benchmark(haylen-particle3d-benchmark Particle3DBenchmark.cpp LIBRARIES haylen-benchmark-table haylen::lua haylen::headless haylen-benchmark-app)
 
   # The node benchmark times the update and the draw of large node trees on the CPU, inside an engine on the headless platform.

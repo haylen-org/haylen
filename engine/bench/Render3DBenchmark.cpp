@@ -6,6 +6,7 @@
 #include <cstdio>
 #include <filesystem>
 #include <format>
+#include <functional>
 #include <limits>
 #include <map>
 #include <memory>
@@ -38,14 +39,21 @@
 #include "haylen/3d/graphics/ViewEffect3D.hpp"
 #include "haylen/3d/graphics/Water3D.hpp"
 #include "haylen/3d/lighting/Light3D.hpp"
+#include "haylen/3d/particles/Cloth3D.hpp"
+#include "haylen/3d/particles/Emitter3D.hpp"
+#include "haylen/3d/particles/EmitterConfig3D.hpp"
+#include "haylen/3d/particles/Fluid3D.hpp"
+#include "haylen/3d/particles/Particles3DPlugin.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/gpu/Device.hpp"
 #include "haylen/gpu/PipelineFile.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/io/MemoryPackage.hpp"
 #include "haylen/lua/Application.hpp"
+#include "haylen/math/Box3D.hpp"
 #include "haylen/math/GerstnerWaves3D.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Math.hpp"
@@ -64,7 +72,7 @@
 
 namespace haylen::bench {
 
-// Times whole engine frames that draw views of 3D on the headless platform, through its null device or offscreen through the device that `--graphics-api` names, with the columns of `BenchmarkFrames`: lit boxes with shadows, effects and up to a thousand lamps, a million triangles, small triangles under a thousand lamps, meshes of a million triangles, a hundred thousand instances, hundreds of materials, spots with shadows, water, crowds, clips in the vertex stage, batches, skinned characters, the bodies of a physics world and gaussian splats.
+// Times whole engine frames that draw views of 3D on the headless platform, through its null device or offscreen through the device that `--graphics-api` names, with the columns of `BenchmarkFrames`: lit boxes with shadows, effects and up to a thousand lamps, a million triangles, small triangles under a thousand lamps, meshes of a million triangles, a hundred thousand instances, hundreds of materials, spots with shadows, water, crowds, clips in the vertex stage, batches, skinned characters, the bodies of a physics world, gaussian splats, and the particles, liquids and cloths that compute programs move.
 class Render3DBenchmark final {
   public:
     static int run(BenchmarkGpu& gpu) {
@@ -109,6 +117,7 @@ class Render3DBenchmark final {
         measureSkinning3D(engine, frames);
         measureBodies3D(engine, frames);
         measureSplats3D(engine, frames);
+        measureParticles3D(engine, gpu, frames);
         const bool failed = engine.getError() != nullptr;
         engine.stop();
         return failed ? 1 : 0;
@@ -117,6 +126,9 @@ class Render3DBenchmark final {
   private:
     // The starts that each row of the starts times.
     static constexpr int kStarts = 5;
+
+    // The time that the compute programs of the particles have to compile and to fill the subject of a row.
+    static constexpr std::chrono::seconds kFillTimeout{120};
 
     // An effect of the screen that draws nothing and declares the channels of the occlusion image it writes, so two views of the same G-buffer differ only in the program of their lit surfaces: the plain one, or the one that reads the light of the screen.
     class ScreenLightProbe final : public graphics3d::ViewEffect3D {
@@ -656,6 +668,102 @@ class Render3DBenchmark final {
                 frames.measure(std::format("3D view, {} splats, {}", count, moves ? "camera that moves" : "still camera"), draw);
             }
         }
+    }
+
+    // Plays frames that update a subject until it is ready to be measured, and returns `false`, with the reason in place of the row, once the bound ran out or the app stopped with an error.
+    [[nodiscard]] static bool playUntilReady(core::Engine& engine, std::string_view name, const std::function<void()>& update, const std::function<bool()>& isReady) {
+        const auto began = std::chrono::steady_clock::now();
+        while (!isReady()) {
+            if (engine.getError() != nullptr || std::chrono::steady_clock::now() - began > kFillTimeout) {
+                BenchmarkTable::printValue(name, "Failed, the compute programs moved nothing in time.");
+                return false;
+            }
+
+            update();
+            engine.frame(BenchmarkFrames::kFrameSeconds);
+        }
+
+        return true;
+    }
+
+    // Views of what compute programs move in every frame: a fountain of a million particles that add their light, which draw in any order, and one of a million that blend, so the difference is what their sort by depth costs, then a tank with a dam of liquid that breaks, with each of the two methods, and a wall of cloth in the wind. The null device moves nothing, so it measures none of them.
+    static void measureParticles3D(core::Engine& engine, BenchmarkGpu& gpu, BenchmarkFrames& frames) {
+        if (!gpu.isReal()) {
+            return;
+        }
+
+        particles3d::Particles3DPlugin& plugin = engine.getService<particles3d::Particles3DPlugin>();
+        const particles3d::Particles3DPlugin::Support support = plugin.getSupport();
+        if (support.state != graphics3d::ViewEffect3D::Support::State::Supported) {
+            std::printf("The particles, the liquids and the cloths on the GPU have no rows. %s\n", support.reason.c_str());
+            return;
+        }
+
+        measureEmitters3D(engine, frames, std::min<std::size_t>(1000000, support.maxParticles));
+        measureFluids3D(engine, frames);
+        measureCloth3D(engine, frames);
+    }
+
+    static void measureEmitters3D(core::Engine& engine, BenchmarkFrames& frames, std::size_t count) {
+        for (const graphics3d::Material3D::Blend blend : {graphics3d::Material3D::Blend::Additive, graphics3d::Material3D::Blend::Normal}) {
+            const particles3d::EmitterConfig3D config{.rate = static_cast<float>(count) * 0.55F, .maxParticles = count, .simulation = particles3d::EmitterConfig3D::Simulation::Gpu, .lifetime = {2.0F, 2.5F}, .speed = {4.0F, 9.0F}, .spread = 1.0F, .gravity = {0.0F, -9.81F, 0.0F}, .damping = 0.2F, .startSize = {0.01F, 0.02F}, .endSize = {0.005F, 0.01F}, .colors = {{0.9F, 0.6F, 0.2F, 0.6F}}, .shape = particles3d::EmitterConfig3D::Shape::Cone, .shapeSize = {1.0F, 0.0F, 0.0F}, .blend = blend};
+            const std::shared_ptr<particles3d::Emitter3D> fountain = engine.getService<particles3d::Particles3DPlugin>().makeEmitter(config);
+            const std::string name = std::format("3D view, {} particles on the GPU, {}", count, blend == graphics3d::Material3D::Blend::Additive ? "without a sort" : "sorted by depth");
+            // clang-format off
+            const auto update = [fountain] { fountain->update(static_cast<float>(BenchmarkFrames::kFrameSeconds)); };
+            const auto isFull = [fountain, count] { return fountain->getCount() >= count / 10 * 9; };
+            // clang-format on
+            const auto world = std::make_shared<graphics3d::RenderWorld3D>();
+            world->addPart(fountain);
+            graphics3d::Camera3D camera;
+            camera.position = {0.0F, 2.0F, 9.0F};
+            camera.lookAt({0.0F, 2.0F, 0.0F});
+            if (playUntilReady(engine, name, update, isFull)) {
+                measureMotion3D(frames, name, world, camera, update);
+            }
+        }
+    }
+
+    static void measureFluids3D(core::Engine& engine, BenchmarkFrames& frames) {
+        for (const particles3d::Fluid3D::Method method : {particles3d::Fluid3D::Method::Sph, particles3d::Fluid3D::Method::Mpm}) {
+            const particles3d::Fluid3D::Options options{.box = {{-2.0F, 0.0F, -1.0F}, {2.0F, 2.0F, 1.0F}}, .method = method};
+            const std::shared_ptr<particles3d::Fluid3D> liquid = engine.getService<particles3d::Particles3DPlugin>().makeFluid(options);
+            liquid->fill({{-2.0F, 0.0F, -1.0F}, {0.0F, 1.6F, 1.0F}});
+            const std::string name = std::format("3D view, liquid of {} particles on the GPU, {}", liquid->getCount(), core::EnumNames<particles3d::Fluid3D::Method>::name(method));
+            measureMesh3D(engine, frames, name, liquid->getMesh(), [liquid] { liquid->update(static_cast<float>(BenchmarkFrames::kFrameSeconds)); });
+        }
+    }
+
+    static void measureCloth3D(core::Engine& engine, BenchmarkFrames& frames) {
+        const particles3d::Cloth3D::Options options{.pinnedBox = math::Box3D{{-2.0F, -0.01F, -1.01F}, {2.0F, 0.01F, -0.99F}}, .position = {0.0F, 1.0F, 0.0F}, .rotation = math::Quat::fromAxisAngle(math::Vec3::right(), math::Math::kHalfPi), .wind = {1.0F, 0.0F, -4.0F}};
+        const graphics3d::MeshData3D sheet = graphics3d::Primitives3D::plane({.size = {4.0F, 2.0F}, .widthSegments = 255, .depthSegments = 127, .tangents = false});
+        const std::shared_ptr<particles3d::Cloth3D> cloth = engine.getService<particles3d::Particles3DPlugin>().makeCloth(sheet, options);
+        const std::string name = std::format("3D view, cloth of {} points on the GPU", cloth->getPointCount());
+        measureMesh3D(engine, frames, name, cloth->getMesh(), [cloth] { cloth->update(static_cast<float>(BenchmarkFrames::kFrameSeconds)); });
+    }
+
+    // Measures a lit mesh that the update moves in every frame, from the first shape that the compute programs gave it.
+    static void measureMesh3D(core::Engine& engine, BenchmarkFrames& frames, const std::string& name, const graphics3d::Mesh3D& mesh, const std::function<void()>& update) {
+        const auto world = std::make_shared<graphics3d::RenderWorld3D>();
+        static_cast<void>(world->addLight({.intensity = 3.0F, .direction = {-1.0F, -2.0F, -1.0F}}));
+        static_cast<void>(world->add({.mesh = mesh, .materials = {graphics3d::Material3D::create({.baseColor = {0.3F, 0.5F, 0.8F, 1.0F}, .roughness = 0.4F, .doubleSided = true})}}));
+        graphics3d::Camera3D camera;
+        camera.position = {0.0F, 2.0F, 5.0F};
+        camera.lookAt({0.0F, 0.5F, 0.0F});
+        const std::uint32_t made = mesh.getVersion();
+        if (playUntilReady(engine, name, update, [mesh, made] { return mesh.getVersion() != made; })) {
+            measureMotion3D(frames, name, world, camera, update);
+        }
+    }
+
+    static void measureMotion3D(BenchmarkFrames& frames, const std::string& name, const std::shared_ptr<graphics3d::RenderWorld3D>& world, const graphics3d::Camera3D& camera, const std::function<void()>& update) {
+        // clang-format off
+        const auto draw = [world, camera, update](core::Engine& current) {
+            update();
+            current.getService<haylen::graphics3d::Renderer3D>().render(world, camera);
+        };
+        // clang-format on
+        frames.measure(name, draw);
     }
 
     // A hill of splats that lie flat on its slope, spread evenly by the golden angle, whose grass turns brighter toward its top.
