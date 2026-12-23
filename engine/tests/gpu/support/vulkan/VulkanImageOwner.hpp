@@ -11,15 +11,17 @@
 
 namespace haylen::test {
 
-// A `VkImage` with memory of its own on the device of the test, which rests in the layout of color attachments, as the images of the swapchains of OpenXR do, and which the test reads through a buffer on the queue of the device.
+// A `VkImage` with memory of its own on the device of the test, which rests in the layout of color or depth attachments, as the images of the swapchains of OpenXR do, and which the test reads through a buffer on the queue of the device.
 class VulkanImageOwner final : public ImageOwner {
   public:
-    VulkanImageOwner(const gpu::NativeHandles& handles, int width, int height);
+    VulkanImageOwner(const gpu::NativeHandles& handles, const Layout& value);
     ~VulkanImageOwner() override;
 
-    [[nodiscard]] gpu::Device::ExternalImage describe() const override;
-    [[nodiscard]] std::vector<std::uint8_t> read() override;
+    [[nodiscard]] std::vector<std::uint8_t> read(int layer) override;
     [[nodiscard]] ::testing::AssertionResult release() override;
+
+  protected:
+    [[nodiscard]] std::uint64_t getHandle() const override;
 
   private:
     [[nodiscard]] std::uint32_t findMemory(std::uint32_t types, VkMemoryPropertyFlags flags) const;
@@ -36,8 +38,8 @@ class VulkanImageOwner final : public ImageOwner {
     std::uint32_t queueFamily = 0;
     VkImage image = VK_NULL_HANDLE;
     VkDeviceMemory memory = VK_NULL_HANDLE;
-    int imageWidth = 0;
-    int imageHeight = 0;
+    VkImageAspectFlags aspect = VK_IMAGE_ASPECT_COLOR_BIT;
+    VkImageLayout restLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
 };
 
 } // namespace haylen::test

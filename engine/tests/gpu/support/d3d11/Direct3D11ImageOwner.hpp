@@ -14,11 +14,13 @@ namespace haylen::test {
 // An `ID3D11Texture2D` on the device of the test, as the images of the swapchains of OpenXR on Direct3D 11 are, which the test reads through a staging texture in the immediate context of the device.
 class Direct3D11ImageOwner final : public ImageOwner {
   public:
-    Direct3D11ImageOwner(const gpu::NativeHandles& handles, int width, int height);
+    Direct3D11ImageOwner(const gpu::NativeHandles& handles, const Layout& value);
 
-    [[nodiscard]] gpu::Device::ExternalImage describe() const override;
-    [[nodiscard]] std::vector<std::uint8_t> read() override;
+    [[nodiscard]] std::vector<std::uint8_t> read(int layer) override;
     [[nodiscard]] ::testing::AssertionResult release() override;
+
+  protected:
+    [[nodiscard]] std::uint64_t getHandle() const override;
 
   private:
     static void check(HRESULT result, const char* message);
@@ -26,8 +28,6 @@ class Direct3D11ImageOwner final : public ImageOwner {
     Microsoft::WRL::ComPtr<ID3D11Device> device;
     Microsoft::WRL::ComPtr<ID3D11DeviceContext> context;
     Microsoft::WRL::ComPtr<ID3D11Texture2D> texture;
-    int imageWidth = 0;
-    int imageHeight = 0;
 };
 
 } // namespace haylen::test

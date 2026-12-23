@@ -9,31 +9,33 @@
 
 namespace haylen::test {
 
-Direct3D12ImageOwner::Direct3D12ImageOwner(const gpu::NativeHandles& handles, int width, int height) : device(reinterpret_cast<ID3D12Device*>(static_cast<std::uintptr_t>(handles.device))), queue(reinterpret_cast<ID3D12CommandQueue*>(static_cast<std::uintptr_t>(handles.queue))), imageWidth(width), imageHeight(height) {
+Direct3D12ImageOwner::Direct3D12ImageOwner(const gpu::NativeHandles& handles, const Layout& value) : ImageOwner(value), device(reinterpret_cast<ID3D12Device*>(static_cast<std::uintptr_t>(handles.device))), queue(reinterpret_cast<ID3D12CommandQueue*>(static_cast<std::uintptr_t>(handles.queue))) {
     const D3D12_HEAP_PROPERTIES heap{.Type = D3D12_HEAP_TYPE_DEFAULT, .CPUPageProperty = D3D12_CPU_PAGE_PROPERTY_UNKNOWN, .MemoryPoolPreference = D3D12_MEMORY_POOL_UNKNOWN, .CreationNodeMask = 1, .VisibleNodeMask = 1};
     D3D12_RESOURCE_DESC description{};
     description.Dimension = D3D12_RESOURCE_DIMENSION_TEXTURE2D;
-    description.Width = static_cast<UINT64>(width);
-    description.Height = static_cast<UINT>(height);
-    description.DepthOrArraySize = 1;
+    description.Width = static_cast<UINT64>(layout.width);
+    description.Height = static_cast<UINT>(layout.height);
+    description.DepthOrArraySize = static_cast<UINT16>(layout.layers);
     description.MipLevels = 1;
-    description.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+    description.Format = layout.depth ? DXGI_FORMAT_D32_FLOAT : DXGI_FORMAT_R8G8B8A8_UNORM;
     description.SampleDesc.Count = 1;
     description.Layout = D3D12_TEXTURE_LAYOUT_UNKNOWN;
-    description.Flags = D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET;
-    check(device->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &description, D3D12_RESOURCE_STATE_RENDER_TARGET, nullptr, IID_PPV_ARGS(texture.GetAddressOf())), "Direct3D 12 made no texture for the test.");
+    description.Flags = layout.depth ? D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL : D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET;
+    const D3D12_RESOURCE_STATES state = layout.depth ? D3D12_RESOURCE_STATE_DEPTH_WRITE : D3D12_RESOURCE_STATE_RENDER_TARGET;
+    check(device->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &description, state, nullptr, IID_PPV_ARGS(texture.GetAddressOf())), "Direct3D 12 made no texture for the test.");
 }
 
-gpu::Device::ExternalImage Direct3D12ImageOwner::describe() const {
-    return {.handle = reinterpret_cast<std::uintptr_t>(texture.Get()), .width = imageWidth, .height = imageHeight, .label = "haylen-test-owned"};
+std::uint64_t Direct3D12ImageOwner::getHandle() const {
+    return reinterpret_cast<std::uintptr_t>(texture.Get());
 }
 
 // The queue of the device runs the copy after the lists that the device submitted before, and the texture goes back to the state of render targets after it.
-std::vector<std::uint8_t> Direct3D12ImageOwner::read() {
+std::vector<std::uint8_t> Direct3D12ImageOwner::read(int layer) {
     const D3D12_RESOURCE_DESC description = texture->GetDesc();
     D3D12_PLACED_SUBRESOURCE_FOOTPRINT footprint{};
     UINT64 bytes = 0;
-    device->GetCopyableFootprints(&description, 0, 1, 0, &footprint, nullptr, nullptr, &bytes);
+    const auto subresource = static_cast<UINT>(layer);
+    device->GetCopyableFootprints(&description, subresource, 1, 0, &footprint, nullptr, nullptr, &bytes);
 
     const D3D12_HEAP_PROPERTIES heap{.Type = D3D12_HEAP_TYPE_READBACK, .CPUPageProperty = D3D12_CPU_PAGE_PROPERTY_UNKNOWN, .MemoryPoolPreference = D3D12_MEMORY_POOL_UNKNOWN, .CreationNodeMask = 1, .VisibleNodeMask = 1};
     D3D12_RESOURCE_DESC bufferDescription{};
@@ -57,7 +59,7 @@ std::vector<std::uint8_t> Direct3D12ImageOwner::read() {
     D3D12_TEXTURE_COPY_LOCATION source{};
     source.pResource = texture.Get();
     source.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
-    source.SubresourceIndex = 0;
+    source.SubresourceIndex = subresource;
     D3D12_TEXTURE_COPY_LOCATION destination{};
     destination.pResource = buffer.Get();
     destination.Type = D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;
@@ -70,10 +72,10 @@ std::vector<std::uint8_t> Direct3D12ImageOwner::read() {
     void* mapped = nullptr;
     const D3D12_RANGE readRange{.Begin = 0, .End = static_cast<SIZE_T>(bytes)};
     check(buffer->Map(0, &readRange, &mapped), "Direct3D 12 mapped no buffer that the test reads.");
-    const std::size_t rowBytes = static_cast<std::size_t>(imageWidth) * 4U;
-    std::vector<std::uint8_t> pixels(rowBytes * static_cast<std::size_t>(imageHeight));
+    const std::size_t rowBytes = static_cast<std::size_t>(layout.width) * 4U;
+    std::vector<std::uint8_t> pixels(rowBytes * static_cast<std::size_t>(layout.height));
     const auto* rows = static_cast<const std::uint8_t*>(mapped) + footprint.Offset;
-    for (int row = 0; row < imageHeight; ++row) {
+    for (int row = 0; row < layout.height; ++row) {
         std::memcpy(pixels.data() + (static_cast<std::size_t>(row) * rowBytes), rows + (static_cast<std::size_t>(row) * footprint.Footprint.RowPitch), rowBytes);
     }
 

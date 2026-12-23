@@ -7,9 +7,16 @@
 
 namespace haylen::test {
 
-VulkanImageOwner::VulkanImageOwner(const gpu::NativeHandles& handles, int width, int height) : device(reinterpret_cast<VkDevice>(static_cast<std::uintptr_t>(handles.device))), physicalDevice(reinterpret_cast<VkPhysicalDevice>(static_cast<std::uintptr_t>(handles.physicalDevice))), queue(reinterpret_cast<VkQueue>(static_cast<std::uintptr_t>(handles.queue))), queueFamily(handles.queueFamily), imageWidth(width), imageHeight(height) {
+VulkanImageOwner::VulkanImageOwner(const gpu::NativeHandles& handles, const Layout& value) : ImageOwner(value), device(reinterpret_cast<VkDevice>(static_cast<std::uintptr_t>(handles.device))), physicalDevice(reinterpret_cast<VkPhysicalDevice>(static_cast<std::uintptr_t>(handles.physicalDevice))), queue(reinterpret_cast<VkQueue>(static_cast<std::uintptr_t>(handles.queue))), queueFamily(handles.queueFamily) {
     volkLoadDeviceTable(&vk, device);
-    const VkImageCreateInfo info{.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO, .pNext = nullptr, .flags = 0, .imageType = VK_IMAGE_TYPE_2D, .format = VK_FORMAT_R8G8B8A8_UNORM, .extent = {static_cast<std::uint32_t>(width), static_cast<std::uint32_t>(height), 1}, .mipLevels = 1, .arrayLayers = 1, .samples = VK_SAMPLE_COUNT_1_BIT, .tiling = VK_IMAGE_TILING_OPTIMAL, .usage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT, .sharingMode = VK_SHARING_MODE_EXCLUSIVE, .queueFamilyIndexCount = 0, .pQueueFamilyIndices = nullptr, .initialLayout = VK_IMAGE_LAYOUT_UNDEFINED};
+    if (layout.depth) {
+        aspect = VK_IMAGE_ASPECT_DEPTH_BIT;
+        restLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
+    }
+
+    const VkFormat format = layout.depth ? VK_FORMAT_D32_SFLOAT : VK_FORMAT_R8G8B8A8_UNORM;
+    const VkImageUsageFlags attachment = layout.depth ? VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT : VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
+    const VkImageCreateInfo info{.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO, .pNext = nullptr, .flags = 0, .imageType = VK_IMAGE_TYPE_2D, .format = format, .extent = {static_cast<std::uint32_t>(layout.width), static_cast<std::uint32_t>(layout.height), 1}, .mipLevels = 1, .arrayLayers = static_cast<std::uint32_t>(layout.layers), .samples = VK_SAMPLE_COUNT_1_BIT, .tiling = VK_IMAGE_TILING_OPTIMAL, .usage = attachment | VK_IMAGE_USAGE_TRANSFER_SRC_BIT, .sharingMode = VK_SHARING_MODE_EXCLUSIVE, .queueFamilyIndexCount = 0, .pQueueFamilyIndices = nullptr, .initialLayout = VK_IMAGE_LAYOUT_UNDEFINED};
     check(vk.vkCreateImage(device, &info, nullptr, &image), "Vulkan made no image for the test.");
 
     VkMemoryRequirements requirements{};
@@ -20,7 +27,7 @@ VulkanImageOwner::VulkanImageOwner(const gpu::NativeHandles& handles, int width,
         check(vk.vkBindImageMemory(device, image, memory, 0), "Vulkan bound no memory to the image of the test.");
         // clang-format off
         submit([this](VkCommandBuffer commands) {
-            barrier(commands, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
+            barrier(commands, VK_IMAGE_LAYOUT_UNDEFINED, restLayout);
         });
         // clang-format on
     } catch (...) {
@@ -33,13 +40,13 @@ VulkanImageOwner::~VulkanImageOwner() {
     destroy();
 }
 
-gpu::Device::ExternalImage VulkanImageOwner::describe() const {
-    return {.handle = std::bit_cast<std::uint64_t>(image), .width = imageWidth, .height = imageHeight, .label = "haylen-test-owned"};
+std::uint64_t VulkanImageOwner::getHandle() const {
+    return std::bit_cast<std::uint64_t>(image);
 }
 
-// The copy waits for every write before it on the queue, so it reads what the frames of the device drew, and leaves the image in the layout of color attachments again.
-std::vector<std::uint8_t> VulkanImageOwner::read() {
-    const VkDeviceSize size = static_cast<VkDeviceSize>(imageWidth) * static_cast<VkDeviceSize>(imageHeight) * 4U;
+// The copy waits for every write before it on the queue, so it reads what the frames of the device drew, and leaves the image in the layout of its attachments again.
+std::vector<std::uint8_t> VulkanImageOwner::read(int layer) {
+    const VkDeviceSize size = static_cast<VkDeviceSize>(layout.width) * static_cast<VkDeviceSize>(layout.height) * 4U;
     const VkBufferCreateInfo bufferInfo{.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, .pNext = nullptr, .flags = 0, .size = size, .usage = VK_BUFFER_USAGE_TRANSFER_DST_BIT, .sharingMode = VK_SHARING_MODE_EXCLUSIVE, .queueFamilyIndexCount = 0, .pQueueFamilyIndices = nullptr};
     VkBuffer buffer = VK_NULL_HANDLE;
     check(vk.vkCreateBuffer(device, &bufferInfo, nullptr, &buffer), "Vulkan made no buffer that the test reads.");
@@ -53,12 +60,12 @@ std::vector<std::uint8_t> VulkanImageOwner::read() {
         check(vk.vkAllocateMemory(device, &allocation, nullptr, &readable), "Vulkan gave no memory to the buffer that the test reads.");
         check(vk.vkBindBufferMemory(device, buffer, readable, 0), "Vulkan bound no memory to the buffer that the test reads.");
 
-        const VkBufferImageCopy region{.bufferOffset = 0, .bufferRowLength = 0, .bufferImageHeight = 0, .imageSubresource = {.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT, .mipLevel = 0, .baseArrayLayer = 0, .layerCount = 1}, .imageOffset = {}, .imageExtent = {static_cast<std::uint32_t>(imageWidth), static_cast<std::uint32_t>(imageHeight), 1}};
+        const VkBufferImageCopy region{.bufferOffset = 0, .bufferRowLength = 0, .bufferImageHeight = 0, .imageSubresource = {.aspectMask = aspect, .mipLevel = 0, .baseArrayLayer = static_cast<std::uint32_t>(layer), .layerCount = 1}, .imageOffset = {}, .imageExtent = {static_cast<std::uint32_t>(layout.width), static_cast<std::uint32_t>(layout.height), 1}};
         // clang-format off
         submit([this, buffer, &region](VkCommandBuffer commands) {
-            barrier(commands, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
+            barrier(commands, restLayout, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
             vk.vkCmdCopyImageToBuffer(commands, image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, buffer, 1, &region);
-            barrier(commands, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
+            barrier(commands, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, restLayout);
         });
         // clang-format on
 
@@ -123,7 +130,7 @@ void VulkanImageOwner::submit(const std::function<void(VkCommandBuffer)>& record
 }
 
 void VulkanImageOwner::barrier(VkCommandBuffer commands, VkImageLayout from, VkImageLayout to) const {
-    const VkImageMemoryBarrier moved{.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER, .pNext = nullptr, .srcAccessMask = VK_ACCESS_MEMORY_WRITE_BIT, .dstAccessMask = VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_MEMORY_WRITE_BIT, .oldLayout = from, .newLayout = to, .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED, .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED, .image = image, .subresourceRange = {.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT, .baseMipLevel = 0, .levelCount = 1, .baseArrayLayer = 0, .layerCount = 1}};
+    const VkImageMemoryBarrier moved{.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER, .pNext = nullptr, .srcAccessMask = VK_ACCESS_MEMORY_WRITE_BIT, .dstAccessMask = VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_MEMORY_WRITE_BIT, .oldLayout = from, .newLayout = to, .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED, .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED, .image = image, .subresourceRange = {.aspectMask = aspect, .baseMipLevel = 0, .levelCount = 1, .baseArrayLayer = 0, .layerCount = VK_REMAINING_ARRAY_LAYERS}};
     vk.vkCmdPipelineBarrier(commands, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, 0, 0, nullptr, 0, nullptr, 1, &moved);
 }
 

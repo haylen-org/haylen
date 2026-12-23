@@ -14,12 +14,14 @@ namespace haylen::test {
 // A `WGPUTexture` of the device of the test, as the textures of the subimages of the WebGPU binding of WebXR are, which the test reads through a buffer that it maps in turns of the event loop of the browser.
 class WebGpuImageOwner final : public ImageOwner {
   public:
-    WebGpuImageOwner(const gpu::NativeHandles& handles, int width, int height);
+    WebGpuImageOwner(const gpu::NativeHandles& handles, const Layout& value);
     ~WebGpuImageOwner() override;
 
-    [[nodiscard]] gpu::Device::ExternalImage describe() const override;
-    [[nodiscard]] std::vector<std::uint8_t> read() override;
+    [[nodiscard]] std::vector<std::uint8_t> read(int layer) override;
     [[nodiscard]] ::testing::AssertionResult release() override;
+
+  protected:
+    [[nodiscard]] std::uint64_t getHandle() const override;
 
   private:
     enum class Mapping : std::uint8_t {
@@ -36,8 +38,6 @@ class WebGpuImageOwner final : public ImageOwner {
 
     WGPUDevice device = nullptr;
     WGPUTexture texture = nullptr;
-    int imageWidth = 0;
-    int imageHeight = 0;
 };
 
 } // namespace haylen::test

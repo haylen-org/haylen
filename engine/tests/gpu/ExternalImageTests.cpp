@@ -27,7 +27,7 @@ TEST_P(GpuExternalImageTest, DrawsIntoAnImageOfAnotherOwnerAndLetsGoOfItOnceItsF
 
     const math::Color red{1.0F, 0.0F, 0.0F, 1.0F};
     const math::Color green{0.0F, 1.0F, 0.0F, 1.0F};
-    const std::unique_ptr<test::ImageOwner> owner = test::ImageOwner::make(device(), offscreen(), kWidth, kHeight);
+    const std::unique_ptr<test::ImageOwner> owner = test::ImageOwner::make(device(), offscreen(), {.width = kWidth, .height = kHeight});
     const Device::Image imported = device().importImage(owner->describe());
     ASSERT_TRUE(imported.isValid());
 
@@ -42,7 +42,7 @@ TEST_P(GpuExternalImageTest, DrawsIntoAnImageOfAnotherOwnerAndLetsGoOfItOnceItsF
     device().commit();
     device().destroy(imported);
 
-    const Pixels pixels{.width = kWidth, .height = kHeight, .bytes = owner->read()};
+    const Pixels pixels{.width = kWidth, .height = kHeight, .bytes = owner->read(0)};
     ASSERT_EQ(pixels.bytes.size(), static_cast<std::size_t>(kWidth) * kHeight * 4U);
     for (const int y : {0, kHeight - 1}) {
         EXPECT_TRUE(isNear(pixels.at(0, y), green)) << y;

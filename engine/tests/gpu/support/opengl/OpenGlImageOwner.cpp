@@ -5,14 +5,22 @@
 
 namespace haylen::test {
 
-OpenGlImageOwner::OpenGlImageOwner(gpu::GlContext& context, gpu::Api flavour, int width, int height) : imageWidth(width), imageHeight(height) {
+OpenGlImageOwner::OpenGlImageOwner(gpu::GlContext& context, gpu::Api flavour, const Layout& value) : ImageOwner(value) {
     using gpu::opengl::Gl;
     gl.load(context, flavour);
-    const Gl::Uint bound = getBinding(Gl::kTextureBinding2d);
+    const bool arrayed = layout.layers > 1;
+    const Gl::Enum target = arrayed ? Gl::kTexture2dArray : Gl::kTexture2d;
+    const Gl::Enum format = layout.depth ? Gl::kDepthComponent32f : Gl::kRgba8;
+    const Gl::Uint bound = getBinding(arrayed ? Gl::kTextureBinding2dArray : Gl::kTextureBinding2d);
     gl.genTextures(1, &texture);
-    gl.bindTexture(Gl::kTexture2d, texture);
-    gl.texStorage2D(Gl::kTexture2d, 1, Gl::kRgba8, width, height);
-    gl.bindTexture(Gl::kTexture2d, bound);
+    gl.bindTexture(target, texture);
+    if (arrayed) {
+        gl.texStorage3D(target, 1, format, layout.width, layout.height, layout.layers);
+    } else {
+        gl.texStorage2D(target, 1, format, layout.width, layout.height);
+    }
+
+    gl.bindTexture(target, bound);
     if (gl.getError() != Gl::kNoError) {
         destroy();
         throw std::runtime_error("OpenGL made no texture for the test.");
@@ -23,12 +31,12 @@ OpenGlImageOwner::~OpenGlImageOwner() {
     destroy();
 }
 
-gpu::Device::ExternalImage OpenGlImageOwner::describe() const {
-    return {.handle = texture, .width = imageWidth, .height = imageHeight, .label = "haylen-test-owned"};
+std::uint64_t OpenGlImageOwner::getHandle() const {
+    return texture;
 }
 
 // Reading the pixels of a framebuffer waits for every command of the context before it, so the test reads what the frames of the device drew.
-std::vector<std::uint8_t> OpenGlImageOwner::read() {
+std::vector<std::uint8_t> OpenGlImageOwner::read(int layer) {
     using gpu::opengl::Gl;
     const Gl::Uint bound = getBinding(Gl::kReadFramebufferBinding);
     Gl::Int alignment = 0;
@@ -37,13 +45,18 @@ std::vector<std::uint8_t> OpenGlImageOwner::read() {
     Gl::Uint framebuffer = 0;
     gl.genFramebuffers(1, &framebuffer);
     gl.bindFramebuffer(Gl::kReadFramebuffer, framebuffer);
-    gl.framebufferTexture2D(Gl::kReadFramebuffer, Gl::kColorAttachment0, Gl::kTexture2d, texture, 0);
+    if (layout.layers > 1) {
+        gl.framebufferTextureLayer(Gl::kReadFramebuffer, Gl::kColorAttachment0, texture, 0, layer);
+    } else {
+        gl.framebufferTexture2D(Gl::kReadFramebuffer, Gl::kColorAttachment0, Gl::kTexture2d, texture, 0);
+    }
+
     const bool complete = gl.checkFramebufferStatus(Gl::kReadFramebuffer) == Gl::kFramebufferComplete;
 
-    std::vector<std::uint8_t> pixels(static_cast<std::size_t>(imageWidth) * static_cast<std::size_t>(imageHeight) * 4U);
+    std::vector<std::uint8_t> pixels(static_cast<std::size_t>(layout.width) * static_cast<std::size_t>(layout.height) * 4U);
     if (complete) {
         gl.pixelStorei(Gl::kPackAlignment, 1);
-        gl.readPixels(0, 0, imageWidth, imageHeight, Gl::kRgba, Gl::kUnsignedByte, pixels.data());
+        gl.readPixels(0, 0, layout.width, layout.height, Gl::kRgba, Gl::kUnsignedByte, pixels.data());
         gl.pixelStorei(Gl::kPackAlignment, alignment);
     }
 

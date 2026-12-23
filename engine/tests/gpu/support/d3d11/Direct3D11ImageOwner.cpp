@@ -6,42 +6,43 @@
 
 namespace haylen::test {
 
-Direct3D11ImageOwner::Direct3D11ImageOwner(const gpu::NativeHandles& handles, int width, int height) : device(reinterpret_cast<ID3D11Device*>(static_cast<std::uintptr_t>(handles.device))), imageWidth(width), imageHeight(height) {
+Direct3D11ImageOwner::Direct3D11ImageOwner(const gpu::NativeHandles& handles, const Layout& value) : ImageOwner(value), device(reinterpret_cast<ID3D11Device*>(static_cast<std::uintptr_t>(handles.device))) {
     device->GetImmediateContext(context.GetAddressOf());
 
     D3D11_TEXTURE2D_DESC description{};
-    description.Width = static_cast<UINT>(width);
-    description.Height = static_cast<UINT>(height);
+    description.Width = static_cast<UINT>(layout.width);
+    description.Height = static_cast<UINT>(layout.height);
     description.MipLevels = 1;
-    description.ArraySize = 1;
-    description.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+    description.ArraySize = static_cast<UINT>(layout.layers);
+    description.Format = layout.depth ? DXGI_FORMAT_D32_FLOAT : DXGI_FORMAT_R8G8B8A8_UNORM;
     description.SampleDesc.Count = 1;
     description.Usage = D3D11_USAGE_DEFAULT;
-    description.BindFlags = static_cast<UINT>(D3D11_BIND_RENDER_TARGET);
+    description.BindFlags = static_cast<UINT>(layout.depth ? D3D11_BIND_DEPTH_STENCIL : D3D11_BIND_RENDER_TARGET);
     check(device->CreateTexture2D(&description, nullptr, texture.GetAddressOf()), "Direct3D 11 made no texture for the test.");
 }
 
-gpu::Device::ExternalImage Direct3D11ImageOwner::describe() const {
-    return {.handle = reinterpret_cast<std::uintptr_t>(texture.Get()), .width = imageWidth, .height = imageHeight, .label = "haylen-test-owned"};
+std::uint64_t Direct3D11ImageOwner::getHandle() const {
+    return reinterpret_cast<std::uintptr_t>(texture.Get());
 }
 
 // The copy runs after what the device recorded in the immediate context, and mapping the staging texture waits for it.
-std::vector<std::uint8_t> Direct3D11ImageOwner::read() {
+std::vector<std::uint8_t> Direct3D11ImageOwner::read(int layer) {
     D3D11_TEXTURE2D_DESC description{};
     texture->GetDesc(&description);
+    description.ArraySize = 1;
     description.Usage = D3D11_USAGE_STAGING;
     description.BindFlags = 0;
     description.CPUAccessFlags = static_cast<UINT>(D3D11_CPU_ACCESS_READ);
     Microsoft::WRL::ComPtr<ID3D11Texture2D> staging;
     check(device->CreateTexture2D(&description, nullptr, staging.GetAddressOf()), "Direct3D 11 made no staging texture that the test reads.");
-    context->CopyResource(staging.Get(), texture.Get());
+    context->CopySubresourceRegion(staging.Get(), 0, 0, 0, 0, texture.Get(), static_cast<UINT>(layer), nullptr);
 
     D3D11_MAPPED_SUBRESOURCE mapped{};
     check(context->Map(staging.Get(), 0, D3D11_MAP_READ, 0, &mapped), "Direct3D 11 mapped no staging texture that the test reads.");
-    const std::size_t rowBytes = static_cast<std::size_t>(imageWidth) * 4U;
-    std::vector<std::uint8_t> pixels(rowBytes * static_cast<std::size_t>(imageHeight));
+    const std::size_t rowBytes = static_cast<std::size_t>(layout.width) * 4U;
+    std::vector<std::uint8_t> pixels(rowBytes * static_cast<std::size_t>(layout.height));
     const auto* rows = static_cast<const std::uint8_t*>(mapped.pData);
-    for (int row = 0; row < imageHeight; ++row) {
+    for (int row = 0; row < layout.height; ++row) {
         std::memcpy(pixels.data() + (static_cast<std::size_t>(row) * rowBytes), rows + (static_cast<std::size_t>(row) * mapped.RowPitch), rowBytes);
     }
 

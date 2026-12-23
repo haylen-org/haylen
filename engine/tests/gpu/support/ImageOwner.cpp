@@ -27,52 +27,57 @@
 
 namespace haylen::test {
 
-std::unique_ptr<ImageOwner> ImageOwner::make(const gpu::Device& device, OffscreenSurface& surface, int width, int height) {
+std::unique_ptr<ImageOwner> ImageOwner::make(const gpu::Device& device, OffscreenSurface& surface, const Layout& value) {
     const gpu::Api api = device.getApi();
 #if defined(HAYLEN_GPU_VULKAN)
     if (api == gpu::Api::Vulkan) {
-        return std::make_unique<VulkanImageOwner>(device.getNativeHandles(), width, height);
+        return std::make_unique<VulkanImageOwner>(device.getNativeHandles(), value);
     }
 #endif
 #if defined(HAYLEN_GPU_METAL)
     if (api == gpu::Api::Metal) {
-        return std::make_unique<MetalImageOwner>(device.getNativeHandles(), width, height);
+        return std::make_unique<MetalImageOwner>(device.getNativeHandles(), value);
     }
 #endif
     if (gpu::Devices::usesGlContext(api)) {
-        std::unique_ptr<ImageOwner> owner = makeOpenGl(surface, api, width, height);
+        std::unique_ptr<ImageOwner> owner = makeOpenGl(surface, api, value);
         if (owner != nullptr) {
             return owner;
         }
     }
 #if defined(HAYLEN_GPU_DIRECT3D11)
     if (api == gpu::Api::Direct3D11) {
-        return std::make_unique<Direct3D11ImageOwner>(device.getNativeHandles(), width, height);
+        return std::make_unique<Direct3D11ImageOwner>(device.getNativeHandles(), value);
     }
 #endif
 #if defined(HAYLEN_GPU_DIRECT3D12)
     if (api == gpu::Api::Direct3D12) {
-        return std::make_unique<Direct3D12ImageOwner>(device.getNativeHandles(), width, height);
+        return std::make_unique<Direct3D12ImageOwner>(device.getNativeHandles(), value);
     }
 #endif
 #if defined(HAYLEN_GPU_WEBGPU)
     if (api == gpu::Api::WebGpu) {
-        return std::make_unique<WebGpuImageOwner>(device.getNativeHandles(), width, height);
+        return std::make_unique<WebGpuImageOwner>(device.getNativeHandles(), value);
     }
 #endif
     throw std::runtime_error(std::format("The GPU tests make no image of their own for the device of \"{}\".", core::EnumNames<gpu::Api>::name(api)));
 }
 
+gpu::Device::ExternalImage ImageOwner::describe() const {
+    const gpu::Device::PixelFormat format = layout.depth ? gpu::Device::PixelFormat::Depth32Float : gpu::Device::PixelFormat::Rgba8;
+    return {.handle = getHandle(), .width = layout.width, .height = layout.height, .layers = layout.layers, .format = format, .label = "haylen-test-owned"};
+}
+
 #if defined(HAYLEN_GPU_OPENGL) || defined(HAYLEN_GPU_OPENGLES) || defined(HAYLEN_GPU_WEBGL2)
-std::unique_ptr<ImageOwner> ImageOwner::makeOpenGl(OffscreenSurface& surface, gpu::Api api, int width, int height) {
+std::unique_ptr<ImageOwner> ImageOwner::makeOpenGl(OffscreenSurface& surface, gpu::Api api, const Layout& value) {
     if (!surface.getSurface().has_value() || surface.getSurface()->gl == nullptr) {
         return nullptr;
     }
 
-    return std::make_unique<OpenGlImageOwner>(*surface.getSurface()->gl, api, width, height);
+    return std::make_unique<OpenGlImageOwner>(*surface.getSurface()->gl, api, value);
 }
 #else
-std::unique_ptr<ImageOwner> ImageOwner::makeOpenGl(OffscreenSurface&, gpu::Api, int, int) {
+std::unique_ptr<ImageOwner> ImageOwner::makeOpenGl(OffscreenSurface&, gpu::Api, const Layout&) {
     return nullptr;
 }
 #endif

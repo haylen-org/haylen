@@ -8,11 +8,11 @@
 
 namespace haylen::test {
 
-WebGpuImageOwner::WebGpuImageOwner(const gpu::NativeHandles& handles, int width, int height) : device(reinterpret_cast<WGPUDevice>(static_cast<std::uintptr_t>(handles.device))), imageWidth(width), imageHeight(height) {
+WebGpuImageOwner::WebGpuImageOwner(const gpu::NativeHandles& handles, const Layout& value) : ImageOwner(value), device(reinterpret_cast<WGPUDevice>(static_cast<std::uintptr_t>(handles.device))) {
     WGPUTextureDescriptor descriptor = WGPU_TEXTURE_DESCRIPTOR_INIT;
     descriptor.usage = WGPUTextureUsage_RenderAttachment | WGPUTextureUsage_CopySrc;
-    descriptor.size = {.width = static_cast<std::uint32_t>(width), .height = static_cast<std::uint32_t>(height), .depthOrArrayLayers = 1};
-    descriptor.format = WGPUTextureFormat_RGBA8Unorm;
+    descriptor.size = {.width = static_cast<std::uint32_t>(layout.width), .height = static_cast<std::uint32_t>(layout.height), .depthOrArrayLayers = static_cast<std::uint32_t>(layout.layers)};
+    descriptor.format = layout.depth ? WGPUTextureFormat_Depth32Float : WGPUTextureFormat_RGBA8Unorm;
     texture = wgpuDeviceCreateTexture(device, &descriptor);
     if (texture == nullptr) {
         throw std::runtime_error("WebGPU made no texture for the test.");
@@ -23,15 +23,15 @@ WebGpuImageOwner::~WebGpuImageOwner() {
     destroy();
 }
 
-gpu::Device::ExternalImage WebGpuImageOwner::describe() const {
-    return {.handle = reinterpret_cast<std::uintptr_t>(texture), .width = imageWidth, .height = imageHeight, .label = "haylen-test-owned"};
+std::uint64_t WebGpuImageOwner::getHandle() const {
+    return reinterpret_cast<std::uintptr_t>(texture);
 }
 
 // The queue runs the copy after what the device submitted before, and the browser maps the buffer only in a later turn of its event loop.
-std::vector<std::uint8_t> WebGpuImageOwner::read() {
-    const std::uint32_t rowBytes = static_cast<std::uint32_t>(imageWidth) * 4U;
+std::vector<std::uint8_t> WebGpuImageOwner::read(int layer) {
+    const std::uint32_t rowBytes = static_cast<std::uint32_t>(layout.width) * 4U;
     const std::uint32_t pitch = (rowBytes + kRowAlignment - 1U) / kRowAlignment * kRowAlignment;
-    const std::uint64_t size = static_cast<std::uint64_t>(pitch) * static_cast<std::uint64_t>(imageHeight);
+    const std::uint64_t size = static_cast<std::uint64_t>(pitch) * static_cast<std::uint64_t>(layout.height);
     WGPUBufferDescriptor bufferDescriptor = WGPU_BUFFER_DESCRIPTOR_INIT;
     bufferDescriptor.usage = WGPUBufferUsage_CopyDst | WGPUBufferUsage_MapRead;
     bufferDescriptor.size = size;
@@ -40,11 +40,12 @@ std::vector<std::uint8_t> WebGpuImageOwner::read() {
     WGPUCommandEncoder encoder = wgpuDeviceCreateCommandEncoder(device, nullptr);
     WGPUTexelCopyTextureInfo from = WGPU_TEXEL_COPY_TEXTURE_INFO_INIT;
     from.texture = texture;
+    from.origin.z = static_cast<std::uint32_t>(layer);
     WGPUTexelCopyBufferInfo to = WGPU_TEXEL_COPY_BUFFER_INFO_INIT;
     to.buffer = buffer;
     to.layout.bytesPerRow = pitch;
-    to.layout.rowsPerImage = static_cast<std::uint32_t>(imageHeight);
-    const WGPUExtent3D extent{.width = static_cast<std::uint32_t>(imageWidth), .height = static_cast<std::uint32_t>(imageHeight), .depthOrArrayLayers = 1};
+    to.layout.rowsPerImage = static_cast<std::uint32_t>(layout.height);
+    const WGPUExtent3D extent{.width = static_cast<std::uint32_t>(layout.width), .height = static_cast<std::uint32_t>(layout.height), .depthOrArrayLayers = 1};
     wgpuCommandEncoderCopyTextureToBuffer(encoder, &from, &to, &extent);
     WGPUCommandBuffer commands = wgpuCommandEncoderFinish(encoder, nullptr);
     WGPUQueue queue = wgpuDeviceGetQueue(device);
@@ -70,8 +71,8 @@ std::vector<std::uint8_t> WebGpuImageOwner::read() {
         if (rows == nullptr) {
             mapping = Mapping::Failed;
         } else {
-            pixels.resize(static_cast<std::size_t>(rowBytes) * static_cast<std::size_t>(imageHeight));
-            for (int row = 0; row < imageHeight; ++row) {
+            pixels.resize(static_cast<std::size_t>(rowBytes) * static_cast<std::size_t>(layout.height));
+            for (int row = 0; row < layout.height; ++row) {
                 std::memcpy(pixels.data() + (static_cast<std::size_t>(row) * rowBytes), rows + (static_cast<std::size_t>(row) * pitch), rowBytes);
             }
         }

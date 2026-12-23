@@ -34,11 +34,12 @@ class TestXrRuntime final : public xr::RuntimeProvider {
     static constexpr std::uint64_t kNativeSession = 0x7E57'5E55;
     static constexpr std::array<xr::SessionClient::BlendMode, 3> kBlendModes{xr::SessionClient::BlendMode::Opaque, xr::SessionClient::BlendMode::Additive, xr::SessionClient::BlendMode::AlphaBlend};
 
-    // The image that both views draw into, by its graphics API and the handles of its color and its depth, which the null device takes as they come.
+    // The image that both views draw into, by its graphics API, the handles of its color and its depth and the format of its color, which the null device takes as they come.
     struct Image {
         gpu::Api api = gpu::Api::None;
         std::uint64_t color = 0x7E57'0001;
         std::uint64_t depth = 0x7E57'0002;
+        xr::SessionClient::ColorFormat colorFormat = xr::SessionClient::ColorFormat::Rgba8Srgb;
     };
 
     // A source of input that the sessions list, with the profile of its controller.
@@ -100,11 +101,11 @@ class TestXrRuntime final : public xr::RuntimeProvider {
             }
 
             if (runtime.layered) {
-                return {.kind = xr::SessionClient::TargetKind::Texture, .api = runtime.image.api, .color = runtime.image.color, .depth = runtime.image.depth, .colorFormat = xr::SessionClient::ColorFormat::Rgba8Srgb, .depthFormat = xr::SessionClient::DepthFormat::Depth32Float, .width = 1024, .height = 1024, .layer = index, .layers = 2, .viewport = {0.0F, 0.0F, 1024.0F, 1024.0F}};
+                return {.kind = xr::SessionClient::TargetKind::Texture, .api = runtime.image.api, .color = runtime.image.color, .depth = runtime.image.depth, .colorFormat = runtime.image.colorFormat, .depthFormat = xr::SessionClient::DepthFormat::Depth32Float, .width = 1024, .height = 1024, .layer = index, .layers = 2, .viewport = {0.0F, 0.0F, 1024.0F, 1024.0F}};
             }
 
             const float left = index == 0 ? 0.0F : 1024.0F;
-            return {.kind = xr::SessionClient::TargetKind::Texture, .api = runtime.image.api, .color = runtime.image.color, .depth = runtime.image.depth, .colorFormat = xr::SessionClient::ColorFormat::Rgba8Srgb, .depthFormat = xr::SessionClient::DepthFormat::Depth32Float, .width = 2048, .height = 1024, .layers = 1, .viewport = {left, 0.0F, 1024.0F, 1024.0F}};
+            return {.kind = xr::SessionClient::TargetKind::Texture, .api = runtime.image.api, .color = runtime.image.color, .depth = runtime.image.depth, .colorFormat = runtime.image.colorFormat, .depthFormat = xr::SessionClient::DepthFormat::Depth32Float, .width = 2048, .height = 1024, .layers = 1, .viewport = {left, 0.0F, 1024.0F, 1024.0F}};
         }
 
         [[nodiscard]] xr::SessionClient::Location locate(xr::SessionClient::Space target, xr::SessionClient::Space) override {

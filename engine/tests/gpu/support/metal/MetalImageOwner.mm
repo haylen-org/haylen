@@ -15,11 +15,17 @@ class MetalImageOwner::Native final {
     id<MTLTexture> texture = nil;
 };
 
-MetalImageOwner::MetalImageOwner(const gpu::NativeHandles& handles, int width, int height) : native(std::make_unique<Native>()), imageWidth(width), imageHeight(height) {
+MetalImageOwner::MetalImageOwner(const gpu::NativeHandles& handles, const Layout& value) : ImageOwner(value), native(std::make_unique<Native>()) {
     native->device = (__bridge id<MTLDevice>)reinterpret_cast<void*>(static_cast<std::uintptr_t>(handles.device));
     native->queue = (__bridge id<MTLCommandQueue>)reinterpret_cast<void*>(static_cast<std::uintptr_t>(handles.queue));
     @autoreleasepool {
-        MTLTextureDescriptor* description = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRGBA8Unorm width:static_cast<NSUInteger>(width) height:static_cast<NSUInteger>(height) mipmapped:NO];
+        const MTLPixelFormat format = layout.depth ? MTLPixelFormatDepth32Float : MTLPixelFormatRGBA8Unorm;
+        MTLTextureDescriptor* description = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:format width:static_cast<NSUInteger>(layout.width) height:static_cast<NSUInteger>(layout.height) mipmapped:NO];
+        if (layout.layers > 1) {
+            description.textureType = MTLTextureType2DArray;
+            description.arrayLength = static_cast<NSUInteger>(layout.layers);
+        }
+
         description.usage = MTLTextureUsageRenderTarget | MTLTextureUsageShaderRead;
         description.storageMode = MTLStorageModePrivate;
         native->texture = [native->device newTextureWithDescriptor:description];
@@ -32,14 +38,14 @@ MetalImageOwner::MetalImageOwner(const gpu::NativeHandles& handles, int width, i
 
 MetalImageOwner::~MetalImageOwner() = default;
 
-gpu::Device::ExternalImage MetalImageOwner::describe() const {
-    return {.handle = reinterpret_cast<std::uintptr_t>((__bridge void*)native->texture), .width = imageWidth, .height = imageHeight, .label = "haylen-test-owned"};
+std::uint64_t MetalImageOwner::getHandle() const {
+    return reinterpret_cast<std::uintptr_t>((__bridge void*)native->texture);
 }
 
 // The queue of the device runs its command buffers in the order they were committed, so the blit reads what the frames of the device drew. The pool lets go of the command buffer of the blit, which holds the texture, before the call returns.
-std::vector<std::uint8_t> MetalImageOwner::read() {
-    const NSUInteger rowBytes = static_cast<NSUInteger>(imageWidth) * 4U;
-    std::vector<std::uint8_t> pixels(static_cast<std::size_t>(rowBytes) * static_cast<std::size_t>(imageHeight));
+std::vector<std::uint8_t> MetalImageOwner::read(int layer) {
+    const NSUInteger rowBytes = static_cast<NSUInteger>(layout.width) * 4U;
+    std::vector<std::uint8_t> pixels(static_cast<std::size_t>(rowBytes) * static_cast<std::size_t>(layout.height));
     @autoreleasepool {
         id<MTLBuffer> buffer = [native->device newBufferWithLength:pixels.size() options:MTLResourceStorageModeShared];
         id<MTLCommandBuffer> commands = [native->queue commandBuffer];
@@ -48,7 +54,7 @@ std::vector<std::uint8_t> MetalImageOwner::read() {
         }
 
         id<MTLBlitCommandEncoder> blit = [commands blitCommandEncoder];
-        [blit copyFromTexture:native->texture sourceSlice:0 sourceLevel:0 sourceOrigin:MTLOriginMake(0, 0, 0) sourceSize:MTLSizeMake(static_cast<NSUInteger>(imageWidth), static_cast<NSUInteger>(imageHeight), 1) toBuffer:buffer destinationOffset:0 destinationBytesPerRow:rowBytes destinationBytesPerImage:pixels.size()];
+        [blit copyFromTexture:native->texture sourceSlice:static_cast<NSUInteger>(layer) sourceLevel:0 sourceOrigin:MTLOriginMake(0, 0, 0) sourceSize:MTLSizeMake(static_cast<NSUInteger>(layout.width), static_cast<NSUInteger>(layout.height), 1) toBuffer:buffer destinationOffset:0 destinationBytesPerRow:rowBytes destinationBytesPerImage:pixels.size()];
         [blit endEncoding];
         [commands commit];
         [commands waitUntilCompleted];

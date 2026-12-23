@@ -11,14 +11,16 @@
 
 namespace haylen::test {
 
-// An `ID3D12Resource` on the device of the test in the state of render targets, as the images of the swapchains of OpenXR on Direct3D 12 are, which the test reads through a readback buffer that a command list of its own fills on the queue of the device.
+// An `ID3D12Resource` on the device of the test in the state of render targets or of depth writes, as the images of the swapchains of OpenXR on Direct3D 12 are, which the test reads through a readback buffer that a command list of its own fills on the queue of the device.
 class Direct3D12ImageOwner final : public ImageOwner {
   public:
-    Direct3D12ImageOwner(const gpu::NativeHandles& handles, int width, int height);
+    Direct3D12ImageOwner(const gpu::NativeHandles& handles, const Layout& value);
 
-    [[nodiscard]] gpu::Device::ExternalImage describe() const override;
-    [[nodiscard]] std::vector<std::uint8_t> read() override;
+    [[nodiscard]] std::vector<std::uint8_t> read(int layer) override;
     [[nodiscard]] ::testing::AssertionResult release() override;
+
+  protected:
+    [[nodiscard]] std::uint64_t getHandle() const override;
 
   private:
     static constexpr DWORD kWaitMilliseconds = 10000;
@@ -31,8 +33,6 @@ class Direct3D12ImageOwner final : public ImageOwner {
     Microsoft::WRL::ComPtr<ID3D12Device> device;
     Microsoft::WRL::ComPtr<ID3D12CommandQueue> queue;
     Microsoft::WRL::ComPtr<ID3D12Resource> texture;
-    int imageWidth = 0;
-    int imageHeight = 0;
 };
 
 } // namespace haylen::test
