@@ -14,6 +14,8 @@
 #include "gpu/support/Renderer3DFixture.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
+#include "haylen/3d/graphics/Mesh3D.hpp"
+#include "haylen/3d/graphics/MeshData3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/graphics/Device.hpp"
@@ -242,14 +244,19 @@ class GpuMaterial3DTest : public test::Renderer3DFixture {
         return makeTexels(2, 1, kTexels);
     }
 
-    // An array of one layer of one texel whose channels hold the level, which a map reads the same anywhere.
-    [[nodiscard]] graphics::Texture makeEvenMap(std::uint8_t level) {
-        const std::array<std::byte, 4> texel{std::byte{level}, std::byte{level}, std::byte{level}, std::byte{255}};
-        const std::array<std::span<const std::byte>, 1> levels{texel};
-        const graphics::Device::TextureData data{.type = Device::TextureType::Array, .width = 1, .height = 1, .levels = levels};
+    // An array of one layer with one row of texels, which the maps of a material read.
+    [[nodiscard]] graphics::Texture makeMap(std::span<const std::array<std::uint8_t, 4>> texels) {
+        const std::array<std::span<const std::byte>, 1> levels{std::as_bytes(texels)};
+        const graphics::Device::TextureData data{.type = Device::TextureType::Array, .width = static_cast<int>(texels.size()), .height = 1, .levels = levels};
         graphics::Texture::Options options{.filter = graphics::Texture::Filter::Nearest, .colorSpace = graphics::Texture::ColorSpace::Linear};
         options.setWrap(graphics::Texture::Wrap::Repeat);
         return fixture->engine().getGraphics().createTexture(data, options);
+    }
+
+    // A map of one texel whose channels hold the level, which reads the same anywhere.
+    [[nodiscard]] graphics::Texture makeEvenMap(std::uint8_t level) {
+        const std::array<std::array<std::uint8_t, 4>, 1> texel{{{level, level, level, 255}}};
+        return makeMap(texel);
     }
 
     [[nodiscard]] static float getFraction(float value) {
@@ -340,6 +347,46 @@ TEST_P(GpuMaterial3DTest, ScalesAndTintsTheReflectionOfADielectric) {
             const math::Vec3 fresnel{getFresnel(0.04F * tint.x, 1.0F, reflection.viewHalf), getFresnel(0.04F * tint.y, 1.0F, reflection.viewHalf), getFresnel(0.04F * tint.z, 1.0F, reflection.viewHalf)};
             return fresnel * highlight;
         });
+        // clang-format on
+    }
+}
+
+// The index of refraction of a dielectric sets how much light it reflects head-on, as much as water, glass and a gem do.
+TEST_P(GpuMaterial3DTest, ReflectsADielectricByItsIndexOfRefraction) {
+    constexpr float kRoughness = 0.4F;
+    const math::Vec3 light{0.3F, 0.2F, 1.0F};
+    for (const float ior : {1.33F, 1.5F, 1.8F}) {
+        const graphics3d::Material3D::Options options{.baseColor = math::Color::black(), .roughness = kRoughness, .ior = ior};
+        const float headOn = std::pow((ior - 1.0F) / (ior + 1.0F), 2.0F);
+        // clang-format off
+        expectUnderSun("The dielectric", options, light, [headOn](const Reflection& reflection) {
+            return makeGray(getFresnel(headOn, 1.0F, reflection.viewHalf) * getHighlight(reflection, kRoughness));
+        });
+        // clang-format on
+    }
+}
+
+// A retroreflective surface reflects the light as a surface seen from the other side of its normal, so under a sun to the side of the eye its highlight stands toward the sun, and half the strength mixes both reflections.
+TEST_P(GpuMaterial3DTest, SendsTheLightOfARetroreflectiveSurfaceBackTowardIt) {
+    constexpr float kRoughness = 0.4F;
+    constexpr float kTurn = math::Math::kPi / 6.0F;
+    const math::Vec3 light{0.1F, 0.1F, 1.0F};
+    const math::Vec3 normal = getNormal(kTurn);
+    for (const float strength : {0.0F, 0.5F, 1.0F}) {
+        coverView({.baseColor = math::Color::black(), .roughness = kRoughness, .retroreflection = strength}, kTurn);
+        addSun(light);
+        // clang-format off
+        const auto reflect = [](const Reflection& reflection) {
+            return getFresnel(0.04F, 1.0F, reflection.viewHalf) * getHighlight(reflection, kRoughness);
+        };
+        expectModel("The retroreflection", [strength, normal, &reflect](const Reflection& reflection) {
+            Reflection back = reflection;
+            back.view = normal * (2.0F * reflection.normalView) - reflection.view;
+            back.half = (back.light + back.view).getNormalized();
+            back.normalHalf = math::Vec3::dot(normal, back.half);
+            back.viewHalf = math::Vec3::dot(back.view, back.half);
+            return makeGray(std::lerp(reflect(reflection), reflect(back), strength));
+        }, kTurn, light);
         // clang-format on
     }
 }
@@ -484,6 +531,42 @@ TEST_P(GpuMaterial3DTest, SplitsTheColorsBehindADispersiveSlab) {
     for (std::size_t channel = 0; channel < iors.size(); ++channel) {
         const float expected = kSize * (0.5F - getSlabShift(kThickness, kTurn, iors.at(channel)));
         EXPECT_NEAR(whiteColumns.at(channel), expected, 0.75F) << "Channel " << channel << " bends by an index of refraction of " << iors.at(channel) << ".";
+    }
+}
+
+// The light that crosses a volume takes the attenuation color once for each attenuation distance of its way through it, so a slab twice as thick takes it twice.
+TEST_P(GpuMaterial3DTest, TintsTheLightThatCrossesAVolumeByItsLength) {
+    if (!castsShadows()) {
+        GTEST_SKIP() << kNoShadows;
+    }
+
+    if (!samplesViewDepth()) {
+        GTEST_SKIP() << "This device samples no depth image of 3D views, which transmissive surfaces read.";
+    }
+
+    constexpr float kDistance = 0.5F;
+    constexpr math::Color kTint{1.0F, 0.8F, 0.5F, 1.0F};
+    const math::Vec3 tint = getLinear(kTint);
+    // clang-format off
+    const auto readMiddle = [this](const graphics3d::Material3D::Options& options) {
+        coverView(options);
+        const graphics3d::Material3D white = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit});
+        static_cast<void>(world->add({.mesh = makeQuad(20.0F), .materials = {white}, .transform = placedAt({0.0F, 0.0F, -3.0F})}));
+        return getLight(readLight(3), kSize / 2, kSize / 2);
+    };
+    // clang-format on
+
+    for (const float thickness : {0.5F, 1.0F}) {
+        graphics3d::Material3D::Options options{.roughness = 0.0F, .transmission = 1.0F, .refraction = graphics3d::Material3D::Refraction::Planar, .thickness = thickness};
+        const math::Vec3 clear = readMiddle(options);
+        options.attenuationColor = kTint;
+        options.attenuationDistance = kDistance;
+        const math::Vec3 tinted = readMiddle(options);
+
+        const float lengths = thickness / kDistance;
+        const math::Vec3 expected{clear.x * std::pow(tint.x, lengths), clear.y * std::pow(tint.y, lengths), clear.z * std::pow(tint.z, lengths)};
+        ASSERT_GT(clear.x, 0.8F);
+        expectLight(tinted, expected, 0.01F, kSize / 2, kSize / 2, "The light through the volume");
     }
 }
 
@@ -667,6 +750,77 @@ TEST_P(GpuMaterial3DTest, TilesATextureAtRandomWithoutItsRepeats) {
 
     EXPECT_GT(compared, kSize * kSize / 2);
     EXPECT_GT(moved, compared / 3) << "Most reads land on other texels than the ones that plain tiling repeats.";
+}
+
+// A texture transform scales the texture coordinates, then turns them and then shifts them, as the texture transform of glTF does.
+TEST_P(GpuMaterial3DTest, ScalesTurnsAndShiftsTheCoordinatesOfATexture) {
+    constexpr float kSide = 4.0F;
+    constexpr float kTurn = math::Math::kPi / 5.0F;
+    constexpr math::Vec2 kScale{2.0F, 1.5F};
+    constexpr math::Vec2 kOffset{0.3F, 0.1F};
+    coverView({.baseColorTexture = makeSplit(), .roughness = 1.0F, .baseColorTransform = {.offset = kOffset, .rotation = kTurn, .scale = kScale}, .specular = 0.0F}, 0.0F, kSide);
+    addSky();
+
+    const graphics::Device::TargetLight light = readLight(3);
+    int compared = 0;
+    for (int y = 0; y < kSize; ++y) {
+        for (int x = 0; x < kSize; ++x) {
+            const math::Vec3 point = findPoint(x, y, 0.0F);
+            const math::Vec2 scaled{(point.x / kSide + 0.5F) * kScale.x, (0.5F - point.y / kSide) * kScale.y};
+            const float place = std::cos(kTurn) * scaled.x + std::sin(kTurn) * scaled.y + kOffset.x;
+            if (std::max(std::abs(point.x), std::abs(point.y)) > kSide * 0.49F || !isClearOfSplit(place)) {
+                continue;
+            }
+
+            expectLight(getLight(light, x, y), readSplit(place), 0.01F, x, y, "The turned texture");
+            ++compared;
+        }
+    }
+    EXPECT_GT(compared, kSize * kSize / 2);
+}
+
+// A light map lights a surface along the second texture coordinates of its mesh with its color times its alpha times its range, in place of the light of the sky.
+TEST_P(GpuMaterial3DTest, LightsASurfaceByItsLightMapInPlaceOfTheSky) {
+    constexpr float kSide = 5.0F;
+    constexpr float kRange = 2.0F * math::Math::kPi;
+    constexpr std::array<std::array<std::uint8_t, 4>, 2> kTexels{{{255, 102, 0, 204}, {0, 51, 255, 102}}};
+
+    // The second coordinates run up the wall, so the first texel lights its lower half and the second its upper one.
+    graphics3d::MeshData3D wall;
+    constexpr float kHalf = kSide * 0.5F;
+    wall.positions = {{-kHalf, -kHalf, 0.0F}, {kHalf, -kHalf, 0.0F}, {kHalf, kHalf, 0.0F}, {-kHalf, kHalf, 0.0F}};
+    wall.normals.assign(4, {0.0F, 0.0F, 1.0F});
+    wall.uv0 = {{0.0F, 1.0F}, {1.0F, 1.0F}, {1.0F, 0.0F}, {0.0F, 0.0F}};
+    wall.uv1 = {{0.0F, 0.0F}, {0.0F, 1.0F}, {1.0F, 1.0F}, {1.0F, 0.0F}};
+    wall.indices = {0, 1, 2, 0, 2, 3};
+
+    const graphics3d::Material3D material = graphics3d::Material3D::create({.roughness = 1.0F, .specular = 0.0F, .lightMapRange = kRange, .mapTexture = makeMap(kTexels), .lightMap = {.layer = 0, .transform = {.texCoord = 1}}});
+    static_cast<void>(world->add({.mesh = graphics3d::Mesh3D::create(fixture->engine().getGraphics(), wall), .materials = {material}}));
+    addSky();
+
+    const graphics::Device::TargetLight light = readLight(3);
+    for (const std::array<int, 2>& pixel : kPixels) {
+        const std::array<std::uint8_t, 4>& texel = kTexels.at(findPoint(pixel[0], pixel[1], 0.0F).y > 0.0F ? 1 : 0);
+        const float scale = static_cast<float>(texel[3]) / 255.0F * kRange / math::Math::kPi / 255.0F;
+        const math::Vec3 expected = math::Vec3{static_cast<float>(texel[0]), static_cast<float>(texel[1]), static_cast<float>(texel[2])} * scale;
+        expectLight(getLight(light, pixel[0], pixel[1]), expected, 0.005F, pixel[0], pixel[1], "The light map");
+    }
+}
+
+// A surface fades between two distances from the eye, away as it recedes when the start is the nearer one and away as it comes near when the start is the farther one.
+TEST_P(GpuMaterial3DTest, FadesASurfaceBetweenTwoDistances) {
+    constexpr float kTurn = math::Math::kPi / 4.0F;
+    constexpr std::array<std::array<float, 2>, 2> kFades{{{3.0F, 5.0F}, {5.0F, 3.0F}}};
+    for (const std::array<float, 2>& fade : kFades) {
+        coverView({.model = graphics3d::Material3D::Model::Unlit, .alphaMode = graphics3d::Material3D::AlphaMode::Blend, .fadeStart = fade[0], .fadeEnd = fade[1]}, kTurn);
+
+        const graphics::Device::TargetLight light = readLight(3);
+        for (int x = 0; x < kSize; ++x) {
+            const float distance = (findPoint(x, kSize / 2, kTurn) - camera.position).getLength();
+            const float share = 1.0F - std::clamp((distance - fade[0]) / (fade[1] - fade[0]), 0.0F, 1.0F);
+            expectLight(getLight(light, x, kSize / 2), makeGray(share), 0.01F, x, kSize / 2, "The faded surface");
+        }
+    }
 }
 
 // A height map lowers a turned surface under its texture coordinates, so the texture shows where the ray of the view meets the lower plane, by the depth that the level of the map leaves of the height scale.
