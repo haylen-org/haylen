@@ -431,6 +431,28 @@ TEST_P(GpuLifetimeTest, MakesProgramsThatItPreparedAhead) {
     prepared.getResource()->compiled.clear();
 }
 
+// A pipeline needs its program no longer than its make, so it draws after the program was destroyed.
+TEST_P(GpuLifetimeTest, DrawsWithAPipelineWhoseProgramWasDestroyed) {
+    core::JobSystem ownJobs([](const std::string& error) { ADD_FAILURE() << error; });
+    core::SerialQueue ownPreparations(ownJobs, core::JobSystem::Pool::Task);
+    const graphics::Shader shader = graphics::Shader::parse(core::EmbeddedFiles::getConformanceShader());
+    const Device::Program plane = shader.getResource()->getProgram(device(), ownPreparations, "plane").program.get();
+    const std::array<Device::ColorTarget, 1> formats{};
+    const Device::Pipeline pipeline = device().makePipeline({.program = plane, .colors = formats, .label = "haylen-test-outlived"});
+    device().destroy(plane);
+    shader.getResource()->compiled.clear();
+
+    const Device::Image target = makeTarget(kSize, kSize);
+    const std::array<Device::ColorAttachment, 1> colors{{{.image = target}}};
+    device().beginPass({.colors = colors});
+    device().applyPipeline(pipeline);
+    drawPlane({0.0F, 1.0F, 0.0F, 1.0F});
+    device().endPass();
+    device().commit();
+    EXPECT_TRUE(isNear(read(target, kSize, kSize).at(4, 4), {0.0F, 1.0F, 0.0F, 1.0F}));
+    device().destroy(pipeline);
+}
+
 // A device that the engine releases is no lost device, so the end of it that WebGPU reports in a later turn of the event loop logs no error. The devices of the other APIs report no end of a device that the engine releases.
 TEST_P(GpuLifetimeTest, ReleasesADeviceWithoutReportingItLost) {
     if (GetParam() != Api::WebGpu) {

@@ -253,6 +253,9 @@ class Device final : public gpu::Device {
         std::uint64_t fragmentConstants = 0;
         std::uint64_t computeConstants = 0;
         ProgramSlots::Description slots{};
+        // The pipelines made from the program that live.
+        int pipelines = 0;
+        bool destroyed = false;
     };
 
     // What a pipeline of the swapchain is made from, kept so that a surface of another format or sample count makes it again.
@@ -396,6 +399,8 @@ class Device final : public gpu::Device {
     [[nodiscard]] static std::uint32_t getFrameTextures(const ProgramDesc& desc) noexcept;
     [[nodiscard]] WGPUShaderModule takeModule(std::string_view source, std::string_view label, const std::string*& key);
     void releaseProgramModule(WGPUShaderModule module, const std::string* key) noexcept;
+    void releaseProgram(std::uint64_t program) noexcept;
+    void forgetProgramUse(std::uint64_t program) noexcept;
     [[nodiscard]] WGPUTextureView getStorageView(ImageRecord& image, int mipLevel);
     [[nodiscard]] const BufferRules::Description* findBuffer(Buffer buffer) const noexcept;
     [[nodiscard]] const SamplerRules::Description* findSampler(Sampler sampler) const noexcept;

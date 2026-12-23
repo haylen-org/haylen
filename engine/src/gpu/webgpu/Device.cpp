@@ -867,11 +867,15 @@ gpu::Device::Pipeline Device::makePipeline(const PipelineDesc& desc) {
         return {pipelines.reserve()};
     }
 
-    const PipelineRules::Description description = PipelineRules::check(desc, programs.get(desc.program.id).slots, capabilities);
+    // A program that its destroy keeps for the pipelines made from it takes no new pipeline.
+    ProgramRecord* found = programs.find(desc.program.id);
+    ProgramRecord& program = ObjectRules::require(found != nullptr && !found->destroyed ? found : nullptr);
+    const PipelineRules::Description description = PipelineRules::check(desc, program.slots, capabilities);
     PipelineRecord record{.program = desc.program.id, .indexFormat = Conversions::toIndexFormat(desc.indexType), .description = description};
     if (desc.compileQueue != nullptr) {
         record.progress = PipelineState::Compiling;
         const std::uint64_t id = pipelines.add(std::move(record), desc.kept.id);
+        ++program.pipelines;
         compilePipeline(desc, id);
         return {id};
     }
@@ -881,7 +885,9 @@ gpu::Device::Pipeline Device::makePipeline(const PipelineDesc& desc) {
         record.swapchain = SwapchainPipeline::from(desc);
     }
 
-    return {pipelines.add(std::move(record), desc.kept.id)};
+    const std::uint64_t id = pipelines.add(std::move(record), desc.kept.id);
+    ++program.pipelines;
+    return {id};
 }
 
 gpu::Device::Pipeline Device::makeComputePipeline(const ComputePipelineDesc& desc) {
@@ -889,7 +895,8 @@ gpu::Device::Pipeline Device::makeComputePipeline(const ComputePipelineDesc& des
         return {pipelines.reserve()};
     }
 
-    const ProgramRecord& program = programs.get(desc.program.id);
+    ProgramRecord* found = programs.find(desc.program.id);
+    ProgramRecord& program = ObjectRules::require(found != nullptr && !found->destroyed ? found : nullptr);
     PipelineRecord record{.program = desc.program.id, .description = PipelineRules::checkCompute(program.slots)};
     WGPUComputePipelineDescriptor descriptor = WGPU_COMPUTE_PIPELINE_DESCRIPTOR_INIT;
     descriptor.label = Conversions::toText(desc.label);
@@ -905,6 +912,7 @@ gpu::Device::Pipeline Device::makeComputePipeline(const ComputePipelineDesc& des
     if (desc.compileQueue != nullptr) {
         record.progress = PipelineState::Compiling;
         const std::uint64_t id = pipelines.add(std::move(record), desc.kept.id);
+        ++program.pipelines;
         auto compilation = std::make_unique<Compilation>(Compilation{.landing = compiledPipelines, .id = id});
         WGPUCreateComputePipelineAsyncCallbackInfo callback = WGPU_CREATE_COMPUTE_PIPELINE_ASYNC_CALLBACK_INFO_INIT;
         callback.mode = WGPUCallbackMode_AllowSpontaneous;
@@ -916,7 +924,9 @@ gpu::Device::Pipeline Device::makeComputePipeline(const ComputePipelineDesc& des
 
     record.computePipeline = wgpuDeviceCreateComputePipeline(device, &descriptor);
     tally.record(false);
-    return {pipelines.add(std::move(record), desc.kept.id)};
+    const std::uint64_t id = pipelines.add(std::move(record), desc.kept.id);
+    ++program.pipelines;
+    return {id};
 }
 
 void Device::rebuildSwapchainPipelines() {
@@ -1099,11 +1109,36 @@ void Device::destroy(Sampler sampler) noexcept {
     }
 }
 
+// The layouts and the modules of a program stay while pipelines made from it bind through them or make themselves again.
 void Device::destroy(Program program) noexcept {
-    if (std::optional<ProgramRecord> record = programs.remove(program.id)) {
+    ProgramRecord* record = programs.find(program.id);
+    if (record == nullptr || record->destroyed) {
+        return;
+    }
+
+    record->destroyed = true;
+    if (record->pipelines == 0) {
+        releaseProgram(program.id);
+    }
+}
+
+void Device::releaseProgram(std::uint64_t program) noexcept {
+    if (std::optional<ProgramRecord> record = programs.remove(program)) {
         releaseProgramModule(record->vertex, record->vertexSource);
         releaseProgramModule(record->fragment, record->fragmentSource);
         releaseProgramModule(record->compute, record->computeSource);
+    }
+}
+
+void Device::forgetProgramUse(std::uint64_t program) noexcept {
+    ProgramRecord* record = programs.find(program);
+    if (record == nullptr) {
+        return;
+    }
+
+    --record->pipelines;
+    if (record->destroyed && record->pipelines == 0) {
+        releaseProgram(program);
     }
 }
 
@@ -1118,6 +1153,7 @@ void Device::destroy(Pipeline pipeline) noexcept {
             retire(Retired::Kind::ComputePipeline, record->computePipeline);
         }
 
+        forgetProgramUse(record->program);
         bound = {};
     }
 }
