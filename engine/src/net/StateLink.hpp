@@ -210,6 +210,10 @@ class StateLink final {
     // The writing side.
     std::vector<Sending> sendings;
     std::vector<Removal> removals;
+
+    // The objects that the player had from an earlier authority in ascending order, and whether it still has to hear which of them it no longer has.
+    std::vector<std::uint32_t> held;
+    bool greeting = false;
     std::vector<Candidate> candidates;
     std::size_t nextCandidate = 0;
     std::optional<std::uint64_t> currentStep;

@@ -8,7 +8,11 @@
 
 namespace haylen::net {
 
-StateLink::StateLink(const Context& shared, std::uint32_t id, const StateReplicator::PlayerOptions& options) : context(shared), player(id), groups(options.groups), bytesPerStep(options.bytesPerStep) {}
+StateLink::StateLink(const Context& shared, std::uint32_t id, const StateReplicator::PlayerOptions& options) : context(shared), player(id), groups(options.groups), bytesPerStep(options.bytesPerStep), held(options.objects), greeting(shared.authority && !options.objects.empty()) {
+    std::ranges::sort(held);
+    const auto repeated = std::ranges::unique(held);
+    held.erase(repeated.begin(), repeated.end());
+}
 
 void StateLink::setBytesPerStep(double value) noexcept {
     // Packets without a bound left a debt that a player with one never pays.
@@ -84,7 +88,7 @@ void StateLink::start(Sending& sending, const StateObject& object) {
 }
 
 void StateLink::retire(Sending& sending, bool destroyed) {
-    if (context.authority && sending.sends > 0) {
+    if (context.authority && (sending.sends > 0 || std::ranges::binary_search(held, sending.id))) {
         removals.push_back({.id = sending.id, .step = *currentStep, .destroyed = destroyed});
     }
 
@@ -155,6 +159,15 @@ void StateLink::prepare(std::uint64_t step) {
     sendings.resize(std::max(sendings.size(), context.objects.getSlotCount()));
     for (std::size_t slot = 0; slot < sendings.size(); ++slot) {
         prepareObject(slot);
+    }
+
+    if (greeting) {
+        greeting = false;
+        for (const std::uint32_t id : held) {
+            if (!isSending(id)) {
+                removals.push_back({.id = id, .step = step, .destroyed = context.objects.find(id) == nullptr});
+            }
+        }
     }
 
     std::ranges::sort(candidates, [](const Candidate& first, const Candidate& second) { return first.urgency != second.urgency ? first.urgency > second.urgency : first.slot < second.slot; });

@@ -136,6 +136,10 @@ void StateReplicator::addPlayer(std::uint32_t player, const PlayerOptions& setti
     }
 
     checkBytesPerStep(settings.bytesPerStep);
+    if (settings.objects.size() > options.maxObjects * 2 || std::ranges::find(settings.objects, 0U) != settings.objects.end()) {
+        throw std::invalid_argument(std::format("The objects that a player shows already are up to {} identifiers above 0.", options.maxObjects * 2));
+    }
+
     const StateLink::Context context{.layouts = layouts, .objects = *objects, .schemaHash = options.schema.getHash(), .localPlayer = options.localPlayer, .authority = options.authority, .packetSize = options.packetSize, .maxObjects = options.maxObjects};
     players.push_back({.id = player, .link = std::make_unique<StateLink>(context, player, settings)});
 }
@@ -153,6 +157,102 @@ void StateReplicator::removePlayer(std::uint32_t player) {
             giveObject(*object, std::nullopt);
         }
     }
+}
+
+void StateReplicator::changeAuthority(std::uint32_t player) {
+    if (options.authority) {
+        throw std::logic_error("This player is the authority of the state, and only a player whose authority left goes on with another one.");
+    }
+
+    events.clear();
+    removeLeft();
+    objects->forgetRemoved();
+    const std::optional<std::uint32_t> earlier = players.empty() ? std::nullopt : std::optional(players.front().id);
+    const bool local = player == options.localPlayer;
+    players.clear();
+    for (std::size_t slot = 0; slot < objects->getSlotCount(); ++slot) {
+        if (StateObject* object = objects->getSlot(slot); object != nullptr) {
+            inherit(*object, local);
+        }
+    }
+
+    if (!local) {
+        addPlayer(player);
+        return;
+    }
+
+    // Another player may have seen objects that never reached this one, whose identifiers lie right after the highest that it knows.
+    nextObject = objects->getHighest() + static_cast<std::uint32_t>(kMaxObjects) + 1;
+    capturedStep.reset();
+    options.authority = true;
+    for (std::size_t slot = 0; slot < objects->getSlotCount(); ++slot) {
+        if (StateObject* object = objects->getSlot(slot); object != nullptr && !object->left) {
+            takeOver(*object, earlier);
+        }
+    }
+
+    // The subjects are app code that may fail, so they follow once every object is taken over.
+    for (std::size_t slot = 0; slot < objects->getSlotCount(); ++slot) {
+        if (StateObject* object = objects->getSlot(slot); object != nullptr && !object->left) {
+            writeSubjects(*object, getTaken(*object));
+        }
+    }
+}
+
+std::uint64_t StateReplicator::getTaken(const StateObject& object) const noexcept {
+    const StateLayout::Fields all = object.layout->getAll();
+    return object.owner == options.localPlayer ? all & ~object.layout->getOwnerWritten() : all;
+}
+
+// An object that the app never heard of goes on only with an authority that knows it, which is this player or tells it again.
+void StateReplicator::inherit(StateObject& object, bool local) {
+    if (object.removal || (!object.shown && !local)) {
+        if (object.shown) {
+            events.push_back({.kind = EventKind::Removed, .object = object.id, .destroyed = object.removal->destroyed});
+        }
+
+        object.removal = StateObject::Removal{};
+        object.left = true;
+        left.push_back(object.id);
+        return;
+    }
+
+    if (!object.shown) {
+        object.shown = true;
+        object.arriving = true;
+        events.push_back({.kind = EventKind::Created, .object = object.id});
+    }
+
+    object.inherited = true;
+}
+
+// The earlier authority may still have been moving the object, so the simulation goes on from the newest state and not from the one that shows.
+void StateReplicator::takeOver(StateObject& object, std::optional<std::uint32_t> earlier) {
+    const StateLayout& layout = *object.layout;
+    const StateLayout::Fields taken = getTaken(object);
+    for (std::size_t field = 0; field < layout.getFieldCount(); ++field) {
+        if (StateLayout::holds(taken, field)) {
+            std::ranges::copy(layout.select(object.received.getNewestWords(), field), layout.select(std::span(object.words), field).begin());
+        }
+    }
+
+    const bool abandoned = earlier && object.owner == earlier;
+    if (abandoned || object.ownerChanged) {
+        events.push_back({.kind = EventKind::OwnerChanged, .object = object.id});
+    }
+
+    if (abandoned) {
+        giveObject(object, std::nullopt);
+    }
+
+    object.received.clear();
+    object.viewed.clear();
+    object.viewedStep = StateObject::kNothingViewed;
+    object.captured.clear();
+    object.unchanged = 0;
+    object.ownerChanged = false;
+    object.inherited = false;
+    object.settled = false;
 }
 
 bool StateReplicator::hasPlayer(std::uint32_t player) const noexcept {
@@ -203,6 +303,11 @@ std::uint32_t StateReplicator::addObject(std::size_t type, const ObjectOptions& 
 
     if (objects->size() == options.maxObjects) {
         throw std::invalid_argument(std::format("The state replicator holds {} objects, the most that it takes. Raise \"maxObjects\" for every player.", options.maxObjects));
+    }
+
+    // The identifiers of an earlier authority may lie anywhere, so the next one is the next that names nothing.
+    while (nextObject == 0 || objects->find(nextObject) != nullptr) {
+        ++nextObject;
     }
 
     StateObject& object = objects->add(nextObject, type, layouts[type], options.history);
@@ -361,8 +466,8 @@ void StateReplicator::bind(std::uint32_t object, std::unique_ptr<Subject> subjec
         bound |= StateLayout::Fields{1} << field;
     }
 
-    // The owner goes on from the values that the authority gave the object, which its subject does not hold yet.
-    const StateLayout::Fields owned = options.authority ? 0 : bound & getWritten(target);
+    // The owner goes on from the values that the authority gave the object, which its subject does not hold yet, and so does a player that just became the authority.
+    const StateLayout::Fields owned = options.authority && !target.arriving ? 0 : bound & getWritten(target);
     for (std::size_t field = 0; field < target.layout->getFieldCount(); ++field) {
         if (StateLayout::holds(owned, field)) {
             subject->write(field, getValue(object, field));
@@ -422,6 +527,7 @@ void StateReplicator::readSubjects(StateObject& object) {
 
 void StateReplicator::captureObject(StateObject& object, std::uint64_t step) {
     readSubjects(object);
+    object.arriving = false;
     StateTimeline& captured = object.captured;
     const std::uint64_t before = capturedStep.value_or(step);
     if (captured.empty() || !std::ranges::equal(object.words, captured.getNewestWords())) {
@@ -450,7 +556,7 @@ void StateReplicator::capture(std::uint64_t step) {
 
     for (std::size_t slot = 0; slot < objects->getSlotCount(); ++slot) {
         StateObject* object = objects->getSlot(slot);
-        if (object != nullptr && (options.authority || getWritten(*object) != 0)) {
+        if (object != nullptr && !object->left && (options.authority || getWritten(*object) != 0)) {
             captureObject(*object, step);
         }
     }
@@ -585,12 +691,7 @@ void StateReplicator::updateShown(StateObject& object) {
     writeSubjects(object, sameState ? shown & object.layout->getInterpolated() : shown);
 }
 
-void StateReplicator::update(double step) {
-    if (!std::isfinite(step)) {
-        throw std::invalid_argument("The state shows a finite step.");
-    }
-
-    events.clear();
+void StateReplicator::removeLeft() {
     for (const std::uint32_t id : left) {
         // An object that came back since then is another one, which has not left.
         const StateObject* object = objects->find(id);
@@ -600,6 +701,15 @@ void StateReplicator::update(double step) {
     }
 
     left.clear();
+}
+
+void StateReplicator::update(double step) {
+    if (!std::isfinite(step)) {
+        throw std::invalid_argument("The state shows a finite step.");
+    }
+
+    events.clear();
+    removeLeft();
     viewStep = step;
     for (std::size_t slot = 0; slot < objects->getSlotCount(); ++slot) {
         StateObject* object = objects->getSlot(slot);

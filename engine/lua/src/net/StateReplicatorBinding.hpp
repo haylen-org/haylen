@@ -40,7 +40,7 @@ class StateReplicatorBinding final {
     static constexpr std::array<std::string_view, 7> kOptions{"types", "authority", "localPlayer", "packetSize", "history", "extrapolation", "maxObjects"};
     static constexpr std::array<std::string_view, 5> kTypeOptions{"name", "fields", "position", "priority", "radius"};
     static constexpr std::array<std::string_view, 12> kFieldOptions{"name", "kind", "min", "max", "precision", "maxSize", "audience", "writer", "interpolate", "snapDistance", "notify", "initial"};
-    static constexpr std::array<std::string_view, 2> kPlayerOptions{"groups", "bytesPerStep"};
+    static constexpr std::array<std::string_view, 3> kPlayerOptions{"groups", "bytesPerStep", "objects"};
     static constexpr std::array<std::string_view, 4> kObjectOptions{"owner", "groups", "priority", "radius"};
 
     // Read the tables at the top of the stack.
@@ -56,6 +56,7 @@ class StateReplicatorBinding final {
     // Reads the names of the fields that a target holds at the index 4, which without any are the fields of the type that it can hold.
     [[nodiscard]] static std::vector<std::size_t> readFields(lua_State* L, const Schema::Type& type, const lua::RegisteredObjects::Object* object);
     static void pushEvent(lua_State* L, const Replicator& replicator, const Replicator::Event& event);
+    static void pushEvents(lua_State* L, const Replicator& replicator);
 
     static int newStateReplicator(lua_State* L);
     static int addPlayer(lua_State* L);
@@ -87,6 +88,7 @@ class StateReplicatorBinding final {
     static int write(lua_State* L);
     static int read(lua_State* L);
     static int update(lua_State* L);
+    static int changeAuthority(lua_State* L);
     static int getAuthority(lua_State* L);
     static int getHash(lua_State* L);
 };

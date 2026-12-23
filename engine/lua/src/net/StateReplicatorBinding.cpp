@@ -125,6 +125,7 @@ int StateReplicatorBinding::addPlayer(lua_State* L) {
     if (const std::optional<lua::Options> fields = lua::Options::find(L, 3, {kPlayerOptions})) {
         fields->read("groups", options.groups);
         fields->read("bytesPerStep", options.bytesPerStep);
+        fields->read("objects", options.objects);
     }
 
     replicator.addPlayer(player, options);
@@ -410,15 +411,27 @@ int StateReplicatorBinding::update(lua_State* L) {
     const auto step = lua::Stack::read<double>(L, 2);
     const StateTables::Scope scope(scripted.tables, L, 1);
     scripted.replicator.update(step);
+    pushEvents(L, scripted.replicator);
+    return 1;
+}
 
-    const std::span<const Replicator::Event> events = scripted.replicator.getEvents();
+// Goes on with another authority with `replicator:changeAuthority(player)`, and returns the events as `update` does.
+int StateReplicatorBinding::changeAuthority(lua_State* L) {
+    ScriptedStateReplicator& scripted = lua::Userdata::check<ScriptedStateReplicator>(L, 1);
+    const auto player = lua::Stack::read<std::uint32_t>(L, 2);
+    const StateTables::Scope scope(scripted.tables, L, 1);
+    scripted.replicator.changeAuthority(player);
+    pushEvents(L, scripted.replicator);
+    return 1;
+}
+
+void StateReplicatorBinding::pushEvents(lua_State* L, const Replicator& replicator) {
+    const std::span<const Replicator::Event> events = replicator.getEvents();
     lua_createtable(L, static_cast<int>(events.size()), 0);
     for (std::size_t index = 0; index < events.size(); ++index) {
-        pushEvent(L, scripted.replicator, events[index]);
+        pushEvent(L, replicator, events[index]);
         lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
     }
-
-    return 1;
 }
 
 int StateReplicatorBinding::getAuthority(lua_State* L) {
@@ -441,7 +454,7 @@ void StateReplicatorBinding::addFunctions(lua_State* L) {
 
 void StateReplicatorBinding::install(lua_State* L) {
     lua::ClassBuilder<ScriptedStateReplicator> builder(L);
-    builder.function("addPlayer", &lua::Binding::native<&Failures::coded<&addPlayer>>).function("removePlayer", &lua::Binding::native<&Failures::coded<&removePlayer>>).function("hasPlayer", &lua::Binding::native<&Failures::coded<&hasPlayer>>).function("setViewpoint", &lua::Binding::native<&Failures::coded<&setViewpoint>>).function("setPlayerGroups", &lua::Binding::native<&Failures::coded<&setPlayerGroups>>).function("setBytesPerStep", &lua::Binding::native<&Failures::coded<&setBytesPerStep>>).function("stats", &lua::Binding::native<&Failures::coded<&stats>>);
+    builder.function("addPlayer", &lua::Binding::native<&Failures::coded<&addPlayer>>).function("removePlayer", &lua::Binding::native<&Failures::coded<&removePlayer>>).function("changeAuthority", &lua::Binding::native<&Failures::coded<&changeAuthority>>).function("hasPlayer", &lua::Binding::native<&Failures::coded<&hasPlayer>>).function("setViewpoint", &lua::Binding::native<&Failures::coded<&setViewpoint>>).function("setPlayerGroups", &lua::Binding::native<&Failures::coded<&setPlayerGroups>>).function("setBytesPerStep", &lua::Binding::native<&Failures::coded<&setBytesPerStep>>).function("stats", &lua::Binding::native<&Failures::coded<&stats>>);
     builder.function("addObject", &lua::Binding::native<&Failures::coded<&addObject>>).function("removeObject", &lua::Binding::native<&Failures::coded<&removeObject>>).function("setOwner", &lua::Binding::native<&Failures::coded<&setOwner>>).function("setGroups", &lua::Binding::native<&Failures::coded<&setGroups>>).function("hasObject", &lua::Binding::native<&Failures::coded<&hasObject>>).function("isRelevant", &lua::Binding::native<&Failures::coded<&isRelevant>>).function("isConfirmed", &lua::Binding::native<&Failures::coded<&isConfirmed>>).function("objects", &lua::Binding::native<&Failures::coded<&objects>>).function("type", &lua::Binding::native<&Failures::coded<&type>>).function("owner", &lua::Binding::native<&Failures::coded<&owner>>).function("isWritable", &lua::Binding::native<&Failures::coded<&isWritable>>);
     builder.function("setValue", &lua::Binding::native<&Failures::coded<&setValue>>).function("value", &lua::Binding::native<&Failures::coded<&value>>).function("newestValue", &lua::Binding::native<&Failures::coded<&newestValue>>).function("newestStep", &lua::Binding::native<&Failures::coded<&newestStep>>).function("valueAt", &lua::Binding::native<&Failures::coded<&valueAt>>).function("bind", &lua::Binding::native<&Failures::coded<&bind>>).function("unbind", &lua::Binding::native<&Failures::coded<&unbind>>);
     builder.function("capture", &lua::Binding::native<&Failures::coded<&capture>>).function("write", &lua::Binding::native<&Failures::coded<&write>>).function("read", &lua::Binding::native<&Failures::coded<&read>>).function("update", &lua::Binding::native<&Failures::coded<&update>>).property("authority", &lua::Binding::native<&Failures::coded<&getAuthority>>).property("hash", &lua::Binding::native<&Failures::coded<&getHash>>).install();

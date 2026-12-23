@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -646,6 +647,94 @@ TEST_F(StateReplicatorTest, APlayerJoinsInTheMiddleOfTheMatch) {
         EXPECT_EQ(late.getValue(object, kTitle).getString(), "Unit");
         EXPECT_EQ(late.getValue(object, kPosition), server.getValue(object, kPosition));
     }
+}
+
+// The authority leaves a match of three. The player 2 decides from then on, and what each of the two had alone, such as an object that only the player 3 received, does not stay behind.
+TEST_F(StateReplicatorTest, GoesOnWithAnotherAuthorityAfterTheFirstLeft) {
+    StateReplicator first({.schema = makeSchema(), .authority = true, .localPlayer = 1});
+    StateReplicator second({.schema = makeSchema(), .localPlayer = 2});
+    StateReplicator third({.schema = makeSchema(), .localPlayer = 3});
+    first.addPlayer(2);
+    first.addPlayer(3, {.groups = 2});
+    second.addPlayer(1);
+    third.addPlayer(1);
+    std::uint64_t step = 100;
+    // clang-format off
+    const auto runFirst = [&](bool reachesSecond) {
+        ++step;
+        first.update(static_cast<double>(step));
+        first.capture(step);
+        if (reachesSecond) {
+            carry(first, 1, second, 2);
+            second.update(static_cast<double>(step));
+            second.capture(step);
+        }
+
+        carry(first, 1, third, 3);
+        third.update(static_cast<double>(step));
+        third.capture(step);
+        carry(third, 3, first, 1);
+    };
+    // clang-format on
+
+    const std::uint32_t moving = first.addObject(0, {.owner = 1});
+    const std::uint32_t owned = first.addObject(0, {.owner = 3});
+    const std::uint32_t secret = first.addObject(0, {.groups = 2});
+    first.setValue(moving, kHealth, whole(70));
+    runFirst(true);
+    third.setValue(owned, kAim, core::Variant::fromNumber(1.5));
+    first.setValue(moving, kPosition, at(5.0F, 0.0F));
+    runFirst(true);
+    runFirst(true);
+
+    // The last step reaches the player 3 alone, which is then ahead of the next authority.
+    const std::uint32_t late = first.addObject(0);
+    first.setValue(moving, kPosition, at(6.0F, 0.0F));
+    runFirst(false);
+    const auto shown = std::make_shared<Marker>();
+    core::TypeRegistry types;
+    third.bind(moving, types.add<Marker>(), shown, std::array{kPosition, kHealth});
+
+    second.changeAuthority(2);
+    third.changeAuthority(2);
+    second.addPlayer(3, {.objects = third.getObjects()});
+    EXPECT_TRUE(second.isAuthority());
+    EXPECT_EQ(second.getOwner(moving), std::nullopt);
+    EXPECT_EQ(second.getOwner(owned), std::optional<std::uint32_t>(3));
+    EXPECT_EQ(second.getValue(moving, kHealth).getInteger(), 70);
+    EXPECT_NEAR(second.getValue(moving, kPosition).getVec2().x, 5.0F, 0.006F);
+    EXPECT_NEAR(second.getValue(owned, kAim).getNumber(), 1.5, 1e-9);
+    const std::uint32_t added = second.addObject(0);
+    EXPECT_NE(added, late);
+    EXPECT_FALSE(third.hasObject(added));
+
+    // The clock of the next authority stands two steps behind the one of the first.
+    step -= 2;
+    std::vector<std::uint32_t> removed;
+    second.setValue(moving, kPosition, at(7.0F, 0.0F));
+    third.setValue(owned, kAim, core::Variant::fromNumber(2.5));
+    for (std::uint64_t round = 1; round <= 6; ++round) {
+        second.update(static_cast<double>(step + round));
+        second.capture(step + round);
+        carry(second, 2, third, 3);
+        third.update(static_cast<double>(step + round));
+        for (const StateReplicator::Event& event : third.getEvents()) {
+            if (event.kind == EventKind::Removed) {
+                removed.push_back(event.object);
+            }
+        }
+
+        third.capture(step + 2 + round);
+        carry(third, 3, second, 2);
+    }
+
+    std::ranges::sort(removed);
+    EXPECT_EQ(removed, (std::vector<std::uint32_t>{secret, late}));
+    EXPECT_EQ(third.getObjects(), second.getObjects());
+    EXPECT_EQ(third.getOwner(moving), std::nullopt);
+    EXPECT_NEAR(shown->position.x, 7.0F, 0.006F);
+    EXPECT_EQ(shown->health, 70);
+    EXPECT_NEAR(second.getValue(owned, kAim).getNumber(), 2.5, 1e-9);
 }
 
 TEST_F(StateReplicatorTest, LooksBackAtWhatAPlayerSaw) {

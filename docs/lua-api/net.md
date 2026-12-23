@@ -1735,6 +1735,7 @@ local slow = peer:stats(player).loss > 0.1
 state:setBytesPerStep(player, slow and 150 or 400)
 ```
 
+| `objects` | list of integers | none | The objects that the player shows already, which it had from an earlier authority as [`state:objects`](#stateobjects) lists them there. The player hears which of them it no longer has. |
 ### state:stats(player)
 
 Returns a table of what travelled between this player and another one: `sentBytes`, `receivedBytes`, `sentPackets` and `receivedPackets`, the `rejectedPackets` that arrived but build on a state that this player no longer has, which their sender repeats, the states of objects in `sentObjects` and `receivedObjects`, the `waitingObjects` whose change waits for the next step and the `roundTripSteps` between a packet and its confirmation.
@@ -1758,6 +1759,19 @@ Adds an object of a type, which only the authority does, and returns the integer
 ```lua
 local soldier = state:addObject('soldier', {owner = player})
 state:setValue(soldier, 'position', m.vec3(0, 0, 4))
+### state:changeAuthority(player)
+
+Goes on with another authority after the one of this player left the match, such as the player that hosted it, and returns a list of events like [`state:update`](#stateupdatestep). Every player that stays calls it with the same `player`. When that is the `localPlayer` of this replicator, it becomes the authority: it decides the newest state that arrived, with the same objects, owners and subjects, and adds the others with the `objects` that they show. The objects of the authority that left have no owner, and groups, priorities and radii are those of a new object. Every other player follows the new authority, which this call adds, and keeps showing what it has until the new state arrives. The [network architecture guide](../network/architecture.md#replicated-state) explains the whole change.
+
+```lua
+local events = state:changeAuthority(host)
+if state.authority then
+    for player, objects in pairs(shown) do
+        state:addPlayer(player, {objects = objects})
+    end
+end
+```
+
 ```
 
 ### state:removeObject(object)
@@ -2398,3 +2412,5 @@ These messages reach the `error` event of a socket. A connection that did not op
 | `The WebSocket connection to "<url>" failed.` | The browser build failed to connect. Browsers hide the cause from pages, and when the browser refuses the address itself, its own reason follows. |
 
 On Android, the message of an app that lacks the permission `android.permission.INTERNET` ends with a sentence that names the permission and how to add it, as [Android permissions](system.md#android-permissions) describes.
+| `This player is the authority of the state, and only a player whose authority left goes on with another one.` | The method `state:changeAuthority` ran on the authority. |
+| `The objects that a player shows already are up to <count> identifiers above 0.` | The option `objects` of `state:addPlayer` holds `0` or more than twice `maxObjects`. |

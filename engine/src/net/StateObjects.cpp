@@ -1,5 +1,7 @@
 #include "net/StateObjects.hpp"
 
+#include <algorithm>
+
 namespace haylen::net {
 
 StateObject& StateObjects::add(std::uint32_t id, std::size_t type, const StateLayout& layout, std::size_t history) {
@@ -14,6 +16,7 @@ StateObject& StateObjects::add(std::uint32_t id, std::size_t type, const StateLa
     }
 
     slotOf.emplace(id, slot);
+    highest = std::max(highest, id);
     tombstones.erase(id);
     return *slots[slot];
 }
@@ -30,6 +33,7 @@ void StateObjects::remove(std::uint32_t id, std::uint64_t step) {
 }
 
 void StateObjects::bury(std::uint32_t id, std::optional<std::size_t> type, std::uint64_t step) {
+    highest = std::max(highest, id);
     tombstones.insert_or_assign(id, Tombstone{.type = type, .step = step});
     burials.push_back({.id = id, .step = step});
     if (burials.size() <= kMaxTombstones) {
@@ -43,6 +47,11 @@ void StateObjects::bury(std::uint32_t id, std::optional<std::size_t> type, std::
     if (found != tombstones.end() && found->second.step == oldest.step) {
         tombstones.erase(found);
     }
+}
+
+void StateObjects::forgetRemoved() noexcept {
+    tombstones.clear();
+    burials.clear();
 }
 
 StateObject* StateObjects::find(std::uint32_t id) const noexcept {

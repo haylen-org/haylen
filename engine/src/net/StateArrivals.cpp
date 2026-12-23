@@ -39,14 +39,14 @@ void StateArrivals::applyRemoval(const StateLink::Entry& entry, StateObjects& ob
         return;
     }
 
-    if (!object->removal && object->received.getNewest().step <= entry.removalStep) {
+    if (!object->removal && (object->inherited || object->received.getNewest().step <= entry.removalStep)) {
         object->removal = StateObject::Removal{.step = entry.removalStep, .destroyed = entry.destroyed};
     }
 }
 
 StateObject* StateArrivals::place(const StateLink::Entry& entry, const StateLink::Received& received, StateObjects& objects, std::span<const StateLayout> layouts, std::size_t history) {
     StateObject* object = objects.find(entry.id);
-    if (object != nullptr && !object->received.empty() && received.step <= object->received.getNewest().step) {
+    if (object != nullptr && !object->inherited && !object->received.empty() && received.step <= object->received.getNewest().step) {
         return nullptr;
     }
 
@@ -74,7 +74,7 @@ void StateArrivals::applyWhole(const StateLink::Entry& entry, StateObject& objec
     }
 
     const bool created = object.received.empty();
-    if (created || object.ownership != entry.ownership) {
+    if (created || object.ownership != entry.ownership || object.owner != entry.owner) {
         object.ownerChanged = object.shown;
         object.changeOwner(entry.owner, entry.ownership);
 
@@ -85,6 +85,12 @@ void StateArrivals::applyWhole(const StateLink::Entry& entry, StateObject& objec
 
 void StateArrivals::addState(const StateLink::Entry& entry, StateObject& object, std::uint64_t step, std::span<const std::uint32_t> words) {
     StateTimeline& received = object.received;
+    if (object.inherited) {
+        received.clear();
+        object.inherited = false;
+        object.viewedStep = StateObject::kNothingViewed;
+    }
+
     std::uint64_t heldUntil = step;
     if (!received.empty()) {
         // An object that rested moved only from the step that the packet names, or right before this one when it names none.

@@ -114,6 +114,30 @@ TEST_F(StateReplicatorTest, TellsWhatChangedAndWhatLeft) {
     EXPECT_EQ(fixture.lua("return tostring(client:hasObject(unit)) .. ' ' .. tostring(server:hasObject(unit))"), "false false");
 }
 
+TEST_F(StateReplicatorTest, AnotherPlayerTakesTheMatchOver) {
+    // clang-format off
+    fixture.runLua(R"(
+        unit = server:addObject('unit', {owner = 1})
+        server:setValue(unit, 'health', 40)
+        match:run()
+
+        -- The second object is still on its way to the view of the player.
+        late = server:addObject('unit')
+        server:setValue(late, 'health', 55)
+        server:capture(match.step + 1)
+        match:carry(server, 1, client, 2)
+        events = client:changeAuthority(2)
+        ship = {}
+        client:bind(late, ship)
+        client:addPlayer(3, {objects = {unit}})
+        client:setValue(unit, 'health', 30)
+    )");
+    // clang-format on
+
+    EXPECT_EQ(fixture.lua("return #events .. ' ' .. events[1].kind .. ' ' .. tostring(events[1].object == late) .. ' ' .. events[2].kind .. ' ' .. tostring(events[2].object == unit)"), "2 created true ownerChanged true");
+    EXPECT_EQ(fixture.lua("return tostring(client.authority) .. ' ' .. tostring(client:owner(unit)) .. ' ' .. client:value(unit, 'health') .. ' ' .. ship.health"), "true nil 30 55");
+}
+
 TEST_F(StateReplicatorTest, TablesHoldTheFieldsOfAnObject) {
     // clang-format off
     fixture.runLua(R"(

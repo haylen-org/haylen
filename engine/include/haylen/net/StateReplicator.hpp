@@ -91,6 +91,9 @@ class StateReplicator final {
 
         // The bytes that the packets to the player take in a step on average, or 0 for no bound.
         double bytesPerStep = 0.0;
+
+        // The objects that the player shows already, which it had from an earlier authority. It hears which of them it no longer has.
+        std::vector<std::uint32_t> objects{};
     };
 
     struct Stats {
@@ -143,6 +146,9 @@ class StateReplicator final {
     void addPlayer(std::uint32_t player, const PlayerOptions& settings);
     void removePlayer(std::uint32_t player);
     [[nodiscard]] bool hasPlayer(std::uint32_t player) const noexcept;
+
+    // Goes on with another authority after the one of this player left the match, and fills the events as an update does. When the player with the ID is this one, it becomes the authority: it decides the newest state that arrived, with the same objects, identifiers, owners and subjects, while the objects of the authority that left have no owner, and their groups, priorities and radii are those of a new object. Otherwise this player follows the other one, which adds it with the objects that it shows, and keeps showing what it has until the new state arrives. Throws `std::logic_error` when this player is the authority.
+    void changeAuthority(std::uint32_t player);
 
     // Moves the place from which the distances of a player to the objects count. A player without one receives the objects at any distance.
     void setViewpoint(std::uint32_t player, std::optional<math::Vec3> place);
@@ -242,6 +248,16 @@ class StateReplicator final {
     void readSubjects(StateObject& object);
 
     static void giveObject(StateObject& object, std::optional<std::uint32_t> player);
+
+    // Destroys the objects whose removal the last events told.
+    void removeLeft();
+
+    // Moves an object to the authority that follows, and takes over what the earlier one decided when that is this player.
+    void inherit(StateObject& object, bool local);
+    void takeOver(StateObject& object, std::optional<std::uint32_t> earlier);
+
+    // The fields that the earlier authority or another owner wrote, as a set of bits.
+    [[nodiscard]] std::uint64_t getTaken(const StateObject& object) const noexcept;
 
     // Whether an update shows what the last one showed, which it remembers for the next.
     [[nodiscard]] static bool isSettled(StateObject& object, std::uint64_t step, bool settled);

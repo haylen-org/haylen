@@ -650,9 +650,23 @@ void Match::send(StateReplicator& state, haylen::net::Peer& peer, std::uint64_t 
 
 `getValueAt`, `state:valueAt` in Lua, looks at a time in the past, such as the place of a target in the step that a player saw when it fired, which a server that checks the shot compares with. `getNewestValue` reads the newest state that arrived, from which a client that predicts its own moves starts. An object that rests sends nothing more, so `isConfirmed`, `state:isConfirmed` in Lua, tells the server which clients hold the newest state of an object, and a client that hears it corrects an object that it moved on alone.
 
+A match may go on after its authority left, such as when the player that hosted it closes the game. Every player that stays calls `changeAuthority`, `state:changeAuthority` in Lua, with the player that all of them agree on, such as the new owner of the lobby. That player becomes the authority and goes on from the newest state that it received, with the same objects, identifiers, owners and bound nodes. It adds each of the others with the objects that they show, which they tell it in a message, so an object that the new authority never heard of leaves their screens and every other one stays without a flicker. An object that belonged to the authority that left has no owner, and the game decides whether it goes on.
+
+```lua
+-- On every player that stays, once all of them know the new host.
+local shown = state:objects()
+local events = state:changeAuthority(host)
+if not state.authority then
+    peer:send(host, net.encodeMessagePack({shown = shown}))
+end
+
+-- On the new host, for the message of each of the others.
+state:addPlayer(event.player, {objects = net.decodeMessagePack(event.data).shown})
+```
+
 The packets name the description of the types by its hash, and `getHash` lets two players compare it as they meet, since players of two versions of a game that describe their objects differently cannot read each other. A server hands every packet of a client to `read`, which checks each value against its field and refuses a damaged packet with the code `badData` without a change, and a client writes only the fields that the server lets an owner write, only on its own objects. The game still checks those values as it checks any input of a player.
 
-The tests `StateReplicatorTest` play matches over a `LocalNetwork` with loss, late packets, limited bytes and players that join and leave, and the fuzzer `haylen-state-packet-fuzzer` hands both sides broken packets.
+The tests `StateReplicatorTest` play matches over a `LocalNetwork` with loss, late packets, limited bytes, players that join and leave and an authority that leaves, and the fuzzer `haylen-state-packet-fuzzer` hands both sides broken packets.
 
 ## Deterministic Lua
 

@@ -27,12 +27,20 @@ class StateObjects final {
     void remove(std::uint32_t id, std::uint64_t step);
     void bury(std::uint32_t id, std::optional<std::size_t> type, std::uint64_t step);
 
+    // Forgets the removals of an earlier authority, whose packets no longer arrive.
+    void forgetRemoved() noexcept;
+
     [[nodiscard]] StateObject* find(std::uint32_t id) const noexcept;
     [[nodiscard]] std::optional<std::size_t> findSlot(std::uint32_t id) const noexcept;
     [[nodiscard]] const Tombstone* findTombstone(std::uint32_t id) const noexcept;
 
     [[nodiscard]] std::size_t size() const noexcept {
         return slotOf.size();
+    }
+
+    // The highest identifier that an object ever had here.
+    [[nodiscard]] std::uint32_t getHighest() const noexcept {
+        return highest;
     }
 
     // The slots, some of which are free and hold null.
@@ -56,6 +64,7 @@ class StateObjects final {
     std::unordered_map<std::uint32_t, std::size_t> slotOf;
     std::unordered_map<std::uint32_t, Tombstone> tombstones;
     std::deque<Burial> burials;
+    std::uint32_t highest = 0;
 };
 
 } // namespace haylen::net

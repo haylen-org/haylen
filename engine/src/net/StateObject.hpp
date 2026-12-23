@@ -67,6 +67,12 @@ struct StateObject final {
     bool ownerChanged = false;
     std::optional<Removal> removal;
 
+    // Whether the states that arrived are those of an earlier authority, which the first one of the authority replaces whatever its step is.
+    bool inherited = false;
+
+    // Whether the app hears of the object only as this player becomes the authority, so its first subjects take the values that arrived.
+    bool arriving = false;
+
     // What the last update showed: the step of the state it held, which no state has before the first one, whether it was settled and the values of that state, which tell a change that the app hears.
     std::uint64_t viewedStep = kNothingViewed;
     bool settled = false;
