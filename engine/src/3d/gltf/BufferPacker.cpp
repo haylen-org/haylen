@@ -192,6 +192,12 @@ std::set<std::size_t> BufferPacker::collectReadViews() const {
         }
     }
 
+    for (const Video& video : document.videos) {
+        if (video.bufferView) {
+            read.insert(*video.bufferView);
+        }
+    }
+
     for (const LightProfile& profile : document.lightProfiles) {
         if (profile.bufferView) {
             read.insert(*profile.bufferView);

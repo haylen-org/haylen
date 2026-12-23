@@ -643,6 +643,13 @@ std::uint64_t LinkValidator::validateTarget(const AnimationPointer& pointer, con
 
         return 1;
     }
+    case AnimationPointer::Object::Texture:
+        requireIndex(pointer.index, document.textures.size(), "texture", owner);
+        if (!document.textures[pointer.index].video) {
+            diagnostics.invalid(Problem::AnimationTarget, missing("the video of texture " + std::to_string(pointer.index)));
+        }
+
+        return 1;
     case AnimationPointer::Object::Material:
         requireIndex(pointer.index, document.materials.size(), "material", owner);
         if (!pointer.isHeldBy(document.materials[pointer.index])) {
@@ -731,35 +738,11 @@ void LinkValidator::validateTextures() {
         }
     }
 
-    for (std::size_t index = 0; index < document.images.size(); ++index) {
-        const Image& image = document.images[index];
-        if (!image.bufferView) {
-            continue;
-        }
+    useWholeViews(document.images, ViewUse::Image, "image");
+    useWholeViews(document.videos, ViewUse::Video, "video");
+    useWholeViews(document.lightProfiles, ViewUse::LightProfile, "light profile");
 
-        const BufferView& view = document.bufferViews[*image.bufferView];
-        if (view.byteStride || view.target) {
-            diagnostics.invalid(Problem::InvalidByteStride, "buffer view " + std::to_string(*image.bufferView) + " holds image " + std::to_string(index) + " and so takes no stride and no target");
-        }
-
-        useView(*image.bufferView, ViewUse::Image, Diagnostics::item("image", index));
-    }
-
-    for (std::size_t index = 0; index < document.lightProfiles.size(); ++index) {
-        const LightProfile& profile = document.lightProfiles[index];
-        if (!profile.bufferView) {
-            continue;
-        }
-
-        const BufferView& view = document.bufferViews[*profile.bufferView];
-        if (view.byteStride || view.target) {
-            diagnostics.invalid(Problem::InvalidByteStride, "buffer view " + std::to_string(*profile.bufferView) + " holds light profile " + std::to_string(index) + " and so takes no stride and no target");
-        }
-
-        useView(*profile.bufferView, ViewUse::LightProfile, Diagnostics::item("light profile", index));
-    }
-
-    // A buffer view that an image, a light profile or compressed splats take as a whole is not divided by accessors.
+    // A buffer view that an image, a video, a light profile or compressed splats take as a whole is not divided by accessors.
     for (std::size_t index = 0; index < document.accessors.size(); ++index) {
         const Accessor& accessor = document.accessors[index];
         const ViewUse use = accessor.bufferView ? viewUses[*accessor.bufferView] : ViewUse::None;
@@ -774,12 +757,31 @@ std::string_view LinkValidator::describeWhole(ViewUse use) noexcept {
     switch (use) {
     case ViewUse::Image:
         return "an image";
+    case ViewUse::Video:
+        return "a video";
     case ViewUse::LightProfile:
         return "a light profile";
     case ViewUse::Splats:
         return "compressed splats";
     default:
         return {};
+    }
+}
+
+template <typename Item> void LinkValidator::useWholeViews(const std::vector<Item>& items, ViewUse use, std::string_view kind) {
+    for (std::size_t index = 0; index < items.size(); ++index) {
+        const std::optional<std::size_t>& taken = items[index].bufferView;
+        if (!taken) {
+            continue;
+        }
+
+        const std::string owner = Diagnostics::item(kind, index);
+        const BufferView& view = document.bufferViews[*taken];
+        if (view.byteStride || view.target) {
+            diagnostics.invalid(Problem::InvalidByteStride, "buffer view " + std::to_string(*taken) + " holds " + owner + " and so takes no stride and no target");
+        }
+
+        useView(*taken, use, owner);
     }
 }
 

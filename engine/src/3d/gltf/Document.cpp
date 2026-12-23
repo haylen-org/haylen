@@ -33,6 +33,11 @@ std::span<const std::uint8_t> Document::getImageBytes(std::size_t image) const {
     return getResourceBytes(found.bufferView, found.data, "an image");
 }
 
+std::span<const std::uint8_t> Document::getVideoBytes(std::size_t video) const {
+    const Video& found = videos.at(video);
+    return getResourceBytes(found.bufferView, found.data, "a video");
+}
+
 std::span<const std::uint8_t> Document::getLightProfileBytes(std::size_t profile) const {
     const LightProfile& found = lightProfiles.at(profile);
     return getResourceBytes(found.bufferView, found.data, "a light profile");

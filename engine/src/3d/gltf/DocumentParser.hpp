@@ -11,6 +11,7 @@
 #include "3d/gltf/Diagnostics.hpp"
 #include "haylen/3d/gltf/Document.hpp"
 #include "haylen/3d/gltf/Limits.hpp"
+#include "haylen/3d/gltf/ReadError.hpp"
 #include "haylen/core/Json.hpp"
 
 namespace haylen::gltf {
@@ -48,6 +49,7 @@ class DocumentParser final {
         std::size_t skins = 0;
         std::size_t textures = 0;
         std::size_t variants = 0;
+        std::size_t videos = 0;
         std::size_t xmpPackets = 0;
     };
 
@@ -59,6 +61,13 @@ class DocumentParser final {
     void readBufferViews();
     void readAccessors();
     void readImages();
+
+    // Reads the videos of `KHR_texture_video`, and the video that a texture plays in place of its image.
+    void readVideos();
+    [[nodiscard]] std::optional<Texture::VideoSource> readVideoSource(const core::Json& extensions, const std::string& owner) const;
+
+    // Gives an image, a video or a light profile the place of its bytes, exactly one of a buffer view, a file beside the document and a `data:` URI, and returns the media type that the file names for it, or an empty text. A media type that disagrees with the one of the `data:` URI is `mismatch`.
+    template <typename Item> [[nodiscard]] std::string readStorage(Item& item, const core::Json& object, const std::string& owner, const std::string& kind, ReadError::Problem mismatch) const;
     void readSamplers();
     void readTextures();
     void readMaterials();

@@ -120,6 +120,12 @@ class FormatNames final {
         static constexpr std::array<Entry, 22> kNames{{{"pbrMetallicRoughness/baseColorTexture", Value::BaseColor}, {"pbrMetallicRoughness/metallicRoughnessTexture", Value::MetallicRoughness}, {"normalTexture", Value::Normal}, {"occlusionTexture", Value::Occlusion}, {"emissiveTexture", Value::Emissive}, {"extensions/KHR_materials_clearcoat/clearcoatTexture", Value::Clearcoat}, {"extensions/KHR_materials_clearcoat/clearcoatRoughnessTexture", Value::ClearcoatRoughness}, {"extensions/KHR_materials_clearcoat/clearcoatNormalTexture", Value::ClearcoatNormal}, {"extensions/KHR_materials_specular/specularTexture", Value::Specular}, {"extensions/KHR_materials_specular/specularColorTexture", Value::SpecularColor}, {"extensions/KHR_materials_sheen/sheenColorTexture", Value::SheenColor}, {"extensions/KHR_materials_sheen/sheenRoughnessTexture", Value::SheenRoughness}, {"extensions/KHR_materials_iridescence/iridescenceTexture", Value::Iridescence}, {"extensions/KHR_materials_iridescence/iridescenceThicknessTexture", Value::IridescenceThickness}, {"extensions/KHR_materials_anisotropy/anisotropyTexture", Value::Anisotropy}, {"extensions/KHR_materials_diffuse_transmission/diffuseTransmissionTexture", Value::DiffuseTransmission}, {"extensions/KHR_materials_diffuse_transmission/diffuseTransmissionColorTexture", Value::DiffuseTransmissionColor}, {"extensions/KHR_materials_scatter/scatterStrengthTexture", Value::ScatterStrength}, {"extensions/KHR_materials_scatter/multiscatterColorTexture", Value::MultiscatterColor}, {"extensions/KHR_materials_transmission/transmissionTexture", Value::Transmission}, {"extensions/KHR_materials_volume/thicknessTexture", Value::Thickness}, {"extensions/KHR_materials_retroreflection/retroreflectionTexture", Value::Retroreflection}}};
     };
 
+    // The properties of the videos of `KHR_texture_video` that the pointers name after `/textures/<index>/`.
+    class PointerVideoPaths final : public core::EnumTable<AnimationPointer::Property, PointerVideoPaths> {
+      public:
+        static constexpr std::array<Entry, 2> kNames{{{"extensions/KHR_texture_video/playhead", Value::VideoPlayhead}, {"extensions/KHR_texture_video/loop", Value::VideoLoop}}};
+    };
+
     // The properties of `KHR_texture_transform` that the pointers name after the path of a texture.
     class PointerTransformPaths final : public core::EnumTable<AnimationPointer::Property, PointerTransformPaths> {
       public:
@@ -162,6 +168,7 @@ class FormatNames final {
     static constexpr std::string_view kMeshManifold = "EXT_mesh_manifold";
     static constexpr std::string_view kImageLights = "EXT_lights_image_based";
     static constexpr std::string_view kLightProfiles = "EXT_lights_ies";
+    static constexpr std::string_view kTextureVideo = "KHR_texture_video";
     static constexpr std::string_view kScreenCoverage = "MSFT_screencoverage";
     static constexpr std::string_view kAnimationPointer = "KHR_animation_pointer";
 

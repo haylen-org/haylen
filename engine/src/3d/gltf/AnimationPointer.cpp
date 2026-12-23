@@ -17,9 +17,10 @@ std::optional<AnimationPointer> AnimationPointer::parse(std::string_view pointer
     constexpr std::string_view kCameras = "/cameras/";
     constexpr std::string_view kLights = "/extensions/KHR_lights_punctual/lights/";
     constexpr std::string_view kMaterials = "/materials/";
+    constexpr std::string_view kTextures = "/textures/";
     std::string_view rest = pointer;
     std::optional<Object> object;
-    for (const auto& [prefix, kind] : {std::pair{kNodes, Object::Node}, std::pair{kMeshes, Object::Mesh}, std::pair{kCameras, Object::Camera}, std::pair{kLights, Object::Light}, std::pair{kMaterials, Object::Material}}) {
+    for (const auto& [prefix, kind] : {std::pair{kNodes, Object::Node}, std::pair{kMeshes, Object::Mesh}, std::pair{kCameras, Object::Camera}, std::pair{kLights, Object::Light}, std::pair{kMaterials, Object::Material}, std::pair{kTextures, Object::Texture}}) {
         if (rest.starts_with(prefix)) {
             rest.remove_prefix(prefix.size());
             object = kind;
@@ -49,6 +50,9 @@ std::optional<AnimationPointer> AnimationPointer::parse(std::string_view pointer
         break;
     case Object::Light:
         property = FormatNames::PointerLightPaths::fromName(rest);
+        break;
+    case Object::Texture:
+        property = FormatNames::PointerVideoPaths::fromName(rest);
         break;
     case Object::Material:
         return parseMaterial(*index, rest);
@@ -123,7 +127,7 @@ Accessor::Type AnimationPointer::getType() const noexcept {
 }
 
 bool AnimationPointer::isBoolean() const noexcept {
-    return property == Property::Visible || property == Property::Selectable || property == Property::Hoverable;
+    return property == Property::Visible || property == Property::Selectable || property == Property::Hoverable || property == Property::VideoLoop;
 }
 
 // A property of a layer of a material exists once the material has the extension of the layer, and a texture transform once the texture has one.

@@ -24,7 +24,7 @@ namespace haylen::gltf {
 class Reader final {
   public:
     // The extensions the reader knows besides the core of glTF 2.0, of which the reader decodes the compressed buffer views and meshes, takes the quantized attributes and reads the layers of materials and the texture transform into `Material`, and the physics of `physics3d::GltfPhysics3D` reads the rigid bodies and the shapes. A file that requires any other extension fails with a sentence that names it, unless the caller names it among the extensions that its code reads, such as those of `gltf::Extensions`, and other extensions that a file only uses are kept as their JSON.
-    static constexpr std::array<std::string_view, 39> kSupportedExtensions{"EXT_lights_ies", "EXT_lights_image_based", "EXT_mesh_gpu_instancing", "EXT_mesh_manifold", "EXT_meshopt_compression", "EXT_texture_webp", "KHR_accessor_float64", "KHR_animation_pointer", "KHR_draco_mesh_compression", "KHR_gaussian_splatting", "KHR_gaussian_splatting_compression_spz_2", "KHR_implicit_shapes", "KHR_interactivity", "KHR_lights_punctual", "KHR_materials_anisotropy", "KHR_materials_clearcoat", "KHR_materials_diffuse_transmission", "KHR_materials_dispersion", "KHR_materials_emissive_strength", "KHR_materials_ior", "KHR_materials_iridescence", "KHR_materials_retroreflection", "KHR_materials_scatter", "KHR_materials_sheen", "KHR_materials_specular", "KHR_materials_transmission", "KHR_materials_unlit", "KHR_materials_variants", "KHR_materials_volume", "KHR_mesh_quantization", "KHR_meshopt_compression", "KHR_node_hoverability", "KHR_node_selectability", "KHR_node_visibility", "KHR_physics_rigid_bodies", "KHR_texture_basisu", "KHR_texture_transform", "KHR_xmp_json_ld", "MSFT_lod"};
+    static constexpr std::array<std::string_view, 40> kSupportedExtensions{"EXT_lights_ies", "EXT_lights_image_based", "EXT_mesh_gpu_instancing", "EXT_mesh_manifold", "EXT_meshopt_compression", "EXT_texture_webp", "KHR_accessor_float64", "KHR_animation_pointer", "KHR_draco_mesh_compression", "KHR_gaussian_splatting", "KHR_gaussian_splatting_compression_spz_2", "KHR_implicit_shapes", "KHR_interactivity", "KHR_lights_punctual", "KHR_materials_anisotropy", "KHR_materials_clearcoat", "KHR_materials_diffuse_transmission", "KHR_materials_dispersion", "KHR_materials_emissive_strength", "KHR_materials_ior", "KHR_materials_iridescence", "KHR_materials_retroreflection", "KHR_materials_scatter", "KHR_materials_sheen", "KHR_materials_specular", "KHR_materials_transmission", "KHR_materials_unlit", "KHR_materials_variants", "KHR_materials_volume", "KHR_mesh_quantization", "KHR_meshopt_compression", "KHR_node_hoverability", "KHR_node_selectability", "KHR_node_visibility", "KHR_physics_rigid_bodies", "KHR_texture_basisu", "KHR_texture_transform", "KHR_texture_video", "KHR_xmp_json_ld", "MSFT_lod"};
 
     [[nodiscard]] static Reader open(const io::Package& package, std::string_view path, Limits limits = {}, std::span<const std::string> extensions = {});
 
@@ -45,7 +45,7 @@ class Reader final {
     Reader& operator=(const Reader&) = delete;
     ~Reader();
 
-    // The paths in the content folder of the package of the files beside the document that its buffers, images and light profiles name, each once.
+    // The paths in the content folder of the package of the files beside the document that its buffers, images, videos and light profiles name, each once.
     [[nodiscard]] std::vector<std::string> getExternalFiles() const;
 
     void loadResources();
@@ -59,7 +59,11 @@ class Reader final {
     void parseDocument(std::string_view text, bool glb, bool filesAllowed, std::span<const std::string> extensions);
     void loadBuffer(Buffer& buffer, std::size_t index);
     void loadImage(Image& image, std::size_t index);
+    void loadVideo(Video& video, std::size_t index);
     void loadLightProfile(LightProfile& profile, std::size_t index);
+
+    // Fails for a file beside the document that the package lacks.
+    void requireFile(const std::string& path, const std::string& owner) const;
     [[nodiscard]] std::vector<std::uint8_t> readFile(const std::string& path, const std::string& owner, std::uint64_t maxBytes, std::uint64_t needed);
 
     // The media type that the signature of encoded image bytes tells, or nothing for a format that the core and the extensions the reader knows do not define.

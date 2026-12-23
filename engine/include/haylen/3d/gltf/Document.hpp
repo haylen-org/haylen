@@ -25,6 +25,7 @@
 #include "haylen/3d/gltf/Scene.hpp"
 #include "haylen/3d/gltf/Skin.hpp"
 #include "haylen/3d/gltf/Texture.hpp"
+#include "haylen/3d/gltf/Video.hpp"
 #include "haylen/3d/nodes/BehaviorGraphData3D.hpp"
 #include "haylen/core/Json.hpp"
 
@@ -50,6 +51,7 @@ struct Document {
     std::vector<Texture> textures;
     std::vector<Sampler> samplers;
     std::vector<Image> images;
+    std::vector<Video> videos;
     std::vector<Camera> cameras;
     std::vector<Light> lights;
     std::vector<ImageLight> imageLights;
@@ -79,6 +81,9 @@ struct Document {
     // The text of a light profile of `EXT_lights_ies`, from its buffer view or from what the reader loaded. Throws `std::out_of_range` for a profile the document lacks.
     [[nodiscard]] std::span<const std::uint8_t> getLightProfileBytes(std::size_t profile) const;
 
+    // The encoded bytes of a video of `KHR_texture_video`, from its buffer view or its `data:` URI, or nothing for a video in a file beside the document, which `Video::path` names. Throws `std::out_of_range` for a video the document lacks.
+    [[nodiscard]] std::span<const std::uint8_t> getVideoBytes(std::size_t video) const;
+
     // The compressed splats of a buffer view, such as the `spzBufferView` of a primitive. Throws `std::out_of_range` for a buffer view the document lacks.
     [[nodiscard]] std::span<const std::uint8_t> getSplatBytes(std::size_t bufferView) const;
 
@@ -92,7 +97,7 @@ struct Document {
     [[nodiscard]] float getDuration(std::size_t animation) const;
 
   private:
-    // The bytes of a resource of the document, an image, a light profile or compressed splats, from its buffer view, or the bytes that the reader loaded for it.
+    // The bytes of a resource of the document, an image, a video, a light profile or compressed splats, from its buffer view, or the bytes that the reader loaded for it.
     [[nodiscard]] std::span<const std::uint8_t> getResourceBytes(const std::optional<std::size_t>& bufferView, std::span<const std::uint8_t> data, std::string_view what) const;
 };
 

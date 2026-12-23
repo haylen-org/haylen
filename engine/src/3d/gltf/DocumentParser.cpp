@@ -64,6 +64,11 @@ Document DocumentParser::parse(const core::Json& root, const Source& source, con
         parser.counts.lightProfiles = list != nullptr && list->is_array() ? list->size() : 0;
     }
 
+    if (const core::Json* videos = parser.findDocumentExtension(FormatNames::kTextureVideo)) {
+        const core::Json* list = parser.find(*videos, "videos");
+        parser.counts.videos = list != nullptr && list->is_array() ? list->size() : 0;
+    }
+
     if (const core::Json* packets = parser.findDocumentExtension(FormatNames::kXmp)) {
         const core::Json* list = parser.find(*packets, "packets");
         parser.counts.xmpPackets = list != nullptr && list->is_array() ? list->size() : 0;
@@ -78,6 +83,7 @@ Document DocumentParser::parse(const core::Json& root, const Source& source, con
     parser.readBufferViews();
     parser.readAccessors();
     parser.readImages();
+    parser.readVideos();
     parser.readSamplers();
     parser.readTextures();
     parser.readMaterials();
@@ -466,6 +472,43 @@ Accessor::Sparse DocumentParser::readSparse(const core::Json& object, const std:
     return sparse;
 }
 
+template <typename Item> std::string DocumentParser::readStorage(Item& item, const core::Json& object, const std::string& owner, const std::string& kind, Problem mismatch) const {
+    const std::optional<std::string> uri = readOptionalString(object, "uri", owner);
+    std::string mimeType = readOptionalString(object, "mimeType", owner).value_or("");
+    item.bufferView = readOptionalIndex(object, "bufferView", owner, counts.bufferViews, "buffer view");
+    if (uri.has_value() == item.bufferView.has_value()) {
+        diagnostics.invalid(Problem::InvalidValue, owner + " names " + std::string(uri ? "both a URI and a buffer view" : "neither a URI nor a buffer view") + ", while it takes exactly one of them");
+    }
+
+    if (item.bufferView) {
+        if (mimeType.empty()) {
+            diagnostics.invalid(Problem::MissingProperty, owner + " lies in a buffer view without the key \"mimeType\" that names its format");
+        }
+
+        item.storage = Buffer::Storage::BufferView;
+        return mimeType;
+    }
+
+    item.uri = *uri;
+    if (UriResolver::isDataUri(*uri)) {
+        const UriResolver::DataUri data = UriResolver::parseDataUri(*uri, owner, diagnostics);
+        if (!mimeType.empty() && mimeType.substr(0, mimeType.find(';')) != data.mediaType) {
+            diagnostics.invalid(mismatch, "the \"data:\" URI of " + owner + " has the media type \"" + data.mediaType + "\", while the " + kind + " names \"" + mimeType + "\"");
+        }
+
+        item.storage = Buffer::Storage::DataUri;
+        return mimeType.empty() ? data.mediaType : mimeType;
+    }
+
+    item.storage = Buffer::Storage::File;
+    item.path = UriResolver::resolve(*uri, source.directory, owner, diagnostics);
+    if (!source.filesAllowed) {
+        diagnostics.refuse(Problem::FileOutsideDocument, "names the file \"" + *uri + "\" for " + owner + ", while bytes in memory read no file beside them", "Send the model as a GLB file, which holds its buffers and " + kind + "s.");
+    }
+
+    return mimeType;
+}
+
 void DocumentParser::readImages() {
     const std::vector<const core::Json*> items = readList(root, "images", "image", "the document", false);
     for (std::size_t index = 0; index < items.size(); ++index) {
@@ -473,38 +516,7 @@ void DocumentParser::readImages() {
         const std::string owner = Diagnostics::item("image", index);
         Image image;
         image.name = readOptionalString(object, "name", owner).value_or("");
-        const std::optional<std::string> uri = readOptionalString(object, "uri", owner);
-        image.bufferView = readOptionalIndex(object, "bufferView", owner, counts.bufferViews, "buffer view");
-        if (uri.has_value() == image.bufferView.has_value()) {
-            diagnostics.invalid(Problem::InvalidValue, owner + " names " + std::string(uri ? "both a URI and a buffer view" : "neither a URI nor a buffer view") + ", while it takes exactly one of them");
-        }
-
-        if (const std::optional<std::string> mimeType = readOptionalString(object, "mimeType", owner)) {
-            image.mimeType = *mimeType;
-        } else if (image.bufferView) {
-            diagnostics.invalid(Problem::MissingProperty, owner + " lies in a buffer view without the key \"mimeType\" that names its format");
-        }
-
-        if (image.bufferView) {
-            image.storage = Buffer::Storage::BufferView;
-        } else if (UriResolver::isDataUri(*uri)) {
-            const UriResolver::DataUri data = UriResolver::parseDataUri(*uri, owner, diagnostics);
-            if (!image.mimeType.empty() && image.mimeType != data.mediaType) {
-                diagnostics.invalid(Problem::InvalidImage, "the \"data:\" URI of " + owner + " has the media type \"" + data.mediaType + "\", while the image names \"" + image.mimeType + "\"");
-            }
-
-            image.mimeType = data.mediaType;
-            image.storage = Buffer::Storage::DataUri;
-            image.uri = *uri;
-        } else {
-            image.storage = Buffer::Storage::File;
-            image.uri = *uri;
-            image.path = UriResolver::resolve(*uri, source.directory, owner, diagnostics);
-            if (!source.filesAllowed) {
-                diagnostics.refuse(Problem::FileOutsideDocument, "names the file \"" + *uri + "\" for " + owner + ", while bytes in memory read no file beside them", "Send the model as a GLB file, which holds its buffers and images.");
-            }
-        }
-
+        image.mimeType = readStorage(image, object, owner, "image", Problem::InvalidImage);
         if (!image.mimeType.empty() && !FormatNames::isImageTypeEnabled(image.mimeType, document.extensionsUsed)) {
             diagnostics.invalid(Problem::InvalidImage, owner + " has the media type \"" + image.mimeType + "\", which only an extension that the file does not use enables");
         }
@@ -513,6 +525,48 @@ void DocumentParser::readImages() {
         image.extensions = readExtensions(object, owner);
         document.images.push_back(std::move(image));
     }
+}
+
+// The decoders of the platform and of plugins tell the formats that they play, so a video takes any container, whose bytes they recognize.
+void DocumentParser::readVideos() {
+    const core::Json* extension = findDocumentExtension(FormatNames::kTextureVideo);
+    if (extension == nullptr) {
+        return;
+    }
+
+    const std::string holder = Diagnostics::key(FormatNames::kTextureVideo, "the document");
+    const std::vector<const core::Json*> items = readList(*extension, "videos", "video", holder, true);
+    for (std::size_t index = 0; index < items.size(); ++index) {
+        const core::Json& object = *items[index];
+        const std::string owner = Diagnostics::item("video", index);
+        Video video;
+        video.name = readOptionalString(object, "name", owner).value_or("");
+        video.mimeType = readStorage(video, object, owner, "video", Problem::InvalidValue);
+        if (!video.mimeType.empty() && !video.mimeType.starts_with("video/")) {
+            diagnostics.invalid(Problem::InvalidValue, owner + " has the media type \"" + video.mimeType + "\", which is not one of a video, such as \"video/webm;codecs=vp9\"");
+        }
+
+        video.extras = readExtras(object);
+        video.extensions = readExtensions(object, owner);
+        document.videos.push_back(std::move(video));
+    }
+}
+
+std::optional<Texture::VideoSource> DocumentParser::readVideoSource(const core::Json& extensions, const std::string& owner) const {
+    const core::Json* extension = findExtension(extensions, FormatNames::kTextureVideo, owner);
+    if (extension == nullptr) {
+        return std::nullopt;
+    }
+
+    const std::string holder = Diagnostics::key(FormatNames::kTextureVideo, owner);
+    const Texture::VideoSource video{
+        .source = readIndex(*extension, "source", holder, counts.videos, "video"),
+        .playhead = readOptionalFloat(*extension, "playhead", holder).value_or(0.0F),
+        .autoplay = readBool(*extension, "autoplay", holder),
+        .loop = readBool(*extension, "loop", holder),
+    };
+    requireRange(video.playhead, 0.0, std::numeric_limits<double>::max(), "playhead", holder);
+    return video;
 }
 
 void DocumentParser::readSamplers() {
@@ -588,6 +642,7 @@ void DocumentParser::readTextures() {
             static_cast<void>(readIndex(*image, "source", "the " + std::string(kind.format) + " image of " + owner, counts.images, "image"));
         }
 
+        texture.video = readVideoSource(texture.extensions, owner);
         document.textures.push_back(std::move(texture));
     }
 }
@@ -1541,40 +1596,12 @@ void DocumentParser::readLightProfiles() {
         const std::string owner = Diagnostics::item("light profile", index);
         LightProfile profile;
         profile.name = readOptionalString(object, "name", owner).value_or("");
-        const std::optional<std::string> uri = readOptionalString(object, "uri", owner);
-        profile.bufferView = readOptionalIndex(object, "bufferView", owner, counts.bufferViews, "buffer view");
-        if (uri.has_value() == profile.bufferView.has_value()) {
-            diagnostics.invalid(Problem::InvalidValue, owner + " names " + std::string(uri ? "both a URI and a buffer view" : "neither a URI nor a buffer view") + ", while it takes exactly one of them");
-        }
-
         const std::optional<std::string> mimeType = readOptionalString(object, "mimeType", owner);
         if (mimeType && *mimeType != LightProfile::kMimeType) {
             diagnostics.invalid(Problem::InvalidValue, Diagnostics::key("mimeType", owner) + " holds \"" + *mimeType + "\", while a light profile is \"" + std::string(LightProfile::kMimeType) + "\"");
         }
 
-        if (profile.bufferView) {
-            if (!mimeType) {
-                diagnostics.invalid(Problem::MissingProperty, owner + " lies in a buffer view without the key \"mimeType\" that names its format");
-            }
-
-            profile.storage = Buffer::Storage::BufferView;
-        } else if (UriResolver::isDataUri(*uri)) {
-            const UriResolver::DataUri data = UriResolver::parseDataUri(*uri, owner, diagnostics);
-            if (mimeType && *mimeType != data.mediaType) {
-                diagnostics.invalid(Problem::InvalidValue, "the \"data:\" URI of " + owner + " has the media type \"" + data.mediaType + "\", while the light profile names \"" + *mimeType + "\"");
-            }
-
-            profile.storage = Buffer::Storage::DataUri;
-            profile.uri = *uri;
-        } else {
-            profile.storage = Buffer::Storage::File;
-            profile.uri = *uri;
-            profile.path = UriResolver::resolve(*uri, source.directory, owner, diagnostics);
-            if (!source.filesAllowed) {
-                diagnostics.refuse(Problem::FileOutsideDocument, "names the file \"" + *uri + "\" for " + owner + ", while bytes in memory read no file beside them", "Send the model as a GLB file, which holds its buffers and light profiles.");
-            }
-        }
-
+        static_cast<void>(readStorage(profile, object, owner, "light profile", Problem::InvalidValue));
         profile.extras = readExtras(object);
         profile.extensions = readExtensions(object, owner);
         document.lightProfiles.push_back(std::move(profile));

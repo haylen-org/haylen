@@ -43,7 +43,7 @@ core::Json DocumentWriter::write() {
     ObjectWriter::set(root, "images", std::move(images), core::Json::array());
     objects.finish(root, writeDocumentExtensions(), document.extras);
 
-    // The images and the light profiles add buffer views, so the views and the buffers come after them, and the lists of extensions after every object.
+    // The images, the videos and the light profiles add buffer views, so the views and the buffers come after them, and the lists of extensions after every object.
     ObjectWriter::set(root, "bufferViews", buffers.writeViews(objects), core::Json::array());
     ObjectWriter::set(root, "buffers", buffers.writeBuffers(objects), core::Json::array());
     writeExtensionLists(root);
@@ -125,6 +125,17 @@ core::Json DocumentWriter::writeTexture(const Texture& texture) {
     const FormatNames::ImageSource* needed = shown && !object.contains("source") ? FormatNames::findImageSource(document.images.at(*shown).mimeType) : nullptr;
     if (needed != nullptr) {
         required.emplace(needed->extension);
+    }
+
+    // A texture that shows a video alone has nothing to show in a reader without the extension.
+    if (core::Json* video = ObjectWriter::open(extensions, FormatNames::kTextureVideo, texture.video.has_value())) {
+        (*video)["source"] = texture.video->source;
+        ObjectWriter::set(*video, "playhead", ObjectWriter::number(texture.video->playhead), 0.0);
+        ObjectWriter::set(*video, "autoplay", texture.video->autoplay, false);
+        ObjectWriter::set(*video, "loop", texture.video->loop, false);
+        if (!shown) {
+            required.emplace(FormatNames::kTextureVideo);
+        }
     }
 
     objects.finish(object, std::move(extensions), texture.extras);
@@ -418,6 +429,22 @@ core::Json DocumentWriter::writeImageLight(const ImageLight& light) {
     return object;
 }
 
+// A video in a file beside the document stays there, since it streams from the package while it plays.
+core::Json DocumentWriter::writeVideo(std::size_t index) {
+    const Video& video = document.videos[index];
+    core::Json object = core::Json::object();
+    ObjectWriter::setName(object, video.name);
+    ObjectWriter::set(object, "mimeType", video.mimeType, "");
+    if (video.storage == Buffer::Storage::File) {
+        object["uri"] = video.uri;
+    } else {
+        object["bufferView"] = video.bufferView ? getView(*video.bufferView) : buffers.add(document.getVideoBytes(index));
+    }
+
+    objects.finish(object, ObjectWriter::copyExtensions(video.extensions), video.extras);
+    return object;
+}
+
 core::Json DocumentWriter::writeLightProfile(std::size_t index) {
     const LightProfile& profile = document.lightProfiles[index];
     core::Json object{{"mimeType", LightProfile::kMimeType}, {"bufferView", profile.bufferView ? getView(*profile.bufferView) : buffers.add(document.getLightProfileBytes(index))}};
@@ -443,6 +470,15 @@ core::Json DocumentWriter::writeDocumentExtensions() {
         }
 
         (*profiles)["lights"] = std::move(list);
+    }
+
+    if (core::Json* videos = ObjectWriter::open(extensions, FormatNames::kTextureVideo, !document.videos.empty())) {
+        core::Json list = core::Json::array();
+        for (std::size_t index = 0; index < document.videos.size(); ++index) {
+            list.push_back(writeVideo(index));
+        }
+
+        (*videos)["videos"] = std::move(list);
     }
 
     if (core::Json* variants = ObjectWriter::open(extensions, FormatNames::kMaterialsVariants, !document.variants.empty())) {

@@ -23,7 +23,7 @@ class BufferPacker final {
     // The place of a buffer view in the written file, or nothing for a view of decoded data that the file holds compressed.
     [[nodiscard]] std::optional<std::size_t> findView(std::size_t view) const;
 
-    // Adds the bytes of an image or a light profile that lay outside the buffers, in a buffer view after those of the document, and returns the place of the view.
+    // Adds the bytes of an image, a video or a light profile that lay outside the buffers, in a buffer view after those of the document, and returns the place of the view.
     [[nodiscard]] std::size_t add(std::span<const std::uint8_t> bytes);
 
     [[nodiscard]] core::Json writeViews(ObjectWriter& objects) const;

@@ -179,6 +179,10 @@ std::vector<std::string> Reader::getExternalFiles() const {
         add(image.storage, image.path);
     }
 
+    for (const Video& video : document.videos) {
+        add(video.storage, video.path);
+    }
+
     for (const LightProfile& profile : document.lightProfiles) {
         add(profile.storage, profile.path);
     }
@@ -197,6 +201,10 @@ void Reader::loadResources() {
 
     for (std::size_t index = 0; index < document.images.size(); ++index) {
         loadImage(document.images[index], index);
+    }
+
+    for (std::size_t index = 0; index < document.videos.size(); ++index) {
+        loadVideo(document.videos[index], index);
     }
 
     for (std::size_t index = 0; index < document.lightProfiles.size(); ++index) {
@@ -277,6 +285,19 @@ void Reader::loadImage(Image& image, std::size_t index) {
     }
 }
 
+// A video in a file streams while it plays, so the reader only checks that the package holds the file.
+void Reader::loadVideo(Video& video, std::size_t index) {
+    const Diagnostics diagnostics(document.file);
+    const std::string owner = Diagnostics::item("video", index);
+    if (video.storage == Buffer::Storage::DataUri) {
+        const UriResolver::DataUri data = UriResolver::parseDataUri(video.uri, owner, diagnostics);
+        video.data = UriResolver::decodeDataUri(data, limits.maxDataUriBytes, owner, diagnostics);
+        video.uri.clear();
+    } else if (video.storage == Buffer::Storage::File) {
+        requireFile(video.path, owner);
+    }
+}
+
 void Reader::loadLightProfile(LightProfile& profile, std::size_t index) {
     const Diagnostics diagnostics(document.file);
     const std::string owner = Diagnostics::item("light profile", index);
@@ -289,12 +310,15 @@ void Reader::loadLightProfile(LightProfile& profile, std::size_t index) {
     }
 }
 
+void Reader::requireFile(const std::string& path, const std::string& owner) const {
+    if (!package->assetExists(path)) {
+        Diagnostics(document.file).refuse(Problem::MissingFile, "names the file \"" + path + "\" for " + owner + ", which the content folder of the package lacks", "Put the file beside the model, or export the model as a GLB file.");
+    }
+}
+
 std::vector<std::uint8_t> Reader::readFile(const std::string& path, const std::string& owner, std::uint64_t maxBytes, std::uint64_t needed) {
     const Diagnostics diagnostics(document.file);
-    if (!package->assetExists(path)) {
-        diagnostics.refuse(Problem::MissingFile, "names the file \"" + path + "\" for " + owner + ", which the content folder of the package lacks", "Put the file beside the model, or export the model as a GLB file.");
-    }
-
+    requireFile(path, owner);
     const std::unique_ptr<io::PackageReader> reader = package->openAssetReader(path);
     const std::uint64_t size = reader->getSize();
     if (size < needed) {
