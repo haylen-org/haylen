@@ -25,8 +25,15 @@ class ScreenPass3D final {
         std::span<const std::byte> bytes;
     };
 
-    // The pipeline of a program of the shader that writes the channels of an image of the format in passes of the count of views, which the shader keeps under the index of the program, the format, the channels and the count of views. The index takes the bits from 0 to 7 and from 32 on, and every pass over the shader that draws another program or variant takes another one.
-    [[nodiscard]] static gpu::Device::Pipeline getPipeline(graphics::Device& device, graphics::Shader& shader, std::uint64_t index, std::string_view program, gpu::Device::PixelFormat format, gpu::Device::ColorMask channels, int views = 1);
+    // How a pass writes light that is premultiplied by the share in its alpha: in the place of what the image holds, over it, which keeps the share that the light leaves, or under it, which takes the share that the image leaves. Light that goes under gives the same image as light drawn first that the other goes over.
+    enum class Layering : std::uint8_t {
+        Replace,
+        Over,
+        Under,
+    };
+
+    // The pipeline of a program of the shader that writes the channels of an image of the format in passes of the count of views, which the shader keeps under the index of the program, the format, the channels, the count of views and the layering. The index takes the bits from 0 to 7 and from 32 on, and every pass over the shader that draws another program or variant takes another one.
+    [[nodiscard]] static gpu::Device::Pipeline getPipeline(graphics::Device& device, graphics::Shader& shader, std::uint64_t index, std::string_view program, gpu::Device::PixelFormat format, gpu::Device::ColorMask channels, int views = 1, Layering layering = Layering::Replace);
 
     // The pipeline of the variant of the program with the features that draws passes of the count of views, as `getVariant` names it, which the shader keeps as `getPipeline` does, so the variant is found only when the pipeline is made.
     [[nodiscard]] static gpu::Device::Pipeline getPipeline(graphics::Device& device, graphics::Shader& shader, std::uint64_t index, std::string_view program, std::span<const std::string_view> features, gpu::Device::PixelFormat format, gpu::Device::ColorMask channels, int views);
@@ -41,6 +48,9 @@ class ScreenPass3D final {
     static void drawUniforms(graphics::Device& device, graphics::FrameComposer& composer, const gpu::Device::ColorAttachment& color, int width, int height, gpu::Device::Pipeline pipeline, const gpu::Device::Bindings& bindings, std::span<const Uniforms> uniforms, std::string_view label, int views = 1);
 
   private:
+    [[nodiscard]] static std::uint64_t getKey(std::uint64_t index, gpu::Device::PixelFormat format, gpu::Device::ColorMask channels, int views, Layering layering) noexcept;
+    [[nodiscard]] static gpu::Device::Blend getBlend(Layering layering) noexcept;
+
     static constexpr int kSettingsBlock = 0;
     static constexpr int kTurnBlock = 1;
 };

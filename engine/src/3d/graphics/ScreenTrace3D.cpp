@@ -42,14 +42,14 @@ const ScreenTrace3D::Half& ScreenTrace3D::prepareHalf(std::size_t view, int widt
     return half;
 }
 
-gpu::Device::Pipeline ScreenTrace3D::getPipeline(std::size_t program, int views) {
+gpu::Device::Pipeline ScreenTrace3D::getPipeline(std::size_t program, int views, ScreenPass3D::Layering layering) {
     std::string& name = programs[static_cast<std::size_t>(views - 1)][program];
     if (name.empty()) {
         const std::span<const std::string_view> features = std::span(kFeatures).subspan(program, program == kReflectionProgram ? 0U : 1U);
         name = ScreenPass3D::getVariant(*shader, "reflection3d", features, views);
     }
 
-    return ScreenPass3D::getPipeline(device, *shader, program, name, ViewEffect3D::kLightFormat, gpu::Device::ColorMask::All, views);
+    return ScreenPass3D::getPipeline(device, *shader, program, name, ViewEffect3D::kLightFormat, gpu::Device::ColorMask::All, views, layering);
 }
 
 std::array<std::array<float, 4>, 4> ScreenTrace3D::getReprojection(const ViewEffect3D::Eye& eye, const ViewEffect3D::Eye& previous) {
@@ -84,7 +84,12 @@ ScreenTrace3D::StereoBlock ScreenTrace3D::makeStereoBlock(const Block& block, st
 // The rays turn every frame while the denoiser gathers them over the frames, and the light of the frame before reaches the rays through the turn of their points from the space of the camera of this frame into the clip space of the frame before. Settings that changed start the gathering of a still view over, and the rays of a view whose denoiser keeps its result trace nothing. A view of two eyes draws every pass as a pass of two views, each eye in its layer through its own numbers, turn and frame before.
 bool ScreenTrace3D::render(const ViewEffect3D::Surfaces& surfaces, const Settings& settings, gpu::Device::Image destination) {
     const int views = static_cast<int>(surfaces.eyes.size());
+    const bool covers = indirect ? surfaces.written.indirect : surfaces.written.reflections;
     if (!surfaces.history || !surfaces.previousLight.isValid()) {
+        if (covers) {
+            return true;
+        }
+
         const gpu::Device::ColorAttachment cleared{.image = destination, .load = gpu::Device::Load::Clear, .clear = math::Color::transparent()};
         surfaces.composer.beginPass({.colors = std::span(&cleared, 1), .label = "haylen-reflection3d-clear-pass", .views = views});
         surfaces.composer.endPass();
@@ -139,8 +144,9 @@ bool ScreenTrace3D::render(const ViewEffect3D::Surfaces& surfaces, const Setting
     upsample.samplers[kDepthSlot] = nearest;
     upsample.textures[kHalfSlot] = denoised;
     upsample.samplers[kHalfSlot] = nearest;
-    const gpu::Device::ColorAttachment written{.image = destination, .load = gpu::Device::Load::DontCare};
-    ScreenPass3D::draw(device, surfaces.composer, written, surfaces.width, surfaces.height, getPipeline(kUpsampleProgram, views), upsample, uniforms, "haylen-reflection3d-upsample-pass", views);
+    const gpu::Device::ColorAttachment written{.image = destination, .load = covers ? gpu::Device::Load::Keep : gpu::Device::Load::DontCare};
+    const ScreenPass3D::Layering layering = covers ? ScreenPass3D::Layering::Over : ScreenPass3D::Layering::Replace;
+    ScreenPass3D::draw(device, surfaces.composer, written, surfaces.width, surfaces.height, getPipeline(kUpsampleProgram, views, layering), upsample, uniforms, "haylen-reflection3d-upsample-pass", views);
     return denoiser.isSettling(surfaces);
 }
 

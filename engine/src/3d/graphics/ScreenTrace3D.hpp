@@ -9,6 +9,7 @@
 #include <string_view>
 #include <vector>
 
+#include "3d/graphics/ScreenPass3D.hpp"
 #include "haylen/3d/graphics/Denoiser3D.hpp"
 #include "haylen/3d/graphics/ViewEffect3D.hpp"
 #include "haylen/graphics/GpuObject.hpp"
@@ -33,7 +34,7 @@ class ScreenTrace3D final {
 
     void setDenoising(const Denoiser3D::Options& value);
 
-    // Writes every pixel of the destination, an image of `ViewEffect3D::kLightFormat` of the size of the view, and returns true while the result still changes in a view that holds still. A view without the light of its frame before writes no light there.
+    // Writes every pixel of the destination, an image of `ViewEffect3D::kLightFormat` of the size of the view, over the light that the effects before wrote there, and returns true while the result still changes in a view that holds still. A view without the light of its frame before writes no light there.
     bool render(const ViewEffect3D::Surfaces& surfaces, const Settings& settings, gpu::Device::Image destination);
 
     // The columns of the matrix that takes a point of the space of the camera of an eye in this frame to the clip space of that eye in the frame before.
@@ -89,7 +90,7 @@ class ScreenTrace3D final {
     static constexpr std::size_t kPreviousSlot = 3;
 
     [[nodiscard]] const Half& prepareHalf(std::size_t view, int width, int height, int views);
-    [[nodiscard]] gpu::Device::Pipeline getPipeline(std::size_t program, int views);
+    [[nodiscard]] gpu::Device::Pipeline getPipeline(std::size_t program, int views, ScreenPass3D::Layering layering = ScreenPass3D::Layering::Replace);
     [[nodiscard]] static StereoBlock makeStereoBlock(const Block& block, std::span<const ViewEffect3D::Eye> eyes, std::span<const ViewEffect3D::Eye> previousEyes);
 
     graphics::Device& device;

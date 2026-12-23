@@ -2801,6 +2801,7 @@ struct Renderer3D::State {
     [[nodiscard]] SkyBodiesBlock makeBodiesBlock(const View& view, const SkyEnvironmentBlock& environment) const;
     [[nodiscard]] static std::array<float, 4> getBackgroundFit(const Camera3D::Background& background, float viewAspect) noexcept;
     void runEffects(View& view);
+    static void join(ViewEffect3D::Outputs& outputs, const ViewEffect3D::Outputs& added) noexcept;
     void keepLight(const View& view);
     [[nodiscard]] static math::Vec3 turnIntoView(const math::Mat4& view, math::Vec3 vector, float w) noexcept;
     void assignContactShadows(View& view, std::size_t taken) const;
@@ -5168,15 +5169,18 @@ void Renderer3D::State::findEffects(View& view) {
         }
 
         const ViewEffect3D::Needs needs = effect.getNeeds(deviceSupport.getTier(), capabilities);
-        const ViewEffect3D::Outputs outputs = effect.getOutputs(deviceSupport.getTier(), capabilities);
         view.needs.motion = view.needs.motion || needs.motion;
         view.needs.previousLight = view.needs.previousLight || needs.previousLight;
-        view.outputs.occlusion = static_cast<gpu::Device::ColorMask>(static_cast<std::uint8_t>(view.outputs.occlusion) | static_cast<std::uint8_t>(outputs.occlusion));
-        view.outputs.reflections = view.outputs.reflections || outputs.reflections;
-        view.outputs.indirect = view.outputs.indirect || outputs.indirect;
+        join(view.outputs, effect.getOutputs(deviceSupport.getTier(), capabilities));
         view.effects.push_back(entry.value);
         view.effectNames.push_back(name);
     }
+}
+
+void Renderer3D::State::join(ViewEffect3D::Outputs& outputs, const ViewEffect3D::Outputs& added) noexcept {
+    outputs.occlusion = static_cast<gpu::Device::ColorMask>(static_cast<std::uint8_t>(outputs.occlusion) | static_cast<std::uint8_t>(added.occlusion));
+    outputs.reflections = outputs.reflections || added.reflections;
+    outputs.indirect = outputs.indirect || added.indirect;
 }
 
 // An effect or an antialiasing that runs another way or not at all on the device joins what the frame draws with less, and the log says so once.
@@ -11280,7 +11284,7 @@ void Renderer3D::State::runEffects(View& view) {
 
     std::array<ViewEffect3D::Eye, gpu::Device::kMultiviewViews> eyes{};
     std::array<ViewEffect3D::Eye, gpu::Device::kMultiviewViews> previousEyes{};
-    const ViewEffect3D::Surfaces surfaces{
+    ViewEffect3D::Surfaces surfaces{
         .device = device,
         .composer = composer,
         .shaders = shaders,
@@ -11313,6 +11317,7 @@ void Renderer3D::State::runEffects(View& view) {
         composer.pushDebugGroup(view.effectNames[index]);
         view.settling = view.effects[index]->render(surfaces) || view.settling;
         composer.popDebugGroup();
+        join(surfaces.written, view.effects[index]->getOutputs(surfaces.tier, device.getGpu().getCapabilities()));
         ++stats.effects;
     }
 }

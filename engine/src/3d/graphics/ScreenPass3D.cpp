@@ -16,20 +16,38 @@
 
 namespace haylen::graphics3d {
 
-gpu::Device::Pipeline ScreenPass3D::getPipeline(graphics::Device& device, graphics::Shader& shader, std::uint64_t index, std::string_view program, gpu::Device::PixelFormat format, gpu::Device::ColorMask channels, int views) {
-    const std::uint64_t key = index | (static_cast<std::uint64_t>(format) << 8U) | (static_cast<std::uint64_t>(channels) << 16U) | (static_cast<std::uint64_t>(views) << 24U);
+std::uint64_t ScreenPass3D::getKey(std::uint64_t index, gpu::Device::PixelFormat format, gpu::Device::ColorMask channels, int views, Layering layering) noexcept {
+    return index | (static_cast<std::uint64_t>(format) << 8U) | (static_cast<std::uint64_t>(channels) << 16U) | (static_cast<std::uint64_t>(views) << 24U) | (static_cast<std::uint64_t>(layering) << 28U);
+}
+
+gpu::Device::Blend ScreenPass3D::getBlend(Layering layering) noexcept {
+    using Factor = gpu::Device::BlendFactor;
+    switch (layering) {
+    case Layering::Over:
+        return {.enabled = true, .destinationColor = Factor::OneMinusSourceAlpha, .destinationAlpha = Factor::OneMinusSourceAlpha};
+    case Layering::Under:
+        return {.enabled = true, .sourceColor = Factor::OneMinusDestinationAlpha, .destinationColor = Factor::One, .sourceAlpha = Factor::OneMinusDestinationAlpha, .destinationAlpha = Factor::One};
+    case Layering::Replace:
+        break;
+    }
+
+    return {};
+}
+
+gpu::Device::Pipeline ScreenPass3D::getPipeline(graphics::Device& device, graphics::Shader& shader, std::uint64_t index, std::string_view program, gpu::Device::PixelFormat format, gpu::Device::ColorMask channels, int views, Layering layering) {
+    const std::uint64_t key = getKey(index, format, channels, views, layering);
     if (const gpu::Device::Pipeline found = shader.findPipeline(key); found.isValid()) {
         return found;
     }
 
-    const gpu::Device::ColorTarget color{.format = format, .writeMask = channels};
+    const gpu::Device::ColorTarget color{.format = format, .writeMask = channels, .blend = getBlend(layering)};
     const graphics::Shader::Program& made = shader.getProgram(device, program, views);
     graphics::GpuObject<gpu::Device::Pipeline> pipeline = device.makePipeline({.program = made.program.get(), .colors = std::span(&color, 1), .label = program});
     return shader.keepPipeline(key, std::move(pipeline));
 }
 
 gpu::Device::Pipeline ScreenPass3D::getPipeline(graphics::Device& device, graphics::Shader& shader, std::uint64_t index, std::string_view program, std::span<const std::string_view> features, gpu::Device::PixelFormat format, gpu::Device::ColorMask channels, int views) {
-    const std::uint64_t key = index | (static_cast<std::uint64_t>(format) << 8U) | (static_cast<std::uint64_t>(channels) << 16U) | (static_cast<std::uint64_t>(views) << 24U);
+    const std::uint64_t key = getKey(index, format, channels, views, Layering::Replace);
     if (const gpu::Device::Pipeline found = shader.findPipeline(key); found.isValid()) {
         return found;
     }
