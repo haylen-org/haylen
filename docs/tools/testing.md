@@ -805,6 +805,35 @@ class FocusTests : HaylenUiTestCase() {
 
 A test class starts the app somewhere through its launch arguments, which the app reads with [`haylen.launchArguments`](../lua-api/haylen.md#haylenlauncharguments). The test project opens the test that `--test <code>` names, so its UI tests start on the test they check. A test that opens another test through the search of the menu calls `openFoundTest`, which ends the editing with a tap on the caption of the menu and waits until the keyboard is gone before it taps the result, since XCUITest never sees the animations of the keyboard go idle when a field takes the keyboard back while it is still hiding.
 
+### The server of the tests
+
+A test of a multiplayer app needs the other side of the match. An app brings it as an app package of its own in `ui-tests/server`, with a `haylen.json` and its `source/main.lua`. The command `haylen app test` plays that package with the [dedicated server](../network/dedicated-server.md) of the SDK of this machine, from the end of the build of the app until the tests end, on every target but the devices of Device Farm.
+
+```lua
+-- ui-tests/server/source/main.lua
+local net = require('haylen.net')
+local scene = require('haylen.scene')
+
+local match = {}
+
+function match:enter()
+    self.session = net.newUdpSession({role = 'server', port = 7400})
+    self.host = self.session:addPeer()
+end
+
+function match:update()
+    for _, event in ipairs(self.host:receive()) do
+        if event.kind == 'received' then
+            self.host:send(event.player, event.data)
+        end
+    end
+end
+
+scene.push(match)
+```
+
+The test hands the app the address of the server in its launch arguments. A simulator, a Mac, a Windows or a Linux machine and a browser reach it at `127.0.0.1`, and the Android emulator at `10.0.2.2`. The log of the server is `ui-tests/server/server.log` in the build folder of the app. A server that ends before the tests do fails the run with its exit code.
+
 ### Apple platforms
 
 The command `haylen app test <app>` with an Apple platform runs these steps:
@@ -890,6 +919,7 @@ The class `HaylenUiTestCase` starts the app again for each test, with the launch
 | --- | --- |
 | `launchArguments` | The launch arguments of the app, which a test class overrides, empty by default. |
 | `revokedPermissions` | The runtime permissions, such as `android.permission.CAMERA`, that the app loses before it starts, so their dialogs show again whatever a test before answered. |
+| `grantedPermissions` | The runtime permissions that the app holds before it starts, for a test that is about something else than their dialogs. |
 | `startsApp` | Whether each test starts the app from its launcher, `true` by default. A test class that starts the app another way, such as by binding a service of the app, turns it off. |
 | `element(label)`, `element(pattern)`, `elementStartingWith(prefix)` | The node whose content description or text is the text, matches the regular expression or starts with the text, or the text field whose hint, its label, does. |
 | `waitFor(...)`, `waitForStart(prefix)`, `tap(label)`, `tapButton(label)` | Waits until a node shows, and taps the node with the text, or the native button with the text, which the theme of Android may show in capitals. |
@@ -901,7 +931,7 @@ The class `HaylenUiTestCase` starts the app again for each test, with the launch
 | `pressKey(name)`, `type(text)` | Taps the keys of the keyboard of the system by their content descriptions, such as `o`, `Space` or `Delete`, one tap for each character of the text, as a person types on a phone. A test types through them and never injects key events, since Android hands a key event that the keyboard does not answer within its timeout to the field as well, so a keyboard that is still loading would type it twice, in any app. A key is a view that Gboard names by its place on the keyboard, such as `D09` or `key_pos_space`, since the suggestions above the keys take the words they offer as their descriptions, and a tap on a suggestion such as `l` would replace the word before the caret and add a space. |
 | `tapNotification(text)` | Opens the notification shade, taps the notification with the text and waits until the app is in front. |
 | `waitForNotification(text)` | Waits until the notification with the text is in the notification shade and closes the shade, such as before a test ends the app, since the alarm that posts a notification wakes the process of the app. |
-| `goHome()`, `removeFromRecents()` | Sends the app to the background, or removes its task from the recent apps with `am stack remove`, which the system does when a person swipes the card away, whatever the launcher draws, and ends the process with `am kill` once it holds no activity, as the system does when it needs the memory, while the alarms and notifications of the app stay. |
+| `goHome()`, `returnToApp()`, `removeFromRecents()` | Sends the app to the background, brings it back to the front as its icon on the launcher does, or removes its task from the recent apps with `am stack remove`, which the system does when a person swipes the card away, whatever the launcher draws, and ends the process with `am kill` once it holds no activity, as the system does when it needs the memory, while the alarms and notifications of the app stay. |
 | `simulateLocation(latitude, longitude)` | Reports a place through test providers of the GPS and the network until the test ends, which the operation `android:mock_location` lets the runner add on an emulator and on a device. |
 | `isEmulator()` | Whether the tests run on the emulator, which lacks hardware such as a microphone that hears a room. |
 | `turnDevice(rotation)` | Turns the emulator until the display takes the rotation, a quarter turn from `0` to `3` from the natural orientation of the device, and skips the test with the reason on a physical device. |
@@ -1021,6 +1051,8 @@ On the Android emulator, `RelaunchTests` starts `PLT-007` eight times and change
 `GestureTests` opens `GUI-044` on the iOS simulator and the Android emulator and drives real fingers through the gesture arena of the UI. It checks that a tap presses a tile, that a drag that starts on a tile scrolls its shelf sideways or the list up and down and presses no tile, that a long press on the card opens its menu, whose item a tap then picks, and that the slider and the stick of the list keep their finger while the list stays. It reads the decisions of the arena from the readout of the test, such as `Touch 1: claim of volume (claimed)`. A node that the list keeps out of view has no area, so the test drags the list until the node shows, and drags the page of the test from the heading of the list once the list reached its end, since the code card covers the end of the list on a phone.
 
 `NestedScrollTests` opens `GUI-045` on the iOS simulator and the Android emulator and drags the list inside the page of the day past its end. It checks that the page scrolls by the rest of the same drag, and that a drag back returns the list and then the page to their start.
+
+`UdpMatchTests` opens `NET-013` with the server of `ui-tests/server`. On the Android emulator the test turns Wi-Fi off and on in the middle of the match, so the device moves to mobile data and back, and checks that the same player hears its messages in order without joining again. On the emulator and on the iOS simulator the app also goes to the background for longer than the server waits for a silent player, and the test checks that it joins again as the same player. A simulator shares the network of its Mac, which a test never changes, so iOS has no test of the change of network.
 
 `SystemScrollTests` opens `GUI-057` on the iOS simulator and the Android emulator and flicks a list of the GUI and a list of the system, a `UIScrollView` or a `RecyclerView`, with the same movements of the finger. It checks that both go as far and as fast, within the tolerance that the test writes.
 

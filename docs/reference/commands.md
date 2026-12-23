@@ -117,7 +117,7 @@ Result, once the app ends: `product` and `verification`, as for `app build`.
 haylen app test [app] --target <name> [--config] [--engine-config] [--architecture] [--profile <name>] [--device <identifier>] [--watch <identifier>] [--ui-test <class>] [--device-farm <devices>]
 ```
 
-Checks that the backend of the target runs UI tests, then builds the SDK that the target lacks, as for `app prepare`, prepares, builds and verifies the app for the device that the tests run on, unless `--architecture` names the architectures, and runs the UI tests of the app through the backend of the target. The [testing guide](../tools/testing.md#the-ui-tests) explains each runner.
+Checks that the backend of the target runs UI tests, then builds the SDK that the target lacks, as for `app prepare`, prepares, builds and verifies the app for the device that the tests run on, unless `--architecture` names the architectures, and runs the UI tests of the app through the backend of the target. The [testing guide](../tools/testing.md#the-ui-tests) explains each runner. An app with a package in `ui-tests/server` has it play as [the server of the tests](../tools/testing.md#the-server-of-the-tests) meanwhile.
 
 | Target | Tests |
 | --- | --- |

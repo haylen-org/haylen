@@ -36,6 +36,7 @@ from haylen.pipeline.product_record import ProductRecord
 from haylen.pipeline.report_printer import ReportPrinter
 from haylen.pipeline.tool_assets import ToolAssets
 from haylen.pipeline.tool_steps import ToolSteps
+from haylen.pipeline.ui_test_server import UiTestServer
 from haylen.resolution.plugin_lock import PluginLock
 from haylen.resolution.plugin_resolver import PluginResolver
 from haylen.resolution.plugin_source import PluginSource
@@ -207,9 +208,18 @@ class AppPipeline:
         return files
 
     def test(self, request: UiTestRequest) -> Mapping[str, object]:
-        """Runs the UI tests of an app through the backend of its target, which builds the app for the device that the tests run on."""
+        """Runs the UI tests of an app through the backend of its target, which builds the app for the device that the tests run on. The server of the tests, which an app may bring, plays on this machine from the end of the build to the end of the tests, and the devices of Device Farm reach none."""
         backend = self.target_backend(request.product.target, Operation.TEST)
-        return backend.test(request, functools.partial(self.build_verified, request.product))
+        if request.device_farm:
+            return backend.test(request, functools.partial(self.build_verified, request.product))
+        with UiTestServer(self.context, self.registry, request.product.app_folder) as server:
+            return backend.test(request, functools.partial(self.build_for_tests, server, request.product))
+
+    def build_for_tests(self, server: UiTestServer, request: ProductRequest, architectures: tuple[str, ...] | None) -> BuildProduct:
+        """Builds the app that the UI tests drive and then starts the server that they play against."""
+        product = self.build_verified(request, architectures)
+        server.start()
+        return product
 
     def check(self, request: StartCheckRequest) -> Mapping[str, object]:
         """Checks how an app starts and ends through the backend of its target, which builds the app for the device that the check runs on."""

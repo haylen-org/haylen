@@ -6,6 +6,9 @@
         <package android:name="${haylenUiApp}" />
     </queries>
 
+    <!-- A test that changes the network of the device reads which one the apps use. Android grants the permission without asking. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
     <application>
         <meta-data android:name="haylenUiApp" android:value="${haylenUiApp}" />
 

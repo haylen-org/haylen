@@ -76,6 +76,9 @@ abstract class HaylenUiTestCase {
     // The runtime permissions that the app loses before it starts, such as "android.permission.CAMERA", so their dialogs show again whatever a test before asked.
     open val revokedPermissions: List<String> = emptyList()
 
+    // The runtime permissions that the app holds before it starts, such as "android.permission.ACCESS_LOCAL_NETWORK", for a test that is about something else than their dialogs.
+    open val grantedPermissions: List<String> = emptyList()
+
     // Whether each test starts the app from its launcher. A test class that starts the app another way, such as by binding a service of the app, turns it off.
     open val startsApp: Boolean = true
 
@@ -87,6 +90,9 @@ abstract class HaylenUiTestCase {
         for (permission in revokedPermissions) {
             device.executeShellCommand("pm revoke $identifier $permission")
             device.executeShellCommand("pm clear-permission-flags $identifier $permission user-set user-fixed")
+        }
+        for (permission in grantedPermissions) {
+            device.executeShellCommand("pm grant $identifier $permission")
         }
 
         if (startsApp) {
@@ -418,6 +424,15 @@ abstract class HaylenUiTestCase {
         }
 
         return "true" in states
+    }
+
+    // Brings the app back to the front the way its icon on the launcher does, which resumes its task without a new start.
+    fun returnToApp() {
+        val context = instrumentation.context
+        val intent = context.packageManager.getLaunchIntentForPackage(identifier) ?: error("The app \"$identifier\" is not installed.")
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        context.startActivity(intent)
+        waitForApp()
     }
 
     // Removes the task of the app from the recent apps, which the system does when a person swipes its card away, whatever the launcher draws, and ends the process once it holds no activity, as the system does when it needs the memory, so the next launch starts a new process. The alarms and notifications of the app stay, which a force stop would cancel.

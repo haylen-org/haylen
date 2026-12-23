@@ -1,6 +1,5 @@
 package com.haylen.app.uitests
 
-import android.content.Intent
 import android.text.InputType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -147,15 +146,6 @@ class TextInputTests : HaylenUiTestCase() {
             assertTrue(message, isKeyboardShown())
             Thread.sleep(POLL)
         }
-    }
-
-    // Brings the app back to the front the way its icon on the launcher does, which resumes its task without a new start.
-    private fun returnToApp() {
-        val context = instrumentation.context
-        val intent = context.packageManager.getLaunchIntentForPackage(identifier) ?: error("The app \"$identifier\" is not installed.")
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        context.startActivity(intent)
-        waitForApp()
     }
 
     // Waits until the field with the placeholder, the address field by default, shows the text.

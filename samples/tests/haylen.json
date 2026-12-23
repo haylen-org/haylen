@@ -80,6 +80,13 @@
         "native-test": {},
         "platform-handlers": {}
     },
+    "platforms": {
+        "android": {
+            "manifest": {
+                "permissions": ["android.permission.ACCESS_LOCAL_NETWORK"]
+            }
+        }
+    },
     "profiles": {
         "watch": {
             "plugins": {
