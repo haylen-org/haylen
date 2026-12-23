@@ -72,9 +72,13 @@ class ContractComponent final : public Component {
         bool added = false;
     };
 
+    void interact(Context& context);
+    void addStates();
+
     Kind kind;
     HaylenInstance object;
     std::vector<bool> placed;
+    bool acceptRefused = false;
 };
 
 } // namespace haylen::ui

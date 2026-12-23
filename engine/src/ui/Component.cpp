@@ -604,7 +604,7 @@ void Component::commitInteraction(Context& context, std::size_t firstTarget) {
     using State = InteractionState::State;
     FocusNavigator& focus = context.getFocus();
     const bool focusWithin = focus.findFocusedSince(firstTarget).has_value();
-    const bool ownFocus = isDragNode() && !isFocusable() && focus.getFocusedTarget() == drawId;
+    const bool ownFocus = focus.getFocusedTarget() == drawId;
     const bool focused = (focusWithin && isFocusable() && children.empty()) || ownFocus;
     pendingInteraction.set(State::Disabled, !isEnabled());
     pendingInteraction.set(State::FocusWithin, focusWithin);
@@ -988,7 +988,7 @@ void Component::draw(Context& context) {
     }
 
     context.pushId(static_cast<int>(key.getValue()));
-    drawId = context.getId("##node");
+    drawId = context.getId(kNodeItem);
     FocusNavigator& focus = context.getFocus();
     focus.enter(*this, drawId, bounds);
     AccessibilityTree& accessibility = context.getAccessibility();

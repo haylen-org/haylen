@@ -756,6 +756,9 @@ class Component {
     }
 
   protected:
+    // The label of the item of a node that is one item itself, whose id the focus names the node by.
+    static constexpr std::string_view kNodeItem = "##node";
+
     Component() = default;
 
     // A kind whose common properties start from other values, such as a slot grid that drags its entries unless the app says otherwise.

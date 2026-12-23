@@ -5,13 +5,19 @@
 
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/EnumNames.hpp"
+#include "haylen/ui/Context.hpp"
+#include "haylen/ui/FocusNavigator.hpp"
 #include "haylen/ui/InteractionState.hpp"
+#include "haylen/ui/ItemStack.hpp"
+#include "haylen/ui/NavigationInput.hpp"
 #include "haylen/ui/NodeState.hpp"
+#include "haylen/ui/input/ActionEvent.hpp"
 #include "haylen/ui/paint/PaintContext.hpp"
 #include "ui/ContractAccessibility.hpp"
 #include "ui/ContractChildren.hpp"
 #include "ui/ContractInput.hpp"
 #include "ui/ContractPainter.hpp"
+#include "ui/Widgets.hpp"
 
 namespace haylen::ui {
 
@@ -35,7 +41,9 @@ bool ContractComponent::handleKey(InputContext&, const KeyEvent& event) {
 }
 
 bool ContractComponent::handleAction(InputContext&, const ActionEvent& event) {
-    return kind.control.isPresent() && kind.control.handleAction(object, ContractInput::toAction(event));
+    const bool taken = kind.control.isPresent() && kind.control.handleAction(object, ContractInput::toAction(event));
+    acceptRefused = acceptRefused || (!taken && event.down && event.action == NavigationInput::Action::Accept);
+    return taken;
 }
 
 bool ContractComponent::describeAccessibility(Context&, platform::AccessibilityElement& element) const {
@@ -68,13 +76,40 @@ void ContractComponent::arrangeContent(LayoutContext& layout, const math::Rect2D
     }
 }
 
-// The states that the control decides join those that the UI sets for the frame, so the styles of the parts follow them.
-void ContractComponent::render(Context&, const math::Rect2D&) {
-    static_assert(InteractionState::kStateCount == core::EnumNames<NodeState>::kNames.size(), "The states of the contract are the states of the nodes of the UI, in their order.");
-    if (!kind.control.isPresent()) {
-        return;
+// The children draw over the node itself, which takes the focus and the pointer as one item.
+void ContractComponent::render(Context& context, const math::Rect2D&) {
+    if (kind.focusable || kind.control.isPresent()) {
+        interact(context);
     }
 
+    if (kind.control.isPresent()) {
+        addStates();
+    }
+
+    drawChildren(context);
+}
+
+// Accept that no key or button brought to the control, such as the press of a screen reader, reaches it as a press that goes down and up at once, while an accept that the control refused never reaches it twice.
+void ContractComponent::interact(Context& context) {
+    const math::Rect2D& bounds = getBounds();
+    const float radius = getStyle().getNode().radius.resolve({bounds.width, bounds.height}, context.isRightToLeft()).front().x;
+    const ItemStack::Id item = Widgets::interact(context, bounds, radius, kNodeItem, kind.focusable).id;
+    if (kind.focusable && takeFocusRequest()) {
+        Widgets::focusItem(context, item, bounds);
+    }
+
+    const bool refused = std::exchange(acceptRefused, false);
+    if (kind.control.isPresent() && context.getFocus().isActivated(item) && !refused && !context.isDisabled()) {
+        const ActionEvent down{.action = NavigationInput::Action::Accept, .down = true};
+        const ActionEvent up{.action = NavigationInput::Action::Accept, .down = false};
+        static_cast<void>(kind.control.handleAction(object, ContractInput::toAction(down)));
+        static_cast<void>(kind.control.handleAction(object, ContractInput::toAction(up)));
+    }
+}
+
+// The states that the control decides join those that the UI sets for the frame, so the styles of the parts follow them.
+void ContractComponent::addStates() {
+    static_assert(InteractionState::kStateCount == core::EnumNames<NodeState>::kNames.size(), "The states of the contract are the states of the nodes of the UI, in their order.");
     std::uint32_t states = kind.control.getStates(object);
     if ((states >> InteractionState::kStateCount) != 0U) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, "A kind of node of a plugin reported a state that the UI does not know.");
