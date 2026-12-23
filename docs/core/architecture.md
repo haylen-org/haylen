@@ -536,19 +536,12 @@ A frame that steps physics, plays animations and draws a 3D world, 2D canvases a
 | Movers | `haylen.stage.lateUpdate` | The components of the phase `lateUpdate` move their nodes: the attachments to bones, and then the bodies and the vehicles, blended between the last two steps in a world that interpolates. |
 | World places | `haylen.stage.lateUpdate` | Every tree of nodes computes the world places of what changed, large changes on the worker threads. |
 | Late scene | `haylen.stage.lateUpdate` | The `lateUpdate` of the scene and then of the autoloads runs, where a camera follows what moved. The trees then compute the places of what those moved. |
-| Followers | `haylen.stage.lateUpdate` | The components of the phase `afterTransforms` take the places of their nodes: listeners, sounds, lights, environments, sprites, texts and particles. |
-| Meshes | `haylen.stage.prepareRender` | The meshes of the nodes that moved take their new places in the render worlds. |
+| Followers | `haylen.stage.lateUpdate` | The components of the phase `afterTransforms` take the places of their nodes: listeners, sounds, lights, decals, environments, sprites, texts, panels of GUIs and particles. |
+| Meshes | `haylen.stage.prepareRender` | The meshes of the nodes that moved take their new places in the render worlds, and the GUIs on panels of the world draw into the images of their panels. |
 | Drawing | `haylen.stage.render`, `haylen.stage.ui` and `haylen.stage.overlay` | The scene hands its cameras to the 3D renderer and draws its canvases, the GUIs draw over them, and the overlays and the debug drawings come last. Nothing reaches the GPU yet. |
-| Submit | `haylen.stage.endFrame` | The frame composer prepares, uploads and draws the frame on the GPU device, as the next list tells. |
+| Submit | `haylen.stage.endFrame` | The frame composer prepares, uploads and draws the frame on the GPU device, in [the order of the passes](../3d/rendering.md#the-order-of-the-passes). |
 
-The [phases of components](../3d/nodes.md#phases-of-components) say which component runs when, and [scenes](../lua-api/scene.md) list the hooks of a scene. The submit runs the steps of the [frame composition](../graphics/rendering.md#frame-composition), where 3D has this part:
-
-1. **Prepare.** The 3D renderer draws the occluders of every view on the processor, culls the instances and picks their levels of detail in parallel jobs that run no Lua. Then it plans the lights and shadows, writes the lists of draws and makes the images that the views need.
-2. **Views.** Each view draws after the passes of the render graph, in the order the app asked for the views and the 2D canvases. A view bakes the environments that changed and culls the copies of large batches on the GPU, first against its planes and then against the depth of its occluders. Then it draws its shadows, its G-buffer, its effects, its surfaces and its post chain. The view of an eye of a headset draws the same way.
-3. **Screen.** One pass puts the images of the 3D views, the 2D canvases and the GUIs over each other by their `order`, and the outputs on other displays follow.
-4. **Present.** The device presents the frame, and the XR plugin hands the images of the eyes to the runtime of the headset.
-
-A capture of the GPU shows the same order, since each part stands in a debug group of its own, which the page of [3D rendering](../3d/rendering.md#the-frame-in-a-gpu-capture) lists.
+The [phases of components](../3d/nodes.md#phases-of-components) say which component runs when, and [scenes](../lua-api/scene.md) list the hooks of a scene. The submit runs the steps of the [frame composition](../graphics/rendering.md#frame-composition), the 3D rendering guide tells [the order of the passes](../3d/rendering.md#the-order-of-the-passes) of its views, and the performance guide [what they cost](../3d/performance.md#what-a-frame-costs).
 
 ```lua
 function Game:fixedUpdate(step)

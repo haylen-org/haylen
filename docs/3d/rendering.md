@@ -577,6 +577,36 @@ local foam = graphics3d.newMaterial({model = 'unlit', baseColor = {1, 1, 1, 0.4}
 local connection = graphics3d.addPass('foam', {material = foam, layers = 1, tags = {'water'}}, {owner = self})
 ```
 
+## The order of the passes
+
+Nothing of a view reaches the GPU while the app draws. The frame composer draws the whole frame once every hook ran, as the [frame composition](../graphics/rendering.md#frame-composition) describes, and 3D has this part in it:
+
+1. **Prepare.** The renderer draws the [occluders](performance.md#occluders) of every view on the processor, picks the instances that show with their levels of detail and plans the lights and their shadows. Then it writes the lists of draws and makes the images that the views need.
+2. **Views.** Each view draws after the passes of the [render graph](../graphics/rendering.md#the-render-graph), in the order the app asked for the views and the 2D canvases. The environments that changed bake before the first view.
+3. **Screen.** One pass puts the images of the views, the 2D canvases and the GUIs over each other by their `order`, and the outputs on other displays follow.
+4. **Present.** The device presents the frame, and the XR plugin hands the images of the eyes to the runtime of the headset.
+
+The passes of one view follow each other in the order of the groups of [a GPU capture](#the-frame-in-a-gpu-capture): the [culling on the GPU](performance.md#culling-on-the-gpu), the shadows, the G-buffer, the effects of the screen, the surfaces and the post chain. A step that a view does not need draws no pass. The [frame with 3D](../core/architecture.md#a-frame-with-3d) shows what runs before these passes, from the input to the hooks that draw.
+
+This scene draws a map into a render target, the world on the screen and a frame over it. The passes of the map run first, since the app asks for it first, then those of the world, and the pass of the screen puts the world and the canvas together.
+
+```lua
+local graphics = require('haylen.graphics')
+local graphics2d = require('haylen.graphics2d')
+local graphics3d = require('haylen.graphics3d')
+
+function Game:render()
+    graphics.beginCapture(self.map)
+    graphics3d.render(self.world, self.mapCamera)
+    graphics.endCapture()
+
+    graphics3d.render(self.world, self.camera)
+
+    graphics2d.beginScreen()
+    graphics2d.draw(self.map.texture, 1700, 220, {width = 360, height = 360})
+end
+```
+
 ## Debug drawings
 
 A debug drawing shows what a system knows over the views of 3D while it is on, such as the navigation mesh and the paths of `navigation3d`, the bodies and contacts of `physics3d`, the [lights and shadows](lighting.md#seeing-lights-and-shadows) of `lights3d` and `shadows3d` or the targets that an app tracks. Each drawing has a name and drawers, and the renderer calls every drawer of a drawing that is on once for each view of the frame with the `DebugDraw3D` of that view. A drawer draws lines, boxes, spheres, circles, capsules, cylinders and arrows in meters, and each line keeps its thickness in points of the screen at every distance, so a far box reads as clearly as a near one. It also draws labels of text at points of the world, such as the name of a unit or the state of a door. The drawings of 3D join the drawings of the debug plugin, so the key of the drawings, the console and [`debug.setDrawing`](../lua-api/debug.md#drawings) turn the drawings of 2D and 3D on together, by name. The function [`graphics3d.addDebugDrawer`](../lua-api/graphics3d.md#graphics3dadddebugdrawername-fn-options) adds a drawer in Lua, and `Renderer3D::addDebugDrawer` adds one in C++.

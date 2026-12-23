@@ -241,7 +241,7 @@ Every frame runs the components of a [world](../lua-api/nodes.md#world) in four 
 | `fixedUpdate` | With each fixed step, after the `fixedUpdate` of the scene. | What steps with the physics. |
 | `update` | Once per frame, before the `update` of the scene. | The animators, whose poses the scene then reads, and the behaviors of glTF files. |
 | `lateUpdate` | After the `update` of the scene and before its `lateUpdate`. | What moves nodes: the attachments to bones, the bodies and the vehicles. |
-| `afterTransforms` | After the `lateUpdate` of the scene and of the autoloads, once the tree placed its nodes in the world. | What follows a node: the listeners, the sounds, the lights, the environments, the sprites, the texts and the particles. |
+| `afterTransforms` | After the `lateUpdate` of the scene and of the autoloads, once the tree placed its nodes in the world. | What follows a node: the listeners, the sounds, the lights, the decals, the environments, the sprites, the texts, the panels of GUIs and the particles. |
 
 - In each phase, the types run one after the other in the order they were added, and each type runs in every tree before the next one. So a light on the node of a body stands where the body is in the same frame, whichever component the app added first.
 - The `lateUpdate` of a scene sees every node where the bodies and the bones put it in this frame, so a camera that follows a car belongs there.
