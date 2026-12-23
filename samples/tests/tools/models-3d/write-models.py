@@ -1,6 +1,6 @@
 """Writes the glTF files of the tests of 3D models into `content/models-3d/`, made for the project in the chunky toy style of the samples.
 
-The files are a cottage as a GLB file and as a `.gltf` file with its buffer and its roof texture beside it, a grid of spheres from smooth to rough and from plastic to metal, blocks that show the samplers of their textures and a WebP texture, a campsite with the cameras and the lights of its file, a crane whose parts hang from each other, a windmill and a sheep with the animations of their file, a cottage whose behavior graph opens its door, lights its lamp and turns its weather vane, and the broken files that the reader refuses. The tool encodes the WebP image itself as lossless WebP, whose channels each take at most two values, so each one is a simple prefix code of WebP. Run it from the repository with `uv run samples/tests/tools/models-3d/write-models.py`. The same run always writes the same files.
+The files are a cottage as a GLB file and as a `.gltf` file with its buffer and its roof texture beside it, a grid of spheres from smooth to rough and from plastic to metal, blocks that show the samplers of their textures and a WebP texture, a campsite with the cameras and the lights of its file, a crane whose parts hang from each other, a windmill and a sheep with the animations of their file, a cottage whose behavior graph opens its door, lights its lamp and turns its weather vane, a television and a crank theater whose screens play the clip of the video tests, and the broken files that the reader refuses. The tool encodes the WebP image itself as lossless WebP, whose channels each take at most two values, so each one is a simple prefix code of WebP. Run it from the repository with `uv run samples/tests/tools/models-3d/write-models.py`. The same run always writes the same files.
 """
 
 import itertools
@@ -95,6 +95,43 @@ class ModelFiles:
                 mesh["normals"].append(tuple(float(value) for value in normal))
                 mesh["uvs"].append((u * tile, (1 - v) * tile))
             mesh["indices"].extend((base, base + 1, base + 2, base, base + 2, base + 3))
+        return mesh
+
+    @staticmethod
+    def rounded_box(size: tuple, radius: float, segments: int = 4) -> dict:
+        """Returns a box around its middle whose edges and corners are rounded with the radius, each corner in `segments` steps on every face that meets there."""
+        mesh = ModelFiles.empty()
+        inner = tuple(length / 2 - radius for length in size)
+        steps = [radius * math.tan(math.pi / 4 * step / segments) for step in range(segments + 1)]
+        for axis, side in itertools.product(range(3), (1, -1)):
+            first, second = (axis + 1) % 3, (axis + 2) % 3
+            columns = [-inner[first] - step for step in reversed(steps)] + [inner[first] + step for step in steps]
+            rows = [-inner[second] - step for step in reversed(steps)] + [inner[second] + step for step in steps]
+            base = len(mesh["positions"])
+            for row, column in itertools.product(rows, columns):
+                outer = [0.0, 0.0, 0.0]
+                outer[axis], outer[first], outer[second] = side * (inner[axis] + radius), column, row
+                core = [min(max(value, -limit), limit) for value, limit in zip(outer, inner, strict=True)]
+                normal = ModelFiles.normalize(tuple(value - middle for value, middle in zip(outer, core, strict=True)))
+                mesh["positions"].append(tuple(middle + radius * component for middle, component in zip(core, normal, strict=True)))
+                mesh["normals"].append(normal)
+                mesh["uvs"].append((column / size[first] + 0.5, 0.5 - row / size[second]))
+            width = len(columns)
+            for row, column in itertools.product(range(len(rows) - 1), range(width - 1)):
+                corner = base + row * width + column
+                mesh["indices"].extend((corner, corner + 1, corner + width + 1) if side > 0 else (corner, corner + width + 1, corner + 1))
+                mesh["indices"].extend((corner, corner + width + 1, corner + width) if side > 0 else (corner, corner + width, corner + width + 1))
+        return mesh
+
+    @staticmethod
+    def picture_plane(width: float, height: float) -> dict:
+        """Returns a flat rectangle around its middle that faces along `z` and shows one whole picture."""
+        mesh = ModelFiles.empty()
+        for u, v in ((0, 1), (1, 1), (1, 0), (0, 0)):
+            mesh["positions"].append(((u - 0.5) * width, (0.5 - v) * height, 0.0))
+            mesh["normals"].append((0.0, 0.0, 1.0))
+            mesh["uvs"].append((float(u), float(v)))
+        mesh["indices"].extend((0, 1, 2, 0, 2, 3))
         return mesh
 
     @staticmethod
@@ -355,6 +392,20 @@ class ModelFiles:
     @staticmethod
     def fallback_tile() -> bytes:
         return ModelFiles.picture(32, 32, ModelFiles.fallback_pixel).encode()
+
+    @staticmethod
+    def test_card_pixel(x: int, y: int) -> tuple:
+        """Returns a pixel of the test card that the screens show until their video plays: bars of color over a dark band, with a light disk in the middle."""
+        if (x - 47.5) ** 2 + (y - 26.5) ** 2 <= 14**2:
+            return (246, 231, 200)
+        if y >= 42:
+            return (33, 42, 82)
+        bars = ((246, 231, 200), (255, 201, 60), (59, 184, 143), (77, 143, 232), (155, 111, 224), (240, 71, 62))
+        return bars[x // 16]
+
+    @staticmethod
+    def test_card() -> bytes:
+        return ModelFiles.picture(96, 54, ModelFiles.test_card_pixel).encode()
 
     @staticmethod
     def sun_letters() -> list[str]:
@@ -827,6 +878,71 @@ class ModelFiles:
         files["signal-cottage.glb"] = builder.glb()
 
     @staticmethod
+    def screens_file(files: dict) -> None:
+        """Adds two screens that play the clip of the video tests, `video/clip.mp4`, which stays in its own file: a television whose video plays by itself over and over, and a crank theater whose animation `Crank` turns the crank twice and moves the playhead of its video through the clip, over six seconds."""
+        builder = GltfBuilder()
+        builder.document["extensionsUsed"] = ["KHR_animation_pointer", "KHR_texture_video"]
+        builder.document["extensions"] = {"KHR_texture_video": {"videos": [{"name": "Clip", "uri": "../video/clip.mp4", "mimeType": "video/mp4"}]}}
+        card = builder.image(ModelFiles.test_card(), "image/png")
+        sampler = builder.add("samplers", {"magFilter": ModelFiles.LINEAR, "minFilter": ModelFiles.LINEAR_MIPMAP_LINEAR, "wrapS": ModelFiles.CLAMP, "wrapT": ModelFiles.CLAMP})
+        played = builder.add("textures", {"name": "Television Picture", "sampler": sampler, "source": card, "extensions": {"KHR_texture_video": {"source": 0, "autoplay": True, "loop": True}}})
+        cranked = builder.add("textures", {"name": "Theater Picture", "sampler": sampler, "source": card, "extensions": {"KHR_texture_video": {"source": 0, "loop": True}}})
+
+        coral = ModelFiles.material(builder, "Coral", "#E8674A", 0.45)
+        teal = ModelFiles.material(builder, "Teal", "#2F8F8A", 0.5)
+        cream = ModelFiles.material(builder, "Cream", "#F6E7C8", 0.6)
+        dark = ModelFiles.material(builder, "Bezel", "#23263A", 0.35)
+        wood = ModelFiles.material(builder, "Wood", "#8A5A3B", 0.75)
+        brass = ModelFiles.material(builder, "Brass", "#D9A441", 0.35, 0.9)
+        glow = ModelFiles.material(builder, "Television Screen", "#101018", 0.3, emissive="#FFFFFF", strength=2.6)
+        builder.document["materials"][glow]["emissiveTexture"] = {"index": played}
+        film = ModelFiles.material(builder, "Theater Screen", "#FFFFFF", 0.7, texture=cranked)
+
+        picture = ModelFiles.place(ModelFiles.picture_plane(1.12, 0.63), (0, 0.07, 0.337))
+        bezel = ModelFiles.place(ModelFiles.rounded_box((1.24, 0.75, 0.08), 0.035), (0, 0.07, 0.29))
+        cabinet = ModelFiles.rounded_box((1.44, 1.06, 0.6), 0.09, 6)
+        knobs = [ModelFiles.place(ModelFiles.roll(ModelFiles.cylinder(0.05, 0.05, 20, 0.042), -math.pi / 2), (x, -0.41, 0.295), yaw=-math.pi / 2) for x in (0.4, 0.55)]
+        slats = [ModelFiles.place(ModelFiles.rounded_box((0.62, 0.02, 0.02), 0.009, 2), (-0.25, y, 0.3)) for y in (-0.44, -0.41, -0.38)]
+        legs = [ModelFiles.place(ModelFiles.roll(ModelFiles.cylinder(0.025, 0.4, 12, 0.045), side * 0.16), (side * 0.6, -0.88, z)) for side in (-1, 1) for z in (-0.18, 0.18)]
+        rods = [ModelFiles.place(ModelFiles.roll(ModelFiles.cylinder(0.012, 0.48, 10), -side * 0.5), (side * 0.03, 0.5, -0.05)) for side in (-1, 1)]
+        tips = [ModelFiles.place(ModelFiles.sphere(0.035, 10, 14), (side * (0.03 + 0.48 * math.sin(0.5)), 0.5 + 0.48 * math.cos(0.5), -0.05)) for side in (-1, 1)]
+        television = [
+            (cabinet, coral),
+            (bezel, dark),
+            (picture, glow),
+            (ModelFiles.merge(*knobs, *slats, ModelFiles.place(ModelFiles.rounded_box((0.26, 0.06, 0.18), 0.025), (0, 0.54, -0.05))), cream),
+            (ModelFiles.merge(*legs), wood),
+            (ModelFiles.merge(*rods, *tips), brass),
+        ]
+        theater = [
+            (cabinet, teal),
+            (bezel, brass),
+            (picture, film),
+            (ModelFiles.merge(ModelFiles.place(ModelFiles.rounded_box((1.2, 0.3, 0.5), 0.04), (0, -0.67, 0)), ModelFiles.place(ModelFiles.rounded_box((1.4, 0.08, 0.62), 0.03), (0, -0.84, 0))), wood),
+            (ModelFiles.merge(*slats, ModelFiles.place(ModelFiles.rounded_box((1.5, 0.09, 0.66), 0.04), (0, 0.54, 0))), cream),
+        ]
+        wheel = ModelFiles.merge(
+            ModelFiles.roll(ModelFiles.cylinder(0.26, 0.05, 40), -math.pi / 2), ModelFiles.place(ModelFiles.roll(ModelFiles.cylinder(0.025, 0.16, 14), -math.pi / 2), (0.04, 0.18, 0))
+        )
+        crank = [(wheel, brass), (ModelFiles.place(ModelFiles.sphere(0.05, 12, 16), (0.22, 0.18, 0)), coral)]
+
+        handle = ModelFiles.node(builder, "Crank", mesh=ModelFiles.add_mesh(builder, "Crank", crank), translation=[0.72, 0, 0])
+        children = [
+            ModelFiles.node(builder, "Television", mesh=ModelFiles.add_mesh(builder, "Television", television), translation=[-0.95, 0.884, 0]),
+            ModelFiles.node(builder, "Theater", mesh=ModelFiles.add_mesh(builder, "Theater", theater), translation=[0.85, 0.88, 0], children=[handle]),
+        ]
+        root = ModelFiles.node(builder, "Screens")
+        ModelFiles.adopt(builder, root, children)
+        ModelFiles.scene(builder, "Screens", [root])
+
+        turns = [ModelFiles.axis_angle((1, 0, 0), step * math.pi / 2) for step in range(9)]
+        ModelFiles.animation(builder, "Crank", [(handle, "rotation", "LINEAR", [step * 0.75 for step in range(9)], turns)])
+        animation = builder.document["animations"][0]
+        animation["samplers"].append({"input": builder.accessor([0.0, 6.0], "float", "SCALAR"), "output": builder.accessor([0.0, 3.0], "float", "SCALAR", bounds=False), "interpolation": "LINEAR"})
+        animation["channels"].append({"sampler": 1, "target": {"path": "pointer", "extensions": {"KHR_animation_pointer": {"pointer": f"/textures/{cranked}/extensions/KHR_texture_video/playhead"}}}})
+        files["screens.glb"] = builder.glb()
+
+    @staticmethod
     def avif_texture(document: dict) -> None:
         """Gives the block a texture whose only image is an AVIF image, which the file requires."""
         document["extensionsUsed"] = ["EXT_texture_avif"]
@@ -872,6 +988,7 @@ class ModelFiles:
         ModelFiles.crane_file(files)
         ModelFiles.windmill_file(files)
         ModelFiles.signal_cottage_file(files)
+        ModelFiles.screens_file(files)
         ModelFiles.broken_files(files)
         return files
 
