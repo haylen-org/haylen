@@ -180,7 +180,9 @@ set(HAYLEN_TEST_SOURCES
   3d/graphics/RenderWorld3DTests.cpp
   3d/graphics/SceneTransition3DTests.cpp
   3d/graphics/Lines3DTests.cpp
+  3d/graphics/PointCloud3DTests.cpp
   3d/graphics/PointOctree3DTests.cpp
+  3d/graphics/PointPlanner3DTests.cpp
   3d/graphics/Points3DTests.cpp
   3d/graphics/Sprite3DTests.cpp
   3d/graphics/SpriteComponent3DTests.cpp
@@ -1185,6 +1187,13 @@ if(HAYLEN_BUILD_FUZZERS)
   target_link_libraries(haylen-gltf-fuzzer PRIVATE haylen::engine haylen-plugins)
   target_link_options(haylen-gltf-fuzzer PRIVATE -fsanitize=fuzzer)
   haylen_enable_warnings(haylen-gltf-fuzzer)
+
+  add_executable(haylen-point-octree-fuzzer fuzz/PointOctreeFuzzer.cpp)
+  set_target_properties(haylen-point-octree-fuzzer PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
+  target_include_directories(haylen-point-octree-fuzzer PRIVATE "${HAYLEN_ENGINE_DIR}/src")
+  target_link_libraries(haylen-point-octree-fuzzer PRIVATE haylen::engine haylen-plugins)
+  target_link_options(haylen-point-octree-fuzzer PRIVATE -fsanitize=fuzzer)
+  haylen_enable_warnings(haylen-point-octree-fuzzer)
 
   add_executable(haylen-spz-fuzzer fuzz/SpzFuzzer.cpp support/SpzFiles.cpp)
   set_target_properties(haylen-spz-fuzzer PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")

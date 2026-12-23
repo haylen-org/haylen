@@ -1464,6 +1464,18 @@ Device::StreamingStats Device::getStreaming() const noexcept {
     return state->streaming.getStats();
 }
 
+std::size_t Device::getStreamingLimit() const noexcept {
+    return state->streaming.getLimit();
+}
+
+void Device::holdPages(std::size_t bytes) noexcept {
+    state->streaming.holdPages(bytes);
+}
+
+void Device::releasePages(std::size_t bytes) noexcept {
+    state->streaming.releasePages(bytes);
+}
+
 bool Device::isStreaming() const noexcept {
     return state->streaming.isBusy();
 }

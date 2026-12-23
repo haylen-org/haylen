@@ -103,11 +103,12 @@ class Model3D final {
     [[nodiscard]] std::span<const std::string> getMaterialNames() const;
     [[nodiscard]] std::optional<std::size_t> findMaterial(std::string_view name) const;
 
-    // The meshes of the file, a mesh without triangles an invalid handle, such as a mesh of splats alone, and the cloud of gaussian splats, the lines and the points of each mesh, if it holds them.
+    // The meshes of the file, a mesh without triangles an invalid handle, such as a mesh of splats alone, and the cloud of gaussian splats, the lines, the points and the large cloud of points of each mesh, if it holds them.
     [[nodiscard]] std::span<const Mesh3D> getMeshes() const;
     [[nodiscard]] const std::optional<Splats3D>& getSplats(std::size_t mesh) const;
     [[nodiscard]] const std::shared_ptr<const LineData3D>& getLines(std::size_t mesh) const;
     [[nodiscard]] const std::shared_ptr<const PointData3D>& getPoints(std::size_t mesh) const;
+    [[nodiscard]] const std::shared_ptr<const PointCloudData3D>& getPointCloud(std::size_t mesh) const;
 
     // The material of each submesh of a mesh, which is the default material of glTF for a primitive without one, as the file gives it or in a variant of its materials by its place among `getMaterialVariants`.
     [[nodiscard]] std::span<const Material3D> getMeshMaterials(std::size_t mesh) const;

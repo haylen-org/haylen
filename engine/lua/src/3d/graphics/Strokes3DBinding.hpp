@@ -22,14 +22,15 @@
 
 namespace haylen::lua::graphics3d {
 
-// What the bindings of `Lines3D` and `Points3D` share: the properties and options of their `DrawOptions3D`, and the lists of their data, which are tables or float buffers.
+// What the bindings of `Lines3D`, `Points3D` and `PointCloud3D` share: the properties and options of their `DrawOptions3D`, and the lists of their data, which are tables or float buffers.
 class Strokes3DBinding final {
   public:
     static constexpr std::array<std::string_view, 10> kDrawFields{"screenSize", "depthTest", "lit", "toneMapped", "renderOrder", "layers", "castsShadows", "receivesShadows", "visible", "pickable"};
 
     static void readDraw(const lua::Options& fields, haylen::graphics3d::DrawOptions3D& draw);
 
-    // Adds the properties of the draw options, `color`, `transform`, `valid` and `pointCount`.
+    // Add the properties of the draw options, `color`, `transform` and `valid`, and for lines and points also `pointCount`.
+    template <typename Part> static void addDrawProperties(lua::ClassBuilder<Part>& builder);
     template <typename Part> static void addProperties(lua::ClassBuilder<Part>& builder);
 
     // How many entries of each float buffer the data takes, which the option `count` gives, or nothing for all of them.
@@ -55,7 +56,7 @@ template <typename Part> int Strokes3DBinding::getPointCount(lua_State* L) {
     return 1;
 }
 
-template <typename Part> void Strokes3DBinding::addProperties(lua::ClassBuilder<Part>& builder) {
+template <typename Part> void Strokes3DBinding::addDrawProperties(lua::ClassBuilder<Part>& builder) {
     using haylen::graphics3d::DrawOptions3D;
     constexpr auto kDraw = &Part::Options::draw;
     Billboard3DBinding::addNested<Part, kDraw, &DrawOptions3D::screenSize>(builder, "screenSize");
@@ -68,10 +69,14 @@ template <typename Part> void Strokes3DBinding::addProperties(lua::ClassBuilder<
     Billboard3DBinding::addNested<Part, kDraw, &DrawOptions3D::receivesShadows>(builder, "receivesShadows");
     Billboard3DBinding::addNested<Part, kDraw, &DrawOptions3D::visible>(builder, "visible");
     Billboard3DBinding::addNested<Part, kDraw, &DrawOptions3D::pickable>(builder, "pickable");
-    builder.property("pointCount", &lua::Binding::native<&getPointCount<Part>>);
     Billboard3DBinding::addColor(builder);
     Billboard3DBinding::addTransform(builder);
     Billboard3DBinding::addValid(builder);
+}
+
+template <typename Part> void Strokes3DBinding::addProperties(lua::ClassBuilder<Part>& builder) {
+    addDrawProperties(builder);
+    builder.property("pointCount", &lua::Binding::native<&getPointCount<Part>>);
 }
 
 } // namespace haylen::lua::graphics3d

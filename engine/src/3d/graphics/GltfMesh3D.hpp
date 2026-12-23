@@ -3,12 +3,14 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <span>
 #include <string>
 #include <vector>
 
 #include "haylen/3d/gltf/Document.hpp"
 #include "haylen/3d/graphics/ModelData3D.hpp"
+#include "haylen/3d/graphics/PointCloudData3D.hpp"
 
 namespace haylen::graphics3d {
 
@@ -17,6 +19,9 @@ class GltfMesh3D final {
   public:
     struct Result {
         ModelData3D::Mesh mesh;
+
+        // The clouds of the primitives of points with an octree, which the mesh leaves out.
+        std::vector<std::shared_ptr<const PointCloudData3D>> clouds;
         std::size_t skippedPrimitives = 0;
     };
 

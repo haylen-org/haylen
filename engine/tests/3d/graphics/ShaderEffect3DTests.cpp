@@ -44,7 +44,7 @@ class ShaderEffect3DTest : public ::testing::Test {
 
     // Every stylized effect that the renderer offers, with a look for the color look, which changes nothing without one.
     [[nodiscard]] static std::vector<Camera3D::PostEffect> getEffects() {
-        return {{"edgeLines"}, {"afterimage"}, {"mirror"}, {"pixelation"}, {"blur"}, {.name = "colorLook", .settings = PostSettings3D::of(ColorLook3D::Options{.look = ColorLook3D::Look::Sepia})}, {"posterize"}, {"halftone"}, {"ascii"}, {"glitch"}, {"crt"}};
+        return {{"edgeLines"}, {"eyeDome"}, {"afterimage"}, {"mirror"}, {"pixelation"}, {"blur"}, {.name = "colorLook", .settings = PostSettings3D::of(ColorLook3D::Options{.look = ColorLook3D::Look::Sepia})}, {"posterize"}, {"halftone"}, {"ascii"}, {"glitch"}, {"crt"}};
     }
 
     test::EngineFixture fixture;

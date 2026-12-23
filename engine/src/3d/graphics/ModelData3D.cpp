@@ -15,6 +15,7 @@
 #include <utility>
 #include <vector>
 
+#include "3d/graphics/GltfClouds3D.hpp"
 #include "3d/graphics/GltfEnvironment3D.hpp"
 #include "3d/graphics/GltfMaterial3D.hpp"
 #include "3d/graphics/GltfMesh3D.hpp"
@@ -125,10 +126,11 @@ void ModelData3D::readShapes(const gltf::Document& document, const Options& opti
 
     readSkins(document);
     readNodes(document);
-    readMeshes(document);
+    const std::vector<std::vector<std::shared_ptr<const PointCloudData3D>>> clouds = readMeshes(document);
     readLevels(document, options, device);
     countHiddenStrokes(document);
     splitSplats();
+    splitClouds(clouds);
     variants = document.variants;
     readScenes(document);
     readClips(document);
@@ -325,7 +327,8 @@ lighting3d::Light3D ModelData3D::readLight(const gltf::Light& light) {
 }
 
 // A mesh that a node bends with a skin takes the joints and weights of its vertices against the largest skin that bends it. A mesh whose bytes stay in the file draws only as a level of a node, whose mesh brings it.
-void ModelData3D::readMeshes(const gltf::Document& document) {
+std::vector<std::vector<std::shared_ptr<const PointCloudData3D>>> ModelData3D::readMeshes(const gltf::Document& document) {
+    std::vector<std::vector<std::shared_ptr<const PointCloudData3D>>> others(document.meshes.size());
     meshes.reserve(document.meshes.size());
     for (std::size_t mesh = 0; mesh < document.meshes.size(); ++mesh) {
         if (document.meshes[mesh].source) {
@@ -342,8 +345,15 @@ void ModelData3D::readMeshes(const gltf::Document& document) {
 
         GltfMesh3D::Result read = GltfMesh3D::read(document, mesh, jointCount, materials);
         skippedPrimitives += read.skippedPrimitives;
+        if (!read.clouds.empty()) {
+            read.mesh.cloud = read.clouds.front();
+            others[mesh].assign(read.clouds.begin() + 1, read.clouds.end());
+        }
+
         meshes.push_back(std::move(read.mesh));
     }
+
+    return others;
 }
 
 // A node of `MSFT_lod` with the shares of the screen of its levels draws one mesh of its own, whose levels of detail are the meshes of the nodes of its levels in the place of its mesh. A level takes the share of the side of the view whose square is the share of the screen of the file.
@@ -379,13 +389,17 @@ void ModelData3D::readLevels(const gltf::Document& document, const Options& opti
     }
 }
 
-// The levels of detail of a node and the copies of a mesh draw triangles alone, so the lines and points of the meshes behind them stay out.
+// The levels of detail of a node and the copies of a mesh draw triangles alone, so the lines, the points and the clouds of the meshes behind them stay out.
 void ModelData3D::countHiddenStrokes(const gltf::Document& document) {
     for (std::size_t mesh = 0; mesh < document.meshes.size(); ++mesh) {
         const bool counted = !document.meshes[mesh].source && !meshes[mesh].lines && !meshes[mesh].points;
         const bool hidden = std::ranges::any_of(document.nodes, [mesh](const gltf::Node& node) { return node.mesh == mesh && (!node.lodCoverages.empty() || !node.instanceAttributes.empty()); });
         if (hidden && !counted) {
             skippedPrimitives += GltfStrokes3D::count(document, mesh);
+        }
+
+        if (hidden && (document.meshes[mesh].source || meshes[mesh].cloud)) {
+            skippedPrimitives += GltfClouds3D::count(document, mesh);
         }
     }
 }
@@ -398,20 +412,33 @@ void ModelData3D::splitSplats() {
             continue;
         }
 
-        const std::size_t cloud = meshes.size();
         Mesh split{.splats = std::move(meshes[mesh].splats), .name = meshes[mesh].name};
         meshes[mesh].splats.reset();
-        meshes.push_back(std::move(split));
-        const std::size_t nodeCount = nodes.size();
-        for (std::size_t node = 0; node < nodeCount; ++node) {
-            if (nodes[node].mesh != mesh) {
-                continue;
-            }
+        addMeshBeside(mesh, std::move(split), " splats");
+    }
+}
 
-            Node child{.name = nodes[node].name + " splats", .parent = node, .mesh = cloud};
-            nodes[node].children.push_back(nodes.size());
-            nodes.push_back(std::move(child));
+// A node draws one cloud of points, so each cloud of a mesh past its first one moves to a mesh of its own, whose nodes take the name of the node of the mesh with ` points` and the place of the cloud, such as `scan points 2`.
+void ModelData3D::splitClouds(std::span<const std::vector<std::shared_ptr<const PointCloudData3D>>> clouds) {
+    for (std::size_t mesh = 0; mesh < clouds.size(); ++mesh) {
+        for (std::size_t place = 0; place < clouds[mesh].size(); ++place) {
+            addMeshBeside(mesh, {.cloud = clouds[mesh][place], .name = meshes[mesh].name}, std::format(" points {}", place + 2));
         }
+    }
+}
+
+void ModelData3D::addMeshBeside(std::size_t mesh, Mesh added, std::string_view end) {
+    const std::size_t place = meshes.size();
+    meshes.push_back(std::move(added));
+    const std::size_t nodeCount = nodes.size();
+    for (std::size_t node = 0; node < nodeCount; ++node) {
+        if (nodes[node].mesh != mesh) {
+            continue;
+        }
+
+        Node child{.name = nodes[node].name + std::string(end), .parent = node, .mesh = place};
+        nodes[node].children.push_back(nodes.size());
+        nodes.push_back(std::move(child));
     }
 }
 

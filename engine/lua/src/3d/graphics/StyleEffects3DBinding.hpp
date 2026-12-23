@@ -17,6 +17,7 @@
 #include "haylen/3d/graphics/ColorLook3D.hpp"
 #include "haylen/3d/graphics/Crt3D.hpp"
 #include "haylen/3d/graphics/EdgeLines3D.hpp"
+#include "haylen/3d/graphics/EyeDome3D.hpp"
 #include "haylen/3d/graphics/Glitch3D.hpp"
 #include "haylen/3d/graphics/Halftone3D.hpp"
 #include "haylen/3d/graphics/Mirror3D.hpp"
@@ -65,6 +66,11 @@ template <> struct Type<haylen::graphics3d::EdgeLines3D> {
     using Storage = std::shared_ptr<haylen::graphics3d::EdgeLines3D>;
 };
 
+template <> struct Type<haylen::graphics3d::EyeDome3D> {
+    static constexpr const char* kName = "haylen.EyeDome3D";
+    using Storage = std::shared_ptr<haylen::graphics3d::EyeDome3D>;
+};
+
 template <> struct Type<haylen::graphics3d::Glitch3D> {
     static constexpr const char* kName = "haylen.Glitch3D";
     using Storage = std::shared_ptr<haylen::graphics3d::Glitch3D>;
@@ -94,7 +100,7 @@ template <> struct Type<haylen::graphics3d::Posterize3D> {
 
 namespace haylen::lua::graphics3d {
 
-// Installs the `EdgeLines3D`, `Pixelation3D`, `Posterize3D`, `Halftone3D`, `Glitch3D`, `ColorLook3D`, `Mirror3D`, `Ascii3D`, `Crt3D`, `Blur3D` and `Afterimage3D` classes of `haylen.graphics3d`, the stylized effects of views with options of their own, which are their properties, that `addPostEffect` offers to cameras under a name. Each effect lists its options once, by the name that Lua gives them and their member.
+// Installs the `EdgeLines3D`, `EyeDome3D`, `Pixelation3D`, `Posterize3D`, `Halftone3D`, `Glitch3D`, `ColorLook3D`, `Mirror3D`, `Ascii3D`, `Crt3D`, `Blur3D` and `Afterimage3D` classes of `haylen.graphics3d`, the stylized effects of views with options of their own, which are their properties, that `addPostEffect` offers to cameras under a name. Each effect lists its options once, by the name that Lua gives them and their member.
 class StyleEffects3DBinding final {
   public:
     static void install(lua_State* L);
@@ -109,6 +115,7 @@ class StyleEffects3DBinding final {
 
   private:
     static constexpr auto kEdgeLines3DFields = std::make_tuple(std::pair{"color", &haylen::graphics3d::EdgeLines3D::Options::color}, std::pair{"width", &haylen::graphics3d::EdgeLines3D::Options::width}, std::pair{"depth", &haylen::graphics3d::EdgeLines3D::Options::depth}, std::pair{"normal", &haylen::graphics3d::EdgeLines3D::Options::normal}, std::pair{"brightness", &haylen::graphics3d::EdgeLines3D::Options::brightness}, std::pair{"instances", &haylen::graphics3d::EdgeLines3D::Options::instances}, std::pair{"background", &haylen::graphics3d::EdgeLines3D::Options::background}, std::pair{"maxDistance", &haylen::graphics3d::EdgeLines3D::Options::maxDistance});
+    static constexpr auto kEyeDome3DFields = std::make_tuple(std::pair{"strength", &haylen::graphics3d::EyeDome3D::Options::strength}, std::pair{"radius", &haylen::graphics3d::EyeDome3D::Options::radius});
     static constexpr auto kPixelation3DFields = std::make_tuple(std::pair{"size", &haylen::graphics3d::Pixelation3D::Options::size}, std::pair{"depthEdge", &haylen::graphics3d::Pixelation3D::Options::depthEdge}, std::pair{"normalEdge", &haylen::graphics3d::Pixelation3D::Options::normalEdge});
     static constexpr auto kPosterize3DFields = std::make_tuple(std::pair{"levels", &haylen::graphics3d::Posterize3D::Options::levels}, std::pair{"dither", &haylen::graphics3d::Posterize3D::Options::dither}, std::pair{"size", &haylen::graphics3d::Posterize3D::Options::size}, std::pair{"strength", &haylen::graphics3d::Posterize3D::Options::strength});
     static constexpr auto kHalftone3DFields = std::make_tuple(std::pair{"mode", &haylen::graphics3d::Halftone3D::Options::mode}, std::pair{"size", &haylen::graphics3d::Halftone3D::Options::size}, std::pair{"angle", &haylen::graphics3d::Halftone3D::Options::angle}, std::pair{"ink", &haylen::graphics3d::Halftone3D::Options::ink}, std::pair{"paper", &haylen::graphics3d::Halftone3D::Options::paper}, std::pair{"strength", &haylen::graphics3d::Halftone3D::Options::strength});
@@ -124,6 +131,8 @@ class StyleEffects3DBinding final {
     template <typename Effect> [[nodiscard]] static constexpr const auto& getFields() noexcept {
         if constexpr (std::is_same_v<Effect, haylen::graphics3d::EdgeLines3D>) {
             return kEdgeLines3DFields;
+        } else if constexpr (std::is_same_v<Effect, haylen::graphics3d::EyeDome3D>) {
+            return kEyeDome3DFields;
         } else if constexpr (std::is_same_v<Effect, haylen::graphics3d::Pixelation3D>) {
             return kPixelation3DFields;
         } else if constexpr (std::is_same_v<Effect, haylen::graphics3d::Posterize3D>) {

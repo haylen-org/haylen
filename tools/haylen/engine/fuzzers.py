@@ -34,6 +34,7 @@ class Fuzzers:
         "haylen-font-fuzzer",
         "haylen-gltf-fuzzer",
         "haylen-behavior-graph-fuzzer",
+        "haylen-point-octree-fuzzer",
         "haylen-spz-fuzzer",
         "haylen-bitmap-font-fuzzer",
         "haylen-physics-shape-fuzzer",

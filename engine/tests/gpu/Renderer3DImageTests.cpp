@@ -53,6 +53,7 @@
 #include "haylen/3d/graphics/DepthOfField3D.hpp"
 #include "haylen/3d/graphics/EdgeLines3D.hpp"
 #include "haylen/3d/graphics/EffectMaterial3D.hpp"
+#include "haylen/3d/graphics/EyeDome3D.hpp"
 #include "haylen/3d/graphics/FlashReduction3D.hpp"
 #include "haylen/3d/graphics/Fur3D.hpp"
 #include "haylen/3d/graphics/Glitch3D.hpp"
@@ -77,6 +78,8 @@
 #include "haylen/3d/graphics/OrbitControl3D.hpp"
 #include "haylen/3d/graphics/Pixelation3D.hpp"
 #include "haylen/3d/graphics/PlanarCamera3D.hpp"
+#include "haylen/3d/graphics/PointCloud3D.hpp"
+#include "haylen/3d/graphics/PointCloudData3D.hpp"
 #include "haylen/3d/graphics/PointData3D.hpp"
 #include "haylen/3d/graphics/Points3D.hpp"
 #include "haylen/3d/graphics/PostEffect3D.hpp"
@@ -8334,6 +8337,66 @@ TEST_P(GpuRenderer3DTest, KeepsTheSizeOfLinesAndPointsOnTheScreen) {
     EXPECT_EQ(found[0], point);
     EXPECT_EQ(found[1], line);
     EXPECT_EQ(found[2], nullptr);
+}
+
+// The points of a scanned wall close its surface from near, where every point draws, and from far, where the coarse nodes stand for the others, in both shapes, and they draw in their own color, or shaded by the light once they have normals.
+TEST_P(GpuRenderer3DTest, ClosesTheSurfaceOfAPointCloudAtEveryDistance) {
+    using Shape = graphics3d::Points3D::Shape;
+    constexpr int kSide = 200;
+    graphics3d::PointCloudData3D::Points wall;
+    for (int index = 0; index < kSide * kSide; ++index) {
+        wall.points.push_back({static_cast<float>(index % kSide - kSide / 2) * 0.02F, static_cast<float>(index / kSide - kSide / 2) * 0.02F, 0.0F});
+    }
+
+    wall.colors.assign(wall.points.size(), math::Color::fromHex(0x00FF00FFU));
+    const std::shared_ptr<const graphics3d::PointCloudData3D> plain = graphics3d::PointCloudData3D::create(wall);
+    wall.normals.assign(wall.points.size(), {0.0F, 0.0F, 1.0F});
+    const std::shared_ptr<const graphics3d::PointCloudData3D> facing = graphics3d::PointCloudData3D::create(wall);
+
+    // Reads the light of the pixels that the middle meter of the wall covers.
+    // clang-format off
+    const auto readMiddle = [this](graphics3d::PointCloud3D::Options options, float distance) {
+        world = std::make_shared<graphics3d::RenderWorld3D>();
+        world->addPart(fixture->engine().getService<graphics3d::Graphics3DPlugin>().createPointCloud(std::move(options)));
+        camera.position = {0.0F, 0.0F, distance};
+        const graphics::Image image = readScene();
+        const int reach = std::min(kSize / 2, static_cast<int>(static_cast<float>(kSize) * 0.5F / (distance * std::tan(math::Math::kPi / 6.0F))));
+        std::vector<float> light;
+        for (int y = kSize / 2 - reach; y < kSize / 2 + reach; ++y) {
+            for (int x = kSize / 2 - reach; x < kSize / 2 + reach; ++x) {
+                light.push_back(readLight(image, x, y));
+            }
+        }
+
+        return light;
+    };
+    // clang-format on
+    for (const Shape shape : {Shape::Circle, Shape::Square}) {
+        for (const float distance : {0.5F, 2.0F, 8.0F}) {
+            SCOPED_TRACE(std::format("shape {}, distance {}", core::EnumNames<Shape>::name(shape), distance));
+            const std::vector<float> light = readMiddle({.data = plain, .shape = shape}, distance);
+            const auto covered = std::ranges::count_if(light, [](float value) { return std::abs(value - 1.0F) < kLightTolerance; });
+            EXPECT_GE(static_cast<double>(covered), 0.99 * static_cast<double>(light.size()));
+        }
+    }
+
+    // No light of the world reaches the wall with normals, which the one without them does not need.
+    const std::vector<float> dark = readMiddle({.data = facing}, 2.0F);
+    EXPECT_LT(std::ranges::max(dark), kLightTolerance);
+}
+
+// The eye-dome lighting darkens a wall right beside the edge of a card in front of it, and leaves the card, the wall away from it and the sky as they are.
+TEST_P(GpuRenderer3DTest, DarkensASurfaceBesideANearerOneWithTheEyeDomeLighting) {
+    constexpr float kMiddle = kSize * 0.5F;
+    addSquare({kMiddle, kMiddle}, 8.0F, math::Color::white());
+    const graphics3d::Material3D white = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit});
+    static_cast<void>(world->add({.mesh = makeWall(false), .materials = {white}, .transform = math::Mat4::compose({0.0F, 0.0F, -1.0F}, math::Quat::identity(), {0.18F, 0.18F, 1.0F})}));
+    camera.clearColor = math::Color::fromHex(0x0000FFFFU);
+    const graphics::Image image = readWith("eyeDome", graphics3d::PostSettings3D::of(graphics3d::EyeDome3D::Options{.radius = 2.0F}));
+    EXPECT_LT(readLight(image, kSize / 2 + 9, kSize / 2), 0.5F);
+    expectColor(image, kSize / 2 + 6, kSize / 2, math::Color::white());
+    expectColor(image, kSize / 2 + 14, kSize / 2, math::Color::white());
+    expectColor(image, 1, 1, math::Color::fromHex(0x0000FFFFU));
 }
 
 // Three panels in the view, a standard one that hides another behind it, a masked one whose right half is cut away and one of a surface shader of the app, show in every debug view the numbers that made them. A value that the shader of the app does not tell shows as dark stripes, and what the mask cuts away stays black.

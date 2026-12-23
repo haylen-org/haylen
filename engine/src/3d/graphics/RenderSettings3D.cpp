@@ -28,6 +28,13 @@ RenderSettings3D RenderSettings3D::readSection(const core::JsonReader& section) 
         }
     }
 
+    if (const std::optional<core::JsonReader> points = section.find("maxPoints")) {
+        settings.maxPoints = points->readWhole<std::size_t>();
+        if (settings.maxPoints < kMinPointBudget || settings.maxPoints > kMaxPointBudget) {
+            points->fail(std::format("a whole number from {} to {}", kMinPointBudget, kMaxPointBudget));
+        }
+    }
+
     readCamera(section, settings.camera);
     return settings;
 }

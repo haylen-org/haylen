@@ -1,7 +1,10 @@
 // The surface of the points of `graphics3d::Points3D` on the surface contract of `haylen/3d/surface3d.glsl`: each point is a quad that faces the camera, one pixel wider than the point on every side, whose fragment stage measures its distance to the edge of the point in pixels, so the edge fades over one pixel at any size, distance and density. A point smaller than a pixel keeps the size of one and fades instead.
 @include haylen/3d/surface3d.glsl
+@include haylen/3d/pixelstep3d.glsl
 
 @block surface_vertex
+@include_block haylen_pixel_step3d
+
 // The size of the points in meters, or in points of the screen for 1 in the second number, and the turn of every point in radians.
 layout(binding=1) uniform point3d_shape {
     vec4 point_shape;
@@ -11,37 +14,22 @@ void haylen_vertex(inout HaylenVertex v) {
     // The first texture coordinate names the corner, and the second pair holds the share of the size and the turn of the point.
     int code = int(uv0.x + 0.5);
     vec2 corner = vec2((code & 1) != 0 ? 1.0 : -1.0, (code & 2) != 0 ? 1.0 : -1.0);
-    mat4 clip = v.previous ? haylen_previous_view_projection : haylen_view_projection;
-    float w = (clip * vec4(v.world_position, 1.0)).w;
     v.uv = vec2(0.0);
     v.uv1 = vec2(0.0);
 
     // A point behind the camera draws nothing.
-    if (w <= 1e-5) {
+    vec3 step_x;
+    vec3 step_y;
+    float meter_pixels;
+    if (!haylen_pixel_steps(v.world_position, v.previous, step_x, step_y, meter_pixels)) {
         return;
     }
-
-    // The rows of the matrix give the directions of the screen in the world, across the direction of the camera, which the row of `w` holds in perspective and the cross product of the other two without it. The pixels count the same along both, also in the square map of a shadow.
-    vec3 row_x = vec3(clip[0].x, clip[1].x, clip[2].x);
-    vec3 row_y = vec3(clip[0].y, clip[1].y, clip[2].y);
-    vec3 row_w = vec3(clip[0].w, clip[1].w, clip[2].w);
-    vec3 forward = normalize(dot(row_w, row_w) > 1e-12 ? row_w : cross(row_x, row_y));
-    float reach_x = length(row_x - forward * dot(row_x, forward));
-    float reach_y = length(row_y - forward * dot(row_y, forward));
-    vec2 half_pixels = vec2(reach_y / reach_x, 1.0) * haylen_view_pixels.y * 0.5;
-
-    // A step of one pixel in the world, which keeps its distance to the camera.
-    vec3 step_x = cross(row_y, forward);
-    vec3 step_y = cross(forward, row_x);
-    float volume = dot(row_x, step_x);
-    step_x *= w / (volume * half_pixels.x);
-    step_y *= w / (volume * half_pixels.y);
 
     float half_size = uv1.x * point_shape.x * 0.5;
     if (point_shape.y > 0.5) {
         half_size *= haylen_view_pixels.z;
     } else {
-        half_size *= haylen_instance_scale(v.model) * reach_y * half_pixels.y / w;
+        half_size *= haylen_instance_scale(v.model) * meter_pixels;
     }
 
     float angle = uv1.y + point_shape.z;

@@ -179,6 +179,7 @@ Returns a table with what the streamed textures and meshes hold and need.
 | `wantedBytes` | integer | The bytes that they would hold with every level that the last frames asked for. A value above the budget means that some draw softer or simpler. |
 | `textures` | integer | The count of the streamed textures. |
 | `meshes` | integer | The count of the streamed meshes. |
+| `pageBytes` | integer | The bytes of the pages of points that [large point clouds](../3d/point-clouds.md#what-clouds-cost) hold on the GPU, which count in `bytes`. |
 | `loading` | integer | The count of the loads of levels under way. |
 | `reduced` | integer | The count of the textures and meshes of the last frame that get smaller levels than it asked for, since the budget holds no more. |
 

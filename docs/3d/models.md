@@ -247,7 +247,7 @@ A mesh that the tool cannot keep exactly as it was stays as it is. Such a mesh d
 
 ### Clouds of points
 
-A mesh of more than 100,000 points gains an [octree](gltf.md#points-with-an-octree), so C++ code reads the points of one node at a time. The build does so for every glTF file of the content that no rule matches or whose rule names a profile. The key `octree` changes that:
+A mesh of more than 100,000 points gains an [octree](gltf.md#points-with-an-octree), so the model draws it as a [large point cloud](point-clouds.md), of which a view draws only the points that it can tell apart. A model that loads with `stream = true` also leaves the points in the file until a view needs them. The build does so for every glTF file of the content that no rule matches or whose rule names a profile. The key `octree` changes that:
 
 | Value | What it does |
 | --- | --- |
@@ -719,7 +719,7 @@ The call lists the nodes, and the frames after it read the images from the GPU o
 
 ## What a model draws
 
-A model draws the triangles of a file, with their strips and fans, and its points and lines, as [lines and points of the world](lines-and-points.md#lines-and-points-of-gltf-files). The points and lines of a mesh with a skin, morph targets, levels of detail or copies stay out, and the property `skippedPrimitives` counts them, which the log also reports once when the model is made. The clips of a model move the places, turns and scales of its bones and nodes and everything that the [pointers of its animations](animation.md#clips-of-gltf-files) name, and the property `skippedChannels` counts the channels that its clips do not play, which the log also reports, and the materials take their transmission and volume from their factors. The document of [`haylen.gltf`](../lua-api/gltf.md) holds the cameras and lights of a file with every other object of it, for an app that reads them itself. A model reads the extensions that Haylen knows, while an extension that an app adds with [`gltf.addExtension`](../lua-api/gltf.md#gltfaddextensionname-options) belongs to the documents of `haylen.gltf` that the app reads itself.
+A model draws the triangles of a file, with their strips and fans, and its points and lines, as [lines and points of the world](lines-and-points.md#lines-and-points-of-gltf-files), and points with an octree as [large point clouds](point-clouds.md). The points and lines of a mesh with a skin, morph targets, levels of detail or copies stay out, and the property `skippedPrimitives` counts them, which the log also reports once when the model is made. The clips of a model move the places, turns and scales of its bones and nodes and everything that the [pointers of its animations](animation.md#clips-of-gltf-files) name, and the property `skippedChannels` counts the channels that its clips do not play, which the log also reports, and the materials take their transmission and volume from their factors. The document of [`haylen.gltf`](../lua-api/gltf.md) holds the cameras and lights of a file with every other object of it, for an app that reads them itself. A model reads the extensions that Haylen knows, while an extension that an app adds with [`gltf.addExtension`](../lua-api/gltf.md#gltfaddextensionname-options) belongs to the documents of `haylen.gltf` that the app reads itself.
 
 ## From C++
 

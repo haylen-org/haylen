@@ -226,7 +226,8 @@
                 "upscaling": {"enum": ["linear", "nearest", "sharp", "temporal"], "description": "How the views that draw fewer pixels than their areas come to the size of their areas: stretched, as squares of one color, rebuilt along their edges and sharpened, or gathered over the frames by the antialiasing \"temporal\" and sharpened."},
                 "sharpness": {"type": "number", "minimum": 0, "maximum": 1, "description": "How much contrast of fine detail the upscalings \"sharp\" and \"temporal\" bring back."},
                 "lights": {"type": "integer", "minimum": 1, "maximum": 2048, "default": 1024, "description": "The most lights that one view takes, nearest first, past which the lights of the view are cut."},
-                "decalTextureSize": {"enum": [64, 128, 256, 512, 1024, 2048], "default": 512, "description": "The side in pixels at which the renderer keeps each texture of a decal and each cookie of a light."}
+                "decalTextureSize": {"enum": [64, 128, 256, 512, 1024, 2048], "default": 512, "description": "The side in pixels at which the renderer keeps each texture of a decal and each cookie of a light."},
+                "maxPoints": {"type": "integer", "minimum": 10000, "maximum": 100000000, "default": 1000000, "description": "The most points that all the large point clouds of the app draw together in a frame."}
             }
         },
         "physics2d": {

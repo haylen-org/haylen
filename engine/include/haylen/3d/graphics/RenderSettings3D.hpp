@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <string_view>
 
@@ -11,7 +12,7 @@
 
 namespace haylen::graphics3d {
 
-// The settings of the `graphics3d` section of `haylen.json`, which the 3D graphics plugin reads before any Lua runs: the features of 3D that the app draws with, the most lights that one view takes, the size of the textures of its decals, and the camera that every camera of `graphics3d.newCamera` starts from, whose antialiasing, samples and resolution scale `quality` picks and whose keys `antialiasing`, `samples`, `toneMapping` and `resolutionScale` set one by one.
+// The settings of the `graphics3d` section of `haylen.json`, which the 3D graphics plugin reads before any Lua runs: the features of 3D that the app draws with, the most lights that one view takes, the size of the textures of its decals, the most points that the point clouds draw together, and the camera that every camera of `graphics3d.newCamera` starts from, whose antialiasing, samples and resolution scale `quality` picks and whose keys `antialiasing`, `samples`, `toneMapping` and `resolutionScale` set one by one.
 class RenderSettings3D final {
   public:
     // The default quality of the views of the app: `low` draws fewer pixels without antialiasing, for modest devices, `medium` smooths the edges that one frame shows, and `high` gathers samples over the frames.
@@ -21,12 +22,15 @@ class RenderSettings3D final {
         High,
     };
 
-    static constexpr std::array<std::string_view, 10> kKeys{"features", "lights", "decalTextureSize", "quality", "antialiasing", "samples", "toneMapping", "resolutionScale", "upscaling", "sharpness"};
+    static constexpr std::array<std::string_view, 11> kKeys{"features", "lights", "decalTextureSize", "maxPoints", "quality", "antialiasing", "samples", "toneMapping", "resolutionScale", "upscaling", "sharpness"};
     static constexpr std::uint32_t kDefaultLights = 1024;
     static constexpr std::uint32_t kMaxLights = 2048;
     static constexpr int kDefaultDecalTextureSize = 512;
     static constexpr int kMinDecalTextureSize = 64;
     static constexpr int kMaxDecalTextureSize = 2048;
+    static constexpr std::size_t kDefaultPointBudget = 1'000'000;
+    static constexpr std::size_t kMinPointBudget = 10'000;
+    static constexpr std::size_t kMaxPointBudget = 100'000'000;
 
     Features3D features{};
     // The most lights that one view takes, nearest first, past which the lights of the view are cut.
@@ -34,6 +38,9 @@ class RenderSettings3D final {
 
     // The side in pixels at which the renderer keeps each texture of a decal, a power of 2, whatever the size of the texture.
     int decalTextureSize = kDefaultDecalTextureSize;
+
+    // The most points that every `PointCloud3D` of the app draws together in a frame.
+    std::size_t maxPoints = kDefaultPointBudget;
     Camera3D camera{};
 
     // Reads the section. Throws `std::invalid_argument` with the key as `haylen.json` writes it for an unknown key or a wrong value.

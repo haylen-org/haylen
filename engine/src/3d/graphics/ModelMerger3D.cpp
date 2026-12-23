@@ -105,7 +105,7 @@ bool ModelMerger3D::isMergeable(const ModelData3D::Node& node) const {
 
     const ModelData3D::Mesh& mesh = model.meshes[*node.mesh];
     const MeshData3D& data = mesh.data;
-    if (data.submeshes.empty() || mesh.splats || mesh.lines || mesh.points || mesh.skinWeights || !data.joints.empty() || !data.morphTargets.empty() || !data.lods.empty() || data.getVertexCount() > kMaxVertices) {
+    if (data.submeshes.empty() || mesh.splats || mesh.lines || mesh.points || mesh.cloud || mesh.skinWeights || !data.joints.empty() || !data.morphTargets.empty() || !data.lods.empty() || data.getVertexCount() > kMaxVertices) {
         return false;
     }
 

@@ -111,6 +111,7 @@ class ModelCopies3D final {
         void refreshStrokes(std::size_t from, std::size_t to, const nodes3d::Node3D& node) const;
         void refreshLines(nodes::ComponentPool& pool) const;
         void refreshPoints(nodes::ComponentPool& pool) const;
+        void refreshPointClouds(nodes::ComponentPool& pool) const;
         void refreshAnimator(animation3d::Animator3D animator) const;
         void addAnimator(const nodes3d::Node3D& root) const;
         void refreshBehavior(const nodes3d::Node3D& root) const;

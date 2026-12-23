@@ -19,6 +19,7 @@
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
 #include "haylen/3d/graphics/MeshTools3D.hpp"
+#include "haylen/3d/graphics/PointCloudData3D.hpp"
 #include "haylen/3d/graphics/PointData3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/graphics/SplatData3D.hpp"
@@ -131,6 +132,9 @@ class ModelData3D final {
         // The primitives of lines and of points of the mesh in the colors of their materials, each kind joined into the data that every node of the mesh shares, or null for none.
         std::shared_ptr<const LineData3D> lines{};
         std::shared_ptr<const PointData3D> points{};
+
+        // The points of the primitive with an octree of `HAYLEN_point_octree`, or null for none. A mesh with more of them leaves the others to meshes of their own at the end of the meshes.
+        std::shared_ptr<const PointCloudData3D> cloud{};
         std::vector<std::optional<std::size_t>> materials{};
         std::vector<std::vector<std::optional<std::size_t>>> variantMaterials{};
         std::optional<animation3d::SkinWeights3D> skinWeights{};
@@ -287,10 +291,16 @@ class ModelData3D final {
     void readProfileLights(const gltf::Document& document);
     [[nodiscard]] static lighting3d::LightProfile3D readProfile(const gltf::Document& document, std::size_t profile);
     void readSkins(const gltf::Document& document);
-    void readMeshes(const gltf::Document& document);
+
+    // Returns the clouds of points of each mesh past the first one, which its mesh holds.
+    [[nodiscard]] std::vector<std::vector<std::shared_ptr<const PointCloudData3D>>> readMeshes(const gltf::Document& document);
     void readLevels(const gltf::Document& document, const Options& options, const gpu::Device::Capabilities* device);
     void countHiddenStrokes(const gltf::Document& document);
     void splitSplats();
+    void splitClouds(std::span<const std::vector<std::shared_ptr<const PointCloudData3D>>> clouds);
+
+    // Adds a mesh at the end of the meshes, which a node of its own under each node of another mesh draws, named after that node with the end.
+    void addMeshBeside(std::size_t mesh, Mesh added, std::string_view end);
     [[nodiscard]] static std::size_t findLevelMesh(const gltf::Document& document, std::size_t node, std::size_t level);
     void readClips(const gltf::Document& document);
     void readScenes(const gltf::Document& document);

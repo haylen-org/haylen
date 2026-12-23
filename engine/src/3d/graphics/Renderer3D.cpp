@@ -74,6 +74,7 @@
 #include "haylen/3d/graphics/DebugView3D.hpp"
 #include "haylen/3d/graphics/DepthOfField3D.hpp"
 #include "haylen/3d/graphics/EdgeLines3D.hpp"
+#include "haylen/3d/graphics/EyeDome3D.hpp"
 #include "haylen/3d/graphics/FlashReduction3D.hpp"
 #include "haylen/3d/graphics/Fxaa3D.hpp"
 #include "haylen/3d/graphics/Gizmo3D.hpp"
@@ -11488,6 +11489,7 @@ void Renderer3D::start(graphics::Device& device, core::JobSystem& jobs, graphics
     static_cast<void>(addPostEffect("radialBlur", std::make_shared<RadialBlur3D>(device)));
     static_cast<void>(addPostEffect("lens", std::make_shared<Lens3D>(device)));
     static_cast<void>(addPostEffect("edgeLines", std::make_shared<EdgeLines3D>(device)));
+    static_cast<void>(addPostEffect("eyeDome", std::make_shared<EyeDome3D>(device)));
     static_cast<void>(addPostEffect("afterimage", std::make_shared<Afterimage3D>(device)));
     static_cast<void>(addPostEffect("mirror", std::make_shared<Mirror3D>(device)));
     static_cast<void>(addPostEffect("pixelation", std::make_shared<Pixelation3D>(device)));

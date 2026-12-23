@@ -13,6 +13,7 @@
 #include <utility>
 #include <vector>
 
+#include "3d/graphics/GltfClouds3D.hpp"
 #include "3d/graphics/GltfSplats3D.hpp"
 #include "3d/graphics/GltfStrokes3D.hpp"
 #include "haylen/3d/animation/SkinWeights3D.hpp"
@@ -41,7 +42,9 @@ GltfMesh3D::Result GltfMesh3D::read(const gltf::Document& document, std::size_t 
     GltfStrokes3D::Result strokes = GltfStrokes3D::read(document, mesh, jointCount > 0, materials);
     result.mesh.lines = std::move(strokes.lines);
     result.mesh.points = std::move(strokes.points);
-    result.skippedPrimitives = strokes.skipped;
+    GltfClouds3D::Result clouds = GltfClouds3D::read(document, mesh, jointCount > 0, materials);
+    result.clouds = std::move(clouds.clouds);
+    result.skippedPrimitives = strokes.skipped + clouds.skipped;
     result.mesh.splats = GltfSplats3D::read(document, mesh);
     if (parts.empty()) {
         return result;

@@ -18,6 +18,7 @@
 #include "3d/graphics/Material3DBinding.hpp"
 #include "3d/graphics/Mesh3DBinding.hpp"
 #include "3d/graphics/ModelSounds3DBinding.hpp"
+#include "3d/graphics/PointCloudData3DBinding.hpp"
 #include "3d/graphics/Splats3DBinding.hpp"
 #include "3d/lighting/Environment3DBinding.hpp"
 #include "3d/nodes/Nodes3DBinding.hpp"
@@ -52,7 +53,7 @@ using haylen::graphics3d::Model3D;
 using haylen::graphics3d::ModelData3D;
 
 void Model3DBinding::install(lua_State* L) {
-    lua::ClassBuilder<Model3D>(L).property("file", &lua::Binding::native<&getFile>).property("meshes", &lua::Binding::native<&getMeshes>).property("splats", &lua::Binding::native<&getSplats>).property("materials", &lua::Binding::native<&getMaterials>).property("materialNames", &lua::Binding::native<&getMaterialNames>).property("clips", &lua::Binding::native<&getClips>).property("skeleton", &lua::Binding::native<&getSkeleton>).property("skippedPrimitives", &lua::Binding::native<&getSkippedPrimitives>).property("skippedChannels", &lua::Binding::native<&getSkippedChannels>).property("materialVariants", &lua::Binding::native<&getMaterialVariants>).property("behaviors", &lua::Binding::native<&getBehaviors>).property("behavior", &lua::Binding::native<&getBehavior>).property("scenes", &lua::Binding::native<&getScenes>).property("scene", &lua::Binding::native<&getScene>).property("metadata", &lua::Binding::native<&getMetadata>).property("environment", &lua::Binding::native<&getEnvironment>).function("findMaterial", &lua::Binding::native<&findMaterial>).function("meshMaterials", &lua::Binding::native<&meshMaterials>).function("findMaterialSlot", &lua::Binding::native<&findMaterialSlot>).function("instantiate", &lua::Binding::native<&instantiate>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<Model3D>>).install();
+    lua::ClassBuilder<Model3D>(L).property("file", &lua::Binding::native<&getFile>).property("meshes", &lua::Binding::native<&getMeshes>).property("splats", &lua::Binding::native<&getSplats>).property("pointClouds", &lua::Binding::native<&getPointClouds>).property("materials", &lua::Binding::native<&getMaterials>).property("materialNames", &lua::Binding::native<&getMaterialNames>).property("clips", &lua::Binding::native<&getClips>).property("skeleton", &lua::Binding::native<&getSkeleton>).property("skippedPrimitives", &lua::Binding::native<&getSkippedPrimitives>).property("skippedChannels", &lua::Binding::native<&getSkippedChannels>).property("materialVariants", &lua::Binding::native<&getMaterialVariants>).property("behaviors", &lua::Binding::native<&getBehaviors>).property("behavior", &lua::Binding::native<&getBehavior>).property("scenes", &lua::Binding::native<&getScenes>).property("scene", &lua::Binding::native<&getScene>).property("metadata", &lua::Binding::native<&getMetadata>).property("environment", &lua::Binding::native<&getEnvironment>).function("findMaterial", &lua::Binding::native<&findMaterial>).function("meshMaterials", &lua::Binding::native<&meshMaterials>).function("findMaterialSlot", &lua::Binding::native<&findMaterialSlot>).function("instantiate", &lua::Binding::native<&instantiate>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<Model3D>>).install();
 }
 
 void Model3DBinding::push(lua_State* L, const Model3D& model) {
@@ -164,6 +165,17 @@ int Model3DBinding::getSplats(lua_State* L) {
     lua_createtable(L, static_cast<int>(model.getMeshes().size()), 0);
     for (std::size_t index = 0; index < model.getMeshes().size(); ++index) {
         Splats3DBinding::push(L, model.getSplats(index));
+        lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
+    }
+
+    return 1;
+}
+
+int Model3DBinding::getPointClouds(lua_State* L) {
+    const Model3D& model = lua::Userdata::check<Model3D>(L, 1);
+    lua_createtable(L, static_cast<int>(model.getMeshes().size()), 0);
+    for (std::size_t index = 0; index < model.getMeshes().size(); ++index) {
+        PointCloudData3DBinding::push(L, model.getPointCloud(index));
         lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
     }
 

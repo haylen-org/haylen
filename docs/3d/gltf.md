@@ -177,7 +177,7 @@ end
 
 ## Points with an octree
 
-A scan of a street holds tens of millions of points, far more than a view can draw or a phone can hold. An octree splits such a cloud into nodes. The root holds a few points spread over the whole cloud, and each of the up to eight children of a node holds more of them in one octant of the cube of its parent. A program that draws the root and only the nodes near its camera shows the cloud as dense as its distance asks for. The models of Haylen load every point of such a cloud, also with the option `stream`, and draw it as [`Points3D`](lines-and-points.md).
+A scan of a street holds tens of millions of points, far more than a view can draw or a phone can hold. An octree splits such a cloud into nodes. The root holds a few points spread over the whole cloud, and each of the up to eight children of a node holds more of them in one octant of the cube of its parent. A program that draws the root and only the nodes near its camera shows the cloud as dense as its distance asks for. The models of Haylen draw such a cloud that way, as a [large point cloud](point-clouds.md), and with the option `stream` the points of a node load only when a view needs them.
 
 The extension `HAYLEN_point_octree` stores that octree on a primitive of points. The build writes it for a large cloud, as [preparing a model](models.md#clouds-of-points) explains:
 

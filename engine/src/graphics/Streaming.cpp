@@ -64,7 +64,7 @@ void Streaming::plan() {
         room = std::max(room, getRoom(*entry));
     }
 
-    const std::size_t limit = getLimit();
+    const std::size_t limit = getLevelLimit();
     if (total + room <= limit) {
         return;
     }
@@ -113,7 +113,7 @@ void Streaming::shrinkLargest(std::size_t total, std::size_t limit) {
 
 // The levels that go leave first, so the ones that come find their room, and the larger levels of a resource stay until its smaller ones arrived.
 void Streaming::startLoads(Device& device) {
-    const std::size_t limit = getLimit();
+    const std::size_t limit = getLevelLimit();
     dropLevels(device, limit);
 
     std::size_t held = countHeld();
@@ -264,7 +264,7 @@ void Streaming::leave(const Entry& entry) {
 
 void Streaming::release(Device& device, bool every) {
     holdAll();
-    caution = countHeld() / 2;
+    caution = (countHeld() + pages) / 2;
     cautionEnd = std::chrono::steady_clock::now() + kCaution;
 
     for (const std::shared_ptr<Entry>& entry : entries) {
@@ -313,8 +313,13 @@ std::size_t Streaming::getLimit() const noexcept {
     return std::chrono::steady_clock::now() < cautionEnd ? std::min(budget, caution) : budget;
 }
 
+std::size_t Streaming::getLevelLimit() const noexcept {
+    const std::size_t limit = getLimit();
+    return limit - std::min(limit, pages);
+}
+
 Device::StreamingStats Streaming::getStats() const noexcept {
-    Device::StreamingStats stats{.budget = budget, .bytes = countHeld()};
+    Device::StreamingStats stats{.budget = budget, .bytes = countHeld() + pages, .wantedBytes = pages, .pageBytes = pages};
     for (const std::shared_ptr<Entry>& entry : entries) {
         stats.wantedBytes += getBytes(*entry, entry->seen == frame ? entry->wanted : getSmallest(*entry));
         ++(entry->resource->getKind() == StreamedResource::Kind::Texture ? stats.textures : stats.meshes);

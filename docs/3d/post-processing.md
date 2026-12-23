@@ -285,6 +285,7 @@ These effects change the look of a view as a whole: a drawing, a print, an old s
 | `'colorLook'` | The colors of an old or a treated film, and a fade. | `'output'` |
 | `'crt'` | The lines, the phosphors and the glass of a tube. | `'output'` |
 | `'edgeLines'` | The lines of a drawing. | `'scene'` |
+| `'eyeDome'` | A soft shade behind every edge, which shows the shape of a [cloud of points](point-clouds.md#light-and-shape) without normals. | `'scene'` |
 | `'glitch'` | The faults of a broken signal. | `'output'` |
 | `'halftone'` | The dots of a print. | `'output'` |
 | `'mirror'` | One half twice, or a kaleidoscope. | `'display'` |
@@ -307,7 +308,7 @@ camera.post = {effects = {'edgeLines'}, edgeLines = {width = 2, normal = 0.8}}
 camera.post = {effects = {'edgeLines'}, edgeLines = {color = '#FF22304A', background = '#FFF6F1E3', width = 1.5}}
 ```
 
-A line of one chosen object is an [outline](rendering.md#outlines), and a line that belongs to a material is a [contour](materials.md#contours). The edge lines and the pixelation read the depth and the normals of the view, so an app that lists `graphics3d.features` keeps `screenEffects` for them. A surface shader without a G-buffer of its own, such as one that draws raw colors, takes no line between its instances.
+A line of one chosen object is an [outline](rendering.md#outlines), and a line that belongs to a material is a [contour](materials.md#contours). The edge lines, the pixelation and the eye-dome lighting read the thin G-buffer of the view, so an app that lists `graphics3d.features` keeps `screenEffects` for them. A surface shader without a G-buffer of its own, such as one that draws raw colors, takes no line between its instances.
 
 ### Looks of old screens and prints
 

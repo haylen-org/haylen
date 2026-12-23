@@ -67,6 +67,7 @@ set(HAYLEN_LUA_TEST_SOURCES
   3d/graphics/Model3DTests.cpp
   3d/graphics/ModelAtlas3DTests.cpp
   3d/graphics/ModelView3DTests.cpp
+  3d/graphics/PointCloud3DTests.cpp
   3d/graphics/Pointer3DTests.cpp
   3d/graphics/PostMaterial3DTests.cpp
   3d/graphics/Primitives3DTests.cpp

@@ -100,11 +100,12 @@ class Device final {
         int layers = 1;
     };
 
-    // The memory that the levels of the streamed textures and meshes take, next to what the last frame that drew asked for within the budget and without it, with how many textures and meshes stream, how many of them load levels and how many of those that the frame drew get smaller levels than it asked for, since the budget holds no more.
+    // The memory that the levels of the streamed textures and meshes take, with the pages that `holdPages` counts, next to what the last frame that drew asked for within the budget and without it, with how much of that memory is pages, how many textures and meshes stream, how many of them load levels and how many of those that the frame drew get smaller levels than it asked for, since the budget holds no more.
     struct StreamingStats {
         std::size_t budget = 0;
         std::size_t bytes = 0;
         std::size_t wantedBytes = 0;
+        std::size_t pageBytes = 0;
         std::size_t textures = 0;
         std::size_t meshes = 0;
         std::size_t loading = 0;
@@ -185,6 +186,13 @@ class Device final {
     // Sets the most memory that the levels of the streamed textures and meshes take, those that replace others included, in bytes. The small levels of every texture, whose sides have at most 64 pixels, and the lowest level of every mesh always stay.
     void setStreamingBudget(std::size_t bytes);
     [[nodiscard]] StreamingStats getStreaming() const noexcept;
+
+    // The most memory that everything streamed takes now, which is the budget, or less for a while after `releaseLevels`.
+    [[nodiscard]] std::size_t getStreamingLimit() const noexcept;
+
+    // Counts bytes of pages that a renderer streams and lets go of by itself, such as those of the point clouds of 3D, into the memory that is streamed, so the levels of the textures and meshes keep to the rest of the budget. The renderer asks `getStreamingLimit` in each frame how much there is to share.
+    void holdPages(std::size_t bytes) noexcept;
+    void releasePages(std::size_t bytes) noexcept;
 
     // Whether levels are on their way or arrived since the last frame, which a frame then shows.
     [[nodiscard]] bool isStreaming() const noexcept;

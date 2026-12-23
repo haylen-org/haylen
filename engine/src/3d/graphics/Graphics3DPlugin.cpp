@@ -37,6 +37,8 @@
 #include "3d/graphics/NodeDrawings3D.hpp"
 #include "3d/graphics/Parameters3DService.hpp"
 #include "3d/graphics/Passes3DService.hpp"
+#include "3d/graphics/PointCloudComponent3D.hpp"
+#include "3d/graphics/PointCloudKit3D.hpp"
 #include "3d/graphics/PointComponent3D.hpp"
 #include "3d/graphics/PointerComponent3D.hpp"
 #include "3d/graphics/PostEffects3DService.hpp"
@@ -208,8 +210,10 @@ void Graphics3DPlugin::start(core::Engine& engine) {
     sprites = std::make_shared<SpriteComponent3D>(engine.getTypes(), mesh, billboards, engine.getAssets());
     strokes = std::make_shared<StrokeKit3D>(engine.getGraphics(), *shaders);
     waters = std::make_shared<WaterKit3D>(engine.getGraphics(), engine.getFrameComposer(), *shaders);
+    cloudKit = std::make_shared<PointCloudKit3D>(engine.getGraphics(), engine.getJobs(), *shaders, settings.maxPoints);
     lines = std::make_shared<LineComponent3D>(engine.getTypes(), mesh, strokes);
     points = std::make_shared<PointComponent3D>(engine.getTypes(), mesh, strokes, engine.getAssets());
+    pointClouds = std::make_shared<PointCloudComponent3D>(engine.getTypes(), mesh, cloudKit);
     fonts = engine.findService<text::FontLibrary>();
     if (fonts != nullptr) {
         texts = std::make_shared<TextComponent3D>(engine.getTypes(), mesh, billboards, engine.getAssets(), *fonts);
@@ -236,6 +240,7 @@ void Graphics3DPlugin::start(core::Engine& engine) {
         plugin->getComponentTypes().add(sprites);
         plugin->getComponentTypes().add(lines);
         plugin->getComponentTypes().add(points);
+        plugin->getComponentTypes().add(pointClouds);
         plugin->getComponentTypes().add(nodePointers);
         plugin->getComponentTypes().add(visibility);
         if (texts) {
@@ -253,7 +258,7 @@ void Graphics3DPlugin::start(core::Engine& engine) {
         }
     }
 
-    const ModelInstancer3D::Types types{.mesh = mesh, .animator = animators, .boneAttachment = boneAttachments, .camera = camera, .light = light, .behavior = behavior, .lines = lines, .points = points};
+    const ModelInstancer3D::Types types{.mesh = mesh, .animator = animators, .boneAttachment = boneAttachments, .camera = camera, .light = light, .behavior = behavior, .lines = lines, .points = points, .pointCloud = pointClouds};
     media = std::make_unique<ModelMedia3D>(engine, audio::MixerClient(mixerObject));
     copies = std::make_unique<ModelCopies3D>(types, *media);
     behavior->setCopies(copies.get(), media.get(), types);
@@ -484,13 +489,13 @@ bool Graphics3DPlugin::readsInRanges(const core::Json& options) {
     return stream;
 }
 
-// A model that streams its textures reads its file in ranges and leaves the images of KTX2 there.
+// A model that streams reads its file in ranges and leaves the images of KTX2, the finer levels of its meshes and the points of its large clouds there.
 gltf::Document Graphics3DPlugin::readDocument(const assets::Manager::Request& request) {
     const bool streamed = request.reader != nullptr;
     gltf::Reader reader = streamed ? gltf::Reader::open(*request.package, request.path, request.reader) : gltf::Reader::open(*request.package, request.path, request.bytes);
     request.expect(reader.getExternalFiles());
     if (streamed) {
-        reader.loadResources({.images = true, .meshes = !readModelOptions(request.options, Features3D{}).keepData});
+        reader.loadResources({.images = true, .meshes = !readModelOptions(request.options, Features3D{}).keepData, .points = true});
     } else {
         reader.loadResources();
     }
@@ -662,6 +667,10 @@ void Graphics3DPlugin::stop(core::Engine& engine) {
         waters->stop();
     }
 
+    if (cloudKit) {
+        cloudKit->stop();
+    }
+
     renderer.setPicking(nullptr);
     renderer.stop();
     shaders.reset();
@@ -670,6 +679,7 @@ void Graphics3DPlugin::stop(core::Engine& engine) {
 // The exposure adapts in the real time of the frame, so a paused or slowed game still lets an eye adapt, the effects of the lens follow the motion that the person asked the system for and the texts its text size and its contrast, outlines take the density of the window, and the views on the screen map their light to the headroom of the display of the window where the swapchains hold extended range.
 void Graphics3DPlugin::beginFrame(core::Engine& engine, const core::Plugin::StageContext&) {
     media->videos.update();
+    cloudKit->beginFrame();
     renderer.setFrameSeconds(static_cast<float>(engine.getClock().getUnscaledDelta()));
     renderer.setGpuTime(engine.getGraphics().getGpuFrameTime(), getFrameInterval(engine));
     const platform::AccessibilitySettings& accessibility = engine.getAccessibility().getSettings();
@@ -735,9 +745,10 @@ void Graphics3DPlugin::renderOverlay(core::Engine& engine, const core::Plugin::S
     }
 }
 
+// A frame shows a pipeline that still compiles by leaving out what it draws, and a point cloud whose first points still load by leaving out the cloud, so either is incomplete.
 void Graphics3DPlugin::finishFrame(core::Engine& engine, const core::Plugin::StageContext&) {
     waters->endFrame();
-    if (renderer.isCompilingPipelines() || renderer.isAwaitingReflectionProbes() || waters->isWaiting()) {
+    if (renderer.isCompilingPipelines() || renderer.isAwaitingReflectionProbes() || waters->isWaiting() || cloudKit->isWaiting()) {
         engine.getFrames().markIncomplete();
     }
 }
@@ -753,7 +764,8 @@ void Graphics3DPlugin::requestFrames(core::Engine& engine, const core::Plugin::S
     const double elapsed = time - std::exchange(linesTime, time);
     const bool ended = renderer.getDebugDraw().advance(static_cast<float>(elapsed));
     renderer.advanceReflectionProbes(elapsed);
-    if (settled || ended || isMoving() || visibility->hasNews()) {
+    const bool pointsArrived = cloudKit->settle();
+    if (settled || ended || pointsArrived || isMoving() || visibility->hasNews()) {
         engine.getFrames().requestFrame(getLifetime());
     }
 }
@@ -1029,6 +1041,25 @@ std::shared_ptr<Water3D> Graphics3DPlugin::createWater(Water3D::Options options)
     return std::make_shared<Water3D>(waters, std::move(options));
 }
 
+std::shared_ptr<PointCloud3D> Graphics3DPlugin::createPointCloud(PointCloud3D::Options options) const {
+    checkRunning();
+    return std::make_shared<PointCloud3D>(cloudKit, std::move(options));
+}
+
+void Graphics3DPlugin::setMaxPoints(std::size_t value) {
+    checkRunning();
+    if (value < RenderSettings3D::kMinPointBudget || value > RenderSettings3D::kMaxPointBudget) {
+        throw std::invalid_argument(std::format("The most points that the point clouds draw must be from {} to {}.", RenderSettings3D::kMinPointBudget, RenderSettings3D::kMaxPointBudget));
+    }
+
+    cloudKit->setMaxPoints(value);
+}
+
+std::size_t Graphics3DPlugin::getMaxPoints() const {
+    checkRunning();
+    return cloudKit->getMaxPoints();
+}
+
 std::shared_ptr<const nodes::ComponentType> Graphics3DPlugin::getLinesType() const noexcept {
     return lines;
 }
@@ -1051,6 +1082,18 @@ void Graphics3DPlugin::setPointData(const nodes::Component& component, std::shar
     }
 
     PointComponent3D::setData(component, std::move(data));
+}
+
+std::shared_ptr<const nodes::ComponentType> Graphics3DPlugin::getPointCloudType() const noexcept {
+    return pointClouds;
+}
+
+void Graphics3DPlugin::setPointCloudData(const nodes::Component& component, std::shared_ptr<const PointCloudData3D> data) const {
+    if (component.getType() != pointClouds) {
+        throw std::invalid_argument("The point cloud of a node needs a component of the type \"pointCloud3d\".");
+    }
+
+    PointCloudComponent3D::setData(component, std::move(data));
 }
 
 std::shared_ptr<GuiPanel3D> Graphics3DPlugin::createGuiPanel(const GuiPanel3D::Options& options, core::Lifetime owner) const {

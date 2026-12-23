@@ -16,7 +16,7 @@
 
 namespace haylen::graphics3d {
 
-// Places a model in a tree of 3D nodes under one root node. The nodes of the file become nodes of the tree with their names, transforms and extras, each mesh a `mesh3d` component with its materials and morph weights, its primitives of lines and points a `lines3d` and a `points3d` component of one point of the screen, each camera a `camera3d` component and each light of `KHR_lights_punctual` a `light3d` component, a model with a skeleton or clips gets an `animator3d` component on the root that holds them, and a model with behavior graphs a `behavior3d` component there that runs the graph of the file. The bones of the skeleton stay in the animator: a node of the file under a bone follows it through a `boneAttachment3d` component under the root, and a skinned mesh, whose vertices its joints place, sits on a node under the root without a transform of its own, as glTF places it.
+// Places a model in a tree of 3D nodes under one root node. The nodes of the file become nodes of the tree with their names, transforms and extras, each mesh a `mesh3d` component with its materials and morph weights, its primitives of lines and points a `lines3d` and a `points3d` component of one point of the screen, its large cloud of points a `pointCloud3d` component, each camera a `camera3d` component and each light of `KHR_lights_punctual` a `light3d` component, a model with a skeleton or clips gets an `animator3d` component on the root that holds them, and a model with behavior graphs a `behavior3d` component there that runs the graph of the file. The bones of the skeleton stay in the animator: a node of the file under a bone follows it through a `boneAttachment3d` component under the root, and a skinned mesh, whose vertices its joints place, sits on a node under the root without a transform of its own, as glTF places it.
 class ModelInstancer3D final {
   public:
     // The component types that the nodes of a model take, where the animators and the bone attachments are null when the app leaves out the plugin of 3D animation.
@@ -29,6 +29,7 @@ class ModelInstancer3D final {
         std::shared_ptr<const nodes::ComponentType> behavior;
         std::shared_ptr<const nodes::ComponentType> lines;
         std::shared_ptr<const nodes::ComponentType> points;
+        std::shared_ptr<const nodes::ComponentType> pointCloud;
     };
 
     // Places the scene at a place among those of the model. Throws `std::logic_error` for a model with a skeleton or clips when the types lack the animators, and leaves the tree as it was when anything fails. The node of the tree that each node of the file became goes into `placed` by the index of the node of the file, and stays invalid for a bone without a mesh, a camera or a light, which lives in the animator.
@@ -40,12 +41,13 @@ class ModelInstancer3D final {
     // Gives a node of the tree the part that a node of the file holds, as `instantiate` gives it.
     static void addMesh(const Model3D& model, std::size_t node, const nodes3d::Node3D& holder, const Types& types);
 
-    // Gives a node of the tree the lines and the points of the mesh of a node of the file, where it has them and the node holds no component of them yet, unless the node draws its mesh as copies.
+    // Gives a node of the tree the lines, the points and the cloud of the mesh of a node of the file, where it has them and the node holds no component of them yet, unless the node draws its mesh as copies.
     static void addStrokes(const Model3D& model, std::size_t node, const nodes3d::Node3D& holder, const Types& types);
 
-    // The lines and the points that a node of the file draws, or null.
+    // The lines, the points and the cloud that a node of the file draws, or null.
     [[nodiscard]] static std::shared_ptr<const LineData3D> getLines(const Model3D& model, std::size_t node);
     [[nodiscard]] static std::shared_ptr<const PointData3D> getPoints(const Model3D& model, std::size_t node);
+    [[nodiscard]] static std::shared_ptr<const PointCloudData3D> getPointCloud(const Model3D& model, std::size_t node);
 
     // The copies of `EXT_mesh_gpu_instancing` that draw the mesh of a node of a file, or none.
     [[nodiscard]] static std::optional<Copies3D> getCopies(const ModelData3D::Node& node);
