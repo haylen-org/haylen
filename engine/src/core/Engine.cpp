@@ -757,7 +757,12 @@ void Engine::reportError(const std::exception& exception) {
     EngineState& current = *state;
     const bool lifecycle = current.phase == Phase::Lifecycle || std::exchange(current.lifecycleFailed, false);
 
+    // The error screen keeps the first error, and every later one still reaches the log.
     if (current.errorScreen) {
+        if (current.laterError != exception.what()) {
+            current.laterError = exception.what();
+            Log::error("{}", current.laterError);
+        }
         return;
     }
 
@@ -781,6 +786,7 @@ bool Engine::isCancelled() const noexcept {
 void Engine::showError(const core::AppError& error, bool resumable) {
     EngineState& current = *state;
     current.errorScreen = std::make_unique<ErrorScreen>(*this, error, resumable);
+    current.laterError.clear();
 
     Log::error("{}", current.errorScreen->getReport());
     current.errorPhase = current.starting ? std::string_view("startup") : EnumNames<Phase>::name(current.phase);

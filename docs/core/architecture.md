@@ -652,7 +652,7 @@ Platform events arrive between frames through `Engine::handleEvent`, which hands
 
 An exception that app code throws during an update, a draw, the submission or an event goes to `Engine::reportError`. The engine then does these things:
 
-1. It keeps the first error as a `core::AppError` and logs its report as plain text.
+1. It keeps the first error as a `core::AppError` and logs its report as plain text. An error that comes while the error screen shows reaches the log alone, once when every frame raises the same one.
 2. It hands the JSON report to the native parts of plugins and to the error handlers of native libraries.
 3. It queues the event `appErrorRaised`.
 4. From then on it skips the fixed steps, the updates, scene events and the draw hooks of scenes and plugins, and draws the error screen instead.

@@ -153,6 +153,8 @@ struct EngineState {
 
     // The phase of the error that shows, as its record names it.
     std::string_view errorPhase;
+    // The last error that came while the error screen showed another one, which the log takes once however many frames raise it.
+    std::string laterError;
 
     bool running = true;
     std::uint8_t exitStatus = 0;
