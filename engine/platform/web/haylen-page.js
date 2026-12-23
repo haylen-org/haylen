@@ -2381,9 +2381,10 @@ class HaylenOutputs {
             this.page.worker.post({ type: "output", number, canvas: offscreen }, [offscreen]);
         }
 
-        canvas.addEventListener("pointerdown", (event) => this.sendPointer(number, 0, event));
-        canvas.addEventListener("pointerup", (event) => this.sendPointer(number, 1, event));
-        canvas.addEventListener("pointermove", (event) => this.sendPointer(number, 2, event));
+        for (const type of ["pointerdown", "pointermove", "pointerup"]) {
+            canvas.addEventListener(type, (event) => this.sendPointer(number, canvas, event));
+        }
+
         canvas.addEventListener("wheel", (event) => this.sendWheel(number, event), { passive: false });
         opened.addEventListener("resize", () => this.reportSize(number, output));
         opened.addEventListener("pagehide", () => this.windowHidden(number, output));
@@ -2406,9 +2407,16 @@ class HaylenOutputs {
         this.open.get(number)?.accessibility.update(records);
     }
 
-    sendPointer(number, kind, event) {
-        const values = [number, kind, event.offsetX, event.offsetY, event.button ?? 0, 0, 0];
-        this.page.whenReady(() => this.page.callEngine("haylen_web_output_pointer", HaylenOutputs.kPointer, values));
+    // The canvas captures the pointer while a button is down, so a press that ends outside the window ends for the engine too.
+    sendPointer(number, canvas, event) {
+        if (event.type === "pointerdown") {
+            canvas.setPointerCapture(event.pointerId);
+        }
+
+        for (const change of HaylenPageInput.readMouse(event)) {
+            const values = [number, change, event.offsetX, event.offsetY, event.button, 0, 0];
+            this.page.whenReady(() => this.page.callEngine("haylen_web_output_pointer", HaylenOutputs.kPointer, values));
+        }
     }
 
     sendWheel(number, event) {
@@ -3067,6 +3075,16 @@ class HaylenPageInput {
         const precise = event.deltaMode === WheelEvent.DOM_DELTA_PIXEL;
         const scale = precise ? -1 : event.deltaMode === WheelEvent.DOM_DELTA_LINE ? -1 / 3 : -10;
         return [event.deltaX * scale, event.deltaY * scale, precise ? 1 : 0, HaylenPageInput.readModifiers(event)];
+    }
+
+    // A browser sends `pointerdown` for the first button of the mouse that goes down and `pointerup` for the last one that comes up, and every other button that changes while one is held as a `pointermove` that names it. So an event of the mouse holds the changes that the engine hears, each 0 for a button that goes down, 1 for one that comes up and 2 for a move, of the left, the middle and the right button alone.
+    static readMouse(event) {
+        const bit = [1, 4, 2][event.button];
+        if (event.type !== "pointermove") {
+            return bit === undefined ? [] : [event.type === "pointerdown" ? 0 : 1];
+        }
+
+        return bit === undefined ? [2] : [2, (event.buttons & bit) !== 0 ? 0 : 1];
     }
 
     // A change of the zoom or of the screen changes the pixels of the screen in each CSS pixel, which the drawable of the canvas follows, also where the box of the canvas keeps its size, such as when the window moves to a screen of another density.
@@ -6135,7 +6153,6 @@ class HaylenWorkerBridge {
     // The kinds of input that the worker translates, in the order of `worker::Runtime::Change` and `Touches::Phase` of the engine.
     static kChanges = { focusGained: 0, focusLost: 1, mouseEnter: 2, mouseLeave: 3, resized: 4 };
     static kPhases = { pointerdown: 0, pointermove: 1, pointerup: 2, pointercancel: 3 };
-    static kMouseChanges = { pointerdown: 0, pointerup: 1, pointermove: 2 };
     static kHovers = { pointerenter: 0, pointermove: 1, pointerleave: 2 };
     // The keys that reach the app, which the worker reads by their `code`. The page keeps the keys that would scroll it or move its focus from doing so while they go to the app.
     static kPageKeys = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space", "Tab", "Backspace", "PageUp", "PageDown", "Home", "End"]);
@@ -6332,8 +6349,10 @@ class HaylenWorkerBridge {
             canvas.setPointerCapture(event.pointerId);
         }
 
-        const values = [HaylenWorkerBridge.kMouseChanges[event.type], event.button, event.offsetX, event.offsetY, event.movementX || 0, event.movementY || 0, HaylenPageInput.readModifiers(event), HaylenWorkerBridge.momentOf(event)];
-        this.call("haylen_worker_mouse", null, ["number", "number", "number", "number", "number", "number", "number", "number"], values);
+        for (const change of HaylenPageInput.readMouse(event)) {
+            const values = [change, event.button, event.offsetX, event.offsetY, event.movementX || 0, event.movementY || 0, HaylenPageInput.readModifiers(event), HaylenWorkerBridge.momentOf(event)];
+            this.call("haylen_worker_mouse", null, ["number", "number", "number", "number", "number", "number", "number", "number"], values);
+        }
     }
 
     // The page and the worker each count the time stamps of events from an origin of their own, so the input reaches the worker in the clock that both share, the time origin of the page plus the time stamp of the event.
