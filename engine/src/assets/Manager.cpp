@@ -505,6 +505,9 @@ std::shared_ptr<void> Manager::makeResource(Request& request, const Loader& load
     } catch (const LoadError&) {
         requireCompanions(request);
         throw;
+    } catch (const io::PackageReader::Waiting&) {
+        requireCompanions(request);
+        throw makeWaitingError(request);
     }
 
     requireCompanions(request);
@@ -923,6 +926,10 @@ bool Manager::isStreamed(const Request& request, const Loader& assetType) {
     return assetType.streams && assetType.streams(request.options);
 }
 
+LoadError Manager::makeWaitingError(const Request& request) {
+    return {LoadError::Problem::Unreadable, "The asset \"" + request.path + "\" comes from a source whose bytes this platform cannot wait for. Load it with \"loadAsync\" or a preload group, which go on once its bytes arrived."};
+}
+
 // A load that returns the asset at once never waits for bytes that a reader cannot wait for, such as those of a file of the network on a page.
 void Manager::readFile(Request& request, bool streamed) const {
     try {
@@ -933,7 +940,7 @@ void Manager::readFile(Request& request, bool streamed) const {
 
         request.bytes = package.readAsset(request.path);
     } catch (const io::PackageReader::Waiting&) {
-        throw LoadError(LoadError::Problem::Unreadable, "The asset \"" + request.path + "\" comes from a source whose bytes this platform cannot wait for. Load it with \"loadAsync\" or a preload group, which go on once its bytes arrived.");
+        throw makeWaitingError(request);
     } catch (const std::exception& failure) {
         throw LoadError(findReadProblem(request.path), failure.what());
     }

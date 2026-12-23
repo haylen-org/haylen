@@ -1,5 +1,6 @@
 #include "content/HpakPackage.hpp"
 
+#include <cstdint>
 #include <stdexcept>
 #include <utility>
 
@@ -29,7 +30,18 @@ std::uint64_t HpakPackage::getFileSize(std::string_view path) const {
 }
 
 std::unique_ptr<io::PackageReader> HpakPackage::openReader(std::string_view path) const {
-    return std::make_unique<HpakFileReader>(catalog, shards, lost, find(path));
+    const Catalog::File file = find(path);
+    return std::make_unique<HpakFileReader>(catalog, shards, lost && isKept(file) ? lost : nullptr, file);
+}
+
+bool HpakPackage::isKept(const Catalog::File& file) const {
+    for (std::uint64_t part = file.firstPart; part < file.firstPart + file.partCount; ++part) {
+        if (!shards->keepsChunk(catalog->getChunk(catalog->getPart(part).chunk))) {
+            return false;
+        }
+    }
+
+    return true;
 }
 
 bool HpakPackage::isLuaBytecode(std::string_view path) const {

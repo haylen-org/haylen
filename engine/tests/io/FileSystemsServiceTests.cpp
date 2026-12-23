@@ -13,11 +13,14 @@
 #include <vector>
 
 #include "haylen/assets/Handle.hpp"
+#include "haylen/assets/LoadError.hpp"
 #include "haylen/assets/LoadState.hpp"
 #include "haylen/assets/Manager.hpp"
+#include "haylen/audio/Sound.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/Json.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/io/FileSystemsClient.hpp"
 #include "haylen/io/MemoryReader.hpp"
@@ -175,7 +178,15 @@ TEST_F(FileSystemsServiceTest, AnAsynchronousLoadGoesOnOnceTheBytesOfItsFileArri
     fixture.frames(5);
     EXPECT_EQ(photo.getState(), assets::LoadState::Loading);
 
+    // A decoder that reads its file itself meets the same bytes that have not arrived.
     arriving.answered = true;
+    try {
+        static_cast<void>(engine.getAssets().load<audio::Sound>("sound", ArrivingFiles::kPhoto, core::Json{{"stream", true}}));
+        FAIL() << "A load that returns the asset at once waited for bytes that its decoder reads.";
+    } catch (const assets::LoadError& error) {
+        EXPECT_NE(std::string(error.what()).find("\"loadAsync\""), std::string::npos) << error.what();
+    }
+
     arriving.arrived = arriving.photo.size() / 2;
     fixture.frames(5);
     EXPECT_EQ(photo.getState(), assets::LoadState::Loading);

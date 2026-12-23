@@ -43,6 +43,9 @@ class ShardSet final {
     // Tells whether the device holds the chunk, in the file of its shard or in the store, so reading it never waits for a download.
     [[nodiscard]] bool hasChunk(const Catalog::Chunk& chunk) const;
 
+    // Tells whether the chunk came to the device, even where the store reads it in before it can be read, as on the web.
+    [[nodiscard]] bool keepsChunk(const Catalog::Chunk& chunk) const;
+
     // Opens a shard whose file the device holds, or returns null. A missing file stays missing until `forgetMissing`.
     [[nodiscard]] std::shared_ptr<const ShardReader> findShard(std::uint32_t shard) const;
 

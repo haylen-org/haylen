@@ -740,6 +740,9 @@ class Manager final {
     // Queues a decoded asset for its finalizer once the assets it needs are loaded.
     void queueUpload(Upload upload);
 
+    // The failure of a load at once that met bytes which had not arrived.
+    [[nodiscard]] static LoadError makeWaitingError(const Request& request);
+
     // Gives the request the bytes of its file, or a reader of it for an asset that streams.
     void readFile(Request& request, bool streamed) const;
 

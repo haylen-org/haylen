@@ -69,6 +69,10 @@ bool ShardSet::hasChunk(const Catalog::Chunk& chunk) const {
     return (store && store->contains(chunk.storedId)) || findShard(chunk.shard) != nullptr;
 }
 
+bool ShardSet::keepsChunk(const Catalog::Chunk& chunk) const {
+    return (store && store->holds(chunk.storedId)) || findShard(chunk.shard) != nullptr;
+}
+
 void ShardSet::forgetMissing() const {
     const std::scoped_lock lock(mutex);
     missing.assign(missing.size(), false);
