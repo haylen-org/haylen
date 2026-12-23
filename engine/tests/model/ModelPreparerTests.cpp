@@ -1,15 +1,18 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <filesystem>
 #include <memory>
 #include <set>
+#include <span>
 #include <sstream>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include "3d/graphics/PointOctree3D.hpp"
 #include "graphics/KtxTexture.hpp"
 #include "haylen/3d/gltf/AccessorReader.hpp"
 #include "haylen/3d/gltf/Material.hpp"
@@ -17,6 +20,7 @@
 #include "haylen/core/Json.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/io/Package.hpp"
+#include "haylen/math/Random.hpp"
 #include "model/ModelTool.hpp"
 #include "support/GltfFiles.hpp"
 #include "support/TemporaryDirectory.hpp"
@@ -167,6 +171,78 @@ TEST_F(ModelPreparerTest, KeepsTheManifoldOfAMeshClosedThroughThePreparation) {
     for (const gltf::Mesh& mesh : document.meshes) {
         EXPECT_EQ(mesh.manifold.has_value(), &mesh == &block);
     }
+}
+
+// A cloud gains an octree when it holds more points than the preparation names, each point with the normal and the color it had, plain in the file under every compression, and a second preparation keeps the octree of the first one.
+TEST_F(ModelPreparerTest, SplitsLargeCloudsOfPointsIntoOctrees) {
+    constexpr std::size_t kLarge = 40'000;
+    constexpr std::size_t kSmall = 500;
+    math::Random random(204);
+    std::vector<float> positions;
+    std::vector<float> colors;
+    std::vector<float> normals;
+    for (std::size_t value = 0; value < kLarge * 3; ++value) {
+        const float axis = static_cast<float>(random.range(0, 255)) / 255.0F;
+        positions.push_back(axis * 4.0F - 2.0F);
+        colors.push_back(axis);
+        normals.push_back(value % 3 == 1 ? 1.0F : 0.0F);
+    }
+
+    test::GltfFiles::File file;
+    file.document = {{"asset", {{"version", "2.0"}}}, {"buffers", {{{"byteLength", 0}}}}, {"bufferViews", core::Json::array()}, {"accessors", core::Json::array()}};
+    for (const std::size_t count : {kLarge, kSmall}) {
+        const core::Json attributes = {{"POSITION", test::GltfFiles::addAccessor(file, std::span(positions).first(count * 3), "VEC3", count)}, {"NORMAL", test::GltfFiles::addAccessor(file, std::span(normals).first(count * 3), "VEC3", count)}, {"COLOR_0", test::GltfFiles::addAccessor(file, std::span(colors).first(count * 3), "VEC3", count)}};
+        file.document["accessors"][attributes["POSITION"].get<std::size_t>()].update({{"min", {-2, -2, -2}}, {"max", {2, 2, 2}}});
+        file.document["meshes"].push_back({{"primitives", {{{"attributes", attributes}, {"mode", 0}}}}});
+    }
+
+    // Triangles beside a cloud stay as they are, and the tool says so.
+    core::Json& beside = file.document["meshes"][1]["primitives"];
+    beside.push_back({{"attributes", beside[0]["attributes"]}, {"mode", 5}});
+
+    const std::vector<std::uint8_t> glb = test::GltfFiles::glb(file);
+    app.write("content/models/scan.glb", std::string(glb.begin(), glb.end()));
+    ASSERT_EQ(run({"--compress", "meshopt", "--octree-above", "500"}, "models/scan.glb"), 0) << errors.str();
+    EXPECT_FALSE(read("models/scan.glb").meshes.at(1).primitives.front().octree);
+    ASSERT_EQ(run({"--weld", "--compress", "meshopt", "--octree-above", "0"}, "models/scan.glb"), 0) << errors.str();
+    EXPECT_EQ(output.str().find("Kept the mesh 0"), std::string::npos) << output.str();
+    EXPECT_NE(output.str().find("Kept the mesh 1"), std::string::npos) << output.str();
+
+    const gltf::Document document = read("models/scan.glb");
+    for (const gltf::Mesh& mesh : document.meshes) {
+        const gltf::Mesh::Primitive& cloud = mesh.primitives.front();
+        ASSERT_TRUE(cloud.octree);
+        const std::size_t count = document.accessors[*cloud.findAttribute("POSITION")].count;
+        const graphics3d::PointOctree3D octree = graphics3d::PointOctree3D::read(document.getViewBytes(cloud.octree->bufferView), count, cloud.octree->corner, cloud.octree->size, document.file);
+        EXPECT_GT(octree.getNodes().size(), count > kSmall ? 25U : 0U);
+        for (const gltf::Mesh::Attribute& attribute : cloud.attributes) {
+            EXPECT_FALSE(document.bufferViews[*document.accessors[attribute.accessor].bufferView].compression) << attribute.name;
+        }
+
+        const std::vector<float> places = gltf::AccessorReader::readFloats(document, *cloud.findAttribute("POSITION"));
+        const std::vector<float> tints = gltf::AccessorReader::readFloats(document, *cloud.findAttribute("COLOR_0"));
+        const std::vector<float> facings = gltf::AccessorReader::readFloats(document, *cloud.findAttribute("NORMAL"));
+        ASSERT_EQ(tints.size(), places.size());
+        std::size_t mistakes = 0;
+        for (std::size_t value = 0; value < places.size(); ++value) {
+            mistakes += std::abs(places[value] - (tints[value] * 4.0F - 2.0F)) < 1e-3F && facings[value] == (value % 3 == 1 ? 1.0F : 0.0F) ? 0 : 1;
+        }
+
+        EXPECT_EQ(mistakes, 0U);
+    }
+}
+
+// The splats of a file that a preparation writes again keep their compressed bytes, whose attributes hold no data.
+TEST_F(ModelPreparerTest, KeepsCompressedSplats) {
+    const std::vector<std::uint8_t> spz(1000, 7);
+    const std::vector<std::uint8_t> glb = test::GltfFiles::glb(test::GltfFiles::compressedSplats(spz, 3));
+    app.write("content/models/splats.glb", std::string(glb.begin(), glb.end()));
+    ASSERT_EQ(run({"--weld"}, "models/splats.glb"), 0) << errors.str();
+
+    const gltf::Document document = read("models/splats.glb");
+    const gltf::Mesh::Primitive& splats = document.meshes.at(0).primitives.at(0);
+    EXPECT_TRUE(std::ranges::equal(document.getViewBytes(*splats.gaussianSplatting->spzBufferView), spz));
+    EXPECT_FALSE(document.accessors[*splats.findAttribute("POSITION")].bufferView);
 }
 
 TEST_F(ModelPreparerTest, WritesAGltfFileWithItsOneBufferBesideItAndKeepsTheImageOfTheApp) {

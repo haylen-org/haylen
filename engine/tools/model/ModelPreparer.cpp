@@ -43,9 +43,13 @@ ModelPreparer::Result ModelPreparer::prepare(const Request& request) {
     const gltf::Document document = gltf::Reader::read(*package, request.model);
     GltfFileWriter original(*package, request.model);
     GltfRepacker repacker(document, original.getJson());
-    Result result{.meshes = {}, .images = {}, .materials = {}, .animations = 0, .bytesBefore = original.getSize(), .bytes = 0};
+    Result result{.meshes = {}, .clouds = {}, .images = {}, .materials = {}, .animations = 0, .bytesBefore = original.getSize(), .bytes = 0};
     for (const gltf::Buffer& buffer : document.buffers) {
         result.bytesBefore += buffer.storage == gltf::Buffer::Storage::File ? buffer.data.size() : 0;
+    }
+
+    if (request.octreeAbove) {
+        result.clouds = PointPreparer::prepare(repacker, document, *request.octreeAbove);
     }
 
     const std::set<std::size_t> written = changesMeshes(request) ? prepareMeshes(repacker, document, request, result) : std::set<std::size_t>{};
@@ -84,6 +88,12 @@ bool ModelPreparer::changesMeshes(const Request& request) noexcept {
 std::set<std::size_t> ModelPreparer::prepareMeshes(GltfRepacker& repacker, const gltf::Document& document, const Request& request, Result& result) {
     std::set<std::size_t> written;
     for (std::size_t mesh = 0; mesh < document.meshes.size(); ++mesh) {
+        // The clouds that gained an octree are prepared, and a mesh that holds something else beside them says why that stays as it is.
+        const std::ptrdiff_t clouds = std::ranges::count(result.clouds, mesh, &PointPreparer::Cloud::mesh);
+        if (clouds > 0 && static_cast<std::size_t>(clouds) == document.meshes[mesh].primitives.size()) {
+            continue;
+        }
+
         const std::string reason = MeshRepacker::findReason(document, mesh);
         if (!reason.empty()) {
             result.meshes.push_back({.mesh = mesh, .verticesBefore = 0, .vertices = 0, .trianglesBefore = 0, .triangles = 0, .levels = 0, .kept = reason});

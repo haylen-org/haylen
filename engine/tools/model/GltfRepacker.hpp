@@ -9,6 +9,7 @@
 #include <set>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "3d/gltf/MeshoptEncoder.hpp"
@@ -20,11 +21,12 @@ namespace haylen::tools::model {
 // Writes a glTF file again with one buffer that holds only what the file still names: every accessor that its JSON keeps, written whole from the decoded document into a buffer view of its own, so the data that Draco, meshopt or a sparse part held comes out plain, every image and light profile that lies in a buffer view, and the accessors and images that a preparation adds. With compression, the buffer views of the accessors take `KHR_meshopt_compression` over a fallback buffer that holds no bytes, which the file then requires.
 class GltfRepacker final {
   public:
-    // What an accessor serves, which decides how its elements lie and how its view compresses: every element of the attribute of a vertex starts on four bytes, the indices of triangles compress as triangles, whose corners the codec may turn, and the indices that something else names by their places, as the merges of a manifold do, compress in their exact order.
+    // What an accessor serves, which decides how its elements lie and how its view compresses: every element of the attribute of a vertex starts on four bytes, the indices of triangles compress as triangles, whose corners the codec may turn, the indices that something else names by their places, as the merges of a manifold do, compress in their exact order, and the attributes of points with an octree stay plain, since a view reads a part of them from the file.
     enum class Use : std::uint8_t {
         Vertices,
         Triangles,
         OrderedIndices,
+        Points,
         Other,
     };
 
@@ -59,6 +61,15 @@ class GltfRepacker final {
     // Adds accessors of one component type, one type and one use that lie one after another in one buffer view, as the indices of the primitives of a manifold mesh do, and returns their indices in the written file.
     [[nodiscard]] std::vector<std::size_t> addShared(std::vector<Data> parts);
 
+    // Adds a buffer view that one resource takes whole, such as the octree of points, and returns its index in the written file.
+    [[nodiscard]] std::size_t addResource(std::vector<std::uint8_t> bytes);
+
+    // Reads the elements of an accessor of the document in the numbers that it stores.
+    [[nodiscard]] Data readAccessor(std::size_t accessor, Use use) const;
+
+    // Leaves a primitive as the preparation wrote it into the JSON, whose accessors and buffer views are those that `add` and `addResource` returned.
+    void replacePrimitive(std::size_t mesh, std::size_t primitive);
+
     // Gives an image the bytes of another encoding, which lie in a buffer view of the written file wherever the image lay.
     void replaceImage(std::size_t image, std::vector<std::uint8_t> bytes, std::string_view mimeType);
 
@@ -68,7 +79,7 @@ class GltfRepacker final {
     // Gives the file other animations, whose samplers name the accessors that `add` returned.
     void replaceAnimations(core::Json animations);
 
-    // Renames every accessor, image and light profile that the JSON names to its place in the written file, except what a preparation replaced and the primitives and the manifolds of the meshes of `written`, which name the accessors that `add` returned, and returns the file. The indices of the primitives of a manifold mesh keep sharing one buffer view.
+    // Renames every accessor, image and light profile that the JSON names to its place in the written file, except what a preparation replaced, the primitives of `replacePrimitive` and the primitives and the manifolds of the meshes of `written`, which name the accessors that `add` returned, and returns the file. The indices of the primitives of a manifold mesh keep sharing one buffer view.
     [[nodiscard]] File write(const std::set<std::size_t>& written, bool compress);
 
     // Writes a file in the form that its extension names, a `.glb` file or a `.gltf` file whose buffer lies beside it under its name with `.bin` after it, and returns its bytes with those of its buffer.
@@ -100,6 +111,7 @@ class GltfRepacker final {
     [[nodiscard]] std::size_t keep(std::size_t accessor, Use use);
     [[nodiscard]] std::size_t keepResource(std::size_t view);
     void renameMeshes(const std::set<std::size_t>& written);
+    void renamePrimitive(core::Json& primitive, bool manifold);
     void renameManifold(core::Json& mesh);
     void renameSkins();
     void renameAnimations();
@@ -109,7 +121,7 @@ class GltfRepacker final {
     // Gives the items of a list of an extension of the document, such as its videos, the new places of the buffer views that they take as a whole.
     void renameResources(std::string_view extension, std::string_view list);
     void renameAttributes(core::Json& attributes, Use use);
-    [[nodiscard]] Data readAccessor(std::size_t accessor, Use use) const;
+    void renameView(core::Json& holder);
     [[nodiscard]] static core::Json describe(const Data& data, std::size_t view, std::size_t byteOffset);
     [[nodiscard]] static Data widen(Data data, gltf::Accessor::ComponentType componentType);
     static void storeComponent(gltf::Accessor::ComponentType componentType, double value, std::uint8_t* out);
@@ -131,6 +143,7 @@ class GltfRepacker final {
     std::map<std::pair<std::size_t, Use>, std::size_t> kept;
     std::map<std::size_t, std::size_t> keptResources;
     std::set<std::size_t> replacedImages;
+    std::set<std::pair<std::size_t, std::size_t>> replacedPrimitives;
     std::set<std::size_t> droppedImages;
     bool animationsReplaced = false;
 };

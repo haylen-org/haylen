@@ -52,6 +52,11 @@ class AppModelsTest:
     def gltf(*buffers: str, images: tuple[str, ...] = ()) -> bytes:
         return json.dumps({"asset": {"version": "2.0"}, "buffers": [{"uri": uri} for uri in buffers], "images": [{"uri": uri} for uri in images]}).encode()
 
+    @staticmethod
+    def cloud(points: int, *extensions: str) -> bytes:
+        primitive = {"mode": 0, "attributes": {"POSITION": 0}, "extensions": {name: {} for name in extensions}}
+        return json.dumps({"asset": {"version": "2.0"}, "accessors": [{"count": points}], "meshes": [{"primitives": [primitive]}]}).encode()
+
     def test_the_first_rule_that_matches_gives_a_model_its_profile(self, tmp_path, monkeypatch):
         fixture = PreparedAssetsFixture(tmp_path, monkeypatch, AppModelsTest.MANIFEST)
         plugin = fixture.tooling.plugin(fixture.app, "kit", {})
@@ -164,6 +169,29 @@ class AppModelsTest:
         assert fixture.assets_with(ShaderFeatures(False, ())).update(layout) == ["content/models/rock.gltf"]
         assert fixture.taken() == [["models/rock.gltf", "--compress", "none"]]
         assert "content/models/rock.gltf.material-0.shader" not in layout.files()
+
+    def test_a_large_cloud_of_points_gains_an_octree_unless_its_profile_or_its_rule_keeps_it(self, tmp_path, monkeypatch):
+        profiles = {"all": {"octree": True}, "none": {"octree": False}, "scaled": {"scale": 2}}
+        rules = [{"match": "raw/**"}, *({"match": f"{name}/**", "profile": name} for name in profiles)]
+        fixture = PreparedAssetsFixture(tmp_path, monkeypatch, {"models": {"profiles": profiles, "rules": rules}})
+        clouds = {
+            "large": AppModelsTest.cloud(100_001),
+            "small": AppModelsTest.cloud(100_000),
+            "splats": AppModelsTest.cloud(900_000, "KHR_gaussian_splatting"),
+            "split": AppModelsTest.cloud(900_000, "HAYLEN_point_octree"),
+            "damaged": b'{"meshes": [{"primitives": 3}]}',
+        }
+        for folder in ("", "raw/", "all/", "none/", "scaled/"):
+            for name, cloud in clouds.items():
+                fixture.file(f"{folder}{name}.gltf", cloud)
+
+        fixture.assets.update(fixture.layout())
+        assert {(run[0], *run[-2:]) for run in fixture.taken()} == {
+            ("large.gltf", "--octree-above", "100000"),
+            ("scaled/large.gltf", "--octree-above", "100000"),
+            ("all/large.gltf", "--octree-above", "0"),
+            ("all/small.gltf", "--octree-above", "0"),
+        }
 
     def test_reads_the_files_that_a_model_names_beside_it(self, tmp_path: Path):
         document = json.loads(AppModelsTest.gltf("data:application/octet-stream;base64,AAAA", "a.bin", "a.bin", "../b%20c.bin"))

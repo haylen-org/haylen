@@ -1,7 +1,6 @@
 #include "model/MeshRepacker.hpp"
 
 #include <algorithm>
-#include <cstring>
 #include <format>
 #include <limits>
 #include <map>
@@ -11,6 +10,7 @@
 
 #include "3d/gltf/Quantizer.hpp"
 #include "haylen/3d/gltf/AccessorReader.hpp"
+#include "model/AccessorWriter.hpp"
 
 namespace haylen::tools::model {
 
@@ -161,14 +161,14 @@ core::Json MeshRepacker::writeAttributes(GltfRepacker& repacker, const graphics3
     using Type = gltf::Accessor::Type;
     using Component = gltf::Accessor::ComponentType;
     const std::size_t count = data.getVertexCount();
-    core::Json attributes{{"POSITION", repacker.add(writeFloats(asFloats(data.positions), Type::Vec3, count, true))}};
+    core::Json attributes{{"POSITION", repacker.add(AccessorWriter::writeFloats(AccessorWriter::asFloats(data.positions), Type::Vec3, count, true))}};
     if (!data.normals.empty()) {
-        const std::span<const float> values = asFloats(data.normals);
-        attributes["NORMAL"] = repacker.add(quantize ? writeNormalized(values, Type::Vec3, count, Component::Byte) : writeFloats(values, Type::Vec3, count, false));
+        const std::span<const float> values = AccessorWriter::asFloats(data.normals);
+        attributes["NORMAL"] = repacker.add(quantize ? AccessorWriter::writeNormalized(values, Type::Vec3, count, Component::Byte) : AccessorWriter::writeFloats(values, Type::Vec3, count, false));
     }
     if (!data.tangents.empty()) {
-        const std::span<const float> values = asFloats(data.tangents);
-        attributes["TANGENT"] = repacker.add(quantize ? writeNormalized(values, Type::Vec4, count, Component::Byte) : writeFloats(values, Type::Vec4, count, false));
+        const std::span<const float> values = AccessorWriter::asFloats(data.tangents);
+        attributes["TANGENT"] = repacker.add(quantize ? AccessorWriter::writeNormalized(values, Type::Vec4, count, Component::Byte) : AccessorWriter::writeFloats(values, Type::Vec4, count, false));
     }
 
     const std::array<std::pair<const char*, const std::vector<math::Vec2>*>, 2> sets{{{"TEXCOORD_0", &data.uv0}, {"TEXCOORD_1", &data.uv1}}};
@@ -176,17 +176,17 @@ core::Json MeshRepacker::writeAttributes(GltfRepacker& repacker, const graphics3
         if (set->empty()) {
             continue;
         }
-        const std::span<const float> values = asFloats(*set);
-        attributes[name] = repacker.add(quantize && gltf::Quantizer::isUnitRange(values) ? writeNormalized(values, Type::Vec2, count, Component::UnsignedShort) : writeFloats(values, Type::Vec2, count, false));
+        const std::span<const float> values = AccessorWriter::asFloats(*set);
+        attributes[name] = repacker.add(quantize && gltf::Quantizer::isUnitRange(values) ? AccessorWriter::writeNormalized(values, Type::Vec2, count, Component::UnsignedShort) : AccessorWriter::writeFloats(values, Type::Vec2, count, false));
     }
 
     if (!data.colors.empty()) {
-        const std::span<const float> values = asFloats(data.colors);
-        attributes["COLOR_0"] = repacker.add(quantize && gltf::Quantizer::isUnitRange(values) ? writeNormalized(values, Type::Vec4, count, Component::UnsignedShort) : writeFloats(values, Type::Vec4, count, false));
+        const std::span<const float> values = AccessorWriter::asFloats(data.colors);
+        attributes["COLOR_0"] = repacker.add(quantize && gltf::Quantizer::isUnitRange(values) ? AccessorWriter::writeNormalized(values, Type::Vec4, count, Component::UnsignedShort) : AccessorWriter::writeFloats(values, Type::Vec4, count, false));
     }
     if (!data.joints.empty()) {
         attributes["JOINTS_0"] = repacker.add(writeJoints(data.joints));
-        attributes["WEIGHTS_0"] = repacker.add(quantize ? writeWeights(data.weights) : writeFloats(asFloats(data.weights), Type::Vec4, count, false));
+        attributes["WEIGHTS_0"] = repacker.add(quantize ? writeWeights(data.weights) : AccessorWriter::writeFloats(AccessorWriter::asFloats(data.weights), Type::Vec4, count, false));
     }
     return attributes;
 }
@@ -199,7 +199,7 @@ core::Json MeshRepacker::writeTargets(GltfRepacker& repacker, const graphics3d::
         const std::array<std::pair<const char*, const std::vector<math::Vec3>*>, 3> moved{{{"POSITION", &morph.positions}, {"NORMAL", &morph.normals}, {"TANGENT", &morph.tangents}}};
         for (const auto& [name, values] : moved) {
             if (!values->empty()) {
-                target[name] = repacker.add(writeFloats(asFloats(*values), gltf::Accessor::Type::Vec3, count, std::string_view(name) == "POSITION"));
+                target[name] = repacker.add(AccessorWriter::writeFloats(AccessorWriter::asFloats(*values), gltf::Accessor::Type::Vec3, count, std::string_view(name) == "POSITION"));
             }
         }
         targets.push_back(std::move(target));
@@ -221,28 +221,6 @@ GltfRepacker::Data MeshRepacker::writeIntegers(std::span<const std::uint32_t> va
     return data;
 }
 
-GltfRepacker::Data MeshRepacker::writeFloats(std::span<const float> values, gltf::Accessor::Type type, std::size_t count, bool bounds) {
-    const std::size_t components = gltf::Accessor::getComponentCount(type);
-    GltfRepacker::Data data{.componentType = gltf::Accessor::ComponentType::Float, .type = type, .normalized = false, .count = count, .bytes = std::vector<std::uint8_t>(values.size() * sizeof(float)), .min = {}, .max = {}, .use = GltfRepacker::Use::Vertices};
-    std::memcpy(data.bytes.data(), values.data(), data.bytes.size());
-    if (!bounds) {
-        return data;
-    }
-
-    data.min.assign(components, std::numeric_limits<double>::max());
-    data.max.assign(components, std::numeric_limits<double>::lowest());
-    for (std::size_t value = 0; value < values.size(); ++value) {
-        data.min[value % components] = std::min(data.min[value % components], static_cast<double>(values[value]));
-        data.max[value % components] = std::max(data.max[value % components], static_cast<double>(values[value]));
-    }
-    return data;
-}
-
-GltfRepacker::Data MeshRepacker::writeNormalized(std::span<const float> values, gltf::Accessor::Type type, std::size_t count, gltf::Accessor::ComponentType componentType) {
-    std::vector<std::uint8_t> bytes = componentType == gltf::Accessor::ComponentType::Byte ? asBytes(std::span<const std::int8_t>(gltf::Quantizer::toSignedBytes(values))) : asBytes(std::span<const std::uint16_t>(gltf::Quantizer::toShorts(values)));
-    return {.componentType = componentType, .type = type, .normalized = true, .count = count, .bytes = std::move(bytes), .min = {}, .max = {}, .use = GltfRepacker::Use::Vertices};
-}
-
 GltfRepacker::Data MeshRepacker::writeWeights(std::span<const math::Vec4> weights) {
     const std::span<const float> values(reinterpret_cast<const float*>(weights.data()), weights.size() * 4);
     return {.componentType = gltf::Accessor::ComponentType::UnsignedByte, .type = gltf::Accessor::Type::Vec4, .normalized = true, .count = weights.size(), .bytes = gltf::Quantizer::toWeightBytes(values, 4), .min = {}, .max = {}, .use = GltfRepacker::Use::Vertices};
@@ -253,7 +231,7 @@ GltfRepacker::Data MeshRepacker::writeJoints(std::span<const std::array<std::uin
     const std::span<const std::uint16_t> values(reinterpret_cast<const std::uint16_t*>(joints.data()), joints.size() * 4);
     std::optional<std::vector<std::uint8_t>> small = gltf::Quantizer::toJointBytes(values);
     const gltf::Accessor::ComponentType componentType = small ? gltf::Accessor::ComponentType::UnsignedByte : gltf::Accessor::ComponentType::UnsignedShort;
-    return {.componentType = componentType, .type = gltf::Accessor::Type::Vec4, .normalized = false, .count = joints.size(), .bytes = small ? std::move(*small) : asBytes(values), .min = {}, .max = {}, .use = GltfRepacker::Use::Vertices};
+    return {.componentType = componentType, .type = gltf::Accessor::Type::Vec4, .normalized = false, .count = joints.size(), .bytes = small ? std::move(*small) : AccessorWriter::asBytes(values), .min = {}, .max = {}, .use = GltfRepacker::Use::Vertices};
 }
 
 } // namespace haylen::tools::model

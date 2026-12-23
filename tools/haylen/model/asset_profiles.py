@@ -35,12 +35,12 @@ class AssetProfiles:
                 )
 
     @staticmethod
-    def of_asset(section: Mapping[str, object], asset: str) -> Mapping[str, object] | None:
-        """The profile that an asset takes in a section, from the first rule whose pattern matches its path, or none for an asset that no rule matches or whose rule names no profile, which reaches the package as it is."""
+    def of_asset(section: Mapping[str, object], asset: str, unmatched: Mapping[str, object] | None = None) -> Mapping[str, object] | None:
+        """The profile that an asset takes in a section, from the first rule whose pattern matches its path, or none for an asset whose rule names no profile, which reaches the package as it is, and `unmatched` for an asset that no rule matches."""
         for rule in section.get("rules", ()):
             if PurePosixPath(asset).full_match(str(rule["match"])):
                 return section["profiles"][rule["profile"]] if "profile" in rule else None
-        return None
+        return unmatched
 
     @staticmethod
     def formats(profile: Mapping[str, object], platform: str | None) -> tuple[str, ...]:
