@@ -4917,7 +4917,7 @@ Cada material diz se a névoa o alcança, com `Material3D::Options::fog` e o seu
 - **Priority:** medium
 - **Complexity:** 5
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** O céu com atmosfera, o disco do sol e da lua com as suas fases, as estrelas, a luz do ambiente que acompanha o sol, a hora do dia, o panorama que se deita no chão, o movimento do céu para a suavização temporal, as camadas 2D de nuvens com a sombra delas no mundo e o céu que o app desenha com um shader seu estão na `main`, lidos linha a linha. Os testes da posição do sol, da lua e do ar passaram sozinhos, os outros ainda não rodaram. As páginas `G3D-070`, `L3D-004` e `L3D-005` esperam as capturas em um ramo local. As nuvens volumétricas estão escritas e lidas em um ramo local, com uma correção em andamento, a do disco do sol que aparece através das nuvens grossas, e entram na `main` depois da névoa, dos mapas de luz e das grades de luz, que mudam os mesmos arquivos.
+- **Progress:** O céu com atmosfera, o disco do sol e da lua com as suas fases, as estrelas, a luz do ambiente que acompanha o sol, a hora do dia, o panorama que se deita no chão, o movimento do céu para a suavização temporal, as camadas 2D de nuvens com a sombra delas no mundo e o céu que o app desenha com um shader seu estão na `main`, lidos linha a linha. Os testes da posição do sol, da lua e do ar passaram sozinhos, os outros ainda não rodaram. As páginas `G3D-070`, `L3D-004` e `L3D-005` esperam as capturas em um ramo local. As nuvens volumétricas estão escritas e lidas por inteiro em um ramo local e entram na `main` depois da névoa, dos mapas de luz e das grades de luz, que mudam os mesmos arquivos.
 
 #### Description
 
@@ -8622,7 +8622,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** medium
 - **Complexity:** 3
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** A revisão anda por área, junto com a legibilidade do KB-011, em cinco linhas: `ui`, cenas, entrada, conversas, localização e as partes 2D menores com uma, `runtime`, `platform`, `audio`, `net` e `storage` com outra, `core`, `math`, `assets`, `content`, `debug`, `ai`, a física 2D e a navegação com a terceira, a camada Lua com as ferramentas com a quarta, e `gpu` com `graphics` com a quinta. As primeiras correções estão na `main`. As áreas do 3D começam quando os cartões que as mudam terminarem.
+- **Progress:** A revisão anda por área, junto com a legibilidade do KB-011, em cinco linhas: `ui`, cenas, entrada, conversas, localização e as partes 2D menores com uma, `runtime`, `platform`, `audio`, `net` e `storage` com outra, `core`, `math`, `assets`, `content`, `debug`, `ai`, a física 2D e a navegação com a terceira, a camada Lua com as ferramentas com a quarta, e `gpu` com `graphics` com a quinta. As áreas `ui`, `runtime`, `platform`, `audio`, `core`, `math` e `assets` estão lidas por inteiro, com as correções na `main`. As áreas do 3D começam quando os cartões que as mudam terminarem.
 
 #### Description
 
@@ -8681,7 +8681,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** medium
 - **Complexity:** 8
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** A geração dos campos de distância dos glifos está de 1,8 a 6 vezes mais rápida na `main`, lida linha a linha, com os mesmos bytes em 54.690 glifos, menos um texel de uma fonte do sistema. Ela ainda não rodou dentro da engine. Em escrita: os campos fora da thread do quadro. Depois vêm os lotes de várias texturas do pacote `sprite` em variantes de dois, quatro e oito braços, o custo do shader do vidro e as medições nos aparelhos, que decidem as variantes dos materiais.
+- **Progress:** A geração dos campos de distância dos glifos está de 1,8 a 6 vezes mais rápida na `main`, lida linha a linha, com os mesmos bytes em 54.690 glifos, menos um texel de uma fonte do sistema. Os campos se fazem fora da thread do quadro, atrás de uma primeira imagem do glifo, e os lotes de várias texturas do pacote `sprite` têm variantes de duas, quatro e oito texturas, também na `main`. Nada disso rodou ainda dentro da engine. Em escrita: o custo do shader do vidro. Depois vêm as alocações dos quadros que se repetem e as medições nos aparelhos, que decidem as variantes dos materiais.
 
 #### Description
 
