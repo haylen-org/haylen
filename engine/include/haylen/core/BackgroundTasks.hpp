@@ -18,6 +18,7 @@
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/ScopedConnection.hpp"
 
 namespace haylen::core {
 
@@ -55,7 +56,7 @@ class BackgroundTasks final {
     BackgroundTasks& operator=(const BackgroundTasks&) = delete;
 
     // Starts a task until its owner ends and returns its id. Throws `std::invalid_argument` for a task without a name or a finish, seconds that are not positive and an owner that ended or belongs to nothing.
-    std::uint64_t start(Task task, Lifetime owner);
+    std::uint64_t start(Task task, const Lifetime& owner);
 
     // Ends a task whose time the system took back, which the system ended itself, so the finish of the task does not run. Returns `false` for a task that ended already, since the system may take the time back while the app finishes the task.
     bool expire(std::uint64_t id);
@@ -86,15 +87,14 @@ class BackgroundTasks final {
     struct Entry {
         std::uint64_t id = 0;
         Task task;
-        Lifetime owner;
         std::chrono::steady_clock::time_point deadline;
         std::unique_ptr<LifetimeSource> hold;
+        ScopedConnection ending;
     };
 
     [[nodiscard]] std::optional<Entry> take(std::uint64_t id);
+    void endWithOwner(std::uint64_t id, const Lifetime& owner);
     void ended(std::uint64_t id, End end);
-    void dropEnded();
-    void keepEnd(std::uint64_t id, End end);
     void changed();
 
     EngineHolds& holds;

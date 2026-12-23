@@ -11,7 +11,7 @@
 namespace haylen::core {
 
 // The hold of a task ends with the task, and the engine holds outside the lock, since the hold may start an engine that reads the tasks.
-std::uint64_t BackgroundTasks::start(Task task, Lifetime owner) {
+std::uint64_t BackgroundTasks::start(Task task, const Lifetime& owner) {
     if (task.name.empty()) {
         throw std::invalid_argument("A background task needs the name that the system knows it by, such as \"refresh\".");
     }
@@ -36,12 +36,30 @@ std::uint64_t BackgroundTasks::start(Task task, Lifetime owner) {
         const std::scoped_lock lock(mutex);
         id = next;
         ++next;
-        entries.push_back({.id = id, .task = std::move(task), .owner = std::move(owner), .deadline = deadline, .hold = std::move(hold)});
+        entries.push_back({.id = id, .task = std::move(task), .deadline = deadline, .hold = std::move(hold), .ending = {}});
     }
 
     holds.hold(std::string(kLaunchReason), held);
     changed();
+    endWithOwner(id, owner);
     return id;
+}
+
+// A task whose owner ends expires at once, since the plugin that would tell the system how it went is gone.
+void BackgroundTasks::endWithOwner(std::uint64_t id, const Lifetime& owner) {
+    // clang-format off
+    ScopedConnection ending(owner.onEnd([this, id] {
+        if (take(id)) {
+            ended(id, End::Expired);
+        }
+    }));
+    // clang-format on
+
+    const std::scoped_lock lock(mutex);
+    const auto found = std::ranges::find(entries, id, &Entry::id);
+    if (found != entries.end()) {
+        found->ending = std::move(ending);
+    }
 }
 
 bool BackgroundTasks::expire(std::uint64_t id) {
@@ -72,7 +90,6 @@ void BackgroundTasks::endOverdue() {
     std::vector<Entry> overdue;
     {
         const std::scoped_lock lock(mutex);
-        dropEnded();
         for (auto entry = entries.begin(); entry != entries.end();) {
             if (entry->deadline > now) {
                 ++entry;
@@ -94,7 +111,6 @@ void BackgroundTasks::endOverdue() {
 void BackgroundTasks::read(std::vector<Running>& running) {
     const auto now = std::chrono::steady_clock::now();
     const std::scoped_lock lock(mutex);
-    dropEnded();
     running.resize(entries.size());
     for (std::size_t index = 0; index < entries.size(); ++index) {
         const Entry& entry = entries[index];
@@ -117,7 +133,6 @@ std::optional<BackgroundTasks::End> BackgroundTasks::findEnd(std::uint64_t id) {
 
 bool BackgroundTasks::isRunning() {
     const std::scoped_lock lock(mutex);
-    dropEnded();
     return !entries.empty();
 }
 
@@ -128,7 +143,6 @@ void BackgroundTasks::setChange(std::function<void()> value) {
 
 std::optional<BackgroundTasks::Entry> BackgroundTasks::take(std::uint64_t id) {
     const std::scoped_lock lock(mutex);
-    dropEnded();
     const auto found = std::ranges::find(entries, id, &Entry::id);
     if (found == entries.end()) {
         return std::nullopt;
@@ -143,31 +157,13 @@ std::optional<BackgroundTasks::Entry> BackgroundTasks::take(std::uint64_t id) {
 void BackgroundTasks::ended(std::uint64_t id, End end) {
     {
         const std::scoped_lock lock(mutex);
-        keepEnd(id, end);
+        ends.emplace_back(id, end);
+        if (ends.size() > kKeptEnds) {
+            ends.pop_front();
+        }
     }
 
     changed();
-}
-
-// A task whose owner ended expires, since the plugin that would tell the system how it went is gone.
-void BackgroundTasks::dropEnded() {
-    for (auto entry = entries.begin(); entry != entries.end();) {
-        if (!entry->owner.isEnded()) {
-            ++entry;
-            continue;
-        }
-
-        keepEnd(entry->id, End::Expired);
-        entry = entries.erase(entry);
-        revision.fetch_add(1, std::memory_order_acq_rel);
-    }
-}
-
-void BackgroundTasks::keepEnd(std::uint64_t id, End end) {
-    ends.emplace_back(id, end);
-    if (ends.size() > kKeptEnds) {
-        ends.pop_front();
-    }
 }
 
 void BackgroundTasks::changed() {
