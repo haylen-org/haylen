@@ -17,7 +17,7 @@ double ClampedScroll::update(Context& context, ItemStack::Id id, const math::Rec
         const Context::WheelScroll wheel = context.takeWheel(id, bounds, false, motion.getOffset(), maximum, hovered);
         const double moved = static_cast<double>(wheel.distance + wheel.momentum);
         if (wheel.motion == Context::WheelScroll::Motion::Glide) {
-            motion.follow(wheel, -1.0, seconds);
+            motion.follow(wheel, -1.0);
         } else if (moved != 0.0) {
             motion.jumpTo(motion.getOffset() - moved);
         }
