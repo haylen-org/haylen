@@ -117,9 +117,11 @@ void AssetsModule::loadAsync(lua_State* L, std::string_view type, Source source,
     const Form& form = getForm(engine.getAssets(), type);
     const Promise promise(engine);
     const auto cancellation = std::make_shared<haylen::core::LifetimeSource>();
-    form.loadAsync(engine.getAssets(), type, std::move(source), options, cancellation->getLifetime(), promise);
     promise.tie(L, tieOptions, function, [cancellation] { cancellation->end(); });
     promise.push(L);
+    if (!promise.isSettled()) {
+        form.loadAsync(engine.getAssets(), type, std::move(source), options, cancellation->getLifetime(), promise);
+    }
 }
 
 } // namespace haylen::lua::modules
