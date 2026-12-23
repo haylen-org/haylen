@@ -678,24 +678,69 @@ A web page lives inside the rules of the browser. They keep a page from acting a
 
 The Android template declares the permissions `INTERNET` and `ACCESS_NETWORK_STATE`. Every connection needs the first, and the network events need the second. The HTTP client of Varn runs on `HttpURLConnection` there. So Android refuses plain `http://` addresses unless the network security configuration of the app allows cleartext traffic. The `haylen.net` sockets and the `socket` module open their own connections, so they speak plain TCP and `ws://` as on desktops. The emulator reaches the machine that runs it at `10.0.2.2`.
 
-From Android 17, an app that targets it reaches the devices of the local network only with the permission `ACCESS_LOCAL_NETWORK`, which the person grants at run time. The engine declares and asks for no permission, so an app that looks for a device on the same Wi-Fi takes a plugin that declares `ACCESS_LOCAL_NETWORK` in the manifest of its module and asks the person for it, in Debug and Release alike. Without it, Android drops the packets of the connection instead of refusing it. A socket of `haylen.net` then fails at once with a sentence that names the permission, since Android tells the engine why it dropped them. The HTTP client and the `socket` module of Varn need the same permission. A connect of the `socket` module that Android blocks fails at once with the same cause. A request of the HTTP client to the local network fails at its deadline, and the message of every request that fails by its deadline or by an error of the network ends with a sentence that says that the app does not hold the permission, while it does not hold it. The internet, and the addresses of the device itself such as the ones `adb reverse` forwards, need no permission, so the development server of `haylen app run` reaches an Android app through `adb reverse` and the loopback address without it.
-
-```lua
-local net = require('haylen.net')
-
--- The app holds "ACCESS_LOCAL_NETWORK" through a plugin, which asked the person for it.
-local socket = net.connectWebSocket('ws://192.168.1.20:7000/game')
-socket:on('error', function(failure)
-    print(failure.message)
-end)
-socket:on('connected', function()
-    socket:send('Hello.')
-end)
-```
+The addresses of the local network need a permission besides, as [Permission to reach the local network](#permission-to-reach-the-local-network) describes.
 
 ### Apple platforms
 
 On Apple platforms the HTTP client of Varn runs on `NSURLSession`. So App Transport Security, set in the `Info.plist`, decides which plain `http://` addresses an app may load.
+
+### Permission to reach the local network
+
+A local network is the network of the Wi-Fi or the cable that a device is on, such as the one of a home, and its addresses are those that no router stands before, such as `192.168.1.20`, with every multicast and broadcast address. Android and Apple platforms let an app reach these addresses only once the person allows it, for every kind of connection alike: the HTTP client, WebSockets, WebTransport, TCP and UDP, and so the sessions of [`net.newUdpSession`](../lua-api/net.md#netnewudpsessionoptions). The internet needs no permission, and neither do the addresses of the device itself, such as `127.0.0.1` or the ones that `adb reverse` forwards, so the development server of `haylen app run` reaches an app without it.
+
+| Platform | Who asks | What the app declares | What needs it |
+| --- | --- | --- | --- |
+| Android 17 and later, for an app that targets API level 37 or later | A plugin of the app, at run time. | `android.permission.ACCESS_LOCAL_NETWORK` in the manifest. | Every connection and datagram to and from the local network. |
+| iOS, iPadOS and visionOS, and macOS 15 and later, also for Mac Catalyst | The system, the first time that the app sends something there. | `NSLocalNetworkUsageDescription` in the `Info.plist`, the sentence that the system shows. | Connections that the app opens and datagrams that it sends, so a server of a UDP session needs it to answer its players. A TCP server that only accepts connections does not. |
+| tvOS, Windows, Linux and the Apple simulators | Nobody. | Nothing. | Nothing. |
+
+An app that targets API level 36 or lower with `platforms.android.targetSdkVersion` reaches the local network without the permission and must not declare it.
+
+The engine declares and asks for none of this, since most apps never reach the local network. An app that plays with the devices around it takes a plugin that declares both and asks the person on Android, or declares them itself in its `haylen.json`. An app that declares the permission of Android itself still needs a plugin that asks the person, since a declared permission is not a granted one:
+
+```json
+{
+    "platforms": {
+        "android": {"manifest": {"permissions": ["android.permission.ACCESS_LOCAL_NETWORK"]}},
+        "ios": {"infoPlist": {"NSLocalNetworkUsageDescription": "Haylen Arena finds the matches of the players near you."}},
+        "macos": {"infoPlist": {"NSLocalNetworkUsageDescription": "Haylen Arena finds the matches of the players near you."}}
+    }
+}
+```
+
+On iPhones and iPads two more cases need a declaration of their own: `NSBonjourServices` in the `Info.plist` lists the services that a plugin looks for or announces with Bonjour, and the entitlement `com.apple.developer.networking.multicast`, which Apple grants on request, lets the app send and receive multicasts and broadcasts. An App Clip never reaches the local network, and an app in the background never makes the system ask.
+
+What an app sees while the system refuses depends on the platform:
+
+- **Android** drops the packets of a connection instead of refusing it, and tells the engine why. A socket of `haylen.net` and a connect of the `socket` module fail at once with a sentence that names the permission. A request of the HTTP client fails at its deadline, and the message of every request that fails by its deadline or by an error of the network ends with a sentence that says that the app does not hold the permission, while it does not hold it. A UDP session reports `failed` with that sentence for the datagrams that Android refuses.
+- **Apple platforms** may refuse the first connection or datagram at once, while the person still reads the question. The failure carries the reason of the system alone, such as that there is no route to the host.
+
+A client of a UDP session sends its first packet again until `timeout` runs out, so it joins by itself when the person answers in time. A WebSocket with `reconnect` tries again too, and any other connection is opened again by the app. An app gives the person a longer `timeout` for the first match, tells why it is about to ask and offers to try again:
+
+```lua
+local net = require('haylen.net')
+
+local Lobby = {}
+
+-- Opens the session with the host of a match on the same Wi-Fi. The first match waits longer, since the system may ask the person first.
+function Lobby.join(address, first)
+    Lobby.session = net.newUdpSession({host = address, port = 7400, timeout = first and 30 or 10})
+    Lobby.peer = Lobby.session:addPeer()
+end
+
+-- Shows why the match is out of reach, with the settings where the person allows the local network.
+function Lobby.update()
+    for _, notice in ipairs(Lobby.session:receive()) do
+        if notice.code == 'timeout' then
+            Lobby.message = 'No match answered. Check that this app may use the local network in the settings of the device.'
+        elseif notice.kind == 'failed' then
+            print(notice.text)
+        end
+    end
+end
+
+return Lobby
+```
 
 ## Timeouts, cancellation and owners
 

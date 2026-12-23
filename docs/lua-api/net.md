@@ -290,7 +290,7 @@ print('Clients trust ' .. server.certificateHash .. '.')
 
 ### net.newUdpSession(options)
 
-Makes a session of players over UDP for native apps and dedicated servers, and returns a [`UdpSession`](#udpsession). The reliable channels send again what the network lost, the channel `'unreliable'` drops what arrives late, and a client keeps its connection when its address changes. Browsers open no UDP socket, so in the browser build the session reports `failed` with a sentence that says so. The [network architecture guide](../network/architecture.md#udp-sessions) explains it.
+Makes a session of players over UDP for native apps and dedicated servers, and returns a [`UdpSession`](#udpsession). The reliable channels send again what the network lost, the channel `'unreliable'` drops what arrives late, and a client keeps its connection when its address changes. Browsers open no UDP socket, so in the browser build the session reports `failed` with a sentence that says so. A session with a device on the same Wi-Fi [needs a permission](../network/networking.md#permission-to-reach-the-local-network) on Android and Apple platforms, for the server and the clients alike. The [network architecture guide](../network/architecture.md#udp-sessions) explains it.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -1380,7 +1380,7 @@ Returns the list of what the session tells the app since the last call, in order
 
 | Kind | Meaning |
 | --- | --- |
-| `'failed'` | The socket or the handshake failed with the sentence `text`, such as on a port that another program holds, and with a `code` of [errors](#errors), such as `'serverFull'`, `'timeout'` or `'tokenExpired'`. |
+| `'failed'` | The socket or the handshake failed with the sentence `text`, such as on a port that another program holds, and with a `code` of [errors](#errors), such as `'serverFull'`, `'timeout'` or `'tokenExpired'`. A datagram that the system refused to send comes with the `code` `'failed'`, and the session goes on. |
 | `'closed'` | The server ended the session of this client, with the sentence `text`. |
 
 ```lua
@@ -1403,7 +1403,7 @@ A client hears these sentences of its handshake, where `<server>` is its `host` 
 | `The server at "<server>" refused the connect token, which a player joined with before. Ask the backend for a new one.` | A player joined this server with the token already. |
 | `The server at "<server>" has no static key, so the session cannot check it with the key in "serverKey".` | The client has a `serverKey`, and the server has no `secretKey`. |
 | `The server at "<server>" answered with keys that do not open under the key in "serverKey", so it is not the server that the key names.` | The server answered within `timeout`, but its static key is not the one of `serverKey`. |
-| `No server of a session answered at "<server>" within <seconds> seconds.` | Nothing answered within `timeout`. |
+| `No server of a session answered at "<server>" within <seconds> seconds.` | Nothing answered within `timeout`, such as while the app may not [reach the local network](../network/networking.md#permission-to-reach-the-local-network). |
 | `The server at "<server>" did not take the player <player> back within <seconds> seconds.` | The client could not join again within `resumeWindow`. |
 | `The server at "<server>" stopped answering for <seconds> seconds.` | The server fell silent and `resumeWindow` is `0`. |
 
