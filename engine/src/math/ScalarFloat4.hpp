@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <span>
 #include <string_view>
 
@@ -48,6 +49,21 @@ class ScalarFloat4 final {
     // Returns whether any lane of `lhs` lies below the same lane of `rhs`.
     [[nodiscard]] static bool anyLess(const Value& lhs, const Value& rhs) noexcept {
         return lhs[0] < rhs[0] || lhs[1] < rhs[1] || lhs[2] < rhs[2] || lhs[3] < rhs[3];
+    }
+
+    // Returns whether any lane of `lhs` differs from the same lane of `rhs`.
+    [[nodiscard]] static bool anyDifferent(const Value& lhs, const Value& rhs) noexcept {
+        return lhs != rhs;
+    }
+
+    // Returns the rows of the four values as columns, so the first result holds the first lane of each value.
+    [[nodiscard]] static std::array<Value, 4> transpose(const std::array<Value, 4>& values) noexcept {
+        std::array<Value, 4> rows{};
+        for (std::size_t row = 0; row < rows.size(); ++row) {
+            rows[row] = {values[0][row], values[1][row], values[2][row], values[3][row]};
+        }
+
+        return rows;
     }
 };
 

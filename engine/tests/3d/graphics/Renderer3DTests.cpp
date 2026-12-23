@@ -1132,6 +1132,24 @@ TEST_F(Renderer3DTest, KeepsTheMatrixOfTheFrameBeforeOfEachInstance) {
     EXPECT_TRUE(world->contains(last));
 }
 
+// A batch that moves in every frame shows the motion of each frame, as one whose copies move does, and none once it holds still.
+TEST_F(Renderer3DTest, KeepsTheMatrixOfTheFrameBeforeOfABatchThatMovesInEveryFrame) {
+    const MeshInstance3D row = addAt({0.0F, 0.0F, 0.0F}, Material3D::create());
+    world->setBatch(row, std::vector{placedAt({-1.0F, 0.0F, 0.0F}), placedAt({0.0F, 0.0F, 0.0F}), placedAt({1.0F, 0.0F, 0.0F})});
+    renderWorldEachFrame();
+    fixture.frames(1);
+    getGpu().setRecordingWrites(true);
+    for (const float height : {1.0F, 2.0F, 3.0F}) {
+        world->setTransform(row, placedAt({0.0F, height, 0.0F}));
+        fixture.frames(1);
+        EXPECT_EQ(getRecordFloats(3, 7), std::vector<float>(3, height));
+        EXPECT_EQ(getRecordFloats(3, 23), std::vector<float>(3, height - 1.0F));
+    }
+
+    fixture.frames(1);
+    EXPECT_EQ(getRecordFloats(3, 23), std::vector<float>(3, 3.0F));
+}
+
 // A view takes the lights that reach what it sees, at most its limit, and counts those it cuts, while a light out of sight or hidden is no light of the view.
 TEST_F(Renderer3DTest, TakesTheLightsThatReachTheViewUpToItsLimit) {
     static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));

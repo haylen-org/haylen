@@ -1715,6 +1715,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/Halftone3D.cpp
     src/3d/graphics/IesReader3D.cpp
     src/3d/graphics/Impostor3D.cpp
+    src/3d/graphics/InstanceAssembly3D.cpp
     src/3d/graphics/InstanceAttributes3D.cpp
     src/3d/graphics/InstanceCulling3D.cpp
     src/3d/graphics/Lens3D.cpp
@@ -1729,6 +1730,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/LightDrawing3D.cpp
     src/3d/graphics/LightProfile3D.cpp
     src/3d/graphics/LightShafts3D.cpp
+    src/3d/graphics/LinearTints3D.cpp
     src/3d/graphics/LightmapSeams3D.cpp
     src/3d/graphics/LodGroupComponent3D.cpp
     src/3d/graphics/LodGroups3D.cpp
@@ -2715,7 +2717,7 @@ if(haylen_benchmarks)
   # The network benchmark times the steps of sessions of players on the local network and counts their allocations, and times how long Lua takes to decode the state of a match on the headless platform.
   haylen_add_benchmark(haylen-net-benchmark NetBenchmark.cpp LIBRARIES haylen-benchmark-table haylen::lua haylen::headless haylen-benchmark-app)
 
-  # The algorithm benchmark times path finding, crowds of 2D, spatial queries, ray casts and batch math on the CPU. The physics world links the debug drawing of the renderer, whose GPU calls the null GPU device of the headless platform satisfies.
+  # The algorithm benchmark times path finding, crowds of 2D, spatial queries, ray casts, batch math and the assembly of the instance records of 3D on the CPU. The physics world links the debug drawing of the renderer, whose GPU calls the null GPU device of the headless platform satisfies.
   haylen_add_benchmark(haylen-algorithm-benchmark AlgorithmBenchmark.cpp LIBRARIES haylen-benchmark-table haylen::engine haylen::headless)
 
   # The navigation benchmark of 3D times the bakes, paths, crowds, obstacles and volumes of 3D navigation on the CPU.

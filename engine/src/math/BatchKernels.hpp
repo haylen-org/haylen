@@ -15,17 +15,47 @@ namespace haylen::math {
 // The loops of the batch math over four lanes of floats, `Float4` for the vector instructions of the build or `ScalarFloat4` for one lane at a time. They add and multiply in the order of the math of `Mat4` and `Frustum3D`, so each lane gives what the scalar math gives within rounding.
 class BatchKernels final {
   public:
+    template <class Lanes> using Columns = std::array<typename Lanes::Value, 4>;
+
+    template <class Lanes> [[nodiscard]] static Columns<Lanes> loadColumns(const Mat4& matrix) noexcept {
+        const std::span<const float> values(matrix.values);
+        return {Lanes::load(values.first<4>()), Lanes::load(values.subspan<4, 4>()), Lanes::load(values.subspan<8, 4>()), Lanes::load(values.subspan<12, 4>())};
+    }
+
+    template <class Lanes> static void storeColumns(const Columns<Lanes>& columns, Mat4& matrix) noexcept {
+        const std::span<float> values(matrix.values);
+        Lanes::store(columns[0], values.first<4>());
+        Lanes::store(columns[1], values.subspan<4, 4>());
+        Lanes::store(columns[2], values.subspan<8, 4>());
+        Lanes::store(columns[3], values.subspan<12, 4>());
+    }
+
+    // Each column of the product is the columns of the left matrix weighted by the column of the right one.
+    template <class Lanes> [[nodiscard]] static Columns<Lanes> multiplyColumns(const Columns<Lanes>& columns, const Mat4& rhs) noexcept {
+        Columns<Lanes> result{};
+        for (std::size_t column = 0; column < result.size(); ++column) {
+            const std::span<const float, 4> weights = std::span<const float>(rhs.values).subspan(column * 4).template first<4>();
+            const auto x = Lanes::multiply(columns[0], Lanes::splat(weights[0]));
+            const auto y = Lanes::multiply(columns[1], Lanes::splat(weights[1]));
+            const auto z = Lanes::multiply(columns[2], Lanes::splat(weights[2]));
+            const auto w = Lanes::multiply(columns[3], Lanes::splat(weights[3]));
+            result[column] = Lanes::add(Lanes::add(Lanes::add(x, y), z), w);
+        }
+
+        return result;
+    }
+
     template <class Lanes> static void multiply(const Mat4& parent, std::span<const Mat4> matrices, std::span<Mat4> results) noexcept {
         const Columns<Lanes> columns = loadColumns<Lanes>(parent);
         for (std::size_t index = 0; index < matrices.size(); ++index) {
-            multiplyColumns<Lanes>(columns, matrices[index], results[index]);
+            storeColumns<Lanes>(multiplyColumns<Lanes>(columns, matrices[index]), results[index]);
         }
     }
 
     template <class Lanes> static void multiplyPairs(std::span<const Mat4> lhs, std::span<const Mat4> rhs, std::span<Mat4> results) noexcept {
         for (std::size_t index = 0; index < lhs.size(); ++index) {
             const Columns<Lanes> columns = loadColumns<Lanes>(lhs[index]);
-            multiplyColumns<Lanes>(columns, rhs[index], results[index]);
+            storeColumns<Lanes>(multiplyColumns<Lanes>(columns, rhs[index]), results[index]);
         }
     }
 
@@ -86,26 +116,6 @@ class BatchKernels final {
         }
 
         return count;
-    }
-
-  private:
-    template <class Lanes> using Columns = std::array<typename Lanes::Value, 4>;
-
-    template <class Lanes> [[nodiscard]] static Columns<Lanes> loadColumns(const Mat4& matrix) noexcept {
-        const std::span<const float> values(matrix.values);
-        return {Lanes::load(values.first<4>()), Lanes::load(values.subspan<4, 4>()), Lanes::load(values.subspan<8, 4>()), Lanes::load(values.subspan<12, 4>())};
-    }
-
-    // Each column of the product is the columns of the left matrix weighted by the column of the right one, which the left matrix leaves alone, so the result may be the right matrix itself.
-    template <class Lanes> static void multiplyColumns(const Columns<Lanes>& columns, const Mat4& rhs, Mat4& result) noexcept {
-        for (std::size_t column = 0; column < 4; ++column) {
-            const std::span<const float, 4> weights = std::span<const float>(rhs.values).subspan(column * 4).template first<4>();
-            const auto x = Lanes::multiply(columns[0], Lanes::splat(weights[0]));
-            const auto y = Lanes::multiply(columns[1], Lanes::splat(weights[1]));
-            const auto z = Lanes::multiply(columns[2], Lanes::splat(weights[2]));
-            const auto w = Lanes::multiply(columns[3], Lanes::splat(weights[3]));
-            Lanes::store(Lanes::add(Lanes::add(Lanes::add(x, y), z), w), std::span<float>(result.values).subspan(column * 4).template first<4>());
-        }
     }
 };
 

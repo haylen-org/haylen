@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <span>
 #include <string_view>
 
@@ -59,6 +60,19 @@ class Float4 final {
     [[nodiscard]] static bool anyLess(Value lhs, Value rhs) noexcept {
         return _mm_movemask_ps(_mm_cmplt_ps(lhs.vector, rhs.vector)) != 0;
     }
+
+    [[nodiscard]] static bool anyDifferent(Value lhs, Value rhs) noexcept {
+        return _mm_movemask_ps(_mm_cmpneq_ps(lhs.vector, rhs.vector)) != 0;
+    }
+
+    // Pairs the lanes of the first two and of the last two values, and then joins the halves of both pairs.
+    [[nodiscard]] static std::array<Value, 4> transpose(const std::array<Value, 4>& values) noexcept {
+        const __m128 lowFirst = _mm_unpacklo_ps(values[0].vector, values[1].vector);
+        const __m128 lowLast = _mm_unpacklo_ps(values[2].vector, values[3].vector);
+        const __m128 highFirst = _mm_unpackhi_ps(values[0].vector, values[1].vector);
+        const __m128 highLast = _mm_unpackhi_ps(values[2].vector, values[3].vector);
+        return {Value{_mm_movelh_ps(lowFirst, lowLast)}, Value{_mm_movehl_ps(lowLast, lowFirst)}, Value{_mm_movelh_ps(highFirst, highLast)}, Value{_mm_movehl_ps(highLast, highFirst)}};
+    }
 };
 
 #elif defined(__ARM_NEON)
@@ -100,10 +114,27 @@ class Float4 final {
         return {vabsq_f32(value.vector)};
     }
 
-    // Folds the four lanes of the comparison into one with two bitwise ors, which ARM processors of 32 and 64 bits both have.
     [[nodiscard]] static bool anyLess(Value lhs, Value rhs) noexcept {
-        const uint32x4_t less = vcltq_f32(lhs.vector, rhs.vector);
-        const uint32x2_t folded = vorr_u32(vget_low_u32(less), vget_high_u32(less));
+        return isAnySet(vcltq_f32(lhs.vector, rhs.vector));
+    }
+
+    [[nodiscard]] static bool anyDifferent(Value lhs, Value rhs) noexcept {
+        return isAnySet(vmvnq_u32(vceqq_f32(lhs.vector, rhs.vector)));
+    }
+
+    // Zips the first value with the third and the second with the fourth, and then both results.
+    [[nodiscard]] static std::array<Value, 4> transpose(const std::array<Value, 4>& values) noexcept {
+        const float32x4x2_t even = vzipq_f32(values[0].vector, values[2].vector);
+        const float32x4x2_t odd = vzipq_f32(values[1].vector, values[3].vector);
+        const float32x4x2_t low = vzipq_f32(even.val[0], odd.val[0]);
+        const float32x4x2_t high = vzipq_f32(even.val[1], odd.val[1]);
+        return {Value{low.val[0]}, Value{low.val[1]}, Value{high.val[0]}, Value{high.val[1]}};
+    }
+
+  private:
+    // Folds the four lanes of a comparison into one with two bitwise ors, which ARM processors of 32 and 64 bits both have.
+    [[nodiscard]] static bool isAnySet(uint32x4_t lanes) noexcept {
+        const uint32x2_t folded = vorr_u32(vget_low_u32(lanes), vget_high_u32(lanes));
         return (vget_lane_u32(folded, 0) | vget_lane_u32(folded, 1)) != 0U;
     }
 };
@@ -149,6 +180,19 @@ class Float4 final {
 
     [[nodiscard]] static bool anyLess(Value lhs, Value rhs) noexcept {
         return wasm_v128_any_true(wasm_f32x4_lt(lhs.vector, rhs.vector));
+    }
+
+    [[nodiscard]] static bool anyDifferent(Value lhs, Value rhs) noexcept {
+        return wasm_v128_any_true(wasm_f32x4_ne(lhs.vector, rhs.vector));
+    }
+
+    // Pairs the lanes of the first two and of the last two values, and then joins the halves of both pairs.
+    [[nodiscard]] static std::array<Value, 4> transpose(const std::array<Value, 4>& values) noexcept {
+        const v128_t lowFirst = wasm_i32x4_shuffle(values[0].vector, values[1].vector, 0, 4, 1, 5);
+        const v128_t lowLast = wasm_i32x4_shuffle(values[2].vector, values[3].vector, 0, 4, 1, 5);
+        const v128_t highFirst = wasm_i32x4_shuffle(values[0].vector, values[1].vector, 2, 6, 3, 7);
+        const v128_t highLast = wasm_i32x4_shuffle(values[2].vector, values[3].vector, 2, 6, 3, 7);
+        return {Value{wasm_i64x2_shuffle(lowFirst, lowLast, 0, 2)}, Value{wasm_i64x2_shuffle(lowFirst, lowLast, 1, 3)}, Value{wasm_i64x2_shuffle(highFirst, highLast, 0, 2)}, Value{wasm_i64x2_shuffle(highFirst, highLast, 1, 3)}};
     }
 };
 

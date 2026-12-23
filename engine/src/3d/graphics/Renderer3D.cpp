@@ -30,11 +30,14 @@
 #include "3d/graphics/Deformations3D.hpp"
 #include "3d/graphics/DepthPyramid3D.hpp"
 #include "3d/graphics/EnvironmentBaker3D.hpp"
+#include "3d/graphics/InstanceAssembly3D.hpp"
 #include "3d/graphics/InstanceAttributes3D.hpp"
 #include "3d/graphics/InstanceCulling3D.hpp"
+#include "3d/graphics/InstanceRecord3D.hpp"
 #include "3d/graphics/LightClusters3D.hpp"
 #include "3d/graphics/LightCulling3D.hpp"
 #include "3d/graphics/LightDrawing3D.hpp"
+#include "3d/graphics/LinearTints3D.hpp"
 #include "3d/graphics/LodLevels3D.hpp"
 #include "3d/graphics/LodPrograms3D.hpp"
 #include "3d/graphics/MeshDeformation3D.hpp"
@@ -334,37 +337,20 @@ struct Renderer3D::State {
         std::optional<std::uint8_t> stencilReference{};
     };
 
-    // The record of an instance in the vertex stream of the instances of its world, or of a copy in the stream of its batch: the three rows of its world matrix, its tint in linear light, the three rows of its world matrix in the frame before, its custom data, the texel of the directory of its palette and morph weights in the deformation image of its world, which the copies of a batch share with their instance, the first texel of its attributes in the image of the attributes of its world with their count, and its identity, which the G-buffer keeps.
-    struct InstanceRecord {
-        std::array<float, 4> row0{};
-        std::array<float, 4> row1{};
-        std::array<float, 4> row2{};
-        std::array<float, 4> tint{};
-        std::array<float, 4> previous0{};
-        std::array<float, 4> previous1{};
-        std::array<float, 4> previous2{};
-        std::array<float, 4> customData{};
-        float deform = 0.0F;
-        float firstAttribute = 0.0F;
-        float attributeCount = 0.0F;
-        float identity = 1.0F;
-
-        [[nodiscard]] bool operator==(const InstanceRecord&) const noexcept = default;
-    };
-
-    // The vertex buffer of the copies of a batched instance, one record for each copy, with the identity of the instance it holds, the revision of its batch, the room it has for copies, the world matrix that each record holds, which becomes the matrix of the frame before when the copy moves, a copy of the records it holds, which leave out the hidden copies, and the first texel of the attributes that those records count from.
+    // The vertex buffer of the copies of a batched instance, one record for each copy, with the identity of the instance it holds, the revision of its batch, the room it has for copies, the world matrix that each record holds, which becomes the matrix of the frame before when the copy moves, a copy of the records it holds, which leave out the hidden copies, the tints of the copies, and the first texel of the attributes that those records count from.
     struct BatchBuffer {
         graphics::Buffer buffer;
         std::uint64_t identity = 0;
         std::size_t capacity = 0;
         std::vector<math::Mat4> transforms{};
-        std::vector<InstanceRecord> records{};
+        std::vector<InstanceRecord3D> records{};
+        LinearTints3D tints{};
         float firstAttribute = 0.0F;
     };
 
     // The record of an instance with the shell that it draws, from 0 for the skin to 1 for the outermost, as the portable tier reads the shells of a draw.
     struct ShellRecord {
-        InstanceRecord record{};
+        InstanceRecord3D record{};
         float shell = 0.0F;
 
         [[nodiscard]] bool operator==(const ShellRecord&) const noexcept = default;
@@ -395,7 +381,7 @@ struct Renderer3D::State {
     struct Stream {
         std::vector<std::uint32_t> runPlaces{};
         std::vector<std::uint32_t> places{};
-        std::vector<InstanceRecord> records{};
+        std::vector<InstanceRecord3D> records{};
         graphics::Buffer buffer;
         std::size_t capacity = 0;
         std::uint64_t revision = 0;
@@ -420,7 +406,8 @@ struct Renderer3D::State {
         std::weak_ptr<RenderWorld3D> world;
         graphics::Buffer buffer;
         std::size_t capacity = 0;
-        std::vector<InstanceRecord> records{};
+        std::vector<InstanceRecord3D> records{};
+        LinearTints3D tints{};
         std::uint64_t revision = 0;
         bool drawn = false;
         bool changed = false;
@@ -1366,7 +1353,7 @@ struct Renderer3D::State {
     // The sides of the images of the luminance of a view, each 4 times smaller than the one before.
     static constexpr std::array<int, 4> kLuminanceSides{64, 16, 4, 1};
 
-    static_assert(sizeof(InstanceRecord) == kInstanceRecordSize);
+    static_assert(sizeof(InstanceRecord3D) == kInstanceRecordSize);
     static_assert(sizeof(ShellRecord) == kInstanceRecordSize + sizeof(float));
     static_assert(sizeof(LightsBlock) == kLightsBlockSize);
     static_assert(sizeof(LightRecord) == kLightRecordSize);
@@ -1761,7 +1748,6 @@ struct Renderer3D::State {
     [[nodiscard]] static math::Rect2D placePart(const math::Rect2D& part, const math::Rect2D& destination) noexcept;
     [[nodiscard]] static float getPlaneSide(const math::Plane3D& plane, const ViewBlock& block) noexcept;
     [[nodiscard]] static float getRecordIdentity(std::uint32_t slot, std::size_t copy) noexcept;
-    [[nodiscard]] static InstanceRecord makeInstanceRecord(const math::Mat4& model, math::Color tint, math::Vec4 customData, const math::Mat4& previous, int directory, InstanceAttributes3D::Range attributes, float identity) noexcept;
     [[nodiscard]] static std::uint64_t getIdentity(const RenderWorld3D::Instances& instances, std::size_t place) noexcept;
     [[nodiscard]] static std::array<float, 4> getLightExtra(const RenderWorld3D& world, const RenderWorld3D::LightOptions& light) noexcept;
     [[nodiscard]] static float packProfileWidth(const math::Vec3& axis) noexcept;
@@ -1956,6 +1942,8 @@ struct Renderer3D::State {
     void writeAllInstances(WorldBuffer& buffer, const RenderWorld3D& world);
     void writeLinks(WorldBuffer& buffer, const RenderWorld3D& world);
     template <typename Record> void writeRecords(const graphics::Buffer& buffer, std::span<const Record> records);
+    void collectChangedRecords(WorldBuffer& buffer, const RenderWorld3D& world);
+    void assembleRecords(WorldBuffer& buffer, const RenderWorld3D::Instances& instances);
     [[nodiscard]] bool writeBatch(WorldBuffer& buffer, const RenderWorld3D::Instances& instances, std::uint32_t place);
     [[nodiscard]] graphics::Buffer::Options getRecordOptions(std::string_view label) const noexcept;
     void reserveIndices(std::size_t count);
@@ -2263,8 +2251,9 @@ struct Renderer3D::State {
     // The active view of each world that the last frame showed, which leaves with the next frame.
     std::vector<std::pair<std::weak_ptr<const RenderWorld3D>, ActiveView>> activeViews;
     std::vector<WorldBuffer> buffers;
-    std::vector<std::byte> staging;
     std::vector<std::uint32_t> changedRecords;
+    std::vector<std::uint8_t> recordMarks;
+    std::vector<std::uint32_t> copyRecords;
     std::uint64_t recordRevision = 0;
 
     // The uniform block slots that the program of each pipeline of a surface shader declares, by the pipeline, since a compiler leaves out a block that a variant never reads.
@@ -3250,26 +3239,6 @@ float Renderer3D::State::getRecordIdentity(std::uint32_t slot, std::size_t copy)
     constexpr std::uint64_t kIdentities = 254;
     const std::uint64_t turned = std::uint64_t{slot} * 97U + std::uint64_t{copy} * 61U;
     return static_cast<float>(turned % kIdentities + 1U) / 255.0F;
-}
-
-// The record holds the rows of the matrices, whose last rows are those of affine transforms.
-Renderer3D::State::InstanceRecord Renderer3D::State::makeInstanceRecord(const math::Mat4& model, math::Color tint, math::Vec4 customData, const math::Mat4& previous, int directory, InstanceAttributes3D::Range attributes, float identity) noexcept {
-    const std::array<float, 16>& now = model.values;
-    const std::array<float, 16>& before = previous.values;
-    return {
-        .row0 = {now[0], now[4], now[8], now[12]},
-        .row1 = {now[1], now[5], now[9], now[13]},
-        .row2 = {now[2], now[6], now[10], now[14]},
-        .tint = {tint.r, tint.g, tint.b, tint.a},
-        .previous0 = {before[0], before[4], before[8], before[12]},
-        .previous1 = {before[1], before[5], before[9], before[13]},
-        .previous2 = {before[2], before[6], before[10], before[14]},
-        .customData = {customData.x, customData.y, customData.z, customData.w},
-        .deform = static_cast<float>(directory),
-        .firstAttribute = static_cast<float>(attributes.first),
-        .attributeCount = static_cast<float>(attributes.count),
-        .identity = identity,
-    };
 }
 
 // The slot of the handle of the instance at the place and the generation of that slot, which change when another instance takes the place.
@@ -6487,24 +6456,12 @@ void Renderer3D::State::writeInstances(WorldBuffer& buffer, RenderWorld3D& world
     buffer.transforms.resize(world.size());
     buffer.identities.resize(world.size(), kNoIdentity);
     buffer.records.resize(world.size());
+    buffer.tints.resize(world.size());
     buffer.moving.clear();
-    changedRecords.clear();
     const bool linksMoved = buffer.deformations.hasMoved() || buffer.attributes.hasMoved();
     if (!buffer.moved.empty() || buffer.changed || linksMoved) {
         ++recordRevision;
         buffer.revision = recordRevision;
-    }
-
-    for (const std::uint32_t place : buffer.moved) {
-        if (place >= world.size()) {
-            continue;
-        }
-
-        buffer.records[place] = makeInstanceRecord(instances.transforms[place], instances.tints[place].getLinear(), instances.customData[place], buffer.transforms[place], buffer.deformations.getDirectory(place), buffer.attributes.getRange(place), getRecordIdentity(instances.slots[place], 0));
-        changedRecords.push_back(place);
-        if (instances.batches[place].batched && writeBatch(buffer, instances, place)) {
-            buffer.moving.push_back(place);
-        }
     }
 
     // An instance new to its place, or one that teleported, starts without motion.
@@ -6519,9 +6476,11 @@ void Renderer3D::State::writeInstances(WorldBuffer& buffer, RenderWorld3D& world
             buffer.transforms[place] = instances.transforms[place];
             buffer.batches[place].transforms.clear();
         }
+    }
 
-        buffer.records[place] = makeInstanceRecord(instances.transforms[place], instances.tints[place].getLinear(), instances.customData[place], buffer.transforms[place], buffer.deformations.getDirectory(place), buffer.attributes.getRange(place), getRecordIdentity(instances.slots[place], 0));
-        changedRecords.push_back(place);
+    collectChangedRecords(buffer, world);
+    assembleRecords(buffer, instances);
+    for (const std::uint32_t place : changedRecords) {
         const bool batchMoves = writeBatch(buffer, instances, place);
         if (buffer.transforms[place] != instances.transforms[place] || batchMoves) {
             buffer.transforms[place] = instances.transforms[place];
@@ -6533,9 +6492,42 @@ void Renderer3D::State::writeInstances(WorldBuffer& buffer, RenderWorld3D& world
         writeLinks(buffer, world);
     }
 
-    writeRecords<InstanceRecord>(buffer.buffer, buffer.records);
+    writeRecords<InstanceRecord3D>(buffer.buffer, buffer.records);
     std::swap(buffer.moved, buffer.moving);
     world.clearChanged();
+}
+
+// The places whose records the frame writes, those of the instances that moved in the frame before and of those that changed, each of them once, so a batch that moves in every frame keeps the matrices of the frame before.
+void Renderer3D::State::collectChangedRecords(WorldBuffer& buffer, const RenderWorld3D& world) {
+    changedRecords.clear();
+    recordMarks.resize(std::max(recordMarks.size(), world.size()));
+    for (const std::span<const std::uint32_t> places : {std::span<const std::uint32_t>(buffer.moved), world.getChanged()}) {
+        for (const std::uint32_t place : places) {
+            if (place < world.size() && recordMarks[place] == 0) {
+                recordMarks[place] = 1;
+                changedRecords.push_back(place);
+            }
+        }
+    }
+
+    for (const std::uint32_t place : changedRecords) {
+        recordMarks[place] = 0;
+    }
+}
+
+// Assembles the records of the places of `changedRecords`, whose world matrices of the frame before are those that the buffer holds.
+void Renderer3D::State::assembleRecords(WorldBuffer& buffer, const RenderWorld3D::Instances& instances) {
+    for (const std::uint32_t place : changedRecords) {
+        const InstanceAttributes3D::Range attributes = buffer.attributes.getRange(place);
+        InstanceRecord3D& record = buffer.records[place];
+        record.deform = static_cast<float>(buffer.deformations.getDirectory(place));
+        record.firstAttribute = static_cast<float>(attributes.first);
+        record.attributeCount = static_cast<float>(attributes.count);
+        record.identity = getRecordIdentity(instances.slots[place], 0);
+        buffer.tints.set(place, instances.tints[place]);
+    }
+
+    InstanceAssembly3D::writeInstances({.places = changedRecords, .transforms = instances.transforms, .previous = buffer.transforms, .tints = buffer.tints.getLinear(), .customData = instances.customData}, buffer.records);
 }
 
 // The records of an instance and of the copies of its batch take the links that the images of the world give them now, and keep the matrices they hold, so the motion of the frame stays.
@@ -6544,7 +6536,7 @@ void Renderer3D::State::writeLinks(WorldBuffer& buffer, const RenderWorld3D& wor
         for (const std::uint32_t place : places) {
             const auto directory = static_cast<float>(buffer.deformations.getDirectory(place));
             const auto firstAttribute = static_cast<float>(buffer.attributes.getRange(place).first);
-            InstanceRecord& record = buffer.records[place];
+            InstanceRecord3D& record = buffer.records[place];
             if (record.deform != directory || record.firstAttribute != firstAttribute) {
                 record.deform = directory;
                 record.firstAttribute = firstAttribute;
@@ -6557,13 +6549,13 @@ void Renderer3D::State::writeLinks(WorldBuffer& buffer, const RenderWorld3D& wor
                 continue;
             }
 
-            for (InstanceRecord& copy : batch.records) {
+            for (InstanceRecord3D& copy : batch.records) {
                 copy.deform = directory;
                 copy.firstAttribute += shift;
             }
 
             batch.firstAttribute = firstAttribute;
-            const std::span<const InstanceRecord> written = batch.records;
+            const std::span<const InstanceRecord3D> written = batch.records;
             device.writeBuffer(batch.buffer, 0, std::as_bytes(written));
             stats.uploadedBytes += written.size_bytes();
         }
@@ -6576,8 +6568,6 @@ void Renderer3D::State::writeAllInstances(WorldBuffer& buffer, const RenderWorld
     }
 
     const RenderWorld3D::Instances instances = world.getInstances();
-    const std::size_t bytes = world.size() * kInstanceRecordSize;
-    staging.resize(std::max(staging.size(), bytes));
     buffer.transforms.assign(instances.transforms.begin(), instances.transforms.end());
     buffer.identities.resize(world.size());
     for (std::size_t place = 0; place < world.size(); ++place) {
@@ -6586,16 +6576,16 @@ void Renderer3D::State::writeAllInstances(WorldBuffer& buffer, const RenderWorld
 
     buffer.moved.clear();
     buffer.records.resize(world.size());
+    buffer.tints.resize(world.size());
     ++recordRevision;
     buffer.revision = recordRevision;
-    for (std::uint32_t place = 0; place < world.size(); ++place) {
-        const InstanceRecord record = makeInstanceRecord(instances.transforms[place], instances.tints[place].getLinear(), instances.customData[place], instances.transforms[place], buffer.deformations.getDirectory(place), buffer.attributes.getRange(place), getRecordIdentity(instances.slots[place], 0));
-        std::memcpy(staging.data() + place * kInstanceRecordSize, &record, sizeof(record));
-        buffer.records[place] = record;
-    }
+    changedRecords.resize(world.size());
+    std::iota(changedRecords.begin(), changedRecords.end(), 0U);
+    assembleRecords(buffer, instances);
 
-    device.writeBuffer(buffer.buffer, 0, std::span(staging.data(), bytes));
-    stats.uploadedBytes += bytes;
+    const std::span<const InstanceRecord3D> written = buffer.records;
+    device.writeBuffer(buffer.buffer, 0, std::as_bytes(written));
+    stats.uploadedBytes += written.size_bytes();
     for (std::uint32_t place = 0; place < world.size(); ++place) {
         buffer.batches[place].transforms.clear();
         static_cast<void>(writeBatch(buffer, instances, place));
@@ -6646,7 +6636,7 @@ void Renderer3D::State::writeStream(Stream& stream, const WorldBuffer& buffer) {
     stream.revision = buffer.revision;
     changedRecords.clear();
     for (std::size_t index = 0; index < count; ++index) {
-        const InstanceRecord& record = buffer.records[stream.runPlaces[index]];
+        const InstanceRecord3D& record = buffer.records[stream.runPlaces[index]];
         if (samePlaces && stream.records[index] == record) {
             continue;
         }
@@ -6655,7 +6645,7 @@ void Renderer3D::State::writeStream(Stream& stream, const WorldBuffer& buffer) {
         changedRecords.push_back(static_cast<std::uint32_t>(index));
     }
 
-    writeRecords<InstanceRecord>(stream.buffer, stream.records);
+    writeRecords<InstanceRecord3D>(stream.buffer, stream.records);
     stream.places.assign(stream.runPlaces.begin(), stream.runPlaces.end());
 }
 
@@ -6728,7 +6718,7 @@ void Renderer3D::State::writeShells(ShellStream& stream, const WorldBuffer& buff
         const std::uint32_t place = stream.places[index];
         const std::uint32_t entry = stream.entries[index];
         const std::uint32_t kept = entry & ((1U << kShellPlaceBits) - 1U);
-        const InstanceRecord& record = instances.batches[place].batched ? buffer.batches[place].records[kept] : buffer.records[kept];
+        const InstanceRecord3D& record = instances.batches[place].batched ? buffer.batches[place].records[kept] : buffer.records[kept];
         const float shell = static_cast<float>(entry >> kShellPlaceBits) / static_cast<float>(kLastShell);
         ShellRecord& target = stream.records[index];
         if (index < written && target.record == record && target.shell == shell) {
@@ -6766,7 +6756,10 @@ bool Renderer3D::State::writeBatch(WorldBuffer& buffer, const RenderWorld3D::Ins
     BatchBuffer& kept = buffer.batches[place];
     const RenderWorld3D::Batch& batch = instances.batches[place];
     if (!batch.batched) {
-        kept = {};
+        if (kept.buffer.isValid()) {
+            kept = {};
+        }
+
         return false;
     }
 
@@ -6792,35 +6785,32 @@ bool Renderer3D::State::writeBatch(WorldBuffer& buffer, const RenderWorld3D::Ins
 
     const bool fresh = kept.transforms.empty();
     kept.transforms.resize(count);
-    const math::Mat4& model = instances.transforms[place];
-    const math::Color tint = instances.tints[place].getLinear();
-    const int directory = buffer.deformations.getDirectory(place);
+    kept.tints.assign(copies.tints);
+    const auto directory = static_cast<float>(buffer.deformations.getDirectory(place));
     const InstanceAttributes3D::Range attributes = buffer.attributes.getRange(place);
     const int step = copies.attributes.empty() ? 0 : attributes.count;
     const bool turned = instances.isMirrored(place);
-    std::size_t straight = 0;
-    std::size_t mirrored = instances.getCopyCount(place, false);
-    bool moves = false;
+    std::uint32_t straight = 0;
+    auto mirrored = static_cast<std::uint32_t>(instances.getCopyCount(place, false));
     kept.firstAttribute = static_cast<float>(attributes.first);
+    copyRecords.resize(count);
     for (std::size_t copy = 0; copy < count; ++copy) {
-        const math::Mat4 placed = model * copies.transforms[copy];
-        const math::Mat4 previous = fresh ? placed : kept.transforms[copy];
-        kept.transforms[copy] = placed;
         if (!copies.isVisible(copy)) {
+            copyRecords[copy] = InstanceAssembly3D::Copies::kHidden;
             continue;
         }
 
         const bool flips = batch.mirrored != 0 && copies.transforms[copy].getLinear().getDeterminant() < 0.0F;
-        const std::size_t record = flips != turned ? mirrored++ : straight++;
-        const math::Color copyTint = copies.tints.empty() ? math::Color::white() : copies.tints[copy].getLinear();
-        const math::Color both{tint.r * copyTint.r, tint.g * copyTint.g, tint.b * copyTint.b, tint.a * copyTint.a};
-        const math::Vec4 customData = copies.customData.empty() ? instances.customData[place] : copies.customData[copy];
-        const InstanceAttributes3D::Range own{.first = attributes.first + static_cast<int>(copy) * step, .count = attributes.count};
-        kept.records[record] = makeInstanceRecord(placed, both, customData, previous, directory, own, getRecordIdentity(instances.slots[place], copy));
-        moves = moves || previous != placed;
+        copyRecords[copy] = flips != turned ? mirrored++ : straight++;
+        InstanceRecord3D& record = kept.records[copyRecords[copy]];
+        record.deform = directory;
+        record.firstAttribute = static_cast<float>(attributes.first + static_cast<int>(copy) * step);
+        record.attributeCount = static_cast<float>(attributes.count);
+        record.identity = getRecordIdentity(instances.slots[place], copy);
     }
 
-    const std::span<const InstanceRecord> written = kept.records;
+    const bool moves = InstanceAssembly3D::writeCopies({.model = instances.transforms[place], .tint = buffer.tints.getLinear()[place], .instanceData = instances.customData[place], .transforms = copies.transforms, .tints = kept.tints.getLinear(), .customData = copies.customData, .records = copyRecords, .placed = kept.transforms, .fresh = fresh}, kept.records);
+    const std::span<const InstanceRecord3D> written = kept.records;
     device.writeBuffer(kept.buffer, 0, std::as_bytes(written));
     stats.uploadedBytes += written.size_bytes();
     return moves;

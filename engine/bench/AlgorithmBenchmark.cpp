@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <memory>
+#include <numeric>
 #include <optional>
 #include <string>
 #include <thread>
@@ -13,6 +14,9 @@
 
 #include "2d/navigation/delaunay/Backend2D.hpp"
 #include "2d/physics/box2d/Backend2D.hpp"
+#include "3d/graphics/InstanceAssembly3D.hpp"
+#include "3d/graphics/InstanceKernels3D.hpp"
+#include "3d/graphics/InstanceRecord3D.hpp"
 #include "3d/graphics/LightClusters3D.hpp"
 #include "haylen/2d/navigation/Avoidance2D.hpp"
 #include "haylen/2d/navigation/Crowd2D.hpp"
@@ -39,8 +43,10 @@
 #include "haylen/3d/spatial/Octree.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/math/Box3D.hpp"
+#include "haylen/math/Color.hpp"
 #include "haylen/math/Frustum3D.hpp"
 #include "haylen/math/Geometry3D.hpp"
+#include "haylen/math/Mat3.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/MatrixBatch.hpp"
 #include "haylen/math/Quat.hpp"
@@ -50,13 +56,15 @@
 #include "haylen/math/Sphere3D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec3.hpp"
+#include "haylen/math/Vec4.hpp"
 #include "haylen/spatial/Neighbor.hpp"
+#include "math/ScalarFloat4.hpp"
 #include "support/BenchmarkProgram.hpp"
 #include "support/BenchmarkTable.hpp"
 
 namespace haylen::bench {
 
-// Times the path finding and crowds of 2D, the spatial structures of 2D and 3D, mesh hierarchy, the light clusters of 3D, ray casting and batch math algorithms on the CPU and prints the average time of each run.
+// Times the path finding and crowds of 2D, the spatial structures of 2D and 3D, mesh hierarchy, the light clusters of 3D, ray casting, batch math and the assembly of the instance records of 3D on the CPU and prints the average time of each run.
 class AlgorithmBenchmark final {
   public:
     static int run() {
@@ -72,6 +80,7 @@ class AlgorithmBenchmark final {
         measureLightClusters3D();
         measureRaycasts(jobs);
         measureBatchMath();
+        measureInstanceRecords3D();
         return 0;
     }
 
@@ -484,6 +493,37 @@ class AlgorithmBenchmark final {
         BenchmarkTable::measure("Physics batch of 100000 rays, one thread", 5, [&] { alone.raycastBatch(batch); });
         BenchmarkTable::measure("Physics batch of 100000 rays, job system", 5, [&] { shared.raycastBatch(batch); });
         std::printf("Job system workers: %zu, hardware threads: %u\n", jobs.getWorkerCount(), std::thread::hardware_concurrency());
+    }
+
+    // Compares the assembly of the records of a batch of 3D that moves, its matrices, tints and custom data, with the same loops over one lane at a time.
+    static void measureInstanceRecords3D() {
+        constexpr std::size_t kCount = 100000;
+        math::Random random(29);
+        std::vector<math::Mat4> transforms;
+        std::vector<math::Color> tints;
+        std::vector<math::Vec4> customData;
+        for (std::size_t index = 0; index < kCount; ++index) {
+            transforms.push_back(math::Mat4::fromLinear(math::Mat3::identity(), {random.range(-500.0F, 500.0F), random.range(-50.0F, 50.0F), random.range(-500.0F, 500.0F)}));
+            tints.push_back({random.range(0.0F, 1.0F), random.range(0.0F, 1.0F), random.range(0.0F, 1.0F), 1.0F});
+            customData.push_back({random.range(0.0F, 1.0F), 0.0F, 0.0F, 1.0F});
+        }
+
+        std::vector<std::uint32_t> places(kCount);
+        std::iota(places.begin(), places.end(), 0U);
+        std::vector<math::Mat4> placed = transforms;
+        std::vector<graphics3d::InstanceRecord3D> records(kCount);
+        const math::Mat4 model = math::Mat4::compose({10.0F, 0.0F, -5.0F}, math::Quat::fromAxisAngle(math::Vec3::up(), 0.4F), {2.0F, 2.0F, 2.0F});
+        const graphics3d::InstanceAssembly3D::Copies copies{.model = model, .transforms = transforms, .tints = tints, .customData = customData, .records = places, .placed = placed};
+        std::size_t moved = 0;
+        // clang-format off
+        BenchmarkTable::measure("Records of 100000 copies of 3D, scalar", 20, [&] {
+            moved += graphics3d::InstanceKernels3D::writeCopies<math::ScalarFloat4>(copies, records) ? 1U : 0U;
+        });
+        BenchmarkTable::measure("Records of 100000 copies of 3D, batch", 20, [&] {
+            moved += graphics3d::InstanceAssembly3D::writeCopies(copies, records) ? 1U : 0U;
+        });
+        // clang-format on
+        std::printf("Runs that moved a copy: %zu\n", moved);
     }
 
     // Compares the batches of matrices, points and culling with the same work done one value at a time by the scalar math of `Mat4` and `Frustum3D`.
