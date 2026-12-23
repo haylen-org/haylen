@@ -111,6 +111,20 @@ TEST_F(ModelPreparerTest, WeldsAndQuantizesTheMeshesAndKeepsAMeshOfLinesWithTheR
     EXPECT_NE(output.str().find("Kept the mesh 1 as it is, since it draws points or lines.\n"), std::string::npos) << output.str();
 }
 
+// The sets of texture coordinates of a primitive skip no number, so another reader refuses a file whose mesh brings only the second one.
+TEST_F(ModelPreparerTest, GivesAMeshWithoutTextureCoordinatesTheFirstSetBesideThatOfItsLightmap) {
+    take("icosphere.glb", "models/ball.glb");
+    ASSERT_EQ(run({"--weld", "--lightmap-uvs"}, "models/ball.glb"), 0) << errors.str();
+
+    const gltf::Document document = read("models/ball.glb");
+    const gltf::Mesh::Primitive& primitive = document.meshes.at(0).primitives.front();
+    ASSERT_TRUE(primitive.findAttribute("TEXCOORD_0"));
+    ASSERT_TRUE(primitive.findAttribute("TEXCOORD_1"));
+    const std::size_t vertices = document.accessors[*primitive.findAttribute("POSITION")].count;
+    EXPECT_EQ(document.accessors[*primitive.findAttribute("TEXCOORD_0")].count, vertices);
+    EXPECT_EQ(document.accessors[*primitive.findAttribute("TEXCOORD_1")].count, vertices);
+}
+
 TEST_F(ModelPreparerTest, AddsLevelsOfDetailThatTheReaderReadsAsTheLevelsOfTheNode) {
     ASSERT_EQ(run({"--weld", "--levels", "0.5,0.25"}), 0) << errors.str();
 

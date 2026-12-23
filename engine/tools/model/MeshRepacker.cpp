@@ -171,7 +171,9 @@ core::Json MeshRepacker::writeAttributes(GltfRepacker& repacker, const graphics3
         attributes["TANGENT"] = repacker.add(quantize ? writeNormalized(values, Type::Vec4, count, Component::Byte) : writeFloats(values, Type::Vec4, count, false));
     }
 
-    const std::array<std::pair<const char*, const std::vector<math::Vec2>*>, 2> sets{{{"TEXCOORD_0", &data.uv0}, {"TEXCOORD_1", &data.uv1}}};
+    // The sets of a primitive skip no number, so a mesh that has only the coordinates of its lightmap gets a first set of zeros, which is what its textures read without one.
+    const std::vector<math::Vec2> zeros(data.uv0.empty() && !data.uv1.empty() ? count : 0);
+    const std::array<std::pair<const char*, const std::vector<math::Vec2>*>, 2> sets{{{"TEXCOORD_0", zeros.empty() ? &data.uv0 : &zeros}, {"TEXCOORD_1", &data.uv1}}};
     for (const auto& [name, set] : sets) {
         if (set->empty()) {
             continue;
