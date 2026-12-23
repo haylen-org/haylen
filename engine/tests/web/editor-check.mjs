@@ -10,7 +10,7 @@ class EditorCheck {
     static kScope = "for (let tries = 0; tries < 300 && typeof EditorCheckPage === 'undefined'; ++tries) { await new Promise((resolve) => setTimeout(resolve, 100)); } const { check, editor } = EditorCheckPage;";
     static kLoadMilliseconds = 30000;
 
-    // The request "plugins" runs the greeter of the bytes of its module with one greeting, then again with another after it stopped the first, refuses a plugin without its module and an engine part, which this runtime cannot load, and an empty list stops the greeter and takes its id from the plugins of the page.
+    // The request "plugins" runs the greeter of the bytes of its module with one greeting, then again with another after it stopped the first and took its handler and its native view with it, refuses a plugin without its module and an engine part, which this runtime cannot load, and an empty list stops the greeter and takes its id from the plugins of the page.
     static kPlugins = `
         const greeter = (greeting) => ({ id: 'greeter', module: new TextEncoder().encode(check.greeterModule), parameters: { greeting } });
         const greet = async () => {
