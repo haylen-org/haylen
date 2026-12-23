@@ -268,7 +268,7 @@ bool VideoView::describeAccessibility(Context& context, platform::AccessibilityE
     return true;
 }
 
-// The picture draws over black within the view, a video that failed shows its reason instead, and the bar of controls lies over the bottom of the picture behind a dark band.
+// The picture draws over black within the view once the video told its size, a video that failed shows its reason instead, and the bar of controls lies over the bottom of the picture behind a dark band.
 void VideoView::paint(PaintContext& paintContext, Painter& painter) {
     Context& context = paintContext.getContext();
     const math::Rect2D& bounds = paintContext.getContent();
@@ -279,7 +279,7 @@ void VideoView::paint(PaintContext& paintContext, Painter& painter) {
         const float margin = context.getMetric(Theme::Metric::ItemSpacing);
         const math::Rect2D area{bounds.x + margin, bounds.y + margin, std::max(0.0F, bounds.width - margin * 2.0F), std::max(0.0F, parts.screen.height - margin * 2.0F)};
         Typography::drawParagraph(painter, context, Theme::Font::Body, area, math::Color::white(), failure, Alignment::Center);
-    } else if (picture.isValid()) {
+    } else if (picture.isValid() && natural.x > 0.0F && natural.y > 0.0F) {
         painter.drawImage(picture, parts.picture);
     }
 
