@@ -91,7 +91,8 @@ std::set<std::size_t> ModelPreparer::prepareMeshes(GltfRepacker& repacker, const
         }
 
         const graphics3d::MeshData3D before = graphics3d::GltfMesh3D::read(document, mesh, MeshRepacker::findJointCount(document, mesh), {}).mesh.data;
-        const Prepared prepared{.mesh = mesh, .data = transform(before, request.options, request.levels, !hasLevels(document, mesh), document.meshes[mesh].manifold.has_value())};
+        const std::string label = std::format("mesh \"{}\" of the model \"{}\"", document.meshes[mesh].name.empty() ? std::to_string(mesh) : document.meshes[mesh].name, request.source.empty() ? request.model : request.source);
+        const Prepared prepared{.mesh = mesh, .data = transform(before, request.options, request.levels, !hasLevels(document, mesh), document.meshes[mesh].manifold.has_value(), label)};
         const std::vector<std::size_t> meshes = writeMesh(repacker, document, prepared, request.options);
         written.insert(meshes.begin(), meshes.end());
 
@@ -124,7 +125,7 @@ bool ModelPreparer::hasLevels(const gltf::Document& document, std::size_t mesh) 
 }
 
 // The vertices of a manifold mesh weld only where every value is the same, since a weld within a tolerance could close a triangle of the solid into a line.
-graphics3d::MeshData3D ModelPreparer::transform(graphics3d::MeshData3D data, const Options& options, std::span<const double> levels, bool levelsAllowed, bool manifold) {
+graphics3d::MeshData3D ModelPreparer::transform(graphics3d::MeshData3D data, const Options& options, std::span<const double> levels, bool levelsAllowed, bool manifold, std::string_view label) {
     using graphics3d::MeshTools3D;
     if (options.weld) {
         data = manifold ? MeshTools3D::reindex(data) : MeshTools3D::weld(data, {});
@@ -133,7 +134,7 @@ graphics3d::MeshData3D ModelPreparer::transform(graphics3d::MeshData3D data, con
         data.generateTangents();
     }
     if (options.lightmapUvs && data.uv1.empty()) {
-        data = MeshTools3D::unwrap(data, {}).mesh;
+        data = unwrap(data, label);
     }
     if (options.optimize) {
         data = MeshTools3D::optimize(data);
@@ -142,6 +143,14 @@ graphics3d::MeshData3D ModelPreparer::transform(graphics3d::MeshData3D data, con
         addLevels(data, levels);
     }
     return data;
+}
+
+graphics3d::MeshData3D ModelPreparer::unwrap(const graphics3d::MeshData3D& data, std::string_view label) {
+    try {
+        return graphics3d::MeshTools3D::unwrap(data, {}).mesh;
+    } catch (const std::invalid_argument&) {
+        throw std::invalid_argument(std::format("The {} has too many separate parts for a lightmap of 1024 texels on a side. Set \"lightmapUvs\" to \"false\" in the profile of the model in \"haylen.json\", or split the mesh or give it a second set of texture coordinates in the program that made it.", label));
+    }
 }
 
 // Each level simplifies the level before it toward its share of the triangles of the mesh, so the levels nest, orders its triangles for the cache of vertices, and draws while the mesh covers less than half the share of the screen of the level before it.
