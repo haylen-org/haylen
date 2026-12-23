@@ -1519,8 +1519,16 @@ vec3 haylen_transmission_place(vec4 hit) {
     return vec3(device * 0.5 + 0.5, clip.w > 0.0 ? inside_view : 0.0);
 }
 
-// 1 over the distance of the opaque scene at a point of the view, from 0 to 1, blended between the four pixels of the depth of the G-buffer around it. On a flat surface 1 over the distance changes linearly across the screen, so the blend follows a floor or a wall seen at any angle without steps.
-float haylen_transmission_scene(vec2 place, vec4 depth_numbers) {
+// 1 over the distance of the opaque scene in the pixel of the depth of the G-buffer at a place of the view, or 0, as far as the sky, at a place outside the view.
+float haylen_transmission_scene(vec3 place, vec4 depth_numbers) {
+    ivec2 last = ivec2(haylen_transmission_pixels.xy) - 1;
+    ivec2 texel = clamp(ivec2(place.xy * haylen_transmission_pixels.xy), ivec2(0), last);
+    float scene = haylen_scene_inverse_distance(haylen_view_depth_texel(haylen_nearest_sampler, texel), depth_numbers);
+    return place.z > 0.0 ? scene : 0.0;
+}
+
+// 1 over the distance of the opaque scene at a place of the view, blended between the four pixels around it, which follows a floor or a wall seen at any angle without steps, since 1 over the distance changes linearly across the screen on a flat surface. The scale is how many pixels the light moves for a step of 1 over the distance. Where the four distances move it by more than a pixel, they belong to more than one object, and the one nearest to `reached` stays alone.
+float haylen_transmission_surface(vec2 place, float reached, float scale, vec4 depth_numbers) {
     vec2 texel = place * haylen_transmission_pixels.xy - 0.5;
     vec2 corner = floor(texel);
     vec2 weight = texel - corner;
@@ -1531,10 +1539,104 @@ float haylen_transmission_scene(vec2 place, vec4 depth_numbers) {
     float top_right = haylen_scene_inverse_distance(haylen_view_depth_texel(haylen_nearest_sampler, ivec2(second.x, first.y)), depth_numbers);
     float bottom_left = haylen_scene_inverse_distance(haylen_view_depth_texel(haylen_nearest_sampler, ivec2(first.x, second.y)), depth_numbers);
     float bottom_right = haylen_scene_inverse_distance(haylen_view_depth_texel(haylen_nearest_sampler, second), depth_numbers);
+
+    float nearest = max(max(top_left, top_right), max(bottom_left, bottom_right));
+    float farthest = min(min(top_left, top_right), min(bottom_left, bottom_right));
+    if ((nearest - farthest) * scale > 1.0) {
+        float top = abs(top_left - reached) < abs(top_right - reached) ? top_left : top_right;
+        float bottom = abs(bottom_left - reached) < abs(bottom_right - reached) ? bottom_left : bottom_right;
+        return abs(top - reached) < abs(bottom - reached) ? top : bottom;
+    }
     return mix(mix(top_left, top_right, weight.x), mix(bottom_left, bottom_right, weight.x), weight.y);
 }
 
-// Where the ray of the view that bends into the surface by an index of refraction and crosses its volume shows in the copy of the light of the view, with the first guess of that place, the direction in which the light leaves the volume and the distance it crossed inside it.
+// 1 over the farthest distance at which the light that left the volume still shows in the view, or 0 where it stays in the view out to the sky.
+float haylen_transmission_end(vec3 exit_point, vec3 leaving) {
+    float exit_inverse = 1.0 / dot(haylen_transmission_depth_row, vec4(exit_point, 1.0));
+    float along = dot(haylen_transmission_depth_row.xyz, leaving);
+    if (along <= 0.0) {
+        return exit_inverse;
+    }
+
+    vec4 far_clip = haylen_transmission_view_projection * vec4(leaving, 0.0);
+    vec4 exit_clip = haylen_transmission_view_projection * vec4(exit_point, 1.0) * (along * exit_inverse);
+    vec4 far_sides = far_clip.wwww + vec4(far_clip.xy, -far_clip.xy);
+    vec4 exit_sides = exit_clip.wwww + vec4(exit_clip.xy, -exit_clip.xy);
+    vec4 crossings = -far_sides / max(exit_sides - far_sides, vec4(1e-6));
+    crossings *= step(far_sides, vec4(0.0)) * step(vec4(0.0), exit_sides);
+    return exit_inverse * clamp(max(max(crossings.x, crossings.y), max(crossings.z, crossings.w)), 0.0, 1.0);
+}
+
+// The most steps of the search along the light behind a transmissive surface, and the pixels of the view that a step crosses where fewer reach the end.
+const int kHaylenTransmissionSteps = 8;
+const float kHaylenTransmissionStride = 4.0;
+
+// 1 over the distance at which the light through a transmissive surface meets the scene. The search follows the light on the screen from the surface out, in steps of 1 over the distance, which cross the screen evenly. Within each step the light may meet a slanted surface that both ends of the step see, where the lines between their distances cross, or the object of either end, at its own distance. It meets it only where the scene at that place lies as far as the light does there, within a pixel, so a distance between two objects never counts. Light that passes behind an object goes on, and where it never shows again, it takes what lies beside that object at its distance.
+float haylen_transmission_reach(vec3 p, vec3 inside, float chord, vec3 exit_point, vec3 leaving, float scene, vec4 depth_numbers) {
+    float crossed = 0.0;
+    float start = 1.0 / dot(haylen_transmission_depth_row, vec4(p, 1.0));
+    float end = haylen_transmission_end(exit_point, leaving);
+    float exit_inverse = 1.0 / dot(haylen_transmission_depth_row, vec4(exit_point, 1.0));
+    vec2 own_place = gl_FragCoord.xy / haylen_transmission_pixels.xy;
+    vec2 exit_place = haylen_transmission_place(haylen_transmission_hit(p, inside, chord, exit_point, leaving, exit_inverse, crossed)).xy;
+    vec2 end_place = haylen_transmission_place(haylen_transmission_hit(p, inside, chord, exit_point, leaving, end, crossed)).xy;
+    float path = length((exit_place - own_place) * haylen_transmission_pixels.xy) + length((end_place - exit_place) * haylen_transmission_pixels.xy);
+    if (path < 0.5) {
+        return scene;
+    }
+
+    float steps = clamp(ceil(path / kHaylenTransmissionStride), 1.0, float(kHaylenTransmissionSteps));
+    float light = start;
+    vec2 light_place = own_place;
+    float beside = -1.0;
+
+    // The candidate that the scene confirmed, with its place on the view and its scale, where a negative one is none.
+    float reached = -1.0;
+    float scale = 0.0;
+    vec3 place = vec3(0.0);
+    for (int index = 1; index <= kHaylenTransmissionSteps; ++index) {
+        if (float(index) > steps || reached >= 0.0) {
+            break;
+        }
+
+        float next_light = mix(start, end, float(index) / steps);
+        vec3 next_place = haylen_transmission_place(haylen_transmission_hit(p, inside, chord, exit_point, leaving, next_light, crossed));
+        float next_scene = haylen_transmission_scene(next_place, depth_numbers);
+        scale = length((next_place.xy - light_place) * haylen_transmission_pixels.xy) / max(light - next_light, 1e-9);
+        if (light >= scene) {
+            bool passed = next_light <= next_scene;
+            float between = (light * (next_scene - next_light) + next_light * (light - scene)) / max(next_scene - next_light + light - scene, 1e-9);
+            vec3 candidates = vec3(passed ? between : -1.0, passed && next_scene <= light ? next_scene : -1.0, scene >= next_light ? scene : -1.0);
+            for (int choice = 0; choice < 3; ++choice) {
+                float candidate = candidates[choice];
+                if (candidate >= 0.0 && reached < 0.0) {
+                    place = haylen_transmission_place(haylen_transmission_hit(p, inside, chord, exit_point, leaving, candidate, crossed));
+                    reached = abs(haylen_transmission_scene(place, depth_numbers) - candidate) * scale <= 1.0 ? candidate : -1.0;
+                }
+            }
+
+            if (passed && reached < 0.0 && beside < 0.0) {
+                beside = next_scene;
+            }
+        }
+
+        light = next_light;
+        light_place = next_place.xy;
+        scene = next_scene;
+    }
+
+    if (reached < 0.0) {
+        return beside >= 0.0 ? beside : scene;
+    }
+
+    // The distance of the surface moves the place by less than a pixel, which at the edge of an object lands on the other side of it, where the light takes what that side shows.
+    float surface = haylen_transmission_surface(place.xy, reached, scale, depth_numbers);
+    place = haylen_transmission_place(haylen_transmission_hit(p, inside, chord, exit_point, leaving, surface, crossed));
+    float shown = haylen_transmission_scene(place, depth_numbers);
+    return place.z > 0.0 && abs(shown - surface) * scale > 1.0 ? shown : surface;
+}
+
+// Where the ray of the view that bends into the surface by an index of refraction and crosses its volume shows in the copy of the light of the view, with the place on the plane of the opaque surface behind the pixel as a guess that changes evenly from pixel to pixel, the direction in which the light leaves the volume and the distance it crossed inside it.
 vec3 haylen_transmission_target(vec3 n, vec3 v, vec3 p, float ior, int refraction, float thickness, float scene, vec4 depth_numbers, out vec3 guess, out vec3 leaving, out float crossed) {
     vec3 inside = refract(-v, n, 1.0 / ior);
     float entering = max(-dot(n, inside), 1e-4);
@@ -1552,8 +1654,8 @@ vec3 haylen_transmission_target(vec3 n, vec3 v, vec3 p, float ior, int refractio
     }
     vec3 exit_point = p + inside * chord;
     guess = haylen_transmission_place(haylen_transmission_hit(p, inside, chord, exit_point, leaving, scene, crossed));
-    float reached_scene = haylen_transmission_scene(guess.xy, depth_numbers);
-    return haylen_transmission_place(haylen_transmission_hit(p, inside, chord, exit_point, leaving, reached_scene, crossed));
+    float reached = haylen_transmission_reach(p, inside, chord, exit_point, leaving, scene, depth_numbers);
+    return haylen_transmission_place(haylen_transmission_hit(p, inside, chord, exit_point, leaving, reached, crossed));
 }
 
 // The light that reaches a place of the copy of the light of the view at a mip level, or the light of the sky along the direction the light leaves in, where the place lies outside the view.
@@ -1565,7 +1667,7 @@ vec3 haylen_transmission_light(vec3 p, vec3 place, vec3 leaving, float level) {
     return mix(haylen_sky_light(p, leaving), copied / haylen_eye.w, place.z);
 }
 
-// The light behind a transmissive surface that passes through it. The ray of the view bends into the surface by the index of refraction and crosses the volume that the refraction describes, as thick as the thickness: a thin wall lets it through as it came, a sphere tangent to the surface at the point bends it out again where it leaves, as far from the center as it came in, so it never reflects inside, and a slab lets it out parallel to how it came in. The light that leaves meets the scene on the plane of the opaque surface behind the pixel, which the depth of the G-buffer holds, and once more on the plane of the surface it reached there, and the copy of the light of the view shows what lies at that point, or the light of the sky where the point lies outside the view. The copy blurs by the roughness of the material as the index of refraction spreads it, and by how far the first guess moves across the pixel, so a view that the volume shrinks never sparkles. A dispersion above 0 bends the red and the blue light by indices of refraction spread around the index of the surface, as the Abbe number of glTF describes, so the edges of what lies behind split into their colors. The light takes the base color, the attenuation color over the distance it crossed, and the share that the surface does not reflect.
+// The light behind a transmissive surface that passes through it. The ray of the view bends into the surface by the index of refraction and crosses the volume that the refraction describes, as thick as the thickness: a thin wall lets it through as it came, a sphere tangent to the surface at the point bends it out again where it leaves, as far from the center as it came in, so it never reflects inside, and a slab lets it out parallel to how it came in. The light that leaves meets the scene where it reaches the depth of the G-buffer on its way across the view, and the copy of the light of the view shows what lies at that point, or the light of the sky where the point lies outside the view. The copy blurs by the roughness of the material as the index of refraction spreads it, and by how far the first guess moves across the pixel, so a view that the volume shrinks never sparkles. A dispersion above 0 bends the red and the blue light by indices of refraction spread around the index of the surface, as the Abbe number of glTF describes, so the edges of what lies behind split into their colors. The light takes the base color, the attenuation color over the distance it crossed, and the share that the surface does not reflect.
 vec3 haylen_transmit_light(vec3 n, vec3 v, vec3 p, vec3 base, float metallic, float roughness, float transmission, float ior, float dispersion, int refraction, float thickness, vec3 attenuation_color, float attenuation, vec4 depth_numbers) {
     float scene = haylen_scene_inverse_distance(haylen_view_depth_texel(haylen_nearest_sampler, ivec2(gl_FragCoord.xy)), depth_numbers);
     vec3 guess = vec3(0.0);

@@ -4898,6 +4898,39 @@ TEST_P(GpuRenderer3DTest, ShiftsTheLightThroughAPlanarSlabWhereTheRaysThatCrossI
     }
 }
 
+// A green plate 1.2 meters wide a meter behind the origin, with a red wall 25 meters behind it, seen through a pane of glass 1.5 meters thick at z = 1 that is turned 45 degrees about the vertical. Traced through the slab, the rays of columns 30 to 43 land on the plate and all others pass it. The wall lies behind the pixels at the right end of that range, so a search that starts from its distance never finds the plate there and shows the wall, and the ends of the plate move by up to 4 columns. A column at each end of the range holds the edge.
+TEST_P(GpuRenderer3DTest, ShowsAWholeObjectThroughThickGlassUpToItsEdge) {
+    if (!castsShadows()) {
+        GTEST_SKIP() << kNoShadows;
+    }
+
+    if (!samplesViewDepth()) {
+        GTEST_SKIP() << "This device samples no depth image of 3D views, which transmissive surfaces read.";
+    }
+
+    camera.samples = 1;
+    const graphics3d::Mesh3D wall = makeWall(false);
+    const graphics3d::Material3D red = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = {1.0F, 0.0F, 0.0F, 1.0F}});
+    const graphics3d::Material3D green = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = {0.0F, 1.0F, 0.0F, 1.0F}});
+    static_cast<void>(world->add({.mesh = wall, .materials = {red}, .transform = math::Mat4::compose({0.0F, 0.0F, -26.0F}, math::Quat::identity(), {6.0F, 6.0F, 1.0F})}));
+    static_cast<void>(world->add({.mesh = wall, .materials = {green}, .transform = math::Mat4::compose({0.0F, 0.0F, -1.0F}, math::Quat::identity(), {0.06F, 1.0F, 1.0F})}));
+    const graphics3d::Material3D glass = graphics3d::Material3D::create({.roughness = 0.0F, .transmission = 1.0F, .refraction = graphics3d::Material3D::Refraction::Planar, .thickness = 1.5F});
+    static_cast<void>(world->add({.mesh = makeWall(true), .materials = {glass}, .transform = math::Mat4::compose({0.0F, 0.0F, 1.0F}, math::Quat::fromAxisAngle({0.0F, 1.0F, 0.0F}, math::Math::kPi / 4.0F), {1.0F, 1.0F, 1.0F})}));
+
+    constexpr int kFirst = 30;
+    constexpr int kLast = 43;
+    const graphics::Image seen = readScene();
+    for (int column = 8; column < kSize - 8; ++column) {
+        if (std::abs(column - kFirst) <= 1 || std::abs(column - kLast) <= 1) {
+            continue;
+        }
+
+        const math::Color color = seen.getPixel(column, kSize / 2).getLinear();
+        const bool plate = column > kFirst && column < kLast;
+        EXPECT_GT(plate ? color.g : color.r, (plate ? color.r : color.g) + 0.5F) << "Column " << column << " shows the " << (plate ? "plate" : "wall") << " through the glass.";
+    }
+}
+
 // Eyes two meters apart that meet far away see a white cube 4 meters ahead at their sides: the left eye 14 pixels right of the middle of a full view, around column 46, and the right eye 14 pixels left of it, around column 18, so each layout shows which eye covers which part of the display.
 TEST_P(GpuRenderer3DTest, LaysTheEyesOfAStereoViewOutOnTheDisplay) {
     using Layout = graphics3d::Camera3D::StereoLayout;
