@@ -757,7 +757,8 @@ void Device::describePipeline(const PipelineDesc& desc, PipelineDescriptor& desc
     descriptor.primitive.cullMode = Conversions::toCullMode(desc.cullMode);
     descriptor.depthStencil = depthFormat ? &depthStencil : nullptr;
     descriptor.multisample.count = static_cast<std::uint32_t>(desc.swapchain ? swapchainSamples : desc.sampleCount);
-    descriptor.multisample.alphaToCoverageEnabled = desc.alphaToCoverage ? 1U : 0U;
+    // WebGPU refuses the coverage of an alpha on one sample, which a canvas without multisampling has.
+    descriptor.multisample.alphaToCoverageEnabled = desc.alphaToCoverage && descriptor.multisample.count > 1 ? 1U : 0U;
     descriptor.fragment = &fragment;
 }
 
