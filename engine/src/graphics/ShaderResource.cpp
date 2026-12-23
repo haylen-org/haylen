@@ -762,6 +762,15 @@ void ShaderResource::checkProgram(const gpu::Device& device, std::string_view pr
     if (unheldFormat) {
         throw std::invalid_argument(std::format("The compute program \"{}\" of the shader \"{}\" writes a storage image in a format of integers or of signed normalized values, which no texture of Haylen holds. Declare its storage images as \"rgba32f\", \"rgba16f\", \"r32f\" or \"rgba8\".", program, name));
     }
+
+    // clang-format off
+    const auto integers = std::ranges::find_if(layout.textures, [](const TextureInfo& texture) {
+        return texture.sampleType == gpu::Device::SampleType::SignedInteger || texture.sampleType == gpu::Device::SampleType::UnsignedInteger;
+    });
+    // clang-format on
+    if (integers != layout.textures.end()) {
+        throw std::invalid_argument(std::format("The program \"{}\" of the shader \"{}\" reads whole numbers from the texture \"{}\", which no texture of Haylen holds. Declare it as a texture of floats, such as \"texture2D\", and turn what it reads into whole numbers.", program, name, integers->name));
+    }
 }
 
 const Shader::Program& ShaderResource::getProgram(gpu::Device& device, core::SerialQueue& preparations, std::string_view program) {
