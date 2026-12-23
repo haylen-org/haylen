@@ -6,7 +6,7 @@
 #include "platform/BoundaryGuard.hpp"
 #include "runtime/Process.hpp"
 #include "runtime/linux/Glib.hpp"
-#include "runtime/linux/SystemReader.hpp"
+#include "runtime/linux/System.hpp"
 #include "runtime/linux/TimeZoneReader.hpp"
 
 namespace haylen::platform::linux {
@@ -14,7 +14,7 @@ namespace haylen::platform::linux {
 // A new zone replaces the link `/etc/localtime`, which the monitor of the file sees in its folder.
 void TimeZone::observe() {
     report();
-    if (!SystemReader::readVariable("TZ").empty()) {
+    if (!System::readVariable("TZ").empty()) {
         return;
     }
 
@@ -37,7 +37,7 @@ void TimeZone::stop() {
 
 void TimeZone::report() {
     std::error_code error;
-    Process::getCurrent().getSystemState().reportTimeZone(TimeZoneReader::read(SystemReader::readVariable("TZ"), std::filesystem::read_symlink(kLocalTime, error).string()));
+    Process::getCurrent().getSystemState().reportTimeZone(TimeZoneReader::read(System::readVariable("TZ"), std::filesystem::read_symlink(kLocalTime, error).string()));
 }
 
 void TimeZone::changed(void*, void*, void*, int, void*) {

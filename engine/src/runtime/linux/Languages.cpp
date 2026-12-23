@@ -2,12 +2,12 @@
 
 #include "runtime/Process.hpp"
 #include "runtime/linux/LanguagesReader.hpp"
-#include "runtime/linux/SystemReader.hpp"
+#include "runtime/linux/System.hpp"
 
 namespace haylen::platform::linux {
 
 void Languages::observe() {
-    Process::getCurrent().getSystemState().reportLanguages(LanguagesReader::read(SystemReader::readVariable("LANGUAGE"), SystemReader::readVariable("LC_ALL"), SystemReader::readVariable("LC_MESSAGES"), SystemReader::readVariable("LANG")));
+    Process::getCurrent().getSystemState().reportLanguages(LanguagesReader::read(System::readVariable("LANGUAGE"), System::readVariable("LC_ALL"), System::readVariable("LC_MESSAGES"), System::readVariable("LANG")));
 }
 
 // The languages never change while the process runs, so there is nothing to stop hearing.

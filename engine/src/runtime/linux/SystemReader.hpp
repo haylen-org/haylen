@@ -7,7 +7,7 @@
 
 namespace haylen::platform::linux {
 
-// Reads what Linux tells about the device from the texts of its files and variables, such as the distribution in `/etc/os-release` and the processor in `/proc/cpuinfo`. It compiles on every platform, so the tests of every host check it with files of their own.
+// Reads what Linux tells about the device from the texts of its files, such as the distribution in `/etc/os-release` and the processor in `/proc/cpuinfo`. It compiles on every platform, so the tests of every host check it with files of their own.
 class SystemReader final {
   public:
     // The whole text of a file, which is empty when the file cannot be read.
@@ -21,9 +21,6 @@ class SystemReader final {
 
     // The `model name` of the first processor, which ARM processors often leave out.
     [[nodiscard]] static std::string readCpuName(std::string_view cpuInfo);
-
-    // The value of a variable of the environment of the process, which is empty when it is not set.
-    [[nodiscard]] static std::string readVariable(const char* name);
 
   private:
     [[nodiscard]] static std::vector<std::string_view> splitLines(std::string_view text);

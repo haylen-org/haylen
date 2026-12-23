@@ -1,7 +1,6 @@
 #include "runtime/linux/SystemReader.hpp"
 
 #include <algorithm>
-#include <cstdlib>
 #include <fstream>
 #include <iterator>
 
@@ -16,11 +15,6 @@ std::string SystemReader::readText(const std::filesystem::path& file) {
 std::string SystemReader::readValue(const std::filesystem::path& file) {
     const std::string text = readText(file);
     return std::string(trim(std::string_view(text).substr(0, text.find('\n'))));
-}
-
-std::string SystemReader::readVariable(const char* name) {
-    const char* value = std::getenv(name);
-    return value != nullptr ? value : "";
 }
 
 std::string SystemReader::readOsVersion(std::string_view osRelease, std::string_view kernel) {

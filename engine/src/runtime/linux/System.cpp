@@ -4,6 +4,7 @@
 #include <unistd.h>
 
 #include <cstdint>
+#include <cstdlib>
 
 #include "runtime/linux/SystemReader.hpp"
 
@@ -22,6 +23,11 @@ SystemInfo System::getInfo() {
         .cpuCores = static_cast<int>(sysconf(_SC_NPROCESSORS_ONLN)),
         .memoryBytes = pages > 0 && pageSize > 0 ? static_cast<std::uint64_t>(pages) * static_cast<std::uint64_t>(pageSize) : 0,
     };
+}
+
+std::string System::readVariable(const char* name) {
+    const char* value = std::getenv(name);
+    return value != nullptr ? value : "";
 }
 
 // The distribution names itself in `os-release`, which `/usr/lib` holds where `/etc` has none, and every distribution shares the release of the kernel.

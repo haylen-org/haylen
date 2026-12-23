@@ -553,9 +553,12 @@ if((HAYLEN_BUILD_TOOLS OR HAYLEN_BUILD_TESTS) AND HAYLEN_DESKTOP)
   )
 endif()
 
-# TinyEXR reads OpenEXR images, which the model tool of the desktop SDK converts into KTX2 textures of half floats while it builds an app, so no app carries it and no device decodes an OpenEXR file. A patch builds its Zstandard codec on the Zstandard of the engine.
+# TinyEXR reads OpenEXR images, which the model tool of the desktop SDK converts into KTX2 textures of half floats while it builds an app, so no app carries it and no device decodes an OpenEXR file. A patch builds its Zstandard codec on the Zstandard of the engine, and another one compiles it with MSVC.
 if((HAYLEN_BUILD_TOOLS OR HAYLEN_BUILD_TESTS) AND HAYLEN_DESKTOP)
-  set(tinyexr_patches "${CMAKE_CURRENT_LIST_DIR}/patches/tinyexr-engine-zstd.patch")
+  set(tinyexr_patches
+    "${CMAKE_CURRENT_LIST_DIR}/patches/tinyexr-engine-zstd.patch"
+    "${CMAKE_CURRENT_LIST_DIR}/patches/tinyexr-msvc.patch"
+  )
   set(tinyexr_hash 7dc6d615b00e67dd044d9c4c167d6e2ea95e56db6ba41dbd46d2b9ff0bcfb0ab)
   haylen_patched_package_key(tinyexr_cache_key ${tinyexr_hash} ${tinyexr_patches})
   CPMAddPackage(
@@ -759,6 +762,8 @@ target_include_directories(haylen-basis-transcoder SYSTEM PUBLIC "${basis_univer
 target_link_libraries(haylen-basis-transcoder PRIVATE libzstd_static)
 # The engine transcodes only to the formats that its devices sample, so the tables of PVRTC, ATC, FXT1 and the two channels of EAC stay out of every app.
 target_compile_definitions(haylen-basis-transcoder PRIVATE BASISD_SUPPORT_PVRTC1=0 BASISD_SUPPORT_PVRTC2=0 BASISD_SUPPORT_ATC=0 BASISD_SUPPORT_FXT1=0 BASISD_SUPPORT_ETC2_EAC_RG11=0)
+# The encoder of the model tool checks its ASTC blocks with the decoder of the transcoder, which compiles only where both know that the decoder of Android stays out.
+target_compile_definitions(haylen-basis-transcoder PUBLIC BASISU_DISABLE_ANDROID_ASTC_DECOMP=1)
 haylen_disable_warnings(haylen-basis-transcoder)
 
 haylen_check_dependency_memory(haylen-nanosvg haylen-harfbuzz haylen-sheenbidi haylen-unibreak haylen-pcre2 haylen-monocypher haylen-miniaudio haylen-stb-vorbis haylen-recast haylen-mikktspace haylen-meshoptimizer haylen-draco-decoder haylen-xatlas haylen-basis-transcoder)

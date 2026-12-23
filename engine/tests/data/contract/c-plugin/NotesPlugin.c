@@ -68,7 +68,7 @@ static HaylenResult notesCount(const NotesState* state, HaylenObject file, int64
 
     while (result == HAYLEN_RESULT_OK && offset < size) {
         uint64_t read = 0;
-        HaylenBytes bytes;
+        HaylenBytes bytes = {0};
         result = reader->read(file.self, offset, range, &read, error);
         if (result == HAYLEN_RESULT_OK) {
             result = views->read(state->dataViews.self, range, &bytes, error);
