@@ -1,6 +1,6 @@
 """Writes the glTF files that the tests of the reader of the engine read, in `engine/tests/data/gltf/content/`, and checks that the files there are the ones it writes.
 
-The files are made for the project: a cube, a cylinder and an icosphere, a hierarchy with a mirrored node and instances of one mesh, a skinned character, skins whose inverse bind matrices flatten an axis, a mesh with morph targets, a mesh whose morph targets share a name, cameras with a light, a grid of 7 by 7 materials, a cube with a base color, a metal and roughness and a normal texture, scaled nodes and a mesh of points for collision shapes, the bodies, colliders, triggers and joints of glTF physics, one file for each part of the core of glTF 2.0 and a texture of the extension of WebP images, a glass cube with the textures of transmission and volume, a sign cube with a texture of retroreflection, a box with variants of its materials, boxes with the visibility, selectability, hoverability and XMP metadata of their nodes, each as a GLB file, a `.gltf` file with files beside it or a `.gltf` file with `data:` URIs, and the broken files under `invalid/` that the reader must refuse. Run it with `uv run python -m haylen_art.gltf_fixtures` to write them, and with `--check` to list the files that differ, which fails when one does.
+The files are made for the project: a cube, a cylinder and an icosphere, a hierarchy with a mirrored node and instances of one mesh, a skinned character without and with a morph target, skins whose inverse bind matrices flatten an axis, a mesh with morph targets, a mesh whose morph targets share a name, cameras with a light, a grid of 7 by 7 materials, a cube with a base color, a metal and roughness and a normal texture, scaled nodes and a mesh of points for collision shapes, the bodies, colliders, triggers and joints of glTF physics, one file for each part of the core of glTF 2.0 and a texture of the extension of WebP images, a glass cube with the textures of transmission and volume, a sign cube with a texture of retroreflection, a box with variants of its materials, boxes with the visibility, selectability, hoverability and XMP metadata of their nodes, each as a GLB file, a `.gltf` file with files beside it or a `.gltf` file with `data:` URIs, and the broken files under `invalid/` that the reader must refuse. Run it with `uv run python -m haylen_art.gltf_fixtures` to write them, and with `--check` to list the files that differ, which fails when one does.
 """
 
 import base64
@@ -306,8 +306,8 @@ class GltfFixtures:
         files["hierarchy.glb"] = builder.glb()
 
     @staticmethod
-    def character_file(files: dict) -> None:
-        """Adds a skinned column of three joints with two sets of joints and weights and an animation of every path of a node with every interpolation."""
+    def character(morphs: bool) -> GltfBuilder:
+        """Returns a skinned column of three joints with two sets of joints and weights and an animation of every path of a node with every interpolation, and on request with a morph target that widens the column between its joints, whose weight the same animation moves."""
         builder = GltfBuilder()
         positions, joints, weights, more_joints, more_weights = [], [], [], [], []
         for level in range(4):
@@ -333,7 +333,11 @@ class GltfFixtures:
             },
             "indices": builder.accessor(indices, "unsignedShort", "SCALAR"),
         }
-        mesh = builder.add("meshes", {"name": "Column", "primitives": [primitive]})
+        column = {"name": "Column", "primitives": [primitive]}
+        if morphs:
+            primitive["targets"] = [{"POSITION": builder.accessor([(x, 0.0, z) if 0.0 < y < 3.0 else (0.0, 0.0, 0.0) for x, y, z in positions], "float", "VEC3")}]
+            column.update({"weights": [0.0], "extras": {"targetNames": ["swell"]}})
+        mesh = builder.add("meshes", column)
         inverse = [(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, -float(level), 0, 1) for level in range(3)]
         matrices = builder.accessor(inverse, "float", "MAT4", bounds=False)
         builder.add("nodes", {"name": "Character", "children": [1, 4]})
@@ -351,8 +355,11 @@ class GltfFixtures:
         spline = builder.accessor([(0, 0, 0), (1, 1, 1), (0, 0, 0), (0, 0, 0), (1.5, 1.5, 1.5), (0, 0, 0), (0, 0, 0), (1, 1, 1), (0, 0, 0)], "float", "VEC3", bounds=False)
         samplers = [{"input": times, "output": rotations}, {"input": times, "output": steps, "interpolation": "STEP"}, {"input": times, "output": spline, "interpolation": "CUBICSPLINE"}]
         channels = [{"sampler": 0, "target": {"node": 3, "path": "rotation"}}, {"sampler": 1, "target": {"node": 5, "path": "translation"}}, {"sampler": 2, "target": {"node": 5, "path": "scale"}}]
+        if morphs:
+            samplers.append({"input": times, "output": builder.accessor([0.0, 1.0, 0.0], "float", "SCALAR", bounds=False)})
+            channels.append({"sampler": 3, "target": {"node": 1, "path": "weights"}})
         builder.add("animations", {"name": "Wave", "samplers": samplers, "channels": channels})
-        files["character.glb"] = builder.glb()
+        return builder
 
     @staticmethod
     def morph_file(files: dict) -> None:
@@ -1079,7 +1086,8 @@ class GltfFixtures:
         GltfFixtures.cylinder_file(files)
         GltfFixtures.icosphere_file(files)
         GltfFixtures.hierarchy_file(files)
-        GltfFixtures.character_file(files)
+        files["character.glb"] = GltfFixtures.character(False).glb()
+        files["character-morph.glb"] = GltfFixtures.character(True).glb()
         GltfFixtures.morph_file(files)
         GltfFixtures.flat_skin_files(files)
         GltfFixtures.duplicate_target_names_file(files)

@@ -530,6 +530,26 @@ TEST_F(Model3DTest, AnimatesTheMorphWeightsOfAMesh) {
     EXPECT_NEAR(mixed[1], 0.5F + (0.5F * 0.1F), 1e-4F);
 }
 
+// A character with a skin and a morph target takes both from the one clip of its file, so its instance holds the bent joints and the weight of the target in the same frame.
+TEST_F(Model3DTest, BendsAndMorphsACharacterInOneFrame) {
+    const nodes3d::Node3D root = graphics().instantiate(load("character-morph.glb"), *tree, {}, {});
+    animation3d::Animator3D animator(root.findComponent(app.engine().getService<animation3d::Animation3DPlugin>().getAnimatorType()));
+    animator.setClip("Wave");
+    animator.setPaused(true);
+    animator.setTime(0.0F);
+    app.frames(1);
+    ASSERT_EQ(renderWorld->size(), 1U);
+    const std::vector<float> straight = renderWorld->getInstances().palettes[0];
+    ASSERT_FALSE(straight.empty());
+    EXPECT_EQ(renderWorld->getInstances().morphWeights[0], std::vector<float>{0.0F});
+
+    animator.setTime(0.5F);
+    app.frames(1);
+    EXPECT_NE(renderWorld->getInstances().palettes[0], straight);
+    ASSERT_EQ(renderWorld->getInstances().morphWeights[0].size(), 1U);
+    EXPECT_NEAR(renderWorld->getInstances().morphWeights[0][0], 1.0F, 1e-5F);
+}
+
 // Every camera of the file takes over the projection of the camera that the app starts its cameras from at its node, and every light of `KHR_lights_punctual` shines in the render world at its node, a light without a range reaching as far as it gives a surface 0.01 lux.
 TEST_F(Model3DTest, PlacesTheCamerasAndLightsOfTheFile) {
     const Model3D model = load("camera-light.gltf");
