@@ -395,7 +395,7 @@ void GuiPanel3D::prepare(RenderWorld3D& world) {
         current.material = kit.getSpriteMaterial({.billboard = billboard, .alphaMode = opaque ? Material3D::AlphaMode::Opaque : Material3D::AlphaMode::Blend}, picture);
         current.texture = picture.getId();
     } else if (current.layer && current.material) {
-        current.material = kit.getSpriteMaterial({.billboard = billboard, .alphaMode = Material3D::AlphaMode::Mask, .alphaCutoff = 1.0F}, current.material->getTexture("sprite_texture"));
+        current.material = kit.getSpriteMaterial({.billboard = billboard, .alphaMode = Material3D::AlphaMode::Mask, .alphaCutoff = 1.0F}, current.material->getTexture("sprite3d_texture"));
         current.texture = 0;
     }
 

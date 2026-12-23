@@ -24,11 +24,11 @@ layout(binding=6) uniform sprite3d_material {
     vec4 sprite_settings;
 };
 
-layout(binding=0) uniform texture2D sprite_texture;
-layout(binding=0) uniform sampler sprite_sampler;
+layout(binding=0) uniform texture2D sprite3d_texture;
+layout(binding=0) uniform sampler sprite3d_sampler;
 
 void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
-    vec4 texel = texture(sampler2D(sprite_texture, sprite_sampler), f.uv);
+    vec4 texel = texture(sampler2D(sprite3d_texture, sprite3d_sampler), f.uv);
     if (sprite_settings.y > 0.5) {
         texel.rgb /= max(texel.a, 1.0 / 255.0);
     }

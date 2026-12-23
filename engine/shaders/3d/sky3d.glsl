@@ -115,7 +115,7 @@ void main() {
 @fs sky3d_image_fs
 // The rows of the 2D affine transform that takes a point of the view, from 0 at the top-left to 1 at the bottom-right, to the texture coordinates of the image of one eye, which holds the fit and the transform of the background, the settings and the pixels of `sky3d_light`, whose first two numbers are the size of the view, and the settings of the eye of `sky3d_eye_half`. A view of two eyes takes the rows and the settings of each eye, and the image of the second eye.
 #ifdef HAYLEN_STEREO
-layout(binding=0) uniform sky3d_image_params {
+layout(binding=0) uniform haylen_sky3d_image_params {
     vec4 eye_across[2];
     vec4 eye_down[2];
     vec4 eye_settings[2];
@@ -126,7 +126,7 @@ layout(binding=1) uniform texture2D second_image;
 layout(binding=1) uniform sampler second_sampler;
 flat in int sky_eye;
 #else
-layout(binding=0) uniform sky3d_image_params {
+layout(binding=0) uniform haylen_sky3d_image_params {
     vec4 across;
     vec4 down;
     vec4 settings;
@@ -171,7 +171,7 @@ void main() {
 @fs sky3d_depth_fs
 // The image of the background as `sky3d_image_fs` takes it, whose third number of the pixels is 1 where the view shows the image and 0 where it keeps its clear color, the rows of the 2D affine transform that takes a point of the view to the texture coordinates of the depth, the terms of the projection that take a distance along the view to the depth of the graphics API, its numbers at the third column and the fourth column of its third and fourth rows, and the place of the depth: the farthest depth, and 1 for a graphics API whose depth runs from -1 to 1, which the depth range of the pass takes from 0 to 1. A view of two eyes takes the rows, the settings and the terms of each eye, and the image and the depth of the second eye. The depth reads the image of the view whole, while the image reads the half of its eye.
 #ifdef HAYLEN_STEREO
-layout(binding=0) uniform sky3d_depth_params {
+layout(binding=0) uniform haylen_sky3d_depth_params {
     vec4 eye_across[2];
     vec4 eye_down[2];
     vec4 eye_settings[2];
@@ -188,7 +188,7 @@ layout(binding=3) uniform texture2D second_depth;
 layout(binding=3) uniform sampler second_depth_sampler;
 flat in int sky_eye;
 #else
-layout(binding=0) uniform sky3d_depth_params {
+layout(binding=0) uniform haylen_sky3d_depth_params {
     vec4 across;
     vec4 down;
     vec4 settings;
@@ -292,7 +292,7 @@ void main() {
 @fs sky3d_panorama_fs
 // The matrix and the place of `sky3d_environment_fs`, then the image as `sky3d_image_fs` takes it, whose rows hold the transform of the background alone, and the turn of the panorama: the cosine and the sine of its turn around the up axis, and 1 for a panorama of the half turn in front. A view of two eyes takes the image, the settings and the turn of each eye, and the image of the second eye.
 #ifdef HAYLEN_STEREO
-layout(binding=0) uniform sky3d_panorama_params {
+layout(binding=0) uniform haylen_sky3d_panorama_params {
     mat4 to_world;
     vec4 place;
     vec4 eye_across[2];
@@ -307,7 +307,7 @@ layout(binding=1) uniform sampler second_sampler;
 in vec4 sky_near;
 flat in int sky_eye;
 #else
-layout(binding=0) uniform sky3d_panorama_params {
+layout(binding=0) uniform haylen_sky3d_panorama_params {
     mat4 to_world;
     vec4 place;
     vec4 across;
