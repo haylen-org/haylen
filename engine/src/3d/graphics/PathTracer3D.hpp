@@ -69,7 +69,7 @@ class PathTracer3D final {
         int width = 0;
         int height = 0;
         std::uint32_t layers = 0;
-        std::optional<Sky> sky;
+        std::optional<Sky> sky{};
 
         // Why the camera of the view cannot trace, or empty for one that can.
         std::string_view refusal{};

@@ -23,7 +23,7 @@ struct PathTracing3D {
         State state = State::Preparing;
         int samples = 0;
         int total = 0;
-        std::string reason;
+        std::string reason{};
     };
 
     static constexpr int kMaxSamples = 65536;

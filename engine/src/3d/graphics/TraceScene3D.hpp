@@ -153,8 +153,8 @@ class TraceScene3D final {
 
     // The tree of the world with its instances in the order of its leaves.
     struct Tree {
-        std::vector<Words> nodes;
-        std::vector<Words> places;
+        std::vector<Words> nodes{};
+        std::vector<Words> places{};
         int depth = 0;
     };
 

@@ -24,7 +24,7 @@ struct TraceMesh3D {
         std::vector<std::vector<std::byte>> vertices;
         std::vector<int> strides;
         std::vector<Mesh3D::Attribute> attributes;
-        std::vector<std::byte> indices;
+        std::vector<std::byte> indices{};
         gpu::Device::IndexType indexType = gpu::Device::IndexType::Uint16;
         std::vector<MeshData3D::Submesh> submeshes;
         std::uint32_t vertexCount = 0;
