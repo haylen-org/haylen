@@ -79,6 +79,10 @@ core::Connection Manager::addLoader(Loader type, std::type_index held, core::Lif
         extension = io::Path::lowercaseExtension(extension);
     }
 
+    if (replacing && type.extensions.empty()) {
+        type.extensions = current->type.extensions;
+    }
+
     auto entry = std::make_shared<TypeEntry>();
     entry->held = held;
     entry->owner = std::move(owner);

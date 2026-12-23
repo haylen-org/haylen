@@ -140,7 +140,7 @@ class Manager final {
         return addLoader(erase(std::move(type)), typeid(T), std::move(owner), false);
     }
 
-    // Replaces how a type of asset loads, until the owner ends or the connection is disconnected, when the type it replaced loads again. Throws `std::invalid_argument` for a name that no type has and for a type whose loads hand out another kind of value than the type it replaces.
+    // Replaces how a type of asset loads, until the owner ends or the connection is disconnected, when the type it replaced loads again. A type without extensions takes those of the type it replaces. Throws `std::invalid_argument` for a name that no type has and for a type whose loads hand out another kind of value than the type it replaces.
     template <typename T, typename Decoded, typename Resource> core::Connection replaceType(Type<T, Decoded, Resource> type, core::Lifetime owner) {
         return addLoader(erase(std::move(type)), typeid(T), std::move(owner), true);
     }

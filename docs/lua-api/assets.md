@@ -485,7 +485,7 @@ print(#forest.value.rows)
 
 #### assets.replaceType(type, options)
 
-Puts an asset type of the scripts in the place of the type of the same name, with the keys and the options of [`assets.addType`](#assetsaddtypetype-options), and returns a [`Connection`](signal.md#connection). The type it replaced loads again once the connection is disconnected or the owner ends. Only a type of the scripts can be replaced this way, so a name that no type has raises `No asset type is named "<name>", so there is none to replace.`, and the name of a type of the engine or of a plugin raises the error of `assets.addType`. Assets already in the cache stay as their type made them.
+Puts an asset type of the scripts in the place of the type of the same name, with the keys and the options of [`assets.addType`](#assetsaddtypetype-options), and returns a [`Connection`](signal.md#connection). The type it replaced loads again once the connection is disconnected or the owner ends. A type without `extensions` keeps the ones of the type it replaces. Only a type of the scripts can be replaced this way, so a name that no type has raises `No asset type is named "<name>", so there is none to replace.`, and the name of a type of the engine or of a plugin raises the error of `assets.addType`. Assets already in the cache stay as their type made them.
 
 ```lua
 local assets = require('haylen.assets')
