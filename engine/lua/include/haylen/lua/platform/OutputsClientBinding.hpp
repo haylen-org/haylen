@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `d46d9fa53745be3101a33c80f256904b877b758c0a77f3baa2dbe2202149ab3f`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `89a08dc9a0fa74f02968484c3a905624193dce58db8e0007f14ed05d3967ae66`.
 #pragma once
 
 #include <array>
@@ -159,106 +159,34 @@ class OutputsClientBinding final {
     }
 
     [[nodiscard]] static haylen::platform::GpuSurface readPlatformGpuSurface(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::platform::GpuSurface result;
-        lua_getfield(L, table, "kind");
-        if (!lua_isnil(L, -1)) {
-            result.kind = haylen::lua::Stack::read<haylen::gpu::SurfaceKind>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "layer");
-        if (!lua_isnil(L, -1)) {
-            result.layer = haylen::lua::Stack::read<std::uint64_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "window");
-        if (!lua_isnil(L, -1)) {
-            result.window = haylen::lua::Stack::read<std::uint64_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "display");
-        if (!lua_isnil(L, -1)) {
-            result.display = haylen::lua::Stack::read<std::uint64_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "canvas");
-        if (!lua_isnil(L, -1)) {
-            result.canvas = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "gl");
-        if (!lua_isnil(L, -1)) {
-            result.gl = haylen::lua::Stack::read<std::uint64_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "width");
-        if (!lua_isnil(L, -1)) {
-            result.width = haylen::lua::Stack::read<std::int32_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "height");
-        if (!lua_isnil(L, -1)) {
-            result.height = haylen::lua::Stack::read<std::int32_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "windowWidth");
-        if (!lua_isnil(L, -1)) {
-            result.windowWidth = haylen::lua::Stack::read<std::int32_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "windowHeight");
-        if (!lua_isnil(L, -1)) {
-            result.windowHeight = haylen::lua::Stack::read<std::int32_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "sampleCount");
-        if (!lua_isnil(L, -1)) {
-            result.sampleCount = haylen::lua::Stack::read<std::int32_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "vsync");
-        if (!lua_isnil(L, -1)) {
-            result.vsync = haylen::lua::Stack::read<bool>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "transparent");
-        if (!lua_isnil(L, -1)) {
-            result.transparent = haylen::lua::Stack::read<bool>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "detached");
-        if (!lua_isnil(L, -1)) {
-            result.detached = haylen::lua::Stack::read<bool>(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "kind", [&] { result.kind = haylen::lua::Stack::read<haylen::gpu::SurfaceKind>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "layer", [&] { result.layer = haylen::lua::Stack::read<std::uint64_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "window", [&] { result.window = haylen::lua::Stack::read<std::uint64_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "display", [&] { result.display = haylen::lua::Stack::read<std::uint64_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "canvas", [&] { result.canvas = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "gl", [&] { result.gl = haylen::lua::Stack::read<std::uint64_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "width", [&] { result.width = haylen::lua::Stack::read<std::int32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "height", [&] { result.height = haylen::lua::Stack::read<std::int32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "windowWidth", [&] { result.windowWidth = haylen::lua::Stack::read<std::int32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "windowHeight", [&] { result.windowHeight = haylen::lua::Stack::read<std::int32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "sampleCount", [&] { result.sampleCount = haylen::lua::Stack::read<std::int32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "vsync", [&] { result.vsync = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "transparent", [&] { result.transparent = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "detached", [&] { result.detached = haylen::lua::Stack::read<bool>(L, -1); });
         return result;
     }
 
     [[nodiscard]] static haylen::platform::OutputsClient::Options readPlatformOutputsOptions(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::platform::OutputsClient::Options result;
-        lua_getfield(L, table, "fullscreen");
-        if (!lua_isnil(L, -1)) {
-            result.fullscreen = haylen::lua::Stack::read<bool>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "size");
-        if (!lua_isnil(L, -1)) {
-            result.size = haylen::lua::Stack::read<haylen::math::Vec2>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "title");
-        if (!lua_isnil(L, -1)) {
-            result.title = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "clearColor");
-        if (!lua_isnil(L, -1)) {
-            result.clearColor = haylen::lua::Stack::read<haylen::math::Color>(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "fullscreen", [&] { result.fullscreen = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "size", [&] { result.size = haylen::lua::Stack::read<haylen::math::Vec2>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "title", [&] { result.title = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "clearColor", [&] { result.clearColor = haylen::lua::Stack::read<haylen::math::Color>(L, -1); });
         return result;
     }
 };

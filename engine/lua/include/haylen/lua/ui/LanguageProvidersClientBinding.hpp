@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `1f1c0e79ab8b9f30ff648644926c2fd641fcac5e7ae9a53359e06fa901063e54`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `8b6369cd9a73fe69b666e3ee1eebc312fa56f1a4ce08c539a66b43b0b913eb8b`.
 #pragma once
 
 #include <array>
@@ -62,29 +62,13 @@ class LanguageProvidersClientBinding final {
     }
 
     [[nodiscard]] static haylen::ui::LanguageProviderClient::Capabilities readUiLanguageProviderCapabilities(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::ui::LanguageProviderClient::Capabilities result;
-        lua_getfield(L, table, "services");
-        if (!lua_isnil(L, -1)) {
-            result.services = readUiLanguageProviderServiceList(L, -1, storage);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "suggestionTriggers");
-        if (!lua_isnil(L, -1)) {
-            result.suggestionTriggers = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "signatureTriggers");
-        if (!lua_isnil(L, -1)) {
-            result.signatureTriggers = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "cancels");
-        if (!lua_isnil(L, -1)) {
-            result.cancels = haylen::lua::Stack::read<bool>(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "services", [&] { result.services = readUiLanguageProviderServiceList(L, -1, storage); });
+        haylen::lua::ContractValues::readField(L, table, "suggestionTriggers", [&] { result.suggestionTriggers = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "signatureTriggers", [&] { result.signatureTriggers = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "cancels", [&] { result.cancels = haylen::lua::Stack::read<bool>(L, -1); });
         return result;
     }
 
@@ -105,14 +89,12 @@ class LanguageProvidersClientBinding final {
     }
 
     [[nodiscard]] static std::span<const uint32_t> readUiLanguageProviderServiceList(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         const auto count = static_cast<std::size_t>(luaL_len(L, table));
         const std::span<uint32_t> items = storage.makeItems<uint32_t>(count);
         for (std::size_t position = 0; position < count; ++position) {
-            lua_rawgeti(L, table, static_cast<lua_Integer>(position + 1));
-            items[position] = static_cast<std::uint32_t>(haylen::lua::Stack::read<haylen::ui::LanguageProviderClient::Service>(L, -1));
-            lua_pop(L, 1);
+            haylen::lua::ContractValues::readItem(L, table, position + 1, [&] { items[position] = static_cast<std::uint32_t>(haylen::lua::Stack::read<haylen::ui::LanguageProviderClient::Service>(L, -1)); });
         }
         return items;
     }

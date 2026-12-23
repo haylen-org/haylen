@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `4d2617c382e3bb6680efd1ec5f54eb7929c29372aa65ff76000f43566f691e82`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `eeb16d10ccdddbc05140dc5bf7c30b0c76242e0e0fb3b1ce161a2438d3598cec`.
 #pragma once
 
 #include <array>
@@ -154,177 +154,97 @@ class TypesClientBinding final {
     }
 
     [[nodiscard]] static haylen::core::TypesClient::Definition readCoreTypesDefinition(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::core::TypesClient::Definition result;
-        lua_getfield(L, table, "name");
-        if (!lua_isnil(L, -1)) {
-            result.name = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "category");
-        if (!lua_isnil(L, -1)) {
-            result.category = haylen::lua::Stack::read<haylen::core::TypesClient::Category>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "properties");
-        if (!lua_isnil(L, -1)) {
-            result.properties = readCoreTypesPropertyList(L, -1, storage);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "methods");
-        if (!lua_isnil(L, -1)) {
-            result.methods = readCoreTypesMethodList(L, -1, storage);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "name", [&] { result.name = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "category", [&] { result.category = haylen::lua::Stack::read<haylen::core::TypesClient::Category>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "properties", [&] { result.properties = readCoreTypesPropertyList(L, -1, storage); });
+        haylen::lua::ContractValues::readField(L, table, "methods", [&] { result.methods = readCoreTypesMethodList(L, -1, storage); });
         return result;
     }
 
     [[nodiscard]] static std::span<const uint32_t> readCoreTypesMarkList(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         const auto count = static_cast<std::size_t>(luaL_len(L, table));
         const std::span<uint32_t> items = storage.makeItems<uint32_t>(count);
         for (std::size_t position = 0; position < count; ++position) {
-            lua_rawgeti(L, table, static_cast<lua_Integer>(position + 1));
-            items[position] = static_cast<std::uint32_t>(haylen::lua::Stack::read<haylen::core::TypesClient::Mark>(L, -1));
-            lua_pop(L, 1);
+            haylen::lua::ContractValues::readItem(L, table, position + 1, [&] { items[position] = static_cast<std::uint32_t>(haylen::lua::Stack::read<haylen::core::TypesClient::Mark>(L, -1)); });
         }
         return items;
     }
 
     [[nodiscard]] static haylen::core::TypesClient::Method readCoreTypesMethod(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::core::TypesClient::Method result;
-        lua_getfield(L, table, "name");
-        if (!lua_isnil(L, -1)) {
-            result.name = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "arity");
-        if (!lua_isnil(L, -1)) {
-            result.arity = haylen::lua::Stack::read<std::uint32_t>(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "name", [&] { result.name = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "arity", [&] { result.arity = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
         return result;
     }
 
     [[nodiscard]] static std::span<const HaylenCoreTypesMethod> readCoreTypesMethodList(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         const auto count = static_cast<std::size_t>(luaL_len(L, table));
         const std::span<HaylenCoreTypesMethod> items = storage.makeItems<HaylenCoreTypesMethod>(count);
         const std::span<haylen::core::TypesClient::Method> values = storage.makeItems<haylen::core::TypesClient::Method>(count);
         for (std::size_t position = 0; position < count; ++position) {
-            lua_rawgeti(L, table, static_cast<lua_Integer>(position + 1));
-            values[position] = readCoreTypesMethod(L, -1, storage);
+            haylen::lua::ContractValues::readItem(L, table, position + 1, [&] { values[position] = readCoreTypesMethod(L, -1, storage); });
             items[position] = haylen::core::TypesClient::Method::toC(values[position]);
-            lua_pop(L, 1);
         }
         return items;
     }
 
     [[nodiscard]] static haylen::core::TypesClient::Property readCoreTypesProperty(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::core::TypesClient::Property result;
-        lua_getfield(L, table, "name");
-        if (!lua_isnil(L, -1)) {
-            result.name = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "kind");
-        if (!lua_isnil(L, -1)) {
-            result.kind = haylen::lua::Stack::read<haylen::core::TypesClient::Kind>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "access");
-        if (!lua_isnil(L, -1)) {
-            result.access = haylen::lua::Stack::read<haylen::core::TypesClient::Access>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "marks");
-        if (!lua_isnil(L, -1)) {
-            result.marks = readCoreTypesMarkList(L, -1, storage);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "unit");
-        if (!lua_isnil(L, -1)) {
-            result.unit = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "range");
-        if (!lua_isnil(L, -1)) {
-            result.range = readCoreTypesRange(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "defaultValue");
-        if (!lua_isnil(L, -1)) {
-            result.defaultValue = haylen::lua::VariantConverter::read(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "group");
-        if (!lua_isnil(L, -1)) {
-            result.group = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "hint");
-        if (!lua_isnil(L, -1)) {
-            result.hint = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "name", [&] { result.name = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "kind", [&] { result.kind = haylen::lua::Stack::read<haylen::core::TypesClient::Kind>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "access", [&] { result.access = haylen::lua::Stack::read<haylen::core::TypesClient::Access>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "marks", [&] { result.marks = readCoreTypesMarkList(L, -1, storage); });
+        haylen::lua::ContractValues::readField(L, table, "unit", [&] { result.unit = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "range", [&] { result.range = readCoreTypesRange(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "defaultValue", [&] { result.defaultValue = haylen::lua::VariantConverter::read(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "group", [&] { result.group = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "hint", [&] { result.hint = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         return result;
     }
 
     [[nodiscard]] static std::span<const HaylenCoreTypesProperty> readCoreTypesPropertyList(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         const auto count = static_cast<std::size_t>(luaL_len(L, table));
         const std::span<HaylenCoreTypesProperty> items = storage.makeItems<HaylenCoreTypesProperty>(count);
         const std::span<haylen::core::TypesClient::Property> values = storage.makeItems<haylen::core::TypesClient::Property>(count);
         for (std::size_t position = 0; position < count; ++position) {
-            lua_rawgeti(L, table, static_cast<lua_Integer>(position + 1));
-            values[position] = readCoreTypesProperty(L, -1, storage);
+            haylen::lua::ContractValues::readItem(L, table, position + 1, [&] { values[position] = readCoreTypesProperty(L, -1, storage); });
             items[position] = haylen::core::TypesClient::Property::toC(values[position]);
-            lua_pop(L, 1);
         }
         return items;
     }
 
     [[nodiscard]] static haylen::core::TypesClient::Range readCoreTypesRange(lua_State* L, int index) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::core::TypesClient::Range result;
-        lua_getfield(L, table, "minimum");
-        if (!lua_isnil(L, -1)) {
-            result.minimum = haylen::lua::Stack::read<double>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "maximum");
-        if (!lua_isnil(L, -1)) {
-            result.maximum = haylen::lua::Stack::read<double>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "step");
-        if (!lua_isnil(L, -1)) {
-            result.step = haylen::lua::Stack::read<double>(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "minimum", [&] { result.minimum = haylen::lua::Stack::read<double>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "maximum", [&] { result.maximum = haylen::lua::Stack::read<double>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "step", [&] { result.step = haylen::lua::Stack::read<double>(L, -1); });
         return result;
     }
 
     [[nodiscard]] static std::span<const HaylenVariant> readVariantList(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         const auto count = static_cast<std::size_t>(luaL_len(L, table));
         const std::span<HaylenVariant> items = storage.makeItems<HaylenVariant>(count);
         const std::span<haylen::core::Variant> values = storage.makeItems<haylen::core::Variant>(count);
         for (std::size_t position = 0; position < count; ++position) {
-            lua_rawgeti(L, table, static_cast<lua_Integer>(position + 1));
-            values[position] = haylen::lua::VariantConverter::read(L, -1);
+            haylen::lua::ContractValues::readItem(L, table, position + 1, [&] { values[position] = haylen::lua::VariantConverter::read(L, -1); });
             items[position] = haylen::core::ContractValues::toC(values[position]);
-            lua_pop(L, 1);
         }
         return items;
     }

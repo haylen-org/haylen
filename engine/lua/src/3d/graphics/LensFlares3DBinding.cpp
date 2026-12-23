@@ -13,20 +13,22 @@
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
+#include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
+#include "haylen/lua/ValueCheck.hpp"
 
 namespace haylen::lua::graphics3d {
 
 using haylen::graphics3d::LensFlares3D;
 
 std::vector<LensFlares3D::Element> LensFlares3DBinding::readElements(lua_State* L, int index) {
-    luaL_checktype(L, index, LUA_TTABLE);
+    lua::ValueCheck::requireType(L, index, LUA_TTABLE);
     const int table = lua_absindex(L, index);
     std::vector<LensFlares3D::Element> elements;
     const auto count = static_cast<int>(lua_rawlen(L, table));
     for (int item = 1; item <= count; ++item) {
         lua_rawgeti(L, table, item);
-        luaL_checktype(L, -1, LUA_TTABLE);
+        lua::Table::requireItemType(L, "elements", item, LUA_TTABLE);
         const lua::Options fields(L, -1, {kElementFields});
         LensFlares3D::Element element;
         fields.read("distance", element.distance);

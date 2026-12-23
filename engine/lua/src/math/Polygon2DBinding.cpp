@@ -9,6 +9,7 @@
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
+#include "haylen/lua/ValueCheck.hpp"
 #include "haylen/math/MarchingSquares.hpp"
 #include "haylen/math/Polygon2D.hpp"
 
@@ -32,7 +33,7 @@ bool Polygon2DBinding::isPoint(lua_State* L, int index) {
 }
 
 std::vector<std::vector<haylen::math::Vec2>> Polygon2DBinding::readShape(lua_State* L, int index) {
-    luaL_checktype(L, index, LUA_TTABLE);
+    lua::ValueCheck::requireType(L, index, LUA_TTABLE);
     const int table = lua_absindex(L, index);
     lua_rawgeti(L, table, 1);
     const bool outline = isPoint(L, -1);
@@ -46,7 +47,7 @@ std::vector<std::vector<haylen::math::Vec2>> Polygon2DBinding::readShape(lua_Sta
 }
 
 void Polygon2DBinding::readShape(lua_State* L, int index, std::vector<haylen::math::Vec2>& points, std::vector<std::uint32_t>& counts) {
-    luaL_checktype(L, index, LUA_TTABLE);
+    lua::ValueCheck::requireType(L, index, LUA_TTABLE);
     const int table = lua_absindex(L, index);
     points.clear();
     counts.clear();

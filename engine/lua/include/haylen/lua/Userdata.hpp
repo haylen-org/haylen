@@ -10,6 +10,7 @@
 
 #include "haylen/debug/ObjectCounter.hpp"
 #include "haylen/lua/Type.hpp"
+#include "haylen/lua/ValueCheck.hpp"
 
 namespace haylen::lua {
 
@@ -33,7 +34,7 @@ class Userdata final {
 
     // The owner of a weakly bound object keeps it alive for as long as the frame thread uses it, so the reference outlives the lock.
     template <Bound T> [[nodiscard]] static T& check(lua_State* L, int index) {
-        auto* storage = static_cast<typename Type<T>::Storage*>(luaL_checkudata(L, index, Type<T>::kName));
+        auto* storage = static_cast<typename Type<T>::Storage*>(ValueCheck::readUserdata(L, index, Type<T>::kName));
         if constexpr (SharedBound<T>) {
             if (!*storage) {
                 throw std::runtime_error(std::format("This \"{}\" was already released.", Type<T>::kName));
@@ -53,7 +54,7 @@ class Userdata final {
     }
 
     template <SharedBound T> [[nodiscard]] static const std::shared_ptr<T>& checkShared(lua_State* L, int index) {
-        auto* storage = static_cast<std::shared_ptr<T>*>(luaL_checkudata(L, index, Type<T>::kName));
+        auto* storage = static_cast<std::shared_ptr<T>*>(ValueCheck::readUserdata(L, index, Type<T>::kName));
         if (!*storage) {
             throw std::runtime_error(std::format("This \"{}\" was already released.", Type<T>::kName));
         }

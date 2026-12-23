@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `8078a4d38eb030f7b7d94937f9b843c36cc529ae7efd35648adcc1ff5cb39cb2`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `a9c8bbc47dc2d7e30bd1256647a01921e4ba371c488f6ff67963caa4c5acb4a0`.
 #pragma once
 
 #include <array>
@@ -397,51 +397,23 @@ class WindowClientBinding final {
     }
 
     [[nodiscard]] static haylen::platform::WindowClient::FullscreenTarget readPlatformWindowFullscreenTarget(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::platform::WindowClient::FullscreenTarget result;
-        lua_getfield(L, table, "display");
-        if (!lua_isnil(L, -1)) {
-            result.display = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "exclusive");
-        if (!lua_isnil(L, -1)) {
-            result.exclusive = haylen::lua::Stack::read<bool>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "width");
-        if (!lua_isnil(L, -1)) {
-            result.width = haylen::lua::Stack::read<std::int32_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "height");
-        if (!lua_isnil(L, -1)) {
-            result.height = haylen::lua::Stack::read<std::int32_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "refreshRate");
-        if (!lua_isnil(L, -1)) {
-            result.refreshRate = haylen::lua::Stack::read<float>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "scale");
-        if (!lua_isnil(L, -1)) {
-            result.scale = haylen::lua::Stack::read<float>(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "display", [&] { result.display = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "exclusive", [&] { result.exclusive = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "width", [&] { result.width = haylen::lua::Stack::read<std::int32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "height", [&] { result.height = haylen::lua::Stack::read<std::int32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "refreshRate", [&] { result.refreshRate = haylen::lua::Stack::read<float>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "scale", [&] { result.scale = haylen::lua::Stack::read<float>(L, -1); });
         return result;
     }
 
     [[nodiscard]] static haylen::platform::WindowClient::MouseModeOptions readPlatformWindowMouseModeOptions(lua_State* L, int index) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::platform::WindowClient::MouseModeOptions result;
-        lua_getfield(L, table, "raw");
-        if (!lua_isnil(L, -1)) {
-            result.raw = haylen::lua::Stack::read<bool>(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "raw", [&] { result.raw = haylen::lua::Stack::read<bool>(L, -1); });
         return result;
     }
 };

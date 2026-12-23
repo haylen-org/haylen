@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `bde4effc34145503332289c1ba5ddb2be052502ffe9bdb621a3f07992a2cd543`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `61a9539cd296f9930fec1afe55bc335322ba8b52af64cd143c48c085c05a513c`.
 #pragma once
 
 #include <array>
@@ -38,29 +38,13 @@ class StageHookClientBinding final {
     }
 
     [[nodiscard]] static haylen::core::StageHookClient::Context readCoreStageHookContext(lua_State* L, int index) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::core::StageHookClient::Context result;
-        lua_getfield(L, table, "stage");
-        if (!lua_isnil(L, -1)) {
-            result.stage = haylen::lua::ContractValues::readName(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "frame");
-        if (!lua_isnil(L, -1)) {
-            result.frame = haylen::lua::Stack::read<std::uint64_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "delta");
-        if (!lua_isnil(L, -1)) {
-            result.delta = haylen::lua::Stack::read<double>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "step");
-        if (!lua_isnil(L, -1)) {
-            result.step = haylen::lua::Stack::read<double>(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "stage", [&] { result.stage = haylen::lua::ContractValues::readName(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "frame", [&] { result.frame = haylen::lua::Stack::read<std::uint64_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "delta", [&] { result.delta = haylen::lua::Stack::read<double>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "step", [&] { result.step = haylen::lua::Stack::read<double>(L, -1); });
         return result;
     }
 };

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `0e9d9b7761cf646d85bf738901db00555ebe089ab1e5a856c5cddba100bdcba6`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `17db5fb6673311b7a223c29666712219e4c3d43dabc6ca3bbb94b34b96bba5d3`.
 #pragma once
 
 #include <exception>
@@ -130,56 +130,24 @@ class ScriptedPeerProvider final : public haylen::net::PeerProvider, public hayl
 
   private:
     [[nodiscard]] static haylen::net::PeerClient::Event readNetPeerEvent(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::net::PeerClient::Event result;
-        lua_getfield(L, table, "kind");
-        if (!lua_isnil(L, -1)) {
-            result.kind = haylen::lua::Stack::read<haylen::net::PeerClient::EventKind>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "player");
-        if (!lua_isnil(L, -1)) {
-            result.player = haylen::lua::Stack::read<std::uint32_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "channel");
-        if (!lua_isnil(L, -1)) {
-            result.channel = haylen::lua::Stack::read<haylen::net::PeerClient::Channel>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "data");
-        if (!lua_isnil(L, -1)) {
-            result.data = haylen::lua::ContractValues::readBytes(L, -1, storage);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "kind", [&] { result.kind = haylen::lua::Stack::read<haylen::net::PeerClient::EventKind>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "player", [&] { result.player = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "channel", [&] { result.channel = haylen::lua::Stack::read<haylen::net::PeerClient::Channel>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "data", [&] { result.data = haylen::lua::ContractValues::readBytes(L, -1, storage); });
         return result;
     }
 
     [[nodiscard]] static haylen::net::PeerClient::Stats readNetPeerStats(lua_State* L, int index) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::net::PeerClient::Stats result;
-        lua_getfield(L, table, "roundTrip");
-        if (!lua_isnil(L, -1)) {
-            result.roundTrip = haylen::lua::Stack::read<double>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "loss");
-        if (!lua_isnil(L, -1)) {
-            result.loss = haylen::lua::Stack::read<float>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "sentBytes");
-        if (!lua_isnil(L, -1)) {
-            result.sentBytes = haylen::lua::Stack::read<std::uint64_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "receivedBytes");
-        if (!lua_isnil(L, -1)) {
-            result.receivedBytes = haylen::lua::Stack::read<std::uint64_t>(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "roundTrip", [&] { result.roundTrip = haylen::lua::Stack::read<double>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "loss", [&] { result.loss = haylen::lua::Stack::read<float>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "sentBytes", [&] { result.sentBytes = haylen::lua::Stack::read<std::uint64_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "receivedBytes", [&] { result.receivedBytes = haylen::lua::Stack::read<std::uint64_t>(L, -1); });
         return result;
     }
 

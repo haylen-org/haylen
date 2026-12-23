@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `c0acbaa0f80451c59351ec15f0918075f27df334c926165171206d87728b4c7c`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `3dd3233cb6ae0b8134d2227084d3d7f3d96c61d5dd17d7e5427b4202d7cd66cb`.
 #pragma once
 
 #include <array>
@@ -64,31 +64,19 @@ class LogClientBinding final {
     }
 
     [[nodiscard]] static haylen::core::LogClient::Record readCoreLogRecord(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::core::LogClient::Record result;
-        lua_getfield(L, table, "level");
-        if (!lua_isnil(L, -1)) {
-            result.level = haylen::lua::Stack::read<haylen::core::LogClient::Level>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "message");
-        if (!lua_isnil(L, -1)) {
-            result.message = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "level", [&] { result.level = haylen::lua::Stack::read<haylen::core::LogClient::Level>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "message", [&] { result.message = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         return result;
     }
 
     [[nodiscard]] static haylen::core::LogClient::SinkOptions readCoreLogSinkOptions(lua_State* L, int index) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::core::LogClient::SinkOptions result;
-        lua_getfield(L, table, "owner");
-        if (!lua_isnil(L, -1)) {
-            result.owner = haylen::lua::ContractValues::readOwner(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "owner", [&] { result.owner = haylen::lua::ContractValues::readOwner(L, -1); });
         return result;
     }
 };

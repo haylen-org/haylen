@@ -13,6 +13,7 @@
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/Userdata.hpp"
+#include "haylen/lua/ValueCheck.hpp"
 
 namespace haylen::lua::audio {
 
@@ -345,7 +346,7 @@ std::shared_ptr<haylen::audio::Effect> EffectBinding::test(lua_State* L, int ind
 std::shared_ptr<haylen::audio::Effect> EffectBinding::check(lua_State* L, int index) {
     std::shared_ptr<haylen::audio::Effect> effect = test(L, index);
     if (!effect) {
-        luaL_typeerror(L, index, "audio effect");
+        lua::ValueCheck::failType(L, index, "audio effect");
     }
 
     return effect;

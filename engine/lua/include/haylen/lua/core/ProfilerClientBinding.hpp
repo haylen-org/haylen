@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `e0d2477203f6ecbd131133a0f452f9f29011be795cd8cd3c528b40d2722afd4b`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `e1ec21077310c20de5d3d90b254be694aa783f1fcb19bcfb2506656f595b5e45`.
 #pragma once
 
 #include <array>
@@ -79,14 +79,10 @@ class ProfilerClientBinding final {
     }
 
     [[nodiscard]] static haylen::core::ProfilerClient::SinkOptions readCoreProfilerSinkOptions(lua_State* L, int index) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::core::ProfilerClient::SinkOptions result;
-        lua_getfield(L, table, "owner");
-        if (!lua_isnil(L, -1)) {
-            result.owner = haylen::lua::ContractValues::readOwner(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "owner", [&] { result.owner = haylen::lua::ContractValues::readOwner(L, -1); });
         return result;
     }
 };

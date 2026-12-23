@@ -17,6 +17,7 @@
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/Userdata.hpp"
+#include "haylen/lua/ValueCheck.hpp"
 #include "haylen/text/LineDiff.hpp"
 
 namespace haylen::lua::text {
@@ -64,7 +65,7 @@ haylen::text::Selection DocumentBinding::readSelection(lua_State* L, int index) 
         return haylen::text::Selection::cursor(lua::Stack::read<std::size_t>(L, index));
     }
 
-    luaL_checktype(L, index, LUA_TTABLE);
+    lua::ValueCheck::requireType(L, index, LUA_TTABLE);
     const int table = lua_absindex(L, index);
     const lua::Options fields(L, table, {kSelectionFields});
     std::size_t main = 1;

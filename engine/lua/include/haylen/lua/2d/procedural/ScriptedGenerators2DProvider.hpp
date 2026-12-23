@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `474b37ae50db7751533be042048d353b207a3cdc6f5bd6697c7af3ae674c5de9`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `a8c2625cad9cded50cc11af48f057a6b4f7f865542ac6efa04313a633006fd1f`.
 #pragma once
 
 #include <cstddef>
@@ -223,64 +223,34 @@ class ScriptedGenerators2DProvider final : public haylen::procedural2d::Generato
     }
 
     [[nodiscard]] static std::span<const int32_t> readI32List(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         const auto count = static_cast<std::size_t>(luaL_len(L, table));
         const std::span<int32_t> items = storage.makeItems<int32_t>(count);
         for (std::size_t position = 0; position < count; ++position) {
-            lua_rawgeti(L, table, static_cast<lua_Integer>(position + 1));
-            items[position] = haylen::lua::Stack::read<std::int32_t>(L, -1);
-            lua_pop(L, 1);
+            haylen::lua::ContractValues::readItem(L, table, position + 1, [&] { items[position] = haylen::lua::Stack::read<std::int32_t>(L, -1); });
         }
         return items;
     }
 
     [[nodiscard]] static haylen::procedural2d::Generators2DClient::Grid readProcedural2dGenerators2DGrid(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::procedural2d::Generators2DClient::Grid result;
-        lua_getfield(L, table, "width");
-        if (!lua_isnil(L, -1)) {
-            result.width = haylen::lua::Stack::read<std::int32_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "height");
-        if (!lua_isnil(L, -1)) {
-            result.height = haylen::lua::Stack::read<std::int32_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "cells");
-        if (!lua_isnil(L, -1)) {
-            result.cells = readI32List(L, -1, storage);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "width", [&] { result.width = haylen::lua::Stack::read<std::int32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "height", [&] { result.height = haylen::lua::Stack::read<std::int32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "cells", [&] { result.cells = readI32List(L, -1, storage); });
         return result;
     }
 
     [[nodiscard]] static haylen::procedural2d::Generators2DClient::Room readProcedural2dGenerators2DRoom(lua_State* L, int index) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::procedural2d::Generators2DClient::Room result;
-        lua_getfield(L, table, "x");
-        if (!lua_isnil(L, -1)) {
-            result.x = haylen::lua::Stack::read<std::int32_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "y");
-        if (!lua_isnil(L, -1)) {
-            result.y = haylen::lua::Stack::read<std::int32_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "width");
-        if (!lua_isnil(L, -1)) {
-            result.width = haylen::lua::Stack::read<std::int32_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "height");
-        if (!lua_isnil(L, -1)) {
-            result.height = haylen::lua::Stack::read<std::int32_t>(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "x", [&] { result.x = haylen::lua::Stack::read<std::int32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "y", [&] { result.y = haylen::lua::Stack::read<std::int32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "width", [&] { result.width = haylen::lua::Stack::read<std::int32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "height", [&] { result.height = haylen::lua::Stack::read<std::int32_t>(L, -1); });
         return result;
     }
 

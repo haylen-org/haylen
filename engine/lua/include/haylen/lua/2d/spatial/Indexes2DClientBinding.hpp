@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `7f8e88e9cac327b43cdb2041a3fd1e99a2e04349f94f26528527cb6b18d5259f`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `6db7be49e545d2ee876e1c76817b6d37fcc243b0b6a085f2f109d6e2853f5f7a`.
 #pragma once
 
 #include <array>
@@ -269,64 +269,36 @@ class Indexes2DClientBinding final {
     }
 
     [[nodiscard]] static std::span<const HaylenRect> readRectList(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         const auto count = static_cast<std::size_t>(luaL_len(L, table));
         const std::span<HaylenRect> items = storage.makeItems<HaylenRect>(count);
         for (std::size_t position = 0; position < count; ++position) {
-            lua_rawgeti(L, table, static_cast<lua_Integer>(position + 1));
-            items[position] = haylen::core::ContractValues::toC(haylen::lua::Stack::read<haylen::math::Rect2D>(L, -1));
-            lua_pop(L, 1);
+            haylen::lua::ContractValues::readItem(L, table, position + 1, [&] { items[position] = haylen::core::ContractValues::toC(haylen::lua::Stack::read<haylen::math::Rect2D>(L, -1)); });
         }
         return items;
     }
 
     [[nodiscard]] static haylen::spatial2d::Indexes2DClient::Options readSpatial2dIndexes2DOptions(lua_State* L, int index) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::spatial2d::Indexes2DClient::Options result;
-        lua_getfield(L, table, "structure");
-        if (!lua_isnil(L, -1)) {
-            result.structure = haylen::lua::Stack::read<haylen::spatial2d::Indexes2DClient::Structure>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "margin");
-        if (!lua_isnil(L, -1)) {
-            result.margin = haylen::lua::Stack::read<float>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "cellSize");
-        if (!lua_isnil(L, -1)) {
-            result.cellSize = haylen::lua::Stack::read<float>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "area");
-        if (!lua_isnil(L, -1)) {
-            result.area = haylen::lua::Stack::read<haylen::math::Rect2D>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "maxEntries");
-        if (!lua_isnil(L, -1)) {
-            result.maxEntries = haylen::lua::Stack::read<std::uint32_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "maxDepth");
-        if (!lua_isnil(L, -1)) {
-            result.maxDepth = haylen::lua::Stack::read<std::uint32_t>(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "structure", [&] { result.structure = haylen::lua::Stack::read<haylen::spatial2d::Indexes2DClient::Structure>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "margin", [&] { result.margin = haylen::lua::Stack::read<float>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "cellSize", [&] { result.cellSize = haylen::lua::Stack::read<float>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "area", [&] { result.area = haylen::lua::Stack::read<haylen::math::Rect2D>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "maxEntries", [&] { result.maxEntries = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "maxDepth", [&] { result.maxDepth = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
         return result;
     }
 
     [[nodiscard]] static std::span<const uint64_t> readU64List(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         const auto count = static_cast<std::size_t>(luaL_len(L, table));
         const std::span<uint64_t> items = storage.makeItems<uint64_t>(count);
         for (std::size_t position = 0; position < count; ++position) {
-            lua_rawgeti(L, table, static_cast<lua_Integer>(position + 1));
-            items[position] = haylen::lua::Stack::read<std::uint64_t>(L, -1);
-            lua_pop(L, 1);
+            haylen::lua::ContractValues::readItem(L, table, position + 1, [&] { items[position] = haylen::lua::Stack::read<std::uint64_t>(L, -1); });
         }
         return items;
     }

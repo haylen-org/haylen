@@ -10,13 +10,14 @@
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
+#include "haylen/lua/ValueCheck.hpp"
 #include "haylen/math/Random.hpp"
 
 namespace haylen::lua::procedural2d {
 
 // Reads `{kind, center, radius, width, height, points, rotation}`, a circle when it names no kind.
 haylen::procedural2d::Placement::Shape PlacementBinding::readShape(lua_State* L, int index) {
-    luaL_checktype(L, index, LUA_TTABLE);
+    lua::ValueCheck::requireType(L, index, LUA_TTABLE);
     const lua::Options fields(L, index, {kShapeFields});
     haylen::procedural2d::Placement::Shape shape;
     fields.read("kind", shape.kind);

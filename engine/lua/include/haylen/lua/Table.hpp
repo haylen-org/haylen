@@ -7,11 +7,13 @@
 #include <initializer_list>
 #include <optional>
 #include <span>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/Converter.hpp"
+#include "haylen/lua/ValueError.hpp"
 
 namespace haylen::lua {
 
@@ -49,7 +51,7 @@ class Table final {
     }
 
     // Reads the value on top of the stack into `target` as the option named `field`, and leaves it there.
-    // Converters report problems as argument errors, so a value that is not a plain number or boolean is read in a protected call, and a failure names the option instead.
+    // A value that is not a plain number or boolean is read in a protected call, so whatever its converter raises names the option.
     template <typename T> static void readValue(lua_State* L, std::string_view field, T& target) {
         if constexpr (std::floating_point<T>) {
             if (lua_type(L, -1) == LUA_TNUMBER && Converter<T>::fits(lua_tonumber(L, -1))) {
@@ -87,12 +89,18 @@ class Table final {
         lua_pop(L, 1);
     }
 
+    // Reads the value at index 1 as a value that is no argument, so its problem keeps its whole reason, which the option around it completes.
     template <typename T> static int readProtected(lua_State* L) {
         T& target = *static_cast<T*>(lua_touserdata(L, 2));
-        if constexpr (requires(lua_State* state, T& value) { Converter<T>::readInto(state, 1, value); }) {
-            Converter<T>::readInto(L, 1, target);
-        } else {
-            target = Converter<T>::read(L, 1);
+        lua_settop(L, 1);
+        try {
+            if constexpr (requires(lua_State* state, T& value) { Converter<T>::readInto(state, -1, value); }) {
+                Converter<T>::readInto(L, -1, target);
+            } else {
+                target = Converter<T>::read(L, -1);
+            }
+        } catch (const ValueError& error) {
+            throw std::runtime_error(error.getReason());
         }
 
         return 0;

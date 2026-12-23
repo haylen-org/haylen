@@ -17,6 +17,7 @@
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
+#include "haylen/lua/ValueCheck.hpp"
 
 namespace haylen::lua::physics3d {
 
@@ -48,13 +49,13 @@ std::uint64_t Fracture3DBinding::readSeed(lua_State* L, int index, std::uint64_t
 
 // Reads a list of pieces `{shape, position, rotation}`, whose place and rotation default to the middle of the body and no turn.
 std::vector<Fracture3DBinding::Piece> Fracture3DBinding::readPieces(lua_State* L, int index) {
-    luaL_checktype(L, index, LUA_TTABLE);
+    lua::ValueCheck::requireType(L, index, LUA_TTABLE);
     const int list = lua_absindex(L, index);
     std::vector<Piece> pieces;
     const lua_Integer count = luaL_len(L, list);
     for (lua_Integer item = 1; item <= count; ++item) {
         lua_rawgeti(L, list, item);
-        luaL_checktype(L, -1, LUA_TTABLE);
+        lua::Table::requireItemType(L, "pieces", item, LUA_TTABLE);
         const lua::Options fields(L, -1, {kPieceFields});
         Piece piece;
         lua_getfield(L, -1, "shape");

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `55e2a295aae9db7e7b5307b54aa42c69997d339cccb7bc2dcfa955a79878989c`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `8a63a1c787f78113ba26dd07d95ebbe165991cc1ea23d4f8b64fe6481fc301e2`.
 #pragma once
 
 #include <array>
@@ -98,24 +98,12 @@ class GuisClientBinding final {
     }
 
     [[nodiscard]] static haylen::ui::GuisClient::Mount readUiGuisMount(lua_State* L, int index) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::ui::GuisClient::Mount result;
-        lua_getfield(L, table, "placement");
-        if (!lua_isnil(L, -1)) {
-            result.placement = haylen::lua::Stack::read<haylen::ui::Placement>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "layer");
-        if (!lua_isnil(L, -1)) {
-            result.layer = haylen::lua::Stack::read<std::int32_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "owner");
-        if (!lua_isnil(L, -1)) {
-            result.owner = haylen::lua::ContractValues::readOwner(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "placement", [&] { result.placement = haylen::lua::Stack::read<haylen::ui::Placement>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "layer", [&] { result.layer = haylen::lua::Stack::read<std::int32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "owner", [&] { result.owner = haylen::lua::ContractValues::readOwner(L, -1); });
         return result;
     }
 };

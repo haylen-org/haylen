@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `095d5845c802b3134c9037247e583d34e4e41e40326ab44c56518ce323995f6d`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `df8b5817157ad1220bc68fece4173d3ac44875ec865a452739024550ee98de5a`.
 #pragma once
 
 #include <array>
@@ -168,19 +168,11 @@ class BehaviorTreesClientBinding final {
     }
 
     [[nodiscard]] static haylen::ai::BehaviorTreesClient::Options readAiBehaviorTreesOptions(lua_State* L, int index) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::ai::BehaviorTreesClient::Options result;
-        lua_getfield(L, table, "description");
-        if (!lua_isnil(L, -1)) {
-            result.description = haylen::lua::VariantConverter::read(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "blackboard");
-        if (!lua_isnil(L, -1)) {
-            result.blackboard = haylen::lua::VariantConverter::read(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "description", [&] { result.description = haylen::lua::VariantConverter::read(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "blackboard", [&] { result.blackboard = haylen::lua::VariantConverter::read(L, -1); });
         return result;
     }
 };

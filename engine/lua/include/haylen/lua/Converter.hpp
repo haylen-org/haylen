@@ -19,6 +19,7 @@
 #include "haylen/core/EnumNames.hpp"
 #include "haylen/lua/Type.hpp"
 #include "haylen/lua/Userdata.hpp"
+#include "haylen/lua/ValueCheck.hpp"
 
 namespace haylen::lua {
 
@@ -59,7 +60,7 @@ template <> struct Converter<bool> {
         lua_pushboolean(L, value ? 1 : 0);
     }
     static bool read(lua_State* L, int index) {
-        luaL_checktype(L, index, LUA_TBOOLEAN);
+        ValueCheck::requireType(L, index, LUA_TBOOLEAN);
         return lua_toboolean(L, index) != 0;
     }
     static bool is(lua_State* L, int index) {
@@ -75,13 +76,13 @@ template <Integer T> struct Converter<T> {
         lua_pushinteger(L, static_cast<lua_Integer>(value));
     }
     static T read(lua_State* L, int index) {
-        const lua_Integer value = luaL_checkinteger(L, index);
+        const lua_Integer value = ValueCheck::readInteger(L, index);
         if constexpr (std::is_unsigned_v<T>) {
-            luaL_argcheck(L, value >= 0, index, "expected a non-negative integer");
+            ValueCheck::require(L, index, value >= 0, "expected a non-negative integer");
         }
 
         // Narrow integers never wrap silently, so a light mask of 300 is an error instead of 44.
-        luaL_argcheck(L, std::in_range<T>(value), index, "integer out of range");
+        ValueCheck::require(L, index, std::in_range<T>(value), "integer out of range");
         return static_cast<T>(value);
     }
     static bool is(lua_State* L, int index) {
@@ -95,8 +96,8 @@ template <std::floating_point T> struct Converter<T> {
         lua_pushnumber(L, static_cast<lua_Number>(value) + 0.0);
     }
     static T read(lua_State* L, int index) {
-        const lua_Number value = luaL_checknumber(L, index);
-        luaL_argcheck(L, fits(value), index, "number out of range");
+        const lua_Number value = ValueCheck::readNumber(L, index);
+        ValueCheck::require(L, index, fits(value), "number out of range");
         return static_cast<T>(value);
     }
     static bool is(lua_State* L, int index) {
@@ -106,7 +107,7 @@ template <std::floating_point T> struct Converter<T> {
     // Reads an optional argument, which is the fallback when it is absent or nil.
     static T readOr(lua_State* L, int index, lua_Number fallback) {
         const lua_Number value = luaL_optnumber(L, index, fallback);
-        luaL_argcheck(L, fits(value), index, "number out of range");
+        ValueCheck::require(L, index, fits(value), "number out of range");
         return static_cast<T>(value);
     }
 
@@ -129,9 +130,7 @@ template <> struct Converter<std::string> {
         lua_pushlstring(L, value.data(), value.size());
     }
     static std::string read(lua_State* L, int index) {
-        std::size_t length = 0;
-        const char* text = luaL_checklstring(L, index, &length);
-        return {text, length};
+        return std::string(ValueCheck::readText(L, index));
     }
     static bool is(lua_State* L, int index) {
         return lua_type(L, index) == LUA_TSTRING;
@@ -143,9 +142,7 @@ template <> struct Converter<std::string_view> {
         lua_pushlstring(L, value.data(), value.size());
     }
     static std::string_view read(lua_State* L, int index) {
-        std::size_t length = 0;
-        const char* text = luaL_checklstring(L, index, &length);
-        return {text, length};
+        return ValueCheck::readText(L, index);
     }
     static bool is(lua_State* L, int index) {
         return lua_type(L, index) == LUA_TSTRING;
@@ -195,14 +192,14 @@ template <typename T> struct Converter<std::vector<T>> {
 
     // Reads the list into `values`, keeping its storage, so a list read every frame allocates nothing once it has grown. The elements are read raw, so the length is the raw one too, which no `__len` of the table can make up.
     static void readInto(lua_State* L, int index, std::vector<T>& values) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         const auto length = static_cast<std::size_t>(lua_rawlen(L, table));
         values.clear();
         values.reserve(length);
         for (std::size_t element = 1; element <= length; ++element) {
             lua_rawgeti(L, table, static_cast<lua_Integer>(element));
-            values.push_back(Converter<T>::read(L, -1));
+            ValueCheck::inItem(element, [&] { values.push_back(Converter<T>::read(L, -1)); });
             lua_pop(L, 1);
         }
     }
@@ -219,13 +216,23 @@ template <haylen::core::NamedEnum T> struct Converter<T> {
         const std::string_view name = Converter<std::string_view>::read(L, index);
         const std::optional<T> value = haylen::core::EnumNames<T>::fromName(name);
         if (!value) {
-            luaL_argerror(L, index, lua_pushfstring(L, "unknown value '%s'", std::string(name).c_str()));
+            ValueCheck::failName(L, index, name, listNames());
         }
 
         return *value;
     }
     static bool is(lua_State* L, int index) {
         return lua_type(L, index) == LUA_TSTRING && haylen::core::EnumNames<T>::fromName(Converter<std::string_view>::read(L, index)).has_value();
+    }
+
+  private:
+    [[nodiscard]] static std::vector<std::string_view> listNames() {
+        std::vector<std::string_view> names;
+        for (const auto& [name, value] : haylen::core::EnumNames<T>::kNames) {
+            names.push_back(name);
+        }
+
+        return names;
     }
 };
 

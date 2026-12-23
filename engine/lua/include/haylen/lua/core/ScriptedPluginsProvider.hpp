@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `03767fae059748eb2404f4a82f17db2661078640a4b730ef3431cb31ce12319a`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `0002502ca98c87eb7d1eddc0fbde6d1c4d8f8b3da294cfa4cdf7985e8e6e1650`.
 #pragma once
 
 #include <exception>
@@ -54,34 +54,14 @@ class ScriptedPluginsProvider final : public haylen::core::PluginsProvider, publ
 
   private:
     [[nodiscard]] static haylen::core::PluginsClient::Info readCorePluginsInfo(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::core::PluginsClient::Info result;
-        lua_getfield(L, table, "id");
-        if (!lua_isnil(L, -1)) {
-            result.id = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "name");
-        if (!lua_isnil(L, -1)) {
-            result.name = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "version");
-        if (!lua_isnil(L, -1)) {
-            result.version = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "scope");
-        if (!lua_isnil(L, -1)) {
-            result.scope = haylen::lua::Stack::read<haylen::core::PluginsClient::Scope>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "started");
-        if (!lua_isnil(L, -1)) {
-            result.started = haylen::lua::Stack::read<bool>(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "id", [&] { result.id = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "name", [&] { result.name = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "version", [&] { result.version = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "scope", [&] { result.scope = haylen::lua::Stack::read<haylen::core::PluginsClient::Scope>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "started", [&] { result.started = haylen::lua::Stack::read<bool>(L, -1); });
         return result;
     }
 

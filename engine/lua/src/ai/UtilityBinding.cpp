@@ -15,6 +15,7 @@
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
+#include "haylen/lua/ValueCheck.hpp"
 #include "haylen/math/Random.hpp"
 
 namespace haylen::lua {
@@ -50,7 +51,7 @@ haylen::ai::ResponseCurve UtilityBinding::readCurve(lua_State* L, int index) {
         return curve;
     }
 
-    luaL_checktype(L, index, LUA_TTABLE);
+    lua::ValueCheck::requireType(L, index, LUA_TTABLE);
     const lua::Options fields(L, index, {kCurveFields});
     std::string shape = "linear";
     fields.read("shape", shape);

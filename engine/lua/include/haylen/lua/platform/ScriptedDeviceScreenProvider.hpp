@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `ceac89a1914bf931cbdc602175848b564a5f4976799658999fa3396a5064848f`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `708636c5e9bf4724932932546bf71e22be6a54a71b1ae44462edde260c5a501b`.
 #pragma once
 
 #include <array>
@@ -187,176 +187,88 @@ class ScriptedDeviceScreenProvider final : public haylen::platform::DeviceScreen
     }
 
     [[nodiscard]] static haylen::platform::Answer readPlatformAnswer(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::platform::Answer result;
-        lua_getfield(L, table, "state");
-        if (!lua_isnil(L, -1)) {
-            result.state = haylen::lua::Stack::read<haylen::platform::AnswerState>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "missing");
-        if (!lua_isnil(L, -1)) {
-            result.missing = readPlatformAnswerRequirementList(L, -1, storage);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "message");
-        if (!lua_isnil(L, -1)) {
-            result.message = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "state", [&] { result.state = haylen::lua::Stack::read<haylen::platform::AnswerState>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "missing", [&] { result.missing = readPlatformAnswerRequirementList(L, -1, storage); });
+        haylen::lua::ContractValues::readField(L, table, "message", [&] { result.message = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         return result;
     }
 
     [[nodiscard]] static haylen::platform::AnswerRequirement readPlatformAnswerRequirement(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::platform::AnswerRequirement result;
-        lua_getfield(L, table, "kind");
-        if (!lua_isnil(L, -1)) {
-            result.kind = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "name");
-        if (!lua_isnil(L, -1)) {
-            result.name = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "file");
-        if (!lua_isnil(L, -1)) {
-            result.file = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "snippet");
-        if (!lua_isnil(L, -1)) {
-            result.snippet = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "kind", [&] { result.kind = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "name", [&] { result.name = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "file", [&] { result.file = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "snippet", [&] { result.snippet = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         return result;
     }
 
     [[nodiscard]] static std::span<const HaylenPlatformAnswerRequirement> readPlatformAnswerRequirementList(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         const auto count = static_cast<std::size_t>(luaL_len(L, table));
         const std::span<HaylenPlatformAnswerRequirement> items = storage.makeItems<HaylenPlatformAnswerRequirement>(count);
         const std::span<haylen::platform::AnswerRequirement> values = storage.makeItems<haylen::platform::AnswerRequirement>(count);
         for (std::size_t position = 0; position < count; ++position) {
-            lua_rawgeti(L, table, static_cast<lua_Integer>(position + 1));
-            values[position] = readPlatformAnswerRequirement(L, -1, storage);
+            haylen::lua::ContractValues::readItem(L, table, position + 1, [&] { values[position] = readPlatformAnswerRequirement(L, -1, storage); });
             items[position] = haylen::platform::AnswerRequirement::toC(values[position]);
-            lua_pop(L, 1);
         }
         return items;
     }
 
     [[nodiscard]] static haylen::platform::DeviceScreenClient::Ambient readPlatformDeviceScreenAmbient(lua_State* L, int index) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::platform::DeviceScreenClient::Ambient result;
-        lua_getfield(L, table, "active");
-        if (!lua_isnil(L, -1)) {
-            result.active = haylen::lua::Stack::read<bool>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "lowBit");
-        if (!lua_isnil(L, -1)) {
-            result.lowBit = haylen::lua::Stack::read<bool>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "burnInProtection");
-        if (!lua_isnil(L, -1)) {
-            result.burnInProtection = haylen::lua::Stack::read<bool>(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "active", [&] { result.active = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "lowBit", [&] { result.lowBit = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "burnInProtection", [&] { result.burnInProtection = haylen::lua::Stack::read<bool>(L, -1); });
         return result;
     }
 
     [[nodiscard]] static haylen::platform::DeviceScreenClient::Cutouts readPlatformDeviceScreenCutouts(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::platform::DeviceScreenClient::Cutouts result;
-        lua_getfield(L, table, "areas");
-        if (!lua_isnil(L, -1)) {
-            result.areas = readRectList(L, -1, storage);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "areas", [&] { result.areas = readRectList(L, -1, storage); });
         return result;
     }
 
     [[nodiscard]] static haylen::platform::DeviceScreenClient::Fold readPlatformDeviceScreenFold(lua_State* L, int index) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::platform::DeviceScreenClient::Fold result;
-        lua_getfield(L, table, "present");
-        if (!lua_isnil(L, -1)) {
-            result.present = haylen::lua::Stack::read<bool>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "bounds");
-        if (!lua_isnil(L, -1)) {
-            result.bounds = haylen::lua::Stack::read<haylen::math::Rect2D>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "axis");
-        if (!lua_isnil(L, -1)) {
-            result.axis = haylen::lua::Stack::read<haylen::platform::DeviceScreenClient::FoldAxis>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "state");
-        if (!lua_isnil(L, -1)) {
-            result.state = haylen::lua::Stack::read<haylen::platform::DeviceScreenClient::FoldState>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "separating");
-        if (!lua_isnil(L, -1)) {
-            result.separating = haylen::lua::Stack::read<bool>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "occluding");
-        if (!lua_isnil(L, -1)) {
-            result.occluding = haylen::lua::Stack::read<bool>(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "present", [&] { result.present = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "bounds", [&] { result.bounds = haylen::lua::Stack::read<haylen::math::Rect2D>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "axis", [&] { result.axis = haylen::lua::Stack::read<haylen::platform::DeviceScreenClient::FoldAxis>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "state", [&] { result.state = haylen::lua::Stack::read<haylen::platform::DeviceScreenClient::FoldState>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "separating", [&] { result.separating = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "occluding", [&] { result.occluding = haylen::lua::Stack::read<bool>(L, -1); });
         return result;
     }
 
     [[nodiscard]] static haylen::platform::EdgeInsets readPlatformEdgeInsets(lua_State* L, int index) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::platform::EdgeInsets result;
-        lua_getfield(L, table, "left");
-        if (!lua_isnil(L, -1)) {
-            result.left = haylen::lua::Stack::read<float>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "top");
-        if (!lua_isnil(L, -1)) {
-            result.top = haylen::lua::Stack::read<float>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "right");
-        if (!lua_isnil(L, -1)) {
-            result.right = haylen::lua::Stack::read<float>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "bottom");
-        if (!lua_isnil(L, -1)) {
-            result.bottom = haylen::lua::Stack::read<float>(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "left", [&] { result.left = haylen::lua::Stack::read<float>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "top", [&] { result.top = haylen::lua::Stack::read<float>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "right", [&] { result.right = haylen::lua::Stack::read<float>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "bottom", [&] { result.bottom = haylen::lua::Stack::read<float>(L, -1); });
         return result;
     }
 
     [[nodiscard]] static std::span<const HaylenRect> readRectList(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         const auto count = static_cast<std::size_t>(luaL_len(L, table));
         const std::span<HaylenRect> items = storage.makeItems<HaylenRect>(count);
         for (std::size_t position = 0; position < count; ++position) {
-            lua_rawgeti(L, table, static_cast<lua_Integer>(position + 1));
-            items[position] = haylen::core::ContractValues::toC(haylen::lua::Stack::read<haylen::math::Rect2D>(L, -1));
-            lua_pop(L, 1);
+            haylen::lua::ContractValues::readItem(L, table, position + 1, [&] { items[position] = haylen::core::ContractValues::toC(haylen::lua::Stack::read<haylen::math::Rect2D>(L, -1)); });
         }
         return items;
     }

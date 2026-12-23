@@ -17,6 +17,7 @@
 #include "haylen/debug/DebugPlugin.hpp"
 #include "haylen/debug/TraceRecorder.hpp"
 #include "haylen/lua/Binding.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Promise.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
@@ -31,16 +32,11 @@ int TraceBinding::startTrace(lua_State* L) {
     lua_Integer capacity = static_cast<lua_Integer>(haylen::debug::TraceRecorder::kDefaultCapacity);
     if (!lua_isnoneornil(L, 1)) {
         luaL_checktype(L, 1, LUA_TTABLE);
-        lua::Table::checkFields(L, 1, {kTraceFields});
-        if (lua_getfield(L, 1, "frames") != LUA_TNIL) {
-            frames = static_cast<int>(luaL_checkinteger(L, -1));
-        }
-
-        if (lua_getfield(L, 1, "capacity") != LUA_TNIL) {
-            capacity = luaL_checkinteger(L, -1);
-            if (capacity < 1) {
-                throw std::invalid_argument("A trace holds at least 1 span.");
-            }
+        const lua::Options fields(L, 1, {kTraceFields});
+        fields.read("frames", frames);
+        fields.read("capacity", capacity);
+        if (capacity < 1) {
+            throw std::invalid_argument("A trace holds at least 1 span.");
         }
     }
 

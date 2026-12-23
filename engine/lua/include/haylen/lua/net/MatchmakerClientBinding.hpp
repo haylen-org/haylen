@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `3166840ed738597d833a424856cb13e13679ec0c9f053b2af3fd29c7082d6bca`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `ab1159771a4d34a3702d15f95de0bc189d0ec8a737bfadd50dfbd02634fd1f6c`.
 #pragma once
 
 #include <array>
@@ -129,24 +129,12 @@ class MatchmakerClientBinding final {
     }
 
     [[nodiscard]] static haylen::net::MatchmakerClient::LobbyOptions readNetMatchmakerLobbyOptions(lua_State* L, int index) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::net::MatchmakerClient::LobbyOptions result;
-        lua_getfield(L, table, "maxMembers");
-        if (!lua_isnil(L, -1)) {
-            result.maxMembers = haylen::lua::Stack::read<std::uint32_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "visibility");
-        if (!lua_isnil(L, -1)) {
-            result.visibility = haylen::lua::Stack::read<haylen::net::MatchmakerClient::Visibility>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "data");
-        if (!lua_isnil(L, -1)) {
-            result.data = haylen::lua::VariantConverter::read(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "maxMembers", [&] { result.maxMembers = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "visibility", [&] { result.visibility = haylen::lua::Stack::read<haylen::net::MatchmakerClient::Visibility>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "data", [&] { result.data = haylen::lua::VariantConverter::read(L, -1); });
         return result;
     }
 };

@@ -28,6 +28,7 @@
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
+#include "haylen/lua/ValueCheck.hpp"
 #include "haylen/math/Ray3D.hpp"
 
 namespace haylen::lua::graphics3d {
@@ -428,7 +429,7 @@ Camera3D::Grading Camera3DBinding::readGrading(lua_State* L, int index) {
         return grading;
     }
 
-    luaL_checktype(L, index, LUA_TTABLE);
+    lua::ValueCheck::requireType(L, index, LUA_TTABLE);
     const lua::Options fields(L, index, {kGradingFields});
     fields.read("temperature", grading.temperature);
     fields.read("tint", grading.tint);

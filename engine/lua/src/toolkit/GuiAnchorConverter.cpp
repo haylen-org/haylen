@@ -1,4 +1,5 @@
 #include "haylen/lua/GuiAnchorConverter.hpp"
+#include "haylen/lua/ValueCheck.hpp"
 
 #include <memory>
 
@@ -13,12 +14,12 @@ std::shared_ptr<haylen::ui::GuiAnchor> GuiAnchorConverter::check(lua_State* L, i
     }
 
     if (found == nullptr) {
-        luaL_typeerror(L, index, "GUI anchor");
+        ValueCheck::failType(L, index, "GUI anchor");
     }
 
     std::shared_ptr<haylen::ui::GuiAnchor> anchor = found->share(lua_touserdata(L, index));
     if (!anchor) {
-        luaL_argerror(L, index, "the anchor was released");
+        ValueCheck::fail(L, index, "the anchor was released");
     }
 
     return anchor;

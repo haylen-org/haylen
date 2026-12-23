@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `804943ae1f5b876b9fa6628b8d10a426e1b987a9f963a00cbf493f691ca78a7b`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `78c64ab6c367ec5e69b719c121f08a3363bde889eda9f2962c8b045f6db1fa42`.
 #pragma once
 
 #include <array>
@@ -42,89 +42,25 @@ class FilterClientBinding final {
     }
 
     [[nodiscard]] static haylen::input::FilterClient::Input readInputFilterInput(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::input::FilterClient::Input result;
-        lua_getfield(L, table, "type");
-        if (!lua_isnil(L, -1)) {
-            result.type = haylen::lua::Stack::read<haylen::input::EventType>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "key");
-        if (!lua_isnil(L, -1)) {
-            result.key = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "repeat");
-        if (!lua_isnil(L, -1)) {
-            result.repeat = haylen::lua::Stack::read<bool>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "shift");
-        if (!lua_isnil(L, -1)) {
-            result.shift = haylen::lua::Stack::read<bool>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "control");
-        if (!lua_isnil(L, -1)) {
-            result.control = haylen::lua::Stack::read<bool>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "alt");
-        if (!lua_isnil(L, -1)) {
-            result.alt = haylen::lua::Stack::read<bool>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "super");
-        if (!lua_isnil(L, -1)) {
-            result.super = haylen::lua::Stack::read<bool>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "character");
-        if (!lua_isnil(L, -1)) {
-            result.character = haylen::lua::Stack::read<std::uint32_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "button");
-        if (!lua_isnil(L, -1)) {
-            result.button = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "position");
-        if (!lua_isnil(L, -1)) {
-            result.position = haylen::lua::Stack::read<haylen::math::Vec2>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "delta");
-        if (!lua_isnil(L, -1)) {
-            result.delta = haylen::lua::Stack::read<haylen::math::Vec2>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "scroll");
-        if (!lua_isnil(L, -1)) {
-            result.scroll = haylen::lua::Stack::read<haylen::math::Vec2>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "precise");
-        if (!lua_isnil(L, -1)) {
-            result.precise = haylen::lua::Stack::read<bool>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "rotation");
-        if (!lua_isnil(L, -1)) {
-            result.rotation = haylen::lua::Stack::read<float>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "touch");
-        if (!lua_isnil(L, -1)) {
-            result.touch = haylen::lua::Stack::read<std::uint64_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "display");
-        if (!lua_isnil(L, -1)) {
-            result.display = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "type", [&] { result.type = haylen::lua::Stack::read<haylen::input::EventType>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "key", [&] { result.key = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "repeat", [&] { result.repeat = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "shift", [&] { result.shift = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "control", [&] { result.control = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "alt", [&] { result.alt = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "super", [&] { result.super = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "character", [&] { result.character = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "button", [&] { result.button = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "position", [&] { result.position = haylen::lua::Stack::read<haylen::math::Vec2>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "delta", [&] { result.delta = haylen::lua::Stack::read<haylen::math::Vec2>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "scroll", [&] { result.scroll = haylen::lua::Stack::read<haylen::math::Vec2>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "precise", [&] { result.precise = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "rotation", [&] { result.rotation = haylen::lua::Stack::read<float>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "touch", [&] { result.touch = haylen::lua::Stack::read<std::uint64_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "display", [&] { result.display = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         return result;
     }
 };

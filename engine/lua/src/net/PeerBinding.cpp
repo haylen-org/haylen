@@ -73,7 +73,7 @@ int PeerBinding::newWebRtcSession(lua_State* L) {
     haylen::net::WebRtcSession::Options options;
     if (lua::Options::find(L, 1, {kSessionOptions})) {
         if (lua_getfield(L, 1, "iceServers") != LUA_TNIL) {
-            luaL_checktype(L, -1, LUA_TTABLE);
+            lua::Table::requireType(L, "iceServers", LUA_TTABLE);
             const int servers = lua_gettop(L);
             const lua_Unsigned count = lua_rawlen(L, servers);
             for (lua_Unsigned place = 1; place <= count; ++place) {

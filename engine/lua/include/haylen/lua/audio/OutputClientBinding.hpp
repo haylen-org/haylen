@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `014adc1fa1e560f1a276d0e7e5a42b8ee9306f403c6449ae83011afc039b1cb7`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `949fb637fccaf528bd217f60ae548c1649fdf80a1080ec5d58ee797cd7a7f36a`.
 #pragma once
 
 #include <array>
@@ -74,24 +74,12 @@ class OutputClientBinding final {
     }
 
     [[nodiscard]] static haylen::audio::OutputClient::Request readAudioOutputRequest(lua_State* L, int index) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::audio::OutputClient::Request result;
-        lua_getfield(L, table, "sampleRate");
-        if (!lua_isnil(L, -1)) {
-            result.sampleRate = haylen::lua::Stack::read<std::uint32_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "channels");
-        if (!lua_isnil(L, -1)) {
-            result.channels = haylen::lua::Stack::read<std::uint32_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "latency");
-        if (!lua_isnil(L, -1)) {
-            result.latency = haylen::lua::Stack::read<haylen::audio::OutputClient::Latency>(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "sampleRate", [&] { result.sampleRate = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "channels", [&] { result.channels = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "latency", [&] { result.latency = haylen::lua::Stack::read<haylen::audio::OutputClient::Latency>(L, -1); });
         return result;
     }
 };

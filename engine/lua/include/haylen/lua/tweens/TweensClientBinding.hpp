@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `4c856e84658ada86c17b7945c31cbaa2df75d32060b0c1386855275dd3fa14fb`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `f577fedb3752d359697792a7e2e07cb77850018eb38a6c779c0fcca8fe8ebec6`.
 #pragma once
 
 #include <array>
@@ -282,101 +282,33 @@ class TweensClientBinding final {
     }
 
     [[nodiscard]] static haylen::tweens::TweensClient::Completion readTweensTweensCompletion(lua_State* L, int index) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::tweens::TweensClient::Completion result;
-        lua_getfield(L, table, "withCallbacks");
-        if (!lua_isnil(L, -1)) {
-            result.withCallbacks = haylen::lua::Stack::read<bool>(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "withCallbacks", [&] { result.withCallbacks = haylen::lua::Stack::read<bool>(L, -1); });
         return result;
     }
 
     [[nodiscard]] static haylen::tweens::TweensClient::Options readTweensTweensOptions(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::tweens::TweensClient::Options result;
-        lua_getfield(L, table, "from");
-        if (!lua_isnil(L, -1)) {
-            result.from = haylen::lua::VariantConverter::read(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "to");
-        if (!lua_isnil(L, -1)) {
-            result.to = haylen::lua::VariantConverter::read(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "duration");
-        if (!lua_isnil(L, -1)) {
-            result.duration = haylen::lua::Stack::read<float>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "delay");
-        if (!lua_isnil(L, -1)) {
-            result.delay = haylen::lua::Stack::read<float>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "ease");
-        if (!lua_isnil(L, -1)) {
-            result.ease = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "interpolator");
-        if (!lua_isnil(L, -1)) {
-            result.interpolator = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "motion");
-        if (!lua_isnil(L, -1)) {
-            result.motion = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "motionParameters");
-        if (!lua_isnil(L, -1)) {
-            result.motionParameters = haylen::lua::VariantConverter::read(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "repeatCount");
-        if (!lua_isnil(L, -1)) {
-            result.repeatCount = haylen::lua::Stack::read<std::int32_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "loopMode");
-        if (!lua_isnil(L, -1)) {
-            result.loopMode = haylen::lua::Stack::read<haylen::tweens::LoopMode>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "processMode");
-        if (!lua_isnil(L, -1)) {
-            result.processMode = haylen::lua::Stack::read<haylen::core::ProcessMode>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "parent");
-        if (!lua_isnil(L, -1)) {
-            result.parent = readCoreProcessModeSourceObject(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "unscaled");
-        if (!lua_isnil(L, -1)) {
-            result.unscaled = haylen::lua::Stack::read<bool>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "tag");
-        if (!lua_isnil(L, -1)) {
-            result.tag = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "target");
-        if (!lua_isnil(L, -1)) {
-            result.target = haylen::lua::ContractValues::readOwner(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "owner");
-        if (!lua_isnil(L, -1)) {
-            result.owner = haylen::lua::ContractValues::readOwner(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "from", [&] { result.from = haylen::lua::VariantConverter::read(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "to", [&] { result.to = haylen::lua::VariantConverter::read(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "duration", [&] { result.duration = haylen::lua::Stack::read<float>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "delay", [&] { result.delay = haylen::lua::Stack::read<float>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "ease", [&] { result.ease = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "interpolator", [&] { result.interpolator = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "motion", [&] { result.motion = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "motionParameters", [&] { result.motionParameters = haylen::lua::VariantConverter::read(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "repeatCount", [&] { result.repeatCount = haylen::lua::Stack::read<std::int32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "loopMode", [&] { result.loopMode = haylen::lua::Stack::read<haylen::tweens::LoopMode>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "processMode", [&] { result.processMode = haylen::lua::Stack::read<haylen::core::ProcessMode>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "parent", [&] { result.parent = readCoreProcessModeSourceObject(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "unscaled", [&] { result.unscaled = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "tag", [&] { result.tag = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "target", [&] { result.target = haylen::lua::ContractValues::readOwner(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "owner", [&] { result.owner = haylen::lua::ContractValues::readOwner(L, -1); });
         return result;
     }
 };

@@ -18,6 +18,7 @@
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
+#include "haylen/lua/ValueCheck.hpp"
 
 namespace haylen::lua {
 
@@ -108,13 +109,13 @@ haylen::core::Variant VariantConverter::read(lua_State* L, int index, haylen::co
     case haylen::core::Variant::Kind::Color:
         return haylen::core::Variant::fromColor(lua::Stack::read<haylen::math::Color>(L, index));
     case haylen::core::Variant::Kind::List:
-        luaL_checktype(L, index, LUA_TTABLE);
+        ValueCheck::requireType(L, index, LUA_TTABLE);
         if (!isSequence(L, index)) {
             throw std::runtime_error("Expected a list, a table with the keys 1 to its length.");
         }
         return readList(L, index, 0);
     case haylen::core::Variant::Kind::Map:
-        luaL_checktype(L, index, LUA_TTABLE);
+        ValueCheck::requireType(L, index, LUA_TTABLE);
         return readMap(L, index, 0);
     default:
         break;

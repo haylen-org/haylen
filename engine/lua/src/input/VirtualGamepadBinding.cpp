@@ -116,7 +116,7 @@ int VirtualGamepadBinding::index(lua_State* L) {
 }
 
 void VirtualGamepadBinding::readButtons(lua_State* L, haylen::input::Gamepads::State& state) {
-    luaL_checktype(L, -1, LUA_TTABLE);
+    lua::Table::requireType(L, "buttons", LUA_TTABLE);
     const int table = lua_gettop(L);
     lua_pushnil(L);
     while (lua_next(L, table) != 0) {
@@ -136,7 +136,7 @@ void VirtualGamepadBinding::readButtons(lua_State* L, haylen::input::Gamepads::S
 }
 
 void VirtualGamepadBinding::readAxes(lua_State* L, haylen::input::Gamepads::State& state) {
-    luaL_checktype(L, -1, LUA_TTABLE);
+    lua::Table::requireType(L, "axes", LUA_TTABLE);
     const int table = lua_gettop(L);
     lua_pushnil(L);
     while (lua_next(L, table) != 0) {

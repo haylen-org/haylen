@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `ad826ba48d88be9ebaec11ad6fa5350300a6e2efdf950f0fe1a80d5cb82e5c60`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `a16ea227e025ce47789de6f967f2f5a07a48df8a95f168505c4907718111ee13`.
 #pragma once
 
 #include <array>
@@ -41,29 +41,13 @@ class GlyphSetClientBinding final {
     }
 
     [[nodiscard]] static haylen::input::GlyphSetClient::Request readInputGlyphSetRequest(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::input::GlyphSetClient::Request result;
-        lua_getfield(L, table, "binding");
-        if (!lua_isnil(L, -1)) {
-            result.binding = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "gamepad");
-        if (!lua_isnil(L, -1)) {
-            result.gamepad = haylen::lua::Stack::read<std::uint32_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "labels");
-        if (!lua_isnil(L, -1)) {
-            result.labels = haylen::lua::Stack::read<haylen::input::GamepadLabels>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "gamepadName");
-        if (!lua_isnil(L, -1)) {
-            result.gamepadName = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "binding", [&] { result.binding = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "gamepad", [&] { result.gamepad = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "labels", [&] { result.labels = haylen::lua::Stack::read<haylen::input::GamepadLabels>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "gamepadName", [&] { result.gamepadName = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         return result;
     }
 };

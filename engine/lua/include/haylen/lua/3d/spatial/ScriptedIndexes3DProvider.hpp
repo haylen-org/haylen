@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `b1bd0b52de831bd433319e7950ff31078daa23ff5e69ca4db297ba25948777e2`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `5582c48a5938895c47737ef68caa9af2f8e6d9a5b1e94cdac8bd057ab6ea3d53`.
 #pragma once
 
 #include <cstddef>
@@ -240,58 +240,30 @@ class ScriptedIndexes3DProvider final : public haylen::spatial3d::Indexes3DProvi
     }
 
     [[nodiscard]] static haylen::spatial3d::Indexes3DClient::Entry readSpatial3dIndexes3DEntry(lua_State* L, int index) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::spatial3d::Indexes3DClient::Entry result;
-        lua_getfield(L, table, "id");
-        if (!lua_isnil(L, -1)) {
-            result.id = haylen::lua::Stack::read<std::uint64_t>(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "id", [&] { result.id = haylen::lua::Stack::read<std::uint64_t>(L, -1); });
         return result;
     }
 
     [[nodiscard]] static haylen::spatial3d::Indexes3DClient::Hit readSpatial3dIndexes3DHit(lua_State* L, int index) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::spatial3d::Indexes3DClient::Hit result;
-        lua_getfield(L, table, "id");
-        if (!lua_isnil(L, -1)) {
-            result.id = haylen::lua::Stack::read<std::uint64_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "point");
-        if (!lua_isnil(L, -1)) {
-            result.point = haylen::lua::Stack::read<haylen::math::Vec3>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "normal");
-        if (!lua_isnil(L, -1)) {
-            result.normal = haylen::lua::Stack::read<haylen::math::Vec3>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "distance");
-        if (!lua_isnil(L, -1)) {
-            result.distance = haylen::lua::Stack::read<float>(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "id", [&] { result.id = haylen::lua::Stack::read<std::uint64_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "point", [&] { result.point = haylen::lua::Stack::read<haylen::math::Vec3>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "normal", [&] { result.normal = haylen::lua::Stack::read<haylen::math::Vec3>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "distance", [&] { result.distance = haylen::lua::Stack::read<float>(L, -1); });
         return result;
     }
 
     [[nodiscard]] static haylen::spatial3d::Indexes3DClient::Neighbor readSpatial3dIndexes3DNeighbor(lua_State* L, int index) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::spatial3d::Indexes3DClient::Neighbor result;
-        lua_getfield(L, table, "id");
-        if (!lua_isnil(L, -1)) {
-            result.id = haylen::lua::Stack::read<std::uint64_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "distance");
-        if (!lua_isnil(L, -1)) {
-            result.distance = haylen::lua::Stack::read<float>(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "id", [&] { result.id = haylen::lua::Stack::read<std::uint64_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "distance", [&] { result.distance = haylen::lua::Stack::read<float>(L, -1); });
         return result;
     }
 

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `326bfa16461d11ad695dcdbfd765a436def2f3faa9592dbcd4065c9abcb4a7aa`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `2ddee26eb748595814b51298a8391e46669eea2f802c293dad25f012d565a23b`.
 #pragma once
 
 #include <array>
@@ -105,99 +105,27 @@ class PresentationStyleClientBinding final {
     }
 
     [[nodiscard]] static haylen::ui::PresentationStyleClient::Frame readUiPresentationStyleFrame(lua_State* L, int index) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::ui::PresentationStyleClient::Frame result;
-        lua_getfield(L, table, "display");
-        if (!lua_isnil(L, -1)) {
-            result.display = haylen::lua::Stack::read<haylen::math::Rect2D>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "safe");
-        if (!lua_isnil(L, -1)) {
-            result.safe = haylen::lua::Stack::read<haylen::math::Rect2D>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "pointsPerUnit");
-        if (!lua_isnil(L, -1)) {
-            result.pointsPerUnit = haylen::lua::Stack::read<float>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "radius");
-        if (!lua_isnil(L, -1)) {
-            result.radius = haylen::lua::Stack::read<float>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "contentHeight");
-        if (!lua_isnil(L, -1)) {
-            result.contentHeight = haylen::lua::Stack::read<float>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "anchored");
-        if (!lua_isnil(L, -1)) {
-            result.anchored = haylen::lua::Stack::read<bool>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "anchor");
-        if (!lua_isnil(L, -1)) {
-            result.anchor = haylen::lua::Stack::read<haylen::math::Rect2D>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "rightToLeft");
-        if (!lua_isnil(L, -1)) {
-            result.rightToLeft = haylen::lua::Stack::read<bool>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "compact");
-        if (!lua_isnil(L, -1)) {
-            result.compact = haylen::lua::Stack::read<bool>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "offset");
-        if (!lua_isnil(L, -1)) {
-            result.offset = haylen::lua::Stack::read<float>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "top");
-        if (!lua_isnil(L, -1)) {
-            result.top = haylen::lua::Stack::read<float>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "highest");
-        if (!lua_isnil(L, -1)) {
-            result.highest = haylen::lua::Stack::read<float>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "lowest");
-        if (!lua_isnil(L, -1)) {
-            result.lowest = haylen::lua::Stack::read<float>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "modal");
-        if (!lua_isnil(L, -1)) {
-            result.modal = haylen::lua::Stack::read<bool>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "width");
-        if (!lua_isnil(L, -1)) {
-            result.width = haylen::lua::Stack::read<float>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "maxWidth");
-        if (!lua_isnil(L, -1)) {
-            result.maxWidth = haylen::lua::Stack::read<float>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "maxHeight");
-        if (!lua_isnil(L, -1)) {
-            result.maxHeight = haylen::lua::Stack::read<float>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "grabber");
-        if (!lua_isnil(L, -1)) {
-            result.grabber = haylen::lua::Stack::read<bool>(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "display", [&] { result.display = haylen::lua::Stack::read<haylen::math::Rect2D>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "safe", [&] { result.safe = haylen::lua::Stack::read<haylen::math::Rect2D>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "pointsPerUnit", [&] { result.pointsPerUnit = haylen::lua::Stack::read<float>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "radius", [&] { result.radius = haylen::lua::Stack::read<float>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "contentHeight", [&] { result.contentHeight = haylen::lua::Stack::read<float>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "anchored", [&] { result.anchored = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "anchor", [&] { result.anchor = haylen::lua::Stack::read<haylen::math::Rect2D>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "rightToLeft", [&] { result.rightToLeft = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "compact", [&] { result.compact = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "offset", [&] { result.offset = haylen::lua::Stack::read<float>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "top", [&] { result.top = haylen::lua::Stack::read<float>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "highest", [&] { result.highest = haylen::lua::Stack::read<float>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "lowest", [&] { result.lowest = haylen::lua::Stack::read<float>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "modal", [&] { result.modal = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "width", [&] { result.width = haylen::lua::Stack::read<float>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "maxWidth", [&] { result.maxWidth = haylen::lua::Stack::read<float>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "maxHeight", [&] { result.maxHeight = haylen::lua::Stack::read<float>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "grabber", [&] { result.grabber = haylen::lua::Stack::read<bool>(L, -1); });
         return result;
     }
 };

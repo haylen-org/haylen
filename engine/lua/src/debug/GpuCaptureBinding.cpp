@@ -13,6 +13,7 @@
 #include "haylen/gpu/Device.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/lua/Binding.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Promise.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
@@ -31,12 +32,8 @@ int GpuCaptureBinding::captureGpuAsync(lua_State* L) {
     lua_Integer frames = 1;
     if (!lua_isnoneornil(L, 1)) {
         luaL_checktype(L, 1, LUA_TTABLE);
-        lua::Table::checkFields(L, 1, {kCaptureFields, lua::Promise::kTieOptions});
-        if (lua_getfield(L, 1, "frames") != LUA_TNIL) {
-            frames = luaL_checkinteger(L, -1);
-        }
-
-        lua_pop(L, 1);
+        const lua::Options fields(L, 1, {kCaptureFields, lua::Promise::kTieOptions});
+        fields.read("frames", frames);
     }
 
     if (frames < 1) {

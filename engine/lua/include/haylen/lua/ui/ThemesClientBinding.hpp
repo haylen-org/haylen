@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `b21cc88247fe2c52dbe3b635cce371e230e7f7327f18c47fc3b21a38ea4488c3`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `396f7da012f972eb7e4b3b79171b04bcd7f311bcb62866b22a15ed9feb5f2d5d`.
 #pragma once
 
 #include <array>
@@ -64,14 +64,10 @@ class ThemesClientBinding final {
     }
 
     [[nodiscard]] static haylen::ui::ThemesClient::Change readUiThemesChange(lua_State* L, int index) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::ui::ThemesClient::Change result;
-        lua_getfield(L, table, "seconds");
-        if (!lua_isnil(L, -1)) {
-            result.seconds = haylen::lua::Stack::read<float>(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "seconds", [&] { result.seconds = haylen::lua::Stack::read<float>(L, -1); });
         return result;
     }
 };

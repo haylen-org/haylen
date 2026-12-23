@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `65a88941a3b5fe820b40f8fa802d41058fa489db22f7125b5b57be5f5a70868a`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `02a1ef9c8642401371d2b9f81f2288c90f8f987272a8ba2afc97a7afdaa3ef03`.
 #pragma once
 
 #include <array>
@@ -128,177 +128,67 @@ class NativeViewClientBinding final {
     }
 
     [[nodiscard]] static haylen::platform::NativeViewClient::Frame readPlatformNativeViewFrame(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::platform::NativeViewClient::Frame result;
-        lua_getfield(L, table, "rect");
-        if (!lua_isnil(L, -1)) {
-            result.rect = haylen::lua::Stack::read<haylen::math::Rect2D>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "linear");
-        if (!lua_isnil(L, -1)) {
-            result.linear = haylen::lua::Stack::read<haylen::math::Vec4>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "translation");
-        if (!lua_isnil(L, -1)) {
-            result.translation = haylen::lua::Stack::read<haylen::math::Vec2>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "clip");
-        if (!lua_isnil(L, -1)) {
-            result.clip = haylen::lua::Stack::read<haylen::math::Rect2D>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "radii");
-        if (!lua_isnil(L, -1)) {
-            result.radii = haylen::lua::Stack::read<haylen::math::Vec4>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "opacity");
-        if (!lua_isnil(L, -1)) {
-            result.opacity = haylen::lua::Stack::read<float>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "visible");
-        if (!lua_isnil(L, -1)) {
-            result.visible = haylen::lua::Stack::read<bool>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "layer");
-        if (!lua_isnil(L, -1)) {
-            result.layer = haylen::lua::Stack::read<std::uint32_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "touchRegions");
-        if (!lua_isnil(L, -1)) {
-            result.touchRegions = readRectList(L, -1, storage);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "dragsHorizontally");
-        if (!lua_isnil(L, -1)) {
-            result.dragsHorizontally = haylen::lua::Stack::read<bool>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "dragsVertically");
-        if (!lua_isnil(L, -1)) {
-            result.dragsVertically = haylen::lua::Stack::read<bool>(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "rect", [&] { result.rect = haylen::lua::Stack::read<haylen::math::Rect2D>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "linear", [&] { result.linear = haylen::lua::Stack::read<haylen::math::Vec4>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "translation", [&] { result.translation = haylen::lua::Stack::read<haylen::math::Vec2>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "clip", [&] { result.clip = haylen::lua::Stack::read<haylen::math::Rect2D>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "radii", [&] { result.radii = haylen::lua::Stack::read<haylen::math::Vec4>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "opacity", [&] { result.opacity = haylen::lua::Stack::read<float>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "visible", [&] { result.visible = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "layer", [&] { result.layer = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "touchRegions", [&] { result.touchRegions = readRectList(L, -1, storage); });
+        haylen::lua::ContractValues::readField(L, table, "dragsHorizontally", [&] { result.dragsHorizontally = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "dragsVertically", [&] { result.dragsVertically = haylen::lua::Stack::read<bool>(L, -1); });
         return result;
     }
 
     [[nodiscard]] static haylen::platform::NativeViewClient::Key readPlatformNativeViewKey(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::platform::NativeViewClient::Key result;
-        lua_getfield(L, table, "key");
-        if (!lua_isnil(L, -1)) {
-            result.key = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "down");
-        if (!lua_isnil(L, -1)) {
-            result.down = haylen::lua::Stack::read<bool>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "repeat");
-        if (!lua_isnil(L, -1)) {
-            result.repeat = haylen::lua::Stack::read<bool>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "modifiers");
-        if (!lua_isnil(L, -1)) {
-            result.modifiers = readPlatformNativeViewModifiers(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "key", [&] { result.key = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "down", [&] { result.down = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "repeat", [&] { result.repeat = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "modifiers", [&] { result.modifiers = readPlatformNativeViewModifiers(L, -1); });
         return result;
     }
 
     [[nodiscard]] static haylen::platform::NativeViewClient::Modifiers readPlatformNativeViewModifiers(lua_State* L, int index) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::platform::NativeViewClient::Modifiers result;
-        lua_getfield(L, table, "shift");
-        if (!lua_isnil(L, -1)) {
-            result.shift = haylen::lua::Stack::read<bool>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "control");
-        if (!lua_isnil(L, -1)) {
-            result.control = haylen::lua::Stack::read<bool>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "alt");
-        if (!lua_isnil(L, -1)) {
-            result.alt = haylen::lua::Stack::read<bool>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "super");
-        if (!lua_isnil(L, -1)) {
-            result.super = haylen::lua::Stack::read<bool>(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "shift", [&] { result.shift = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "control", [&] { result.control = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "alt", [&] { result.alt = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "super", [&] { result.super = haylen::lua::Stack::read<bool>(L, -1); });
         return result;
     }
 
     [[nodiscard]] static haylen::platform::NativeViewClient::Pointer readPlatformNativeViewPointer(lua_State* L, int index) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::platform::NativeViewClient::Pointer result;
-        lua_getfield(L, table, "kind");
-        if (!lua_isnil(L, -1)) {
-            result.kind = haylen::lua::Stack::read<haylen::platform::NativeViewClient::PointerKind>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "device");
-        if (!lua_isnil(L, -1)) {
-            result.device = haylen::lua::Stack::read<haylen::platform::NativeViewClient::PointerDevice>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "id");
-        if (!lua_isnil(L, -1)) {
-            result.id = haylen::lua::Stack::read<std::uint64_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "position");
-        if (!lua_isnil(L, -1)) {
-            result.position = haylen::lua::Stack::read<haylen::math::Vec2>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "button");
-        if (!lua_isnil(L, -1)) {
-            result.button = haylen::lua::Stack::read<haylen::platform::NativeViewClient::PointerButton>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "scroll");
-        if (!lua_isnil(L, -1)) {
-            result.scroll = haylen::lua::Stack::read<haylen::math::Vec2>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "precise");
-        if (!lua_isnil(L, -1)) {
-            result.precise = haylen::lua::Stack::read<bool>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "modifiers");
-        if (!lua_isnil(L, -1)) {
-            result.modifiers = readPlatformNativeViewModifiers(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "kind", [&] { result.kind = haylen::lua::Stack::read<haylen::platform::NativeViewClient::PointerKind>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "device", [&] { result.device = haylen::lua::Stack::read<haylen::platform::NativeViewClient::PointerDevice>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "id", [&] { result.id = haylen::lua::Stack::read<std::uint64_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "position", [&] { result.position = haylen::lua::Stack::read<haylen::math::Vec2>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "button", [&] { result.button = haylen::lua::Stack::read<haylen::platform::NativeViewClient::PointerButton>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "scroll", [&] { result.scroll = haylen::lua::Stack::read<haylen::math::Vec2>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "precise", [&] { result.precise = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "modifiers", [&] { result.modifiers = readPlatformNativeViewModifiers(L, -1); });
         return result;
     }
 
     [[nodiscard]] static std::span<const HaylenRect> readRectList(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         const auto count = static_cast<std::size_t>(luaL_len(L, table));
         const std::span<HaylenRect> items = storage.makeItems<HaylenRect>(count);
         for (std::size_t position = 0; position < count; ++position) {
-            lua_rawgeti(L, table, static_cast<lua_Integer>(position + 1));
-            items[position] = haylen::core::ContractValues::toC(haylen::lua::Stack::read<haylen::math::Rect2D>(L, -1));
-            lua_pop(L, 1);
+            haylen::lua::ContractValues::readItem(L, table, position + 1, [&] { items[position] = haylen::core::ContractValues::toC(haylen::lua::Stack::read<haylen::math::Rect2D>(L, -1)); });
         }
         return items;
     }

@@ -3,6 +3,7 @@
 #include <lua.hpp>
 
 #include <format>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -11,6 +12,7 @@
 #include "haylen/core/Variant.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/Userdata.hpp"
+#include "haylen/lua/ValueCheck.hpp"
 #include "haylen/lua/VariantConverter.hpp"
 
 namespace haylen::lua {
@@ -65,7 +67,7 @@ void TypeObjects::pushMetatable(lua_State* L, const haylen::core::TypeDescriptor
 
 TypeObjects::Object& TypeObjects::check(lua_State* L, int index) {
     if (!test(L, index)) {
-        luaL_typeerror(L, index, "object of a registered type");
+        ValueCheck::failType(L, index, "object of a registered type");
     }
 
     auto& object = *static_cast<Object*>(lua_touserdata(L, index));

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `1008e5a7b011b0d792b13478757c6e5c408efb8ada0318d17010301040e7d3b0`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `7f17d454a5c16e86f5a19a3435df25c23320498928062bed11ec92215ba0e959`.
 #pragma once
 
 #include <array>
@@ -56,34 +56,14 @@ class ScriptedAuthenticatorProvider final : public haylen::net::AuthenticatorPro
     }
 
     [[nodiscard]] static haylen::net::AuthenticatorClient::SignIn readNetAuthenticatorSignIn(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::net::AuthenticatorClient::SignIn result;
-        lua_getfield(L, table, "outcome");
-        if (!lua_isnil(L, -1)) {
-            result.outcome = haylen::lua::Stack::read<haylen::net::AuthenticatorClient::Outcome>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "account");
-        if (!lua_isnil(L, -1)) {
-            result.account = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "name");
-        if (!lua_isnil(L, -1)) {
-            result.name = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "ticket");
-        if (!lua_isnil(L, -1)) {
-            result.ticket = haylen::lua::ContractValues::readBytes(L, -1, storage);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "message");
-        if (!lua_isnil(L, -1)) {
-            result.message = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "outcome", [&] { result.outcome = haylen::lua::Stack::read<haylen::net::AuthenticatorClient::Outcome>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "account", [&] { result.account = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "name", [&] { result.name = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "ticket", [&] { result.ticket = haylen::lua::ContractValues::readBytes(L, -1, storage); });
+        haylen::lua::ContractValues::readField(L, table, "message", [&] { result.message = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         return result;
     }
 };

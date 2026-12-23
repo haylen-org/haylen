@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `d06ce48fc16bb14f55a63ac6ad902faae01501c50425a1c116cb347c4d0e62a2`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `5e56b28a8a0f0b848df77b48b0e283cdd318ddf21592a65065e2929b51c6fb31`.
 #pragma once
 
 #include <array>
@@ -57,24 +57,12 @@ class SocketsClientBinding final {
     }
 
     [[nodiscard]] static haylen::platform::SocketsClient::Options readPlatformSocketsOptions(lua_State* L, int index) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::platform::SocketsClient::Options result;
-        lua_getfield(L, table, "security");
-        if (!lua_isnil(L, -1)) {
-            result.security = haylen::lua::Stack::read<haylen::platform::SocketsClient::Security>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "connectTimeout");
-        if (!lua_isnil(L, -1)) {
-            result.connectTimeout = haylen::lua::Stack::read<float>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "noDelay");
-        if (!lua_isnil(L, -1)) {
-            result.noDelay = haylen::lua::Stack::read<bool>(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "security", [&] { result.security = haylen::lua::Stack::read<haylen::platform::SocketsClient::Security>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "connectTimeout", [&] { result.connectTimeout = haylen::lua::Stack::read<float>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "noDelay", [&] { result.noDelay = haylen::lua::Stack::read<bool>(L, -1); });
         return result;
     }
 };

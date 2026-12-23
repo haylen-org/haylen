@@ -109,7 +109,9 @@ TEST_F(LanguageProviderTest, RefusesWhatItCannotRead) {
     mountEditor();
     type(U"p");
     frames(2);
-    EXPECT_NE(getEngine().getError(), nullptr);
+    ASSERT_NE(getEngine().getError(), nullptr);
+    const std::string& message = getEngine().getError()->getMessage();
+    EXPECT_NE(message.find("The field \"suggestions[1].kind\" is invalid: unknown value 'shape'. It takes \""), std::string::npos) << message;
 }
 
 } // namespace haylen::lua::ui

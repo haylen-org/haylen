@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `622c6e2b60211b5142561ac3015b6e871a03180480ae5f70695ef356ab38c405`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `bb03f028d53e3a7a84d21d187ef97ef63171d835913a5dbbd16b45b44b161dcb`.
 #pragma once
 
 #include <cstddef>
@@ -167,302 +167,172 @@ class ScriptedLanguageProviderProvider final : public haylen::ui::LanguageProvid
     }
 
     [[nodiscard]] static std::span<const HaylenString> readStringList(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         const auto count = static_cast<std::size_t>(luaL_len(L, table));
         const std::span<HaylenString> items = storage.makeItems<HaylenString>(count);
         for (std::size_t position = 0; position < count; ++position) {
-            lua_rawgeti(L, table, static_cast<lua_Integer>(position + 1));
-            items[position] = haylen::core::ContractValues::toC(storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)));
-            lua_pop(L, 1);
+            haylen::lua::ContractValues::readItem(L, table, position + 1, [&] { items[position] = haylen::core::ContractValues::toC(storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1))); });
         }
         return items;
     }
 
     [[nodiscard]] static haylen::ui::LanguageProviderClient::Action readUiLanguageProviderAction(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::ui::LanguageProviderClient::Action result;
-        lua_getfield(L, table, "title");
-        if (!lua_isnil(L, -1)) {
-            result.title = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "edits");
-        if (!lua_isnil(L, -1)) {
-            result.edits = readUiLanguageProviderEditList(L, -1, storage);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "title", [&] { result.title = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "edits", [&] { result.edits = readUiLanguageProviderEditList(L, -1, storage); });
         return result;
     }
 
     [[nodiscard]] static std::span<const HaylenUiLanguageProviderAction> readUiLanguageProviderActionList(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         const auto count = static_cast<std::size_t>(luaL_len(L, table));
         const std::span<HaylenUiLanguageProviderAction> items = storage.makeItems<HaylenUiLanguageProviderAction>(count);
         const std::span<haylen::ui::LanguageProviderClient::Action> values = storage.makeItems<haylen::ui::LanguageProviderClient::Action>(count);
         for (std::size_t position = 0; position < count; ++position) {
-            lua_rawgeti(L, table, static_cast<lua_Integer>(position + 1));
-            values[position] = readUiLanguageProviderAction(L, -1, storage);
+            haylen::lua::ContractValues::readItem(L, table, position + 1, [&] { values[position] = readUiLanguageProviderAction(L, -1, storage); });
             items[position] = haylen::ui::LanguageProviderClient::Action::toC(values[position]);
-            lua_pop(L, 1);
         }
         return items;
     }
 
     [[nodiscard]] static haylen::ui::LanguageProviderClient::ActionsAnswer readUiLanguageProviderActionsAnswer(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::ui::LanguageProviderClient::ActionsAnswer result;
-        lua_getfield(L, table, "actions");
-        if (!lua_isnil(L, -1)) {
-            result.actions = readUiLanguageProviderActionList(L, -1, storage);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "actions", [&] { result.actions = readUiLanguageProviderActionList(L, -1, storage); });
         return result;
     }
 
     [[nodiscard]] static haylen::ui::LanguageProviderClient::Diagnostic readUiLanguageProviderDiagnostic(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::ui::LanguageProviderClient::Diagnostic result;
-        lua_getfield(L, table, "line");
-        if (!lua_isnil(L, -1)) {
-            result.line = haylen::lua::Stack::read<std::uint32_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "from");
-        if (!lua_isnil(L, -1)) {
-            result.from = haylen::lua::Stack::read<std::uint32_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "to");
-        if (!lua_isnil(L, -1)) {
-            result.to = haylen::lua::Stack::read<std::uint32_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "severity");
-        if (!lua_isnil(L, -1)) {
-            result.severity = haylen::lua::Stack::read<haylen::ui::LanguageProviderClient::Severity>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "message");
-        if (!lua_isnil(L, -1)) {
-            result.message = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "line", [&] { result.line = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "from", [&] { result.from = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "to", [&] { result.to = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "severity", [&] { result.severity = haylen::lua::Stack::read<haylen::ui::LanguageProviderClient::Severity>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "message", [&] { result.message = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         return result;
     }
 
     [[nodiscard]] static std::span<const HaylenUiLanguageProviderDiagnostic> readUiLanguageProviderDiagnosticList(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         const auto count = static_cast<std::size_t>(luaL_len(L, table));
         const std::span<HaylenUiLanguageProviderDiagnostic> items = storage.makeItems<HaylenUiLanguageProviderDiagnostic>(count);
         const std::span<haylen::ui::LanguageProviderClient::Diagnostic> values = storage.makeItems<haylen::ui::LanguageProviderClient::Diagnostic>(count);
         for (std::size_t position = 0; position < count; ++position) {
-            lua_rawgeti(L, table, static_cast<lua_Integer>(position + 1));
-            values[position] = readUiLanguageProviderDiagnostic(L, -1, storage);
+            haylen::lua::ContractValues::readItem(L, table, position + 1, [&] { values[position] = readUiLanguageProviderDiagnostic(L, -1, storage); });
             items[position] = haylen::ui::LanguageProviderClient::Diagnostic::toC(values[position]);
-            lua_pop(L, 1);
         }
         return items;
     }
 
     [[nodiscard]] static haylen::ui::LanguageProviderClient::DiagnosticsAnswer readUiLanguageProviderDiagnosticsAnswer(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::ui::LanguageProviderClient::DiagnosticsAnswer result;
-        lua_getfield(L, table, "diagnostics");
-        if (!lua_isnil(L, -1)) {
-            result.diagnostics = readUiLanguageProviderDiagnosticList(L, -1, storage);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "diagnostics", [&] { result.diagnostics = readUiLanguageProviderDiagnosticList(L, -1, storage); });
         return result;
     }
 
     [[nodiscard]] static haylen::ui::LanguageProviderClient::Edit readUiLanguageProviderEdit(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::ui::LanguageProviderClient::Edit result;
-        lua_getfield(L, table, "from");
-        if (!lua_isnil(L, -1)) {
-            result.from = readUiLanguageProviderPosition(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "to");
-        if (!lua_isnil(L, -1)) {
-            result.to = readUiLanguageProviderPosition(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "text");
-        if (!lua_isnil(L, -1)) {
-            result.text = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "from", [&] { result.from = readUiLanguageProviderPosition(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "to", [&] { result.to = readUiLanguageProviderPosition(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "text", [&] { result.text = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         return result;
     }
 
     [[nodiscard]] static std::span<const HaylenUiLanguageProviderEdit> readUiLanguageProviderEditList(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         const auto count = static_cast<std::size_t>(luaL_len(L, table));
         const std::span<HaylenUiLanguageProviderEdit> items = storage.makeItems<HaylenUiLanguageProviderEdit>(count);
         const std::span<haylen::ui::LanguageProviderClient::Edit> values = storage.makeItems<haylen::ui::LanguageProviderClient::Edit>(count);
         for (std::size_t position = 0; position < count; ++position) {
-            lua_rawgeti(L, table, static_cast<lua_Integer>(position + 1));
-            values[position] = readUiLanguageProviderEdit(L, -1, storage);
+            haylen::lua::ContractValues::readItem(L, table, position + 1, [&] { values[position] = readUiLanguageProviderEdit(L, -1, storage); });
             items[position] = haylen::ui::LanguageProviderClient::Edit::toC(values[position]);
-            lua_pop(L, 1);
         }
         return items;
     }
 
     [[nodiscard]] static haylen::ui::LanguageProviderClient::EditsAnswer readUiLanguageProviderEditsAnswer(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::ui::LanguageProviderClient::EditsAnswer result;
-        lua_getfield(L, table, "edits");
-        if (!lua_isnil(L, -1)) {
-            result.edits = readUiLanguageProviderEditList(L, -1, storage);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "edits", [&] { result.edits = readUiLanguageProviderEditList(L, -1, storage); });
         return result;
     }
 
     [[nodiscard]] static haylen::ui::LanguageProviderClient::HoverAnswer readUiLanguageProviderHoverAnswer(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::ui::LanguageProviderClient::HoverAnswer result;
-        lua_getfield(L, table, "found");
-        if (!lua_isnil(L, -1)) {
-            result.found = haylen::lua::Stack::read<bool>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "text");
-        if (!lua_isnil(L, -1)) {
-            result.text = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "from");
-        if (!lua_isnil(L, -1)) {
-            result.from = readUiLanguageProviderPosition(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "to");
-        if (!lua_isnil(L, -1)) {
-            result.to = readUiLanguageProviderPosition(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "found", [&] { result.found = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "text", [&] { result.text = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "from", [&] { result.from = readUiLanguageProviderPosition(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "to", [&] { result.to = readUiLanguageProviderPosition(L, -1); });
         return result;
     }
 
     [[nodiscard]] static haylen::ui::LanguageProviderClient::Position readUiLanguageProviderPosition(lua_State* L, int index) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::ui::LanguageProviderClient::Position result;
-        lua_getfield(L, table, "line");
-        if (!lua_isnil(L, -1)) {
-            result.line = haylen::lua::Stack::read<std::uint32_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "column");
-        if (!lua_isnil(L, -1)) {
-            result.column = haylen::lua::Stack::read<std::uint32_t>(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "line", [&] { result.line = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "column", [&] { result.column = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
         return result;
     }
 
     [[nodiscard]] static haylen::ui::LanguageProviderClient::SignatureAnswer readUiLanguageProviderSignatureAnswer(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::ui::LanguageProviderClient::SignatureAnswer result;
-        lua_getfield(L, table, "found");
-        if (!lua_isnil(L, -1)) {
-            result.found = haylen::lua::Stack::read<bool>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "label");
-        if (!lua_isnil(L, -1)) {
-            result.label = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "parameters");
-        if (!lua_isnil(L, -1)) {
-            result.parameters = readStringList(L, -1, storage);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "active");
-        if (!lua_isnil(L, -1)) {
-            result.active = haylen::lua::Stack::read<std::uint32_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "documentation");
-        if (!lua_isnil(L, -1)) {
-            result.documentation = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "found", [&] { result.found = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "label", [&] { result.label = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "parameters", [&] { result.parameters = readStringList(L, -1, storage); });
+        haylen::lua::ContractValues::readField(L, table, "active", [&] { result.active = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "documentation", [&] { result.documentation = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         return result;
     }
 
     [[nodiscard]] static haylen::ui::LanguageProviderClient::Suggestion readUiLanguageProviderSuggestion(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::ui::LanguageProviderClient::Suggestion result;
-        lua_getfield(L, table, "label");
-        if (!lua_isnil(L, -1)) {
-            result.label = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "kind");
-        if (!lua_isnil(L, -1)) {
-            result.kind = haylen::lua::Stack::read<haylen::ui::LanguageProviderClient::SuggestionKind>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "detail");
-        if (!lua_isnil(L, -1)) {
-            result.detail = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "documentation");
-        if (!lua_isnil(L, -1)) {
-            result.documentation = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "insert");
-        if (!lua_isnil(L, -1)) {
-            result.insert = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "label", [&] { result.label = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "kind", [&] { result.kind = haylen::lua::Stack::read<haylen::ui::LanguageProviderClient::SuggestionKind>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "detail", [&] { result.detail = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "documentation", [&] { result.documentation = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "insert", [&] { result.insert = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         return result;
     }
 
     [[nodiscard]] static std::span<const HaylenUiLanguageProviderSuggestion> readUiLanguageProviderSuggestionList(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         const auto count = static_cast<std::size_t>(luaL_len(L, table));
         const std::span<HaylenUiLanguageProviderSuggestion> items = storage.makeItems<HaylenUiLanguageProviderSuggestion>(count);
         const std::span<haylen::ui::LanguageProviderClient::Suggestion> values = storage.makeItems<haylen::ui::LanguageProviderClient::Suggestion>(count);
         for (std::size_t position = 0; position < count; ++position) {
-            lua_rawgeti(L, table, static_cast<lua_Integer>(position + 1));
-            values[position] = readUiLanguageProviderSuggestion(L, -1, storage);
+            haylen::lua::ContractValues::readItem(L, table, position + 1, [&] { values[position] = readUiLanguageProviderSuggestion(L, -1, storage); });
             items[position] = haylen::ui::LanguageProviderClient::Suggestion::toC(values[position]);
-            lua_pop(L, 1);
         }
         return items;
     }
 
     [[nodiscard]] static haylen::ui::LanguageProviderClient::SuggestionsAnswer readUiLanguageProviderSuggestionsAnswer(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::ui::LanguageProviderClient::SuggestionsAnswer result;
-        lua_getfield(L, table, "suggestions");
-        if (!lua_isnil(L, -1)) {
-            result.suggestions = readUiLanguageProviderSuggestionList(L, -1, storage);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "suggestions", [&] { result.suggestions = readUiLanguageProviderSuggestionList(L, -1, storage); });
         return result;
     }
 };

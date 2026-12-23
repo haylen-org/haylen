@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `809e07ae10cac1b3c0cd88011a21dc47c131723e2e4aace0b92a19ca6dda12f2`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `4d2de5f68295cf488912202268aae90bff7b3bf009861781865e3bf9f0278029`.
 #pragma once
 
 #include <lua.hpp>
@@ -52,29 +52,13 @@ class ScriptedNavigationEffectProvider final : public haylen::ui::NavigationEffe
     }
 
     [[nodiscard]] static haylen::ui::NavigationEffectClient::Pose readUiNavigationEffectPose(lua_State* L, int index) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::ui::NavigationEffectClient::Pose result;
-        lua_getfield(L, table, "offset");
-        if (!lua_isnil(L, -1)) {
-            result.offset = haylen::lua::Stack::read<haylen::math::Vec2>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "scale");
-        if (!lua_isnil(L, -1)) {
-            result.scale = haylen::lua::Stack::read<haylen::math::Vec2>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "opacity");
-        if (!lua_isnil(L, -1)) {
-            result.opacity = haylen::lua::Stack::read<float>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "tint");
-        if (!lua_isnil(L, -1)) {
-            result.tint = haylen::lua::Stack::read<haylen::math::Color>(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "offset", [&] { result.offset = haylen::lua::Stack::read<haylen::math::Vec2>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "scale", [&] { result.scale = haylen::lua::Stack::read<haylen::math::Vec2>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "opacity", [&] { result.opacity = haylen::lua::Stack::read<float>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "tint", [&] { result.tint = haylen::lua::Stack::read<haylen::math::Color>(L, -1); });
         return result;
     }
 };

@@ -235,7 +235,7 @@ MeshData3D Mesh3DBinding::readSource(lua_State* L, int index, const lua::Options
 
     lua_getfield(L, index, "lods");
     if (!lua_isnil(L, -1)) {
-        luaL_checktype(L, -1, LUA_TTABLE);
+        lua::Table::requireType(L, "lods", LUA_TTABLE);
         const int lods = lua_gettop(L);
         for (lua_Integer level = 1; level <= static_cast<lua_Integer>(lua_rawlen(L, lods)); ++level) {
             lua_rawgeti(L, lods, level);
@@ -378,7 +378,7 @@ void Mesh3DBinding::readInterleaved(lua_State* L, int value, MeshData3D& data) {
 
     std::vector<MeshData3D::VertexStream> streams;
     lua_getfield(L, value, "attributes");
-    luaL_checktype(L, -1, LUA_TTABLE);
+    lua::Table::requireType(L, "attributes", LUA_TTABLE);
     const lua::Options attributes(L, lua_gettop(L), {known});
     for (const auto& [name, semantic] : names) {
         if (attributes.push(name.data())) {

@@ -9,6 +9,7 @@
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
+#include "haylen/lua/ValueCheck.hpp"
 
 namespace haylen::lua::lighting2d {
 
@@ -22,7 +23,7 @@ haylen::lighting2d::Light LightBinding::read(lua_State* L, int index) {
         return light;
     }
 
-    luaL_checktype(L, index, LUA_TTABLE);
+    lua::ValueCheck::requireType(L, index, LUA_TTABLE);
     const int table = lua_absindex(L, index);
     const lua::Options fields(L, table, {kFields});
     fields.read("type", light.type);

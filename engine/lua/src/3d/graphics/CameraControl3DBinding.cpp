@@ -1,6 +1,7 @@
 #include "3d/graphics/CameraControl3DBinding.hpp"
 
 #include <algorithm>
+#include <format>
 #include <lua.hpp>
 #include <optional>
 #include <stdexcept>
@@ -254,8 +255,13 @@ std::optional<float> CameraControl3DBinding::probe(const Control3D& control, con
     lua_call(L, 1, 1);
     std::optional<float> distance;
     if (!lua_isnil(L, -1)) {
-        distance = static_cast<float>(luaL_checknumber(L, -1));
+        if (lua_isnumber(L, -1) == 0) {
+            throw std::invalid_argument(std::format("The function \"probe\" of a camera control returns a distance or nil, and it returned a value of the type \"{}\".", luaL_typename(L, -1)));
+        }
+
+        distance = static_cast<float>(lua_tonumber(L, -1));
     }
+
     lua_pop(L, 1);
     return distance;
 }

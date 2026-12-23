@@ -51,6 +51,7 @@
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
+#include "haylen/lua/ValueCheck.hpp"
 #include "haylen/math/Geometry2D.hpp"
 #include "haylen/math/Insets.hpp"
 #include "haylen/math/Rect2D.hpp"
@@ -761,7 +762,7 @@ int Graphics2DBinding::drawMetaballs(lua_State* L) {
     for (std::size_t point = 0; point < points.size(); ++point) {
         lua_rawgeti(L, 1, static_cast<lua_Integer>(point * 2 + 1));
         lua_rawgeti(L, 1, static_cast<lua_Integer>(point * 2 + 2));
-        points[point] = {lua::Converter<float>::fromNumber(luaL_checknumber(L, -2)), lua::Converter<float>::fromNumber(luaL_checknumber(L, -1))};
+        points[point] = {lua::Converter<float>::fromNumber(lua::ValueCheck::readNumber(L, -2)), lua::Converter<float>::fromNumber(lua::ValueCheck::readNumber(L, -1))};
         lua_pop(L, 2);
     }
 

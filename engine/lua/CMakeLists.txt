@@ -311,6 +311,8 @@ set(HAYLEN_LUA_SOURCES
   src/toolkit/TypeConverter.cpp
   src/toolkit/TypeObjects.cpp
   src/toolkit/Userdata.cpp
+  src/toolkit/ValueCheck.cpp
+  src/toolkit/ValueError.cpp
   src/toolkit/VariantConverter.cpp
   src/toolkit/WeakReference.cpp
   src/ui/CollectionBinding.cpp

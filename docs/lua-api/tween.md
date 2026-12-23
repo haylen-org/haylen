@@ -534,7 +534,7 @@ Builds one tween for each element of the sequence `targets` with `make(target, i
 | `'end'` | Starts with the last target. |
 | `'center'` | Starts from the middle and goes outwards, so targets at the same distance from the middle start together. |
 
-An empty sequence raises `A stagger needs at least one tween.`, and a `seconds` that is not finite raises `A stagger needs a finite number of seconds between its tweens.`. A `make` that returns anything but a tween or a timeline raises `bad argument #-1 to 'stagger' (haylen.Tween expected, got <type>)`, and one that returns the same tween twice raises `A stagger cannot hold the same tween twice.`. The tweens of `make` join the timeline only when every one of them can, as [`Timeline`](#timeline) describes, so a stagger that raises an error leaves them playing on their own.
+An empty sequence raises `A stagger needs at least one tween.`, and a `seconds` that is not finite raises `A stagger needs a finite number of seconds between its tweens.`. A `make` that returns anything but a tween or a timeline raises `The function of a stagger returns a tween or a timeline for each item, and the result of the item <place> is invalid: haylen.Tween expected, got <type>.`, and one that returns the same tween twice raises `A stagger cannot hold the same tween twice.`. The tweens of `make` join the timeline only when every one of them can, as [`Timeline`](#timeline) describes, so a stagger that raises an error leaves them playing on their own.
 
 ```lua
 local tween = require('haylen.tween')
@@ -1109,7 +1109,7 @@ These messages come from the functions and methods when they are called.
 | `A stagger needs at least one tween.` | The sequence of `tween.stagger` is empty. |
 | `A stagger needs a finite number of seconds between its tweens.` | The `seconds` of `tween.stagger` is NaN or infinite. |
 | `A stagger cannot hold the same tween twice.` | The function `make` of `tween.stagger` returned one tween for two targets. |
-| `bad argument #-1 to 'stagger' (haylen.Tween expected, got <type>)` | The function `make` of `tween.stagger` returned something else than a tween. |
+| `The function of a stagger returns a tween or a timeline for each item, and the result of the item <place> is invalid: haylen.Tween expected, got <type>.` | The function `make` of `tween.stagger` returned something else than a tween. |
 | `bad argument #1 to 'append' (haylen.Tween expected, got <type>)` | An item of `append` or `join` is another type, with the name of that method. The item of `insert` raises the same message with `#2 to 'insert'`. |
 | `Only a tween that has not started and is in no other timeline can join a timeline.` | The tween already started, was cancelled or is in another timeline. |
 | `A timeline cannot hold itself.` | A timeline would hold itself or a timeline that holds it. |

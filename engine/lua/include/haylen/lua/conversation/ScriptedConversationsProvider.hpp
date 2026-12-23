@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `cd219e33a2151c7d7ed31ec565f443dfb8e1cd2f170c3dd030d68101a7739a1b`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `ea4feb46e80e9a18277d1493583bcd33da398a1e5f5b1f91190c161b1ffe9edd`.
 #pragma once
 
 #include <cstddef>
@@ -178,65 +178,39 @@ class ScriptedConversationsProvider final : public haylen::conversation::Convers
     }
 
     [[nodiscard]] static haylen::conversation::ConversationsClient::Choice readConversationConversationsChoice(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::conversation::ConversationsClient::Choice result;
-        lua_getfield(L, table, "text");
-        if (!lua_isnil(L, -1)) {
-            result.text = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "text", [&] { result.text = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         return result;
     }
 
     [[nodiscard]] static haylen::conversation::ConversationsClient::Command readConversationConversationsCommand(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::conversation::ConversationsClient::Command result;
-        lua_getfield(L, table, "name");
-        if (!lua_isnil(L, -1)) {
-            result.name = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "arguments");
-        if (!lua_isnil(L, -1)) {
-            result.arguments = haylen::lua::VariantConverter::read(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "name", [&] { result.name = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "arguments", [&] { result.arguments = haylen::lua::VariantConverter::read(L, -1); });
         return result;
     }
 
     [[nodiscard]] static haylen::conversation::ConversationsClient::Line readConversationConversationsLine(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::conversation::ConversationsClient::Line result;
-        lua_getfield(L, table, "speaker");
-        if (!lua_isnil(L, -1)) {
-            result.speaker = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "text");
-        if (!lua_isnil(L, -1)) {
-            result.text = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "tags");
-        if (!lua_isnil(L, -1)) {
-            result.tags = readStringList(L, -1, storage);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "speaker", [&] { result.speaker = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "text", [&] { result.text = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "tags", [&] { result.tags = readStringList(L, -1, storage); });
         return result;
     }
 
     [[nodiscard]] static std::span<const HaylenString> readStringList(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         const auto count = static_cast<std::size_t>(luaL_len(L, table));
         const std::span<HaylenString> items = storage.makeItems<HaylenString>(count);
         for (std::size_t position = 0; position < count; ++position) {
-            lua_rawgeti(L, table, static_cast<lua_Integer>(position + 1));
-            items[position] = haylen::core::ContractValues::toC(storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)));
-            lua_pop(L, 1);
+            haylen::lua::ContractValues::readItem(L, table, position + 1, [&] { items[position] = haylen::core::ContractValues::toC(storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1))); });
         }
         return items;
     }

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `42f3225411978ff912430d04062e703142b3c1aa1d9dac487198e4eb7cbf4537`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `dacd003a79d6f7204f6e8ba8beb29e51681489de100c5489486cce79de2e8d03`.
 #pragma once
 
 #include <lua.hpp>
@@ -48,19 +48,11 @@ class ScriptedResumeStoreProvider final : public haylen::storage::ResumeStorePro
 
   private:
     [[nodiscard]] static haylen::storage::ResumeStoreClient::Restored readStorageResumeStoreRestored(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::storage::ResumeStoreClient::Restored result;
-        lua_getfield(L, table, "value");
-        if (!lua_isnil(L, -1)) {
-            result.value = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "age");
-        if (!lua_isnil(L, -1)) {
-            result.age = haylen::lua::Stack::read<double>(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "value", [&] { result.value = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "age", [&] { result.age = haylen::lua::Stack::read<double>(L, -1); });
         return result;
     }
 

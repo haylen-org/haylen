@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `20c4961ebe548cec3c5b50f585c02dc91161085fc59d4a14bb851bc7b296b28c`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `d1ae6eaa1eb66edbfa61299aec61aedece0ddea5dcee032ab9b5f9c1f7d57622`.
 #pragma once
 
 #include <exception>
@@ -156,19 +156,11 @@ class ScriptedSnapshotsProvider final : public haylen::core::SnapshotsProvider, 
 
   private:
     [[nodiscard]] static haylen::core::SnapshotsClient::PartHash readCoreSnapshotsPartHash(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::core::SnapshotsClient::PartHash result;
-        lua_getfield(L, table, "name");
-        if (!lua_isnil(L, -1)) {
-            result.name = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "hash");
-        if (!lua_isnil(L, -1)) {
-            result.hash = haylen::lua::Stack::read<std::uint64_t>(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "name", [&] { result.name = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "hash", [&] { result.hash = haylen::lua::Stack::read<std::uint64_t>(L, -1); });
         return result;
     }
 

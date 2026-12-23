@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `0f1d53c10b5a1ae28cacbc6b6b14ef49fb7267f9c2f6cbb0ccc33e2d599a66e3`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `470549a7c8a27f4b4b293a946d3cc3ec27734964a223578000b7814a9975e3a2`.
 #pragma once
 
 #include <cstddef>
@@ -113,46 +113,22 @@ class ScriptedBehaviorOperation3DProvider final : public haylen::graphics3d::Beh
     }
 
     [[nodiscard]] static haylen::graphics3d::BehaviorOperation3DClient::Node readGraphics3dBehaviorOperation3DNode(lua_State* L, int index) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::graphics3d::BehaviorOperation3DClient::Node result;
-        lua_getfield(L, table, "id");
-        if (!lua_isnil(L, -1)) {
-            result.id = haylen::lua::Stack::read<std::uint64_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "trigger");
-        if (!lua_isnil(L, -1)) {
-            result.trigger = haylen::lua::Stack::read<haylen::graphics3d::BehaviorOperation3DClient::Trigger>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "stateCount");
-        if (!lua_isnil(L, -1)) {
-            result.stateCount = haylen::lua::Stack::read<std::uint32_t>(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "id", [&] { result.id = haylen::lua::Stack::read<std::uint64_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "trigger", [&] { result.trigger = haylen::lua::Stack::read<haylen::graphics3d::BehaviorOperation3DClient::Trigger>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "stateCount", [&] { result.stateCount = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
         return result;
     }
 
     [[nodiscard]] static haylen::graphics3d::BehaviorOperation3DClient::Socket readGraphics3dBehaviorOperation3DSocket(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::graphics3d::BehaviorOperation3DClient::Socket result;
-        lua_getfield(L, table, "kind");
-        if (!lua_isnil(L, -1)) {
-            result.kind = haylen::lua::Stack::read<haylen::graphics3d::BehaviorOperation3DClient::SocketKind>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "id");
-        if (!lua_isnil(L, -1)) {
-            result.id = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "type");
-        if (!lua_isnil(L, -1)) {
-            result.type = haylen::lua::Stack::read<haylen::graphics3d::BehaviorCall3DClient::ValueType>(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "kind", [&] { result.kind = haylen::lua::Stack::read<haylen::graphics3d::BehaviorOperation3DClient::SocketKind>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "id", [&] { result.id = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "type", [&] { result.type = haylen::lua::Stack::read<haylen::graphics3d::BehaviorCall3DClient::ValueType>(L, -1); });
         return result;
     }
 

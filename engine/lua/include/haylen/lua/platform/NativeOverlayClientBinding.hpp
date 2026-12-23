@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `5b7402ff5edd3d0fd0f88e71da467df8ad51a8952c11b1f6e4caa490eb237291`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `d9cb5187cfdfde0cfe9cdd9ccf62b4b01392faa2fb80d0c03f9d47ddf980d4c6`.
 #pragma once
 
 #include <array>
@@ -95,24 +95,12 @@ class NativeOverlayClientBinding final {
     }
 
     [[nodiscard]] static haylen::platform::NativeOverlayClient::Frame readPlatformNativeOverlayFrame(lua_State* L, int index) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::platform::NativeOverlayClient::Frame result;
-        lua_getfield(L, table, "rect");
-        if (!lua_isnil(L, -1)) {
-            result.rect = haylen::lua::Stack::read<haylen::math::Rect2D>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "layer");
-        if (!lua_isnil(L, -1)) {
-            result.layer = haylen::lua::Stack::read<std::uint32_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "visible");
-        if (!lua_isnil(L, -1)) {
-            result.visible = haylen::lua::Stack::read<bool>(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "rect", [&] { result.rect = haylen::lua::Stack::read<haylen::math::Rect2D>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "layer", [&] { result.layer = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "visible", [&] { result.visible = haylen::lua::Stack::read<bool>(L, -1); });
         return result;
     }
 };

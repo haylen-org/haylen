@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `cb5bfce6d052c83b60f160740b7e3ef76a8bf3667a55113943e06fa84490a9c7`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `efddfeaca88d1abbbb979f545d4888c16e18666cbd798bd37b49051d648eb9b6`.
 #pragma once
 
 #include <array>
@@ -80,14 +80,12 @@ class ConsoleCommandsClientBinding final {
     }
 
     [[nodiscard]] static std::span<const HaylenString> readStringList(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         const auto count = static_cast<std::size_t>(luaL_len(L, table));
         const std::span<HaylenString> items = storage.makeItems<HaylenString>(count);
         for (std::size_t position = 0; position < count; ++position) {
-            lua_rawgeti(L, table, static_cast<lua_Integer>(position + 1));
-            items[position] = haylen::core::ContractValues::toC(storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)));
-            lua_pop(L, 1);
+            haylen::lua::ContractValues::readItem(L, table, position + 1, [&] { items[position] = haylen::core::ContractValues::toC(storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1))); });
         }
         return items;
     }

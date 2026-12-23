@@ -17,6 +17,7 @@
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
+#include "haylen/lua/ValueCheck.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::lua::ai {
@@ -77,7 +78,7 @@ std::uint64_t PerceptionBinding::readTarget(lua_State* L, int perceptionIndex, i
 
     lua_pushvalue(L, index);
     lua_call(L, 1, 1);
-    const auto target = static_cast<std::uint64_t>(luaL_checkinteger(L, -1));
+    const auto target = static_cast<std::uint64_t>(lua::ValueCheck::readInteger(L, -1));
     lua_pop(L, 1);
     return target;
 }

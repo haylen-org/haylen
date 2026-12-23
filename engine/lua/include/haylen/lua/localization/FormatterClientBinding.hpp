@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `ee7f65f81d74a3fbdf633530f7526ceda614cf8b6f65d52f1004fca4d1459204`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `0cc02b55a3f6d9be90b5d8ce56e55661f7a7372db9fc58feefedb67d3eeea41d`.
 #pragma once
 
 #include <array>
@@ -146,73 +146,35 @@ class FormatterClientBinding final {
     }
 
     [[nodiscard]] static haylen::localization::FormatterClient::DateOptions readLocalizationFormatterDateOptions(lua_State* L, int index) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::localization::FormatterClient::DateOptions result;
-        lua_getfield(L, table, "parts");
-        if (!lua_isnil(L, -1)) {
-            result.parts = haylen::lua::Stack::read<haylen::localization::FormatterClient::DateParts>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "date");
-        if (!lua_isnil(L, -1)) {
-            result.date = haylen::lua::Stack::read<haylen::localization::FormatterClient::DateStyle>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "timeZone");
-        if (!lua_isnil(L, -1)) {
-            result.timeZone = haylen::lua::Stack::read<haylen::localization::FormatterClient::TimeZone>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "offsetMinutes");
-        if (!lua_isnil(L, -1)) {
-            result.offsetMinutes = haylen::lua::Stack::read<std::int32_t>(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "parts", [&] { result.parts = haylen::lua::Stack::read<haylen::localization::FormatterClient::DateParts>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "date", [&] { result.date = haylen::lua::Stack::read<haylen::localization::FormatterClient::DateStyle>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "timeZone", [&] { result.timeZone = haylen::lua::Stack::read<haylen::localization::FormatterClient::TimeZone>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "offsetMinutes", [&] { result.offsetMinutes = haylen::lua::Stack::read<std::int32_t>(L, -1); });
         return result;
     }
 
     [[nodiscard]] static haylen::localization::FormatterClient::NumberOptions readLocalizationFormatterNumberOptions(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::localization::FormatterClient::NumberOptions result;
-        lua_getfield(L, table, "style");
-        if (!lua_isnil(L, -1)) {
-            result.style = haylen::lua::Stack::read<haylen::localization::FormatterClient::NumberStyle>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "minimumFractionDigits");
-        if (!lua_isnil(L, -1)) {
-            result.minimumFractionDigits = haylen::lua::Stack::read<std::int32_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "maximumFractionDigits");
-        if (!lua_isnil(L, -1)) {
-            result.maximumFractionDigits = haylen::lua::Stack::read<std::int32_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "currency");
-        if (!lua_isnil(L, -1)) {
-            result.currency = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "grouping");
-        if (!lua_isnil(L, -1)) {
-            result.grouping = haylen::lua::Stack::read<bool>(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "style", [&] { result.style = haylen::lua::Stack::read<haylen::localization::FormatterClient::NumberStyle>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "minimumFractionDigits", [&] { result.minimumFractionDigits = haylen::lua::Stack::read<std::int32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "maximumFractionDigits", [&] { result.maximumFractionDigits = haylen::lua::Stack::read<std::int32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "currency", [&] { result.currency = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "grouping", [&] { result.grouping = haylen::lua::Stack::read<bool>(L, -1); });
         return result;
     }
 
     [[nodiscard]] static std::span<const HaylenString> readStringList(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         const auto count = static_cast<std::size_t>(luaL_len(L, table));
         const std::span<HaylenString> items = storage.makeItems<HaylenString>(count);
         for (std::size_t position = 0; position < count; ++position) {
-            lua_rawgeti(L, table, static_cast<lua_Integer>(position + 1));
-            items[position] = haylen::core::ContractValues::toC(storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)));
-            lua_pop(L, 1);
+            haylen::lua::ContractValues::readItem(L, table, position + 1, [&] { items[position] = haylen::core::ContractValues::toC(storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1))); });
         }
         return items;
     }

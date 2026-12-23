@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `d642fba308cdc65d866f304a01eb0b076af35eafe5bca01494a0cce3d11fc4b0`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `4f39919e8835b1e1bc2197c72ddd61d2917918aee0cdb817b5d15688e81e0ae8`.
 #pragma once
 
 #include <lua.hpp>
@@ -77,24 +77,12 @@ class ScriptedSocketsProvider final : public haylen::platform::SocketsProvider, 
     }
 
     [[nodiscard]] static haylen::platform::SocketsClient::Event readPlatformSocketsEvent(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::platform::SocketsClient::Event result;
-        lua_getfield(L, table, "kind");
-        if (!lua_isnil(L, -1)) {
-            result.kind = haylen::lua::Stack::read<haylen::platform::SocketsClient::EventKind>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "data");
-        if (!lua_isnil(L, -1)) {
-            result.data = haylen::lua::ContractValues::readBytes(L, -1, storage);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "text");
-        if (!lua_isnil(L, -1)) {
-            result.text = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "kind", [&] { result.kind = haylen::lua::Stack::read<haylen::platform::SocketsClient::EventKind>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "data", [&] { result.data = haylen::lua::ContractValues::readBytes(L, -1, storage); });
+        haylen::lua::ContractValues::readField(L, table, "text", [&] { result.text = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         return result;
     }
 

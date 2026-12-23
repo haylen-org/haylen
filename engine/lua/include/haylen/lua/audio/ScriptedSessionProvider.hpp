@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `35cb9be474f34be9a996288129e3f0edd40b61e8bc84bba5601348d5f159bdb2`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `d4a3365517348bbf40f1e9f4f183c500acfe63eb949f17c25d34cc211b6f2ce0`.
 #pragma once
 
 #include <exception>
@@ -93,34 +93,14 @@ class ScriptedSessionProvider final : public haylen::audio::SessionProvider, pub
     }
 
     [[nodiscard]] static haylen::platform::AudioSessionClient::State readPlatformAudioSessionState(lua_State* L, int index) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::platform::AudioSessionClient::State result;
-        lua_getfield(L, table, "active");
-        if (!lua_isnil(L, -1)) {
-            result.active = haylen::lua::Stack::read<bool>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "category");
-        if (!lua_isnil(L, -1)) {
-            result.category = haylen::lua::Stack::read<haylen::platform::AudioSessionClient::Category>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "record");
-        if (!lua_isnil(L, -1)) {
-            result.record = haylen::lua::Stack::read<bool>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "voice");
-        if (!lua_isnil(L, -1)) {
-            result.voice = haylen::lua::Stack::read<bool>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "mixWithOthers");
-        if (!lua_isnil(L, -1)) {
-            result.mixWithOthers = haylen::lua::Stack::read<bool>(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "active", [&] { result.active = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "category", [&] { result.category = haylen::lua::Stack::read<haylen::platform::AudioSessionClient::Category>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "record", [&] { result.record = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "voice", [&] { result.voice = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "mixWithOthers", [&] { result.mixWithOthers = haylen::lua::Stack::read<bool>(L, -1); });
         return result;
     }
 };

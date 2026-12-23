@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `28bc7da2b256824db46724fabe979db8ee95cfb5c96e04c85f1a0ba212022e62`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `8c85347a9cef141542367ee06b059e421f2ab8e0a340e58f370d7f6362617cd7`.
 #pragma once
 
 #include <array>
@@ -135,73 +135,45 @@ class DesktopClientBinding final {
     }
 
     [[nodiscard]] static haylen::platform::DesktopClient::Region readPlatformDesktopRegion(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::platform::DesktopClient::Region result;
-        lua_getfield(L, table, "points");
-        if (!lua_isnil(L, -1)) {
-            result.points = readVec2List(L, -1, storage);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "points", [&] { result.points = readVec2List(L, -1, storage); });
         return result;
     }
 
     [[nodiscard]] static std::span<const HaylenPlatformDesktopRegion> readPlatformDesktopRegionList(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         const auto count = static_cast<std::size_t>(luaL_len(L, table));
         const std::span<HaylenPlatformDesktopRegion> items = storage.makeItems<HaylenPlatformDesktopRegion>(count);
         const std::span<haylen::platform::DesktopClient::Region> values = storage.makeItems<haylen::platform::DesktopClient::Region>(count);
         for (std::size_t position = 0; position < count; ++position) {
-            lua_rawgeti(L, table, static_cast<lua_Integer>(position + 1));
-            values[position] = readPlatformDesktopRegion(L, -1, storage);
+            haylen::lua::ContractValues::readItem(L, table, position + 1, [&] { values[position] = readPlatformDesktopRegion(L, -1, storage); });
             items[position] = haylen::platform::DesktopClient::Region::toC(values[position]);
-            lua_pop(L, 1);
         }
         return items;
     }
 
     [[nodiscard]] static haylen::platform::DesktopClient::Style readPlatformDesktopStyle(lua_State* L, int index) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::platform::DesktopClient::Style result;
-        lua_getfield(L, table, "transparent");
-        if (!lua_isnil(L, -1)) {
-            result.transparent = haylen::lua::Stack::read<bool>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "resizable");
-        if (!lua_isnil(L, -1)) {
-            result.resizable = haylen::lua::Stack::read<bool>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "decorated");
-        if (!lua_isnil(L, -1)) {
-            result.decorated = haylen::lua::Stack::read<bool>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "alwaysOnTop");
-        if (!lua_isnil(L, -1)) {
-            result.alwaysOnTop = haylen::lua::Stack::read<bool>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "shownInTaskbar");
-        if (!lua_isnil(L, -1)) {
-            result.shownInTaskbar = haylen::lua::Stack::read<bool>(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "transparent", [&] { result.transparent = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "resizable", [&] { result.resizable = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "decorated", [&] { result.decorated = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "alwaysOnTop", [&] { result.alwaysOnTop = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "shownInTaskbar", [&] { result.shownInTaskbar = haylen::lua::Stack::read<bool>(L, -1); });
         return result;
     }
 
     [[nodiscard]] static std::span<const HaylenVec2> readVec2List(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         const auto count = static_cast<std::size_t>(luaL_len(L, table));
         const std::span<HaylenVec2> items = storage.makeItems<HaylenVec2>(count);
         for (std::size_t position = 0; position < count; ++position) {
-            lua_rawgeti(L, table, static_cast<lua_Integer>(position + 1));
-            items[position] = haylen::core::ContractValues::toC(haylen::lua::Stack::read<haylen::math::Vec2>(L, -1));
-            lua_pop(L, 1);
+            haylen::lua::ContractValues::readItem(L, table, position + 1, [&] { items[position] = haylen::core::ContractValues::toC(haylen::lua::Stack::read<haylen::math::Vec2>(L, -1)); });
         }
         return items;
     }

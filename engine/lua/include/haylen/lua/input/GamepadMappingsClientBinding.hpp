@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `732483f7bc13147f0e337837d708e882480935406ee432e5cc53ad7edf8a00ba`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `85c9f62204ab6e6bba31ba4f3e3fcc8635d8479dad956e5d615cff4ceedb3b23`.
 #pragma once
 
 #include <array>
@@ -53,24 +53,12 @@ class GamepadMappingsClientBinding final {
     }
 
     [[nodiscard]] static haylen::input::GamepadMappingsClient::Mapping readInputGamepadMappingsMapping(lua_State* L, int index) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::input::GamepadMappingsClient::Mapping result;
-        lua_getfield(L, table, "vendor");
-        if (!lua_isnil(L, -1)) {
-            result.vendor = haylen::lua::Stack::read<std::uint32_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "product");
-        if (!lua_isnil(L, -1)) {
-            result.product = haylen::lua::Stack::read<std::uint32_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "labels");
-        if (!lua_isnil(L, -1)) {
-            result.labels = haylen::lua::Stack::read<haylen::platform::GamepadsClient::Labels>(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "vendor", [&] { result.vendor = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "product", [&] { result.product = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "labels", [&] { result.labels = haylen::lua::Stack::read<haylen::platform::GamepadsClient::Labels>(L, -1); });
         return result;
     }
 };

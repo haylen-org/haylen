@@ -165,7 +165,10 @@ bool ScriptedBehaviorOperation3D::askSockets(const Script& script, const haylen:
             return;
         }
 
-        luaL_checktype(L, -1, LUA_TTABLE);
+        if (!lua_istable(L, -1)) {
+            throw std::invalid_argument(std::format("The function that describes the sockets of the operation \"{}\" returns a table or nil, and it returned a value of the type \"{}\".", script.name, luaL_typename(L, -1)));
+        }
+
         const lua::Options fields(L, lua_gettop(L), {kSocketFields});
         sockets = readSockets(L, lua_gettop(L), script.name);
         given = true;

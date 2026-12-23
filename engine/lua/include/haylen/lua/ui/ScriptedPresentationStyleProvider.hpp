@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `2e3ef347a4df812255353c3e07c59506751f44ff79aa2505e2c3787e71f7fed4`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `eadcb662eb2184e57be25581ab0018b23a016055134ec32f50143990be17577a`.
 #pragma once
 
 #include <lua.hpp>
@@ -103,96 +103,32 @@ class ScriptedPresentationStyleProvider final : public haylen::ui::PresentationS
     }
 
     [[nodiscard]] static haylen::ui::PresentationStyleClient::Layout readUiPresentationStyleLayout(lua_State* L, int index) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::ui::PresentationStyleClient::Layout result;
-        lua_getfield(L, table, "area");
-        if (!lua_isnil(L, -1)) {
-            result.area = haylen::lua::Stack::read<haylen::math::Rect2D>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "surface");
-        if (!lua_isnil(L, -1)) {
-            result.surface = haylen::lua::Stack::read<haylen::math::Rect2D>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "radii");
-        if (!lua_isnil(L, -1)) {
-            result.radii = haylen::lua::Stack::read<haylen::math::Vec4>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "grabber");
-        if (!lua_isnil(L, -1)) {
-            result.grabber = haylen::lua::Stack::read<haylen::math::Rect2D>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "arrow");
-        if (!lua_isnil(L, -1)) {
-            result.arrow = haylen::lua::Stack::read<bool>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "arrowTip");
-        if (!lua_isnil(L, -1)) {
-            result.arrowTip = haylen::lua::Stack::read<haylen::math::Vec2>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "arrowUp");
-        if (!lua_isnil(L, -1)) {
-            result.arrowUp = haylen::lua::Stack::read<bool>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "behindScale");
-        if (!lua_isnil(L, -1)) {
-            result.behindScale = haylen::lua::Stack::read<float>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "backdrop");
-        if (!lua_isnil(L, -1)) {
-            result.backdrop = haylen::lua::Stack::read<bool>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "shadow");
-        if (!lua_isnil(L, -1)) {
-            result.shadow = haylen::lua::Stack::read<bool>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "background");
-        if (!lua_isnil(L, -1)) {
-            result.background = haylen::lua::Stack::read<bool>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "drag");
-        if (!lua_isnil(L, -1)) {
-            result.drag = haylen::lua::Stack::read<haylen::ui::PresentationStyleClient::Drag>(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "area", [&] { result.area = haylen::lua::Stack::read<haylen::math::Rect2D>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "surface", [&] { result.surface = haylen::lua::Stack::read<haylen::math::Rect2D>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "radii", [&] { result.radii = haylen::lua::Stack::read<haylen::math::Vec4>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "grabber", [&] { result.grabber = haylen::lua::Stack::read<haylen::math::Rect2D>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "arrow", [&] { result.arrow = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "arrowTip", [&] { result.arrowTip = haylen::lua::Stack::read<haylen::math::Vec2>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "arrowUp", [&] { result.arrowUp = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "behindScale", [&] { result.behindScale = haylen::lua::Stack::read<float>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "backdrop", [&] { result.backdrop = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "shadow", [&] { result.shadow = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "background", [&] { result.background = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "drag", [&] { result.drag = haylen::lua::Stack::read<haylen::ui::PresentationStyleClient::Drag>(L, -1); });
         return result;
     }
 
     [[nodiscard]] static haylen::ui::PresentationStyleClient::Traits readUiPresentationStyleTraits(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::ui::PresentationStyleClient::Traits result;
-        lua_getfield(L, table, "effect");
-        if (!lua_isnil(L, -1)) {
-            result.effect = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "duration");
-        if (!lua_isnil(L, -1)) {
-            result.duration = haylen::lua::Stack::read<float>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "modeless");
-        if (!lua_isnil(L, -1)) {
-            result.modeless = haylen::lua::Stack::read<bool>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "anchored");
-        if (!lua_isnil(L, -1)) {
-            result.anchored = haylen::lua::Stack::read<bool>(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "effect", [&] { result.effect = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "duration", [&] { result.duration = haylen::lua::Stack::read<float>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "modeless", [&] { result.modeless = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "anchored", [&] { result.anchored = haylen::lua::Stack::read<bool>(L, -1); });
         return result;
     }
 

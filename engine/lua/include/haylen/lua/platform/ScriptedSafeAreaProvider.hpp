@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `558470eeb0cf9aa2453c81122af168da096cdf507fda98f2216461fb8b7ada66`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `64f37c2670e8011a5467d38be6ee4cf76c1cf397bff534e03bf0add902df952b`.
 #pragma once
 
 #include <exception>
@@ -41,29 +41,13 @@ class ScriptedSafeAreaProvider final : public haylen::platform::SafeAreaProvider
 
   private:
     [[nodiscard]] static haylen::platform::EdgeInsets readPlatformEdgeInsets(lua_State* L, int index) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::platform::EdgeInsets result;
-        lua_getfield(L, table, "left");
-        if (!lua_isnil(L, -1)) {
-            result.left = haylen::lua::Stack::read<float>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "top");
-        if (!lua_isnil(L, -1)) {
-            result.top = haylen::lua::Stack::read<float>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "right");
-        if (!lua_isnil(L, -1)) {
-            result.right = haylen::lua::Stack::read<float>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "bottom");
-        if (!lua_isnil(L, -1)) {
-            result.bottom = haylen::lua::Stack::read<float>(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "left", [&] { result.left = haylen::lua::Stack::read<float>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "top", [&] { result.top = haylen::lua::Stack::read<float>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "right", [&] { result.right = haylen::lua::Stack::read<float>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "bottom", [&] { result.bottom = haylen::lua::Stack::read<float>(L, -1); });
         return result;
     }
 };

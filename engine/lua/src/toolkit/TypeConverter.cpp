@@ -16,6 +16,7 @@
 #include "haylen/core/FloatBuffer.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
+#include "haylen/lua/ValueCheck.hpp"
 #include "runtime/Owners.hpp"
 #include "varn/dataview/DataViewModule.h"
 
@@ -61,7 +62,7 @@ haylen::math::Vec2 Converter<haylen::math::Vec2>::read(lua_State* L, int index) 
     }
 
     if (!lua_istable(L, index)) {
-        luaL_typeerror(L, index, "Vec2 or table with x and y");
+        ValueCheck::failType(L, index, "Vec2 or table with x and y");
     }
 
     const int table = lua_absindex(L, index);
@@ -78,7 +79,7 @@ haylen::math::Vec3 Converter<haylen::math::Vec3>::read(lua_State* L, int index) 
     }
 
     if (!lua_istable(L, index)) {
-        luaL_typeerror(L, index, "Vec3 or table with x, y and z");
+        ValueCheck::failType(L, index, "Vec3 or table with x, y and z");
     }
 
     const int table = lua_absindex(L, index);
@@ -95,7 +96,7 @@ haylen::math::Vec4 Converter<haylen::math::Vec4>::read(lua_State* L, int index) 
     }
 
     if (!lua_istable(L, index)) {
-        luaL_typeerror(L, index, "Vec4 or table with x, y, z and w");
+        ValueCheck::failType(L, index, "Vec4 or table with x, y, z and w");
     }
 
     const int table = lua_absindex(L, index);
@@ -108,7 +109,7 @@ bool Converter<haylen::math::Vec4>::is(lua_State* L, int index) {
 
 void TypeConverter::readMatrixValues(lua_State* L, int index, std::span<float> values, const char* expected) {
     if (!lua_istable(L, index)) {
-        luaL_typeerror(L, index, expected);
+        ValueCheck::failType(L, index, expected);
     }
 
     const int table = lua_absindex(L, index);
@@ -160,7 +161,7 @@ haylen::math::Quat Converter<haylen::math::Quat>::read(lua_State* L, int index) 
     }
 
     if (!lua_istable(L, index)) {
-        luaL_typeerror(L, index, "Quat or table with x, y, z and w");
+        ValueCheck::failType(L, index, "Quat or table with x, y, z and w");
     }
 
     const int table = lua_absindex(L, index);
@@ -177,7 +178,7 @@ haylen::math::Plane3D Converter<haylen::math::Plane3D>::read(lua_State* L, int i
     }
 
     if (!lua_istable(L, index)) {
-        luaL_typeerror(L, index, "Plane or table with normal and distance");
+        ValueCheck::failType(L, index, "Plane or table with normal and distance");
     }
 
     const int table = lua_absindex(L, index);
@@ -193,7 +194,7 @@ haylen::math::Rect2D Converter<haylen::math::Rect2D>::read(lua_State* L, int ind
     }
 
     if (!lua_istable(L, index)) {
-        luaL_typeerror(L, index, "Rect or table with x, y, width and height");
+        ValueCheck::failType(L, index, "Rect or table with x, y, width and height");
     }
 
     const int table = lua_absindex(L, index);
@@ -212,14 +213,14 @@ haylen::math::Color Converter<haylen::math::Color>::read(lua_State* L, int index
     if (lua_type(L, index) == LUA_TSTRING) {
         const std::optional<haylen::math::Color> parsed = haylen::math::Color::parse(lua_tostring(L, index));
         if (!parsed) {
-            luaL_argerror(L, index, "invalid color text, expected #RRGGBB or #AARRGGBB");
+            ValueCheck::fail(L, index, "invalid color text, expected #RRGGBB or #AARRGGBB");
         }
 
         return *parsed;
     }
 
     if (!lua_istable(L, index)) {
-        luaL_typeerror(L, index, "Color, color text or table with r, g and b");
+        ValueCheck::failType(L, index, "Color, color text or table with r, g and b");
     }
 
     const int table = lua_absindex(L, index);
@@ -240,7 +241,7 @@ void Converter<haylen::math::Circle2D>::push(lua_State* L, const haylen::math::C
 
 haylen::math::Circle2D Converter<haylen::math::Circle2D>::read(lua_State* L, int index) {
     if (!lua_istable(L, index)) {
-        luaL_typeerror(L, index, "table with center and radius");
+        ValueCheck::failType(L, index, "table with center and radius");
     }
 
     const int table = lua_absindex(L, index);
@@ -259,7 +260,7 @@ bool Converter<haylen::math::Circle2D>::is(lua_State* L, int index) {
 
 haylen::math::Segment2D Converter<haylen::math::Segment2D>::read(lua_State* L, int index) {
     if (!lua_istable(L, index)) {
-        luaL_typeerror(L, index, "table with start and end");
+        ValueCheck::failType(L, index, "table with start and end");
     }
 
     const int table = lua_absindex(L, index);
@@ -284,7 +285,7 @@ haylen::math::Insets Converter<haylen::math::Insets>::read(lua_State* L, int ind
     }
 
     if (!lua_istable(L, index)) {
-        luaL_typeerror(L, index, "number or table with left, top, right and bottom");
+        ValueCheck::failType(L, index, "number or table with left, top, right and bottom");
     }
 
     const int table = lua_absindex(L, index);
@@ -394,7 +395,7 @@ haylen::math::EasingCurve Converter<haylen::math::EasingCurve>::read(lua_State* 
     }
 
     if (!lua_istable(L, index)) {
-        luaL_typeerror(L, index, "easing curve name, function or table");
+        ValueCheck::failType(L, index, "easing curve name, function or table");
     }
 
     const int table = lua_absindex(L, index);
@@ -451,7 +452,7 @@ haylen::math::EasingCurve Converter<haylen::math::EasingCurve>::read(lua_State* 
     haylen::math::Easing::Type curve = haylen::math::Easing::Type::Linear;
     fields.read("curve", curve);
     if (lua_getfield(L, table, "overshoot") != LUA_TNIL) {
-        const auto overshoot = Converter<float>::fromNumber(luaL_checknumber(L, -1));
+        const auto overshoot = Converter<float>::fromNumber(ValueCheck::readNumber(L, -1));
         lua_pop(L, 1);
         return haylen::math::EasingCurve::back(curve, overshoot);
     }
@@ -487,7 +488,7 @@ void Converter<haylen::audio::Listener>::push(lua_State* L, const haylen::audio:
 }
 
 haylen::audio::Listener Converter<haylen::audio::Listener>::read(lua_State* L, int index) {
-    luaL_checktype(L, index, LUA_TTABLE);
+    ValueCheck::requireType(L, index, LUA_TTABLE);
     const Options fields(L, index, {kFields});
     haylen::audio::Listener listener;
     fields.read("position", listener.position);
@@ -512,14 +513,14 @@ haylen::math::FloatRange Converter<haylen::math::FloatRange>::read(lua_State* L,
     }
 
     if (!lua_istable(L, index)) {
-        luaL_typeerror(L, index, "number or {min, max} pair");
+        ValueCheck::failType(L, index, "number or {min, max} pair");
     }
 
     const int table = lua_absindex(L, index);
     lua_rawgeti(L, table, 1);
     lua_rawgeti(L, table, 2);
     if (lua_rawlen(L, table) != 2 || lua_type(L, -2) != LUA_TNUMBER || lua_type(L, -1) != LUA_TNUMBER) {
-        luaL_argerror(L, index, "a range needs a number or the pair {min, max}");
+        ValueCheck::fail(L, index, "a range needs a number or the pair {min, max}");
     }
 
     const haylen::math::FloatRange range{Converter<float>::fromNumber(lua_tonumber(L, -2)), Converter<float>::fromNumber(lua_tonumber(L, -1))};
@@ -533,7 +534,7 @@ haylen::text::Style TypeConverter::readTextStyle(lua_State* L, int index, std::i
         return style;
     }
 
-    luaL_checktype(L, index, LUA_TTABLE);
+    ValueCheck::requireType(L, index, LUA_TTABLE);
     // clang-format off
     Table::readFields(L, index, kTextStyleFields, extraFields, [L, &style](std::string_view key) {
         if (key == "size") {
@@ -697,7 +698,7 @@ haylen::graphics::Texture::Options TypeConverter::readTextureOptions(lua_State* 
     }
 
     // The option "wrap" sets every axis, and the wraps of single axes replace it on their axes, whatever order the table holds them in.
-    luaL_checktype(L, index, LUA_TTABLE);
+    ValueCheck::requireType(L, index, LUA_TTABLE);
     std::array<std::optional<haylen::graphics::Texture::Wrap>, 4> wraps{};
     // clang-format off
     Table::readFields(L, index, kTextureOptionFields, extraFields, [L, &options, &wraps](std::string_view key) {

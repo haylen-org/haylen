@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `1da2e8fe89cf9c571c8dc1eed9d417e860d37f5dabe3bd09fc67d27ae65829a3`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `6736fb8f8cb378ef1d4bac51c12ff417848b6d690e3d359006fae02808eac89e`.
 #pragma once
 
 #include <lua.hpp>
@@ -65,29 +65,13 @@ class ScriptedProfilerProvider final : public haylen::core::ProfilerProvider, pu
     }
 
     [[nodiscard]] static haylen::core::ProfilerClient::Zone readCoreProfilerZone(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::core::ProfilerClient::Zone result;
-        lua_getfield(L, table, "name");
-        if (!lua_isnil(L, -1)) {
-            result.name = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "depth");
-        if (!lua_isnil(L, -1)) {
-            result.depth = haylen::lua::Stack::read<std::uint32_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "start");
-        if (!lua_isnil(L, -1)) {
-            result.start = haylen::lua::Stack::read<double>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "seconds");
-        if (!lua_isnil(L, -1)) {
-            result.seconds = haylen::lua::Stack::read<double>(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "name", [&] { result.name = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "depth", [&] { result.depth = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "start", [&] { result.start = haylen::lua::Stack::read<double>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "seconds", [&] { result.seconds = haylen::lua::Stack::read<double>(L, -1); });
         return result;
     }
 };

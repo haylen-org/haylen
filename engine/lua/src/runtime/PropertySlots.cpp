@@ -7,6 +7,7 @@
 #include <stdexcept>
 #include <utility>
 
+#include "haylen/lua/ValueCheck.hpp"
 #include "haylen/lua/VariantConverter.hpp"
 
 namespace haylen::lua {
@@ -39,7 +40,7 @@ bool PropertySlots::isAnimated(Variant::Kind kind) noexcept {
 
 // A whole number is a number of Lua, so its property takes any number.
 std::vector<PropertySlots::Property> PropertySlots::read(lua_State* L, int index, const Owner& owner) {
-    luaL_checktype(L, index, LUA_TTABLE);
+    lua::ValueCheck::requireType(L, index, LUA_TTABLE);
     std::vector<Property> properties;
     lua_pushnil(L);
     while (lua_next(L, index) != 0) {

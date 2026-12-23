@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `33fdf9372ab08823903ea2749507bc0c7c9fb263da3ed82dc637988e9a0bf406`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `64b0621735b1a698de6d238b3d3e69c38d318803da7b6a0a4cfae2fad38a3411`.
 #pragma once
 
 #include <array>
@@ -68,68 +68,44 @@ class WebTransportsClientBinding final {
     }
 
     [[nodiscard]] static haylen::platform::WebTransportsClient::Header readPlatformWebTransportsHeader(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::platform::WebTransportsClient::Header result;
-        lua_getfield(L, table, "name");
-        if (!lua_isnil(L, -1)) {
-            result.name = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "value");
-        if (!lua_isnil(L, -1)) {
-            result.value = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "name", [&] { result.name = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "value", [&] { result.value = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         return result;
     }
 
     [[nodiscard]] static std::span<const HaylenPlatformWebTransportsHeader> readPlatformWebTransportsHeaderList(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         const auto count = static_cast<std::size_t>(luaL_len(L, table));
         const std::span<HaylenPlatformWebTransportsHeader> items = storage.makeItems<HaylenPlatformWebTransportsHeader>(count);
         const std::span<haylen::platform::WebTransportsClient::Header> values = storage.makeItems<haylen::platform::WebTransportsClient::Header>(count);
         for (std::size_t position = 0; position < count; ++position) {
-            lua_rawgeti(L, table, static_cast<lua_Integer>(position + 1));
-            values[position] = readPlatformWebTransportsHeader(L, -1, storage);
+            haylen::lua::ContractValues::readItem(L, table, position + 1, [&] { values[position] = readPlatformWebTransportsHeader(L, -1, storage); });
             items[position] = haylen::platform::WebTransportsClient::Header::toC(values[position]);
-            lua_pop(L, 1);
         }
         return items;
     }
 
     [[nodiscard]] static haylen::platform::WebTransportsClient::Request readPlatformWebTransportsRequest(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::platform::WebTransportsClient::Request result;
-        lua_getfield(L, table, "url");
-        if (!lua_isnil(L, -1)) {
-            result.url = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "headers");
-        if (!lua_isnil(L, -1)) {
-            result.headers = readPlatformWebTransportsHeaderList(L, -1, storage);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "serverCertificateHashes");
-        if (!lua_isnil(L, -1)) {
-            result.serverCertificateHashes = readStringList(L, -1, storage);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "url", [&] { result.url = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "headers", [&] { result.headers = readPlatformWebTransportsHeaderList(L, -1, storage); });
+        haylen::lua::ContractValues::readField(L, table, "serverCertificateHashes", [&] { result.serverCertificateHashes = readStringList(L, -1, storage); });
         return result;
     }
 
     [[nodiscard]] static std::span<const HaylenString> readStringList(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         const auto count = static_cast<std::size_t>(luaL_len(L, table));
         const std::span<HaylenString> items = storage.makeItems<HaylenString>(count);
         for (std::size_t position = 0; position < count; ++position) {
-            lua_rawgeti(L, table, static_cast<lua_Integer>(position + 1));
-            items[position] = haylen::core::ContractValues::toC(storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)));
-            lua_pop(L, 1);
+            haylen::lua::ContractValues::readItem(L, table, position + 1, [&] { items[position] = haylen::core::ContractValues::toC(storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1))); });
         }
         return items;
     }

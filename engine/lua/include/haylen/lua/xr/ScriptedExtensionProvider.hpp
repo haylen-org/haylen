@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `77b74ad4b5b288ded2081880ccdba94a04948914ee8d1b082f3842d01dd2aac8`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `1ba19775279e4fc1836bcc173e65fcb5383a73f2817335c9065cbb7c36f69762`.
 #pragma once
 
 #include <exception>
@@ -107,19 +107,11 @@ class ScriptedExtensionProvider final : public haylen::xr::ExtensionProvider, pu
     }
 
     [[nodiscard]] static haylen::xr::ExtensionClient::Feature readXrExtensionFeature(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::xr::ExtensionClient::Feature result;
-        lua_getfield(L, table, "name");
-        if (!lua_isnil(L, -1)) {
-            result.name = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "required");
-        if (!lua_isnil(L, -1)) {
-            result.required = haylen::lua::Stack::read<bool>(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "name", [&] { result.name = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "required", [&] { result.required = haylen::lua::Stack::read<bool>(L, -1); });
         return result;
     }
 

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `13e5b212fa3e56c5b739d6ecd9269ddc1baf09d0cfb16d33615cd74ace6eb9d5`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `a70deb91e82b206adf5e767b185ae19041fba838cc4e88278d1d200a9618d240`.
 #pragma once
 
 #include <lua.hpp>
@@ -147,24 +147,12 @@ class ScriptedUtilitySelectorsProvider final : public haylen::ai::UtilitySelecto
     }
 
     [[nodiscard]] static haylen::ai::UtilitySelectorsClient::Choice readAiUtilitySelectorsChoice(lua_State* L, int index) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::ai::UtilitySelectorsClient::Choice result;
-        lua_getfield(L, table, "found");
-        if (!lua_isnil(L, -1)) {
-            result.found = haylen::lua::Stack::read<bool>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "option");
-        if (!lua_isnil(L, -1)) {
-            result.option = haylen::lua::Stack::read<std::uint32_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "score");
-        if (!lua_isnil(L, -1)) {
-            result.score = haylen::lua::Stack::read<float>(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "found", [&] { result.found = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "option", [&] { result.option = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "score", [&] { result.score = haylen::lua::Stack::read<float>(L, -1); });
         return result;
     }
 };

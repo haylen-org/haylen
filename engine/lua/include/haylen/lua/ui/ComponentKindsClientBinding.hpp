@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `cffe5c6267b414d60f3298c36444c30c4452d8fed491df96f71ab77c611db25e`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `864722df670336d84e3c293d05fb952b9cfd55d98d88072d51994089d8da1daf`.
 #pragma once
 
 #include <array>
@@ -67,14 +67,12 @@ class ComponentKindsClientBinding final {
     }
 
     [[nodiscard]] static std::span<const HaylenString> readStringList(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         const auto count = static_cast<std::size_t>(luaL_len(L, table));
         const std::span<HaylenString> items = storage.makeItems<HaylenString>(count);
         for (std::size_t position = 0; position < count; ++position) {
-            lua_rawgeti(L, table, static_cast<lua_Integer>(position + 1));
-            items[position] = haylen::core::ContractValues::toC(storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)));
-            lua_pop(L, 1);
+            haylen::lua::ContractValues::readItem(L, table, position + 1, [&] { items[position] = haylen::core::ContractValues::toC(storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1))); });
         }
         return items;
     }
@@ -112,49 +110,17 @@ class ComponentKindsClientBinding final {
     }
 
     [[nodiscard]] static haylen::ui::ComponentKindsClient::Description readUiComponentKindsDescription(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::ui::ComponentKindsClient::Description result;
-        lua_getfield(L, table, "type");
-        if (!lua_isnil(L, -1)) {
-            result.type = haylen::lua::Stack::read<std::uint32_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "childLimit");
-        if (!lua_isnil(L, -1)) {
-            result.childLimit = haylen::lua::Stack::read<std::uint32_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "parts");
-        if (!lua_isnil(L, -1)) {
-            result.parts = readStringList(L, -1, storage);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "styleProperties");
-        if (!lua_isnil(L, -1)) {
-            result.styleProperties = haylen::lua::VariantConverter::read(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "styles");
-        if (!lua_isnil(L, -1)) {
-            result.styles = haylen::lua::VariantConverter::read(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "focusable");
-        if (!lua_isnil(L, -1)) {
-            result.focusable = haylen::lua::Stack::read<bool>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "replaces");
-        if (!lua_isnil(L, -1)) {
-            result.replaces = haylen::lua::Stack::read<bool>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "control");
-        if (!lua_isnil(L, -1)) {
-            result.control = readUiComponentControlObject(L, -1, storage);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "type", [&] { result.type = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "childLimit", [&] { result.childLimit = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "parts", [&] { result.parts = readStringList(L, -1, storage); });
+        haylen::lua::ContractValues::readField(L, table, "styleProperties", [&] { result.styleProperties = haylen::lua::VariantConverter::read(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "styles", [&] { result.styles = haylen::lua::VariantConverter::read(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "focusable", [&] { result.focusable = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "replaces", [&] { result.replaces = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "control", [&] { result.control = readUiComponentControlObject(L, -1, storage); });
         return result;
     }
 };

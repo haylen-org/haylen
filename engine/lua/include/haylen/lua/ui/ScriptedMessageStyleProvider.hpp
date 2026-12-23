@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `52f4afc1f19de7da625ce854210ce671223ee696304b666915be4adfc8e690a1`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `fe8e449d0ffe1fcfe7f6911de65c8a7cca539ebc8c18429375a53fefd33f0554`.
 #pragma once
 
 #include <lua.hpp>
@@ -36,49 +36,17 @@ class ScriptedMessageStyleProvider final : public haylen::ui::MessageStyleProvid
 
   private:
     [[nodiscard]] static haylen::ui::MessageStyleClient::Traits readUiMessageStyleTraits(lua_State* L, int index) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::ui::MessageStyleClient::Traits result;
-        lua_getfield(L, table, "position");
-        if (!lua_isnil(L, -1)) {
-            result.position = haylen::lua::Stack::read<haylen::ui::MessageStyleClient::Position>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "duration");
-        if (!lua_isnil(L, -1)) {
-            result.duration = haylen::lua::Stack::read<float>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "actionDuration");
-        if (!lua_isnil(L, -1)) {
-            result.actionDuration = haylen::lua::Stack::read<float>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "limit");
-        if (!lua_isnil(L, -1)) {
-            result.limit = haylen::lua::Stack::read<std::uint32_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "replaces");
-        if (!lua_isnil(L, -1)) {
-            result.replaces = haylen::lua::Stack::read<bool>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "fill");
-        if (!lua_isnil(L, -1)) {
-            result.fill = haylen::lua::Stack::read<bool>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "corners");
-        if (!lua_isnil(L, -1)) {
-            result.corners = haylen::lua::Stack::read<haylen::ui::MessageStyleClient::Corners>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "travel");
-        if (!lua_isnil(L, -1)) {
-            result.travel = haylen::lua::Stack::read<haylen::ui::MessageStyleClient::Travel>(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "position", [&] { result.position = haylen::lua::Stack::read<haylen::ui::MessageStyleClient::Position>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "duration", [&] { result.duration = haylen::lua::Stack::read<float>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "actionDuration", [&] { result.actionDuration = haylen::lua::Stack::read<float>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "limit", [&] { result.limit = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "replaces", [&] { result.replaces = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "fill", [&] { result.fill = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "corners", [&] { result.corners = haylen::lua::Stack::read<haylen::ui::MessageStyleClient::Corners>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "travel", [&] { result.travel = haylen::lua::Stack::read<haylen::ui::MessageStyleClient::Travel>(L, -1); });
         return result;
     }
 };

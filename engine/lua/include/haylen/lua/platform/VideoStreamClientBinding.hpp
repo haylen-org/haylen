@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `ee799660e4a6d3bccbc8e7da068aee733aace7a9e85f35abde70341857055d06`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `72e0aa723d449a9d5084b019dbeab21f9d71fd5625de38d1be2d0b09e4f1c21b`.
 #pragma once
 
 #include <array>
@@ -82,116 +82,36 @@ class VideoStreamClientBinding final {
     }
 
     [[nodiscard]] static haylen::gpu::PlatformFrame readGpuPlatformFrame(lua_State* L, int index) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::gpu::PlatformFrame result;
-        lua_getfield(L, table, "kind");
-        if (!lua_isnil(L, -1)) {
-            result.kind = haylen::lua::Stack::read<haylen::gpu::FrameKind>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "handle");
-        if (!lua_isnil(L, -1)) {
-            result.handle = haylen::lua::Stack::read<std::uint64_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "width");
-        if (!lua_isnil(L, -1)) {
-            result.width = haylen::lua::Stack::read<std::uint32_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "height");
-        if (!lua_isnil(L, -1)) {
-            result.height = haylen::lua::Stack::read<std::uint32_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "format");
-        if (!lua_isnil(L, -1)) {
-            result.format = haylen::lua::Stack::read<haylen::gpu::FrameFormat>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "matrix");
-        if (!lua_isnil(L, -1)) {
-            result.matrix = haylen::lua::Stack::read<haylen::gpu::ColorMatrix>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "range");
-        if (!lua_isnil(L, -1)) {
-            result.range = haylen::lua::Stack::read<haylen::gpu::ColorRange>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "stride");
-        if (!lua_isnil(L, -1)) {
-            result.stride = haylen::lua::Stack::read<std::uint32_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "offset");
-        if (!lua_isnil(L, -1)) {
-            result.offset = haylen::lua::Stack::read<std::uint32_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "chromaHandle");
-        if (!lua_isnil(L, -1)) {
-            result.chromaHandle = haylen::lua::Stack::read<std::int64_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "chromaStride");
-        if (!lua_isnil(L, -1)) {
-            result.chromaStride = haylen::lua::Stack::read<std::uint32_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "chromaOffset");
-        if (!lua_isnil(L, -1)) {
-            result.chromaOffset = haylen::lua::Stack::read<std::uint32_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "modifier");
-        if (!lua_isnil(L, -1)) {
-            result.modifier = haylen::lua::Stack::read<std::uint64_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "fence");
-        if (!lua_isnil(L, -1)) {
-            result.fence = haylen::lua::Stack::read<std::int64_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "fenceValue");
-        if (!lua_isnil(L, -1)) {
-            result.fenceValue = haylen::lua::Stack::read<std::uint64_t>(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "kind", [&] { result.kind = haylen::lua::Stack::read<haylen::gpu::FrameKind>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "handle", [&] { result.handle = haylen::lua::Stack::read<std::uint64_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "width", [&] { result.width = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "height", [&] { result.height = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "format", [&] { result.format = haylen::lua::Stack::read<haylen::gpu::FrameFormat>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "matrix", [&] { result.matrix = haylen::lua::Stack::read<haylen::gpu::ColorMatrix>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "range", [&] { result.range = haylen::lua::Stack::read<haylen::gpu::ColorRange>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "stride", [&] { result.stride = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "offset", [&] { result.offset = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "chromaHandle", [&] { result.chromaHandle = haylen::lua::Stack::read<std::int64_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "chromaStride", [&] { result.chromaStride = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "chromaOffset", [&] { result.chromaOffset = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "modifier", [&] { result.modifier = haylen::lua::Stack::read<std::uint64_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "fence", [&] { result.fence = haylen::lua::Stack::read<std::int64_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "fenceValue", [&] { result.fenceValue = haylen::lua::Stack::read<std::uint64_t>(L, -1); });
         return result;
     }
 
     [[nodiscard]] static haylen::platform::VideoStreamClient::Frame readPlatformVideoStreamFrame(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::platform::VideoStreamClient::Frame result;
-        lua_getfield(L, table, "pixels");
-        if (!lua_isnil(L, -1)) {
-            result.pixels = haylen::lua::ContractValues::readBytes(L, -1, storage);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "width");
-        if (!lua_isnil(L, -1)) {
-            result.width = haylen::lua::Stack::read<std::uint32_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "height");
-        if (!lua_isnil(L, -1)) {
-            result.height = haylen::lua::Stack::read<std::uint32_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "stride");
-        if (!lua_isnil(L, -1)) {
-            result.stride = haylen::lua::Stack::read<std::uint32_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "timestamp");
-        if (!lua_isnil(L, -1)) {
-            result.timestamp = haylen::lua::Stack::read<double>(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "pixels", [&] { result.pixels = haylen::lua::ContractValues::readBytes(L, -1, storage); });
+        haylen::lua::ContractValues::readField(L, table, "width", [&] { result.width = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "height", [&] { result.height = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "stride", [&] { result.stride = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "timestamp", [&] { result.timestamp = haylen::lua::Stack::read<double>(L, -1); });
         return result;
     }
 };

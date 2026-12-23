@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `29c7022ac4bea6fdfce1200085a7e3b38f31c06ab6b3ae6ae7b6f58b9973dbf3`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `d6fbd728a98a9e86bf8f3d56a0bfa43ba59872d6e1aee6c3dc525c41d9565115`.
 #pragma once
 
 #include <array>
@@ -89,27 +89,23 @@ class VirtualGamepadsClientBinding final {
     }
 
     [[nodiscard]] static std::span<const bool> readBoolList(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         const auto count = static_cast<std::size_t>(luaL_len(L, table));
         const std::span<bool> items = storage.makeItems<bool>(count);
         for (std::size_t position = 0; position < count; ++position) {
-            lua_rawgeti(L, table, static_cast<lua_Integer>(position + 1));
-            items[position] = haylen::lua::Stack::read<bool>(L, -1);
-            lua_pop(L, 1);
+            haylen::lua::ContractValues::readItem(L, table, position + 1, [&] { items[position] = haylen::lua::Stack::read<bool>(L, -1); });
         }
         return items;
     }
 
     [[nodiscard]] static std::span<const float> readF32List(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         const auto count = static_cast<std::size_t>(luaL_len(L, table));
         const std::span<float> items = storage.makeItems<float>(count);
         for (std::size_t position = 0; position < count; ++position) {
-            lua_rawgeti(L, table, static_cast<lua_Integer>(position + 1));
-            items[position] = haylen::lua::Stack::read<float>(L, -1);
-            lua_pop(L, 1);
+            haylen::lua::ContractValues::readItem(L, table, position + 1, [&] { items[position] = haylen::lua::Stack::read<float>(L, -1); });
         }
         return items;
     }
@@ -131,36 +127,20 @@ class VirtualGamepadsClientBinding final {
     }
 
     [[nodiscard]] static haylen::input::VirtualGamepadsClient::Description readInputVirtualGamepadsDescription(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::input::VirtualGamepadsClient::Description result;
-        lua_getfield(L, table, "name");
-        if (!lua_isnil(L, -1)) {
-            result.name = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "labels");
-        if (!lua_isnil(L, -1)) {
-            result.labels = haylen::lua::Stack::read<haylen::input::GamepadLabels>(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "name", [&] { result.name = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "labels", [&] { result.labels = haylen::lua::Stack::read<haylen::input::GamepadLabels>(L, -1); });
         return result;
     }
 
     [[nodiscard]] static haylen::input::VirtualGamepadsClient::State readInputVirtualGamepadsState(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::input::VirtualGamepadsClient::State result;
-        lua_getfield(L, table, "buttons");
-        if (!lua_isnil(L, -1)) {
-            result.buttons = readBoolList(L, -1, storage);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "axes");
-        if (!lua_isnil(L, -1)) {
-            result.axes = readF32List(L, -1, storage);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "buttons", [&] { result.buttons = readBoolList(L, -1, storage); });
+        haylen::lua::ContractValues::readField(L, table, "axes", [&] { result.axes = readF32List(L, -1, storage); });
         return result;
     }
 };

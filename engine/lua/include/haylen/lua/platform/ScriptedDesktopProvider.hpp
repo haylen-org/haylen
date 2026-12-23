@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `972ee9571691ed21b5266a37e903f8e386319d32d24892523aee21ef1fefa6c7`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `b55118443680cbc1ef5294d70381e5994dce1f5687607b47b5b43a1d23f58c43`.
 #pragma once
 
 #include <cstddef>
@@ -154,24 +154,12 @@ class ScriptedDesktopProvider final : public haylen::platform::DesktopProvider, 
     }
 
     [[nodiscard]] static haylen::platform::DesktopClient::Limits readPlatformDesktopLimits(lua_State* L, int index) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::platform::DesktopClient::Limits result;
-        lua_getfield(L, table, "placesWindows");
-        if (!lua_isnil(L, -1)) {
-            result.placesWindows = haylen::lua::Stack::read<bool>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "choosesLevels");
-        if (!lua_isnil(L, -1)) {
-            result.choosesLevels = haylen::lua::Stack::read<bool>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "listsEveryWindow");
-        if (!lua_isnil(L, -1)) {
-            result.listsEveryWindow = haylen::lua::Stack::read<bool>(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "placesWindows", [&] { result.placesWindows = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "choosesLevels", [&] { result.choosesLevels = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "listsEveryWindow", [&] { result.listsEveryWindow = haylen::lua::Stack::read<bool>(L, -1); });
         return result;
     }
 };

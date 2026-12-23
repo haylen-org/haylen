@@ -17,6 +17,7 @@
 #include "haylen/lua/Type.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
+#include "haylen/lua/ValueCheck.hpp"
 
 namespace haylen::lua::spatial3d {
 
@@ -26,7 +27,7 @@ std::vector<float> MeshBvhBinding::readPositions(lua_State* L, int index) {
         return {values.begin(), values.end()};
     }
 
-    luaL_checktype(L, index, LUA_TTABLE);
+    lua::ValueCheck::requireType(L, index, LUA_TTABLE);
     const auto count = static_cast<std::size_t>(lua_rawlen(L, index));
     std::vector<float> positions;
     positions.reserve(count * 3);

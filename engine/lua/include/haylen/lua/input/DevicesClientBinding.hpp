@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `8bc389a89a6dd985aca76a734ad5bfe5c78d577df2c8955a7f3038f82b182bc1`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `36aaa21d3ebdb2caa18f4fb52a4e4f25de57192f1adbd246ca59e36587b6dd80`.
 #pragma once
 
 #include <array>
@@ -108,87 +108,55 @@ class DevicesClientBinding final {
     }
 
     [[nodiscard]] static haylen::input::DevicesClient::Control readInputDevicesControl(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::input::DevicesClient::Control result;
-        lua_getfield(L, table, "name");
-        if (!lua_isnil(L, -1)) {
-            result.name = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "kind");
-        if (!lua_isnil(L, -1)) {
-            result.kind = haylen::lua::Stack::read<haylen::input::ControlKind>(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "name", [&] { result.name = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "kind", [&] { result.kind = haylen::lua::Stack::read<haylen::input::ControlKind>(L, -1); });
         return result;
     }
 
     [[nodiscard]] static std::span<const HaylenInputDevicesControl> readInputDevicesControlList(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         const auto count = static_cast<std::size_t>(luaL_len(L, table));
         const std::span<HaylenInputDevicesControl> items = storage.makeItems<HaylenInputDevicesControl>(count);
         const std::span<haylen::input::DevicesClient::Control> values = storage.makeItems<haylen::input::DevicesClient::Control>(count);
         for (std::size_t position = 0; position < count; ++position) {
-            lua_rawgeti(L, table, static_cast<lua_Integer>(position + 1));
-            values[position] = readInputDevicesControl(L, -1, storage);
+            haylen::lua::ContractValues::readItem(L, table, position + 1, [&] { values[position] = readInputDevicesControl(L, -1, storage); });
             items[position] = haylen::input::DevicesClient::Control::toC(values[position]);
-            lua_pop(L, 1);
         }
         return items;
     }
 
     [[nodiscard]] static haylen::input::DevicesClient::Description readInputDevicesDescription(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::input::DevicesClient::Description result;
-        lua_getfield(L, table, "layout");
-        if (!lua_isnil(L, -1)) {
-            result.layout = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "name");
-        if (!lua_isnil(L, -1)) {
-            result.name = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "controls");
-        if (!lua_isnil(L, -1)) {
-            result.controls = readInputDevicesControlList(L, -1, storage);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "layout", [&] { result.layout = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "name", [&] { result.name = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "controls", [&] { result.controls = readInputDevicesControlList(L, -1, storage); });
         return result;
     }
 
     [[nodiscard]] static haylen::input::DevicesClient::Value readInputDevicesValue(lua_State* L, int index) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::input::DevicesClient::Value result;
-        lua_getfield(L, table, "control");
-        if (!lua_isnil(L, -1)) {
-            result.control = haylen::lua::Stack::read<std::uint32_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "value");
-        if (!lua_isnil(L, -1)) {
-            result.value = haylen::lua::Stack::read<haylen::math::Vec4>(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "control", [&] { result.control = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "value", [&] { result.value = haylen::lua::Stack::read<haylen::math::Vec4>(L, -1); });
         return result;
     }
 
     [[nodiscard]] static std::span<const HaylenInputDevicesValue> readInputDevicesValueList(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         const auto count = static_cast<std::size_t>(luaL_len(L, table));
         const std::span<HaylenInputDevicesValue> items = storage.makeItems<HaylenInputDevicesValue>(count);
         const std::span<haylen::input::DevicesClient::Value> values = storage.makeItems<haylen::input::DevicesClient::Value>(count);
         for (std::size_t position = 0; position < count; ++position) {
-            lua_rawgeti(L, table, static_cast<lua_Integer>(position + 1));
-            values[position] = readInputDevicesValue(L, -1);
+            haylen::lua::ContractValues::readItem(L, table, position + 1, [&] { values[position] = readInputDevicesValue(L, -1); });
             items[position] = haylen::input::DevicesClient::Value::toC(values[position]);
-            lua_pop(L, 1);
         }
         return items;
     }

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `e5e711e3c8f7234e60038f4c935c7f0a53e4bc8c78412e1f84d867f81128e25a`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `2fd621d4ba957b268c6e3c935acac6c8112fae050ea935f69d5dc88c59e83031`.
 #pragma once
 
 #include <array>
@@ -238,19 +238,11 @@ class ConversationsClientBinding final {
     }
 
     [[nodiscard]] static haylen::conversation::ConversationsClient::Options readConversationConversationsOptions(lua_State* L, int index) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::conversation::ConversationsClient::Options result;
-        lua_getfield(L, table, "variables");
-        if (!lua_isnil(L, -1)) {
-            result.variables = haylen::lua::VariantConverter::read(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "seed");
-        if (!lua_isnil(L, -1)) {
-            result.seed = haylen::lua::Stack::read<std::uint64_t>(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "variables", [&] { result.variables = haylen::lua::VariantConverter::read(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "seed", [&] { result.seed = haylen::lua::Stack::read<std::uint64_t>(L, -1); });
         return result;
     }
 };

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `46a7a19bf2c32161565a5a025edf6c17ccba9c3d700f55181459d40e45f436c8`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `3365577ea82507c4679e9f9fc14f19257c37df102b1d3d9000ddd2730ce5c0ff`.
 #pragma once
 
 #include <array>
@@ -135,41 +135,21 @@ class ScriptedRuntimeProvider final : public haylen::xr::RuntimeProvider, public
     }
 
     [[nodiscard]] static haylen::xr::RuntimeClient::Support readXrRuntimeSupport(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::xr::RuntimeClient::Support result;
-        lua_getfield(L, table, "state");
-        if (!lua_isnil(L, -1)) {
-            result.state = haylen::lua::Stack::read<haylen::xr::RuntimeClient::SupportState>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "reason");
-        if (!lua_isnil(L, -1)) {
-            result.reason = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "state", [&] { result.state = haylen::lua::Stack::read<haylen::xr::RuntimeClient::SupportState>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "reason", [&] { result.reason = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         return result;
     }
 
     [[nodiscard]] static haylen::xr::SessionClient::Event readXrSessionEvent(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::xr::SessionClient::Event result;
-        lua_getfield(L, table, "kind");
-        if (!lua_isnil(L, -1)) {
-            result.kind = haylen::lua::Stack::read<haylen::xr::SessionClient::EventKind>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "state");
-        if (!lua_isnil(L, -1)) {
-            result.state = haylen::lua::Stack::read<haylen::xr::SessionClient::State>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "message");
-        if (!lua_isnil(L, -1)) {
-            result.message = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "kind", [&] { result.kind = haylen::lua::Stack::read<haylen::xr::SessionClient::EventKind>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "state", [&] { result.state = haylen::lua::Stack::read<haylen::xr::SessionClient::State>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "message", [&] { result.message = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         return result;
     }
 

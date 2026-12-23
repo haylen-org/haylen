@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `0764a8904b9272bd7ac68133b06177f6337fb18ebbace0fb994980e534ce15bc`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `d53d0471c275785add56bfd7c377c6bae84795009facd85ed67c3785bf76951a`.
 #pragma once
 
 #include <lua.hpp>
@@ -83,34 +83,14 @@ class ScriptedNativeViewMakerProvider final : public haylen::platform::NativeVie
     }
 
     [[nodiscard]] static haylen::platform::NativeViewsClient::Event readPlatformNativeViewsEvent(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::platform::NativeViewsClient::Event result;
-        lua_getfield(L, table, "kind");
-        if (!lua_isnil(L, -1)) {
-            result.kind = haylen::lua::Stack::read<haylen::platform::NativeViewsClient::EventKind>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "size");
-        if (!lua_isnil(L, -1)) {
-            result.size = haylen::lua::Stack::read<haylen::math::Vec2>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "name");
-        if (!lua_isnil(L, -1)) {
-            result.name = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "data");
-        if (!lua_isnil(L, -1)) {
-            result.data = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "text");
-        if (!lua_isnil(L, -1)) {
-            result.text = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "kind", [&] { result.kind = haylen::lua::Stack::read<haylen::platform::NativeViewsClient::EventKind>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "size", [&] { result.size = haylen::lua::Stack::read<haylen::math::Vec2>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "name", [&] { result.name = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "data", [&] { result.data = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "text", [&] { result.text = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         return result;
     }
 

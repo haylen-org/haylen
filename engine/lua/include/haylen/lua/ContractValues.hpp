@@ -19,6 +19,7 @@
 #include "haylen/core/LifetimesClient.hpp"
 #include "haylen/lua/Reference.hpp"
 #include "haylen/lua/ScriptedProvider.hpp"
+#include "haylen/lua/ValueCheck.hpp"
 
 namespace haylen::lua {
 
@@ -97,6 +98,22 @@ class ContractValues final {
       private:
         std::vector<Reference> lent;
     };
+
+    // Reads the field of the table with `read`, which finds its value at the top of the stack, unless the table lacks it. A value that it cannot read raises an error with the path of the field.
+    template <typename Read> static void readField(lua_State* L, int table, const char* field, Read&& read) {
+        if (lua_getfield(L, table, field) != LUA_TNIL) {
+            ValueCheck::inField(field, read);
+        }
+
+        lua_pop(L, 1);
+    }
+
+    // Reads the item of the list, counted from 1, as `readField` reads a field, with a `nil` item like any other value.
+    template <typename Read> static void readItem(lua_State* L, int table, std::size_t item, Read&& read) {
+        lua_rawgeti(L, table, static_cast<lua_Integer>(item));
+        ValueCheck::inItem(item, read);
+        lua_pop(L, 1);
+    }
 
     // Pushes a code point as a string of its one character in UTF-8, or `nil` for the code point 0, which stands for none, and reads one back.
     static void pushCharacter(lua_State* L, char32_t character);

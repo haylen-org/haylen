@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `8e83f0487bdcaab46059b1229e6ed5103a260271e4143014f95caa6767671ce3`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `c86be744bd2c84e04c7f4c26cd531a108df3b4ff2b903e1c52cd504dee31a4fe`.
 #pragma once
 
 #include <array>
@@ -69,54 +69,34 @@ class ComponentTypesClientBinding final {
     }
 
     [[nodiscard]] static haylen::nodes::ComponentTypesClient::Description readNodesComponentTypesDescription(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::nodes::ComponentTypesClient::Description result;
-        lua_getfield(L, table, "type");
-        if (!lua_isnil(L, -1)) {
-            result.type = haylen::lua::Stack::read<std::uint32_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "dimensions");
-        if (!lua_isnil(L, -1)) {
-            result.dimensions = readU32List(L, -1, storage);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "phases");
-        if (!lua_isnil(L, -1)) {
-            result.phases = readNodesPhaseList(L, -1, storage);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "group");
-        if (!lua_isnil(L, -1)) {
-            result.group = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "type", [&] { result.type = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "dimensions", [&] { result.dimensions = readU32List(L, -1, storage); });
+        haylen::lua::ContractValues::readField(L, table, "phases", [&] { result.phases = readNodesPhaseList(L, -1, storage); });
+        haylen::lua::ContractValues::readField(L, table, "group", [&] { result.group = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         return result;
     }
 
     [[nodiscard]] static std::span<const uint32_t> readNodesPhaseList(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         const auto count = static_cast<std::size_t>(luaL_len(L, table));
         const std::span<uint32_t> items = storage.makeItems<uint32_t>(count);
         for (std::size_t position = 0; position < count; ++position) {
-            lua_rawgeti(L, table, static_cast<lua_Integer>(position + 1));
-            items[position] = static_cast<std::uint32_t>(haylen::lua::Stack::read<haylen::nodes::Phase>(L, -1));
-            lua_pop(L, 1);
+            haylen::lua::ContractValues::readItem(L, table, position + 1, [&] { items[position] = static_cast<std::uint32_t>(haylen::lua::Stack::read<haylen::nodes::Phase>(L, -1)); });
         }
         return items;
     }
 
     [[nodiscard]] static std::span<const uint32_t> readU32List(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         const auto count = static_cast<std::size_t>(luaL_len(L, table));
         const std::span<uint32_t> items = storage.makeItems<uint32_t>(count);
         for (std::size_t position = 0; position < count; ++position) {
-            lua_rawgeti(L, table, static_cast<lua_Integer>(position + 1));
-            items[position] = haylen::lua::Stack::read<std::uint32_t>(L, -1);
-            lua_pop(L, 1);
+            haylen::lua::ContractValues::readItem(L, table, position + 1, [&] { items[position] = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
         }
         return items;
     }

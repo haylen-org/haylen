@@ -31,8 +31,11 @@
 #include "haylen/lua/ScriptPlugin.hpp"
 #include "haylen/lua/SnapshotSubjects.hpp"
 #include "haylen/lua/Stack.hpp"
+#include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
+#include "haylen/lua/ValueCheck.hpp"
+#include "haylen/lua/ValueError.hpp"
 #include "haylen/lua/VariantConverter.hpp"
 #include "haylen/tweens/TweenClient.hpp"
 #include "haylen/tweens/TweenObject.hpp"
@@ -63,7 +66,7 @@ std::shared_ptr<haylen::core::Tween> TweenBinding::check(lua_State* L, int index
         return *timeline;
     }
 
-    luaL_typeerror(L, index, "haylen.Tween");
+    lua::ValueCheck::failType(L, index, "haylen.Tween");
     return nullptr;
 }
 
@@ -935,7 +938,12 @@ int TweenBinding::stagger(lua_State* L) {
         lua_rawgeti(L, 1, index);
         lua_pushinteger(L, index);
         lua_call(L, 2, 1);
-        tweens.push_back(check(L, -1));
+        try {
+            tweens.push_back(check(L, -1));
+        } catch (const lua::ValueError& error) {
+            throw std::invalid_argument(std::format("The function of a stagger returns a tween or a timeline for each item, and the result of the item {} is invalid: {}.", index, error.getReason()));
+        }
+
         lua_pop(L, 1);
     }
 

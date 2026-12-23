@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `cdd7398f8d592089d953d2684d956124eded6c8f7163fe9dbbb53f3eb4d0ef48`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `ec6bc8d734cc817aad2793372c36c921ca585a283336b8bd22bee3e4d65c0982`.
 #pragma once
 
 #include <lua.hpp>
@@ -65,34 +65,14 @@ class ScriptedPeerConnectionsProvider final : public haylen::platform::PeerConne
     }
 
     [[nodiscard]] static haylen::platform::PeerConnectionsClient::Event readPlatformPeerConnectionsEvent(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::platform::PeerConnectionsClient::Event result;
-        lua_getfield(L, table, "kind");
-        if (!lua_isnil(L, -1)) {
-            result.kind = haylen::lua::Stack::read<haylen::platform::PeerConnectionsClient::EventKind>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "channel");
-        if (!lua_isnil(L, -1)) {
-            result.channel = haylen::lua::Stack::read<haylen::platform::PeerConnectionClient::Channel>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "data");
-        if (!lua_isnil(L, -1)) {
-            result.data = haylen::lua::ContractValues::readBytes(L, -1, storage);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "roundTrip");
-        if (!lua_isnil(L, -1)) {
-            result.roundTrip = haylen::lua::Stack::read<double>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "text");
-        if (!lua_isnil(L, -1)) {
-            result.text = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "kind", [&] { result.kind = haylen::lua::Stack::read<haylen::platform::PeerConnectionsClient::EventKind>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "channel", [&] { result.channel = haylen::lua::Stack::read<haylen::platform::PeerConnectionClient::Channel>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "data", [&] { result.data = haylen::lua::ContractValues::readBytes(L, -1, storage); });
+        haylen::lua::ContractValues::readField(L, table, "roundTrip", [&] { result.roundTrip = haylen::lua::Stack::read<double>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "text", [&] { result.text = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         return result;
     }
 

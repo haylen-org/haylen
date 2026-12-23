@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `f4ca80319fe8ef7c4ebff8955523278f60b012e89d21e17808d0f09f1a6c7afe`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `349a55ca4685ed9a3c71f1e28f019cab0f60aaf8464654d997283f42f92dd20e`.
 #pragma once
 
 #include <array>
@@ -294,153 +294,79 @@ class SystemStateClientBinding final {
     }
 
     [[nodiscard]] static std::span<const HaylenColor> readColorList(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         const auto count = static_cast<std::size_t>(luaL_len(L, table));
         const std::span<HaylenColor> items = storage.makeItems<HaylenColor>(count);
         for (std::size_t position = 0; position < count; ++position) {
-            lua_rawgeti(L, table, static_cast<lua_Integer>(position + 1));
-            items[position] = haylen::core::ContractValues::toC(haylen::lua::Stack::read<haylen::math::Color>(L, -1));
-            lua_pop(L, 1);
+            haylen::lua::ContractValues::readItem(L, table, position + 1, [&] { items[position] = haylen::core::ContractValues::toC(haylen::lua::Stack::read<haylen::math::Color>(L, -1)); });
         }
         return items;
     }
 
     [[nodiscard]] static std::span<const float> readF32List(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         const auto count = static_cast<std::size_t>(luaL_len(L, table));
         const std::span<float> items = storage.makeItems<float>(count);
         for (std::size_t position = 0; position < count; ++position) {
-            lua_rawgeti(L, table, static_cast<lua_Integer>(position + 1));
-            items[position] = haylen::lua::Stack::read<float>(L, -1);
-            lua_pop(L, 1);
+            haylen::lua::ContractValues::readItem(L, table, position + 1, [&] { items[position] = haylen::lua::Stack::read<float>(L, -1); });
         }
         return items;
     }
 
     [[nodiscard]] static haylen::platform::SystemStateClient::AccessibilityAction readPlatformSystemStateAccessibilityAction(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::platform::SystemStateClient::AccessibilityAction result;
-        lua_getfield(L, table, "element");
-        if (!lua_isnil(L, -1)) {
-            result.element = haylen::lua::Stack::read<std::uint64_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "action");
-        if (!lua_isnil(L, -1)) {
-            result.action = haylen::lua::Stack::read<haylen::platform::AccessibilityClient::Action>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "selectionStart");
-        if (!lua_isnil(L, -1)) {
-            result.selectionStart = haylen::lua::Stack::read<std::uint32_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "selectionEnd");
-        if (!lua_isnil(L, -1)) {
-            result.selectionEnd = haylen::lua::Stack::read<std::uint32_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "text");
-        if (!lua_isnil(L, -1)) {
-            result.text = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "element", [&] { result.element = haylen::lua::Stack::read<std::uint64_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "action", [&] { result.action = haylen::lua::Stack::read<haylen::platform::AccessibilityClient::Action>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "selectionStart", [&] { result.selectionStart = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "selectionEnd", [&] { result.selectionEnd = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "text", [&] { result.text = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         return result;
     }
 
     [[nodiscard]] static haylen::platform::SystemStateClient::AccessibilitySettings readPlatformSystemStateAccessibilitySettings(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::platform::SystemStateClient::AccessibilitySettings result;
-        lua_getfield(L, table, "textScale");
-        if (!lua_isnil(L, -1)) {
-            result.textScale = haylen::lua::Stack::read<float>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "textSizes");
-        if (!lua_isnil(L, -1)) {
-            result.textSizes = readF32List(L, -1, storage);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "reducedMotion");
-        if (!lua_isnil(L, -1)) {
-            result.reducedMotion = haylen::lua::Stack::read<bool>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "highContrast");
-        if (!lua_isnil(L, -1)) {
-            result.highContrast = haylen::lua::Stack::read<bool>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "reducedTransparency");
-        if (!lua_isnil(L, -1)) {
-            result.reducedTransparency = haylen::lua::Stack::read<bool>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "screenReader");
-        if (!lua_isnil(L, -1)) {
-            result.screenReader = haylen::lua::Stack::read<bool>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "colors");
-        if (!lua_isnil(L, -1)) {
-            result.colors = readColorList(L, -1, storage);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "textScale", [&] { result.textScale = haylen::lua::Stack::read<float>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "textSizes", [&] { result.textSizes = readF32List(L, -1, storage); });
+        haylen::lua::ContractValues::readField(L, table, "reducedMotion", [&] { result.reducedMotion = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "highContrast", [&] { result.highContrast = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "reducedTransparency", [&] { result.reducedTransparency = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "screenReader", [&] { result.screenReader = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "colors", [&] { result.colors = readColorList(L, -1, storage); });
         return result;
     }
 
     [[nodiscard]] static haylen::platform::SystemStateClient::Battery readPlatformSystemStateBattery(lua_State* L, int index) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::platform::SystemStateClient::Battery result;
-        lua_getfield(L, table, "state");
-        if (!lua_isnil(L, -1)) {
-            result.state = haylen::lua::Stack::read<haylen::platform::SystemStateClient::BatteryState>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "charging");
-        if (!lua_isnil(L, -1)) {
-            result.charging = haylen::lua::Stack::read<bool>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "hasLevel");
-        if (!lua_isnil(L, -1)) {
-            result.hasLevel = haylen::lua::Stack::read<bool>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "level");
-        if (!lua_isnil(L, -1)) {
-            result.level = haylen::lua::Stack::read<float>(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "state", [&] { result.state = haylen::lua::Stack::read<haylen::platform::SystemStateClient::BatteryState>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "charging", [&] { result.charging = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "hasLevel", [&] { result.hasLevel = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "level", [&] { result.level = haylen::lua::Stack::read<float>(L, -1); });
         return result;
     }
 
     [[nodiscard]] static haylen::platform::SystemStateClient::Languages readPlatformSystemStateLanguages(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::platform::SystemStateClient::Languages result;
-        lua_getfield(L, table, "tags");
-        if (!lua_isnil(L, -1)) {
-            result.tags = readStringList(L, -1, storage);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "tags", [&] { result.tags = readStringList(L, -1, storage); });
         return result;
     }
 
     [[nodiscard]] static std::span<const HaylenString> readStringList(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         const auto count = static_cast<std::size_t>(luaL_len(L, table));
         const std::span<HaylenString> items = storage.makeItems<HaylenString>(count);
         for (std::size_t position = 0; position < count; ++position) {
-            lua_rawgeti(L, table, static_cast<lua_Integer>(position + 1));
-            items[position] = haylen::core::ContractValues::toC(storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)));
-            lua_pop(L, 1);
+            haylen::lua::ContractValues::readItem(L, table, position + 1, [&] { items[position] = haylen::core::ContractValues::toC(storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1))); });
         }
         return items;
     }

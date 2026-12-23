@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `6d436d99766e3e9d9c0fbe0cc3c356f305f9e192eba04be6217bbf622a79af34`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `085d9ee0eadc335f3f51026a4f38060213f2d22fbddbc8685fa945550e48d147`.
 #pragma once
 
 #include <array>
@@ -137,78 +137,34 @@ class UtilitySelectorsClientBinding final {
     }
 
     [[nodiscard]] static haylen::ai::CurveShapeClient::Curve readAiCurveShapeCurve(lua_State* L, int index) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::ai::CurveShapeClient::Curve result;
-        lua_getfield(L, table, "slope");
-        if (!lua_isnil(L, -1)) {
-            result.slope = haylen::lua::Stack::read<float>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "exponent");
-        if (!lua_isnil(L, -1)) {
-            result.exponent = haylen::lua::Stack::read<float>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "shift");
-        if (!lua_isnil(L, -1)) {
-            result.shift = haylen::lua::Stack::read<float>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "offset");
-        if (!lua_isnil(L, -1)) {
-            result.offset = haylen::lua::Stack::read<float>(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "slope", [&] { result.slope = haylen::lua::Stack::read<float>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "exponent", [&] { result.exponent = haylen::lua::Stack::read<float>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "shift", [&] { result.shift = haylen::lua::Stack::read<float>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "offset", [&] { result.offset = haylen::lua::Stack::read<float>(L, -1); });
         return result;
     }
 
     [[nodiscard]] static haylen::ai::UtilitySelectorsClient::Consideration readAiUtilitySelectorsConsideration(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::ai::UtilitySelectorsClient::Consideration result;
-        lua_getfield(L, table, "name");
-        if (!lua_isnil(L, -1)) {
-            result.name = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "minimum");
-        if (!lua_isnil(L, -1)) {
-            result.minimum = haylen::lua::Stack::read<float>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "maximum");
-        if (!lua_isnil(L, -1)) {
-            result.maximum = haylen::lua::Stack::read<float>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "shape");
-        if (!lua_isnil(L, -1)) {
-            result.shape = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "curve");
-        if (!lua_isnil(L, -1)) {
-            result.curve = readAiCurveShapeCurve(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "name", [&] { result.name = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "minimum", [&] { result.minimum = haylen::lua::Stack::read<float>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "maximum", [&] { result.maximum = haylen::lua::Stack::read<float>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "shape", [&] { result.shape = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "curve", [&] { result.curve = readAiCurveShapeCurve(L, -1); });
         return result;
     }
 
     [[nodiscard]] static haylen::ai::UtilitySelectorsClient::Options readAiUtilitySelectorsOptions(lua_State* L, int index) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::ai::UtilitySelectorsClient::Options result;
-        lua_getfield(L, table, "tolerance");
-        if (!lua_isnil(L, -1)) {
-            result.tolerance = haylen::lua::Stack::read<float>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "seed");
-        if (!lua_isnil(L, -1)) {
-            result.seed = haylen::lua::Stack::read<std::uint64_t>(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "tolerance", [&] { result.tolerance = haylen::lua::Stack::read<float>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "seed", [&] { result.seed = haylen::lua::Stack::read<std::uint64_t>(L, -1); });
         return result;
     }
 };

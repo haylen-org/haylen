@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `1035e76f970c1f45f985ef639ee584261d8347ef7f771ef4036be60a8ec4b950`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `0e05e2d168b894235b3967ec9e6cad472160d257f3b68864f26268daee3a52a7`.
 #pragma once
 
 #include <array>
@@ -144,14 +144,10 @@ class StateMachinesClientBinding final {
     }
 
     [[nodiscard]] static haylen::ai::StateMachinesClient::Options readAiStateMachinesOptions(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::ai::StateMachinesClient::Options result;
-        lua_getfield(L, table, "initial");
-        if (!lua_isnil(L, -1)) {
-            result.initial = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "initial", [&] { result.initial = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         return result;
     }
 };

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `01bb8cbb8c9153c2ce234e5e182cec93e424d8409d9dfcb79cb244497abcb08f`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `0dbba58a1fc0cfdd9bf34d957b9cb3adaa81752552440155ec5f7ca523675995`.
 #pragma once
 
 #include <array>
@@ -173,14 +173,12 @@ class DebugDrawClientBinding final {
     }
 
     [[nodiscard]] static std::span<const HaylenVec3> readVec3List(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         const auto count = static_cast<std::size_t>(luaL_len(L, table));
         const std::span<HaylenVec3> items = storage.makeItems<HaylenVec3>(count);
         for (std::size_t position = 0; position < count; ++position) {
-            lua_rawgeti(L, table, static_cast<lua_Integer>(position + 1));
-            items[position] = haylen::core::ContractValues::toC(haylen::lua::Stack::read<haylen::math::Vec3>(L, -1));
-            lua_pop(L, 1);
+            haylen::lua::ContractValues::readItem(L, table, position + 1, [&] { items[position] = haylen::core::ContractValues::toC(haylen::lua::Stack::read<haylen::math::Vec3>(L, -1)); });
         }
         return items;
     }

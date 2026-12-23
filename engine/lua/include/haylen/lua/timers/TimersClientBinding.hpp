@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `34330eb970dda27de0c59cf8ac3f3b36d46e597710cae8867771bbe07452bfb5`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `c2b1ccd2eb15c0f45fe458c1bb651966f52acf746a37b02596ff1c88697d5424`.
 #pragma once
 
 #include <array>
@@ -151,34 +151,14 @@ class TimersClientBinding final {
     }
 
     [[nodiscard]] static haylen::timers::TimersClient::Options readTimersTimersOptions(lua_State* L, int index) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::timers::TimersClient::Options result;
-        lua_getfield(L, table, "processMode");
-        if (!lua_isnil(L, -1)) {
-            result.processMode = haylen::lua::Stack::read<haylen::core::ProcessMode>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "parent");
-        if (!lua_isnil(L, -1)) {
-            result.parent = readCoreProcessModeSourceObject(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "unscaled");
-        if (!lua_isnil(L, -1)) {
-            result.unscaled = haylen::lua::Stack::read<bool>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "count");
-        if (!lua_isnil(L, -1)) {
-            result.count = haylen::lua::Stack::read<std::int32_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "owner");
-        if (!lua_isnil(L, -1)) {
-            result.owner = haylen::lua::ContractValues::readOwner(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "processMode", [&] { result.processMode = haylen::lua::Stack::read<haylen::core::ProcessMode>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "parent", [&] { result.parent = readCoreProcessModeSourceObject(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "unscaled", [&] { result.unscaled = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "count", [&] { result.count = haylen::lua::Stack::read<std::int32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "owner", [&] { result.owner = haylen::lua::ContractValues::readOwner(L, -1); });
         return result;
     }
 };

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `bde273a2de9a9469e8617356737156d8bd1c1db854bcbcd0a25d8974f66f720d`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `504ede680514df1ac3aaa5dc754b5643faeb663a944ba4e7cac2c2018381c438`.
 #pragma once
 
 #include <array>
@@ -101,89 +101,49 @@ class RuntimeClientBinding final {
     }
 
     [[nodiscard]] static std::span<const HaylenString> readStringList(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         const auto count = static_cast<std::size_t>(luaL_len(L, table));
         const std::span<HaylenString> items = storage.makeItems<HaylenString>(count);
         for (std::size_t position = 0; position < count; ++position) {
-            lua_rawgeti(L, table, static_cast<lua_Integer>(position + 1));
-            items[position] = haylen::core::ContractValues::toC(storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)));
-            lua_pop(L, 1);
+            haylen::lua::ContractValues::readItem(L, table, position + 1, [&] { items[position] = haylen::core::ContractValues::toC(storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1))); });
         }
         return items;
     }
 
     [[nodiscard]] static haylen::xr::RuntimeClient::ActionBinding readXrRuntimeActionBinding(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::xr::RuntimeClient::ActionBinding result;
-        lua_getfield(L, table, "action");
-        if (!lua_isnil(L, -1)) {
-            result.action = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "type");
-        if (!lua_isnil(L, -1)) {
-            result.type = haylen::lua::Stack::read<haylen::xr::RuntimeClient::ActionType>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "handedness");
-        if (!lua_isnil(L, -1)) {
-            result.handedness = haylen::lua::Stack::read<haylen::xr::SessionClient::Handedness>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "control");
-        if (!lua_isnil(L, -1)) {
-            result.control = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "action", [&] { result.action = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "type", [&] { result.type = haylen::lua::Stack::read<haylen::xr::RuntimeClient::ActionType>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "handedness", [&] { result.handedness = haylen::lua::Stack::read<haylen::xr::SessionClient::Handedness>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "control", [&] { result.control = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         return result;
     }
 
     [[nodiscard]] static std::span<const HaylenXrRuntimeActionBinding> readXrRuntimeActionBindingList(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         const auto count = static_cast<std::size_t>(luaL_len(L, table));
         const std::span<HaylenXrRuntimeActionBinding> items = storage.makeItems<HaylenXrRuntimeActionBinding>(count);
         const std::span<haylen::xr::RuntimeClient::ActionBinding> values = storage.makeItems<haylen::xr::RuntimeClient::ActionBinding>(count);
         for (std::size_t position = 0; position < count; ++position) {
-            lua_rawgeti(L, table, static_cast<lua_Integer>(position + 1));
-            values[position] = readXrRuntimeActionBinding(L, -1, storage);
+            haylen::lua::ContractValues::readItem(L, table, position + 1, [&] { values[position] = readXrRuntimeActionBinding(L, -1, storage); });
             items[position] = haylen::xr::RuntimeClient::ActionBinding::toC(values[position]);
-            lua_pop(L, 1);
         }
         return items;
     }
 
     [[nodiscard]] static haylen::xr::RuntimeClient::Request readXrRuntimeRequest(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::xr::RuntimeClient::Request result;
-        lua_getfield(L, table, "mode");
-        if (!lua_isnil(L, -1)) {
-            result.mode = haylen::lua::Stack::read<haylen::xr::RuntimeClient::Mode>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "space");
-        if (!lua_isnil(L, -1)) {
-            result.space = haylen::lua::Stack::read<haylen::xr::SessionClient::Space>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "required");
-        if (!lua_isnil(L, -1)) {
-            result.required = readStringList(L, -1, storage);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "optional");
-        if (!lua_isnil(L, -1)) {
-            result.optional = readStringList(L, -1, storage);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "actions");
-        if (!lua_isnil(L, -1)) {
-            result.actions = readXrRuntimeActionBindingList(L, -1, storage);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "mode", [&] { result.mode = haylen::lua::Stack::read<haylen::xr::RuntimeClient::Mode>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "space", [&] { result.space = haylen::lua::Stack::read<haylen::xr::SessionClient::Space>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "required", [&] { result.required = readStringList(L, -1, storage); });
+        haylen::lua::ContractValues::readField(L, table, "optional", [&] { result.optional = readStringList(L, -1, storage); });
+        haylen::lua::ContractValues::readField(L, table, "actions", [&] { result.actions = readXrRuntimeActionBindingList(L, -1, storage); });
         return result;
     }
 

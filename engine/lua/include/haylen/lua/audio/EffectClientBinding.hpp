@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `b2aa6f7d6d9ccb251e7f1ea1b1cbd763252074577afdc40d8f6dd6260aa284df`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `7836449907e5752f704573d8fcc7436469305d5ea3ec769bc561a0587715827d`.
 #pragma once
 
 #include <array>
@@ -61,24 +61,12 @@ class EffectClientBinding final {
     }
 
     [[nodiscard]] static haylen::audio::EffectClient::Format readAudioEffectFormat(lua_State* L, int index) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::audio::EffectClient::Format result;
-        lua_getfield(L, table, "sampleRate");
-        if (!lua_isnil(L, -1)) {
-            result.sampleRate = haylen::lua::Stack::read<std::uint32_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "channels");
-        if (!lua_isnil(L, -1)) {
-            result.channels = haylen::lua::Stack::read<std::uint32_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "maxFrames");
-        if (!lua_isnil(L, -1)) {
-            result.maxFrames = haylen::lua::Stack::read<std::uint32_t>(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "sampleRate", [&] { result.sampleRate = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "channels", [&] { result.channels = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "maxFrames", [&] { result.maxFrames = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
         return result;
     }
 };

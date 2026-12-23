@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `7aca94bd1ebf62e882e77b62881e22149cab8ca13c86fa5170e1096dd322fac0`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `c9536f737ac1417c009bc3762a048df0ac8c0d29030dc531f2f9803e32f6b87c`.
 #pragma once
 
 #include <array>
@@ -113,24 +113,12 @@ class ExtensionClientBinding final {
     }
 
     [[nodiscard]] static haylen::xr::SessionClient::Frame readXrSessionFrame(lua_State* L, int index) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::xr::SessionClient::Frame result;
-        lua_getfield(L, table, "displayTime");
-        if (!lua_isnil(L, -1)) {
-            result.displayTime = haylen::lua::Stack::read<double>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "shouldRender");
-        if (!lua_isnil(L, -1)) {
-            result.shouldRender = haylen::lua::Stack::read<bool>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "viewCount");
-        if (!lua_isnil(L, -1)) {
-            result.viewCount = haylen::lua::Stack::read<std::uint32_t>(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "displayTime", [&] { result.displayTime = haylen::lua::Stack::read<double>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "shouldRender", [&] { result.shouldRender = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "viewCount", [&] { result.viewCount = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
         return result;
     }
 

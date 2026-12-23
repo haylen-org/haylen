@@ -20,6 +20,7 @@
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
+#include "haylen/lua/ValueCheck.hpp"
 #include "haylen/math/Delaunay2D.hpp"
 #include "haylen/math/Noise2D.hpp"
 #include "haylen/math/Voronoi2D.hpp"
@@ -142,7 +143,7 @@ std::function<float(haylen::math::Vec2)> Procedural2DBinding::readCallback(lua_S
         lua_pushvalue(L, function);
         lua::Stack::push(L, point);
         lua::Runtime::protectedCall(L, 1, 1);
-        const auto value = lua::Converter<float>::fromNumber(luaL_checknumber(L, -1));
+        const auto value = lua::Converter<float>::fromNumber(lua::ValueCheck::readNumber(L, -1));
         lua_pop(L, 1);
         return value;
     };

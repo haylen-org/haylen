@@ -10,11 +10,12 @@
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
+#include "haylen/lua/ValueCheck.hpp"
 
 namespace haylen::lua::lighting2d {
 
 void OccluderBinding::readPoints(lua_State* L, int index, std::vector<haylen::math::Vec2>& points) {
-    luaL_checktype(L, index, LUA_TTABLE);
+    lua::ValueCheck::requireType(L, index, LUA_TTABLE);
     const int table = lua_absindex(L, index);
     lua_rawgeti(L, table, 1);
     const bool flat = lua_type(L, -1) == LUA_TNUMBER;
@@ -56,7 +57,7 @@ void OccluderBinding::read(lua_State* L, int index, haylen::lighting2d::Occluder
         return;
     }
 
-    luaL_checktype(L, index, LUA_TTABLE);
+    lua::ValueCheck::requireType(L, index, LUA_TTABLE);
     const int table = lua_absindex(L, index);
     const lua::Options fields(L, table, {kFields});
     lua_getfield(L, table, "points");

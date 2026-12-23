@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `8cd26119f1bcc0e59cdca85c6675443d3ce0ffaf575d008099db32bbb0147a82`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `1f642de1fe7d8b39bd8d5053c06992dbb5d75853e94dcd0c29eed53ff44fa99b`.
 #pragma once
 
 #include <exception>
@@ -130,51 +130,23 @@ class ScriptedHttpProvider final : public haylen::net::HttpProvider, public hayl
     }
 
     [[nodiscard]] static haylen::net::HttpClient::Answer readNetHttpAnswer(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::net::HttpClient::Answer result;
-        lua_getfield(L, table, "failure");
-        if (!lua_isnil(L, -1)) {
-            result.failure = haylen::lua::Stack::read<haylen::net::HttpClient::Failure>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "message");
-        if (!lua_isnil(L, -1)) {
-            result.message = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "response");
-        if (!lua_isnil(L, -1)) {
-            result.response = readNetHttpResponse(L, -1, storage);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "failure", [&] { result.failure = haylen::lua::Stack::read<haylen::net::HttpClient::Failure>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "message", [&] { result.message = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "response", [&] { result.response = readNetHttpResponse(L, -1, storage); });
         return result;
     }
 
     [[nodiscard]] static haylen::net::HttpClient::Response readNetHttpResponse(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::net::HttpClient::Response result;
-        lua_getfield(L, table, "status");
-        if (!lua_isnil(L, -1)) {
-            result.status = haylen::lua::Stack::read<std::int32_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "url");
-        if (!lua_isnil(L, -1)) {
-            result.url = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "headers");
-        if (!lua_isnil(L, -1)) {
-            result.headers = haylen::lua::VariantConverter::read(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "body");
-        if (!lua_isnil(L, -1)) {
-            result.body = haylen::lua::ContractValues::readBytes(L, -1, storage);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "status", [&] { result.status = haylen::lua::Stack::read<std::int32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "url", [&] { result.url = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "headers", [&] { result.headers = haylen::lua::VariantConverter::read(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "body", [&] { result.body = haylen::lua::ContractValues::readBytes(L, -1, storage); });
         return result;
     }
 };

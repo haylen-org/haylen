@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `38bc887439282d08eecf48a05622c7cfb10ef31e6566883366b9b0542395abee`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `d9612fc1e3eec9e3281cf1ba4a9f6efaaaf813ee96f3c6bf391638d587c38227`.
 #pragma once
 
 #include <exception>
@@ -148,14 +148,10 @@ class ScriptedTimersProvider final : public haylen::timers::TimersProvider, publ
     }
 
     [[nodiscard]] static haylen::timers::TimersClient::Fired readTimersTimersFired(lua_State* L, int index) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::timers::TimersClient::Fired result;
-        lua_getfield(L, table, "timer");
-        if (!lua_isnil(L, -1)) {
-            result.timer = haylen::lua::Stack::read<HaylenHandle>(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "timer", [&] { result.timer = haylen::lua::Stack::read<HaylenHandle>(L, -1); });
         return result;
     }
 };

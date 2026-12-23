@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `b6112fc874a42abbdeec51c48d1a43079e3c43b67244eadff8acfb4042f17de0`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `c07fb25615eddeeb61fa547422e0441ee4a267facbe23b2feec4724413cea94a`.
 #pragma once
 
 #include <lua.hpp>
@@ -172,24 +172,12 @@ class ScriptedInfluenceMapsProvider final : public haylen::ai::InfluenceMapsProv
     }
 
     [[nodiscard]] static haylen::ai::InfluenceMapsClient::Spot readAiInfluenceMapsSpot(lua_State* L, int index) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::ai::InfluenceMapsClient::Spot result;
-        lua_getfield(L, table, "found");
-        if (!lua_isnil(L, -1)) {
-            result.found = haylen::lua::Stack::read<bool>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "position");
-        if (!lua_isnil(L, -1)) {
-            result.position = haylen::lua::Stack::read<haylen::math::Vec2>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "value");
-        if (!lua_isnil(L, -1)) {
-            result.value = haylen::lua::Stack::read<float>(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "found", [&] { result.found = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "position", [&] { result.position = haylen::lua::Stack::read<haylen::math::Vec2>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "value", [&] { result.value = haylen::lua::Stack::read<float>(L, -1); });
         return result;
     }
 };

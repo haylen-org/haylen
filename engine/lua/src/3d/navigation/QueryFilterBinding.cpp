@@ -40,7 +40,7 @@ void QueryFilterBinding::create(lua_State* L, const std::vector<std::string>& ar
 
         // Costs map the names of areas to numbers, and exclusions list names.
         if (lua_getfield(L, options, "costs") != LUA_TNIL) {
-            luaL_checktype(L, -1, LUA_TTABLE);
+            lua::Table::requireType(L, "costs", LUA_TTABLE);
             lua_pushnil(L);
             while (lua_next(L, -2) != 0) {
                 const std::uint8_t area = areaOf(lua::Stack::read<std::string_view>(L, -2));

@@ -41,6 +41,7 @@
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/ScriptPlugin.hpp"
 #include "haylen/lua/Stack.hpp"
+#include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/platform/SafeAreaSimulation.hpp"
 #include "haylen/platform/Window.hpp"
@@ -81,7 +82,7 @@ int CoreBinding::rootLaunch(lua_State* L) {
 
         lua_getfield(L, 2, "returnOverlay");
         if (!lua_isnil(L, -1)) {
-            luaL_checktype(L, -1, LUA_TTABLE);
+            lua::Table::requireType(L, "returnOverlay", LUA_TTABLE);
             const lua::Options topFields(L, -1, {kReturnOverlayFields});
             topFields.read("panel", launch.returnOverlay.panel);
             topFields.read("border", launch.returnOverlay.border);
@@ -93,7 +94,7 @@ int CoreBinding::rootLaunch(lua_State* L) {
 
         lua_getfield(L, 2, "returnHold");
         if (!lua_isnil(L, -1)) {
-            luaL_checktype(L, -1, LUA_TTABLE);
+            lua::Table::requireType(L, "returnHold", LUA_TTABLE);
             const lua::Options topFields(L, -1, {kReturnHoldFields});
             topFields.read("escape", launch.returnHold.escape);
             topFields.read("playPause", launch.returnHold.playPause);

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `8c6a7d250bc9ec559bf58c8c93d5b49d22e785c2ed3bcc368ab3ae21dc243465`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `e7527c0d4f93dc655dace33c3ed9c41483b62843083d4c9e930e6304626360ee`.
 #pragma once
 
 #include <cstddef>
@@ -102,49 +102,17 @@ class ScriptedWebTransportsProvider final : public haylen::platform::WebTranspor
     }
 
     [[nodiscard]] static haylen::platform::WebTransportsClient::Event readPlatformWebTransportsEvent(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::platform::WebTransportsClient::Event result;
-        lua_getfield(L, table, "kind");
-        if (!lua_isnil(L, -1)) {
-            result.kind = haylen::lua::Stack::read<haylen::platform::WebTransportsClient::EventKind>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "stream");
-        if (!lua_isnil(L, -1)) {
-            result.stream = haylen::lua::Stack::read<std::int64_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "bidirectional");
-        if (!lua_isnil(L, -1)) {
-            result.bidirectional = haylen::lua::Stack::read<bool>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "code");
-        if (!lua_isnil(L, -1)) {
-            result.code = haylen::lua::Stack::read<std::uint32_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "data");
-        if (!lua_isnil(L, -1)) {
-            result.data = haylen::lua::ContractValues::readBytes(L, -1, storage);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "maxDatagramSize");
-        if (!lua_isnil(L, -1)) {
-            result.maxDatagramSize = haylen::lua::Stack::read<std::uint32_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "roundTrip");
-        if (!lua_isnil(L, -1)) {
-            result.roundTrip = haylen::lua::Stack::read<double>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "text");
-        if (!lua_isnil(L, -1)) {
-            result.text = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "kind", [&] { result.kind = haylen::lua::Stack::read<haylen::platform::WebTransportsClient::EventKind>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "stream", [&] { result.stream = haylen::lua::Stack::read<std::int64_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "bidirectional", [&] { result.bidirectional = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "code", [&] { result.code = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "data", [&] { result.data = haylen::lua::ContractValues::readBytes(L, -1, storage); });
+        haylen::lua::ContractValues::readField(L, table, "maxDatagramSize", [&] { result.maxDatagramSize = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "roundTrip", [&] { result.roundTrip = haylen::lua::Stack::read<double>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "text", [&] { result.text = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         return result;
     }
 

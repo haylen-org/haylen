@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `31d341b777c97180fa31c44a6e5d028631049d77d9b4cac12a0d651c6d1be15a`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `f66ba4420b08169de33a272e9b3b7733660b340eecb8c1b6ef7a0106bd099e7b`.
 #pragma once
 
 #include <cstddef>
@@ -95,49 +95,17 @@ class ScriptedMatchmakerProvider final : public haylen::net::MatchmakerProvider,
     }
 
     [[nodiscard]] static haylen::net::LobbyClient::Event readNetLobbyEvent(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::net::LobbyClient::Event result;
-        lua_getfield(L, table, "kind");
-        if (!lua_isnil(L, -1)) {
-            result.kind = haylen::lua::Stack::read<haylen::net::LobbyClient::EventKind>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "lobby");
-        if (!lua_isnil(L, -1)) {
-            result.lobby = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "code");
-        if (!lua_isnil(L, -1)) {
-            result.code = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "member");
-        if (!lua_isnil(L, -1)) {
-            result.member = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "name");
-        if (!lua_isnil(L, -1)) {
-            result.name = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "maxMembers");
-        if (!lua_isnil(L, -1)) {
-            result.maxMembers = haylen::lua::Stack::read<std::uint32_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "data");
-        if (!lua_isnil(L, -1)) {
-            result.data = haylen::lua::VariantConverter::read(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "message");
-        if (!lua_isnil(L, -1)) {
-            result.message = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "kind", [&] { result.kind = haylen::lua::Stack::read<haylen::net::LobbyClient::EventKind>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "lobby", [&] { result.lobby = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "code", [&] { result.code = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "member", [&] { result.member = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "name", [&] { result.name = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "maxMembers", [&] { result.maxMembers = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "data", [&] { result.data = haylen::lua::VariantConverter::read(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "message", [&] { result.message = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         return result;
     }
 
@@ -158,60 +126,34 @@ class ScriptedMatchmakerProvider final : public haylen::net::MatchmakerProvider,
     }
 
     [[nodiscard]] static haylen::net::MatchmakerClient::Found readNetMatchmakerFound(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::net::MatchmakerClient::Found result;
-        lua_getfield(L, table, "lobbies");
-        if (!lua_isnil(L, -1)) {
-            result.lobbies = readNetMatchmakerLobbyInfoList(L, -1, storage);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "message");
-        if (!lua_isnil(L, -1)) {
-            result.message = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "lobbies", [&] { result.lobbies = readNetMatchmakerLobbyInfoList(L, -1, storage); });
+        haylen::lua::ContractValues::readField(L, table, "message", [&] { result.message = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         return result;
     }
 
     [[nodiscard]] static haylen::net::MatchmakerClient::LobbyInfo readNetMatchmakerLobbyInfo(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::net::MatchmakerClient::LobbyInfo result;
-        lua_getfield(L, table, "lobby");
-        if (!lua_isnil(L, -1)) {
-            result.lobby = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "members");
-        if (!lua_isnil(L, -1)) {
-            result.members = haylen::lua::Stack::read<std::uint32_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "maxMembers");
-        if (!lua_isnil(L, -1)) {
-            result.maxMembers = haylen::lua::Stack::read<std::uint32_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "data");
-        if (!lua_isnil(L, -1)) {
-            result.data = haylen::lua::VariantConverter::read(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "lobby", [&] { result.lobby = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "members", [&] { result.members = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "maxMembers", [&] { result.maxMembers = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "data", [&] { result.data = haylen::lua::VariantConverter::read(L, -1); });
         return result;
     }
 
     [[nodiscard]] static std::span<const HaylenNetMatchmakerLobbyInfo> readNetMatchmakerLobbyInfoList(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         const auto count = static_cast<std::size_t>(luaL_len(L, table));
         const std::span<HaylenNetMatchmakerLobbyInfo> items = storage.makeItems<HaylenNetMatchmakerLobbyInfo>(count);
         const std::span<haylen::net::MatchmakerClient::LobbyInfo> values = storage.makeItems<haylen::net::MatchmakerClient::LobbyInfo>(count);
         for (std::size_t position = 0; position < count; ++position) {
-            lua_rawgeti(L, table, static_cast<lua_Integer>(position + 1));
-            values[position] = readNetMatchmakerLobbyInfo(L, -1, storage);
+            haylen::lua::ContractValues::readItem(L, table, position + 1, [&] { values[position] = readNetMatchmakerLobbyInfo(L, -1, storage); });
             items[position] = haylen::net::MatchmakerClient::LobbyInfo::toC(values[position]);
-            lua_pop(L, 1);
         }
         return items;
     }

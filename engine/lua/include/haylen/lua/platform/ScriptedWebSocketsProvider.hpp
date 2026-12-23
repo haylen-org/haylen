@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `2b0f0fa525b0b7ffd3266a126b89f46bb2df3f09e742b4127b6d60bda48a2c16`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `ed68311890a68446a8b23986dd4e9985305102550c64fa9320ec6ab6ccd05e0a`.
 #pragma once
 
 #include <cstddef>
@@ -77,34 +77,14 @@ class ScriptedWebSocketsProvider final : public haylen::platform::WebSocketsProv
     }
 
     [[nodiscard]] static haylen::platform::WebSocketsClient::Event readPlatformWebSocketsEvent(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::platform::WebSocketsClient::Event result;
-        lua_getfield(L, table, "kind");
-        if (!lua_isnil(L, -1)) {
-            result.kind = haylen::lua::Stack::read<haylen::platform::WebSocketsClient::EventKind>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "data");
-        if (!lua_isnil(L, -1)) {
-            result.data = haylen::lua::ContractValues::readBytes(L, -1, storage);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "message");
-        if (!lua_isnil(L, -1)) {
-            result.message = haylen::lua::Stack::read<haylen::platform::WebSocketConnectionClient::MessageKind>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "code");
-        if (!lua_isnil(L, -1)) {
-            result.code = haylen::lua::Stack::read<std::int32_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "text");
-        if (!lua_isnil(L, -1)) {
-            result.text = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "kind", [&] { result.kind = haylen::lua::Stack::read<haylen::platform::WebSocketsClient::EventKind>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "data", [&] { result.data = haylen::lua::ContractValues::readBytes(L, -1, storage); });
+        haylen::lua::ContractValues::readField(L, table, "message", [&] { result.message = haylen::lua::Stack::read<haylen::platform::WebSocketConnectionClient::MessageKind>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "code", [&] { result.code = haylen::lua::Stack::read<std::int32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "text", [&] { result.text = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         return result;
     }
 

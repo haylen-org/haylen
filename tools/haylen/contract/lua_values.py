@@ -212,14 +212,14 @@ class LuaValues:
         storage = ", haylen::lua::ContractValues::Storage& storage" if kept else ""
         lines = [
             f"[[nodiscard]] static {cpp} read{name}(lua_State* L, int index{storage}) {{",
-            "    luaL_checktype(L, index, LUA_TTABLE);",
+            "    haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);",
             "    const int table = lua_absindex(L, index);",
             f"    {cpp} result;",
         ]
         for field in entry.data["fields"]:
             field_type = LuaValues.parse(field["type"])
             value = self.read(entry.context, entry.owner, field_type, "-1", "storage")
-            lines += [f'    lua_getfield(L, table, "{field["name"]}");', "    if (!lua_isnil(L, -1)) {", f"        result.{field['name']} = {value};", "    }", "    lua_pop(L, 1);"]
+            lines.append(f'    haylen::lua::ContractValues::readField(L, table, "{field["name"]}", [&] {{ result.{field["name"]} = {value}; }});')
         return [*lines, "    return result;", "}"]
 
     @staticmethod
@@ -257,7 +257,7 @@ class LuaValues:
             borrowed = item.kind in ("struct", "variant")
             lines = [
                 f"[[nodiscard]] static std::span<{constant}> read{name}(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {{",
-                "    luaL_checktype(L, index, LUA_TTABLE);",
+                "    haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);",
                 "    const int table = lua_absindex(L, index);",
                 "    const auto count = static_cast<std::size_t>(luaL_len(L, table));",
                 f"    const std::span<{c_item}> items = storage.makeItems<{c_item}>(count);",
@@ -265,13 +265,14 @@ class LuaValues:
             if borrowed:
                 cpp_item = self.cpp_type(context, owner, item)
                 lines.append(f"    const std::span<{cpp_item}> values = storage.makeItems<{cpp_item}>(count);")
-            lines += ["    for (std::size_t position = 0; position < count; ++position) {", "        lua_rawgeti(L, table, static_cast<lua_Integer>(position + 1));"]
+            lines += ["    for (std::size_t position = 0; position < count; ++position) {"]
             value = self.read(context, owner, item, "-1", "storage")
             if borrowed:
-                lines += [f"        values[position] = {value};", f"        items[position] = {self.to_c(context, owner, item, 'values[position]')};"]
+                lines.append(f"        haylen::lua::ContractValues::readItem(L, table, position + 1, [&] {{ values[position] = {value}; }});")
+                lines.append(f"        items[position] = {self.to_c(context, owner, item, 'values[position]')};")
             else:
-                lines.append(f"        items[position] = {self.to_c(context, owner, item, value)};")
-            lines += ["        lua_pop(L, 1);", "    }", "    return items;", "}"]
+                lines.append(f"        haylen::lua::ContractValues::readItem(L, table, position + 1, [&] {{ items[position] = {self.to_c(context, owner, item, value)}; }});")
+            lines += ["    }", "    return items;", "}"]
             self.helpers[f"read{name}"] = lines
         return name
 

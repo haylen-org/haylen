@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `516ddcebf0c1384ca934ea997da35e2bf6b3210e17011d4b9959e3fbe2663902`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `6c2bfb2ba829998d43dcddb642157de474508ff08ded3ebe1911587a631849fd`.
 #pragma once
 
 #include <cstddef>
@@ -484,19 +484,11 @@ class ScriptedTrackingProvider final : public haylen::xr::TrackingProvider, publ
     }
 
     [[nodiscard]] static haylen::xr::TrackingClient::CameraReleased readXrTrackingCameraReleased(lua_State* L, int index) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::xr::TrackingClient::CameraReleased result;
-        lua_getfield(L, table, "view");
-        if (!lua_isnil(L, -1)) {
-            result.view = haylen::lua::Stack::read<std::uint32_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "timestamp");
-        if (!lua_isnil(L, -1)) {
-            result.timestamp = haylen::lua::Stack::read<double>(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "view", [&] { result.view = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "timestamp", [&] { result.timestamp = haylen::lua::Stack::read<double>(L, -1); });
         return result;
     }
 };

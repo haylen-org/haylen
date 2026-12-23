@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `9faa7460e58b04162831648e50423adc991c8befc60ab8c03d7e4a020e12a0fc`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `dff1e1391262b5297c9ccd9a974e5acd19e974827a103c8803af305768368e9c`.
 #pragma once
 
 #include <array>
@@ -149,14 +149,12 @@ class GamepadsClientBinding final {
     }
 
     [[nodiscard]] static std::span<const bool> readBoolList(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         const auto count = static_cast<std::size_t>(luaL_len(L, table));
         const std::span<bool> items = storage.makeItems<bool>(count);
         for (std::size_t position = 0; position < count; ++position) {
-            lua_rawgeti(L, table, static_cast<lua_Integer>(position + 1));
-            items[position] = haylen::lua::Stack::read<bool>(L, -1);
-            lua_pop(L, 1);
+            haylen::lua::ContractValues::readItem(L, table, position + 1, [&] { items[position] = haylen::lua::Stack::read<bool>(L, -1); });
         }
         return items;
     }

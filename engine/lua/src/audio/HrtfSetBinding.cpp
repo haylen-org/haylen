@@ -22,6 +22,7 @@
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
+#include "haylen/lua/Table.hpp"
 #include "haylen/lua/Userdata.hpp"
 
 namespace haylen::lua::audio {
@@ -34,7 +35,7 @@ int HrtfSetBinding::newHrtfSet(lua_State* L) {
         throw std::invalid_argument("The option \"responses\" of \"audio.newHrtfSet\" needs the list of the responses of the head.");
     }
 
-    luaL_checktype(L, -1, LUA_TTABLE);
+    lua::Table::requireType(L, "responses", LUA_TTABLE);
     const int list = lua_gettop(L);
     const auto count = static_cast<std::size_t>(lua_rawlen(L, list));
     std::vector<haylen::audio::HrtfSet::Response> responses;

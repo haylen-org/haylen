@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `32fafa2a87a32b4219f4a2b1421bbaaa5d991c49f5dbfbe0b4c4c4ba749cef22`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `91cc0a4cf43879aebdbfd372412e3852b37a83c2f6bcfa3adb2ce12ffceeecc0`.
 #pragma once
 
 #include <exception>
@@ -97,39 +97,15 @@ class ScriptedViewportProvider final : public haylen::viewport::ViewportProvider
 
   private:
     [[nodiscard]] static haylen::viewport::ViewportClient::Mapping readViewportViewportMapping(lua_State* L, int index) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::viewport::ViewportClient::Mapping result;
-        lua_getfield(L, table, "framebufferSize");
-        if (!lua_isnil(L, -1)) {
-            result.framebufferSize = haylen::lua::Stack::read<haylen::math::Vec2>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "designSize");
-        if (!lua_isnil(L, -1)) {
-            result.designSize = haylen::lua::Stack::read<haylen::math::Vec2>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "scaling");
-        if (!lua_isnil(L, -1)) {
-            result.scaling = haylen::lua::Stack::read<haylen::viewport::ScalingPolicy>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "pixelRect");
-        if (!lua_isnil(L, -1)) {
-            result.pixelRect = haylen::lua::Stack::read<haylen::math::Rect2D>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "visibleRect");
-        if (!lua_isnil(L, -1)) {
-            result.visibleRect = haylen::lua::Stack::read<haylen::math::Rect2D>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "safeRect");
-        if (!lua_isnil(L, -1)) {
-            result.safeRect = haylen::lua::Stack::read<haylen::math::Rect2D>(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "framebufferSize", [&] { result.framebufferSize = haylen::lua::Stack::read<haylen::math::Vec2>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "designSize", [&] { result.designSize = haylen::lua::Stack::read<haylen::math::Vec2>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "scaling", [&] { result.scaling = haylen::lua::Stack::read<haylen::viewport::ScalingPolicy>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "pixelRect", [&] { result.pixelRect = haylen::lua::Stack::read<haylen::math::Rect2D>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "visibleRect", [&] { result.visibleRect = haylen::lua::Stack::read<haylen::math::Rect2D>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "safeRect", [&] { result.safeRect = haylen::lua::Stack::read<haylen::math::Rect2D>(L, -1); });
         return result;
     }
 };

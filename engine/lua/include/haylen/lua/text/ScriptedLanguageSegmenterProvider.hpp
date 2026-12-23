@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `2c81dbd88c8d2510fd7551be2f7376375ba79329ae86f895182d3ee97c3d6d6c`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `38a66c479de4f4a36c17504e77b33e0e0dadb6118e36191c20877f2da2c721e4`.
 #pragma once
 
 #include <cstddef>
@@ -121,53 +121,29 @@ class ScriptedLanguageSegmenterProvider final : public haylen::text::LanguageSeg
     }
 
     [[nodiscard]] static haylen::text::LanguageSegmenterClient::CharacterStart readTextLanguageSegmenterCharacterStart(lua_State* L, int index) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::text::LanguageSegmenterClient::CharacterStart result;
-        lua_getfield(L, table, "offset");
-        if (!lua_isnil(L, -1)) {
-            result.offset = haylen::lua::Stack::read<std::uint32_t>(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "offset", [&] { result.offset = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
         return result;
     }
 
     [[nodiscard]] static haylen::text::LanguageSegmenterClient::LineBreak readTextLanguageSegmenterLineBreak(lua_State* L, int index) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::text::LanguageSegmenterClient::LineBreak result;
-        lua_getfield(L, table, "offset");
-        if (!lua_isnil(L, -1)) {
-            result.offset = haylen::lua::Stack::read<std::uint32_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "kind");
-        if (!lua_isnil(L, -1)) {
-            result.kind = haylen::lua::Stack::read<haylen::text::LanguageSegmenterClient::BreakKind>(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "offset", [&] { result.offset = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "kind", [&] { result.kind = haylen::lua::Stack::read<haylen::text::LanguageSegmenterClient::BreakKind>(L, -1); });
         return result;
     }
 
     [[nodiscard]] static haylen::text::LanguageSegmenterClient::ScriptRun readTextLanguageSegmenterScriptRun(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::text::LanguageSegmenterClient::ScriptRun result;
-        lua_getfield(L, table, "from");
-        if (!lua_isnil(L, -1)) {
-            result.from = haylen::lua::Stack::read<std::uint32_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "to");
-        if (!lua_isnil(L, -1)) {
-            result.to = haylen::lua::Stack::read<std::uint32_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "script");
-        if (!lua_isnil(L, -1)) {
-            result.script = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "from", [&] { result.from = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "to", [&] { result.to = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "script", [&] { result.script = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         return result;
     }
 

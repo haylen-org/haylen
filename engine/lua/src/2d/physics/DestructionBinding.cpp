@@ -18,6 +18,7 @@
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
+#include "haylen/lua/ValueCheck.hpp"
 #include "math/Polygon2DBinding.hpp"
 
 namespace haylen::lua {
@@ -106,7 +107,7 @@ int DestructionBinding::terrainSetSamples(lua_State* L) {
             lua_rawgeti(L, 3, static_cast<lua_Integer>(index + 1));
         }
 
-        const double value = luaL_checknumber(L, -1);
+        const double value = lua::ValueCheck::readNumber(L, -1);
         values[index] = static_cast<std::uint8_t>(std::lround(std::clamp(value, 0.0, 1.0) * 255.0));
         lua_pop(L, 1);
     }

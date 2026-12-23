@@ -17,6 +17,7 @@
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
+#include "haylen/lua/ValueCheck.hpp"
 #include "haylen/lua/VariantConverter.hpp"
 #include "haylen/nodes/ComponentStore.hpp"
 #include "haylen/nodes/Dimension.hpp"
@@ -76,7 +77,7 @@ haylen::core::Json ComponentBinding::readOptions(lua_State* L, int index, const 
         return options;
     }
 
-    luaL_checktype(L, index, LUA_TTABLE);
+    lua::ValueCheck::requireType(L, index, LUA_TTABLE);
     const int table = lua_absindex(L, index);
     lua_pushnil(L);
     while (lua_next(L, table) != 0) {

@@ -18,6 +18,7 @@
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeObjects.hpp"
 #include "haylen/lua/Userdata.hpp"
+#include "haylen/lua/ValueCheck.hpp"
 #include "runtime/Owners.hpp"
 #include "varn/dataview/DataView.h"
 #include "varn/dataview/DataViewModule.h"
@@ -133,7 +134,7 @@ std::span<const std::byte> ContractValues::readBytes(lua_State* L, int index, St
     }
 
     if (varn::dataview::DataViewModule::test(L, index) == nullptr) {
-        luaL_typeerror(L, index, "string or dataview");
+        ValueCheck::failType(L, index, "string or dataview");
     }
 
     varn_dataview* view = storage.keepView(L, index);
@@ -157,7 +158,7 @@ void ContractValues::pushInstance(lua_State* L, HaylenInstance instance) {
 HaylenInstance ContractValues::readInstance(lua_State* L, int index) {
     const std::optional<TypeObjects::Object> object = TypeObjects::test(L, index);
     if (!object) {
-        luaL_typeerror(L, index, "object of a registered type");
+        ValueCheck::failType(L, index, "object of a registered type");
     }
 
     return {.type = object->type->getId(), .pointer = object->pointer};
@@ -269,7 +270,7 @@ int ContractValues::collectCallback(lua_State* L) {
 }
 
 HaylenCallback ContractValues::readCallback(lua_State* L, int index, StructPusher push) {
-    luaL_checktype(L, index, LUA_TFUNCTION);
+    ValueCheck::requireType(L, index, LUA_TFUNCTION);
     auto* entry = new FunctionCallback{.function = Reference(Runtime::getMainThread(L), lua_absindex(L, index)), .push = push};
     return {.invoke = &invokeFunction, .user = entry, .release = &releaseFunction};
 }
@@ -320,7 +321,7 @@ int ContractValues::callSink(lua_State* L) {
 
 // The function stays on the stack of the call while the sink lives, so the sink needs no reference.
 HaylenSink ContractValues::readSink(lua_State* L, int index, StructPusher push, Storage& storage) {
-    luaL_checktype(L, index, LUA_TFUNCTION);
+    ValueCheck::requireType(L, index, LUA_TFUNCTION);
     auto entry = std::make_unique<Storage::SinkEntry>(Storage::SinkEntry{.state = L, .function = lua_absindex(L, index), .push = push});
     const HaylenSink sink{.write = &writeSink, .user = entry.get()};
     storage.sinks.push_back(std::move(entry));
@@ -381,7 +382,7 @@ bool ContractValues::testObject(lua_State* L, int index, const char* metatable, 
 HaylenObject ContractValues::checkObject(lua_State* L, int index, const char* metatable) {
     HaylenObject object{};
     if (!testObject(L, index, metatable, object)) {
-        luaL_typeerror(L, index, metatable);
+        ValueCheck::failType(L, index, metatable);
     }
 
     return object;

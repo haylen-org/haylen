@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `1708fc07b3d07c587478da196b32a41694e052af97b84703205c0738b74908ad`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `5736c9c860bbef47787d281a5097ea5bf9316a0619d1a51fcedf300189890571`.
 #pragma once
 
 #include <array>
@@ -293,66 +293,26 @@ class LanguageProviderClientBinding final {
     }
 
     [[nodiscard]] static haylen::ui::LanguageProviderClient::Position readUiLanguageProviderPosition(lua_State* L, int index) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::ui::LanguageProviderClient::Position result;
-        lua_getfield(L, table, "line");
-        if (!lua_isnil(L, -1)) {
-            result.line = haylen::lua::Stack::read<std::uint32_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "column");
-        if (!lua_isnil(L, -1)) {
-            result.column = haylen::lua::Stack::read<std::uint32_t>(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "line", [&] { result.line = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "column", [&] { result.column = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
         return result;
     }
 
     [[nodiscard]] static haylen::ui::LanguageProviderClient::Request readUiLanguageProviderRequest(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::ui::LanguageProviderClient::Request result;
-        lua_getfield(L, table, "id");
-        if (!lua_isnil(L, -1)) {
-            result.id = haylen::lua::Stack::read<std::uint64_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "revision");
-        if (!lua_isnil(L, -1)) {
-            result.revision = haylen::lua::Stack::read<std::uint64_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "document");
-        if (!lua_isnil(L, -1)) {
-            result.document = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "language");
-        if (!lua_isnil(L, -1)) {
-            result.language = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "text");
-        if (!lua_isnil(L, -1)) {
-            result.text = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "position");
-        if (!lua_isnil(L, -1)) {
-            result.position = readUiLanguageProviderPosition(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "end");
-        if (!lua_isnil(L, -1)) {
-            result.end = readUiLanguageProviderPosition(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "trigger");
-        if (!lua_isnil(L, -1)) {
-            result.trigger = haylen::lua::ContractValues::readCharacter(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "id", [&] { result.id = haylen::lua::Stack::read<std::uint64_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "revision", [&] { result.revision = haylen::lua::Stack::read<std::uint64_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "document", [&] { result.document = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "language", [&] { result.language = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "text", [&] { result.text = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "position", [&] { result.position = readUiLanguageProviderPosition(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "end", [&] { result.end = readUiLanguageProviderPosition(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "trigger", [&] { result.trigger = haylen::lua::ContractValues::readCharacter(L, -1); });
         return result;
     }
 };

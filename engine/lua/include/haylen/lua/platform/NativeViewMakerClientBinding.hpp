@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `74307d3d296adced74a259ffc08de0392c6d8aaf6eeb5caffd4e0ec10ea01536`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `98e65c74a8b83b76c1fbbb3644c23ecf10b0c5d28d0b30f9c4a7ee3ddda90157`.
 #pragma once
 
 #include <array>
@@ -61,39 +61,15 @@ class NativeViewMakerClientBinding final {
     }
 
     [[nodiscard]] static haylen::platform::NativeViewMakerClient::Request readPlatformNativeViewMakerRequest(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::platform::NativeViewMakerClient::Request result;
-        lua_getfield(L, table, "id");
-        if (!lua_isnil(L, -1)) {
-            result.id = haylen::lua::Stack::read<std::uint64_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "params");
-        if (!lua_isnil(L, -1)) {
-            result.params = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "mode");
-        if (!lua_isnil(L, -1)) {
-            result.mode = haylen::lua::Stack::read<haylen::platform::NativeViewsClient::Mode>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "interaction");
-        if (!lua_isnil(L, -1)) {
-            result.interaction = haylen::lua::Stack::read<haylen::platform::NativeViewsClient::Interaction>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "focusable");
-        if (!lua_isnil(L, -1)) {
-            result.focusable = haylen::lua::Stack::read<bool>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "parent");
-        if (!lua_isnil(L, -1)) {
-            result.parent = haylen::lua::Stack::read<std::uint64_t>(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "id", [&] { result.id = haylen::lua::Stack::read<std::uint64_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "params", [&] { result.params = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "mode", [&] { result.mode = haylen::lua::Stack::read<haylen::platform::NativeViewsClient::Mode>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "interaction", [&] { result.interaction = haylen::lua::Stack::read<haylen::platform::NativeViewsClient::Interaction>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "focusable", [&] { result.focusable = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "parent", [&] { result.parent = haylen::lua::Stack::read<std::uint64_t>(L, -1); });
         return result;
     }
 };

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `b38e9120c4857932c90bff429ac924ed2367dfb722725d8bd685211e1cf5d00b`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `cd7c7433f0d5d57a70a0910a2c5b74f44670de632849543d127d733af0e0da8b`.
 #pragma once
 
 #include <exception>
@@ -252,19 +252,11 @@ class ScriptedTweensProvider final : public haylen::tweens::TweensProvider, publ
     }
 
     [[nodiscard]] static haylen::tweens::TweensClient::Finished readTweensTweensFinished(lua_State* L, int index) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::tweens::TweensClient::Finished result;
-        lua_getfield(L, table, "tween");
-        if (!lua_isnil(L, -1)) {
-            result.tween = haylen::lua::Stack::read<HaylenHandle>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "completed");
-        if (!lua_isnil(L, -1)) {
-            result.completed = haylen::lua::Stack::read<bool>(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "tween", [&] { result.tween = haylen::lua::Stack::read<HaylenHandle>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "completed", [&] { result.completed = haylen::lua::Stack::read<bool>(L, -1); });
         return result;
     }
 };

@@ -23,6 +23,7 @@
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
+#include "haylen/lua/ValueCheck.hpp"
 #include "haylen/text/BidiParagraph.hpp"
 #include "haylen/text/BitmapFont.hpp"
 #include "haylen/text/FontLibrary.hpp"
@@ -42,7 +43,7 @@ std::shared_ptr<haylen::text::FontFamily> FontBinding::readFamily(lua_State* L, 
         return wrapFont(L, index);
     }
 
-    luaL_argerror(L, index, "expected a FontFamily or a Font");
+    lua::ValueCheck::fail(L, index, "expected a FontFamily or a Font");
     return nullptr;
 }
 

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `a9fa8907c8f12bd1a06932f7d594c2efb7aa90e8b8e89f27d31c01b11ddc71d1`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `363e90d32a1ee328de2d8f38a1dbacb1700d2b5ee52cf669b7079921f26c9340`.
 #pragma once
 
 #include <cstddef>
@@ -163,19 +163,11 @@ class ScriptedFormatterProvider final : public haylen::localization::FormatterPr
     }
 
     [[nodiscard]] static haylen::localization::FormatterClient::Calendar readLocalizationFormatterCalendar(lua_State* L, int index) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::localization::FormatterClient::Calendar result;
-        lua_getfield(L, table, "firstDay");
-        if (!lua_isnil(L, -1)) {
-            result.firstDay = haylen::lua::Stack::read<haylen::localization::FormatterClient::Weekday>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "hourCycle");
-        if (!lua_isnil(L, -1)) {
-            result.hourCycle = haylen::lua::Stack::read<haylen::localization::FormatterClient::HourCycle>(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "firstDay", [&] { result.firstDay = haylen::lua::Stack::read<haylen::localization::FormatterClient::Weekday>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "hourCycle", [&] { result.hourCycle = haylen::lua::Stack::read<haylen::localization::FormatterClient::HourCycle>(L, -1); });
         return result;
     }
 

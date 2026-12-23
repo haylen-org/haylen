@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `2cffe22027b3a7d7fb8ba13eab147b345cab674d314f4159bb3a1dad89434ffd`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `f622241e8bdc08f948b5a9828b708d072c18ea4584806d66eeb36876321cd03b`.
 #pragma once
 
 #include <array>
@@ -194,29 +194,13 @@ class InfluenceMapsClientBinding final {
     }
 
     [[nodiscard]] static haylen::ai::InfluenceMapsClient::Options readAiInfluenceMapsOptions(lua_State* L, int index) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::ai::InfluenceMapsClient::Options result;
-        lua_getfield(L, table, "columns");
-        if (!lua_isnil(L, -1)) {
-            result.columns = haylen::lua::Stack::read<std::int32_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "rows");
-        if (!lua_isnil(L, -1)) {
-            result.rows = haylen::lua::Stack::read<std::int32_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "cellSize");
-        if (!lua_isnil(L, -1)) {
-            result.cellSize = haylen::lua::Stack::read<float>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "origin");
-        if (!lua_isnil(L, -1)) {
-            result.origin = haylen::lua::Stack::read<haylen::math::Vec2>(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "columns", [&] { result.columns = haylen::lua::Stack::read<std::int32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "rows", [&] { result.rows = haylen::lua::Stack::read<std::int32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "cellSize", [&] { result.cellSize = haylen::lua::Stack::read<float>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "origin", [&] { result.origin = haylen::lua::Stack::read<haylen::math::Vec2>(L, -1); });
         return result;
     }
 };

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `4bf03c7c0e5ef660f0df8964eb4159e7c983961e904a7cd6db6333d38f9cbf60`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `a932dfb0890f43040c3d5e34a8da9b544eb3fcd501bced3f3600531a13cc039e`.
 #pragma once
 
 #include <array>
@@ -117,116 +117,48 @@ class TextInputClientBinding final {
     }
 
     [[nodiscard]] static std::span<const uint32_t> readPlatformTextInputEditCommandList(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         const auto count = static_cast<std::size_t>(luaL_len(L, table));
         const std::span<uint32_t> items = storage.makeItems<uint32_t>(count);
         for (std::size_t position = 0; position < count; ++position) {
-            lua_rawgeti(L, table, static_cast<lua_Integer>(position + 1));
-            items[position] = static_cast<std::uint32_t>(haylen::lua::Stack::read<haylen::platform::TextInputClient::EditCommand>(L, -1));
-            lua_pop(L, 1);
+            haylen::lua::ContractValues::readItem(L, table, position + 1, [&] { items[position] = static_cast<std::uint32_t>(haylen::lua::Stack::read<haylen::platform::TextInputClient::EditCommand>(L, -1)); });
         }
         return items;
     }
 
     [[nodiscard]] static haylen::platform::TextInputClient::Field readPlatformTextInputField(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::platform::TextInputClient::Field result;
-        lua_getfield(L, table, "id");
-        if (!lua_isnil(L, -1)) {
-            result.id = haylen::lua::Stack::read<std::uint64_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "revision");
-        if (!lua_isnil(L, -1)) {
-            result.revision = haylen::lua::Stack::read<std::uint64_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "text");
-        if (!lua_isnil(L, -1)) {
-            result.text = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "selectionStart");
-        if (!lua_isnil(L, -1)) {
-            result.selectionStart = haylen::lua::Stack::read<std::int32_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "selectionEnd");
-        if (!lua_isnil(L, -1)) {
-            result.selectionEnd = haylen::lua::Stack::read<std::int32_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "bounds");
-        if (!lua_isnil(L, -1)) {
-            result.bounds = haylen::lua::Stack::read<haylen::math::Rect2D>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "caret");
-        if (!lua_isnil(L, -1)) {
-            result.caret = haylen::lua::Stack::read<haylen::math::Rect2D>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "keyboard");
-        if (!lua_isnil(L, -1)) {
-            result.keyboard = haylen::lua::Stack::read<haylen::platform::TextInputClient::Keyboard>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "returnKey");
-        if (!lua_isnil(L, -1)) {
-            result.returnKey = haylen::lua::Stack::read<haylen::platform::TextInputClient::ReturnKey>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "capitalization");
-        if (!lua_isnil(L, -1)) {
-            result.capitalization = haylen::lua::Stack::read<haylen::platform::TextInputClient::Capitalization>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "autocorrect");
-        if (!lua_isnil(L, -1)) {
-            result.autocorrect = haylen::lua::Stack::read<bool>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "maxLength");
-        if (!lua_isnil(L, -1)) {
-            result.maxLength = haylen::lua::Stack::read<std::int32_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "contentType");
-        if (!lua_isnil(L, -1)) {
-            result.contentType = haylen::lua::Stack::read<haylen::platform::TextInputClient::ContentType>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "form");
-        if (!lua_isnil(L, -1)) {
-            result.form = haylen::lua::Stack::read<std::uint64_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "windowStart");
-        if (!lua_isnil(L, -1)) {
-            result.windowStart = haylen::lua::Stack::read<std::int32_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "choosing");
-        if (!lua_isnil(L, -1)) {
-            result.choosing = haylen::lua::Stack::read<bool>(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "id", [&] { result.id = haylen::lua::Stack::read<std::uint64_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "revision", [&] { result.revision = haylen::lua::Stack::read<std::uint64_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "text", [&] { result.text = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "selectionStart", [&] { result.selectionStart = haylen::lua::Stack::read<std::int32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "selectionEnd", [&] { result.selectionEnd = haylen::lua::Stack::read<std::int32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "bounds", [&] { result.bounds = haylen::lua::Stack::read<haylen::math::Rect2D>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "caret", [&] { result.caret = haylen::lua::Stack::read<haylen::math::Rect2D>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "keyboard", [&] { result.keyboard = haylen::lua::Stack::read<haylen::platform::TextInputClient::Keyboard>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "returnKey", [&] { result.returnKey = haylen::lua::Stack::read<haylen::platform::TextInputClient::ReturnKey>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "capitalization", [&] { result.capitalization = haylen::lua::Stack::read<haylen::platform::TextInputClient::Capitalization>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "autocorrect", [&] { result.autocorrect = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "maxLength", [&] { result.maxLength = haylen::lua::Stack::read<std::int32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "contentType", [&] { result.contentType = haylen::lua::Stack::read<haylen::platform::TextInputClient::ContentType>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "form", [&] { result.form = haylen::lua::Stack::read<std::uint64_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "windowStart", [&] { result.windowStart = haylen::lua::Stack::read<std::int32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "choosing", [&] { result.choosing = haylen::lua::Stack::read<bool>(L, -1); });
         return result;
     }
 
     [[nodiscard]] static std::span<const HaylenPlatformTextInputField> readPlatformTextInputFieldList(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         const auto count = static_cast<std::size_t>(luaL_len(L, table));
         const std::span<HaylenPlatformTextInputField> items = storage.makeItems<HaylenPlatformTextInputField>(count);
         const std::span<haylen::platform::TextInputClient::Field> values = storage.makeItems<haylen::platform::TextInputClient::Field>(count);
         for (std::size_t position = 0; position < count; ++position) {
-            lua_rawgeti(L, table, static_cast<lua_Integer>(position + 1));
-            values[position] = readPlatformTextInputField(L, -1, storage);
+            haylen::lua::ContractValues::readItem(L, table, position + 1, [&] { values[position] = readPlatformTextInputField(L, -1, storage); });
             items[position] = haylen::platform::TextInputClient::Field::toC(values[position]);
-            lua_pop(L, 1);
         }
         return items;
     }

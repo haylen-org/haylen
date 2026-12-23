@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `c115c232807e799f32d3ee6d00f482ff3a413ba9ba3f701690047e0ff314c807`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `4a90a2f65cbfb368db68d453322d0c8412afd11cc19c576c9ab87597f76e9196`.
 #pragma once
 
 #include <lua.hpp>
@@ -118,61 +118,25 @@ class ScriptedPerceptionsProvider final : public haylen::ai::PerceptionsProvider
     }
 
     [[nodiscard]] static haylen::ai::PerceptionsClient::Event readAiPerceptionsEvent(lua_State* L, int index) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::ai::PerceptionsClient::Event result;
-        lua_getfield(L, table, "change");
-        if (!lua_isnil(L, -1)) {
-            result.change = haylen::lua::Stack::read<haylen::ai::PerceptionChange>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "record");
-        if (!lua_isnil(L, -1)) {
-            result.record = readAiPerceptionsRecord(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "change", [&] { result.change = haylen::lua::Stack::read<haylen::ai::PerceptionChange>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "record", [&] { result.record = readAiPerceptionsRecord(L, -1); });
         return result;
     }
 
     [[nodiscard]] static haylen::ai::PerceptionsClient::Record readAiPerceptionsRecord(lua_State* L, int index) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::ai::PerceptionsClient::Record result;
-        lua_getfield(L, table, "target");
-        if (!lua_isnil(L, -1)) {
-            result.target = haylen::lua::Stack::read<std::uint64_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "sense");
-        if (!lua_isnil(L, -1)) {
-            result.sense = haylen::lua::Stack::read<haylen::ai::Sense>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "team");
-        if (!lua_isnil(L, -1)) {
-            result.team = haylen::lua::Stack::read<std::uint64_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "position");
-        if (!lua_isnil(L, -1)) {
-            result.position = haylen::lua::Stack::read<haylen::math::Vec3>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "strength");
-        if (!lua_isnil(L, -1)) {
-            result.strength = haylen::lua::Stack::read<float>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "time");
-        if (!lua_isnil(L, -1)) {
-            result.time = haylen::lua::Stack::read<float>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "sensed");
-        if (!lua_isnil(L, -1)) {
-            result.sensed = haylen::lua::Stack::read<bool>(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "target", [&] { result.target = haylen::lua::Stack::read<std::uint64_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "sense", [&] { result.sense = haylen::lua::Stack::read<haylen::ai::Sense>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "team", [&] { result.team = haylen::lua::Stack::read<std::uint64_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "position", [&] { result.position = haylen::lua::Stack::read<haylen::math::Vec3>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "strength", [&] { result.strength = haylen::lua::Stack::read<float>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "time", [&] { result.time = haylen::lua::Stack::read<float>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "sensed", [&] { result.sensed = haylen::lua::Stack::read<bool>(L, -1); });
         return result;
     }
 

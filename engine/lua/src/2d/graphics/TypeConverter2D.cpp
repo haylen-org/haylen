@@ -9,7 +9,9 @@
 #include <string_view>
 
 #include "haylen/lua/Stack.hpp"
+#include "haylen/lua/Table.hpp"
 #include "haylen/lua/Userdata.hpp"
+#include "haylen/lua/ValueCheck.hpp"
 
 namespace haylen::lua {
 
@@ -26,7 +28,7 @@ void Converter<haylen::graphics2d::PartColors>::push(lua_State* L, const haylen:
 }
 
 haylen::graphics2d::PartColors Converter<haylen::graphics2d::PartColors>::read(lua_State* L, int index) {
-    luaL_checktype(L, index, LUA_TTABLE);
+    ValueCheck::requireType(L, index, LUA_TTABLE);
     const int table = lua_absindex(L, index);
     const Options fields(L, table, {TypeConverter2D::kPartColorFields});
     haylen::graphics2d::PartColors colors;
@@ -58,7 +60,7 @@ void Converter<haylen::graphics2d::SpriteEffect>::push(lua_State* L, const hayle
 }
 
 haylen::graphics2d::SpriteEffect Converter<haylen::graphics2d::SpriteEffect>::read(lua_State* L, int index) {
-    luaL_checktype(L, index, LUA_TTABLE);
+    ValueCheck::requireType(L, index, LUA_TTABLE);
     const int table = lua_absindex(L, index);
     const Options fields(L, table, {TypeConverter2D::kSpriteEffectFields});
     haylen::graphics2d::SpriteEffect effect;
@@ -92,7 +94,7 @@ haylen::graphics2d::DrawOrder TypeConverter2D::readDrawOrder(lua_State* L, int i
         return order;
     }
 
-    luaL_checktype(L, index, LUA_TTABLE);
+    ValueCheck::requireType(L, index, LUA_TTABLE);
     // clang-format off
     Table::readFields(L, index, kDrawOrderFields, extraFields, [L, &order](std::string_view key) {
         if (key == "layer") {
@@ -132,7 +134,7 @@ haylen::graphics2d::DrawOrder TypeConverter2D::readDrawOrder(lua_State* L, int i
 }
 
 haylen::graphics2d::SpriteInstance TypeConverter2D::readSpriteInstance(lua_State* L, int index, const haylen::graphics::Texture& texture, haylen::graphics2d::SpriteInstance base, std::initializer_list<Table::FieldNames> extraFields) {
-    luaL_checktype(L, index, LUA_TTABLE);
+    ValueCheck::requireType(L, index, LUA_TTABLE);
     // clang-format off
     Table::readFields(L, index, kSpriteInstanceFields, extraFields, [L, &base](std::string_view key) {
         if (key == "x") {

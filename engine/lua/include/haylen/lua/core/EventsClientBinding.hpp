@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `e7a8a984e70d9a1a38a8dca4eeddc8d3c3a0434eef0ecba1554f80f0e0732fa2`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `b894701802b323bd1cf3a8e2e8c82a4b26d2ed73f44f436e8c708bb0e6d560ea`.
 #pragma once
 
 #include <array>
@@ -79,24 +79,12 @@ class EventsClientBinding final {
     }
 
     [[nodiscard]] static haylen::core::EventsClient::ListenOptions readCoreEventsListenOptions(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::core::EventsClient::ListenOptions result;
-        lua_getfield(L, table, "owner");
-        if (!lua_isnil(L, -1)) {
-            result.owner = haylen::lua::ContractValues::readOwner(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "priority");
-        if (!lua_isnil(L, -1)) {
-            result.priority = haylen::lua::Stack::read<std::int32_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "channel");
-        if (!lua_isnil(L, -1)) {
-            result.channel = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "owner", [&] { result.owner = haylen::lua::ContractValues::readOwner(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "priority", [&] { result.priority = haylen::lua::Stack::read<std::int32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "channel", [&] { result.channel = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         return result;
     }
 };

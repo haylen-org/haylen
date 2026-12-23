@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `290723dd96de284829fb8229e46f885bc97fef0865ad953e37c106085fc7de60`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `aa31b0ab455edce004db33f1f037aa85eb96d5c472305c00fad180fe8dc91fdb`.
 #pragma once
 
 #include <array>
@@ -52,34 +52,14 @@ class NavigationEffectClientBinding final {
     }
 
     [[nodiscard]] static haylen::ui::NavigationEffectClient::Frame readUiNavigationEffectFrame(lua_State* L, int index) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::ui::NavigationEffectClient::Frame result;
-        lua_getfield(L, table, "distance");
-        if (!lua_isnil(L, -1)) {
-            result.distance = haylen::lua::Stack::read<float>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "across");
-        if (!lua_isnil(L, -1)) {
-            result.across = haylen::lua::Stack::read<haylen::math::Vec2>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "below");
-        if (!lua_isnil(L, -1)) {
-            result.below = haylen::lua::Stack::read<float>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "above");
-        if (!lua_isnil(L, -1)) {
-            result.above = haylen::lua::Stack::read<bool>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "reducedMotion");
-        if (!lua_isnil(L, -1)) {
-            result.reducedMotion = haylen::lua::Stack::read<bool>(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "distance", [&] { result.distance = haylen::lua::Stack::read<float>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "across", [&] { result.across = haylen::lua::Stack::read<haylen::math::Vec2>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "below", [&] { result.below = haylen::lua::Stack::read<float>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "above", [&] { result.above = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "reducedMotion", [&] { result.reducedMotion = haylen::lua::Stack::read<bool>(L, -1); });
         return result;
     }
 };

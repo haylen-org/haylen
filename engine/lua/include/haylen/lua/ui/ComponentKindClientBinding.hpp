@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `8ef461554ebb4b4c11c306ef9c16412e3f5eabe7c08e460d71832b1b083c77e4`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `9fe630f6930a6d837220716a6952acd0018c2452f2aedbf4ef7f1c024ef92169`.
 #pragma once
 
 #include <array>
@@ -121,14 +121,10 @@ class ComponentKindClientBinding final {
     }
 
     [[nodiscard]] static haylen::ui::ComponentKindClient::Node readUiComponentKindNode(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::ui::ComponentKindClient::Node result;
-        lua_getfield(L, table, "kind");
-        if (!lua_isnil(L, -1)) {
-            result.kind = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "kind", [&] { result.kind = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         return result;
     }
 

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `cf345b2887f65f56cec370dab0f778b06a153f943a12ba4ecad2220b96182bec`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `405fc3db9a6c08aae9d87c4702b112d5118083663a94e7181c7d04142458b85f`.
 #pragma once
 
 #include <array>
@@ -93,34 +93,14 @@ class UsersClientBinding final {
     }
 
     [[nodiscard]] static haylen::input::UsersClient::Pairing readInputUsersPairing(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::input::UsersClient::Pairing result;
-        lua_getfield(L, table, "keyboard");
-        if (!lua_isnil(L, -1)) {
-            result.keyboard = haylen::lua::Stack::read<bool>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "mouse");
-        if (!lua_isnil(L, -1)) {
-            result.mouse = haylen::lua::Stack::read<bool>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "gamepad");
-        if (!lua_isnil(L, -1)) {
-            result.gamepad = haylen::lua::Stack::read<std::uint32_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "virtualControls");
-        if (!lua_isnil(L, -1)) {
-            result.virtualControls = haylen::lua::Stack::read<bool>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "virtualPrefix");
-        if (!lua_isnil(L, -1)) {
-            result.virtualPrefix = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "keyboard", [&] { result.keyboard = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "mouse", [&] { result.mouse = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "gamepad", [&] { result.gamepad = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "virtualControls", [&] { result.virtualControls = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "virtualPrefix", [&] { result.virtualPrefix = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         return result;
     }
 };

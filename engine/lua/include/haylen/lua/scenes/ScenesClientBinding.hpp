@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `d103181affa82801e26e929bf46e90847d780138dd8c69b1b7c4a859114f0ae7`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `a6c28e6d94d4fc57bdf3bc2d27232a53068b4d05c3d234bb341be43b2de82eac`.
 #pragma once
 
 #include <array>
@@ -266,71 +266,27 @@ class ScenesClientBinding final {
     }
 
     [[nodiscard]] static haylen::scenes::ScenesClient::Change readScenesScenesChange(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::scenes::ScenesClient::Change result;
-        lua_getfield(L, table, "parameters");
-        if (!lua_isnil(L, -1)) {
-            result.parameters = haylen::lua::VariantConverter::read(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "transition");
-        if (!lua_isnil(L, -1)) {
-            result.transition = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "seconds");
-        if (!lua_isnil(L, -1)) {
-            result.seconds = haylen::lua::Stack::read<float>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "easing");
-        if (!lua_isnil(L, -1)) {
-            result.easing = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "custom");
-        if (!lua_isnil(L, -1)) {
-            result.custom = readScenesTransitionObject(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "inputDuringChange");
-        if (!lua_isnil(L, -1)) {
-            result.inputDuringChange = haylen::lua::Stack::read<bool>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "motionReduction");
-        if (!lua_isnil(L, -1)) {
-            result.motionReduction = haylen::lua::Stack::read<haylen::core::MotionReduction>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "owner");
-        if (!lua_isnil(L, -1)) {
-            result.owner = haylen::lua::ContractValues::readOwner(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "ended");
-        if (!lua_isnil(L, -1)) {
-            result.ended = haylen::lua::ContractValues::readCallback(L, -1, &pushCScenesScenesEnded);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "parameters", [&] { result.parameters = haylen::lua::VariantConverter::read(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "transition", [&] { result.transition = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "seconds", [&] { result.seconds = haylen::lua::Stack::read<float>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "easing", [&] { result.easing = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "custom", [&] { result.custom = readScenesTransitionObject(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "inputDuringChange", [&] { result.inputDuringChange = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "motionReduction", [&] { result.motionReduction = haylen::lua::Stack::read<haylen::core::MotionReduction>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "owner", [&] { result.owner = haylen::lua::ContractValues::readOwner(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "ended", [&] { result.ended = haylen::lua::ContractValues::readCallback(L, -1, &pushCScenesScenesEnded); });
         return result;
     }
 
     [[nodiscard]] static haylen::scenes::ScenesClient::EffectOptions readScenesScenesEffectOptions(lua_State* L, int index) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::scenes::ScenesClient::EffectOptions result;
-        lua_getfield(L, table, "direction");
-        if (!lua_isnil(L, -1)) {
-            result.direction = haylen::lua::Stack::read<haylen::scenes::Direction>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "color");
-        if (!lua_isnil(L, -1)) {
-            result.color = haylen::lua::Stack::read<haylen::math::Color>(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "direction", [&] { result.direction = haylen::lua::Stack::read<haylen::scenes::Direction>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "color", [&] { result.color = haylen::lua::Stack::read<haylen::math::Color>(L, -1); });
         return result;
     }
 

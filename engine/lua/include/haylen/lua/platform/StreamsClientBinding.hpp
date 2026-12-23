@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `ae71a618f88ac67a70255b0b4dac4f9b2a6c67fdce15092466ad6a6d4b21d7e2`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `a5452a464ea535f5abc5d888c56c7ecbccbe5071dff0ddd9aa380d07e8b37b79`.
 #pragma once
 
 #include <array>
@@ -54,71 +54,27 @@ class StreamsClientBinding final {
     }
 
     [[nodiscard]] static haylen::platform::StreamsClient::AudioOptions readPlatformStreamsAudioOptions(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::platform::StreamsClient::AudioOptions result;
-        lua_getfield(L, table, "plugin");
-        if (!lua_isnil(L, -1)) {
-            result.plugin = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "name");
-        if (!lua_isnil(L, -1)) {
-            result.name = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "sampleRate");
-        if (!lua_isnil(L, -1)) {
-            result.sampleRate = haylen::lua::Stack::read<std::uint32_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "channels");
-        if (!lua_isnil(L, -1)) {
-            result.channels = haylen::lua::Stack::read<std::uint32_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "format");
-        if (!lua_isnil(L, -1)) {
-            result.format = haylen::lua::Stack::read<haylen::platform::StreamsClient::SampleFormat>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "capacity");
-        if (!lua_isnil(L, -1)) {
-            result.capacity = haylen::lua::Stack::read<std::uint32_t>(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "plugin", [&] { result.plugin = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "name", [&] { result.name = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "sampleRate", [&] { result.sampleRate = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "channels", [&] { result.channels = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "format", [&] { result.format = haylen::lua::Stack::read<haylen::platform::StreamsClient::SampleFormat>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "capacity", [&] { result.capacity = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
         return result;
     }
 
     [[nodiscard]] static haylen::platform::StreamsClient::VideoOptions readPlatformStreamsVideoOptions(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::platform::StreamsClient::VideoOptions result;
-        lua_getfield(L, table, "plugin");
-        if (!lua_isnil(L, -1)) {
-            result.plugin = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "name");
-        if (!lua_isnil(L, -1)) {
-            result.name = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "format");
-        if (!lua_isnil(L, -1)) {
-            result.format = haylen::lua::Stack::read<haylen::platform::StreamsClient::PixelFormat>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "width");
-        if (!lua_isnil(L, -1)) {
-            result.width = haylen::lua::Stack::read<std::uint32_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "height");
-        if (!lua_isnil(L, -1)) {
-            result.height = haylen::lua::Stack::read<std::uint32_t>(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "plugin", [&] { result.plugin = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "name", [&] { result.name = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "format", [&] { result.format = haylen::lua::Stack::read<haylen::platform::StreamsClient::PixelFormat>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "width", [&] { result.width = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "height", [&] { result.height = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
         return result;
     }
 };

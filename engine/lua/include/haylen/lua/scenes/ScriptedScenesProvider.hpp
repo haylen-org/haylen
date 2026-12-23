@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `a1202d6972fc47a017af7cf25bbf92ca3ba715ca39ec474e0bd92695d1487dd8`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `6b4557b8d79a0d9f8ba12617a35246bf1a563d11e541d16879bb535a8a3d9ec1`.
 #pragma once
 
 #include <exception>
@@ -269,19 +269,11 @@ class ScriptedScenesProvider final : public haylen::scenes::ScenesProvider, publ
     }
 
     [[nodiscard]] static haylen::scenes::ScenesClient::Ended readScenesScenesEnded(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::scenes::ScenesClient::Ended result;
-        lua_getfield(L, table, "outcome");
-        if (!lua_isnil(L, -1)) {
-            result.outcome = haylen::lua::Stack::read<haylen::scenes::Outcome>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "message");
-        if (!lua_isnil(L, -1)) {
-            result.message = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "outcome", [&] { result.outcome = haylen::lua::Stack::read<haylen::scenes::Outcome>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "message", [&] { result.message = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         return result;
     }
 

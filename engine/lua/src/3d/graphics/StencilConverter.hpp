@@ -46,7 +46,7 @@ template <> struct Converter<haylen::graphics3d::Material3D::Stencil> {
         fields.read("readMask", stencil.readMask);
         fields.read("writeMask", stencil.writeMask);
         if (fields.push("backFaces")) {
-            luaL_checktype(L, -1, LUA_TTABLE);
+            Table::requireType(L, "backFaces", LUA_TTABLE);
             stencil.back = readFace(Options(L, -1, {kFaceFields}));
             lua_pop(L, 1);
         }

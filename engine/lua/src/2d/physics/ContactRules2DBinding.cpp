@@ -8,6 +8,7 @@
 #include "2d/physics/WorldBinding.hpp"
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Stack.hpp"
+#include "haylen/lua/Table.hpp"
 
 namespace haylen::lua::physics2d {
 
@@ -71,7 +72,7 @@ int ContactRules2DBinding::pushList(lua_State* L, int index, const char* field) 
         return 0;
     }
 
-    luaL_checktype(L, -1, LUA_TTABLE);
+    lua::Table::requireType(L, field, LUA_TTABLE);
     return static_cast<int>(lua_rawlen(L, -1));
 }
 

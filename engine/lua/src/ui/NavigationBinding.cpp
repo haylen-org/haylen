@@ -30,6 +30,7 @@
 #include "haylen/lua/Type.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
+#include "haylen/lua/ValueCheck.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/Message.hpp"
 #include "haylen/ui/MessageStyle.hpp"
@@ -154,7 +155,7 @@ haylen::ui::NavigationTransition NavigationBinding::readTransition(lua_State* L,
         return transition;
     }
 
-    luaL_checktype(L, index, LUA_TTABLE);
+    lua::ValueCheck::requireType(L, index, LUA_TTABLE);
     const lua::Options fields(L, index, {kTransitionFields});
     fields.read("effect", transition.effect);
     fields.read("duration", transition.duration);
@@ -371,7 +372,7 @@ int NavigationBinding::pushHandler(lua_State* L, int options, const char* name) 
 
 // A detent is "medium", "large", "fit" or a height in UI units, listed from the lowest to the highest.
 std::vector<haylen::ui::Presentation::Detent> NavigationBinding::readDetents(lua_State* L, int index) {
-    luaL_checktype(L, index, LUA_TTABLE);
+    lua::ValueCheck::requireType(L, index, LUA_TTABLE);
     std::vector<haylen::ui::Presentation::Detent> detents;
     const auto count = static_cast<int>(lua_rawlen(L, index));
     for (int position = 1; position <= count; ++position) {
@@ -396,7 +397,7 @@ std::vector<haylen::ui::Presentation::Detent> NavigationBinding::readDetents(lua
 }
 
 void NavigationBinding::readPresentOptions(lua_State* L, int index, haylen::ui::Presentation::Options& options) {
-    luaL_checktype(L, index, LUA_TTABLE);
+    lua::ValueCheck::requireType(L, index, LUA_TTABLE);
     const lua::Options indexFields(L, index, {kPresentFields});
     indexFields.read("style", options.style);
     indexFields.read("dismissible", options.dismissible);
@@ -427,8 +428,10 @@ void NavigationBinding::readPresentOptions(lua_State* L, int index, haylen::ui::
     }
 
     lua_pop(L, 1);
-    if (lua_getfield(L, index, "detent") != LUA_TNIL) {
-        const lua_Integer position = luaL_checkinteger(L, -1);
+    std::optional<lua_Integer> detent;
+    indexFields.read("detent", detent);
+    if (detent) {
+        const lua_Integer position = *detent;
         if (position < 1 || position > static_cast<lua_Integer>(options.detents.size())) {
             throw std::runtime_error(std::format("The \"detent\" a sheet opens at is the place of one of its detents, from 1 to {}.", options.detents.size()));
         }
@@ -436,7 +439,6 @@ void NavigationBinding::readPresentOptions(lua_State* L, int index, haylen::ui::
         options.detent = static_cast<std::size_t>(position - 1);
     }
 
-    lua_pop(L, 1);
     if (lua_getfield(L, index, "grabber") != LUA_TNIL) {
         options.grabber = lua::Stack::read<bool>(L, -1);
     }

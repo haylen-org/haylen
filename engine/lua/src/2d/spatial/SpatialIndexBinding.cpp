@@ -17,6 +17,7 @@
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Stack.hpp"
+#include "haylen/lua/Table.hpp"
 #include "haylen/lua/Type.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
@@ -365,7 +366,7 @@ template <typename Structure> int SpatialIndexBinding::nearest(lua_State* L) {
     if (const std::optional<lua::Options> options = lua::Options::find(L, 3, {kNearestFields})) {
         options->read("maxDistance", maxDistance);
         if (options->push("accept")) {
-            luaL_checktype(L, -1, LUA_TFUNCTION);
+            lua::Table::requireType(L, "accept", LUA_TFUNCTION);
             accept = lua_gettop(L);
         }
     }

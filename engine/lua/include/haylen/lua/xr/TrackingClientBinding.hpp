@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `d5fd84402780c86a6e592edaf931a387c07e5c68b5fd83b7ed809d54565387ca`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `5c54b1b16b248e3fc9ff1d5bafebabb518726309e2af6db5a1d3a05640decb27`.
 #pragma once
 
 #include <array>
@@ -286,529 +286,255 @@ class TrackingClientBinding final {
     }
 
     [[nodiscard]] static std::span<const float> readF32List(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         const auto count = static_cast<std::size_t>(luaL_len(L, table));
         const std::span<float> items = storage.makeItems<float>(count);
         for (std::size_t position = 0; position < count; ++position) {
-            lua_rawgeti(L, table, static_cast<lua_Integer>(position + 1));
-            items[position] = haylen::lua::Stack::read<float>(L, -1);
-            lua_pop(L, 1);
+            haylen::lua::ContractValues::readItem(L, table, position + 1, [&] { items[position] = haylen::lua::Stack::read<float>(L, -1); });
         }
         return items;
     }
 
     [[nodiscard]] static haylen::gpu::PlatformFrame readGpuPlatformFrame(lua_State* L, int index) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::gpu::PlatformFrame result;
-        lua_getfield(L, table, "kind");
-        if (!lua_isnil(L, -1)) {
-            result.kind = haylen::lua::Stack::read<haylen::gpu::FrameKind>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "handle");
-        if (!lua_isnil(L, -1)) {
-            result.handle = haylen::lua::Stack::read<std::uint64_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "width");
-        if (!lua_isnil(L, -1)) {
-            result.width = haylen::lua::Stack::read<std::uint32_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "height");
-        if (!lua_isnil(L, -1)) {
-            result.height = haylen::lua::Stack::read<std::uint32_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "format");
-        if (!lua_isnil(L, -1)) {
-            result.format = haylen::lua::Stack::read<haylen::gpu::FrameFormat>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "matrix");
-        if (!lua_isnil(L, -1)) {
-            result.matrix = haylen::lua::Stack::read<haylen::gpu::ColorMatrix>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "range");
-        if (!lua_isnil(L, -1)) {
-            result.range = haylen::lua::Stack::read<haylen::gpu::ColorRange>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "stride");
-        if (!lua_isnil(L, -1)) {
-            result.stride = haylen::lua::Stack::read<std::uint32_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "offset");
-        if (!lua_isnil(L, -1)) {
-            result.offset = haylen::lua::Stack::read<std::uint32_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "chromaHandle");
-        if (!lua_isnil(L, -1)) {
-            result.chromaHandle = haylen::lua::Stack::read<std::int64_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "chromaStride");
-        if (!lua_isnil(L, -1)) {
-            result.chromaStride = haylen::lua::Stack::read<std::uint32_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "chromaOffset");
-        if (!lua_isnil(L, -1)) {
-            result.chromaOffset = haylen::lua::Stack::read<std::uint32_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "modifier");
-        if (!lua_isnil(L, -1)) {
-            result.modifier = haylen::lua::Stack::read<std::uint64_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "fence");
-        if (!lua_isnil(L, -1)) {
-            result.fence = haylen::lua::Stack::read<std::int64_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "fenceValue");
-        if (!lua_isnil(L, -1)) {
-            result.fenceValue = haylen::lua::Stack::read<std::uint64_t>(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "kind", [&] { result.kind = haylen::lua::Stack::read<haylen::gpu::FrameKind>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "handle", [&] { result.handle = haylen::lua::Stack::read<std::uint64_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "width", [&] { result.width = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "height", [&] { result.height = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "format", [&] { result.format = haylen::lua::Stack::read<haylen::gpu::FrameFormat>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "matrix", [&] { result.matrix = haylen::lua::Stack::read<haylen::gpu::ColorMatrix>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "range", [&] { result.range = haylen::lua::Stack::read<haylen::gpu::ColorRange>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "stride", [&] { result.stride = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "offset", [&] { result.offset = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "chromaHandle", [&] { result.chromaHandle = haylen::lua::Stack::read<std::int64_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "chromaStride", [&] { result.chromaStride = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "chromaOffset", [&] { result.chromaOffset = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "modifier", [&] { result.modifier = haylen::lua::Stack::read<std::uint64_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "fence", [&] { result.fence = haylen::lua::Stack::read<std::int64_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "fenceValue", [&] { result.fenceValue = haylen::lua::Stack::read<std::uint64_t>(L, -1); });
         return result;
     }
 
     [[nodiscard]] static std::span<const uint32_t> readU32List(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         const auto count = static_cast<std::size_t>(luaL_len(L, table));
         const std::span<uint32_t> items = storage.makeItems<uint32_t>(count);
         for (std::size_t position = 0; position < count; ++position) {
-            lua_rawgeti(L, table, static_cast<lua_Integer>(position + 1));
-            items[position] = haylen::lua::Stack::read<std::uint32_t>(L, -1);
-            lua_pop(L, 1);
+            haylen::lua::ContractValues::readItem(L, table, position + 1, [&] { items[position] = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
         }
         return items;
     }
 
     [[nodiscard]] static std::span<const HaylenVec2> readVec2List(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         const auto count = static_cast<std::size_t>(luaL_len(L, table));
         const std::span<HaylenVec2> items = storage.makeItems<HaylenVec2>(count);
         for (std::size_t position = 0; position < count; ++position) {
-            lua_rawgeti(L, table, static_cast<lua_Integer>(position + 1));
-            items[position] = haylen::core::ContractValues::toC(haylen::lua::Stack::read<haylen::math::Vec2>(L, -1));
-            lua_pop(L, 1);
+            haylen::lua::ContractValues::readItem(L, table, position + 1, [&] { items[position] = haylen::core::ContractValues::toC(haylen::lua::Stack::read<haylen::math::Vec2>(L, -1)); });
         }
         return items;
     }
 
     [[nodiscard]] static std::span<const HaylenVec3> readVec3List(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         const auto count = static_cast<std::size_t>(luaL_len(L, table));
         const std::span<HaylenVec3> items = storage.makeItems<HaylenVec3>(count);
         for (std::size_t position = 0; position < count; ++position) {
-            lua_rawgeti(L, table, static_cast<lua_Integer>(position + 1));
-            items[position] = haylen::core::ContractValues::toC(haylen::lua::Stack::read<haylen::math::Vec3>(L, -1));
-            lua_pop(L, 1);
+            haylen::lua::ContractValues::readItem(L, table, position + 1, [&] { items[position] = haylen::core::ContractValues::toC(haylen::lua::Stack::read<haylen::math::Vec3>(L, -1)); });
         }
         return items;
     }
 
     [[nodiscard]] static haylen::xr::SessionClient::Location readXrSessionLocation(lua_State* L, int index) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::xr::SessionClient::Location result;
-        lua_getfield(L, table, "tracked");
-        if (!lua_isnil(L, -1)) {
-            result.tracked = haylen::lua::Stack::read<bool>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "pose");
-        if (!lua_isnil(L, -1)) {
-            result.pose = readXrSessionPose(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "tracked", [&] { result.tracked = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "pose", [&] { result.pose = readXrSessionPose(L, -1); });
         return result;
     }
 
     [[nodiscard]] static haylen::xr::SessionClient::Pose readXrSessionPose(lua_State* L, int index) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::xr::SessionClient::Pose result;
-        lua_getfield(L, table, "position");
-        if (!lua_isnil(L, -1)) {
-            result.position = haylen::lua::Stack::read<haylen::math::Vec3>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "orientation");
-        if (!lua_isnil(L, -1)) {
-            result.orientation = haylen::lua::Stack::read<haylen::math::Quat>(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "position", [&] { result.position = haylen::lua::Stack::read<haylen::math::Vec3>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "orientation", [&] { result.orientation = haylen::lua::Stack::read<haylen::math::Quat>(L, -1); });
         return result;
     }
 
     [[nodiscard]] static haylen::xr::TrackingClient::Anchor readXrTrackingAnchor(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::xr::TrackingClient::Anchor result;
-        lua_getfield(L, table, "id");
-        if (!lua_isnil(L, -1)) {
-            result.id = haylen::lua::Stack::read<std::uint64_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "location");
-        if (!lua_isnil(L, -1)) {
-            result.location = readXrSessionLocation(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "persistentId");
-        if (!lua_isnil(L, -1)) {
-            result.persistentId = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "label");
-        if (!lua_isnil(L, -1)) {
-            result.label = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "id", [&] { result.id = haylen::lua::Stack::read<std::uint64_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "location", [&] { result.location = readXrSessionLocation(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "persistentId", [&] { result.persistentId = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "label", [&] { result.label = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         return result;
     }
 
     [[nodiscard]] static haylen::xr::TrackingClient::BodyJoint readXrTrackingBodyJoint(lua_State* L, int index) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::xr::TrackingClient::BodyJoint result;
-        lua_getfield(L, table, "location");
-        if (!lua_isnil(L, -1)) {
-            result.location = readXrSessionLocation(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "confidence");
-        if (!lua_isnil(L, -1)) {
-            result.confidence = haylen::lua::Stack::read<float>(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "location", [&] { result.location = readXrSessionLocation(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "confidence", [&] { result.confidence = haylen::lua::Stack::read<float>(L, -1); });
         return result;
     }
 
     [[nodiscard]] static std::span<const HaylenXrTrackingBodyJoint> readXrTrackingBodyJointList(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         const auto count = static_cast<std::size_t>(luaL_len(L, table));
         const std::span<HaylenXrTrackingBodyJoint> items = storage.makeItems<HaylenXrTrackingBodyJoint>(count);
         const std::span<haylen::xr::TrackingClient::BodyJoint> values = storage.makeItems<haylen::xr::TrackingClient::BodyJoint>(count);
         for (std::size_t position = 0; position < count; ++position) {
-            lua_rawgeti(L, table, static_cast<lua_Integer>(position + 1));
-            values[position] = readXrTrackingBodyJoint(L, -1);
+            haylen::lua::ContractValues::readItem(L, table, position + 1, [&] { values[position] = readXrTrackingBodyJoint(L, -1); });
             items[position] = haylen::xr::TrackingClient::BodyJoint::toC(values[position]);
-            lua_pop(L, 1);
         }
         return items;
     }
 
     [[nodiscard]] static haylen::xr::TrackingClient::CameraImage readXrTrackingCameraImage(lua_State* L, int index) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::xr::TrackingClient::CameraImage result;
-        lua_getfield(L, table, "view");
-        if (!lua_isnil(L, -1)) {
-            result.view = haylen::lua::Stack::read<std::uint32_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "u");
-        if (!lua_isnil(L, -1)) {
-            result.u = haylen::lua::Stack::read<haylen::math::Vec3>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "v");
-        if (!lua_isnil(L, -1)) {
-            result.v = haylen::lua::Stack::read<haylen::math::Vec3>(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "view", [&] { result.view = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "u", [&] { result.u = haylen::lua::Stack::read<haylen::math::Vec3>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "v", [&] { result.v = haylen::lua::Stack::read<haylen::math::Vec3>(L, -1); });
         return result;
     }
 
     [[nodiscard]] static haylen::xr::TrackingClient::CameraPixels readXrTrackingCameraPixels(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::xr::TrackingClient::CameraPixels result;
-        lua_getfield(L, table, "pixels");
-        if (!lua_isnil(L, -1)) {
-            result.pixels = haylen::lua::ContractValues::readBytes(L, -1, storage);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "width");
-        if (!lua_isnil(L, -1)) {
-            result.width = haylen::lua::Stack::read<std::uint32_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "height");
-        if (!lua_isnil(L, -1)) {
-            result.height = haylen::lua::Stack::read<std::uint32_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "stride");
-        if (!lua_isnil(L, -1)) {
-            result.stride = haylen::lua::Stack::read<std::uint32_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "timestamp");
-        if (!lua_isnil(L, -1)) {
-            result.timestamp = haylen::lua::Stack::read<double>(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "pixels", [&] { result.pixels = haylen::lua::ContractValues::readBytes(L, -1, storage); });
+        haylen::lua::ContractValues::readField(L, table, "width", [&] { result.width = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "height", [&] { result.height = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "stride", [&] { result.stride = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "timestamp", [&] { result.timestamp = haylen::lua::Stack::read<double>(L, -1); });
         return result;
     }
 
     [[nodiscard]] static haylen::xr::TrackingClient::Depth readXrTrackingDepth(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::xr::TrackingClient::Depth result;
-        lua_getfield(L, table, "view");
-        if (!lua_isnil(L, -1)) {
-            result.view = haylen::lua::Stack::read<std::uint32_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "pixels");
-        if (!lua_isnil(L, -1)) {
-            result.pixels = haylen::lua::ContractValues::readBytes(L, -1, storage);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "width");
-        if (!lua_isnil(L, -1)) {
-            result.width = haylen::lua::Stack::read<std::uint32_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "height");
-        if (!lua_isnil(L, -1)) {
-            result.height = haylen::lua::Stack::read<std::uint32_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "stride");
-        if (!lua_isnil(L, -1)) {
-            result.stride = haylen::lua::Stack::read<std::uint32_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "unit");
-        if (!lua_isnil(L, -1)) {
-            result.unit = haylen::lua::Stack::read<haylen::xr::TrackingClient::DepthUnit>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "u");
-        if (!lua_isnil(L, -1)) {
-            result.u = haylen::lua::Stack::read<haylen::math::Vec3>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "v");
-        if (!lua_isnil(L, -1)) {
-            result.v = haylen::lua::Stack::read<haylen::math::Vec3>(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "view", [&] { result.view = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "pixels", [&] { result.pixels = haylen::lua::ContractValues::readBytes(L, -1, storage); });
+        haylen::lua::ContractValues::readField(L, table, "width", [&] { result.width = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "height", [&] { result.height = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "stride", [&] { result.stride = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "unit", [&] { result.unit = haylen::lua::Stack::read<haylen::xr::TrackingClient::DepthUnit>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "u", [&] { result.u = haylen::lua::Stack::read<haylen::math::Vec3>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "v", [&] { result.v = haylen::lua::Stack::read<haylen::math::Vec3>(L, -1); });
         return result;
     }
 
     [[nodiscard]] static haylen::xr::TrackingClient::Face readXrTrackingFace(lua_State* L, int index) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::xr::TrackingClient::Face result;
-        lua_getfield(L, table, "location");
-        if (!lua_isnil(L, -1)) {
-            result.location = readXrSessionLocation(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "upperConfidence");
-        if (!lua_isnil(L, -1)) {
-            result.upperConfidence = haylen::lua::Stack::read<float>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "lowerConfidence");
-        if (!lua_isnil(L, -1)) {
-            result.lowerConfidence = haylen::lua::Stack::read<float>(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "location", [&] { result.location = readXrSessionLocation(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "upperConfidence", [&] { result.upperConfidence = haylen::lua::Stack::read<float>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "lowerConfidence", [&] { result.lowerConfidence = haylen::lua::Stack::read<float>(L, -1); });
         return result;
     }
 
     [[nodiscard]] static haylen::xr::TrackingClient::Hand readXrTrackingHand(lua_State* L, int index) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::xr::TrackingClient::Hand result;
-        lua_getfield(L, table, "handedness");
-        if (!lua_isnil(L, -1)) {
-            result.handedness = haylen::lua::Stack::read<haylen::xr::SessionClient::Handedness>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "pinch");
-        if (!lua_isnil(L, -1)) {
-            result.pinch = haylen::lua::Stack::read<float>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "aim");
-        if (!lua_isnil(L, -1)) {
-            result.aim = readXrSessionLocation(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "handedness", [&] { result.handedness = haylen::lua::Stack::read<haylen::xr::SessionClient::Handedness>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "pinch", [&] { result.pinch = haylen::lua::Stack::read<float>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "aim", [&] { result.aim = readXrSessionLocation(L, -1); });
         return result;
     }
 
     [[nodiscard]] static haylen::xr::TrackingClient::Hit readXrTrackingHit(lua_State* L, int index) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::xr::TrackingClient::Hit result;
-        lua_getfield(L, table, "pose");
-        if (!lua_isnil(L, -1)) {
-            result.pose = readXrSessionPose(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "distance");
-        if (!lua_isnil(L, -1)) {
-            result.distance = haylen::lua::Stack::read<float>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "kind");
-        if (!lua_isnil(L, -1)) {
-            result.kind = haylen::lua::Stack::read<haylen::xr::SessionClient::HitKind>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "plane");
-        if (!lua_isnil(L, -1)) {
-            result.plane = haylen::lua::Stack::read<std::uint64_t>(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "pose", [&] { result.pose = readXrSessionPose(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "distance", [&] { result.distance = haylen::lua::Stack::read<float>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "kind", [&] { result.kind = haylen::lua::Stack::read<haylen::xr::SessionClient::HitKind>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "plane", [&] { result.plane = haylen::lua::Stack::read<std::uint64_t>(L, -1); });
         return result;
     }
 
     [[nodiscard]] static std::span<const HaylenXrTrackingHit> readXrTrackingHitList(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         const auto count = static_cast<std::size_t>(luaL_len(L, table));
         const std::span<HaylenXrTrackingHit> items = storage.makeItems<HaylenXrTrackingHit>(count);
         const std::span<haylen::xr::TrackingClient::Hit> values = storage.makeItems<haylen::xr::TrackingClient::Hit>(count);
         for (std::size_t position = 0; position < count; ++position) {
-            lua_rawgeti(L, table, static_cast<lua_Integer>(position + 1));
-            values[position] = readXrTrackingHit(L, -1);
+            haylen::lua::ContractValues::readItem(L, table, position + 1, [&] { values[position] = readXrTrackingHit(L, -1); });
             items[position] = haylen::xr::TrackingClient::Hit::toC(values[position]);
-            lua_pop(L, 1);
         }
         return items;
     }
 
     [[nodiscard]] static haylen::xr::TrackingClient::Joint readXrTrackingJoint(lua_State* L, int index) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::xr::TrackingClient::Joint result;
-        lua_getfield(L, table, "location");
-        if (!lua_isnil(L, -1)) {
-            result.location = readXrSessionLocation(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "radius");
-        if (!lua_isnil(L, -1)) {
-            result.radius = haylen::lua::Stack::read<float>(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "location", [&] { result.location = readXrSessionLocation(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "radius", [&] { result.radius = haylen::lua::Stack::read<float>(L, -1); });
         return result;
     }
 
     [[nodiscard]] static std::span<const HaylenXrTrackingJoint> readXrTrackingJointList(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         const auto count = static_cast<std::size_t>(luaL_len(L, table));
         const std::span<HaylenXrTrackingJoint> items = storage.makeItems<HaylenXrTrackingJoint>(count);
         const std::span<haylen::xr::TrackingClient::Joint> values = storage.makeItems<haylen::xr::TrackingClient::Joint>(count);
         for (std::size_t position = 0; position < count; ++position) {
-            lua_rawgeti(L, table, static_cast<lua_Integer>(position + 1));
-            values[position] = readXrTrackingJoint(L, -1);
+            haylen::lua::ContractValues::readItem(L, table, position + 1, [&] { values[position] = readXrTrackingJoint(L, -1); });
             items[position] = haylen::xr::TrackingClient::Joint::toC(values[position]);
-            lua_pop(L, 1);
         }
         return items;
     }
 
     [[nodiscard]] static haylen::xr::TrackingClient::Light readXrTrackingLight(lua_State* L, int index) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::xr::TrackingClient::Light result;
-        lua_getfield(L, table, "ambientIntensity");
-        if (!lua_isnil(L, -1)) {
-            result.ambientIntensity = haylen::lua::Stack::read<float>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "ambientColor");
-        if (!lua_isnil(L, -1)) {
-            result.ambientColor = haylen::lua::Stack::read<haylen::math::Color>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "mainIntensity");
-        if (!lua_isnil(L, -1)) {
-            result.mainIntensity = haylen::lua::Stack::read<float>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "mainColor");
-        if (!lua_isnil(L, -1)) {
-            result.mainColor = haylen::lua::Stack::read<haylen::math::Color>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "mainDirection");
-        if (!lua_isnil(L, -1)) {
-            result.mainDirection = haylen::lua::Stack::read<haylen::math::Vec3>(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "ambientIntensity", [&] { result.ambientIntensity = haylen::lua::Stack::read<float>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "ambientColor", [&] { result.ambientColor = haylen::lua::Stack::read<haylen::math::Color>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "mainIntensity", [&] { result.mainIntensity = haylen::lua::Stack::read<float>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "mainColor", [&] { result.mainColor = haylen::lua::Stack::read<haylen::math::Color>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "mainDirection", [&] { result.mainDirection = haylen::lua::Stack::read<haylen::math::Vec3>(L, -1); });
         return result;
     }
 
     [[nodiscard]] static haylen::xr::TrackingClient::Plane readXrTrackingPlane(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::xr::TrackingClient::Plane result;
-        lua_getfield(L, table, "id");
-        if (!lua_isnil(L, -1)) {
-            result.id = haylen::lua::Stack::read<std::uint64_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "pose");
-        if (!lua_isnil(L, -1)) {
-            result.pose = readXrSessionPose(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "alignment");
-        if (!lua_isnil(L, -1)) {
-            result.alignment = haylen::lua::Stack::read<haylen::xr::TrackingClient::PlaneAlignment>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "label");
-        if (!lua_isnil(L, -1)) {
-            result.label = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "id", [&] { result.id = haylen::lua::Stack::read<std::uint64_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "pose", [&] { result.pose = readXrSessionPose(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "alignment", [&] { result.alignment = haylen::lua::Stack::read<haylen::xr::TrackingClient::PlaneAlignment>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "label", [&] { result.label = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         return result;
     }
 
     [[nodiscard]] static haylen::xr::TrackingClient::SceneMesh readXrTrackingSceneMesh(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::xr::TrackingClient::SceneMesh result;
-        lua_getfield(L, table, "id");
-        if (!lua_isnil(L, -1)) {
-            result.id = haylen::lua::Stack::read<std::uint64_t>(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "pose");
-        if (!lua_isnil(L, -1)) {
-            result.pose = readXrSessionPose(L, -1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "label");
-        if (!lua_isnil(L, -1)) {
-            result.label = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "id", [&] { result.id = haylen::lua::Stack::read<std::uint64_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "pose", [&] { result.pose = readXrSessionPose(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "label", [&] { result.label = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         return result;
     }
 };

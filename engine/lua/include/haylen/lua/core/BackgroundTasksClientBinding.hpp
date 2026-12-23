@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `b585f26f2c5c93c465c2fe5b3b2801a8ceeb191b5e98c05b6a74830b54d75f3f`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `bb379c55c40f3cb9bdabddb9703540eac053027181fbebbcd44d27d81cd8c838`.
 #pragma once
 
 #include <array>
@@ -75,19 +75,11 @@ class BackgroundTasksClientBinding final {
     }
 
     [[nodiscard]] static haylen::core::BackgroundTasksClient::Description readCoreBackgroundTasksDescription(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        luaL_checktype(L, index, LUA_TTABLE);
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::core::BackgroundTasksClient::Description result;
-        lua_getfield(L, table, "name");
-        if (!lua_isnil(L, -1)) {
-            result.name = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, table, "seconds");
-        if (!lua_isnil(L, -1)) {
-            result.seconds = haylen::lua::Stack::read<float>(L, -1);
-        }
-        lua_pop(L, 1);
+        haylen::lua::ContractValues::readField(L, table, "name", [&] { result.name = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "seconds", [&] { result.seconds = haylen::lua::Stack::read<float>(L, -1); });
         return result;
     }
 };

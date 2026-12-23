@@ -18,8 +18,10 @@
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
+#include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
+#include "haylen/lua/ValueCheck.hpp"
 
 namespace haylen::lua::graphics2d {
 
@@ -53,7 +55,7 @@ std::optional<haylen::graphics2d::SpriteData> SpriteBatchBinding::readSpriteData
     }
 
     if (texture != LUA_TNIL) {
-        const lua_Integer number = luaL_checkinteger(L, -2);
+        const lua_Integer number = lua::ValueCheck::readInteger(L, -2);
         if (number < 1 || static_cast<std::size_t>(number) > textureCount) {
             const std::string held = textureCount == 1 ? std::string("1 texture") : std::format("{} textures", textureCount);
             throw std::invalid_argument(std::format("A sprite draws from the texture {} of its batch, which has {}.", number, held));
