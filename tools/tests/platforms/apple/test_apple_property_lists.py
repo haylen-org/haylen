@@ -132,6 +132,11 @@ class ApplePropertyListsTest:
         assert merged["NSPrivacyTrackingDomains"] == ["ads.example.com", "own.example.com"]
         assert PrivacyManifest.merge([("the engine", {}), ("the app", {})]) == {}
 
+    def test_an_accessed_api_without_its_reasons_names_the_plugin_that_lists_it(self):
+        entry = {"NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryFileTimestamp"}
+        with pytest.raises(InvalidContributionError, match='which an item of "ads" does not'):
+            PrivacyManifest.merge([('"ads"', {"NSPrivacyAccessedAPITypes": [entry]})])
+
     def test_the_privacy_manifest_joins_the_engine_and_the_app(self, apple):
         app = apple.app({"platforms": {"apple": {"privacy": {"NSPrivacyTracking": False}}}})
         privacy = AppleFixture.plist(apple.prepare(app), AppleProject.PRIVACY)
