@@ -6548,11 +6548,13 @@ class HaylenWorkerBridge {
         this.release("disposed", "The runtime was disposed of, so it takes no more requests.").then(() => request.resolve(message.result), request.reject);
     }
 
-    // Runs a call of the engine into the page by the path of its function on the page side. The statistics carry the numbers of the mixer, which the page merges with what its audio context tells.
+    // Runs a call of the engine into the page by the path of its function on the page side. An app that starts never starts paused, whatever the editor asked of the app before it. The statistics carry the numbers of the mixer, which the page merges with what its audio context tells.
     callPage(path, values) {
         if (path === "reportStats") {
             this.mixer = values[0].mixer;
             delete values[0].mixer;
+        } else if (path === "reportStarted") {
+            this.paused = false;
         }
 
         const names = path.split(".");
