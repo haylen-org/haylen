@@ -30,9 +30,7 @@ int FilePreviewBinding::add(lua_State* L) {
     const int owner = lua::Owners::pushOwner(L, fields);
     const haylen::core::Lifetime lifetime = owner != 0 ? lua::Owners::getLifetime(L, owner) : haylen::core::Lifetime();
     haylen::core::Connection connection = UiBinding::getUi(L).getComponents().getFilePreviews().add(std::move(type), std::move(view), lifetime);
-    if (owner != 0) {
-        lua::Owners::add(L, owner, connection);
-    }
+    lua::Owners::add(L, owner, connection);
 
     lua::Userdata::emplace<haylen::core::Connection>(L, std::move(connection));
     return 1;

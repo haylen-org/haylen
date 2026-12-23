@@ -339,9 +339,7 @@ int GltfBinding::addExtension(lua_State* L) {
     const haylen::core::Lifetime lifetime = owner != 0 ? lua::Owners::getLifetime(L, owner) : haylen::core::Lifetime{};
     haylen::core::Connection connection = getExtensions(lua::Runtime::getEngine(L)).add(name, lifetime);
     setReader(L, name, 2, owner);
-    if (owner != 0) {
-        lua::Owners::add(L, owner, connection);
-    }
+    lua::Owners::add(L, owner, connection);
 
     lua::Userdata::emplace<haylen::core::Connection>(L, std::move(connection));
     return 1;

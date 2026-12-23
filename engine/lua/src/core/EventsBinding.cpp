@@ -184,9 +184,7 @@ haylen::core::Connection EventsBinding::subscribe(lua_State* L, int name, int fu
     }, std::move(settings));
     // clang-format on
 
-    if (ownerIndex != 0) {
-        lua::Owners::add(L, ownerIndex, connection);
-    }
+    lua::Owners::add(L, ownerIndex, connection);
 
     lua_settop(L, top);
     return connection;

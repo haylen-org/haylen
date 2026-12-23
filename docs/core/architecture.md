@@ -918,7 +918,7 @@ engine.getStartHolds().hold({.owner = download->getLifetime(), .seconds = 30.0, 
 The engine shuts down in a fixed order:
 
 1. It publishes `AppStopping`, whose listeners of the app hear it before the scenes plugin clears the scene stack, which also unloads a scene that is still loading and the preloaded scenes.
-2. It stops the application, and stops the plugins in reverse order of registration.
+2. It stops the application, and stops the plugins in reverse order of registration. The script plugin of a Lua app stops before the plugins of the engine that it builds on. It stops the autoloads, closes the scenes that are left and then ends every owner of the scripts, with everything that scripts registered without an owner, while the Lua state and every plugin under it still run.
 3. It cancels pending asset callbacks, and closes the bridge and the system. The timers, tweens and scenes plugins dropped their timers, tweens and scenes as they stopped, and they start none from then on, and the input plugin dropped the listeners of the input and stopped the motion sensors of the gamepads.
 4. It stops the job system, which cancels the tasks that no worker started and lets go of what they hold, stops the scheduler and joins the worker pools.
 5. It releases the plugins in reverse order of registration, so the script plugin of a Lua app, which comes after the plugins of the engine, releases its modules and closes the Lua state while the plugins of the engine, audio and assets still exist.

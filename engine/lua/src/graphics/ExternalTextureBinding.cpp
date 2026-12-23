@@ -76,9 +76,7 @@ int ExternalTextureBinding::on(lua_State* L) {
         });
     }, {.owner = lifetime});
     // clang-format on
-    if (owner != 0) {
-        lua::Owners::add(L, owner, connection);
-    }
+    lua::Owners::add(L, owner, connection);
 
     lua::Userdata::emplace<haylen::core::Connection>(L, std::move(connection));
     return 1;

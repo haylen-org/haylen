@@ -15,6 +15,7 @@
 #include "haylen/core/Frames.hpp"
 #include "haylen/core/LifetimesClient.hpp"
 #include "haylen/core/PluginsClient.hpp"
+#include "haylen/core/SceneManager.hpp"
 #include "haylen/core/Stages.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/debug/Profiler.hpp"
@@ -34,6 +35,7 @@
 #include "runtime/Environment.hpp"
 #include "runtime/Jobs.hpp"
 #include "runtime/ModulesService.hpp"
+#include "runtime/Owners.hpp"
 #include "runtime/PublishedServices.hpp"
 #include "runtime/SearchersService.hpp"
 #include "runtime/Warnings.hpp"
@@ -233,13 +235,29 @@ int ScriptPlugin::refuseHook(lua_State*) {
     throw std::runtime_error("The function \"debug.sethook\" is not available in development or in an embedded app, where the execution budget and the debugger of the engine hold the hooks of Lua.");
 }
 
-// The app stops its autoloads before the plugins of the engine stop, after the Lua parts of the plugins of the app, which stop first since they start last, and the jobs and the modules let go of their Lua values here, while every plugin of the engine still runs.
+// The app stops its autoloads before the plugins of the engine stop, after the Lua parts of the plugins of the app, which stop first since they start last. The scenes that the stop of the app or of an autoload brought back leave next, and then every owner of the scripts ends, with what registered without one, while every plugin of the engine and the Lua state still run, so nothing of the engine keeps a function of the app until the state closed. The jobs and the modules let go of their Lua values last, and every step runs even when one before it fails.
 void ScriptPlugin::stop(haylen::core::Engine& engine) {
-    autoloads->stop(engine);
-    jobs->stop();
-    for (std::size_t index = installed.size(); index > 0; --index) {
-        installed[index - 1]->stop(engine);
+    // clang-format off
+    const auto attempt = [&engine](const auto& step) {
+        try {
+            step();
+        } catch (const std::exception& exception) {
+            engine.reportError(exception);
+        }
+    };
+    // clang-format on
+
+    attempt([this, &engine] { autoloads->stop(engine); });
+    if (haylen::core::SceneManager* scenes = engine.findService<haylen::core::SceneManager>()) {
+        attempt([scenes] { scenes->close(); });
     }
+
+    Owners::releaseAll(runtime->luaState());
+    attempt([this] { jobs->stop(); });
+    for (std::size_t index = installed.size(); index > 0; --index) {
+        attempt([this, &engine, index] { installed[index - 1]->stop(engine); });
+    }
+
     installed.clear();
 }
 

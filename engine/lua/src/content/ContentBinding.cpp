@@ -192,9 +192,7 @@ int ContentBinding::addPackSource(lua_State* L) {
     const int owner = lua::Owners::pushOwner(L, lua::Options::find(L, 2, {kOptions}));
 
     haylen::core::Connection connection = getManager(L).addPackSource(std::make_shared<ScriptedPackSource>(L, 1, owner));
-    if (owner != 0) {
-        lua::Owners::add(L, owner, connection);
-    }
+    lua::Owners::add(L, owner, connection);
 
     lua::Userdata::emplace<haylen::core::Connection>(L, connection);
     return 1;

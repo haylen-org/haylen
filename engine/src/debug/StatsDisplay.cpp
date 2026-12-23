@@ -56,7 +56,7 @@ std::uint64_t StatsDisplay::countAlive(std::string_view counter) {
     return found ? found->alive : 0;
 }
 
-// The strings keep their capacity, so the numbers format in place, and the monitors are read into storage that the display keeps.
+// The strings keep their capacity, so the numbers format in place, and the monitors are read into storage that the display keeps while it lets go of the monitors themselves, which hold the functions of the app that sample them.
 void StatsDisplay::format(core::Engine& engine, const Counters& rendering) {
     engine.getService<DebugPlugin>().readMonitors(monitors);
     if (lines.size() < items.size()) {
@@ -73,6 +73,8 @@ void StatsDisplay::format(core::Engine& engine, const Counters& rendering) {
             formatMonitor(items[index], line);
         }
     }
+
+    monitors.clear();
 }
 
 void StatsDisplay::formatItem(core::Engine& engine, const Counters& rendering, Item item, std::string& line) {

@@ -134,9 +134,7 @@ int DebugBinding::addDrawer(lua_State* L) {
     });
     // clang-format on
 
-    if (owner != 0) {
-        lua::Owners::add(L, owner, connection);
-    }
+    lua::Owners::add(L, owner, connection);
 
     lua::Userdata::emplace<haylen::core::Connection>(L, std::move(connection));
     return 1;
@@ -352,9 +350,7 @@ int DebugBinding::addMonitor(lua_State* L) {
     });
     // clang-format on
 
-    if (owner != 0) {
-        lua::Owners::add(L, owner, connection);
-    }
+    lua::Owners::add(L, owner, connection);
 
     lua::Userdata::emplace<haylen::core::Connection>(L, std::move(connection));
     return 1;

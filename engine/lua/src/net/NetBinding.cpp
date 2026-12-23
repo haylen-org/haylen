@@ -195,9 +195,7 @@ int NetBinding::on(lua_State* L) {
         throw std::invalid_argument(std::format("The WebSocket has no event \"{}\". Its events are \"connected\", \"message\", \"pong\", \"disconnected\", \"reconnecting\", \"closed\" and \"error\".", event));
     }
 
-    if (owner != 0) {
-        lua::Owners::add(L, owner, connection);
-    }
+    lua::Owners::add(L, owner, connection);
 
     lua::Userdata::emplace<haylen::core::Connection>(L, std::move(connection));
     return 1;

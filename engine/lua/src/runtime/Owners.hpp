@@ -84,7 +84,7 @@ class Owners final {
     // Pushes the owner that the `owner` option names, which it checks, and returns its index, or returns 0 and pushes nothing when the options name none, for what belongs to no owner unless the app names one.
     static int pushNamedOwner(lua_State* L, const std::optional<Options>& fields);
 
-    // Ends the connection of the listener with its owner and pushes the connection, which the binding returns.
+    // Ends the connection of the listener with its owner, or with the scripts of the app without one, and pushes the connection, which the binding returns.
     static void pushConnection(lua_State* L, const Listener& listener, haylen::core::Connection connection);
 
     // Pushes the owner that a registration without an `owner` option belongs to and returns its index, or returns 0 and pushes nothing when it belongs to none. In development, what a module registers while it runs its top level belongs to the owner of the module, so a reload of the module ends it.
@@ -102,7 +102,7 @@ class Owners final {
     // Reads the function of a field of the table at index, which the owner at index keeps, or an owner index of 0 for none, and returns nothing for a missing field.
     [[nodiscard]] static std::shared_ptr<Function> readFunction(lua_State* L, int table, const char* name, int owner);
 
-    // Ends the connection when the owner at index is released or collected.
+    // Ends the connection when the owner at index is released or collected, or when the scripts of the app end with an owner index of 0, since what registers without an owner belongs to them.
     static void add(lua_State* L, int owner, haylen::core::Connection connection);
 
     // Holds the link, which nothing else keeps alive, and disconnects it when the owner at index is released or collected.
@@ -114,6 +114,9 @@ class Owners final {
     // Ends the lifetime of the owner at index and everything it holds right now.
     static void release(lua_State* L, int owner);
 
+    // Ends everything that the scripts of the app registered as the app stops, with an owner or without one: every task first, so nothing of the app resumes, then every connection and then every link, the owners made last first. A step that fails is reported and the others still run.
+    static void releaseAll(lua_State* L);
+
     // Pushes the table of the registry under the name, which holds its keys, its values or both weakly as the mode `k`, `v` or `kv` says, and creates it on the first use.
     static void pushWeakTable(lua_State* L, const char* name, const char* mode);
 
@@ -124,6 +127,7 @@ class Owners final {
     static constexpr const char* kFunctionScopes = "haylen.ownedFunctionScopes";
     static constexpr const char* kScopeType = "haylen.OwnerScope";
     static constexpr const char* kDefault = "haylen.defaultOwner";
+    static constexpr const char* kScripts = "haylen.scriptsOwner";
 
     struct Scope {
         haylen::core::ConnectionScope connections{};
@@ -131,10 +135,27 @@ class Owners final {
         std::vector<std::weak_ptr<Task>> tasks{};
         haylen::core::FrameQueue* queue = nullptr;
         haylen::core::LifetimeSource lifetime{};
+        lua_Integer order = 0;
+
+        // Whether something took the lifetime, which then has to end with the owner even when the scope holds nothing else.
+        bool lent = false;
+
+        [[nodiscard]] bool empty() const noexcept {
+            return connections.empty() && links.empty() && tasks.empty();
+        }
     };
+
+    static void cancelTasks(const std::vector<std::weak_ptr<Task>>& tasks);
+    static void disconnectLinks(const std::vector<std::shared_ptr<haylen::core::Connection::Link>>& links);
 
     // Stops the tasks and then the connections before the links, so no code of the owner resumes or hears a signal while its links end, such as the dismissal of a presentation it presented.
     static void endHeld(std::vector<std::weak_ptr<Task>> tasks, std::vector<std::shared_ptr<haylen::core::Connection::Link>> links, haylen::core::ConnectionScope& connections);
+
+    // Pushes the owner of what registers without an owner, which lives as long as the Lua state.
+    static void pushScripts(lua_State* L);
+
+    // Pushes a table that keeps every scope that holds something or lent its lifetime while they end, and returns them, the ones made last first.
+    static std::vector<Scope*> pushHolding(lua_State* L);
 
     // Pushes the scope userdata of the owner and returns its scope, creating it on the first use.
     static Scope& pushScope(lua_State* L, int owner);

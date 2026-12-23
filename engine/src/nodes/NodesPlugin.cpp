@@ -68,11 +68,13 @@ void NodesPlugin::start(core::Engine& engine) {
     }
 }
 
+// The types that apps and plugins added leave with the stop, since a type that a script describes holds functions of the Lua state, which closes before the plugin goes away.
 void NodesPlugin::stop(core::Engine&) {
     worlds.clear();
     for (const std::shared_ptr<OwnedType>& owned : ownedTypes) {
         owned->plugin = nullptr;
         owned->ownerEnd.disconnect();
+        types.remove(owned->getType());
     }
 
     ownedTypes.clear();

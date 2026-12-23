@@ -1288,9 +1288,7 @@ int UiBinding::on(lua_State* L) {
     }, std::move(options));
     // clang-format on
 
-    if (owner != 0) {
-        lua::Owners::add(L, owner, connection);
-    }
+    lua::Owners::add(L, owner, connection);
 
     lua::Userdata::emplace<haylen::core::Connection>(L, std::move(connection));
     return 1;

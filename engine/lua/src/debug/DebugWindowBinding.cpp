@@ -79,9 +79,7 @@ int DebugWindowBinding::addWindow(lua_State* L) {
 
     auto window = std::make_shared<ScriptedWindow>(L, std::move(title), side, size, std::move(functions));
     haylen::core::Connection connection = lua::Runtime::getEngine(L).getService<haylen::debug::DebugPlugin>().addWindow(window);
-    if (owner != 0) {
-        lua::Owners::add(L, owner, connection);
-    }
+    lua::Owners::add(L, owner, connection);
 
     window->setConnection(std::move(connection));
     lua::Userdata::emplace<ScriptedWindow>(L, window);

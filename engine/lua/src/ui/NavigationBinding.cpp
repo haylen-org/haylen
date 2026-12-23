@@ -239,9 +239,7 @@ int NavigationBinding::navigationStack(lua_State* L) {
             });
         });
         // clang-format on
-        if (owner != 0) {
-            lua::Owners::add(L, owner, connection);
-        }
+        lua::Owners::add(L, owner, connection);
     }
 
     // A root that fails leaves no open stack behind, which would keep its handler and take part in the system back.
@@ -312,9 +310,7 @@ int NavigationBinding::navigationTabs(lua_State* L) {
             });
         });
         // clang-format on
-        if (owner != 0) {
-            lua::Owners::add(L, owner, connection);
-        }
+        lua::Owners::add(L, owner, connection);
     }
 
     pushObject(L, tabs);
@@ -528,9 +524,7 @@ void NavigationBinding::finishPresentation(lua_State* L, const std::shared_ptr<h
             });
         });
         // clang-format on
-        if (owner != 0) {
-            lua::Owners::add(L, owner, connection);
-        }
+        lua::Owners::add(L, owner, connection);
     }
 
     if (detentHandler != 0) {
@@ -549,9 +543,7 @@ void NavigationBinding::finishPresentation(lua_State* L, const std::shared_ptr<h
             });
         });
         // clang-format on
-        if (owner != 0) {
-            lua::Owners::add(L, owner, connection);
-        }
+        lua::Owners::add(L, owner, connection);
     }
 
     pushPresentation(L, presentation);
@@ -669,9 +661,7 @@ void NavigationBinding::connectMessage(lua_State* L, haylen::core::Signal<haylen
         });
     });
     // clang-format on
-    if (owner != 0) {
-        lua::Owners::add(L, owner, connection);
-    }
+    lua::Owners::add(L, owner, connection);
 }
 
 // Adds an effect of the transitions of the navigation with `ui.addNavigationEffect(name, function(frame) return {offset = offset} end, {owner})`, which transitions then name in their `effect`, and returns the connection that removes it.
@@ -869,9 +859,7 @@ int NavigationBinding::router(lua_State* L) {
             });
         });
         // clang-format on
-        if (owner != 0) {
-            lua::Owners::add(L, owner, connection);
-        }
+        lua::Owners::add(L, owner, connection);
     }
 
     pushObject(L, created);

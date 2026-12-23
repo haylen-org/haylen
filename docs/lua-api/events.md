@@ -159,7 +159,7 @@ An owner is a table or a userdata, such as a scene, an autoload, a GUI or a game
 - A scene ends when it unloads, and a GUI ends when it closes.
 - Any other owner ends when the garbage collector frees it. Its listeners then end at the end of that frame.
 - The owner keeps the functions of its listeners, and the bus never keeps the owner. So a listener may use its owner freely without keeping it alive.
-- Without the option `owner`, a listener belongs to the default owner. In development, a listener that a module adds while its top level runs belongs to that module, so a [reload](hot-reload.md) of the module ends it. Otherwise the listener lives until it disconnects or the app stops.
+- Without the option `owner`, a listener belongs to the default owner. In development, a listener that a module adds while its top level runs belongs to that module, so a [reload](hot-reload.md) of the module ends it. Otherwise the listener belongs to the scripts of the app and lives until it disconnects or the app stops. As the app stops, it still hears `appStopping`, the end of the scenes and the stop of the autoloads, and nothing after them.
 - An owner that is not a table or a userdata raises `An owner must be a table or a userdata, not <type>.`.
 
 A scene hands itself over as the `owner`. Every engine function that registers a listener, a task or a job takes the same option, such as `signal:connect`, `timer.after`, `tween.to`, `jobs.spawn`, `haylen.spawn`, `socket:on` and `debug.addMonitor`.

@@ -377,9 +377,7 @@ int AssetsBinding::addSource(lua_State* L) {
     lua::Table::checkFields(L, 1, {kSourceFields});
     const int owner = pushOwner(L, 2);
     haylen::core::Connection connection = getAssets(L).addSource(std::make_shared<ScriptedSource>(L, 1, owner));
-    if (owner != 0) {
-        lua::Owners::add(L, owner, connection);
-    }
+    lua::Owners::add(L, owner, connection);
 
     lua::Userdata::emplace<haylen::core::Connection>(L, connection);
     return 1;
@@ -392,9 +390,7 @@ int AssetsBinding::addExtensions(lua_State* L) {
     const int owner = pushOwner(L, 3);
     const haylen::core::Lifetime lifetime = owner != 0 ? lua::Owners::getLifetime(L, owner) : haylen::core::Lifetime{};
     haylen::core::Connection connection = getAssets(L).addExtensions(type, std::move(extensions), lifetime);
-    if (owner != 0) {
-        lua::Owners::add(L, owner, connection);
-    }
+    lua::Owners::add(L, owner, connection);
 
     lua::Userdata::emplace<haylen::core::Connection>(L, std::move(connection));
     return 1;
@@ -421,9 +417,7 @@ int AssetsBinding::addScriptedType(lua_State* L, bool replacing) {
     const haylen::core::Lifetime lifetime = owner != 0 ? lua::Owners::getLifetime(L, owner) : haylen::core::Lifetime{};
     haylen::assets::Manager& manager = getAssets(L);
     haylen::core::Connection connection = replacing ? manager.replaceType(type->describe(), lifetime) : manager.addType(type->describe(), lifetime);
-    if (owner != 0) {
-        lua::Owners::add(L, owner, connection);
-    }
+    lua::Owners::add(L, owner, connection);
 
     lua::Userdata::emplace<haylen::core::Connection>(L, std::move(connection));
     return 1;

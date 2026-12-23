@@ -558,9 +558,7 @@ haylen::core::Lifetime Graphics3DBinding::getLifetime(lua_State* L, int owner) {
 }
 
 void Graphics3DBinding::pushConnection(lua_State* L, int owner, haylen::core::Connection connection) {
-    if (owner != 0) {
-        lua::Owners::add(L, owner, connection);
-    }
+    lua::Owners::add(L, owner, connection);
 
     lua::Userdata::emplace<haylen::core::Connection>(L, std::move(connection));
 }

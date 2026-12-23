@@ -112,9 +112,7 @@ haylen::core::Connection TimerBinding::startService(lua_State* L, int owner, hay
 
     timer->attach(repeating ? timers.every(seconds, fired, options) : timers.after(seconds, fired, options));
     haylen::core::Connection connection(timer);
-    if (owner != 0) {
-        lua::Owners::add(L, owner, connection);
-    }
+    lua::Owners::add(L, owner, connection);
 
     return connection;
 }

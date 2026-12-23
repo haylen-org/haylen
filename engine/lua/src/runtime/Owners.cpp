@@ -1,6 +1,8 @@
 #include "runtime/Owners.hpp"
 
+#include <algorithm>
 #include <format>
+#include <functional>
 #include <memory>
 #include <new>
 #include <optional>
@@ -15,6 +17,7 @@
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "runtime/Task.hpp"
+#include "toolkit/StackScope.hpp"
 
 namespace haylen::lua {
 
@@ -44,7 +47,7 @@ int Owners::collectScope(lua_State* L) {
     auto* scope = static_cast<Scope*>(lua_touserdata(L, 1));
 
     // The collector may run in the middle of any Lua call, so what the owner held ends at the end of the frame instead of here, where cancel callbacks and to-be-closed variables could run Lua inside the collector.
-    if ((!scope->connections.empty() || !scope->links.empty() || !scope->tasks.empty()) && scope->queue != nullptr) {
+    if (!scope->empty() && scope->queue != nullptr) {
         auto connections = std::make_shared<haylen::core::ConnectionScope>(std::move(scope->connections));
         // clang-format off
         scope->queue->post([connections, tasks = std::move(scope->tasks), links = std::move(scope->links)]() mutable {
@@ -108,6 +111,18 @@ void Owners::pushFunctions(lua_State* L, int owner) {
     lua_pop(L, 1);
 }
 
+void Owners::pushScripts(lua_State* L) {
+    if (lua_getfield(L, LUA_REGISTRYINDEX, kScripts) == LUA_TTABLE) {
+        return;
+    }
+
+    lua_pop(L, 1);
+    lua_newtable(L);
+    lua_pushvalue(L, -1);
+    lua_setfield(L, LUA_REGISTRYINDEX, kScripts);
+}
+
+// The scopes count in slot 0 of their table, which no owner takes since an owner is a table or a userdata.
 Owners::Scope& Owners::pushScope(lua_State* L, int owner) {
     const int ownerIndex = lua_absindex(L, owner);
     pushWeakTable(L, kScopes, "k");
@@ -132,6 +147,11 @@ Owners::Scope& Owners::pushScope(lua_State* L, int owner) {
     luaL_setmetatable(L, kScopeType);
     lua_newtable(L);
     lua_setiuservalue(L, -2, 1);
+    lua_rawgeti(L, -2, 0);
+    scope->order = lua_tointeger(L, -1) + 1;
+    lua_pop(L, 1);
+    lua_pushinteger(L, scope->order);
+    lua_rawseti(L, -3, 0);
     lua_pushvalue(L, ownerIndex);
     lua_pushvalue(L, -2);
     lua_rawset(L, -4);
@@ -161,9 +181,10 @@ std::shared_ptr<Owners::Function> Owners::readFunction(lua_State* L, int table, 
 
 haylen::core::Lifetime Owners::getLifetime(lua_State* L, int owner) {
     checkOwner(L, owner);
-    const haylen::core::Lifetime lifetime = pushScope(L, owner).lifetime.getLifetime();
+    Scope& scope = pushScope(L, owner);
     lua_pop(L, 1);
-    return lifetime;
+    scope.lent = true;
+    return scope.lifetime.getLifetime();
 }
 
 Owners::Listener Owners::readListener(lua_State* L, int function, int options, int fallback) {
@@ -206,17 +227,20 @@ int Owners::pushNamedOwner(lua_State* L, const std::optional<Options>& fields) {
 }
 
 void Owners::pushConnection(lua_State* L, const Listener& listener, haylen::core::Connection connection) {
-    if (listener.owner != 0) {
-        add(L, listener.owner, connection);
-    }
-
+    add(L, listener.owner, connection);
     Userdata::emplace<haylen::core::Connection>(L, std::move(connection));
 }
 
 void Owners::add(lua_State* L, int owner, haylen::core::Connection connection) {
-    checkOwner(L, owner);
-    pushScope(L, owner).connections.add(std::move(connection));
-    lua_pop(L, 1);
+    const StackScope stack(L);
+    if (owner != 0) {
+        checkOwner(L, owner);
+        lua_pushvalue(L, owner);
+    } else {
+        pushScripts(L);
+    }
+
+    pushScope(L, -1).connections.add(std::move(connection));
 }
 
 // Links and tasks that ended on their own leave the lists whenever something new joins them, so an owner that lives for the whole app stays small.
@@ -238,22 +262,90 @@ void Owners::addTask(lua_State* L, int owner, const std::shared_ptr<Task>& task)
 
 void Owners::release(lua_State* L, int owner) {
     if (Scope* scope = findScope(L, owner)) {
+        scope->lent = false;
         scope->lifetime.restart();
         endHeld(std::exchange(scope->tasks, {}), std::exchange(scope->links, {}), scope->connections);
     }
 }
 
-void Owners::endHeld(std::vector<std::weak_ptr<Task>> tasks, std::vector<std::shared_ptr<haylen::core::Connection::Link>> links, haylen::core::ConnectionScope& connections) {
+// The end of a scope runs code of the app, such as the listener of an owner that ends, which may register again, so the passes go on until no scope holds anything.
+void Owners::releaseAll(lua_State* L) {
+    lua_State* main = Runtime::getMainThread(L);
+    // clang-format off
+    const auto attempt = [main](const auto& step) {
+        try {
+            step();
+        } catch (const std::exception& exception) {
+            Runtime::reportError(main, exception);
+        }
+    };
+    // clang-format on
+
+    while (true) {
+        const StackScope stack(main);
+        const std::vector<Scope*> scopes = pushHolding(main);
+        if (scopes.empty()) {
+            return;
+        }
+
+        for (Scope* scope : scopes) {
+            scope->lent = false;
+            attempt([scope] { scope->lifetime.restart(); });
+            attempt([scope] { cancelTasks(std::exchange(scope->tasks, {})); });
+        }
+
+        for (Scope* scope : scopes) {
+            attempt([scope] { scope->connections.clear(); });
+        }
+
+        for (Scope* scope : scopes) {
+            attempt([scope] { disconnectLinks(std::exchange(scope->links, {})); });
+        }
+    }
+}
+
+std::vector<Owners::Scope*> Owners::pushHolding(lua_State* L) {
+    std::vector<Scope*> scopes;
+    lua_newtable(L);
+    const int held = lua_gettop(L);
+    pushWeakTable(L, kScopes, "k");
+    lua_pushnil(L);
+    while (lua_next(L, -2) != 0) {
+        if (lua_type(L, -1) == LUA_TUSERDATA) {
+            auto* scope = static_cast<Scope*>(lua_touserdata(L, -1));
+            if (scope->lent || !scope->empty()) {
+                scopes.push_back(scope);
+                lua_pushvalue(L, -1);
+                lua_rawseti(L, held, static_cast<lua_Integer>(scopes.size()));
+            }
+        }
+
+        lua_pop(L, 1);
+    }
+
+    lua_settop(L, held);
+    std::ranges::sort(scopes, std::ranges::greater{}, &Scope::order);
+    return scopes;
+}
+
+void Owners::cancelTasks(const std::vector<std::weak_ptr<Task>>& tasks) {
     for (const std::weak_ptr<Task>& held : tasks) {
         if (const std::shared_ptr<Task> task = held.lock()) {
             task->cancel();
         }
     }
+}
 
-    connections.clear();
+void Owners::disconnectLinks(const std::vector<std::shared_ptr<haylen::core::Connection::Link>>& links) {
     for (const std::shared_ptr<haylen::core::Connection::Link>& link : links) {
         link->disconnect();
     }
+}
+
+void Owners::endHeld(std::vector<std::weak_ptr<Task>> tasks, std::vector<std::shared_ptr<haylen::core::Connection::Link>> links, haylen::core::ConnectionScope& connections) {
+    cancelTasks(tasks);
+    connections.clear();
+    disconnectLinks(links);
 }
 
 Owners::Function::Function(lua_State* L, int function, int owner) : state(Runtime::getMainThread(L)) {

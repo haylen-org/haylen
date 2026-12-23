@@ -152,9 +152,7 @@ void BridgeBinding::pushConnection(lua_State* L, const std::string& event, int l
         });
     }, lifetime);
     // clang-format on
-    if (owner != 0) {
-        lua::Owners::add(L, owner, connection);
-    }
+    lua::Owners::add(L, owner, connection);
 
     lua::Userdata::emplace<haylen::core::Connection>(L, std::move(connection));
 }

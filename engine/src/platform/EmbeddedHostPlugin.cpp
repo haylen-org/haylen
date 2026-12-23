@@ -24,6 +24,7 @@ void EmbeddedHostPlugin::start(core::Engine&) {}
 // Messages that the app around it sent after the app stopped reach no app.
 void EmbeddedHostPlugin::stop(core::Engine&) {
     channel.toApp.clear();
+    messageReceived.clear();
 }
 
 void EmbeddedHostPlugin::send(std::string_view name, const core::Json& data) {
