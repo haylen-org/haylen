@@ -11,7 +11,7 @@ std::uint32_t LocalPeer::getLocalPlayer() noexcept {
 }
 
 PeerClient::Role LocalPeer::getRole() noexcept {
-    return network->getNode(player).role;
+    return network->getRole(player);
 }
 
 std::uint64_t LocalPeer::getMaxMessageSize(PeerClient::Channel channel) noexcept {
@@ -23,12 +23,7 @@ void LocalPeer::send(std::uint32_t other, PeerClient::Channel channel, std::span
 }
 
 void LocalPeer::receive(HaylenSink events) noexcept {
-    // clang-format off
-    network->receive(player, [&events](const Peer::Event& event) {
-        const HaylenNetPeerEvent item = PeerClient::Event::toC(event);
-        events.write(events.user, &item);
-    });
-    // clang-format on
+    network->receive(player, events);
 }
 
 PeerClient::Stats LocalPeer::getStats(std::uint32_t other) {

@@ -1,16 +1,38 @@
 #include "haylen/net/LocalNetwork.hpp"
 
-#include <algorithm>
 #include <cmath>
 #include <format>
+#include <optional>
 #include <stdexcept>
 #include <utility>
 
 #include "haylen/core/ContractError.hpp"
 #include "haylen/net/Failure.hpp"
+#include "net/DelayLine.hpp"
 #include "net/LocalPeer.hpp"
+#include "net/PeerEvents.hpp"
 
 namespace haylen::net {
+
+// What one peer knows of another.
+struct LocalNetwork::Link {
+    // Whether the player sends to the other one, which it does until it hears that the other one left.
+    bool reached = false;
+
+    // Whether one of the two ended the connection, which loses every message that has not arrived.
+    bool ended = false;
+    DelayLine::Track track{};
+    std::uint64_t sentBytes = 0;
+    std::uint64_t receivedBytes = 0;
+};
+
+// One peer of the network, with the events that arrived for it.
+struct LocalNetwork::Node {
+    Peer::Role role = Peer::Role::Member;
+    std::unique_ptr<LocalPeer> provider;
+    std::vector<Link> links;
+    PeerEvents inbox;
+};
 
 std::shared_ptr<LocalNetwork> LocalNetwork::create(const Options& options) {
     if (!std::isfinite(options.latency) || !std::isfinite(options.jitter) || options.latency < 0.0 || options.jitter < 0.0) {
@@ -28,7 +50,7 @@ std::shared_ptr<LocalNetwork> LocalNetwork::create(const Options& options) {
     return std::shared_ptr<LocalNetwork>(new LocalNetwork(options));
 }
 
-LocalNetwork::LocalNetwork(const Options& value) : options(value), random(value.seed) {}
+LocalNetwork::LocalNetwork(const Options& value) : options(value), conditions{.latency = value.latency, .jitter = value.jitter, .loss = value.loss, .bandwidth = value.bandwidth}, line(std::make_unique<DelayLine>(value.seed)) {}
 
 LocalNetwork::~LocalNetwork() = default;
 
@@ -56,8 +78,8 @@ Peer LocalNetwork::addPeer(Peer::Role role) {
 
         existing.links[player].reached = true;
         getNode(player).links[other].reached = true;
-        post(player, other, Peer::EventKind::Joined, Peer::Channel::ReliableOrdered, {});
-        post(other, player, Peer::EventKind::Joined, Peer::Channel::ReliableOrdered, {});
+        post(player, other, Peer::EventKind::Joined);
+        post(other, player, Peer::EventKind::Joined);
     }
 
     return Peer(client);
@@ -69,24 +91,7 @@ void LocalNetwork::advance(double seconds) {
     }
 
     time += seconds;
-    arrived.clear();
-    for (const Packet& packet : packets) {
-        if (packet.arrival <= time) {
-            arrived.push_back(packet);
-        }
-    }
-
-    // clang-format off
-    std::ranges::sort(arrived, [](const Packet& first, const Packet& second) {
-        return first.arrival != second.arrival ? first.arrival < second.arrival : first.order < second.order;
-    });
-    // clang-format on
-
-    for (const Packet& packet : arrived) {
-        deliver(packet);
-    }
-
-    keepPending();
+    line->take(time, [this](const DelayLine::Packet& packet, std::span<const std::byte> data) { deliver(packet.from, packet.to, packet.kind, packet.channel, data); });
 }
 
 bool LocalNetwork::reaches(Peer::Role from, Peer::Role to) noexcept {
@@ -108,6 +113,10 @@ LocalNetwork::Link& LocalNetwork::getReachedLink(std::uint32_t player, std::uint
     }
 
     return node.links[other];
+}
+
+Peer::Role LocalNetwork::getRole(std::uint32_t player) {
+    return getNode(player).role;
 }
 
 std::uint64_t LocalNetwork::getMaxMessageSize(Peer::Channel channel) const noexcept {
@@ -140,31 +149,8 @@ void LocalNetwork::checkRole(Peer::Role role) const {
     }
 }
 
-// Draws the delay of a message and whether it arrives: a lost message of an unreliable channel never arrives, and a lost message of a reliable channel arrives once a round trip later for each loss.
-void LocalNetwork::post(std::uint32_t from, std::uint32_t to, Peer::EventKind kind, Peer::Channel channel, std::span<const std::byte> data) {
-    double delay = options.latency;
-    if (kind == Peer::EventKind::Received) {
-        delay += options.jitter * static_cast<double>(random.nextFloat());
-        if (channel == Peer::Channel::Unreliable && random.chance(options.loss)) {
-            return;
-        }
-
-        while (channel != Peer::Channel::Unreliable && random.chance(options.loss)) {
-            delay += 2.0 * options.latency;
-        }
-    }
-
-    double arrival = time + delay;
-    if (kind == Peer::EventKind::Received && channel == Peer::Channel::ReliableOrdered) {
-        Link& link = getNode(from).links[to];
-        arrival = std::max(arrival, link.orderedArrival);
-        link.orderedArrival = arrival;
-    }
-
-    const Packet packet{.arrival = arrival, .order = nextOrder, .from = from, .to = to, .kind = kind, .channel = channel, .offset = packetBytes.size(), .size = data.size()};
-    ++nextOrder;
-    packetBytes.insert(packetBytes.end(), data.begin(), data.end());
-    packets.push_back(packet);
+void LocalNetwork::post(std::uint32_t from, std::uint32_t to, Peer::EventKind kind) {
+    line->add({.arrival = time + options.latency, .from = from, .to = to, .kind = kind}, {});
 }
 
 void LocalNetwork::send(std::uint32_t from, std::uint32_t to, Peer::Channel channel, std::span<const std::byte> data) {
@@ -175,22 +161,17 @@ void LocalNetwork::send(std::uint32_t from, std::uint32_t to, Peer::Channel chan
     }
 
     link.sentBytes += data.size();
-    if (!link.ended) {
-        post(from, to, Peer::EventKind::Received, channel, data);
+    if (link.ended) {
+        return;
+    }
+
+    if (const std::optional<double> arrival = line->schedule(conditions, time, channel, data.size(), link.track)) {
+        line->add({.arrival = *arrival, .from = from, .to = to, .kind = Peer::EventKind::Received, .channel = channel}, data);
     }
 }
 
-// Hands the visitor a copy of the events that arrived, so events that arrive while it runs wait for the next reading.
-void LocalNetwork::receive(std::uint32_t player, core::FunctionRef<void(const Peer::Event&)> visitor) {
-    Node& node = getNode(player);
-    node.reading.clear();
-    node.readingBytes.clear();
-    std::swap(node.inbox, node.reading);
-    std::swap(node.inboxBytes, node.readingBytes);
-    for (const Packet& packet : node.reading) {
-        const std::span<const std::byte> data(node.readingBytes.data() + packet.offset, packet.size);
-        visitor(Peer::Event{.kind = packet.kind, .player = packet.from, .channel = packet.channel, .data = data});
-    }
+void LocalNetwork::receive(std::uint32_t player, HaylenSink events) {
+    getNode(player).inbox.read(events);
 }
 
 Peer::Stats LocalNetwork::getStats(std::uint32_t player, std::uint32_t other) {
@@ -213,8 +194,8 @@ void LocalNetwork::disconnect(std::uint32_t player, std::uint32_t other) {
     }
 
     endLinks(player, other);
-    post(player, other, Peer::EventKind::Left, Peer::Channel::ReliableOrdered, {});
-    post(other, player, Peer::EventKind::Left, Peer::Channel::ReliableOrdered, {});
+    post(player, other, Peer::EventKind::Left);
+    post(other, player, Peer::EventKind::Left);
 }
 
 // Every peer that the leaving one reaches hears it leave, and destroying its provider ends the peer, which makes no call after that.
@@ -226,59 +207,34 @@ void LocalNetwork::remove(std::uint32_t player) {
         }
 
         endLinks(player, other);
-        post(player, other, Peer::EventKind::Left, Peer::Channel::ReliableOrdered, {});
+        post(player, other, Peer::EventKind::Left);
     }
 
     node.inbox.clear();
-    node.inboxBytes.clear();
     node.provider.reset();
 }
 
 // A message reaches its peer only while neither of the two ended the connection, and a join or a leave reaches a peer that is still in the network.
-void LocalNetwork::deliver(const Packet& packet) {
-    Node& node = getNode(packet.to);
+void LocalNetwork::deliver(std::uint32_t from, std::uint32_t to, Peer::EventKind kind, Peer::Channel channel, std::span<const std::byte> data) {
+    Node& node = getNode(to);
     if (!node.provider) {
         return;
     }
 
-    Link& link = node.links[packet.from];
-    if (packet.kind == Peer::EventKind::Received) {
+    Link& link = node.links[from];
+    if (kind == Peer::EventKind::Received) {
         if (link.ended) {
             return;
         }
 
-        link.receivedBytes += packet.size;
+        link.receivedBytes += data.size();
     }
 
-    if (packet.kind == Peer::EventKind::Left) {
+    if (kind == Peer::EventKind::Left) {
         link.reached = false;
     }
 
-    Packet delivered = packet;
-    delivered.offset = node.inboxBytes.size();
-    const auto first = packetBytes.begin() + static_cast<std::ptrdiff_t>(packet.offset);
-    node.inboxBytes.insert(node.inboxBytes.end(), first, first + static_cast<std::ptrdiff_t>(packet.size));
-    node.inbox.push_back(delivered);
-}
-
-// Keeps the packets that have not arrived yet with their bytes, in the buffers that the next step reuses.
-void LocalNetwork::keepPending() {
-    pending.clear();
-    pendingBytes.clear();
-    for (const Packet& packet : packets) {
-        if (packet.arrival <= time) {
-            continue;
-        }
-
-        Packet kept = packet;
-        kept.offset = pendingBytes.size();
-        const auto first = packetBytes.begin() + static_cast<std::ptrdiff_t>(packet.offset);
-        pendingBytes.insert(pendingBytes.end(), first, first + static_cast<std::ptrdiff_t>(packet.size));
-        pending.push_back(kept);
-    }
-
-    std::swap(packets, pending);
-    std::swap(packetBytes, pendingBytes);
+    node.inbox.add(kind, from, channel, data);
 }
 
 } // namespace haylen::net

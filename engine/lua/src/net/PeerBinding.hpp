@@ -16,6 +16,7 @@
 #include "haylen/net/Failure.hpp"
 #include "haylen/net/LocalNetwork.hpp"
 #include "haylen/net/Peer.hpp"
+#include "haylen/net/PeerWatch.hpp"
 #include "haylen/net/SignalledSession.hpp"
 #include "haylen/net/UdpSession.hpp"
 #include "haylen/net/WebRtcSession.hpp"
@@ -84,6 +85,13 @@ class PeerBinding final {
     // Takes the peer at index out of its Lua value, which then acts as a closed one, for what holds the peer from then on. Throws for a peer that is closed.
     [[nodiscard]] static haylen::net::Peer take(lua_State* L, int index);
 
+    // Returns the peer at index. Throws for a peer that is closed.
+    [[nodiscard]] static haylen::net::Peer& checkOpen(lua_State* L, int index = 1);
+
+    // Pushes a peer that the watch of the network plugin follows, as every peer of a script is.
+    static void push(lua_State* L, haylen::net::Peer peer);
+    [[nodiscard]] static haylen::net::PeerWatch& getWatch(lua_State* L);
+
     // Reads the STUN and TURN servers of the option `iceServers`, or an empty list without the option.
     [[nodiscard]] static std::vector<haylen::net::WebRtcSession::IceServer> readIceServers(lua_State* L, const lua::Options& fields);
 
@@ -112,7 +120,7 @@ class PeerBinding final {
         haylen::net::Failure::Code code = haylen::net::Failure::Code::Failed;
     };
 
-    static constexpr std::array<std::string_view, 6> kNetworkOptions{"latency", "jitter", "loss", "maxReliableSize", "maxUnreliableSize", "seed"};
+    static constexpr std::array<std::string_view, 7> kNetworkOptions{"latency", "jitter", "loss", "bandwidth", "maxReliableSize", "maxUnreliableSize", "seed"};
     static constexpr std::array<std::string_view, 1> kSendOptions{"channel"};
     static constexpr std::array<std::string_view, 2> kSessionOptions{"iceServers", "localAddresses"};
     static constexpr std::array<std::string_view, 5> kDirectOptions{"stunServers", "localAddresses", "maxMessageSize", "timeout", "maxPacketsPerSecond"};
@@ -122,7 +130,6 @@ class PeerBinding final {
     static constexpr std::array<std::string_view, 7> kTransportServerOptions{"host", "port", "maxMessageSize", "maxConnections", "certificate", "certificateFile", "keyFile"};
     static constexpr std::array<std::string_view, 15> kUdpOptions{"role", "host", "port", "maxMessageSize", "maxClients", "timeout", "resumeWindow", "secretKey", "serverKey", "tokenKey", "serverName", "token", "maxHandshakesPerSecond", "maxPacketsPerSecond", "stun"};
 
-    [[nodiscard]] static haylen::net::Peer& checkOpen(lua_State* L, int index = 1);
     static void pushEvent(lua_State* L, const Received& event);
 
     static int newPeer(lua_State* L);

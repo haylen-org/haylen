@@ -220,6 +220,7 @@ set(HAYLEN_LUA_TEST_SOURCES
   net/NetTests.cpp
   net/NetworkExtensionsTests.cpp
   net/PeerTests.cpp
+  net/PeerToolsTests.cpp
   net/StateReplicatorTests.cpp
   nodes/ComponentTests.cpp
   nodes/WorldTests.cpp

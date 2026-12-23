@@ -1,0 +1,113 @@
+#include "haylen/net/PeerWatch.hpp"
+
+#include <algorithm>
+#include <stdexcept>
+#include <utility>
+
+#include "net/WatchedPeer.hpp"
+
+namespace haylen::net {
+
+PeerWatch::PeerWatch() = default;
+
+PeerWatch::~PeerWatch() = default;
+
+std::shared_ptr<PeerWatch> PeerWatch::create() {
+    return std::shared_ptr<PeerWatch>(new PeerWatch());
+}
+
+// Each peer draws its losses and delays from two seeds of its own.
+Peer PeerWatch::watch(Peer peer) {
+    auto watched = std::make_unique<WatchedPeer>(shared_from_this(), std::move(peer), nextSeed);
+    nextSeed += 2;
+    const PeerClient client = watched->getClient();
+    peers.push_back(std::move(watched));
+    return Peer(client);
+}
+
+void PeerWatch::setCarrier(const Peer& peer) {
+    if (WatchedPeer* const watched = findPeer(peer.getClient())) {
+        watched->setCarrier();
+    }
+}
+
+void PeerWatch::setConditions(const NetworkConditions& value) {
+    value.validate();
+    conditions = value;
+}
+
+void PeerWatch::update(double seconds) {
+    time = seconds;
+    for (const std::unique_ptr<WatchedPeer>& peer : peers) {
+        peer->flush();
+    }
+
+    // A receiver runs code of the app, which may end more recordings.
+    for (Ended& ended : std::exchange(endedRecordings, {})) {
+        ended.receiver(std::move(ended.recording));
+    }
+
+    const double passed = time - measured;
+    if (passed < kMeasureInterval) {
+        return;
+    }
+
+    measured = time;
+    for (const std::unique_ptr<WatchedPeer>& peer : peers) {
+        peer->measure(passed);
+    }
+}
+
+bool PeerWatch::hasWaiting() const noexcept {
+    return std::ranges::any_of(peers, [](const std::unique_ptr<WatchedPeer>& peer) { return peer->hasWaiting(); });
+}
+
+void PeerWatch::readConnections(std::vector<Connection>& connections) const {
+    connections.clear();
+    for (const std::unique_ptr<WatchedPeer>& peer : peers) {
+        if (!peer->isCarrier()) {
+            peer->readConnections(connections);
+        }
+    }
+}
+
+void PeerWatch::startRecording(const PeerClient& peer, std::size_t maxBytes, RecordingEnded ended) {
+    requirePeer(peer).startRecording(maxBytes, std::move(ended));
+}
+
+std::vector<std::byte> PeerWatch::stopRecording(const PeerClient& peer) {
+    return requirePeer(peer).stopRecording();
+}
+
+bool PeerWatch::isRecording(const PeerClient& peer) const {
+    return requirePeer(peer).isRecording();
+}
+
+void PeerWatch::forEachPeer(core::FunctionRef<void(const PeerClient& peer)> visitor) const {
+    for (const std::unique_ptr<WatchedPeer>& peer : peers) {
+        if (!peer->isCarrier()) {
+            visitor(peer->getClient());
+        }
+    }
+}
+
+WatchedPeer* PeerWatch::findPeer(const PeerClient& peer) const noexcept {
+    const PeerProvider* provider = PeerProvider::findProvider(peer.getObject());
+    const auto found = std::ranges::find_if(peers, [provider](const std::unique_ptr<WatchedPeer>& known) { return known.get() == provider; });
+    return found == peers.end() ? nullptr : found->get();
+}
+
+WatchedPeer& PeerWatch::requirePeer(const PeerClient& peer) const {
+    WatchedPeer* const found = findPeer(peer);
+    if (found == nullptr) {
+        throw std::invalid_argument("The tools of the network do not follow this peer.");
+    }
+
+    return *found;
+}
+
+void PeerWatch::remove(const WatchedPeer& peer) noexcept {
+    std::erase_if(peers, [&peer](const std::unique_ptr<WatchedPeer>& known) { return known.get() == &peer; });
+}
+
+} // namespace haylen::net

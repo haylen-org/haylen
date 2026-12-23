@@ -25,6 +25,9 @@ class PropertyInspector final {
     // Reads the text of an edit as the kind of the property: `true` or `false`, a whole number, a number, the numbers of a vector or a rotation such as `(1, 2.5, 3)`, the four channels of a color or its form `#AARRGGBB`, the name of a value of an enum or the text itself. Throws `std::invalid_argument` for a property that the inspector does not edit and for a text that is no value of its kind.
     [[nodiscard]] static core::Variant read(const core::TypeDescriptor::Property& property, std::string_view text);
 
+    // Appends the text of a value, such as `(1, 2.5, 3)`, which allocates nothing while the text has room.
+    static void appendValue(std::string& output, const core::Variant& value);
+
     // Whether the inspector edits the property, which its type lets it write and whose kind reads from text.
     [[nodiscard]] static bool isEditable(const core::TypeDescriptor::Property& property) noexcept;
 

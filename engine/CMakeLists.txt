@@ -721,6 +721,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/net/ConnectToken.cpp
   src/net/ContractSocket.cpp
   src/net/ContractWebSocket.cpp
+  src/net/DelayLine.cpp
   src/net/DirectExchange.cpp
   src/net/DirectPeer.cpp
   src/net/DirectSession.cpp
@@ -740,18 +741,26 @@ set(HAYLEN_ENGINE_SOURCES
   src/net/LocalNetwork.cpp
   src/net/LocalPeer.cpp
   src/net/MatchClock.cpp
+  src/net/MatchRecorder.cpp
+  src/net/MatchReplay.cpp
   src/net/MessageFraming.cpp
   src/net/NativeSocket.cpp
   src/net/NativeWebSocket.cpp
   src/net/NetPlugin.cpp
   src/net/NetworkAddress.cpp
+  src/net/NetworkConditions.cpp
   src/net/NetworkEndpoint.cpp
+  src/net/NetworkInspector.cpp
+  src/net/NetworkToolsPlugin.cpp
+  src/net/NetworkWindow.cpp
   src/net/Peer.cpp
   src/net/PeerEvents.cpp
+  src/net/PeerWatch.cpp
   src/net/RemoteFile.cpp
   src/net/RemoteFileSystem.cpp
   src/net/RemoteFiles.cpp
   src/net/RemoteFilesPlugin.cpp
+  src/net/ReplayPeer.cpp
   src/net/SignalledSession.cpp
   src/net/Socket.cpp
   src/net/SocketLink.cpp
@@ -773,6 +782,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/net/UdpSession.cpp
   src/net/UdpSessionPeer.cpp
   src/net/UdpSocket.cpp
+  src/net/WatchedPeer.cpp
   src/net/WebRtcPeer.cpp
   src/net/WebRtcSession.cpp
   src/net/WebRtcSignal.cpp

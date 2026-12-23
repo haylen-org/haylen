@@ -1,6 +1,7 @@
 #include "net/LobbyServerBinding.hpp"
 
 #include <optional>
+#include <utility>
 
 #include "haylen/core/Engine.hpp"
 #include "haylen/lua/Binding.hpp"
@@ -34,7 +35,9 @@ int LobbyServerBinding::newLobbyServer(lua_State* L) {
 
 int LobbyServerBinding::addPeer(lua_State* L) {
     haylen::net::LobbyServer& server = lua::Userdata::check<haylen::net::LobbyServer>(L, 1);
-    server.addPeer(PeerBinding::take(L, 2));
+    haylen::net::Peer peer = PeerBinding::take(L, 2);
+    PeerBinding::getWatch(L).setCarrier(peer);
+    server.addPeer(std::move(peer));
     return 0;
 }
 

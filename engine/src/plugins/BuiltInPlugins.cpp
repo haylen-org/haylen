@@ -34,6 +34,7 @@
 #include "haylen/text/TextPlugin.hpp"
 #include "input/GesturesPlugin.hpp"
 #include "input/InputPlugin.hpp"
+#include "net/NetworkToolsPlugin.hpp"
 #include "net/Quic.hpp"
 #include "platform/EmbeddedScope.hpp"
 #include "platform/LaunchStack.hpp"
@@ -126,6 +127,7 @@ void BuiltInPlugins::addAll(core::PluginSet& set, const core::Engine::Setup& set
     addLinked(set, linked, "haylen.net.webrtc");
     set.addBuiltIn(std::make_unique<net::NetPlugin>());
     set.addBuiltIn(std::make_unique<net::RemoteFilesPlugin>());
+    set.addBuiltIn(std::make_unique<net::NetworkToolsPlugin>());
     set.addBuiltIn(std::make_unique<platform::PlatformPlugin>(setup.systemState.getAccessibilityRelay(), setup.nativeReplies.getBridgeRelay(), setup.nativeLibraries, setup.pluginStreams));
     set.addBuiltIn(std::make_unique<scenes::ScenesPlugin>());
     set.addBuiltIn(std::make_unique<platform::EmbeddedRuntimesPlugin>());

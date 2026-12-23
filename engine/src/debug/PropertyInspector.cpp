@@ -181,59 +181,64 @@ void PropertyInspector::describeMetadata(const core::TypeDescriptor::Property& p
 }
 
 void PropertyInspector::describeValue(const core::TypeDescriptor::Property& property, const core::Variant& value, std::string& text) {
+    if (property.isEnum() && value.getKind() == core::Variant::Kind::Integer) {
+        text.assign(property.getEnumName(value.getInteger()));
+        return;
+    }
+
+    appendValue(text, value);
+}
+
+void PropertyInspector::appendValue(std::string& output, const core::Variant& value) {
     switch (value.getKind()) {
     case core::Variant::Kind::Null:
-        text = "null";
+        output += "null";
         break;
     case core::Variant::Kind::Bool:
-        text = value.getBool() ? "true" : "false";
+        output += value.getBool() ? "true" : "false";
         break;
     case core::Variant::Kind::Integer:
-        if (property.isEnum()) {
-            text = property.getEnumName(value.getInteger());
-        } else {
-            Inspector::appendInteger(text, value.getInteger());
-        }
+        Inspector::appendInteger(output, value.getInteger());
         break;
     case core::Variant::Kind::Number:
-        Inspector::appendNumber(text, value.getNumber());
+        Inspector::appendNumber(output, value.getNumber());
         break;
     case core::Variant::Kind::String:
-        Inspector::appendText(text, value.getString(), Inspector::kMaxValueText);
+        Inspector::appendText(output, value.getString(), Inspector::kMaxValueText);
         break;
     case core::Variant::Kind::Vec2: {
         const math::Vec2 vector = value.getVec2();
-        Inspector::appendTuple(text, std::array{vector.x, vector.y});
+        Inspector::appendTuple(output, std::array{vector.x, vector.y});
         break;
     }
     case core::Variant::Kind::Vec3: {
         const math::Vec3 vector = value.getVec3();
-        Inspector::appendTuple(text, std::array{vector.x, vector.y, vector.z});
+        Inspector::appendTuple(output, std::array{vector.x, vector.y, vector.z});
         break;
     }
     case core::Variant::Kind::Vec4: {
         const math::Vec4 vector = value.getVec4();
-        Inspector::appendTuple(text, std::array{vector.x, vector.y, vector.z, vector.w});
+        Inspector::appendTuple(output, std::array{vector.x, vector.y, vector.z, vector.w});
         break;
     }
     case core::Variant::Kind::Quat: {
         const math::Quat rotation = value.getQuat();
-        Inspector::appendTuple(text, std::array{rotation.x, rotation.y, rotation.z, rotation.w});
+        Inspector::appendTuple(output, std::array{rotation.x, rotation.y, rotation.z, rotation.w});
         break;
     }
     case core::Variant::Kind::Color: {
         const math::Color color = value.getColor();
-        Inspector::appendTuple(text, std::array{color.r, color.g, color.b, color.a});
+        Inspector::appendTuple(output, std::array{color.r, color.g, color.b, color.a});
         break;
     }
     case core::Variant::Kind::Object:
-        text = "object";
+        output += "object";
         break;
     case core::Variant::Kind::List:
-        Inspector::appendCount(text, value.getList().size(), "value", "values");
+        Inspector::appendCount(output, value.getList().size(), "value", "values");
         break;
     case core::Variant::Kind::Map:
-        Inspector::appendCount(text, value.getKeys().size(), "key", "keys");
+        Inspector::appendCount(output, value.getKeys().size(), "key", "keys");
         break;
     }
 }

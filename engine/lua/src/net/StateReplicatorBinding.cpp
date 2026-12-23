@@ -8,16 +8,20 @@
 #include <span>
 #include <stdexcept>
 #include <string>
+#include <utility>
 
+#include "haylen/core/Engine.hpp"
 #include "haylen/core/Variant.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Options.hpp"
+#include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "haylen/lua/VariantConverter.hpp"
+#include "haylen/net/NetPlugin.hpp"
 #include "net/Failures.hpp"
 #include "net/ScriptedStateSubject.hpp"
 #include "net/StateTables.hpp"
@@ -94,12 +98,13 @@ int StateReplicatorBinding::newStateReplicator(lua_State* L) {
         lua_pop(L, 1);
     }
 
-    lua::Userdata::emplace<ScriptedStateReplicator>(L, std::move(options));
+    const ScriptedStateReplicator& scripted = lua::Userdata::emplace<ScriptedStateReplicator>(L, std::move(options));
+    lua::Runtime::getEngine(L).getService<haylen::net::NetPlugin>().watchReplicator(scripted.replicator);
     return 1;
 }
 
 StateReplicatorBinding::Replicator& StateReplicatorBinding::check(lua_State* L) {
-    return lua::Userdata::check<ScriptedStateReplicator>(L, 1).replicator;
+    return *lua::Userdata::check<ScriptedStateReplicator>(L, 1).replicator;
 }
 
 std::size_t StateReplicatorBinding::findField(const Schema::Type& type, std::string_view name) {
@@ -333,7 +338,7 @@ std::vector<std::size_t> StateReplicatorBinding::readFields(lua_State* L, const 
 // Lets a table or an object of a registered type, such as a node, hold the fields of an object with `replicator:bind(object, target, {names})`.
 int StateReplicatorBinding::bind(lua_State* L) {
     ScriptedStateReplicator& scripted = lua::Userdata::check<ScriptedStateReplicator>(L, 1);
-    Replicator& replicator = scripted.replicator;
+    Replicator& replicator = *scripted.replicator;
     const auto object = lua::Stack::read<std::uint32_t>(L, 2);
     const Schema::Type& type = replicator.getSchema().getTypes()[replicator.getType(object)];
     if (lua_istable(L, 3)) {
@@ -361,7 +366,7 @@ int StateReplicatorBinding::capture(lua_State* L) {
     ScriptedStateReplicator& scripted = lua::Userdata::check<ScriptedStateReplicator>(L, 1);
     const auto step = lua::Stack::read<std::uint64_t>(L, 2);
     const StateTables::Scope scope(scripted.tables, L, 1);
-    scripted.replicator.capture(step);
+    scripted.replicator->capture(step);
     return 0;
 }
 
@@ -410,8 +415,8 @@ int StateReplicatorBinding::update(lua_State* L) {
     ScriptedStateReplicator& scripted = lua::Userdata::check<ScriptedStateReplicator>(L, 1);
     const auto step = lua::Stack::read<double>(L, 2);
     const StateTables::Scope scope(scripted.tables, L, 1);
-    scripted.replicator.update(step);
-    pushEvents(L, scripted.replicator);
+    scripted.replicator->update(step);
+    pushEvents(L, *scripted.replicator);
     return 1;
 }
 
@@ -420,8 +425,8 @@ int StateReplicatorBinding::changeAuthority(lua_State* L) {
     ScriptedStateReplicator& scripted = lua::Userdata::check<ScriptedStateReplicator>(L, 1);
     const auto player = lua::Stack::read<std::uint32_t>(L, 2);
     const StateTables::Scope scope(scripted.tables, L, 1);
-    scripted.replicator.changeAuthority(player);
-    pushEvents(L, scripted.replicator);
+    scripted.replicator->changeAuthority(player);
+    pushEvents(L, *scripted.replicator);
     return 1;
 }
 

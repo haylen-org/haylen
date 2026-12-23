@@ -670,7 +670,6 @@ void DebugPlugin::captureGpu(int frames, graphics::Device::CaptureCallback done)
     // clang-format on
 }
 
-// A capture is named after the time it started, in UTC to the millisecond, so the names sort in the order the captures were made.
 std::string DebugPlugin::makeCaptureName() {
     const auto now = std::chrono::floor<std::chrono::milliseconds>(std::chrono::system_clock::now());
     const auto day = std::chrono::floor<std::chrono::days>(now);

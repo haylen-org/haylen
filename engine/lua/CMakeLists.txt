@@ -242,6 +242,7 @@ set(HAYLEN_LUA_SOURCES
   src/net/MessagePackExtensions.cpp
   src/net/NetBinding.cpp
   src/net/PeerBinding.cpp
+  src/net/PeerToolsBinding.cpp
   src/net/ScriptedStateSubject.cpp
   src/net/SignInBinding.cpp
   src/net/StateReplicatorBinding.cpp

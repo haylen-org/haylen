@@ -30,6 +30,7 @@
 #include "net/MatchClockBinding.hpp"
 #include "net/MessagePackBinding.hpp"
 #include "net/PeerBinding.hpp"
+#include "net/PeerToolsBinding.hpp"
 #include "net/SignInBinding.hpp"
 #include "net/StateReplicatorBinding.hpp"
 #include "net/WebTransportBinding.hpp"
@@ -245,6 +246,7 @@ int NetBinding::open(lua_State* L) {
     lua::Binding::newModule(L, functions.data());
     MessagePackBinding::addFunctions(L);
     PeerBinding::addFunctions(L);
+    PeerToolsBinding::addFunctions(L);
     ConnectTokenBinding::addFunctions(L);
     LobbyBinding::addFunctions(L);
     LobbyConnectionBinding::addFunctions(L);
@@ -260,7 +262,7 @@ int NetBinding::open(lua_State* L) {
 // Makes the peer of a client of a session over the socket, whose messages then reach the peer instead of the listeners of `message`.
 int NetBinding::addPeer(lua_State* L) {
     haylen::net::WebSocket& socket = lua::Userdata::check<haylen::net::WebSocket>(L, 1);
-    lua::Userdata::emplace<haylen::net::Peer>(L, socket.addPeer());
+    PeerBinding::push(L, socket.addPeer());
     return 1;
 }
 
@@ -268,6 +270,7 @@ void NetBinding::install(lua_State* L) {
     lua::ClassBuilder<haylen::net::WebSocket>(L).function("send", &lua::Binding::native<&Failures::coded<&send>>).function("sendBinary", &lua::Binding::native<&Failures::coded<&sendBinary>>).function("ping", &lua::Binding::native<&Failures::coded<&ping>>).function("close", &lua::Binding::native<&Failures::coded<&close>>).function("on", &lua::Binding::native<&Failures::coded<&on>>).function("addPeer", &lua::Binding::native<&Failures::coded<&addPeer>>).property("state", &lua::Binding::native<&Failures::coded<&getState>>).property("url", &lua::Binding::native<&Failures::coded<&getUrl>>).property("protocol", &lua::Binding::native<&Failures::coded<&getProtocol>>).property("attempt", &lua::Binding::native<&Failures::coded<&getAttempt>>).property("bufferedAmount", &lua::Binding::native<&Failures::coded<&getBufferedAmount>>).property("roundTrip", &lua::Binding::native<&Failures::coded<&getRoundTrip>>).install();
     MessagePackBinding::install(L);
     PeerBinding::install(L);
+    PeerToolsBinding::install(L);
     LobbyBinding::install(L);
     LobbyConnectionBinding::install(L);
     LobbyServerBinding::install(L);

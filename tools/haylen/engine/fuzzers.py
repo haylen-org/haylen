@@ -20,6 +20,7 @@ class Fuzzers:
         "haylen-udp-packet-fuzzer",
         "haylen-lobby-message-fuzzer",
         "haylen-state-packet-fuzzer",
+        "haylen-match-replay-fuzzer",
         "haylen-highlight-rules-fuzzer",
         "haylen-placeholder-fuzzer",
         "haylen-image-fuzzer",

@@ -21,10 +21,11 @@
 #include "haylen/net/NetPlugin.hpp"
 #include "net/ConnectTokenBinding.hpp"
 #include "net/Failures.hpp"
+#include "net/PeerToolsBinding.hpp"
 
 namespace haylen::lua::net {
 
-// Makes a local network with `newLocalNetwork({latency = seconds, jitter = seconds, loss = share, maxReliableSize = bytes, maxUnreliableSize = bytes, seed = number})`.
+// Makes a local network with `newLocalNetwork({latency = seconds, jitter = seconds, loss = share, bandwidth = bytes, maxReliableSize = bytes, maxUnreliableSize = bytes, seed = number})`.
 int PeerBinding::newLocalNetwork(lua_State* L) {
     haylen::net::LocalNetwork::Options options;
     if (!lua_isnoneornil(L, 1)) {
@@ -33,6 +34,7 @@ int PeerBinding::newLocalNetwork(lua_State* L) {
         fields.read("latency", options.latency);
         fields.read("jitter", options.jitter);
         fields.read("loss", options.loss);
+        fields.read("bandwidth", options.bandwidth);
         fields.read("maxReliableSize", options.maxReliableSize);
         fields.read("maxUnreliableSize", options.maxUnreliableSize);
         fields.read("seed", options.seed);
@@ -54,7 +56,7 @@ int PeerBinding::newPeer(lua_State* L) {
 int PeerBinding::addPeer(lua_State* L) {
     haylen::net::LocalNetwork& network = lua::Userdata::check<haylen::net::LocalNetwork>(L, 1);
     const auto role = lua::Stack::read<haylen::net::Peer::Role>(L, 2);
-    lua::Userdata::emplace<haylen::net::Peer>(L, network.addPeer(role));
+    push(L, network.addPeer(role));
     return 1;
 }
 
@@ -131,7 +133,7 @@ template <typename Session> int PeerBinding::addSessionPeer(lua_State* L) {
     Session& session = lua::Userdata::check<Session>(L, 1);
     const auto role = lua::Stack::read<haylen::net::Peer::Role>(L, 2);
     const auto player = lua::Stack::read<std::uint32_t>(L, 3);
-    lua::Userdata::emplace<haylen::net::Peer>(L, session.addPeer(role, player));
+    push(L, session.addPeer(role, player));
     return 1;
 }
 
@@ -192,7 +194,7 @@ int PeerBinding::newWebTransportSession(lua_State* L) {
 int PeerBinding::addTransportPeer(lua_State* L) {
     haylen::net::WebTransportSession& session = lua::Userdata::check<haylen::net::WebTransportSession>(L, 1);
     const auto player = lua::Stack::read<std::uint32_t>(L, 2);
-    lua::Userdata::emplace<haylen::net::Peer>(L, session.addPeer(player));
+    push(L, session.addPeer(player));
     return 1;
 }
 
@@ -259,7 +261,7 @@ int PeerBinding::newWebTransportServer(lua_State* L) {
 
 template <typename Server> int PeerBinding::addServerPeer(lua_State* L) {
     Server& server = lua::Userdata::check<Server>(L, 1);
-    lua::Userdata::emplace<haylen::net::Peer>(L, server.addPeer());
+    push(L, server.addPeer());
     return 1;
 }
 
@@ -327,7 +329,7 @@ int PeerBinding::tokenData(lua_State* L) {
 
 int PeerBinding::addUdpPeer(lua_State* L) {
     haylen::net::UdpSession& session = lua::Userdata::check<haylen::net::UdpSession>(L, 1);
-    lua::Userdata::emplace<haylen::net::Peer>(L, session.addPeer());
+    push(L, session.addPeer());
     return 1;
 }
 
@@ -347,6 +349,14 @@ haylen::net::Peer& PeerBinding::checkOpen(lua_State* L, int index) {
 
 haylen::net::Peer PeerBinding::take(lua_State* L, int index) {
     return std::move(checkOpen(L, index));
+}
+
+haylen::net::PeerWatch& PeerBinding::getWatch(lua_State* L) {
+    return lua::Runtime::getEngine(L).getService<haylen::net::NetPlugin>().getPeerWatch();
+}
+
+void PeerBinding::push(lua_State* L, haylen::net::Peer peer) {
+    lua::Userdata::emplace<haylen::net::Peer>(L, getWatch(L).watch(std::move(peer)));
 }
 
 int PeerBinding::getLocalPlayer(lua_State* L) {
@@ -478,7 +488,7 @@ void PeerBinding::install(lua_State* L) {
     lua::ClassBuilder<haylen::net::WebSocketServer>(L).function("addPeer", &lua::Binding::native<&Failures::coded<&addServerPeer<haylen::net::WebSocketServer>>>).property("port", &lua::Binding::native<&Failures::coded<&getPort<haylen::net::WebSocketServer>>>).install();
     lua::ClassBuilder<haylen::net::WebTransportServer>(L).function("addPeer", &lua::Binding::native<&Failures::coded<&addServerPeer<haylen::net::WebTransportServer>>>).function("receive", &lua::Binding::native<&Failures::coded<&receiveNotices<haylen::net::WebTransportServer>>>).property("port", &lua::Binding::native<&Failures::coded<&getPort<haylen::net::WebTransportServer>>>).property("certificateHash", &lua::Binding::native<&Failures::coded<&getCertificateHash>>).install();
     lua::ClassBuilder<haylen::net::UdpSession>(L).function("addPeer", &lua::Binding::native<&Failures::coded<&addUdpPeer>>).function("receive", &lua::Binding::native<&Failures::coded<&receiveNotices<haylen::net::UdpSession>>>).function("tokenData", &lua::Binding::native<&Failures::coded<&tokenData>>).property("port", &lua::Binding::native<&Failures::coded<&getUdpPort>>).install();
-    lua::ClassBuilder<haylen::net::Peer>(L).function("maxMessageSize", &lua::Binding::native<&Failures::coded<&maxMessageSize>>).function("send", &lua::Binding::native<&Failures::coded<&send>>).function("receive", &lua::Binding::native<&Failures::coded<&receive>>).function("stats", &lua::Binding::native<&Failures::coded<&stats>>).function("disconnect", &lua::Binding::native<&Failures::coded<&disconnect>>).function("close", &lua::Binding::native<&Failures::coded<&close>>).property("localPlayer", &lua::Binding::native<&Failures::coded<&getLocalPlayer>>).property("role", &lua::Binding::native<&Failures::coded<&getRole>>).install();
+    lua::ClassBuilder<haylen::net::Peer>(L).function("maxMessageSize", &lua::Binding::native<&Failures::coded<&maxMessageSize>>).function("send", &lua::Binding::native<&Failures::coded<&send>>).function("receive", &lua::Binding::native<&Failures::coded<&receive>>).function("stats", &lua::Binding::native<&Failures::coded<&stats>>).function("disconnect", &lua::Binding::native<&Failures::coded<&disconnect>>).function("close", &lua::Binding::native<&Failures::coded<&close>>).function("startRecording", &lua::Binding::native<&Failures::coded<&PeerToolsBinding::startRecording>>).function("stopRecording", &lua::Binding::native<&Failures::coded<&PeerToolsBinding::stopRecording>>).property("localPlayer", &lua::Binding::native<&Failures::coded<&getLocalPlayer>>).property("role", &lua::Binding::native<&Failures::coded<&getRole>>).install();
 }
 
 } // namespace haylen::lua::net

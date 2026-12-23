@@ -22,7 +22,7 @@
 
 namespace haylen::net {
 
-NetPlugin::NetPlugin() : transports(std::make_unique<core::NamedRegistry<TransportsProvider, TransportClient>>("transport", "store-network.Relay", TransportsClient::kName)), matchmakers(std::make_unique<core::NamedRegistry<MatchmakersProvider, MatchmakerClient>>("matchmaker", "store-network.Lobbies", MatchmakersClient::kName)), authenticators(std::make_unique<core::NamedRegistry<AuthenticatorsProvider, AuthenticatorClient>>("authenticator", "store-network.Account", AuthenticatorsClient::kName)), httpInterceptors(std::make_unique<core::NamedRegistry<HttpInterceptorsProvider, HttpInterceptorClient>>("HTTP interceptor", "game-services.SignIn", HttpInterceptorsClient::kName)), httpService(std::make_unique<HttpService>()) {}
+NetPlugin::NetPlugin() : transports(std::make_unique<core::NamedRegistry<TransportsProvider, TransportClient>>("transport", "store-network.Relay", TransportsClient::kName)), matchmakers(std::make_unique<core::NamedRegistry<MatchmakersProvider, MatchmakerClient>>("matchmaker", "store-network.Lobbies", MatchmakersClient::kName)), authenticators(std::make_unique<core::NamedRegistry<AuthenticatorsProvider, AuthenticatorClient>>("authenticator", "store-network.Account", AuthenticatorsClient::kName)), httpInterceptors(std::make_unique<core::NamedRegistry<HttpInterceptorsProvider, HttpInterceptorClient>>("HTTP interceptor", "game-services.SignIn", HttpInterceptorsClient::kName)), httpService(std::make_unique<HttpService>()), watch(PeerWatch::create()) {}
 
 NetPlugin::~NetPlugin() = default;
 
@@ -56,6 +56,7 @@ void NetPlugin::start(core::Engine& engine) {
     reconnectingType = SocketsClient::WebSocketReconnecting::addType(types);
     events = core::EventsClient(eventsObject);
     jobs = &engine.getJobs();
+    watch->update(getTime());
     network = platform::NetworkClient(networkObject);
     webSockets = platform::WebSocketsClient(webSocketsObject);
     platformSockets = platform::SocketsClient(platformSocketsObject);
@@ -75,7 +76,15 @@ Http& NetPlugin::getHttp() const {
 }
 
 Peer NetPlugin::openPeer(std::string_view transport, Peer::Role role, const core::Variant& options) {
-    return Peer(transports->find(transport).open(role, options));
+    return watch->watch(Peer(transports->find(transport).open(role, options)));
+}
+
+void NetPlugin::watchReplicator(const std::shared_ptr<StateReplicator>& replicator) {
+    replicators.add(replicator);
+}
+
+void NetPlugin::forEachReplicator(core::FunctionRef<void(StateReplicator& replicator)> visitor) {
+    replicators.forEach(visitor);
 }
 
 std::shared_ptr<Lobby> NetPlugin::hostLobby(std::string_view matchmaker, const Lobby::Options& options) {
@@ -102,6 +111,7 @@ std::shared_ptr<LobbyConnection> NetPlugin::connectLobbies(std::string_view name
         options.makeDirectSession = [this](DirectSession::Options settings) { return createDirectSession(std::move(settings)); };
     }
 
+    watch->setCarrier(peer);
     std::shared_ptr<LobbyConnection> connection = LobbyConnection::create(std::move(peer), options);
     const core::LifetimesClient lifetimes(lifetimesObject);
     const HaylenOwner entries = lifetimes.create({.parent = 0, .next = nullptr});
@@ -343,6 +353,7 @@ void NetPlugin::stop(core::Engine&) {
     webTransportServers.clear();
     udpSessions.clear();
     lobbies.clear();
+    replicators.clear();
 }
 
 // Listeners run during the pump, so the sockets are pumped from a copy, and sockets they open wait for the next frame. The copy keeps its memory from frame to frame. The UDP sessions run no code of the app while they update, since their events wait for the reader of their peer.
@@ -383,7 +394,8 @@ void NetPlugin::beginFrame(core::Engine& engine, const core::Plugin::StageContex
     }
 
     delivered = updateLobbies(now) || delivered;
-    if (delivered || hasSessionEvents()) {
+    watch->update(now);
+    if (delivered || watch->hasWaiting() || hasSessionEvents()) {
         engine.requestRedraw();
     }
 

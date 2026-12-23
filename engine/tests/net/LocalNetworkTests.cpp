@@ -180,6 +180,23 @@ TEST_F(LocalNetworkTest, SendsToAPlayerThatLeftUntilItHearsSo) {
     EXPECT_EQ(test::ContractFailure::codeOf([&] { server.send(leaving, Peer::Channel::Unreliable, data); }), "notFound");
 }
 
+TEST_F(LocalNetworkTest, CarriesNoMoreThanItsBandwidth) {
+    const std::shared_ptr<LocalNetwork> network = LocalNetwork::create({.bandwidth = 1000});
+    const Peer first = network->addPeer(Peer::Role::Member);
+    const Peer second = network->addPeer(Peer::Role::Member);
+    const std::vector<std::byte> data(500, std::byte{1});
+    for (int index = 0; index < 4; ++index) {
+        first.send(second.getLocalPlayer(), Peer::Channel::ReliableOrdered, data);
+        first.send(second.getLocalPlayer(), Peer::Channel::Unreliable, data);
+    }
+
+    // Each unreliable message past the first one would wait longer than the network holds it.
+    network->advance(1.01);
+    EXPECT_EQ(readTexts(second).size(), 2U);
+    network->advance(2.0);
+    EXPECT_EQ(readTexts(second).size(), 3U);
+}
+
 TEST_F(LocalNetworkTest, RefusesOptionsOutOfTheirRanges) {
     EXPECT_EQ(refusalOf([] { static_cast<void>(LocalNetwork::create({.latency = -1.0})); }), "A local network needs a latency and a jitter of 0 seconds or more.");
     EXPECT_EQ(refusalOf([] { static_cast<void>(LocalNetwork::create({.loss = 1.0F})); }), "A local network needs a loss from 0 up to below 1.");

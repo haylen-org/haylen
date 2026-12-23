@@ -15,7 +15,7 @@ from haylen.development.key_reader import KeyReader
 
 
 class RunSession:
-    """What the terminal shows and takes while an app runs: the summary of the run, then the log of the app and the keys that reload it, restart it, open its developer console, show its statistics, its inspector and its debug drawings, capture a frame of its GPU, clear the screen, quit and list the keys. The console takes the keys while it is open, with a line at the bottom of the terminal that the log never mixes with, and Escape gives them back. A session without a development server, such as one of a release, offers only the keys that need none."""
+    """What the terminal shows and takes while an app runs: the summary of the run, then the log of the app and the keys that reload it, restart it, open its developer console, show its statistics, its inspector and its debug drawings, capture a frame of its GPU, step through the networks that it simulates, clear the screen, quit and list the keys. The console takes the keys while it is open, with a line at the bottom of the terminal that the log never mixes with, and Escape gives them back. A session without a development server, such as one of a release, offers only the keys that need none."""
 
     # The keys of a running app with what each does, in the order that their list shows them.
     KEYS: ClassVar[dict[str, str]] = {
@@ -26,13 +26,14 @@ class RunSession:
         "i": "Show or hide the inspector of the app",
         "p": "Turn the debug drawings of the app on or off",
         "g": "Capture a frame of the GPU",
+        "n": "Simulate the next network, Wi-Fi, mobile, poor or none",
         "c": "Clear the screen",
         "q": "Quit",
         "h": "List the keys",
     }
-    DEVELOPMENT_KEYS = ("r", "R", "d", "s", "i", "p", "g")
-    # The lines of the developer console that the keys of the statistics, the inspector, the drawings and the GPU capture run.
-    KEY_LINES: ClassVar[dict[str, str]] = {"s": "stats", "i": "inspector", "p": "draw", "g": "gpuCapture"}
+    DEVELOPMENT_KEYS = ("r", "R", "d", "s", "i", "p", "g", "n")
+    # The lines of the developer console that the keys of the statistics, the inspector, the drawings, the GPU capture and the simulated network run.
+    KEY_LINES: ClassVar[dict[str, str]] = {"s": "stats", "i": "inspector", "p": "draw", "g": "gpuCapture", "n": "network next"}
     CONSOLE_HINT = 'The console runs each line in the app. Type "help" to list the commands. Tab completes, the arrows go through the lines typed before, and Escape or Enter on an empty line goes back to the keys.'
     # How long a process that the session stops takes to end before the session kills it.
     STOP_SECONDS = 10

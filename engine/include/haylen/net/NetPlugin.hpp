@@ -9,7 +9,9 @@
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/EventsClient.hpp"
+#include "haylen/core/FunctionRef.hpp"
 #include "haylen/core/Lifetime.hpp"
+#include "haylen/core/LiveObjects.hpp"
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
 #include "haylen/core/Variant.hpp"
@@ -25,8 +27,10 @@
 #include "haylen/net/MatchmakerClient.hpp"
 #include "haylen/net/MatchmakersProvider.hpp"
 #include "haylen/net/Peer.hpp"
+#include "haylen/net/PeerWatch.hpp"
 #include "haylen/net/Socket.hpp"
 #include "haylen/net/SocketsProvider.hpp"
+#include "haylen/net/StateReplicator.hpp"
 #include "haylen/net/TransportClient.hpp"
 #include "haylen/net/TransportsProvider.hpp"
 #include "haylen/net/UdpSession.hpp"
@@ -101,7 +105,18 @@ class NetPlugin final : public core::Plugin, public SocketsProvider {
     // Makes a UDP session that the plugin updates at the start of every frame and flushes at its end, with the clock of the plugin. Throws `std::invalid_argument` for options out of their ranges.
     [[nodiscard]] std::shared_ptr<UdpSession> createUdpSession(UdpSession::Options options);
 
-    // Opens a peer of the transport that a plugin added under the name, with the options that the transport documents. Throws `core::ContractError` with `notFound` for a name that no transport holds, and with the failure of the transport when it refuses the role or the options.
+    // The watch of the peers of the app, which measures their connections, simulates a worse network and records matches. It follows every peer of `openPeer` and of a script, and C++ hands it the peers of the sessions that it makes itself, such as `getPeerWatch().watch(session->addPeer())`. The plugin moves its clock at the start of every frame.
+    [[nodiscard]] PeerWatch& getPeerWatch() const noexcept {
+        return *watch;
+    }
+
+    // Follows a replicator for as long as something else holds it, so the inspector of the debug tools lists its objects, as it does those of every replicator of a script.
+    void watchReplicator(const std::shared_ptr<StateReplicator>& replicator);
+
+    // Visits every followed replicator that still lives, in the order they were followed.
+    void forEachReplicator(core::FunctionRef<void(StateReplicator& replicator)> visitor);
+
+    // Opens a peer of the transport that a plugin added under the name, with the options that the transport documents, which the watch follows. Throws `core::ContractError` with `notFound` for a name that no transport holds, and with the failure of the transport when it refuses the role or the options.
     [[nodiscard]] Peer openPeer(std::string_view transport, Peer::Role role, const core::Variant& options);
 
     // Hosts a lobby with the matchmaker that a plugin added under the name, or joins one by its ID or its invite code. Throws `core::ContractError` with `notFound` for a name that no matchmaker holds, and with the failure of the matchmaker when it refuses the lobby.
@@ -183,6 +198,8 @@ class NetPlugin final : public core::Plugin, public SocketsProvider {
     std::vector<std::weak_ptr<Lobby>> lobbies;
     std::vector<std::shared_ptr<LobbyConnection>> lobbyConnections;
     std::vector<std::weak_ptr<LobbyServer>> lobbyServers;
+    std::shared_ptr<PeerWatch> watch;
+    core::LiveObjects<StateReplicator> replicators;
 };
 
 } // namespace haylen::net

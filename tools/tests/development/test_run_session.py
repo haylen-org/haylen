@@ -96,10 +96,10 @@ class RunSessionTest:
         server.clients.append(RunSessionTest.recording_app(sent))
         session = RunSession(fixture.context, server)
 
-        for key in "sipg":
+        for key in "sipgn":
             session.press(key)
 
-        assert [message["line"] for message in sent] == ["stats", "inspector", "draw", "gpuCapture"]
+        assert [message["line"] for message in sent] == ["stats", "inspector", "draw", "gpuCapture", "network next"]
 
     def test_the_keys_send_what_changed_and_restart_the_apps(self, tmp_path, monkeypatch):
         fixture = DevelopmentFixture(tmp_path, monkeypatch)
@@ -133,7 +133,7 @@ class RunSessionTest:
         assert session.quitting.is_set()
         assert "\x1b[2J" in fixture.output.getvalue()
         assert "Quit" in fixture.output.getvalue()
-        assert list(RunSession(fixture.context, fixture.server()).keys) == ["r", "R", "d", "s", "i", "p", "g", "c", "q", "h"]
+        assert list(RunSession(fixture.context, fixture.server()).keys) == ["r", "R", "d", "s", "i", "p", "g", "n", "c", "q", "h"]
 
     def test_a_run_that_quits_ends_its_process_without_an_error_and_a_failing_process_fails(self, tmp_path, monkeypatch):
         fixture = DevelopmentFixture(tmp_path, monkeypatch)
