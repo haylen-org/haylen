@@ -1,5 +1,4 @@
 #include "haylen/3d/navigation/Navigation3DPlugin.hpp"
-#include "3d/navigation/PlacedDrawing3D.hpp"
 
 #include <memory>
 #include <optional>
@@ -9,6 +8,7 @@
 #include "3d/navigation/AgentComponent3D.hpp"
 #include "3d/navigation/Backends3DService.hpp"
 #include "3d/navigation/ObstacleComponent3D.hpp"
+#include "3d/navigation/PlacedDrawing3D.hpp"
 #include "3d/navigation/TreeMeshes3D.hpp"
 #include "3d/navigation/WorldMeshes3D.hpp"
 #include "haylen/3d/navigation/Backends3DClient.hpp"
