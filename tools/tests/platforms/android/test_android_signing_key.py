@@ -21,6 +21,15 @@ class AndroidSigningKeyTest:
         assert JavaProperties.escape("Ilha Tropical ✓\\n") == "Ilha Tropical \\u2713\\\\n"
         assert JavaProperties.read(f"# A comment.\nkeyPassword={JavaProperties.escape('pä\\ss😀 ')}\n") == {"keyPassword": "pä\\ss😀 "}, "A value keeps its trailing spaces, as Java reads it."
 
+    def test_the_gradle_properties_that_a_person_wrote_read_as_java_reads_them(self):
+        written = "org.gradle.jvmargs=-Xmx4g \\\n    -Dfile.encoding=UTF-8\norg.gradle.java.home=C:\\Users\\jdk\n! A comment.\nhaylen.release.storeFile : C\\:\\\\keys\\\\upload.jks\nhaylen.release.keyAlias upload\n"
+        assert JavaProperties.read(written) == {
+            "org.gradle.jvmargs": "-Xmx4g -Dfile.encoding=UTF-8",
+            "org.gradle.java.home": "C:Usersjdk",
+            "haylen.release.storeFile": "C:\\keys\\upload.jks",
+            "haylen.release.keyAlias": "upload",
+        }
+
     def test_the_key_comes_from_the_app_then_the_gradle_home_then_the_environment(self, tmp_path):
         app = tmp_path / "app"
         files = AndroidSigningKey.files(app, "release")
