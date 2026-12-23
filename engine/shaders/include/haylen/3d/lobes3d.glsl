@@ -10,6 +10,17 @@ const int kHaylenShadingLambert = 4;
 const int kHaylenShadingBlinnPhong = 5;
 @end
 
+// How the light of a point or spot light fades, which reads nothing.
+@block haylen_light_fade3d
+// A point or spot light fades with the square of its distance, as glTF asks, and to 0 at its range, smoothly enough that no edge shows.
+float haylen_fade_with_distance(float distance, float range) {
+    float ratio = distance / range;
+    float ratio2 = ratio * ratio;
+    float window = clamp(1.0 - ratio2 * ratio2, 0.0, 1.0);
+    return window * window / max(distance * distance, 0.0001);
+}
+@end
+
 @block haylen_lobes3d
 // A perfect mirror would reflect a light of no size as a point of endless brightness, so the highlight keeps the width of a roughness of about 0.045.
 const float kHaylenMinAlpha = 0.002;
@@ -435,11 +446,5 @@ vec3 haylen_scatter_through(HaylenLobes lobes, vec3 n, vec3 v, vec3 l, float thi
 }
 #endif
 
-// A point or spot light fades with the square of its distance, as glTF asks, and to 0 at its range, smoothly enough that no edge shows.
-float haylen_fade_with_distance(float distance, float range) {
-    float ratio = distance / range;
-    float ratio2 = ratio * ratio;
-    float window = clamp(1.0 - ratio2 * ratio2, 0.0, 1.0);
-    return window * window / max(distance * distance, 0.0001);
-}
+@include_block haylen_light_fade3d
 @end
