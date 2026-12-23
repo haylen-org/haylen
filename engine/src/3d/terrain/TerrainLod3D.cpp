@@ -5,6 +5,7 @@
 #include <cmath>
 #include <limits>
 #include <stdexcept>
+#include <utility>
 
 #include "haylen/core/Fnv1a.hpp"
 
@@ -143,25 +144,29 @@ bool TerrainLod3D::balance(std::span<const Tile> tiles) {
     return splitAny;
 }
 
-std::uint8_t TerrainLod3D::getStitches(std::span<const Tile> tiles, const Leaf& leaf) const noexcept {
+// No tile lies past the edge of the world, whose level is -1 and neither coarser nor finer.
+TerrainLod3D::Edges TerrainLod3D::getEdges(std::span<const Tile> tiles, const Leaf& leaf) const noexcept {
     const int span = 1 << leaf.level;
     const int column = leaf.column * span;
     const int row = leaf.row * span;
-    bool minX = false;
-    bool maxX = false;
-    bool minZ = false;
-    bool maxZ = false;
+    Edges edges;
     for (int step = 0; step < span; ++step) {
-        minX = minX || getLevelAt(tiles, leaf.tile, column - 1, row + step) > leaf.level;
-        maxX = maxX || getLevelAt(tiles, leaf.tile, column + span, row + step) > leaf.level;
-        minZ = minZ || getLevelAt(tiles, leaf.tile, column + step, row - 1) > leaf.level;
-        maxZ = maxZ || getLevelAt(tiles, leaf.tile, column + step, row + span) > leaf.level;
+        const std::array<std::pair<std::uint8_t, int>, 4> around{{
+            {kMinX, getLevelAt(tiles, leaf.tile, column - 1, row + step)},
+            {kMaxX, getLevelAt(tiles, leaf.tile, column + span, row + step)},
+            {kMinZ, getLevelAt(tiles, leaf.tile, column + step, row - 1)},
+            {kMaxZ, getLevelAt(tiles, leaf.tile, column + step, row + span)},
+        }};
+        for (const auto& [edge, level] : around) {
+            if (level > leaf.level) {
+                edges.coarser = static_cast<std::uint8_t>(edges.coarser | edge);
+            } else if (level >= 0 && level < leaf.level) {
+                edges.finer = static_cast<std::uint8_t>(edges.finer | edge);
+            }
+        }
     }
 
-    const std::uint8_t none = 0;
-    const std::uint8_t edgesX = (minX ? kMinX : none) | (maxX ? kMaxX : none);
-    const std::uint8_t edgesZ = (minZ ? kMinZ : none) | (maxZ ? kMaxZ : none);
-    return edgesX | edgesZ;
+    return edges;
 }
 
 // A chunk along the edge of its tile also reads the samples of the tile beside it one step past the edge, which lie in the chunk of the same level there.
@@ -221,7 +226,8 @@ std::span<const TerrainLod3D::Chunk> TerrainLod3D::select(std::span<const Tile> 
 
     for (const Leaf& leaf : leaves) {
         const Terrain3D& terrain = *tiles[leaf.tile].terrain;
-        chunks.push_back(Chunk{.tile = leaf.tile, .level = leaf.level, .column = leaf.column, .row = leaf.row, .stitches = getStitches(tiles, leaf), .bounds = getBounds(terrain, leaf.level, leaf.column, leaf.row), .revision = getRevision(tiles, leaf)});
+        const Edges edges = getEdges(tiles, leaf);
+        chunks.push_back(Chunk{.tile = leaf.tile, .level = leaf.level, .column = leaf.column, .row = leaf.row, .stitches = edges.coarser, .finerEdges = edges.finer, .bounds = getBounds(terrain, leaf.level, leaf.column, leaf.row), .revision = getRevision(tiles, leaf)});
     }
 
     return chunks;

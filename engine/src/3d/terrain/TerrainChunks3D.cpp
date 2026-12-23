@@ -21,6 +21,11 @@ void TerrainChunks3D::setSource(const TerrainSource3D& value) {
     }
 
     source = value;
+    pickAgain();
+}
+
+// Drops the chunks that still build, whose tasks end with the lifetime.
+void TerrainChunks3D::pickAgain() {
     next.clear();
     lifetime.restart();
     changing = false;
@@ -60,9 +65,11 @@ void TerrainChunks3D::prepare(graphics3d::RenderWorld3D& world) {
         return;
     }
 
+    followMaterial();
     if (!changing) {
         aim();
     }
+    seen = TerrainMorph3D::packViewers(viewers);
     viewers.clear();
 
     if (changing) {
@@ -84,9 +91,27 @@ void TerrainChunks3D::prepare(graphics3d::RenderWorld3D& world) {
     repaints = false;
 }
 
-bool TerrainChunks3D::shows(const Piece& piece, const TerrainLod3D::Chunk& chunk) const noexcept {
+// The material of the look also takes another shader while the app runs, such as when hot reload reads its file again.
+void TerrainChunks3D::followMaterial() {
+    if (TerrainSurface3D::suits(look.material) == morphs) {
+        return;
+    }
+
+    morphs = !morphs;
+    paints.clear();
+    repaints = true;
+    pickAgain();
+}
+
+// A mesh that carries the shape of the next level meets its neighbors through the custom data of its instance, so it fits whatever level they have.
+bool TerrainChunks3D::fits(const Piece& piece, const TerrainLod3D::Chunk& chunk) const noexcept {
     const TerrainLod3D::Chunk& held = piece.chunk;
-    return piece.terrain.get() == source.getTiles()[chunk.tile].terrain && held.level == chunk.level && held.column == chunk.column && held.row == chunk.row && held.stitches == chunk.stitches && held.revision == chunk.revision;
+    const bool samePlace = piece.terrain.get() == source.getTiles()[chunk.tile].terrain && held.level == chunk.level && held.column == chunk.column && held.row == chunk.row;
+    return samePlace && held.revision == chunk.revision && piece.morphs == morphs && (morphs || held.stitches == chunk.stitches);
+}
+
+bool TerrainChunks3D::shows(const Piece& piece, const TerrainLod3D::Chunk& chunk) const noexcept {
+    return fits(piece, chunk) && piece.chunk.stitches == chunk.stitches && piece.chunk.finerEdges == chunk.finerEdges;
 }
 
 // The samples of every new chunk are read at once, so all of them hold the ground of one moment and their edges meet.
@@ -107,8 +132,8 @@ void TerrainChunks3D::aim() {
 
     changing = true;
     for (const TerrainLod3D::Chunk& chunk : chunks) {
-        const auto held = std::ranges::find_if(shown, [this, &chunk](const Piece& piece) { return shows(piece, chunk); });
-        Piece& piece = next.emplace_back(Piece{.terrain = source.share(tiles[chunk.tile]), .chunk = chunk});
+        const auto held = std::ranges::find_if(shown, [this, &chunk](const Piece& piece) { return fits(piece, chunk); });
+        Piece& piece = next.emplace_back(Piece{.terrain = source.share(tiles[chunk.tile]), .chunk = chunk, .morphs = morphs});
         if (held != shown.end()) {
             piece.mesh = held->mesh;
         } else {
@@ -119,8 +144,13 @@ void TerrainChunks3D::aim() {
 
 void TerrainChunks3D::build(Piece& piece) {
     piece.building = std::make_shared<Building>();
+    TerrainLod3D::Chunk chunk = piece.chunk;
+    if (piece.morphs) {
+        chunk.stitches = 0;
+    }
+
     // clang-format off
-    services.jobs.run([samples = TerrainLod3D::readSamples(source.getTiles(), piece.chunk)] { return TerrainLod3D::buildMesh(samples); },
+    services.jobs.run([samples = TerrainLod3D::readSamples(source.getTiles(), chunk), carriesNext = piece.morphs] { return carriesNext ? TerrainMorph3D::buildMesh(samples) : TerrainLod3D::buildMesh(samples); },
         [building = piece.building](core::JobSystem::Result<graphics3d::MeshData3D> result) {
             if (!result.isOk()) {
                 throw std::runtime_error(result.error);
@@ -155,6 +185,7 @@ void TerrainChunks3D::swap(graphics3d::RenderWorld3D& world) {
         if (kept != next.end()) {
             kept->instance = piece.instance;
             kept->position = piece.position;
+            kept->customData = piece.customData;
         } else {
             world.remove(piece.instance);
         }
@@ -172,9 +203,11 @@ math::Mat4 TerrainChunks3D::getTransform(const Piece& piece) noexcept {
 
 void TerrainChunks3D::show(graphics3d::RenderWorld3D& world, Piece& piece) {
     const math::Vec3 position = piece.terrain->getOptions().position;
+    const math::Vec4 customData = piece.morphs ? TerrainMorph3D::getCustomData(*piece.terrain, piece.chunk, look.lodDistance) : math::Vec4{};
     if (!piece.instance.isValid()) {
         piece.position = position;
-        piece.instance = world.add({.mesh = piece.mesh, .materials = {getPaint(piece.terrain).material}, .transform = getTransform(piece), .layers = look.layers, .castsShadows = look.castsShadows, .visible = look.visible});
+        piece.customData = customData;
+        piece.instance = world.add({.mesh = piece.mesh, .materials = {getPaint(piece.terrain).material}, .transform = getTransform(piece), .customData = customData, .layers = look.layers, .castsShadows = look.castsShadows, .visible = look.visible});
         return;
     }
 
@@ -182,8 +215,16 @@ void TerrainChunks3D::show(graphics3d::RenderWorld3D& world, Piece& piece) {
         piece.position = position;
         world.setTransform(piece.instance, getTransform(piece));
     }
-    if (repaints) {
+    if (piece.customData != customData) {
+        piece.customData = customData;
+        world.setCustomData(piece.instance, customData);
+    }
+
+    // Only the terrain surface shader closes the edges of meshes without stitches, so such a piece keeps its material until its stitched mesh takes its place.
+    if (repaints && (morphs || !piece.morphs)) {
         world.setMaterials(piece.instance, {getPaint(piece.terrain).material});
+    }
+    if (repaints) {
         world.setLayers(piece.instance, look.layers);
         world.setCastsShadows(piece.instance, look.castsShadows);
         world.setVisible(piece.instance, look.visible);
@@ -219,12 +260,16 @@ void TerrainChunks3D::refresh(Paint& paint) {
     const std::uint32_t version = look.material.getVersion();
     const std::uint32_t revision = paint.terrain->getRevision();
     const math::Vec3 position = paint.terrain->getOptions().position;
-    if (paint.taken && paint.version == version && paint.revision == revision && paint.position == position) {
-        return;
+    const bool holds = paint.taken && paint.version == version;
+    if (!holds || paint.viewers != seen) {
+        if (!holds) {
+            paint.material.assign(look.material);
+        }
+        paint.material.set("terrain_viewers", seen);
+        paint.viewers = seen;
     }
-
-    if (!paint.taken || paint.version != version) {
-        paint.material.assign(look.material);
+    if (holds && paint.revision == revision && paint.position == position) {
+        return;
     }
 
     paint.surface->update(services.device, paint.terrain, paint.material);

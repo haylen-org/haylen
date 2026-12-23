@@ -1,10 +1,12 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <memory>
 #include <optional>
 #include <vector>
 
+#include "3d/terrain/TerrainMorph3D.hpp"
 #include "3d/terrain/TerrainSource3D.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
@@ -17,6 +19,7 @@
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Ray3D.hpp"
 #include "haylen/math/Vec3.hpp"
+#include "haylen/math/Vec4.hpp"
 
 namespace haylen::assets {
 class Manager;
@@ -33,7 +36,7 @@ class Device;
 
 namespace haylen::terrain3d {
 
-// The chunks of a terrain component in the render world of its tree. It picks the chunks for every view that draws the world, builds the meshes that changed on the task pool, makes them on the GPU within the upload budget of the frame and shows the new chunks together once each one is ready, so the ground never opens a gap or a crack while its detail changes. A material of the terrain surface shader takes the images and the uniforms of each tile by itself.
+// The chunks of a terrain component in the render world of its tree. It picks the chunks for every view that draws the world, builds the meshes that changed on the task pool, makes them on the GPU within the upload budget of the frame and shows the new chunks together once each one is ready, so the ground never opens a gap or a crack while its detail changes. A material of the terrain surface shader takes the images and the uniforms of each tile by itself, and its chunks move into the shape of the next level before it shows, as `TerrainMorph3D` describes, while the chunks of any other material meet through the stitches of their meshes.
 class TerrainChunks3D final : public graphics3d::RenderWorld3D::Part {
   public:
     // How the chunks draw. A tile gets the look of the layers that the surface describes, and the default one for its layers past them.
@@ -82,17 +85,19 @@ class TerrainChunks3D final : public graphics3d::RenderWorld3D::Part {
         std::optional<graphics3d::MeshData3D> data{};
     };
 
-    // A chunk with its mesh, which shows through its instance, and the position of its terrain that the instance stands at.
+    // A chunk with its mesh, which shows through its instance, whether the mesh carries the shape of the next level, and the position of its terrain and the custom data that the instance holds.
     struct Piece {
         std::shared_ptr<Terrain3D> terrain{};
         TerrainLod3D::Chunk chunk{};
         std::shared_ptr<Building> building{};
         graphics3d::Mesh3D mesh{};
+        bool morphs = false;
         graphics3d::MeshInstance3D instance{};
         math::Vec3 position{};
+        math::Vec4 customData{};
     };
 
-    // The material of the chunks of a terrain. One of the terrain surface shader is a copy of the material of the look that holds the images of the terrain, and it remembers what it took of both.
+    // The material of the chunks of a terrain. One of the terrain surface shader is a copy of the material of the look that holds the images of the terrain and the viewers of the frame, and it remembers what it took of each.
     struct Paint {
         std::shared_ptr<Terrain3D> terrain{};
         graphics3d::Material3D material{};
@@ -101,7 +106,11 @@ class TerrainChunks3D final : public graphics3d::RenderWorld3D::Part {
         std::uint32_t version = 0;
         std::uint32_t revision = 0;
         math::Vec3 position{};
+        std::array<float, TerrainMorph3D::kViewers * 4> viewers{};
     };
+
+    void pickAgain();
+    void followMaterial();
 
     // Picks the chunks for the viewers of the frame and starts what they lack.
     void aim();
@@ -113,6 +122,9 @@ class TerrainChunks3D final : public graphics3d::RenderWorld3D::Part {
     [[nodiscard]] TerrainSurface3D::Options getSurface(const Terrain3D& terrain) const;
     [[nodiscard]] Paint& getPaint(const std::shared_ptr<Terrain3D>& terrain);
     void refresh(Paint& paint);
+
+    // Whether a piece shows the ground of a chunk with a mesh that fits it, and whether its edges also meet the same levels.
+    [[nodiscard]] bool fits(const Piece& piece, const TerrainLod3D::Chunk& chunk) const noexcept;
     [[nodiscard]] bool shows(const Piece& piece, const TerrainLod3D::Chunk& chunk) const noexcept;
 
     Services services;
@@ -125,6 +137,8 @@ class TerrainChunks3D final : public graphics3d::RenderWorld3D::Part {
     std::vector<Piece> shown;
     std::vector<Piece> next;
     std::vector<Paint> paints;
+    std::array<float, TerrainMorph3D::kViewers * 4> seen{};
+    bool morphs = false;
     bool stale = true;
     bool changing = false;
     bool watched = false;

@@ -111,6 +111,7 @@
 #include "haylen/3d/physics/SoftBodyShape3D.hpp"
 #include "haylen/3d/physics/World.hpp"
 #include "haylen/3d/terrain/Terrain3D.hpp"
+#include "haylen/3d/terrain/Terrain3DPlugin.hpp"
 #include "haylen/3d/terrain/TerrainLod3D.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Connection.hpp"
@@ -5213,6 +5214,66 @@ TEST_P(GpuRenderer3DTest, DrawsTheChunksOfATerrainOfMixedLevelsWithoutCracks) {
     }
 
     EXPECT_EQ(cracks, 0);
+}
+
+// The ground of a terrain component looks the same right before and right after its four chunks take the place of the one of the next level, since their vertices already travelled to its surface, while the same chunks show other hills where they keep their own shape.
+TEST_P(GpuRenderer3DTest, ChangesTheLevelOfATerrainWithoutShowingIt) {
+    constexpr int kResolution = 65;
+    constexpr float kSide = 64.0F;
+    const auto hills = std::make_shared<terrain3d::Terrain3D>(terrain3d::Terrain3D::Options{.resolution = kResolution, .size = kSide, .height = 12.0F, .chunkCells = 8});
+    std::vector<float> heights;
+    for (int row = 0; row < kResolution; ++row) {
+        for (int column = 0; column < kResolution; ++column) {
+            heights.push_back(6.0F + std::sin(static_cast<float>(column) * 0.31F) * std::cos(static_cast<float>(row) * 0.27F) * 5.0F);
+        }
+    }
+    hills->setHeights(heights);
+
+    core::Engine& engine = fixture->engine();
+    auto& graphics = engine.getService<graphics3d::Graphics3DPlugin>();
+    auto& terrains = engine.getService<terrain3d::Terrain3DPlugin>();
+    const std::shared_ptr<nodes::World> nodes = engine.getService<nodes::NodesPlugin>().createWorld();
+    nodes::Component ground = nodes->getTree<nodes3d::NodeTree3D>()->add({}).addComponent(terrains.getTerrainType());
+    graphics3d::Material3D::Options options;
+    options.shader = graphics.getShaders().getSurface("terrain");
+    terrains.setMaterial(ground, graphics3d::Material3D::create(options));
+    terrains.setTerrain(ground, hills);
+    world = graphics.getRenderWorld(*nodes);
+    static_cast<void>(world->addLight({.intensity = math::Math::kPi, .direction = {0.4F, -1.0F, -0.6F}}));
+
+    camera.position = {32.0F, 100.0F, 150.0F};
+    camera.fieldOfView = 0.45F;
+    camera.lookAt({32.0F, 4.0F, 32.0F});
+    const terrain3d::Terrain3D::Range& range = hills->getRange(hills->getLevelCount() - 1, 0, 0);
+    const math::Box3D box{.min = {0.0F, range.minimum, 0.0F}, .max = {kSide, range.maximum, kSide}};
+    const float sides = math::Vec3::distance(camera.position, box.clamp(camera.position)) / kSide;
+
+    // clang-format off
+    const auto drawAt = [&](float lodDistance, std::size_t chunks) {
+        ground.set("lodDistance", core::Variant::fromNumber(lodDistance));
+        EXPECT_TRUE(fixture->frameUntil([&] {
+            static_cast<void>(readStats());
+            return world->size() == chunks;
+        })) << "The terrain draws " << world->size() << " chunks instead of " << chunks << ".";
+        return readScene();
+    };
+    // clang-format on
+    const graphics::Image before = drawAt(sides * 0.999F, 1);
+    const graphics::Image after = drawAt(sides * 1.001F, 4);
+    const graphics::Image detailed = drawAt(sides * 1.95F, 4);
+
+    int changed = 0;
+    int shaped = 0;
+    for (int y = 0; y < kSize; ++y) {
+        for (int x = 0; x < kSize; ++x) {
+            const float middle = before.getPixel(x, y).g;
+            changed += std::fabs(after.getPixel(x, y).g - middle) > 0.02F ? 1 : 0;
+            shaped += std::fabs(detailed.getPixel(x, y).g - middle) > 0.02F ? 1 : 0;
+        }
+    }
+
+    EXPECT_LE(changed, kSize * kSize / 100);
+    EXPECT_GT(shaped, kSize * kSize / 10);
 }
 
 // The copies of a batch draw at the places of their matrices, each in the tint of its copy times the color of its material, and nothing draws between them.

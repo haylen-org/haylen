@@ -40,7 +40,7 @@ class Terrain3DBinding final {
     // Reads `{lodDistance}` at the index, which may be absent.
     [[nodiscard]] static haylen::terrain3d::TerrainLod3D::Options readLodOptions(lua_State* L, int index);
 
-    // Pushes the chunks as a list of `{tile, level, column, row, stitches, bounds, revision, origin}`, where `tile` is the place of the tile as `{column, row}`.
+    // Pushes the chunks as a list of `{tile, level, column, row, stitches, finerEdges, bounds, revision, origin}`, where `tile` is the place of the tile as `{column, row}`.
     static void pushChunks(lua_State* L, std::span<const haylen::terrain3d::TerrainLod3D::Tile> tiles, std::span<const haylen::terrain3d::TerrainLod3D::Chunk> chunks);
 
     // Reads a chunk table that `selectChunks` returned and finds its tile in the list.

@@ -61,7 +61,16 @@ print(hill:heightAt(32, 32)) -- nil
 
 Drawing every cell of a large terrain wastes the GPU on ground far away. The level of detail splits the terrain into a quadtree of chunks. The smallest chunks, at level 0, take every sample, and each level above doubles the side of a chunk and takes every second sample, so every chunk has the same count of triangles. A chunk splits into four while the viewer is closer to it than `lodDistance` times its side, which gives small chunks near the viewer and large ones far away.
 
-Where a small chunk meets a large one, the large chunk has half the vertices on that edge. The selection keeps chunks that touch within one level of each other, and marks in `stitches` the edges that meet a coarser chunk. The mesh of such an edge places its extra vertices on the straight line between the samples that the coarser chunk keeps, so the two chunks share the same edge and no crack opens between them.
+Where a small chunk meets a large one, the large chunk has half the vertices on that edge. The selection keeps chunks that touch within one level of each other, and marks in `stitches` the edges that meet a coarser chunk. The mesh of such an edge places its extra vertices on the straight line between the samples that the coarser chunk keeps, so the two chunks share the same edge and no crack opens between them. The field `finerEdges` marks the edges that meet a finer chunk in the same way.
+
+A change of level moves the ground a little, since a large chunk has fewer samples. A [component](#terrains-of-nodes) with a material of the terrain surface shader hides it. The farther a vertex lies from the viewer, the more it travels to the surface of the next level, and it gets there before that level takes over, so nobody sees the change. Along an edge, both chunks take the shape of the coarser one. The nearest viewer of the frame counts, for every view, shadow and reflection alike, so all of them draw the same ground. Colliders, height queries and ray casts always use the finest samples.
+
+This travel has limits:
+
+- **Other materials.** A component with any other material changes its chunks at once, and so does an app that draws the chunks by itself. Both meet without cracks through `stitches`.
+- **Small distances.** The travel needs room, which a `lodDistance` of about 1.6 or more gives. A smaller one shows a part of each change, and so do chunks taller than wide.
+- **Motion vectors.** The motion that temporal effects read leaves the travel out, which is far below a pixel in one frame of a walk or a drive.
+- **Many viewers.** The material holds 4 viewers of a frame. In a frame with more, the ground near the others takes the shape of the next coarser level.
 
 The [component of a node](#terrains-of-nodes) draws the chunks by itself. An app that draws them in its own way picks them with `selectChunks`. Each chunk carries a `revision`, which is another number whenever anything that its mesh reads changed, such as after a brush, so the app keeps the mesh of each chunk and builds it again only then.
 

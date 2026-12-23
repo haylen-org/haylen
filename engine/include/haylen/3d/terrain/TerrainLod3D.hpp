@@ -28,13 +28,14 @@ class TerrainLod3D final {
         int row = 0;
     };
 
-    // A chunk that draws: the tile of its terrain in the list of tiles, its level, where level 0 is the smallest, its place among the chunks of its level, the edges that meet a coarser chunk, its box in meters and a number that changes with everything its mesh reads: its samples, those one step around it and, along the edges of a tile, the tiles beside it as they load, change and go.
+    // A chunk that draws: the tile of its terrain in the list of tiles, its level, where level 0 is the smallest, its place among the chunks of its level, the edges that meet a coarser chunk and those that meet a finer one, its box in meters and a number that changes with everything its mesh reads: its samples, those one step around it and, along the edges of a tile, the tiles beside it as they load, change and go.
     struct Chunk {
         std::size_t tile = 0;
         int level = 0;
         int column = 0;
         int row = 0;
         std::uint8_t stitches = 0;
+        std::uint8_t finerEdges = 0;
         math::Box3D bounds{};
         std::uint32_t revision = 0;
     };
@@ -51,7 +52,7 @@ class TerrainLod3D final {
         std::vector<std::uint8_t> triangles{};
     };
 
-    // The edges of a chunk in `stitches`, at its smallest x, largest x, smallest z and largest z.
+    // The edges of a chunk in `stitches` and in `finerEdges`, at its smallest x, largest x, smallest z and largest z.
     static constexpr std::uint8_t kMinX = 1;
     static constexpr std::uint8_t kMaxX = 2;
     static constexpr std::uint8_t kMinZ = 4;
@@ -82,12 +83,18 @@ class TerrainLod3D final {
         int row = 0;
     };
 
+    // The edges of a chunk that meet a coarser chunk and those that meet a finer one.
+    struct Edges {
+        std::uint8_t coarser = 0;
+        std::uint8_t finer = 0;
+    };
+
     void checkTiles(std::span<const Tile> tiles) const;
     void split(std::span<const Tile> tiles, std::span<const math::Vec3> viewers, const Options& options);
     void fillLevels(std::span<const Tile> tiles);
     [[nodiscard]] bool balance(std::span<const Tile> tiles);
     [[nodiscard]] int getLevelAt(std::span<const Tile> tiles, std::size_t tile, int column, int row) const noexcept;
-    [[nodiscard]] std::uint8_t getStitches(std::span<const Tile> tiles, const Leaf& leaf) const noexcept;
+    [[nodiscard]] Edges getEdges(std::span<const Tile> tiles, const Leaf& leaf) const noexcept;
     [[nodiscard]] static std::uint32_t getRevision(std::span<const Tile> tiles, const Leaf& leaf);
     [[nodiscard]] static math::Box3D getBounds(const Terrain3D& terrain, int level, int column, int row);
     [[nodiscard]] static std::optional<std::size_t> findTile(std::span<const Tile> tiles, int column, int row) noexcept;

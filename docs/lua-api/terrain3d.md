@@ -206,7 +206,7 @@ print(field:sampleDensity(1, 4, 4)) -- 1.0
 
 ### terrain:selectChunks(viewer, options)
 
-Returns the chunks that draw the terrain for a viewer, a list of `{tile, level, column, row, stitches, bounds, revision, origin}`. Level 0 holds the smallest chunks. The `stitches` name the edges that meet a coarser chunk, 1 at the smallest x, 2 at the largest x, 4 at the smallest z and 8 at the largest z, the `bounds` are the box of the chunk, the `revision` is another number whenever anything that its mesh reads changed, the samples of the chunk, those one step around it or a tile beside it, so an app builds its mesh again only then, and the `origin` is where its mesh starts. The table `options` takes `lodDistance`, `2` by default: a chunk splits while the viewer is closer than that share of its side.
+Returns the chunks that draw the terrain for a viewer, a list of `{tile, level, column, row, stitches, finerEdges, bounds, revision, origin}`. Level 0 holds the smallest chunks. The `stitches` name the edges that meet a coarser chunk, 1 at the smallest x, 2 at the largest x, 4 at the smallest z and 8 at the largest z, the `finerEdges` name those that meet a finer one by the same numbers, the `bounds` are the box of the chunk, the `revision` is another number whenever anything that its mesh reads changed, the samples of the chunk, those one step around it or a tile beside it, so an app builds its mesh again only then, and the `origin` is where its mesh starts. The table `options` takes `lodDistance`, `2` by default: a chunk splits while the viewer is closer than that share of its side.
 
 ```lua
 local terrain3d = require('haylen.terrain3d')
@@ -354,7 +354,7 @@ Gives the component the tiles of a large terrain in the same way. The first samp
 
 ### terrain3d.setMaterial(component, material)
 
-Gives the component a material in place of the file of its property `material`. A material of the terrain surface shader gives the look of the layers, and the component paints the weights of each tile on a copy of it that follows its changes, so the app needs no `TerrainSurface3D`.
+Gives the component a material in place of the file of its property `material`. A material of the terrain surface shader gives the look of the layers, and the component paints the weights of each tile on a copy of it that follows its changes, so the app needs no `TerrainSurface3D`. The chunks then move to the shape of the next level before it shows, as the [guide](../3d/terrain.md#level-of-detail) explains, and `uv1` of their meshes carries that travel instead of the place in the textures, which the shader takes from the world.
 
 ### terrain3d.terrain(component) and terrain3d.tiles(component)
 

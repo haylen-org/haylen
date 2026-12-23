@@ -68,7 +68,7 @@ The vertex hook takes a `HaylenVertex` and changes the fields it wants to change
 | `world_normal` | `vec3` | The normal in the world, which the hook may turn. |
 | `world_tangent` | `vec4` | The tangent in the world with its sign, which the hook may turn. |
 | `uv` | `vec2` | The first texture coordinates. |
-| `uv1` | `vec2` | The second texture coordinates, which only the variants of `extensions` with texture coordinates read, or the first ones of a mesh without a second set, and zero elsewhere. |
+| `uv1` | `vec2` | The second texture coordinates, the first ones of a mesh without a second set, or zero for a mesh without texture coordinates. |
 | `color` | `vec4` | The color of the vertex in linear light. |
 | `custom0`, `custom1` | `vec4` | Two values of the hook's own, zero by default, which reach the surface hook. |
 | `model` | `mat4` | The world matrix of the instance, or of the copy of a batch. |

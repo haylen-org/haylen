@@ -12,7 +12,9 @@
 
 #include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
+#include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
+#include "haylen/3d/graphics/Shaders3D.hpp"
 #include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/3d/physics/Physics3DPlugin.hpp"
@@ -170,6 +172,32 @@ TEST_F(TerrainComponent3DTest, NeverOpensAGapWhileItsDetailChanges) {
     EXPECT_TRUE(tree->getComponents().isAnimating());
     app.frames(1, kStep);
     EXPECT_FALSE(tree->getComponents().isAnimating());
+}
+
+// The chunks travel to the shape of the next level by their distance from the viewer, so the viewer that their material holds and the places of the chunks move together in the frame where the origin of a large world moves.
+TEST_F(TerrainComponent3DTest, KeepsTheViewerAndTheChunksInOneOriginAsItMoves) {
+    ASSERT_TRUE(app.readShaders3D());
+    graphics3d::Material3D::Options options;
+    options.shader = app.engine().getService<graphics3d::Graphics3DPlugin>().getShaders().getSurface("terrain");
+    const nodes::Component ground = add({});
+    terrains().setMaterial(ground, graphics3d::Material3D::create(options));
+    terrains().setTerrain(ground, makeFlat(3.0F));
+    lookUntilCovered({40.0F, 5.0F, 1.0F}, 64.0F * 64.0F);
+
+    // clang-format off
+    const auto readOffset = [this] {
+        const graphics3d::RenderWorld3D::Instances instances = world->getInstances();
+        const std::vector<float> viewers = instances.materials[0][0].get("terrain_viewers");
+        EXPECT_EQ(viewers[3], 1.0F);
+        EXPECT_EQ(viewers[7], 0.0F);
+        return math::Vec3{viewers[0], viewers[1], viewers[2]} - instances.transforms[0].getTranslation();
+    };
+    // clang-format on
+    const math::Vec3 offset = readOffset();
+    tree->shiftOrigin({1000.0, 0.0, 0.0});
+    look({-960.0F, 5.0F, 1.0F});
+    EXPECT_EQ(readOffset(), offset);
+    EXPECT_LT(world->getInstances().transforms[0].getTranslation().x, -900.0F);
 }
 
 // The collider holds from the first frame, follows an edit of the ground and stays in its place of the world as the origin moves.

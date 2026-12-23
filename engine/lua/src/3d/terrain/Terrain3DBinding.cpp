@@ -85,7 +85,7 @@ void Terrain3DBinding::pushChunks(lua_State* L, std::span<const TerrainLod3D::Ti
     for (std::size_t index = 0; index < chunks.size(); ++index) {
         const TerrainLod3D::Chunk& chunk = chunks[index];
         const TerrainLod3D::Tile& tile = tiles[chunk.tile];
-        lua_createtable(L, 0, 8);
+        lua_createtable(L, 0, 9);
         lua_createtable(L, 0, 2);
         lua_pushinteger(L, tile.column);
         lua_setfield(L, -2, "column");
@@ -100,6 +100,8 @@ void Terrain3DBinding::pushChunks(lua_State* L, std::span<const TerrainLod3D::Ti
         lua_setfield(L, -2, "row");
         lua_pushinteger(L, chunk.stitches);
         lua_setfield(L, -2, "stitches");
+        lua_pushinteger(L, chunk.finerEdges);
+        lua_setfield(L, -2, "finerEdges");
         lua::Stack::push(L, chunk.bounds);
         lua_setfield(L, -2, "bounds");
         lua_pushinteger(L, chunk.revision);

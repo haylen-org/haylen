@@ -11,6 +11,7 @@
 #include <stdexcept>
 #include <vector>
 
+#include "3d/terrain/TerrainMorph3D.hpp"
 #include "haylen/3d/terrain/Terrain3D.hpp"
 #include "haylen/3d/terrain/TerrainLod3D.hpp"
 
@@ -98,6 +99,24 @@ class TerrainLod3DTest : public ::testing::Test {
         return below->y + (above->y - below->y) * share;
     }
 
+    // The height of the triangles of a mesh above a point, which must lie on one of them.
+    [[nodiscard]] static float findHeight(const graphics3d::MeshData3D& mesh, float x, float z) {
+        for (std::size_t index = 0; index + 2 < mesh.indices.size(); index += 3) {
+            const math::Vec3 a = mesh.positions[mesh.indices[index]];
+            const math::Vec3 b = mesh.positions[mesh.indices[index + 1]];
+            const math::Vec3 c = mesh.positions[mesh.indices[index + 2]];
+            const float area = (b.x - a.x) * (c.z - a.z) - (c.x - a.x) * (b.z - a.z);
+            const float second = ((x - a.x) * (c.z - a.z) - (c.x - a.x) * (z - a.z)) / area;
+            const float third = ((b.x - a.x) * (z - a.z) - (x - a.x) * (b.z - a.z)) / area;
+            if (second >= -kEdge && third >= -kEdge && second + third <= 1.0F + kEdge) {
+                return a.y + (b.y - a.y) * second + (c.y - a.y) * third;
+            }
+        }
+
+        ADD_FAILURE() << "No triangle lies under " << x << ", " << z << ".";
+        return 0.0F;
+    }
+
     // Checks every vertex on the edge of each chunk against the edges of the chunks that touch it, and checks that touching chunks differ by one level at most.
     static void expectNoCracks(std::span<const TerrainLod3D::Tile> tiles, std::span<const TerrainLod3D::Chunk> chunks) {
         std::vector<Outline> shapes;
@@ -166,6 +185,60 @@ TEST_F(TerrainLod3DTest, StitchesTheEdgesThatMeetACoarserChunk) {
     const bool anyStitched = std::ranges::any_of(chunks, [](const TerrainLod3D::Chunk& chunk) { return chunk.stitches != 0; });
     EXPECT_TRUE(anyStitched);
     expectNoCracks(tiles, chunks);
+}
+
+// Two viewers with a small distance split the ground only right around them, which alone would put the smallest chunks beside chunks of 4 times their side, so the selection splits the ones around them too, and each edge tells whether the chunk past it is coarser or finer.
+TEST_F(TerrainLod3DTest, KeepsChunksThatTouchWithinOneLevel) {
+    struct Side {
+        std::uint8_t edge = 0;
+        math::Vec2 toward{};
+    };
+
+    const Terrain3D terrain = makeHills(0, 0);
+    const TerrainLod3D::Tile tiles[] = {{.terrain = &terrain, .column = 0, .row = 0}};
+    const std::array<math::Vec3, 2> viewers{{{60.0F, terrain.getSample(60, 60) + 0.5F, 60.0F}, {100.0F, terrain.getSample(100, 20) + 0.5F, 20.0F}}};
+    TerrainLod3D lod;
+    const std::span<const TerrainLod3D::Chunk> chunks = lod.select(tiles, viewers, {.lodDistance = 0.1F});
+    ASSERT_TRUE(std::ranges::any_of(chunks, [](const TerrainLod3D::Chunk& chunk) { return chunk.level == 0; }));
+    ASSERT_TRUE(std::ranges::any_of(chunks, [](const TerrainLod3D::Chunk& chunk) { return chunk.level >= 2; }));
+
+    constexpr std::array<Side, 4> kSides{{{TerrainLod3D::kMinX, {-1.0F, 0.0F}}, {TerrainLod3D::kMaxX, {1.0F, 0.0F}}, {TerrainLod3D::kMinZ, {0.0F, -1.0F}}, {TerrainLod3D::kMaxZ, {0.0F, 1.0F}}}};
+    for (const TerrainLod3D::Chunk& chunk : chunks) {
+        const math::Vec3 middle = (chunk.bounds.min + chunk.bounds.max) * 0.5F;
+        const float reach = (chunk.bounds.max.x - chunk.bounds.min.x) * 0.5F + 1.0F;
+        for (const Side& side : kSides) {
+            const float x = middle.x + side.toward.x * reach + side.toward.y;
+            const float z = middle.z + side.toward.y * reach + side.toward.x;
+            const auto beside = std::ranges::find_if(chunks, [x, z](const TerrainLod3D::Chunk& other) { return x > other.bounds.min.x && x < other.bounds.max.x && z > other.bounds.min.z && z < other.bounds.max.z; });
+            const int difference = beside == chunks.end() ? 0 : beside->level - chunk.level;
+            EXPECT_LE(std::abs(difference), 1);
+            EXPECT_EQ((chunk.stitches & side.edge) != 0, difference > 0);
+            EXPECT_EQ((chunk.finerEdges & side.edge) != 0, difference < 0);
+        }
+    }
+
+    expectNoCracks(tiles, chunks);
+}
+
+// Every vertex of the four chunks of a level, raised by what it carries, lies on the triangles of the chunk of the next level that takes their place, so the change shows nowhere.
+TEST_F(TerrainLod3DTest, CarriesTheSurfaceOfTheNextLevel) {
+    const Terrain3D terrain = makeHills(0, 0);
+    const TerrainLod3D::Tile tiles[] = {{.terrain = &terrain, .column = 0, .row = 0}};
+    const graphics3d::MeshData3D coarse = TerrainLod3D::buildMesh(tiles, {.tile = 0, .level = 2, .column = 1, .row = 2});
+    float travelled = 0.0F;
+    for (int child = 0; child < 4; ++child) {
+        const int column = child % 2;
+        const int row = child / 2;
+        const graphics3d::MeshData3D fine = TerrainMorph3D::buildMesh(TerrainLod3D::readSamples(tiles, {.tile = 0, .level = 1, .column = 2 + column, .row = 4 + row}));
+        for (std::size_t vertex = 0; vertex < fine.positions.size(); ++vertex) {
+            const float x = fine.positions[vertex].x + static_cast<float>(column) * 16.0F;
+            const float z = fine.positions[vertex].z + static_cast<float>(row) * 16.0F;
+            travelled = std::max(travelled, std::fabs(fine.uv1[vertex].x));
+            EXPECT_NEAR(fine.positions[vertex].y + fine.uv1[vertex].x, findHeight(coarse, x, z), 1e-3F) << "The vertex at " << x << ", " << z << ".";
+        }
+    }
+
+    EXPECT_GT(travelled, 1.0F);
 }
 
 TEST_F(TerrainLod3DTest, MeetsWithoutCracksAcrossTiles) {

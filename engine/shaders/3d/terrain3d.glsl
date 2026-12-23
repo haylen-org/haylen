@@ -2,7 +2,45 @@
 @include haylen/3d/surface3d.glsl
 
 @block surface_vertex
+// The viewers of the frame in the world, each with 1 in its fourth number and 0 for none.
+layout(binding=1) uniform terrain3d_viewers {
+    vec4 terrain_viewers[4];
+};
+
+// A chunk moves into the shape of the next coarser level before that level takes its place, by the distance of each vertex from the nearest viewer of the frame, so every pass of every view draws the same ground. The second texture coordinates hold the rise of the vertex to the coarser surface and the normal there as two whole numbers of 12 bits. The custom data of the instance holds its edges that meet a coarser chunk plus 16 times those that meet a finer one, its side in meters, 0 for a chunk that keeps its shape, and the distances where the travel starts and ends.
 void haylen_vertex(inout HaylenVertex v) {
+#ifdef HAYLEN_UV
+    float side = v.custom_data.y;
+    if (side <= 0.0) {
+        return;
+    }
+
+    float nearest = 1e30;
+    for (int index = 0; index < 4; ++index) {
+        vec4 viewer = terrain_viewers[index];
+        if (viewer.w > 0.5) {
+            nearest = min(nearest, distance(viewer.xyz, v.world_position));
+        }
+    }
+    float share = clamp((nearest - v.custom_data.z) / (v.custom_data.w - v.custom_data.z), 0.0, 1.0);
+
+    // An edge takes the shape of the coarser one of the two chunks that share it, at the smallest x, the largest x, the smallest z and the largest z.
+    int edges = int(v.custom_data.x + 0.5);
+    vec4 gaps = vec4(v.object_position.x, side - v.object_position.x, v.object_position.z, side - v.object_position.z);
+    for (int edge = 0; edge < 4; ++edge) {
+        if (gaps[edge] < side * 1e-4) {
+            share = ((edges >> edge) & 1) != 0 ? 1.0 : (((edges >> (edge + 4)) & 1) != 0 ? 0.0 : share);
+        }
+    }
+
+    v.world_position.y += v.uv1.x * share;
+#ifdef HAYLEN_NORMAL
+    float row = floor(v.uv1.y / 4096.0);
+    vec2 level = vec2(row, v.uv1.y - row * 4096.0) / 4095.0 * 2.0 - 1.0;
+    vec3 coarser = vec3(level.x, sqrt(max(1.0 - dot(level, level), 0.0)), level.y);
+    v.world_normal = normalize(mix(v.world_normal, coarser, share));
+#endif
+#endif
 }
 @end
 

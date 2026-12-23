@@ -2111,6 +2111,7 @@ haylen_add_plugin(haylen.terrain3d CLASS haylen::terrain3d::Terrain3DPlugin HEAD
     src/3d/terrain/TerrainFile3D.cpp
     src/3d/terrain/TerrainGround3D.cpp
     src/3d/terrain/TerrainLod3D.cpp
+    src/3d/terrain/TerrainMorph3D.cpp
     src/3d/terrain/TerrainScatter3D.cpp
     src/3d/terrain/TerrainSource3D.cpp
     src/3d/terrain/TerrainSurface3D.cpp
