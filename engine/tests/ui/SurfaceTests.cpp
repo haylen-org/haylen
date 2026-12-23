@@ -125,6 +125,8 @@ TEST_F(SurfaceTest, TakesThePointersThatTheAppHandsIt) {
     const std::shared_ptr<Gui> gui = mountOn(*surface, std::string(kTwoButtons));
     const math::Vec2 two = getBounds(*gui, "two").getCenter();
 
+    // The event of the autofocus of the first button reaches the listeners in the update after the frame that drew it.
+    frames();
     clearEvents();
     click(two);
     EXPECT_TRUE(getEventNames().empty());
