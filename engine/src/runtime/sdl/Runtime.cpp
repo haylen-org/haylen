@@ -216,7 +216,7 @@ int Runtime::enter(int argc, char** argv) {
 SDL_AppResult Runtime::onInitialize(void** state, int argc, char** argv) {
     // clang-format off
     return BoundaryGuard::run(__func__, SDL_APP_FAILURE, [&]() -> SDL_AppResult {
-        auto* runtime = new Runtime(getLayer().parts);
+        auto* const runtime = std::make_unique<Runtime>(getLayer().parts).release();
         *state = runtime;
         return runtime->initialize(argc, argv);
     });
@@ -260,9 +260,8 @@ void Runtime::onQuit(void* state, SDL_AppResult) {
             return;
         }
 
-        auto* runtime = static_cast<Runtime*>(state);
+        const std::unique_ptr<Runtime> runtime(static_cast<Runtime*>(state));
         runtime->quit();
-        delete runtime;
     });
     // clang-format on
 }
