@@ -1748,7 +1748,13 @@ class HaylenAccessibilityMirror {
         }
     }
 
+    // A space that the person types into the text area of a field is part of its text.
     keyDown(node, event) {
+        if (event.key === " " && event.target === node.haylenField && !node.haylenField.readOnly) {
+            event.stopPropagation();
+            return;
+        }
+
         const actions = HaylenAccessibilityMirror.kActions;
         const up = event.key === "ArrowUp" || event.key === "ArrowRight";
         const down = event.key === "ArrowDown" || event.key === "ArrowLeft";
