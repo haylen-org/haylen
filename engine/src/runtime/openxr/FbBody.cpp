@@ -42,15 +42,15 @@ void FbBody::readSkeleton() {
 
 bool FbBody::locate(XrSpace space, XrTime time, Joints& joints) {
     const XrBodyJointsLocateInfoFB info{.type = XR_TYPE_BODY_JOINTS_LOCATE_INFO_FB, .next = nullptr, .baseSpace = space, .time = time};
-    XrBodyJointLocationsFB located{.type = XR_TYPE_BODY_JOINT_LOCATIONS_FB, .next = nullptr, .isActive = XR_FALSE, .confidence = 0.0F, .jointCount = static_cast<std::uint32_t>(locations.size()), .jointLocations = locations.data(), .skeletonChangedCount = 0, .time = 0};
-    gpu::openxr::Results::check(locateJoints(tracker, &info, &located), "locate the joints of the body");
-    if (located.isActive == XR_FALSE) {
+    XrBodyJointLocationsFB answer{.type = XR_TYPE_BODY_JOINT_LOCATIONS_FB, .next = nullptr, .isActive = XR_FALSE, .confidence = 0.0F, .jointCount = static_cast<std::uint32_t>(locations.size()), .jointLocations = locations.data(), .skeletonChangedCount = 0, .time = 0};
+    gpu::openxr::Results::check(locateJoints(tracker, &info, &answer), "locate the joints of the body");
+    if (answer.isActive == XR_FALSE) {
         return false;
     }
 
-    if (rest.empty() || located.skeletonChangedCount != skeletonChanges) {
+    if (rest.empty() || answer.skeletonChangedCount != skeletonChanges) {
         readSkeleton();
-        skeletonChanges = located.skeletonChangedCount;
+        skeletonChanges = answer.skeletonChangedCount;
     }
 
     for (std::size_t index = 0; index < joints.size(); ++index) {
@@ -60,7 +60,7 @@ bool FbBody::locate(XrSpace space, XrTime time, Joints& joints) {
             continue;
         }
 
-        joints[index] = toJoint(locations[place].locationFlags, locations[place].pose, located.confidence);
+        joints[index] = toJoint(locations[place].locationFlags, locations[place].pose, answer.confidence);
         joints[index].location.pose.orientation = (joints[index].location.pose.orientation * rest[place]).getNormalized();
     }
 

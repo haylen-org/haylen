@@ -105,7 +105,7 @@ IFACEMETHODIMP AccessibilityTextRange::FindText(BSTR sought, BOOL backward, BOOL
 IFACEMETHODIMP AccessibilityTextRange::GetAttributeValue(TEXTATTRIBUTEID, VARIANT* value) {
     IUnknown* notSupported = nullptr;
     const HRESULT result = UiaGetReservedNotSupportedValue(&notSupported);
-    value->vt = SUCCEEDED(result) ? VT_UNKNOWN : VT_EMPTY;
+    value->vt = static_cast<VARTYPE>(SUCCEEDED(result) ? VT_UNKNOWN : VT_EMPTY);
     value->punkVal = notSupported;
     return result;
 }

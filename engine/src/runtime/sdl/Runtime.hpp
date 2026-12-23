@@ -154,7 +154,7 @@ class Runtime final {
 #if defined(_WIN32) || defined(__linux__)
     // The text input of the runtime that plays, for `haylen.platform.TextInput`, which the engine reaches only while its runtime plays.
     [[nodiscard]] static TextInput& getPlayingTextInput() noexcept {
-        return running->textInput;
+        return find()->textInput;
     }
 #endif
 

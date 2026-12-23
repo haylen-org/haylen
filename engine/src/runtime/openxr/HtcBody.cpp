@@ -25,9 +25,9 @@ HtcBody::~HtcBody() {
 
 bool HtcBody::locate(XrSpace space, XrTime time, Joints& joints) {
     const XrBodyJointsLocateInfoHTC info{.type = XR_TYPE_BODY_JOINTS_LOCATE_INFO_HTC, .next = nullptr, .baseSpace = space, .time = time};
-    XrBodyJointLocationsHTC located{.type = XR_TYPE_BODY_JOINT_LOCATIONS_HTC, .next = nullptr, .combinedLocationFlags = 0, .confidenceLevel = XR_BODY_JOINT_CONFIDENCE_NONE_HTC, .jointLocationCount = XR_BODY_JOINT_COUNT_HTC, .jointLocations = locations.data(), .skeletonGenerationId = 0};
-    gpu::openxr::Results::check(locateJoints(tracker, &info, &located), "locate the joints of the body");
-    const float confidence = static_cast<float>(located.confidenceLevel) / static_cast<float>(XR_BODY_JOINT_CONFIDENCE_HIGH_HTC);
+    XrBodyJointLocationsHTC answer{.type = XR_TYPE_BODY_JOINT_LOCATIONS_HTC, .next = nullptr, .combinedLocationFlags = 0, .confidenceLevel = XR_BODY_JOINT_CONFIDENCE_NONE_HTC, .jointLocationCount = XR_BODY_JOINT_COUNT_HTC, .jointLocations = locations.data(), .skeletonGenerationId = 0};
+    gpu::openxr::Results::check(locateJoints(tracker, &info, &answer), "locate the joints of the body");
+    const float confidence = static_cast<float>(answer.confidenceLevel) / static_cast<float>(XR_BODY_JOINT_CONFIDENCE_HIGH_HTC);
     for (std::size_t index = 0; index < joints.size(); ++index) {
         const XrBodyJointLocationHTC& location = locations[kJoints[index]];
         joints[index] = toJoint(location.locationFlags, location.pose, confidence);

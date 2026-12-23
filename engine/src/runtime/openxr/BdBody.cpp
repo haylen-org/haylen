@@ -25,8 +25,8 @@ BdBody::~BdBody() {
 
 bool BdBody::locate(XrSpace space, XrTime time, Joints& joints) {
     const XrBodyJointsLocateInfoBD info{.type = XR_TYPE_BODY_JOINTS_LOCATE_INFO_BD, .next = nullptr, .baseSpace = space, .time = time};
-    XrBodyJointLocationsBD located{.type = XR_TYPE_BODY_JOINT_LOCATIONS_BD, .next = nullptr, .allJointPosesTracked = XR_FALSE, .jointLocationCount = XR_BODY_JOINT_COUNT_BD, .jointLocations = locations.data()};
-    gpu::openxr::Results::check(locateJoints(tracker, &info, &located), "locate the joints of the body");
+    XrBodyJointLocationsBD answer{.type = XR_TYPE_BODY_JOINT_LOCATIONS_BD, .next = nullptr, .allJointPosesTracked = XR_FALSE, .jointLocationCount = XR_BODY_JOINT_COUNT_BD, .jointLocations = locations.data()};
+    gpu::openxr::Results::check(locateJoints(tracker, &info, &answer), "locate the joints of the body");
 
     for (std::size_t index = 0; index < joints.size(); ++index) {
         const XrBodyJointLocationBD& location = locations[kJoints[index]];
