@@ -10,6 +10,7 @@ from haylen.core.errors.build_error import BuildError
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.folders import Folders
 from haylen.core.repository import Repository
+from haylen.core.schema_validator import SchemaValidator
 from haylen.core.tooling_context import ToolingContext
 from haylen.engine.headless_browser import HeadlessBrowser
 from haylen.engine.headless_firefox import HeadlessFirefox
@@ -207,6 +208,9 @@ class WebChecks:
         "ready",
         "kept the storage namespace to one tab",
         "hid and showed the canvas",
+        "sent and read binary messages",
+        "loaded plugins before a run",
+        "listed the extensions of an editor module",
         "ran",
         "stopped a failed page call",
         "reported the counters of the rendering",
@@ -220,6 +224,7 @@ class WebChecks:
         "stopped an endless finalizer",
         "paused and resumed",
         "inspected",
+        "refused native code",
         "ran again in place",
         "stopped early",
         "restarted cleanly",
@@ -243,6 +248,9 @@ class WebChecks:
         "played a video",
         "kept the storage namespace to one tab",
         "hid and showed the canvas",
+        "sent and read binary messages",
+        "loaded plugins before a run",
+        "listed the extensions of an editor module",
         "ran",
         "reported the counters of the rendering",
         "reloaded",
@@ -255,6 +263,7 @@ class WebChecks:
         "stopped an endless finalizer",
         "paused and resumed",
         "inspected",
+        "refused native code",
         "ran again in place",
         "stopped early",
         "restarted cleanly",
@@ -386,8 +395,10 @@ class WebChecks:
             raise BuildError(f"{page} stopped answering: {report['stalled']}{shown} {follow}", details=details)
         if report["failure"]:
             raise BuildError(f"{page} reported an error: {report['failure']} {follow}", details=details)
-        missed = next(step for step in steps if step not in reached)
-        raise BuildError(f'{page} missed the step "{missed}". {follow}', details=details)
+        missed = [step for step in steps if step not in reached]
+        if missed:
+            raise BuildError(f'{page} missed the step "{missed[0]}". {follow}', details=details)
+        raise BuildError(f"{page} reached other steps than the ones that the check lists, or in another order: {SchemaValidator.choices(reached, 'and')}. {follow}", details=details)
 
     @staticmethod
     def failure_details(report: dict) -> str:
