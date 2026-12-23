@@ -89,10 +89,13 @@ void LocalStore::readJournal() {
         records.insert_or_assign(entry->storedId, Location{.segment = entry->segment, .offset = entry->offset, .size = entry->size, .keyId = entry->keyId});
     }
 
-    eraseLostRecords();
-
     for (const auto& [storedId, location] : records) {
         appendSegment = std::max(appendSegment, location.segment);
+    }
+
+    // The journal still names the records that a segment lost, so new records go to a new segment and never land where the journal would take them for the lost ones.
+    if (eraseLostRecords() > 0) {
+        ++appendSegment;
     }
 
     appendEnd = files->getSize(getSegmentName(appendSegment));
@@ -251,13 +254,15 @@ LocalStore::Location LocalStore::appendRecord(const Digest& keyId, std::span<con
     std::string name = getSegmentName(appendSegment);
     std::uint64_t size = files->getSize(name);
 
-    // A segment shorter than what the store wrote to it lost records, as when the platform removed it, and they go before new records land where they were.
-    if (size < appendEnd) {
+    // A segment shorter than what the store wrote to it lost records, as when the platform removed it, so the store forgets them and leaves the segment as it does when it opens.
+    const bool lost = size < appendEnd;
+    if (lost) {
         std::unique_lock lock(mutex);
         eraseLostRecords();
     }
 
-    if (size > kSegmentHeader.size() && size + record.size() > target) {
+    const bool full = size > kSegmentHeader.size() && size + record.size() > target;
+    if (lost || full) {
         ++appendSegment;
         name = getSegmentName(appendSegment);
         size = files->getSize(name);

@@ -177,10 +177,19 @@ TEST_F(LocalStoreTest, LosesTheRecordsOfASegmentThatThePlatformEvicted) {
     }
     std::filesystem::remove_all(folder.getPath() / "segments");
 
+    const std::vector<std::uint8_t> later = makeRecord(2, 9000);
+    {
+        const std::unique_ptr<LocalStore> store = open();
+        EXPECT_FALSE(store->contains(idOf(record)));
+        store->addRecord(key.getId(), later);
+        EXPECT_TRUE(store->contains(idOf(later)));
+        store->flush();
+    }
+
+    // The journal still names the lost record, which the next run never finds in the bytes of the later one.
     const std::unique_ptr<LocalStore> store = open();
     EXPECT_FALSE(store->contains(idOf(record)));
-    store->addRecord(key.getId(), record);
-    EXPECT_TRUE(store->contains(idOf(record)));
+    EXPECT_TRUE(store->contains(idOf(later)));
 }
 
 // The store keeps its files open while the app runs, and iOS and tvOS may empty the caches of an app they suspended.
@@ -205,7 +214,7 @@ TEST_F(LocalStoreTest, ForgetsTheRecordsOfASegmentThatThePlatformRemovedWhileThe
     EXPECT_TRUE(open()->contains(idOf(second)));
 }
 
-TEST_F(LocalStoreTest, ForgetsWhatARemovedSegmentHeldBeforeItWritesTheSegmentAgain) {
+TEST_F(LocalStoreTest, ForgetsWhatARemovedSegmentHeldBeforeItWritesTheNextRecord) {
     const std::vector<std::uint8_t> first = makeRecord(1);
     const std::vector<std::uint8_t> second = makeRecord(2);
     const std::vector<std::uint8_t> third = makeRecord(3, 9000);
@@ -214,7 +223,7 @@ TEST_F(LocalStoreTest, ForgetsWhatARemovedSegmentHeldBeforeItWritesTheSegmentAga
     store->addRecord(key.getId(), second);
     store->flush();
 
-    // A download that lands before the store looks for what the platform removed writes the segment again, longer than the first record it held.
+    // A download lands before the store looks for what the platform removed, and its record is longer than the first one of the removed segment.
     std::filesystem::remove_all(folder.getPath() / "segments");
     store->addRecord(key.getId(), third);
     EXPECT_FALSE(store->contains(idOf(first)));
@@ -225,6 +234,12 @@ TEST_F(LocalStoreTest, ForgetsWhatARemovedSegmentHeldBeforeItWritesTheSegmentAga
     Digest keyId;
     ASSERT_TRUE(store->readRecord(idOf(third), read, keyId));
     EXPECT_EQ(read, third);
+
+    store->flush();
+    const std::unique_ptr<LocalStore> next = open();
+    EXPECT_FALSE(next->contains(idOf(first)));
+    EXPECT_FALSE(next->contains(idOf(second)));
+    EXPECT_TRUE(next->contains(idOf(third)));
 }
 
 TEST_F(LocalStoreTest, StartsANewBuildFromTheContentItShipsAndKeepsTheGenerationItAccepted) {
