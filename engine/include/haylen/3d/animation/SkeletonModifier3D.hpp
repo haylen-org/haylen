@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "haylen/3d/nodes/Node3D.hpp"
+#include "haylen/math/DVec3.hpp"
 #include "haylen/math/Transform3D.hpp"
 
 namespace haylen::animation3d {
@@ -45,6 +46,9 @@ class SkeletonModifier3D {
     // Copies what the modifier keeps between updates into the values, which the snapshots of the animator keep, and takes it back. Throws `std::invalid_argument` for values that a modifier of other bones saved.
     virtual void save(std::vector<float>& values) const;
     virtual void restore(std::span<const float> values);
+
+    // Takes the offset that the origin of the tree moved by from the places in the world that the modifier keeps, which the animator does with every move. The base moves the transform of the target, so a modifier that keeps places of its own calls it too.
+    virtual void shiftOrigin(const math::DVec3& offset);
 
     [[nodiscard]] const Target& getTarget() const noexcept {
         return target;

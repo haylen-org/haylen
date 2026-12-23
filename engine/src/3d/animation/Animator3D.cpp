@@ -1,4 +1,5 @@
 #include "haylen/3d/animation/Animator3D.hpp"
+#include "haylen/3d/nodes/NodeTree3D.hpp"
 
 #include <algorithm>
 #include <bit>
@@ -431,6 +432,8 @@ void Animator3D::save(State& state) const {
         saved.rate = entry.rate;
         entry.modifier->save(saved.values);
     }
+
+    state.origin = animator.node.getTree().getOrigin();
 }
 
 // The layers are what the app set up, so a restore takes back their weights and players and never adds or removes one.
@@ -491,10 +494,18 @@ void Animator3D::restore(const State& state) {
 
     animator.restoreTree(state);
     animator.blendParameter = state.blendParameter;
+    const math::DVec3 moved = animator.node.getTree().getOrigin() - state.origin;
     for (std::size_t index = 0; index < state.modifiers.size(); ++index) {
         AnimatorComponent3D::Modifier& entry = animator.modifiers->entries[index];
         const State::Modifier& saved = state.modifiers[index];
         entry.modifier->restore(saved.values);
+        if (moved != math::DVec3{}) {
+            // The state holds no target, so the target stays where it stands now.
+            const SkeletonModifier3D::Target target = entry.modifier->getTarget();
+            entry.modifier->shiftOrigin(moved);
+            entry.modifier->target = target;
+        }
+
         entry.weight = saved.weight;
         entry.target = saved.target;
         entry.rate = saved.rate;

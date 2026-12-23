@@ -15,6 +15,7 @@
 #include "haylen/3d/animation/Animation3DPlugin.hpp"
 #include "haylen/3d/animation/Animator3D.hpp"
 #include "haylen/3d/animation/AnimatorGroup3D.hpp"
+#include "haylen/3d/animation/BoneChain3D.hpp"
 #include "haylen/3d/animation/Clip3D.hpp"
 #include "haylen/3d/animation/ClipPlayer3D.hpp"
 #include "haylen/3d/animation/LimitAngularVelocity3D.hpp"
@@ -23,6 +24,7 @@
 #include "haylen/3d/animation/Skeleton3D.hpp"
 #include "haylen/3d/animation/SkeletonModifier3D.hpp"
 #include "haylen/3d/animation/SkeletonModifiers3D.hpp"
+#include "haylen/3d/animation/SpringBones3D.hpp"
 #include "haylen/3d/animation/Track3D.hpp"
 #include "haylen/3d/animation/TwoBoneIk3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
@@ -1088,6 +1090,27 @@ TEST_F(Animator3DTest, RollsBackTheWeightsAndTheStateOfItsModifiersThroughAPartO
     // A state keeps the modifiers of its animator, so an animator with other modifiers refuses it.
     animator.removeModifier("calm");
     EXPECT_THROW(part.restore(0), std::invalid_argument);
+}
+
+// The bones of a tail stand still in the world as the origin of the tree moves, also once the animator takes back a state of before the move.
+TEST_F(Animator3DTest, SwingsNoSpringBoneAsTheOriginMoves) {
+    const std::shared_ptr<nodes3d::NodeTree3D> tree = getTree();
+    const nodes3d::Node3D character = tree->add({.name = "Character", .position = {130.0F, 0.0F, 0.0F}});
+    Animator3D animator = addAnimator(character);
+    animator.setSkeleton(leg());
+    animator.addModifier("tail", std::make_shared<SpringBones3D>(SpringBones3D::Settings{.chains = {BoneChain3D("Hip", "Foot")}}));
+    core::StatePart<Animator3D> part(animator);
+    app.frames(3, 1.0 / 60.0);
+    part.save(0);
+    const math::Vec3 before = footOf(animator);
+
+    tree->shiftOrigin({128.0, 0.0, -64.0});
+    app.frames(1, 1.0 / 60.0);
+    EXPECT_NEAR(math::Vec3::distance(footOf(animator), before), 0.0F, 1e-3F);
+
+    part.restore(0);
+    app.frames(1, 1.0 / 60.0);
+    EXPECT_NEAR(math::Vec3::distance(footOf(animator), before), 0.0F, 1e-3F);
 }
 
 TEST_F(Animator3DTest, RefusesModifiersItCannotTake) {

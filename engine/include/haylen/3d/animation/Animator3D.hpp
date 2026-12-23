@@ -23,6 +23,7 @@
 #include "haylen/animation/StateGraphPlayer.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Signal.hpp"
+#include "haylen/math/DVec3.hpp"
 #include "haylen/math/Easing.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec3.hpp"
@@ -155,6 +156,9 @@ class Animator3D final {
         };
 
         std::vector<Modifier> modifiers{};
+
+        // The origin of the tree of the node, around which what the modifiers keep stands.
+        math::DVec3 origin{};
     };
 
     class StateGraphTarget;

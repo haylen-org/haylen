@@ -153,6 +153,14 @@ bool SpringBones3D::isAmount(float amount) {
     return std::isfinite(amount) && amount >= 0.0F;
 }
 
+void SpringBones3D::shiftOrigin(const math::DVec3& offset) {
+    SkeletonModifier3D::shiftOrigin(offset);
+    for (Segment& segment : segments) {
+        segment.current = offset.rebase(segment.current);
+        segment.previous = offset.rebase(segment.previous);
+    }
+}
+
 void SpringBones3D::reset() {
     started = false;
     swinging = false;

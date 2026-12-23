@@ -19,6 +19,7 @@
 #include "haylen/3d/animation/ModifierPose3D.hpp"
 #include "haylen/3d/animation/Track3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
+#include "haylen/3d/nodes/OriginShift3D.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Transform3D.hpp"
@@ -50,8 +51,8 @@ AnimatorComponent3D::Target AnimatorComponent3D::find(const nodes::Component& co
     return {.pool = pool, .animator = pool.at(place.index)};
 }
 
-std::unique_ptr<nodes::ComponentPool> AnimatorComponent3D::createPool(nodes::NodeTree&) const {
-    return std::make_unique<Pool>(*this, queue);
+std::unique_ptr<nodes::ComponentPool> AnimatorComponent3D::createPool(nodes::NodeTree& tree) const {
+    return std::make_unique<Pool>(*this, static_cast<nodes3d::NodeTree3D&>(tree), queue);
 }
 
 // A listener may add events for the next delivery, so the delivery walks the events that waited when it began.
@@ -162,7 +163,25 @@ void AnimatorComponent3D::publishModifiers(Modifiers& modifiers) {
     modifiers.animator->pose->computeModelMatrices();
 }
 
+// What the modifiers keep in the world, such as the swing of a spring bone, moves with the origin of the tree, so no bone swings for it.
+AnimatorComponent3D::Pool::Pool(const AnimatorComponent3D& animatorType, nodes3d::NodeTree3D& tree, std::shared_ptr<Queue> events) : ComponentPool(animatorType), queue(std::move(events)), animation(animatorType.animation), jobs(animatorType.jobs) {
+    // clang-format off
+    shifted = tree.originShifted.connect([this](const nodes3d::OriginShift3D& shift) {
+        for (const std::unique_ptr<Animator>& animator : animators) {
+            if (!animator->modifiers) {
+                continue;
+            }
+
+            for (const Modifier& entry : animator->modifiers->entries) {
+                entry.modifier->shiftOrigin(shift.offset);
+            }
+        }
+    }, {.priority = nodes3d::NodeTree3D::kPartPriority});
+    // clang-format on
+}
+
 AnimatorComponent3D::Pool::~Pool() {
+    shifted.disconnect();
     for (const std::unique_ptr<Animator>& animator : animators) {
         animator->listeners->alive = false;
         if (animator->modifiers) {

@@ -9,6 +9,7 @@
 
 #include "haylen/3d/animation/BoneChain3D.hpp"
 #include "haylen/3d/animation/SkeletonModifier3D.hpp"
+#include "haylen/math/DVec3.hpp"
 #include "haylen/math/Vec3.hpp"
 
 namespace haylen::core {
@@ -72,6 +73,7 @@ class SpringBones3D final : public SkeletonModifier3D {
     void reset() override;
     void save(std::vector<float>& values) const override;
     void restore(std::span<const float> values) override;
+    void shiftOrigin(const math::DVec3& offset) override;
 
     // Reads the keys `chains`, a list of `{root, tip}`, `stiffness`, `damping`, `gravity`, `radius` and `colliders`, a list of `{bone, radius, offset, end}`, of a description.
     [[nodiscard]] static std::shared_ptr<SpringBones3D> read(const core::JsonReader& description);

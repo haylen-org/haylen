@@ -24,6 +24,7 @@
 #include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/animation/AnimationPlugin.hpp"
 #include "haylen/animation/BlendTree.hpp"
+#include "haylen/core/Connection.hpp"
 #include "haylen/core/FunctionRef.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Signal.hpp"
@@ -460,7 +461,7 @@ class AnimatorComponent3D final : public nodes::ComponentType {
 
     class Pool final : public nodes::ComponentPool {
       public:
-        Pool(const AnimatorComponent3D& animatorType, std::shared_ptr<Queue> events) noexcept : ComponentPool(animatorType), queue(std::move(events)), animation(animatorType.animation), jobs(animatorType.jobs) {}
+        Pool(const AnimatorComponent3D& animatorType, nodes3d::NodeTree3D& tree, std::shared_ptr<Queue> events);
         ~Pool() override;
 
         Pool(const Pool&) = delete;
@@ -529,6 +530,7 @@ class AnimatorComponent3D final : public nodes::ComponentType {
         const animation::AnimationPlugin& animation;
         core::JobSystem* jobs = nullptr;
         std::vector<std::unique_ptr<Animator>> animators;
+        core::Connection shifted;
 
         // The animators that move in the run, and for each one the animator whose pose it copies, or its own index, which the next run reuses.
         std::vector<std::size_t> moving;
