@@ -513,6 +513,7 @@ The function `graphics3d.surfaceShader(name)` returns a surface shader of the en
 | `'particle'` | Particles, each copy of a batch a quad that faces the camera, as the [particles guide](particles.md) explains. | [`haylen.particles3d`](../lua-api/particles3d.md) |
 | `'terrain'` | A terrain with up to 8 paint layers that blend by their heights, take their textures along the axes of the world on steep slopes, grow their tiles with the distance and hide their repeats with stochastic tiling, as the [terrain guide](terrain.md#surfaces) explains. | [`terrain3d.newSurface`](../lua-api/terrain3d.md#terrain3dnewsurfaceoptions) |
 | `'trail'` | Trails and ribbons, a strip that turns toward the camera or lies across its alignment, as the [particles guide](particles.md#trails) explains. | [`haylen.particles3d`](../lua-api/particles3d.md) |
+| `'vertexAnimation'` | A [crowd](#crowds), instances of one mesh that each play a clip at their own time from frames in a texture, such as the people of a stadium, birds or fish. Its color is `crowd_color` in linear light times the texture `crowd_texture`, the colors of the vertices and the tint of the instance, and a mask cuts it. | [`animation:newMaterials`](../lua-api/graphics3d.md#animationnewmaterialsmaterials) |
 | `'water'` | Water, a flat grid that Gerstner waves move, with ripples, foam on the sharp crests and the light that passes through it. | [`graphics3d.setWaves`](../lua-api/graphics3d.md#graphics3dsetwavesmaterial-waves-time) |
 
 An unknown name raises an error that lists the names of these surfaces.
@@ -646,13 +647,99 @@ end
 
 An app that lists its [features of 3D](rendering.md#features-of-3d) keeps `alphaMask` for fur, and `materialExtensions` for fur that takes light.
 
+### Crowds
+
+A crowd is thousands of copies of one animated model, such as the people of a stadium, a flock of birds or a school of fish. A skeleton for each one costs time on the CPU in every frame. A vertex animation costs none: a tool bakes the clips of the model into frames once, the place and the normal of every vertex at every frame, and the vertex stage reads them from a texture. The instances that share the mesh and the materials draw together, whatever clip each one plays.
+
+The command [`haylen app bake vertex-animation`](../reference/commands.md#app-bake-vertex-animation) bakes the clips of a glTF file of the app into a file `.vertexanimation`:
+
+```sh
+haylen app bake vertex-animation my-app --model models/fan.glb --output crowds/fan.vertexanimation --clips Idle,Cheer --levels 3
+```
+
+The file loads as the asset `vertexAnimation3d`, a [`VertexAnimation3D`](../lua-api/graphics3d.md#vertexanimation3d) with the `mesh` that every instance shows. The method `animation:newMaterials(materials)` makes the materials of the crowd from the materials of the model. What an instance plays is its [custom data](#custom-data-of-instances), which `animation:customData(playback)` makes from the name of a clip, its speed and the second where it starts:
+
+```lua
+local assets = require('haylen.assets')
+local m = require('haylen.math')
+
+local fan = assets.load('crowds/fan.vertexanimation')
+local materials = fan:newMaterials(assets.load('models/fan.glb').materials)
+for seat = 0, 9999 do
+    world:add({
+        mesh = fan.mesh,
+        materials = materials,
+        transform = m.compose(m.vec3(seat % 100, 0, seat // 100)),
+        customData = fan:customData({clip = 'Cheer', speed = 0.9 + math.random() * 0.2, time = math.random() * 2, worldTime = world.time}),
+    })
+end
+```
+
+The clips follow [the time of the world](#the-time-of-a-world), so no Lua and no C++ runs for an instance while it plays, and `world.timeScale` slows, stops or speeds the whole crowd. An instance starts another clip when it takes new custom data, with the time of the world of that moment in `worldTime`:
+
+```lua
+instance.customData = fan:customData({clip = 'Idle', worldTime = world.time})
+```
+
+A clip changes at once, without a crossfade, so a crowd hides the change best where one clip ends as the other begins. A speed below 0 plays the clip backward and 0 holds it at `time`. A clip that loops blends its last frame into its first one, and a clip named in `--held-clips` plays once and holds its last frame.
+
+The surface `'vertexAnimation'` reads the base color of the material of the model with its texture and the transform of that texture, its roughness, its metallic share, its emissive color and its alpha. It reads no other texture, such as a normal map, and lights every lit model as `'lit'`. A crowd that needs more takes a surface shader of the app that includes the same library, whose block gives the vertex hook its one call. The library takes the uniform block at binding 1 and the texture and the sampler at binding 4, and `animation:writeTo(material)` writes the frames into a material of that shader:
+
+```glsl
+@include haylen/3d/surface3d.glsl
+@include haylen/3d/vertexanimation3d.glsl
+
+@block surface_vertex
+@include_block haylen_vertex_animation3d
+
+void haylen_vertex(inout HaylenVertex v) {
+    haylen_vertex_animation(v);
+    v.custom0 = vec4(v.custom_data.w);
+}
+@end
+
+@block surface_fragment
+void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
+    s.base_color = mix(vec3(0.8, 0.1, 0.1), vec3(0.1, 0.2, 0.8), f.custom0.x) * f.color.rgb;
+}
+@end
+
+@variants surface3d (lit) [normal] [color] [shadows] [occlusion]
+@variants surface3d [color]
+@variants surface3d (gbuffer) [normal] [color] [motion]
+@variants surface3d (caster) [color]
+```
+
+```lua
+local shirts = graphics3d.newMaterial({shader = assets.shader('shaders/shirts.shader')})
+fan:writeTo(shirts)
+```
+
+The fourth number of the custom data belongs to the app, such as the team of a fan above.
+
+The frames take 8 bytes for each vertex, or 12 with the tangents that a normal map needs. A mesh of 1500 vertices with 4 seconds of clips at 30 frames a second takes 1.4 MB. A lower rate, such as 15 frames a second, halves it and still looks smooth, because the vertex stage blends between two frames. Levels of detail, `--levels`, draw the far copies with fewer triangles from the same frames. The file holds at most 64 clips.
+
+An app may also bake while it runs, on a worker, with [`graphics3d.bakeVertexAnimationAsync`](../lua-api/graphics3d.md#graphics3dbakevertexanimationasyncbytes-options), or give the frames itself with [`graphics3d.newVertexAnimationData`](../lua-api/graphics3d.md#graphics3dnewvertexanimationdataoptions), such as the frames of a cloth or a wave that a simulation made. Two frames of a flag that swings:
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local left = graphics3d.primitives.quad({size = m.vec2(1, 0.6)})
+local right = graphics3d.meshTools.merge({left}, {m.compose({0, 0, 0}, m.fromAxisAngle(m.up(), 0.4))})
+local data = graphics3d.newVertexAnimationData({mesh = left, clips = {{name = 'Swing', framesPerSecond = 2, frames = {left, right}}}})
+local flag = graphics3d.newVertexAnimation(data, 'flag')
+world:add({mesh = flag.mesh, materials = flag:newMaterials({}), customData = flag:customData({clip = 'Swing', worldTime = world.time})})
+```
+
+Characters near the camera that blend clips, look at things or hold objects keep a skeleton, as the [animation guide](animation.md) explains, and the crowd behind them takes a vertex animation. An app that lists its [features of 3D](rendering.md#features-of-3d) keeps `vertexColors` for a crowd whose mesh has colors and `alphaMask` for one that its texture cuts.
+
 ### Impostors
 
 An impostor stands in for a far model, such as a tree of a forest, with an atlas of views of the model taken around it. The function `graphics3d.newImpostorMesh()` makes its quad, from `-0.5` to `0.5` along `x` and from `0` to `1` along `y`, and the matrix of each copy gives its width with its `x` axis and its height with its `y` axis. An app renders the views of the atlas itself, such as through `graphics3d.captureAsync` with a camera that turns around the model, and draws the near models and the far impostors as two batches that a distance splits.
 
 ## From C++
 
-A surface shader is a `graphics::Shader` in `graphics3d::Material3D::Options::shader`, and `Material3D::set`, `setTexture`, `get` and `getTexture` take the values. `graphics3d::Shaders3D::getSurface` returns the surfaces of the engine, `graphics3d::WaterWaves3D::write`, `graphics3d::WaterExclusions3D::write` and `graphics3d::Wind3D::writeTo` write the waves of water, the boxes that keep it out and the wind, of a material of foliage or of the scene for a renderer, `graphics3d::Fur3D::writeTo` writes a coat of fur, `graphics3d::Bend3D::write` writes the curve of a bend and returns the box of the bent mesh, `graphics3d::Impostor3D::makeQuad` makes the quad of impostors and `graphics3d::RenderWorld3D::setBatch`, `setTime` and `setTimeScale` draw batches and move the time.
+A surface shader is a `graphics::Shader` in `graphics3d::Material3D::Options::shader`, and `Material3D::set`, `setTexture`, `get` and `getTexture` take the values. `graphics3d::Shaders3D::getSurface` returns the surfaces of the engine, `graphics3d::WaterWaves3D::write`, `graphics3d::WaterExclusions3D::write` and `graphics3d::Wind3D::writeTo` write the waves of water, the boxes that keep it out and the wind, of a material of foliage or of the scene for a renderer, `graphics3d::Fur3D::writeTo` writes a coat of fur, `graphics3d::Bend3D::write` writes the curve of a bend and returns the box of the bent mesh, `graphics3d::Impostor3D::makeQuad` makes the quad of impostors, `graphics3d::VertexAnimationBaker3D::bake` bakes the clips of a `graphics3d::ModelData3D` into the `graphics3d::VertexAnimationData3D` of a crowd, `graphics3d::VertexAnimation3D::create` takes it to the GPU, with its `makeMaterials` and `getCustomData`, and `graphics3d::RenderWorld3D::setBatch`, `setTime` and `setTimeScale` draw batches and move the time.
 
 ```cpp
 #include "haylen/3d/graphics/Material3D.hpp"

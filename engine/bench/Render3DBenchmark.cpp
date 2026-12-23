@@ -29,6 +29,8 @@
 #include "haylen/3d/graphics/Shaders3D.hpp"
 #include "haylen/3d/graphics/SplatData3D.hpp"
 #include "haylen/3d/graphics/Splats3D.hpp"
+#include "haylen/3d/graphics/VertexAnimation3D.hpp"
+#include "haylen/3d/graphics/VertexAnimationData3D.hpp"
 #include "haylen/3d/graphics/ViewEffect3D.hpp"
 #include "haylen/3d/graphics/WaterExclusions3D.hpp"
 #include "haylen/3d/graphics/WaterWaves3D.hpp"
@@ -55,7 +57,7 @@
 
 namespace haylen::bench {
 
-// Times whole engine frames that draw views of 3D on the headless platform, through its null device or offscreen through the device that `--graphics-api` names, with the columns of `BenchmarkFrames`: lit boxes with shadows, effects and up to a thousand lamps, a million triangles, a hundred thousand instances, hundreds of materials, spots with shadows, water, crowds, batches, skinned characters, the bodies of a physics world and gaussian splats.
+// Times whole engine frames that draw views of 3D on the headless platform, through its null device or offscreen through the device that `--graphics-api` names, with the columns of `BenchmarkFrames`: lit boxes with shadows, effects and up to a thousand lamps, a million triangles, a hundred thousand instances, hundreds of materials, spots with shadows, water, crowds, clips in the vertex stage, batches, skinned characters, the bodies of a physics world and gaussian splats.
 class Render3DBenchmark final {
   public:
     static int run(BenchmarkGpu& gpu) {
@@ -85,6 +87,7 @@ class Render3DBenchmark final {
         measureSpots3D(engine, frames);
         measureWater3D(engine, frames);
         measureCrowd3D(engine, frames);
+        measureVertexAnimation3D(engine, frames);
         measureBatches3D(engine, frames);
         measureSkinning3D(engine, frames);
         measureBodies3D(engine, frames);
@@ -353,6 +356,56 @@ class Render3DBenchmark final {
         }
 
         frames.measure("3D view, 10000 rocks, bias of detail 0.5", draw);
+    }
+
+    // Ten thousand people of a stadium, capsules of 480 triangles near the camera with two levels of detail behind them, that each sway or jump at a time and a speed of their own through a texture of 32 frames, and the same people drawn still by the material of the engine, so the difference is what the vertex stage pays for the clips, while the columns of the CPU stay the same, since nothing runs for a clip there.
+    static void measureVertexAnimation3D(core::Engine& engine, BenchmarkFrames& frames) {
+        constexpr int kRow = 100;
+        constexpr std::size_t kFrames = 16;
+        const graphics3d::MeshData3D person = graphics3d::MeshTools3D::generateLods(graphics3d::Primitives3D::capsule({.radius = 0.25F, .height = 1.7F, .radialSegments = 16, .capSegments = 6, .heightSegments = 3, .tangents = false}), {.levels = 2, .ratio = 0.3F, .maxError = 1.0F, .screenSize = 0.2F});
+        std::array<graphics3d::VertexAnimationData3D::Sequence, 2> clips{{{.name = "sway", .framesPerSecond = 16.0F}, {.name = "jump", .framesPerSecond = 16.0F}}};
+        for (std::size_t frame = 0; frame < kFrames; ++frame) {
+            const float turn = static_cast<float>(frame) / static_cast<float>(kFrames) * 2.0F * math::Math::kPi;
+            graphics3d::VertexAnimationData3D::Frame sway = graphics3d::VertexAnimationData3D::Frame::fromMesh(person);
+            graphics3d::VertexAnimationData3D::Frame jump = sway;
+            for (std::size_t vertex = 0; vertex < person.positions.size(); ++vertex) {
+                sway.positions[vertex].x += std::sin(turn) * 0.15F * (person.positions[vertex].y + 0.85F);
+                jump.positions[vertex].y += std::max(std::sin(turn), 0.0F) * 0.4F;
+            }
+
+            clips[0].frames.push_back(std::move(sway));
+            clips[1].frames.push_back(std::move(jump));
+        }
+
+        const graphics3d::VertexAnimation3D animation = graphics3d::VertexAnimation3D::create(engine.getGraphics(), graphics3d::VertexAnimationData3D::fromFrames(person, clips), "stadium");
+        const graphics3d::Material3D still = graphics3d::Material3D::create({.baseColor = {0.7F, 0.5F, 0.35F, 1.0F}, .roughness = 0.8F});
+        const graphics3d::Material3D moving = animation.makeMaterial(engine.getService<haylen::graphics3d::Graphics3DPlugin>().getShaders().getSurface("vertexAnimation"), still);
+        const auto world = std::make_shared<graphics3d::RenderWorld3D>();
+        std::vector<graphics3d::MeshInstance3D> people;
+        for (int index = 0; index < 10000; ++index) {
+            const math::Vec3 place{static_cast<float>(index % kRow - kRow / 2) * 0.8F, 0.85F, -static_cast<float>(index / kRow) * 0.8F};
+            const math::Vec4 playback = animation.getCustomData({.clip = static_cast<std::size_t>(index % 2), .speed = 0.8F + static_cast<float>(index % 7) * 0.07F, .time = static_cast<float>(index % 13) * 0.08F});
+            people.push_back(world->add({.mesh = animation.getMesh(), .materials = {still}, .transform = math::Mat4::compose(place, {}, {1.0F, 1.0F, 1.0F}), .customData = playback}));
+        }
+
+        static_cast<void>(world->addLight({.intensity = 3.0F, .direction = {-1.0F, -2.0F, -1.0F}}));
+        graphics3d::Camera3D camera;
+        camera.position = {0.0F, 6.0F, 8.0F};
+        camera.lookAt({0.0F, 0.0F, -30.0F});
+        camera.samples = 1;
+        // clang-format off
+        const auto draw = [world, camera](core::Engine& current) {
+            current.getService<haylen::graphics3d::Renderer3D>().render(world, camera);
+        };
+        // clang-format on
+        frames.measure("3D view, 10000 people, still", draw);
+
+        const std::vector<graphics3d::Material3D> materials{moving};
+        for (const graphics3d::MeshInstance3D instance : people) {
+            world->setMaterials(instance, materials);
+        }
+
+        frames.measure("3D view, 10000 people, each in a clip", draw);
     }
 
     // A 3D view of a sea of waves that covers the screen over a bank of sand that runs from the shore down to 6 meters under it, with the default samples of the device, once with a hard edge where the water meets the sand, once with a soft edge that fades the water over its first meter of depth, so the difference is what the fade costs, and once with 8 boxes that keep the water out on top of the soft edge, so the difference from the row before is what the boxes cost.

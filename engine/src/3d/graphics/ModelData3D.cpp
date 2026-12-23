@@ -28,24 +28,36 @@ namespace haylen::graphics3d {
 
 ModelData3D ModelData3D::fromGltf(const gltf::Document& document, const gpu::Device::Capabilities& device, const graphics::ImageDecoders& decoders) {
     ModelData3D data;
-    data.file = document.file;
-    if (const core::Json* metadata = document.findXmpPacket(document.asset.extensions)) {
-        data.metadata = *metadata;
-    }
-
     GltfMaterial3D::Result materials = GltfMaterial3D::read(document, device, decoders);
     data.textures = std::move(materials.textures);
     data.materials = std::move(materials.materials);
     data.environment = GltfEnvironment3D::read(document, decoders, data.textures);
-    data.readSkins(document);
-    data.readNodes(document);
-    data.readMeshes(document);
-    data.readLevels(document);
-    data.splitSplats();
-    data.variants = document.variants;
-    data.readScenes(document);
-    data.readClips(document);
+    data.readShapes(document);
     return data;
+}
+
+ModelData3D ModelData3D::fromGltfWithoutImages(const gltf::Document& document) {
+    ModelData3D data;
+    data.materials = GltfMaterial3D::readWithoutImages(document).materials;
+    data.readShapes(document);
+    return data;
+}
+
+// The meshes read the sets of texture coordinates that the materials take, so the materials come first.
+void ModelData3D::readShapes(const gltf::Document& document) {
+    file = document.file;
+    if (const core::Json* packet = document.findXmpPacket(document.asset.extensions)) {
+        metadata = *packet;
+    }
+
+    readSkins(document);
+    readNodes(document);
+    readMeshes(document);
+    readLevels(document);
+    splitSplats();
+    variants = document.variants;
+    readScenes(document);
+    readClips(document);
 }
 
 // An animator holds its clips by their names, so an animation without a name, or with the name of an animation before it, takes the name `animation` with its place in the file, such as `animation 2`.

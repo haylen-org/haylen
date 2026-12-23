@@ -1643,6 +1643,10 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/TilePlace3D.cpp
     src/3d/graphics/ToneMappings3DService.cpp
     src/3d/graphics/ViewGizmo3D.cpp
+    src/3d/graphics/VertexAnimation3D.cpp
+    src/3d/graphics/VertexAnimationBaker3D.cpp
+    src/3d/graphics/VertexAnimationData3D.cpp
+    src/3d/graphics/VertexAnimationFile3D.cpp
     src/3d/graphics/VertexCodec3D.cpp
     src/3d/graphics/ViewLight3D.cpp
     src/3d/graphics/WaterExclusions3D.cpp
@@ -1860,7 +1864,7 @@ haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/2d/particles2d.glsl" S
 if(HAYLEN_PLUGIN_GRAPHICS3D)
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/mesh3d.glsl")
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/weighted3d.glsl")
-  foreach(surface bend3d terrain3d water3d foliage3d fur3d contour3d impostor3d particle3d trail3d sprite3d text3d)
+  foreach(surface bend3d terrain3d water3d foliage3d fur3d contour3d impostor3d particle3d trail3d vertexanimation3d sprite3d text3d)
     haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/${surface}.glsl")
   endforeach()
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/splat3d.glsl")

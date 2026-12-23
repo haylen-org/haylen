@@ -121,7 +121,7 @@ The engine reads the files of LM-63-1995, LM-63-2002 and LM-63-2019 with the pho
 ```lua
 local assets = require('haylen.assets')
 
-local profile = assets.load('lightProfile3d', 'lamps/desk.ies')
+local profile = assets.load('lamps/desk.ies')
 local lamp = world:addLight({type = 'point', intensity = profile.peakIntensity, position = m.vec3(0, 2.2, 0), direction = m.vec3(0, -1, 0), range = 12, profile = profile})
 local hall = tree:add({name = 'hall lamp', position = m.vec3(4, 3, 0), rotation = m.fromEuler(m.vec3(-math.pi / 2, 0, 0))})
 hall:addComponent('light3d', {type = 'point', intensity = 900, range = 15, profile = 'lamps/wall-washer.ies'})

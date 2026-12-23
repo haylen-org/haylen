@@ -38,7 +38,7 @@ TEST_F(SurfaceShaders3DTest, GivesMaterialsTheSurfacesOfTheEngineAndTheirUniform
         return tostring(water.shader ~= nil) .. ' ' .. string.format('%.1f %.1f', color.b, color.a)
     )"), "true 0.4 0.8");
     // clang-format on
-    EXPECT_EQ(lua("local ok, message = pcall(graphics3d.surfaceShader, 'lava') return message"), "The engine has no surface shader \"lava\". The surface shaders are \"bend\", \"foliage\", \"fur\", \"impostor\", \"particle\", \"terrain\", \"trail\" and \"water\".");
+    EXPECT_EQ(lua("local ok, message = pcall(graphics3d.surfaceShader, 'lava') return message"), "The engine has no surface shader \"lava\". The surface shaders are \"bend\", \"foliage\", \"fur\", \"impostor\", \"particle\", \"terrain\", \"trail\", \"vertexAnimation\" and \"water\".");
 }
 
 TEST_F(SurfaceShaders3DTest, WritesWavesOfWaterAndTheWindOfFoliage) {

@@ -77,7 +77,7 @@ class Graphics3DBinding final {
     [[nodiscard]] static haylen::core::Lifetime getLifetime(lua_State* L, int owner);
     static void pushConnection(lua_State* L, int owner, haylen::core::Connection connection);
 
-    // Returns the surface shader of the engine of the name with `surfaceShader(name)`, `'bend'`, `'foliage'`, `'fur'`, `'impostor'`, `'particle'`, `'terrain'`, `'trail'` or `'water'`, which a material takes as its `shader`.
+    // Returns the surface shader of the engine of the name with `surfaceShader(name)`, `'bend'`, `'foliage'`, `'fur'`, `'impostor'`, `'particle'`, `'terrain'`, `'trail'`, `'vertexAnimation'` or `'water'`, which a material takes as its `shader`.
     static int surfaceShader(lua_State* L);
 
     // Writes Gerstner waves into a material of the water surface shader with `setWaves(material, waves, time)`, the waves of `math.newGerstnerWaves3D` or a list of their tables, at the time in seconds of the waves of the physics.

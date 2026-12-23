@@ -29,16 +29,28 @@ class GltfMaterial3D final {
     // Throws as `ModelData3D::fromGltf` does.
     [[nodiscard]] static Result read(const gltf::Document& document, const gpu::Device::Capabilities& device, const graphics::ImageDecoders& decoders);
 
+    // Reads the materials without a texture or a map, for the shapes of the model alone, so no image decodes.
+    [[nodiscard]] static Result readWithoutImages(const gltf::Document& document);
+
   private:
     using TextureKey = std::tuple<std::size_t, std::optional<std::size_t>, graphics::Texture::ColorSpace>;
 
-    GltfMaterial3D(const gltf::Document& source, const gpu::Device::Capabilities& gpu, const graphics::ImageDecoders& imageDecoders) noexcept : document(source), device(gpu), decoders(imageDecoders) {}
+    // What decodes the images of the document.
+    struct Decoding {
+        const gpu::Device::Capabilities& device;
+        const graphics::ImageDecoders& decoders;
+    };
 
+    GltfMaterial3D(const gltf::Document& source, const Decoding* images) noexcept : document(source), decoding(images) {}
+
+    [[nodiscard]] Result readMaterials();
     [[nodiscard]] ModelData3D::Material readMaterial(std::size_t material);
     void readSurface(const gltf::Material& source, ModelData3D::Material& result, const std::string& owner);
     void readLayers(const gltf::Material& source, ModelData3D::Material& result, const std::string& owner);
     [[nodiscard]] Material3D::Map readMap(const std::optional<gltf::Material::TextureInfo>& info, std::vector<std::size_t>& images, const std::string& owner);
-    [[nodiscard]] std::size_t readTexture(const gltf::Material::TextureInfo& info, graphics::Texture::ColorSpace colorSpace, const std::string& owner);
+
+    // The place of the texture among those of the result, or nothing without the decoding of images.
+    [[nodiscard]] std::optional<std::size_t> readTexture(const gltf::Material::TextureInfo& info, graphics::Texture::ColorSpace colorSpace, const std::string& owner);
     [[nodiscard]] std::size_t findImage(std::size_t texture, const std::string& owner) const;
     [[nodiscard]] graphics::Image decodePixels(std::size_t image) const;
     [[nodiscard]] Material3D::TextureTransform readTransform(const gltf::Material::TextureInfo& info, const std::string& owner);
@@ -50,8 +62,7 @@ class GltfMaterial3D final {
     [[nodiscard]] static math::Color readColor(math::Vec3 linear) noexcept;
 
     const gltf::Document& document;
-    const gpu::Device::Capabilities& device;
-    const graphics::ImageDecoders& decoders;
+    const Decoding* decoding = nullptr;
     Result result;
     std::map<TextureKey, std::size_t> textures;
 

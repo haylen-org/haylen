@@ -19,12 +19,20 @@
 namespace haylen::graphics3d {
 
 GltfMaterial3D::Result GltfMaterial3D::read(const gltf::Document& document, const gpu::Device::Capabilities& device, const graphics::ImageDecoders& decoders) {
-    GltfMaterial3D reader(document, device, decoders);
+    const Decoding decoding{.device = device, .decoders = decoders};
+    return GltfMaterial3D(document, &decoding).readMaterials();
+}
+
+GltfMaterial3D::Result GltfMaterial3D::readWithoutImages(const gltf::Document& document) {
+    return GltfMaterial3D(document, nullptr).readMaterials();
+}
+
+GltfMaterial3D::Result GltfMaterial3D::readMaterials() {
     for (std::size_t material = 0; material < document.materials.size(); ++material) {
-        reader.result.materials.push_back(reader.readMaterial(material));
+        result.materials.push_back(readMaterial(material));
     }
 
-    return std::move(reader.result);
+    return std::move(result);
 }
 
 ModelData3D::Material GltfMaterial3D::readMaterial(std::size_t material) {
@@ -185,7 +193,7 @@ void GltfMaterial3D::readLayers(const gltf::Material& source, ModelData3D::Mater
         options.thicknessMap = readMap(source.volume->thicknessTexture, images, owner);
     }
 
-    if (images.empty()) {
+    if (images.empty() || decoding == nullptr) {
         return;
     }
 
@@ -207,11 +215,11 @@ void GltfMaterial3D::readLayers(const gltf::Material& source, ModelData3D::Mater
 // The maps of the layers pack the pixels of their images, so a KTX2 image of Basis Universal transcodes to its pixels whatever the device samples.
 graphics::Image GltfMaterial3D::decodePixels(std::size_t image) const {
     if (document.images[image].mimeType != "image/ktx2") {
-        return document.decodeImage(image, graphics::Image::kMaxSide, decoders);
+        return document.decodeImage(image, graphics::Image::kMaxSide, decoding->decoders);
     }
 
     const std::string label = std::format("image {} of {}", image, document.file);
-    const graphics::TextureImage texture = graphics::TextureImage::decode(document.getImageBytes(image), {}, gpu::Device::Capabilities{}, decoders, label);
+    const graphics::TextureImage texture = graphics::TextureImage::decode(document.getImageBytes(image), {}, gpu::Device::Capabilities{}, decoding->decoders, label);
     if (texture.getFormat() != gpu::Device::PixelFormat::Rgba8 || texture.getType() != gpu::Device::TextureType::Flat) {
         throw gltf::ReadError(gltf::ReadError::Problem::TextureSource, std::format("The KTX2 image {} of the glTF file \"{}\" is a map of a layer of a material, which takes the pixels of one flat image of low dynamic range. Give the map a PNG, JPEG or WebP image, or a KTX2 image of ETC1S or UASTC, in the tool that made the file.", image, document.file));
     }
@@ -226,6 +234,12 @@ Material3D::Map GltfMaterial3D::readMap(const std::optional<gltf::Material::Text
         return {};
     }
 
+    // The coordinates of the map still take their place among those of the meshes.
+    const Material3D::TextureTransform transform = readTransform(*info, owner);
+    if (decoding == nullptr) {
+        return {};
+    }
+
     const std::size_t image = findImage(info->index, owner);
     const auto found = std::ranges::find(images, image);
     const auto layer = static_cast<int>(found - images.begin());
@@ -236,10 +250,14 @@ Material3D::Map GltfMaterial3D::readMap(const std::optional<gltf::Material::Text
     const std::optional<std::size_t> sampler = document.textures[info->index].sampler;
     const gltf::Sampler::Wrap wrapS = sampler ? document.samplers[*sampler].wrapS : gltf::Sampler::Wrap::Repeat;
     const gltf::Sampler::Wrap wrapT = sampler ? document.samplers[*sampler].wrapT : gltf::Sampler::Wrap::Repeat;
-    return {.layer = layer, .transform = readTransform(*info, owner), .wrapU = readWrap(wrapS), .wrapV = readWrap(wrapT)};
+    return {.layer = layer, .transform = transform, .wrapU = readWrap(wrapS), .wrapV = readWrap(wrapT)};
 }
 
-std::size_t GltfMaterial3D::readTexture(const gltf::Material::TextureInfo& info, graphics::Texture::ColorSpace colorSpace, const std::string& owner) {
+std::optional<std::size_t> GltfMaterial3D::readTexture(const gltf::Material::TextureInfo& info, graphics::Texture::ColorSpace colorSpace, const std::string& owner) {
+    if (decoding == nullptr) {
+        return std::nullopt;
+    }
+
     const std::size_t image = findImage(info.index, owner);
     const std::optional<std::size_t> sampler = document.textures[info.index].sampler;
     const TextureKey key{image, sampler, colorSpace};
@@ -253,7 +271,7 @@ std::size_t GltfMaterial3D::readTexture(const gltf::Material::TextureInfo& info,
     std::string label = source.name.empty() ? std::format("{} image {}", document.file, image) : source.name;
     // The sampler decodes the colors of sRGB of a KTX2 image, and the values of a map stay as they are.
     const auto sampling = colorSpace == graphics::Texture::ColorSpace::Srgb ? graphics::TextureImage::Sampling::Decoded : graphics::TextureImage::Sampling::Encoded;
-    graphics::TextureImage decoded = graphics::TextureImage::decode(document.getImageBytes(image), options, device, decoders, label, sampling);
+    graphics::TextureImage decoded = graphics::TextureImage::decode(document.getImageBytes(image), options, decoding->device, decoding->decoders, label, sampling);
     result.textures.push_back({.image = std::move(decoded), .options = options, .label = std::move(label)});
     textures.emplace(key, result.textures.size() - 1);
     return result.textures.size() - 1;

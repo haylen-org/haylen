@@ -11,6 +11,7 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/3d/animation/SkinWeights3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/graphics/Image.hpp"
@@ -221,6 +222,9 @@ class MeshTools3D final {
     // Returns the mesh in the pose of the weights of its morph targets, one for each target, and of the palette of its skin, one matrix for each joint, which its joints and weights blend, as tools need for picking, bakes and exports. An empty palette leaves the skin out, and the posed mesh keeps no morph targets and no skin, so nothing poses it twice. Throws `std::invalid_argument` also for weights of another count than the targets, a palette of a mesh without joints or a joint past the palette.
     [[nodiscard]] static MeshData3D pose(const MeshData3D& mesh, std::span<const float> morphWeights, std::span<const math::Mat4> palette);
 
+    // Poses a mesh whose joints and weights live beside it, such as those of 8 influences for each vertex. Throws `std::invalid_argument` also for weights of another count of vertices than the mesh and a palette of another size than their joints.
+    [[nodiscard]] static MeshData3D pose(const MeshData3D& mesh, std::span<const float> morphWeights, const animation3d::SkinWeights3D& skin, std::span<const math::Mat4> palette);
+
     // Gives the mesh texture coordinates of a lightmap in `uv1`, charts of its triangles packed into one square without overlap with the padding around each, splitting the vertices on the edges of the charts, where the triangles of the levels of detail take charts of their own. Throws `std::invalid_argument` also for a resolution outside 64 to 8192, padding outside 0 to 64, or charts that do not fit one square of the resolution.
     [[nodiscard]] static MeshData3D unwrap(const MeshData3D& mesh, const UnwrapOptions& options);
 
@@ -250,6 +254,7 @@ class MeshTools3D final {
     [[nodiscard]] static bool isLightmapSeam(const MeshData3D& mesh, const std::array<std::uint32_t, 2>& first, const std::array<std::uint32_t, 2>& second, float leastCosine) noexcept;
     static void checkLightmap(const Lightmap& lightmap);
     static void checkLightmap(const MeshData3D& mesh, const Lightmap& lightmap);
+    [[nodiscard]] static MeshData3D poseVertices(const MeshData3D& mesh, std::span<const float> morphWeights, const animation3d::SkinWeights3D* skin, std::span<const math::Mat4> palette);
     static void refreshNormals(MeshData3D& mesh, bool tangents);
     [[nodiscard]] static MeshData3D subdivideOnce(const MeshData3D& mesh, Subdivision scheme);
     [[nodiscard]] static bool attributesMatch(const MeshData3D& mesh, std::uint32_t lhs, std::uint32_t rhs, float tolerance) noexcept;

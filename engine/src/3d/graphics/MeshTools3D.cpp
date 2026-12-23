@@ -1439,12 +1439,48 @@ void MeshTools3D::undo(MeshData3D& mesh, const SculptUndo& undo) {
 }
 
 MeshData3D MeshTools3D::pose(const MeshData3D& mesh, std::span<const float> morphWeights, std::span<const math::Mat4> palette) {
+    if (palette.empty()) {
+        return poseVertices(mesh, morphWeights, nullptr, palette);
+    }
+
+    mesh.validate();
+    if (mesh.joints.empty()) {
+        throw std::invalid_argument("Posing takes a palette only for a mesh with joints and weights.");
+    }
+
+    const std::size_t count = mesh.getVertexCount();
+    std::vector<std::uint16_t> joints{};
+    std::vector<float> weights{};
+    joints.reserve(count * 4);
+    weights.reserve(count * 4);
+    for (std::size_t vertex = 0; vertex < count; ++vertex) {
+        const std::array<std::uint16_t, 4>& set = mesh.joints[vertex];
+        const math::Vec4 weight = mesh.weights[vertex];
+        if (std::ranges::any_of(set, [&palette](std::uint16_t joint) { return joint >= palette.size(); })) {
+            throw std::invalid_argument(std::format("Vertex {} of the mesh names a joint past the {} matrices of the palette.", vertex, palette.size()));
+        }
+        joints.insert(joints.end(), set.begin(), set.end());
+        const float sum = weight.x + weight.y + weight.z + weight.w;
+        const float scale = sum > 0.0F ? 1.0F / sum : 0.0F;
+        weights.insert(weights.end(), {weight.x * scale, weight.y * scale, weight.z * scale, weight.w * scale});
+    }
+
+    const animation3d::SkinWeights3D skin(4, std::move(joints), std::move(weights), palette.size());
+    return poseVertices(mesh, morphWeights, &skin, palette);
+}
+
+MeshData3D MeshTools3D::pose(const MeshData3D& mesh, std::span<const float> morphWeights, const animation3d::SkinWeights3D& skin, std::span<const math::Mat4> palette) {
+    if (skin.getVertexCount() != mesh.getVertexCount()) {
+        throw std::invalid_argument(std::format("The skin weights hold {} vertices, while the mesh has {}.", skin.getVertexCount(), mesh.getVertexCount()));
+    }
+
+    return poseVertices(mesh, morphWeights, &skin, palette);
+}
+
+MeshData3D MeshTools3D::poseVertices(const MeshData3D& mesh, std::span<const float> morphWeights, const animation3d::SkinWeights3D* skin, std::span<const math::Mat4> palette) {
     mesh.validate();
     if (morphWeights.size() != mesh.morphTargets.size()) {
         throw std::invalid_argument(std::format("Posing takes one weight for each of the {} morph targets, but it has {}.", mesh.morphTargets.size(), morphWeights.size()));
-    }
-    if (!palette.empty() && mesh.joints.empty()) {
-        throw std::invalid_argument("Posing takes a palette only for a mesh with joints and weights.");
     }
 
     MeshData3D result = mesh;
@@ -1473,27 +1509,10 @@ MeshData3D MeshTools3D::pose(const MeshData3D& mesh, std::span<const float> morp
         normal = normal.isZero() ? normal : normal.getNormalized();
     }
 
-    if (!palette.empty()) {
-        std::vector<std::uint16_t> joints{};
-        std::vector<float> weights{};
-        joints.reserve(count * 4);
-        weights.reserve(count * 4);
-        for (std::size_t vertex = 0; vertex < count; ++vertex) {
-            const std::array<std::uint16_t, 4>& set = mesh.joints[vertex];
-            const math::Vec4 weight = mesh.weights[vertex];
-            if (std::ranges::any_of(set, [&palette](std::uint16_t joint) { return joint >= palette.size(); })) {
-                throw std::invalid_argument(std::format("Vertex {} of the mesh names a joint past the {} matrices of the palette.", vertex, palette.size()));
-            }
-            joints.insert(joints.end(), set.begin(), set.end());
-            const float sum = weight.x + weight.y + weight.z + weight.w;
-            const float scale = sum > 0.0F ? 1.0F / sum : 0.0F;
-            weights.insert(weights.end(), {weight.x * scale, weight.y * scale, weight.z * scale, weight.w * scale});
-        }
-
-        const animation3d::SkinWeights3D skin(4, std::move(joints), std::move(weights), palette.size());
+    if (skin != nullptr) {
         const std::vector<math::Vec3> positions = result.positions;
         const std::vector<math::Vec3> normals = result.normals;
-        animation3d::Skinning3D::applyLinear(skin, palette, {positions, normals, result.positions, result.normals});
+        animation3d::Skinning3D::applyLinear(*skin, palette, {positions, normals, result.positions, result.normals});
 
         // The tangents turn as normals do, through a second pass whose positions go to scratch.
         if (!result.tangents.empty()) {
@@ -1502,7 +1521,7 @@ MeshData3D MeshTools3D::pose(const MeshData3D& mesh, std::span<const float> morp
             for (std::size_t vertex = 0; vertex < count; ++vertex) {
                 directions[vertex] = result.tangents[vertex].getXyz();
             }
-            animation3d::Skinning3D::applyLinear(skin, palette, {positions, directions, scratch, directions});
+            animation3d::Skinning3D::applyLinear(*skin, palette, {positions, directions, scratch, directions});
             for (std::size_t vertex = 0; vertex < count; ++vertex) {
                 result.tangents[vertex] = math::Vec4::fromVec3(directions[vertex], result.tangents[vertex].w);
             }

@@ -448,6 +448,8 @@ haylen_add_plugin_module(haylen.graphics3d PLUGIN haylen.graphics3d CLASS haylen
   src/3d/graphics/TemporalAntialiasing3DBinding.cpp
   src/3d/graphics/Text3DBinding.cpp
   src/3d/graphics/TextPath3DBinding.cpp
+  src/3d/graphics/VertexAnimation3DBinding.cpp
+  src/3d/graphics/VertexAnimationData3DBinding.cpp
   src/3d/graphics/ViewEffect3DBinding.cpp
   src/3d/graphics/ViewGizmo3DBinding.cpp
   src/3d/graphics/XrControllers3DBinding.cpp

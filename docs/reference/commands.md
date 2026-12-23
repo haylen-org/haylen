@@ -11,7 +11,7 @@ haylen plugin add|update|remove|list|new|package
 haylen project inspect
 haylen sdk build|join|list
 haylen app new|prepare|build|verify|run|test|check|package|sign|zip|serve|capture
-haylen app bake collision|fracture
+haylen app bake collision|fracture|vertex-animation
 haylen app import|export
 haylen serve [folder]
 haylen content build|verify|inspect|diff|publish|compact|keys
@@ -229,6 +229,16 @@ haylen app bake fracture [app] --model <file> --node <name> [--output <file>] [-
 Splits the convex hull of the mesh of the node named by `--node` in a glTF file of the content of the app into the pieces that it breaks into, the cells of random points inside it, and writes them into the file, as the [3D physics guide](../3d/physics.md#fracture) describes. Each piece is a mesh with flat normals and the material of the mesh of the node, and a root node of a scene of its own named after the node, which nothing that shows the scenes of the file shows and which `physics3d.piecesFromGltf` reads. It writes the model itself unless `--output` names another file of the content of the same form. The option `--pieces`, from 2 to 256, is 12 by default, `--seed`, 1 by default, splits the node another way, and `--min-piece-millimeters`, 50 by default, leaves out the cells thinner than it. A node that the file lacks, a node without a mesh or a file that already holds the pieces of the node fails with a sentence that says what to change. The model tool reads the options of both bakes through the types `CollisionBake` and `FractureBake` of its [type registry](../core/types.md), which give each option its default, its unit, its hint and its range, so a value outside the range, such as 300 pieces, fails with a sentence that names the option and its range.
 
 Result: `model`, `node`, `output`, the file it wrote, and `report`, the lines of the model tool.
+
+### app bake vertex-animation
+
+```sh
+haylen app bake vertex-animation [app] --model <file> [--output <file>] [--node <name>] [--clips <names>] [--held-clips <names>] [--frames-per-second <frames>] [--levels <count>] [--tangents]
+```
+
+Bakes the clips of a glTF file of the content of the app, such as `models/fan.glb`, into a `.vertexanimation` file, which the app loads as the asset `vertexAnimation3d` and shows thousands of times without a skeleton, as the [guide of surfaces](../3d/surfaces.md#crowds) describes. It writes the file beside the model with its name, `models/fan.vertexanimation`, unless `--output` names another one of the content, and the model stays as it is. The option `--node` bakes the node of that name with everything under it instead of the whole model, `--clips` takes the names of the clips to bake apart by commas, such as `idle,cheer`, in the order they get, or every clip without it, and `--held-clips` names the ones that hold their last frame instead of looping. The option `--frames-per-second`, 30 by default, takes a number from 1 to 240, `--levels`, 0 by default, adds up to 8 levels of detail to the mesh, each with half the triangles of the one before it, and `--tangents` bakes the tangents too, which only a surface that reads normal maps needs. A node or a clip that the file lacks, a node without meshes or more frames than one texture holds fails with a sentence that says what to change.
+
+Result: `model`, `output`, the file it wrote, and `report`, the lines of the model tool, one for each clip it baked.
 
 ### app import
 

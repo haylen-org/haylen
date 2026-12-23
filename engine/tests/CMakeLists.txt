@@ -156,6 +156,7 @@ set(HAYLEN_TEST_SOURCES
   3d/graphics/TextComponent3DTests.cpp
   3d/graphics/TextMesher3DTests.cpp
   3d/graphics/TextPath3DTests.cpp
+  3d/graphics/VertexAnimation3DTests.cpp
   3d/graphics/XrControllers3DTests.cpp
   3d/graphics/XrHands3DTests.cpp
   3d/lighting/Environment3DTests.cpp
@@ -402,6 +403,7 @@ set(HAYLEN_TEST_SOURCES
   model/FractureBakerTests.cpp
   model/ModelPreparerTests.cpp
   model/TextureEncoderTests.cpp
+  model/VertexAnimationBakerTests.cpp
   net/CommandHistoryTests.cpp
   net/ConnectTokenTests.cpp
   net/ContractSocketTests.cpp
@@ -873,7 +875,7 @@ gtest_discover_tests(haylen-tests
   PROPERTIES TIMEOUT 120
 )
 
-# The fuzzers of the content formats, of input recordings, of MessagePack, of the messages of peers, of the packets of UDP sessions, of highlight rules, of state graphs, of image placeholders, of image files, of the OpenEXR images that the content tool converts, of SVG documents, of navigation meshes, of Ogg pages, of TrueType fonts, of glTF files, of compressed splats, of BMFont files, of the data of 3D physics shapes and of 3D physics queries run their parsers on the inputs libFuzzer generates.
+# The fuzzers of the content formats, of input recordings, of MessagePack, of the messages of peers, of the packets of UDP sessions, of highlight rules, of state graphs, of image placeholders, of image files, of the OpenEXR images that the content tool converts, of SVG documents, of navigation meshes, of Ogg pages, of TrueType fonts, of glTF files, of compressed splats, of vertex animations, of BMFont files, of the data of 3D physics shapes and of 3D physics queries run their parsers on the inputs libFuzzer generates.
 if(HAYLEN_BUILD_FUZZERS)
   add_executable(haylen-content-fuzzer fuzz/ContentFuzzer.cpp support/ContentParsers.cpp support/ReleaseFixture.cpp support/TemporaryDirectory.cpp support/TestFiles.cpp)
   set_target_properties(haylen-content-fuzzer PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
@@ -945,6 +947,12 @@ if(HAYLEN_BUILD_FUZZERS)
   target_link_libraries(haylen-timeline-fuzzer PRIVATE haylen::engine haylen-plugins)
   target_link_options(haylen-timeline-fuzzer PRIVATE -fsanitize=fuzzer)
   haylen_enable_warnings(haylen-timeline-fuzzer)
+
+  add_executable(haylen-vertex-animation-fuzzer fuzz/VertexAnimationFuzzer.cpp)
+  set_target_properties(haylen-vertex-animation-fuzzer PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
+  target_link_libraries(haylen-vertex-animation-fuzzer PRIVATE haylen::engine haylen-plugins)
+  target_link_options(haylen-vertex-animation-fuzzer PRIVATE -fsanitize=fuzzer)
+  haylen_enable_warnings(haylen-vertex-animation-fuzzer)
 
   add_executable(haylen-placeholder-fuzzer fuzz/ImagePlaceholderFuzzer.cpp)
   set_target_properties(haylen-placeholder-fuzzer PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")

@@ -243,7 +243,7 @@ TEST_F(SurfaceShaders3DTest, RefusesASurfaceThatTheEngineDoesNotHaveAndNamesTheO
         static_cast<void>(getShaders().getSurface("lava"));
         FAIL() << "The surface was not refused.";
     } catch (const std::invalid_argument& error) {
-        EXPECT_STREQ(error.what(), "The engine has no surface shader \"lava\". The surface shaders are \"bend\", \"foliage\", \"fur\", \"impostor\", \"particle\", \"terrain\", \"trail\" and \"water\".");
+        EXPECT_STREQ(error.what(), "The engine has no surface shader \"lava\". The surface shaders are \"bend\", \"foliage\", \"fur\", \"impostor\", \"particle\", \"terrain\", \"trail\", \"vertexAnimation\" and \"water\".");
     }
 }
 

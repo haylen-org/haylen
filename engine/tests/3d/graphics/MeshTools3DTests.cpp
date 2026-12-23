@@ -11,6 +11,7 @@
 #include <stdexcept>
 #include <vector>
 
+#include "haylen/3d/animation/SkinWeights3D.hpp"
 #include "haylen/3d/graphics/MeshTools3D.hpp"
 #include "haylen/3d/graphics/Primitives3D.hpp"
 #include "haylen/math/Mat4.hpp"
@@ -382,6 +383,31 @@ TEST_F(MeshTools3DTest, StitchMakesBothSidesOfASeamSampleTheSameLight) {
     MeshTools3D::stitchLightmap(sphere, lightmap, {.iterations = 256});
     EXPECT_LT(measure(), 0.05F);
     EXPECT_THROW(MeshTools3D::stitchLightmap(sphere, lightmap, {.iterations = 0}), std::invalid_argument);
+}
+
+// Joints and weights beside a mesh bend it as the same ones in its vertices do, and those of another count of vertices are refused.
+TEST_F(MeshTools3DTest, PosesAMeshWithTheWeightsBesideIt) {
+    MeshData3D bound = twoTriangles();
+    std::vector<std::uint16_t> joints;
+    std::vector<float> weights;
+    for (std::size_t vertex = 0; vertex < bound.getVertexCount(); ++vertex) {
+        const float share = static_cast<float>(vertex) / 5.0F;
+        bound.joints.push_back({0, 1, 0, 0});
+        bound.weights.push_back({1.0F - share, share, 0.0F, 0.0F});
+        joints.insert(joints.end(), {0, 1, 0, 0, 0, 0, 0, 0});
+        weights.insert(weights.end(), {1.0F - share, share, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F});
+    }
+
+    const std::array palette{math::Mat4::identity(), math::Mat4::compose({0.0F, 2.0F, 0.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})};
+    const animation3d::SkinWeights3D beside(8, joints, weights, 2);
+    const MeshData3D expected = MeshTools3D::pose(bound, {}, palette);
+    const MeshData3D posed = MeshTools3D::pose(twoTriangles(), {}, beside, palette);
+    EXPECT_NEAR(posed.positions[5].y, 2.0F, 1e-5F);
+    for (std::size_t vertex = 0; vertex < bound.getVertexCount(); ++vertex) {
+        EXPECT_LT((posed.positions[vertex] - expected.positions[vertex]).getLength(), 1e-5F);
+    }
+
+    EXPECT_THROW(static_cast<void>(MeshTools3D::pose(cube(), {}, beside, palette)), std::invalid_argument);
 }
 
 TEST_F(MeshTools3DTest, AnEncodedLightmapGivesItsLightBack) {

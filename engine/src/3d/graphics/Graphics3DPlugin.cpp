@@ -34,6 +34,8 @@
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/ModelData3D.hpp"
 #include "haylen/3d/graphics/SceneTransition3D.hpp"
+#include "haylen/3d/graphics/VertexAnimation3D.hpp"
+#include "haylen/3d/graphics/VertexAnimationData3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/animation/TracksClient.hpp"
 #include "haylen/assets/Manager.hpp"
@@ -176,6 +178,7 @@ void Graphics3DPlugin::start(core::Engine& engine) {
 
     addModelType(engine);
     addLightProfileType(engine);
+    addVertexAnimationType(engine);
     addMaterialType(engine, getLifetime());
     addSplatsType(engine);
     addModelViews(engine);
@@ -237,6 +240,21 @@ void Graphics3DPlugin::addLightProfileType(core::Engine& engine) {
         },
         .finalize = [](LightProfile3D profile, const assets::Manager::Request&) { return std::make_shared<LightProfile3D>(std::move(profile)); },
         .view = [](const std::shared_ptr<LightProfile3D>& profile) { return *profile; },
+    }, getLifetime());
+    // clang-format on
+}
+
+// An animation reads its file on a worker and makes its mesh and the texture of its frames on the frame thread. The instances that play it keep the animation they took, so a file that changes reaches those that load it again.
+void Graphics3DPlugin::addVertexAnimationType(core::Engine& engine) {
+    graphics::Device& device = engine.getGraphics();
+    // clang-format off
+    engine.getAssets().addType<VertexAnimation3D, VertexAnimationData3D, VertexAnimation3D>({
+        .name = "vertexAnimation3d",
+        .extensions = {".vertexanimation"},
+        .normalize = [](const core::Json&) { return core::Json::object(); },
+        .decode = [](assets::Manager::Request& request) { return VertexAnimationData3D::decode(request.bytes, request.path); },
+        .finalize = [&device](VertexAnimationData3D data, const assets::Manager::Request& request) { return std::make_shared<VertexAnimation3D>(VertexAnimation3D::create(device, data, request.path)); },
+        .view = [](std::shared_ptr<VertexAnimation3D> animation) { return VertexAnimation3D::share(std::move(animation)); },
     }, getLifetime());
     // clang-format on
 }

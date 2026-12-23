@@ -2,6 +2,7 @@ from typing import ClassVar
 
 from haylen.cli.commands.app_bake_collision import AppBakeCollisionCommand
 from haylen.cli.commands.app_bake_fracture import AppBakeFractureCommand
+from haylen.cli.commands.app_bake_vertex_animation import AppBakeVertexAnimationCommand
 from haylen.cli.commands.app_build import AppBuildCommand
 from haylen.cli.commands.app_capture import AppCaptureCommand
 from haylen.cli.commands.app_check import AppCheckCommand
@@ -95,6 +96,7 @@ class CommandTree:
         AppZipCommand,
         AppBakeCollisionCommand,
         AppBakeFractureCommand,
+        AppBakeVertexAnimationCommand,
         AppImportCommand,
         AppExportCommand,
         AppServeCommand,

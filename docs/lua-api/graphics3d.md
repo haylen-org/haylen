@@ -32,6 +32,11 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics3d.newModelAsync(bytes, options)`](#graphics3dnewmodelasyncbytes-options) | A promise of a new model | [Model3D](#model3d) |
 | [`graphics3d.setMaterialVariant(root, name)`](#graphics3dsetmaterialvariantroot-name) | Nothing | [Model3D](#model3d) |
 | [`graphics3d.materialVariant(root)`](#graphics3dmaterialvariantroot) | A string or `nil` | [Model3D](#model3d) |
+| [`graphics3d.newVertexAnimation(data, name)`](#graphics3dnewvertexanimationdata-name) | A new vertex animation on the GPU | [VertexAnimation3D](#vertexanimation3d) |
+| [`graphics3d.newVertexAnimationData(options)`](#graphics3dnewvertexanimationdataoptions) | A new vertex animation on the CPU | [VertexAnimationData3D](#vertexanimationdata3d) |
+| [`graphics3d.newVertexAnimationDataAsync(options)`](#graphics3dnewvertexanimationdataasyncoptions) | A promise of a new vertex animation on the CPU | [VertexAnimationData3D](#vertexanimationdata3d) |
+| [`graphics3d.bakeVertexAnimationAsync(bytes, options)`](#graphics3dbakevertexanimationasyncbytes-options) | A promise of the vertex animation of a model | [VertexAnimationData3D](#vertexanimationdata3d) |
+| [`graphics3d.decodeVertexAnimation(bytes, name)`](#graphics3ddecodevertexanimationbytes-name) | The vertex animation of a file | [VertexAnimationData3D](#vertexanimationdata3d) |
 | [`graphics3d.primitives`](#primitives) | The generators of meshes on the CPU | [Primitives](#primitives) |
 | [`graphics3d.meshTools`](#mesh-tools) | The tools that change meshes on the CPU | [Mesh tools](#mesh-tools) |
 | [`graphics3d.newMaterial(options)`](#graphics3dnewmaterialoptions) | A new material | [Material3D](#material3d) |
@@ -356,7 +361,7 @@ The table `graphics3d.meshTools` holds the tools that work on meshes of the CPU,
 | `meshTools.bend(data, curve, options)` | `MeshData3D` | Lays the length of the mesh along `-z` onto the [`Spline3D`](math.md#spline3d) `curve` from `offset` meters along it, `0`, with `x` along the binormal and `y` along the normal of the frames of the curve, or over the whole curve with `stretch`, `false`. |
 | `meshTools.sculpt(data, stroke)` | `SculptUndo3D` | Moves the vertices under a brush, as [its section](#graphics3dmeshtoolssculptdata-stroke) describes. |
 | `meshTools.undo(data, undo)` | nothing | Puts back what the `SculptUndo3D` `undo` of the data changed. |
-| `meshTools.pose(data, morphWeights, palette)` | `MeshData3D` | The mesh in the pose of the optional list of the weights of its morph targets, one for each target, and of the optional list of the `Mat4` of the palette of its skin, one for each joint, without morph targets and skin, as picking, bakes and exports need. |
+| `meshTools.pose(data, morphWeights, palette, skinWeights)` | `MeshData3D` | The mesh in the pose of the optional list of the weights of its morph targets, one for each target, and of the optional list of the `Mat4` of the palette of its skin, one for each joint, without morph targets and skin, as picking, bakes and exports need. The optional [`SkinWeights3D`](animation3d.md#skinweights3d) gives the joints of a mesh that keeps them beside its data, such as those of 8 influences for each vertex. |
 | `meshTools.unwrap(data, options)` | `MeshData3D` | The mesh with the texture coordinates of a lightmap in `uv1`: charts of its triangles packed into one square image of `resolution` texels on a side, `1024`, from 64 to 8192, with `padding` texels around each, `2`, from 0 to 64. |
 | `meshTools.dilateLightmap(data, light, distance)` | nothing | Spreads the light of each chart of the mesh over the empty texels around it, up to `distance` texels, `4`, from 1 to 64, in place. The table `light` holds `width`, `height` and `light`, a [`FloatBuffer`](collections.md#floatbuffer) of four numbers for each texel, as [`graphics.readTargetLightAsync`](graphics.md#graphicsreadtargetlightasynctarget-options) gives it. |
 | `meshTools.stitchLightmap(data, light, options)` | nothing | Changes the texels of `light` along the seams of the charts so both sides sample the same light, in place, in `iterations` passes, `32`, from 1 to 1024. It leaves the edges whose faces meet at more than `smoothingAngle` radians, `0.35`, as they are, since the light of a hard edge differs on purpose. |
@@ -765,7 +770,7 @@ A surface shader gives a material its own look, as the [surface shaders guide](.
 
 #### graphics3d.surfaceShader(name)
 
-Returns the surface shader of the engine of the name: `'bend'`, `'foliage'`, `'fur'`, `'impostor'`, `'particle'`, `'terrain'`, `'trail'` or `'water'`, which a material takes in its `shader` option. Another name raises `The engine has no surface shader "<name>". The surface shaders are "bend", "foliage", "fur", "impostor", "particle", "terrain", "trail" and "water".`
+Returns the surface shader of the engine of the name: `'bend'`, `'foliage'`, `'fur'`, `'impostor'`, `'particle'`, `'terrain'`, `'trail'`, `'vertexAnimation'` or `'water'`, which a material takes in its `shader` option. Another name raises `The engine has no surface shader "<name>". The surface shaders are "bend", "foliage", "fur", "impostor", "particle", "terrain", "trail", "vertexAnimation" and "water".`
 
 ```lua
 local graphics3d = require('haylen.graphics3d')
@@ -2403,6 +2408,127 @@ local ship = assets.load('models/ship.glb'):instantiate(tree, {name = 'ship', po
 print(ship:find('Mast').worldPosition)
 ```
 
+## VertexAnimation3D
+
+The clips of a mesh as frames in a texture, which the vertex stage plays, so thousands of instances of the mesh each play a clip at their own time without a skeleton, as the [guide of crowds](../3d/surfaces.md#crowds) explains. The asset `vertexAnimation3d` of [`haylen.assets`](assets.md) loads the `.vertexanimation` files of the package, and `graphics3d.newVertexAnimation` makes one from data. Two handles of one animation are `==`. Its read-only properties:
+
+| Property | Type | Meaning |
+| --- | --- | --- |
+| `mesh` | [`Mesh3D`](#mesh3d) | The mesh that every instance shows, whose bounds hold every frame of every clip. |
+| `texture` | [`Texture`](graphics.md#texture) | The texture of the frames, which `animation:writeTo` gives a material. |
+| `clips` | list of tables | The clips in their order, as the [`clips`](#vertexanimationdata3d) of its data. |
+| `materials` | list | The place of the material of each slot of the mesh among the materials of its model, counted from 1, or `false` for a slot without one. |
+
+### graphics3d.newVertexAnimation(data, name)
+
+Returns a new `VertexAnimation3D` of a [`VertexAnimationData3D`](#vertexanimationdata3d), with its mesh and its texture on the GPU. The optional string `name` labels both in the captures of the GPU. Frames that need more rows of texels than the textures of the device hold raise `The frames of a vertex animation need a texture of <count> rows, but this device holds at most <count>. Bake fewer clips, a lower rate or a mesh with fewer vertices.`
+
+### animation:customData(playback)
+
+Returns the `Vec4` that an instance takes as its [`customData`](#meshinstance3d) to play a clip. Its first number is the seconds that the clip runs ahead of the time of the world, its second the speed and its third the place of the clip, counted from 0. The fourth is 0 and belongs to the app. The table `playback` takes these keys:
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `clip` | string | required | The name of the clip. |
+| `speed` | number | `1` | How fast the clip plays, backward below 0 and still at 0. |
+| `time` | number | `0` | The seconds of the clip where the instance starts. |
+| `worldTime` | number | `0` | The `time` of the [render world](#renderworld3d) at the moment the instance starts, so the clip starts at `time` now. Without it, `time` is where the clip stands when the time of the world is 0. |
+
+A table without a clip raises `An instance of a vertex animation needs the name of the "clip" that it plays.`, another clip `The vertex animation has no clip named "<name>".` and numbers that are not finite `A vertex animation plays at a finite speed, from a finite time.`
+
+```lua
+fan.customData = animation:customData({clip = 'Cheer', speed = 1.1, worldTime = world.time})
+```
+
+### animation:newMaterial(source)
+
+Returns a new material of the surface `'vertexAnimation'` of [`graphics3d.surfaceShader`](#graphics3dsurfaceshadername) that plays the animation and looks like the material `source`, or like a new white one without it: its base color with its texture, its roughness, its metallic share, the light it gives off, its alpha and how it draws. It reads no other texture of the source and lights every lit model as `'lit'`.
+
+### animation:newMaterials(materials)
+
+Returns the list of the materials of every slot of the mesh, each made as `animation:newMaterial` does from the list `materials` of the model that the animation was baked from, such as the `materials` of its [`Model3D`](#model3d). A slot without a material takes the default material of glTF, so an empty list serves a model without materials. A list that lacks the material of a slot raises `The vertex animation draws with the material <place> of its model, but the list holds <count>. Give it the materials of the model that it was baked from.`
+
+```lua
+local fan = assets.load('crowds/fan.vertexanimation')
+local materials = fan:newMaterials(assets.load('models/fan.glb').materials)
+world:add({mesh = fan.mesh, materials = materials, customData = fan:customData({clip = 'Idle', worldTime = world.time})})
+```
+
+### animation:writeTo(material)
+
+Writes the clips and the texture of the frames into a material whose surface shader includes `haylen/3d/vertexanimation3d.glsl`, so a shader of the app draws the crowd. A material of another shader raises `Only a material whose surface shader pastes the block "haylen_vertex_animation3d" takes a vertex animation. Take the surface "vertexAnimation" of "graphics3d.surfaceShader", or include "haylen/3d/vertexanimation3d.glsl" in the shader.`
+
+## VertexAnimationData3D
+
+The frames of the clips of a mesh on the CPU: the place, the normal and the tangent of every vertex at each frame. A place takes 16 bits along each axis of the box around every frame, and a direction 8 bits for each of its two numbers. Its read-only properties:
+
+| Property | Type | Meaning |
+| --- | --- | --- |
+| `mesh` | [`MeshData3D`](#meshdata3d) | The mesh at the first frame of the first clip, whose box and sphere hold every frame. |
+| `clips` | list of tables | The clips in their order, each with its `name`, its `duration` in seconds, its `framesPerSecond`, its `frameCount` and `loop`, `false` for a clip that holds its last frame. |
+| `materials` | list | The place of the material of each slot of the mesh among the materials of its model, counted from 1, or `false` for a slot without one. |
+| `box` | `Box3D` | The box around every frame of every clip. |
+| `byteSize` | integer | The bytes of the frames, which their texture takes on the GPU besides the buffers of the mesh. |
+
+### graphics3d.newVertexAnimationData(options)
+
+Returns a new `VertexAnimationData3D` of frames that the app gives, such as those of a cloth or a wave that a simulation made. The table `options` takes these keys:
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `mesh` | [`MeshData3D`](#meshdata3d) | required | The mesh with the triangles, the submeshes, the levels of detail, the texture coordinates and the colors. Its skin and its morph targets stay out. |
+| `clips` | list of tables | required | The clips, 1 to 64, each with its `name`, the list `frames` of `MeshData3D`, whose vertices stand in the order of the mesh with the normals and the tangents that the mesh has, `framesPerSecond`, `30`, and `loop`, `true`. The last frame of a clip that loops blends into its first one, so the clip leaves out the frame that repeats the first. |
+| `materials` | list | `false` for each slot | The place of the material of each slot of the mesh among the materials of a model, counted from 1, or `false` for a slot without one. |
+
+```lua
+local flat = graphics3d.primitives.plane({size = m.vec2(2, 2), widthSegments = 16, depthSegments = 16})
+local raised = graphics3d.meshTools.merge({flat}, {m.compose({0, 0.2, 0})})
+local lift = graphics3d.newVertexAnimationData({mesh = flat, clips = {{name = 'Lift', framesPerSecond = 2, frames = {flat, raised}}}})
+```
+
+### graphics3d.newVertexAnimationDataAsync(options)
+
+Returns a promise of what `graphics3d.newVertexAnimationData` returns, packed on a worker, for the frames of a large mesh. The table also takes `owner` and `cancel`, which give the call up as [`graphics3d.newModelAsync`](#graphics3dnewmodelasyncbytes-options) does.
+
+### graphics3d.bakeVertexAnimationAsync(bytes, options)
+
+Returns a promise of the `VertexAnimationData3D` of a glTF model, whose bytes are a string or a data view of a GLB file or of a `.gltf` file whose buffers are all `data:` URIs. The meshes of the model join into one, which its skeleton, its morph targets and its nodes move at each frame of the clips. The bake runs on a worker and takes long for many frames, so an app bakes what it ships with [`haylen app bake vertex-animation`](../reference/commands.md#app-bake-vertex-animation). The table `options` takes these keys:
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `name` | string | `'model.glb'` | The name of the file that messages give the model. |
+| `node` | string | the whole model | The name of the node whose meshes bake with those under it, with the place of that node at rest as the origin. |
+| `clips` | list of strings | every clip | The names of the clips to bake, in the order they get. |
+| `heldClips` | list of strings | none | The names of the clips that hold their last frame instead of looping. |
+| `framesPerSecond` | number | `30` | The frames of each second of a clip. |
+| `tangents` | boolean | `false` | Whether to bake the tangents, which a surface that reads normal maps needs. |
+| `lods` | table | none | The options of [`meshTools.generateLods`](#mesh-tools), for levels of detail that move with every frame. |
+| `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. |
+| `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first. |
+
+```lua
+async.spawn(function()
+    local data = graphics3d.bakeVertexAnimationAsync(assets.bytes('models/fan.glb'), {name = 'fan.glb', clips = {'Idle', 'Cheer'}, framesPerSecond = 15, owner = self}):await()
+    self.fan = graphics3d.newVertexAnimation(data, 'fan')
+end)
+```
+
+### graphics3d.decodeVertexAnimation(bytes, name)
+
+Returns the `VertexAnimationData3D` of the bytes of a `.vertexanimation` file, in a string or a data view, which `data:encode` or `haylen app bake vertex-animation` wrote. The optional string `name` is the name of the file in the message of a file that is damaged.
+
+### data:encode()
+
+Returns the bytes of a `.vertexanimation` file with the animation, as a string, which the app keeps or ships and `graphics3d.decodeVertexAnimation` reads.
+
+### data:sample(clip, seconds, vertex)
+
+Returns a table with the `position`, and the `normal` and the `tangent` where the mesh has them, of a vertex, counted from 1, at the seconds of the clip of the name, as the vertex stage moves it: wrapped for a clip that loops and held at the ends of another. An app reads there where a hand is that holds a flag. A vertex that the mesh lacks raises `The vertex animation has <count> vertices, counted from 1, and none at the place <vertex>.`
+
+```lua
+local hand = data:sample('Cheer', 0.5, 812).position
+```
+
 ## Splats3D
 
 A cloud of gaussian splats on the GPU, such as a capture of a real place, which draws each splat as the soft ellipse that its gaussian covers on the screen, blended from the farthest to the nearest in the color space of the cloud, in the color of its spherical harmonics toward the eye, as the [rendering guide](../3d/rendering.md#gaussian-splats) explains. The clouds of a glTF file of `KHR_gaussian_splatting` come in the `splats` of its [model](#model3d), a file of compressed splats of the format SPZ loads as the asset type [`splats3d`](assets.md), and `graphics3d.newSplats` makes one from numbers. Two handles of one cloud are `==`. Its read-only properties:
@@ -3182,7 +3308,7 @@ The distribution of the light of a point light, read from the photometric data o
 
 ### graphics3d.newLightProfile(text, name)
 
-Reads the text of an IES file of LM-63-1995, LM-63-2002 or LM-63-2019 with the photometry of type B or C into a profile, whose `name`, such as the path of the file, the errors name. A text that is no such file raises a sentence that names the file and what is wrong, such as `The IES file "lamps/desk.ies" gives the photometry of type A, which Haylen does not read, so export it with the photometry of type C.` A file of the package loads as a `lightProfile3d` asset as well, with `assets.load('lightProfile3d', path)`.
+Reads the text of an IES file of LM-63-1995, LM-63-2002 or LM-63-2019 with the photometry of type B or C into a profile, whose `name`, such as the path of the file, the errors name. A text that is no such file raises a sentence that names the file and what is wrong, such as `The IES file "lamps/desk.ies" gives the photometry of type A, which Haylen does not read, so export it with the photometry of type C.` A file of the package loads as a `lightProfile3d` asset as well, with `assets.load(path)`.
 
 ```lua
 local graphics3d = require('haylen.graphics3d')
@@ -4472,11 +4598,39 @@ camera.effects = {'ambientOcclusion', 'wideBounce'}
 | `The colors of a light must hold finite numbers.` | Raised by [LightInstance3D](#lightinstance3d), as its section explains. |
 | `The transform of an occluder must hold finite numbers.` | Raised by [OccluderInstance3D](#occluderinstance3d), as its section explains. |
 | `The size of an occluder must have finite sides above 0.` | Raised by [OccluderInstance3D](#occluderinstance3d), as its section explains. |
+| `The engine has no surface shader "<name>". The surface shaders are "bend", "foliage", "fur", "impostor", "particle", "terrain", "trail", "vertexAnimation" and "water".` | Raised by `graphics3d.surfaceShader`, as its section explains. |
+| `An instance of a vertex animation needs the name of the "clip" that it plays.` | Raised by `animation:customData`, as its section explains. |
+| `The vertex animation has no clip named "<name>".` | Raised by `animation:customData` and `data:sample`, as [VertexAnimation3D](#vertexanimation3d) explains. |
+| `A vertex animation plays at a finite speed, from a finite time.` | Raised by `animation:customData`, as its section explains. |
+| `The vertex animation draws with the material <place> of its model, but the list holds <count>. Give it the materials of the model that it was baked from.` | Raised by `animation:newMaterials`, as its section explains. |
+| `Only a material whose surface shader pastes the block "haylen_vertex_animation3d" takes a vertex animation. Take the surface "vertexAnimation" of "graphics3d.surfaceShader", or include "haylen/3d/vertexanimation3d.glsl" in the shader.` | Raised by `animation:writeTo`, as its section explains. |
+| `The vertex animation has <count> vertices, counted from 1, and none at the place <vertex>.` | Raised by `data:sample`, as its section explains. |
+| `The frames of a vertex animation need a texture of <count> rows, but this device holds at most <count>. Bake fewer clips, a lower rate or a mesh with fewer vertices.` | Raised by `graphics3d.newVertexAnimation` and by a load of a `vertexAnimation3d` asset, on a device whose textures are smaller than the frames need. |
+| `A vertex animation needs its "mesh", a "MeshData3D" with the vertices that its frames move.` | Raised by `graphics3d.newVertexAnimationData` for a table without a `mesh`. |
+| `A vertex animation needs its "clips", a list of tables with a "name" and "frames".` | Raised by `graphics3d.newVertexAnimationData` for a table without `clips`. |
+| `A vertex animation takes 1 to 64 clips, not <count>.` | Raised by `graphics3d.newVertexAnimationData` and `graphics3d.bakeVertexAnimationAsync` for no clip or too many. |
+| `The clip <number> of a vertex animation has no name.` | Raised by `graphics3d.newVertexAnimationData` for a clip without a `name`. |
+| `A vertex animation has two clips named "<name>". Give each clip a name of its own.` | Raised by `graphics3d.newVertexAnimationData` and `graphics3d.bakeVertexAnimationAsync` for a name that repeats. |
+| `The clip "<name>" of a vertex animation has no frames.` | Raised by `graphics3d.newVertexAnimationData` for a clip without `frames`. |
+| `The clip "<name>" of a vertex animation needs a finite number of frames per second above 0.` | Raised by `graphics3d.newVertexAnimationData` for another `framesPerSecond`. |
+| `A frame of the clip "<name>" of a vertex animation has other vertices than its mesh. Give every frame the <count> vertices of the mesh, with the normals and the tangents that the mesh has.` | Raised by `graphics3d.newVertexAnimationData` for a frame that does not fit the mesh. |
+| `The mesh of a vertex animation has <count> material slots, but <count> materials name theirs.` | Raised by `graphics3d.newVertexAnimationData` for a list of `materials` of another length than the slots. |
+| `The name of the clip <number> of a vertex animation is longer than 256 bytes.` | Raised by `graphics3d.newVertexAnimationData` and `graphics3d.bakeVertexAnimationAsync` for a longer name. |
+| `A frame of the clip "<name>" of a vertex animation holds a number that is not finite.` | Raised by `graphics3d.newVertexAnimationData` for a frame with such a number. |
+| `The frames of a vertex animation reach too far apart to pack. Keep every frame near the origin of the mesh.` | Raised by `graphics3d.newVertexAnimationData` and `graphics3d.bakeVertexAnimationAsync` for frames whose box has no finite size. |
+| `The mesh of a vertex animation takes at most 1024 material slots, but its submeshes name <count>.` | Raised by `graphics3d.newVertexAnimationData` for a mesh with more slots. |
+| `The item <number> of the "materials" of a vertex animation is neither the place of a material, counted from 1, nor false for a slot without one.` | Raised by `graphics3d.newVertexAnimationData` for another value in the list. |
+| `A vertex animation of <count> vertices holds at most <count> frames, but its clips have <count>. Bake fewer clips, a lower rate or a mesh with fewer vertices.` | Raised by `graphics3d.newVertexAnimationData` and `graphics3d.bakeVertexAnimationAsync` for more frames than one texture holds. |
+| `A vertex animation bakes at a finite number of frames per second above 0.` | Raised by `graphics3d.bakeVertexAnimationAsync` for another `framesPerSecond`. |
+| `The model "<name>" has no node named "<name>".` | Raised by `graphics3d.bakeVertexAnimationAsync` for a `node` that the model lacks. |
+| `The model "<name>" has no clip named "<name>".` | Raised by `graphics3d.bakeVertexAnimationAsync` for a name of `clips` or `heldClips` that the model lacks. |
+| `The model "<name>" has no clips to bake.` | Raised by `graphics3d.bakeVertexAnimationAsync` for a model without animations. |
+| `The model "<name>" shows no mesh to bake.` | Raised by `graphics3d.bakeVertexAnimationAsync` for a model whose scene shows no triangles. |
 | `An occluder mesh aims for 1 to 16384 triangles, but <count> were asked for.` | Raised by `graphics3d.newOccluderMesh`, as its section explains. |
 | `The error of an occluder mesh must be a finite number of 0 or more.` | Raised by `graphics3d.newOccluderMesh`, as its section explains. |
 | `An occluder needs a mesh with triangles that have an area.` | Raised by `graphics3d.newOccluderMesh`, as its section explains. |
 | `An occluder takes at most 16384 triangles, but the mesh keeps <count> within its error. Give the occluder a larger error or a simpler mesh.` | Raised by `graphics3d.newOccluderMesh`, as its section explains. |
-| `The engine has no surface shader "<name>". The surface shaders are "bend", "foliage", "fur", "impostor", "particle", "terrain", "trail" and "water".` | Raised by `graphics3d.surfaceShader`, as its section explains. |
+| `The node "<name>" of the model "<name>" holds no mesh to bake.` | Raised by `graphics3d.bakeVertexAnimationAsync` for a `node` without meshes under it. |
 | `Only a material with the fur surface shader of "graphics3d.surfaceShader" takes a coat of fur.` | Raised by `graphics3d.setFur`, as its section explains. |
 | `The shells of fur show its strands by what their alpha cuts away, so a material of fur takes the alpha mode "mask" or "hashed".` | Raised by `graphics3d.setFur`, as its section explains. |
 | `A coat of fur needs finite numbers, a length, a droop and a wind influence of 0 or more and a density of 1 strand or more along each texture coordinate.` | Raised by `graphics3d.setFur`, as its section explains. |

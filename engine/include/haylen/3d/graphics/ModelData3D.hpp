@@ -149,10 +149,14 @@ class ModelData3D final {
     // Builds the model of a document, decoding its images through the decoders and transcoding those of Basis Universal to the best format that the device samples, which takes long enough to belong on a worker. Throws `gltf::ReadError` with a sentence that names the file for what the document holds that a model cannot draw, such as a texture without an image that Haylen reads, texture coordinates past the second set or a skinned primitive without joints, and `std::runtime_error` for an image that does not decode.
     [[nodiscard]] static ModelData3D fromGltf(const gltf::Document& document, const gpu::Device::Capabilities& device, const graphics::ImageDecoders& decoders);
 
+    // Builds the model without its textures, its maps and its environment, so no image of the file decodes, as tools that work on its shapes need, such as `VertexAnimationBaker3D`. Its meshes, nodes, skins and clips are those of `fromGltf`, and it throws as `fromGltf` does.
+    [[nodiscard]] static ModelData3D fromGltfWithoutImages(const gltf::Document& document);
+
   private:
     // A light of the file without a range reaches as far as it lights a surface that faces it with this illuminance, in lux, the light of a dim night.
     static constexpr float kLightReachIlluminance = 0.01F;
 
+    void readShapes(const gltf::Document& document);
     void readNodes(const gltf::Document& document);
     [[nodiscard]] static std::vector<math::Mat4> readCopies(const gltf::Document& document, std::size_t node);
     [[nodiscard]] static Camera readCamera(const gltf::Camera& camera);

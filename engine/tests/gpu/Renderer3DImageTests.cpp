@@ -64,6 +64,8 @@
 #include "haylen/3d/graphics/Smaa3D.hpp"
 #include "haylen/3d/graphics/SplatData3D.hpp"
 #include "haylen/3d/graphics/Splats3D.hpp"
+#include "haylen/3d/graphics/VertexAnimation3D.hpp"
+#include "haylen/3d/graphics/VertexAnimationData3D.hpp"
 #include "haylen/3d/graphics/WaterExclusions3D.hpp"
 #include "haylen/3d/graphics/WaterWaves3D.hpp"
 #include "haylen/3d/graphics/Wind3D.hpp"
@@ -4581,6 +4583,71 @@ TEST_P(GpuRenderer3DTest, GrowsACoatOfFurOutOfEveryCopyOfItsMesh) {
         }
         EXPECT_LT(readLight(image, kSize / 2, kSize / 2), 0.01F);
     }
+}
+
+// Each instance of a crowd shows the frames of its own clip at its own time, moved and lit in the vertex stage as the mesh that the CPU poses at the same moment is.
+TEST_P(GpuRenderer3DTest, MovesEveryInstanceOfACrowdAsTheCpuPosesIt) {
+    using Sequence = graphics3d::VertexAnimationData3D::Sequence;
+    graphics::Device& device = fixture->engine().getGraphics();
+    const graphics3d::MeshData3D box = graphics3d::Primitives3D::box({.size = {0.5F, 1.2F, 0.3F}, .tangents = false});
+    // clang-format off
+    const auto pose = [&box](float angle, float x) {
+        const math::Mat4 place = math::Mat4::compose({x, 0.0F, 0.0F}, math::Quat::fromAxisAngle(math::Vec3{0.2F, 0.5F, 1.0F}.getNormalized(), angle), {1.0F, 1.0F, 1.0F});
+        return graphics3d::VertexAnimationData3D::Frame::fromMesh(graphics3d::MeshTools3D::merge(std::vector{box}, std::vector{place}));
+    };
+    // clang-format on
+    const std::vector<Sequence> clips{{.name = "Lean", .framesPerSecond = 2.0F, .frames = {pose(0.0F, 0.0F), pose(0.5F, 0.1F), pose(0.9F, 0.2F)}}, {.name = "Fall", .framesPerSecond = 4.0F, .loop = false, .frames = {pose(0.0F, 0.0F), pose(-1.2F, -0.2F)}}};
+    const auto data = graphics3d::VertexAnimationData3D::fromFrames(box, clips);
+    const auto animation = graphics3d::VertexAnimation3D::create(device, data);
+    const graphics3d::Material3D plain = graphics3d::Material3D::create({.baseColor = kGray, .roughness = 1.0F});
+    const graphics3d::Material3D crowd = animation.makeMaterial(fixture->engine().getService<haylen::graphics3d::Graphics3DPlugin>().getShaders().getSurface("vertexAnimation"), plain);
+    static_cast<void>(world->addLight({.intensity = math::Math::kPi, .direction = {-0.3F, -0.4F, -0.8F}}));
+    world->setTimeScale(0.0F);
+    world->setTime(100.0);
+
+    // Between two frames, between the last frame and the first, and past the end of a clip that holds it.
+    struct Person {
+        std::size_t clip = 0;
+        float seconds = 0.0F;
+        float x = 0.0F;
+    };
+    constexpr std::array<Person, 3> kPeople{{{.clip = 0, .seconds = 0.35F, .x = -1.1F}, {.clip = 0, .seconds = 1.25F, .x = 0.0F}, {.clip = 1, .seconds = 3.0F, .x = 1.1F}}};
+    std::vector<graphics3d::MeshInstance3D> instances;
+    for (const Person& person : kPeople) {
+        const math::Mat4 place = math::Mat4::compose({person.x, 0.0F, 0.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F});
+        instances.push_back(world->add({.mesh = animation.getMesh(), .materials = {crowd}, .transform = place, .customData = animation.getCustomData({.clip = person.clip, .speed = 1.5F, .time = person.seconds, .worldTime = 100.0})}));
+    }
+
+    const graphics::Image moved = readScene();
+    for (const graphics3d::MeshInstance3D instance : instances) {
+        world->remove(instance);
+    }
+
+    for (const Person& person : kPeople) {
+        graphics3d::MeshData3D posed = data.getMesh();
+        for (std::size_t vertex = 0; vertex < posed.getVertexCount(); ++vertex) {
+            const graphics3d::VertexAnimationData3D::Vertex sampled = data.sample(person.clip, person.seconds, vertex);
+            posed.positions[vertex] = sampled.position;
+            posed.normals[vertex] = sampled.normal;
+        }
+
+        posed.recomputeBounds();
+        static_cast<void>(world->add({.mesh = graphics3d::Mesh3D::create(device, posed), .materials = {plain}, .transform = math::Mat4::compose({person.x, 0.0F, 0.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})}));
+    }
+
+    const graphics::Image posed = readScene();
+    int covered = 0;
+    int differences = 0;
+    for (int y = 0; y < kSize; ++y) {
+        for (int x = 0; x < kSize; ++x) {
+            covered += readLight(posed, x, y) > 0.01F ? 1 : 0;
+            differences += std::abs(moved.getPixel(x, y).g - posed.getPixel(x, y).g) > 0.03F ? 1 : 0;
+        }
+    }
+
+    // The places of the vertices differ by less than a pixel, so only pixels on the outline may differ.
+    EXPECT_GT(covered, 100);
+    EXPECT_LE(differences, covered / 20);
 }
 
 // The wind of the scene, which the renderer keeps, leans a strand of fur to its side, so the bright tip of a thick strand that grows out of the middle of a wall leaves the middle.

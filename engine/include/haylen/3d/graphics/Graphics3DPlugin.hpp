@@ -212,6 +212,7 @@ class Graphics3DPlugin final : public core::Plugin {
     void checkMeshComponent(const nodes::Component& component) const;
     void addModelType(core::Engine& engine);
     void addLightProfileType(core::Engine& engine);
+    void addVertexAnimationType(core::Engine& engine);
     static void addMaterialType(core::Engine& engine, core::Lifetime owner);
     void addSplatsType(core::Engine& engine);
     void addModelViews(core::Engine& engine);

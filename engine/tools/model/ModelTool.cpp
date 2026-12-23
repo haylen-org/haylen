@@ -11,6 +11,7 @@
 #include "model/ImagePreparer.hpp"
 #include "model/ModelPreparer.hpp"
 #include "model/TextureEncoder.hpp"
+#include "model/VertexAnimationBaker.hpp"
 
 namespace haylen::tools::model {
 
@@ -22,7 +23,7 @@ int ModelTool::run(std::span<const std::string> arguments) {
 
 void ModelTool::dispatch(std::span<const std::string> arguments) {
     if (arguments.empty()) {
-        throw std::invalid_argument("Name a command: \"collision\", \"fracture\", \"prepare\" or \"texture\".");
+        throw std::invalid_argument("Name a command: \"collision\", \"fracture\", \"prepare\", \"texture\" or \"vertex-animation\".");
     }
 
     const std::string& command = arguments.front();
@@ -35,8 +36,10 @@ void ModelTool::dispatch(std::span<const std::string> arguments) {
         runPrepare(rest);
     } else if (command == "texture") {
         runTexture(rest);
+    } else if (command == "vertex-animation") {
+        runVertexAnimation(rest);
     } else {
-        throw std::invalid_argument("The command \"" + command + "\" is unknown. The commands are \"collision\", \"fracture\", \"prepare\" and \"texture\".");
+        throw std::invalid_argument("The command \"" + command + "\" is unknown. The commands are \"collision\", \"fracture\", \"prepare\", \"texture\" and \"vertex-animation\".");
     }
 }
 
@@ -141,6 +144,25 @@ void ModelTool::runTexture(common::CommandLine& arguments) {
 
     const TextureEncoder::Result result = TextureEncoder::write(input, target, formats, options);
     output << std::format("Wrote the texture of {} by {} pixels in {} with {} levels into \"{}\".\n", result.width, result.height, result.encoding, result.levels, target.generic_string());
+}
+
+void ModelTool::runVertexAnimation(common::CommandLine& arguments) {
+    VertexAnimationBaker::Request request;
+    request.app = arguments.takeOption("app");
+    request.model = arguments.takeOption("model");
+    request.output = arguments.takeOption("output");
+    request.node = arguments.takeOptional("node").value_or("");
+    request.clips = arguments.takeList("clips");
+    request.heldClips = arguments.takeList("held-clips");
+    request.options = arguments.takeOptions<VertexAnimationBaker::Options>();
+    arguments.finish();
+
+    const VertexAnimationBaker::Result result = VertexAnimationBaker::bake(request);
+    for (const VertexAnimationBaker::Clip& clip : result.clips) {
+        output << std::format("Baked the clip \"{}\" of {:.2f} seconds into {} frames.\n", clip.name, clip.duration, clip.frames);
+    }
+
+    output << std::format("Wrote the animation of {} vertices into \"{}\" in {} bytes.\n", result.vertices, request.output, result.bytes);
 }
 
 } // namespace haylen::tools::model

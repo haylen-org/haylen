@@ -1,4 +1,4 @@
-# The model tool `haylen-model` prepares the models and textures of apps on the machine that builds them, with the format library of the engine: it prepares the meshes of glTF files for the GPU, encodes images into KTX2 textures and bakes the convex hulls of the colliders and the pieces of the breakable nodes of glTF files, and the tests link its library to check it.
+# The model tool `haylen-model` prepares the models and textures of apps on the machine that builds them, with the format library of the engine: it prepares the meshes of glTF files for the GPU, encodes images into KTX2 textures, bakes the convex hulls of the colliders and the pieces of the breakable nodes of glTF files and bakes their clips into vertex animations, and the tests link its library to check it.
 # The implementation of V-HACD compiles once, in a library of its own without the warnings of the engine, since its code is the code of a dependency.
 add_library(haylen-vhacd STATIC VhacdImplementation.cpp)
 target_include_directories(haylen-vhacd SYSTEM PUBLIC "${vhacd_SOURCE_DIR}/include")
@@ -68,6 +68,7 @@ add_library(haylen-model-tool STATIC
   OutputFile.cpp
   TextureEncoder.cpp
   TextureLevels.cpp
+  VertexAnimationBaker.cpp
 )
 target_include_directories(haylen-model-tool PUBLIC "${HAYLEN_ENGINE_DIR}/tools" "${HAYLEN_ENGINE_DIR}/src")
 target_link_libraries(haylen-model-tool PUBLIC haylen-tool-common haylen-engine haylen-plugins PRIVATE haylen-vhacd haylen-tinyexr haylen-basis-encoder haylen-astc-encoder haylen-meshoptimizer libzstd_static Threads::Threads)

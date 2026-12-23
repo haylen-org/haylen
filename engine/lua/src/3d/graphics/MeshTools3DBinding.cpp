@@ -10,9 +10,11 @@
 #include <utility>
 #include <vector>
 
+#include "3d/animation/Skin3DBinding.hpp"
 #include "3d/graphics/MeshData3DBinding.hpp"
 #include "core/FloatBufferBinding.hpp"
 #include "graphics/ImageBinding.hpp"
+#include "haylen/3d/animation/SkinWeights3D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/FloatBuffer.hpp"
 #include "haylen/graphics/Image.hpp"
@@ -339,11 +341,16 @@ int MeshTools3DBinding::undo(lua_State* L) {
     return 0;
 }
 
-// Takes the weights of the morph targets and the palette of the skin, both optional.
+// Takes the weights of the morph targets, the palette of the skin and the `SkinWeights3D` of a mesh whose joints live beside it, each optional.
 int MeshTools3DBinding::pose(lua_State* L) {
     const auto weights = lua_isnoneornil(L, 2) ? std::vector<float>{} : lua::Stack::read<std::vector<float>>(L, 2);
     const auto palette = lua_isnoneornil(L, 3) ? std::vector<haylen::math::Mat4>{} : lua::Stack::read<std::vector<haylen::math::Mat4>>(L, 3);
-    return pushData(L, MeshTools3D::pose(lua::Userdata::check<MeshData3D>(L, 1), weights, palette));
+    const MeshData3D& data = lua::Userdata::check<MeshData3D>(L, 1);
+    if (!lua_isnoneornil(L, 4)) {
+        return pushData(L, MeshTools3D::pose(data, weights, lua::Userdata::check<haylen::animation3d::SkinWeights3D>(L, 4), palette));
+    }
+
+    return pushData(L, MeshTools3D::pose(data, weights, palette));
 }
 
 int MeshTools3DBinding::unwrap(lua_State* L) {

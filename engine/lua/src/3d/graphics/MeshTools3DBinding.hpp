@@ -30,6 +30,9 @@ class MeshTools3DBinding final {
     // Pushes the table of the functions.
     static void push(lua_State* L);
 
+    // Reads the options of `generateLods` from the table at index, which may hold the names of `extra` too.
+    [[nodiscard]] static haylen::graphics3d::MeshTools3D::LodOptions readLods(lua_State* L, int index, std::span<const std::string_view> extra);
+
     // Reads the options of a bend, which `graphics3d.setBend` takes too.
     [[nodiscard]] static haylen::graphics3d::MeshTools3D::BendOptions readBend(lua_State* L, int index, std::span<const std::string_view> extra);
 
@@ -56,7 +59,6 @@ class MeshTools3DBinding final {
     [[nodiscard]] static std::vector<haylen::graphics3d::MeshData3D> readMeshes(lua_State* L, int index);
     [[nodiscard]] static haylen::graphics3d::MeshTools3D::WeldOptions readWeld(lua_State* L, int index, std::span<const std::string_view> extra);
     [[nodiscard]] static haylen::graphics3d::MeshTools3D::SimplifyOptions readSimplify(lua_State* L, int index, std::span<const std::string_view> extra);
-    [[nodiscard]] static haylen::graphics3d::MeshTools3D::LodOptions readLods(lua_State* L, int index, std::span<const std::string_view> extra);
     [[nodiscard]] static Subdivide readSubdivide(lua_State* L, int index, std::span<const std::string_view> extra);
     [[nodiscard]] static haylen::graphics3d::MeshTools3D::UnwrapOptions readUnwrap(lua_State* L, int index, std::span<const std::string_view> extra);
     static int pushData(lua_State* L, haylen::graphics3d::MeshData3D data);
