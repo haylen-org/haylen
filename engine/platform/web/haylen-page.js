@@ -1241,7 +1241,7 @@ class HaylenConnection {
     }
 }
 
-// The one service worker of the site, which imports the scripts that plugins add to it for push messages, clicks on notifications, background sync and caches. The page registers it as it starts, and a web module reaches its registration through `context.serviceWorker()`, which settles once the worker is active.
+// The files that open the site as an installed app, which the engine hands the app as `fileOpened`.
 class HaylenOpenedFiles {
     constructor(page) {
         this.page = page;
@@ -1267,6 +1267,7 @@ class HaylenOpenedFiles {
     }
 }
 
+// The one service worker of the site, which imports the scripts that plugins add to it for push messages, clicks on notifications, background sync and caches. The page registers it as it starts, and a web module reaches its registration through `context.serviceWorker()`, which settles once the worker is active.
 class HaylenServiceWorker {
     constructor(page) {
         this.page = page;
@@ -5657,7 +5658,8 @@ class HaylenPageXr {
         return entry.labels.length - 1;
     }
 
-    static writeLocation(values, pose) {
+    // Appends the location to the records of what the session tracks.
+    static pushLocation(values, pose) {
         if (!pose) {
             values.push(0, 0, 0, 0, 0, 0, 0, 1);
             return;
@@ -5686,13 +5688,13 @@ class HaylenPageXr {
             const [thumb, index] = [joints[4], joints[9]];
             const gap = Math.hypot(thumb.transform.position.x - index.transform.position.x, thumb.transform.position.y - index.transform.position.y, thumb.transform.position.z - index.transform.position.z) - thumb.radius - index.radius;
             values.push(Math.min(Math.max(1 - gap / HaylenPageXr.kPinchGap, 0), 1));
-            HaylenPageXr.writeLocation(values, frame.getPose(source.targetRaySpace, base));
+            HaylenPageXr.pushLocation(values, frame.getPose(source.targetRaySpace, base));
             const [metacarpal, proximal] = [joints[10].transform, joints[11].transform];
             const palm = { emulatedPosition: false, transform: { position: { x: (metacarpal.position.x + proximal.position.x) / 2, y: (metacarpal.position.y + proximal.position.y) / 2, z: (metacarpal.position.z + proximal.position.z) / 2 }, orientation: metacarpal.orientation } };
-            HaylenPageXr.writeLocation(values, palm);
+            HaylenPageXr.pushLocation(values, palm);
             values.push(joints[10].radius);
             for (const joint of joints) {
-                HaylenPageXr.writeLocation(values, joint);
+                HaylenPageXr.pushLocation(values, joint);
                 values.push(joint.radius);
             }
         }
@@ -5727,7 +5729,7 @@ class HaylenPageXr {
 
             const values = entry.tracking;
             values.push(HaylenPageXr.kRecords.plane, entry.planes.get(plane));
-            HaylenPageXr.writeLocation(values, pose);
+            HaylenPageXr.pushLocation(values, pose);
             values.push(HaylenPageXr.kPlaneAlignments[plane.orientation] ?? 2, HaylenPageXr.labelOf(entry, plane.semanticLabel), plane.polygon.length);
             for (const point of plane.polygon) {
                 values.push(point.x, point.z);
@@ -5755,7 +5757,7 @@ class HaylenPageXr {
             entry.meshes.set(mesh, known);
             const values = entry.tracking;
             values.push(HaylenPageXr.kRecords.mesh, known.key);
-            HaylenPageXr.writeLocation(values, pose);
+            HaylenPageXr.pushLocation(values, pose);
             values.push(HaylenPageXr.labelOf(entry, mesh.semanticLabel), mesh.vertices.length / 3, mesh.indices.length);
             for (const value of mesh.vertices) {
                 values.push(value);
@@ -5778,7 +5780,7 @@ class HaylenPageXr {
 
             if (kept.anchor) {
                 entry.tracking.push(HaylenPageXr.kRecords.anchor, key);
-                HaylenPageXr.writeLocation(entry.tracking, frame.getPose(kept.anchor.anchorSpace, base));
+                HaylenPageXr.pushLocation(entry.tracking, frame.getPose(kept.anchor.anchorSpace, base));
             }
         }
     }
@@ -5805,7 +5807,7 @@ class HaylenPageXr {
 
                 const { position } = pose.transform;
                 values[count] += 1;
-                HaylenPageXr.writeLocation(values, pose);
+                HaylenPageXr.pushLocation(values, pose);
                 values.push(Math.hypot(position.x - origin[0], position.y - origin[1], position.z - origin[2]));
             }
         }
