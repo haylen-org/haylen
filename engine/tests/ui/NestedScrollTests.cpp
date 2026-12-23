@@ -28,7 +28,7 @@ class NestedScrollTest : public ::testing::TestWithParam<bool>, public test::UiF
         const std::string axis = GetParam() ? "horizontal" : "vertical";
         const std::string stack = GetParam() ? "row" : "column";
         // clang-format off
-        gui = mount(R"({"kind": "scroll", "id": "page", "scrollPhysics": "bounce", "axis": ")" + axis + R"(", "width": 600, "height": 600, "children": [{"kind": ")" + stack + R"(", "id": "pageContent", "gap": 0, "children": [)"
+        gui = mount(R"({"kind": "scroll", "id": "page", "align": "start", "scrollPhysics": "bounce", "axis": ")" + axis + R"(", "width": 600, "height": 600, "children": [{"kind": ")" + stack + R"(", "id": "pageContent", "gap": 0, "children": [)"
             + space(before) + R"(,
             {"kind": "scroll", "id": "inner", "scrollPhysics": "bounce", "axis": ")" + axis + R"(", "width": 400, "height": 400, "children": [{"kind": ")" + stack + R"(", "id": "innerContent", "gap": 0, "children": [)" + space(400 + innerRange) + R"(]}]},
             )" + space(200 + pageRange - before) + "]}]}");

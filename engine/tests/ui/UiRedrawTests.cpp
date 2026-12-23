@@ -15,6 +15,7 @@
 #include "haylen/platform/Event.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/Navigation.hpp"
+#include "haylen/ui/paint/DrawListPlayer.hpp"
 #include "runtime/headless/Device.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/UiFixture.hpp"
@@ -36,6 +37,11 @@ class UiRedrawTest : public ::testing::Test, public test::UiFixture {
         const std::uint64_t before = device.getCommittedFrames();
         frames(count);
         return device.getCommittedFrames() - before;
+    }
+
+    [[nodiscard]] bool isShown(std::string_view text) {
+        const DrawListPlayer::Drawn shown = inspect(getUi());
+        return std::ranges::any_of(shown.texts, [text](const DrawListPlayer::DrawnText& drawnText) { return drawnText.content == text; });
     }
 };
 
@@ -104,24 +110,31 @@ TEST_F(UiRedrawTest, StyleTransitionDrawsUntilItSettles) {
     EXPECT_EQ(drawn(30), 0U);
 }
 
-// A message counts its time only in the frames that draw, so every frame draws while it shows and the screen rests once it left.
-TEST_F(UiRedrawTest, MessageDrawsWhileItShows) {
-    static_cast<void>(getUi().getNavigation().showMessage({{"text", "Saved"}, {"duration", 0.5}}));
-    EXPECT_EQ(drawn(30), 30U);
-    frames(120);
+// A message draws while it comes in and leaves, rests while it waits for the end of its time, and leaves on time though no frame drew meanwhile.
+TEST_F(UiRedrawTest, MessageRestsUntilItsTimeEnds) {
+    static_cast<void>(getUi().getNavigation().showMessage({{"text", "Saved"}, {"duration", 2.0}}));
+    EXPECT_GT(drawn(60), 0U);
+    EXPECT_EQ(drawn(30), 0U);
+    EXPECT_TRUE(isShown("Saved"));
+
+    EXPECT_GT(drawn(120), 0U);
+    EXPECT_FALSE(isShown("Saved"));
     EXPECT_EQ(drawn(30), 0U);
 }
 
-// The caret blinks with the time of the frames, so a field draws every frame while it edits and the screen rests once it stops.
-TEST_F(UiRedrawTest, FieldThatEditsDrawsItsCaret) {
+// The caret blinks with the time of the frames, so a field that edits draws only the frames where its caret shows or hides, and the screen rests once it stops and the last blink that it waited for passed.
+TEST_F(UiRedrawTest, FieldThatEditsDrawsTheBlinksOfItsCaret) {
     auto gui = mount(R"({"kind": "column", "padding": 20, "children": [{"kind": "textField", "id": "name", "placeholder": "Name"}]})");
     frames(10);
     click(*gui, "name");
-    EXPECT_EQ(drawn(30), 30U);
+    frames(10);
+    const std::uint64_t blinking = drawn(240);
+    EXPECT_GT(blinking, 0U);
+    EXPECT_LT(blinking, 60U);
 
     key(input::Key::Escape);
-    frames(10);
-    EXPECT_EQ(drawn(30), 0U);
+    frames(120);
+    EXPECT_EQ(drawn(120), 0U);
 }
 
 } // namespace haylen::ui
