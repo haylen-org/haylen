@@ -1142,6 +1142,7 @@ void GltfBinding::fillSkin(lua_State* L, int graph, const haylen::gltf::Skin& sk
 void GltfBinding::fillTexture(lua_State* L, int graph, const haylen::gltf::Texture& texture) {
     setReference(L, graph, "sampler", "samplers", texture.sampler);
     setReference(L, graph, "source", "images", texture.source);
+    setReference(L, graph, "image", "images", texture.getImage());
 }
 
 void GltfBinding::fillDocument(lua_State* L, int graph, const Document& document) {

@@ -169,6 +169,9 @@ class FormatNames final {
 
     static constexpr std::array<ImageSource, 2> kImageSources{{{"EXT_texture_webp", "image/webp", "WebP"}, {"KHR_texture_basisu", "image/ktx2", "KTX2"}}};
 
+    // The extension that brings images of a media type, or none for a type that the source of a texture names, such as PNG and JPEG.
+    [[nodiscard]] static const ImageSource* findImageSource(std::string_view mimeType) noexcept;
+
     // Tells whether a file may hold an image of a media type: PNG and JPEG always, and the formats of an extension that the file uses.
     [[nodiscard]] static bool isImageTypeEnabled(std::string_view mimeType, const std::vector<std::string>& extensionsUsed);
 

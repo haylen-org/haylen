@@ -277,20 +277,14 @@ std::optional<std::size_t> GltfMaterial3D::readTexture(const gltf::Material::Tex
     return result.textures.size() - 1;
 }
 
-// A texture of the extension `KHR_texture_basisu` reads its KTX2 image, which reaches the GPU compressed, and one of `EXT_texture_webp` its WebP image, in place of their fallbacks, and the reader checked that the image exists.
+// The reader checked that the image exists.
 std::size_t GltfMaterial3D::findImage(std::size_t texture, const std::string& owner) const {
-    const gltf::Texture& source = document.textures[texture];
-    for (const char* extension : {"KHR_texture_basisu", "EXT_texture_webp"}) {
-        if (source.extensions.is_object() && source.extensions.contains(extension)) {
-            return source.extensions.at(extension).at("source").get<std::size_t>();
-        }
-    }
-
-    if (!source.source) {
+    const std::optional<std::size_t> image = document.textures[texture].getImage();
+    if (!image) {
         throw gltf::ReadError(gltf::ReadError::Problem::TextureSource, std::format("The texture {} that the {} reads names no image that Haylen reads. Give the texture a PNG, JPEG, WebP or KTX2 image in the tool that made the file.", texture, owner));
     }
 
-    return *source.source;
+    return *image;
 }
 
 Material3D::TextureTransform GltfMaterial3D::readTransform(const gltf::Material::TextureInfo& info, const std::string& owner) {

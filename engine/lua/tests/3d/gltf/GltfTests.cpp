@@ -185,6 +185,13 @@ TEST_F(GltfTest, ReadsBytesInMemoryWithinTheirLimits) {
     EXPECT_NE(fixture.lua("return refused").find("holds buffers of more than the 16 bytes"), std::string::npos);
 }
 
+// A texture gives its fallback as its source and the image that it shows, the one of its extension, as its image.
+TEST_F(GltfTest, TellsTheImageThatATextureShows) {
+    test::LuaFixture fixture(files());
+    fixture.runLua("gltf = require('haylen.gltf') plain = gltf.read('cube/cube.gltf').textures[1] webp = gltf.read('texture-webp.glb').textures[1]");
+    EXPECT_EQ(fixture.lua("return tostring(plain.image == plain.source) .. ' ' .. webp.source.mimeType .. ' ' .. webp.image.mimeType"), "true image/png image/webp");
+}
+
 // A document that lies in several files writes as one GLB file, as bytes and into the user storage, at once and in the background, and the file reads as the same document.
 TEST_F(GltfTest, WritesADocumentAsOneFile) {
     test::LuaFixture fixture(files());

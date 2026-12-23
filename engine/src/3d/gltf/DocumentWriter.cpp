@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <ranges>
+#include <stdexcept>
+#include <string>
 #include <utility>
 
 #include "3d/gltf/FormatNames.hpp"
@@ -58,15 +60,17 @@ core::Json DocumentWriter::writeAsset() {
 
 core::Json DocumentWriter::writeImage(std::size_t index) {
     const Image& image = document.images[index];
+    if (image.mimeType.empty()) {
+        throw std::invalid_argument("The image " + std::to_string(index) + " of the model \"" + document.file + "\" is in a format that a glTF file cannot hold. Use a PNG, JPEG, WebP or KTX2 image.");
+    }
+
     core::Json object{{"mimeType", image.mimeType}, {"bufferView", image.bufferView ? getView(*image.bufferView) : buffers.add(document.getImageBytes(index))}};
     ObjectWriter::setName(object, image.name);
     objects.finish(object, ObjectWriter::copyExtensions(image.extensions), image.extras);
 
     // A file that holds an image of a format that an extension brings lists the extension, whether a texture reads the image or not.
-    for (const FormatNames::ImageSource& kind : FormatNames::kImageSources) {
-        if (image.mimeType == kind.mimeType) {
-            objects.addExtension(kind.extension);
-        }
+    if (const FormatNames::ImageSource* kind = FormatNames::findImageSource(image.mimeType)) {
+        objects.addExtension(kind->extension);
     }
 
     return object;
@@ -90,19 +94,36 @@ core::Json DocumentWriter::writeSampler(const Sampler& sampler) {
     return object;
 }
 
-// The build of an app may encode the image of a file into a KTX2 texture, so an image whose format an extension brings moves from the source of its texture into that extension.
+// The media type of each image decides which key of its texture names it, since the build of an app may encode any file beside a model into a KTX2 image. A key whose image still has its type keeps it, the image that the texture shows moves to the key of its type, and a fallback that no key takes any longer goes, so the texture shows the same image in the written file.
 core::Json DocumentWriter::writeTexture(const Texture& texture) {
     core::Json object = core::Json::object();
     core::Json extensions = ObjectWriter::copyExtensions(texture.extensions);
     ObjectWriter::setName(object, texture.name);
     ObjectWriter::setIndex(object, "sampler", texture.sampler);
-    ObjectWriter::setIndex(object, "source", texture.source);
-    for (const FormatNames::ImageSource& kind : FormatNames::kImageSources) {
-        if (texture.source && document.images.at(*texture.source).mimeType == kind.mimeType) {
-            object.erase("source");
-            required.emplace(kind.extension);
-            extensions.emplace(kind.extension, core::Json{{"source", *texture.source}});
+
+    const std::optional<std::size_t> shown = texture.getImage();
+    for (const std::optional<std::size_t> image : {shown, texture.source}) {
+        if (image && !object.contains("source") && FormatNames::findImageSource(document.images.at(*image).mimeType) == nullptr) {
+            object["source"] = *image;
         }
+    }
+
+    for (const FormatNames::ImageSource& kind : FormatNames::kImageSources) {
+        const auto named = extensions.find(kind.extension);
+        if (named != extensions.end() && document.images.at(named->at("source").get<std::size_t>()).mimeType == kind.mimeType) {
+            continue;
+        }
+
+        extensions.erase(std::string(kind.extension));
+        if (shown && document.images.at(*shown).mimeType == kind.mimeType) {
+            extensions[kind.extension] = core::Json{{"source", *shown}};
+        }
+    }
+
+    // A texture without a source has no fallback, so a reader needs the extension of the image that it shows.
+    const FormatNames::ImageSource* needed = shown && !object.contains("source") ? FormatNames::findImageSource(document.images.at(*shown).mimeType) : nullptr;
+    if (needed != nullptr) {
+        required.emplace(needed->extension);
     }
 
     objects.finish(object, std::move(extensions), texture.extras);

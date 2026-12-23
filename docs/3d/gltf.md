@@ -222,7 +222,7 @@ The file reads as the same document, and other tools read it as any GLB file:
 - **Every object** keeps its place in its list, its name, its `extras` and its extensions, those that Haylen does not know included.
 - **Every number** keeps its value, written with the fewest digits that read as the same float.
 - **Compressed data** stays as it was compressed. The streams of meshoptimizer and the meshes of Draco are copied as they are, so nothing loses quality twice.
-- **Images** keep their bytes. A texture whose image is WebP or KTX2 names it through `EXT_texture_webp` or `KHR_texture_basisu`, and the file requires that extension.
+- **Images** keep their bytes. A texture whose image is WebP or KTX2 names it through `EXT_texture_webp` or `KHR_texture_basisu`, so an image that the build of the app encoded into KTX2 takes the second one. The file requires the extension for a texture without a PNG or JPEG fallback, and a texture shows the same image as before.
 - **The lists of extensions** name what the file uses, so an extension that no object carries any more leaves them.
 
 Three things differ from the file that was read. An animation without channels is left out, since glTF has no such animation. Several buffers become one, whose name and `extras` are those of the first. A value that an extension reader of `gltf.addExtension` made exists only in the tables of Lua, so the file keeps the JSON of the extension.

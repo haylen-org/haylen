@@ -212,7 +212,7 @@ A read-only glTF document. Its properties are Lua tables that form one graph: a 
 | `nodes` | list | [Nodes](#nodes). |
 | `meshes` | list | [Meshes](#meshes) with their primitives. |
 | `materials` | list | [Materials](#materials). |
-| `textures` | list | Textures, each `{index, name, sampler, source}`, where `source` is an image and both may be nil. |
+| `textures` | list | Textures, each `{index, name, sampler, source, image}`, where `source` is the PNG or JPEG image of the texture and `image` is the one it shows: its KTX2 image of `KHR_texture_basisu`, else its WebP image of `EXT_texture_webp`, else its `source`. Each of them may be nil. |
 | `samplers` | list | Samplers, each `{index, name, magFilter, minFilter, wrapS, wrapT}`, with nil filters that the renderer chooses. |
 | `images` | list | Images, each `{index, name, storage, bufferView, uri, path, mimeType}`. The `uri` and `path`, the path in the content folder, are those of an image in a file beside the document. |
 | `cameras` | list | [Cameras](#cameras). |
@@ -355,6 +355,7 @@ A file that breaks a rule of glTF 2.0 raises the sentence of the reader, which n
 - A file that the package lacks raises `The glTF file "<path>" is not in the content folder of the package. Check the path of the model, which is relative to the content folder.`.
 - A file that is not on the device yet raises `The asset "<path>" is not on the device yet, since it downloads when the app asks for it. Load it with "loadAsync" or a preload group, which bring it first.`, which `gltf.readAsync` avoids.
 - A file that requires an extension that the reader lacks and that no code added raises `The glTF file "<path>" requires the extension "<name>", which Haylen does not support. Export the model again without that extension.`.
+- A document with an image that is no PNG, JPEG, WebP or KTX2 image raises `The image <index> of the model "<path>" is in a format that a glTF file cannot hold. Use a PNG, JPEG, WebP or KTX2 image.` from the functions that encode and write.
 - A document of more than 4 GB, the most that a GLB file holds, raises `The model takes <bytes> bytes, more than the 4 GB that a GLB file holds. Split it into smaller models.` from the functions that encode and write.
 - An empty name for `gltf.addExtension` raises `A glTF extension needs a name, such as "EXT_lights_area".`.
 - An extension that the reader knows raises `Haylen already reads the glTF extension "<name>", so it needs no adding.`, and `EXT_texture_avif` raises `The glTF extension "EXT_texture_avif" holds images in the AVIF format, which Haylen does not read. Export the textures of the model as PNG, JPEG or WebP images.`.

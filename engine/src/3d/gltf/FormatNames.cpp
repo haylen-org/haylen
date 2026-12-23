@@ -147,6 +147,11 @@ double FormatNames::getHighest(Accessor::ComponentType componentType) noexcept {
     return 0.0;
 }
 
+const FormatNames::ImageSource* FormatNames::findImageSource(std::string_view mimeType) noexcept {
+    const auto* const found = std::ranges::find(kImageSources, mimeType, &ImageSource::mimeType);
+    return found == kImageSources.end() ? nullptr : &*found;
+}
+
 bool FormatNames::isImageTypeEnabled(std::string_view mimeType, const std::vector<std::string>& extensionsUsed) {
     if (mimeType == "image/png" || mimeType == "image/jpeg") {
         return true;

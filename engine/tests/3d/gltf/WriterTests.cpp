@@ -302,6 +302,57 @@ TEST_F(WriterTest, NamesAnEncodedImageThroughItsExtension) {
     EXPECT_TRUE(std::ranges::equal(again.getImageBytes(0), encoded));
 }
 
+// The type of each image that lies beside a model decides which key of its texture names it, whichever files the build of the app encoded into KTX2, and the texture shows the same image before and after it is written.
+TEST_F(WriterTest, NamesEachImageOfATextureByItsType) {
+    const Document webp = read("texture-webp.glb");
+    const Document basis = read("texture-basisu.glb");
+    const std::span<const std::uint8_t> png = webp.getImageBytes(0);
+    const std::span<const std::uint8_t> picture = webp.getImageBytes(1);
+    const std::span<const std::uint8_t> encoded = basis.getImageBytes(1);
+
+    struct Case {
+        std::string_view name;
+        std::array<std::span<const std::uint8_t>, 3> files;
+        core::Json texture;
+        core::Json written;
+        std::vector<std::string> required;
+    };
+    const core::Json webpImage{{"EXT_texture_webp", {{"source", 1}}}};
+    const core::Json ktxImage{{"KHR_texture_basisu", {{"source", 2}}}};
+    const core::Json movedWebp{{"KHR_texture_basisu", {{"source", 1}}}};
+    const core::Json both{{"EXT_texture_webp", {{"source", 1}}}, {"KHR_texture_basisu", {{"source", 2}}}};
+    const std::vector<Case> cases{
+        {"an encoded WebP image alone", {png, encoded, encoded}, {{"extensions", webpImage}}, {{"extensions", movedWebp}}, {"KHR_texture_basisu"}}, {"an encoded WebP image with a PNG fallback", {png, encoded, encoded}, {{"source", 0}, {"extensions", webpImage}}, {{"source", 0}, {"extensions", movedWebp}}, {}}, {"an encoded WebP image with an encoded fallback", {encoded, encoded, encoded}, {{"source", 0}, {"extensions", webpImage}}, {{"extensions", movedWebp}}, {"KHR_texture_basisu"}}, {"a WebP image with an encoded fallback", {encoded, picture, encoded}, {{"source", 0}, {"extensions", webpImage}}, {{"extensions", webpImage}}, {"EXT_texture_webp"}}, {"a KTX2 image beside an encoded WebP image", {png, encoded, encoded}, {{"source", 0}, {"extensions", both}}, {{"source", 0}, {"extensions", ktxImage}}, {}}, {"a KTX2 image beside a WebP image", {png, picture, encoded}, {{"source", 0}, {"extensions", both}}, {{"source", 0}, {"extensions", both}}, {}},
+    };
+
+    for (const Case& tested : cases) {
+        SCOPED_TRACE(tested.name);
+        const core::Json json{{"asset", {{"version", "2.0"}}}, {"extensionsUsed", {"EXT_texture_webp", "KHR_texture_basisu"}}, {"images", {{{"uri", "fallback.png"}}, {{"uri", "picture.webp"}}, {{"uri", "picture.ktx2"}}}}, {"textures", core::Json::array({tested.texture})}};
+        const std::string text = json.dump();
+        std::map<std::string, std::vector<std::uint8_t>> files{{"content/model.gltf", {text.begin(), text.end()}}};
+        constexpr std::array<const char*, 3> kPaths{"content/fallback.png", "content/picture.webp", "content/picture.ktx2"};
+        for (std::size_t index = 0; index < kPaths.size(); ++index) {
+            files.emplace(kPaths[index], std::vector<std::uint8_t>(tested.files[index].begin(), tested.files[index].end()));
+        }
+
+        const Document document = Reader::read(io::MemoryPackage("app", std::move(files)), "model.gltf");
+        const std::vector<std::uint8_t> bytes = Writer::write(document);
+        EXPECT_EQ(test::GltfFiles::unpack(bytes).document.at("textures").at(0), tested.written);
+        const Document again = Reader::read(bytes, "model.glb");
+        EXPECT_EQ(again.extensionsRequired, tested.required);
+        ASSERT_TRUE(document.textures.at(0).getImage().has_value());
+        ASSERT_EQ(again.textures.at(0).getImage(), document.textures.at(0).getImage());
+        EXPECT_TRUE(std::ranges::equal(again.getImageBytes(*again.textures.at(0).getImage()), document.getImageBytes(*document.textures.at(0).getImage())));
+    }
+}
+
+// An image of a format that glTF does not hold has no place in the file.
+TEST_F(WriterTest, RefusesAnImageOfAnUnknownFormat) {
+    Document document = read("texture-webp.glb");
+    document.images.at(1).mimeType.clear();
+    EXPECT_THROW(static_cast<void>(Writer::write(document)), std::invalid_argument);
+}
+
 // A document that an app builds from its own data is a file that the reader takes.
 TEST_F(WriterTest, WritesADocumentThatAnAppBuilt) {
     constexpr std::array<std::uint8_t, 36> kPositions{};
