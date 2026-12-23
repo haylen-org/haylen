@@ -1,0 +1,38 @@
+{
+    "name": "Haylen Lanterns",
+    "identifier": "com.haylen.app.lanterns",
+    "version": "1.0.0",
+    "category": "game",
+    "orientation": "landscape",
+    "window": {
+        "title": "Haylen Lanterns",
+        "width": 1280,
+        "height": 720,
+        "resizable": true,
+        "maxPixelDensity": 2,
+        "systemGestures": "deferred"
+    },
+    "design": {
+        "width": 1920,
+        "height": 1080,
+        "scaling": "expand"
+    },
+    "lifecycle": {
+        "halt": "inactive"
+    },
+    "splash": {
+        "background": "#FF1E1B33"
+    },
+    "clearColor": "#FF1E1B33",
+    "localization": {
+        "folder": "locale",
+        "fallback": "en"
+    },
+    "physics3d": {
+        "interpolate": true,
+        "categories": ["ground", "props", "player", "cargo", "boat"]
+    },
+    "graphics3d": {
+        "features": ["shadows", "screenEffects", "skinning", "vertexColors"]
+    }
+}

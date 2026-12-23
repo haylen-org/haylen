@@ -1,0 +1,74 @@
+{
+    "title": "Haylen Lanterns",
+    "loading": "Erguendo as ilhas...",
+    "menu": {
+        "story": "Quatro faróis apagados, um barco e os caranguejos da noite.",
+        "play": "Zarpar",
+        "settings": "Configurações",
+        "quit": "Sair",
+        "best": {
+            "zero": "Nenhuma viagem concluída",
+            "one": "Melhor viagem: {count} dia",
+            "other": "Melhor viagem: {count} dias"
+        }
+    },
+    "hud": {
+        "day": "Dia {day}",
+        "beacons": "{lit} de {all} faróis",
+        "oil": "{count} de {room} barris a bordo",
+        "next": {
+            "dawn": "Dia em {time}",
+            "day": "Entardecer em {time}",
+            "dusk": "Noite em {time}",
+            "night": "Amanhecer em {time}"
+        }
+    },
+    "act": {
+        "light": "Acender o farol",
+        "stow": "Guardar o barril",
+        "drop": "Pôr no chão",
+        "land": "Desembarcar",
+        "take": "Erguer o barril",
+        "board": "Entrar no barco"
+    },
+    "notice": {
+        "start": "Leve um barril de óleo a cada farol.",
+        "board": "Guie pela proa. Os barris a bordo desembarcam com você.",
+        "won": "Todos os faróis estão acesos! A enseada está segura.",
+        "lit": "O farol acendeu! Os caranguejos fogem da sua luz.",
+        "tide": "A maré levou você de volta ao acampamento.",
+        "dusk": "O sol está se pondo. Os caranguejos logo acordam.",
+        "night": "A noite caiu. Enfrente os caranguejos ou fique na luz!",
+        "dawn": "O sol nasceu. Os caranguejos se enterram na areia."
+    },
+    "pause": {
+        "title": "Pausado",
+        "resume": "Continuar",
+        "settings": "Configurações",
+        "quit": "Voltar ao título"
+    },
+    "settings": {
+        "title": "Configurações",
+        "music": "Música",
+        "effects": "Efeitos",
+        "look": "Velocidade da câmera",
+        "invert": "Inverter a câmera na vertical",
+        "detail": "Imagem",
+        "rich": "Bonita",
+        "plain": "Rápida",
+        "language": "Idioma",
+        "touch": "Controles de toque",
+        "fullscreen": "Tela cheia",
+        "back": "Voltar"
+    },
+    "ending": {
+        "title": "A enseada brilha!",
+        "days": {
+            "one": "Você acendeu todos os faróis em {count} dia.",
+            "other": "Você acendeu todos os faróis em {count} dias."
+        },
+        "record": "Novo recorde!",
+        "again": "Zarpar de novo",
+        "menu": "Voltar ao título"
+    }
+}

@@ -1,0 +1,106 @@
+{
+    "name": "lanternCove",
+    "imageFilter": "linear",
+    "fontFiles": {
+        "lilita": "fonts/lilita-one-regular.ttf"
+    },
+    "fonts": {
+        "body": {"font": "lilita", "size": 26},
+        "caption": {"font": "lilita", "size": 21},
+        "button": {"font": "lilita", "size": 30},
+        "heading": {"font": "lilita", "size": 37},
+        "title": {"font": "lilita", "size": 56}
+    },
+    "colors": {
+        "window": "#FF1E2138",
+        "panel": "#FF2F3352",
+        "raised": "#FF3A4066",
+        "tooltip": "#F21E2138",
+        "onTooltip": "#FFFFFFFF",
+        "overlay": "#A0101224",
+        "text": "#FFFFFFFF",
+        "textMuted": "#FFB9C0E0",
+        "textDisabled": "#FF7A80A0",
+        "accent": "#FF2F86F6",
+        "accentHover": "#FF4A9AFF",
+        "accentStrong": "#FF1F6AD0",
+        "onAccent": "#FFFFFFFF",
+        "accentText": "#FF7DB8FF",
+        "success": "#FF4CD45A",
+        "successText": "#FF7FE88A",
+        "warning": "#FFFFB436",
+        "onWarning": "#FF3A2306",
+        "warningText": "#FFFFCB70",
+        "danger": "#FFF0473E",
+        "dangerText": "#FFFF8A84",
+        "information": "#FF2EA8FF",
+        "track": "#FF1E2138",
+        "knob": "#FFFFFFFF",
+        "border": "#FF4A5078",
+        "borderStrong": "#FF15172A",
+        "hover": "#1AFFFFFF",
+        "pressed": "#590B0D1E",
+        "selection": "#552F86F6",
+        "focus": "#FFFFC93C"
+    },
+    "metrics": {
+        "controlHeight": 84,
+        "controlRadius": 20,
+        "controlPaddingX": 36,
+        "controlPaddingY": 14,
+        "itemSpacing": 16,
+        "panelPadding": 24,
+        "panelRadius": 28,
+        "focusWidth": 4,
+        "progressHeight": 36,
+        "choiceSize": 48,
+        "sliderTrackHeight": 30,
+        "sliderKnobSize": 54,
+        "toggleWidth": 104,
+        "toggleHeight": 52,
+        "iconSize": 48,
+        "dialogWidth": 760
+    },
+    "components": {
+        "panel": {
+            "border": {"width": 4, "color": "borderStrong"},
+            "shadows": [{"y": 8, "blur": 0, "color": "#8015172A"}]
+        },
+        "button": {
+            "radius": 20,
+            "border": {"width": 4, "color": "borderStrong"},
+            "background": {"gradient": "linear", "angle": 90, "stops": ["#FF525A8C", "#FF3A4066"]},
+            "shadows": [{"y": 6, "blur": 0, "color": "borderStrong"}],
+            "transition": {"duration": "motion.short", "properties": ["transform", "background"]},
+            "hovered": {"background": {"gradient": "linear", "angle": 90, "stops": ["#FF626BA2", "#FF484F7C"]}},
+            "pressed": {"transform": {"translateY": 5}},
+            "variants": {
+                "primary": {
+                    "background": {"gradient": "linear", "angle": 90, "stops": ["#FF5AA6FF", "#FF2F86F6"]},
+                    "hovered": {"background": {"gradient": "linear", "angle": 90, "stops": ["#FF78B8FF", "#FF4A9AFF"]}},
+                    "pressed": {"transform": {"translateY": 5}}
+                },
+                "destructive": {
+                    "background": {"gradient": "linear", "angle": 90, "stops": ["#FFFF7A6E", "#FFF0473E"]},
+                    "hovered": {"background": {"gradient": "linear", "angle": 90, "stops": ["#FFFF948A", "#FFFF6057"]}},
+                    "pressed": {"transform": {"translateY": 5}}
+                }
+            }
+        },
+        "toggle": {
+            "track": {"border": {"width": 4, "color": "borderStrong"}},
+            "knob": {"border": {"width": 4, "color": "borderStrong"}}
+        },
+        "slider": {
+            "track": {"border": {"width": 4, "color": "borderStrong"}},
+            "knob": {"border": {"width": 4, "color": "borderStrong"}}
+        },
+        "progress": {
+            "track": {"border": {"width": 4, "color": "borderStrong"}}
+        }
+    },
+    "classes": {
+        "chip": {"radius": 24, "padding": [12, 20], "background": "#D92F3352"},
+        "key": {"radius": 12, "padding": [4, 14], "background": "#FFFFFFFF", "color": "#FF1E1B33"}
+    }
+}

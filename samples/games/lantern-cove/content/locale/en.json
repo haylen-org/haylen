@@ -1,0 +1,74 @@
+{
+    "title": "Haylen Lanterns",
+    "loading": "Raising the islands...",
+    "menu": {
+        "story": "Four cold beacons, one boat and the crabs of the night.",
+        "play": "Set sail",
+        "settings": "Settings",
+        "quit": "Quit",
+        "best": {
+            "zero": "No voyage finished yet",
+            "one": "Best voyage: {count} day",
+            "other": "Best voyage: {count} days"
+        }
+    },
+    "hud": {
+        "day": "Day {day}",
+        "beacons": "{lit} of {all} beacons",
+        "oil": "{count} of {room} barrels aboard",
+        "next": {
+            "dawn": "Day in {time}",
+            "day": "Dusk in {time}",
+            "dusk": "Night in {time}",
+            "night": "Dawn in {time}"
+        }
+    },
+    "act": {
+        "light": "Light the beacon",
+        "stow": "Stow the barrel",
+        "drop": "Put it down",
+        "land": "Step ashore",
+        "take": "Lift the barrel",
+        "board": "Board the boat"
+    },
+    "notice": {
+        "start": "Carry a barrel of oil to every beacon.",
+        "board": "Steer over the bow. Barrels in the hold come ashore with you.",
+        "won": "Every beacon burns! The cove is safe.",
+        "lit": "The beacon burns! Crabs stay out of its light.",
+        "tide": "The tide carried you back to the camp.",
+        "dusk": "The sun goes down. The crabs wake up soon.",
+        "night": "Night falls. Strike the crabs or stay in the light!",
+        "dawn": "The sun rises. The crabs dig themselves in."
+    },
+    "pause": {
+        "title": "Paused",
+        "resume": "Resume",
+        "settings": "Settings",
+        "quit": "Back to the title"
+    },
+    "settings": {
+        "title": "Settings",
+        "music": "Music",
+        "effects": "Effects",
+        "look": "Speed of the view",
+        "invert": "Turn the view upside down",
+        "detail": "Picture",
+        "rich": "Rich",
+        "plain": "Fast",
+        "language": "Language",
+        "touch": "Touch controls",
+        "fullscreen": "Fullscreen",
+        "back": "Back"
+    },
+    "ending": {
+        "title": "The cove shines!",
+        "days": {
+            "one": "You lit every beacon in {count} day.",
+            "other": "You lit every beacon in {count} days."
+        },
+        "record": "New record!",
+        "again": "Sail again",
+        "menu": "Back to the title"
+    }
+}

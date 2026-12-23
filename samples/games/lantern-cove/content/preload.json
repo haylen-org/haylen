@@ -1,0 +1,14 @@
+{
+    "groups": {
+        "voyage": [
+            "audio/effects/",
+            "audio/jingles/",
+            "audio/loops/",
+            "audio/ui/",
+            "models/",
+            "ui/icons/",
+            {"path": "audio/music/day.ogg", "options": {"stream": true}},
+            {"path": "audio/music/night.ogg", "options": {"stream": true}}
+        ]
+    }
+}

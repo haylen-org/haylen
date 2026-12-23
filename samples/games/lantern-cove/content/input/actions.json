@@ -1,0 +1,18 @@
+{
+    "actions": [
+        {
+            "name": "move",
+            "type": "vector",
+            "up": ["key:w", "key:up", "button:dpadUp"],
+            "down": ["key:s", "key:down", "button:dpadDown"],
+            "left": ["key:a", "key:left", "button:dpadLeft"],
+            "right": ["key:d", "key:right", "button:dpadRight"],
+            "bindings": ["stick:left", "virtualStick:move"]
+        },
+        {"name": "look", "type": "vector", "bindings": ["stick:right"]},
+        {"name": "jump", "type": "button", "bindings": ["key:space", "button:south", "virtual:jump"]},
+        {"name": "strike", "type": "button", "bindings": ["mouse:left", "key:f", "button:west", "key:pause", "virtual:strike"]},
+        {"name": "act", "type": "button", "bindings": ["key:e", "key:enter", "button:north", "virtual:act"]},
+        {"name": "pause", "type": "button", "bindings": ["key:p", "button:start"]}
+    ]
+}
