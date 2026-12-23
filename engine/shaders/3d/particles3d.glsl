@@ -4,7 +4,7 @@
 @include haylen/3d/copies3d.glsl
 
 @block particles3d_params
-// A step of an emitter: its clock in `step_update.y` after the seconds, where the emitter stands in the world with its scale and its turn, the same of the frame before, the gravity in the world with the damping, the turbulence, and the viewer that the copies sort for, in the space of the particles, with the seconds since the frame before. The words hold the seed of the step in their second place, then the words of its parent where the records of its births wait with their room and the pass of a dispatch that runs twice. Each request of the emission has the way it spawns along with the seconds of the step that its births spread over and the seconds after them, the velocity of the world it passes on with the share of the emission cycle, its tint and its count, and the third count is the copies that a view writes. A move of the origin takes its offset from the two places, the nearest floats of it and what they leave out. The distance field that the particles hit stands at its place, and the vector field that pushes them starts at its lowest corner with its strength and spans its size with its grip, from a place in the world, with 1 after it, or in the space of the emitter, with 2, and with 0 when there is none.
+// A step of an emitter: its clock in `step_update.y` after the seconds, where the emitter stands in the world with its scale and its turn, the same of the frame before, the gravity in the world with the damping, the turbulence, and the viewer that the copies sort for, in the space of the particles, with the seconds since the frame before. The words hold the seed of the step in their second place, then the words of its parent where the records of its births wait with their room and the pass of a dispatch that runs twice. Each request of the emission has the way it spawns along with the seconds of the step that its births spread over and the seconds after them, the velocity of the world it passes on with the share of the emission cycle, its tint and its count, and the third count is the copies that a view writes. A move of the origin takes its offset from the two places, the nearest floats of it and what they leave out. The distance field that the particles hit stands at its place, and the vector field that pushes them starts at its lowest corner, with what multiplies its vectors at the scale of the emitter, and spans its size with its grip, from a place in the world, with 1 after it, or in the space of the emitter, with 2, and with 0 when there is none.
 layout(binding=0) uniform particles3d_params {
     vec4 step_update;
     vec4 step_place;
@@ -308,7 +308,7 @@ vec4 push_at(vec3 point) {
     // The first and the last samples stand on the sides of the area, which are the middles of the texels at the edges.
     vec3 samples = vec3(textureSize(sampler3D(particles3d_vectors, particles3d_vectors_sampler), 0));
     vec3 value = textureLod(sampler3D(particles3d_vectors, particles3d_vectors_sampler), (across * (samples - 1.0) + 0.5) / samples, 0.0).xyz;
-    return vec4((in_world ? from_world_direction(value) : from_emitter_direction(value)) * (vector_low.w * step_place.w), 1.0);
+    return vec4((in_world ? from_world_direction(value) : from_emitter_direction(value)) * vector_low.w, 1.0);
 }
 @end
 

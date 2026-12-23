@@ -133,7 +133,7 @@ print(changed:contains({0, 0, 0})) -- true
 
 ### field:addMesh(mesh)
 
-Joins the inside of a closed mesh, a [`MeshBvh`](spatial3d.md) in the space of the field, to the solid, and returns the box around the cells whose surface may have changed, or `nil` when it changed nothing. A mesh with holes has no inside, so its solid is wrong near them. A field with many samples takes its mesh in the options of [`procedural3d.newDistanceFieldAsync`](#procedural3dnewdistancefieldasyncoptions), which works on a worker thread.
+Joins the inside of a closed mesh, a [`MeshBvh`](spatial3d.md) in the space of the field, to the solid, and returns the box around the cells whose surface may have changed, or `nil` when it changed nothing. The closed parts of a mesh may overlap, such as an arm pushed into a body, and join into one solid, where the surfaces hidden inside still count as the nearest ones. A mesh with holes has no inside, so its solid is wrong near them. A field with many samples takes its mesh in the options of [`procedural3d.newDistanceFieldAsync`](#procedural3dnewdistancefieldasyncoptions), which works on a worker thread.
 
 ```lua
 local physics3d = require('haylen.physics3d')

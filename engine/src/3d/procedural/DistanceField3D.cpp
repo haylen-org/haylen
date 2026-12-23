@@ -3,13 +3,13 @@
 #include <algorithm>
 #include <cmath>
 #include <format>
-#include <limits>
 #include <stdexcept>
 #include <utility>
 
 #include "haylen/3d/spatial/MeshBvh.hpp"
 #include "haylen/math/Geometry3D.hpp"
 #include "haylen/math/Math.hpp"
+#include "haylen/math/Triangle3D.hpp"
 
 namespace haylen::procedural3d {
 
@@ -98,6 +98,81 @@ class DistanceField3D::Probe final {
     const Shape& shape;
     math::Quat inverse;
     std::optional<math::Noise3D> noise{};
+};
+
+// Where the rows of samples along x pass the triangles of a closed mesh. A row enters a closed part where a triangle shows it the front and leaves it where one shows it the back, so a sample lies inside while the row entered more parts than it left, however many of them overlap.
+class DistanceField3D::Crossings final {
+  public:
+    Crossings(const spatial3d::MeshBvh& value, float spacing) : mesh(value), bounds(value.getBounds()), margin(spacing * 0.5F) {}
+
+    // Starts the row through the place, up to the end along x, before anything that it advances to.
+    void startRow(math::Vec3 place, float end) {
+        list.clear();
+        next = 0;
+        entered = 0;
+        if (!bounds || end < bounds->min.x) {
+            return;
+        }
+
+        // The box is wider than the row, so its test leaves out no triangle that the row touches.
+        mesh.queryBox({{bounds->min.x, place.y - margin, place.z - margin}, {end, place.y + margin, place.z + margin}}, triangles);
+        for (const std::uint32_t triangle : triangles) {
+            add(mesh.getTriangle(triangle), place);
+        }
+
+        std::ranges::sort(list, {}, &Crossing::x);
+    }
+
+    // Goes along the row to the place and returns whether it lies inside.
+    [[nodiscard]] bool advance(float x) {
+        for (; next < list.size() && list[next].x <= x; ++next) {
+            entered += list[next].parts;
+        }
+
+        return entered > 0;
+    }
+
+  private:
+    // Where a row passes a triangle, with 1 part more behind it or 1 part less.
+    struct Crossing {
+        float x = 0.0F;
+        int parts = 0;
+    };
+
+    void add(const math::Triangle3D& triangle, math::Vec3 place) {
+        const int turns = countTurns(triangle.a, triangle.b, place) + countTurns(triangle.b, triangle.c, place) + countTurns(triangle.c, triangle.a, place);
+        if (turns == 0) {
+            return;
+        }
+
+        // The place on the plane of the triangle, which stays within its corners where the triangle is so thin that rounding decides it.
+        const math::Vec3 normal = math::Vec3::cross(triangle.b - triangle.a, triangle.c - triangle.a);
+        const auto [low, high] = std::minmax({triangle.a.x, triangle.b.x, triangle.c.x});
+        const float x = normal.x != 0.0F ? triangle.a.x - (normal.y * (place.y - triangle.a.y) + normal.z * (place.z - triangle.a.z)) / normal.x : low;
+        list.push_back({.x = std::clamp(x, low, high), .parts = -turns});
+    }
+
+    // How an edge turns around the row, seen along it: 1 or -1 when it passes the height of the row beside it, and 0 otherwise. Two triangles that share an edge read it from its lower corner alike, and each height belongs to one of the edges that meet at a corner, so a row through an edge or a corner passes the surface once.
+    [[nodiscard]] static int countTurns(math::Vec3 from, math::Vec3 to, math::Vec3 place) noexcept {
+        const bool rises = from.z <= place.z && to.z > place.z;
+        const bool falls = to.z <= place.z && from.z > place.z;
+        if (!rises && !falls) {
+            return 0;
+        }
+
+        const math::Vec3& low = rises ? from : to;
+        const math::Vec3& high = rises ? to : from;
+        const bool isBeside = (high.y - low.y) * (place.z - low.z) > (place.y - low.y) * (high.z - low.z);
+        return isBeside ? (rises ? 1 : -1) : 0;
+    }
+
+    const spatial3d::MeshBvh& mesh;
+    std::optional<math::Box3D> bounds;
+    float margin = 0.0F;
+    std::vector<std::uint32_t> triangles;
+    std::vector<Crossing> list;
+    std::size_t next = 0;
+    int entered = 0;
 };
 
 DistanceField3D::DistanceField3D(const Options& value) : options(value) {
@@ -362,23 +437,16 @@ std::optional<math::Box3D> DistanceField3D::finish(const Changes& changes) noexc
     return math::Box3D{math::Vec3::max(changed.min, bounds.min), math::Vec3::min(changed.max, bounds.max)};
 }
 
-// A sample lies inside a closed mesh when the next triangle along its row shows it the back, and every sample up to that triangle lies on the same side. The rays run beside the samples by a share of the spacing too small to see, since a ray through a corner or an edge of a mesh, such as the pole of a sphere, would touch a triangle that it never passes.
 std::optional<math::Box3D> DistanceField3D::addMesh(const spatial3d::MeshBvh& mesh) {
-    const math::Vec3 beside{0.0F, options.spacing * 0.00037F, options.spacing * 0.00061F};
+    Crossings crossings(mesh, options.spacing);
     const Cells samples = getSamples();
     Changes changes;
     for (int z = samples.first.z; z < samples.end.z; ++z) {
         for (int y = samples.first.y; y < samples.end.y; ++y) {
-            float crossing = -std::numeric_limits<float>::infinity();
-            bool isInside = false;
+            crossings.startRow(getPlace(samples.first.x, y, z), getPlace(samples.end.x - 1, y, z).x);
             for (int x = samples.first.x; x < samples.end.x; ++x) {
                 const math::Vec3 place = getPlace(x, y, z);
-                if (place.x > crossing) {
-                    const std::optional<spatial3d::MeshBvh::Hit> hit = mesh.raycast({.origin = place + beside, .direction = {1.0F, 0.0F, 0.0F}});
-                    isInside = hit && !hit->front;
-                    crossing = hit ? hit->point.x : std::numeric_limits<float>::infinity();
-                }
-
+                const bool isInside = crossings.advance(place.x);
                 const std::optional<spatial3d::MeshBvh::ClosestPoint> closest = mesh.closestPoint(place, options.band);
                 const float distance = closest ? closest->distance : options.band;
                 float& value = values[getIndex(x, y, z)];

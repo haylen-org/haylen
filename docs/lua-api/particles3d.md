@@ -444,7 +444,7 @@ Pushes the particles inside the area of a [`VectorField3D`](#vectorfield3d), or 
 | --- | --- | --- | --- |
 | `position` | [Vec3](math.md) | `{0, 0, 0}` | Where the origin of the space of the field stands, in the world or in the space of the emitter. |
 | `strength` | number | `1` | Multiplies the vectors. |
-| `grip` | number | `0` | With `0`, the vectors are accelerations in meters per second squared. Above `0`, they are the speed of a wind in meters per second that carries the particles, whose difference to the wind shrinks to `exp(-grip)` of it in a second. |
+| `grip` | number | `0` | With `0`, the vectors are accelerations in meters per second squared. Above `0`, they are the speed of a wind in meters per second that carries the particles, whose difference to the wind shrinks to `exp(-grip)` of it in a second. The scale of the emitter multiplies the vectors, as it does every acceleration, except a wind in the world, which blows at one speed for every emitter. |
 | `space` | string | `'world'` | With `'world'` the area of the field lies in the world, and with `'emitter'` it moves, turns and scales with the emitter. |
 
 ### emitter:particle(index)

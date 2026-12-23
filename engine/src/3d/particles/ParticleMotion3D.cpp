@@ -107,7 +107,7 @@ std::optional<math::Vec3> ParticleMotion3D::getPush(math::Vec3 point) const noex
         return std::nullopt;
     }
 
-    return (inWorld ? place.fromWorldDirection(*value) : place.fromEmitterDirection(*value)) * (vectorField.strength * place.scale);
+    return (inWorld ? place.fromWorldDirection(*value) : place.fromEmitterDirection(*value)) * vectorField.getStrength(place.scale);
 }
 
 bool ParticleMotion3D::addPulls(math::Vec3 point, math::Vec3& acceleration) const noexcept {

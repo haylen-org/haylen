@@ -189,15 +189,13 @@ TEST_F(Emitter3DTest, PlaysTheSameParticlesForASeedAndKeepsThemWhereTheyBelong) 
 TEST_F(Emitter3DTest, FollowsTheVectorsOfAField) {
     using Space = PlacedVectorField3D::Space;
     const auto wind = std::make_shared<VectorField3D>(VectorField3D::Options{.width = 2, .height = 2, .depth = 2, .area = {{-8.0F, -8.0F, -8.0F}, {8.0F, 8.0F, 8.0F}}}, [](math::Vec3) { return math::Vec3{1.0F, 0.0F, 0.0F}; });
-    const std::vector<std::tuple<std::string_view, PlacedVectorField3D, math::Vec3>> cases{
-        {"push", {.field = wind, .strength = 3.0F}, {3.0F, 0.0F, 0.0F}},
-        {"wind", {.field = wind, .strength = 2.0F, .grip = 60.0F}, {2.0F, 0.0F, 0.0F}},
-        {"turned", {.field = wind, .strength = 2.0F, .grip = 60.0F, .space = Space::Emitter}, {0.0F, 2.0F, 0.0F}},
-        {"elsewhere", {.field = wind, .position = {0.0F, 20.0F, 0.0F}}, {}},
+    const std::vector<std::tuple<std::string_view, PlacedVectorField3D, float, math::Vec3>> cases{
+        {"push", {.field = wind, .strength = 3.0F}, 1.0F, {3.0F, 0.0F, 0.0F}}, {"wind", {.field = wind, .strength = 2.0F, .grip = 60.0F}, 1.0F, {2.0F, 0.0F, 0.0F}}, {"scaled", {.field = wind, .strength = 2.0F, .grip = 60.0F}, 2.0F, {2.0F, 0.0F, 0.0F}}, {"turned", {.field = wind, .strength = 2.0F, .grip = 60.0F, .space = Space::Emitter}, 1.0F, {0.0F, 2.0F, 0.0F}}, {"elsewhere", {.field = wind, .position = {0.0F, 20.0F, 0.0F}}, 1.0F, {}},
     };
-    for (const auto& [name, placed, velocity] : cases) {
+    for (const auto& [name, placed, scale, velocity] : cases) {
         Emitter3D emitter({.rate = 0.0F, .lifetime = {9.0F, 9.0F}, .speed = {0.0F, 0.0F}});
         emitter.setRotation(math::Quat::fromAxisAngle({0.0F, 0.0F, 1.0F}, math::Math::kHalfPi));
+        emitter.setScale(scale);
         emitter.setVectorField(placed);
         emitter.burst(1);
         for (int step = 0; step < 32; ++step) {

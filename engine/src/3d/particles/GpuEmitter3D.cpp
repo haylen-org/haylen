@@ -404,7 +404,7 @@ GpuEmitter3D::Block GpuEmitter3D::makeBlock(const Moment& moment) const {
     block.fieldPlace = pack(collisionField.position, 0.0F);
     if (vectorField.field) {
         const math::Box3D& area = vectorField.field->getOptions().area;
-        block.vectorLow = pack(area.min, vectorField.strength);
+        block.vectorLow = pack(area.min, vectorField.getStrength(moment.place.scale));
         block.vectorSize = pack(area.getSize(), vectorField.grip);
         block.vectorPlace = pack(vectorField.position, vectorField.space == PlacedVectorField3D::Space::World ? 1.0F : 2.0F);
     }
@@ -512,7 +512,7 @@ BirthLog3D::Motion GpuEmitter3D::getMotion(const Moment& moment) const noexcept 
     const float scale = moment.place.scale;
     const math::Vec3 gravity = moment.forces.gravity * scale;
     const bool turns = config.localSpace || config.collision.type != EmitterConfig3D::Collision::Type::None;
-    const float vectors = vectorField.field ? vectorField.field->getLongest() * std::fabs(vectorField.strength) * scale : 0.0F;
+    const float vectors = vectorField.field ? vectorField.field->getLongest() * std::fabs(vectorField.getStrength(scale)) : 0.0F;
     const bool carries = vectorField.grip > 0.0F;
     const float push = (reach.acceleration + std::fabs(moment.forces.turbulence.strength) * kDiagonal) * scale + (carries ? 0.0F : vectors);
     return {.gravity = turns ? math::Vec3{} : gravity, .acceleration = push + (turns ? gravity.getLength() : 0.0F), .carried = carries ? vectors : 0.0F, .damping = moment.forces.damping, .gain = reach.gain};

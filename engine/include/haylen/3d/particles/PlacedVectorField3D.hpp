@@ -23,6 +23,11 @@ struct PlacedVectorField3D {
     float strength = 1.0F;
     float grip = 0.0F;
     Space space = Space::World;
+
+    // What multiplies the vectors for an emitter of the scale: the strength, with the scale as every acceleration takes it, besides a wind of the world, which blows at one speed for every emitter.
+    [[nodiscard]] float getStrength(float scale) const noexcept {
+        return grip > 0.0F && space == Space::World ? strength : strength * scale;
+    }
 };
 
 } // namespace haylen::particles3d

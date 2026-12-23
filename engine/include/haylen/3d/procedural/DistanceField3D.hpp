@@ -102,7 +102,7 @@ class DistanceField3D final {
     // Applies the edit and returns the box around the cells whose surface it may have changed, or nothing when it changed none, so a game builds again only the regions that the box touches. Throws `std::invalid_argument` for a shape whose sizes are not above zero, a rounding below zero or past half of the smallest size of its box, a capsule shorter than its two caps, a noise without a relief, a paint without a color, a rotation of length zero, a blend outside 0 to the band or a number that is not finite.
     std::optional<math::Box3D> apply(const Edit& edit);
 
-    // Joins the space inside a closed mesh to the solid, such as a model of a scene that particles collide with, and returns the box around the cells whose surface it may have changed, or nothing when it changed none. A mesh with holes gives a wrong inside behind each of them.
+    // Joins the space inside a closed mesh to the solid, such as a model of a scene that particles collide with, whose closed parts may overlap, and returns the box around the cells whose surface it may have changed, or nothing when it changed none. A mesh with holes gives a wrong inside behind each of them.
     std::optional<math::Box3D> addMesh(const spatial3d::MeshBvh& mesh);
 
     // Replaces every sample with the distance that the function returns for its place, below zero inside the solid. Throws `std::invalid_argument` for a distance that is not finite and leaves the field as it was then.
@@ -164,6 +164,9 @@ class DistanceField3D final {
   private:
     // The distances of one shape, with its rotation and its noise ready for many samples.
     class Probe;
+
+    // Where a row of samples enters and leaves the parts of a closed mesh.
+    class Crossings;
 
     // The smaller of two distances with their seam rounded, and the share of the second one in it, from 0 to 1.
     struct Blend {

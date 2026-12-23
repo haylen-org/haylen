@@ -43,15 +43,25 @@ TEST_F(DistanceField3DTest, RaysMeetTheSolidWhereAPlayerDigs) {
 
 // The corners of the mesh stand on rows of samples, where a ray along the row would graze them.
 TEST_F(DistanceField3DTest, TakesTheInsideOfAClosedMesh) {
-    const std::vector<float> corners{2.0F, 0.0F, 0.0F, -2.0F, 0.0F, 0.0F, 0.0F, 2.0F, 0.0F, 0.0F, -2.0F, 0.0F, 0.0F, 0.0F, 2.0F, 0.0F, 0.0F, -2.0F};
-    const std::vector<std::uint32_t> triangles{0, 2, 4, 2, 1, 4, 1, 3, 4, 3, 0, 4, 2, 0, 5, 1, 2, 5, 3, 1, 5, 0, 3, 5};
+    // Two octahedrons, of which the second one reaches into the first one and past the side of the field.
+    constexpr float kSecond = -1.5F;
+    std::vector<float> corners{2.0F, 0.0F, 0.0F, -2.0F, 0.0F, 0.0F, 0.0F, 2.0F, 0.0F, 0.0F, -2.0F, 0.0F, 0.0F, 0.0F, 2.0F, 0.0F, 0.0F, -2.0F};
+    std::vector<std::uint32_t> triangles{0, 2, 4, 2, 1, 4, 1, 3, 4, 3, 0, 4, 2, 0, 5, 1, 2, 5, 3, 1, 5, 0, 3, 5};
+    for (std::size_t index = 0; index < 18; ++index) {
+        corners.push_back(corners[index] + (index % 3 == 0 ? kSecond : 0.0F));
+    }
+
+    for (std::size_t index = 0; index < 24; ++index) {
+        triangles.push_back(triangles[index] + 6);
+    }
+
     DistanceField3D field({.width = 25, .height = 25, .depth = 25, .origin = {-3.0F, -3.0F, -3.0F}});
     const std::uint64_t before = field.getRevision();
     ASSERT_TRUE(field.addMesh(spatial3d::MeshBvh(corners, triangles)).has_value());
     EXPECT_GT(field.getRevision(), before);
     for (int sample = 0; sample < 25 * 25 * 25; ++sample) {
         const math::Vec3 place = math::Vec3{static_cast<float>(sample % 25), static_cast<float>(sample / 25 % 25), static_cast<float>(sample / 625)} * 0.25F - math::Vec3{3.0F, 3.0F, 3.0F};
-        const float past = std::fabs(place.x) + std::fabs(place.y) + std::fabs(place.z) - 2.0F;
+        const float past = std::min(std::fabs(place.x), std::fabs(place.x - kSecond)) + std::fabs(place.y) + std::fabs(place.z) - 2.0F;
         const std::optional<float> distance = field.getDistance(place);
         ASSERT_TRUE(distance.has_value());
         ASSERT_TRUE(std::fabs(past) < 0.01F || (past > 0.0F) == (*distance > 0.0F)) << place.x << ", " << place.y << ", " << place.z;
