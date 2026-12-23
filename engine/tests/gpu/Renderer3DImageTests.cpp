@@ -106,6 +106,10 @@
 #include "haylen/3d/particles/EmitterConfig3D.hpp"
 #include "haylen/3d/particles/Particles3DPlugin.hpp"
 #include "haylen/3d/particles/Trail3D.hpp"
+#include "haylen/3d/physics/Physics3DPlugin.hpp"
+#include "haylen/3d/physics/SoftBody3D.hpp"
+#include "haylen/3d/physics/SoftBodyShape3D.hpp"
+#include "haylen/3d/physics/World.hpp"
 #include "haylen/3d/terrain/Terrain3D.hpp"
 #include "haylen/3d/terrain/TerrainLod3D.hpp"
 #include "haylen/assets/Manager.hpp"
@@ -3606,6 +3610,62 @@ TEST_P(GpuRenderer3DTest, LeavesTheMarksOfALensOnTheView) {
     EXPECT_LT(darkest, kLight * 0.75F);
     EXPECT_GT(brightest, kLight * 1.25F);
     EXPECT_NEAR(sum / (kSize * kSize), kLight, 0.02F);
+}
+
+// A cloth that starts level, held at the edge near the camera, hangs down in front of it once the physics ran. The dynamic mesh that takes its vertices and normals then covers the middle of the view, which was empty before, with the light of a flat wall, and nothing past the width of the cloth.
+TEST_P(GpuRenderer3DTest, DrawsASoftBodyWhereItsVerticesMoved) {
+    using SoftBody = physics3d::SoftBody3D;
+    constexpr int kMiddle = kSize / 2;
+    constexpr int kPastTheCloth = kMiddle + 18;
+    const lighting3d::Light3D sun{.intensity = math::Math::kPi, .direction = {0.0F, 0.0F, -1.0F}};
+    static_cast<void>(world->addLight(sun));
+    addLit(makeWall(true), math::Mat4::identity());
+    const float lit = readLight(readScene(), kMiddle, kMiddle);
+
+    physics3d::Physics3DPlugin& physics = fixture->engine().getService<physics3d::Physics3DPlugin>();
+    const std::shared_ptr<nodes::World> nodesWorld = fixture->engine().getService<nodes::NodesPlugin>().createWorld();
+    const std::shared_ptr<physics3d::World> bodies = physics.createWorld(*nodesWorld, physics.getDefaultSettings());
+    const std::shared_ptr<const physics3d::SoftBodyShape3D> shape = physics.createSoftBodyShape(physics3d::SoftBodyShape3D::Settings::cloth({.width = 2.0F, .height = 2.0F, .pin = physics3d::SoftBodyShape3D::Cloth::Pin::TopEdge}));
+    const SoftBody cloth = bodies->addSoftBody({.shape = shape, .position = {0.0F, 1.0F, -1.0F}, .rotation = math::Quat::fromAxisAngle(math::Vec3::right(), math::Math::kPi * 0.5F), .linearDamping = 3.0F});
+
+    // clang-format off
+    const auto readVectors = [&cloth](SoftBody::VertexData which) {
+        std::vector<float> values(cloth.getVertexCount() * 3);
+        cloth.readVertices(which, values);
+        std::vector<math::Vec3> vectors;
+        for (std::size_t first = 0; first < values.size(); first += 3) {
+            vectors.push_back({values[first], values[first + 1], values[first + 2]});
+        }
+        return vectors;
+    };
+    // clang-format on
+    graphics3d::MeshData3D data;
+    data.positions = readVectors(SoftBody::VertexData::Position);
+    data.normals = readVectors(SoftBody::VertexData::Normal);
+    for (const std::array<std::uint32_t, 3>& face : shape->getFaces()) {
+        data.indices.insert(data.indices.end(), face.begin(), face.end());
+    }
+
+    graphics::Device& graphics = fixture->engine().getGraphics();
+    graphics3d::Mesh3D mesh = graphics3d::Mesh3D::create(graphics, data, {.dynamic = true});
+    world = std::make_shared<graphics3d::RenderWorld3D>();
+    static_cast<void>(world->addLight(sun));
+    addLit(mesh, math::Mat4::identity());
+    EXPECT_LT(readLight(readScene(), kMiddle, kMiddle), 0.002F);
+
+    constexpr int kSteps = 300;
+    for (int step = 0; step < kSteps; ++step) {
+        bodies->step(1.0F / 60.0F);
+    }
+
+    data.positions = readVectors(SoftBody::VertexData::Position);
+    data.normals = readVectors(SoftBody::VertexData::Normal);
+    playScene([&mesh, &graphics, &data](core::Engine&) { mesh.updateVertices(graphics, data, 0); }, 1);
+    mesh.setBounds(cloth.getBounds());
+    const graphics::Image hanging = readScene();
+    EXPECT_NEAR(readLight(hanging, kMiddle, kMiddle), lit, 0.02F);
+    EXPECT_NEAR(readLight(hanging, kMiddle, kMiddle + 10), lit, 0.02F);
+    EXPECT_LT(readLight(hanging, kPastTheCloth, kMiddle), 0.002F);
 }
 
 // Each stylized effect gives a view of a red and a blue half the look that names it.
