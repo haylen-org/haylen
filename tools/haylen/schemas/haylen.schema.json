@@ -562,6 +562,7 @@
                     ],
                     "description": "Whether the meshes gain a second set of coordinates for lightmaps, or an object with the size of their images."
                 },
+                "octree": {"type": "boolean", "description": "Whether the clouds of points of the model gain an octree, so a view draws only the points that it can tell apart. Without the key, the clouds of more than 100,000 points gain one."},
                 "proceduralShaders": {"type": "boolean", "default": false, "description": "Whether the procedural graphs of the materials compile into surface shaders, one shader package for each material, in place of the textures that the engine paints as the model loads."},
                 "textures": {"$ref": "#/$defs/profileName", "description": "The profile of \"textures\" that the images inside the file of the model take, which gives its formats, its quality and its largest size, while what the materials read decides the color space, the normal maps and the levels. The rules of \"textures\" give the images beside the model their profiles."},
                 "animation": {

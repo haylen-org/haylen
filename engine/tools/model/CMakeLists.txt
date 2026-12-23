@@ -55,6 +55,7 @@ haylen_disable_warnings(haylen-astc-encoder)
 haylen_license_targets(astc-encoder haylen-astc-encoder)
 
 add_library(haylen-model-tool STATIC
+  AccessorWriter.cpp
   AstcEncoder.cpp
   BakeScene.cpp
   BakedSky.cpp
@@ -87,6 +88,7 @@ add_library(haylen-model-tool STATIC
   ModelTool.cpp
   NavMeshBaker.cpp
   OutputFile.cpp
+  PointPreparer.cpp
   ProbeBaker.cpp
   ProbeRooms.cpp
   ProceduralFunctions.cpp

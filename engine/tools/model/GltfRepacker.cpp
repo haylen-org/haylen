@@ -109,11 +109,19 @@ void GltfRepacker::addCopyAttribute(std::size_t node, std::string_view attribute
     copyAttributes.push_back({.node = node, .name = std::string(attribute), .accessor = add(std::move(data))});
 }
 
-void GltfRepacker::replaceImage(std::size_t image, std::vector<std::uint8_t> bytes, std::string_view mimeType) {
+std::size_t GltfRepacker::addResource(std::vector<std::uint8_t> bytes) {
     views.push_back({.bytes = std::move(bytes), .stride = 0, .count = 0, .use = Use::Other, .resource = true});
+    return views.size() - 1;
+}
+
+void GltfRepacker::replacePrimitive(std::size_t mesh, std::size_t primitive) {
+    replacedPrimitives.emplace(mesh, primitive);
+}
+
+void GltfRepacker::replaceImage(std::size_t image, std::vector<std::uint8_t> bytes, std::string_view mimeType) {
     core::Json& replaced = json["images"][image];
     replaced.erase("uri");
-    replaced["bufferView"] = views.size() - 1;
+    replaced["bufferView"] = addResource(std::move(bytes));
     replaced["mimeType"] = mimeType;
     replacedImages.insert(image);
 }
@@ -198,9 +206,9 @@ std::size_t GltfRepacker::keepResource(std::size_t view) {
     const gltf::BufferView& source = document.bufferViews.at(view);
     const std::vector<std::uint8_t>& data = document.buffers.at(source.buffer).data;
     const auto first = data.begin() + static_cast<std::ptrdiff_t>(source.byteOffset);
-    views.push_back({.bytes = {first, first + static_cast<std::ptrdiff_t>(source.byteLength)}, .stride = 0, .count = 0, .use = Use::Other, .resource = true});
-    keptResources.emplace(view, views.size() - 1);
-    return views.size() - 1;
+    const std::size_t index = addResource({first, first + static_cast<std::ptrdiff_t>(source.byteLength)});
+    keptResources.emplace(view, index);
+    return index;
 }
 
 void GltfRepacker::renameMeshes(const std::set<std::size_t>& written) {
@@ -214,26 +222,9 @@ void GltfRepacker::renameMeshes(const std::set<std::size_t>& written) {
         }
 
         core::Json& primitives = json["meshes"][mesh]["primitives"];
-        for (std::size_t index = 0; index < primitives.size(); ++index) {
-            core::Json& primitive = primitives[index];
-            renameAttributes(primitive["attributes"], Use::Vertices);
-            if (primitive.contains("targets")) {
-                for (core::Json& target : primitive["targets"]) {
-                    renameAttributes(target, Use::Vertices);
-                }
-            }
-
-            const bool triangles = primitive.value("mode", 4) == 4;
-            if (primitive.contains("indices") && !document.meshes[mesh].manifold) {
-                primitive["indices"] = keep(primitive["indices"].get<std::size_t>(), triangles ? Use::Triangles : Use::Other);
-            }
-            if (primitive.contains("extensions")) {
-                primitive["extensions"].erase("KHR_draco_mesh_compression");
-            }
-
-            const std::optional<gltf::Mesh::Primitive::GaussianSplatting>& splatting = document.meshes[mesh].primitives[index].gaussianSplatting;
-            if (splatting && splatting->spzBufferView) {
-                primitive["extensions"][gltf::FormatNames::kGaussianSplatting]["extensions"][gltf::FormatNames::kSpzCompression]["bufferView"] = keepResource(*splatting->spzBufferView);
+        for (std::size_t primitive = 0; primitive < primitives.size(); ++primitive) {
+            if (!replacedPrimitives.contains({mesh, primitive})) {
+                renamePrimitive(primitives[primitive], document.meshes[mesh].manifold.has_value());
             }
         }
 
@@ -241,6 +232,44 @@ void GltfRepacker::renameMeshes(const std::set<std::size_t>& written) {
             renameManifold(json["meshes"][mesh]);
         }
     }
+}
+
+// The points of an octree and compressed splats keep the buffer view that they take whole beside their attributes.
+void GltfRepacker::renamePrimitive(core::Json& primitive, bool manifold) {
+    core::Json extensions = primitive.value("extensions", core::Json::object());
+    const bool octree = extensions.contains(gltf::FormatNames::kPointOctree);
+    const Use use = octree ? Use::Points : Use::Vertices;
+    renameAttributes(primitive["attributes"], use);
+    if (primitive.contains("targets")) {
+        for (core::Json& target : primitive["targets"]) {
+            renameAttributes(target, use);
+        }
+    }
+
+    const bool triangles = primitive.value("mode", 4) == 4;
+    if (primitive.contains("indices") && !manifold) {
+        primitive["indices"] = keep(primitive["indices"].get<std::size_t>(), triangles ? Use::Triangles : Use::Other);
+    }
+
+    if (extensions.empty()) {
+        return;
+    }
+
+    if (octree) {
+        renameView(extensions[gltf::FormatNames::kPointOctree]);
+    }
+
+    const core::Json::json_pointer spz = core::Json::json_pointer() / std::string(gltf::FormatNames::kGaussianSplatting) / "extensions" / std::string(gltf::FormatNames::kSpzCompression);
+    if (extensions.contains(spz)) {
+        renameView(extensions[spz]);
+    }
+
+    extensions.erase("KHR_draco_mesh_compression");
+    primitive["extensions"] = std::move(extensions);
+}
+
+void GltfRepacker::renameView(core::Json& holder) {
+    holder["bufferView"] = keepResource(holder["bufferView"].get<std::size_t>());
 }
 
 // The indices of the primitives of a manifold mesh lie in one buffer view, in the widest component type among them, in the exact order that the merges of its manifold name, and the manifold names the positions that its primitives share.
@@ -398,7 +427,7 @@ void GltfRepacker::renameResources(std::string_view extension, std::string_view 
 
     for (core::Json& item : json["extensions"][extension][list]) {
         if (item.contains("bufferView")) {
-            item["bufferView"] = keepResource(item["bufferView"].get<std::size_t>());
+            renameView(item);
         }
     }
 }
@@ -505,7 +534,7 @@ GltfRepacker::Data GltfRepacker::widen(Data data, gltf::Accessor::ComponentType 
 // Every element of the attribute of a vertex starts on four bytes, as the format asks of the views of vertices, and the elements of every other accessor lie tightly.
 std::uint32_t GltfRepacker::getStride(const Data& data) {
     const auto size = static_cast<std::uint32_t>(gltf::Accessor::getComponentSize(data.componentType) * gltf::Accessor::getComponentCount(data.type));
-    return data.use == Use::Vertices ? (size + 3U) / 4U * 4U : size;
+    return data.use == Use::Vertices || data.use == Use::Points ? (size + 3U) / 4U * 4U : size;
 }
 
 std::vector<std::uint8_t> GltfRepacker::spread(const Data& data, std::uint32_t stride) {
@@ -528,6 +557,7 @@ gltf::MeshoptEncoder::Mode GltfRepacker::getMode(Use use) noexcept {
     case Use::OrderedIndices:
         return gltf::MeshoptEncoder::Mode::Indices;
     case Use::Vertices:
+    case Use::Points:
     case Use::Other:
         break;
     }
@@ -536,7 +566,7 @@ gltf::MeshoptEncoder::Mode GltfRepacker::getMode(Use use) noexcept {
 }
 
 bool GltfRepacker::compresses(const View& view) noexcept {
-    return !view.resource && gltf::MeshoptEncoder::accepts(getMode(view.use), view.count, view.stride);
+    return !view.resource && view.use != Use::Points && gltf::MeshoptEncoder::accepts(getMode(view.use), view.count, view.stride);
 }
 
 // A compressed view keeps its plain bytes at their place in the fallback buffer, which holds none, and its stream in the binary chunk, and every view starts on four bytes.
@@ -556,7 +586,7 @@ core::Json GltfRepacker::writeViews(bool compress, std::vector<std::uint8_t>& bi
             binary.insert(binary.end(), view.bytes.begin(), view.bytes.end());
         }
 
-        if (view.use == Use::Vertices) {
+        if (view.use == Use::Vertices || view.use == Use::Points) {
             entry["byteStride"] = view.stride;
         }
         pad(binary, 0);
