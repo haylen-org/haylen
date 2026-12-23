@@ -859,15 +859,15 @@ local assets = require('haylen.assets')
 print('Assets in memory', assets.cachedCount())
 ```
 
-#### assets.loaded(type, path)
+#### assets.loaded(path, type, options)
 
-Returns whether something keeps the asset of the type and the path loaded with the default options of its type, so `assets.load` answers at once without reading its file. It never loads the asset. An [image view](ui.md#uiimageviewproperties) reads the colors of pixels from the CPU while its picture is loaded as an `image`.
+Returns whether something keeps the asset loaded that [`assets.load`](#assetsloadpath-type-options) hands out for the same `path`, `type` and `options`, so that load answers at once without reading its file. It never loads the asset, and it raises the errors of `assets.load` for a type or options that cannot load. An [image view](ui.md#uiimageviewproperties) reads the colors of pixels from the CPU while its picture is loaded as an `image`.
 
 ```lua
 local assets = require('haylen.assets')
 
 local photo = assets.load('art/photo.png', 'image')
-print(assets.loaded('image', 'art/photo.png'))
+print(assets.loaded('art/photo.png', 'image'))
 ```
 
 #### assets.pendingCount()

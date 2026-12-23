@@ -541,8 +541,8 @@ std::shared_ptr<void> Manager::findCached(const std::string& key) const {
     return found == cache.end() ? nullptr : found->second.asset.lock();
 }
 
-std::shared_ptr<void> Manager::findResource(std::string_view typeName, std::string_view path) const {
-    const Request loading = makeRequest(typeName, path, core::Json::object());
+std::shared_ptr<void> Manager::findResource(std::string_view typeName, std::string_view path, const core::Json& options) const {
+    const Request loading = makeRequest(typeName, path, options);
     return findCached(cacheKey(loading.type, loading.path, loading.options));
 }
 

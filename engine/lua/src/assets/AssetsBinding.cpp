@@ -360,9 +360,11 @@ int AssetsBinding::cachedCount(lua_State* L) {
     return 1;
 }
 
-// Answers with `loaded(type, path)` whether something keeps the asset loaded, so a load of it answers at once without reading its file.
+// Answers with `loaded(path, type, options)` whether something keeps the asset loaded that `load` hands out for the same arguments, so that load answers at once without reading its file.
 int AssetsBinding::loaded(lua_State* L) {
-    lua::Stack::push(L, getAssets(L).isLoaded(lua::Stack::read<std::string_view>(L, 1), lua::Stack::read<std::string_view>(L, 2)));
+    const std::string path = lua::Stack::read<std::string>(L, 1);
+    const std::string type = readType(L, 2, path);
+    lua::Stack::push(L, getAssets(L).isLoaded(type, path, readOptions(L, 3)));
     return 1;
 }
 

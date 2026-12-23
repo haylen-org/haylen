@@ -195,13 +195,13 @@ class Manager final {
     // Returns the asset with the default options of its type while something keeps it loaded, without loading it, or nothing, such as the pixels of an image that a tool reads only when the app already holds them.
     template <typename T> [[nodiscard]] std::optional<T> find(std::string_view type, std::string_view path) const {
         const std::shared_ptr<const View<T>> view = getView<T>(type);
-        const std::shared_ptr<void> cached = findResource(type, path);
+        const std::shared_ptr<void> cached = findResource(type, path, core::Json::object());
         return cached ? std::optional<T>((*view)(cached)) : std::nullopt;
     }
 
-    // Whether something keeps the asset with the default options of its type loaded, so a load of it answers at once.
-    [[nodiscard]] bool isLoaded(std::string_view type, std::string_view path) const {
-        return findResource(type, path) != nullptr;
+    // Whether something keeps the asset loaded that a load with the same options hands out, so that load answers at once. Throws a `LoadError` for a type or options that cannot load.
+    [[nodiscard]] bool isLoaded(std::string_view type, std::string_view path, const core::Json& options = core::Json::object()) const {
+        return findResource(type, path, options) != nullptr;
     }
 
     // The options of a load in the background: the options of its type, and a cancellation, the lifetime of an owner whose end gives the load up and fails its handle with `LoadError::Problem::Cancelled` on the frame thread at once.
@@ -732,7 +732,7 @@ class Manager final {
     static void requireHeld(const TypeEntry& entry, std::type_index held);
     [[nodiscard]] Request makeRequest(std::string_view typeName, std::string_view path, const core::Json& options) const;
     [[nodiscard]] std::shared_ptr<void> findCached(const std::string& key) const;
-    [[nodiscard]] std::shared_ptr<void> findResource(std::string_view type, std::string_view path) const;
+    [[nodiscard]] std::shared_ptr<void> findResource(std::string_view type, std::string_view path, const core::Json& options) const;
     [[nodiscard]] std::vector<GroupManifest::Entry> expand(const std::vector<GroupManifest::Entry>& entries) const;
     void readBytes(std::string path, std::optional<std::pair<std::uint64_t, std::size_t>> range, BytesCallback callback);
     void startReading(std::shared_ptr<Reading> reading);
