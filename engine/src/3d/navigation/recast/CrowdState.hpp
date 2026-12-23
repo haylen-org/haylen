@@ -34,6 +34,7 @@ struct CrowdState {
     static constexpr int kLookAhead = 10;
     static constexpr float kReplanDelay = 1.0F;
     static constexpr float kTopologyInterval = 0.5F;
+    static constexpr float kEasingRadii = 2.0F;
     static constexpr float kCollisionResolve = 0.7F;
     static constexpr int kCollisionIterations = 4;
 
@@ -150,6 +151,8 @@ struct CrowdState {
     void findNeighbors(Agent& agent, Workspace& workspace, float deltaSeconds);
     void findCorners(Agent& agent, Workspace& workspace, float deltaSeconds);
     void enterLinks();
+    // The way that is left along the corners ahead, or nothing while they do not reach the end of the path.
+    [[nodiscard]] static std::optional<float> getEndDistance(const Agent& agent) noexcept;
     void steer(Agent& agent, Workspace& workspace, float deltaSeconds);
     void plan(Agent& agent, Workspace& workspace, float deltaSeconds);
     void integrate(Agent& agent, Workspace& workspace, float deltaSeconds);

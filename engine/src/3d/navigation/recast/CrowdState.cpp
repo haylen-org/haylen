@@ -12,6 +12,7 @@
 #include "3d/navigation/recast/DetourVector.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/math/Math.hpp"
+#include "navigation/ApproachSpeed.hpp"
 
 namespace haylen::navigation3d::recast {
 
@@ -472,7 +473,20 @@ void CrowdState::enterLinks() {
     }
 }
 
-void CrowdState::steer(Agent& agent, Workspace&, float) {
+std::optional<float> CrowdState::getEndDistance(const Agent& agent) noexcept {
+    if (agent.cornerCount == 0 || (agent.cornerFlags[agent.cornerCount - 1] & DT_STRAIGHTPATH_END) == 0) {
+        return std::nullopt;
+    }
+
+    float distance = dtVdist2D(agent.position.data(), agent.corners.data());
+    for (std::size_t corner = 1; corner < agent.cornerCount; ++corner) {
+        distance += dtVdist2D(&agent.corners[(corner - 1) * 3], &agent.corners[corner * 3]);
+    }
+
+    return distance;
+}
+
+void CrowdState::steer(Agent& agent, Workspace&, float deltaSeconds) {
     if (agent.state != Crowd3D::AgentState::Walking || agent.target == Target::None) {
         return;
     }
@@ -482,7 +496,7 @@ void CrowdState::steer(Agent& agent, Workspace&, float) {
         desired = agent.targetPosition;
         agent.desiredSpeed = dtVlen(agent.targetPosition.data());
     } else if (agent.cornerCount > 0) {
-        // The agent heads for the next corner, or between it and the one after it to round the turn, and slows down within two radii of the end of its path.
+        // The agent heads for the next corner, or between it and the one after it to round the turn, and slows down before the end of its path.
         const float* first = agent.corners.data();
         dtVsub(desired.data(), first, agent.position.data());
         desired[1] = 0.0F;
@@ -503,11 +517,10 @@ void CrowdState::steer(Agent& agent, Workspace&, float) {
             dtVnormalize(desired.data());
         }
 
-        const float slowDown = agent.options.radius * 2.0F;
-        const bool end = (agent.cornerFlags[agent.cornerCount - 1] & DT_STRAIGHTPATH_END) != 0;
-        const float distance = end ? std::min(dtVdist2D(agent.position.data(), &agent.corners[(agent.cornerCount - 1) * 3]), slowDown) : slowDown;
         agent.desiredSpeed = agent.options.maxSpeed;
-        dtVscale(desired.data(), desired.data(), agent.desiredSpeed * distance / slowDown);
+        const std::optional<float> end = getEndDistance(agent);
+        const navigation::ApproachSpeed approach{.maxSpeed = agent.options.maxSpeed, .maxAcceleration = agent.options.maxAcceleration, .easing = agent.options.radius * kEasingRadii};
+        dtVscale(desired.data(), desired.data(), end ? approach.at(*end, deltaSeconds) : agent.options.maxSpeed);
     }
 
     if (agent.options.separation && agent.neighborCount > 0) {

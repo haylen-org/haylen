@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "haylen/core/JobSystem.hpp"
+#include "navigation/ApproachSpeed.hpp"
 
 namespace haylen::navigation2d::delaunay {
 
@@ -189,7 +190,8 @@ void CrowdState2D::followPath(std::size_t slot, float deltaSeconds) {
 
     float speed = agent.options.maxSpeed;
     if (final) {
-        speed = std::min(speed, agent.options.maxSpeed * distance / (agent.options.radius * kSlowDown));
+        const navigation::ApproachSpeed approach{.maxSpeed = speed, .maxAcceleration = agent.options.maxAcceleration, .easing = agent.options.radius * kSlowDown};
+        speed = approach.at(distance, deltaSeconds);
     }
     agent.desired = direction * speed;
 }
