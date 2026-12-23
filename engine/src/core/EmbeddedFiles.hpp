@@ -90,6 +90,9 @@ class EmbeddedFiles final {
     [[nodiscard]] static std::span<const std::uint8_t> getProceduralWallModel();
     [[nodiscard]] static std::span<const std::uint8_t> getBasisOpaqueTexture();
     [[nodiscard]] static std::span<const std::uint8_t> getBasisAlphaTexture();
+
+    // The shader package of the rays that the render benchmark of 3D counts, which only that benchmark embeds.
+    [[nodiscard]] static std::span<const std::uint8_t> getBenchmarkRaysShader();
 };
 
 } // namespace haylen::core

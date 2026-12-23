@@ -67,12 +67,13 @@
 #include "support/BenchmarkGpu.hpp"
 #include "support/BenchmarkMeshlets.hpp"
 #include "support/BenchmarkProgram.hpp"
+#include "support/BenchmarkRays.hpp"
 #include "support/BenchmarkShaders.hpp"
 #include "support/BenchmarkTable.hpp"
 
 namespace haylen::bench {
 
-// Times whole engine frames that draw views of 3D on the headless platform, through its null device or offscreen through the device that `--graphics-api` names, with the columns of `BenchmarkFrames`: lit boxes with shadows, effects and up to a thousand lamps, a million triangles, small triangles under a thousand lamps, meshes of a million triangles, a hundred thousand instances, hundreds of materials, spots with shadows, water, crowds, clips in the vertex stage, batches, skinned characters, the bodies of a physics world, gaussian splats, and the particles, liquids and cloths that compute programs move.
+// Times whole engine frames that draw views of 3D on the headless platform, through its null device or offscreen through the device that `--graphics-api` names, with the columns of `BenchmarkFrames`: lit boxes with shadows, effects and up to a thousand lamps, a million triangles, small triangles under a thousand lamps, meshes of a million triangles, a hundred thousand instances, hundreds of materials, spots with shadows, water, crowds, clips in the vertex stage, batches, skinned characters, the bodies of a physics world, gaussian splats, and the particles, liquids and cloths that compute programs move and the rays that they follow.
 class Render3DBenchmark final {
   public:
     static int run(BenchmarkGpu& gpu) {
@@ -118,6 +119,11 @@ class Render3DBenchmark final {
         measureBodies3D(engine, frames);
         measureSplats3D(engine, frames);
         measureParticles3D(engine, gpu, frames);
+        // The null device brings no mesh back, so no tree of its world ever stands.
+        if (gpu.isReal()) {
+            BenchmarkRays(engine, frames).measure();
+        }
+
         const bool failed = engine.getError() != nullptr;
         engine.stop();
         return failed ? 1 : 0;
