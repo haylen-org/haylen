@@ -968,7 +968,7 @@ A box that is not finite or that has a size below 0 raises `The box of a "visibi
 
 ### The environment component
 
-The `environment3d` component of a [3D node](nodes.md#component) gives the render world of the [world](nodes.md#world) of its tree the [`Environment3D`](lighting3d.md#environment3d) that `setEnvironment` gave it, while its node is on, as the [environment guide](../3d/environment.md#environments-on-nodes) explains. The first component of a tree whose node is on and that holds an environment wins, and the rotation of its node becomes the `environmentRotation` of the world, so the sky turns with its node without a bake, besides the sky of an atmosphere, which follows the sun of the world. Once no component is on, the world has no environment again. The component has no properties of its own, and a clone of its node holds the same environment.
+The `environment3d` component of a [3D node](nodes.md#component) gives the render world of the [world](nodes.md#world) of its tree the [`Environment3D`](lighting3d.md#environment3d) that `setEnvironment` gave it, while its node is on, as the [environment guide](../3d/environment.md#environments-on-nodes) explains. The first component of a tree whose node is on and that holds an environment wins, and the rotation of its node becomes the `environmentRotation` of the world, so the sky turns with its node without a bake, besides the sky of an atmosphere, which follows the sun of the world and turns its stars alone. Once no component is on, the world has no environment again. The component has no properties of its own, and a clone of its node holds the same environment.
 
 ```lua
 local sky = lighting3d.newEnvironment({sky = 'atmosphere'})

@@ -1,6 +1,7 @@
-// The sky queue of a 3D view, which draws behind its surfaces at the farthest depth, so only the pixels that no surface covers take it. The program `sky3d_image` shows the flat background image of the camera as light, fitted to the view, over the clear color, the program `sky3d_panorama` shows a panorama of the camera around the view, looking along the direction of each pixel into an equirectangular image of the whole turn or of the half turn in front, the program `sky3d_environment` shows the background of the environment of the view, its sky blurred by the roughness levels of its reflection cube, and the program `sky3d_bodies` shows the background of an environment whose sky holds the sun and the moon of the world, a gradient or an atmosphere. The program `sky3d_depth` draws first in a view whose background has a depth, which it writes into the depth of the view with the background image, so the surfaces behind what the image shows hide behind it. Every program also compiles with `stereo` for a view of two eyes that a pass of two views draws at once, where each eye looks at the environment and the panorama through its own matrix and shows its own background image with its own depth, reading the half of its eye of a stereo image.
+// The sky queue of a 3D view, which draws behind its surfaces at the farthest depth, so only the pixels that no surface covers take it. The program `sky3d_image` shows the flat background image of the camera as light, fitted to the view, over the clear color, the program `sky3d_panorama` shows a panorama of the camera around the view, looking along the direction of each pixel into an equirectangular image of the whole turn or of the half turn in front, the program `sky3d_environment` shows the background of the environment of the view, its sky blurred by the roughness levels of its reflection cube, and the program `sky3d_bodies` shows the background of an environment whose sky holds the sun and the moon of the world, a gradient or an atmosphere, with the stars of the night of an atmosphere. The program `sky3d_depth` draws first in a view whose background has a depth, which it writes into the depth of the view with the background image, so the surfaces behind what the image shows hide behind it. Every program also compiles with `stereo` for a view of two eyes that a pass of two views draws at once, where each eye looks at the environment and the panorama through its own matrix and shows its own background image with its own depth, reading the half of its eye of a stereo image.
 @include haylen/3d/tone3d.glsl
 @include haylen/3d/air3d.glsl
+@include haylen/noise.glsl
 
 @feature stereo HAYLEN_STEREO
 
@@ -291,7 +292,7 @@ void main() {
 @end
 
 @fs sky3d_bodies_fs
-// The matrix, the place, the settings and the turn of `sky3d_environment_fs`, then the sky: 1 for the table of an atmosphere, whose sharp sky the view shows, and 0 for the cube, how far a direction that looks at the horizon climbs in each meter, the rows of the table, and how strongly the sky of a gradient glows around each body. For the sun and the moon: the direction toward the body with the angle from the middle of its disk to its edge, the light of its disk with the angle that the blur of the background spreads it over, and how the logarithm of the share of the light that the air lets through changes from the middle of the disk to its top, its slope and its bend, since a disk that stands low is redder at its bottom.
+// The matrix, the place, the settings and the turn of `sky3d_environment_fs`, then the sky: 1 for the table of an atmosphere, whose sharp sky the view shows, and 0 for the cube, how far a direction that looks at the horizon climbs in each meter, the rows of the table, and how strongly the sky of a gradient glows around each body. For the sun and the moon: the direction toward the body with the angle from the middle of its disk to its edge, the light of its disk with the angle that the blur of the background spreads it over, and how the logarithm of the share of the light that the air lets through changes from the middle of the disk to its top, its slope and its bend, since a disk that stands low is redder at its bottom. Then the direction toward the sun with 1 for a moon in its phase, the quaternion that turns a direction of the world into the sky of the stars, and the depth of the air straight up in red, green and blue with the light of the brightest stars, which is 0 for a sky without stars.
 layout(binding=0) uniform sky3d_bodies_params {
     mat4 to_world;
     vec4 place;
@@ -302,6 +303,9 @@ layout(binding=0) uniform sky3d_bodies_params {
     vec4 disk[2];
     vec4 slope[2];
     vec4 bend[2];
+    vec4 sunward;
+    vec4 star_turn;
+    vec4 star_air;
 };
 layout(binding=0) uniform textureCube environment_cube;
 layout(binding=0) uniform sampler environment_sampler;
@@ -317,8 +321,23 @@ out vec4 frag_color;
 @include_block haylen_gamut3d
 @include_block haylen_media3d
 @include_block haylen_air3d
+@include_block haylen_noise
 
-// The light of a body in a direction. A sharp disk is a little darker toward its edge and holds all its light, and a blurred one spreads the same light over a wider lobe.
+// The cells along each side of the six faces of the cube that the stars stand in, one star at most in each, and the share of the cells that hold one.
+const float kStarCells = 72.0;
+const float kStarShare = 0.3;
+
+// The smallest angle in radians that a star spreads over, so a sharp view draws it as a small round point.
+const float kStarSize = 5e-4;
+
+// How bright a moon in its phase is at a point of its disk against a full moon, where `across` runs from the middle of the disk to the point in radii. The dust of the moon scatters the light of the sun by the angles at which it arrives and leaves, so a full moon shows a flat disk.
+float moon_light(vec3 middle, vec3 across) {
+    float leaving = sqrt(max(1.0 - dot(across, across), 0.0));
+    float arriving = max(dot(across - middle * leaving, sunward.xyz), 0.0);
+    return 2.0 * arriving / max(arriving + leaving, 1e-4);
+}
+
+// The light of a body in a direction. A sharp disk is a little darker toward its edge and holds all its light, a moon in its phase is dark where the sun does not reach it, and a blurred disk spreads the same light over a wider lobe.
 vec3 body_light(int body, vec3 direction, float pixel) {
     float edge = toward[body].w;
     float angle = distance(direction, toward[body].xyz);
@@ -332,9 +351,43 @@ vec3 body_light(int body, vec3 direction, float pixel) {
 
     float across = min(angle / edge, 1.0);
     float rounded = (0.4 + 0.6 * sqrt(1.0 - across * across)) / 0.8;
+    if (body == 1 && sunward.w > 0.5) {
+        vec3 beside = direction - toward[body].xyz * dot(direction, toward[body].xyz);
+        rounded = moon_light(toward[body].xyz, beside / max(edge, length(beside)));
+    }
     float up = clamp((direction.y - toward[body].y) / edge, -1.0, 1.0);
     vec3 through = exp(up * (slope[body].rgb + up * bend[body].rgb));
     return disk[body].rgb * through * rounded * (1.0 - smoothstep(edge - 0.5 * pixel, edge + 0.5 * pixel, angle));
+}
+
+// The stars, which stand in the cells of a cube around the sky at places, brightnesses and tints that the number of each cell picks, few of them bright and many faint. The cells span nearly the same angle all over a face, and each star keeps clear of the edges of its cell, so a pixel asks its own cell alone. The air takes more of a star the lower it stands, and the moon hides those behind it.
+vec3 star_light(vec3 direction, float pixel) {
+    vec3 turned = direction + 2.0 * cross(star_turn.xyz, cross(star_turn.xyz, direction) + star_turn.w * direction);
+    vec3 size = abs(turned);
+    int axis = size.x >= size.y && size.x >= size.z ? 0 : (size.y >= size.z ? 1 : 2);
+    vec3 face = axis == 0 ? turned.yzx : (axis == 1 ? turned.zxy : turned.xyz);
+    int side = axis * 2 + (face.z < 0.0 ? 1 : 0);
+    vec2 cells = (atan(face.xy / abs(face.z)) * (4.0 / 3.14159265) * 0.5 + 0.5) * kStarCells;
+    ivec2 cell = ivec2(min(floor(cells), vec2(kStarCells - 1.0)));
+    ivec3 name = ivec3(cell, side * 4);
+    float picked = haylen_noise_unit(haylen_hash_cell3d(name)) / kStarShare;
+    if (picked >= 1.0) {
+        return vec3(0.0);
+    }
+
+    vec2 moved = vec2(haylen_noise_unit(haylen_hash_cell3d(name + ivec3(0, 0, 1))), haylen_noise_unit(haylen_hash_cell3d(name + ivec3(0, 0, 2))));
+    vec2 spot = tan(((vec2(cell) + 0.2 + 0.6 * moved) / kStarCells * 2.0 - 1.0) * (3.14159265 / 4.0));
+    vec3 star = normalize(vec3(spot, 1.0));
+    vec3 seen = normalize(vec3(face.xy, abs(face.z)));
+    float apart = distance(star, seen) / max(0.8 * pixel, kStarSize);
+    float bright = min(0.02 / sqrt(max(picked, 1e-6)), 1.0) * exp(-apart * apart);
+    vec3 tint = mix(vec3(1.0, 0.78, 0.58), vec3(0.68, 0.82, 1.0), haylen_noise_unit(haylen_hash_cell3d(name + ivec3(0, 0, 3))));
+
+    float up = max(direction.y - sky.y, 0.0);
+    vec3 through = exp(-star_air.rgb / (up + 0.025 * exp(-11.0 * up)));
+    float moon = toward[1].w;
+    float clear = smoothstep(moon - 0.5 * pixel, moon + 0.5 * pixel, distance(direction, toward[1].xyz));
+    return tint * through * (bright * star_air.w * (moon > 0.0 ? clear : 1.0));
 }
 
 void main() {
@@ -364,6 +417,9 @@ void main() {
         glow += strongest > 0.0 ? disk[body].rgb / strongest * (6.0 * pow(facing, 512.0) + 1.5 * pow(facing, 16.0)) * sky.w * above : vec3(0.0);
         float width = max(pixel, disk[body].w);
         disks += body_light(body, direction, pixel) * smoothstep(sky.y - width, sky.y + width, direction.y);
+    }
+    if (star_air.w > 0.0) {
+        disks += star_light(direction, pixel) * above;
     }
 
     // The image of the view holds light up to 65504, which the disk of a sun in lux passes at the exposure of a dark scene, so it stays at the brightest light that the image holds.

@@ -28,9 +28,9 @@ class Environment3DBinding final {
   private:
     static int open(lua_State* L);
 
-    static constexpr std::array<std::string_view, 16> kFields{"sky", "color", "texture", "faces", "gradient", "atmosphere", "intensity", "rotation", "ambient", "ambientColor", "groundColor", "ambientHarmonics", "ambientIntensity", "reflectionIntensity", "background", "resolution"};
+    static constexpr std::array<std::string_view, 17> kFields{"sky", "color", "texture", "faces", "gradient", "atmosphere", "starIntensity", "intensity", "rotation", "ambient", "ambientColor", "groundColor", "ambientHarmonics", "ambientIntensity", "reflectionIntensity", "background", "resolution"};
     static constexpr std::array<std::string_view, 3> kGradientFields{"zenithColor", "horizonColor", "groundColor"};
-    static constexpr std::array<std::string_view, 15> kAtmosphereFields{"airDensity", "hazeDensity", "ozoneDensity", "airScattering", "airHeight", "hazeScattering", "hazeAbsorption", "hazeHeight", "hazeAnisotropy", "ozoneAbsorption", "groundColor", "planetRadius", "thickness", "seaLevel", "dimsLights"};
+    static constexpr std::array<std::string_view, 16> kAtmosphereFields{"airDensity", "hazeDensity", "ozoneDensity", "airScattering", "airHeight", "hazeScattering", "hazeAbsorption", "hazeHeight", "hazeAnisotropy", "ozoneAbsorption", "groundColor", "planetRadius", "thickness", "seaLevel", "dimsLights", "moonPhases"};
     static constexpr std::array<std::string_view, 3> kBackgroundFields{"blur", "intensity", "rotation"};
 
     // Creates an environment with `newEnvironment([options])`, whose options are the properties of an environment.

@@ -76,15 +76,28 @@ math::Vec3 AirOptics3D::getArriving(double height, const SkyBodies3D::Body& body
 }
 
 float AirOptics3D::getScale(const SkySight3D& sight) const noexcept {
-    const double horizon = std::asin(std::clamp(getHorizon(sight.height), -1.0, 1.0));
     double scale = kSmallestScale;
     for (const SkyBodies3D::Body& body : {sight.bodies.sun, sight.bodies.moon}) {
-        const double under = std::max(horizon - std::asin(std::clamp(static_cast<double>(body.toward.y), -1.0, 1.0)), 0.0);
-        const double light = std::max({body.light.x, body.light.y, body.light.z});
+        const double under = std::max(getDepth(sight.height, body), 0.0);
+        const math::Vec3 shine = body.getShine();
+        const double light = std::max({shine.x, shine.y, shine.z});
         scale = std::max(scale, light * std::pow(10.0, -under / kTwilightStep));
     }
 
     return static_cast<float>(scale);
+}
+
+float AirOptics3D::getDarkness(const SkySight3D& sight) const noexcept {
+    if (!sight.bodies.sun.shines()) {
+        return 1.0F;
+    }
+
+    const double share = std::clamp((getDepth(sight.height, sight.bodies.sun) - kFirstStars) / (kWholeNight - kFirstStars), 0.0, 1.0);
+    return static_cast<float>(share * share * (3.0 - 2.0 * share));
+}
+
+double AirOptics3D::getDepth(double height, const SkyBodies3D::Body& body) const noexcept {
+    return std::asin(std::clamp(getHorizon(height), -1.0, 1.0)) - std::asin(std::clamp(static_cast<double>(body.toward.y), -1.0, 1.0));
 }
 
 // The square of the distance from a height to its horizon.

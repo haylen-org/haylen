@@ -8527,6 +8527,71 @@ TEST_P(GpuRenderer3DTest, LightsTheGroundOfAnAtmosphereByItsSunOnce) {
     EXPECT_LT(readLight(sky, 2, 2), 0.99F);
 }
 
+// A large moon at a right angle to a sun under the horizon shows the half of its disk that faces the sun and gives the ground of its world the light of that phase, while a full moon shows a whole disk.
+TEST_P(GpuRenderer3DTest, ShadesTheMoonByThePhaseThatTheSunLightsItIn) {
+    if (!bakesEnvironments()) {
+        GTEST_SKIP() << kNoEnvironments;
+    }
+
+    camera.position = {0.0F, 2.0F, 0.0F};
+    camera.fieldOfView = math::Math::radians(10.0F);
+    camera.clear = graphics3d::Camera3D::Clear::Environment;
+    const float height = math::Math::radians(45.0F);
+    static_cast<void>(world->addLight({.intensity = 1.0F, .direction = {0.0F, std::sin(height), std::cos(height)}, .skyBody = lighting3d::Light3D::SkyBody::Sun}));
+    static_cast<void>(world->addLight({.intensity = 0.006F, .direction = {0.0F, -std::sin(height), std::cos(height)}, .sourceAngle = 0.1F, .skyBody = lighting3d::Light3D::SkyBody::Moon}));
+    camera.lookAt(camera.position + math::Vec3{0.0F, std::sin(height), -std::cos(height)});
+    const int middle = kSize / 2;
+    const int aside = kSize / 7;
+    for (const bool phases : {true, false}) {
+        world->setEnvironment(lighting3d::Environment3D::create({.sky = lighting3d::Environment3D::Sky::Atmosphere, .atmosphere = {.moonPhases = phases}, .starIntensity = 0.0F, .resolution = 16}));
+        const graphics::Image sky = readScene();
+        EXPECT_GT(readLight(sky, middle, middle + aside), 0.3F) << phases;
+        if (phases) {
+            EXPECT_LT(readLight(sky, middle, middle - aside), 0.02F);
+        } else {
+            EXPECT_GT(readLight(sky, middle, middle - aside), 0.3F);
+        }
+    }
+}
+
+// The night shows stars, which turn with the rotation of the environment and which a sky without stars leaves out, while a sun over the horizon hides them.
+TEST_P(GpuRenderer3DTest, ShowsTheStarsOfTheNightAlone) {
+    if (!bakesEnvironments()) {
+        GTEST_SKIP() << kNoEnvironments;
+    }
+
+    camera.position = {0.0F, 2.0F, 0.0F};
+    camera.fieldOfView = math::Math::radians(40.0F);
+    camera.lookAt(camera.position + math::Vec3{0.0F, 1.0F, -1.0F});
+    camera.clear = graphics3d::Camera3D::Clear::Environment;
+    const graphics3d::LightInstance3D sun = world->addLight({.intensity = 1.0F, .direction = {0.0F, 0.5F, 1.0F}});
+    // clang-format off
+    const auto readSky = [this](float stars, const math::Quat& rotation) {
+        world->setEnvironment(lighting3d::Environment3D::create({.sky = lighting3d::Environment3D::Sky::Atmosphere, .starIntensity = stars, .rotation = rotation, .resolution = 16}));
+        return readScene();
+    };
+    // The pixels that differ clearly between two skies.
+    const auto countChanges = [](const graphics::Image& first, const graphics::Image& second) {
+        int changes = 0;
+        for (int y = 0; y < kSize; ++y) {
+            for (int x = 0; x < kSize; ++x) {
+                changes += std::abs(readLight(first, x, y) - readLight(second, x, y)) > 0.02F ? 1 : 0;
+            }
+        }
+        return changes;
+    };
+    // clang-format on
+
+    const graphics::Image night = readSky(1.0F, math::Quat::identity());
+    EXPECT_GT(countChanges(night, readSky(0.0F, math::Quat::identity())), 20);
+    EXPECT_GT(countChanges(night, readSky(1.0F, math::Quat::fromAxisAngle(math::Vec3::up(), 0.2F))), 20);
+
+    lighting3d::Light3D risen = world->getLight(sun);
+    risen.direction = {0.0F, -0.5F, 1.0F};
+    world->setLight(sun, risen);
+    EXPECT_EQ(countChanges(readSky(1.0F, math::Quat::identity()), readSky(0.0F, math::Quat::identity())), 0);
+}
+
 // A sun that sank a little in each frame leaves the surfaces and their reflections in the light that a world whose sun always stood there gives them, once the bakes that follow it came to their end.
 TEST_P(GpuRenderer3DTest, LightsAWorldWhoseSunMovedAsOneWhoseSunStoodThere) {
     if (!bakesEnvironments()) {

@@ -240,7 +240,7 @@ void ReflectionProbes3D::followEnvironment(Entry& entry, const RenderWorld3D& wo
         return;
     }
 
-    const std::optional<EnvironmentBaker3D::Bake> bake = environments.request(environment, SkySight3D::find(world, options.atmosphere, entry.probe.position), frame);
+    const std::optional<EnvironmentBaker3D::Bake> bake = environments.request(environment, SkySight3D::find(world, options, entry.probe.position), frame);
     if (!bake) {
         return;
     }

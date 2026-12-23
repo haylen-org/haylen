@@ -39,7 +39,7 @@ The option `sky` picks where the light comes from:
 | `cube` | A cube `texture` of six faces in the order +X, -X, +Y, -Y, +Z and -Z. |
 | `faces` | Six square flat `faces` in the same order, each what a camera at the middle sees along its axis with a field of view of 90 degrees and its up along +Y, or along -Z for +Y and +Z for -Y, such as the faces of a sky captured from the scene. |
 | `gradient` | Three colors that blend by the height of each direction, the `zenithColor` overhead, the `horizonColor` at the horizon and the `groundColor` below it, which the table `gradient` holds. The background shows the disks of the sun and the moon of the world in front of it. |
-| `atmosphere` | The sky of a planet with air, which the sun and the moon of the world light, from a blue noon through a red sunset to the night. The [next section](#the-sky-of-an-atmosphere) explains it. |
+| `atmosphere` | The sky of a planet with air, which the sun and the moon of the world light, from a blue noon through a red sunset to a night with stars. The [next section](#the-sky-of-an-atmosphere) explains it. |
 | `studio` | A soft gray dome with a large softbox above and in front, a strip light on each side and a dim fill behind, so a product shows broad, clean highlights from every side. |
 | `debug` | One color for each face of the cube, so a reflection shows which way each direction of the sky points. |
 
@@ -118,6 +118,30 @@ The `sourceAngle` of the light is the size of its disk, 0.0093 radians for the s
 
 A `gradient` sky shows the disks of the sun and the moon too, with a soft glow around the sun, over colors that stay as they are.
 
+### The phases of the moon
+
+The sun lights the moon of an atmosphere, as it lights the real one. A moon across the sky from the sun is full. A moon at a right angle to the sun shows half of its disk, and one close to the sun shows a thin crescent. The crescent always points toward the sun, also while the sun is under the horizon.
+
+The `intensity` of the light is the light of the full moon, and the phase leaves a share of it for the surfaces and for the sky: about 38 percent for a half moon and almost nothing for a crescent. A world without a sun keeps a full moon. A game whose night needs the same light on every day turns the phases off with `moonPhases`:
+
+```lua
+world.environment = lighting3d.newEnvironment({sky = 'atmosphere', atmosphere = {moonPhases = false}})
+```
+
+### The stars
+
+The sky of an atmosphere shows about nine thousand stars at night, as many as a person sees from a dark place. A few are bright and most are faint, and each has a tint from warm to blue. They come out as the sun sinks from 4 to 12 degrees under the horizon, and a world without a sun shows them all. The air dims and reddens a star near the horizon as it does the sun, and the moon hides the stars behind it.
+
+The `starIntensity` of the environment is the light of the brightest stars, in the units of the sky and with its `intensity` on top. Its default of 1 shows them near white at an exposure of 1, and 0 leaves the stars out. The stars show in a sharp background alone. A `blur` of the background leaves them out, and they give the surfaces no light, so a night without a moon needs a light of its own, such as an `ambient` color.
+
+The `rotation` of the environment and the rotation of its node turn the stars, and nothing else of this sky, so a night whose stars wheel around a pole turns a quaternion and bakes nothing:
+
+```lua
+-- The pole of the sky stands 40 degrees over the horizon, along negative z.
+local pole = m.vec3(0, math.sin(math.rad(40)), -math.cos(math.rad(40)))
+world.environment.rotation = m.fromAxisAngle(pole, night * 2 * math.pi)
+```
+
 ### How the air dims the lights
 
 The `intensity` of the sun is its light above the air. The air takes a part of it on the way down, more of the blue than of the red, so the surfaces of the world turn warm and dim as the sun sinks. The renderer works that out for each view at the height of the eye of its camera, once for the whole view and not for each surface. A camera in a plane at 10 kilometers therefore sees its wing in the white light up there, and it sees the ground far below in that same light. A camera on the ground sees the ground in the redder light down there.
@@ -142,6 +166,7 @@ The table `atmosphere` describes the air. Its defaults are clear air on the Eart
 | `groundColor` | The color of the ground of the planet, which shows under the horizon and brightens the air from below. |
 | `seaLevel` | The height of the sea in the world, in meters. The eye sees the sky from its height above it. |
 | `dimsLights` | Whether the air dims the sun and the moon for the surfaces. |
+| `moonPhases` | Whether the moon shows its [phase](#the-phases-of-the-moon) and gives the light of it. |
 
 The other keys describe another planet: how much light a meter of the air scatters and takes, how fast the air thins out, the `planetRadius` and the `thickness` of the air. The [reference](../lua-api/lighting3d.md#environment3d-properties) lists each one with its default.
 
@@ -159,7 +184,7 @@ world.environment = lighting3d.newEnvironment({
 })
 ```
 
-The up axis of the world points away from the middle of the planet, and the horizon sinks as the camera climbs. The sea level lies in the world as it was before its [origin moved](world-cells.md#worlds-of-many-kilometers), so a world that moves its origin keeps its sky. A camera under the sea level sees the sky of the sea level. The sky belongs to the sun, so the `rotation` of the environment, of its background and of its node do not turn it: turn the light instead.
+The up axis of the world points away from the middle of the planet, and the horizon sinks as the camera climbs. The sea level lies in the world as it was before its [origin moved](world-cells.md#worlds-of-many-kilometers), so a world that moves its origin keeps its sky. A camera under the sea level sees the sky of the sea level. The light of the sky belongs to the sun, so the `rotation` of the environment and of its node turn the [stars](#the-stars) alone, and that of its background turns nothing: turn the light of the sun instead.
 
 ### The brightness of the sky
 

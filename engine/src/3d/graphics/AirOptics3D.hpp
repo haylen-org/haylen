@@ -35,6 +35,9 @@ class AirOptics3D final {
     // The light by which the tables divide the sky of a sight, so that the sky of a sun of a hundred thousand lux and the one of a moon of a quarter of a lux both fit half floats: the light of the brighter body, which falls tenfold for every `kTwilightStep` that the body stands under the horizon, as twilight does.
     [[nodiscard]] float getScale(const SkySight3D& sight) const noexcept;
 
+    // How much of the stars the twilight of a sight lets an eye see, from 0 while the sun stands less than four degrees under the horizon to 1 once it stands twelve degrees under it. A world without a sun shows every star.
+    [[nodiscard]] float getDarkness(const SkySight3D& sight) const noexcept;
+
   private:
     // The steps of the integral along a ray, which grow away from the eye.
     static constexpr int kSteps = 64;
@@ -43,6 +46,12 @@ class AirOptics3D final {
     static constexpr double kTwilightStep = 0.05235987755982989;
     static constexpr double kSmallestScale = 1e-7;
 
+    // How far the sun stands under the horizon in radians as the first stars show and as the night is whole.
+    static constexpr double kFirstStars = 0.06981317007977318;
+    static constexpr double kWholeNight = 0.20943951023931953;
+
+    // How far a body stands under the horizon of a height in radians, below 0 for a body over it.
+    [[nodiscard]] double getDepth(double height, const SkyBodies3D::Body& body) const noexcept;
     [[nodiscard]] double getRise(double height) const noexcept;
     [[nodiscard]] static std::array<float, 4> pack(math::Vec3 color, float last) noexcept;
 

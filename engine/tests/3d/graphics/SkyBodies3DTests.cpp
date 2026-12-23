@@ -3,8 +3,10 @@
 #include <cstdint>
 
 #include "3d/graphics/SkyBodies3D.hpp"
+#include "3d/graphics/SkySight3D.hpp"
 #include "haylen/3d/graphics/LightInstance3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
+#include "haylen/3d/lighting/Environment3D.hpp"
 #include "haylen/3d/lighting/Light3D.hpp"
 #include "haylen/math/Color.hpp"
 
@@ -57,6 +59,28 @@ TEST_F(SkyBodies3DTest, KeepsTheSameSunAmongEqualLightsAsOtherLightsGo) {
     world.removeLight(first);
     EXPECT_TRUE(world.containsLight(sun));
     EXPECT_EQ(SkyBodies3D::find(world).sun.toward.y, 1.0F);
+}
+
+// The moon over the eye gives the light of its phase, whole across from the sun, 0.3768 of it at a right angle by the integral of its lit disk, and nothing in front of the sun. A sky without phases and a world without a sun keep the full moon.
+TEST_F(SkyBodies3DTest, GivesTheMoonThePhaseThatTheSunLightsItIn) {
+    lighting3d::Environment3D::Options options{.sky = lighting3d::Environment3D::Sky::Atmosphere};
+    add(2.0F, Light3D::SkyBody::Moon);
+    EXPECT_EQ(SkySight3D::find(world, options, {}).bodies.moon.getShine().x, 2.0F);
+
+    const LightInstance3D sun = world.addLight({.direction = {0.0F, 1.0F, 0.0F}, .skyBody = Light3D::SkyBody::Sun});
+    EXPECT_EQ(SkySight3D::find(world, options, {}).bodies.moon.phase, 1.0F);
+
+    Light3D moved = world.getLight(sun);
+    moved.direction = {1.0F, 0.0F, 0.0F};
+    world.setLight(sun, moved);
+    EXPECT_NEAR(SkySight3D::find(world, options, {}).bodies.moon.getShine().x, 0.7536F, 1e-3F);
+
+    moved.direction = {0.0F, -1.0F, 0.0F};
+    world.setLight(sun, moved);
+    EXPECT_EQ(SkySight3D::find(world, options, {}).bodies.moon.phase, 0.0F);
+
+    options.atmosphere.moonPhases = false;
+    EXPECT_EQ(SkySight3D::find(world, options, {}).bodies.moon.phase, 1.0F);
 }
 
 } // namespace haylen::graphics3d

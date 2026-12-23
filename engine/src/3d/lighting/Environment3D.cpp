@@ -131,7 +131,7 @@ void Environment3D::check(const Options& options) {
         throw std::invalid_argument("The texture of the sky of an environment must hold linear light or colors of sRGB, not colors of Display P3.");
     }
 
-    const std::array<std::pair<float, std::string_view>, 4> intensities{{{options.intensity, "intensity"}, {options.ambientIntensity, "ambient intensity"}, {options.reflectionIntensity, "reflection intensity"}, {options.background.intensity, "background intensity"}}};
+    const std::array<std::pair<float, std::string_view>, 5> intensities{{{options.intensity, "intensity"}, {options.starIntensity, "star intensity"}, {options.ambientIntensity, "ambient intensity"}, {options.reflectionIntensity, "reflection intensity"}, {options.background.intensity, "background intensity"}}};
     for (const auto& [value, name] : intensities) {
         if (!std::isfinite(value) || value < 0.0F) {
             throw std::invalid_argument(std::format("The {} of an environment must be a finite number of at least 0.", name));

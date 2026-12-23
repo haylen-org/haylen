@@ -53,8 +53,9 @@ Every property reads and writes, and a write takes the checks of `lighting3d.new
 | `faces` | list of six `Texture` or `nil` | `nil` | The six square flat textures of one size of a `'faces'` sky, in the order +X, -X, +Y, -Y, +Z and -Z, each what a camera at the middle of the cube sees along the axis of its face with a field of view of 90 degrees, such as the faces that [`graphics3d.captureSkyAsync`](graphics3d.md#graphics3dcaptureskyasyncworld-camera-environment-options) draws. `nil` takes them away. |
 | `gradient` | table | the defaults of its keys | The colors of a `'gradient'` sky, which read and write as one table: the sRGB colors `zenithColor`, `'#3A6FB4'` by default, `horizonColor`, `'#C9DCEB'`, and `groundColor`, `'#5A5148'`. A table takes the defaults for what it leaves out, and `nil` takes them all back. |
 | `atmosphere` | table | the defaults of its keys | The air of an `'atmosphere'` sky, which reads and writes as [one table](#the-table-of-an-atmosphere). A table takes the defaults for what it leaves out, and `nil` takes them all back. |
+| `starIntensity` | number | `1` | The light of the brightest [stars](../3d/environment.md#the-stars) of the night of an `'atmosphere'` sky, in the units of the sky, 0 or more, and 0 for a sky without stars. |
 | `intensity` | number | `1` | The factor of the light of the sky, 0 or more. |
-| `rotation` | `Quat` | identity | The rotation of the whole sky, a quaternion of length one, which turns its ambient light and its reflections with it. The sky of an `'atmosphere'` ignores it, since it follows the sun of the world. |
+| `rotation` | `Quat` | identity | The rotation of the whole sky, a quaternion of length one, which turns its ambient light and its reflections with it. The sky of an `'atmosphere'` follows the sun of the world, so the rotation turns its stars alone. |
 | `ambient` | string | `'sky'` | `'sky'`, `'color'`, `'hemisphere'` or `'harmonics'`, where the ambient light comes from, as the [guide](../3d/environment.md#ambient-light) explains. |
 | `ambientColor` | `Color` | white | The sRGB color of a `'color'` ambient light, and the color above of a `'hemisphere'` one. |
 | `groundColor` | `Color` | black | The sRGB color below of a `'hemisphere'` ambient light. |
@@ -85,6 +86,7 @@ The keys of the `atmosphere` of an environment, whose [guide](../3d/environment.
 | `thickness` | number | `100000` | The height above the sea level at which the air ends, from 100 meters to the `planetRadius`. |
 | `seaLevel` | number | `0` | The height of the sea level along the up axis of the world, before its origin moved. |
 | `dimsLights` | boolean | `true` | Whether the air dims the light of the sun and the moon on the surfaces of the world. |
+| `moonPhases` | boolean | `true` | Whether the sun lights the moon from its side, so the moon shows its [phase](../3d/environment.md#the-phases-of-the-moon) and gives the light of that phase, where the light of the world is the full moon. |
 
 ## LightProfile3D
 
@@ -202,7 +204,7 @@ Returns the [`LightHarmonics3D`](#lightharmonics3d) at a `place` of the grid, a 
 | `The faces of an environment need a list of six textures, the faces +X, -X, +Y, -Y, +Z and -Z.` | Raised for `faces` that are not a list of six textures. |
 | `The texture of the sky of an environment must hold linear light or colors of sRGB, not colors of Display P3.` | Raised for a `texture` or `faces` of a sky in the colors of Display P3. |
 | `The texture of the sky of an environment is filtered, and this device samples the format "<format>" only without filtering. ...` | Raised for a `texture` or `faces` of a sky in a format that the device [does not filter](graphics.md#textures-that-the-device-does-not-filter). |
-| `The <option> of an environment must be a finite number of at least 0.` | Raised for an `intensity`, `ambientIntensity`, `reflectionIntensity` or background `intensity` below 0 or not finite. |
+| `The <option> of an environment must be a finite number of at least 0.` | Raised for an `intensity`, `starIntensity`, `ambientIntensity`, `reflectionIntensity` or background `intensity` below 0 or not finite. |
 | `The ambient harmonics of an environment need a list of nine vectors, one for each harmonic of the first three bands.` | Raised for `ambientHarmonics` that are not a list of nine `Vec3` values. |
 | `The ambient harmonics of an environment must be nine vectors of finite numbers.` | Raised for `ambientHarmonics` with a number that is not finite. |
 | `The rotation of an environment and the rotation of its background must be quaternions of length one.` | Raised for a `rotation` of the sky or of the background that is no quaternion of length one. |

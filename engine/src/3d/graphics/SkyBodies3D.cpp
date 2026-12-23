@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <numbers>
 #include <span>
 
 #include "haylen/3d/lighting/Light3D.hpp"
@@ -51,6 +52,29 @@ SkyBodies3D SkyBodies3D::find(const RenderWorld3D& world) {
     return bodies;
 }
 
+void SkyBodies3D::lightMoon() noexcept {
+    if (!sun.shines() || !moon.shines()) {
+        return;
+    }
+
+    const double apart = math::Vec3::dot(sun.toward, moon.toward);
+    moon.phase = getPhaseShare(std::acos(std::clamp(-apart, -1.0, 1.0)));
+}
+
+float SkyBodies3D::getPhaseShare(double angle) noexcept {
+    if (angle < kPhaseEnd) {
+        return 1.0F;
+    }
+
+    if (angle > std::numbers::pi - kPhaseEnd) {
+        return 0.0F;
+    }
+
+    const double half = angle * 0.5;
+    const double share = 1.0 - std::sin(half) * std::tan(half) * std::log(1.0 / std::tan(angle * 0.25));
+    return static_cast<float>(std::clamp(share, 0.0, 1.0));
+}
+
 bool SkyBodies3D::isNear(const SkyBodies3D& other) const noexcept {
     return isNear(sun, other.sun) && isNear(moon, other.moon);
 }
@@ -60,7 +84,7 @@ bool SkyBodies3D::isNear(const Body& first, const Body& second) noexcept {
         return false;
     }
 
-    return !first.shines() || (first.light == second.light && first.edge == second.edge && math::Vec3::distanceSquared(first.toward, second.toward) <= kNearDirections * kNearDirections);
+    return !first.shines() || (first.light == second.light && first.edge == second.edge && std::abs(first.phase - second.phase) <= kNearPhases && math::Vec3::distanceSquared(first.toward, second.toward) <= kNearDirections * kNearDirections);
 }
 
 bool SkyBodies3D::hasJumpedFrom(const SkyBodies3D& before) const noexcept {

@@ -13,8 +13,8 @@ struct SkySight3D {
     double height = 0.0;
     SkyBodies3D bodies{};
 
-    // The sight of an eye at a position of a world under an atmosphere. The sea level lies in the world before its origin moved, so it follows a moved origin. An eye under the sea level sees the sky of the sea level.
-    [[nodiscard]] static SkySight3D find(const RenderWorld3D& world, const lighting3d::Environment3D::Atmosphere& atmosphere, math::Vec3 eye);
+    // The sight of an eye at a position of a world under an environment, whose moon shows its phase where the atmosphere asks for it. The sea level lies in the world before its origin moved, so it follows a moved origin. An eye under the sea level sees the sky of the sea level.
+    [[nodiscard]] static SkySight3D find(const RenderWorld3D& world, const lighting3d::Environment3D::Options& options, math::Vec3 eye);
 
     // Whether another eye of the same world sees the same sky, at a height within the meters and the share of this one.
     [[nodiscard]] bool isNear(const SkySight3D& other, double meters, double share) const noexcept;

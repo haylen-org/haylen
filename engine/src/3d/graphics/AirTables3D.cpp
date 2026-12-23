@@ -126,7 +126,7 @@ void AirTables3D::drawView(View& view, const Air& air) {
     SkyBlock block{.eye = {static_cast<float>(view.sight.height), static_cast<float>(optics.getHorizon(view.sight.height)), static_cast<float>(kSkyRows), 0.0F}};
     std::size_t place = 0;
     for (const SkyBodies3D::Body& body : {view.sight.bodies.sun, view.sight.bodies.moon}) {
-        const math::Vec3 light = body.light / view.scale;
+        const math::Vec3 light = body.getShine() / view.scale;
         block.toward[place] = {body.toward.x, body.toward.y, body.toward.z, body.edge};
         block.light[place] = {light.x, light.y, light.z, 0.0F};
         ++place;

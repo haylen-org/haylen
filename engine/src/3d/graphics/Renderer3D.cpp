@@ -1559,6 +1559,9 @@ struct Renderer3D::State {
         std::array<std::array<float, 4>, 2> disk{};
         std::array<std::array<float, 4>, 2> slope{};
         std::array<std::array<float, 4>, 2> bend{};
+        std::array<float, 4> sunward{};
+        std::array<float, 4> starTurn{0.0F, 0.0F, 0.0F, 1.0F};
+        std::array<float, 4> starAir{};
     };
 
     struct SkyPanoramaBlock {
@@ -5180,7 +5183,7 @@ void Renderer3D::State::prepareReflectionEnvironments(View& view) {
 
     std::erase_if(view.reflectionEnvironments, [](const ReflectionEnvironment& reflection) { return !reflection.listed; });
     for (ReflectionEnvironment& reflection : view.reflectionEnvironments) {
-        reflection.bake = environments.request(reflection.environment, SkySight3D::find(*view.world, reflection.environment.getOptions().atmosphere, getSkyEye(view)), frame);
+        reflection.bake = environments.request(reflection.environment, SkySight3D::find(*view.world, reflection.environment.getOptions(), getSkyEye(view)), frame);
         view.digest = fold(view.digest, reflection.bake ? reflection.bake->revision : 0U);
     }
 }
@@ -11637,12 +11640,23 @@ Renderer3D::State::SkyBodiesBlock Renderer3D::State::makeBodiesBlock(const View&
             through = {std::exp(middle.x), std::exp(middle.y), std::exp(middle.z)};
         }
 
-        const math::Vec3 disk = body.light * through * (light / covered);
+        const math::Vec3 disk = (blur > 0.0F ? body.getShine() : body.light) * through * (light / covered);
         block.toward[place] = {body.toward.x, body.toward.y, body.toward.z, body.edge};
         block.disk[place] = {disk.x, disk.y, disk.z, blur * blur * kBlurredDisk};
         ++place;
     }
 
+    // A sharp moon in its phase shades its disk by the direction of the sun, and stars show in a sharp sky alone.
+    const SkyBodies3D::Body& sun = view.sight.bodies.sun;
+    const bool phased = holdsAir && options.atmosphere.moonPhases && sun.shines() && blur == 0.0F;
+    block.sunward = {sun.toward.x, sun.toward.y, sun.toward.z, phased ? 1.0F : 0.0F};
+    if (!holdsAir || blur > 0.0F) {
+        return block;
+    }
+
+    const math::Vec3 overhead = optics.getThrough(height, 1.0);
+    block.starTurn = getSkyTurn((view.camera.environment ? options.rotation : view.world->getEnvironmentRotation() * options.rotation).getNormalized());
+    block.starAir = {-std::log(std::max(overhead.x, kDarkestShare)), -std::log(std::max(overhead.y, kDarkestShare)), -std::log(std::max(overhead.z, kDarkestShare)), options.starIntensity * light * optics.getDarkness(view.sight)};
     return block;
 }
 
@@ -11670,7 +11684,7 @@ void Renderer3D::State::takeSky(View& view) {
 
     const lighting3d::Environment3D::Options& options = environment->getOptions();
     const bool holdsAir = options.sky == lighting3d::Environment3D::Sky::Atmosphere;
-    view.sight = SkySight3D::find(*view.world, options.atmosphere, getSkyEye(view));
+    view.sight = SkySight3D::find(*view.world, options, getSkyEye(view));
     view.environment = environments.request(*environment, view.sight, frame);
     view.ambientIntensity = options.ambientIntensity;
     if (!holdsAir) {
@@ -11680,9 +11694,13 @@ void Renderer3D::State::takeSky(View& view) {
     }
 
     view.environmentRotation = math::Quat::identity();
+    view.arriving = {math::Vec3{1.0F, 1.0F, 1.0F}, math::Vec3{1.0F, 1.0F, 1.0F}};
     if (options.atmosphere.dimsLights) {
         const AirOptics3D optics(options.atmosphere);
         view.arriving = {optics.getArriving(view.sight.height, view.sight.bodies.sun), optics.getArriving(view.sight.height, view.sight.bodies.moon)};
+    }
+
+    if (options.atmosphere.dimsLights || view.sight.bodies.moon.phase < 1.0F) {
         dimLights(view);
     }
 
@@ -11708,7 +11726,7 @@ void Renderer3D::State::dimLights(View& view) {
             continue;
         }
 
-        const math::Vec3 light = body.light * view.arriving[index];
+        const math::Vec3 light = body.getShine() * view.arriving[index];
         const float strongest = std::max({light.x, light.y, light.z});
         lighting3d::Light3D& dimmed = view.dimmedLights[body.place];
         dimmed.visible = strongest > 0.0F;
@@ -13479,7 +13497,7 @@ void Renderer3D::findChangedCells(const RenderWorld3D& world, ViewCells3D& cells
     std::uint64_t light = State::fold(State::fold(world.getLightsVersion(), current.qualityVersion), std::bit_cast<std::uint32_t>(current.pixelsPerPoint));
     bool moves = false;
     if (const std::optional<lighting3d::Environment3D>& environment = world.getEnvironment()) {
-        const std::optional<EnvironmentBaker3D::Bake> bake = current.environments.request(*environment, SkySight3D::find(world, environment->getOptions().atmosphere, {}), current.frame);
+        const std::optional<EnvironmentBaker3D::Bake> bake = current.environments.request(*environment, SkySight3D::find(world, environment->getOptions(), {}), current.frame);
         light = State::fold(State::fold(State::fold(light, environment->getId()), environment->getVersion()), bake ? bake->revision : 0U);
         light = State::fold(light, bake && bake->ambient ? 1U : 0U);
         moves = bake && (!bake->ambient || bake->follows);
