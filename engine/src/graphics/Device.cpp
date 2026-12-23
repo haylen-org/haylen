@@ -214,6 +214,7 @@ void Device::follow(Follower follower, const core::Lifetime& owner) {
 std::vector<std::exception_ptr> Device::releaseGpu(std::unique_ptr<gpu::Device> standIn) {
     state->lostApi = state->gpu->getApi();
     state->lostAdapter = state->gpu->getAdapterName();
+    state->lostCapabilities = state->gpu->getCapabilities();
     std::vector<std::exception_ptr> failures = releaseObjects(*standIn);
     state->lastSlot = std::max(state->lastSlot, state->gpu->getLastSlot());
     standIn->continueHandles(++state->losses, state->lastSlot);
@@ -243,7 +244,7 @@ std::vector<std::exception_ptr> Device::releaseObjects(gpu::Device& standIn) {
 }
 
 bool Device::canRestore(const gpu::Device& replacement) const {
-    return replacement.getApi() == state->lostApi && replacement.getAdapterName() == state->lostAdapter;
+    return replacement.getApi() == state->lostApi && replacement.getAdapterName() == state->lostAdapter && replacement.getCapabilities() == state->lostCapabilities;
 }
 
 void Device::restore(std::unique_ptr<gpu::Device> replacement) {

@@ -2395,7 +2395,7 @@ struct Renderer3D::State {
 };
 
 Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages, std::uint32_t budget, int decalTextureSize) : device(graphics), jobs(workers), composer(frames), shaders(packages), lightBudget(budget), deviceSupport(graphics.getGpu().getCapabilities()), planner(DepthConvention3D::of(graphics.getGpu().getCapabilities()), graphics.getGpu().getCapabilities().maxImageSize, deviceSupport.drawsMoments(), deviceSupport.drawsTransmittance()), shadowCache(planner), anchors(graphics, deviceSupport, degradations), environments(graphics, frames, packages), decalAtlas(graphics, frames, packages, decalTextureSize) {
-    device.follow({.released = [this](gpu::Device&) { forgetImages(); }, .restored = [this](gpu::Device& gpu) { deviceSupport = DeviceSupport3D(gpu.getCapabilities()); }, .refill = [this] { environments.refill(); }}, reading.getLifetime());
+    device.follow({.released = [this](gpu::Device&) { forgetImages(); }, .refill = [this] { environments.refill(); }}, reading.getLifetime());
     const gpu::Device::Capabilities& capabilities = device.getGpu().getCapabilities();
     depth = DepthConvention3D::of(capabilities);
 

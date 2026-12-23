@@ -483,6 +483,8 @@ class Device {
         bool compareFilter = false;
         std::uint8_t sampleCounts = 0;
         std::uint8_t sampledCounts = 0;
+
+        friend bool operator==(const FormatSupport&, const FormatSupport&) = default;
     };
 
     // A frame of a video that a producer outside the device made in a buffer of the platform, such as a frame of a camera, a decoder or a renderer of a plugin, which programs sample at the slots of stream frames without a copy of its pixels. The handle is a `CVPixelBufferRef` over an IOSurface for `PixelBuffer`, an `IOSurfaceRef` for `IoSurface`, an `AHardwareBuffer*` for `HardwareBuffer`, the id of a `VideoFrame` of the page for `VideoFrame` and the NT handle of a shared Direct3D 11 texture for `SharedHandle`, while a `DmaBuf` names the file descriptor of its first plane in `handle`, with its `stride`, `offset` and format `modifier`, and of its chroma plane in `chromaHandle`, -1 where both planes share one. The pixels are `Rgba8` or `Bgra8` in one plane, or video in a luma plane and a chroma plane of half the width and height, 8 bits for `Nv12` and the high 10 of 16 bits for `P010`, whose colors follow its `matrix` and `range`, which the slot of a frame converts as a program samples it. A producer names both for every frame of video, except that a buffer of Android may leave either one `Unknown` where its producer does not know it, and the device then takes the one that the driver picks for the buffer, which may also hold its video in a layout of its driver. The `fence` is what the device waits for before it samples the frame, -1 for a frame that its producer finished: a sync file descriptor on Android and Linux or the NT handle of a shared fence of Direct3D, which reaches `fenceValue` once the frame is done, and the device duplicates what it hands its graphics API. The producer keeps the buffer as it is, and the fence open, until the device runs `release`, once on the frame thread when the GPU no longer reads the buffer, or at once when the import fails, so a producer that recycles its buffers, such as a pool of a camera, takes a buffer back only then.
@@ -641,6 +643,8 @@ class Device {
         [[nodiscard]] constexpr bool takesSamples(PixelFormat format, int sampleCount) const noexcept {
             return sampleCount > 0 && std::has_single_bit(static_cast<unsigned>(sampleCount)) && (getFormat(format).sampleCounts & static_cast<unsigned>(sampleCount)) != 0;
         }
+
+        friend bool operator==(const Capabilities&, const Capabilities&) = default;
     };
 
     // A buffer of the size, or of the size of its data, with at least one usage. An immutable buffer comes with its data and is no copy destination, and the others may start with it. A stream buffer is never the source or the destination of a copy, since each frame holds its own contents.

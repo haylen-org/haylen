@@ -16,6 +16,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/gpu/Device.hpp"
+#include "haylen/graphics/Device.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/FeatureViews3D.hpp"
 
@@ -38,7 +39,7 @@ class Capabilities3DTest : public ::testing::Test {
 
     static std::unique_ptr<test::EngineFixture> start(const std::function<void(Device::Capabilities&)>& limit) {
         // clang-format off
-        const auto makeDevice = [&limit] {
+        const auto makeDevice = [limit] {
             Device::Capabilities capabilities = gpu::NullDevice::getDefaultCapabilities();
             limit(capabilities);
             return std::make_unique<gpu::NullDevice>(gpu::Language::None, capabilities);
@@ -126,6 +127,37 @@ TEST_F(Capabilities3DTest, TellsWhatTheViewsOfEachDeviceDraw) {
 
         EXPECT_EQ(fixture->engine().getError(), nullptr);
     }
+}
+
+// The renderer chooses its tier, its shadow atlas and its programs by the capabilities of the device, so an app whose device comes back with other ones starts again and draws by the new ones.
+TEST_F(Capabilities3DTest, DrawsByTheCapabilitiesOfTheDeviceThatReplacesALostOne) {
+    bool weaker = false;
+    // clang-format off
+    const auto limit = [&weaker](Device::Capabilities& capabilities) {
+        if (weaker) {
+            capabilities.maxVertexStorageBuffers = 0;
+            capabilities.maxFragmentStorageBuffers = 0;
+            capabilities.compute = false;
+            capabilities.maxImageSize = 2048;
+        }
+    };
+    // clang-format on
+    const std::unique_ptr<test::EngineFixture> fixture = start(limit);
+    ASSERT_TRUE(fixture->readShaders3D());
+    ASSERT_EQ(fixture->engine().getService<Renderer3D>().getCapabilities().tier, Tier3D::Modern);
+
+    weaker = true;
+    dynamic_cast<gpu::NullDevice&>(fixture->engine().getGraphics().getGpu()).lose();
+    fixture->frames(2);
+    ASSERT_TRUE(fixture->readShaders3D());
+    EXPECT_EQ(fixture->engine().getService<Renderer3D>().getCapabilities().tier, Tier3D::Portable);
+
+    test::FeatureViews3D views(*fixture);
+    for (const std::string& disagreement : views.findDisagreements()) {
+        ADD_FAILURE() << disagreement;
+    }
+
+    EXPECT_EQ(fixture->engine().getError(), nullptr);
 }
 
 } // namespace haylen::graphics3d

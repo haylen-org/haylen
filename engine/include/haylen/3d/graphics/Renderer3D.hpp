@@ -284,7 +284,7 @@ class Renderer3D final : public graphics::FrameSource {
     // The tier of the renderer on its device, which decides how some effects of the screen run.
     [[nodiscard]] Tier3D getTier() const noexcept;
 
-    // What the renderer does on its device, worked out from the capabilities of the device before any view draws: how each feature that depends on the device runs, and each effect and antialiasing that is connected, those of plugins included, under the name that a camera gives it, with the sentence that says why where it does not run as itself. A replacement of a lost device answers with its own.
+    // What the renderer does on its device, worked out from the capabilities of the device before any view draws: how each feature that depends on the device runs, and each effect and antialiasing that is connected, those of plugins included, under the name that a camera gives it, with the sentence that says why where it does not run as itself.
     [[nodiscard]] Capabilities3D getCapabilities() const;
 
     // The samples of each pixel of the views of the cameras that name none: 4 where the device draws 4 samples of the formats of the views, as every graphics API of the engine does, and otherwise the most it draws below 4.

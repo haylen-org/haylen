@@ -418,7 +418,7 @@ class Device final {
     // Destroys a GPU device that was lost, after the reads that waited for it failed with the reason and the work of its queues ended, and keeps a lost device in its place, such as `gpu::NullDevice` that was lost. The engine plays no frame until `restore` brings the next device, and it may stop. Everything is let go of whatever a callback does, and the caller reports the failures of the callbacks and of the queues, which it returns.
     [[nodiscard]] std::vector<std::exception_ptr> releaseGpu(std::unique_ptr<gpu::Device> standIn);
 
-    // Whether a GPU device can take the place of the lost one with every object as it was, which the same graphics API on the same GPU does.
+    // Whether a GPU device can take the place of the lost one with every object as it was, which the same graphics API on the same GPU does while its capabilities are the same, since the renderers choose their formats, their programs and their sizes by them once.
     [[nodiscard]] bool canRestore(const gpu::Device& replacement) const;
 
     // Takes the GPU device that replaces the lost one and makes every object of the engine again on it under the handle it had, so nothing that holds a texture, a buffer, a shader or a pipeline changes. What the GPU alone held comes back empty: the pixels of render targets, storage textures and dynamic textures and the bytes of buffers that change.

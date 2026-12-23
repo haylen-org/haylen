@@ -783,7 +783,7 @@ end)
 
 The copies cost memory, which `memory.copies` of [`debug.stats()`](../lua-api/debug.md#debugstats) shows. The option `keepContent = false` of [`graphics.newTexture`](../lua-api/graphics.md#graphicsnewtexturewidth-height-options), [`graphics.newBuffer`](../lua-api/graphics.md#graphicsnewbuffersize-options) and [`graphics3d.newMesh`](../lua-api/graphics3d.md#graphics3dnewmeshoptions) keeps none, and the event then names the texture or the buffer too.
 
-An object belongs to the features and the formats of the GPU that it was made for. So an app starts again when another GPU or another graphics API takes the place of the lost one, such as OpenGL ES after a Vulkan device that cannot start again.
+An object belongs to the features and the formats of the GPU that it was made for. So an app starts again when another GPU or another graphics API takes the place of the lost one, such as OpenGL ES after a Vulkan device that cannot start again. It also starts again when the same GPU comes back with other capabilities, such as after an update of its driver.
 
 A renderer of a plugin that makes its objects through the `make` calls of `graphics::Device` gets them back under [the handles they had](#objects-that-come-back). One that writes into them only once, such as a table that it computed, follows the device with `graphics::Device::follow` and writes them again in `refill`, and one that made objects on the `gpu::Device` by itself lets go of them in `released` and makes them again in `restored`:
 

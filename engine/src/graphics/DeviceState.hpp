@@ -47,11 +47,12 @@ struct DeviceState {
     core::JobSystem& jobs;
     std::unique_ptr<gpu::Device> gpu;
 
-    // How many GPU devices took the place of another one, counting those that stood in for a lost one, the largest slot that a handle of any of them named, the graphics API and the name of the last one, and whether the passes are measured, which the next device takes over.
+    // How many GPU devices took the place of another one, counting those that stood in for a lost one, the largest slot that a handle of any of them named, the graphics API, the name and the capabilities of the last one that was lost, and whether the passes are measured, which the next device takes over.
     std::uint32_t losses = 0;
     std::size_t lastSlot = 0;
     gpu::Api lostApi = gpu::Api::None;
     std::string lostAdapter;
+    gpu::Device::Capabilities lostCapabilities;
     bool passTiming = false;
 
     // The drivers of some GPU devices keep memory for every thread that calls them, which the end of the thread never gives back, so programs prepare one at a time on the workers of the task pool, which live as long as the engine, and never on the I/O pool, whose idle workers end and whose bursts start a worker for each waiting job.

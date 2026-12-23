@@ -267,11 +267,11 @@ void Player::replaceLostDevice() {
     }
 }
 
-// The objects of an app belong to the features and the formats of the GPU that they were made for, so an app whose graphics API starts no more, or whose adapter is gone, starts again on the device that took its place.
+// The objects of an app belong to the features and the formats of the GPU that they were made for, so an app whose graphics API starts no more, whose adapter is gone or whose driver came back with other capabilities starts again on the device that took its place.
 // The app hears the news that it missed before anything newer, so an event that arrives while it hears the others waits behind them.
 void Player::restoreGraphics() {
     if (!engine->getGraphics().canRestore(*openedDevice)) {
-        core::Log::warning("The app starts again, since another GPU or graphics API took the place of the lost one.");
+        core::Log::warning("The app starts again, since the GPU that took the place of the lost one is another one, runs another graphics API or has other capabilities.");
         restart();
         return;
     }
