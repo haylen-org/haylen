@@ -87,7 +87,7 @@ void main() {
 @fs dof3d_coc_fs
 @include_block haylen_stereo3d
 // The focus: the mode, 0 for the distance of the settings, 1 for the lens of a physical camera and 2 for a band of the image, the distance in focus in meters and the half width of the sharp band in meters or as a share of the height of the image. The transitions: the meters over which the blur grows in front of the band and behind it, or the share of the height of the image over which it grows away from the band, and the most blur, in pixels of the half image. The lens: its focal length in meters, the width of its aperture in meters and the height of its sensor in meters. The band: its middle as a share of the height of the image from the top. The numbers that place the pixels of the view follow, four rows for each eye in a view of two eyes.
-layout(binding=0) uniform dof3d_coc_params {
+layout(binding=0) uniform haylen_dof3d_coc_params {
     vec4 place;
     vec4 view;
     vec4 focus;

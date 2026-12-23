@@ -47,7 +47,7 @@ vec2 sky3d_half_scale(vec4 stereo) {
 
 @block sky3d_vertex
 @requires multiview feature=stereo
-layout(binding=1) uniform sky3d_vs_params {
+layout(binding=1) uniform haylen_sky3d_vs_params {
     // The farthest depth of the graphics API in its first number, and for a view of two eyes the matrix of each eye that the vertex stage of the environment reads in the place of `to_world` of the block of its fragment stage.
     vec4 far_depth;
 #ifdef HAYLEN_STEREO

@@ -7,7 +7,7 @@
 @include_block haylen_stereo3d
 
 // The numbers of the view that place its pixels in the space of its camera, the rows of the turn of the world into the space of the camera, the settings: the length of the rays and the thickness that a surface takes behind what the view sees, in meters, the count of the lights and the depth that the depth image holds where no surface drew, the frame that moves the starts of the steps with the offset of the pixels from their place in the whole image that the view draws a part of and the most pixels that a step lands away from its pixel, 0 for no bound, and for each light the direction its light travels or its position in the space of the camera, with 1 in the last number for a position. A view of two eyes holds the numbers, the rows of the turn and the lights of each eye in arrays, the lights of the first eye before those of the second, which the names of one view read for the eye of the pixel.
-layout(binding=0) uniform contact3d_params {
+layout(binding=0) uniform haylen_contact3d_params {
 #ifdef HAYLEN_STEREO
     vec4 eye_size[2];
     vec4 eye_projection[2];

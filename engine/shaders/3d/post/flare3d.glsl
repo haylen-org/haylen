@@ -6,7 +6,7 @@
 @vs flare3d_vs
 @requires multiview feature=stereo
 // The light: its place in the clip space of the whole image divided by w. The color of the light times the intensity of the flare. The element: its distance along the line, its size, the aspect of the whole image and 1 for an element with an image. The place: the scale and the middle of the view in the clip space of the whole image, which take a place of the whole image into the clip space of the view. The texel of the light in the image of what the view sees of each light. A view of two eyes holds the place and the color of the light for each eye, and reads what each eye sees in the layer of the eye.
-layout(binding=1) uniform flare3d_vs_params {
+layout(binding=1) uniform haylen_flare3d_vs_params {
 #ifdef HAYLEN_STEREO
     vec4 eye_light[2];
     vec4 eye_light_color[2];
@@ -53,7 +53,7 @@ void main() {
 @include_block haylen_stereo3d
 
 // The light: its place in the clip space of the view divided by w, its distance along the camera, or 0 for a light at infinity, and 1 while it lies in front of the camera. The occlusion: the radius in pixels of the points that it reads, the depth that the depth image holds where no surface drew and 1 for a light with a place. The numbers of the view that turn a depth into a distance, whose size row holds the size of the view in pixels. A view of two eyes holds the light and the numbers of each eye, which a light that one eye does not see in front of it holds with a 0 in the last number of its light.
-layout(binding=0) uniform flare3d_visibility_params {
+layout(binding=0) uniform haylen_flare3d_visibility_params {
 #ifdef HAYLEN_STEREO
     vec4 eye_light[2];
     vec4 occlusion;

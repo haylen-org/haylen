@@ -8,7 +8,7 @@
 @include_block haylen_stereo3d
 
 // The numbers of the view that place its pixels in the space of its camera, the rows of the turn of the world into the space of the camera, the rows of the matrix that takes a point of the space of the camera to the clip space of the frame before, the settings: the farthest a ray travels and the thickness that a surface takes behind what the view sees, in meters, the roughness past which a surface reflects only the sky, and the depth that the depth image holds where no surface drew, the size of the image of half the size, and the frame that turns the rays with the offset of the pixels of the image of half the size from their place in the whole image that the view draws a part of and the most pixels of the view that a ray travels, 0 for no bound. A view of two eyes holds the numbers, the rows of the turn and the rows of the matrix of the frame before of each eye in arrays of two, which the names of one view read for the eye of the pixel.
-layout(binding=0) uniform reflection3d_params {
+layout(binding=0) uniform haylen_reflection3d_params {
 #ifdef HAYLEN_STEREO
     vec4 eye_size[2];
     vec4 eye_projection[2];

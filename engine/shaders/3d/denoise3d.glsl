@@ -7,7 +7,7 @@
 @include_block haylen_stereo3d
 
 // The numbers of the view that place its pixels, the depth numbers of the frame before in the same four rows, the settings: the share of the history that a pixel keeps, the depth that the depth image holds where no surface drew, 1 when the view holds its frame before, and the step of the blur in pixels, the size of the image and the pixels of the view across each of its pixels, and 1 when the blur narrows with the roughness of each surface, with 1 when the view holds still, so the history holds what the frame shows. A view of two eyes holds the numbers of each eye now and in the frame before in arrays of two, which the names of one view read for the eye of the pixel.
-layout(binding=0) uniform denoise3d_params {
+layout(binding=0) uniform haylen_denoise3d_params {
 #ifdef HAYLEN_STEREO
     vec4 eye_size[2];
     vec4 eye_projection[2];

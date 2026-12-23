@@ -19,7 +19,7 @@ void main() {
 @include_block haylen_stereo3d
 
 // The numbers of the view that place its pixels in the space of its camera, the plane that a planar shadow falls on in the space of the camera, its normal and the fourth number of its equation, and the settings: the value to write, 1 to write only where the pixel shows the plane and the depth that the depth image holds where no surface drew. A view of two eyes holds the numbers and the plane of each eye in arrays, which the names of one view read for the eye of the pixel.
-layout(binding=0) uniform screenshadows3d_params {
+layout(binding=0) uniform haylen_screenshadows3d_params {
 #ifdef HAYLEN_STEREO
     vec4 eye_size[2];
     vec4 eye_projection[2];
@@ -76,7 +76,7 @@ void main() {
 @vs screenshadows3d_volume_vs
 @requires multiview feature=stereo
 // The matrix from the world to clip space of the view, the world matrix of the instance, the light, its position with 1 or the direction its light travels with 0, the row that gives the depth of a point along the camera, for logarithmic depth the two numbers that turn that depth into the depth of clip space, and the settings: how far the volume reaches from the light in meters, 1 for reversed depth and the distance of the far plane. A view of two eyes holds the matrix and the row of each eye in arrays, which the pass of two views reads for the eye of its view.
-layout(binding=1) uniform screenshadows3d_volume_params {
+layout(binding=1) uniform haylen_screenshadows3d_volume_params {
 #ifdef HAYLEN_STEREO
     mat4 volume_eye_view_projection[2];
 #else

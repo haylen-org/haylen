@@ -8,7 +8,7 @@
 @include_block haylen_stereo3d
 
 // The numbers of the view that place its pixels in the space of its camera, the rows of the turn of the world into the space of the camera, and the settings: the radius in meters, the intensity, the bias as a share of the radius and the depth that the depth image holds where no surface drew, then the size of the image of half the size in pixels with the most pixels of the view that the radius of the horizons covers and the most that a point of the hemisphere lands away from its pixel, 0 for no bound, and the frame whose turn of the slices the horizons take, which changes every frame while a denoiser gathers their samples, with the offset of the pixels of the image of half the size from their place in the whole image that the view draws a part of. A view of two eyes holds the numbers and the rows of the turn of each eye in arrays of two, which the names of one view read for the eye of the pixel.
-layout(binding=0) uniform occlusion3d_params {
+layout(binding=0) uniform haylen_occlusion3d_params {
 #ifdef HAYLEN_STEREO
     vec4 eye_size[2];
     vec4 eye_projection[2];

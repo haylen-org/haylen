@@ -7,7 +7,7 @@
 @include_block haylen_stereo3d
 // The light: its place on the images as a share of their size, as they lie in memory, its distance along the camera, or 0 for a light at infinity, and 1 for a light with a place. The color of the light times the intensity of the shafts. The glow: the radius of the glow around the light as a share of the height of the view, which a tile of a capture scales to the height of the whole image, the aspect of the view and the depth that the depth image holds where no surface drew. The area: 1 over the size of the image of half the size. The numbers of the view that turn a depth into a distance, whose size row holds the size of the view in pixels.
 // With `stereo`, the block holds these eight rows for each eye, the first eye first.
-layout(binding=0) uniform shafts3d_mask_params {
+layout(binding=0) uniform haylen_shafts3d_mask_params {
 #ifdef HAYLEN_STEREO
     vec4 eye_mask[16];
 #else
@@ -59,7 +59,7 @@ void main() {
 @include_block haylen_stereo3d
 // The light: its place on the images as a share of their size. The settings: 1 over the size of the images, and the share of the stride that each lookup of the pass moves by, which each pass multiplies by 8. The way: the power of the share of the distance to the light that weighs each lookup, the share of the way to the light that the lookups stop short of, and the most pixels of the images that a lookup lands away from its pixel, 0 for no bound.
 // With `stereo`, the block holds these three rows for each eye, the first eye first.
-layout(binding=0) uniform shafts3d_blur_params {
+layout(binding=0) uniform haylen_shafts3d_blur_params {
 #ifdef HAYLEN_STEREO
     vec4 eye_blur[6];
 #else
