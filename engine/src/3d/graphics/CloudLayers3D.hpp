@@ -37,12 +37,14 @@ class CloudLayers3D final {
         float side = 1.0F;
     };
 
-    // What the clouds leave of the light of a body of the sky: the share of it that every surface takes, and the picture of the clouds that the light throws on what lies under them, or none where the share alone tells it. The picture repeats over the meters of its area, lies at a height of the world, starts at an offset as a share of the area, and shows by its strength from 0 to 1.
+    // What the clouds leave of the light of a body of the sky: the share of it that every surface takes, and the picture of the clouds that the light throws on what lies under them, or none where the share alone tells it. The picture repeats over the meters of its area, lies at a height of the world, starts at an offset as a share of the area, and shows by its strength from 0 to 1. It comes in from the top of the clouds down over the meters of their passage, so what stands in clouds with a body takes the shadow of those above it.
     struct Shadow {
         float light = 1.0F;
         graphics::Texture picture{};
         float area = 1.0F;
         float level = 0.0F;
+        float top = 0.0F;
+        float passage = kPassage;
         math::Vec2 offset{};
         float strength = 0.0F;
     };
@@ -80,7 +82,7 @@ class CloudLayers3D final {
     // The frames that the drift and the shadow of an environment stay without use.
     static constexpr std::uint64_t kKeptFrames = 120;
 
-    // The meters around a layer over which it fades from the view of an eye that passes through it, and under it over which its shadow comes in.
+    // The meters around a layer over which it fades from the view of an eye that passes through it, and under it over which its shadow comes in, at least, since the shadow of clouds with a body comes in over their whole thickness.
     static constexpr float kPassage = 50.0F;
 
     // The clouds along the side of the tile, which the size of a cloud of a layer stretches over the meters.

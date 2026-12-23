@@ -7826,7 +7826,7 @@ std::optional<Renderer3D::State::LightPicture> Renderer3D::State::findLightPictu
     for (std::size_t index = 0; index < bodies.size(); ++index) {
         const CloudLayers3D::Shadow& shadow = view.cloudShadows[index];
         if (shadow.strength > 0.0F && bodies[index]->place == place) {
-            return LightPicture{.texture = shadow.picture, .area = shadow.area, .level = shadow.level, .offset = shadow.offset, .numbers = {shadow.level, 1.0F, 1.0F / CloudLayers3D::kPassage, shadow.strength}};
+            return LightPicture{.texture = shadow.picture, .area = shadow.area, .level = shadow.level, .offset = shadow.offset, .numbers = {shadow.top, 1.0F, 1.0F / shadow.passage, shadow.strength}};
         }
     }
 
