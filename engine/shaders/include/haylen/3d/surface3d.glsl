@@ -668,10 +668,10 @@ void main() {
 #endif
     HaylenFragment f = haylen_fragment();
 #ifdef HAYLEN_COVERAGE
-    // A point that the coverage hook cuts away draws in no pass, so the cut holds in the shadows, the depth and the G-buffer of every material, before the surface hook spends any work on it.
-    if (haylen_coverage(f) < 0.5) {
-        discard;
-    }
+    // A point that the coverage hook cuts away draws in no pass, so the cut holds in the shadows, the depth and the G-buffer of every material.
+    bool cut = haylen_coverage(f) < 0.5;
+#elif defined(HAYLEN_CUT)
+    bool cut = false;
 #endif
     HaylenSurface s = haylen_default_surface(f);
     haylen_surface(f, s);
@@ -700,19 +700,55 @@ void main() {
     float gap = scene > 0.0 ? scene - f.view_depth : haylen_draw_settings.y;
     s.alpha *= clamp(gap / max(haylen_draw_settings.y, 1e-4), 0.0, 1.0);
 #endif
-#ifdef HAYLEN_CAUSTICS
-    // The focus of the caustics reads the slopes of the surface across the pixels, so every pixel measures it before the cut of its alpha.
-    float focus = haylen_caustics_focus(f.world_position, s.normal, s.ior);
-#endif
 #ifdef HAYLEN_CUT
     // A hashed surface draws where its alpha reaches the noise of the point, and a masked one with several samples in each pixel turns its alpha into the share of the samples it covers, sharpened to a step one pixel wide at the cutoff, so the cut edge smooths without blurring the inside. With one sample, a masked surface draws only where its alpha reaches the cutoff, which is 0 for the materials that their alpha cuts nowhere.
     if (haylen_draw_settings.z > 2.5) {
-        if (s.alpha < haylen_hashed_alpha_threshold(f.object_position, gl_FragCoord.xy, haylen_draw_settings.w)) {
-            discard;
-        }
+        cut = s.alpha < haylen_hashed_alpha_threshold(f.object_position, gl_FragCoord.xy, haylen_draw_settings.w) || cut;
     } else if (haylen_draw_settings.z > 1.5) {
         s.alpha = clamp((s.alpha - haylen_draw_settings.x) / max(fwidth(s.alpha), 1e-4) + 0.5, 0.0, 1.0);
-    } else if (s.alpha < haylen_draw_settings.x) {
+    } else {
+        cut = s.alpha < haylen_draw_settings.x || cut;
+    }
+#endif
+
+    // What reads the slopes of the surface across the pixels runs before the cut, since a pixel that is cut away gives the pixels beside it no slopes: the decals with the mip levels of their textures, the turn of the normals that widens the highlights, the curve of the mesh, the mip level of the light behind a transmissive surface, the spread of the depth in the moments of the shadows and the focus of the caustics.
+#ifdef HAYLEN_CAUSTICS
+    float focus = haylen_caustics_focus(f.world_position, s.normal, s.ior);
+#endif
+#if defined(HAYLEN_CASTER) && defined(HAYLEN_MOMENTS)
+    vec4 moments = haylen_caster_moments(f.world_position, depth_written);
+#endif
+#ifdef HAYLEN_LIT
+#ifdef HAYLEN_TRANSMISSION
+    // The scatter of the transmission takes its share of the light that passes straight, which the lobes of the surface scatter instead.
+    float straight = s.transmission * (1.0 - s.transmission_scatter);
+    vec3 through = haylen_transmit_light(s.normal, f.view_direction, f.world_position, s.base_color, s.metallic, s.roughness, straight, s.ior, s.dispersion, s.refraction, s.thickness * haylen_model_scale, s.attenuation_color, s.attenuation, haylen_draw_depth);
+#else
+    // Only the transmissive pass draws the light behind a surface, so every other pass keeps the light that the surface scatters in full.
+    s.transmission = 0.0;
+
+    // The decals of the world lie on the surface before its light, so they take the light and the shadows of the surface.
+    HaylenDecalSurface decals = HaylenDecalSurface(s.base_color, s.metallic, s.roughness, s.normal, s.occlusion, s.emission);
+    haylen_apply_decals(f.world_position, dFdx(f.world_position), dFdy(f.world_position), f.face_normal, decals);
+    s.base_color = decals.base_color;
+    s.metallic = decals.metallic;
+    s.roughness = decals.roughness;
+    s.normal = decals.normal;
+    s.occlusion = decals.occlusion;
+    s.emission = decals.emission;
+#endif
+    float roughness = haylen_filter_roughness(s.roughness, s.normal);
+    float coat_roughness = haylen_filter_roughness(s.clearcoat_roughness, s.clearcoat_normal);
+    float curvature = 0.0;
+    float thickness = 0.0;
+#ifdef HAYLEN_EXTENSIONS
+    // The curve of the mesh in 1 over meters, how far its normal turns across a pixel over how far the pixel spans, which the light under a scattering surface wraps around.
+    curvature = length(fwidth(f.face_normal)) / max(length(fwidth(f.world_position)), 1e-6);
+    thickness = s.thickness * haylen_model_scale;
+#endif
+#endif
+#if defined(HAYLEN_COVERAGE) || defined(HAYLEN_CUT)
+    if (cut) {
         discard;
     }
 #endif
@@ -735,38 +771,14 @@ void main() {
 #elif !defined(HAYLEN_CASTER)
     vec4 result = vec4(s.base_color, s.alpha);
 #ifdef HAYLEN_LIT
-#ifndef HAYLEN_TRANSMISSION
-    // Only the transmissive pass draws the light behind a surface, so every other pass keeps the light that the surface scatters in full.
-    s.transmission = 0.0;
-
-    // The decals of the world lie on the surface before its light, so they take the light and the shadows of the surface.
-    HaylenDecalSurface decals = HaylenDecalSurface(s.base_color, s.metallic, s.roughness, s.normal, s.occlusion, s.emission);
-    haylen_apply_decals(f.world_position, dFdx(f.world_position), dFdy(f.world_position), f.face_normal, decals);
-    s.base_color = decals.base_color;
-    s.metallic = decals.metallic;
-    s.roughness = decals.roughness;
-    s.normal = decals.normal;
-    s.occlusion = decals.occlusion;
-    s.emission = decals.emission;
-#endif
-    float roughness = haylen_filter_roughness(s.roughness, s.normal);
-    float curvature = 0.0;
-    float thickness = 0.0;
-#ifdef HAYLEN_EXTENSIONS
-    // The curve of the mesh in 1 over meters, how far its normal turns across a pixel over how far the pixel spans, which the light under a scattering surface wraps around.
-    curvature = length(fwidth(f.face_normal)) / max(length(fwidth(f.world_position)), 1e-6);
-    thickness = s.thickness * haylen_model_scale;
-#endif
-    HaylenLayers layers = HaylenLayers(s.specular, s.specular_color, s.clearcoat, haylen_filter_roughness(s.clearcoat_roughness, s.clearcoat_normal), s.clearcoat_normal, s.sheen_color, s.sheen_roughness, s.iridescence, s.iridescence_ior, s.iridescence_thickness, s.anisotropy, s.anisotropy_direction, s.diffuse_transmission, s.diffuse_transmission_color, s.transmission_scatter, s.transmission_scatter_color, s.transmission_scatter_anisotropy, s.subsurface, s.subsurface_color, s.subsurface_radius, s.subsurface_anisotropy, curvature, thickness, s.shading, s.toon_bands, s.toon_softness, s.hair_shift, s.retroreflection);
+    HaylenLayers layers = HaylenLayers(s.specular, s.specular_color, s.clearcoat, coat_roughness, s.clearcoat_normal, s.sheen_color, s.sheen_roughness, s.iridescence, s.iridescence_ior, s.iridescence_thickness, s.anisotropy, s.anisotropy_direction, s.diffuse_transmission, s.diffuse_transmission_color, s.transmission_scatter, s.transmission_scatter_color, s.transmission_scatter_anisotropy, s.subsurface, s.subsurface_color, s.subsurface_radius, s.subsurface_anisotropy, curvature, thickness, s.shading, s.toon_bands, s.toon_softness, s.hair_shift, s.retroreflection);
 #ifdef HAYLEN_LIGHTING
     haylen_lighting_fragment = f;
     haylen_lighting_surface = s;
 #endif
     result.rgb = haylen_light_surface(s.normal, f.view_direction, f.world_position, f.face_normal, s.base_color, s.metallic, roughness, s.occlusion, s.transmission, s.ior, layers, s.baked_light) + s.emission;
 #ifdef HAYLEN_TRANSMISSION
-    // The scatter of the transmission takes its share of the light that passes straight, which the lobes of the surface scatter instead.
-    float straight = s.transmission * (1.0 - s.transmission_scatter);
-    result.rgb += haylen_transmit_light(s.normal, f.view_direction, f.world_position, s.base_color, s.metallic, s.roughness, straight, s.ior, s.dispersion, s.refraction, s.thickness * haylen_model_scale, s.attenuation_color, s.attenuation, haylen_draw_depth);
+    result.rgb += through;
 #endif
 #ifdef HAYLEN_LAYERS
     if (s.shading == kHaylenShadingShadowOnly) {
@@ -803,7 +815,7 @@ void main() {
         haylen_frag_color *= clamp(1.0 / (1e-5 + pow(distance / 5.0, 2.0) + pow(distance / 200.0, 6.0)), 1e-3, 300.0);
     }
 #elif defined(HAYLEN_MOMENTS)
-    haylen_frag_moments = haylen_caster_moments(f.world_position, depth_written);
+    haylen_frag_moments = moments;
 #elif defined(HAYLEN_TRANSMITTANCE)
     // A transparent caster lets through the share of the light that its alpha leaves uncovered, with the additive share of its light, which covers nothing, and of the share it covers, which scatters the light as an opaque surface does, its transmission through the faces that its volume reflects a share of, tinted by its base color and absorbed along its thickness, with the share of the scatter of its transmission that goes through tinted by its color. The map multiplies the light of every caster that a texel sees and keeps the depth of the nearest one in its alpha.
     float coverage = haylen_draw_settings.z > 0.5 && haylen_draw_settings.z < 1.5 ? clamp(s.alpha * (1.0 - clamp(s.additive, 0.0, 1.0)), 0.0, 1.0) : 1.0;

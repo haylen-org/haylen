@@ -152,14 +152,13 @@ void haylen_raw_depth(vec3 world_position) {
 void haylen_raw_write(vec4 color, vec3 world_position, vec3 object_position, vec3 normal) {
     float alpha = color.a;
 #ifdef HAYLEN_MASK
+    bool cut = false;
     if (haylen_draw_settings.z > 2.5) {
-        if (alpha < haylen_hashed_alpha_threshold(object_position, gl_FragCoord.xy, haylen_draw_settings.w)) {
-            discard;
-        }
+        cut = alpha < haylen_hashed_alpha_threshold(object_position, gl_FragCoord.xy, haylen_draw_settings.w);
     } else if (haylen_draw_settings.z > 1.5) {
         alpha = clamp((alpha - haylen_draw_settings.x) / max(fwidth(alpha), 1e-4) + 0.5, 0.0, 1.0);
-    } else if (alpha < haylen_draw_settings.x) {
-        discard;
+    } else {
+        cut = alpha < haylen_draw_settings.x;
     }
 #endif
 
@@ -171,6 +170,16 @@ void haylen_raw_write(vec4 color, vec3 world_position, vec3 object_position, vec
 #elif defined(HAYLEN_LOG_DEPTH) && !defined(HAYLEN_CASTER)
     depth_written = haylen_log_depth(haylen_fragment_distance(gl_FragCoord, haylen_fragment_numbers), haylen_log_depth_numbers);
     gl_FragDepth = depth_written;
+#endif
+
+    // The moments read the slope of the depth across the pixels, so every pixel takes them before the cut of its alpha.
+#if defined(HAYLEN_CASTER) && defined(HAYLEN_MOMENTS)
+    vec4 moments = haylen_caster_moments(world_position, depth_written);
+#endif
+#ifdef HAYLEN_MASK
+    if (cut) {
+        discard;
+    }
 #endif
 
 #if defined(HAYLEN_OUTLINE)
@@ -205,7 +214,7 @@ void haylen_raw_write(vec4 color, vec3 world_position, vec3 object_position, vec
         haylen_frag_color *= clamp(1.0 / (1e-5 + pow(distance / 5.0, 2.0) + pow(distance / 200.0, 6.0)), 1e-3, 300.0);
     }
 #elif defined(HAYLEN_MOMENTS)
-    haylen_frag_moments = haylen_caster_moments(world_position, depth_written);
+    haylen_frag_moments = moments;
 #elif defined(HAYLEN_TRANSMITTANCE)
     // A blended caster lets through the share of the light that its alpha leaves uncovered, and the map keeps the depth of the nearest caster in its alpha.
     float coverage = haylen_draw_settings.z > 0.5 ? clamp(alpha, 0.0, 1.0) : 1.0;

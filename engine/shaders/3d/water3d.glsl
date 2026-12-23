@@ -66,6 +66,20 @@ float water3d_noise(vec2 place) {
     return mix(0.5, mix(bottom, top, blend.y), shown);
 }
 
+// The water inside an exclusion is cut away in every pass, so a dry hold shows its floor through the waves around it.
+float haylen_coverage(HaylenFragment f) {
+    int exclusions = clamp(int(water_exclusion_count.x + 0.5), 0, 8);
+    vec4 place = vec4(f.world_position, 1.0);
+    float covered = 1.0;
+    for (int index = 0; index < exclusions; ++index) {
+        vec3 inside = vec3(dot(water_exclusions[index * 3], place), dot(water_exclusions[index * 3 + 1], place), dot(water_exclusions[index * 3 + 2], place));
+        if (max(abs(inside.x), max(abs(inside.y), abs(inside.z))) < 1.0) {
+            covered = 0.0;
+        }
+    }
+    return covered;
+}
+
 void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
     // Two sets of ripples that scroll across each other tilt the normal of the waves. Each ripple fades out where its phase turns by more than half a radian from one pixel to the next and is gone at a radian, as a texture takes a smaller level of its mipmap, so the ripples of far water never break into false lines and specks.
     vec2 point = f.custom0.yz / max(water_surface.z, 1e-3);
@@ -74,17 +88,6 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
     vec4 ripples = cos(phases) * (1.0 - smoothstep(vec4(0.5), vec4(1.0), fwidth(phases)));
     vec2 first = ripples.xy;
     vec2 second = ripples.zw;
-
-    // The water inside an exclusion is cut away in every pass, so a dry hold shows its floor through the waves around it.
-    int exclusions = clamp(int(water_exclusion_count.x + 0.5), 0, 8);
-    vec4 place = vec4(f.world_position, 1.0);
-    for (int index = 0; index < exclusions; ++index) {
-        vec3 inside = vec3(dot(water_exclusions[index * 3], place), dot(water_exclusions[index * 3 + 1], place), dot(water_exclusions[index * 3 + 2], place));
-        if (max(abs(inside.x), max(abs(inside.y), abs(inside.z))) < 1.0) {
-            discard;
-        }
-    }
-
     vec2 ripple = (first + second * 0.5) * water_surface.y;
     s.normal = normalize(f.face_normal + vec3(ripple.x, 0.0, ripple.y));
 
@@ -109,20 +112,20 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
 @end
 
 // Water takes the normals of its grid, draws with the variants of `additive` when it blends or transmits in a view whose camera clears only its depth, and the shadows of its lights with their soft filters, blends or transmits the light behind it, fades by the depth of the water over what lies under it when its material is soft, and draws in the revealage of weighted transparency, the G-buffer when it is opaque, the mask of outlines and the shadow maps with the moments of the variance filters, and casts into the transmittance map of the shadows when it blends or transmits. Water in the views of two eyes that a pass of two views draws at once takes every variant of the views, soft, transmissive and `additive` ones among them, the G-buffer of their depth prepass, the revealage, the mask of their outlines and the casters of their planar shadows again with `stereo`.
-@variants surface3d (lit) (normal) [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [soft] [logdepth]
-@variants surface3d (lit) (normal) (shadows) [pcss] [moments] (occlusion) (transmission) [logdepth]
-@variants surface3d (additive) (lit) (normal) [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [soft] [logdepth]
-@variants surface3d (additive) (lit) (normal) (shadows) [pcss] [moments] (occlusion) (transmission) [logdepth]
-@variants surface3d (reveal) (normal) [logdepth]
-@variants surface3d (gbuffer) (normal) [motion] [logdepth]
-@variants surface3d (caster) [moments]
-@variants surface3d (caster) (transmittance)
-@variants surface3d (outline) (normal) [logdepth]
-@variants surface3d (stereo) (lit) (normal) [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [soft] [logdepth]
-@variants surface3d (stereo) (gbuffer) (normal) [motion] [logdepth]
-@variants surface3d (stereo) (caster)
-@variants surface3d (stereo) (outline) (normal) [logdepth]
-@variants surface3d (stereo) (lit) (normal) (shadows) [pcss] [moments] (occlusion) (transmission) [logdepth]
-@variants surface3d (stereo) (additive) (lit) (normal) [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [soft] [logdepth]
-@variants surface3d (stereo) (additive) (lit) (normal) (shadows) [pcss] [moments] (occlusion) (transmission) [logdepth]
-@variants surface3d (stereo) (reveal) (normal) [logdepth]
+@variants surface3d (coverage) (lit) (normal) [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [soft] [logdepth]
+@variants surface3d (coverage) (lit) (normal) (shadows) [pcss] [moments] (occlusion) (transmission) [logdepth]
+@variants surface3d (additive) (coverage) (lit) (normal) [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [soft] [logdepth]
+@variants surface3d (additive) (coverage) (lit) (normal) (shadows) [pcss] [moments] (occlusion) (transmission) [logdepth]
+@variants surface3d (coverage) (reveal) (normal) [logdepth]
+@variants surface3d (coverage) (gbuffer) (normal) [motion] [logdepth]
+@variants surface3d (coverage) (caster) [moments]
+@variants surface3d (coverage) (caster) (transmittance)
+@variants surface3d (coverage) (outline) (normal) [logdepth]
+@variants surface3d (stereo) (coverage) (lit) (normal) [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [soft] [logdepth]
+@variants surface3d (stereo) (coverage) (gbuffer) (normal) [motion] [logdepth]
+@variants surface3d (stereo) (coverage) (caster)
+@variants surface3d (stereo) (coverage) (outline) (normal) [logdepth]
+@variants surface3d (stereo) (coverage) (lit) (normal) (shadows) [pcss] [moments] (occlusion) (transmission) [logdepth]
+@variants surface3d (stereo) (additive) (coverage) (lit) (normal) [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [soft] [logdepth]
+@variants surface3d (stereo) (additive) (coverage) (lit) (normal) (shadows) [pcss] [moments] (occlusion) (transmission) [logdepth]
+@variants surface3d (stereo) (coverage) (reveal) (normal) [logdepth]

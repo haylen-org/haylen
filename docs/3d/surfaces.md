@@ -349,7 +349,7 @@ Two more hooks let a source cut its shape and light it its own way. A source tur
 
 | Hook | Feature | What it does |
 | --- | --- | --- |
-| `float haylen_coverage(HaylenFragment f)` | `coverage` | Gives how much of each point the surface covers. A point under one half draws in no pass, so the cut holds in the shadows, the depth prepass, the G-buffer and the light of every material, opaque ones too, before the surface hook runs. |
+| `float haylen_coverage(HaylenFragment f)` | `coverage` | Gives how much of each point the surface covers. A point under one half draws in no pass, so the cut holds in the shadows, the depth prepass, the G-buffer and the light of every material, opaque ones too. The cut comes after the surface hook, so the points at its edge keep the mip levels of their textures, which a `discard` in the surface hook would break. |
 | `vec3 haylen_light(HaylenFragment f, HaylenSurface s, HaylenLight light)` | `lighting` | Gives the light that the surface reflects toward the eye from one direct light, in place of the standard model. It runs for every sun, point, spot and rectangle light that reaches the point, and only in the lit variants, so its feature goes next to `lit`. |
 
 The struct `HaylenLight` holds the `direction` from the point toward the light, the `color` of the light times its intensity in linear light, and the `attenuation`, the share of the light that its distance, its cone and its shadows leave, tinted by the surfaces that let light through. A rectangle light reaches the hook from its middle, with the light that its whole area gives the point. The light of the sky, of the environment, of baked light and of the screen keeps the standard model, so a cartoon surface still sits in the light of its scene:
