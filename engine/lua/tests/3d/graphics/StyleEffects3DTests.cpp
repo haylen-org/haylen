@@ -40,12 +40,6 @@ TEST_F(StyleEffects3DTest, KeepsEveryOptionOfEveryEffect) {
             {'newAfterimage', {persistence = 0.5}},
         }
         local wrong = {}
-        local function same(read, given)
-            if type(given) == 'table' or type(given) == 'userdata' then
-                return given == glyphs and read ~= nil or read.r ~= nil and read.r == given.r and read.a == given.a or read.x ~= nil and read.x == given.x and read.y == given.y
-            end
-            return read == given
-        end
         for _, entry in ipairs(effects) do
             local name, options = entry[1], entry[2]
             local effect, plain = graphics3d[name](options), graphics3d[name]()
@@ -53,7 +47,7 @@ TEST_F(StyleEffects3DTest, KeepsEveryOptionOfEveryEffect) {
             local camera = graphics3d.newCamera({post = {effects = {name}, [name] = options}})
             for key, given in pairs(options) do
                 plain[key] = given
-                if not (same(effect[key], given) and same(plain[key], given) and same(camera.post[name][key], given)) then
+                if effect[key] ~= given or plain[key] ~= given or camera.post[name][key] ~= given then
                     wrong[#wrong + 1] = name .. '.' .. key
                 end
             end

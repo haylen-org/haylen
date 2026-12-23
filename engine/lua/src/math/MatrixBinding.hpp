@@ -35,11 +35,6 @@ class MatrixBinding final {
     static constexpr std::array<std::string_view, 8> kBoundsFields{"left", "right", "bottom", "top", "nearPlane", "farPlane", "depthRange", "reversedDepth"};
     static constexpr std::array<std::string_view, 2> kDepthFields{"depthRange", "reversedDepth"};
 
-    template <typename Matrix> static int equal(lua_State* L) {
-        lua_pushboolean(L, lua::Stack::read<Matrix>(L, 1) == lua::Stack::read<Matrix>(L, 2) ? 1 : 0);
-        return 1;
-    }
-
     static int newMat3(lua_State* L);
     static int newMat4(lua_State* L);
     [[nodiscard]] static haylen::math::Mat4 compose(haylen::math::Vec3 translation, std::optional<haylen::math::Quat> rotation, std::optional<haylen::math::Vec3> scale);

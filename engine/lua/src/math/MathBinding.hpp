@@ -47,13 +47,11 @@ class MathBinding final {
     static int vec2Multiply(lua_State* L);
     static int vec2Divide(lua_State* L);
     static int vec2Negate(lua_State* L);
-    static int vec2Equal(lua_State* L);
     static int vec2ToString(lua_State* L);
     static int vec2Unpack(lua_State* L);
     [[nodiscard]] static haylen::math::Vec2 vec2Normalized(const haylen::math::Vec2& value);
 
     static int rectNew(lua_State* L);
-    static int rectEqual(lua_State* L);
     static int rectToString(lua_State* L);
     static int rectContains(lua_State* L);
     [[nodiscard]] static bool rectIntersects(const haylen::math::Rect2D& self, haylen::math::Rect2D other);
@@ -62,7 +60,6 @@ class MathBinding final {
     [[nodiscard]] static haylen::math::Rect2D rectExpanded(const haylen::math::Rect2D& self, float amount);
 
     static int colorNew(lua_State* L);
-    static int colorEqual(lua_State* L);
     static int colorMultiply(lua_State* L);
     static int colorToHex(lua_State* L);
     [[nodiscard]] static haylen::math::Color colorWithAlpha(const haylen::math::Color& self, float alpha);

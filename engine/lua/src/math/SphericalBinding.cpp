@@ -12,6 +12,7 @@
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
+#include "haylen/lua/Userdata.hpp"
 #include "math/NumberText.hpp"
 
 namespace haylen::lua::math {
@@ -120,11 +121,6 @@ int SphericalBinding::harmonicsMultiply(lua_State* L) {
     return 1;
 }
 
-int SphericalBinding::harmonicsEqual(lua_State* L) {
-    lua_pushboolean(L, lua::Stack::read<haylen::math::SphericalHarmonics>(L, 1) == lua::Stack::read<haylen::math::SphericalHarmonics>(L, 2) ? 1 : 0);
-    return 1;
-}
-
 int SphericalBinding::harmonicsToString(lua_State* L) {
     const haylen::math::Vec3 ambient = lua::Userdata::check<haylen::math::SphericalHarmonics>(L, 1).getCoefficients().front();
     lua_pushfstring(L, "SphericalHarmonics(%f, %f, %f, ...)", NumberText::plain(ambient.x), NumberText::plain(ambient.y), NumberText::plain(ambient.z));
@@ -152,7 +148,7 @@ void SphericalBinding::install(lua_State* L) {
 
     lua::ClassBuilder<Cylindrical>(L).field<&Cylindrical::radius>("radius").field<&Cylindrical::azimuth>("azimuth").field<&Cylindrical::height>("height").method<&Cylindrical::toVector>("vector").meta("__tostring", &lua::Binding::native<&cylindricalToString>).install();
 
-    lua::ClassBuilder<SphericalHarmonics>(L).function("evaluate", &lua::Binding::function<&harmonicsEvaluate>).function("convolveLambert", &lua::Binding::function<&harmonicsConvolveLambert>).function("lerp", &lua::Binding::function<&harmonicsLerp>).function("projectDirection", &lua::Binding::native<&harmonicsProjectDirection>).property("coefficients", &lua::Binding::native<&harmonicsCoefficients>).meta("__add", &lua::Binding::native<&harmonicsAdd>).meta("__mul", &lua::Binding::native<&harmonicsMultiply>).meta("__eq", &lua::Binding::native<&harmonicsEqual>).meta("__tostring", &lua::Binding::native<&harmonicsToString>).install();
+    lua::ClassBuilder<SphericalHarmonics>(L).function("evaluate", &lua::Binding::function<&harmonicsEvaluate>).function("convolveLambert", &lua::Binding::function<&harmonicsConvolveLambert>).function("lerp", &lua::Binding::function<&harmonicsLerp>).function("projectDirection", &lua::Binding::native<&harmonicsProjectDirection>).property("coefficients", &lua::Binding::native<&harmonicsCoefficients>).meta("__add", &lua::Binding::native<&harmonicsAdd>).meta("__mul", &lua::Binding::native<&harmonicsMultiply>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<SphericalHarmonics>>).meta("__tostring", &lua::Binding::native<&harmonicsToString>).install();
 }
 
 void SphericalBinding::addFunctions(lua_State* L) {

@@ -13,6 +13,7 @@
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
+#include "haylen/lua/Userdata.hpp"
 #include "haylen/math/Geometry3D.hpp"
 #include "math/MatrixBinding.hpp"
 #include "math/NumberText.hpp"
@@ -22,11 +23,6 @@ namespace haylen::lua::math {
 int Geometry3DBinding::planeToString(lua_State* L) {
     const haylen::math::Plane3D& plane = lua::Userdata::check<haylen::math::Plane3D>(L, 1);
     lua_pushfstring(L, "Plane((%f, %f, %f), %f)", NumberText::plain(plane.normal.x), NumberText::plain(plane.normal.y), NumberText::plain(plane.normal.z), NumberText::plain(plane.distance));
-    return 1;
-}
-
-int Geometry3DBinding::planeEqual(lua_State* L) {
-    lua_pushboolean(L, lua::Stack::read<haylen::math::Plane3D>(L, 1) == lua::Stack::read<haylen::math::Plane3D>(L, 2) ? 1 : 0);
     return 1;
 }
 
@@ -239,7 +235,7 @@ void Geometry3DBinding::install(lua_State* L) {
     using haylen::math::Sphere3D;
     using haylen::math::Triangle3D;
 
-    lua::ClassBuilder<Plane3D>(L).checkedField<&Plane3D::normal, &checkNormal>("normal").field<&Plane3D::distance>("distance").method<&Plane3D::getSignedDistance>("signedDistance").method<&Plane3D::getClosestPoint>("closestPoint").method<&Plane3D::getCoefficients>("coefficients").meta("__eq", &lua::Binding::native<&planeEqual>).meta("__tostring", &lua::Binding::native<&planeToString>).install();
+    lua::ClassBuilder<Plane3D>(L).checkedField<&Plane3D::normal, &checkNormal>("normal").field<&Plane3D::distance>("distance").method<&Plane3D::getSignedDistance>("signedDistance").method<&Plane3D::getClosestPoint>("closestPoint").method<&Plane3D::getCoefficients>("coefficients").meta("__eq", &lua::Binding::native<&lua::Userdata::equal<Plane3D>>).meta("__tostring", &lua::Binding::native<&planeToString>).install();
 
     lua::ClassBuilder<Ray3D>(L).field<&Ray3D::origin>("origin").checkedField<&Ray3D::direction, &checkDirection>("direction").field<&Ray3D::length>("length").method<&Ray3D::at>("at").method<&Ray3D::getEndPoint>("endPoint").method<&Ray3D::fractionAt>("fractionAt").function("cast", &lua::Binding::native<&rayCast>).install();
 

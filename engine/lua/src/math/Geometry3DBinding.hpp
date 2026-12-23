@@ -34,7 +34,6 @@ class Geometry3DBinding final {
 
   private:
     static int planeToString(lua_State* L);
-    static int planeEqual(lua_State* L);
     static void checkNormal(haylen::math::Vec3 normal);
     static void checkDirection(haylen::math::Vec3 direction);
     static void checkRadius(float radius);

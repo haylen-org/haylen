@@ -24,7 +24,6 @@ class Transform3DBinding final {
     [[nodiscard]] static haylen::math::DualQuat newDualQuat(std::optional<haylen::math::Quat> rotation, std::optional<haylen::math::Vec3> translation);
     static int blendDualQuats(lua_State* L);
     static int transformMultiply(lua_State* L);
-    static int transformEqual(lua_State* L);
     static int transformToString(lua_State* L);
     [[nodiscard]] static haylen::math::Vec3 applyNormal(const haylen::math::Transform3D& self, haylen::math::Vec3 normal);
     [[nodiscard]] static haylen::math::Vec3 applyInverse(const haylen::math::Transform3D& self, haylen::math::Vec3 point);

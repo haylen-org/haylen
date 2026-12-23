@@ -23,7 +23,6 @@ class QuatBinding final {
     [[nodiscard]] static haylen::math::Quat fromEuler(haylen::math::Vec3 angles, std::optional<haylen::math::Quat::EulerOrder> order);
     [[nodiscard]] static haylen::math::Quat lookRotation(haylen::math::Vec3 direction, std::optional<haylen::math::Vec3> up);
     static int multiply(lua_State* L);
-    static int equal(lua_State* L);
     static int toString(lua_State* L);
     static int unpack(lua_State* L);
     static int swingTwist(lua_State* L);

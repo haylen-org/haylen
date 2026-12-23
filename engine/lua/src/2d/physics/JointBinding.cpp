@@ -140,7 +140,9 @@ int JointBinding::getSecond(lua_State* L) {
 }
 
 int JointBinding::equal(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<ScriptedHandle<haylen::physics2d::Joint2D>>(L, 1).handle == lua::Userdata::check<ScriptedHandle<haylen::physics2d::Joint2D>>(L, 2).handle);
+    const auto* first = lua::Userdata::test<ScriptedHandle<haylen::physics2d::Joint2D>>(L, 1);
+    const auto* second = lua::Userdata::test<ScriptedHandle<haylen::physics2d::Joint2D>>(L, 2);
+    lua::Stack::push(L, first != nullptr && second != nullptr && first->handle == second->handle);
     return 1;
 }
 

@@ -6,6 +6,7 @@
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
+#include "haylen/lua/Userdata.hpp"
 #include "math/NumberText.hpp"
 
 namespace haylen::lua::math {
@@ -36,11 +37,6 @@ haylen::math::Quat QuatBinding::lookRotation(haylen::math::Vec3 direction, std::
 
 int QuatBinding::multiply(lua_State* L) {
     lua::Stack::push(L, lua::Stack::read<haylen::math::Quat>(L, 1) * lua::Stack::read<haylen::math::Quat>(L, 2));
-    return 1;
-}
-
-int QuatBinding::equal(lua_State* L) {
-    lua_pushboolean(L, lua::Stack::read<haylen::math::Quat>(L, 1) == lua::Stack::read<haylen::math::Quat>(L, 2) ? 1 : 0);
     return 1;
 }
 
@@ -96,7 +92,7 @@ bool QuatBinding::approximately(const haylen::math::Quat& self, const haylen::ma
 void QuatBinding::install(lua_State* L) {
     using haylen::math::Quat;
 
-    lua::ClassBuilder<Quat>(L).field<&Quat::x>("x").field<&Quat::y>("y").field<&Quat::z>("z").field<&Quat::w>("w").function("rotate", &lua::Binding::function<&rotate>).method<&Quat::getLength>("length").function("normalized", &lua::Binding::function<&normalized>).function("inverse", &lua::Binding::function<&inverse>).method<&Quat::getAngle>("angle").function("axis", &lua::Binding::function<&axis>).function("toEuler", &lua::Binding::function<&toEuler>).method<&Quat::toMatrix>("matrix").function("swingTwist", &lua::Binding::native<&swingTwist>).method<&Quat::getTwistAngle>("twistAngle").function("dot", &lua::Binding::function<&Quat::dot>).function("angleTo", &lua::Binding::function<&Quat::angleBetween>).function("slerp", &lua::Binding::function<&Quat::slerp>).function("nlerp", &lua::Binding::function<&Quat::nlerp>).function("approximately", &lua::Binding::function<&approximately>).function("unpack", &lua::Binding::native<&unpack>).meta("__mul", &lua::Binding::native<&multiply>).meta("__eq", &lua::Binding::native<&equal>).meta("__tostring", &lua::Binding::native<&toString>).install();
+    lua::ClassBuilder<Quat>(L).field<&Quat::x>("x").field<&Quat::y>("y").field<&Quat::z>("z").field<&Quat::w>("w").function("rotate", &lua::Binding::function<&rotate>).method<&Quat::getLength>("length").function("normalized", &lua::Binding::function<&normalized>).function("inverse", &lua::Binding::function<&inverse>).method<&Quat::getAngle>("angle").function("axis", &lua::Binding::function<&axis>).function("toEuler", &lua::Binding::function<&toEuler>).method<&Quat::toMatrix>("matrix").function("swingTwist", &lua::Binding::native<&swingTwist>).method<&Quat::getTwistAngle>("twistAngle").function("dot", &lua::Binding::function<&Quat::dot>).function("angleTo", &lua::Binding::function<&Quat::angleBetween>).function("slerp", &lua::Binding::function<&Quat::slerp>).function("nlerp", &lua::Binding::function<&Quat::nlerp>).function("approximately", &lua::Binding::function<&approximately>).function("unpack", &lua::Binding::native<&unpack>).meta("__mul", &lua::Binding::native<&multiply>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<haylen::math::Quat>>).meta("__tostring", &lua::Binding::native<&toString>).install();
 }
 
 void QuatBinding::addFunctions(lua_State* L) {

@@ -53,7 +53,6 @@ class SphericalBinding final {
     static int harmonicsCoefficients(lua_State* L);
     static int harmonicsAdd(lua_State* L);
     static int harmonicsMultiply(lua_State* L);
-    static int harmonicsEqual(lua_State* L);
     static int harmonicsToString(lua_State* L);
     [[nodiscard]] static haylen::math::Color harmonicsEvaluate(const haylen::math::SphericalHarmonics& self, haylen::math::Vec3 direction);
     [[nodiscard]] static haylen::math::SphericalHarmonics harmonicsConvolveLambert(const haylen::math::SphericalHarmonics& self);

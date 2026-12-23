@@ -69,11 +69,6 @@ class VectorBinding final {
         return 1;
     }
 
-    template <typename Vector> static int equal(lua_State* L) {
-        lua_pushboolean(L, lua::Stack::read<Vector>(L, 1) == lua::Stack::read<Vector>(L, 2) ? 1 : 0);
-        return 1;
-    }
-
     template <typename Vector> [[nodiscard]] static Vector normalized(const Vector& self) {
         return self.getNormalized();
     }

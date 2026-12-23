@@ -32,6 +32,9 @@ TEST_F(MathTest, WorksWithVectors) {
     EXPECT_EQ(lua("local v = 2 * m.vec2(1, 2) * m.vec2(2, 2) / m.vec2(2, 4) return v.x .. ',' .. v.y"), "2.0,2.0");
     EXPECT_EQ(lua("local v = -m.vec2(1, -2) return v:unpack()"), "-1.0");
     EXPECT_EQ(lua("return m.vec2(1, 2) == m.vec2(1, 2) and m.vec2(1, 2) ~= m.vec2(2, 1)"), "true");
+
+    // Values of two types compare as every value of Lua does, so neither equals the other and no error rises.
+    EXPECT_EQ(lua("return m.vec2(1, 2) == m.color(1, 2, 0, 1) or m.quat() == m.vec4() or m.mat4() == m.transform3d() or m.rect2d(0, 0, 1, 1) == m.vec2()"), "false");
     EXPECT_EQ(lua("return m.vec2(10, 0):normalized().x .. ' ' .. m.vec2(1, 0):dot({0, 1}) .. ' ' .. m.vec2(1, 0):cross({0, 1})"), "1.0 0.0 1.0");
     EXPECT_EQ(lua("return m.vec2(0, 0):distance({3, 4}) .. ' ' .. m.vec2(0, 0):lerp({10, 0}, 0.5).x"), "5.0 5.0");
     EXPECT_EQ(lua("local v = m.vec2(1, 0):rotated(m.pi / 2) return m.approximately(v.x, 0) and m.approximately(v.y, 1)"), "true");
