@@ -7,6 +7,7 @@
 #include <deque>
 #include <format>
 #include <functional>
+#include <memory>
 #include <optional>
 #include <span>
 #include <stdexcept>
@@ -409,6 +410,15 @@ class UiServicesTest : public ::testing::Test, public test::UiFixture {
         navigation = NavigationClient(getEngine().findObject(core::Names::intern(NavigationClient::kName)));
     }
 
+    // The nodes of a kind end before the kind, which lives in the fixture as it lives in the object of a plugin.
+    void TearDown() override {
+        std::vector<std::shared_ptr<Gui>> mounted;
+        getUi().collectMounted(mounted);
+        for (const std::shared_ptr<Gui>& gui : mounted) {
+            static_cast<void>(getUi().unmount(*gui));
+        }
+    }
+
     [[nodiscard]] static core::Variant toVariant(std::string_view json) {
         return core::VariantJson::fromJson(core::Json::parse(json));
     }
@@ -427,6 +437,10 @@ class UiServicesTest : public ::testing::Test, public test::UiFixture {
     ThemesClient themes;
     NavigationClient navigation;
     DialAccessors accessors;
+    std::optional<DialKind> dialKind;
+    std::optional<GaugeKind> gaugeKind;
+    std::optional<ShelfKind> shelfKind;
+    ShelfControl shelfControl;
 };
 
 // A plugin mounts a GUI from a tree of nodes, sets the properties of a node, reads where it lies and unmounts it, after which its handle is stale.
@@ -544,8 +558,11 @@ TEST_F(UiServicesTest, PosesTheScreensOfATransitionWithTheEffectOfAPlugin) {
     frames(10);
     ASSERT_TRUE(hasText("Detail"));
     EXPECT_GT(findDrawnText(getUi(), "Detail").origin.y, top + 10.0F);
-    ASSERT_FALSE(lift.distances.empty());
-    EXPECT_GT(lift.distances.front(), lift.distances.back());
+
+    // Each frame poses the screen that goes out, which leaves its place, before the one that comes in, which nears its place.
+    ASSERT_GE(lift.distances.size(), 4U);
+    EXPECT_LT(lift.distances.front(), lift.distances[lift.distances.size() - 2]);
+    EXPECT_GT(lift.distances[1], lift.distances.back());
 
     // An effect that leaves while its transition plays ends the transition at once.
     effects.remove(added);
@@ -635,7 +652,7 @@ TEST_F(UiServicesTest, AddsAKindOfNodesThatAPluginMeasuresAndPaints) {
     const auto lifetimes = getEngine().getClient<core::LifetimesClient>();
     const auto kinds = getEngine().getClient<ComponentKindsClient>();
     const HaylenOwner owner = lifetimes.create({});
-    DialKind kind(addDialType());
+    DialKind& kind = dialKind.emplace(addDialType());
     const HaylenHandle handle = kinds.add("dial", {.type = kind.type}, kind.getClient(), owner);
 
     auto gui = mount(R"({"kind": "column", "align": "start", "children": [{"kind": "dial", "id": "volume", "level": 3}]})");
@@ -666,7 +683,7 @@ TEST_F(UiServicesTest, AddsAKindOfNodesThatAPluginMeasuresAndPaints) {
     EXPECT_TRUE(getUi().unmount(*gui));
     gui.reset();
     frames(2);
-    EXPECT_EQ(kind.destroyed, 1);
+    EXPECT_EQ(kind.destroyed, static_cast<int>(kind.dials.size()));
 
     lifetimes.end(owner);
     EXPECT_THROW(static_cast<void>(mount(R"({"kind": "dial"})")), std::invalid_argument);
@@ -676,7 +693,7 @@ TEST_F(UiServicesTest, AddsAKindOfNodesThatAPluginMeasuresAndPaints) {
 TEST_F(UiServicesTest, RefusesAKindThatTakesTheNameOfAnotherOrNamesNoType) {
     frames(1);
     const auto kinds = getEngine().getClient<ComponentKindsClient>();
-    DialKind kind(addDialType());
+    DialKind& kind = dialKind.emplace(addDialType());
     EXPECT_EQ(resultOf([&] { static_cast<void>(kinds.add("button", {.type = kind.type}, kind.getClient(), 0)); }), HAYLEN_RESULT_INVALID);
     EXPECT_EQ(resultOf([&] { static_cast<void>(kinds.add("gauge", {.type = 1'000'000U}, kind.getClient(), 0)); }), HAYLEN_RESULT_NOT_FOUND);
     EXPECT_EQ(resultOf([&] { static_cast<void>(kinds.add("gauge", {.type = kind.type, .replaces = true}, kind.getClient(), 0)); }), HAYLEN_RESULT_INVALID);
@@ -686,7 +703,7 @@ TEST_F(UiServicesTest, RefusesAKindThatTakesTheNameOfAnotherOrNamesNoType) {
 TEST_F(UiServicesTest, PaintsAKindOfAPluginWithTheStylePropertiesItDeclares) {
     frames(1);
     const auto kinds = getEngine().getClient<ComponentKindsClient>();
-    GaugeKind kind(addDialType());
+    GaugeKind& kind = gaugeKind.emplace(addDialType());
     const std::array<HaylenString, 1> parts{core::ContractValues::toC(std::string_view("track"))};
     const core::Variant properties = toVariant(R"({"needle": "#FF2E9E62", "needleWidth": 4})");
     const core::Variant styles = toVariant(R"({"style": {"track": {"background": "#FF112233"}}})");
@@ -715,7 +732,7 @@ TEST_F(UiServicesTest, PaintsAKindOfAPluginWithTheStylePropertiesItDeclares) {
 TEST_F(UiServicesTest, MovesTheStylePropertiesOfAKindOfAPluginThroughItsTransitions) {
     frames(1);
     const auto kinds = getEngine().getClient<ComponentKindsClient>();
-    GaugeKind kind(addDialType());
+    GaugeKind& kind = gaugeKind.emplace(addDialType());
     const std::array<HaylenString, 1> parts{core::ContractValues::toC(std::string_view("track"))};
     const core::Variant properties = toVariant(R"({"needle": "#FF2E9E62", "needleWidth": 4})");
     const core::Variant styles = toVariant(R"({"style": {"transitions": {"needleWidth": {"duration": 0.2, "easing": [0, 0, 1, 1]}}}})");
@@ -745,9 +762,8 @@ TEST_F(UiServicesTest, AddsAContainerKindThatIsAControl) {
     frames(1);
     getEngine().getAccessibility().setTreeEnabled(true);
     const auto kinds = getEngine().getClient<ComponentKindsClient>();
-    ShelfKind kind(addShelfType());
-    ShelfControl control;
-    const HaylenHandle handle = kinds.add("shelf", {.type = kind.type, .childLimit = 2, .focusable = true, .control = control.getClient()}, kind.getClient(), 0);
+    ShelfKind& kind = shelfKind.emplace(addShelfType());
+    const HaylenHandle handle = kinds.add("shelf", {.type = kind.type, .childLimit = 2, .focusable = true, .control = shelfControl.getClient()}, kind.getClient(), 0);
 
     auto gui = mount(R"({"kind": "column", "align": "start", "children": [{"kind": "shelf", "id": "shelf", "children": [{"kind": "spacer", "id": "first", "width": 40, "height": 30}, {"kind": "spacer", "id": "second", "width": 60, "height": 30}]}]})");
     frames(2);
@@ -777,7 +793,7 @@ TEST_F(UiServicesTest, ReplacesABuiltInKindWhileItLives) {
     const auto lifetimes = getEngine().getClient<core::LifetimesClient>();
     const auto kinds = getEngine().getClient<ComponentKindsClient>();
     const HaylenOwner owner = lifetimes.create({});
-    DialKind kind(addDialType());
+    DialKind& kind = dialKind.emplace(addDialType());
     static_cast<void>(kinds.add("button", {.type = kind.type, .replaces = true}, kind.getClient(), owner));
     EXPECT_EQ(resultOf([&] { static_cast<void>(kinds.add("button", {.type = kind.type, .replaces = true}, kind.getClient(), 0)); }), HAYLEN_RESULT_INVALID);
 
@@ -851,9 +867,11 @@ TEST_F(UiServicesTest, EditsTheFieldOfAPluginThroughTheNativeTextInput) {
     EXPECT_TRUE(input.isEditing());
 
     getEngine().handleEvent({.type = platform::Event::Type::TextEdited, .textEdit = {.field = 900, .revision = 1, .text = "Ada L", .selectionStart = 5, .selectionEnd = 5}});
+    frames();
     EXPECT_EQ(entry.heard, "Ada L");
     EXPECT_EQ(entry.caret, 5);
     getEngine().handleEvent({.type = platform::Event::Type::TextAction, .textEdit = {.field = 900}, .textAction = platform::TextInput::Action::Submit});
+    frames();
     EXPECT_EQ(entry.submits, 1);
     EXPECT_EQ(resultOf([&] { sessions.update(handle, {.id = 901}); }), HAYLEN_RESULT_INVALID);
 
