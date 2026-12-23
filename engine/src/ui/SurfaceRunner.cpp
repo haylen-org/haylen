@@ -129,26 +129,31 @@ void SurfaceRunner::beginTree(bool describing) {
     tree.beginFrame();
 }
 
-// The target of an output goes away when the output closes, which a frame that began before may find.
-void SurfaceRunner::draw(std::span<const GuiHost::Mounted> guis, graphics2d::Renderer2D& renderer) {
+// The target of an output goes away when the output closes, which a frame that began before may find. The scripts of the GUIs may unmount others or close the surface, so a GUI that is gone draws nothing.
+void SurfaceRunner::draw(const GuiHost& host, graphics2d::Renderer2D& renderer) {
     if (!drawing || !surface->getTarget().isValid()) {
         return;
     }
 
     drawn.clear();
-    for (const GuiHost::Mounted& entry : guis) {
-        if (entry.surface == surface.get()) {
-            drawn.push_back(&entry);
+    for (const std::shared_ptr<GuiHost::Mounted>& entry : host.getGuis()) {
+        if (entry->surface == surface.get()) {
+            drawn.push_back(entry);
         }
     }
 
-    std::ranges::sort(drawn, [](const GuiHost::Mounted* lhs, const GuiHost::Mounted* rhs) { return std::tie(lhs->layer, lhs->order) < std::tie(rhs->layer, rhs->order); });
+    std::ranges::sort(drawn, [](const std::shared_ptr<const GuiHost::Mounted>& lhs, const std::shared_ptr<const GuiHost::Mounted>& rhs) { return std::tie(lhs->layer, lhs->order) < std::tie(rhs->layer, rhs->order); });
 
     // Collections bind their cells before anything draws, where Lua may run.
-    for (const GuiHost::Mounted* entry : drawn) {
-        if (entry->gui->isVisible()) {
+    for (const std::shared_ptr<const GuiHost::Mounted>& entry : drawn) {
+        if (entry->gui->isVisible() && host.isMounted(*entry->gui)) {
             entry->gui->prepare(*context);
         }
+    }
+
+    if (!surface->getTarget().isValid()) {
+        drawn.clear();
+        return;
     }
 
     backend.noticeSafeArea(viewport);
@@ -156,13 +161,19 @@ void SurfaceRunner::draw(std::span<const GuiHost::Mounted> guis, graphics2d::Ren
     guiLayer->beginShowing();
     focus.beginDraw();
     context->beginPane({.id = kGuisPane, .area = backend.getDisplayRect()});
-    for (const GuiHost::Mounted* entry : drawn) {
+    for (const std::shared_ptr<const GuiHost::Mounted>& entry : drawn) {
+        if (!host.isMounted(*entry->gui)) {
+            continue;
+        }
+
         const math::Rect2D area = entry->gui->getPlacement() == Placement::Screen ? backend.getDisplayRect() : backend.getSafeRect();
         context->pushId(entry->gui.get());
         entry->gui->draw(*context, area);
         context->popId();
         guiLayer->show(entry->gui, std::nullopt, false);
     }
+
+    drawn.clear();
 
     textHandlesView->draw(backend.getLiftedSafeRect());
     textEditMenuView->draw(backend.getLiftedSafeRect());

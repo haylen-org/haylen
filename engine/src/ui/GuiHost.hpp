@@ -116,7 +116,7 @@ class GuiHost final {
     [[nodiscard]] bool hasGuis(const Surface& surface) const;
     [[nodiscard]] const Surface* findSurface(const Gui& gui) const;
     [[nodiscard]] std::shared_ptr<Gui> findMounted(const Gui* gui) const;
-    [[nodiscard]] std::span<const Mounted> getGuis() const noexcept {
+    [[nodiscard]] std::span<const std::shared_ptr<Mounted>> getGuis() const noexcept {
         return guis;
     }
 
@@ -178,11 +178,11 @@ class GuiHost final {
     AccessibilityProviders& accessibilityProviders;
     GuiLayer& guiLayer;
     DebugLayer& debugLayer;
-    std::vector<Mounted> guis;
+    std::vector<std::shared_ptr<Mounted>> guis;
     std::uint64_t nextOrder = 0;
 
     // The GUIs that a view draws and those that drew in the frame, kept between frames so they allocate nothing.
-    std::vector<const Mounted*> drawnGuis;
+    std::vector<std::shared_ptr<const Mounted>> drawnGuis;
     std::vector<const Gui*> shownGuis;
 
     // The GUIs that asked for a picture that had nothing to draw yet when they last drew, which a change of the navigation waits for.

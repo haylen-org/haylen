@@ -3,7 +3,6 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
-#include <span>
 #include <string_view>
 #include <vector>
 
@@ -109,7 +108,7 @@ class SurfaceRunner final {
     void beginTree(bool describing);
 
     // Lays out and draws the GUIs of the surface in the order of their layers into its target, and places their native views once every GUI drew. A surface of an output that does not show draws nothing.
-    void draw(std::span<const GuiHost::Mounted> guis, graphics2d::Renderer2D& renderer);
+    void draw(const GuiHost& host, graphics2d::Renderer2D& renderer);
 
     // Performs an action of a screen reader on an element of the last frame of the surface, and returns whether the surface holds the element.
     bool perform(const platform::Accessibility::Request& request);
@@ -162,7 +161,7 @@ class SurfaceRunner final {
 
     // The pointers that the app handed the surface and the GUIs that draw in a frame, kept between frames so they allocate nothing, and the real time of the UI in the last frame, which the pointers carry.
     std::vector<PointerEvent> pointers;
-    std::vector<const GuiHost::Mounted*> drawn;
+    std::vector<std::shared_ptr<const GuiHost::Mounted>> drawn;
     double elapsed = 0.0;
     bool drawing = false;
     bool keys = false;

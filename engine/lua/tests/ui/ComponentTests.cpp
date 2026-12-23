@@ -1617,6 +1617,25 @@ TEST_F(ComponentTest, PaintsTheNodesOfAKindOfAScriptFromAListOfDrawings) {
     EXPECT_NE(script.lua("ui.addComponent('twoWays', {build = 2})").find("the function \"paint\", which records the drawings of a node into a list, or both."), std::string::npos);
 }
 
+// The function that paints a node may close another GUI, which draws no more in that frame, and never the GUI that it draws in.
+TEST_F(ComponentTest, ClosesAnotherGuiWhileAKindOfAScriptPaints) {
+    test::LuaFixture& script = getLuaFixture();
+    // clang-format off
+    script.runLua(R"(
+        ui = require('haylen.ui')
+        ui.addComponent('curtain', {paint = function()
+            refusal = select(2, pcall(function() stage:close() end))
+            notice:close()
+        end})
+        stage = ui.mount(ui.column{ui.node('curtain', {id = 'curtain', width = 100, height = 40})})
+        notice = ui.mount(ui.column{ui.label{text = 'Notice'}})
+    )");
+    // clang-format on
+    frames(2);
+    EXPECT_NE(script.lua("return tostring(refusal)").find("The GUI cannot replace nodes or unmount while it draws"), std::string::npos);
+    EXPECT_EQ(script.lua("return tostring(stage.mounted) .. ' ' .. tostring(notice.mounted)"), "true false");
+}
+
 // A kind of a script gives its nodes the look of its style and of their variant under the theme, and its drawings take the boxes and the text colors of its parts as the node resolves them.
 TEST_F(ComponentTest, StylesTheNodesOfAKindOfAScriptWithItsStyleAndItsVariants) {
     test::LuaFixture& script = getLuaFixture();

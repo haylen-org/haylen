@@ -51,34 +51,35 @@ void GuiHost::add(Mounted entry) {
         entry.drawLayer = entry.screen != nullptr ? kPresentationLayer : entry.layer;
     }
 
-    guis.push_back(std::move(entry));
+    guis.push_back(std::make_shared<Mounted>(std::move(entry)));
 }
 
 std::shared_ptr<Gui> GuiHost::remove(const Gui& gui) {
-    const auto found = std::ranges::find_if(guis, [&](const Mounted& entry) { return entry.gui.get() == &gui; });
+    const auto found = std::ranges::find_if(guis, [&](const std::shared_ptr<Mounted>& entry) { return entry->gui.get() == &gui; });
     if (found == guis.end()) {
         return nullptr;
     }
 
     gui.checkNotWalked();
-    std::shared_ptr<Gui> removed = found->gui;
+    std::shared_ptr<Gui> removed = (*found)->gui;
     guis.erase(found);
     return removed;
 }
 
 void GuiHost::moveScreen(const Gui& gui, const Region& region) {
     const Mounted host = findRegionHost(region);
-    const auto found = std::ranges::find_if(guis, [&](const Mounted& entry) { return entry.gui.get() == &gui; });
+    const auto found = std::ranges::find_if(guis, [&](const std::shared_ptr<Mounted>& entry) { return entry->gui.get() == &gui; });
     if (found == guis.end()) {
         return;
     }
 
-    found->scene = host.scene;
-    found->scened = host.scened;
-    found->host = region.gui;
-    found->hostNode = region.node;
-    found->drawLayer = host.drawLayer;
-    found->drawOrder = host.drawOrder;
+    Mounted& moved = **found;
+    moved.scene = host.scene;
+    moved.scened = host.scened;
+    moved.host = region.gui;
+    moved.hostNode = region.node;
+    moved.drawLayer = host.drawLayer;
+    moved.drawOrder = host.drawOrder;
 }
 
 void GuiHost::beginDraw() {
@@ -100,34 +101,34 @@ void GuiHost::collectGuis(core::Engine& engine, const core::SceneView& view, boo
     // clang-format on
 
     drawnGuis.clear();
-    for (const Mounted& entry : guis) {
-        if (entry.surface != nullptr) {
+    for (const std::shared_ptr<Mounted>& entry : guis) {
+        if (entry->surface != nullptr) {
             continue;
         }
 
-        if (!entry.scened) {
+        if (!entry->scened) {
             if (freeGuis) {
-                drawnGuis.push_back(&entry);
+                drawnGuis.push_back(entry);
             }
 
             continue;
         }
 
-        const std::shared_ptr<const core::Scene> scene = entry.scene.lock();
+        const std::shared_ptr<const core::Scene> scene = entry->scene.lock();
         if (sceneGuis && scene && shows(view, scene.get()) && (view.current || current == views.end() || !shows(*current, scene.get()))) {
-            drawnGuis.push_back(&entry);
+            drawnGuis.push_back(entry);
         }
     }
 
     const GuiAnchor::Frame frame{.display = backend.getDisplayRect(), .safe = backend.getSafeRect(), .number = context.getFrame(), .seconds = context.getDeltaSeconds()};
-    for (const Mounted* entry : drawnGuis) {
+    for (const std::shared_ptr<const Mounted>& entry : drawnGuis) {
         if (entry->gui->getAnchor()) {
             entry->gui->locate(frame);
         }
     }
 
     // clang-format off
-    std::ranges::sort(drawnGuis, [](const Mounted* lhs, const Mounted* rhs) {
+    std::ranges::sort(drawnGuis, [](const std::shared_ptr<const Mounted>& lhs, const std::shared_ptr<const Mounted>& rhs) {
         const bool lhsRegion = lhs->gui->getPlacement() == Placement::Region;
         const bool rhsRegion = rhs->gui->getPlacement() == Placement::Region;
         const bool lhsPlaced = lhs->gui->getAnchor() == nullptr;
@@ -167,9 +168,9 @@ std::optional<math::Rect2D> GuiHost::findArea(const Mounted& entry) const {
 // Collections bind their cells and run their binders before anything draws, where Lua may run. A binder may unmount other GUIs, so the pass walks a copy and skips GUIs that are gone.
 void GuiHost::prepareGuis() {
     preparing.clear();
-    for (const Mounted& entry : guis) {
-        if (entry.surface == nullptr) {
-            preparing.push_back(entry.gui);
+    for (const std::shared_ptr<Mounted>& entry : guis) {
+        if (entry->surface == nullptr) {
+            preparing.push_back(entry->gui);
         }
     }
 
@@ -182,11 +183,13 @@ void GuiHost::prepareGuis() {
     preparing.clear();
 }
 
-// Every GUI moves up together while the on-screen keyboard would cover the focused text field.
+// Every GUI moves up together while the on-screen keyboard would cover the focused text field. A component that paints may run a script that unmounts another GUI, which then no longer draws.
 void GuiHost::drawGuis(std::size_t first, std::size_t last, bool inert) {
     for (std::size_t index = first; index < last; ++index) {
         const Mounted& entry = *drawnGuis[index];
-        drawGui(entry, inert);
+        if (isMounted(*entry.gui)) {
+            drawGui(entry, inert);
+        }
     }
 }
 
@@ -197,7 +200,7 @@ std::size_t GuiHost::countUnderPresentation() const {
         return 0;
     }
 
-    const auto found = std::ranges::find(drawnGuis, top->getScreen()->getGui().get(), [](const Mounted* entry) { return entry->gui.get(); });
+    const auto found = std::ranges::find(drawnGuis, top->getScreen()->getGui().get(), [](const std::shared_ptr<const Mounted>& entry) { return entry->gui.get(); });
     return static_cast<std::size_t>(std::distance(drawnGuis.begin(), found));
 }
 
@@ -373,6 +376,7 @@ void GuiHost::drawLeaving(core::Engine& engine, const core::SceneView& view) {
     focus.suspendTargets(true);
     collectGuis(engine, view, true, false);
     drawGuis(0, drawnGuis.size(), false);
+    drawnGuis.clear();
     focus.suspendTargets(false);
     context.endPane();
     backend.renderPanes(engine.getService<haylen::graphics2d::Renderer2D>(), &kLeavingPane);
@@ -471,6 +475,7 @@ void GuiHost::drawCurrent(core::Engine& engine, const core::SceneView& view, boo
 
     context.beginPane({.id = kGuisPane, .area = backend.getDisplayRect()});
     drawGuis(under, drawnGuis.size(), false);
+    drawnGuis.clear();
     textHandlesView.draw(backend.getLiftedSafeRect());
     textEditMenuView.draw(backend.getLiftedSafeRect());
     messageView.draw(navigation.getMessages(), getMessageArea());
@@ -480,9 +485,9 @@ void GuiHost::drawCurrent(core::Engine& engine, const core::SceneView& view, boo
     }
 
     // The GUIs that no view shows, such as those of a covered scene, hear that they stopped drawing, while a surface draws its own GUIs.
-    for (const Mounted& entry : guis) {
-        if (entry.surface == nullptr && std::ranges::find(shownGuis, entry.gui.get()) == shownGuis.end()) {
-            entry.gui->skip(context);
+    for (const std::shared_ptr<Mounted>& entry : guis) {
+        if (entry->surface == nullptr && std::ranges::find(shownGuis, entry->gui.get()) == shownGuis.end()) {
+            entry->gui->skip(context);
         }
     }
 
@@ -553,32 +558,32 @@ void GuiHost::drawSafeAreaLabel(Painter& painter, const math::Rect2D& display, c
 }
 
 const GuiHost::Mounted& GuiHost::findRegionHost(const Region& region) const {
-    const auto found = std::ranges::find_if(guis, [&](const Mounted& entry) { return entry.gui == region.gui; });
+    const auto found = std::ranges::find_if(guis, [&](const std::shared_ptr<Mounted>& entry) { return entry->gui == region.gui; });
     if (!region.gui || found == guis.end()) {
         throw std::invalid_argument("The GUI of a region must be mounted.");
     }
     if (region.gui->find(region.node) == nullptr) {
         throw std::invalid_argument(std::format("The GUI of the region has no node with the id \"{}\".", region.node));
     }
-    return *found;
+    return **found;
 }
 
 bool GuiHost::isMounted(const Gui& gui) const {
-    return std::ranges::any_of(guis, [&](const Mounted& entry) { return entry.gui.get() == &gui; });
+    return std::ranges::any_of(guis, [&](const std::shared_ptr<Mounted>& entry) { return entry->gui.get() == &gui; });
 }
 
 bool GuiHost::hasGuis(const Surface& surface) const {
-    return std::ranges::any_of(guis, [&surface](const Mounted& entry) { return entry.surface == &surface; });
+    return std::ranges::any_of(guis, [&surface](const std::shared_ptr<Mounted>& entry) { return entry->surface == &surface; });
 }
 
 const Surface* GuiHost::findSurface(const Gui& gui) const {
-    const auto found = std::ranges::find(guis, &gui, [](const Mounted& entry) { return entry.gui.get(); });
-    return found != guis.end() ? found->surface : nullptr;
+    const auto found = std::ranges::find(guis, &gui, [](const std::shared_ptr<Mounted>& entry) { return entry->gui.get(); });
+    return found != guis.end() ? (*found)->surface : nullptr;
 }
 
 std::shared_ptr<Gui> GuiHost::findMounted(const Gui* gui) const {
-    const auto found = std::ranges::find_if(guis, [&](const Mounted& entry) { return entry.gui.get() == gui; });
-    return found != guis.end() ? found->gui : nullptr;
+    const auto found = std::ranges::find_if(guis, [&](const std::shared_ptr<Mounted>& entry) { return entry->gui.get() == gui; });
+    return found != guis.end() ? (*found)->gui : nullptr;
 }
 
 } // namespace haylen::ui

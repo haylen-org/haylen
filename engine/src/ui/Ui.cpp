@@ -276,8 +276,8 @@ void Ui::stop(core::Engine& engine) {
 // The nodes of every GUI go while their kinds and what they draw with still exist, so what a script or an app holds afterwards is an ended GUI. An app may mount a GUI that it made itself, so the mounted GUIs end first.
 void Ui::endGuis() {
     if (host) {
-        for (const ui::GuiHost::Mounted& entry : host->getGuis()) {
-            entry.gui->end();
+        for (const std::shared_ptr<ui::GuiHost::Mounted>& entry : host->getGuis()) {
+            entry->gui->end();
         }
     }
 
@@ -580,8 +580,8 @@ void Ui::render(core::Engine&, const core::Plugin::StageContext& stage) {
 void Ui::deliverEvents() {
     // Handlers may mount or unmount GUIs, so the loop walks a copy and skips GUIs that are gone.
     delivering.clear();
-    for (const ui::GuiHost::Mounted& entry : host->getGuis()) {
-        delivering.push_back(entry.gui);
+    for (const std::shared_ptr<ui::GuiHost::Mounted>& entry : host->getGuis()) {
+        delivering.push_back(entry->gui);
     }
 
     for (const std::shared_ptr<ui::Gui>& shown : delivering) {
@@ -639,8 +639,10 @@ void Ui::drawSurfaces(core::Engine& engine, const core::Plugin::StageContext&) {
 
     const debug::ProfileScope scope(engine.getProfiler(), "uiSurfaces");
     haylen::graphics2d::Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
-    for (const std::unique_ptr<ui::SurfaceRunner>& runner : surfaces) {
-        runner->draw(host->getGuis(), renderer);
+    // The scripts of the GUIs of a surface may open another surface, which draws from the next frame on.
+    const std::size_t count = surfaces.size();
+    for (std::size_t index = 0; index < count; ++index) {
+        surfaces[index]->draw(*host, renderer);
     }
 }
 
@@ -897,9 +899,9 @@ void Ui::endSurfaces() {
         ui::Surface* surface = runner->getSurface().get();
         surface->close();
         runner->endTree();
-        for (const ui::GuiHost::Mounted& entry : host->getGuis()) {
-            if (entry.surface == surface) {
-                ended.push_back(entry.gui);
+        for (const std::shared_ptr<ui::GuiHost::Mounted>& entry : host->getGuis()) {
+            if (entry->surface == surface) {
+                ended.push_back(entry->gui);
             }
         }
     }
@@ -919,9 +921,9 @@ void Ui::endSurfaces() {
 
 // Unmounting runs listeners that may mount and unmount GUIs, so the GUIs that leave are taken first, into storage that the next update reuses.
 void Ui::unmountEnded() {
-    for (const ui::GuiHost::Mounted& entry : host->getGuis()) {
-        if (entry.lifetime.isEnded()) {
-            ended.push_back(entry.gui);
+    for (const std::shared_ptr<ui::GuiHost::Mounted>& entry : host->getGuis()) {
+        if (entry->lifetime.isEnded()) {
+            ended.push_back(entry->gui);
         }
     }
 
@@ -1023,8 +1025,8 @@ void Ui::collectMounted(std::vector<std::shared_ptr<ui::Gui>>& out) const {
         return;
     }
 
-    for (const ui::GuiHost::Mounted& entry : host->getGuis()) {
-        out.push_back(entry.gui);
+    for (const std::shared_ptr<ui::GuiHost::Mounted>& entry : host->getGuis()) {
+        out.push_back(entry->gui);
     }
 }
 
@@ -1321,9 +1323,9 @@ std::string Ui::loadTheme(core::Engine& engine, std::string_view path, std::stri
 
 // The code that a hot reload runs next may mount the GUIs again, so the GUIs that show now keep what the person did to them for the GUIs that take their place.
 void Ui::reloadChangedFiles(std::span<const std::string> paths) {
-    for (const ui::GuiHost::Mounted& entry : host->getGuis()) {
-        if (entry.screen == nullptr) {
-            context->getHandover().keep(*entry.gui);
+    for (const std::shared_ptr<ui::GuiHost::Mounted>& entry : host->getGuis()) {
+        if (entry->screen == nullptr) {
+            context->getHandover().keep(*entry->gui);
         }
     }
 
@@ -1388,7 +1390,7 @@ bool Ui::isMoving() const {
         return true;
     }
 
-    return std::ranges::any_of(host->getGuis(), [](const ui::GuiHost::Mounted& entry) { return entry.gui->hasEvents(); });
+    return std::ranges::any_of(host->getGuis(), [](const std::shared_ptr<ui::GuiHost::Mounted>& entry) { return entry->gui->hasEvents(); });
 }
 
 bool Ui::isCovering(math::Vec2 point) const {
