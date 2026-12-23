@@ -1,4 +1,4 @@
-// The sky queue of a 3D view, which draws behind its surfaces at the farthest depth, so only the pixels that no surface covers take it. The program `sky3d_image` shows the flat background image of the camera as light, fitted to the view, over the clear color, the program `sky3d_panorama` shows a panorama of the camera around the view, looking along the direction of each pixel into an equirectangular image of the whole turn or of the half turn in front, the program `sky3d_environment` shows the background of the environment of the view, its sky blurred by the roughness levels of its reflection cube, and the program `sky3d_bodies` shows the background of an environment whose sky holds the sun and the moon of the world, a gradient or an atmosphere, with the stars of the night of an atmosphere. The program `sky3d_depth` draws first in a view whose background has a depth, which it writes into the depth of the view with the background image, so the surfaces behind what the image shows hide behind it. Every program also compiles with `stereo` for a view of two eyes that a pass of two views draws at once, where each eye looks at the environment and the panorama through its own matrix and shows its own background image with its own depth, reading the half of its eye of a stereo image.
+// The sky queue of a 3D view, which draws behind its surfaces at the farthest depth, so only the pixels that no surface covers take it. The program `sky3d_image` shows the flat background image of the camera as light, fitted to the view, over the clear color, the program `sky3d_panorama` shows a panorama of the camera around the view, looking along the direction of each pixel into an equirectangular image of the whole turn or of the half turn in front, the program `sky3d_environment` shows the background of the environment of the view, its sky blurred by the roughness levels of its reflection cube, the program `sky3d_ground` shows such a background whose lower half lies on a ground that the camera moves over, and the program `sky3d_bodies` shows the background of an environment whose sky holds the sun and the moon of the world, a gradient or an atmosphere, with the stars of the night of an atmosphere. The program `sky3d_depth` draws first in a view whose background has a depth, which it writes into the depth of the view with the background image, so the surfaces behind what the image shows hide behind it. Every program also compiles with `stereo` for a view of two eyes that a pass of two views draws at once, where each eye looks at the environment and the panorama through its own matrix and shows its own background image with its own depth, reading the half of its eye of a stereo image.
 @include haylen/3d/tone3d.glsl
 @include haylen/3d/air3d.glsl
 @include haylen/noise.glsl
@@ -44,6 +44,24 @@ vec2 sky3d_eye_half(vec4 stereo, vec2 uv, vec2 texels) {
 // The scale that the half of an eye gives the slopes of the coordinates of one eye.
 vec2 sky3d_half_scale(vec4 stereo) {
     return stereo.x > 1.5 ? vec2(1.0, 0.5) : (stereo.x > 0.5 ? vec2(0.5, 1.0) : vec2(1.0));
+}
+@end
+
+@block sky3d_cube
+layout(binding=0) uniform textureCube environment_cube;
+layout(binding=0) uniform sampler environment_sampler;
+
+// The light of the sky along a direction of the world, which the quaternion turns into the cube, with the settings of `sky3d_environment_fs`.
+vec4 sky3d_cube_light(vec3 direction, vec4 turn, vec4 settings) {
+    vec3 turned = direction + 2.0 * cross(turn.xyz, cross(turn.xyz, direction) + turn.w * direction);
+    vec3 light = textureLod(samplerCube(environment_cube, environment_sampler), turned, settings.z).rgb * settings.x;
+    if (settings.w > 0.5) {
+        light = haylen_fit_gamut(light, vec3(0.2126, 0.7152, 0.0722));
+    }
+    if (settings.y > 0.5) {
+        light = light / (1.0 + light);
+    }
+    return vec4(light, 1.0);
 }
 @end
 
@@ -259,8 +277,6 @@ layout(binding=0) uniform sky3d_environment_params {
     vec4 settings;
     vec4 turn;
 };
-layout(binding=0) uniform textureCube environment_cube;
-layout(binding=0) uniform sampler environment_sampler;
 
 #ifdef HAYLEN_STEREO
 in vec4 sky_near;
@@ -269,6 +285,7 @@ in vec4 sky_near;
 out vec4 frag_color;
 
 @include_block haylen_gamut3d
+@include_block sky3d_cube
 
 void main() {
     // The camera of the matrix stands at the origin, so the point on the near plane gives the direction of the pixel.
@@ -278,16 +295,50 @@ void main() {
     vec2 point = gl_FragCoord.xy * place.xy + place.zw;
     vec4 near = to_world * vec4(point, 1.0, 1.0);
 #endif
+    frag_color = sky3d_cube_light(normalize(near.xyz / near.w), turn, settings);
+}
+@end
+
+@fs sky3d_ground_fs
+// The matrix, the place, the settings and the turn of `sky3d_environment_fs`, then the ground that the lower half of the sky lies on: the radius of the dome over it and the height over it that the sky was seen from, and the place of each eye from the middle of the ground, which stands inside the dome.
+layout(binding=0) uniform sky3d_ground_params {
+    mat4 to_world;
+    vec4 place;
+    vec4 settings;
+    vec4 turn;
+    vec4 ground;
+    vec4 eye[2];
+};
+
+#ifdef HAYLEN_STEREO
+in vec4 sky_near;
+flat in int sky_eye;
+#endif
+
+out vec4 frag_color;
+
+@include_block haylen_gamut3d
+@include_block sky3d_cube
+
+void main() {
+#ifdef HAYLEN_STEREO
+    vec4 near = sky_near;
+    vec3 from = eye[sky_eye].xyz;
+#else
+    vec2 point = gl_FragCoord.xy * place.xy + place.zw;
+    vec4 near = to_world * vec4(point, 1.0, 1.0);
+    vec3 from = eye[0].xyz;
+#endif
     vec3 direction = normalize(near.xyz / near.w);
-    vec3 turned = direction + 2.0 * cross(turn.xyz, cross(turn.xyz, direction) + turn.w * direction);
-    vec3 light = textureLod(samplerCube(environment_cube, environment_sampler), turned, settings.z).rgb * settings.x;
-    if (settings.w > 0.5) {
-        light = haylen_fit_gamut(light, vec3(0.2126, 0.7152, 0.0722));
+
+    // The pixel shows the point where its ray meets the ground, or the dome that stands on the rim of the ground, as the sky was seen from its height over the middle. The two meet in the rim, so no seam shows. An eye under the ground, as the one of a mirror that lies on it, sees through it.
+    float along = dot(from, direction);
+    float reach = sqrt(max(along * along + ground.x * ground.x - dot(from, from), 0.0)) - along;
+    if (direction.y < 0.0 && from.y > 0.0) {
+        reach = min(reach, -from.y / direction.y);
     }
-    if (settings.y > 0.5) {
-        light = light / (1.0 + light);
-    }
-    frag_color = vec4(light, 1.0);
+    vec3 met = from + direction * reach - vec3(0.0, ground.y, 0.0);
+    frag_color = sky3d_cube_light(normalize(met), turn, settings);
 }
 @end
 
@@ -527,10 +578,12 @@ void main() {
 @program sky3d_image sky3d_vs sky3d_image_fs
 @program sky3d_panorama sky3d_panorama_vs sky3d_panorama_fs
 @program sky3d_environment sky3d_environment_vs sky3d_environment_fs
+@program sky3d_ground sky3d_panorama_vs sky3d_ground_fs
 @program sky3d_bodies sky3d_environment_vs sky3d_bodies_fs
 @program sky3d_depth sky3d_vs sky3d_depth_fs
 @variants sky3d_image [stereo]
 @variants sky3d_panorama [stereo]
 @variants sky3d_environment [stereo]
+@variants sky3d_ground [stereo]
 @variants sky3d_bodies [stereo]
 @variants sky3d_depth [stereo]

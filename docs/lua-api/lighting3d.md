@@ -63,7 +63,7 @@ Every property reads and writes, and a write takes the checks of `lighting3d.new
 | `ambientHarmonics` | list of `Vec3` | nine zero vectors | The nine spherical harmonics of the radiance of a `'harmonics'` ambient light in linear light, in the order of their bands and in the units of the sky. |
 | `ambientIntensity` | number | `1` | The factor of the ambient light, 0 or more. |
 | `reflectionIntensity` | number | `1` | The factor of the reflection of the sky in the surfaces, 0 or more. |
-| `background` | table | `blur` of `0`, `intensity` of `1` and `rotation` of the identity | The background, which reads and writes as one table: `blur`, from `0`, sharp, to `1`, as blurred as the roughest reflection, `intensity`, the factor of its light, and `rotation`, a quaternion of length one that turns the background before the rotation of the sky turns it. A table takes the defaults for what it leaves out, and `nil` takes them all back. |
+| `background` | table | `blur` of `0`, `intensity` of `1`, `rotation` of the identity and no `ground` | The background, which reads and writes as one table: `blur`, from `0`, sharp, to `1`, as blurred as the roughest reflection, `intensity`, the factor of its light, `rotation`, a quaternion of length one that turns the background before the rotation of the sky turns it, and `ground`, a table that lays the lower half of the sky [on the ground](../3d/environment.md#a-panorama-on-the-ground) with its `center`, a point of the world of `(0, 0, 0)` by default, its `radius` of `50` meters and the `height` of `1.6` meters over it that the sky was seen from. A table takes the defaults for what it leaves out, and `nil` takes them all back. |
 | `resolution` | integer | `256` | The side in pixels of the faces of the cube that the sky bakes into, a power of 2 from 16 to 2048. |
 
 ### The table of an atmosphere
@@ -226,7 +226,7 @@ print(time.sunDirection.y > 0 and 'Night' or 'Day')
 
 | Message | Cause |
 | --- | --- |
-| `Unknown option "<key>".` | Raised by `lighting3d.newEnvironment` by the tables of `gradient`, `atmosphere` and `background` and by `lighting3d.newLightProbes`. |
+| `Unknown option "<key>".` | Raised by `lighting3d.newEnvironment` by the tables of `gradient`, `atmosphere`, `background` and its `ground` and by `lighting3d.newLightProbes`. |
 | `An environment with a panorama sky needs a flat texture of the panorama, twice as wide as it is tall.` | Raised for a `'panorama'` sky without a flat `texture`. |
 | `An environment with a cube sky needs a cube texture of six faces.` | Raised for a `'cube'` sky without a cube `texture`. |
 | `An environment with a sky of faces needs six square flat textures of one size, the faces +X, -X, +Y, -Y, +Z and -Z.` | Raised for a `'faces'` sky whose `faces` are missing, not square and flat, or of different sizes. |
@@ -238,6 +238,9 @@ print(time.sunDirection.y > 0 and 'Night' or 'Day')
 | `The ambient harmonics of an environment must be nine vectors of finite numbers.` | Raised for `ambientHarmonics` with a number that is not finite. |
 | `The rotation of an environment and the rotation of its background must be quaternions of length one.` | Raised for a `rotation` of the sky or of the background that is no quaternion of length one. |
 | `The blur of the background of an environment must be a number from 0, sharp, to 1, as blurred as the roughest reflection.` | Raised for a background `blur` outside its range. |
+| `The sky of a gradient or an atmosphere lies on no ground, since its ground is far away. The ground of a background needs another sky, such as a panorama.` | Raised for a background `ground` with the sky `'gradient'` or `'atmosphere'`. |
+| `The center of the ground of a background must be a finite place.` | Raised for a `center` of the ground that is not finite. |
+| `The ground of a background needs a radius of at least 1 meter and a height above 0 and under its radius.` | Raised for a `radius` or a `height` of the ground out of its range. |
 | `The density of the <part> of an atmosphere must be a finite number of at least 0.` | Raised for an `airDensity`, `hazeDensity` or `ozoneDensity` below 0 or not finite. |
 | `The <option> of an atmosphere must be the shares of red, green and blue light from 0 to 1 that a meter takes.` | Raised for an `airScattering`, `hazeScattering`, `hazeAbsorption` or `ozoneAbsorption` with a number outside 0 to 1. |
 | `The height of the <part> of an atmosphere must be a finite number of at least 1 meter.` | Raised for an `airHeight` or `hazeHeight` below 1 or not finite. |

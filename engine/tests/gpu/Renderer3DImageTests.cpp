@@ -8752,6 +8752,78 @@ TEST_P(GpuRenderer3DTest, ShadesTheMoonByThePhaseThatTheSunLightsItIn) {
     }
 }
 
+// The sun sets while a moon stands over a cube that floats above a floor: the shadow of the moon under the cube grows little by little once the sun is gone, so it never appears from one frame to the next as the cascades pass from the sun to the moon.
+TEST_P(GpuRenderer3DTest, GrowsTheShadowOfTheMoonOnceTheSunIsGone) {
+    if (!castsShadows()) {
+        GTEST_SKIP() << kNoShadows;
+    }
+
+    if (!bakesEnvironments()) {
+        GTEST_SKIP() << kNoEnvironments;
+    }
+
+    const math::Quat flat = math::Quat::fromAxisAngle(math::Vec3::right(), -math::Math::kPi * 0.5F);
+    addLit(makeWall(true), math::Mat4::compose({}, flat, {2.0F, 2.0F, 1.0F}));
+    addLit(makeCube(1.0F), math::Mat4::compose({0.0F, 1.5F, 0.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F}));
+    camera.position = {0.0F, 6.0F, 6.0F};
+    camera.lookAt({0.0F, 0.0F, 0.0F});
+    const math::Rect2D destination{0.0F, 0.0F, static_cast<float>(kSize), static_cast<float>(kSize)};
+    const math::Vec3 under = camera.project({0.0F, 0.0F, 0.0F}, destination);
+    const math::Vec3 beside = camera.project({-2.0F, 0.0F, 1.5F}, destination);
+    world->setEnvironment(lighting3d::Environment3D::create({.sky = lighting3d::Environment3D::Sky::Atmosphere, .atmosphere = {.moonPhases = false}, .starIntensity = 0.0F, .resolution = 16}));
+    lighting3d::Light3D setting{.intensity = 0.5F, .castsShadows = true, .skyBody = lighting3d::Light3D::SkyBody::Sun};
+    const graphics3d::LightInstance3D sun = world->addLight(setting);
+    static_cast<void>(world->addLight({.intensity = math::Math::kPi, .direction = {0.0F, -1.0F, 0.0F}, .castsShadows = true, .skyBody = lighting3d::Light3D::SkyBody::Moon}));
+
+    // The depth of the shadow is the light beside the cube less the light under it, which the low sun and the sky give both alike.
+    constexpr float kLargestStep = 0.06F;
+    float before = 0.0F;
+    for (float height = 2.0F; height >= -8.0F; height -= 0.5F) {
+        const float angle = math::Math::radians(height);
+        setting.direction = {0.0F, -std::sin(angle), std::cos(angle)};
+        world->setLight(sun, setting);
+        const graphics::Image image = readScene();
+        const float depth = readLight(image, static_cast<int>(beside.x), static_cast<int>(beside.y)) - readLight(image, static_cast<int>(under.x), static_cast<int>(under.y));
+        EXPECT_NEAR(depth, before, kLargestStep) << height;
+        if (height > 0.0F) {
+            EXPECT_NEAR(depth, 0.0F, kLightTolerance) << height;
+        }
+
+        before = depth;
+    }
+
+    EXPECT_GT(before, 0.15F);
+}
+
+// A sky of six flat faces whose lower one is red lies on a ground 2 meters under the place it was seen from, so the red face covers a square of 4 meters on the ground: a camera over its middle sees red under it and one 4 meters aside sees the face beside it there, while a sky without a ground follows the camera.
+TEST_P(GpuRenderer3DTest, LaysTheLowerHalfOfASkyOnTheGround) {
+    if (!bakesEnvironments()) {
+        GTEST_SKIP() << kNoEnvironments;
+    }
+
+    const graphics::Texture red = makeFlat({.r = 1.0F, .g = 0.0F, .b = 0.0F, .a = 1.0F});
+    const graphics::Texture blue = makeFlat({.r = 0.0F, .g = 0.0F, .b = 1.0F, .a = 1.0F});
+    lighting3d::Environment3D::Options options{.sky = lighting3d::Environment3D::Sky::Faces, .faces = {blue, blue, blue, red, blue, blue}, .resolution = 16};
+    camera.clear = graphics3d::Camera3D::Clear::Environment;
+    camera.fieldOfView = math::Math::kPi * 0.5F;
+    const int middle = kSize / 2;
+    for (const bool lies : {true, false}) {
+        options.background.ground = lies ? std::optional(lighting3d::Environment3D::Ground{.radius = 40.0F, .height = 2.0F}) : std::nullopt;
+        world->setEnvironment(lighting3d::Environment3D::create(options));
+        for (const float aside : {0.0F, 4.0F}) {
+            camera.position = {aside, 5.0F, 0.0F};
+            camera.lookAt({aside, 0.0F, 0.0F}, {0.0F, 0.0F, -1.0F});
+            const graphics::Image image = readScene();
+            const bool stands = aside == 0.0F || !lies;
+            EXPECT_NEAR(image.getPixel(middle, middle).getLinear().r, stands ? 1.0F : 0.0F, kLightTolerance) << lies << " " << aside;
+            EXPECT_NEAR(image.getPixel(middle, middle).getLinear().b, stands ? 0.0F : 1.0F, kLightTolerance) << lies << " " << aside;
+            if (lies && aside > 0.0F) {
+                EXPECT_NEAR(image.getPixel(6, middle).getLinear().r, 1.0F, kLightTolerance);
+            }
+        }
+    }
+}
+
 // The night shows stars, which turn with the rotation of the environment and which a sky without stars leaves out, while a sun over the horizon hides them.
 TEST_P(GpuRenderer3DTest, ShowsTheStarsOfTheNightAlone) {
     if (!bakesEnvironments()) {

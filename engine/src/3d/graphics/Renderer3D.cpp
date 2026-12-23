@@ -1560,6 +1560,12 @@ struct Renderer3D::State {
         std::array<float, 4> turn{};
     };
 
+    struct SkyGroundBlock {
+        SkyEnvironmentBlock environment{};
+        std::array<float, 4> ground{};
+        std::array<std::array<float, 4>, 2> eye{};
+    };
+
     struct SkyBodiesBlock {
         SkyEnvironmentBlock environment{};
         std::array<float, 4> sky{};
@@ -1594,16 +1600,17 @@ struct Renderer3D::State {
         Level,
     };
 
-    // The programs of the sky queue that show a background: the flat background image, a panorama of the background around the view, the background of the environment and that of an environment whose sky holds the sun and the moon of the world.
+    // The programs of the sky queue that show a background: the flat background image, a panorama of the background around the view, the background of the environment, the one whose sky lies on a ground and that of an environment whose sky holds the sun and the moon of the world.
     enum class SkyProgram : std::uint8_t {
         Image,
         Panorama,
         Environment,
+        Ground,
         Bodies,
     };
 
     // The names of the programs of the sky queue that show a background, each without and with `stereo`, in the order of `SkyProgram`.
-    static constexpr std::array<std::string_view, 8> kSkyPrograms{"sky3d_image", "sky3d_image_stereo", "sky3d_panorama", "sky3d_panorama_stereo", "sky3d_environment", "sky3d_environment_stereo", "sky3d_bodies", "sky3d_bodies_stereo"};
+    static constexpr std::array<std::string_view, 10> kSkyPrograms{"sky3d_image", "sky3d_image_stereo", "sky3d_panorama", "sky3d_panorama_stereo", "sky3d_environment", "sky3d_environment_stereo", "sky3d_ground", "sky3d_ground_stereo", "sky3d_bodies", "sky3d_bodies_stereo"};
 
     // The blocks of the passes of the automatic exposure, whose numbers `exposure3d.glsl` describes.
     struct LuminanceBlock {
@@ -1690,6 +1697,9 @@ struct Renderer3D::State {
     // The steps of the numbers that a record packs with the type and the channel of a light, and the largest radius of a source that it holds, in meters.
     static constexpr std::size_t kDetailStep = 8;
     static constexpr int kSourceStep = 4;
+
+    // The share of the radius of the ground of a background that its views see it from.
+    static constexpr double kGroundReach = 0.98;
     static constexpr float kMaxPackedSource = 1000.0F;
 
     // The profiles of the lights of a view lie before its records, in the storage buffer of the records and in the rows of the data image between the table of rectangle lights and the records: each one its samples four to a vector, which the lighting of the shader library reads by the counts of its grid.
@@ -2418,6 +2428,7 @@ struct Renderer3D::State {
     [[nodiscard]] static std::array<float, 4> getPanoramaTurn(const Camera3D::Background& background) noexcept;
     [[nodiscard]] static std::array<float, 4> getSkyTurn(const math::Quat& rotation) noexcept;
     [[nodiscard]] static std::array<float, 4> getSkyPlace(const View& view) noexcept;
+    [[nodiscard]] static std::array<float, 4> getGroundEye(const View& view, const lighting3d::Environment3D::Ground& ground) noexcept;
     void findEnvironment(View& view);
 
     // Takes the environment of a view with the sun and the moon of its world as they are now, whose light the air of an atmosphere dims for the view.
@@ -11705,6 +11716,16 @@ std::array<float, 4> Renderer3D::State::getSkyPlace(const View& view) noexcept {
     return {2.0F / tileWidth, -2.0F / tileHeight, 2.0F * static_cast<float>(view.tile.x) / tileWidth - 1.0F, 1.0F - 2.0F * static_cast<float>(view.tile.y) / tileHeight};
 }
 
+// The place of the eye of a view from the middle of the ground of its background. The picture ends at the dome, so an eye that leaves it sees the picture from the edge.
+std::array<float, 4> Renderer3D::State::getGroundEye(const View& view, const lighting3d::Environment3D::Ground& ground) noexcept {
+    const math::DVec3 origin = view.world->getOrigin();
+    const math::DVec3 eye = math::DVec3::fromVec3(view.camera.position) + origin - ground.center;
+    const double away = eye.getLength();
+    const double farthest = static_cast<double>(ground.radius) * kGroundReach;
+    const math::Vec3 inside = (away > farthest ? eye * (farthest / away) : eye).toVec3();
+    return {inside.x, inside.y, inside.z, 0.0F};
+}
+
 // The background of the environment looks along the direction of each pixel of the whole image that the view draws a part of, through the projection and the turn of the view without its position, into the reflection cube at the level of its blur, turned by the rotation of the sky after its own and lit by its own intensity.
 void Renderer3D::State::drawEnvironmentBackground(const View& view) {
     gpu::Device& gpu = device.getGpu();
@@ -11724,7 +11745,7 @@ void Renderer3D::State::drawEnvironmentBackground(const View& view) {
 
     const bool holdsBodies = options.sky == lighting3d::Environment3D::Sky::Gradient || options.sky == lighting3d::Environment3D::Sky::Atmosphere;
     const bool stereo = view.eyeLayer == 0;
-    gpu.applyPipeline(getSkyPipeline(view, holdsBodies ? SkyProgram::Bodies : SkyProgram::Environment));
+    gpu.applyPipeline(getSkyPipeline(view, holdsBodies ? SkyProgram::Bodies : background.ground ? SkyProgram::Ground : SkyProgram::Environment));
     gpu::Device::Bindings bindings;
     bindings.textures[0] = bake.cube;
     bindings.samplers[0] = linearSampler;
@@ -11743,6 +11764,14 @@ void Renderer3D::State::drawEnvironmentBackground(const View& view) {
     if (holdsBodies) {
         const SkyBodiesBlock bodies = makeBodiesBlock(view, block);
         gpu.applyUniforms(kOutputBlock, std::as_bytes(std::span(&bodies, 1)));
+    } else if (background.ground) {
+        const View& second = stereo ? views[*view.partner] : view;
+        const SkyGroundBlock ground{
+            .environment = block,
+            .ground = {background.ground->radius, background.ground->height, 0.0F, 0.0F},
+            .eye = {getGroundEye(view, *background.ground), getGroundEye(second, *background.ground)},
+        };
+        gpu.applyUniforms(kOutputBlock, std::as_bytes(std::span(&ground, 1)));
     } else {
         gpu.applyUniforms(kOutputBlock, std::as_bytes(std::span(&block, 1)));
     }

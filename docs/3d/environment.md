@@ -296,6 +296,26 @@ local environment = lighting3d.newEnvironment({
 })
 ```
 
+### A panorama on the ground
+
+A sky is far away on every side, so a car in front of a panorama of a square seems to float: the pavement of the picture turns with the camera and never passes under it. The `ground` of the background lays the lower half of the picture on a flat disc of the world, and the rest of it on a dome over that disc. The car then stands on the pavement, which passes under a camera that drives around it.
+
+```lua
+world.environment = lighting3d.newEnvironment({
+    sky = 'panorama',
+    texture = panorama,
+    background = {ground = {center = m.vec3(0, 0, 0), radius = 40, height = 1.6}},
+})
+```
+
+- The `center` is the middle of the ground in the world, and its `y` is the height of the floor that the objects stand on. It stays in its place when the world moves its [origin](world-cells.md#worlds-of-many-kilometers).
+- The `height` is how high over the ground the camera that took the panorama stood, 1.6 meters by default. A wrong height makes everything on the ground look too large or too small.
+- The `radius` is how far the ground reaches before the dome begins, 50 meters by default. Choose it near the distance of the walls, trees or houses of the picture, which stand on the dome.
+
+The picture is right from the place it was taken at, `height` meters over the center, and it stretches as the camera moves away from there, most of all what stands up from the ground near the center, such as a lamp post of the picture. So keep the camera within a small part of the radius. A camera that leaves the dome sees the picture from its edge.
+
+The ground is a part of the background alone. The ambient light and the reflections of the surfaces keep the sky that is far away on every side, while [reflection probes](reflection-probes.md) and mirrors, which look at the background, see the ground. It takes no light and no shadow, so lay a plane of the material model [`'shadowOnly'`](materials.md#models-of-a-material) at the height of the center to catch the shadows of the objects. The skies `'gradient'` and `'atmosphere'` refuse a ground, because their own ground is far away: give their worlds a mesh to stand on.
+
 ## Environments on nodes
 
 A scene built of [nodes](nodes.md) gives its world an environment through the `environment3d` component, so the sky lives in the scene with everything else. The node that holds the component turns the sky: the whole rotation of the node turns the sky after the `rotation` of the environment, and the views turn the sky as they read it, so turning the node never bakes. The first component of a tree whose node is on and that holds an environment wins, so a scene switches from day to night by turning one node off and another on. Once no component is on, the world has no environment again.

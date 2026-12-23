@@ -266,13 +266,25 @@ void Environment3DBinding::pushAtmosphere(lua_State* L, const Environment3D::Atm
 }
 
 void Environment3DBinding::pushBackground(lua_State* L, const Environment3D::Background& background) {
-    lua_createtable(L, 0, 3);
+    lua_createtable(L, 0, static_cast<int>(kBackgroundFields.size()));
     lua::Stack::push(L, background.blur);
     lua_setfield(L, -2, "blur");
     lua::Stack::push(L, background.intensity);
     lua_setfield(L, -2, "intensity");
     lua::Stack::push(L, background.rotation);
     lua_setfield(L, -2, "rotation");
+    if (!background.ground) {
+        return;
+    }
+
+    lua_createtable(L, 0, static_cast<int>(kGroundFields.size()));
+    lua::Stack::push(L, background.ground->center);
+    lua_setfield(L, -2, "center");
+    lua::Stack::push(L, background.ground->radius);
+    lua_setfield(L, -2, "radius");
+    lua::Stack::push(L, background.ground->height);
+    lua_setfield(L, -2, "height");
+    lua_setfield(L, -2, "ground");
 }
 
 Environment3D::Gradient Environment3DBinding::readGradient(lua_State* L, int index) {
@@ -315,6 +327,16 @@ Environment3D::Background Environment3DBinding::readBackground(lua_State* L, int
     fields.read("blur", background.blur);
     fields.read("intensity", background.intensity);
     fields.read("rotation", background.rotation);
+    if (fields.push("ground")) {
+        luaL_checktype(L, -1, LUA_TTABLE);
+        const lua::Options place(L, lua_gettop(L), {kGroundFields});
+        Environment3D::Ground& ground = background.ground.emplace();
+        place.read("center", ground.center);
+        place.read("radius", ground.radius);
+        place.read("height", ground.height);
+        lua_pop(L, 1);
+    }
+
     return background;
 }
 

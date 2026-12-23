@@ -54,6 +54,13 @@ TEST_F(Environment3DTest, TakesItsOptionsAsProperties) {
     EXPECT_EQ(lua("return math.abs(environment.background.rotation.y - math.sin(0.5)) < 1e-5"), "true");
     EXPECT_NE(lua("environment.rotation = m.quat(1, 0, 0, 1)").find("The rotation of an environment and the rotation of its background must be quaternions of length one."), std::string::npos);
 
+    // The ground of the background reads back with its defaults, and a sky whose ground is far away refuses it.
+    fixture.runLua("environment.sky = 'studio' environment.background = {ground = {center = m.vec3(1, 0, 2), height = 3}}");
+    EXPECT_EQ(lua("local ground = environment.background.ground return ground.center.z .. ' ' .. ground.radius .. ' ' .. ground.height"), "2.0 50.0 3.0");
+    EXPECT_NE(lua("environment.sky = 'atmosphere'").find("lies on no ground"), std::string::npos);
+    fixture.runLua("environment.background = nil environment.sky = 'atmosphere'");
+    EXPECT_EQ(lua("return environment.background.ground"), "nil");
+
     // The ambient light of nine harmonics, such as the light of a room that a runtime of augmented reality estimates, holds every harmonic and refuses a list of another length.
     fixture.runLua("local harmonics = {} for index = 1, 9 do harmonics[index] = m.vec3(index, 0, 0) end environment.ambientHarmonics = harmonics environment.ambient = 'harmonics'");
     EXPECT_EQ(lua("return environment.ambient .. ' ' .. #environment.ambientHarmonics .. ' ' .. environment.ambientHarmonics[9].x .. ' ' .. lighting3d.newEnvironment().ambientHarmonics[1].x"), "harmonics 9 9.0 0.0");

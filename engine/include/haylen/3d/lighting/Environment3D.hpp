@@ -3,10 +3,12 @@
 #include <array>
 #include <cstdint>
 #include <memory>
+#include <optional>
 
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Color.hpp"
+#include "haylen/math/DVec3.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
 
@@ -78,11 +80,21 @@ class Environment3D final {
         friend bool operator==(const Atmosphere&, const Atmosphere&) = default;
     };
 
-    // What a view whose camera clears to the environment shows behind its surfaces: the sky itself, blurred from 0, sharp, to 1, as blurred as the roughest reflection, with an intensity and a rotation of its own after the rotation of the sky, so a blurred background keeps a product apart from a sharp sky.
+    // The ground that the lower half of a sky lies on, so objects stand in the place that a panorama shows: a flat disc around a point of the world, as far as the radius, under a dome of that radius that takes the rest of the sky. The picture lies there as it was seen from the height over the middle, so a camera at that place sees it as it is, and one that moves sees the ground pass under it. The middle counts from the start of the world, before its origin moved.
+    struct Ground {
+        math::DVec3 center{};
+        float radius = 50.0F;
+        float height = 1.6F;
+
+        friend bool operator==(const Ground&, const Ground&) = default;
+    };
+
+    // What a view whose camera clears to the environment shows behind its surfaces: the sky itself, blurred from 0, sharp, to 1, as blurred as the roughest reflection, with an intensity and a rotation of its own after the rotation of the sky, so a blurred background keeps a product apart from a sharp sky, and the ground that the sky lies on, or none for a sky that is far away on every side.
     struct Background {
         float blur = 0.0F;
         float intensity = 1.0F;
         math::Quat rotation = math::Quat::identity();
+        std::optional<Ground> ground{};
 
         friend bool operator==(const Background&, const Background&) = default;
     };
@@ -149,6 +161,7 @@ class Environment3D final {
 
     static void check(const Options& options);
     static void checkAtmosphere(const Atmosphere& atmosphere);
+    static void checkGround(const Options& options);
     static void checkFaces(const std::array<graphics::Texture, 6>& faces);
 
     std::shared_ptr<State> state;

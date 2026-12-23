@@ -108,6 +108,25 @@ void Environment3D::checkAtmosphere(const Atmosphere& atmosphere) {
     }
 }
 
+void Environment3D::checkGround(const Options& options) {
+    if (!options.background.ground) {
+        return;
+    }
+
+    if (options.sky == Sky::Gradient || options.sky == Sky::Atmosphere) {
+        throw std::invalid_argument("The sky of a gradient or an atmosphere lies on no ground, since its ground is far away. The ground of a background needs another sky, such as a panorama.");
+    }
+
+    const Ground& ground = *options.background.ground;
+    if (!ground.center.isFinite()) {
+        throw std::invalid_argument("The center of the ground of a background must be a finite place.");
+    }
+
+    if (!std::isfinite(ground.radius) || ground.radius < 1.0F || !(ground.height > 0.0F && ground.height < ground.radius)) {
+        throw std::invalid_argument("The ground of a background needs a radius of at least 1 meter and a height above 0 and under its radius.");
+    }
+}
+
 void Environment3D::check(const Options& options) {
     const graphics::Texture& texture = options.texture;
     if (options.sky == Sky::Panorama && (!texture.isValid() || texture.getType() != gpu::Device::TextureType::Flat)) {
@@ -147,6 +166,7 @@ void Environment3D::check(const Options& options) {
         throw std::invalid_argument("The blur of the background of an environment must be a number from 0, sharp, to 1, as blurred as the roughest reflection.");
     }
 
+    checkGround(options);
     if (!std::ranges::all_of(options.ambientHarmonics, [](const math::Vec3& value) { return value.isFinite(); })) {
         throw std::invalid_argument("The ambient harmonics of an environment must be nine vectors of finite numbers.");
     }
