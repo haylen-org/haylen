@@ -5501,7 +5501,7 @@ TEST_P(GpuRenderer3DTest, TurnsParticlesByTheirFacing) {
 TEST_P(GpuRenderer3DTest, SimulatesParticlesOnTheGpuAsTheCpuDoes) {
     using Config = particles3d::EmitterConfig3D;
     particles3d::Particles3DPlugin& plugin = fixture->engine().getService<particles3d::Particles3DPlugin>();
-    if (const graphics3d::ViewEffect3D::Support support = plugin.getSupport(); support.state != graphics3d::ViewEffect3D::Support::State::Supported) {
+    if (const particles3d::Particles3DPlugin::Support support = plugin.getSupport(); support.state != graphics3d::ViewEffect3D::Support::State::Supported) {
         GTEST_SKIP() << support.reason;
     }
 
