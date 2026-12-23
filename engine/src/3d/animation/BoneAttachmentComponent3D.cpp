@@ -8,8 +8,10 @@
 #include "haylen/3d/animation/Pose3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/core/Log.hpp"
+#include "haylen/math/Mat3.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Transform3D.hpp"
+#include "haylen/math/Vec3.hpp"
 #include "haylen/nodes/Component.hpp"
 #include "haylen/nodes/ComponentStore.hpp"
 
@@ -92,9 +94,23 @@ void BoneAttachmentComponent3D::Pool::follow(Attachment& attachment, nodes3d::No
     const math::Mat4 offset = math::Transform3D{.position = attachment.offsetPosition, .rotation = attachment.offsetRotation, .scale = {1.0F, 1.0F, 1.0F}}.toMatrix();
     const math::Mat4 bone = animator->pose->getModelMatrices()[*attachment.index] * offset;
 
-    // A node right under its animator takes the matrix of the bone as it is, and a node deeper down takes it through the space of its parent.
+    // A parent scaled to zero shows none of its nodes, and no place in the world lies in its space.
     const nodes3d::Node3D parent = node.getParent();
+    const math::Vec3 above = parent.getWorldScale();
+    if (parent != holder && (above.x == 0.0F || above.y == 0.0F || above.z == 0.0F)) {
+        return;
+    }
+
+    // A node right under its animator takes the matrix of the bone as it is, and a node deeper down takes it through the space of its parent.
     const math::Mat4 local = parent == holder ? bone : parent.getWorldMatrix().getAffineInverse() * holder.getWorldMatrix() * bone;
+    const math::Mat3 axes = local.getLinear();
+    const math::Vec3 scale{axes.getColumn(0).getLength(), axes.getColumn(1).getLength(), axes.getColumn(2).getLength()};
+    if (scale.x == 0.0F || scale.y == 0.0F || scale.z == 0.0F) {
+        // A clip hides a part by scaling its bone to zero, which leaves no rotation to read, so the node hides with the bone and keeps its own.
+        node.setTransform({local.getTranslation(), node.getRotation(), scale});
+        return;
+    }
+
     node.setTransform(math::Transform3D::fromMatrix(local));
 }
 

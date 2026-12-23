@@ -481,7 +481,7 @@ C++ joins an animator through `core::StatePart<animation3d::Animator3D>`, which 
 
 ## Nodes that follow a bone
 
-A bone attachment is a component of the type `boneAttachment3d` that places its node at a bone of a pose, so a sword follows a hand or a hat follows a head. In the late phase of the frame, after every animator moved, it finds the nearest animator above its node and places the node where the bone of the pose of that animator stands, moved and turned by its offset in the space of the bone. The node may lie anywhere under the animator, since the attachment works through the space of its parent.
+A bone attachment is a component of the type `boneAttachment3d` that places its node at a bone of a pose, so a sword follows a hand or a hat follows a head. In the late phase of the frame, after every animator moved, it finds the nearest animator above its node and places the node where the bone of the pose of that animator stands, moved and turned by its offset in the space of the bone. The node may lie anywhere under the animator, since the attachment works through the space of its parent. A clip that scales the bone to zero to hide it hides the node with it, until the bone has a size again.
 
 | Property | Kind | Default | Meaning |
 | --- | --- | --- | --- |

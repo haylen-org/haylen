@@ -536,6 +536,12 @@ TEST_F(SkeletonModifier3DTest, CopiesTheTransformOfABoneOrOfItsTarget) {
     CopyTransform3D inHand({.bone = "Prop"});
     posed.run(inHand, {3.0F, 0.0F, 0.0F});
     expectNear(posed.positionOf(2), {3.0F, 0.0F, 0.0F}, 1e-4F);
+
+    // A bone under one that a clip scaled to zero to hide it keeps the pose of the clip.
+    posed.pose.getLocalTransforms()[0].scale = {0.0F, 0.0F, 0.0F};
+    const math::Vec3 held = posed.pose.getLocalTransforms()[2].position;
+    posed.run(inHand, {1.0F, 2.0F, 0.0F});
+    expectNear(posed.pose.getLocalTransforms()[2].position, held, 1e-6F);
 }
 
 TEST_F(SkeletonModifier3DTest, ConvertsAPartOfOneBoneIntoAPartOfAnother) {

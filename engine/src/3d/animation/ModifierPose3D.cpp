@@ -46,6 +46,13 @@ const math::Transform3D& ModifierPose3D::getModel(std::size_t bone) {
 void ModifierPose3D::setModel(std::size_t bone, const math::Transform3D& value) {
     requireBone(bone);
     const std::optional<std::size_t> parent = pose.getSkeleton().getBones()[bone].parent;
+    if (parent) {
+        const math::Vec3 above = getModel(*parent).scale;
+        if (above.x == 0.0F || above.y == 0.0F || above.z == 0.0F) {
+            return;
+        }
+    }
+
     const math::Transform3D local = parent ? toLocal(getModel(*parent), value) : value;
     setLocal(bone, math::Transform3D{.position = local.position, .rotation = local.rotation.getNormalized(), .scale = local.scale});
 }

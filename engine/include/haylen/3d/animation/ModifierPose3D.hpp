@@ -60,7 +60,7 @@ class ModifierPose3D final {
     // The transform of the bone in the space of the skeleton.
     [[nodiscard]] const math::Transform3D& getModel(std::size_t bone);
 
-    // Sets the local transform of the bone so its transform in the space of the skeleton becomes the value, under its parent as it is.
+    // Sets the local transform of the bone so its transform in the space of the skeleton becomes the value, under its parent as it is. A bone under one that a clip scaled to zero, such as a hidden weapon, shows nowhere and keeps its transform.
     void setModel(std::size_t bone, const math::Transform3D& value);
 
     // Turns the bone around its own position by a rotation in the space of the skeleton, so the bones under it follow.

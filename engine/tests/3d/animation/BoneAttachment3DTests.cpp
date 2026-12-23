@@ -12,6 +12,7 @@
 #include "haylen/3d/animation/Skeleton3D.hpp"
 #include "haylen/3d/animation/Track3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
+#include "haylen/animation/Interpolation.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
@@ -84,6 +85,20 @@ TEST_F(BoneAttachment3DTest, FollowsItsBoneInTheWorldWithItsOffset) {
     root.setRotation(math::Quat::fromAxisAngle(math::Vec3::up(), std::numbers::pi_v<float>));
     app.frames(1, 1.0 / 60.0);
     expectNear(character.sword.getWorldPosition(), root.toWorld({1.0F + 32.0F / 60.0F, 0.5F, 0.0F}));
+}
+
+TEST_F(BoneAttachment3DTest, HidesWithABoneThatAClipScalesToZeroAndShowsAgainWithIt) {
+    const std::shared_ptr<nodes3d::NodeTree3D> tree = getTree();
+    Character character = addCharacter(*tree);
+    std::vector<Track3D> tracks;
+    tracks.push_back(Track3D({.target = "Hand", .property = "scale", .type = Track3D::Type::Vec3, .interpolation = animation::Interpolation::Step, .times = {0.0F, 0.5F}, .values = {0.0F, 0.0F, 0.0F, 1.0F, 1.0F, 1.0F}}));
+    character.animator.addClip(std::make_shared<const Clip3D>(Clip3D({.name = "draw", .tracks = std::move(tracks)})));
+    character.animator.setClip("draw");
+    app.frames(10, 1.0 / 60.0);
+    expectNear(character.sword.getScale(), {0.0F, 0.0F, 0.0F});
+
+    app.frames(30, 1.0 / 60.0);
+    expectNear(character.sword.getScale(), {1.0F, 1.0F, 1.0F});
 }
 
 TEST_F(BoneAttachment3DTest, StaysWhereItIsWithoutTheBone) {
